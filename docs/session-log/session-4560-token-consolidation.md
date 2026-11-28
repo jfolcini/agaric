@@ -21,3 +21,9 @@ z-index is already a 0–50 scale; the attachment cues' `z-[5]`/`z-[6]` must sta
 **Ran**
 
 `npm run typecheck`; oxlint and oxfmt over the changed files; `npx vitest related` over every changed source file (457 files, 11,207 tests); the whole Playwright mock lane, both projects (1,374 passed). Its nine failures were specs pinning the old values: the dark scrim's 0.65 (`theme-overlay`), the switch's dark off-track 12% (`control-heights`), today's `bg-accent/[0.08]` as a selector (`sticky-toolbar`) and the drop target's `bg-ring/8` (`block-dnd-mouse`). They now pin the new values, and the four specs pass.
+
+**A flake the push found**
+
+The pre-push verify reds on `PagePropertyTable`'s "keeps the open page's redo" under load. It captured the property-invalidation key while the select's and the undo's own invalidations were still inside that counter's debounce window: idle, the rename's invalidation joins the open window and the key moves once, so the test passes — and would pass had the rename invalidated nothing at all. Under load the open window fires first and the rename opens a second, the key moves twice, and the assertion reds. The test now folds whatever is in flight into one bump of its own and waits for it, so the delta it measures is the rename's alone. Shrinking the window to 10 ms reproduces the old failure (`expected 2 to be 1`) and passes with the fix; dropping `recordBlockPropertyChange` from the `properties` domain shows the assertion red.
+
+The same verify also timed out on `page-lists.per-key`'s property tests, which run in under a second each on an idle machine against a 20 s limit. That was two heavy lanes running at once, not a defect in them.
