@@ -426,7 +426,7 @@ function AttachmentImage({
         <span
           aria-hidden="true"
           data-testid="image-resize-hint"
-          className="pointer-events-none absolute right-1 top-1 z-[5] rounded bg-popover/80 p-0.5 text-muted-foreground opacity-0 shadow-(--shadow-resting) transition-opacity duration-normal group-focus-within:opacity-50 group-hover:opacity-50 coarse:opacity-50"
+          className="pointer-events-none absolute right-1 top-1 z-[5] rounded-sm bg-popover/80 p-0.5 text-muted-foreground opacity-0 shadow-(--shadow-resting) transition-opacity duration-normal group-focus-within:opacity-50 group-hover:opacity-50 coarse:opacity-50"
         >
           <MoveHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
         </span>
@@ -480,7 +480,7 @@ function AttachmentImage({
         {dragWidth != null && (
           <span
             data-testid="image-resize-live"
-            className={`pointer-events-none absolute bottom-1 z-[6] rounded bg-popover/90 px-1.5 py-0.5 text-xs font-medium text-foreground shadow-(--shadow-resting) ${
+            className={`pointer-events-none absolute bottom-1 z-[6] rounded-sm bg-popover/90 px-1.5 py-0.5 text-xs font-medium text-foreground shadow-(--shadow-resting) ${
               handleOnLeft ? 'right-1' : 'left-1'
             }`}
           >
@@ -663,7 +663,7 @@ function MarkdownAttachment({
       <div className="flex items-center gap-1.5 border-b border-border px-2 py-1 text-xs text-muted-foreground">
         <button
           type="button"
-          className="inline-flex items-center gap-1.5 rounded bg-transparent border-0 p-0 text-muted-foreground hover:text-foreground transition-colors min-w-0"
+          className="inline-flex items-center gap-1.5 rounded-sm bg-transparent border-0 p-0 text-muted-foreground hover:text-foreground transition-colors min-w-0"
           aria-label={
             expanded
               ? t('attachment.collapsePreview', { filename: att.filename })
@@ -686,7 +686,7 @@ function MarkdownAttachment({
         <span className="shrink-0">{formatSize(att.size_bytes)}</span>
         <button
           type="button"
-          className="ml-auto inline-flex shrink-0 items-center rounded bg-transparent border-0 p-0.5 text-muted-foreground hover:text-foreground transition-colors"
+          className="ml-auto inline-flex shrink-0 items-center rounded-sm bg-transparent border-0 p-0.5 text-muted-foreground hover:text-foreground transition-colors"
           aria-label={t('attachment.downloadFile', { filename: att.filename })}
           onClick={(e) => void handleDownload(e)}
         >

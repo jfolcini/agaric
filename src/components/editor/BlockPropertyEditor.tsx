@@ -443,7 +443,7 @@ export function BlockPropertyEditor({
               el?.focus()
             }}
             type="text"
-            className="rounded border px-2 py-1 text-sm w-full"
+            className="rounded-sm border px-2 py-1 text-sm w-full"
             aria-label={t('block.searchPages')}
             placeholder={t('block.searchPages')}
             data-testid="ref-search-input"
@@ -506,7 +506,7 @@ export function BlockPropertyEditor({
             el?.focus()
           }}
           type="text"
-          className="rounded border px-2 py-1 text-sm w-32"
+          className="rounded-sm border px-2 py-1 text-sm w-32"
           aria-label={t('block.editProperty')}
           // A datetime is edited as its local `YYYY-MM-DD HH:MM` (#6758).
           defaultValue={formatDatetimeForDisplay(editingProp.value)}
@@ -663,7 +663,7 @@ export function BlockPropertyEditor({
           el?.focus()
         }}
         type="text"
-        className="rounded border px-2 py-1 text-sm w-32"
+        className="rounded-sm border px-2 py-1 text-sm w-32"
         aria-label={t('block.editProperty')}
         defaultValue={editingKey.oldKey}
         onBlur={(e) =>

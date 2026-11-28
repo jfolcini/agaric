@@ -202,7 +202,7 @@ test.describe('block mode formatting toolbar, one per view (#6562) @editor @page
         await expect(rows(page)).toHaveText(TEXTS)
       } else {
         await navigateToView(page, 'Journal')
-        await expect(page.locator('section.bg-accent\\/\\[0\\.08\\]')).toBeVisible()
+        await expect(page.locator('section.bg-accent\\/10')).toBeVisible()
       }
       // The header's last row, its hairline and the first row: the gap under the
       // hairline is the bar's room and no more, and 8 px part the hairline from the row above it.

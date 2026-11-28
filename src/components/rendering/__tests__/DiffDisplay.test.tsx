@@ -49,7 +49,7 @@ describe('DiffDisplay', () => {
     const del = container.querySelector('del')
     expect(del).not.toBeNull()
     expect(del).toHaveTextContent('removed text')
-    expect(del).toHaveClass('bg-destructive/15', 'text-destructive')
+    expect(del).toHaveClass('bg-destructive/10', 'text-destructive')
   })
 
   it('renders Insert span with ins element', () => {

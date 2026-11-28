@@ -40,7 +40,7 @@ function changeNodes({ text, ranges }: RowMatches, replacement: string): React.R
     out.push(
       <del
         key={`d${start}`}
-        className="bg-destructive/15 text-destructive line-through before:mr-0.5 before:font-semibold before:content-['−']"
+        className="bg-destructive/10 text-destructive line-through before:mr-0.5 before:font-semibold before:content-['−']"
       >
         {text.slice(start, end)}
       </del>,

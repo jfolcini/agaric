@@ -109,7 +109,7 @@ export function SavedViews({ spaceKey, onLoad }: SavedViewsProps): React.ReactEl
           {views.map((view) => (
             <li
               key={view.id}
-              className="flex items-center justify-between gap-2 rounded px-1 py-0.5"
+              className="flex items-center justify-between gap-2 rounded-sm px-1 py-0.5"
               data-testid="saved-view-row"
             >
               <span className="truncate text-sm">{view.name}</span>

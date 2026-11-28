@@ -181,7 +181,7 @@ export function MermaidDiagram({ code }: MermaidDiagramProps): React.ReactElemen
         <p className="text-sm font-semibold text-alert-error-foreground mb-2">
           {t('mermaid.error')}: {error}
         </p>
-        <ScrollArea orientation="horizontal" className="rounded bg-muted">
+        <ScrollArea orientation="horizontal" className="rounded-sm bg-muted">
           <pre className="text-xs font-mono p-2">
             <code>{code}</code>
           </pre>

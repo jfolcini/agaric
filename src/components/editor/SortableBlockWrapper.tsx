@@ -146,7 +146,7 @@ function SortableBlockWrapperInner({
   // (which renders at `projected.depth`) hinted at where the block would land;
   // the lifted row itself stayed put horizontally. Reflect the projected depth
   // on the dragged row too so the indent the block will adopt is legible during
-  // the drag (it already rests at `opacity: 0.35` as a "lifted placeholder").
+  // the drag (it already rests at `opacity: 0.4` as a "lifted placeholder").
   // The over-target row also previews projected depth so the row under the
   // cursor shows the incoming indent.
   const projectedDepth = projectedDepthOverride ?? block.depth
@@ -260,7 +260,7 @@ function SortableBlockWrapperInner({
         // `isFocused`. Static class (no transition) — reduced-motion safe.
         // Drop cues use the blue `--ring` family: an ink bar read as a
         // divider (#5332).
-        showDropIndicator && 'bg-ring/8',
+        showDropIndicator && 'bg-ring/5',
       )}
     >
       {/* #923 — drop indicator ABOVE the row when the drop lands before it. */}

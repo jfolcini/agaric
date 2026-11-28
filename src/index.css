@@ -55,17 +55,13 @@
   --color-sidebar-accent: var(--sidebar-accent);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-border: var(--sidebar-border);
-  /* Semantic badge colors (status, conflict, priority) */
+  /* Semantic badge colors (status, priority) */
   --color-status-done: var(--status-done);
   --color-status-done-foreground: var(--status-done-foreground);
   --color-status-active: var(--status-active);
   --color-status-active-foreground: var(--status-active-foreground);
   --color-status-pending: var(--status-pending);
   --color-status-pending-foreground: var(--status-pending-foreground);
-  --color-conflict-text: var(--conflict-text);
-  --color-conflict-text-foreground: var(--conflict-text-foreground);
-  --color-conflict-move: var(--conflict-move);
-  --color-conflict-move-foreground: var(--conflict-move-foreground);
   --color-priority-urgent: var(--priority-urgent);
   --color-priority-urgent-foreground: var(--priority-urgent-foreground);
   --color-priority-high: var(--priority-high);
@@ -118,9 +114,7 @@
   --color-block-ref-foreground: var(--block-ref-foreground);
   /* Page links and URLs: the hue of a block reference's text, so every reference reads as one kind */
   --color-link: var(--block-ref-foreground);
-  /* Scheduled/repeat indicator */
-  --color-indicator-scheduled: var(--indicator-scheduled);
-  --color-indicator-scheduled-foreground: var(--indicator-scheduled-foreground);
+  /* Repeat indicator */
   --color-indicator-repeat: var(--indicator-repeat);
   --color-indicator-repeat-foreground: var(--indicator-repeat-foreground);
   /* Star/favourite */
@@ -150,13 +144,16 @@
   --shadow-overlay: var(--elevation-overlay);
   /* Radius-by-prominence scale (#1010). Larger radius = more prominent /
    * more "lifted" the surface. Apply by tier, not by component whim:
-   *   sm  (4px)  — concentric inner items (select/command rows, swatches)
-   *                nested inside an md/lg surface; always smaller than parent.
+   *   sm  (4px)  — small inline items (chips, badges, kbd, inline code,
+   *                highlights, link chips, skeleton lines) and concentric
+   *                inner items (select/command rows, swatches) nested inside
+   *                an md/lg surface; always smaller than parent.
    *   md  (6px)  — buttons, inputs, rows, and tight/transient floating
    *                surfaces: popover, select, command, tooltip, menus.
    *   lg  (8px)  — in-flow cards (the default resting surface).
    *   xl  (12px) — modals that float above everything: dialog,
-   *                alert-dialog, sheet.
+   *                alert-dialog. A sheet runs to the screen's edges and
+   *                stays square.
    * A contained card must never read rounder than the modal over it.
    * Radius stays subtle: anything that carries text — button, input, chip,
    * badge, filter pill, toggle, segmented control, row — takes sm (chips
@@ -247,10 +244,6 @@
   --status-active-foreground: oklch(0.33 0.1 250);
   --status-pending: oklch(0.96 0.05 90);
   --status-pending-foreground: oklch(0.47 0.12 88);
-  --conflict-text: oklch(0.94 0.06 75);
-  --conflict-text-foreground: oklch(0.45 0.1 70);
-  --conflict-move: oklch(0.93 0.05 310);
-  --conflict-move-foreground: oklch(0.35 0.1 310);
   /* Priority is an ink scale (#7040): solid P1, tinted P2, neutral P3, so no
    * level shares a hue with overdue and destructive (red), due today (amber),
    * in progress (blue). Each theme sets its own P2 tint. */
@@ -325,9 +318,7 @@
   /* Block reference chip */
   --block-ref: oklch(0.91 0.05 293);
   --block-ref-foreground: oklch(0.45 0.2 293);
-  /* Scheduled/repeat indicator */
-  --indicator-scheduled: oklch(0.95 0.03 307);
-  --indicator-scheduled-foreground: oklch(0.5 0.17 303);
+  /* Repeat indicator */
   --indicator-repeat: oklch(0.94 0.03 272);
   --indicator-repeat-foreground: oklch(0.46 0.24 277);
   /* Star/favourite */
@@ -446,10 +437,6 @@
   --status-active-foreground: oklch(0.8 0.06 250);
   --status-pending: oklch(0.28 0.04 90);
   --status-pending-foreground: oklch(0.85 0.08 95);
-  --conflict-text: oklch(0.27 0.04 70);
-  --conflict-text-foreground: oklch(0.82 0.08 80);
-  --conflict-move: oklch(0.25 0.04 310);
-  --conflict-move-foreground: oklch(0.8 0.06 310);
   --priority-high: oklch(0.4 0.008 70);
   /* Operation type colors: lifted off --background, or the badge is a hole in
    * its row (#7040). */
@@ -513,9 +500,7 @@
   /* Block reference chip */
   --block-ref: oklch(0.3 0.06 293);
   --block-ref-foreground: oklch(0.78 0.14 293);
-  /* Scheduled/repeat indicator */
-  --indicator-scheduled: oklch(0.22 0.04 305);
-  --indicator-scheduled-foreground: oklch(0.71 0.17 302);
+  /* Repeat indicator */
   --indicator-repeat: oklch(0.22 0.03 279);
   --indicator-repeat-foreground: oklch(0.67 0.18 274);
   /* Star/favourite */
@@ -596,10 +581,6 @@
   --status-active-foreground: oklch(0.4 0.13 235);
   --status-pending: oklch(0.92 0.1 85);
   --status-pending-foreground: oklch(0.5 0.14 80);
-  --conflict-text: oklch(0.92 0.08 55);
-  --conflict-text-foreground: oklch(0.5 0.18 40);
-  --conflict-move: oklch(0.9 0.06 295);
-  --conflict-move-foreground: oklch(0.44 0.14 285);
   --priority-high: oklch(0.87 0.035 85);
   /* Operation type colors */
   --op-create: oklch(0.93 0.05 155);
@@ -643,9 +624,7 @@
   /* Block reference chip */
   --block-ref: oklch(0.9 0.06 295);
   --block-ref-foreground: oklch(0.44 0.14 285);
-  /* Scheduled/repeat indicator */
-  --indicator-scheduled: oklch(0.92 0.06 295);
-  --indicator-scheduled-foreground: oklch(0.44 0.14 285);
+  /* Repeat indicator */
   --indicator-repeat: oklch(0.92 0.06 275);
   --indicator-repeat-foreground: oklch(0.46 0.15 275);
   /* Star/favourite */
@@ -700,10 +679,6 @@
   --status-active-foreground: oklch(0.78 0.12 235);
   --status-pending: oklch(0.3 0.06 85);
   --status-pending-foreground: oklch(0.82 0.14 85);
-  --conflict-text: oklch(0.3 0.07 55);
-  --conflict-text-foreground: oklch(0.78 0.14 55);
-  --conflict-move: oklch(0.3 0.06 295);
-  --conflict-move-foreground: oklch(0.76 0.14 285);
   --priority-high: oklch(0.4 0.04 210);
   /* base1 is too dim for the tint. */
   --priority-high-foreground: oklch(0.85 0.01 195);
@@ -747,9 +722,7 @@
   /* Block reference chip */
   --block-ref: oklch(0.32 0.06 295);
   --block-ref-foreground: oklch(0.76 0.14 285);
-  /* Scheduled/repeat indicator */
-  --indicator-scheduled: oklch(0.28 0.06 295);
-  --indicator-scheduled-foreground: oklch(0.76 0.14 285);
+  /* Repeat indicator */
   --indicator-repeat: oklch(0.28 0.06 275);
   --indicator-repeat-foreground: oklch(0.7 0.15 275);
   /* Star/favourite */
@@ -814,10 +787,6 @@
   --status-active-foreground: oklch(0.87 0.13 200);
   --status-pending: oklch(0.35 0.08 110);
   --status-pending-foreground: oklch(0.94 0.16 110);
-  --conflict-text: oklch(0.35 0.08 70);
-  --conflict-text-foreground: oklch(0.82 0.12 70);
-  --conflict-move: oklch(0.35 0.08 335);
-  --conflict-move-foreground: oklch(0.82 0.18 335);
   --priority-high: oklch(0.46 0.03 275);
   /* Operation type colors */
   --op-create: oklch(0.32 0.08 145);
@@ -859,9 +828,7 @@
   /* Block reference chip */
   --block-ref: oklch(0.37 0.08 335);
   --block-ref-foreground: oklch(0.82 0.18 335);
-  /* Scheduled/repeat indicator */
-  --indicator-scheduled: oklch(0.35 0.08 335);
-  --indicator-scheduled-foreground: oklch(0.82 0.18 335);
+  /* Repeat indicator */
   --indicator-repeat: oklch(0.35 0.08 295);
   --indicator-repeat-foreground: oklch(0.78 0.18 295);
   /* Star/favourite */
@@ -914,10 +881,6 @@
   --status-active-foreground: oklch(0.78 0.12 235);
   --status-pending: oklch(0.33 0.06 80);
   --status-pending-foreground: oklch(0.81 0.12 80);
-  --conflict-text: oklch(0.33 0.06 60);
-  --conflict-text-foreground: oklch(0.72 0.11 60);
-  --conflict-move: oklch(0.33 0.07 300);
-  --conflict-move-foreground: oklch(0.71 0.17 300);
   --priority-high: oklch(0.45 0.02 260);
   /* The theme's text is too dim for the tint. */
   --priority-high-foreground: oklch(0.88 0.02 255);
@@ -961,9 +924,7 @@
   /* Block reference chip */
   --block-ref: oklch(0.35 0.07 300);
   --block-ref-foreground: oklch(0.73 0.17 300);
-  /* Scheduled/repeat indicator */
-  --indicator-scheduled: oklch(0.33 0.07 300);
-  --indicator-scheduled-foreground: oklch(0.71 0.17 300);
+  /* Repeat indicator */
   --indicator-repeat: oklch(0.33 0.06 260);
   --indicator-repeat-foreground: oklch(0.72 0.12 265);
   /* Star/favourite */
@@ -1532,7 +1493,7 @@
 }
 /* The blocks a drag carries (`page-drag.ts`), faded as block mode's lifted row. */
 .page-mode-editor .page-block-dragging {
-  @apply opacity-35 outline-dashed outline-1 outline-border;
+  @apply opacity-40 outline-dashed outline-1 outline-border;
 }
 /* A bullet or numbered block's marker (`page-lists.ts`) leads the text's first
    line, which wraps under it as block mode's does. It sits outside the
@@ -1912,7 +1873,7 @@
 /* Inline code inside the editor — visible background so the user
    knows they're typing inside a code span, not plain text. */
 .ProseMirror code {
-  @apply bg-muted rounded px-1 py-0.5 text-[0.85em] font-mono;
+  @apply bg-muted rounded-sm px-1 py-0.5 text-[0.85em] font-mono;
 }
 
 /* Table styles inside the editor (TipTap table extension). Without these,
@@ -1957,7 +1918,7 @@
 }
 /* prosemirror-tables marks the active cell-selection range. */
 .ProseMirror .selectedCell {
-  @apply bg-ring/15;
+  @apply bg-ring/10;
 }
 
 /* Highlight mark inside the editor. TipTap's stock Highlight extension
@@ -1971,7 +1932,7 @@
    intentionally DISTINCT from the search-match semantic
    (`.search-result-mark`). */
 .ProseMirror mark {
-  @apply bg-highlight text-highlight-foreground rounded px-0.5;
+  @apply bg-highlight text-highlight-foreground rounded-sm px-0.5;
 }
 
 /* A coloured highlight (#6759), editing and reading alike: the editor's and
@@ -2005,7 +1966,7 @@ mark[data-highlight-color='purple'] {
    It changes no layout and does not animate, so reduced motion needs nothing. A faint tint is
    what more contrast asks to avoid, and forced colours drop it, so both get an outline. */
 .sortable-block[data-reading] {
-  @apply rounded-sm bg-highlight/35;
+  @apply rounded-sm bg-highlight/30;
 }
 @media (prefers-contrast: more) {
   .sortable-block[data-reading] {
@@ -2119,7 +2080,7 @@ mark[data-highlight-color='purple'] {
    in the link colour, as `.external-link` is: a filled chip read as a button
    (#5332). Only an external link's arrow tells the two apart: it leaves the app. */
 .block-link-chip {
-  @apply rounded-xs text-link underline decoration-link/50 underline-offset-2 transition-colors;
+  @apply rounded-sm text-link underline decoration-link/50 underline-offset-2 transition-colors;
 }
 .block-link-chip:hover,
 .block-link-chip:active {
@@ -2523,7 +2484,7 @@ mark[data-highlight-color='purple'] {
 
   /* Token-coverage gap. Until this block landed, the
    * `prefers-contrast: more` query only re-keyed the per-space accent
-   * palette; the StatusBadge / scheduled+repeat indicator chips kept
+   * palette; the StatusBadge / repeat indicator chips kept
    * their normal-contrast values. The result was that users in
    * high-contrast mode saw boosted accents but the same washed-out
    * status / indicator surfaces as everyone else. Boost chroma and
@@ -2542,8 +2503,6 @@ mark[data-highlight-color='purple'] {
     --status-pending: oklch(0.9 0.12 90);
     --status-pending-foreground: oklch(0.35 0.18 88);
 
-    --indicator-scheduled: oklch(0.88 0.08 307);
-    --indicator-scheduled-foreground: oklch(0.36 0.24 303);
     --indicator-repeat: oklch(0.88 0.08 272);
     --indicator-repeat-foreground: oklch(0.34 0.3 277);
   }
@@ -2558,14 +2517,12 @@ mark[data-highlight-color='purple'] {
     --status-pending: oklch(0.34 0.1 90);
     --status-pending-foreground: oklch(0.94 0.16 95);
 
-    --indicator-scheduled: oklch(0.3 0.1 305);
-    --indicator-scheduled-foreground: oklch(0.85 0.24 302);
     --indicator-repeat: oklch(0.3 0.08 279);
     --indicator-repeat-foreground: oklch(0.82 0.26 274);
   }
 
   /* A11Y-HC1 — second-pass token-coverage gap. The audit flagged that
-   * `--alert-*`, `--op-*`, `--date-*`, `--conflict-*`,
+   * `--alert-*`, `--op-*`, `--date-*`,
    * `--task-*`, `--block-ref(-foreground)`, `--highlight`, and
    * `--sync-*` were still on their default values inside
    * `prefers-contrast: more`, so a11y users saw the same washed-out
@@ -2614,12 +2571,6 @@ mark[data-highlight-color='purple'] {
     --date-scheduled-foreground: oklch(0.25 0.18 153);
     --date-property: oklch(0.92 0.1 307);
     --date-property-foreground: oklch(0.3 0.25 304);
-
-    /* Conflict markers (rebase / merge surfaces). */
-    --conflict-text: oklch(0.9 0.12 75);
-    --conflict-text-foreground: oklch(0.3 0.18 70);
-    --conflict-move: oklch(0.89 0.1 310);
-    --conflict-move-foreground: oklch(0.22 0.18 310);
 
     /* Task checkbox states (foreground-on-bg chips — push chroma + drop
      * lightness so the glyph is unambiguous against the page). */
@@ -2682,12 +2633,6 @@ mark[data-highlight-color='purple'] {
     --date-scheduled-foreground: oklch(0.95 0.2 156);
     --date-property: oklch(0.3 0.1 305);
     --date-property-foreground: oklch(0.92 0.18 304);
-
-    /* Conflict markers. */
-    --conflict-text: oklch(0.35 0.1 70);
-    --conflict-text-foreground: oklch(0.95 0.14 80);
-    --conflict-move: oklch(0.33 0.1 310);
-    --conflict-move-foreground: oklch(0.94 0.12 310);
 
     /* Task checkbox states — lift lightness + chroma so the glyph
      * stays vivid against the dark surface. */
@@ -2756,7 +2701,7 @@ mark[data-highlight-color='purple'] {
 /* The box around the block being edited: its row's frame (`SortableBlock`), or
    the row an unlocked embed edits. */
 @utility block-editing {
-  @apply rounded-md ring-1 ring-inset ring-border bg-accent/[0.06] shadow-(--shadow-resting);
+  @apply rounded-md ring-1 ring-inset ring-border bg-accent/5 shadow-(--shadow-resting);
 }
 
 /* ── List rows ──────────────────────────────────────────────────────────
@@ -3253,7 +3198,7 @@ body:has([data-slot='dialog-content'], [data-slot='alert-dialog-content']) [data
   background-color: var(--status-pending);
   color: var(--status-pending-foreground);
   font-weight: 600;
-  border-radius: 0.125rem;
+  border-radius: var(--radius-sm);
   padding-inline: 0.125rem;
   /* Reset the user-agent yellow `mark` background so the theme token
    * takes effect across browsers / dark mode without an `!important`. */

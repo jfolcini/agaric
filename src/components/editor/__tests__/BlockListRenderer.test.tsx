@@ -381,7 +381,7 @@ describe('BlockListRenderer', () => {
       const guide = screen.getByTestId(`drag-indent-guide-${level}`)
       expect(guide).not.toHaveAttribute('data-target')
       expect(guide.className).toContain('w-px')
-      expect(guide.className).toContain('bg-primary/15')
+      expect(guide).toHaveClass('bg-primary/10')
     }
   })
 
@@ -427,7 +427,7 @@ describe('BlockListRenderer', () => {
     expect(guides.length).toBeGreaterThan(0)
     for (const guide of guides) {
       expect(guide).not.toHaveAttribute('data-target')
-      expect(guide.className).toContain('bg-primary/15')
+      expect(guide).toHaveClass('bg-primary/10')
     }
   })
 
@@ -448,7 +448,7 @@ describe('BlockListRenderer', () => {
     )
 
     const sentinelLi = container.querySelector('li[aria-hidden]')
-    expect(sentinelLi?.className).toContain('bg-ring/8')
+    expect(sentinelLi).toHaveClass('bg-ring/5')
   })
 
   it('does not tint the sentinel drop zone when it is not the over-target (#991)', () => {
@@ -460,7 +460,7 @@ describe('BlockListRenderer', () => {
     )
 
     const sentinelLi = container.querySelector('li[aria-hidden]')
-    expect(sentinelLi?.className).not.toContain('bg-ring/8')
+    expect(sentinelLi?.className).not.toContain('bg-ring/5')
   })
 
   it('does not render empty state when blocks exist', () => {

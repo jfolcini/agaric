@@ -530,7 +530,7 @@ export function EmojiPicker({ onSelect, className, autoFocusSearch = true }: Emo
               // don't hear the group name twice.
               aria-hidden="true"
               data-testid="emoji-sticky-group"
-              className="pointer-events-none absolute inset-x-0 top-0 z-10 bg-popover/95 px-1 pt-2 pb-1 text-xs font-medium text-muted-foreground"
+              className="pointer-events-none absolute inset-x-0 top-0 z-10 bg-popover/90 px-1 pt-2 pb-1 text-xs font-medium text-muted-foreground"
             >
               {groupLabel(t, activeGroup)}
             </div>

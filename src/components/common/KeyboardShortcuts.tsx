@@ -391,7 +391,7 @@ export function KeyboardShortcuts({
               {SYNTAX_ENTRIES.map((entry) => (
                 <tr key={entry.syntax} className="border-b last:border-0">
                   <td className="py-3 pr-4">
-                    <code className="break-all rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-xs">
+                    <code className="break-all rounded-sm border border-border bg-muted px-1.5 py-0.5 font-mono text-xs">
                       {entry.syntax}
                     </code>
                   </td>
@@ -440,7 +440,7 @@ export function KeyboardShortcuts({
               {DEEP_LINK_ENTRIES.map((entry) => (
                 <tr key={entry.path} className="border-b last:border-0">
                   <td className="py-3 pr-4">
-                    <code className="break-all rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-xs">
+                    <code className="break-all rounded-sm border border-border bg-muted px-1.5 py-0.5 font-mono text-xs">
                       {entry.path}
                     </code>
                   </td>

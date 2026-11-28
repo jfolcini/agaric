@@ -322,7 +322,7 @@ function DaySectionInner({
       // on the view's 16 px gutter (`App.tsx`) like every other view's. On a
       // desktop day the toolbar's room above already parts it from the header.
       className={cn(
-        isToday && 'bg-accent/[0.08] -mx-4 px-4 py-2 md:-mx-3 md:px-3 md:rounded-lg',
+        isToday && 'bg-accent/10 -mx-4 px-4 py-2 md:-mx-3 md:px-3 md:rounded-lg',
         isToday && hideHeading && 'md:pt-0',
       )}
     >

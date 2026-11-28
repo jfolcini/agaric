@@ -38,7 +38,7 @@ export function RecentSearchesGroup({
               onClear()
             }}
             data-testid="palette-recent-searches-clear"
-            className="rounded px-1 text-xs font-normal text-muted-foreground hover:text-foreground focus-ring-visible"
+            className="rounded-sm px-1 text-xs font-normal text-muted-foreground hover:text-foreground focus-ring-visible"
           >
             {t('searchSheet.recentSearchesClear')}
           </button>

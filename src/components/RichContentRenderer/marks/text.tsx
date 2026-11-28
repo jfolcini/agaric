@@ -150,7 +150,7 @@ function applyTextMarks(node: TextNode, ctx: RenderContext, key: string): React.
 
   if (hasCode) {
     content = (
-      <code className="bg-muted rounded px-1 py-0.5 text-[0.85em] font-mono">{content}</code>
+      <code className="bg-muted rounded-sm px-1 py-0.5 text-[0.85em] font-mono">{content}</code>
     )
   }
   // #211 P0-2 — strike and highlight previously had no static-render branch,
@@ -168,7 +168,7 @@ function applyTextMarks(node: TextNode, ctx: RenderContext, key: string): React.
     // (`.search-result-mark`); the split is intentional.
     content = (
       <mark
-        className="bg-highlight text-highlight-foreground rounded px-0.5"
+        className="bg-highlight text-highlight-foreground rounded-sm px-0.5"
         data-highlight-color={highlightColor ?? undefined}
       >
         {content}

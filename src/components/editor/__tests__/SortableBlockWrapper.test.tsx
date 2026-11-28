@@ -398,7 +398,7 @@ describe('SortableBlockWrapper', () => {
 
   // ── #991 — committed row-level drop-over tint ──────────────────────
 
-  it('tints the over-row with bg-ring/8 when showDropIndicator is true (#991)', () => {
+  it('tints the over-row with bg-ring/5 when showDropIndicator is true (#991)', () => {
     const { container } = renderInList(
       makeProps({
         activeId: 'BLK999',
@@ -408,7 +408,7 @@ describe('SortableBlockWrapper', () => {
     )
 
     const li = container.querySelector('li[data-block-id="BLK001"]')
-    expect(li?.className).toContain('bg-ring/8')
+    expect(li).toHaveClass('bg-ring/5')
   })
 
   it('tints the over-row independent of focus state (#991)', () => {
@@ -422,7 +422,7 @@ describe('SortableBlockWrapper', () => {
     )
 
     const li = container.querySelector('li[data-block-id="BLK001"]')
-    expect(li?.className).toContain('bg-ring/8')
+    expect(li).toHaveClass('bg-ring/5')
   })
 
   it('does not tint the row when it is the active drag target (#991)', () => {
@@ -435,7 +435,7 @@ describe('SortableBlockWrapper', () => {
     )
 
     const li = container.querySelector('li[data-block-id="BLK001"]')
-    expect(li?.className).not.toContain('bg-ring/8')
+    expect(li?.className).not.toContain('bg-ring/5')
   })
 
   it('does not tint the row when it is not the over-target (#991)', () => {
@@ -448,7 +448,7 @@ describe('SortableBlockWrapper', () => {
     )
 
     const li = container.querySelector('li[data-block-id="BLK001"]')
-    expect(li?.className).not.toContain('bg-ring/8')
+    expect(li?.className).not.toContain('bg-ring/5')
   })
 
   it('uses projected depth for the active drag target', () => {

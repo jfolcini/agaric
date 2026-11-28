@@ -741,7 +741,7 @@ describe('DaySection', () => {
     render(<DaySection entry={entry} mode="weekly" onAddBlock={noop} />)
 
     const section = screen.getByRole('region', { name: 'Journal for Today Display' })
-    expect(section.className).toContain('bg-accent/[0.08]')
+    expect(section).toHaveClass('bg-accent/10')
     expect(section.className).not.toContain('border-l-2')
     expect(section.className).not.toContain('border-accent')
   })
@@ -757,7 +757,7 @@ describe('DaySection', () => {
     render(<DaySection entry={entry} mode="weekly" onAddBlock={noop} />)
 
     const section = screen.getByRole('region', { name: 'Journal for Sun, Jun 15, 2025' })
-    expect(section.className).not.toContain('bg-accent/[0.08]')
+    expect(section.className).not.toContain('bg-accent/10')
     expect(section.className).not.toContain('border-l-2')
     expect(section.className).not.toContain('border-accent')
   })

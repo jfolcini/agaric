@@ -83,7 +83,7 @@ const MetricCard = ({
       {Icon ? (
         <Icon aria-hidden="true" className="mx-auto mb-1 h-4 w-4 text-muted-foreground" />
       ) : null}
-      <ValueTag className="text-2xl font-bold">{value}</ValueTag>
+      <ValueTag className="text-2xl font-semibold">{value}</ValueTag>
       {labelSlot ? (
         labelSlot
       ) : label ? (

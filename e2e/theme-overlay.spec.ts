@@ -1,6 +1,6 @@
 /**
  * Overlays and the disabled primary button in each theme. Dark themes dim the
- * page behind a dialog or sheet with a 65% black scrim, light themes with 20%.
+ * page behind a dialog or sheet with a 70% black scrim, light themes with 20%.
  * A disabled primary is the primary at half opacity in every theme, so it still
  * reads as the primary (#7155 R16). The pairing dialog's Pair button, disabled
  * until a passphrase is typed, is the sample.
@@ -26,7 +26,7 @@ import {
 const LIGHT_THEMES = ['light', 'solarized-light'] as const
 const DARK_THEMES = ['dark', 'solarized-dark', 'dracula', 'one-dark-pro'] as const
 const LIGHT_SCRIM = 'oklab(0 0 0 / 0.2)'
-const DARK_SCRIM = 'oklab(0 0 0 / 0.65)'
+const DARK_SCRIM = 'oklab(0 0 0 / 0.7)'
 
 /** The computed color a token resolves to in the current theme. */
 function tokenColor(page: Page, token: string): Promise<string> {
