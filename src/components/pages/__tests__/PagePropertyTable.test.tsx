@@ -25,7 +25,10 @@ import {
 } from '@/__tests__/helpers/invoke'
 import type { AppError } from '@/lib/app-error'
 import type { PropertyDefinition, PropertyRow } from '@/lib/bindings'
-import { getBlockPropertyInvalidationKey } from '@/lib/block-property-events'
+import {
+  getBlockPropertyInvalidationKey,
+  recordBlockPropertyChange,
+} from '@/lib/block-property-events'
 import { getTodayString } from '@/lib/date-utils'
 import { reportIpcError } from '@/lib/report-ipc-error'
 import { dispatch } from '@/lib/tauri-mock/handlers'
@@ -2305,6 +2308,17 @@ describe('PagePropertyTable renames a select option (#5841 S4)', () => {
       expect(await performPageUndo(PAGE_ID)).toBe(true)
     })
     expect(properties.get(PAGE_ID)?.get('project')?.['value_text']).toBe('alpha')
+
+    // The select and the undo above both invalidated the property caches, and
+    // that counter is debounced, so a bump is in flight here. Fold it into one
+    // of this test's own and wait for that to land, or the rename's bump joins
+    // the open window — the key then moves whether or not the rename
+    // invalidated anything — or opens a second one and the count is a race.
+    recordBlockPropertyChange()
+    const settling = getBlockPropertyInvalidationKey()
+    await waitFor(() => {
+      expect(getBlockPropertyInvalidationKey()).toBe(settling + 1)
+    })
 
     const chipsKey = getBlockPropertyInvalidationKey()
     await renameFromTable('alpha', 'apollo')
