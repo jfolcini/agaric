@@ -380,7 +380,7 @@ export function TemplatesView(): React.ReactElement {
         {TEMPLATE_VARIABLES.slice(0, SHOWN_VARIABLES).map(({ token }) => (
           <code
             key={token}
-            className="rounded bg-muted px-1 py-0.5 font-mono text-xs"
+            className="rounded-sm bg-muted px-1 py-0.5 font-mono text-xs"
             data-testid={`template-variable-${token
               .toLowerCase()
               .replace(/[^a-z0-9]+/g, '-')

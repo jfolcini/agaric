@@ -330,7 +330,7 @@ function RestoreFromTrashButton(): React.ReactElement {
   return (
     <button
       type="button"
-      className="embed-header-action inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs hover:bg-accent"
+      className="embed-header-action inline-flex items-center gap-1 rounded-sm px-1.5 py-0.5 text-xs hover:bg-accent"
       tabIndex={-1}
       onClick={() => setView('trash')}
     >
@@ -733,7 +733,7 @@ function EmbedShell({
         {onToggleCollapse && (
           <button
             type="button"
-            className="embed-collapse-toggle shrink-0 rounded p-0.5 hover:bg-accent"
+            className="embed-collapse-toggle shrink-0 rounded-sm p-0.5 hover:bg-accent"
             tabIndex={-1}
             aria-expanded={!collapsed}
             aria-label={collapsed ? t('embed.expand') : t('embed.collapse')}
@@ -767,7 +767,7 @@ function EmbedShell({
           // key. The other two controls stay opted out.
           <button
             type="button"
-            className="embed-unlock-toggle shrink-0 inline-flex items-center gap-1 rounded px-1.5 py-0.5 hover:bg-accent focus-ring-visible coarse:min-h-(--touch-target) coarse:min-w-(--touch-target)"
+            className="embed-unlock-toggle shrink-0 inline-flex items-center gap-1 rounded-sm px-1.5 py-0.5 hover:bg-accent focus-ring-visible coarse:min-h-(--touch-target) coarse:min-w-(--touch-target)"
             aria-pressed={unlocked}
             aria-label={unlocked ? t('embed.lock') : t('embed.unlock')}
             data-testid="embed-unlock-toggle"
@@ -783,7 +783,7 @@ function EmbedShell({
         {onOpenSource && (
           <button
             type="button"
-            className="embed-open-source shrink-0 inline-flex items-center gap-1 rounded px-1.5 py-0.5 hover:bg-accent"
+            className="embed-open-source shrink-0 inline-flex items-center gap-1 rounded-sm px-1.5 py-0.5 hover:bg-accent"
             tabIndex={-1}
             onClick={onOpenSource}
           >

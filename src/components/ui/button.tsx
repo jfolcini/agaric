@@ -28,7 +28,7 @@ const buttonVariants = cva(
         // text colour (its `text-alert-*-foreground`), which already clears the
         // alert's fill; an outline's translucent dark fill sank into the red.
         alert:
-          'border border-current bg-transparent text-current hover:bg-current/10 active:bg-current/15',
+          'border border-current bg-transparent text-current hover:bg-current/10 active:bg-current/20',
       },
       size: {
         // Three heights on a fine pointer (28, 32, 36 px) and one on a coarse

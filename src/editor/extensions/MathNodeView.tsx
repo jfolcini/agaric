@@ -130,7 +130,7 @@ function MathNodeViewBody({ props, display }: MathNodeViewBodyProps): React.Reac
           <input
             ref={inputRef}
             type="text"
-            className="rounded border border-input bg-background px-1 font-mono text-sm"
+            className="rounded-sm border border-input bg-background px-1 font-mono text-sm"
             data-testid="math-source-input"
             aria-label={t('math.editSource')}
             value={latex}

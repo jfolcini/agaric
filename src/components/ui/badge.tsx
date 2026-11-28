@@ -53,8 +53,8 @@ const badgeVariants = cva(BASE, {
       // wrapping component appends them via `priorityColor()` or the
       // status-state map below so the tone+state combinations stay in
       // sync with the design tokens.
-      priority: 'font-bold leading-none',
-      status: 'font-bold leading-none',
+      priority: 'font-semibold leading-none',
+      status: 'font-semibold leading-none',
       // A tag's own colour, where it has one, comes in as `tagColorStyle`.
       tag: 'bg-muted text-muted-foreground',
       property: 'border-border text-muted-foreground',

@@ -119,7 +119,7 @@ export function PageSourceChanges({ diff }: { diff: LineDiff }): React.ReactElem
                     className={cn(
                       'rounded-sm text-inherit',
                       row.kind === 'removed'
-                        ? 'bg-destructive/25 line-through'
+                        ? 'bg-destructive/20 line-through'
                         : 'bg-status-done-foreground/20 underline decoration-2 underline-offset-2',
                     )}
                   >

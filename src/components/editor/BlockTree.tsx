@@ -1638,10 +1638,10 @@ export function BlockTree({
           aria-busy="true"
           aria-label={t('blockTree.loadingLabel')}
         >
-          <Skeleton className="h-6 w-full rounded" />
-          <Skeleton className="h-6 w-5/6 rounded" />
-          <Skeleton className="h-6 w-4/6 rounded" />
-          <Skeleton className="h-6 w-full rounded" />
+          <Skeleton className="h-6 w-full rounded-sm" />
+          <Skeleton className="h-6 w-5/6 rounded-sm" />
+          <Skeleton className="h-6 w-4/6 rounded-sm" />
+          <Skeleton className="h-6 w-full rounded-sm" />
         </div>
       </EditorSurfaceContext.Provider>
     )

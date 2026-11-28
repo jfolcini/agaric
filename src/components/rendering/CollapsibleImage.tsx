@@ -130,7 +130,7 @@ export function CollapsibleImage({
       </button>
       {collapsed ? (
         <span
-          className="rounded border border-dashed border-input bg-muted px-1 text-sm text-muted-foreground"
+          className="rounded-sm border border-dashed border-input bg-muted px-1 text-sm text-muted-foreground"
           data-testid="image-collapsed-label"
         >
           {label}

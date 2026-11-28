@@ -233,7 +233,7 @@ function PriorityBadge({
   const badge = (
     <span
       className={cn(
-        'inline-flex items-center justify-center rounded px-1.5 py-0.75 text-block-chip font-bold leading-none max-sm:px-3',
+        'inline-flex items-center justify-center rounded-sm px-1.5 py-0.75 text-block-chip font-semibold leading-none max-sm:px-3',
         priorityColor(priority),
       )}
     >

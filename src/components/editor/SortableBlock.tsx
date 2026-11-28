@@ -822,7 +822,7 @@ function SortableBlockInner({
     transition,
     // Fade the source row hard during drag so it reads as a "lifted"
     // placeholder rather than competing with the new position.
-    opacity: isDragging ? 0.35 : 1,
+    opacity: isDragging ? 0.4 : 1,
     paddingLeft:
       depth > 0
         ? `calc(var(--indent-width) * ${depth} + var(--block-tree-task-shift) * ${tasksAbove})`

@@ -142,7 +142,7 @@ export function ReferenceSheet({
                         {entry.aside}
                       </div>
                       {entry.syntax !== undefined && (
-                        <code className="mt-1 block whitespace-pre-wrap break-all rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-xs">
+                        <code className="mt-1 block whitespace-pre-wrap break-all rounded-sm border border-border bg-muted px-1.5 py-0.5 font-mono text-xs">
                           {entry.syntax}
                         </code>
                       )}

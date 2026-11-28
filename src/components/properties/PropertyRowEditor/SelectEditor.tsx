@@ -194,7 +194,7 @@ function SelectOptionRow({ opt, idx, state }: SelectOptionRowProps) {
     const canSubmit = !busy && next !== '' && next !== opt && !taken
     return (
       <form
-        className="space-y-1 rounded px-1 py-0.5"
+        className="space-y-1 rounded-sm px-1 py-0.5"
         onSubmit={(e) => {
           e.preventDefault()
           if (!canSubmit) return
@@ -249,7 +249,7 @@ function SelectOptionRow({ opt, idx, state }: SelectOptionRowProps) {
     )
   }
   return (
-    <div className="flex items-center justify-between gap-1 rounded px-1 py-0.5 text-sm hover:bg-accent">
+    <div className="flex items-center justify-between gap-1 rounded-sm px-1 py-0.5 text-sm hover:bg-accent">
       <span className="truncate flex-1">{opt}</span>
       {handleRename && saved.includes(opt) && (
         <IconButton

@@ -54,8 +54,7 @@ const BASE_CLASS_NAMES = {
   button_next: NAV_BUTTON_CLASS,
   month_grid: 'w-full border-collapse space-y-1',
   weekdays: 'flex',
-  weekday:
-    'text-muted-foreground rounded-md w-8 font-normal text-[0.8rem] coarse:w-(--touch-target)',
+  weekday: 'text-muted-foreground rounded-md w-8 font-normal text-xs coarse:w-(--touch-target)',
   week: 'flex w-full mt-2',
   // In react-day-picker v10 the `Day` component renders the `<td>` cell and
   // sets `aria-selected` on that SAME `<td>` (verified against node_modules:

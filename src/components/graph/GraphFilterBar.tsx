@@ -421,7 +421,7 @@ function AddFilterForm({
                 {allTags.map((tag) => (
                   <label
                     key={tag.tag_id}
-                    className="flex cursor-pointer items-center gap-2 rounded px-2 py-1 text-xs hover:bg-muted"
+                    className="flex cursor-pointer items-center gap-2 rounded-sm px-2 py-1 text-xs hover:bg-muted"
                   >
                     {/*
                      * The visible <span> is the single source of truth
@@ -451,7 +451,7 @@ function AddFilterForm({
             {GRAPH_STATUS_VALUES.map((v) => (
               <label
                 key={v}
-                className="flex cursor-pointer items-center gap-2 rounded px-2 py-1 text-xs hover:bg-muted"
+                className="flex cursor-pointer items-center gap-2 rounded-sm px-2 py-1 text-xs hover:bg-muted"
               >
                 <input
                   type="checkbox"
@@ -473,7 +473,7 @@ function AddFilterForm({
             {PRIORITY_LEVELS.map((v) => (
               <label
                 key={v}
-                className="flex cursor-pointer items-center gap-2 rounded px-2 py-1 text-xs hover:bg-muted"
+                className="flex cursor-pointer items-center gap-2 rounded-sm px-2 py-1 text-xs hover:bg-muted"
               >
                 <input
                   type="checkbox"

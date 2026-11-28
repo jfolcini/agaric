@@ -140,7 +140,7 @@ for (const profile of PROFILES) {
         await page.evaluate((on) => document.documentElement.classList.toggle('dark', on), dark)
         const theme = dark ? 'dark' : 'light'
         await expect(sw).toHaveAttribute('aria-checked', 'false')
-        const offGrey = `color-mix(in oklab, var(--muted-foreground) ${dark ? 12 : 40}%, transparent)`
+        const offGrey = `color-mix(in oklab, var(--muted-foreground) ${dark ? 10 : 40}%, transparent)`
         expect(await track(), `${theme} off track`).toBe(await resolvedColor(page, offGrey))
         expect(await thumb(), `${theme} thumb on the off track`).toBe(white)
         await sw.click()

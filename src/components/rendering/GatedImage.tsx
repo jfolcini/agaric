@@ -86,7 +86,7 @@ function useResolvedAttachmentSrc(src: string): { url: string | null; error: boo
 function BrokenImage({ alt, src }: { alt: string; src: string }): React.ReactElement {
   return (
     <span
-      className="image-broken inline-flex items-center gap-1 rounded border border-dashed border-input bg-muted px-1 text-sm text-muted-foreground align-middle"
+      className="image-broken inline-flex items-center gap-1 rounded-sm border border-dashed border-input bg-muted px-1 text-sm text-muted-foreground align-middle"
       data-testid="image-broken"
       aria-label={alt.length > 0 ? alt : src}
     >
@@ -193,7 +193,7 @@ export function GatedImage({
 
   return (
     <span
-      className="image-external-blocked inline-flex items-center gap-2 rounded border border-dashed border-input bg-muted px-2 py-1 text-sm text-muted-foreground align-middle"
+      className="image-external-blocked inline-flex items-center gap-2 rounded-sm border border-dashed border-input bg-muted px-2 py-1 text-sm text-muted-foreground align-middle"
       data-testid="image-external-blocked"
       // Announce as the external image with its domain so the placeholder has
       // context for assistive tech (mirrors the broken-image aria-label).
@@ -207,7 +207,7 @@ export function GatedImage({
       {showLoad ? (
         <button
           type="button"
-          className="rounded border border-input bg-background px-1.5 py-0.5 text-xs text-foreground hover:bg-accent hover:text-accent-foreground focus-ring-visible"
+          className="rounded-sm border border-input bg-background px-1.5 py-0.5 text-xs text-foreground hover:bg-accent hover:text-accent-foreground focus-ring-visible"
           data-testid="image-load-button"
           // Add the exact host to the allowlist; the policy hook re-snapshots via
           // the synthetic storage event, re-rendering this image as allowed.

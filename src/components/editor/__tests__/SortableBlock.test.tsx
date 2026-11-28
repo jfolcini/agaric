@@ -432,7 +432,7 @@ describe('SortableBlock', () => {
     )
 
     const wrapper = container.firstElementChild as HTMLElement
-    expect(wrapper.style.opacity).toBe('0.35')
+    expect(wrapper.style.opacity).toBe('0.4')
     expect(wrapper.className).toContain('outline-dashed')
   })
 

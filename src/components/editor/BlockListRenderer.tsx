@@ -439,7 +439,7 @@ export function BlockListRenderer({
  * a task starts a checkbox further in, so there they only approximate it.
  * Decorative: `aria-hidden`, `pointer-events-none`, painted behind the rows.
  *
- * #993 — resting guides stay faint (`w-px bg-primary/15`); the single line at
+ * #993 — resting guides stay faint (`w-px bg-primary/10`); the single line at
  * the level the projection will land on (`activeDepth`) is drawn bold
  * (`w-0.5 bg-ring/70`) so the snap target is legible during rapid moves
  * without darkening every line into clutter. No animation. `activeDepth` is
@@ -468,7 +468,7 @@ function DragIndentGuides({
             data-target={isTarget ? 'true' : undefined}
             className={cn(
               'absolute inset-y-0',
-              isTarget ? 'w-0.5 bg-ring/70' : 'w-px bg-primary/15',
+              isTarget ? 'w-0.5 bg-ring/70' : 'w-px bg-primary/10',
             )}
             style={{ left: `calc(var(--indent-width) * ${level})` }}
           />
@@ -528,7 +528,7 @@ function SentinelDropZone({
   return (
     <li
       ref={setNodeRef}
-      className={cn('list-none m-0 p-0', showDropIndicator && 'bg-ring/8')}
+      className={cn('list-none m-0 p-0', showDropIndicator && 'bg-ring/5')}
       aria-hidden
     >
       {/* Drop indicator when hovering over sentinel */}

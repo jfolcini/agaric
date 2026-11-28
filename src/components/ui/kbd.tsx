@@ -23,7 +23,7 @@ import { isMac } from '@/lib/platform'
 import { cn } from '@/lib/utils'
 
 const kbdVariants = cva(
-  'inline-flex items-center justify-center whitespace-nowrap rounded border border-border bg-background font-mono leading-none text-foreground',
+  'inline-flex items-center justify-center whitespace-nowrap rounded-sm border border-border bg-background font-mono leading-none text-foreground',
   {
     variants: {
       size: {

@@ -194,7 +194,7 @@ export function DiffDisplay({ spans }: DiffDisplayProps): React.ReactElement {
                     data-hunk-start={isHunkStart || undefined}
                     data-hunk-active={isActiveHunk || undefined}
                     className={cn(
-                      'bg-destructive/15 text-destructive no-underline line-through',
+                      'bg-destructive/10 text-destructive no-underline line-through',
                       // Non-color affordance (WCAG 1.4.1): a leading "−" marker
                       // (via ::before so it stays out of textContent and the a11y
                       // tree — the <del> element already conveys the semantics).

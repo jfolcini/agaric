@@ -80,7 +80,7 @@ export function LoadingSkeleton({
         {rows.map((_, i) => (
           // oxlint-disable-next-line react/no-array-index-key -- static placeholder rows with no underlying data; index is the only available key
           <div key={i} className={listRowVariants({ interactive: false })}>
-            <Skeleton className={cn(heightClass, 'w-1/2 rounded')} />
+            <Skeleton className={cn(heightClass, 'w-1/2 rounded-sm')} />
           </div>
         ))}
       </div>

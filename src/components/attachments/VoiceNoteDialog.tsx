@@ -287,7 +287,7 @@ function VoiceNoteRecorder({
         <span
           role="timer"
           aria-label={t('voiceNote.elapsed')}
-          className="font-mono text-3xl tabular-nums"
+          className="font-mono text-2xl tabular-nums"
         >
           {formatElapsed(elapsedSeconds)}
         </span>

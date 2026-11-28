@@ -548,7 +548,7 @@ export function QueryBuilderModal({
                 </p>
               )}
               <code
-                className="block rounded bg-muted px-3 py-2 text-xs break-all"
+                className="block rounded-sm bg-muted px-3 py-2 text-xs break-all"
                 data-testid="expression-preview"
               >
                 {expression}
