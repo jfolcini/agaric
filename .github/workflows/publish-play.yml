@@ -1,0 +1,108 @@
+name: Publish to Google Play
+
+# Uploads a published release's signed App Bundle to Google Play (docs/BUILD.md
+# § Google Play). release.yml's Android job builds the bundle beside the APK,
+# signs it with the release key and attaches it to the release.
+#
+# Trigger: release.yml publishes the release with GITHUB_TOKEN, and events that
+# token causes start no workflow, so `release: published` never fires here. A
+# Release run concludes `success` only after its last job, publish-release, has
+# published the release, so this runs on that. A manual run fetches any
+# published tag's bundle, and uploads it only when asked.
+#
+# Until PLAY_SERVICE_ACCOUNT_JSON exists, the automatic run stops at a notice,
+# and a manual run fetches the bundle without uploading.
+
+on:
+  workflow_run: # zizmor: ignore[dangerous-triggers] -- fires on Release, which only a maintainer's tag push starts; it checks out nothing and runs no code from the triggering run
+    workflows: [Release]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag whose App Bundle to upload, e.g. 1.0.0
+        required: true
+        type: string
+      publish:
+        description: Upload it to Google Play (otherwise fetch it only)
+        type: boolean
+        default: false
+
+permissions: {}
+
+# One upload at a time, so two releases' edits of the app never overlap.
+concurrency:
+  group: publish-play
+  cancel-in-progress: false
+
+jobs:
+  play:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read # gh release download
+    steps:
+      - name: Decide what to fetch and whether to upload
+        id: decide
+        env:
+          EVENT: ${{ github.event_name }}
+          RUN_TAG: ${{ github.event.workflow_run.head_branch }}
+          INPUT_TAG: ${{ inputs.tag }}
+          INPUT_PUBLISH: ${{ inputs.publish }}
+          HAS_CREDENTIALS: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON != '' }}
+          PLAY_TRACK: ${{ vars.PLAY_TRACK }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" = workflow_run ]; then
+            if [ "$HAS_CREDENTIALS" != true ]; then
+              echo "::notice title=Google Play not set up::Nothing uploaded. Missing: secret PLAY_SERVICE_ACCOUNT_JSON. See docs/BUILD.md § Google Play."
+              echo "fetch=false" >>"$GITHUB_OUTPUT"
+              exit 0
+            fi
+            tag="$RUN_TAG" publish=true
+          else
+            tag="$INPUT_TAG" publish="$INPUT_PUBLISH"
+            if [ "$publish" = true ] && [ "$HAS_CREDENTIALS" != true ]; then
+              echo "::warning title=Not uploaded::Missing: secret PLAY_SERVICE_ACCOUNT_JSON. Fetching only; see docs/BUILD.md § Google Play."
+              publish=false
+            fi
+          fi
+          # The bundle's name carries the tag, which scripts/release.sh writes
+          # without a `v`.
+          if ! [[ "$tag" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::'$tag' is not a release tag (x.y.z)."
+            exit 1
+          fi
+          {
+            echo "fetch=true"
+            echo "publish=$publish"
+            echo "tag=$tag"
+            # Closed testing until the account has production access.
+            echo "track=${PLAY_TRACK:-alpha}"
+          } >>"$GITHUB_OUTPUT"
+
+      - name: Download the release's App Bundle
+        if: steps.decide.outputs.fetch == 'true'
+        id: aab
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ steps.decide.outputs.tag }}
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/aab"
+          name="agaric-${TAG}-android-aarch64.aab"
+          gh release download "$TAG" --repo "$REPO" --pattern "$name" --dir "$dir" \
+            || { echo "::error::Could not download $name from release $TAG. A release cut before release.yml built the App Bundle has none."; exit 1; }
+          echo "path=$dir/$name" >>"$GITHUB_OUTPUT"
+
+      - name: Upload to Google Play
+        if: steps.decide.outputs.publish == 'true'
+        uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1.1.5
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: com.agaric.app
+          releaseFiles: ${{ steps.aab.outputs.path }}
+          track: ${{ steps.decide.outputs.track }}
+          status: completed

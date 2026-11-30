@@ -2004,8 +2004,10 @@ jobs:
           echo "RUSTC_WORKSPACE_WRAPPER=$p" >> "$GITHUB_ENV"
           echo 'CARGO_AUDITABLE_ORIG_ARGS={"offline":false,"locked":true,"frozen":false,"config":[]}' >> "$GITHUB_ENV"
 
-      - name: Build Android APK (aarch64 release, unsigned)
-        run: cargo tauri android build --target aarch64
+      # Both outputs, named: the APK is the release asset people install, the
+      # App Bundle is what Google Play takes (publish-play.yml).
+      - name: Build Android APK and App Bundle (aarch64 release, unsigned)
+        run: cargo tauri android build --target aarch64 --apk --aab
         env:
           NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/${{ steps.pins.outputs.android_ndk }}
 
@@ -2039,15 +2041,19 @@ jobs:
                exit 1 ;;
           esac
 
-      - name: Sign Android APK
+      - name: Sign Android APK and App Bundle
         # Zipaligns and signs the APK with apksigner (APK signing scheme
         # v2/v3 + v4 idsig) and stages it as agaric-<tag>-android-aarch64.apk.
+        # Signs the App Bundle with jarsigner, the signature Google Play checks
+        # an upload against (apksigner refuses a bundle), and stages it as
+        # agaric-<tag>-android-aarch64.aab. Both sign with the release key,
+        # which stays in this one step's env.
         # Without the keystore secret the step fails: a release never ships an
         # unsigned APK. See BUILD.md → "Android release signing" for the
         # keystore generation + secret setup steps.
         #
-        # The destination path is emitted as the `apk` step output so the
-        # downstream attest + upload steps can reference the same file —
+        # The destination paths are emitted as the `apk` and `aab` step outputs
+        # so the downstream attest + upload steps can reference the same files —
         # PEND-40 #5 split this step into sign / attest / upload so the
         # SLSA provenance attestation can land BEFORE the asset hits the
         # release.
@@ -2064,6 +2070,11 @@ jobs:
           src="src-tauri/gen/android/app/build/outputs/apk/universal/release/app-universal-release-unsigned.apk"
           if [ ! -f "$src" ]; then
             echo "ERROR: expected APK not found at $src" >&2
+            exit 1
+          fi
+          aab_src="src-tauri/gen/android/app/build/outputs/bundle/universalRelease/app-universal-release.aab"
+          if [ ! -f "$aab_src" ]; then
+            echo "ERROR: expected App Bundle not found at $aab_src" >&2
             exit 1
           fi
 
@@ -2099,6 +2110,20 @@ jobs:
               "$aligned"
             "$BUILD_TOOLS/apksigner" verify --verbose "$dest"
 
+            aab_dest="$RUNNER_TEMP/agaric-${GITHUB_REF_NAME}-android-aarch64.aab"
+            jarsigner -keystore "$keystore" \
+              -storepass:env ANDROID_KEYSTORE_PASSWORD \
+              -keypass:env ANDROID_KEY_PASSWORD \
+              -signedjar "$aab_dest" \
+              "$aab_src" "$ANDROID_KEY_ALIAS"
+            # `jarsigner -verify` exits 0 on an unsigned file too ("jar is
+            # unsigned."), so the verdict is its `jar verified.` line.
+            verdict="$(jarsigner -verify "$aab_dest")"
+            if ! grep -qx 'jar verified.' <<<"$verdict"; then
+              echo "::error::jarsigner did not verify the signed App Bundle $aab_dest." >&2
+              exit 1
+            fi
+
             # Best-effort secure wipe of the decoded keystore. The runner
             # is ephemeral, but no reason to leave the .jks readable for
             # the rest of the job.
@@ -2108,7 +2133,10 @@ jobs:
             exit 1
           fi
 
-          echo "apk=$dest" >> "$GITHUB_OUTPUT"
+          {
+            echo "apk=$dest"
+            echo "aab=$aab_dest"
+          } >> "$GITHUB_OUTPUT"
 
       # #4425 — second alignment assertion, on the EXACT bytes that get
       # attested and uploaded. The pre-signing check above cannot cover
@@ -2153,12 +2181,13 @@ jobs:
       # sideloading directly) can verify provenance via
       # `gh attestation verify <apk> --repo jfolcini/agaric`.
       # PEND-41 R9 — same attest now also covers the SBOM files.
-      - name: Attest Android APK
+      - name: Attest Android APK and App Bundle
         id: attest_android
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: |
             ${{ steps.sign_apk.outputs.apk }}
+            ${{ steps.sign_apk.outputs.aab }}
             ${{ runner.temp }}/agaric-android-aarch64.spdx.json
             ${{ runner.temp }}/agaric-android-aarch64.cyclonedx.json
             ${{ runner.temp }}/agaric-android-aarch64.openvex.json
@@ -2194,15 +2223,16 @@ jobs:
           jq -r '(.dsseEnvelope.payload // .payload) | @base64d' "$BUNDLE_SRC" > "$dest"
           gh release upload "${GITHUB_REF_NAME}" "$dest" --clobber
 
-      - name: Upload Android APK to release
+      - name: Upload Android APK and App Bundle to release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           APK_PATH: ${{ steps.sign_apk.outputs.apk }}
+          AAB_PATH: ${{ steps.sign_apk.outputs.aab }}
         shell: bash
         run: |
           set -euo pipefail
-          echo "Uploading (clobber) $(basename "$APK_PATH") to release ${GITHUB_REF_NAME}"
-          gh release upload "${GITHUB_REF_NAME}" "$APK_PATH" --clobber
+          echo "Uploading (clobber) $(basename "$APK_PATH") and $(basename "$AAB_PATH") to release ${GITHUB_REF_NAME}"
+          gh release upload "${GITHUB_REF_NAME}" "$APK_PATH" "$AAB_PATH" --clobber
 
       # PEND-41 R9 — attach Android SBOMs to the release alongside the APK.
       - name: Upload Android SBOMs to release
