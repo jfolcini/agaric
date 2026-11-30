@@ -160,11 +160,18 @@ test.describe('journal on a desktop @journal', () => {
   test('a week’s empty day keeps its + beside its date', async ({ page }) => {
     await waitForBoot(page)
     await page.getByRole('tab', { name: 'Weekly view' }).click()
-    const add = page.getByRole('button', { name: 'Add block', exact: true }).first()
+    // A day with blocks has its own "Add block" under them, and today has the
+    // seeded blocks, so the empty day is found by what it says to a screen reader.
+    const emptyDay = page.locator('section').filter({ hasText: 'No blocks for ' }).first()
+    const add = emptyDay.getByRole('button', { name: 'Add block', exact: true })
     await expect(add).toBeVisible()
+    // Measured from what precedes the + in its row: the date, or the day's Due
+    // and Scheduled counts when it has tasks.
     const gap = await add.evaluate((el) => {
-      const heading = el.closest('section')?.querySelector('h3')
-      return el.getBoundingClientRect().left - (heading?.getBoundingClientRect().right ?? 0)
+      const row = [...(el.parentElement?.children ?? [])]
+      const before = row.slice(0, row.indexOf(el)).filter((c) => !c.classList.contains('sr-only'))
+      const right = Math.max(...before.map((c) => c.getBoundingClientRect().right))
+      return el.getBoundingClientRect().left - right
     })
     expect(gap).toBeLessThan(48)
   })
