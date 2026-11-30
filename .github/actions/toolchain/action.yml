@@ -22,8 +22,8 @@ inputs:
   bundle-deps:
     description: >-
       Also install the AppImage bundling deps (patchelf, libappindicator3-dev,
-      and the GStreamer plugins the AppImage bundles for camera and microphone
-      capture, #5718).
+      the GStreamer plugins the AppImage bundles for camera and microphone
+      capture, #5718, and zsync, whose zsyncmake writes the AppImage's .zsync).
     required: false
     default: 'false'
 
@@ -49,7 +49,7 @@ runs:
           libsoup-3.0-dev
           pkg-config
           mold
-          ${{ inputs.bundle-deps == 'true' && 'libappindicator3-dev patchelf gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-pipewire gstreamer1.0-gl' || '' }}
+          ${{ inputs.bundle-deps == 'true' && 'libappindicator3-dev patchelf gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-pipewire gstreamer1.0-gl zsync' || '' }}
 
     - name: Enable mold linker (CI-only .cargo/config.toml)
       # Shipped as `.example` so a dev box without mold still builds; CI always
