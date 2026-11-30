@@ -12,15 +12,8 @@ From [its README](https://github.com/AppImage/appimage.github.io#checklist-for-s
 - **It starts in English and in a light theme by default.** The test runs with the C locale and no dark-mode preference: Agaric falls back to English and follows the system theme.
 - **Any AppStream metainfo in `usr/share/metainfo` passes `appstreamcli validate`.** Tauri's AppImage ships none.
 
-## Submitting
+## The listing
 
-The maintainer's step, once a release's AppImage meets the list above:
+The listing is [AppImage/appimage.github.io#7535](https://github.com/AppImage/appimage.github.io/pull/7535), which their discovery bot opened for this repository; one application gets one pull request, so never open another. After a fix ships in a new release, comment `/retest` there; once merged, the listing follows new releases by itself.
 
-1. In a fork of `AppImage/appimage.github.io`, add the file `data/Agaric` (the application's name as its desktop file gives it) holding the one line:
-
-   ```text
-   https://github.com/jfolcini/agaric
-   ```
-
-2. Open a pull request that adds that file and nothing else. The bot picks the x86_64 AppImage of the newest release and answers with a screenshot of the main window (a first start shows the welcome dialog over the journal), or an `error-*` label and a hint.
-3. After a fix ships in a new release, comment `/retest`. Once merged, the listing follows new releases by itself; nothing here changes per release.
+The AppImage embeds update information (`gh-releases-zsync`, set in `release.yml`'s repack step) and each release carries its `.zsync`, so AppImageUpdate and the AppImage managers built on it update it from the newest release.

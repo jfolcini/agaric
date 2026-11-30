@@ -233,6 +233,9 @@ jobs:
         #
         # The gstreamer1.0-* packages are what `bundleMediaFramework` copies
         # into the AppImage for camera and microphone capture (#5718).
+        #
+        # `zsync` holds the `zsyncmake` the AppImage repack calls; without it
+        # the repack skips the `.zsync` and says nothing.
         uses: ./.github/actions/apt-install
         with:
           packages: >-
@@ -243,6 +246,7 @@ jobs:
             libsoup-3.0-dev
             libappindicator3-dev
             patchelf
+            zsync
             gstreamer1.0-plugins-base
             gstreamer1.0-plugins-good
             gstreamer1.0-pipewire
@@ -440,6 +444,10 @@ jobs:
         if: matrix.platform == 'ubuntu-22.04'
         env:
           FIX_APPIMAGE_STRICT: '1'
+          # The repack embeds this, and zsyncmake writes the `.zsync` beside
+          # the AppImage, so AppImageUpdate and the AppImage managers that use
+          # it can update an AppImage from the newest release.
+          LDAI_UPDATE_INFORMATION: 'gh-releases-zsync|jfolcini|agaric|latest|Agaric_*_amd64.AppImage.zsync'
         run: |
           # Pass the triple-prefixed AppDir explicitly; the script's default
           # only works for a no-target host build.
@@ -1174,8 +1182,13 @@ jobs:
             echo "ERROR: No repacked AppImage to upload" >&2
             exit 1
           fi
-          echo "Uploading (clobber) ${appimages[0]} to release ${GITHUB_REF_NAME}"
-          gh release upload "${GITHUB_REF_NAME}" "${appimages[0]}" --clobber
+          zsync="${appimages[0]}.zsync"
+          if [ ! -f "$zsync" ]; then
+            echo "::error::No $zsync: the repack writes it only when zsyncmake (apt package zsync) is installed and LDAI_UPDATE_INFORMATION is set." >&2
+            exit 1
+          fi
+          echo "Uploading (clobber) ${appimages[0]} and its .zsync to release ${GITHUB_REF_NAME}"
+          gh release upload "${GITHUB_REF_NAME}" "${appimages[0]}" "$zsync" --clobber
 
       # #808 — produce the signed updater payload for each desktop platform.
       # The in-app updater (tauri.conf.json plugins.updater) downloads the raw

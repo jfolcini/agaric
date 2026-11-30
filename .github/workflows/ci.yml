@@ -167,7 +167,15 @@ jobs:
           retention-days: 7
 
       - name: Fix AppImage icon symlinks
-        run: bash scripts/fix-appimage-icons.sh
+        env:
+          # release.yml's update information, so a PR shows the repack still
+          # writes the .zsync the release uploads.
+          LDAI_UPDATE_INFORMATION: 'gh-releases-zsync|jfolcini|agaric|latest|Agaric_*_amd64.AppImage.zsync'
+        run: |
+          bash scripts/fix-appimage-icons.sh
+          shopt -s nullglob
+          zsyncs=(src-tauri/target/release/bundle/appimage/Agaric_*_amd64.AppImage.zsync)
+          [ ${#zsyncs[@]} -eq 1 ] || { echo "::error::expected 1 AppImage .zsync, found ${#zsyncs[@]}: the repack writes it only when zsyncmake (apt package zsync) is installed and LDAI_UPDATE_INFORMATION is set."; exit 1; }
 
       - name: Verify the AppImage bundles the capture plugins
         # #5718: without them the AppImage finds no camera or microphone.
