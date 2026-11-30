@@ -396,7 +396,8 @@ jobs:
             ~/.gradle/caches/modules-2
             !~/.gradle/caches/modules-2/modules-2.lock
             !~/.gradle/caches/modules-2/gc.properties
-          key: gradle-modules-${{ hashFiles('src-tauri/gen/android/gradle/verification-metadata.xml') }}
+          # `-release`: the entry holds the release build's modules too.
+          key: gradle-modules-release-${{ hashFiles('src-tauri/gen/android/gradle/verification-metadata.xml') }}
           restore-keys: gradle-modules-
 
       - name: Build Android APK (x86_64 debug)
@@ -406,16 +407,6 @@ jobs:
           npm run tauri -- android build --target x86_64 --debug 2>&1 | tee "$RUNNER_TEMP/android-debug.log"
         env:
           NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/${{ steps.pins.outputs.android_ndk }}
-
-      - name: Save Gradle's downloaded modules
-        if: github.ref == 'refs/heads/main' && steps.gradle-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ~/.gradle/caches/modules-2
-            !~/.gradle/caches/modules-2/modules-2.lock
-            !~/.gradle/caches/modules-2/gc.properties
-          key: ${{ steps.gradle-cache.outputs.cache-primary-key }}
 
       - name: Regenerate Gradle verification metadata (verification failed)
         # A Tauri, plugin or Android toolchain bump changes the Gradle
@@ -534,6 +525,20 @@ jobs:
           path: src-tauri/gen/android/app/build/outputs/apk/universal/release/app-universal-release-unsigned.apk
           if-no-files-found: error
           retention-days: 90
+
+      # After the release build, which alone fetches its lint tools (lintVital's
+      # androidLintTool): saved after the debug build, the cache never held
+      # them, and Maven Central's 429 on one of them still redded the job (run
+      # 46479987196).
+      - name: Save Gradle's downloaded modules
+        if: github.ref == 'refs/heads/main' && steps.gradle-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            !~/.gradle/caches/modules-2/modules-2.lock
+            !~/.gradle/caches/modules-2/gc.properties
+          key: ${{ steps.gradle-cache.outputs.cache-primary-key }}
 
       - name: Disk usage (job failed)
         # The runner's disk is the known way this job dies ("No space left on
