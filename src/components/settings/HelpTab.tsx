@@ -20,10 +20,10 @@
  * when an update exists). Mobile builds replace the button with one that opens
  * the releases page, since the Tauri updater plugin is desktop-only, and show
  * the status only when Android's daily check found a newer release (#6546).
- * A desktop copy a package manager or store installed has no updater
- * (`useSelfUpdateDisabled`), so the row drops the button and the status and
- * says where its updates come from instead; until that answer arrives the row
- * shows neither.
+ * A copy a package manager or store installed (on Android, Google Play) has no
+ * updater (`useSelfUpdateDisabled`), so the row drops the button and the status
+ * and says where its updates come from instead; until that answer arrives the
+ * row shows neither.
  */
 
 import type { TFunction } from 'i18next'
@@ -102,10 +102,10 @@ export function HelpTab({ onReportBugClick }: HelpTabProps): React.ReactElement 
     lastCheckedAt != null
       ? t('help.updateLastCheckedLabel', { ago: formatRelativeTime(lastCheckedAt, t) })
       : null
-  const updateDescription = mobile
-    ? t('help.updateMobileHint')
-    : selfUpdateDisabled
-      ? t('help.updatePackageManagedHint')
+  const updateDescription = selfUpdateDisabled
+    ? t('help.updatePackageManagedHint')
+    : mobile
+      ? t('help.updateMobileHint')
       : t('help.updateDescription')
 
   return (
@@ -126,26 +126,27 @@ export function HelpTab({ onReportBugClick }: HelpTabProps): React.ReactElement 
           <ShowWelcomeTourRow />
           <div className="space-y-1">
             <SettingRow label={t('help.updateTitle')} description={updateDescription}>
-              {mobile ? (
-                <Button variant="outline" size="sm" onClick={() => void openUrl(RELEASES_URL)}>
-                  {t('help.updateOpenReleasesButton')}
-                </Button>
-              ) : (
-                showsUpdater && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => void handleCheckNow()}
-                    disabled={busy}
-                    aria-label={t('help.updateCheckNowButton')}
-                  >
-                    {busy ? t('help.updateCheckingLabel') : t('help.updateCheckNowButton')}
-                  </Button>
-                )
-              )}
+              {mobile
+                ? showsUpdater && (
+                    <Button variant="outline" size="sm" onClick={() => void openUrl(RELEASES_URL)}>
+                      {t('help.updateOpenReleasesButton')}
+                    </Button>
+                  )
+                : showsUpdater && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => void handleCheckNow()}
+                      disabled={busy}
+                      aria-label={t('help.updateCheckNowButton')}
+                    >
+                      {busy ? t('help.updateCheckingLabel') : t('help.updateCheckNowButton')}
+                    </Button>
+                  )}
             </SettingRow>
             {mobile
-              ? updateStatus.status === 'available' && (
+              ? showsUpdater &&
+                updateStatus.status === 'available' && (
                   <output className="block text-sm text-muted-foreground">{statusLabel}</output>
                 )
               : showsUpdater && (

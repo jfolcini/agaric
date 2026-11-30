@@ -105,8 +105,10 @@ export const systemHandlers = {
   }),
 
   // #2974 — the mock is a copy no package manager or store installed, so the
-  // boot-time update check proceeds.
-  self_update_disabled: () => false,
+  // boot-time update check proceeds, unless a spec sets
+  // `localStorage['__mockSelfUpdateDisabled']` to answer as a store copy would.
+  self_update_disabled: () =>
+    globalThis.localStorage?.getItem('__mockSelfUpdateDisabled') === 'true',
 
   // Android's check for a newer release (#6546): none, unless a spec with an Android user
   // agent names one in `localStorage['__mockNewerRelease']`.

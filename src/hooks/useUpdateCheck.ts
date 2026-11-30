@@ -19,11 +19,11 @@
  * other mobile platform checks nothing.
  *
  * A copy a package manager or store installed (Flatpak, Snap, an AUR
- * package, the Microsoft Store) is updated by that tool, and the backend
- * registers no updater plugin there. The boot effect asks the backend's
- * `self_update_disabled` command before firing and does nothing when it
- * reports `true`; Settings → Help reads the same answer through
- * `useSelfUpdateDisabled`.
+ * package, the Microsoft Store, Google Play) is updated by that tool, and the
+ * backend registers no updater plugin there. The boot effect asks the
+ * backend's `self_update_disabled` command before firing, on Android too, and
+ * does nothing when it reports `true`; Settings → Help reads the same answer
+ * through `useSelfUpdateDisabled`.
  *
  * The 24-hour debounce uses `localStorage` (`agaric:last-update-check`)
  * so it survives page reloads. The exported `checkForUpdatesNow()`
@@ -443,7 +443,7 @@ export async function checkForUpdatesNow(): Promise<void> {
  * reports that a package manager or store owns updates for this copy (see
  * `isSelfUpdateDisabled`) or on a mobile platform other than Android. On
  * Android it runs `attemptAndroidReleaseCheck` at boot and each time the app
- * comes back to the front.
+ * comes back to the front, unless Google Play installed it.
  *
  * Otherwise, in addition to firing an initial `runUpdateCheck` in
  * silent mode, this registers a 24 h `setInterval` re-check plus
@@ -465,9 +465,17 @@ export function useUpdateCheck(): void {
       const attemptOnResume = (): void => {
         if (document.visibilityState === 'visible') void attemptAndroidReleaseCheck()
       }
-      void attemptAndroidReleaseCheck()
-      document.addEventListener('visibilitychange', attemptOnResume)
-      return () => document.removeEventListener('visibilitychange', attemptOnResume)
+      let cancelled = false
+      void (async () => {
+        if (await isSelfUpdateDisabled()) return
+        if (cancelled) return
+        void attemptAndroidReleaseCheck()
+        document.addEventListener('visibilitychange', attemptOnResume)
+      })()
+      return () => {
+        cancelled = true
+        document.removeEventListener('visibilitychange', attemptOnResume)
+      }
     }
     if (isMobilePlatform()) return
 

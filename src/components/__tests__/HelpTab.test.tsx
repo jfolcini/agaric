@@ -220,6 +220,41 @@ describe('HelpTab', () => {
     expect(screen.queryByRole('status')).not.toBeInTheDocument()
   })
 
+  // A copy Google Play installed takes its updates from Play, and Play forbids
+  // pointing anywhere else.
+  it('on an Android copy Google Play installed, says where updates come from and offers no releases page', async () => {
+    setUserAgent(ANDROID_UA)
+    mockUseSelfUpdateDisabled.mockReturnValue(true)
+    mockUseUpdateStatus.mockReturnValue({ status: 'available', availableVersion: '0.24.0' })
+    const { container } = render(<HelpTab onReportBugClick={vi.fn()} />)
+
+    const updateRow = screen.getByText(t('help.updateTitle')).closest('[data-slot="setting-row"]')
+    expect(updateRow).toHaveTextContent(t('help.updatePackageManagedHint'))
+    expect(updateRow).not.toHaveTextContent(t('help.updateMobileHint'))
+    expect(
+      screen.queryByRole('button', { name: t('help.updateOpenReleasesButton') }),
+    ).not.toBeInTheDocument()
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+    await waitFor(
+      async () => {
+        const results = await axe(container)
+        expect(results).toHaveNoViolations()
+      },
+      { timeout: 5000 },
+    )
+  })
+
+  it('on Android shows no releases button until it knows whether Google Play installed this copy', () => {
+    setUserAgent(ANDROID_UA)
+    mockUseSelfUpdateDisabled.mockReturnValue(undefined)
+    render(<HelpTab onReportBugClick={vi.fn()} />)
+
+    expect(screen.getByText(t('help.updateTitle'))).toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: t('help.updateOpenReleasesButton') }),
+    ).not.toBeInTheDocument()
+  })
+
   it('has no a11y violations on Android with a newer release named', async () => {
     setUserAgent(ANDROID_UA)
     mockUseUpdateStatus.mockReturnValue({ status: 'available', availableVersion: '0.24.0' })

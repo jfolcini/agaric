@@ -111,4 +111,27 @@ test.describe('Android phone @mobile @settings @markdown @journal', () => {
     await openSettingsTab(page, 'About')
     await expect(page.getByText('Update available: v99.0.0')).toBeVisible()
   })
+
+  // Play forbids an app updating itself outside Play. The backend answers
+  // `self_update_disabled` from the installer Android records (src-tauri/src/lib.rs),
+  // which only a device shows; the mock answers as a Play copy would.
+  test('a copy Google Play installed points at no releases page, at launch or in Settings', async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem('__mockNewerRelease', '99.0.0')
+      localStorage.setItem('__mockSelfUpdateDisabled', 'true')
+    })
+    await waitForBoot(page)
+
+    await navigateMobile(page, 'Settings')
+    await openSettingsTab(page, 'About')
+    await expect(
+      page.getByText('Updates come from the store or package manager you installed Agaric from.'),
+    ).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Open releases page' })).toHaveCount(0)
+    await expect(
+      page.locator('[data-sonner-toast]', { hasText: 'Agaric 99.0.0 is available' }),
+    ).toHaveCount(0)
+  })
 })
