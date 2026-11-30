@@ -728,9 +728,26 @@ describe('Android release check (#6546)', () => {
       availableVersion: '0.10.0',
     })
     expect(localStorage.getItem(LAST_UPDATE_CHECK_STORAGE_KEY)).not.toBeNull()
-    // The desktop updater and its self-update gate are never touched.
+    // The desktop updater is never touched.
     expect(mockCheck).not.toHaveBeenCalled()
-    expect(mockSelfUpdateDisabled).not.toHaveBeenCalled()
+  })
+
+  // Play forbids an app updating itself outside Play, so a copy it installed
+  // (`self_update_disabled`) never points at the releases page.
+  it('asks nothing and shows nothing, at boot or on resume, when Google Play installed this copy', async () => {
+    mockSelfUpdateDisabled.mockResolvedValue({ status: 'ok', data: true })
+    mockCheckLatestRelease.mockResolvedValue({ status: 'ok', data: '0.10.0' })
+
+    renderHook(() => useUpdateCheck())
+    await waitFor(() => expect(mockSelfUpdateDisabled).toHaveBeenCalledTimes(1))
+    await flushSelfUpdateGate()
+    setVisibility('hidden')
+    setVisibility('visible')
+    await flushSelfUpdateGate()
+
+    expect(mockGetVersion).not.toHaveBeenCalled()
+    expect(mockCheckLatestRelease).not.toHaveBeenCalled()
+    expect(notify.message).not.toHaveBeenCalled()
   })
 
   it('records up-to-date and shows nothing when no newer release exists', async () => {

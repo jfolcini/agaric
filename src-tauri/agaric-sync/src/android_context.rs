@@ -14,7 +14,7 @@
 //!
 //! `ndk-context 0.1.1` exposes **no** non-panicking accessor, so callers
 //! cannot probe whether the global is set. Our own JNI callers (the multicast
-//! lock and the network-block monitor) go through
+//! lock, the network-block monitor and `installer_package_name`) go through
 //! [`require`](crate::android_context::require) instead, which reads the copy
 //! `jni_on_load` records here and is trivially empty on every non-Android
 //! target. Callers get an `Err` and degrade; nothing panics.
@@ -199,6 +199,81 @@ pub unsafe fn jni_on_load(vm: *mut c_void) -> jni::sys::jint {
     });
 
     JNIVersion::V1_6.into()
+}
+
+/// The package that installed this app, as `PackageManager` reports it:
+/// `com.android.vending` for Google Play, `None` for `adb install` and for an
+/// installer that records no name.
+///
+/// Attaches the calling thread to the JVM if it is not attached yet, and
+/// leaves it attached.
+#[cfg(target_os = "android")]
+pub fn installer_package_name() -> Result<Option<String>, String> {
+    use jni::errors::Error;
+    use jni::objects::{JObject, JString, JValue};
+    use jni::vm::JavaVM;
+    use jni::{jni_sig, jni_str};
+
+    let ctx = require()?;
+    // SAFETY: `require()` returns `Ok` only after `jni_on_load` recorded a
+    // non-null `JavaVM*` and a JNI global reference to the Application, both
+    // owned by the JVM and valid until the process exits.
+    let vm = unsafe { JavaVM::from_raw(ctx.vm().cast()) };
+    let context_ptr = ctx.context();
+    vm.attach_current_thread(|env| -> Result<Option<String>, Error> {
+        // SAFETY: as above, `context_ptr` is a live global reference to the
+        // Application.
+        let context = unsafe { JObject::from_raw(env, context_ptr.cast()) };
+        let package_manager = env
+            .call_method(
+                &context,
+                jni_str!("getPackageManager"),
+                jni_sig!("()Landroid/content/pm/PackageManager;"),
+                &[],
+            )?
+            .l()?;
+        // A method called on a null receiver aborts the process instead of
+        // throwing, so each receiver is checked before its call.
+        if package_manager.is_null() {
+            return Err(Error::NullPtr("Context.getPackageManager()"));
+        }
+        let package_name = env
+            .call_method(
+                &context,
+                jni_str!("getPackageName"),
+                jni_sig!("()Ljava/lang/String;"),
+                &[],
+            )?
+            .l()?;
+        // API 30, the app's minSdk. It throws only for a package that is not
+        // installed, and attach returns a thrown exception as an `Err`.
+        let source = env
+            .call_method(
+                &package_manager,
+                jni_str!("getInstallSourceInfo"),
+                jni_sig!("(Ljava/lang/String;)Landroid/content/pm/InstallSourceInfo;"),
+                &[JValue::Object(&package_name)],
+            )?
+            .l()?;
+        if source.is_null() {
+            return Err(Error::NullPtr("PackageManager.getInstallSourceInfo()"));
+        }
+        let installer = env
+            .call_method(
+                &source,
+                jni_str!("getInstallingPackageName"),
+                jni_sig!("()Ljava/lang/String;"),
+                &[],
+            )?
+            .l()?;
+        if installer.is_null() {
+            return Ok(None);
+        }
+        env.cast_local::<JString>(installer)?
+            .try_to_string(env)
+            .map(Some)
+    })
+    .map_err(|e| format!("reading this app's installer failed: {e}"))
 }
 
 #[cfg(test)]

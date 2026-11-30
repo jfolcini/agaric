@@ -710,6 +710,11 @@ fn enable_mock_capture_devices_under_e2e_sandbox(app: &tauri::App) {
 ///   `agaric-bin`) install the marker `/usr/share/agaric/no-self-update`.
 /// - Windows installs Microsoft Store (MSIX) packages under
 ///   `C:\Program Files\WindowsApps\<PackageFullName>\`.
+/// - On Android, Google Play records itself as the installer. A copy it
+///   installed must not point at the releases page, Android's only other
+///   update path: Play forbids an app updating itself outside Play. A
+///   failed read keeps the check on, as the frontend does for a failed IPC.
+///   Only a device shows this path working (#6513).
 fn self_update_disabled() -> bool {
     #[cfg(target_os = "linux")]
     {
@@ -721,10 +726,27 @@ fn self_update_disabled() -> bool {
     {
         std::env::current_exe().is_ok_and(|exe| is_windows_apps_path(&exe.to_string_lossy()))
     }
-    #[cfg(not(any(target_os = "linux", windows)))]
+    #[cfg(target_os = "android")]
+    {
+        match agaric_sync::android_context::installer_package_name() {
+            Ok(installer) => is_google_play_installer(installer.as_deref()),
+            Err(e) => {
+                tracing::warn!(error = %e, "could not read the installer; keeping the release check");
+                false
+            }
+        }
+    }
+    #[cfg(not(any(target_os = "linux", windows, target_os = "android")))]
     {
         false
     }
+}
+
+/// Whether `installer`, the package `PackageManager` names as this app's
+/// installer, is Google Play.
+#[cfg(any(target_os = "android", test))]
+fn is_google_play_installer(installer: Option<&str>) -> bool {
+    installer == Some("com.android.vending")
 }
 
 /// Whether `snap_name`, the `SNAP_NAME` snapd sets, names this app's snap.
@@ -5285,8 +5307,24 @@ mod capture_permission_tests {
 
 #[cfg(test)]
 mod self_update_tests {
-    use super::{is_agaric_snap, is_windows_apps_path};
+    use super::{is_agaric_snap, is_google_play_installer, is_windows_apps_path};
     use std::ffi::OsStr;
+
+    #[test]
+    fn a_google_play_install_disables_self_update() {
+        assert!(is_google_play_installer(Some("com.android.vending")));
+    }
+
+    #[test]
+    fn a_sideloaded_or_other_store_install_keeps_self_update() {
+        // `adb install` records no installer; the system package installer
+        // is what a downloaded APK goes through.
+        assert!(!is_google_play_installer(None));
+        assert!(!is_google_play_installer(Some(
+            "com.google.android.packageinstaller"
+        )));
+        assert!(!is_google_play_installer(Some("org.fdroid.fdroid")));
+    }
 
     #[test]
     fn the_agaric_snap_disables_self_update() {
