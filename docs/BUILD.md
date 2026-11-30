@@ -505,9 +505,24 @@ One-time setup:
 
 From then on every release is pushed with no step of yours. The key does not expire; once it is removed from the account, the push fails with `Permission denied (publickey)`. If the AUR ever changes its host key, the push fails host-key verification: check the new key's fingerprint against the list on [aur.archlinux.org](https://aur.archlinux.org) before replacing the pinned line. The AUR leaves automated updates the maintainer's responsibility: when the app links a new library, add its package to `depends` (`namcap -i` on the built package names a missing one).
 
+### Google Play
+
+`.github/workflows/publish-play.yml` uploads each published release's App Bundle to Google Play. `release.yml`'s Android job builds the bundle beside the APK, signs it with the same release key ([Android release signing](#android-release-signing)) and attaches it to the release as `agaric-<version>-android-aarch64.aab`.
+
+**When it runs.** As the snap's does: after every successful `release.yml` run, or by hand with `gh workflow run publish-play.yml -f tag=<version>`, which downloads the bundle and uploads it only with `-f publish=true`. Until the secret below exists, a release's run stops at a notice and a manual run downloads only. It uploads to the track the repository variable `PLAY_TRACK` names, `alpha` (closed testing) when it is unset, as a completed release, which Play reviews before testers or users get it.
+
+One-time setup:
+
+1. **Account.** A [Google Play Console](https://play.google.com/console) developer account: a one-time fee and an identity check. A personal account made after November 2023 must run a closed test with at least 12 testers opted in for 14 days in a row before it can apply for production access.
+2. **The app.** *Create app* with the package name `com.agaric.app`.
+3. **First release, by hand.** The API cannot set up app signing, so the first bundle goes through the Console. Download `agaric-<version>-android-aarch64.aab` from a release and create a *Closed testing* release with it. When the Console asks for the app signing key, choose to export and upload a key from a Java keystore, and follow its PEPK steps with the release keystore. The Play build and the GitHub APK then carry one signature, so a phone moves between them as an ordinary update; with a key Google generates, moving means uninstalling, which deletes that phone's notes (the manifest sets `allowBackup="false"`). The bundle is signed with the release key, so that key is the upload key too.
+4. **Listing and policy forms**, which the first review needs: the store listing (description, icon, a 1024×500 feature graphic, phone screenshots), the privacy policy URL `https://github.com/jfolcini/agaric/blob/main/PRIVACY.md`, *Data safety* (no data collected or shared: notes stay on the device and sync only to the user's paired devices), the content rating questionnaire, the target audience, and *App access* (nothing is behind a login). Leave Android TV off: the manifest declares a TV launcher, and TV is opt-in under the app's form factors.
+5. **Upload API.** In Google Cloud, enable the *Google Play Android Developer API* in a project and make a service account there with a JSON key. In the Play Console's *Users and permissions*, invite the service account's address with the right to release this app to testing tracks and production. Store the JSON key as the repository secret `PLAY_SERVICE_ACCOUNT_JSON`.
+6. **Production.** Once the closed test has run its 14 days, apply for production access in the Console. When it is granted, set the repository variable `PLAY_TRACK` to `production`; from then on every release reaches Play's review with no step of yours.
+
 ## Android release signing
 
-The `android-build-and-release` job in `.github/workflows/release.yml` builds the aarch64 release APK and signs it with a keystore stored in GitHub Secrets. Local builds produce unsigned APKs by default; in CI a missing keystore secret fails the job, so a release never ships an unsigned APK.
+The `android-build-and-release` job in `.github/workflows/release.yml` builds the aarch64 release APK and App Bundle and signs both with a keystore stored in GitHub Secrets. Local builds produce unsigned APKs by default; in CI a missing keystore secret fails the job, so a release never ships an unsigned APK.
 
 ### Generate the keystore (one-time)
 
@@ -523,7 +538,7 @@ keytool -genkeypair -v -storetype PKCS12 \
 
 ### Required CI secrets
 
-Four secrets must be set under repo Settings → Secrets and variables → Actions. The `Sign Android APK` step reads all four:
+Four secrets must be set under repo Settings → Secrets and variables → Actions. The `Sign Android APK and App Bundle` step reads all four:
 
 | Secret | Holds |
 | --- | --- |
@@ -532,7 +547,7 @@ Four secrets must be set under repo Settings → Secrets and variables → Actio
 | `ANDROID_KEY_ALIAS` | the key alias (`agaric-release` above) |
 | `ANDROID_KEY_PASSWORD` | the key password, often the same as the keystore password (passed as `--key-pass env:…`) |
 
-When `ANDROID_KEYSTORE_BASE64` is present, CI decodes the keystore, runs `zipalign -P 16 -f 4`, then `apksigner sign` (APK signing scheme v2/v3 + v4 idsig), verifies with `apksigner verify`, and `shred`s the decoded `.jks`. When it is absent, the job fails (see above).
+When `ANDROID_KEYSTORE_BASE64` is present, CI decodes the keystore, runs `zipalign -P 16 -f 4`, then `apksigner sign` (APK signing scheme v2/v3 + v4 idsig), verifies with `apksigner verify`, signs the App Bundle with `jarsigner`, and `shred`s the decoded `.jks`. When it is absent, the job fails (see above).
 
 ### Sign an APK locally for testing
 
@@ -547,10 +562,6 @@ BUILD_TOOLS="$ANDROID_HOME/build-tools/<latest>"
   --out signed.apk aligned.apk
 "$BUILD_TOOLS/apksigner" verify --verbose signed.apk
 ```
-
-### Distribution / Play Store
-
-There is **no Play Store upload step** in the release pipeline. The `android-build-and-release` job attaches the signed APK (plus its SBOMs and SLSA provenance) to the GitHub Release via `gh release upload` — that is the only automated distribution. Publishing to the Play Store, if and when wired, is a manual/follow-up step; see `.github/workflows/release.yml`.
 
 ## Signing posture
 
