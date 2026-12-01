@@ -68,7 +68,6 @@ ignore = [
     # Fixed upstream, but the fix is younger than the 7-day release-age gate
     # (.github/dependabot.yml cooldown); take it once it clears.
     { id = "RUSTSEC-2026-0592", reason = "url Url::origin() recursion on nested blob: URLs; neither Agaric, Tauri nor wry calls Url::origin(); the fix, url 2.5.9, clears the 7-day release-age gate on 2026-11-27" },
-    { id = "RUSTSEC-2026-0594", reason = "cookie private-jar nonce reuse after fork [vex:vulnerable_code_not_present]; Tauri builds cookie without its private feature, so the private jar is not compiled in; the fix, cookie 0.18.3, clears the 7-day release-age gate on 2026-11-30" },
 ]
 
 # ── Licenses ────────────────────────────────────────────────────────────────
