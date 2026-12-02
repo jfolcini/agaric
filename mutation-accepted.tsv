@@ -457,7 +457,7 @@ frontend	src/lib/vault-import.ts	ConditionalExpression	5	1	if (org.fileId !== nu
 # #3766 vault-import: orgTitles.get(null) is undefined, as the null branch is; every key is a string
 frontend	src/lib/vault-import.ts	ConditionalExpression	8	1	return target === null ? undefined : orgTitles.get(target)
 # #3766 vault-import: nothing reads a restored file's `type` or `lastModified`; the `VaultFile` IPC payload carries its path and bytes only
-frontend	src/lib/vault-import.ts	ObjectLiteral	43	1	const moved = new File([file], file.name, { type: file.type, lastModified: file.lastModified })
+frontend	src/lib/vault-import.ts	ObjectLiteral	45	1	const moved = new File([entry], entry.name, {
 # #3761 serialize: a node whose index equals `index` returned null on the line above, so `>` and `>=` agree
 frontend	src/lib/search-query/serialize.ts	EqualityOperator	8	1	return node.index > index ? { kind: 'token', index: node.index - 1 } : node
 # #6836 classify-word: a quoted token's text keeps its quotes, so it is never `OR` in any case
