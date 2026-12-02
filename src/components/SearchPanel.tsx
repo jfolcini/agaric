@@ -847,14 +847,6 @@ export function SearchPanel(): React.ReactElement {
         expandedGroups={expandedGroups}
         onToggleGroup={handleToggleGroup}
         onResultClick={(block) => void handleResultClick(block)}
-        // Phase 1 — passing a no-op tells `CollapsibleGroupList` to
-        // render the page title via `<PageLink>` (its own click navigates
-        // through `useTabsStore.navigateToPage`). The callback signature is
-        // preserved for future hooks; today it defers to `PageLink`'s built-in
-        // handler so click + Enter parity is free.
-        onPageTitleClick={() => {
-          /* navigation handled by `PageLink` */
-        }}
         loadingResultId={loadingResultId}
         onKeyDown={handleListKeyDown}
         replacePreview={replaceMode.preview}

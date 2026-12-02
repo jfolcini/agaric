@@ -2,11 +2,12 @@
  * Tests for CollapsibleGroupList component.
  *
  * Validates:
- *  - Renders all group headers with titles and counts
+ *  - Renders all group headers with titles (page links) and counts
  *  - Shows expanded groups' blocks
  *  - Hides collapsed groups' blocks
- *  - Calls onToggleGroup when header clicked
+ *  - Calls onToggleGroup when the chevron is clicked, not the title
  *  - Shows chevron down for expanded, right for collapsed
+ *  - A group with no page id titles itself in plain text
  *  - Uses untitledLabel for null page_title
  *  - Renders blocks via renderBlock prop
  *  - Respects defaultExpanded prop
@@ -22,7 +23,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import type { GroupItem } from '@/components/common/CollapsibleGroupList'
-import { CollapsibleGroupList } from '@/components/common/CollapsibleGroupList'
+import {
+  CollapsibleGroupList,
+  GROUP_HEADER_CLASS,
+  GROUP_LIST_CLASS,
+} from '@/components/common/CollapsibleGroupList'
+import { t } from '@/lib/i18n'
 
 vi.mock('@/components/ui/chevron-toggle', () => ({
   ChevronToggle: ({ isExpanded, ...rest }: { isExpanded: boolean } & Record<string, unknown>) => (
@@ -51,7 +57,6 @@ vi.mock('@/components/pages/PageLink', () => ({
       className={className}
       onClick={(e) => {
         e.stopPropagation()
-        // The real PageLink calls navigateToPage; in tests we verify via onPageTitleClick
       }}
     >
       {children ?? title}
@@ -69,6 +74,11 @@ function makeGroup(
     page_title: pageTitle,
     blocks,
   }
+}
+
+/** The header row of the group whose title links to `pageId`. */
+function headerOf(pageId: string): HTMLElement {
+  return screen.getByTestId(`page-link-${pageId}`).parentElement as HTMLElement
 }
 
 const defaultRenderBlock = (block: { id: string; content: string }) => (
@@ -98,8 +108,10 @@ describe('CollapsibleGroupList', () => {
       />,
     )
 
-    expect(screen.getByText('Alpha Page (2)')).toBeInTheDocument()
-    expect(screen.getByText('Beta Page (1)')).toBeInTheDocument()
+    expect(screen.getByTestId('page-link-P1')).toHaveTextContent('Alpha Page')
+    expect(within(headerOf('P1')).getByText('2')).toBeInTheDocument()
+    expect(screen.getByTestId('page-link-P2')).toHaveTextContent('Beta Page')
+    expect(within(headerOf('P2')).getByText('1')).toBeInTheDocument()
   })
 
   // 2. Shows expanded groups' blocks
@@ -142,8 +154,8 @@ describe('CollapsibleGroupList', () => {
     expect(screen.queryByText('hidden block')).not.toBeInTheDocument()
   })
 
-  // 4. Calls onToggleGroup when header clicked
-  it('calls onToggleGroup when header clicked', async () => {
+  // 4. Calls onToggleGroup when the chevron is clicked
+  it('calls onToggleGroup when the chevron is clicked', async () => {
     const user = userEvent.setup()
     const onToggle = vi.fn()
     const groups = [makeGroup('P1', 'Page One', [{ id: 'B1', content: 'block' }])]
@@ -158,7 +170,7 @@ describe('CollapsibleGroupList', () => {
       />,
     )
 
-    await user.click(screen.getByText('Page One (1)'))
+    await user.click(screen.getByRole('button', { name: t('group.expandGroup') }))
 
     expect(onToggle).toHaveBeenCalledTimes(1)
     expect(onToggle).toHaveBeenCalledWith('P1')
@@ -181,11 +193,8 @@ describe('CollapsibleGroupList', () => {
       />,
     )
 
-    const expandedHeader = screen.getByText('Expanded (1)').closest('button') as HTMLElement
-    const collapsedHeader = screen.getByText('Collapsed (1)').closest('button') as HTMLElement
-
-    expect(within(expandedHeader).getByTestId('chevron-down')).toBeInTheDocument()
-    expect(within(collapsedHeader).getByTestId('chevron-right')).toBeInTheDocument()
+    expect(within(headerOf('P1')).getByTestId('chevron-down')).toBeInTheDocument()
+    expect(within(headerOf('P2')).getByTestId('chevron-right')).toBeInTheDocument()
   })
 
   // 6. Uses untitledLabel for null page_title
@@ -202,7 +211,7 @@ describe('CollapsibleGroupList', () => {
       />,
     )
 
-    expect(screen.getByText('No Title (1)')).toBeInTheDocument()
+    expect(screen.getByTestId('page-link-P1')).toHaveTextContent('No Title')
   })
 
   // 7. Renders blocks via renderBlock prop
@@ -281,11 +290,12 @@ describe('CollapsibleGroupList', () => {
       />,
     )
 
-    const expandedBtn = screen.getByText('Expanded (1)').closest('button') as HTMLElement
-    const collapsedBtn = screen.getByText('Collapsed (1)').closest('button') as HTMLElement
-
-    expect(expandedBtn).toHaveAttribute('aria-expanded', 'true')
-    expect(collapsedBtn).toHaveAttribute('aria-expanded', 'false')
+    expect(within(headerOf('P1')).getByRole('button', { expanded: true })).toHaveAccessibleName(
+      t('group.collapseGroup'),
+    )
+    expect(within(headerOf('P2')).getByRole('button', { expanded: false })).toHaveAccessibleName(
+      t('group.expandGroup'),
+    )
   })
 
   // 11. Applies custom classNames
@@ -419,11 +429,8 @@ describe('CollapsibleGroupList', () => {
       />,
     )
 
-    const button = container.querySelector('button')
-    expect(button?.className).toContain('flex w-full items-center gap-2')
-
-    const ul = container.querySelector('ul')
-    expect(ul?.className).toContain('ml-4 mt-1 space-y-1')
+    expect(headerOf('P1')).toHaveClass(...GROUP_HEADER_CLASS.split(' '))
+    expect(container.querySelector('ul')).toHaveClass(...GROUP_LIST_CLASS.split(' '))
   })
 
   // 18. a11y: no violations
@@ -452,32 +459,11 @@ describe('CollapsibleGroupList', () => {
   })
 
   // ---------------------------------------------------------------------------
-  // onPageTitleClick tests
+  // The title is a link to the page; the chevron alone folds the group
   // ---------------------------------------------------------------------------
 
-  // 19. When onPageTitleClick provided, clicking title renders PageLink with correct props
-  it('when onPageTitleClick is provided, renders PageLink for the title', () => {
-    const groups = [makeGroup('P1', 'Page One', [{ id: 'B1', content: 'block' }])]
-
-    render(
-      <CollapsibleGroupList
-        groups={groups}
-        expandedGroups={{ P1: true }}
-        onToggleGroup={vi.fn()}
-        untitledLabel="Untitled"
-        onPageTitleClick={vi.fn()}
-        renderBlock={defaultRenderBlock}
-      />,
-    )
-
-    // PageLink renders a button with data-testid="page-link-P1"
-    const pageLink = screen.getByTestId('page-link-P1')
-    expect(pageLink).toBeInTheDocument()
-    expect(pageLink).toHaveTextContent('Page One')
-  })
-
-  // 20. When onPageTitleClick provided, chevron still toggles group
-  it('when onPageTitleClick is provided, chevron still toggles group', async () => {
+  // 19. Clicking the title does not fold the group
+  it('clicking the title does not toggle the group', async () => {
     const user = userEvent.setup()
     const onToggle = vi.fn()
     const groups = [makeGroup('P1', 'Page One', [{ id: 'B1', content: 'block' }])]
@@ -488,79 +474,56 @@ describe('CollapsibleGroupList', () => {
         expandedGroups={{ P1: true }}
         onToggleGroup={onToggle}
         untitledLabel="Untitled"
-        onPageTitleClick={vi.fn()}
         renderBlock={defaultRenderBlock}
       />,
     )
 
-    // Click the chevron button (the one with aria-expanded)
-    const chevronBtn = screen.getByRole('button', { expanded: true })
-    await user.click(chevronBtn)
-
+    await user.click(screen.getByTestId('page-link-P1'))
+    expect(onToggle).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: t('group.collapseGroup') }))
     expect(onToggle).toHaveBeenCalledTimes(1)
-    expect(onToggle).toHaveBeenCalledWith('P1')
   })
 
-  // 21. When onPageTitleClick is NOT provided, clicking title toggles group (backward compat)
-  it('when onPageTitleClick is not provided, clicking title toggles group', async () => {
-    const user = userEvent.setup()
-    const onToggle = vi.fn()
-    const groups = [makeGroup('P1', 'Page One', [{ id: 'B1', content: 'block' }])]
-
-    render(
-      <CollapsibleGroupList
-        groups={groups}
-        expandedGroups={{}}
-        onToggleGroup={onToggle}
-        untitledLabel="Untitled"
-        renderBlock={defaultRenderBlock}
-      />,
-    )
-
-    await user.click(screen.getByText('Page One (1)'))
-
-    expect(onToggle).toHaveBeenCalledTimes(1)
-    expect(onToggle).toHaveBeenCalledWith('P1')
-  })
-
-  // 22. When onPageTitleClick is NOT provided, title is not a PageLink
-  it('when onPageTitleClick is not provided, no PageLink is rendered', () => {
-    const groups = [makeGroup('P1', 'Page One', [{ id: 'B1', content: 'block' }])]
-
-    render(
-      <CollapsibleGroupList
-        groups={groups}
-        expandedGroups={{ P1: true }}
-        onToggleGroup={vi.fn()}
-        untitledLabel="Untitled"
-        renderBlock={defaultRenderBlock}
-      />,
-    )
-
-    expect(screen.queryByTestId('page-link-P1')).not.toBeInTheDocument()
-  })
-
-  // 23. When onPageTitleClick provided, count is rendered as passive span
-  it('when onPageTitleClick is provided, count is rendered as passive span', () => {
+  // 20. A group with no page id (outgoing links' unresolved targets) has no link
+  it('titles a group with no page id in plain text', () => {
     const groups = [
-      makeGroup('P1', 'Page One', [
-        { id: 'B1', content: 'block 1' },
-        { id: 'B2', content: 'block 2' },
-      ]),
+      makeGroup('', 'Unresolved', [{ id: 'B1', content: 'block' }]),
+      makeGroup('P1', 'Page One', [{ id: 'B2', content: 'block' }]),
     ]
 
     render(
       <CollapsibleGroupList
         groups={groups}
-        expandedGroups={{ P1: true }}
+        expandedGroups={{}}
         onToggleGroup={vi.fn()}
         untitledLabel="Untitled"
-        onPageTitleClick={vi.fn()}
         renderBlock={defaultRenderBlock}
       />,
     )
 
-    expect(screen.getByText('(2)')).toBeInTheDocument()
+    expect(screen.queryByTestId('page-link-')).not.toBeInTheDocument()
+    const unresolved = screen.getByText('Unresolved')
+    expect(unresolved.closest('[role="link"], button')).toBeNull()
+    expect(screen.getByTestId('page-link-P1')).toHaveTextContent('Page One')
+  })
+
+  // 21. A caller's count label replaces the row count
+  it('renders formatCount in place of the row count', () => {
+    const groups = [makeGroup('P1', 'Page One', [{ id: 'B1', content: 'block 1' }])]
+
+    render(
+      <CollapsibleGroupList
+        groups={groups}
+        expandedGroups={{}}
+        onToggleGroup={vi.fn()}
+        untitledLabel="Untitled"
+        formatCount={() => '1 match (in name)'}
+        renderBlock={defaultRenderBlock}
+      />,
+    )
+
+    expect(within(headerOf('P1')).getByText('1 match (in name)')).toBeInTheDocument()
+    expect(within(headerOf('P1')).queryByText('1')).not.toBeInTheDocument()
   })
 
   // ---------------------------------------------------------------------------
@@ -574,7 +537,7 @@ describe('CollapsibleGroupList', () => {
     // line below — mirroring the picker's `formatNamespacedLabel`
     // treatment. The full path stays available via `title=""` for hover.
 
-    it('renders leaf as the primary label for namespaced titles (button branch)', () => {
+    it('renders leaf as the primary label for namespaced titles', () => {
       const groups = [makeGroup('P1', 'Notes/2026/Quarterly', [{ id: 'B1', content: 'block' }])]
 
       render(
@@ -587,14 +550,13 @@ describe('CollapsibleGroupList', () => {
         />,
       )
 
-      // The leaf is now the visible text alongside the count.
-      expect(screen.getByText(/^Quarterly\s+\(1\)$/)).toBeInTheDocument()
+      expect(screen.getByText('Quarterly')).toBeInTheDocument()
       // The breadcrumb is rendered as a muted secondary line.
       const breadcrumb = screen.getByTestId('group-header-breadcrumb')
       expect(breadcrumb).toHaveTextContent('Notes / 2026')
     })
 
-    it('shows the full path as leaf + breadcrumb TruncatedText lines (button branch)', () => {
+    it('shows the full path as leaf + breadcrumb TruncatedText lines', () => {
       const groups = [makeGroup('P1', 'Notes/2026/Quarterly', [{ id: 'B1', content: 'block' }])]
 
       render(
@@ -607,15 +569,10 @@ describe('CollapsibleGroupList', () => {
         />,
       )
 
-      const button = screen.getByRole('button', { expanded: false })
-      expect(within(button).getByText('Quarterly (1)')).toHaveAttribute(
-        'data-slot',
-        'truncated-text',
-      )
-      expect(within(button).getByTestId('group-header-breadcrumb')).toHaveTextContent(
-        'Notes / 2026',
-      )
-      expect(within(button).getByTestId('group-header-breadcrumb')).toHaveAttribute(
+      const link = screen.getByTestId('page-link-P1')
+      expect(within(link).getByText('Quarterly')).toHaveAttribute('data-slot', 'truncated-text')
+      expect(within(link).getByTestId('group-header-breadcrumb')).toHaveTextContent('Notes / 2026')
+      expect(within(link).getByTestId('group-header-breadcrumb')).toHaveAttribute(
         'data-slot',
         'truncated-text',
       )
@@ -635,32 +592,7 @@ describe('CollapsibleGroupList', () => {
       )
 
       expect(screen.queryByTestId('group-header-breadcrumb')).not.toBeInTheDocument()
-      expect(screen.getByText('Inbox (1)')).toBeInTheDocument()
-    })
-
-    it('renders leaf + breadcrumb in the PageLink branch (onPageTitleClick provided)', () => {
-      const groups = [makeGroup('P1', 'Notes/2026/Quarterly', [{ id: 'B1', content: 'block' }])]
-
-      render(
-        <CollapsibleGroupList
-          groups={groups}
-          expandedGroups={{}}
-          onToggleGroup={vi.fn()}
-          untitledLabel="Untitled"
-          onPageTitleClick={vi.fn()}
-          renderBlock={defaultRenderBlock}
-        />,
-      )
-
-      const pageLink = screen.getByTestId('page-link-P1')
-      // Leaf is the primary text inside the link.
-      expect(pageLink).toHaveTextContent('Quarterly')
-      // Breadcrumb is nested beside it.
-      const breadcrumb = screen.getByTestId('group-header-breadcrumb')
-      expect(breadcrumb).toHaveTextContent('Notes / 2026')
-      // Both lines truncate as TruncatedText.
-      expect(within(pageLink).getByText('Quarterly')).toHaveAttribute('data-slot', 'truncated-text')
-      expect(breadcrumb).toHaveAttribute('data-slot', 'truncated-text')
+      expect(screen.getByTestId('page-link-P1')).toHaveTextContent('Inbox')
     })
   })
 
@@ -669,39 +601,32 @@ describe('CollapsibleGroupList', () => {
       localStorage.clear()
     })
 
-    it.each([
-      ['button branch', undefined],
-      ['PageLink branch', vi.fn()],
-    ])(
-      'shows a journal page in the journal date format, unsplit, in the %s',
-      (_branch, onPageTitleClick) => {
-        localStorage.setItem('journal-date-format', 'dd/MM/yyyy')
-        const groups = [
-          makeGroup('DAY', '2026-11-11', [{ id: 'B1', content: 'block' }]),
-          makeGroup('NS', 'Notes/2026-11-11', [{ id: 'B2', content: 'block' }]),
-        ]
+    it('shows a journal page in the journal date format, unsplit', () => {
+      localStorage.setItem('journal-date-format', 'dd/MM/yyyy')
+      const groups = [
+        makeGroup('DAY', '2026-11-11', [{ id: 'B1', content: 'block' }]),
+        makeGroup('NS', 'Notes/2026-11-11', [{ id: 'B2', content: 'block' }]),
+      ]
 
-        render(
-          <CollapsibleGroupList
-            groups={groups}
-            expandedGroups={{}}
-            onToggleGroup={vi.fn()}
-            untitledLabel="Untitled"
-            {...(onPageTitleClick ? { onPageTitleClick } : {})}
-            renderBlock={defaultRenderBlock}
-          />,
-        )
+      render(
+        <CollapsibleGroupList
+          groups={groups}
+          expandedGroups={{}}
+          onToggleGroup={vi.fn()}
+          untitledLabel="Untitled"
+          renderBlock={defaultRenderBlock}
+        />,
+      )
 
-        expect(screen.getByText(/^11\/11\/2026(\s+\(1\))?$/)).toBeInTheDocument()
-        // Only the namespaced page has a breadcrumb; its date leaf is no journal page.
-        expect(screen.getByTestId('group-header-breadcrumb')).toHaveTextContent('Notes')
-        expect(screen.getByText(/^2026-11-11(\s+\(1\))?$/)).toBeInTheDocument()
-      },
-    )
+      expect(screen.getByText('11/11/2026')).toBeInTheDocument()
+      // Only the namespaced page has a breadcrumb; its date leaf is no journal page.
+      expect(screen.getByTestId('group-header-breadcrumb')).toHaveTextContent('Notes')
+      expect(screen.getByText('2026-11-11')).toBeInTheDocument()
+    })
   })
 
-  // 24. When onPageTitleClick provided, aria-expanded stays on the chevron button
-  it('when onPageTitleClick is provided, aria-expanded stays on chevron button', () => {
+  // 24. aria-expanded sits on the chevron button, not the whole header
+  it('aria-expanded sits on the chevron button', () => {
     const groups = [
       makeGroup('P1', 'Expanded', [{ id: 'B1', content: 'b1' }]),
       makeGroup('P2', 'Collapsed', [{ id: 'B2', content: 'b2' }]),
@@ -713,7 +638,6 @@ describe('CollapsibleGroupList', () => {
         expandedGroups={{ P1: true, P2: false }}
         onToggleGroup={vi.fn()}
         untitledLabel="Untitled"
-        onPageTitleClick={vi.fn()}
         renderBlock={defaultRenderBlock}
       />,
     )

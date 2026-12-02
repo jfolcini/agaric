@@ -96,8 +96,10 @@ The app's own terms and their agreed translations. Use them consistently; a term
 | scheduled date | When a task is planned | fecha programada | data agendada | geplantes Datum | date planifiée |
 | deadline | The last day for a task | fecha límite | prazo | Frist | date limite |
 | priority | A task's importance | prioridad | prioridade | Priorität | priorité |
-| linked references | Blocks elsewhere that link to this page | referencias enlazadas | referências vinculadas | Verknüpfte Verweise | références liées |
-| unlinked references | Blocks that mention the page title without a link | referencias sin enlazar | referências não vinculadas | Nicht verknüpfte Verweise | références non liées |
+| references | The rule-headed group of a page's incoming links, incoming mentions and outgoing links | referencias | referências | Verweise | références |
+| incoming links | Blocks elsewhere that link to this page | enlaces entrantes | links de entrada | eingehende Links | liens entrants |
+| incoming mentions | Blocks that mention the page title without a link | menciones entrantes | menções de entrada | eingehende Erwähnungen | mentions entrantes |
+| outgoing links | What this page's blocks link to | enlaces salientes | links de saída | ausgehende Links | liens sortants |
 | link | A clickable reference to a page or URL | enlace | link | Link | lien |
 | block reference | A link to one block, `((id))` | referencia a bloque | referência de bloco | Blockverweis | référence de bloc |
 | embed | A block or page shown inside another | incrustación | incorporação | Einbettung | intégration |

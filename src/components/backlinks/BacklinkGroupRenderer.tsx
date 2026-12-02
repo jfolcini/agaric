@@ -23,7 +23,11 @@ import type React from 'react'
 import { memo, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { CollapsibleGroupList } from '@/components/common/CollapsibleGroupList'
+import {
+  CollapsibleGroupList,
+  GROUP_HEADER_CLASS,
+  GROUP_LIST_CLASS,
+} from '@/components/common/CollapsibleGroupList'
 import { NewTabTarget } from '@/components/common/NewTabTarget'
 import { renderRichContent } from '@/components/RichContentRenderer'
 import { Badge } from '@/components/ui/badge'
@@ -31,7 +35,6 @@ import { IconButton } from '@/components/ui/icon-button'
 import { usePagePrefetchIntent } from '@/hooks/usePagePrefetchIntent'
 import { useTagClickHandler } from '@/hooks/useRichContentCallbacks'
 import type { BacklinkGroup, BlockRow } from '@/lib/bindings'
-import type { NavigateToPageFn } from '@/lib/block-events'
 import { cn } from '@/lib/utils'
 import { useResolveStore } from '@/stores/resolve'
 
@@ -39,7 +42,6 @@ export interface BacklinkGroupRendererProps {
   groups: BacklinkGroup[]
   expandedGroups: Record<string, boolean>
   onToggleGroup: (pageId: string) => void
-  onNavigateToPage?: NavigateToPageFn | undefined
   handleBlockClick: (block: BlockRow) => void
   handleBlockKeyDown: (e: React.KeyboardEvent, block: BlockRow) => void
   resolveBlockTitle: (id: string) => string
@@ -289,7 +291,6 @@ export function BacklinkGroupRenderer({
   groups,
   expandedGroups,
   onToggleGroup,
-  onNavigateToPage,
   handleBlockClick,
   handleBlockKeyDown,
   resolveBlockTitle,
@@ -311,12 +312,9 @@ export function BacklinkGroupRenderer({
       onToggleGroup={onToggleGroup}
       untitledLabel={t('references.untitled')}
       groupClassName="linked-references-group"
-      headerClassName="linked-references-group-header flex w-full items-center gap-2 rounded-md px-3 py-1.5 text-sm font-medium hover:bg-accent/50 active:bg-accent/70 transition-colors"
-      listClassName="linked-references-blocks ml-4 mt-1 space-y-1"
+      headerClassName={cn('linked-references-group-header', GROUP_HEADER_CLASS)}
+      listClassName={cn('linked-references-blocks', GROUP_LIST_CLASS)}
       listAriaLabel={listAriaLabel ?? ((title) => t('references.backlinksFrom', { title }))}
-      {...(onNavigateToPage && {
-        onPageTitleClick: (pageId: string, title: string) => onNavigateToPage(pageId, title),
-      })}
       // #3316 item 3 — window each expanded group's rows.
       virtualizeRows
       activeBlockId={focusedBlockId ?? null}

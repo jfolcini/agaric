@@ -841,12 +841,9 @@ export const pages: Record<string, string> = {
   'pageBrowser.loadedMorePages_one': 'Loaded {{count}} more page',
   'pageBrowser.loadedMorePages_other': 'Loaded {{count}} more pages',
 
-  // Translators: Collapsible "Info" bar under a page: its heading and screen-reader toggle label,
-  // then one line joined with " · ", e.g. "120 words · 14 blocks · Created Jun 17, 2026". {{date}}
-  // = a localized date; "Created {{date}}" is also the tooltip of a date shown next to pages that
-  // share a title.
-  'metadata.label': 'Info',
-  'metadata.toggleLabel': 'Toggle page metadata',
+  // Translators: The muted line at the very bottom of a page, joined with " · ", e.g. "120 words ·
+  // 14 blocks · Created Jun 17, 2026". {{date}} = a localized date; "Created {{date}}" is also the
+  // tooltip of a date shown next to pages that share a title.
   'metadata.wordCount_one': '{{count}} word',
   'metadata.wordCount_other': '{{count}} words',
   'metadata.blockCount_one': '{{count}} block',

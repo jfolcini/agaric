@@ -126,6 +126,34 @@ describe('useLazyRovingEditor (#2939)', () => {
     expect(live.setOnUpdate).toHaveBeenCalledWith(cb)
   })
 
+  // A consumer's ref still holds the stub for the rest of the adopting commit:
+  // an Outgoing links row focusing its block then mounted onto the stub, and the
+  // block showed an empty, unfocused editor on the real backend.
+  it('hands a call on the stub to the live editor once it is adopted', async () => {
+    render(<Harness />)
+    const stub = latest?.rovingEditor as RovingEditorHandle
+    act(() => {
+      stub.mount('BLK_1', 'x')
+    })
+    await waitFor(() => expect(capturedOnReady).not.toBeNull())
+    const live = makeLiveHandle({ activeBlockId: 'BLK_LIVE', storedMarkdown: 'stored' })
+    const cb = vi.fn()
+    // In the adopting act, before the render that swaps the facade.
+    act(() => {
+      capturedOnReady?.(live, MockSurface)
+      stub.mount('BLK_2', 'later')
+      stub.setOnUpdate(cb)
+      stub.markCommitted('committed')
+    })
+
+    expect(live.mount).toHaveBeenLastCalledWith('BLK_2', 'later', undefined)
+    expect(live.setOnUpdate).toHaveBeenLastCalledWith(cb)
+    expect(live.markCommitted).toHaveBeenCalledWith('committed')
+    expect(stub.editor).toBe(live.editor)
+    expect(stub.activeBlockId).toBe('BLK_LIVE')
+    expect(stub.storedMarkdown).toBe('stored')
+  })
+
   it('ignores an onReady whose editor is not yet live (waits for a real editor)', async () => {
     render(<Harness />)
     act(() => {

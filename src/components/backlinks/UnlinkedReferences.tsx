@@ -1,6 +1,6 @@
 /**
- * UnlinkedReferences — shows blocks that mention the page title text
- * without a [[link]], grouped by source page.
+ * UnlinkedReferences — the page's Incoming mentions: blocks that mention the
+ * page title text without a [[link]], grouped by source page.
  *
  * Collapsed by default. Each block result has a `t('unlinkedRefs.linkIt')` button that
  * converts the first plain-text mention into a [[pageId]] link.
@@ -13,7 +13,15 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { BacklinkFilterBuilder } from '@/components/BacklinkFilterBuilder'
-import { CollapsibleGroupList } from '@/components/common/CollapsibleGroupList'
+import {
+  REFERENCE_CONTENT_CLASS,
+  REFERENCE_CONTROLS_CLASS,
+} from '@/components/backlinks/LinkedReferences'
+import {
+  CollapsibleGroupList,
+  GROUP_HEADER_CLASS,
+  GROUP_LIST_CLASS,
+} from '@/components/common/CollapsibleGroupList'
 import { CollapsiblePanelHeader } from '@/components/common/CollapsiblePanelHeader'
 import { EmptyState } from '@/components/common/EmptyState'
 import { ListViewState } from '@/components/common/ListViewState'
@@ -21,6 +29,7 @@ import { LoadMoreButton } from '@/components/common/LoadMoreButton'
 import { renderRichContent } from '@/components/RichContentRenderer'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { SectionCount } from '@/components/ui/section-count'
 import { Spinner } from '@/components/ui/spinner'
 import { useBacklinkResolution } from '@/hooks/useBacklinkResolution'
 import { useBlockNavigation } from '@/hooks/useBlockNavigation'
@@ -144,6 +153,10 @@ export function UnlinkedReferences({
   // then, so a page open does not pay for a panel below the fold (#5445).
   const [countRequestedFor, setCountRequestedFor] = useState<string | null>(null)
   const countRequested = countRequestedFor === pageId
+  // The page whose count has landed. Until it has, the panel cannot know
+  // whether anything mentions the page, and a header shown only to vanish
+  // flashes under the page; an expand or a filter re-keys the query and keeps it.
+  const [settledFor, setSettledFor] = useState<string | null>(null)
 
   // Page-scoped panel state, reset by a render-phase adjust rather than an
   // effect, whose late commit fired the 20-group fetch `collapsed` gates
@@ -450,23 +463,28 @@ export function UnlinkedReferences({
     [handleListKeyDown],
   )
 
+  // A count of 0 over the spinner or the retry card would claim what neither knows.
   const headerLabel =
-    totalCount === 0
-      ? t('unlinkedRefs.headerNone')
-      : totalCount === 1
-        ? t('unlinkedRefs.headerOne')
-        : t('unlinkedRefs.header', { count: totalCount })
+    (isError || loading) && totalCount === 0 ? (
+      t('unlinkedRefs.panelLabel')
+    ) : (
+      <span>
+        <SectionCount label={t('unlinkedRefs.panelLabel')} count={totalCount} />
+      </span>
+    )
 
   // Render nothing when there are no unlinked references (and not loading): an
   // empty panel is clutter at the bottom of every page. This intentionally
   // Overrides the older empty-state mandate for this panel (user
   // decision, live UX review). When filters are active, keep the full panel
   // visible so the user can clear/adjust filters — otherwise the filter
-  // controls vanish. The loading branch below still renders so nothing flashes
+  // controls vanish. A load after the first keeps the panel so nothing flashes
   // mid-fetch.
   if (!countRequested) {
     return <ViewportSentinel onEnter={() => setCountRequestedFor(pageId)} />
   }
+  if (!loading && settledFor !== pageId) setSettledFor(pageId)
+  if (settledFor !== pageId) return null
   if (!loading && totalCount === 0 && groups.length === 0 && filters.length === 0) {
     return null
   }
@@ -499,7 +517,7 @@ export function UnlinkedReferences({
 
       {!collapsed && (
         <div
-          className="unlinked-references-advanced-filters px-2"
+          className={cn('unlinked-references-advanced-filters', REFERENCE_CONTROLS_CLASS)}
           onFocusCapture={() => setFilterBuilderTouched(true)}
           // Safari does not focus a button on click, so focus alone misses a mouse press.
           onPointerDownCapture={() => setFilterBuilderTouched(true)}
@@ -518,7 +536,7 @@ export function UnlinkedReferences({
       )}
 
       {!collapsed && (
-        <div className="unlinked-references-content mt-1 space-y-2">
+        <div className={cn('unlinked-references-content', REFERENCE_CONTENT_CLASS)}>
           <ListViewState
             loading={loading}
             items={groups}
@@ -571,13 +589,9 @@ export function UnlinkedReferences({
                     untitledLabel={t('unlinkedRefs.untitled')}
                     defaultExpanded
                     groupClassName="unlinked-references-group"
-                    headerClassName="unlinked-references-group-header flex w-full items-center gap-2 rounded-md px-3 py-1.5 text-sm font-medium hover:bg-accent/50 active:bg-accent/70 transition-colors"
-                    listClassName="unlinked-references-blocks ml-4 mt-1 space-y-1"
+                    headerClassName={cn('unlinked-references-group-header', GROUP_HEADER_CLASS)}
+                    listClassName={cn('unlinked-references-blocks', GROUP_LIST_CLASS)}
                     listAriaLabel={(title) => t('unlinkedRefs.mentionsFrom', { title })}
-                    {...(onNavigateToPage && {
-                      onPageTitleClick: (clickedPageId: string, title: string) =>
-                        onNavigateToPage(clickedPageId, title),
-                    })}
                     // #3316 item 3 — window each expanded group's rows. This
                     // panel default-expands EVERY group, so without windowing a
                     // hub page committed 20 groups x up to

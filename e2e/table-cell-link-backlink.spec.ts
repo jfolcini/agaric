@@ -62,9 +62,7 @@ test.describe('A link in a table cell @editor @pages', () => {
 
     await openPage(page, 'Meetings')
     const references = page.getByTestId('linked-references')
-    await expect(references.getByRole('button', { name: /^Collapse \d+ references?$/ })).toHaveText(
-      '1 reference',
-    )
+    await expect(references.locator('.linked-references-header')).toHaveText('Incoming links 1')
     await expect(references.locator('[data-backlink-item]')).toHaveCount(1)
     await expect(references.locator('[data-backlink-item]')).toContainText('the meetings')
   })

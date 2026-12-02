@@ -32,7 +32,7 @@ The palette does not surface tags, parentless blocks, or recent blocks (only rec
 
 `Ctrl+F` (or `Cmd+F` on macOS) opens a thin toolbar. On desktop it sits in the header, so it covers nothing: in its row left of Today and Search, or, in the Journal, whose row is full, on a line of its own under them. On a phone it floats below the header. It highlights every match in the currently-rendered page (Journal, PageEditor, …) in real time as you type. The current match gets a stronger accent and the page auto-scrolls to keep it in view.
 
-Where the view shows block trees, find searches the blocks' text in the page store (`src/lib/in-page-find/block-text.ts`), not the DOM (#6557): rows scrolled out of view, rows past the mount cap and children of a collapsed block all count, and the chrome around the blocks (buttons, Linked References) does not. Moving to a match mounts its row, expanding its collapsed ancestors, then scrolls to it. A view with no block tree (page mode, the journal month grid) is still searched as rendered DOM text.
+Where the view shows block trees, find searches the blocks' text in the page store (`src/lib/in-page-find/block-text.ts`), not the DOM (#6557): rows scrolled out of view, rows past the mount cap and children of a collapsed block all count, and the chrome around the blocks (buttons, the References sections) does not. Moving to a match mounts its row, expanding its collapsed ancestors, then scrolls to it. A view with no block tree (page mode, the journal month grid) is still searched as rendered DOM text.
 
 ### Bindings
 

@@ -12,11 +12,11 @@
  *  8. "Link it" case-insensitive match
  *  9. Load more fetches next page
  *  10. Resets on pageId change
- *  11. Shows "No unlinked references" when totalCount is 0
+ *  11. Renders nothing when totalCount is 0
  *  12. A11y audit passes
  */
 
-import { act, render, renderHook, screen, waitFor } from '@testing-library/react'
+import { act, render, renderHook, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
@@ -302,7 +302,7 @@ describe('UnlinkedReferences', () => {
     expect(mockedListUnlinked).not.toHaveBeenCalled()
 
     // Header should be present and collapsed
-    const header = await screen.findByRole('button', { name: /unlinked reference/i })
+    const header = await screen.findByRole('button', { name: /^Incoming mentions/ })
     expect(header).toBeInTheDocument()
     expect(header).toHaveAttribute('aria-expanded', 'false')
 
@@ -329,7 +329,7 @@ describe('UnlinkedReferences', () => {
     })
     expect(mockedListPropertyKeys).toHaveBeenCalledTimes(0)
 
-    await user.click(screen.getByRole('button', { name: /unlinked reference/i }))
+    await user.click(await screen.findByRole('button', { name: /^Incoming mentions/ }))
     await screen.findByTestId('backlink-filter-builder')
     await waitFor(() => {
       expect(mockedListPropertyKeys).toHaveBeenCalledTimes(1)
@@ -362,9 +362,9 @@ describe('UnlinkedReferences', () => {
     renderUnlinkedReferences({ pageId: 'PAGE1', pageTitle: 'My Page' })
 
     // Click to expand
-    await user.click(screen.getByRole('button', { name: /unlinked references/i }))
+    await user.click(await screen.findByRole('button', { name: /^Incoming mentions/ }))
 
-    expect(await screen.findByText('5 unlinked references')).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Incoming mentions 5' })).toBeInTheDocument()
   })
 
   // A matched block that also carries a `[[ULID]]` link must show the target's
@@ -393,7 +393,7 @@ describe('UnlinkedReferences', () => {
     ])
 
     renderUnlinkedReferences({ pageId: 'PAGE1', pageTitle: 'ITIS' })
-    await user.click(screen.getByRole('button', { name: /unlinked references/i }))
+    await user.click(await screen.findByRole('button', { name: /^Incoming mentions/ }))
 
     // The chip carries the resolved title...
     const chip = await screen.findByTestId('block-link-chip')
@@ -420,7 +420,7 @@ describe('UnlinkedReferences', () => {
 
     renderUnlinkedReferences({ pageId: 'PAGE1', pageTitle: 'My Page' })
 
-    const header = screen.getByRole('button', { name: /unlinked references/i })
+    const header = await screen.findByRole('button', { name: /^Incoming mentions/ })
 
     // Initially collapsed
     expect(header).toHaveAttribute('aria-expanded', 'false')
@@ -440,7 +440,7 @@ describe('UnlinkedReferences', () => {
     expect(header).toHaveAttribute('aria-expanded', 'true')
 
     // Groups should be visible
-    expect(await screen.findByText('Source Page (1)')).toBeInTheDocument()
+    expect(await screen.findByTestId('page-link-P1')).toHaveTextContent('Source Page')
   })
 
   // #2263 — roving keyboard focus exposed to AT: container aria-activedescendant
@@ -463,7 +463,7 @@ describe('UnlinkedReferences', () => {
     mockedListUnlinked.mockResolvedValue(resp)
 
     renderUnlinkedReferences({ pageId: 'PAGE1', pageTitle: 'My Page' })
-    await user.click(screen.getByRole('button', { name: /unlinked references/i }))
+    await user.click(await screen.findByRole('button', { name: /^Incoming mentions/ }))
 
     const row1 = (await screen.findByText('mention one')).closest('li') as HTMLElement
     const row2 = screen.getByText('mention two').closest('li') as HTMLElement
@@ -509,7 +509,7 @@ describe('UnlinkedReferences', () => {
     })
 
     renderUnlinkedReferences({ pageId: 'PAGE1', pageTitle: 'My Page' })
-    await user.click(screen.getByRole('button', { name: /unlinked references/i }))
+    await user.click(await screen.findByRole('button', { name: /^Incoming mentions/ }))
     const rowButton = (await screen.findByText('mention one')).closest('button') as HTMLElement
     const container = rowButton.closest('[role="group"]') as HTMLElement
     rowButton.focus()
@@ -541,10 +541,14 @@ describe('UnlinkedReferences', () => {
 
     renderUnlinkedReferences({ pageId: 'PAGE1', pageTitle: 'My Page' })
 
-    await user.click(screen.getByRole('button', { name: /unlinked references/i }))
+    await user.click(await screen.findByRole('button', { name: /^Incoming mentions/ }))
 
-    expect(await screen.findByText('Alpha Page (2)')).toBeInTheDocument()
-    expect(screen.getByText('Beta Page (1)')).toBeInTheDocument()
+    const alpha = await screen.findByTestId('page-link-P1')
+    expect(alpha).toHaveTextContent('Alpha Page')
+    expect(within(alpha.parentElement as HTMLElement).getByText('2')).toBeInTheDocument()
+    const beta = screen.getByTestId('page-link-P2')
+    expect(beta).toHaveTextContent('Beta Page')
+    expect(within(beta.parentElement as HTMLElement).getByText('1')).toBeInTheDocument()
   })
 
   // 5. Renders block content in each group
@@ -567,7 +571,7 @@ describe('UnlinkedReferences', () => {
 
     renderUnlinkedReferences({ pageId: 'PAGE1', pageTitle: 'My Page' })
 
-    await user.click(screen.getByRole('button', { name: /unlinked references/i }))
+    await user.click(await screen.findByRole('button', { name: /^Incoming mentions/ }))
 
     expect(await screen.findByText('first block content')).toBeInTheDocument()
     expect(screen.getByText('second block content')).toBeInTheDocument()
@@ -596,7 +600,7 @@ describe('UnlinkedReferences', () => {
     mockedListUnlinked.mockResolvedValue(resp)
 
     renderUnlinkedReferences({ pageId: 'PAGE1', pageTitle: 'My Page' })
-    await user.click(screen.getByRole('button', { name: /unlinked references/i }))
+    await user.click(await screen.findByRole('button', { name: /^Incoming mentions/ }))
     await screen.findByText('first block content')
 
     const rows = Array.from(document.querySelectorAll<HTMLElement>('[data-backlink-item]'))
@@ -624,7 +628,7 @@ describe('UnlinkedReferences', () => {
     renderUnlinkedReferences({ pageId: 'PAGE1', pageTitle: 'My Page' })
 
     // Expand
-    await user.click(screen.getByRole('button', { name: /unlinked references/i }))
+    await user.click(await screen.findByRole('button', { name: /^Incoming mentions/ }))
 
     // Wait for content
     await screen.findByText('I mention My Page here')
@@ -650,7 +654,7 @@ describe('UnlinkedReferences', () => {
     mockedListUnlinked.mockResolvedValue(resp)
 
     renderUnlinkedReferences({ pageId: 'PAGE1', pageTitle: 'My Page' })
-    await user.click(screen.getByRole('button', { name: /unlinked references/i }))
+    await user.click(await screen.findByRole('button', { name: /^Incoming mentions/ }))
     await screen.findByText('I mention My Page here')
 
     // The accessible name is the content excerpt, not the block-id prefix.
@@ -681,7 +685,7 @@ describe('UnlinkedReferences', () => {
 
     renderUnlinkedReferences({ pageId: 'PAGE1', pageTitle: 'My Page' })
 
-    await user.click(screen.getByRole('button', { name: /unlinked references/i }))
+    await user.click(await screen.findByRole('button', { name: /^Incoming mentions/ }))
 
     await screen.findByText('first My Page ref')
     expect(screen.getByText('second My Page ref')).toBeInTheDocument()
@@ -699,7 +703,7 @@ describe('UnlinkedReferences', () => {
     expect(screen.getByText('second My Page ref')).toBeInTheDocument()
 
     // Count should decrease
-    expect(screen.getByText('1 unlinked reference')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Incoming mentions 1' })).toBeInTheDocument()
   })
 
   // 8. "Link it" case-insensitive match
@@ -719,7 +723,7 @@ describe('UnlinkedReferences', () => {
 
     renderUnlinkedReferences({ pageId: 'PAGE1', pageTitle: 'My Page' })
 
-    await user.click(screen.getByRole('button', { name: /unlinked references/i }))
+    await user.click(await screen.findByRole('button', { name: /^Incoming mentions/ }))
     await screen.findByText('I mention my page in lowercase')
 
     const linkItBtn = screen.getByRole('button', { name: /link it/i })
@@ -749,7 +753,7 @@ describe('UnlinkedReferences', () => {
 
     renderUnlinkedReferences({ pageId: 'PAGE1', pageTitle: 'My Page' })
 
-    await user.click(screen.getByRole('button', { name: /unlinked references/i }))
+    await user.click(await screen.findByRole('button', { name: /^Incoming mentions/ }))
     await user.click(await screen.findByRole('button', { name: /link it/i }))
 
     expect(mockedEditBlock).not.toHaveBeenCalled()
@@ -778,7 +782,7 @@ describe('UnlinkedReferences', () => {
 
     renderUnlinkedReferences({ pageId: 'PAGE1', pageTitle: 'My Page' })
 
-    await user.click(screen.getByRole('button', { name: /unlinked references/i }))
+    await user.click(await screen.findByRole('button', { name: /^Incoming mentions/ }))
     await user.click(await screen.findByRole('button', { name: /link it/i }))
 
     expect(mockedEditBlock).toHaveBeenCalledWith(
@@ -806,7 +810,7 @@ describe('UnlinkedReferences', () => {
 
     renderUnlinkedReferences({ pageId: 'PAGE1', pageTitle: 'My Page' })
 
-    await user.click(screen.getByRole('button', { name: /unlinked references/i }))
+    await user.click(await screen.findByRole('button', { name: /^Incoming mentions/ }))
     await user.click(await screen.findByRole('button', { name: /link it/i }))
 
     expect(mockedEditBlock).toHaveBeenCalledWith(
@@ -846,13 +850,13 @@ describe('UnlinkedReferences', () => {
     renderUnlinkedReferences({ pageId: 'PAGE1', pageTitle: 'My Page' })
 
     // Expand
-    await user.click(screen.getByRole('button', { name: /unlinked references/i }))
+    await user.click(await screen.findByRole('button', { name: /^Incoming mentions/ }))
 
     // Wait for first page
     await screen.findByText('block 1')
 
     // "Load more" should be visible
-    const loadMoreBtn = screen.getByRole('button', { name: /load more unlinked references/i })
+    const loadMoreBtn = screen.getByRole('button', { name: /load more mentions/i })
     expect(loadMoreBtn).toBeInTheDocument()
 
     // Click load more
@@ -904,11 +908,11 @@ describe('UnlinkedReferences', () => {
 
     renderUnlinkedReferences({ pageId: 'PAGE1', pageTitle: 'My Page' })
 
-    await user.click(screen.getByRole('button', { name: /unlinked references/i }))
+    await user.click(await screen.findByRole('button', { name: /^Incoming mentions/ }))
     await screen.findByText('block 1')
 
     // Trigger the cursor-append branch.
-    await user.click(screen.getByRole('button', { name: /load more unlinked references/i }))
+    await user.click(screen.getByRole('button', { name: /load more mentions/i }))
     expect(await screen.findByText('block 2')).toBeInTheDocument()
 
     // Invariant: the captured prior group must be untouched. If the merger
@@ -935,7 +939,7 @@ describe('UnlinkedReferences', () => {
     const { rerender } = renderUnlinkedReferences({ pageId: 'PAGE1', pageTitle: 'My Page' })
 
     // Expand
-    await user.click(screen.getByRole('button', { name: /unlinked references/i }))
+    await user.click(await screen.findByRole('button', { name: /^Incoming mentions/ }))
     await screen.findByText('page 1 block')
 
     // Clear mocks
@@ -959,7 +963,7 @@ describe('UnlinkedReferences', () => {
     )
 
     // Should be collapsed again after pageId change
-    const header = screen.getByRole('button', { name: /unlinked references/i })
+    const header = await screen.findByRole('button', { name: /^Incoming mentions/ })
     expect(header).toHaveAttribute('aria-expanded', 'false')
 
     // Expand again to trigger new fetch
@@ -992,21 +996,46 @@ describe('UnlinkedReferences', () => {
     await waitFor(() => {
       expect(container.querySelector('.unlinked-references')).not.toBeInTheDocument()
     })
-    expect(screen.queryByText('No unlinked references')).not.toBeInTheDocument()
-    expect(screen.queryByText('No unlinked references found.')).not.toBeInTheDocument()
-    expect(screen.queryByText(t('unlinkedReferences.empty'))).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Incoming mentions/ })).not.toBeInTheDocument()
+    expect(screen.queryByText(t('unlinkedRefs.noResults'))).not.toBeInTheDocument()
+  })
+
+  // 11a. Before its count lands the panel cannot know whether anything mentions
+  // the page: it renders nothing, not a header that may vanish.
+  it('renders nothing until its first count lands, then the counted header', async () => {
+    let release: (value: typeof emptyResponse) => void = () => {}
+    mockedCountUnlinked.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          release = resolve
+        }),
+    )
+
+    const { container } = renderUnlinkedReferences({ pageId: 'PAGE1', pageTitle: 'My Page' })
+
+    await waitFor(() => expect(mockedCountUnlinked).toHaveBeenCalled())
+    expect(container.querySelector('.unlinked-references')).not.toBeInTheDocument()
+
+    await act(async () => {
+      release({ ...emptyResponse, total_count: 3, filtered_count: 3 })
+    })
+    expect(await screen.findByRole('button', { name: 'Incoming mentions 3' })).toBeInTheDocument()
   })
 
   // 11b. Shows loading indicator when expanding and fetching
   it('shows loading indicator when fetching after expand', async () => {
     const user = userEvent.setup()
-    // Never-resolving promise to keep loading state
-    mockedListUnlinked.mockImplementation(() => new Promise(() => {}))
+    // The collapsed count lands; the expanded page never does, to keep loading state.
+    mockedListUnlinked.mockImplementation((_pageId, _filters, _sort, _cursor, limit) =>
+      Number(limit) === 1
+        ? Promise.resolve({ ...emptyResponse, total_count: 2, filtered_count: 2 })
+        : new Promise(() => {}),
+    )
 
     renderUnlinkedReferences({ pageId: 'PAGE1', pageTitle: 'My Page' })
 
     // Expand to trigger fetch
-    await user.click(screen.getByRole('button', { name: /unlinked references/i }))
+    await user.click(await screen.findByRole('button', { name: /^Incoming mentions/ }))
 
     // ListViewState shows skeleton (spinner) when loading with empty items
     await waitFor(() => {
@@ -1031,7 +1060,7 @@ describe('UnlinkedReferences', () => {
     const { container } = renderUnlinkedReferences({ pageId: 'PAGE1', pageTitle: 'My Page' })
 
     // Expand
-    await user.click(screen.getByRole('button', { name: /unlinked references/i }))
+    await user.click(await screen.findByRole('button', { name: /^Incoming mentions/ }))
     await screen.findByText('accessible block')
 
     await waitFor(async () => {
@@ -1056,18 +1085,17 @@ describe('UnlinkedReferences', () => {
     renderUnlinkedReferences({ pageId: 'PAGE1', pageTitle: 'My Page' })
 
     // Expand main section
-    await user.click(screen.getByRole('button', { name: /unlinked references/i }))
+    await user.click(await screen.findByRole('button', { name: /^Incoming mentions/ }))
     expect(await screen.findByText('visible block')).toBeInTheDocument()
 
-    // Click group header to collapse
-    const groupHeader = screen.getByText('Page One (1)')
-    await user.click(groupHeader)
+    // Click the group's chevron to collapse
+    await user.click(screen.getByRole('button', { name: t('group.collapseGroup') }))
 
     // Block should be hidden
     expect(screen.queryByText('visible block')).not.toBeInTheDocument()
 
-    // Click group header to expand
-    await user.click(groupHeader)
+    // Click it again to expand
+    await user.click(screen.getByRole('button', { name: t('group.expandGroup') }))
 
     // Block should be visible again
     expect(screen.getByText('visible block')).toBeInTheDocument()
@@ -1092,11 +1120,11 @@ describe('UnlinkedReferences', () => {
 
     const { rerender } = renderUnlinkedReferences({ pageId: 'PAGE1', pageTitle: 'My Page' })
 
-    await user.click(screen.getByRole('button', { name: /unlinked references/i }))
+    await user.click(await screen.findByRole('button', { name: /^Incoming mentions/ }))
     expect(await screen.findByText('page 1 mention')).toBeInTheDocument()
 
     // Collapse the group, so an override for `P1` exists.
-    await user.click(screen.getByText('Page One (1)'))
+    await user.click(screen.getByRole('button', { name: t('group.collapseGroup') }))
     expect(screen.queryByText('page 1 mention')).not.toBeInTheDocument()
 
     mockedListUnlinked.mockResolvedValue(respFor('page 2 mention'))
@@ -1108,7 +1136,7 @@ describe('UnlinkedReferences', () => {
 
     // Re-open the panel (the page change collapsed it) — `P1` is expanded again
     // because the override was dropped with the old query identity.
-    await user.click(screen.getByRole('button', { name: /unlinked references/i }))
+    await user.click(await screen.findByRole('button', { name: /^Incoming mentions/ }))
     expect(await screen.findByText('page 2 mention')).toBeInTheDocument()
   })
 
@@ -1127,9 +1155,9 @@ describe('UnlinkedReferences', () => {
 
     renderUnlinkedReferences({ pageId: 'PAGE1', pageTitle: 'My Page' })
 
-    await user.click(screen.getByRole('button', { name: /unlinked references/i }))
+    await user.click(await screen.findByRole('button', { name: /^Incoming mentions/ }))
 
-    expect(await screen.findByText('1 unlinked reference')).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Incoming mentions 1' })).toBeInTheDocument()
   })
 
   it('shows error toast when editBlock fails and does not remove block', async () => {
@@ -1147,13 +1175,13 @@ describe('UnlinkedReferences', () => {
     mockedEditBlock.mockRejectedValueOnce(new Error('backend error'))
 
     renderUnlinkedReferences({ pageId: 'PAGE1', pageTitle: 'My Page' })
-    await user.click(screen.getByRole('button', { name: /unlinked references/i }))
+    await user.click(await screen.findByRole('button', { name: /^Incoming mentions/ }))
     await screen.findByText('mentions My Page here')
 
     await user.click(screen.getByRole('button', { name: /link it/i }))
 
     await waitFor(() => {
-      expect(toast.error).toHaveBeenCalledWith('Failed to link reference')
+      expect(toast.error).toHaveBeenCalledWith(t('unlinkedRefs.linkFailed'))
     })
     // Block should still be in the list (not removed)
     expect(screen.getByText('mentions My Page here')).toBeInTheDocument()
@@ -1186,7 +1214,7 @@ describe('UnlinkedReferences', () => {
     })
 
     renderUnlinkedReferences({ pageId: 'PAGE1', pageTitle: 'C++' })
-    await user.click(screen.getByRole('button', { name: /unlinked references/i }))
+    await user.click(await screen.findByRole('button', { name: /^Incoming mentions/ }))
     await screen.findByText('I love C++ coding')
 
     await user.click(screen.getByRole('button', { name: /link it/i }))
@@ -1223,7 +1251,7 @@ describe('UnlinkedReferences', () => {
     })
 
     renderUnlinkedReferences({ pageId: 'PAGE1', pageTitle: 'My Page' })
-    await user.click(screen.getByRole('button', { name: /unlinked references/i }))
+    await user.click(await screen.findByRole('button', { name: /^Incoming mentions/ }))
     await screen.findByText('My Page mentions My Page twice')
 
     await user.click(screen.getByRole('button', { name: /link it/i }))
@@ -1257,7 +1285,7 @@ describe('UnlinkedReferences', () => {
     })
 
     // Expand
-    await user.click(screen.getByRole('button', { name: /unlinked references/i }))
+    await user.click(await screen.findByRole('button', { name: /^Incoming mentions/ }))
 
     // Wait for group to load — with onNavigateToPage, the split layout is active
     const pageLink = await screen.findByTestId('page-link-P1')
@@ -1317,7 +1345,7 @@ describe('UnlinkedReferences', () => {
     renderUnlinkedReferences({ pageId: 'PAGE1', pageTitle: 'My Page' })
 
     // Expand
-    await user.click(screen.getByRole('button', { name: /unlinked references/i }))
+    await user.click(await screen.findByRole('button', { name: /^Incoming mentions/ }))
     await screen.findByText('mention text')
 
     // Advanced filters visible immediately — no toggle click needed.
@@ -1340,7 +1368,7 @@ describe('UnlinkedReferences', () => {
     const { rerender } = renderUnlinkedReferences({ pageId: 'PAGE1', pageTitle: 'My Page' })
 
     // Expand
-    await user.click(screen.getByRole('button', { name: /unlinked references/i }))
+    await user.click(await screen.findByRole('button', { name: /^Incoming mentions/ }))
     await screen.findByText('mention text')
     expect(screen.getByTestId('backlink-filter-builder')).toBeInTheDocument()
 
@@ -1373,7 +1401,7 @@ describe('UnlinkedReferences', () => {
     renderUnlinkedReferences({ pageId: 'PAGE1', pageTitle: 'My Page' })
 
     // Expand
-    await user.click(screen.getByRole('button', { name: /unlinked reference/i }))
+    await user.click(await screen.findByRole('button', { name: /^Incoming mentions/ }))
 
     expect(await screen.findByText('Results truncated — refine search')).toBeInTheDocument()
   })
@@ -1393,7 +1421,7 @@ describe('UnlinkedReferences', () => {
     renderUnlinkedReferences({ pageId: 'PAGE1', pageTitle: 'My Page' })
 
     // Expand
-    await user.click(screen.getByRole('button', { name: /unlinked reference/i }))
+    await user.click(await screen.findByRole('button', { name: /^Incoming mentions/ }))
 
     await screen.findByText('mention text')
 
@@ -1416,7 +1444,7 @@ describe('UnlinkedReferences', () => {
     renderUnlinkedReferences({ pageId: 'PAGE1', pageTitle: 'My Page' })
 
     // Expand
-    await user.click(await screen.findByRole('button', { name: /unlinked reference/i }))
+    await user.click(await screen.findByRole('button', { name: /^Incoming mentions/ }))
 
     await screen.findByText('mention text')
 
@@ -1444,7 +1472,7 @@ describe('UnlinkedReferences', () => {
     renderUnlinkedReferences({ pageId: 'PAGE1', pageTitle: 'My Page' })
 
     // Expand — BacklinkFilterBuilder is now always visible.
-    await user.click(screen.getByRole('button', { name: /unlinked references/i }))
+    await user.click(await screen.findByRole('button', { name: /^Incoming mentions/ }))
     await screen.findByText('mention text')
     expect(screen.getByTestId('backlink-filter-builder')).toBeInTheDocument()
 
@@ -1487,7 +1515,7 @@ describe('UnlinkedReferences', () => {
     renderUnlinkedReferences({ pageId: 'PAGE1', pageTitle: 'My Page' })
 
     // Expand — BacklinkFilterBuilder is now always visible.
-    await user.click(screen.getByRole('button', { name: /unlinked references/i }))
+    await user.click(await screen.findByRole('button', { name: /^Incoming mentions/ }))
     await screen.findByText('mention text')
 
     mockedListUnlinked.mockClear()
@@ -1526,7 +1554,7 @@ describe('UnlinkedReferences', () => {
     // Error surfaces as a toast and the component does not crash.
     await waitFor(() => {
       expect(toast.error).toHaveBeenCalledWith(
-        'Failed to load unlinked references',
+        t('unlinkedRefs.loadFailed'),
         expect.objectContaining({ id: 'unlinked-refs-load-failed' }),
       )
     })
@@ -1534,7 +1562,6 @@ describe('UnlinkedReferences', () => {
     // when totalCount=0 and no filters active — that's the graceful fallback
     // behaviour when the initial fetch fails.
     expect(container.querySelector('.unlinked-references')).not.toBeInTheDocument()
-    expect(screen.queryByText(t('unlinkedReferences.empty'))).not.toBeInTheDocument()
   })
 
   // ---------------------------------------------------------------------------
@@ -1559,7 +1586,7 @@ describe('UnlinkedReferences', () => {
     })
 
     // Expand to render the full header layout (badge, etc.).
-    await user.click(screen.getByRole('button', { name: /unlinked references/i }))
+    await user.click(await screen.findByRole('button', { name: /^Incoming mentions/ }))
     await screen.findByText('mention text')
 
     const headerButton = container.querySelector('.unlinked-references-header')
@@ -1596,7 +1623,7 @@ describe('UnlinkedReferences', () => {
     })
 
     // Expand — BacklinkFilterBuilder is now always visible.
-    await user.click(screen.getByRole('button', { name: /unlinked references/i }))
+    await user.click(await screen.findByRole('button', { name: /^Incoming mentions/ }))
     await screen.findByText('mention text')
 
     // No filter applied yet, so the count badge stays hidden.
@@ -1621,7 +1648,7 @@ describe('UnlinkedReferences', () => {
     })
 
     // Expand — BacklinkFilterBuilder is now always visible.
-    await user.click(screen.getByRole('button', { name: /unlinked references/i }))
+    await user.click(await screen.findByRole('button', { name: /^Incoming mentions/ }))
     await screen.findByText('mention text')
 
     // Apply a filter via the always-visible builder.
@@ -1654,7 +1681,7 @@ describe('UnlinkedReferences', () => {
     })
 
     // Expand — BacklinkFilterBuilder is now always visible.
-    await user.click(screen.getByRole('button', { name: /unlinked references/i }))
+    await user.click(await screen.findByRole('button', { name: /^Incoming mentions/ }))
     await screen.findByText('mention text')
 
     await user.click(screen.getByTestId('test-apply-tag-filter'))
@@ -1702,7 +1729,7 @@ describe('UnlinkedReferences', () => {
 
     renderUnlinkedReferences({ pageId: 'PAGE_ALPHA', pageTitle: 'Project Alpha' })
 
-    await user.click(await screen.findByRole('button', { name: /unlinked references/i }))
+    await user.click(await screen.findByRole('button', { name: /^Incoming mentions/ }))
 
     const linkBtn = await screen.findByRole('button', {
       name: /Link it: See ProjAlpha for more info/i,
@@ -1740,7 +1767,7 @@ describe('UnlinkedReferences', () => {
 
     renderUnlinkedReferences({ pageId: 'PAGE_ALPHA', pageTitle: 'Project Alpha' })
 
-    await user.click(await screen.findByRole('button', { name: /unlinked references/i }))
+    await user.click(await screen.findByRole('button', { name: /^Incoming mentions/ }))
 
     await user.click(
       await screen.findByRole('button', {
@@ -1782,7 +1809,7 @@ describe('UnlinkedReferences', () => {
 
     renderUnlinkedReferences({ pageId: 'PAGE_ALPHA', pageTitle: 'Project Alpha' })
 
-    await user.click(await screen.findByRole('button', { name: /unlinked references/i }))
+    await user.click(await screen.findByRole('button', { name: /^Incoming mentions/ }))
 
     const linkBtn = await screen.findByRole('button', {
       name: /Link it: No literal match for the title here/i,
@@ -1820,7 +1847,7 @@ describe('UnlinkedReferences', () => {
         <UnlinkedReferences pageId="PAGE_BETA" pageTitle="Beta" />
       </TooltipProvider>,
     )
-    await user.click(await screen.findByRole('button', { name: /unlinked reference/i }))
+    await user.click(await screen.findByRole('button', { name: /^Incoming mentions/ }))
     const linkBtn = await screen.findByRole('button', { name: /Link it: See ProjBeta/i })
     expect(mockedGetPageAliases).not.toHaveBeenCalled()
 
@@ -1848,7 +1875,7 @@ describe('UnlinkedReferences', () => {
     })
 
     renderUnlinkedReferences({ pageId: 'PAGE_ALPHA', pageTitle: 'Alpha' })
-    await user.click(await screen.findByRole('button', { name: /unlinked reference/i }))
+    await user.click(await screen.findByRole('button', { name: /^Incoming mentions/ }))
     await user.click(await screen.findByRole('button', { name: /Link it: See Alpha here/i }))
 
     await waitFor(() => {
@@ -1887,7 +1914,7 @@ describe('UnlinkedReferences', () => {
     mockedListUnlinked.mockResolvedValue(resp)
 
     renderUnlinkedReferences({ pageId: 'PAGE1', pageTitle: 'Note' })
-    await user.click(screen.getByRole('button', { name: /unlinked references/i }))
+    await user.click(await screen.findByRole('button', { name: /^Incoming mentions/ }))
     await screen.findByText('Notebook shopping list')
 
     await user.click(screen.getByRole('button', { name: /link it/i }))
@@ -1902,7 +1929,7 @@ describe('UnlinkedReferences', () => {
       expect.objectContaining({ blockId: 'B1', pageId: 'PAGE1' }),
     )
     await waitFor(() => {
-      expect(toast.error).toHaveBeenCalledWith('Failed to link reference')
+      expect(toast.error).toHaveBeenCalledWith(t('unlinkedRefs.linkFailed'))
     })
   })
 
@@ -1920,7 +1947,7 @@ describe('UnlinkedReferences', () => {
     mockedListUnlinked.mockResolvedValue(resp)
 
     renderUnlinkedReferences({ pageId: 'PAGE1', pageTitle: 'Note' })
-    await user.click(screen.getByRole('button', { name: /unlinked references/i }))
+    await user.click(await screen.findByRole('button', { name: /^Incoming mentions/ }))
     await screen.findByText('A standalone Note here')
 
     await user.click(screen.getByRole('button', { name: /link it/i }))
@@ -1946,7 +1973,7 @@ describe('UnlinkedReferences', () => {
     mockedListUnlinked.mockResolvedValue(resp)
 
     renderUnlinkedReferences({ pageId: 'PAGE1', pageTitle: 'Note' })
-    await user.click(screen.getByRole('button', { name: /unlinked references/i }))
+    await user.click(await screen.findByRole('button', { name: /^Incoming mentions/ }))
     await screen.findByText(content)
 
     await user.click(screen.getByRole('button', { name: /link it/i }))
@@ -1976,7 +2003,7 @@ describe('UnlinkedReferences', () => {
     mockedListUnlinked.mockResolvedValue(resp)
 
     renderUnlinkedReferences({ pageId: 'PAGE1', pageTitle: 'Note' })
-    await user.click(screen.getByRole('button', { name: /unlinked references/i }))
+    await user.click(await screen.findByRole('button', { name: /^Incoming mentions/ }))
     await screen.findByText('Notebook app, aka Reminder, is handy')
 
     await user.click(screen.getByRole('button', { name: /link it/i }))
@@ -2008,7 +2035,7 @@ describe('UnlinkedReferences', () => {
     mockedListUnlinked.mockResolvedValue(resp)
 
     renderUnlinkedReferences({ pageId: 'PAGE1', pageTitle: 'cafe' })
-    await user.click(screen.getByRole('button', { name: /unlinked references/i }))
+    await user.click(await screen.findByRole('button', { name: /^Incoming mentions/ }))
     await screen.findByText(`my ${decomposedCafe} today`)
 
     await user.click(screen.getByRole('button', { name: /link it/i }))
@@ -2062,7 +2089,7 @@ describe('UnlinkedReferences — title and alias writes (#5249)', () => {
   it('after a rename, lists mentions of the new title and links them', async () => {
     const user = userEvent.setup()
     const { rerender } = renderUnlinkedReferences({ pageId: PAGE, pageTitle: 'Foo' })
-    await user.click(await screen.findByRole('button', { name: /unlinked references/i }))
+    await user.click(await screen.findByRole('button', { name: /^Incoming mentions/ }))
     await screen.findByText('A note about Foo')
 
     title = 'Bar'
@@ -2085,7 +2112,7 @@ describe('UnlinkedReferences — title and alias writes (#5249)', () => {
   it('after an alias is added, "Link it" on an alias-only mention succeeds', async () => {
     const user = userEvent.setup()
     renderUnlinkedReferences({ pageId: PAGE, pageTitle: 'Foo' })
-    await user.click(await screen.findByRole('button', { name: /unlinked references/i }))
+    await user.click(await screen.findByRole('button', { name: /^Incoming mentions/ }))
     await screen.findByText('A note about Foo')
 
     const header = renderHook(() => usePageAliases(PAGE, t))
@@ -2140,7 +2167,7 @@ describe('UnlinkedReferences — count waits for the viewport (#5445)', () => {
 
     scrollIntoView()
 
-    expect(await screen.findByText('3 unlinked references')).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Incoming mentions 3' })).toBeInTheDocument()
     expect(mockedCountUnlinked).toHaveBeenCalledTimes(1)
     expect(mockedCountUnlinked).toHaveBeenCalledWith('PAGE1', SCOPE)
     expect(mockedListUnlinked).not.toHaveBeenCalled()
@@ -2149,7 +2176,7 @@ describe('UnlinkedReferences — count waits for the viewport (#5445)', () => {
   it('waits again for the next page, which reuses the same mounted panel', async () => {
     const { rerender } = renderUnlinkedReferences({ pageId: 'PAGE1', pageTitle: 'My Page' })
     scrollIntoView()
-    await screen.findByText('3 unlinked references')
+    await screen.findByRole('button', { name: 'Incoming mentions 3' })
     mockedCountUnlinked.mockClear()
 
     rerender(

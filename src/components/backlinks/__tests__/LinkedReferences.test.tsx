@@ -3,8 +3,7 @@
  *
  * Validates:
  *  - Renders nothing when no backlinks (total_count 0)
- *  - Renders header with correct count
- *  - Singular/plural header text
+ *  - Renders the Incoming links header with its count
  *  - Collapsible header toggle
  *  - Group headers with page title and block count
  *  - Null page_title renders "Untitled"
@@ -14,7 +13,7 @@
  *  - Clicking block navigates to page
  *  - Keyboard navigation on blocks
  *  - Pagination (load more) with cursor
- *  - Loading state shows skeletons
+ *  - Nothing before the first read; a skeleton on a later one
  *  - Error handling shows toast
  *  - Refetch when targetId changes
  *  - a11y compliance
@@ -238,6 +237,13 @@ beforeEach(() => {
   useSpaceStore.setState({ currentSpaceId: 'SPACE_TEST' })
 })
 
+/** Expect the group whose title links to `pageId` to read `title`, then `count`. */
+function expectGroupHeader(pageId: string, title: string, count: number) {
+  const link = screen.getByTestId(`page-link-${pageId}`)
+  expect(link).toHaveTextContent(title)
+  expect(within(link.parentElement as HTMLElement).getByText(String(count))).toBeInTheDocument()
+}
+
 /** Wrap LinkedReferences in TooltipProvider (required for icon button). */
 function renderLinkedReferences(props: LinkedReferencesProps) {
   return render(
@@ -264,8 +270,7 @@ describe('LinkedReferences', () => {
       expect(container.querySelector('.linked-references')).not.toBeInTheDocument()
     })
     expect(screen.queryByTestId('linked-references')).not.toBeInTheDocument()
-    expect(screen.queryByText('0 references')).not.toBeInTheDocument()
-    expect(screen.queryByText(t('linkedReferences.empty'))).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Incoming links/ })).not.toBeInTheDocument()
   })
 
   // 2. renders header with correct count
@@ -292,11 +297,11 @@ describe('LinkedReferences', () => {
 
     renderLinkedReferences({ targetId: 'PAGE1' })
 
-    expect(await screen.findByText('5 references')).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Incoming links 5' })).toBeInTheDocument()
   })
 
-  // 3. renders singular for 1 backlink
-  it('renders singular for 1 backlink', async () => {
+  // 3. a single backlink counts 1
+  it('counts a single backlink as 1', async () => {
     const resp = {
       groups: [makeGroup('P1', 'Page One', [{ id: 'B1', content: 'only block' }])],
       next_cursor: null,
@@ -309,7 +314,7 @@ describe('LinkedReferences', () => {
 
     renderLinkedReferences({ targetId: 'PAGE1' })
 
-    expect(await screen.findByText('1 reference')).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Incoming links 1' })).toBeInTheDocument()
   })
 
   // 4. header toggle collapses/expands content
@@ -328,20 +333,20 @@ describe('LinkedReferences', () => {
     renderLinkedReferences({ targetId: 'PAGE1' })
 
     // Wait for content to appear
-    expect(await screen.findByText('Page One (1)')).toBeInTheDocument()
+    expect(await screen.findByTestId('page-link-P1')).toBeInTheDocument()
 
     // Content should be visible (expanded by default)
     expect(
-      screen.getByLabelText('References').querySelector('.linked-references-content'),
+      screen.getByTestId('linked-references').querySelector('.linked-references-content'),
     ).toBeInTheDocument()
 
     // Click header to collapse
-    const header = screen.getByText('1 reference')
+    const header = screen.getByRole('button', { name: 'Incoming links 1' })
     await user.click(header)
 
     // Content should be hidden
     expect(
-      screen.getByLabelText('References').querySelector('.linked-references-content'),
+      screen.getByTestId('linked-references').querySelector('.linked-references-content'),
     ).not.toBeInTheDocument()
 
     // Click header to expand again
@@ -349,7 +354,7 @@ describe('LinkedReferences', () => {
 
     // Content should be visible again
     expect(
-      screen.getByLabelText('References').querySelector('.linked-references-content'),
+      screen.getByTestId('linked-references').querySelector('.linked-references-content'),
     ).toBeInTheDocument()
   })
 
@@ -373,8 +378,9 @@ describe('LinkedReferences', () => {
 
     renderLinkedReferences({ targetId: 'PAGE1' })
 
-    expect(await screen.findByText('Alpha Page (2)')).toBeInTheDocument()
-    expect(screen.getByText('Beta Page (1)')).toBeInTheDocument()
+    await screen.findByTestId('page-link-P1')
+    expectGroupHeader('P1', 'Alpha Page', 2)
+    expectGroupHeader('P2', 'Beta Page', 1)
   })
 
   // 6. handles null page_title
@@ -391,7 +397,8 @@ describe('LinkedReferences', () => {
 
     renderLinkedReferences({ targetId: 'PAGE1' })
 
-    expect(await screen.findByText('Untitled (1)')).toBeInTheDocument()
+    await screen.findByTestId('page-link-P1')
+    expectGroupHeader('P1', 'Untitled', 1)
   })
 
   // 7. group toggle collapses/expands blocks
@@ -412,15 +419,14 @@ describe('LinkedReferences', () => {
     // Block should be visible (group expanded by default for ≤5 groups)
     expect(await screen.findByText('visible block')).toBeInTheDocument()
 
-    // Click group header to collapse
-    const groupHeader = screen.getByText('Page One (1)')
-    await user.click(groupHeader)
+    // Click the group's chevron to collapse
+    await user.click(screen.getByRole('button', { name: t('group.collapseGroup') }))
 
     // Block should be hidden
     expect(screen.queryByText('visible block')).not.toBeInTheDocument()
 
-    // Click group header to expand
-    await user.click(groupHeader)
+    // Click it again to expand
+    await user.click(screen.getByRole('button', { name: t('group.expandGroup') }))
 
     // Block should be visible again
     expect(screen.getByText('visible block')).toBeInTheDocument()
@@ -678,7 +684,7 @@ describe('LinkedReferences', () => {
     renderLinkedReferences({ targetId: 'PAGE1' })
 
     const loadMoreBtn = await screen.findByRole('button', {
-      name: /load more references/i,
+      name: /load more incoming links/i,
     })
     expect(loadMoreBtn).toBeInTheDocument()
   })
@@ -717,7 +723,7 @@ describe('LinkedReferences', () => {
     renderLinkedReferences({ targetId: 'PAGE1' })
 
     const loadMoreBtn = await screen.findByRole('button', {
-      name: /load more references/i,
+      name: /load more incoming links/i,
     })
     await user.click(loadMoreBtn)
 
@@ -777,10 +783,10 @@ describe('LinkedReferences', () => {
     renderLinkedReferences({ targetId: 'PAGE1' })
 
     // First page: header shows the true total.
-    expect(await screen.findByText('2 references')).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Incoming links 2' })).toBeInTheDocument()
 
     const loadMoreBtn = await screen.findByRole('button', {
-      name: /load more references/i,
+      name: /load more incoming links/i,
     })
     await user.click(loadMoreBtn)
 
@@ -788,9 +794,9 @@ describe('LinkedReferences', () => {
     expect(await screen.findByText('block 2')).toBeInTheDocument()
     expect(screen.getByText('block 1')).toBeInTheDocument()
 
-    // ...and the header STILL shows the first-page total — NOT "0 references".
-    expect(screen.getByText('2 references')).toBeInTheDocument()
-    expect(screen.queryByText('0 references')).not.toBeInTheDocument()
+    // ...and the header STILL shows the first-page total — NOT 0.
+    expect(screen.getByRole('button', { name: 'Incoming links 2' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Incoming links 0' })).not.toBeInTheDocument()
   })
 
   // 14b. (#1529) load-more merging the SAME page_id must NOT mutate the
@@ -833,7 +839,7 @@ describe('LinkedReferences', () => {
     renderLinkedReferences({ targetId: 'PAGE1' })
 
     const loadMoreBtn = await screen.findByRole('button', {
-      name: /load more references/i,
+      name: /load more incoming links/i,
     })
 
     // page1's block is present before load-more.
@@ -898,35 +904,48 @@ describe('LinkedReferences', () => {
     expect(screen.queryByRole('button', { name: /load more/i })).not.toBeInTheDocument()
   })
 
-  // 16. loading state shows skeletons
-  it('loading state shows skeletons', async () => {
-    // Never-resolving promise to keep loading state
+  // 16. Before its first read lands the panel cannot know whether anything
+  // links here, so it renders nothing rather than a header that may vanish.
+  it('renders nothing while the first read is pending', async () => {
     mockedInvoke.mockImplementation(() => new Promise(() => {}))
 
     const { container } = renderLinkedReferences({ targetId: 'PAGE1' })
 
-    // ListViewState shows skeleton when loading with empty items
     await waitFor(() => {
-      expect(container.querySelector('[data-slot="skeleton"]')).toBeInTheDocument()
-      expect(container.querySelector('[aria-busy="true"]')).toBeInTheDocument()
+      expect(mockedInvoke).toHaveBeenCalledWith('list_backlinks_grouped', expect.anything())
     })
+    expect(container.querySelector('.linked-references')).not.toBeInTheDocument()
+    expect(container.querySelector('[data-slot="skeleton"]')).not.toBeInTheDocument()
   })
 
-  // 16b. The skeleton is the panel saying "not known yet"; a "0 references"
-  // header above it says "known, and there are none" — the same false claim
-  // #4968 removed from the retry card, one state earlier.
-  it('loading: the header does not claim zero while the first read is pending', async () => {
-    mockedInvoke.mockImplementation(() => new Promise(() => {}))
-
+  // 16b. A read after the first (a filter re-keys the query) keeps the panel and
+  // shows the skeleton, and the header does not claim zero over it: a count of 0
+  // says "known, and there are none", the same false claim #4968 removed from
+  // the retry card.
+  it('loading after the first read: the skeleton, under a header that claims no count', async () => {
+    const user = userEvent.setup()
+    mockInvokeWith({
+      groups: [makeGroup('P1', 'Page One', [{ id: 'B1', content: 'first block' }])],
+      next_cursor: null,
+      has_more: false,
+      total_count: 1,
+      filtered_count: 1,
+      truncated: false,
+    })
     const { container } = renderLinkedReferences({ targetId: 'PAGE1' })
+    await screen.findByText('first block')
+
+    mockedInvoke.mockImplementation(() => new Promise(() => {}))
+    await user.click(screen.getByTestId('mock-add-filter'))
 
     await waitFor(() => {
       expect(container.querySelector('[data-slot="skeleton"]')).toBeInTheDocument()
     })
-    expect(screen.queryByText(/0 references/)).not.toBeInTheDocument()
+    expect(container.querySelector('[aria-busy="true"]')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Incoming links 0' })).not.toBeInTheDocument()
     expect(
       screen.getByRole('button', {
-        name: t('common.collapse', { section: t('references.panelLabel') }),
+        name: t('common.collapse', { section: t('references.incomingLinks') }),
       }),
     ).toBeInTheDocument()
   })
@@ -943,7 +962,7 @@ describe('LinkedReferences', () => {
 
     renderLinkedReferences({ targetId: 'PAGE1' })
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Failed to load references')
+    expect(await screen.findByRole('alert')).toHaveTextContent(t('references.loadFailed'))
     expect(toast.error).not.toHaveBeenCalled()
   })
 
@@ -1019,7 +1038,7 @@ describe('LinkedReferences', () => {
       ).toHaveLength(1)
     })
     expect(screen.getByText('page 1 block')).toBeInTheDocument()
-    expect(screen.getByText('1 reference')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Incoming links 1' })).toBeInTheDocument()
 
     await act(async () => {
       release()
@@ -1119,7 +1138,7 @@ describe('LinkedReferences', () => {
 
     await screen.findByText('block')
 
-    const section = screen.getByLabelText('References')
+    const section = screen.getByLabelText(t('references.incomingLinks'))
     expect(section).toBeInTheDocument()
     expect(section.tagName).toBe('SECTION')
   })
@@ -1143,8 +1162,8 @@ describe('LinkedReferences', () => {
 
     await screen.findByText('block 1')
 
-    expect(screen.getByLabelText('Backlinks from Page One')).toBeInTheDocument()
-    expect(screen.getByLabelText('Backlinks from Page Two')).toBeInTheDocument()
+    expect(screen.getByLabelText('Links from Page One')).toBeInTheDocument()
+    expect(screen.getByLabelText('Links from Page Two')).toBeInTheDocument()
   })
 
   // 21b. keyboard nav container has correct aria-label resolved via t()
@@ -1227,8 +1246,7 @@ describe('LinkedReferences', () => {
 
     renderLinkedReferences({ targetId: 'PAGE1' })
 
-    const header = await screen.findByText('1 reference')
-    const headerBtn = header.closest('button') as HTMLElement
+    const headerBtn = await screen.findByRole('button', { name: 'Incoming links 1' })
 
     // Initially expanded
     expect(headerBtn).toHaveAttribute('aria-expanded', 'true')
@@ -1261,7 +1279,7 @@ describe('LinkedReferences', () => {
 
     const { container } = renderLinkedReferences({ targetId: 'PAGE1' })
 
-    await screen.findByText('Page One (1)')
+    await screen.findByTestId('page-link-P1')
 
     expect(screen.getByTestId('mock-after-add-filter')).toContainElement(
       screen.getByTestId('source-page-filter'),
@@ -1285,7 +1303,7 @@ describe('LinkedReferences', () => {
 
     renderLinkedReferences({ targetId: 'PAGE1' })
 
-    await screen.findByText('Page One (1)')
+    await screen.findByTestId('page-link-P1')
 
     // Visible immediately after initial render — no click required.
     expect(screen.getByTestId('backlink-filter-builder')).toBeInTheDocument()
@@ -1314,7 +1332,7 @@ describe('LinkedReferences', () => {
 
     renderLinkedReferences({ targetId: 'PAGE1' })
 
-    await screen.findByText('Page One (2)')
+    await screen.findByTestId('page-link-P1')
 
     const pagesJson = screen.getByTestId('source-page-filter-pages').textContent
     const pages = JSON.parse(pagesJson ?? '[]')
@@ -1340,7 +1358,7 @@ describe('LinkedReferences', () => {
 
     renderLinkedReferences({ targetId: 'PAGE1' })
 
-    await screen.findByText('Page One (1)')
+    await screen.findByTestId('page-link-P1')
 
     // Clear call history to focus on the re-fetch
     mockedInvoke.mockClear()
@@ -1377,7 +1395,7 @@ describe('LinkedReferences', () => {
 
     renderLinkedReferences({ targetId: 'PAGE1' })
 
-    await screen.findByText('Page One (1)')
+    await screen.findByTestId('page-link-P1')
 
     // Apply filter first
     await user.click(screen.getByTestId('source-page-filter-trigger'))
@@ -1442,7 +1460,7 @@ describe('LinkedReferences', () => {
 
     const { rerender } = renderLinkedReferences({ targetId: 'PAGE_A' })
 
-    await screen.findByText('Page One (1)')
+    await screen.findByTestId('page-link-P1')
 
     // Apply source page filter
     await user.click(screen.getByTestId('source-page-filter-trigger'))
@@ -1491,7 +1509,7 @@ describe('LinkedReferences', () => {
 
     const { container } = renderLinkedReferences({ targetId: 'PAGE1' })
 
-    await screen.findByText('Page One (1)')
+    await screen.findByTestId('page-link-P1')
     await user.click(screen.getByTestId('mock-add-filter'))
     expect(screen.getByTestId('mock-filter-length')).toHaveTextContent('1')
 
@@ -1516,7 +1534,7 @@ describe('LinkedReferences', () => {
 
     renderLinkedReferences({ targetId: 'PAGE1' })
 
-    await screen.findByText('Page One (1)')
+    await screen.findByTestId('page-link-P1')
     expect(screen.queryByText('Linked')).not.toBeInTheDocument()
   })
 
@@ -1580,15 +1598,14 @@ describe('LinkedReferences', () => {
     expect(alert).toHaveTextContent(t('references.loadFailed'))
     expect(container.querySelector('.linked-references')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: t('action.retry') })).toBeInTheDocument()
-    expect(screen.queryByText(t('linkedReferences.empty'))).not.toBeInTheDocument()
     // The header must not make the claim either: a failed read leaves
-    // `totalCount` at 0, and "0 references" sitting directly above the retry
+    // `totalCount` at 0, and a count of 0 sitting directly above the retry
     // card says exactly what the card is there to deny. It reads as the bare
     // panel name until a read succeeds.
-    expect(screen.queryByText(/0 references/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Incoming links 0' })).not.toBeInTheDocument()
     expect(
       screen.getByRole('button', {
-        name: t('common.collapse', { section: t('references.panelLabel') }),
+        name: t('common.collapse', { section: t('references.incomingLinks') }),
       }),
     ).toBeInTheDocument()
 
@@ -1656,11 +1673,7 @@ describe('LinkedReferences', () => {
 
     const { rerender } = renderLinkedReferences({ targetId: 'PAGE1' })
     await screen.findByText('first block')
-    await user.click(
-      screen.getByRole('button', {
-        name: t('common.collapse', { section: t('references.headerOne') }),
-      }),
-    )
+    await user.click(screen.getByRole('button', { name: 'Incoming links 1' }))
     expect(toast.error).not.toHaveBeenCalled()
 
     rerender(
@@ -1706,19 +1719,19 @@ describe('LinkedReferences', () => {
 
     // Wait for initial load
     const loadMoreBtn = await screen.findByRole('button', {
-      name: /load more references/i,
+      name: /load more incoming links/i,
     })
 
     // Click "Load more" — this will trigger the rejected second call
     await user.click(loadMoreBtn)
 
     // The pagination failure shows its alert above the kept groups, not a toast
-    expect(await screen.findByRole('alert')).toHaveTextContent('Failed to load references')
+    expect(await screen.findByRole('alert')).toHaveTextContent(t('references.loadFailed'))
     expect(toast.error).not.toHaveBeenCalled()
 
     // Existing groups are still rendered (not wiped out)
     expect(screen.getByText('first block')).toBeInTheDocument()
-    expect(screen.getByText('Page One (1)')).toBeInTheDocument()
+    expect(screen.getByTestId('page-link-P1')).toBeInTheDocument()
   })
 
   // 37. property keys load failure: cache hook falls back to empty list
@@ -1791,7 +1804,7 @@ describe('LinkedReferences', () => {
 
     renderLinkedReferences({ targetId: 'PAGE1' })
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Failed to load references')
+    expect(await screen.findByRole('alert')).toHaveTextContent(t('references.loadFailed'))
     // No toast: the property-keys failure is logged (logger.warn) by
     // `usePropertyKeysCache` instead of toasted.
     expect(toast.error).not.toHaveBeenCalled()
@@ -1810,7 +1823,7 @@ describe('LinkedReferences', () => {
 
     renderLinkedReferences({ targetId: 'PAGE1' })
 
-    await screen.findByText('Page One (1)')
+    await screen.findByTestId('page-link-P1')
     expect(mockedInvoke).toHaveBeenCalledWith('list_backlinks_grouped', expect.anything())
     expect(mockedInvoke).not.toHaveBeenCalledWith('list_tags_by_prefix', expect.anything())
   })
@@ -1833,7 +1846,7 @@ describe('LinkedReferences', () => {
 
     const { container } = renderLinkedReferences({ targetId: 'PAGE1' })
 
-    await screen.findByText('Page One (1)')
+    await screen.findByTestId('page-link-P1')
 
     // The CollapsiblePanelHeader wrapper button should NOT have flex-1
     const headerEl = container.querySelector('.linked-references-header')
@@ -1894,7 +1907,7 @@ describe('LinkedReferences', () => {
     renderLinkedReferences({ targetId: 'PAGE1' })
 
     const loadMoreBtn = await screen.findByRole('button', {
-      name: /load more references/i,
+      name: /load more incoming links/i,
     })
     await user.click(loadMoreBtn)
 
@@ -1906,12 +1919,12 @@ describe('LinkedReferences', () => {
     expect(screen.getByText('block 2')).toBeInTheDocument()
     expect(screen.getByText('block 5')).toBeInTheDocument()
     expect(screen.getByText('block 6')).toBeInTheDocument()
-    // P1 group header now reads "(4)" — the union of both pages' blocks.
-    expect(screen.getByText('Page One (4)')).toBeInTheDocument()
+    // P1 group header now counts 4 — the union of both pages' blocks.
+    expectGroupHeader('P1', 'Page One', 4)
     // P3 group is appended once.
-    expect(screen.getByText('Page Three (1)')).toBeInTheDocument()
+    expectGroupHeader('P3', 'Page Three', 1)
     // No duplicate "Page One" headers.
-    expect(screen.queryAllByText(/^Page One/)).toHaveLength(1)
+    expect(screen.getAllByTestId('page-link-P1')).toHaveLength(1)
   })
 
   // #3316 item 1 — the panel used to hand BacklinkFilterBuilder

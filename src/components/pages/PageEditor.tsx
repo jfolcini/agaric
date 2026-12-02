@@ -27,6 +27,8 @@ import { TaggedItemsSection } from '@/components/pages/TaggedItemsSection'
 import { TagNotesSection } from '@/components/pages/TagNotesSection'
 import { TagPageLink } from '@/components/pages/TagPageLink'
 import { TagPropertiesSection } from '@/components/pages/TagPropertiesSection'
+import { SectionGroupHeader } from '@/components/ui/section-group-header'
+import { Separator } from '@/components/ui/separator'
 import { ModeSwap } from '@/editor/page-mode/ModeSwap'
 import { PageModeSlot } from '@/editor/page-mode/PageModeSlot'
 import { usePageMode } from '@/editor/page-mode/use-page-mode'
@@ -497,26 +499,38 @@ function PageEditorInner({ pageId, title, onNavigateToPage }: PageEditorProps): 
         />
       </FeatureErrorBoundary>
 
-      {/* Linked references — always visible at page bottom.
-          Wrapped in its own FeatureErrorBoundary so a malformed-ref crash
-          in the backlink parser doesn't blank the host page (UX Tier 3). */}
-      <FeatureErrorBoundary name="LinkedReferences">
-        <LinkedReferences targetId={zoomedBlockId ?? pageId} onNavigateToPage={onNavigateToPage} />
-      </FeatureErrorBoundary>
+      {/* The page's references, after a rule that ends its own content: incoming
+          links, incoming mentions (collapsed), outgoing links (collapsed, #6749).
+          Each section hides itself while it has nothing to show, and the rule and
+          the label show only beside a section (`group-has-[section]`). Each sits
+          in its own FeatureErrorBoundary, so a malformed-ref crash in one parser
+          blanks neither the host page nor the other two (UX Tier 3). */}
+      <div className="page-references group/refs flex flex-col gap-1">
+        <div className="hidden flex-col gap-3 pt-4 pb-1 group-has-[section]/refs:flex">
+          <Separator />
+          <SectionGroupHeader asChild className="p-0">
+            <h2>{t('references.panelLabel')}</h2>
+          </SectionGroupHeader>
+        </div>
+        <FeatureErrorBoundary name="LinkedReferences">
+          <LinkedReferences
+            targetId={zoomedBlockId ?? pageId}
+            onNavigateToPage={onNavigateToPage}
+          />
+        </FeatureErrorBoundary>
+        <FeatureErrorBoundary name="UnlinkedReferences">
+          <UnlinkedReferences
+            pageId={pageId}
+            pageTitle={title}
+            onNavigateToPage={onNavigateToPage}
+          />
+        </FeatureErrorBoundary>
+        <FeatureErrorBoundary name="OutgoingLinks">
+          <OutgoingLinks pageId={pageId} pageTitle={title} onNavigateToPage={onNavigateToPage} />
+        </FeatureErrorBoundary>
+      </div>
 
-      {/* Unlinked references — collapsed by default, below linked references.
-          Isolated from LinkedReferences so a crash in one doesn't take out
-          the other. */}
-      <FeatureErrorBoundary name="UnlinkedReferences">
-        <UnlinkedReferences pageId={pageId} pageTitle={title} onNavigateToPage={onNavigateToPage} />
-      </FeatureErrorBoundary>
-
-      {/* Outgoing links (#6749) — collapsed by default, read once opened. */}
-      <FeatureErrorBoundary name="OutgoingLinks">
-        <OutgoingLinks pageId={pageId} pageTitle={title} onNavigateToPage={onNavigateToPage} />
-      </FeatureErrorBoundary>
-
-      {/* Page metadata bar — word count, block count, created date */}
+      {/* Word count, block count, created date: the page's last line. */}
       <PageMetadataBar blocks={blocks} pageId={pageId} />
 
       {/* Link preview tooltip — covers all external links in the page */}
