@@ -1,4 +1,4 @@
-# Session 4574 — block-selection actions batch, and fit the backend's id cap
+# Session 4579 — block-selection actions batch, and fit the backend's id cap
 
 A system-design audit found that the block tree's selection actions failed or fanned out on large selections. Select All and then Delete or Set TODO failed on more than 1,000 blocks, the backend's `MAX_BATCH_BLOCK_IDS`; Cut sent one delete per root; bulk Indent, Move and Cycle priority made one call per selected block. A local session started the work and handed over two signed WIP commits; this cloud session finished, reviewed and shipped it.
 
