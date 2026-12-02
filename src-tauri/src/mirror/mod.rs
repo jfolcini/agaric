@@ -65,6 +65,10 @@ const BACKSTOP: Duration = Duration::from_secs(3600);
 /// renamed outside Agaric is found at its new path within them.
 const MISSING_TICKS: u8 = 2;
 
+/// The most ticks a page that keeps failing waits for its next try
+/// ([`MirrorState::due_retries`]).
+const RETRY_CAP_TICKS: u64 = 30;
+
 /// Why the mirror writes and reads nothing after a restore from a daily
 /// snapshot ([`store::RESTORED_KEY`]).
 const RESTORED_PAUSE: &str = "a daily snapshot was restored, and files in the folder may be newer \
@@ -170,6 +174,11 @@ struct Inner {
     start_error: Option<String>,
     diverged: BTreeMap<String, String>,
     failed: BTreeMap<String, (String, String)>,
+    /// The ticks [`MirrorState::due_retries`] counted, which pace `backoff`.
+    tick: u64,
+    /// Each page listed under `diverged` or `failed`, by its failures in a
+    /// row and the tick it is next due ([`Inner::back_off`]).
+    backoff: HashMap<String, (u32, u64)>,
     /// New files no page owns that could not be read onto a page, by path.
     failed_files: BTreeMap<String, String>,
     /// Copies changed outside Agaric, wanted or not, left in place, by path.
@@ -190,6 +199,18 @@ struct Inner {
     /// The folder's states were written outside the task, by an adoption:
     /// the next tick loads them.
     reload: bool,
+}
+
+impl Inner {
+    /// Book one more failure in a row for `page_id`: after the n-th it is
+    /// due 2^(n-1) ticks on, at most `RETRY_CAP_TICKS`. The first try again
+    /// is the next tick, so an outside edit still settles in two.
+    fn back_off(&mut self, page_id: &str) {
+        let tick = self.tick;
+        let (failures, due) = self.backoff.entry(page_id.to_owned()).or_default();
+        *failures = failures.saturating_add(1);
+        *due = tick.saturating_add(2_u64.saturating_pow(*failures - 1).min(RETRY_CAP_TICKS));
+    }
 }
 
 impl MirrorState {
@@ -271,6 +292,7 @@ impl MirrorState {
         inner.held.clear();
         inner.diverged.clear();
         inner.failed.clear();
+        inner.backoff.clear();
         inner.failed_files.clear();
         inner.kept_copies.clear();
         inner.failed_copies.clear();
@@ -324,6 +346,9 @@ impl MirrorState {
         let mut inner = self.lock();
         inner.held.clear();
         inner.confirmed = files.iter().cloned().collect();
+        // A file left diverged while reading back was off is read in now,
+        // not once its wait runs out.
+        inner.backoff.clear();
     }
 
     /// Whether reading back waits for the user
@@ -458,9 +483,10 @@ impl MirrorState {
         self.lock().start_error = reason;
     }
 
-    /// The pages listed as diverged or failed, written again each tick: the
-    /// guard in [`Mirror::try_write_page`] keeps a diverged file until it is
-    /// what Agaric wrote, and a failed write may succeed now.
+    /// The pages listed as diverged or failed, each written again when
+    /// [`MirrorState::due_retries`] says: the guard in
+    /// [`Mirror::try_write_page`] keeps a diverged file until it is what
+    /// Agaric wrote, and a failed write may succeed now.
     fn retried(&self) -> Vec<String> {
         let inner = self.lock();
         inner
@@ -471,6 +497,32 @@ impl MirrorState {
             .collect()
     }
 
+    /// Count a tick, and return the listed pages due to be written again on
+    /// it ([`Inner::back_off`]): an unwritable folder or a file left
+    /// diverged costs a render of each page every tick otherwise.
+    fn due_retries(&self) -> Vec<String> {
+        let mut inner = self.lock();
+        inner.tick = inner.tick.saturating_add(1);
+        let tick = inner.tick;
+        inner
+            .diverged
+            .keys()
+            .chain(inner.failed.keys())
+            .filter(|id| inner.backoff.get(*id).is_none_or(|(_, due)| *due <= tick))
+            .cloned()
+            .collect()
+    }
+
+    /// Retry `pages`, whose file changed, from the first rung: a save
+    /// written over several ticks is read once it settles, not once its
+    /// wait runs out.
+    fn reset_backoff(&self, pages: &[String]) {
+        let mut inner = self.lock();
+        for page in pages {
+            inner.backoff.remove(page);
+        }
+    }
+
     fn is_diverged(&self, page_id: &str) -> bool {
         self.lock().diverged.contains_key(page_id)
     }
@@ -479,17 +531,20 @@ impl MirrorState {
         let mut inner = self.lock();
         inner.diverged.remove(page_id);
         inner.failed.remove(page_id);
+        inner.backoff.remove(page_id);
     }
 
     fn page_diverged(&self, page_id: &str, path: &str) {
         let mut inner = self.lock();
         inner.failed.remove(page_id);
         inner.diverged.insert(page_id.to_owned(), path.to_owned());
+        inner.back_off(page_id);
     }
 
     fn page_failed(&self, page_id: &str, path: &str, error: &dyn std::fmt::Display) {
         let mut inner = self.lock();
         inner.diverged.remove(page_id);
+        inner.back_off(page_id);
         let failure = (path.to_owned(), error.to_string());
         if inner.failed.insert(page_id.to_owned(), failure).is_none() {
             tracing::warn!(page_id, error = %error, "the Markdown mirror cannot write a page");
@@ -501,6 +556,7 @@ impl MirrorState {
         if full {
             inner.diverged.retain(|id, _| pages.contains(id));
             inner.failed.retain(|id, _| pages.contains(id));
+            inner.backoff.retain(|id, _| pages.contains(id));
         }
         inner.last_pass_ms = Some(crate::db::now_ms());
     }
@@ -1143,9 +1199,15 @@ impl Mirror {
         let touched = self.touched_since_watermark().await?;
         let (mut dirty, full_requested) = self.state.take_synced();
         self.full_due |= full_requested;
-        dirty.extend(self.state.retried());
-        dirty.extend(self.seen.missing.keys().cloned());
-        dirty.extend(self.changed_files(&root));
+        dirty.extend(self.state.due_retries());
+        // Not reading back, a vanished file's page renders to `Wrote::Missing`
+        // and nothing else; the file turning up again changes its stat.
+        if self.read_back {
+            dirty.extend(self.seen.missing.keys().cloned());
+        }
+        let changed = self.changed_files(&root);
+        self.state.reset_backoff(&changed);
+        dirty.extend(changed);
         let full = self.full_due || self.last_full.is_none_or(|at| at.elapsed() >= BACKSTOP);
         if full {
             // A file made within a folder's timestamp resolution of its last
@@ -2046,7 +2108,7 @@ impl Mirror {
     /// the mirror cannot ingest, or when no text written can be its base;
     /// refused, as failed, when it or its save is refused, until it changes:
     /// not tried again meanwhile, which only saves a save the op cap rolls
-    /// back each tick, so no test can tell.
+    /// back on each retry, so no test can tell.
     async fn read_edit(
         &mut self,
         root: &Path,
