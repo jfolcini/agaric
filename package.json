@@ -154,7 +154,7 @@
     "license-checker-rseidelsohn": "^5.0.1",
     "markdown-it": "^15.0.3",
     "markdownlint-cli2": "^0.24.2",
-    "oxfmt": "^0.80.0",
+    "oxfmt": "^0.81.0",
     "oxlint": "^1.95.0",
     "oxlint-tsgolint": "^7.0.2008",
     "rollup-plugin-visualizer": "^7.1.3",
