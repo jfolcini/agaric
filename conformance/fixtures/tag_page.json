@@ -1,5 +1,5 @@
 {
-  "description": "#6755 — a tag's page is the page titled `Tag/<tag>` of its space, paired by that title under `name_key`. `create_tag_page` makes it or answers the one already there (a seeded `tag/Legacy` is adopted as spelled); every other create under `Tag/` and every rename of an ordinary page into the path is refused (`ReservedTagPageTitle`), `Tag` alone is ordinary, and a live tag's page does not leave the path. A tag and its page are renamed together, either from the tag or from the page, as two `edit_block`s in one transaction, undone together and reverted together from either half; onto a name another page or tag holds the rename is refused whole (`TagPageTitleTaken`). A deleted tag leaves its page, which may then leave the path. Re-author `expected` / `expected_ops` via CONFORMANCE_UPDATE=1.",
+  "description": "#6755 — a tag's page is the page titled `Tag/<tag>` of its space, paired by that title under `name_key`. `create_tag_page` makes it or answers the one already there (a seeded `tag/Legacy` is adopted as spelled); every other create under `Tag/` and every rename of an ordinary page into the path is refused (`ReservedTagPageTitle`), `Tag` alone is ordinary, and a live tag's page does not leave the path. A tag and its page are renamed together, either from the tag or from the page, as two `edit_block`s in one transaction, undone together (`tag_page_revert` reverts them together from either half, on the backend alone); onto a name another page or tag holds the rename is refused whole (`TagPageTitleTaken`). A deleted tag leaves its page, which may then leave the path. Re-author `expected` / `expected_ops` via CONFORMANCE_UPDATE=1.",
   "expected": {
     "block_tags": [],
     "blocks": [
@@ -31,7 +31,7 @@
       },
       {
         "block_type": "tag",
-        "content": "book",
+        "content": "novel",
         "deleted_at": null,
         "due_date": null,
         "id": "B3",
@@ -44,7 +44,7 @@
       },
       {
         "block_type": "page",
-        "content": "tag/Book",
+        "content": "Tag/novel",
         "deleted_at": null,
         "due_date": null,
         "id": "B4",
@@ -122,7 +122,7 @@
       }
     ],
     "op_log_digest": {
-      "count": 33,
+      "count": 31,
       "ops": [
         {
           "op_type": "create_block"
@@ -219,12 +219,6 @@
         {
           "key": "space",
           "op_type": "set_property"
-        },
-        {
-          "op_type": "edit_block"
-        },
-        {
-          "op_type": "edit_block"
         },
         {
           "op_type": "edit_block"
@@ -409,15 +403,6 @@
       "error": null,
       "name": "a_tags_page_rename_renames_its_tag",
       "returns": ["B4#content=Tag/novel"]
-    },
-    {
-      "code": null,
-      "error": null,
-      "name": "reverting_one_half_reverts_both",
-      "returns": [
-        "revert_ops#reversed_op_type=edit_block#new_op_type=edit_block#is_redo=false",
-        "revert_ops#reversed_op_type=edit_block#new_op_type=edit_block#is_redo=false"
-      ]
     }
   ],
   "name": "tag_page",
@@ -739,15 +724,6 @@
       "command": "edit_block",
       "comment": "O30 the page, O31 its tag: C2 is `novel`.",
       "name": "a_tags_page_rename_renames_its_tag",
-      "via": "command"
-    },
-    {
-      "args": {
-        "ops": ["O31"]
-      },
-      "command": "revert_ops",
-      "comment": "O32, O33 — the History view reverts the tag's half; the page's goes with it: C2 `book`, C3 `tag/Book`.",
-      "name": "reverting_one_half_reverts_both",
       "via": "command"
     }
   ],

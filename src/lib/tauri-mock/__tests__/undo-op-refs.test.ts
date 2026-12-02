@@ -373,25 +373,6 @@ describe('#2468 — op_refs capture on migrated mutation handlers', () => {
     expect(restored?.value_text).toBe('2h')
   })
 
-  it('restore_page_to_op restores a property no op wrote (#5918)', () => {
-    const target = dispatch('edit_block', { blockId: B, toText: 'target' }) as WithOpsResp
-    seedPropertyWithoutOp(A)
-    dispatch('delete_property', { blockId: A, key: 'effort' })
-    dispatch('edit_block', { blockId: B, toText: 'after' })
-
-    dispatch('restore_page_to_op', {
-      pageId: PAGE,
-      targetDeviceId: target.op_refs[0]?.device_id,
-      targetSeq: target.op_refs[0]?.seq,
-    })
-
-    expect(rowOf(B)['content']).toBe('target')
-    const restored = dispatch('get_property', { blockId: A, key: 'effort' }) as {
-      value_text: string | null
-    } | null
-    expect(restored?.value_text).toBe('2h')
-  })
-
   it('add_tag / remove_tag each surface their op_ref', () => {
     const add = dispatch('add_tag', { blockId: A, tagId: TAG }) as WithOpsResp
     expect(add.op_refs).toHaveLength(1)

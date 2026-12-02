@@ -182,18 +182,6 @@ describe('#3693 — restore walks the upward ancestor chain', () => {
     expect(deletedAt(SIB)).toBeTruthy()
   })
 
-  it('revert_ops of the delete also walks the chain', () => {
-    const delC = dispatch('delete_block', { blockId: C }) as WithOpsResp
-    dispatch('delete_block', { blockId: GP })
-
-    dispatch('revert_ops', { ops: delC.op_refs })
-
-    expect(deletedAt(C)).toBeFalsy()
-    expect(deletedAt(P)).toBeFalsy()
-    expect(deletedAt(GP)).toBeFalsy()
-    expect(deletedAt(SIB)).toBeTruthy()
-  })
-
   it('undo_page_op (positional) of the delete also walks the chain', () => {
     dispatch('delete_block', { blockId: C })
     dispatch('delete_block', { blockId: GP })

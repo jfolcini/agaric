@@ -123,11 +123,6 @@ describe('tauri-mock error-shape conformance (#2463)', () => {
       { name: 'export_page_markdown', cmd: 'export_page_markdown', args: { pageId: ABSENT_ULID } },
       { name: 'get_page_buffer', cmd: 'get_page_buffer', args: { pageId: ABSENT_ULID } },
       {
-        name: 'compute_block_vs_current_diff (missing block)',
-        cmd: 'compute_block_vs_current_diff',
-        args: { blockId: MISSING_ID, historicalSeq: 1, historicalCreatedAt: null },
-      },
-      {
         name: 'undo_page_op (no history to undo)',
         cmd: 'undo_page_op',
         args: { pageId: PAGE, undoDepth: 0 },

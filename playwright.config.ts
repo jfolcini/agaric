@@ -72,6 +72,7 @@ const REAL_BACKEND_SPECS = [
   'escape-keeps-text.spec.ts',
   'escape-right-after-enter-cleans-blank.spec.ts',
   'features-coverage.spec.ts',
+  'font-size-scaling.spec.ts',
   'graph-happy-paths.spec.ts',
   'graph-restore.spec.ts',
   'graph-view.spec.ts',
