@@ -234,9 +234,10 @@ export function DayPageEditor({
         }
       />
       {onPhone && (
-        // The icons, not their 44 px buttons, on the content edges: the bookmark
-        // in the checkboxes' column, the ⋮ under the top bar's search icon.
-        <div className="flex flex-wrap items-center gap-2 mb-2 coarse:-mx-3">
+        // The icons, not their 44 px buttons, in their columns: the ⋮ under the
+        // top bar's search icon, the bookmark centred over the checkboxes, which
+        // are narrower than its glyph, so the left margin reaches further.
+        <div className="flex flex-wrap items-center gap-2 mb-2 coarse:-ml-3.25 coarse:-mr-3">
           {actions}
           <div className="ml-auto">
             <MenuSheet

@@ -80,21 +80,21 @@ test.describe('journal on a phone @journal @mobile', () => {
   }) => {
     await waitForBoot(page)
     const day = page.locator('section[id^="journal-"]').first()
-    const iconBox = async (button: Locator) => {
-      const b = await button.locator('svg').first().boundingBox()
-      if (b == null) throw new Error('icon has no box')
-      return { left: Math.round(b.x), right: Math.round(b.x + b.width) }
+    // A column is a centre line, as the icons and the checkbox differ in width;
+    // unrounded, so a sub-pixel offset fails too.
+    const centreX = async (el: Locator) => {
+      const b = await el.boundingBox()
+      if (b == null) throw new Error('no box')
+      return b.x + b.width / 2
     }
-    const checkbox = await day.getByTestId('task-checkbox-todo').first().boundingBox()
-    if (checkbox == null) throw new Error('checkbox has no box')
+    const icon = (button: Locator) => button.locator('svg').first()
 
-    const bookmark = await iconBox(
-      day.getByRole('button', { name: 'Bookmark this page', exact: true }),
-    )
-    expect(bookmark.left).toBe(Math.round(checkbox.x))
-    const menu = await iconBox(day.getByRole('button', { name: 'Page actions', exact: true }))
-    const search = await iconBox(appHeader(page).getByTestId('search-sheet-trigger'))
-    expect(menu.right).toBe(search.right)
+    expect(
+      await centreX(icon(day.getByRole('button', { name: 'Bookmark this page', exact: true }))),
+    ).toBe(await centreX(day.getByTestId('task-checkbox-todo').first()))
+    expect(
+      await centreX(icon(day.getByRole('button', { name: 'Page actions', exact: true }))),
+    ).toBe(await centreX(icon(appHeader(page).getByTestId('search-sheet-trigger'))))
   })
 
   test('one View button opens Group by and Sort by in a sheet', async ({ page }) => {
