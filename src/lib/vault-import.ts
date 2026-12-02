@@ -234,12 +234,16 @@ export async function restoreSpaceFile(
 export interface VaultSpace {
   name: string
   /** The folder's files, each as a pick of that folder would carry it. */
-  files: File[]
+  files: VaultEntry[]
 }
 
-/** `file` with `webkitRelativePath` set to `path`. */
-function atPath(file: File, path: string): File {
-  const moved = new File([file], file.name, { type: file.type, lastModified: file.lastModified })
+/** `entry` with `webkitRelativePath` set to `path`, its readers kept. */
+function atPath(entry: VaultEntry, path: string): VaultEntry {
+  if (!(entry instanceof File)) return { ...entry, webkitRelativePath: path }
+  const moved = new File([entry], entry.name, {
+    type: entry.type,
+    lastModified: entry.lastModified,
+  })
   Object.defineProperty(moved, 'webkitRelativePath', { value: path })
   return moved
 }
@@ -253,8 +257,10 @@ function atPath(file: File, path: string): File {
  * space is named by its space file, else by its folder, and its files are
  * moved below the picked folder, so the import reads the folder as picked.
  */
-export async function vaultRestoreSpaces(files: readonly File[]): Promise<VaultSpace[] | null> {
-  const folders = new Map<string, File[]>()
+export async function vaultRestoreSpaces(
+  files: readonly VaultEntry[],
+): Promise<VaultSpace[] | null> {
+  const folders = new Map<string, VaultEntry[]>()
   for (const file of files) {
     const path = vaultRelativePath(file.webkitRelativePath)
     const slash = path.indexOf('/')

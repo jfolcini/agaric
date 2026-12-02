@@ -1,15 +1,17 @@
 /**
- * Tests for restoring a whole-vault export (#6554): a folder pick of an
- * unzipped *Export all spaces* ZIP lists its spaces in one dialog, and on a
- * confirm imports each space folder into the live space of its name, created
- * when there is none. The backend is a small in-test fake, so each test
- * re-reads the spaces, pages and definitions the run left behind.
+ * Tests for the folder imports: the desktop app picks the folder in the
+ * system's dialog and reads it from disk, a phone opens the browser's folder
+ * picker (#7201); and restoring a whole-vault export (#6554), where a folder
+ * pick of an unzipped *Export all spaces* ZIP lists its spaces in one dialog,
+ * and on a confirm imports each space folder into the live space of its name,
+ * created when there is none. The backend is a small in-test fake, so each
+ * test re-reads the spaces, pages and definitions the run left behind.
  */
 
 import { invoke } from '@tauri-apps/api/core'
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { withOps } from '@/__tests__/fixtures'
 import { axe } from '@/__tests__/helpers/axe'
@@ -17,7 +19,13 @@ import { stubInvoke } from '@/__tests__/helpers/invoke'
 import { ImportSection } from '@/components/settings/ImportSection'
 import type { PropertyDefinition, SpaceRow } from '@/lib/bindings'
 import { t } from '@/lib/i18n'
+import { __resetPlatformCacheForTests } from '@/lib/platform'
 import { useSpaceStore } from '@/stores/space'
+
+const notified = vi.hoisted(() =>
+  Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn(), retry: vi.fn() }),
+)
+vi.mock('@/lib/notify', () => ({ notify: notified }))
 
 const mockImportMarkdown = vi.fn()
 vi.mock('@/lib/ipc-helpers', async (importOriginal) => {
@@ -39,6 +47,15 @@ let spaces: SpaceRow[]
 let pages: Map<string, string[]>
 let definitions: Map<string, string[]>
 const listImportMerges = vi.fn()
+/** The folder the system's dialog answers, null for a cancel. */
+let picked: string | null
+/** The picked folder on disk, by path below it. */
+let disk: Record<string, string>
+const pickMirrorFolder = vi.fn(() => picked)
+const listAdoptionFolder = vi.fn()
+
+const FOLDER = '/home/me/Notes'
+const toBase64 = (text: string) => btoa(String.fromCodePoint(...new TextEncoder().encode(text)))
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -51,6 +68,12 @@ beforeEach(() => {
   ]
   pages = new Map()
   definitions = new Map()
+  picked = FOLDER
+  disk = { 'Inbox.md': '- loose', 'Projects/Plan.md': '- first' }
+  listAdoptionFolder.mockReset()
+  listAdoptionFolder.mockImplementation(() =>
+    Object.entries(disk).map(([path, text]) => ({ path, size_bytes: text.length })),
+  )
   useSpaceStore.setState({ currentSpaceId: 'SPACE', availableSpaces: [...spaces], isReady: true })
   stubInvoke(vi.mocked(invoke), {
     list_spaces: () => [...spaces],
@@ -82,6 +105,9 @@ beforeEach(() => {
     list_import_merges: (args) => listImportMerges(args),
     list_all_tags_in_space: () => [],
     batch_resolve: () => [],
+    pick_mirror_folder: () => pickMirrorFolder(),
+    list_adoption_folder: (args) => listAdoptionFolder(args),
+    read_adoption_file: (args) => toBase64(disk[args['path'] as string] ?? ''),
   })
   mockImportMarkdown.mockImplementation((_content: string, path: string, spaceId: string) => {
     const title = path.slice(0, -'.md'.length)
@@ -131,6 +157,88 @@ async function pick(files: File[]): Promise<void> {
     input.dispatchEvent(new Event('change', { bubbles: true }))
   })
 }
+
+const PHONE_UA =
+  'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36'
+
+describe.each([
+  ['folder', 'import-folder-button', 'import-folder-input'],
+  ['Obsidian vault', 'import-obsidian-button', 'import-obsidian-input'],
+])('ImportSection %s button', (_, buttonId, inputId) => {
+  it('on desktop picks the folder in the system dialog and imports its notes from disk', async () => {
+    const user = userEvent.setup()
+    render(<ImportSection />)
+    const inputClick = vi.spyOn(screen.getByTestId(inputId), 'click')
+
+    await user.click(screen.getByTestId(buttonId))
+
+    await screen.findByTestId('import-result')
+    expect(listAdoptionFolder).toHaveBeenCalledWith({ folder: FOLDER, hidden: true })
+    expect(mockImportMarkdown.mock.calls.map(([content, path]) => [path, content])).toEqual([
+      ['Inbox.md', '- loose'],
+      ['Projects/Plan.md', '- first'],
+    ])
+    expect(Object.fromEntries(pages)).toEqual({ SPACE: ['Inbox', 'Projects/Plan'] })
+    expect(inputClick).not.toHaveBeenCalled()
+  })
+
+  it('on desktop does nothing when the pick is cancelled', async () => {
+    const user = userEvent.setup()
+    picked = null
+    render(<ImportSection />)
+
+    await user.click(screen.getByTestId(buttonId))
+
+    await waitFor(() => expect(screen.getByTestId(buttonId)).toBeEnabled())
+    expect(listAdoptionFolder).not.toHaveBeenCalled()
+    expect(mockImportMarkdown).not.toHaveBeenCalled()
+    expect(notified.error).not.toHaveBeenCalled()
+  })
+
+  it('on desktop says why a folder it could not list was not imported, and stays usable', async () => {
+    const user = userEvent.setup()
+    listAdoptionFolder.mockImplementation(() =>
+      Promise.reject({ kind: 'io', message: 'permission denied' }),
+    )
+    render(<ImportSection />)
+
+    await user.click(screen.getByTestId(buttonId))
+
+    await waitFor(() =>
+      expect(notified.error).toHaveBeenCalledWith(
+        t('data.mirrorAdoptFailed', { reason: 'permission denied' }),
+      ),
+    )
+    expect(mockImportMarkdown).not.toHaveBeenCalled()
+    expect(screen.getByTestId(buttonId)).toBeEnabled()
+    expect(screen.queryByTestId('import-cancel-button')).not.toBeInTheDocument()
+  })
+
+  describe('on a phone', () => {
+    let userAgent: ReturnType<typeof vi.spyOn>
+
+    beforeEach(() => {
+      userAgent = vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(PHONE_UA)
+      __resetPlatformCacheForTests()
+    })
+
+    afterEach(() => {
+      userAgent.mockRestore()
+      __resetPlatformCacheForTests()
+    })
+
+    it("opens the browser's folder picker, not the system dialog", async () => {
+      const user = userEvent.setup()
+      render(<ImportSection />)
+      const inputClick = vi.spyOn(screen.getByTestId(inputId), 'click')
+
+      await user.click(screen.getByTestId(buttonId))
+
+      expect(inputClick).toHaveBeenCalledTimes(1)
+      expect(pickMirrorFolder).not.toHaveBeenCalled()
+    })
+  })
+})
 
 describe('ImportSection vault restore', () => {
   it('lists each space as existing or new, then imports each into its own space', async () => {
@@ -193,6 +301,33 @@ describe('ImportSection vault restore', () => {
 
     await screen.findByTestId('import-result')
     expect(Object.fromEntries(pages)).toEqual({ TEAM: ['Alpha'], NEW_TEAM: ['Beta'] })
+  })
+
+  it('restores a whole-vault export the desktop app read from disk', async () => {
+    const user = userEvent.setup()
+    disk = {
+      'Travel/.agaric/space.json': JSON.stringify({
+        name: 'Travel',
+        propertyDefinitions: [{ key: 'effort', value_type: 'number', options: null }],
+        titles: {},
+      }),
+      'Travel/Trip.md': '- go',
+      'Work/.agaric/space.json': JSON.stringify({
+        name: 'Work',
+        propertyDefinitions: [],
+        titles: {},
+      }),
+      'Work/Roadmap.md': '- plan',
+    }
+    render(<ImportSection />)
+
+    await user.click(screen.getByTestId('import-folder-button'))
+    const dialog = await screen.findByRole('alertdialog')
+    await user.click(within(dialog).getByRole('button', { name: t('data.importVaultConfirm') }))
+
+    await screen.findByTestId('import-result')
+    expect(Object.fromEntries(pages)).toEqual({ NEW_TRAVEL: ['Trip'], WORK: ['Roadmap'] })
+    expect(Object.fromEntries(definitions)).toEqual({ NEW_TRAVEL: ['effort'] })
   })
 
   it('writes nothing when the user declines', async () => {

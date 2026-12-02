@@ -33,6 +33,7 @@ import {
   sanitizeSpaceNameForFilename,
   skippedFiles,
   type SpaceFile,
+  type VaultEntry,
   vaultRelativePath,
   vaultRestoreSpaces,
 } from '@/lib/vault-import'
@@ -658,7 +659,7 @@ describe('vaultRestoreSpaces', () => {
     folderFile(['- b'], 'b.md', 'Vault/Work/sub/b.md'),
     folderFile(['report'], 'export-report.txt', 'Vault/.agaric/export-report.txt', 'text/plain'),
   ]
-  const relPaths = (files: readonly File[]) =>
+  const relPaths = (files: readonly VaultEntry[]) =>
     files.map((file) => vaultRelativePath(file.webkitRelativePath))
 
   it("reads each top-level folder as a space named by its space file, else the folder, with the folder's files as if it were picked", async () => {
@@ -708,6 +709,25 @@ describe('vaultRestoreSpaces', () => {
     expect(spaces?.map(({ name, files }) => ({ name, paths: relPaths(files) }))).toEqual([
       { name: 'A', paths: ['.agaric/space.json', 'a.md'] },
     ])
+  })
+
+  // #7201 — the desktop app's folder pick reads each file from disk on demand.
+  it('moves a file read from disk below the picked folder with its reader kept', async () => {
+    const onDisk = (path: string, text: string): VaultEntry => ({
+      name: path.slice(path.lastIndexOf('/') + 1),
+      webkitRelativePath: `Vault/${path}`,
+      size: text.length,
+      text: () => Promise.resolve(text),
+    })
+
+    const spaces = await vaultRestoreSpaces([
+      onDisk('Work/.agaric/space.json', named('Work')),
+      onDisk('Work/sub/b.md', '- b'),
+    ])
+
+    const files = spaces?.[0]?.files ?? []
+    expect(relPaths(files)).toEqual(['.agaric/space.json', 'sub/b.md'])
+    expect(await files[1]?.text()).toBe('- b')
   })
 
   it('is not put off by a hidden file the system left at the top level', async () => {

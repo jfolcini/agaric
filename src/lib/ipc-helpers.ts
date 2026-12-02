@@ -305,8 +305,8 @@ export async function importMarkdown(
   // oxlint-disable-next-line unicorn/prefer-add-event-listener -- Tauri `Channel` is an IPC primitive, not a DOM EventTarget; it only exposes an `onmessage` setter (no `addEventListener`)
   if (onProgress) channel.onmessage = onProgress
   // #1925 — `vaultFiles` carries the referenced attachment bytes the backend
-  // ingests and rewrites to `attachment:<id>`. Only the `webkitdirectory`
-  // vault picker can supply siblings (see DataSettingsTab); a single-file
+  // ingests and rewrites to `attachment:<id>`. Only a folder pick can
+  // supply siblings (see `folder-group.ts`); a single-file
   // import has no siblings and omits it. Neither given ⇒ `vault` is `null`,
   // exactly the pre-#1925 behaviour for every caller that does not pass them.
   const vault =

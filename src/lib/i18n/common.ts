@@ -599,11 +599,11 @@ export const common: Record<string, string> = {
   // Translators: Settings › Data, Import card: one button per source, also the screen-reader label
   // of its file picker. Keep product names (Obsidian, Evernote, Joplin) and file extensions.
   'data.importButton': 'Choose files',
-  // #1927 — second affordance: a `webkitdirectory` picker so a whole
-  // folder/vault can be imported (folder hierarchy → page namespace).
+  // #1927 — second affordance: a folder pick so a whole folder/vault can be
+  // imported (folder hierarchy → page namespace).
   'data.importFolderButton': 'Import folder',
   // #2510 — dedicated, discoverable Obsidian-vault affordance. Drives the
-  // SAME `webkitdirectory` folder pick + import pipeline as `importFolderButton`
+  // SAME folder pick + import pipeline as `importFolderButton`
   // (wikilinks, tags, embeds, frontmatter, folders, and — since #2510 item 1 —
   // `^block-id` anchors all resolve on import); the separate, explicitly-named
   // button makes Obsidian support discoverable rather than hidden behind the

@@ -843,9 +843,12 @@ export async function waitForImportResult(summary: string): Promise<void> {
  * region reads `summary`; with `confirm`, first confirm each dialog the import
  * asks in turn with that button: the pages it updates (#6277 G5), the spaces a
  * whole-vault pick restores (#6554).
- * WebKitWebDriver cannot pick a folder (Send Keys with a directory hands the
- * input the directory itself as one File), so the input's FileList is set in
- * the page, each File carrying the `webkitRelativePath` a folder picker gives.
+ * The desktop button opens the system's folder dialog, which WebDriver cannot
+ * answer, so the spec feeds the hidden input, the phone's path, which shares
+ * everything from the file list on. WebKitWebDriver cannot pick a folder there
+ * either (Send Keys with a directory hands the input the directory itself as
+ * one File), so the input's FileList is set in the page, each File carrying
+ * the `webkitRelativePath` a folder pick gives.
  */
 export async function importFolder(
   inputTestId: string,
