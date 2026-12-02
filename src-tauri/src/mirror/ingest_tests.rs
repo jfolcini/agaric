@@ -2883,3 +2883,137 @@ async fn a_rename_rewriting_many_links_asks_first_unless_asking_is_off() {
     assert_eq!(pages_titled(&fx, "Gamma").await, [alpha], "renamed");
     assert_eq!(status.diverged, [], "every edit read in");
 }
+
+// ── Retries back off ────────────────────────────────────────────────────
+
+/// Count the mirror's renders of Alpha that reach the read of its file.
+fn count_renders(fx: &mut Fx) -> Arc<std::sync::atomic::AtomicUsize> {
+    let renders = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let counted = Arc::clone(&renders);
+    fx.mirror.races.after_read = Some(Box::new(move |file| {
+        if file.ends_with(ALPHA) {
+            counted.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        }
+    }));
+    renders
+}
+
+fn count(renders: &std::sync::atomic::AtomicUsize) -> usize {
+    renders.load(std::sync::atomic::Ordering::SeqCst)
+}
+
+async fn ticks(fx: &mut Fx, n: usize) {
+    for _ in 0..n {
+        fx.tick().await;
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_page_that_cannot_be_written_is_retried_less_often_each_time() {
+    let mut fx = Fx::new().await;
+    let (page, blocks) = fx.page("Alpha", &["one"]).await;
+    fx.tick().await;
+    let blocker = fx.root.join("TestSpace/.Alpha.md.agaric-tmp/x");
+    std::fs::create_dir_all(&blocker).unwrap();
+    let renders = count_renders(&mut fx);
+    fx.edit(&blocks[0], "two").await;
+    fx.tick().await;
+    assert_eq!(fx.status().await.failed.len(), 1, "the write failed");
+    assert_eq!(count(&renders), 1);
+
+    ticks(&mut fx, 15).await;
+    assert_eq!(count(&renders), 5, "retried 1, 3, 7 and 15 ticks later");
+
+    std::fs::remove_dir_all(blocker.parent().unwrap()).unwrap();
+    ticks(&mut fx, 7).await;
+    assert_eq!(count(&renders), 5, "not due before 8 ticks more");
+    fx.tick().await;
+    assert_eq!(count(&renders), 6);
+    assert!(fx.read().contains("two"), "the next retry writes it");
+    assert!(fx.status().await.failed.is_empty());
+
+    std::fs::create_dir_all(&blocker).unwrap();
+    fx.edit(&blocks[0], "three").await;
+    fx.tick().await;
+    assert_eq!(fx.status().await.failed[0].page_id, page);
+    fx.tick().await;
+    assert_eq!(count(&renders), 8, "a new failure is retried on the next tick");
+    fx.tick().await;
+    assert_eq!(count(&renders), 8, "then two ticks later");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_diverged_file_is_read_less_often_each_time_and_stays_listed() {
+    let mut fx = Fx::new().await;
+    let (page, _) = fx.page("Alpha", &["one"]).await;
+    fx.tick().await;
+    read_back(&fx, false, false).await.unwrap();
+    fx.write(fx.read().replace("one", "uno"));
+    let renders = count_renders(&mut fx);
+    fx.tick().await;
+    assert_eq!(count(&renders), 1);
+
+    ticks(&mut fx, 15).await;
+
+    assert_eq!(count(&renders), 5, "read 1, 3, 7 and 15 ticks later");
+    assert_eq!(fx.status().await.diverged, [MirrorFile {
+        page_id: page,
+        path: ALPHA.to_owned(),
+    }]);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_save_rewritten_over_many_ticks_is_read_in_on_the_tick_after_it_settles() {
+    let mut fx = Fx::new().await;
+    let (page, _) = fx.page("Alpha", &["one"]).await;
+    fx.tick().await;
+    let written = fx.read();
+    for n in 1..=8 {
+        fx.write(written.replace("one", &"x".repeat(n)));
+        fx.tick().await;
+    }
+    assert_eq!(fx.contents(&page).await, ["one"], "still being written");
+
+    fx.tick().await;
+
+    assert_eq!(fx.contents(&page).await, ["x".repeat(8)]);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn reading_back_turned_on_reads_a_long_diverged_file_within_two_ticks() {
+    let mut fx = Fx::new().await;
+    let (page, _) = fx.page("Alpha", &["one"]).await;
+    fx.tick().await;
+    read_back(&fx, false, false).await.unwrap();
+    fx.write(fx.read().replace("one", "uno"));
+    ticks(&mut fx, 16).await;
+    assert_eq!(fx.contents(&page).await, ["one"]);
+
+    read_back(&fx, true, true).await.unwrap();
+    fx.settle_file().await;
+
+    assert_eq!(fx.contents(&page).await, ["uno"]);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn with_reading_back_off_a_vanished_files_page_is_not_rendered_again() {
+    let mut fx = Fx::new().await;
+    let (page, _) = fx.page("Alpha", &["one"]).await;
+    fx.tick().await;
+    read_back(&fx, false, false).await.unwrap();
+    std::fs::remove_file(fx.root.join(ALPHA)).unwrap();
+    fx.tick().await;
+    let renders = count_renders(&mut fx);
+
+    ticks(&mut fx, 5).await;
+    assert_eq!(count(&renders), 0);
+
+    read_back(&fx, true, true).await.unwrap();
+    fx.settle_file().await;
+    assert!(
+        !is_trashed(&fx, &page).await,
+        "held while it may yet turn up renamed"
+    );
+    fx.tick().await;
+    assert!(is_trashed(&fx, &page).await, "read in as the delete it was");
+}
