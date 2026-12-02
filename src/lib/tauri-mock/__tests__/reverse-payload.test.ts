@@ -5,13 +5,12 @@
  * The backend's reverse row is a real op: `compute_reverse` builds a payload of
  * the reverse type and `append_local_undo_op_in_tx` writes it
  * (`src-tauri/agaric-engine/src/reverse/`, `src-tauri/src/commands/history.rs`).
- * The mock wrote `{ reversed }` / `{ re_applied }` / `{ reverted }` instead, so
- * reverting a reverse row read every key it needed as absent and `revert_ops`
- * had to skip such rows outright to keep an `edit_block` undo from wiping the
- * block's content.
+ * The mock wrote a `{ reversed }` / `{ re_applied }` stash instead, so
+ * reverting a reverse row read every key it needed as absent.
  *
  * The invariant every test here states, in the shape that particular op type
- * makes it observable: reverting a reverse row RE-APPLIES the op it reversed.
+ * makes it observable: reverting a reverse row — a redo, `redo_page_op` —
+ * RE-APPLIES the op it reversed.
  * The shapes are not symmetric with their forward twins — `set_property`
  * spreads no value at all and is reverted through a typed `from_value`, and
  * `delete_property`'s reverse is a `set_property` whose OWN `from_value` is
@@ -68,11 +67,15 @@ function payloadOf(op: MockOpLogEntry): Record<string, unknown> {
   return JSON.parse(op.payload) as Record<string, unknown>
 }
 
-/** Undo the newest op, then revert the reverse row it appended. */
-function undoThenRevertTheReverse(): void {
+/** Reverse the reverse row `row`: a redo, which re-applies the op it undid. */
+function redo(row: MockOpLogEntry): void {
+  dispatch('redo_page_op', { undoDeviceId: row.device_id, undoSeq: row.seq })
+}
+
+/** Undo the newest op, then redo it through the reverse row it appended. */
+function undoThenRedo(): void {
   dispatch('undo_page_op', { pageId: PAGE, undoDepth: 0 })
-  const reverseRow = lastOp()
-  dispatch('revert_ops', { ops: [{ device_id: reverseRow.device_id, seq: reverseRow.seq }] })
+  redo(lastOp())
 }
 
 describe('#4870 — reverse rows carry a real reverse payload', () => {
@@ -94,10 +97,10 @@ describe('#4870 — reverse rows carry a real reverse payload', () => {
 
   it('edit_block: reverting the reverse row re-applies the edit', () => {
     dispatch('edit_block', { blockId: A, toText: 'edited once' })
-    undoThenRevertTheReverse()
+    undoThenRedo()
 
     // The stash carried no `from_text`, so the edit arm used to write
-    // `?? null` — a content WIPE, which is why `revert_ops` skipped the row.
+    // `?? null` — a content WIPE.
     expect(blocks.get(A)?.['content']).toBe('edited once')
   })
 
@@ -136,8 +139,8 @@ describe('#4870 — reverse rows carry a real reverse payload', () => {
   })
 
   it('move_block: reverting the reverse row re-applies the move', () => {
-    // A starts at position 1, B at 2. Move A after B, undo, then revert the
-    // undo: A is back after B.
+    // A starts at position 1, B at 2. Move A after B, undo, then redo: A is
+    // back after B.
     dispatch('move_block', { blockId: A, newParentId: PAGE, newIndex: 1 })
     expect(blocks.get(A)?.['position']).toBe(2)
 
@@ -145,7 +148,7 @@ describe('#4870 — reverse rows carry a real reverse payload', () => {
     expect(blocks.get(A)?.['position']).toBe(1)
 
     const reverseRow = lastOp()
-    dispatch('revert_ops', { ops: [{ device_id: reverseRow.device_id, seq: reverseRow.seq }] })
+    redo(reverseRow)
     expect(blocks.get(A)?.['position']).toBe(2)
   })
 
@@ -160,7 +163,7 @@ describe('#4870 — reverse rows carry a real reverse payload', () => {
     expect(blocks.get(created)?.['deleted_at']).not.toBeNull()
 
     // Reverting the reverse restores the block — the original create, re-applied.
-    dispatch('revert_ops', { ops: [{ device_id: reverse.device_id, seq: reverse.seq }] })
+    redo(reverse)
     expect(blocks.get(created)?.['deleted_at']).toBeNull()
   })
 
@@ -171,7 +174,7 @@ describe('#4870 — reverse rows carry a real reverse payload', () => {
     expect(blocks.get(A)?.['deleted_at']).toBeNull()
 
     const reverseRow = lastOp()
-    dispatch('revert_ops', { ops: [{ device_id: reverseRow.device_id, seq: reverseRow.seq }] })
+    redo(reverseRow)
     expect(blocks.get(A)?.['deleted_at']).not.toBeNull()
   })
 
@@ -192,14 +195,14 @@ describe('#4870 — reverse rows carry a real reverse payload', () => {
       prior: { value_text: 'DOING' },
     })
 
-    dispatch('revert_ops', { ops: [{ device_id: reverse.device_id, seq: reverse.seq }] })
+    redo(reverse)
     expect(blocks.get(A)?.['todo_state']).toBe('DOING')
   })
 
   it('set_priority: the reverse swaps level and from_level', () => {
     dispatch('set_priority', { blockId: A, level: '3' })
     dispatch('set_priority', { blockId: A, level: '1' })
-    undoThenRevertTheReverse()
+    undoThenRedo()
     expect(blocks.get(A)?.['priority']).toBe('1')
   })
 
@@ -216,14 +219,14 @@ describe('#4870 — reverse rows carry a real reverse payload', () => {
       from_date: '2026-02-02',
     })
 
-    dispatch('revert_ops', { ops: [{ device_id: reverse.device_id, seq: reverse.seq }] })
+    redo(reverse)
     expect(blocks.get(A)?.['due_date']).toBe('2026-02-02')
   })
 
   it('set_scheduled_date: the reverse swaps date and from_date', () => {
     dispatch('set_scheduled_date', { blockId: A, date: '2026-01-01' })
     dispatch('set_scheduled_date', { blockId: A, date: '2026-02-02' })
-    undoThenRevertTheReverse()
+    undoThenRedo()
     expect(blocks.get(A)?.['scheduled_date']).toBe('2026-02-02')
   })
 
@@ -244,7 +247,7 @@ describe('#4870 — reverse rows carry a real reverse payload', () => {
       from_value: { value_text: 'grace' },
     })
 
-    dispatch('revert_ops', { ops: [{ device_id: reverse.device_id, seq: reverse.seq }] })
+    redo(reverse)
     expect(properties.get(A)?.get('author')?.['value_text']).toBe('grace')
   })
 
@@ -260,7 +263,7 @@ describe('#4870 — reverse rows carry a real reverse payload', () => {
     // op, so reverting it must delete the key again rather than resurrect it.
     expect(payloadOf(reverse)).toMatchObject({ block_id: A, key: 'author', from_value: null })
 
-    dispatch('revert_ops', { ops: [{ device_id: reverse.device_id, seq: reverse.seq }] })
+    redo(reverse)
     expect(properties.get(A)?.has('author')).toBe(false)
   })
 
@@ -276,7 +279,7 @@ describe('#4870 — reverse rows carry a real reverse payload', () => {
     // stamped the right label over an untouched tag set.
     expect(blockTags.get(A)?.has(TAG)).toBe(false)
 
-    dispatch('revert_ops', { ops: [{ device_id: reverse.device_id, seq: reverse.seq }] })
+    redo(reverse)
     expect(blockTags.get(A)?.has(TAG)).toBe(true)
   })
 
@@ -290,7 +293,7 @@ describe('#4870 — reverse rows carry a real reverse payload', () => {
     expect(reverse.op_type).toBe('add_tag')
     expect(blockTags.get(A)?.has(TAG)).toBe(true)
 
-    dispatch('revert_ops', { ops: [{ device_id: reverse.device_id, seq: reverse.seq }] })
+    redo(reverse)
     expect(blockTags.get(A)?.has(TAG)).toBe(false)
   })
 

@@ -1,5 +1,5 @@
 {
-  "description": "#5057 — the three remaining ref-addressed reversal commands that answer a list: `undo_ops`, `revert_ops` and `redo_page_op`. All three name their target with the `On` label the sibling `undo_op_by_ref` fixture introduces. `redo_page_op` is the one that takes the coordinate SPLIT across two positional args rather than as an `OpRef`. It is redone from the `set_property` undo on purpose: a redo names the UNDO ROW it was handed rather than the op it re-applies, and on a self-inverse op type the two conventions coincide and the difference is invisible.",
+  "description": "#5057 — two of the three remaining ref-addressed reversal commands that answer a list: `undo_ops` and `redo_page_op` (`revert_ops_by_ref` has the third, which the mock leaves to the real backend, #6529). Both name their target with the `On` label the sibling `undo_op_by_ref` fixture introduces. `redo_page_op` is the one that takes the coordinate SPLIT across two positional args rather than as an `OpRef`. It is redone from the `set_property` undo on purpose: a redo names the UNDO ROW it was handed rather than the op it re-applies, and on a self-inverse op type the two conventions coincide and the difference is invisible.",
   "expected": {
     "block_tags": [],
     "blocks": [
@@ -18,7 +18,7 @@
       },
       {
         "block_type": "content",
-        "content": "alpha v0",
+        "content": "alpha v1",
         "deleted_at": null,
         "due_date": null,
         "id": "B2",
@@ -44,7 +44,7 @@
       }
     ],
     "op_log_digest": {
-      "count": 9,
+      "count": 8,
       "ops": [
         {
           "op_type": "edit_block"
@@ -71,9 +71,6 @@
         {
           "key": "status",
           "op_type": "set_property"
-        },
-        {
-          "op_type": "edit_block"
         }
       ]
     },
@@ -104,12 +101,6 @@
       "returns": [
         "redo_page_op#reversed_op_type=delete_property#new_op_type=set_property#is_redo=true"
       ]
-    },
-    {
-      "code": null,
-      "error": null,
-      "name": "revert_an_older_op_by_ref",
-      "returns": ["revert_ops#reversed_op_type=edit_block#new_op_type=edit_block#is_redo=false"]
     }
   ],
   "expected_queries": [
@@ -133,7 +124,7 @@
         "toText": "alpha v0"
       },
       "command": "edit_block",
-      "comment": "O1 — S2's first op, so it has no prior text and is itself non-reversible. It exists to give O3 one."
+      "comment": "O1 — S2's first op, so it has no prior text."
     },
     {
       "args": {
@@ -149,7 +140,7 @@
         "toText": "alpha v1"
       },
       "command": "edit_block",
-      "comment": "O3 — reverted by ref at the end, long after newer ops have landed on S2."
+      "comment": "O3 — S2's text from here on: the reversals below touch its property, not its text."
     },
     {
       "args": {
@@ -191,15 +182,6 @@
       "comment": "O7 is the undo row that reversed O4, so its own op_type is `delete_property`. Redo re-applies what that undo reversed — S2's `status` property comes back — but it NAMES the undo row it was handed, not the op it re-applies: `reversed_op_type` is `delete_property`, not `set_property`. O6 would not have shown that, because reversing an `edit_block` appends another `edit_block` and the two conventions coincide on a self-inverse type. This is also the one command whose coordinate arrives SPLIT across two positional args.",
       "name": "redo_one_of_the_two_undos",
       "via": "command"
-    },
-    {
-      "args": {
-        "ops": ["O3"]
-      },
-      "command": "revert_ops",
-      "comment": "The sanctioned explicit revert, not the implicit undo stack: it reaches O3 directly even though several newer ops have landed on S2 since. S2 goes back to `alpha v0`.",
-      "name": "revert_an_older_op_by_ref",
-      "via": "command"
     }
   ],
   "queries": [
@@ -215,7 +197,7 @@
         }
       },
       "command": "list_blocks",
-      "comment": "The observation: S2 back at `alpha v0` from the explicit revert but with its `status` property restored by the redo, and S3 left at `beta v1` where the undo put it.",
+      "comment": "The observation: S2 still at `alpha v1` with its `status` property restored by the redo, and S3 left at `beta v1` where the undo put it.",
       "name": "blocks_after_the_list_reversals"
     }
   ],

@@ -136,17 +136,15 @@ describe('#958 — reorder/reparent undo reverts in place', () => {
     expect(loadedRootOrder()).toEqual([B])
   })
 
-  it('#4669 — revert_ops takes the same live-only reverse path as undo_page_op', () => {
-    // `revert_ops` goes through `revert.ts`'s `applyRevertForOp`, which carries
-    // its OWN copies of the two position helpers. `undo_page_op` above never
-    // reaches them, so without this the copies could drift and nothing would
-    // say so. Same expected shape, for the same reason.
+  it('#4669 — undo_ops takes the same live-only reverse path as undo_page_op', () => {
+    // The ref-addressed path (`applyUndoForTarget` → `applyRevertForOp`), the
+    // one the frontend's Ctrl+Z takes. Same expected shape, for the same reason.
     const A = '000000000000000000REVTOMBA'
     const B = '000000000000000000REVTOMBB'
     const OTHER = '0000000000000000REVOTHERPG'
     seedPage([A, B])
     blocks.set(OTHER, makeBlock(OTHER, 'page', 'Other', null, 2))
-    // A child under B, so the revert's descendant `page_id` re-stamp is
+    // A child under B, so the undo's descendant `page_id` re-stamp is
     // exercised and not merely present (#957 — a moved subtree's descendants
     // must carry the new page root; the backend's reverse arm re-derives the
     // whole subtree via `rederive_page_and_space_ids`).
@@ -159,8 +157,8 @@ describe('#958 — reorder/reparent undo reverts in place', () => {
     expect(rowOf(KID)['page_id']).toBe(OTHER)
 
     const moveOp = opLog.findLast((o) => o.op_type === 'move_block')
-    if (!moveOp) throw new Error('no move_block op to revert')
-    dispatch('revert_ops', { ops: [{ device_id: moveOp.device_id, seq: moveOp.seq }] })
+    if (!moveOp) throw new Error('no move_block op to undo')
+    dispatch('undo_ops', { ops: [{ device_id: moveOp.device_id, seq: moveOp.seq }] })
 
     expect(rowOf(B)['parent_id']).toBe(PAGE)
     expect(rowOf(A)['position']).toBe(1)

@@ -120,12 +120,12 @@ describe('undoing a cross-space move (#5057)', () => {
     )
     expect(membership()).toBe(SPACE_B)
 
-    // The explicit History-view revert still reaches it. `from_value: null`
-    // means "no membership before", so the revert clears it rather than
-    // inventing a space to fall back to.
+    // A ref-addressed undo still reaches it. `from_value: null` means "no
+    // membership before", so the undo clears it rather than inventing a space
+    // to fall back to.
     const move = opLog.at(-1)
     if (!move) throw new Error('the move appended no op')
-    dispatch('revert_ops', { ops: [{ device_id: move.device_id, seq: move.seq }] })
+    dispatch('undo_ops', { ops: [{ device_id: move.device_id, seq: move.seq }] })
     expect(membership()).toBe(null)
   })
 })
@@ -157,7 +157,7 @@ describe('a space write covers the page group', () => {
     }
     expect(childSpace()).toBe(null)
 
-    dispatch('revert_ops', { ops: cleared.op_refs })
+    dispatch('undo_ops', { ops: cleared.op_refs })
     expect(childSpace()).toBe(home)
   })
 })
