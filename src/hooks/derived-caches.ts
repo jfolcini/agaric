@@ -22,6 +22,11 @@ import { recordGraphStructureChange } from '@/lib/graph-structure-events'
 import { invalidateNameCaches } from '@/lib/name-change-bus'
 import { invalidatePropertyCaches } from '@/lib/property-caches'
 
+// Defined here, not in their components: those are UI this module must not load.
+export const TRASH_QUERY_ROOT = 'trash'
+export const TRASH_COUNT_QUERY_ROOT = 'trashCount'
+export const BLOCK_REF_PEEK_QUERY_ROOT = 'blockRefPeek'
+
 /**
  * The caches each change domain can stale (#6545), for the change feed's
  * `blocks:changed`, which names the domains of the local commits it covers.

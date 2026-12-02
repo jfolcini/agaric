@@ -173,7 +173,7 @@ function AppSidebarInner({
   const setJournalMode = useJournalStore((s) => s.setMode)
   const onAgenda = currentView === 'journal' && journalMode === 'agenda'
   const now = useMinuteClock()
-  const trashCount = useTrashCount(currentView)
+  const trashCount = useTrashCount()
   const syncUnavailable = syncing || !isOnline
   // Offline wins, then no peers; a running sync replaces the old error.
   const hasPeers = syncPeers.length > 0

@@ -3,6 +3,7 @@ import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { mockInvokeCommands, type TypedInvokeHandlers } from '@/__tests__/helpers/invoke'
+import { invalidateDomains } from '@/hooks/derived-caches'
 import { useTrashCount } from '@/hooks/useTrashCount'
 import { useSpaceStore } from '@/stores/space'
 
@@ -29,36 +30,33 @@ describe('useTrashCount', () => {
     useSpaceStore.setState({ currentSpaceId: null })
   })
 
-  it('polls count_trash every 30 s', async () => {
-    // The hook routes through the dedicated `count_trash` IPC (returns a
-    // plain `number`) so the badge stays accurate regardless of trash size.
-    stubInvoke({ count_trash: () => 137 })
+  it('recounts on a structure change, not on a clock', async () => {
+    let count = 137
+    stubInvoke({ count_trash: () => count })
 
-    const { result } = renderHook(() => useTrashCount('journal'))
-
+    const { result } = renderHook(() => useTrashCount())
     await act(async () => {
       await vi.advanceTimersByTimeAsync(0)
     })
-    const initialCalls = mockedInvoke.mock.calls.filter(([cmd]) => cmd === 'count_trash').length
-    expect(initialCalls).toBe(1)
-    // 137 > 100 — the legacy shape would have clamped this to 100; the
-    // new IPC returns the true count from `SELECT COUNT(*)`.
+    // Over 100: `count_trash` is a `SELECT COUNT(*)`, not the length of a page.
+    expect(result.current).toBe(137)
+
+    count = 138
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(60_000)
+    })
     expect(result.current).toBe(137)
 
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(30_000)
+      invalidateDomains(['structure'])
+      await vi.advanceTimersByTimeAsync(0)
     })
-    const afterTickCalls = mockedInvoke.mock.calls.filter(([cmd]) => cmd === 'count_trash').length
-    expect(afterTickCalls).toBe(2)
+    expect(result.current).toBe(138)
   })
 
-  // IPC error-path (AGENTS.md § Testing › Conventions / check-ipc-error-path.mjs). When the
-  // `countTrash` IPC rejects, the failure is SILENTLY handled: the polling
-  // layer (`usePollingQuery`) catches it into `error` state, and
-  // `useItemCount` ignores that error, returning the safe fallback `0`
-  // (no toast, no banner — a stale/zero badge is preferable to crashing
-  // the App shell over a transient count query). We assert the hook
-  // reaches that safe state and never throws.
+  // IPC error-path (AGENTS.md § Testing › Conventions / check-ipc-error-path.mjs). A
+  // rejected `countTrash` leaves the badge at 0, with no toast or banner: a
+  // zero badge is preferable to crashing the App shell over a count.
   it('returns 0 (no crash) when count_trash rejects', async () => {
     stubInvoke({
       count_trash: () => {
@@ -66,14 +64,12 @@ describe('useTrashCount', () => {
       },
     })
 
-    const { result } = renderHook(() => useTrashCount('journal'))
+    const { result } = renderHook(() => useTrashCount())
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(0)
     })
 
-    // The rejection was swallowed by the polling layer; the badge count
-    // falls back to 0 rather than surfacing an error to the user.
     expect(result.current).toBe(0)
     expect(mockedInvoke.mock.calls.filter(([cmd]) => cmd === 'count_trash').length).toBe(1)
   })
@@ -84,7 +80,7 @@ describe('useTrashCount', () => {
   it('sends an active SpaceScope carrying the current space id', async () => {
     stubInvoke({ count_trash: () => 3 })
 
-    renderHook(() => useTrashCount('journal'))
+    renderHook(() => useTrashCount())
     await act(async () => {
       await vi.advanceTimersByTimeAsync(0)
     })
@@ -102,7 +98,7 @@ describe('useTrashCount', () => {
     useSpaceStore.setState({ currentSpaceId: null })
     stubInvoke({ count_trash: () => 99 })
 
-    const { result } = renderHook(() => useTrashCount('journal'))
+    const { result } = renderHook(() => useTrashCount())
     await act(async () => {
       await vi.advanceTimersByTimeAsync(0)
     })

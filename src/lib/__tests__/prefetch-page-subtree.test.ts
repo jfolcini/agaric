@@ -14,6 +14,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { PageSubtree } from '@/lib/bindings'
+import { recordBlockPropertyChange } from '@/lib/block-property-events'
 import { recordGraphStructureChange } from '@/lib/graph-structure-events'
 
 // #2927 phase 7 — `prefetch-page-subtree` calls `commands.loadPageSubtree`
@@ -182,6 +183,24 @@ describe('prefetch-page-subtree', () => {
         expect(consumePrefetchedPageSubtree('SPACE_A', 'PAGE_1')).toBeNull()
 
         // The next intent parks a fresh fetch that the open can consume.
+        prefetchPageSubtree('SPACE_A', 'PAGE_1')
+        expect(mockedLoadPageSubtree).toHaveBeenCalledTimes(2)
+        expect(consumePrefetchedPageSubtree('SPACE_A', 'PAGE_1')).not.toBeNull()
+      } finally {
+        vi.clearAllTimers()
+        vi.useRealTimers()
+      }
+    })
+
+    it('a block-property change expires every entry parked before it, without waiting for its debounce', () => {
+      vi.useFakeTimers()
+      try {
+        mockedLoadPageSubtree.mockReturnValue(new Promise(() => {}))
+        prefetchPageSubtree('SPACE_A', 'PAGE_1')
+
+        recordBlockPropertyChange()
+        expect(consumePrefetchedPageSubtree('SPACE_A', 'PAGE_1')).toBeNull()
+
         prefetchPageSubtree('SPACE_A', 'PAGE_1')
         expect(mockedLoadPageSubtree).toHaveBeenCalledTimes(2)
         expect(consumePrefetchedPageSubtree('SPACE_A', 'PAGE_1')).not.toBeNull()
