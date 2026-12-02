@@ -1,0 +1,13 @@
+{
+  "name": "agaric-canvas-spike",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview --port 4317 --strictPort"
+  },
+  "dependencies": {
+    "@xyflow/react": "^12.11.2"
+  }
+}

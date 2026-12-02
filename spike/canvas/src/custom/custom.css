@@ -1,0 +1,206 @@
+.cv-viewport {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  outline: none;
+  touch-action: none;
+  user-select: none;
+  background-color: var(--background);
+  background-image: radial-gradient(
+    circle,
+    color-mix(in oklch, var(--muted-foreground) 35%, transparent) 1.2px,
+    transparent 1.3px
+  );
+}
+.cv-world {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+}
+.cv-card,
+.cv-group,
+.cv-marquee {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+.cv-card {
+  cursor: grab;
+}
+.cv-card[data-selected] {
+  z-index: 1;
+}
+.cv-card:focus-visible .card-frame {
+  outline: 3px solid var(--ring);
+  outline-offset: 2px;
+}
+.cv-marquee {
+  box-sizing: border-box;
+  border: 1px solid color-mix(in oklch, var(--ring) 50%, transparent);
+  background: color-mix(in oklch, var(--ring) 8%, transparent);
+  pointer-events: none;
+}
+
+.cv-edges {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  overflow: visible;
+  pointer-events: none;
+}
+.cv-edge {
+  fill: none;
+  stroke: color-mix(in oklch, var(--muted-foreground) 70%, transparent);
+  stroke-width: 1.5;
+}
+.cv-ghost {
+  stroke: var(--ring);
+  stroke-dasharray: 5 4;
+}
+.cv-arrow {
+  fill: color-mix(in oklch, var(--muted-foreground) 85%, transparent);
+}
+.cv-edge-label {
+  font-size: 11px;
+  fill: var(--muted-foreground);
+  paint-order: stroke;
+  stroke: var(--background);
+  stroke-width: 6px;
+  stroke-linejoin: round;
+}
+[data-zoom='far'] .cv-edge-label {
+  display: none;
+}
+
+.cv-handle {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  margin: -5px 0 0 -5px;
+  border-radius: 999px;
+  border: 1px solid var(--ring);
+  background: var(--background);
+  opacity: 0;
+  cursor: crosshair;
+  transition: opacity 120ms;
+}
+.cv-card:hover .cv-handle,
+.cv-card[data-selected] .cv-handle {
+  opacity: 1;
+}
+.cv-handle-top {
+  left: 50%;
+  top: 0;
+}
+.cv-handle-right {
+  left: 100%;
+  top: 50%;
+}
+.cv-handle-bottom {
+  left: 50%;
+  top: 100%;
+}
+.cv-handle-left {
+  left: 0;
+  top: 50%;
+}
+
+.cv-resize {
+  position: absolute;
+  z-index: 1;
+}
+.cv-resize-n,
+.cv-resize-s {
+  left: 8px;
+  right: 8px;
+  height: 8px;
+  cursor: ns-resize;
+}
+.cv-resize-e,
+.cv-resize-w {
+  top: 8px;
+  bottom: 8px;
+  width: 8px;
+  cursor: ew-resize;
+}
+.cv-resize-n {
+  top: -4px;
+}
+.cv-resize-s {
+  bottom: -4px;
+}
+.cv-resize-e {
+  right: -4px;
+}
+.cv-resize-w {
+  left: -4px;
+}
+.cv-resize-ne,
+.cv-resize-se,
+.cv-resize-sw,
+.cv-resize-nw {
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+  background: var(--ring);
+  border: 1px solid var(--background);
+}
+.cv-resize-ne {
+  right: -5px;
+  top: -5px;
+  cursor: nesw-resize;
+}
+.cv-resize-sw {
+  left: -5px;
+  bottom: -5px;
+  cursor: nesw-resize;
+}
+.cv-resize-se {
+  right: -5px;
+  bottom: -5px;
+  cursor: nwse-resize;
+}
+.cv-resize-nw {
+  left: -5px;
+  top: -5px;
+  cursor: nwse-resize;
+}
+
+.cv-minimap,
+.cv-controls {
+  position: absolute;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--popover);
+  box-shadow: 0 4px 16px -8px oklch(0 0 0 / 0.2);
+}
+.cv-minimap {
+  right: 15px;
+  bottom: 15px;
+}
+.cv-controls {
+  left: 15px;
+  bottom: 15px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.cv-controls button {
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  background: transparent;
+  color: var(--foreground);
+  font-size: 15px;
+  cursor: pointer;
+}
+.cv-controls button:last-child {
+  border-bottom: 0;
+}
+.cv-controls button:hover {
+  background: var(--secondary);
+}

@@ -1,0 +1,129 @@
+@import '../../../src/index.css';
+@source './';
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+}
+
+.card-frame {
+  box-sizing: border-box;
+  height: 100%;
+  width: 100%;
+  overflow: hidden;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--card-foreground);
+  box-shadow:
+    0 1px 2px oklch(0 0 0 / 0.05),
+    0 6px 16px -6px oklch(0 0 0 / 0.08);
+  padding: 12px 14px;
+  transition: box-shadow var(--duration-fast, 120ms);
+}
+.card-frame[data-color='red'] {
+  box-shadow:
+    inset 3px 0 0 var(--priority-urgent),
+    0 1px 2px oklch(0 0 0 / 0.05);
+}
+.card-frame[data-color='orange'] {
+  box-shadow:
+    inset 3px 0 0 var(--priority-high),
+    0 1px 2px oklch(0 0 0 / 0.05);
+}
+.card-frame[data-color='green'] {
+  box-shadow:
+    inset 3px 0 0 var(--status-done),
+    0 1px 2px oklch(0 0 0 / 0.05);
+}
+.card-frame[data-color='blue'] {
+  box-shadow:
+    inset 3px 0 0 var(--status-active),
+    0 1px 2px oklch(0 0 0 / 0.05);
+}
+.card-frame[data-color='purple'] {
+  box-shadow:
+    inset 3px 0 0 var(--graph-accent),
+    0 1px 2px oklch(0 0 0 / 0.05);
+}
+.card-frame.is-selected {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.group-frame {
+  box-sizing: border-box;
+  height: 100%;
+  width: 100%;
+  border-radius: 18px;
+  border: 1px solid var(--border);
+  background: color-mix(in oklch, var(--muted) 55%, transparent);
+}
+.group-frame.is-selected {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.group-label {
+  padding: 10px 16px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--muted-foreground);
+  text-transform: capitalize;
+  cursor: grab;
+}
+
+.edge-label {
+  font-size: 11px;
+  color: var(--muted-foreground);
+  background: var(--background);
+  padding: 1px 6px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+}
+
+/* Semantic zoom: far away a card is its title. */
+[data-zoom='far'] .card-detail,
+[data-zoom='far'] .edge-label {
+  display: none;
+}
+[data-zoom='far'] .card-title {
+  font-size: 26px;
+  line-height: 1.15;
+}
+[data-zoom='far'] .group-label {
+  font-size: 44px;
+}
+
+.hud {
+  position: fixed;
+  top: 12px;
+  left: 12px;
+  z-index: 50;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  padding: 6px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--popover);
+  color: var(--popover-foreground);
+  font-size: 12px;
+  box-shadow: 0 4px 16px -8px oklch(0 0 0 / 0.2);
+}
+.hud a {
+  color: var(--muted-foreground);
+  text-decoration: none;
+  padding: 2px 6px;
+  border-radius: 999px;
+}
+.hud a[aria-current='true'] {
+  background: var(--secondary);
+  color: var(--foreground);
+}
