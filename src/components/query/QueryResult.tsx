@@ -285,6 +285,7 @@ export function QueryResult({
   const [{ rows: propertyRows, customProps, sortProps }, setProperties] = useState(NO_PROPERTIES)
   useEffect(() => {
     if (!tableMode || results.length === 0) {
+      // oxlint-disable-next-line react/set-state-in-effect -- drops the property columns when the table view turns off or empties; they come from the `getBatchProperties` IPC this effect dispatches, not from render inputs; see #4407
       setProperties(NO_PROPERTIES)
       return
     }

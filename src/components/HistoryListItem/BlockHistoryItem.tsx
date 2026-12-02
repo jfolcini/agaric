@@ -133,6 +133,7 @@ export function BlockHistoryItem({
     if (!isExpanded || !isRestorable) return
     if (comparedDiff != null || comparedLoading || comparedFailed) return
     let cancelled = false
+    // oxlint-disable-next-line react/set-state-in-effect -- arms the spinner for the `computeBlockVsCurrentDiff` IPC this effect dispatches; the diff comes from the backend, not from props; see #4407
     setComparedLoading(true)
     commands
       .computeBlockVsCurrentDiff(blockId, entry.created_at, entry.seq)

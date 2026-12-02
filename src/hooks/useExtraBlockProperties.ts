@@ -141,6 +141,7 @@ export function useExtraBlockProperties(blocks: ReadonlyArray<{ id: string }>): 
   const prevRef = useRef<BlockPropertiesMap>({})
 
   return useMemo(() => {
+    // oxlint-disable-next-line react/refs -- `prevRef` is a `useMemo` reuse cache read and written within the same run; it only hands back arrays (or the whole map) whose content equals this run's projection, the same argument as useListStyles' docblock; see #4406
     const prev = prevRef.current
     const next: BlockPropertiesMap = {}
     let changed = false
@@ -156,9 +157,11 @@ export function useExtraBlockProperties(blocks: ReadonlyArray<{ id: string }>): 
       if (rows == null) continue
       const mapped = extraPropertiesOf(rows)
       const prior = prev[id]
+      // oxlint-disable-next-line react/refs -- an entry of the reuse cache read above; see that line's note
       if (arraysShallowEqual(prior, mapped)) {
         // Content unchanged — reuse the prior array reference so
         // `SortableBlockWrapper`'s `React.memo` can short-circuit.
+        // oxlint-disable-next-line react/refs -- an entry of the reuse cache read above; see that line's note
         if (prior !== undefined) next[id] = prior
       } else {
         next[id] = mapped
@@ -179,6 +182,7 @@ export function useExtraBlockProperties(blocks: ReadonlyArray<{ id: string }>): 
     }
 
     const result = changed ? next : prev
+    // oxlint-disable-next-line react/refs -- the same reuse cache's write; see the read above
     prevRef.current = result
     return result
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- `ids` is read inside but recomputed in the same memo as `idSignature` (the listed dep) so it changes iff the signature changes; a fresh array identity each render would defeat the signature-keyed projection. `get` re-derives the projection whenever the shared batch refetches.

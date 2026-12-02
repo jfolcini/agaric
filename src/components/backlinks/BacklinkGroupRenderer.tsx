@@ -158,16 +158,22 @@ function BacklinkRowInner({
   const { t } = useTranslation()
   const childrenRef = useRef<HTMLDivElement>(null)
   const onBlockClickRef = useRef(onBlockClick)
+  // oxlint-disable-next-line react/refs -- render-phase mirrors: the row handlers read theirs on user action, and the rich-content memo below calls the tag/resolve ones while rendering, so each must hold this render's value; the refs keep a parent's fresh closures from re-parsing the row, and a rewrite in this `.tsx` file can switch the React Compiler on (#4469); see #4406
   onBlockClickRef.current = onBlockClick
   const onBlockKeyDownRef = useRef(onBlockKeyDown)
+  // oxlint-disable-next-line react/refs -- render-phase mirror; see the first one above
   onBlockKeyDownRef.current = onBlockKeyDown
   const onTagClickRef = useRef(onTagClick)
+  // oxlint-disable-next-line react/refs -- render-phase mirror; see the first one above
   onTagClickRef.current = onTagClick
   const resolveBlockTitleRef = useRef(resolveBlockTitle)
+  // oxlint-disable-next-line react/refs -- render-phase mirror; see the first one above
   resolveBlockTitleRef.current = resolveBlockTitle
   const resolveBlockStatusRef = useRef(resolveBlockStatus)
+  // oxlint-disable-next-line react/refs -- render-phase mirror; see the first one above
   resolveBlockStatusRef.current = resolveBlockStatus
   const resolveTagNameRef = useRef(resolveTagName)
+  // oxlint-disable-next-line react/refs -- render-phase mirror; see the first one above
   resolveTagNameRef.current = resolveTagName
 
   // #2850 — hover/focus intent for the page this reference row navigates
@@ -186,7 +192,8 @@ function BacklinkRowInner({
   const richContent = useMemo(
     () =>
       block.content
-        ? renderRichContent(block.content, {
+        ? // oxlint-disable-next-line react/refs -- the closures read the render-phase mirrors above, written earlier in this same render; see #4406
+          renderRichContent(block.content, {
             interactive: true,
             // The row is one clamped `truncate` line (#5160 follow-up, item 23).
             inline: true,

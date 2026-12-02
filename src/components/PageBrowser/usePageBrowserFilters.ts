@@ -138,6 +138,7 @@ export function usePageBrowserFilters(currentSpaceId: string | null): UsePageBro
   const [filterText, setFilterText] = useState(() => pendingFilter ?? '')
   useEffect(() => {
     if (pendingFilter == null) return
+    // oxlint-disable-next-line react/set-state-in-effect -- seeds the filter from the palette's one-shot store handoff, which this effect consumes and clears; a render-time read could not clear the slot; see #4407
     setFilterText(pendingFilter)
     setPendingPageBrowserFilter(null)
   }, [pendingFilter, setPendingPageBrowserFilter])
@@ -166,6 +167,7 @@ export function usePageBrowserFilters(currentSpaceId: string | null): UsePageBro
   // overwrite `aliasMatchId` with stale data).
   useEffect(() => {
     if (!filterText.trim()) {
+      // oxlint-disable-next-line react/set-state-in-effect -- clears the alias match when the filter empties; the id comes from the `resolvePageByAlias` IPC this effect dispatches, not from render inputs; see #4407
       setAliasMatchId(null)
       return
     }

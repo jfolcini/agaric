@@ -55,39 +55,11 @@
  * provide (the "Identity invariant" paragraph above), which
  * `BlockListRenderer.tsx`'s own
  * `listMarkerValue` gate depends on via `prev.listStyles === listStyles`.
- * That would compound one extra-render regression on top of another for
- * a purity benefit this hook doesn't get for free either way: oxlint's
- * `react/refs` (error, #4406) DOES flag this exact read/write pair on its
- * own merits — same shape as the two suppressed sites in `use-block-zoom.ts`.
  *
- * `npx oxlint src/hooks/useListStyles.ts` nonetheless reports zero findings on
- * THIS file, and that is NOT evidence the rule considers this site exempt.
- * The `oxlint-disable-next-line react-hooks/exhaustive-deps` at the bottom of
- * `useListStyles` makes oxlint's React Compiler skip this entire hook, so
- * every `react/*` rule goes silent for it — the two sites below included
- * (oxlint prints four diagnostics for them, duplicating the read).
- *
- * #4493 measured and characterised that. It is not a directive-scope defect
- * and it is not going away: oxlint ports `babel-plugin-react-compiler`'s own
- * suppression bailout (oxc #24747), where an author-declared incomplete
- * dependency array means the compiler must not trust its inference for that
- * function. Nor can the suppressions be added here pre-emptively — while the
- * bailout holds, a `react/refs` disable on the two lines below is reported
- * UNUSED, which `--report-unused-disable-directives-severity=error` (both
- * `npm run lint` and the prek `oxlint` hook) makes an error in its own right.
- * That deadlock is permanent, not a transitional state, so this paragraph is
- * not waiting to be rewritten.
- *
- * What #4493 did change: `.oxlintrc.json` runs `react/rule-suppression` at
- * `warn`, so every run now NAMES this hook as unscanned instead of printing
- * nothing about it. `src/__tests__/oxlint-react-compiler-suppression.test.ts`
- * pins the bailout in both directions and will fail if an oxlint bump ever
- * lifts it — at which point the `react/refs` suppressions must land here in
- * the SAME commit, because they become reachable and required together.
- *
- * The operative rule, which does not depend on any of that: do not cite this
- * file's lint output as corroboration, in either direction. The safety
- * argument rests entirely on `mapsEqual`'s content-equality check.
+ * oxlint's `react/refs` (error, #4406) flags this read/write pair on its
+ * own merits, so both lines carry a reviewed suppression that points here.
+ * The safety argument rests entirely on `mapsEqual`'s content-equality
+ * check.
  */
 
 import { useMemo, useRef } from 'react'
@@ -154,8 +126,10 @@ export function useListStyles(
     // content-equality argument that makes it safe, and why a
     // `useLayoutEffect` would be a regression here, are in the file docblock
     // above under "Why the reuse cache is written during render".
+    // oxlint-disable-next-line react/refs -- `prevRef` is a `useMemo` reuse cache read and written within the same run; see the file docblock and #4406
     const prev = prevRef.current
     const result = mapsEqual(prev, next) ? prev : next
+    // oxlint-disable-next-line react/refs -- the same reuse cache's write; see the read above
     prevRef.current = result
     return result
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- `ids` and `tasks` are recomputed in the same memo as `idSignature` (the listed dep), so they change iff the signature changes; `get` re-derives when the shared batch refetches. Mirrors useExtraBlockProperties.

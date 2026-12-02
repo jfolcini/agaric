@@ -50,13 +50,16 @@ function ProjectedEntryContentInner({
   callbacks,
 }: ProjectedEntryContentProps): React.ReactElement {
   const onTagClickRef = useRef(onTagClick)
+  // oxlint-disable-next-line react/refs -- render-phase mirrors the memo below calls while rendering (and on tag click), so each must hold this render's value; the refs keep a fresh parent closure from busting the memo (see the docblock), and a rewrite in this `.tsx` file can switch the React Compiler on (#4469); see #4406
   onTagClickRef.current = onTagClick
   const callbacksRef = useRef(callbacks)
+  // oxlint-disable-next-line react/refs -- render-phase mirror; see the one above
   callbacksRef.current = callbacks
 
   const resolveVersion = useResolveStore((s) => s.version)
   const rendered = useMemo(
     () =>
+      // oxlint-disable-next-line react/refs -- the closures read the render-phase mirrors above, written earlier in this same render; see #4406
       renderRichContent(content, {
         // The row's tag chips ARE meant to be clickable: `ProjectedEntriesSection`
         // wires `useTagClickHandler()` down to this component explicitly, and the
