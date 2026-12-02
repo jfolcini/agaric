@@ -231,7 +231,7 @@
 | Shared vaults | Yes, for other Sync subscribers; no fine-grained permissions | Out of scope: single user | Design choice |
 | Headless client | `obsidian-headless` (open beta) for servers, CI and agents | A headless peer exists only as a test fixture (`e2e-tauri/sync-peer.ts`) | Gap |
 | Third-party sync | Officially documented: iCloud, OneDrive, Google Drive, Syncthing, Git, Working Copy; each with caveats (iCloud on Windows "may lead to file duplication or corruption") | Not possible for the database. The Markdown mirror folder can be synced by such tools, on desktop, at the user's risk (**untested**); only one Agaric device can mirror into a given folder (`docs/features/import-export.md`) | Gap |
-| Verified | A paid service in production since 2020 | A two-device suite required in CI (`e2e-tauri/sync-two-device.e2e.ts`) and daily Android and Linux use by the maintainer, also with a VPN running (#6764); guest networks, client isolation and two subnets are untested (`docs/features/sync.md`) | Partial |
+| Verified | A paid service in production since 2020 | A two-device suite required in CI (`e2e-tauri/sync-two-device.e2e.ts`) and daily Android and Linux use by the maintainer; guest networks, client isolation and two subnets are untested (`docs/features/sync.md`) | Partial |
 
 ## 18. Publish, Sharing and Collaboration
 

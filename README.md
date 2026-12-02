@@ -80,7 +80,7 @@ Two of your devices pair once, by QR code or a four-word passphrase, and then sy
 
 - **Direct.** Devices discover each other by mDNS and talk over QUIC ([iroh](https://www.iroh.computer/)), each identified by its own key. Nothing is stored anywhere else.
 - **No conflicts to resolve.** Edits merge through a CRDT ([Loro](https://loro.dev/)): text, the block tree, properties, tags and attachments converge without a dialog.
-- **Limits.** Both devices must be on one network to pair, and normally to sync. Android syncs only while the app is in the foreground. Two devices on different versions of Agaric do not sync until both are updated. A VPN that leaves the local network alone, such as Tailscale or netbird, does not get in the way. A network that isolates its clients stops it, and so does a VPN that routes the local network into its tunnel; [docs/features/sync.md](docs/features/sync.md) lists the cases and the fixes.
+- **Limits.** Both devices must be on one network to pair, and normally to sync. Android syncs only while the app is in the foreground. Two devices on different versions of Agaric do not sync until both are updated. A network that isolates its clients stops it; [docs/features/sync.md](docs/features/sync.md) lists the cases and the fixes.
 - **Internet fallback** (off by default, set on both devices): when the direct path fails, traffic goes through a relay run by iroh's maintainers, which forwards encrypted data it cannot read but sees which devices talk and when.
 
 ## How your notes are stored
