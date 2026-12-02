@@ -28,7 +28,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { makeBlock } from '@/__tests__/fixtures'
-import { deferred } from '@/__tests__/helpers/invoke'
+import { deferred, mockInvokeCommands, strictInvokeFallback } from '@/__tests__/helpers/invoke'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { t } from '@/lib/i18n'
 
@@ -540,7 +540,17 @@ describe('PdfViewerDialog', () => {
     })
 
     it("forgets the original's shown image with the original", async () => {
-      vi.mocked(invoke).mockResolvedValueOnce(new Uint8Array([1]).buffer)
+      vi.mocked(invoke).mockImplementationOnce(
+        mockInvokeCommands(
+          {},
+          {
+            fallback: (command) =>
+              command === 'read_attachment'
+                ? Promise.resolve(new Uint8Array([1]).buffer)
+                : strictInvokeFallback(command),
+          },
+        ),
+      )
       const create = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:page')
       const revoke = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
       try {
