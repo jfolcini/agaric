@@ -17,13 +17,22 @@ import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StoreApi } from 'zustand'
 
-import { mockInvokeCommands, type TypedInvokeHandlers } from '@/__tests__/helpers/invoke'
+import {
+  mockInvokeCommands,
+  strictInvokeFallback,
+  type TypedInvokeHandlers,
+} from '@/__tests__/helpers/invoke'
 import { BatchAttachmentsProvider } from '@/hooks/useBatchAttachments'
 import { useBlockAttachments } from '@/hooks/useBlockAttachments'
 import {
   _resetAttachmentInvalidationForTest,
   recordAttachmentInvalidation,
 } from '@/lib/attachment-invalidation'
+import {
+  _resetAttachmentObjectUrlsForTest,
+  acquireAttachmentObjectUrl,
+  peekAttachmentObjectUrl,
+} from '@/lib/attachment-object-urls'
 import type { AttachmentRow } from '@/lib/bindings'
 import { createPageBlockStore, PageBlockContext, type PageBlockState } from '@/stores/page-blocks'
 import { useUndoStore } from '@/stores/undo'
@@ -68,6 +77,7 @@ beforeEach(() => {
   stubInvoke({ list_attachments: () => [] })
   pageStore = createPageBlockStore('PAGE_1')
   _resetAttachmentInvalidationForTest()
+  _resetAttachmentObjectUrlsForTest()
 })
 
 // ---------------------------------------------------------------------------
@@ -250,6 +260,44 @@ describe('useBlockAttachments handleDeleteAttachment', () => {
     expect(result.current.attachments[0]?.id).toBe('ATT_2')
     expect(mockedToastSuccess).toHaveBeenCalledTimes(1)
     expect(mockedToastSuccess).toHaveBeenCalledWith('Deleted file1.pdf')
+  })
+
+  it('drops the deleted attachment from the shared image URLs', async () => {
+    const existing = [makeAttachmentRow('ATT_1', 'BLOCK_1', 'pasted.png')]
+    mockedInvoke.mockImplementation(
+      mockInvokeCommands(
+        { list_attachments: () => existing, delete_attachment: () => null },
+        {
+          fallback: (command) =>
+            command === 'read_attachment'
+              ? Promise.resolve(new Uint8Array([1]).buffer)
+              : strictInvokeFallback(command),
+        },
+      ),
+    )
+    const create = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:pasted')
+    const revoke = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
+    try {
+      // An inline image showed it, then unmounted: its URL is kept for a remount.
+      const shown = acquireAttachmentObjectUrl('ATT_1', '')
+      await shown.ready
+      shown.release()
+      expect(peekAttachmentObjectUrl('ATT_1', '')).toBe('blob:pasted')
+
+      const { result } = renderHook(() => useBlockAttachments('BLOCK_1'), { wrapper })
+      await waitFor(() => {
+        expect(result.current.attachments).toHaveLength(1)
+      })
+      await act(async () => {
+        await result.current.handleDeleteAttachment('ATT_1')
+      })
+
+      expect(peekAttachmentObjectUrl('ATT_1', '')).toBeNull()
+      expect(revoke).toHaveBeenCalledWith('blob:pasted')
+    } finally {
+      create.mockRestore()
+      revoke.mockRestore()
+    }
   })
 
   it('does not notify undo on failure', async () => {

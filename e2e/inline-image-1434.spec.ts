@@ -23,12 +23,19 @@
  * image block's ref as it was, and the image still resolving: the buffer's
  * render and parse (`get_page_buffer` / `apply_page_source`) are the backend's,
  * so this runs on the bridge.
+ *
+ * Focusing and blurring the block swaps the static render for the editor's node
+ * view and back, remounting both the inline image and the block's attachment
+ * list: neither may read the bytes again or show its placeholder meanwhile.
  */
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   attachFile,
   expect,
   focusBlock,
+  focusBlockById,
+  getInvokeCalls,
+  installIpcRecorder,
   ipc,
   openPage,
   reopenPage,
@@ -36,6 +43,12 @@ import {
   test,
   waitForBoot,
 } from './helpers'
+
+declare global {
+  interface Window {
+    __imagePlaceholderShown__?: boolean
+  }
+}
 
 // 1x1 transparent GIF.
 const GIF_1X1 = Buffer.from(
@@ -134,5 +147,59 @@ test.describe('inline image attachment-ref (#1434) @attachments @editor', () => 
     await expect(img).toHaveAttribute('src', /^blob:/, { timeout: 10_000 })
     await openSource()
     expect(await imageLine()).toBe(before)
+  })
+
+  test('focus and blur keep the shown image without reading it again', async ({ page }) => {
+    const { id: attachmentId } = await attachFile(
+      page,
+      SEED_IDS.BLOCK_GS_1,
+      'pasted.gif',
+      'image/gif',
+      GIF_1X1,
+    )
+    await ipc(page, 'edit_block', {
+      blockId: SEED_IDS.BLOCK_GS_1,
+      toText: `pic ![a cat](attachment:${attachmentId}) done`,
+    })
+    await openPage(page, 'Getting Started')
+    const imageBlock = page.locator(
+      `[data-testid="sortable-block"][data-block-id="${SEED_IDS.BLOCK_GS_1}"]`,
+    )
+    const inlineImg = imageBlock.locator('img[alt="a cat"]')
+    const listedImg = imageBlock.locator('img[alt="pasted.gif"]')
+    await expect(inlineImg).toHaveAttribute('src', /^blob:/, { timeout: 10_000 })
+    await expect(listedImg).toHaveAttribute('src', /^blob:/, { timeout: 10_000 })
+
+    await installIpcRecorder(page)
+    await page.evaluate(() => {
+      const placeholder = '[data-testid="image-broken"], [data-testid="attachment-image-loading"]'
+      window.__imagePlaceholderShown__ = false
+      new MutationObserver((records) => {
+        for (const record of records) {
+          for (const node of record.addedNodes) {
+            if (!(node instanceof Element)) continue
+            if (node.matches(placeholder) || node.querySelector(placeholder) !== null) {
+              window.__imagePlaceholderShown__ = true
+            }
+          }
+        }
+      }).observe(document.body, { childList: true, subtree: true })
+    })
+
+    await focusBlockById(page, SEED_IDS.BLOCK_GS_1)
+    await expect(
+      imageBlock.locator('[data-testid="image-node-view"] img[alt="a cat"]'),
+    ).toHaveAttribute('src', /^blob:/)
+    await saveBlock(page, 'Escape')
+    await expect(
+      imageBlock.getByTestId('block-static').locator('img[alt="a cat"]'),
+    ).toHaveAttribute('src', /^blob:/)
+    await expect(listedImg).toHaveAttribute('src', /^blob:/)
+
+    const reads = (await getInvokeCalls(page, 'read_attachment')).filter(
+      (args) => args['attachmentId'] === attachmentId,
+    )
+    const placeholderShown = await page.evaluate(() => window.__imagePlaceholderShown__)
+    expect({ reads: reads.length, placeholderShown }).toEqual({ reads: 0, placeholderShown: false })
   })
 })
