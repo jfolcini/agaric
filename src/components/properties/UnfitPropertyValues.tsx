@@ -41,7 +41,7 @@ import type {
   WithOps,
 } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
-import { INTERNAL_PROPERTY_KEYS } from '@/lib/block-utils'
+import { isInternalPropertyKey } from '@/lib/block-utils'
 import { PAGINATION_LIMIT } from '@/lib/constants'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
@@ -81,8 +81,7 @@ export function UnfitPropertyValues({
   const { key } = definition
   const live = counts?.unfit ?? 0
   const targets = definitions.filter(
-    (d) =>
-      !d.builtin && d.key !== key && !INTERNAL_PROPERTY_KEYS.has(d.key) && d.value_type !== 'ref',
+    (d) => !d.builtin && d.key !== key && !isInternalPropertyKey(d.key) && d.value_type !== 'ref',
   )
 
   // A mark on one of the key's values asks for this dialog from another view.

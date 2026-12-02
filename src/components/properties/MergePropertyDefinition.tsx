@@ -28,7 +28,7 @@ import { useDialogOrSheet } from '@/components/ui/use-dialog-or-sheet'
 import { unwrap, validationCode } from '@/lib/app-error'
 import type { PropertyDefinition, PropertyMergeCounts } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
-import { INTERNAL_PROPERTY_KEYS } from '@/lib/block-utils'
+import { isInternalPropertyKey } from '@/lib/block-utils'
 import { reportIpcErrorWithReason } from '@/lib/report-ipc-error'
 import { ValidationCode } from '@/lib/search-query/validation-codes'
 
@@ -67,7 +67,7 @@ export function MergePropertyDefinition({
       !d.builtin &&
       d.key !== key &&
       d.value_type === definition.value_type &&
-      !INTERNAL_PROPERTY_KEYS.has(d.key),
+      !isInternalPropertyKey(d.key),
   )
   if (targets.length === 0) return null
 
