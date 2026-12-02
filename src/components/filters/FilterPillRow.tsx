@@ -5,6 +5,7 @@
  * Extracted from BacklinkFilterBuilder.tsx for testability (#651-R4).
  */
 
+import type { TFunction } from 'i18next'
 import type React from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -33,6 +34,7 @@ export interface FilterPillRowProps {
   filters: FilterWithKey[]
   onRemove: (index: number) => void
   tagResolver?: ((id: string) => string) | undefined
+  pageResolver?: ((id: string) => string) | undefined
 }
 
 // ---------------------------------------------------------------------------
@@ -68,10 +70,25 @@ function opLabel(op: CompareOp, t?: (key: string) => string): string {
   }
 }
 
+/** Add filter names one page per Source page pill, as included or excluded. */
+function sourcePageSummary(
+  filter: Extract<BacklinkFilter, { type: 'SourcePage' }>,
+  t?: TFunction,
+  pageResolver?: (id: string) => string,
+): string {
+  const isNot = filter.included.length === 0
+  const page = (isNot ? filter.excluded : filter.included)
+    .map((id) => (pageResolver ? pageResolver(id) : `${id.slice(0, 8)}...`))
+    .join(', ')
+  if (!t) return `source page ${isNot ? 'is not' : 'is'} ${page}`
+  return t(isNot ? 'filter.summary.sourcePageIsNot' : 'filter.summary.sourcePageIs', { page })
+}
+
 export function filterSummary(
   filter: BacklinkFilter,
   tagResolver?: (id: string) => string,
-  t?: (key: string) => string,
+  t?: TFunction,
+  pageResolver?: (id: string) => string,
 ): string {
   // #2232 — dimension nouns route through i18n when a `t` is supplied; the
   // literal is the untranslated fallback for `t`-less callers (tests, logs).
@@ -127,10 +144,12 @@ export function filterSummary(
     case 'HasTagPrefix': {
       return `${tr('filter.tagPrefix', 'tag prefix')} "${filter.prefix}"`
     }
+    case 'SourcePage': {
+      return sourcePageSummary(filter, t, pageResolver)
+    }
     case 'And':
     case 'DueDate':
-    case 'Or':
-    case 'SourcePage': {
+    case 'Or': {
       return tr('filter.default', 'filter')
     }
   }
@@ -144,6 +163,7 @@ export function FilterPillRow({
   filters,
   onRemove,
   tagResolver,
+  pageResolver,
 }: FilterPillRowProps): React.ReactElement | null {
   const { t } = useTranslation()
 
@@ -151,20 +171,21 @@ export function FilterPillRow({
 
   return (
     <ul aria-label={t('backlink.appliedFiltersLabel')} className="contents list-none m-0 p-0">
-      {filters.map((filter, index) => (
-        // `_addId` is a stable per-filter key stamped at creation
-        // (FE-L-14) — see `FilterWithKey` above.
-        <li key={filter._addId} className="contents">
-          <FilterPill
-            label={filterSummary(filter, tagResolver, t)}
-            onRemove={() => onRemove(index)}
-            removeAriaLabel={t('filter.remove', {
-              summary: filterSummary(filter, tagResolver, t),
-            })}
-            groupAriaLabel={t('filter.group', { summary: filterSummary(filter, tagResolver, t) })}
-          />
-        </li>
-      ))}
+      {filters.map((filter, index) => {
+        const summary = filterSummary(filter, tagResolver, t, pageResolver)
+        return (
+          // `_addId` is a stable per-filter key stamped at creation
+          // (FE-L-14) — see `FilterWithKey` above.
+          <li key={filter._addId} className="contents">
+            <FilterPill
+              label={summary}
+              onRemove={() => onRemove(index)}
+              removeAriaLabel={t('filter.remove', { summary })}
+              groupAriaLabel={t('filter.group', { summary })}
+            />
+          </li>
+        )
+      })}
     </ul>
   )
 }

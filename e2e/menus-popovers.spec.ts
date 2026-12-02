@@ -11,7 +11,7 @@
  *
  * Surfaces covered:
  *   1. TabBar tab switcher               (src/components/layout/TabBar.tsx)
- *   2. SourcePageFilter popover          (src/components/filters/SourcePageFilter.tsx)
+ *   2. Source page picker (Add filter)   (src/components/backlink-filter/categories/SourcePageFilterForm.tsx)
  *   3. FilterHelperPopover (Add filter)  (src/components/search/FilterHelperPopover.tsx)
  *   4. JournalCalendarDropdown           (src/components/journal/JournalCalendarDropdown.tsx)
  *   5. HasTagFilterForm tag picker       (src/components/backlink-filter/categories/HasTagFilterForm.tsx)
@@ -20,7 +20,17 @@
  * `openSearchView`, `activePopover`) — no bespoke scaffolding.
  */
 
-import { activePopover, expect, openPage, openSearchView, test, waitForBoot } from './helpers'
+import type { Page } from '@playwright/test'
+
+import {
+  activePopover,
+  chooseSelectOption,
+  expect,
+  openPage,
+  openSearchView,
+  test,
+  waitForBoot,
+} from './helpers'
 
 // ===========================================================================
 // 1. TabBar tab switcher
@@ -57,60 +67,52 @@ test.describe('TabBar tab switcher (#1171 surface 1) @pages @search @journal', (
 })
 
 // ===========================================================================
-// 2. SourcePageFilter popover (linked-references source-page filter)
+// 2. Source page picker (linked references › Add filter › Source page)
 // ===========================================================================
 //
-// SourcePageFilter (src/components/filters/SourcePageFilter.tsx) renders its
-// trigger in the linked references' filter bar, after Add filter. It only
-// appears when the page has
-// backlinks (totalCount > 0). Seed data: "Quick Notes" QN_1 contains
-// [[PAGE_GETTING_STARTED]], so opening "Getting Started" yields one backlink
-// group → the filter trigger renders. The trigger is the filter bar's
-// "Source pages" button (sourceFilter.buttonLabel).
+// SourcePageFilterForm (src/components/backlink-filter/categories/
+// SourcePageFilterForm.tsx) mounts in the add-filter row when the Source page
+// category is picked. Its picker button opens a popover listing the pages the
+// references come from. Seed data: "Quick Notes" QN_1 contains
+// [[PAGE_GETTING_STARTED]], so "Getting Started" lists Quick Notes. The picker
+// sits inside the add-filter form, whose Escape cancels the row: an Escape that
+// closes the list must leave the row and its picker in place.
 
-test.describe('SourcePageFilter popover (#1171 surface 2) @pages @search @journal', () => {
-  test('open → toggle a page → Escape closes and restores focus to the filter trigger', async ({
+/** Open Add filter on Getting Started's references and pick the Source page category. */
+async function openSourcePagePicker(page: Page) {
+  await waitForBoot(page)
+  await openPage(page, 'Getting Started')
+  const refs = page.getByTestId('linked-references')
+  await refs.getByRole('button', { name: 'Add filter', exact: true }).click()
+  await chooseSelectOption(page, 'Filter category', 'Source page')
+  return refs.getByTestId('source-page-picker')
+}
+
+test.describe('Source page picker (#1171 surface 2) @pages @search @journal', () => {
+  test('open → pick a page → Escape closes the list and restores focus to its trigger', async ({
     page,
   }) => {
-    await waitForBoot(page)
-    await openPage(page, 'Getting Started')
-
-    const refs = page.getByTestId('linked-references')
-    await expect(refs).toBeVisible()
-
-    const trigger = refs.getByRole('button', { name: 'Source pages' })
-    await expect(trigger).toBeVisible()
+    const trigger = await openSourcePagePicker(page)
+    await expect(trigger).toHaveText('Select page')
     await trigger.click()
 
-    // The popover (MenuPopoverContent → data-slot="popover-content") shows the
-    // search input + the source-page list (SourcePageFilter.tsx lines 132-168).
     const popover = activePopover(page)
-    await expect(popover).toBeVisible()
     await expect(popover.getByPlaceholder('Search pages...')).toBeVisible()
 
-    // Toggle a source page to "include": click its row. The backlink came from
-    // "Quick Notes", which appears as a `.source-page-filter-item` row.
-    const pageItem = popover.locator('.source-page-filter-item').first()
-    await expect(pageItem).toBeVisible()
-    await pageItem.click()
+    // Picking a row closes the list and names the page on the trigger.
+    await popover.getByRole('button', { name: /^Quick Notes/ }).click()
+    await expect(activePopover(page)).toHaveCount(0)
+    await expect(trigger).toHaveText('Quick Notes')
 
-    // Toggling on surfaces the "Clear all" button (rendered only when filters
-    // are active — SourcePageFilter.tsx lines 169-178), proving the toggle
-    // fired.
-    await expect(popover.getByRole('button', { name: 'Clear all' })).toBeVisible()
-
-    // Escape closes the Radix popover and restores focus to the trigger.
+    await trigger.click()
+    await expect(activePopover(page)).toBeVisible()
     await page.keyboard.press('Escape')
     await expect(activePopover(page)).toHaveCount(0)
     await expect(trigger).toBeFocused()
   })
 
-  test('outside-click closes the SourcePageFilter popover', async ({ page }) => {
-    await waitForBoot(page)
-    await openPage(page, 'Getting Started')
-
-    const refs = page.getByTestId('linked-references')
-    const trigger = refs.getByRole('button', { name: 'Source pages' })
+  test('outside-click closes the Source page list', async ({ page }) => {
+    const trigger = await openSourcePagePicker(page)
     await trigger.click()
     await expect(activePopover(page)).toBeVisible()
 

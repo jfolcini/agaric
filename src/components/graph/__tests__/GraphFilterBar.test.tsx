@@ -26,8 +26,7 @@ vi.mock('@/lib/logger', () => ({
   },
 }))
 
-// Mock Popover to avoid Radix portal / positioning issues in jsdom — matches
-// the pattern used in SourcePageFilter.test.tsx.
+// Mock Popover to avoid Radix portal / positioning issues in jsdom.
 vi.mock('@/components/ui/popover', () => ({
   Popover: ({ children }: { children: React.ReactNode }) => (
     <div data-testid="popover-root">{children}</div>

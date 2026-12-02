@@ -47,8 +47,6 @@ function baseParams(overrides: Partial<UseBacklinkGroupsParams> = {}): UseBackli
     targetId: 'PAGE1',
     filters: [],
     sort: null,
-    sourcePageIncluded: [],
-    sourcePageExcluded: [],
     spaceId: 'SPACE_1',
     invalidationKey: 0,
     kind: null,

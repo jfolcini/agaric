@@ -77,29 +77,6 @@ vi.mock('@/components/backlinks/BacklinkGroupRenderer', async (importOriginal) =
 // re-renders.
 const sourcePagesIdentities: unknown[] = []
 
-vi.mock('@/components/filters/SourcePageFilter', () => ({
-  SourcePageFilter: (props: {
-    sourcePages: unknown[]
-    included: string[]
-    excluded: string[]
-    onChange: (inc: string[], exc: string[]) => void
-  }) => {
-    sourcePagesIdentities.push(props.sourcePages)
-    return (
-      <div data-testid="source-page-filter">
-        <button
-          type="button"
-          data-testid="source-page-filter-trigger"
-          onClick={() => props.onChange(['P1'], [])}
-        >
-          Filter ({props.included.length} included, {props.excluded.length} excluded)
-        </button>
-        <span data-testid="source-page-filter-pages">{JSON.stringify(props.sourcePages)}</span>
-      </div>
-    )
-  },
-}))
-
 vi.mock('@/components/BacklinkFilterBuilder', () => ({
   BacklinkFilterBuilder: (props: {
     onFiltersChange: (filters: Array<{ type: string; [k: string]: unknown }>) => void
@@ -108,30 +85,45 @@ vi.mock('@/components/BacklinkFilterBuilder', () => ({
     // pre-filter total twice.
     totalCount: number
     filteredCount: number
-    filters: unknown[]
-    afterAddFilter?: React.ReactNode
-  }) => (
-    <div data-testid="backlink-filter-builder">
-      Advanced Filters
-      <span data-testid="mock-filter-counts">{`${props.filteredCount}/${props.totalCount}`}</span>
-      <span data-testid="mock-filter-length">{props.filters.length}</span>
-      <span data-testid="mock-after-add-filter">{props.afterAddFilter}</span>
-      <button
-        type="button"
-        data-testid="mock-add-filter"
-        onClick={() => props.onFiltersChange([{ type: 'TodoState', state: 'TODO' }])}
-      >
-        add filter
-      </button>
-      <button
-        type="button"
-        data-testid="mock-clear-filters"
-        onClick={() => props.onFiltersChange([])}
-      >
-        clear filters
-      </button>
-    </div>
-  ),
+    filters: Array<{ type: string; [k: string]: unknown }>
+    sourcePages?: unknown[]
+  }) => {
+    sourcePagesIdentities.push(props.sourcePages)
+    return (
+      <div data-testid="backlink-filter-builder">
+        Advanced Filters
+        <span data-testid="mock-filter-counts">{`${props.filteredCount}/${props.totalCount}`}</span>
+        <span data-testid="mock-filter-length">{props.filters.length}</span>
+        <span data-testid="mock-source-pages">{JSON.stringify(props.sourcePages)}</span>
+        <button
+          type="button"
+          data-testid="mock-add-filter"
+          onClick={() => props.onFiltersChange([{ type: 'TodoState', state: 'TODO' }])}
+        >
+          add filter
+        </button>
+        <button
+          type="button"
+          data-testid="mock-add-source-page"
+          onClick={() =>
+            props.onFiltersChange([
+              ...props.filters,
+              { type: 'SourcePage', included: ['P1'], excluded: [] },
+            ])
+          }
+        >
+          add source page
+        </button>
+        <button
+          type="button"
+          data-testid="mock-clear-filters"
+          onClick={() => props.onFiltersChange([])}
+        >
+          clear filters
+        </button>
+      </div>
+    )
+  },
 }))
 
 const mockNavigateToPage = vi.fn()
@@ -584,7 +576,7 @@ describe('LinkedReferences', () => {
     expect(onNavigate).toHaveBeenCalledWith('P1', 'Source Page', 'BLOCK_1')
   })
 
-  // 12c. #1639: sourcePages passed to SourcePageFilter is memoized on [groups],
+  // 12c. #1639: sourcePages passed to the filter builder is memoized on [groups],
   // so its reference stays stable across focus-driven re-renders (roving keyboard
   // navigation bumps focusedIndex state without changing groups). Before the fix,
   // `groups.map(...)` ran on every render and produced a fresh array each time.
@@ -607,7 +599,7 @@ describe('LinkedReferences', () => {
 
     renderLinkedReferences({ targetId: 'PAGE1' })
 
-    // Wait until the list has rendered (and SourcePageFilter has captured the
+    // Wait until the list has rendered (and the builder has captured the
     // initial sourcePages identity).
     await screen.findByText('block 1')
     const identityBeforeFocus = sourcePagesIdentities.at(-1)
@@ -1264,30 +1256,6 @@ describe('LinkedReferences', () => {
   // Filter integration tests (#543 / #544)
   // ---------------------------------------------------------------------------
 
-  // 25. SourcePageFilter sits in the filter bar after Add filter; the header
-  // line keeps only its collapse toggle (#7165 U11).
-  it('renders the source page filter in the filter bar, not the header line', async () => {
-    const resp = {
-      groups: [makeGroup('P1', 'Page One', [{ id: 'B1', content: 'block 1' }])],
-      next_cursor: null,
-      has_more: false,
-      total_count: 1,
-      filtered_count: 1,
-      truncated: false,
-    }
-    mockInvokeWith(resp)
-
-    const { container } = renderLinkedReferences({ targetId: 'PAGE1' })
-
-    await screen.findByTestId('page-link-P1')
-
-    expect(screen.getByTestId('mock-after-add-filter')).toContainElement(
-      screen.getByTestId('source-page-filter'),
-    )
-    const headerButton = container.querySelector('.linked-references-header')
-    expect(headerButton?.parentElement).toBe(screen.getByTestId('linked-references'))
-  })
-
   // 26. BacklinkFilterBuilder is visible whenever the panel is
   // expanded — there is no "show/hide filters" toggle anymore.
   it('renders BacklinkFilterBuilder unconditionally when expanded', async () => {
@@ -1312,8 +1280,8 @@ describe('LinkedReferences', () => {
     expect(screen.queryByRole('button', { name: /hide filters/i })).not.toBeInTheDocument()
   })
 
-  // 29. source page filter passes correct sourcePages
-  it('source page filter passes correct sourcePages', async () => {
+  // 29. the builder gets the loaded groups' pages for Add filter's Source page list
+  it('hands the filter builder the source pages of the loaded groups', async () => {
     const resp = {
       groups: [
         makeGroup('P1', 'Page One', [
@@ -1334,7 +1302,7 @@ describe('LinkedReferences', () => {
 
     await screen.findByTestId('page-link-P1')
 
-    const pagesJson = screen.getByTestId('source-page-filter-pages').textContent
+    const pagesJson = screen.getByTestId('mock-source-pages').textContent
     const pages = JSON.parse(pagesJson ?? '[]')
 
     expect(pages).toEqual([
@@ -1343,8 +1311,8 @@ describe('LinkedReferences', () => {
     ])
   })
 
-  // 30. applying source page filter re-fetches with SourcePage filter
-  it('applying source page filter re-fetches with SourcePage filter', async () => {
+  // 30. a Source page pill reaches the backend as its SourcePage filter
+  it('applying a source page filter re-fetches with SourcePage filter', async () => {
     const user = userEvent.setup()
     const resp = {
       groups: [makeGroup('P1', 'Page One', [{ id: 'B1', content: 'block 1' }])],
@@ -1364,8 +1332,8 @@ describe('LinkedReferences', () => {
     mockedInvoke.mockClear()
     mockInvokeWith(resp)
 
-    // Click the mock source page filter trigger (sets included=['P1'])
-    await user.click(screen.getByTestId('source-page-filter-trigger'))
+    // The mock builder adds a Source page pill including P1.
+    await user.click(screen.getByTestId('mock-add-source-page'))
 
     await waitFor(() => {
       expect(mockedInvoke).toHaveBeenCalledWith('list_backlinks_grouped', {
@@ -1398,7 +1366,7 @@ describe('LinkedReferences', () => {
     await screen.findByTestId('page-link-P1')
 
     // Apply filter first
-    await user.click(screen.getByTestId('source-page-filter-trigger'))
+    await user.click(screen.getByTestId('mock-add-source-page'))
 
     // Wait for re-fetch with filter
     await waitFor(() => {
@@ -1462,14 +1430,11 @@ describe('LinkedReferences', () => {
 
     await screen.findByTestId('page-link-P1')
 
-    // Apply source page filter
-    await user.click(screen.getByTestId('source-page-filter-trigger'))
-
-    // Apply an advanced filter via the always-visible builder.
+    // A Status filter, then a Source page pill beside it.
     await user.click(screen.getByTestId('mock-add-filter'))
+    await user.click(screen.getByTestId('mock-add-source-page'))
 
-    expect(screen.getByTestId('mock-filter-length')).toHaveTextContent('1')
-    expect(screen.getByTestId('source-page-filter-trigger')).toHaveTextContent('1 included')
+    expect(screen.getByTestId('mock-filter-length')).toHaveTextContent('2')
 
     // Now rerender with a different targetId — filters should reset.
     mockedInvoke.mockClear()
@@ -1484,7 +1449,6 @@ describe('LinkedReferences', () => {
     await waitFor(() => {
       expect(screen.getByTestId('mock-filter-length')).toHaveTextContent('0')
     })
-    expect(screen.getByTestId('source-page-filter-trigger')).toHaveTextContent('0 included')
     // BacklinkFilterBuilder remains visible (always-on now). Awaited to let the
     // PAGE_B refetch settle (useInfiniteQuery loads asynchronously) — the
     // builder lives inside ListViewState, hidden only during the load window.

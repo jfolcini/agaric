@@ -990,6 +990,168 @@ describe('BacklinkFilterBuilder', () => {
     })
   })
 
+  // Source page lives in Add filter like every other dimension: a pill per page,
+  // "is" including it and "is not" excluding it.
+  describe('source page', () => {
+    const SOURCE_PAGES = [
+      { pageId: 'P1', pageTitle: 'Alpha Page', blockCount: 5 },
+      { pageId: 'P2', pageTitle: 'Beta Page', blockCount: 3 },
+    ]
+    const TITLES: Record<string, string> = { P1: 'Alpha Page', P2: 'Beta Page' }
+    const pageResolver = (id: string) => TITLES[id] ?? id
+
+    /** Add filter → Source page → operator → page → Apply. */
+    async function addSourcePage(
+      user: ReturnType<typeof userEvent.setup>,
+      op: 'is' | 'is-not',
+      title: string,
+    ) {
+      await openAddFilterRow(user)
+      await user.selectOptions(screen.getByLabelText('Filter category'), 'source-page')
+      await user.selectOptions(screen.getByLabelText('Comparison operator'), op)
+      await user.click(screen.getByRole('button', { name: 'Select page' }))
+      await user.click(screen.getByRole('button', { name: new RegExp(`^${title}`) }))
+      await user.click(screen.getByRole('button', { name: /Apply filter/i }))
+    }
+
+    it('is a category only where the panel hands over its source pages', async () => {
+      const user = userEvent.setup()
+      const { unmount } = renderBuilder()
+      await openAddFilterRow(user)
+      expect(
+        screen.queryByRole('option', { name: 'Source page' }),
+        'without source pages (Unlinked references)',
+      ).not.toBeInTheDocument()
+      unmount()
+
+      renderBuilder({ sourcePages: SOURCE_PAGES })
+      await openAddFilterRow(user)
+      expect(screen.getByRole('option', { name: 'Source page' })).toBeInTheDocument()
+    })
+
+    it('"is" adds a pill including the page', async () => {
+      const user = userEvent.setup()
+      const onFiltersChange = vi.fn()
+      renderBuilder({ sourcePages: SOURCE_PAGES, onFiltersChange })
+
+      await addSourcePage(user, 'is', 'Beta Page')
+
+      expect(onFiltersChange).toHaveBeenCalledWith([
+        expect.objectContaining({ type: 'SourcePage', included: ['P2'], excluded: [] }),
+      ])
+    })
+
+    it('"is not" adds a pill excluding the page', async () => {
+      const user = userEvent.setup()
+      const onFiltersChange = vi.fn()
+      renderBuilder({ sourcePages: SOURCE_PAGES, onFiltersChange })
+
+      await addSourcePage(user, 'is-not', 'Alpha Page')
+
+      expect(onFiltersChange).toHaveBeenCalledWith([
+        expect.objectContaining({ type: 'SourcePage', included: [], excluded: ['P1'] }),
+      ])
+    })
+
+    it('toasts and adds nothing when no page is picked', async () => {
+      const user = userEvent.setup()
+      const onFiltersChange = vi.fn()
+      renderBuilder({ sourcePages: SOURCE_PAGES, onFiltersChange })
+
+      await openAddFilterRow(user)
+      await user.selectOptions(screen.getByLabelText('Filter category'), 'source-page')
+      await user.click(screen.getByRole('button', { name: /Apply filter/i }))
+
+      expect(toast.error).toHaveBeenCalledWith('Source page is required')
+      expect(onFiltersChange).not.toHaveBeenCalled()
+    })
+
+    it("the opposite operator flips the page's pill in place", async () => {
+      const user = userEvent.setup()
+      const onFiltersChange = vi.fn()
+      const contains: BacklinkFilter = { type: 'Contains', query: 'x' }
+      renderBuilder({
+        sourcePages: SOURCE_PAGES,
+        filters: [{ type: 'SourcePage', included: ['P1'], excluded: [] }, contains],
+        onFiltersChange,
+      })
+
+      await addSourcePage(user, 'is-not', 'Alpha Page')
+
+      expect(onFiltersChange).toHaveBeenCalledWith([
+        expect.objectContaining({ type: 'SourcePage', included: [], excluded: ['P1'] }),
+        contains,
+      ])
+    })
+
+    it('another page gets a pill of its own', async () => {
+      const user = userEvent.setup()
+      const onFiltersChange = vi.fn()
+      const alpha: BacklinkFilter = { type: 'SourcePage', included: [], excluded: ['P1'] }
+      renderBuilder({ sourcePages: SOURCE_PAGES, filters: [alpha], onFiltersChange })
+
+      await addSourcePage(user, 'is-not', 'Beta Page')
+
+      expect(onFiltersChange).toHaveBeenCalledWith([
+        alpha,
+        expect.objectContaining({ type: 'SourcePage', included: [], excluded: ['P2'] }),
+      ])
+    })
+
+    it('the same page and operator again is already applied', async () => {
+      const user = userEvent.setup()
+      const onFiltersChange = vi.fn()
+      const { rerender } = renderBuilder({ sourcePages: SOURCE_PAGES, onFiltersChange })
+      await addSourcePage(user, 'is', 'Alpha Page')
+      // The parent holds the stamped filter the first add handed it.
+      const stamped = onFiltersChange.mock.calls[0]?.[0] as BacklinkFilter[]
+      rerender(
+        <BacklinkFilterBuilder
+          {...defaultProps}
+          sourcePages={SOURCE_PAGES}
+          filters={stamped}
+          onFiltersChange={onFiltersChange}
+        />,
+      )
+
+      await addSourcePage(user, 'is', 'Alpha Page')
+
+      expect(toast.error).toHaveBeenCalledWith('Filter already applied')
+      expect(onFiltersChange).toHaveBeenCalledTimes(1)
+    })
+
+    it('names the page on its pill, which Clear all removes with the rest', async () => {
+      const user = userEvent.setup()
+      const onFiltersChange = vi.fn()
+      const { container } = renderBuilder({
+        pageResolver,
+        filters: [
+          { type: 'SourcePage', included: ['P1'], excluded: [] },
+          { type: 'SourcePage', included: [], excluded: ['P2'] },
+        ],
+        onFiltersChange,
+      })
+
+      expect(
+        screen.getByRole('group', { name: 'Filter: source page is Alpha Page' }),
+      ).toBeInTheDocument()
+      expect(
+        screen.getByRole('group', { name: 'Filter: source page is not Beta Page' }),
+      ).toBeInTheDocument()
+      expect(screen.getByText('2 filters applied')).toBeInTheDocument()
+      await waitFor(async () => {
+        expect(await axe(container)).toHaveNoViolations()
+      })
+
+      await user.click(screen.getByLabelText('Remove filter source page is not Beta Page'))
+      expect(onFiltersChange).toHaveBeenLastCalledWith([
+        { type: 'SourcePage', included: ['P1'], excluded: [] },
+      ])
+      await user.click(screen.getByText('Clear all'))
+      expect(onFiltersChange).toHaveBeenLastCalledWith([])
+    })
+  })
+
   describe('has-tag with no tags available', () => {
     it('shows toast error when no tag is selected', async () => {
       const user = userEvent.setup()
