@@ -868,9 +868,8 @@ function SortableBlockInner({
         'coarse:[-webkit-touch-callout:none]',
         // #1232 — keep ONLY the `block-active` class on the row: the
         // `[.block-active_&]` gutter-reveal selector depends on it being an
-        // ancestor of the gutter buttons. The visual highlight (warm-grey tint
-        // + flush primary accent bar) moves onto the editor body below so it
-        // wraps the editor, never the gutter controls.
+        // ancestor of the gutter buttons. The editing box is drawn on the
+        // frame below (`block-editing`).
         isFocused && 'block-active',
         // Lifted-placeholder affordance: dashed outline marks the
         // source row's origin while the overlay floats elsewhere.
