@@ -120,57 +120,80 @@ export function useLazyRovingEditor(options: RovingEditorOptions): UseLazyRoving
 
   // Stable stub facade used until the live editor is adopted. All methods are no
   // longer consulted once `liveHandle` replaces it (getters read the buffers).
-  const stub = useMemo<RovingEditorHandle>(
-    () => ({
-      editor: null,
+  // A consumer reads the facade through a ref it refreshes at render, so for the
+  // rest of the commit that adopted the live editor it still holds the stub: an
+  // effect that focuses a block then (an Outgoing links row's jump) would buffer
+  // its mount where no replay reaches it, and the block would show an empty,
+  // unfocused editor. Once adopted, the stub hands every call to the live editor.
+  const stub = useMemo<RovingEditorHandle>(() => {
+    const live = (): RovingEditorHandle | null => liveHandleRef.current
+    return {
+      get editor() {
+        return live()?.editor ?? null
+      },
       mount(blockId: string, markdown: string, opts?: MountOptions) {
+        const handle = live()
+        if (handle) {
+          handle.mount(blockId, markdown, opts)
+          return
+        }
         pendingMountRef.current = { blockId, markdown, opts }
         requestLoad()
       },
-      updateListMarker() {
+      updateListMarker(style, ordinal) {
         // No live editor yet, so there is no decoration to paint; the read-only
         // StaticBlock shows the marker meanwhile. Once the editor goes live,
         // EditableBlock's marker effect re-fires (its `rovingEditor.editor` dep
         // flips) and pushes the marker into the real handle. No buffering here.
+        live()?.updateListMarker(style, ordinal)
       },
       listMarker() {
         // No live editor, so nothing was ever pushed and nothing is shown.
-        return { style: 'none', ordinal: undefined }
+        return live()?.listMarker() ?? { style: 'none', ordinal: undefined }
       },
       unmount() {
+        const handle = live()
+        if (handle) return handle.unmount()
         // Nothing was ever live, so no content changed. Drop any buffered mount.
         pendingMountRef.current = null
         return null
       },
       get activeBlockId() {
-        return pendingMountRef.current?.blockId ?? null
+        const handle = live()
+        return handle ? handle.activeBlockId : (pendingMountRef.current?.blockId ?? null)
       },
       getMarkdown() {
-        return null
+        return live()?.getMarkdown() ?? null
       },
       splitAtCaret() {
-        return null
+        return live()?.splitAtCaret() ?? null
       },
       get originalMarkdown() {
-        return pendingMountRef.current?.markdown ?? ''
+        const handle = live()
+        return handle ? handle.originalMarkdown : (pendingMountRef.current?.markdown ?? '')
       },
       get storedMarkdown() {
-        return pendingMountRef.current?.markdown ?? ''
+        const handle = live()
+        return handle ? handle.storedMarkdown : (pendingMountRef.current?.markdown ?? '')
       },
       setOnUpdate(cb: (() => void) | null) {
-        pendingOnUpdateRef.current = cb
+        const handle = live()
+        if (handle) handle.setOnUpdate(cb)
+        else pendingOnUpdateRef.current = cb
       },
       markCommitted(markdown: string) {
-        if (pendingMountRef.current) {
+        const handle = live()
+        if (handle) handle.markCommitted(markdown)
+        else if (pendingMountRef.current) {
           pendingMountRef.current = { ...pendingMountRef.current, markdown }
         }
       },
-      readAsTyped() {
+      readAsTyped(untyped: string) {
         // Only Enter's caret split calls this, and the stub has no caret to split at.
+        live()?.readAsTyped(untyped)
       },
-    }),
-    [requestLoad],
-  )
+    }
+  }, [requestLoad])
 
   // Called by the host each render; we adopt only once the editor is live.
   const handleReady = useCallback(
@@ -188,6 +211,8 @@ export function useLazyRovingEditor(options: RovingEditorOptions): UseLazyRoving
         handle.mount(pending.blockId, pending.markdown, pending.opts)
         pendingMountRef.current = null
       }
+      // Now, not at the next render: the stub hands its calls on from here.
+      liveHandleRef.current = handle
       setLiveHandle(handle)
     },
     [],

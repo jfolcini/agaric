@@ -348,13 +348,6 @@ const PRE_EXISTING_COUNT_EXEMPT: Readonly<Record<string, string>> = {
   'agendaFilter.filtersApplied':
     'Singular case handled by the separate "agendaFilter.filterAppliedOne" key; ' +
     'AgendaFilterBuilder.tsx only calls this key when filters.length !== 1.',
-  'references.header':
-    'Singular case handled by the separate "references.headerOne" key; ' +
-    'LinkedReferences.tsx only calls this key when totalCount !== 1.',
-  'unlinkedRefs.header':
-    'Singular/empty cases handled by the separate "unlinkedRefs.headerOne"/' +
-    '"unlinkedRefs.headerNone" keys; UnlinkedReferences.tsx only calls this ' +
-    'key when totalCount is neither 0 nor 1.',
   'search.matchCountInGroupPlural':
     'SearchResultGroups.tsx only invokes this key when g.blocks.length !== 1; ' +
     'count === 1 uses the separate, non-interpolating ' +

@@ -385,7 +385,6 @@ function TaggedBlocks({ tagId, onNavigateToPage }: PanelProps): React.ReactEleme
             groups={groups}
             expandedGroups={expandedGroups}
             onToggleGroup={toggleGroup}
-            onNavigateToPage={onNavigateToPage}
             handleBlockClick={handleBlockClick}
             handleBlockKeyDown={handleBlockKeyDown}
             resolveBlockTitle={resolveBlockTitle}

@@ -236,10 +236,9 @@ describe('SearchResultGroups (virtualized)', () => {
         },
       ],
     })
-    // The header button renders `{title} {countLabel}` as one text node, so
-    // match the count substring flexibly rather than as a standalone node.
-    const countLabel = t('search.matchCountInGroupPlural', { count: 2 })
-    expect(screen.getByRole('button', { name: new RegExp(countLabel) })).toBeInTheDocument()
+    // The header row ends on the count label, after the title's link.
+    const header = screen.getByRole('link', { name: 'Alpha' }).closest('.list-row') as HTMLElement
+    expect(header).toHaveTextContent(t('search.matchCountInGroupPlural', { count: 2 }))
     expect(screen.getByTestId('search-result-count-summary')).toBeInTheDocument()
   })
 
@@ -249,7 +248,7 @@ describe('SearchResultGroups (virtualized)', () => {
         { pageId: 'PAGE_A', title: 'Alpha', rows: [makeRow({ id: 'A1', page_id: 'PAGE_A' })] },
       ],
     })
-    const header = screen.getByRole('button', { name: /Alpha/ })
+    const header = screen.getByRole('link', { name: 'Alpha' }).closest('.list-row') as HTMLElement
     expect(header).toHaveClass('text-foreground', 'text-sm', 'list-row')
     expect(header).not.toHaveClass('text-muted-foreground')
     expect(header).not.toHaveClass('text-xs')

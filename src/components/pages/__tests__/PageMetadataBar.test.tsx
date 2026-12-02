@@ -7,12 +7,11 @@
  *  - Renders created date from ULID
  *  - Handles empty blocks array
  *  - Handles blocks with null/empty content
+ *  - Is a plain line, with nothing to open
  *  - axe(container) a11y audit
- *  - Toggle collapse/expand
  */
 
 import { render, screen, waitFor } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { axe } from 'vitest-axe'
 
@@ -65,34 +64,14 @@ describe('PageMetadataBar', () => {
   })
 
   describe('component', () => {
-    it('is collapsed by default and shows toggle button', () => {
+    it('is a plain line, no control to open it', () => {
       render(<PageMetadataBar blocks={[]} pageId={TEST_ULID} />)
 
-      const button = screen.getByRole('button', { name: /(expand|collapse) info/i })
-      expect(button).toBeInTheDocument()
-      expect(button).toHaveAttribute('aria-expanded', 'false')
-      expect(screen.queryByTestId('metadata-content')).not.toBeInTheDocument()
+      expect(screen.queryByRole('button')).not.toBeInTheDocument()
+      expect(screen.getByTestId('metadata-content').tagName).toBe('P')
     })
 
-    it('expands on click and shows metadata', async () => {
-      const user = userEvent.setup()
-      const blocks = [
-        makeBlock({ id: '1', content: 'hello world' }),
-        makeBlock({ id: '2', content: 'foo bar baz' }),
-      ]
-
-      render(<PageMetadataBar blocks={blocks} pageId={TEST_ULID} />)
-
-      const button = screen.getByRole('button', { name: /(expand|collapse) info/i })
-      await user.click(button)
-
-      expect(button).toHaveAttribute('aria-expanded', 'true')
-      const content = screen.getByTestId('metadata-content')
-      expect(content).toBeInTheDocument()
-    })
-
-    it('renders correct word count when expanded', async () => {
-      const user = userEvent.setup()
+    it('renders correct word count', () => {
       const blocks = [
         makeBlock({ id: '1', content: 'one two three' }),
         makeBlock({ id: '2', content: 'four five' }),
@@ -100,26 +79,18 @@ describe('PageMetadataBar', () => {
 
       render(<PageMetadataBar blocks={blocks} pageId={TEST_ULID} />)
 
-      await user.click(screen.getByRole('button', { name: /(expand|collapse) info/i }))
-
-      const content = screen.getByTestId('metadata-content')
-      expect(content.textContent).toContain('5 words')
+      expect(screen.getByTestId('metadata-content').textContent).toContain('5 words')
     })
 
-    it('renders singular word count', async () => {
-      const user = userEvent.setup()
-      const blocks = [makeBlock({ id: '1', content: 'hello' })]
+    it('renders singular word count', () => {
+      render(
+        <PageMetadataBar blocks={[makeBlock({ id: '1', content: 'hello' })]} pageId={TEST_ULID} />,
+      )
 
-      render(<PageMetadataBar blocks={blocks} pageId={TEST_ULID} />)
-
-      await user.click(screen.getByRole('button', { name: /(expand|collapse) info/i }))
-
-      const content = screen.getByTestId('metadata-content')
-      expect(content.textContent).toContain('1 word')
+      expect(screen.getByTestId('metadata-content').textContent).toContain('1 word')
     })
 
-    it('renders correct block count when expanded', async () => {
-      const user = userEvent.setup()
+    it('renders correct block count', () => {
       const blocks = [
         makeBlock({ id: '1', content: 'a' }),
         makeBlock({ id: '2', content: 'b' }),
@@ -128,19 +99,13 @@ describe('PageMetadataBar', () => {
 
       render(<PageMetadataBar blocks={blocks} pageId={TEST_ULID} />)
 
-      await user.click(screen.getByRole('button', { name: /(expand|collapse) info/i }))
-
-      const content = screen.getByTestId('metadata-content')
-      expect(content.textContent).toContain('3 blocks')
+      expect(screen.getByTestId('metadata-content').textContent).toContain('3 blocks')
     })
 
-    it('renders singular block count', async () => {
-      const user = userEvent.setup()
-      const blocks = [makeBlock({ id: '1', content: 'hello' })]
-
-      render(<PageMetadataBar blocks={blocks} pageId={TEST_ULID} />)
-
-      await user.click(screen.getByRole('button', { name: /(expand|collapse) info/i }))
+    it('renders singular block count', () => {
+      render(
+        <PageMetadataBar blocks={[makeBlock({ id: '1', content: 'hello' })]} pageId={TEST_ULID} />,
+      )
 
       const content = screen.getByTestId('metadata-content')
       expect(content.textContent).toContain('1 block')
@@ -148,14 +113,10 @@ describe('PageMetadataBar', () => {
       expect(content.textContent).not.toMatch(/1 blocks/)
     })
 
-    it('renders created date from ULID', async () => {
-      const user = userEvent.setup()
-
+    it('renders created date from ULID', () => {
       render(
         <PageMetadataBar blocks={[makeBlock({ id: '1', content: 'hi' })]} pageId={TEST_ULID} />,
       )
-
-      await user.click(screen.getByRole('button', { name: /(expand|collapse) info/i }))
 
       const content = screen.getByTestId('metadata-content')
       // The ULID 01ARZ3NDEK... decodes to 2016-07-30T23:54:10.259Z (UTC).
@@ -171,13 +132,11 @@ describe('PageMetadataBar', () => {
     // disagree with it. Pins the TRACKING behaviour via a real
     // `i18n.changeLanguage()` round trip.
     it('#4555: created date follows i18n.language, not the OS/browser locale', async () => {
-      const user = userEvent.setup()
       try {
         await i18n.changeLanguage('es')
         render(
           <PageMetadataBar blocks={[makeBlock({ id: '1', content: 'hi' })]} pageId={TEST_ULID} />,
         )
-        await user.click(screen.getByRole('button', { name: /(expand|collapse) info/i }))
         const content = screen.getByTestId('metadata-content')
         // Spanish month abbreviation ("jul") is lowercase, unlike English
         // "Jul" — distinct enough to fail if the call site stops reading
@@ -188,20 +147,15 @@ describe('PageMetadataBar', () => {
       }
     })
 
-    it('handles empty blocks array when expanded', async () => {
-      const user = userEvent.setup()
-
+    it('handles empty blocks array', () => {
       render(<PageMetadataBar blocks={[]} pageId={TEST_ULID} />)
-
-      await user.click(screen.getByRole('button', { name: /(expand|collapse) info/i }))
 
       const content = screen.getByTestId('metadata-content')
       expect(content.textContent).toContain('0 words')
       expect(content.textContent).toContain('0 blocks')
     })
 
-    it('handles blocks with null/empty content when expanded', async () => {
-      const user = userEvent.setup()
+    it('handles blocks with null/empty content', () => {
       const blocks = [
         makeBlock({ id: '1', content: null }),
         makeBlock({ id: '2', content: '' }),
@@ -210,56 +164,20 @@ describe('PageMetadataBar', () => {
 
       render(<PageMetadataBar blocks={blocks} pageId={TEST_ULID} />)
 
-      await user.click(screen.getByRole('button', { name: /(expand|collapse) info/i }))
-
       const content = screen.getByTestId('metadata-content')
       expect(content.textContent).toContain('1 word')
       expect(content.textContent).toContain('3 blocks')
     })
 
-    it('does not render created date for invalid ULID', async () => {
-      const user = userEvent.setup()
-
+    it('does not render created date for invalid ULID', () => {
       render(<PageMetadataBar blocks={[makeBlock({ id: '1', content: 'hi' })]} pageId="short" />)
 
-      await user.click(screen.getByRole('button', { name: /(expand|collapse) info/i }))
-
-      const content = screen.getByTestId('metadata-content')
-      expect(content.textContent).not.toContain('Created')
+      expect(screen.getByTestId('metadata-content').textContent).not.toContain('Created')
     })
 
-    it('collapses again on second click', async () => {
-      const user = userEvent.setup()
-
-      render(<PageMetadataBar blocks={[]} pageId={TEST_ULID} />)
-
-      const button = screen.getByRole('button', { name: /(expand|collapse) info/i })
-
-      // Expand
-      await user.click(button)
-      expect(screen.getByTestId('metadata-content')).toBeInTheDocument()
-
-      // Collapse
-      await user.click(button)
-      expect(screen.queryByTestId('metadata-content')).not.toBeInTheDocument()
-      expect(button).toHaveAttribute('aria-expanded', 'false')
-    })
-
-    it('has no a11y violations when collapsed', async () => {
-      const { container } = render(<PageMetadataBar blocks={[]} pageId={TEST_ULID} />)
-
-      await waitFor(async () => {
-        const results = await axe(container)
-        expect(results).toHaveNoViolations()
-      })
-    })
-
-    it('has no a11y violations when expanded', async () => {
-      const user = userEvent.setup()
+    it('has no a11y violations', async () => {
       const blocks = [makeBlock({ id: '1', content: 'hello world' })]
       const { container } = render(<PageMetadataBar blocks={blocks} pageId={TEST_ULID} />)
-
-      await user.click(screen.getByRole('button', { name: /(expand|collapse) info/i }))
 
       await waitFor(async () => {
         const results = await axe(container)

@@ -1,9 +1,11 @@
 /**
  * CollapsibleGroupList -- shared grouped list component with collapsible headers.
  *
- * Used by LinkedReferences and UnlinkedReferences to render groups of blocks
- * with a chevron toggle, title, and count. Block rendering is delegated to
- * a render prop so each consumer can provide its own block UI.
+ * Used by the page's three reference sections and by Search to render groups
+ * of blocks under one header row: a chevron that folds the group, the page's
+ * title (a link to it), and the group's count in the muted count tone. Block
+ * rendering is delegated to a render prop so each consumer can provide its own
+ * block UI.
  */
 
 import type React from 'react'
@@ -15,12 +17,12 @@ import {
   type VirtualRowContext,
 } from '@/components/common/VirtualizedBlockList'
 import { PageLink } from '@/components/pages/PageLink'
+import { Badge } from '@/components/ui/badge'
 import { ChevronToggle } from '@/components/ui/chevron-toggle'
 import { IconButton } from '@/components/ui/icon-button'
 import { TruncatedText } from '@/components/ui/truncated-text'
 import { displayPageTitle } from '@/lib/date-utils'
 import { getPageDisplayName, type PageDisplay } from '@/lib/page-display'
-import { cn } from '@/lib/utils'
 
 /**
  * Bounded cache for the per-group `getPageDisplayName(title,
@@ -46,10 +48,22 @@ function getDisplayNameCached(title: string): PageDisplay {
 }
 
 export interface GroupItem {
+  /** The page the group's header links to; empty for a group that belongs to no page. */
   page_id: string
   page_title: string | null
   blocks: { id: string }[]
 }
+
+/** The header row of a group, shared by the reference sections so their groups read alike. */
+export const GROUP_HEADER_CLASS =
+  'flex w-full min-w-0 items-center gap-2 rounded-md px-3 py-1.5 text-sm font-medium hover:bg-accent/50 active:bg-accent/70 transition-colors'
+
+/**
+ * A group's rows, inset so their text starts under the header's title: the
+ * header's padding, the chevron's box and the gap after it, less a row's own
+ * `px-2`. A touch screen's wider chevron box moves the title, and the rows with it.
+ */
+export const GROUP_LIST_CLASS = 'mt-1 ml-6.5 coarse:ml-11 space-y-1'
 
 export interface CollapsibleGroupListProps<G extends GroupItem> {
   /** The groups to render */
@@ -82,12 +96,10 @@ export interface CollapsibleGroupListProps<G extends GroupItem> {
   listClassName?: string
   /** Accessible label for the block list (receives the resolved group title) */
   listAriaLabel?: (title: string) => string
-  /** When provided, clicking the page title navigates instead of toggling */
-  onPageTitleClick?: (pageId: string, title: string) => void
   /**
    * Phase 1 — optional `role` for the inner `<ul>`. Defaults to
    * the implicit `list` (no attribute) so existing consumers
-   * (LinkedReferences / UnlinkedReferences) are unaffected. Search-result
+   * (the reference sections) are unaffected. Search-result
    * grouping passes `"listbox"` so each group becomes its own
    * `aria-activedescendant`-driven listbox per the a11y model.
    */
@@ -113,10 +125,10 @@ export interface CollapsibleGroupListProps<G extends GroupItem> {
   /** Phase 1 — `data-testid` for the inner `<ul>`, for test selectors. */
   listDataTestId?: (group: G) => string | undefined
   /**
-   * Phase 1 — override the per-group count label rendered next
-   * to the title. Defaults to `(N)`. Search uses this to surface page-
-   * name-only hits as "1 match (in name)" so the user understands why
-   * a content-less group is in the result set.
+   * Phase 1 — override the per-group count label rendered at the
+   * end of the header. Defaults to the group's row count. Search uses this
+   * to surface page-name-only hits as "1 match (in name)" so the user
+   * understands why a content-less group is in the result set.
    */
   formatCount?: (group: G) => string
   /**
@@ -132,7 +144,7 @@ export interface CollapsibleGroupListProps<G extends GroupItem> {
    * unset and keep the eager `<ul>` path unchanged.
    */
   renderGroupList?: (group: G, title: string) => React.ReactNode
-  /** A control for the group's header row, before its count; only where the title is a link. */
+  /** A control for the group's header row, before its count. */
   renderHeaderExtra?: (group: G, title: string) => React.ReactNode
   /**
    * #3316 item 3 — window each expanded group's rows instead of mounting all
@@ -167,7 +179,6 @@ function CollapsibleGroupListInner<G extends GroupItem>({
   headerClassName,
   listClassName,
   listAriaLabel,
-  onPageTitleClick,
   listRole,
   listAriaActiveDescendant,
   listTabIndex,
@@ -185,7 +196,7 @@ function CollapsibleGroupListInner<G extends GroupItem>({
       {groups.map((group) => {
         const isExpanded = expandedGroups[group.page_id] ?? defaultExpanded
         const title = group.page_title ?? untitledLabel
-        const countLabel = formatCount ? formatCount(group) : `(${group.blocks.length})`
+        const countLabel = formatCount ? formatCount(group) : String(group.blocks.length)
         // Bug 1: references group headers render LEAF + breadcrumb,
         // mirroring the picker visual treatment (leaf as the primary label,
         // ancestor segments below in a smaller muted line), so the full path
@@ -195,74 +206,49 @@ function CollapsibleGroupListInner<G extends GroupItem>({
         const label =
           display.breadcrumb === undefined ? displayPageTitle(display.label) : display.label
         const toggleLabel = isExpanded ? t('group.collapseGroup') : t('group.expandGroup')
+        const titleText = (
+          <span className="flex min-w-0 flex-col">
+            <TruncatedText>{label}</TruncatedText>
+            {display.breadcrumb !== undefined && (
+              <TruncatedText
+                className="text-xs font-normal text-muted-foreground"
+                data-testid="group-header-breadcrumb"
+              >
+                {display.breadcrumb}
+              </TruncatedText>
+            )}
+          </span>
+        )
         return (
           <div key={group.page_id} className={groupClassName}>
-            {onPageTitleClick ? (
-              <div
-                className={
-                  headerClassName ??
-                  'flex w-full items-center gap-2 rounded-md px-3 py-1.5 text-sm font-medium hover:bg-accent/50 active:bg-accent/70 transition-colors'
-                }
-              >
-                {/* The negative margin pulls the button toward the header's edge; on a
-                    coarse pointer its 44 px box stops there and the centred icon
-                    sits a few px right of where the bare icon was. */}
-                <IconButton
-                  variant="ghost"
-                  size="icon-xs"
-                  className="-ml-1.25 coarse:-ml-3"
-                  onClick={() => onToggleGroup(group.page_id)}
-                  aria-expanded={isExpanded}
-                  ariaLabel={toggleLabel}
-                  tooltip={toggleLabel}
-                >
-                  <ChevronToggle isExpanded={isExpanded} size="md" />
-                </IconButton>
-                <PageLink pageId={group.page_id} title={title} className="flex-1 min-w-0 text-left">
-                  <span className="flex min-w-0 flex-col">
-                    <TruncatedText>{label}</TruncatedText>
-                    {display.breadcrumb !== undefined && (
-                      <TruncatedText
-                        className="text-xs text-muted-foreground"
-                        data-testid="group-header-breadcrumb"
-                      >
-                        {display.breadcrumb}
-                      </TruncatedText>
-                    )}
-                  </span>
-                </PageLink>
-                {renderHeaderExtra?.(group, title)}
-                <span>{countLabel}</span>
-              </div>
-            ) : (
-              <button
-                type="button"
+            <div className={headerClassName ?? GROUP_HEADER_CLASS}>
+              {/* The negative margins pull the button's box onto the header's padding and
+                  the gap, so the chevron starts at the padding and the title follows it by
+                  the gap. On a coarse pointer the 44 px box keeps its right side, which
+                  the title would otherwise cover. */}
+              <IconButton
+                variant="ghost"
+                size="icon-xs"
+                className="-mx-1.25 coarse:-ml-3 coarse:mr-0"
                 onClick={() => onToggleGroup(group.page_id)}
-                className={cn(
-                  'focus-ring-visible',
-                  headerClassName ??
-                    'flex w-full items-center gap-2 rounded-md px-3 py-1.5 text-sm font-medium hover:bg-accent/50 active:bg-accent/70 transition-colors',
-                )}
                 aria-expanded={isExpanded}
+                ariaLabel={toggleLabel}
+                tooltip={toggleLabel}
               >
                 <ChevronToggle isExpanded={isExpanded} size="md" />
-                {display.breadcrumb !== undefined ? (
-                  <span className="flex min-w-0 flex-col text-left">
-                    <TruncatedText>{`${label} ${countLabel}`}</TruncatedText>
-                    <TruncatedText
-                      className="text-xs text-muted-foreground font-normal"
-                      data-testid="group-header-breadcrumb"
-                    >
-                      {display.breadcrumb}
-                    </TruncatedText>
-                  </span>
-                ) : (
-                  <>
-                    {label} {countLabel}
-                  </>
-                )}
-              </button>
-            )}
+              </IconButton>
+              {group.page_id === '' ? (
+                <span className="flex-1 min-w-0 text-left">{titleText}</span>
+              ) : (
+                <PageLink pageId={group.page_id} title={title} className="flex-1 min-w-0 text-left">
+                  {titleText}
+                </PageLink>
+              )}
+              {renderHeaderExtra?.(group, title)}
+              <Badge tone="metadata" className="text-[length:inherit]">
+                {countLabel}
+              </Badge>
+            </div>
             {isExpanded &&
               (renderGroupList ? (
                 // The override owns the entire `<ul>`
@@ -277,7 +263,7 @@ function CollapsibleGroupListInner<G extends GroupItem>({
                 // `renderGroupList` above, so no consumer combines the two.
                 <VirtualizedBlockList
                   blocks={group.blocks}
-                  className={listClassName ?? 'ml-4 mt-1'}
+                  className={listClassName ?? GROUP_LIST_CLASS}
                   ariaLabel={listAriaLabel?.(title)}
                   activeBlockId={activeBlockId}
                   renderBlock={(block, ctx) => renderBlock(block, group, ctx)}
@@ -285,7 +271,7 @@ function CollapsibleGroupListInner<G extends GroupItem>({
               ) : (
                 // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- the role is the runtime `listRole` prop the rule cannot see: `listOnKeyDown` is passed only with `listRole="listbox"`, where the <ul> is the interactive listbox
                 <ul
-                  className={listClassName ?? 'ml-4 mt-1 space-y-1'}
+                  className={listClassName ?? GROUP_LIST_CLASS}
                   aria-label={listAriaLabel?.(title)}
                   role={listRole}
                   aria-activedescendant={
@@ -306,7 +292,7 @@ function CollapsibleGroupListInner<G extends GroupItem>({
 }
 
 /**
- * Memoized so consumers (LinkedReferences / UnlinkedReferences) re-rendering
+ * Memoized so consumers (the reference sections) re-rendering
  * on unrelated arrow-key / focus state changes don't re-run the group map when
  * their props are referentially stable. `memo` erases the generic `<G>`
  * signature (it types the wrapped component as `ComponentType<Props>` with the

@@ -88,7 +88,6 @@ const SAME_AS_ENGLISH: Partial<Record<SupportedLocale, readonly string[]>> = {
     'markdownReference.group.text',
     'markdownReference.link.title',
     'markdownReference.tag.title',
-    'metadata.label',
     'pageBrowser.filter.blockType.tag',
     'pageBrowser.filter.facetTag',
     'pageBrowser.filter.filterGroup',

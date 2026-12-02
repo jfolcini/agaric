@@ -473,8 +473,6 @@ export const pages: Record<string, string> = {
     '¿Quitar el estado de plantilla de "{{name}}"? Las páginas ya creadas a partir de esta plantilla no se verán afectadas.',
   'pageBrowser.loadedMorePages_one': 'Se ha cargado {{count}} página más',
   'pageBrowser.loadedMorePages_other': 'Se han cargado {{count}} páginas más',
-  'metadata.label': 'Información',
-  'metadata.toggleLabel': 'Mostrar u ocultar los metadatos de la página',
   'metadata.wordCount_one': '{{count}} palabra',
   'metadata.wordCount_other': '{{count}} palabras',
   'metadata.blockCount_one': '{{count}} bloque',

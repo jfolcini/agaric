@@ -277,7 +277,7 @@ for (const [size, textPx] of Object.entries(TEXT_PX)) {
         expect(await textBox(alias), 'alias card').toBe(listText)
       })
 
-      test('linked, unlinked and outgoing references', async ({ page }) => {
+      test('incoming links, incoming mentions and outgoing links', async ({ page }) => {
         await seedPage(page, `Mentions ${size}`, ['About Quick Notes'])
         await settleBackend(page)
         await openPage(page, 'Quick Notes')
@@ -291,11 +291,11 @@ for (const [size, textPx] of Object.entries(TEXT_PX)) {
           .locator('.unlinked-reference-item-text')
           .filter({ hasText: 'About Quick Notes' })
         await expect(mentionRow).toBeVisible()
-        expect(await textBox(mentionRow), 'unlinked reference').toBe(listText)
+        expect(await textBox(mentionRow), 'incoming mention').toBe(listText)
 
         await openPage(page, 'Getting Started')
         const outgoing = page.locator('[data-testid="outgoing-links"]')
-        await outgoing.getByRole('button', { name: /Outgoing links/ }).click()
+        await outgoing.locator('.outgoing-links-header').click()
         const link = outgoing
           .getByRole('list', { name: 'Links to Quick Notes' })
           .getByRole('button')

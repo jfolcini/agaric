@@ -7,59 +7,60 @@
  */
 
 export const references: Record<string, string> = {
-  // Translators: References panel under a page (PageEditor) or a journal day: collapsible header of
-  // the list of blocks that link to this page. {{count}} = number of linking blocks (2 or more; one
-  // has its own key).
-  'references.headerOne': '1 reference',
-  'references.header': '{{count}} references',
+  // Translators: Under a page (PageEditor) or a journal day: collapsible header of the list of blocks
+  // that link to this page with [[…]] or ((…)) (also the list's screen-reader name). The number of
+  // links follows it as a separate muted count, so this is the noun phrase alone.
+  'references.incomingLinks': 'Incoming links',
 
-  // Translators: References panel (also the Outgoing links panel): "Load more" button under the
-  // list; "Loading..." replaces its text while the next batch loads.
+  // Translators: Incoming links and Outgoing links lists: "Load more" button under the list;
+  // "Loading..." replaces its text while the next batch loads.
   'references.loadMore': 'Load more',
   'references.loading': 'Loading...',
 
-  // Translators: References panel error messages (toast or inline error card): the list itself, the
+  // Translators: Incoming links error messages (toast or inline error card): the list itself, the
   // property keys offered by the filter form, the tags offered by the filter form.
-  'references.loadFailed': 'Failed to load references',
+  'references.loadFailed': 'Failed to load incoming links',
   'references.loadPropertiesFailed': 'Failed to load property keys',
   'references.loadTagsFailed': 'Failed to load tags',
 
-  // Translators: References and Outgoing links panels: "Untitled" stands in for a page with no
+  // Translators: Incoming links and Outgoing links lists: "Untitled" stands in for a page with no
   // title in a group heading; "(empty)" stands in for a block with no text.
   'references.untitled': 'Untitled',
   'references.empty': '(empty)',
 
-  // Translators: Screen-reader labels (aria-label) of the References panel "Load more" button,
-  // while loading and when idle.
-  'references.loadingMore': 'Loading more references',
-  'references.loadMoreLabel': 'Load more references',
+  // Translators: Screen-reader labels (aria-label) of the Incoming links "Load more" button, while
+  // loading and when idle.
+  'references.loadingMore': 'Loading more incoming links',
+  'references.loadMoreLabel': 'Load more incoming links',
 
-  // Translators: aria-label (screen-reader only) of one page group in the References panel.
+  // Translators: aria-label (screen-reader only) of one page group in the Incoming links list.
   // {{title}} = title of the page whose blocks link here.
-  'references.backlinksFrom': 'Backlinks from {{title}}',
+  'references.backlinksFrom': 'Links from {{title}}',
 
-  // Translators: Tooltip and aria-label of the chevron button on a reference row (also on a tag's
-  // page) that shows or hides the block's child blocks.
+  // Translators: Tooltip and aria-label of the chevron button on an Incoming links row (also on a
+  // tag's page) that shows or hides the block's child blocks.
   'references.showChildren': 'Show child blocks',
   'references.hideChildren': 'Hide child blocks',
 
   // #4551 — the link-kind segmented control above the backlink filter builder.
-  // Translators: Segmented control above the References and Outgoing links lists: aria-label, then
-  // its three short segments. "Page links" = [[page]] links, "Block refs" = ((block)) references.
+  // Translators: Segmented control above the Incoming links and Outgoing links lists: aria-label,
+  // then its three short segments. "Page links" = [[page]] links, "Block refs" = ((block)) references.
   'references.kindFilterLabel': 'Filter by link kind',
   'references.kindAll': 'All',
   'references.kindPageLinks': 'Page links',
   'references.kindBlockRefs': 'Block refs',
 
-  // Translators: Small badge beside the References / Unlinked references header: only the number of
-  // active filters (keep {{count}} as is), and the screen-reader label that goes with it.
+  // Translators: Small badge beside the Incoming mentions header: only the number of active filters
+  // (keep {{count}} as is), and the screen-reader label that goes with it.
   'references.filtersAppliedBadge': '{{count}}',
   'references.filtersAppliedAriaLabel_one': '{{count}} filter applied',
   'references.filtersAppliedAriaLabel_other': '{{count}} filters applied',
 
   // ── Outgoing links (#6749) ────────────────────────────────────────
-  // Translators: Outgoing links panel under a page (PageEditor): what this page's blocks link to,
-  // grouped by target page. Header (also the panel's screen-reader name), empty state, error.
+  // Translators: Under a page (PageEditor), beside Incoming links: what this page's blocks link to,
+  // grouped by target page. Collapsible header (also the list's screen-reader name; the number of
+  // links follows it as a separate muted count), empty state (only when a link kind is chosen),
+  // error.
   'outgoingLinks.header': 'Outgoing links',
   'outgoingLinks.empty': 'No block on this page links anywhere.',
   'outgoingLinks.loadFailed': 'Failed to load outgoing links',
@@ -177,40 +178,33 @@ export const references: Record<string, string> = {
   'embed.editHint': 'Text edits only \u2014 open the source to restructure',
   'embed.unlockedAnnouncement': 'Editing {{page}} in place. Text edits only.',
 
-  // Translators: Unlinked references panel under a page (PageEditor): blocks that mention this
-  // page's title as plain text, without a [[link]]. Header; {{count}} = number of such blocks (2 or
-  // more).
-  'unlinkedRefs.headerNone': 'No unlinked references',
-  'unlinkedRefs.headerOne': '1 unlinked reference',
-  'unlinkedRefs.header': '{{count}} unlinked references',
-
-  // Translators: Button on each Unlinked references row that turns the mention into a [[link]].
-  // Short verb phrase.
+  // Translators: Button on each Incoming mentions row that turns the mention into a [[link]]. Short
+  // verb phrase.
   'unlinkedRefs.linkIt': 'Link it',
 
-  // Translators: Unlinked references panel: "Load more" button; "Loading…" while the panel first
-  // loads; "Loading..." on the button while the next batch loads.
+  // Translators: Incoming mentions list: "Load more" button; "Loading…" while the list first loads;
+  // "Loading..." on the button while the next batch loads.
   'unlinkedRefs.loadMore': 'Load more',
   'unlinkedRefs.loading': 'Loading\u2026',
   'unlinkedRefs.loadingDots': 'Loading...',
 
-  // Translators: Unlinked references panel errors: loadFailed is the open panel's inline alert, or a
-  // toast while the panel is collapsed; linkFailed is a toast after "Link it" fails.
-  'unlinkedRefs.loadFailed': 'Failed to load unlinked references',
-  'unlinkedRefs.linkFailed': 'Failed to link reference',
+  // Translators: Incoming mentions errors: loadFailed is the open list's inline alert, or a toast
+  // while the section is collapsed; linkFailed is a toast after "Link it" fails.
+  'unlinkedRefs.loadFailed': 'Failed to load mentions',
+  'unlinkedRefs.linkFailed': 'Failed to link the mention',
 
-  // Translators: Unlinked references panel: empty state; "Untitled" stands in for a page with no
-  // title; "(empty)" for a block with no text.
-  'unlinkedRefs.noResults': 'No unlinked references found.',
+  // Translators: Incoming mentions list: empty state (only while filters are set); "Untitled" stands
+  // in for a page with no title; "(empty)" for a block with no text.
+  'unlinkedRefs.noResults': 'No mentions found.',
   'unlinkedRefs.untitled': 'Untitled',
   'unlinkedRefs.empty': '(empty)',
 
-  // Translators: Unlinked references panel: screen-reader labels of the "Load more" button, a page
+  // Translators: Incoming mentions list: screen-reader labels of the "Load more" button, a page
   // group's aria-label ({{title}} = page title), and a note under the list when the results were
   // cut off.
-  'unlinkedRefs.loadingMore': 'Loading more unlinked references',
-  'unlinkedRefs.loadMoreLabel': 'Load more unlinked references',
-  'unlinkedRefs.mentionsFrom': 'Unlinked mentions from {{title}}',
+  'unlinkedRefs.loadingMore': 'Loading more mentions',
+  'unlinkedRefs.loadMoreLabel': 'Load more mentions',
+  'unlinkedRefs.mentionsFrom': 'Mentions from {{title}}',
   'unlinkedRefs.truncated': 'Results truncated — refine search',
 
   // Translators: Graph view (page-relationship graph): empty states and error messages;
@@ -537,7 +531,7 @@ export const references: Record<string, string> = {
   // = blocks shown, {{total}} = all linking blocks.
   'backlink.showingCount': 'Showing {{filtered}} of {{total}} backlinks',
 
-  // Translators: aria-label of the "Link it" button on an Unlinked references row; {{text}} = the
+  // Translators: aria-label of the "Link it" button on an Incoming mentions row; {{text}} = the
   // start of the block's text.
   'backlinks.linkMention': 'Link it: {{text}}',
 
@@ -732,14 +726,13 @@ export const references: Record<string, string> = {
   'tags.deleteFailed': 'Failed to delete tag',
   'tags.createFailed': 'Failed to create tag',
 
-  // Translators: Screen-reader names of the References and Unlinked references panels (References
-  // is also shown as the header during the first load).
+  // Translators: Under a page (PageEditor): the small label heading its three reference sections
+  // (Incoming links, Incoming mentions, Outgoing links), under a horizontal rule.
   'references.panelLabel': 'References',
-  'unlinkedRefs.panelLabel': 'Unlinked references',
-
-  // Translators: Empty states of the References and Unlinked references panels under a page.
-  'linkedReferences.empty': 'No backlinks to this page yet.',
-  'unlinkedReferences.empty': 'No unlinked mentions of this page.',
+  // Translators: Under a page (PageEditor), after Incoming links: collapsible header of the list of
+  // blocks that mention this page's title (or an alias) as plain text, without a [[link]] (also the
+  // list's screen-reader name). The number of such blocks follows it as a separate muted count.
+  'unlinkedRefs.panelLabel': 'Incoming mentions',
 
   // Translators: References panel: screen-reader names of the filter area and of the list of active
   // filter chips.
@@ -790,18 +783,15 @@ export const references: Record<string, string> = {
   // screen-reader label; {{count}} = selected rows.
   'batch.selectedCount': '{{count}} selected',
 
-  // Translators: Screen-reader names of result lists: Unlinked references, Search, References.
-  'unlinkedRefs.listLabel': 'Unlinked reference blocks',
+  // Translators: Screen-reader names of result lists: Incoming mentions, Search, Incoming links.
+  'unlinkedRefs.listLabel': 'Blocks mentioning this page',
   'search.resultsListLabel': 'Search results',
-  'linkedRefs.listLabel': 'Reference blocks',
+  'linkedRefs.listLabel': 'Blocks linking to this page',
 
   // Translators: Tags view: placeholder of the new tag name field.
   'tagList.newTagPlaceholder': 'New tag name...',
 
-  // Translators: Shown in place of a section that crashed: the References panel, the Unlinked
-  // references panel, the Graph view filter bar.
-  'linkedReferences.errorBoundary': 'Failed to load backlinks for this page.',
-  'unlinkedReferences.errorBoundary': 'Failed to load unlinked mentions.',
+  // Translators: Shown in place of a section that crashed: the Graph view filter bar.
   'graph.filterBar.errorBoundary': 'Filter bar failed to render.',
 
   // Translators: Search view: screen-reader name of the results area.

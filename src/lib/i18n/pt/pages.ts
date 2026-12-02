@@ -470,8 +470,6 @@ export const pages: Record<string, string> = {
     'Remover o status de modelo de "{{name}}"? As páginas já criadas a partir deste modelo não serão afetadas.',
   'pageBrowser.loadedMorePages_one': 'Mais {{count}} página carregada',
   'pageBrowser.loadedMorePages_other': 'Mais {{count}} páginas carregadas',
-  'metadata.label': 'Informações',
-  'metadata.toggleLabel': 'Mostrar ou ocultar metadados da página',
   'metadata.wordCount_one': '{{count}} palavra',
   'metadata.wordCount_other': '{{count}} palavras',
   'metadata.blockCount_one': '{{count}} bloco',

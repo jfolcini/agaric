@@ -23,7 +23,8 @@ import { describe, expect, it, vi } from 'vitest'
 
 import type { BacklinkGroup, BlockRow } from '@/lib/bindings'
 
-vi.mock('@/components/common/CollapsibleGroupList', () => ({
+vi.mock('@/components/common/CollapsibleGroupList', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/components/common/CollapsibleGroupList')>()),
   CollapsibleGroupList: ({
     groups,
     renderBlock,

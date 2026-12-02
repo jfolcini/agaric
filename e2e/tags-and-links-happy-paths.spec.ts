@@ -39,7 +39,7 @@ test.describe('Linked references link kind @editor @pages', () => {
     await openPage(page, 'Getting Started')
 
     const references = page.getByTestId('linked-references')
-    const header = references.getByRole('button', { name: /^Collapse \d+ references?$/ })
+    const header = references.locator('.linked-references-header')
     const rows = references.locator('[data-backlink-item]')
     const kind = (name: string) =>
       references
@@ -47,19 +47,19 @@ test.describe('Linked references link kind @editor @pages', () => {
         .getByRole('radio', { name, exact: true })
 
     // Groups order by source-page title: Projects, then Quick Notes.
-    await expect(header).toHaveText('2 references')
+    await expect(header).toHaveText('Incoming links 2')
     await expect(rows).toHaveText([/^Block ref note/, /^These notes complement/])
 
     await kind('Page links').click()
-    await expect(header).toHaveText('1 reference')
+    await expect(header).toHaveText('Incoming links 1')
     await expect(rows).toHaveText([/^These notes complement/])
 
     await kind('Block refs').click()
-    await expect(header).toHaveText('1 reference')
+    await expect(header).toHaveText('Incoming links 1')
     await expect(rows).toHaveText([/^Block ref note/])
 
     await kind('All').click()
-    await expect(header).toHaveText('2 references')
+    await expect(header).toHaveText('Incoming links 2')
     await expect(rows).toHaveText([/^Block ref note/, /^These notes complement/])
   })
 })

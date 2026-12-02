@@ -1,9 +1,11 @@
 /**
- * LinkedReferences -- shows backlinks to the current page, grouped by source page.
+ * LinkedReferences -- the page's Incoming links: the blocks that link to it,
+ * grouped by source page.
  *
- * Renders at the bottom of PageEditor. Groups backlinks by the page they originate
- * from, with collapsible headers for both the section and individual groups.
- * Uses cursor-based pagination with a `t('references.loadMore')` button.
+ * Renders at the bottom of PageEditor, first of its references. Groups
+ * backlinks by the page they originate from, with collapsible headers for both
+ * the section and individual groups. Uses cursor-based pagination with a
+ * `t('references.loadMore')` button.
  */
 
 import type React from 'react'
@@ -17,6 +19,7 @@ import { ListViewState } from '@/components/common/ListViewState'
 import { LoadMoreButton } from '@/components/common/LoadMoreButton'
 import { SourcePageFilter } from '@/components/filters/SourcePageFilter'
 import { LoadingSkeleton } from '@/components/rendering/LoadingSkeleton'
+import { SectionCount } from '@/components/ui/section-count'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { useBacklinkGroups } from '@/hooks/useBacklinkGroups'
 import { useBacklinkResolution } from '@/hooks/useBacklinkResolution'
@@ -28,6 +31,7 @@ import { usePropertyKeysCache } from '@/hooks/usePropertyKeysCache'
 import type { BacklinkFilter, BacklinkSort, LinkKind } from '@/lib/bindings'
 import type { NavigateToPageFn } from '@/lib/block-events'
 import { notify } from '@/lib/notify'
+import { cn } from '@/lib/utils'
 import { useSpaceStore } from '@/stores/space'
 
 const BACKLINK_FOCUS_CLASSES = ['list-cursor'] as const
@@ -46,6 +50,19 @@ export interface LinkedReferencesProps {
   targetId: string
   onNavigateToPage?: NavigateToPageFn | undefined
 }
+
+/**
+ * A reference section's controls (the kind toggle, the filter row) start under
+ * its header's title, past the chevron (`CollapsiblePanelHeader`), and end where
+ * its groups' counts do. A touch screen spaces the rows a 44 px target apart.
+ */
+export const REFERENCE_CONTROLS_CLASS = 'mt-1 pl-6 pr-3 coarse:mt-2'
+
+/**
+ * A reference section's groups, inset so each group's chevron sits under the
+ * section header's title (`GROUP_HEADER_CLASS` pads the chevron by `px-3`).
+ */
+export const REFERENCE_CONTENT_CLASS = 'mt-1 space-y-2 pl-3'
 
 /** The ToggleGroup value standing in for "every kind" (`null`). */
 const ALL_KINDS = 'all'
@@ -311,22 +328,30 @@ export function LinkedReferences({
     [groups],
   )
 
-  // #4968 — before the first read lands `totalCount` is 0, and "0 References"
-  // over the skeleton or the retry card is the "nothing links here" claim
+  // #4968 — while a read is pending or failed `totalCount` is 0, and a count of
+  // 0 over the skeleton or the retry card is the "nothing links here" claim
   // neither is making yet.
   const headerLabel =
-    (isError || loading) && groups.length === 0
-      ? t('references.panelLabel')
-      : totalCount === 1
-        ? t('references.headerOne')
-        : t('references.header', { count: totalCount })
+    (isError || loading) && groups.length === 0 ? (
+      t('references.incomingLinks')
+    ) : (
+      <span>
+        <SectionCount label={t('references.incomingLinks')} count={totalCount} />
+      </span>
+    )
+
+  // Hidden until the first read for this target lands: before it the panel
+  // cannot know whether anything links here, and a header shown only to vanish
+  // flashes under the page. A later read keeps it (a filter re-keys the query).
+  const [settledFor, setSettledFor] = useState<string | null>(null)
+  if (!loading && settledFor !== targetId) setSettledFor(targetId)
 
   // Render nothing when there are no backlinks (and not loading): an empty
   // "no backlinks yet" panel is clutter at the bottom of every page. This
   // Intentionally overrides the older empty-state mandate for this
   // panel (user decision, live UX review). When filters are active, keep the
   // full panel visible so the user can clear/adjust filters — otherwise the
-  // filter controls vanish. The loading branch below still renders so nothing
+  // filter controls vanish. A load after the first keeps the panel so nothing
   // flashes mid-fetch, and `isError` keeps the panel so a failed read shows the
   // retry card instead of reading as "nothing links here" (#4962).
   const hasActiveFilters =
@@ -334,6 +359,7 @@ export function LinkedReferences({
     sourcePageIncluded.length > 0 ||
     sourcePageExcluded.length > 0 ||
     kind !== null
+  if (settledFor !== targetId) return null
   if (!loading && !isError && totalCount === 0 && groups.length === 0 && !hasActiveFilters) {
     return null
   }
@@ -342,7 +368,7 @@ export function LinkedReferences({
     <section
       className="linked-references"
       data-testid="linked-references"
-      aria-label={t('references.panelLabel')}
+      aria-label={t('references.incomingLinks')}
     >
       {/* Main header -- always visible, outside ListViewState */}
       <CollapsiblePanelHeader
@@ -359,7 +385,7 @@ export function LinkedReferences({
           segment just checked — dropping keyboard focus to <body>, and leaving
           no way back to "All" from an empty result. */}
       {expanded && (
-        <div className="mt-1 px-2">
+        <div className={REFERENCE_CONTROLS_CLASS}>
           <KindToggle kind={kind} onKindChange={setKind} />
         </div>
       )}
@@ -369,9 +395,7 @@ export function LinkedReferences({
           just used and drop focus. */}
       {expanded && (
         <div
-          // A touch screen spaces the rows a 44 px target apart, so the kind
-          // toggle's targets and these do not overlap.
-          className="linked-references-advanced-filters mt-1 px-2 coarse:mt-2"
+          className={cn('linked-references-advanced-filters', REFERENCE_CONTROLS_CLASS)}
           onFocusCapture={() => setFilterBuilderTouched(true)}
           // Safari does not focus a button on click, so focus alone misses a mouse press.
           onPointerDownCapture={() => setFilterBuilderTouched(true)}
@@ -422,7 +446,7 @@ export function LinkedReferences({
           onRetry={refetch}
         >
           {() => (
-            <div className="linked-references-content mt-1 space-y-2">
+            <div className={cn('linked-references-content', REFERENCE_CONTENT_CLASS)}>
               {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- focusable group implements roving keyboard navigation over reference rows; keydown delegation belongs on the container */}
               <div
                 ref={listRef}
@@ -444,7 +468,6 @@ export function LinkedReferences({
                   groups={groups}
                   expandedGroups={groupExpanded}
                   onToggleGroup={toggleGroup}
-                  onNavigateToPage={onNavigateToPage}
                   handleBlockClick={handleBlockClick}
                   handleBlockKeyDown={handleBlockKeyDown}
                   resolveBlockTitle={resolveBlockTitle}

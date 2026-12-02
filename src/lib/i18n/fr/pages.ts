@@ -473,8 +473,6 @@ export const pages: Record<string, string> = {
     'Retirer le statut de modèle de "{{name}}"\u00A0? Les pages déjà créées à partir de ce modèle ne seront pas affectées.',
   'pageBrowser.loadedMorePages_one': '{{count}} page supplémentaire chargée',
   'pageBrowser.loadedMorePages_other': '{{count}} pages supplémentaires chargées',
-  'metadata.label': 'Infos',
-  'metadata.toggleLabel': 'Afficher ou masquer les métadonnées de la page',
   'metadata.wordCount_one': '{{count}} mot',
   'metadata.wordCount_other': '{{count}} mots',
   'metadata.blockCount_one': '{{count}} bloc',

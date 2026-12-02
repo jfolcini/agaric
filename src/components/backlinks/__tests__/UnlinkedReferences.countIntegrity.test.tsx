@@ -19,7 +19,7 @@
  *     refetch healed it.
  *  2. `groupLimit` is part of the query key, so the first expand switched the
  *     observer to an empty cache entry, `totalCount` fell back to 0, and the
- *     header read "No unlinked references" over a panel that had just said 12.
+ *     header read "No unlinked references" (now a count of 0) over a panel that had just said 12.
  *
  * Note 4 (also #3732 item 1's sibling) is a class-string concern: under
  * windowing `last:border-b-0` matches the last MOUNTED row, so the divider
@@ -207,7 +207,7 @@ function shownCounts(): { filtered: number; total: number } {
 }
 
 async function expand(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(await screen.findByRole('button', { name: /unlinked references?/i }))
+  await user.click(await screen.findByRole('button', { name: /^Incoming mentions/ }))
 }
 
 /** Drive the REAL BacklinkFilterBuilder to apply a BlockType filter. */
@@ -262,7 +262,7 @@ describe('UnlinkedReferences — the count must agree with the rows', () => {
   })
 
   // #3733 note 2.
-  it('expanding does not flash "No unlinked references" over a known count', async () => {
+  it('expanding does not flash a count of 0 over a known count', async () => {
     const user = userEvent.setup()
     let releaseExpanded: ((v: GroupedBacklinkResponse) => void) | undefined
     mockedListUnlinked.mockImplementation(async (_pageId, _filters, _sort, _cursor, limit) => {
@@ -276,8 +276,8 @@ describe('UnlinkedReferences — the count must agree with the rows', () => {
 
     renderPanel()
 
-    const twelve = t('unlinkedRefs.header', { count: 12 })
-    await screen.findByRole('button', { name: new RegExp(twelve, 'i') })
+    const twelve = `${t('unlinkedRefs.panelLabel')} 12`
+    await screen.findByRole('button', { name: twelve })
 
     await expand(user)
 
@@ -293,8 +293,10 @@ describe('UnlinkedReferences — the count must agree with the rows', () => {
         expect.anything(),
       )
     })
-    expect(screen.queryByText(t('unlinkedRefs.headerNone'))).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: new RegExp(twelve, 'i') })).toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: `${t('unlinkedRefs.panelLabel')} 0` }),
+    ).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: twelve })).toBeInTheDocument()
 
     releaseExpanded?.(makeResponse({ ids: ['B1', 'B2'], total: 12, filtered: 12 }))
     await waitFor(() => {
@@ -322,7 +324,7 @@ describe('UnlinkedReferences — the count must agree with the rows', () => {
       mockFailingExpand()
 
       renderPanel()
-      const twelve = t('unlinkedRefs.header', { count: 12 })
+      const twelve = `${t('unlinkedRefs.panelLabel')} 12`
       await screen.findByRole('button', { name: new RegExp(twelve, 'i') })
 
       await expand(user)
@@ -357,7 +359,7 @@ describe('UnlinkedReferences — the count must agree with the rows', () => {
 
       renderPanel()
       await screen.findByRole('button', {
-        name: new RegExp(t('unlinkedRefs.header', { count: 12 }), 'i'),
+        name: new RegExp(`${t('unlinkedRefs.panelLabel')} 12`, 'i'),
       })
       await expand(user)
 
@@ -380,7 +382,7 @@ describe('UnlinkedReferences — the count must agree with the rows', () => {
 
       const { container } = renderPanel()
       await screen.findByRole('button', {
-        name: new RegExp(t('unlinkedRefs.header', { count: 12 }), 'i'),
+        name: new RegExp(`${t('unlinkedRefs.panelLabel')} 12`, 'i'),
       })
       await expand(user)
       await screen.findByTestId('list-error-state')
@@ -411,7 +413,7 @@ describe('UnlinkedReferences — the count must agree with the rows', () => {
     })
 
     const { container } = renderPanel()
-    const forty = t('unlinkedRefs.header', { count: 40 })
+    const forty = `${t('unlinkedRefs.panelLabel')} 40`
     await screen.findByRole('button', { name: new RegExp(forty, 'i') })
 
     await expand(user)
@@ -421,7 +423,7 @@ describe('UnlinkedReferences — the count must agree with the rows', () => {
 
     await user.click(screen.getAllByRole('button', { name: /^Link it:/i })[0] as HTMLElement)
 
-    const thirtyNine = t('unlinkedRefs.header', { count: 39 })
+    const thirtyNine = `${t('unlinkedRefs.panelLabel')} 39`
     await screen.findByRole('button', { name: new RegExp(thirtyNine, 'i') })
 
     // Collapse: the panel re-keys onto the limit-1 entry.

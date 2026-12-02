@@ -69,8 +69,6 @@ export interface SearchResultGroupsProps {
   loadingResultId: string | null
   /** Forwarded from `useListKeyboardNavigation.handleKeyDown`. */
   onKeyDown: (e: React.KeyboardEvent<HTMLElement>) => boolean
-  /** Click handler for a group's page-title link (navigates to the page). */
-  onPageTitleClick?: (pageId: string, title: string) => void
   /** The replace preview (#6608): rows show their change and are ticked, not opened. */
   replacePreview?: ReplacePreview | undefined
 }
@@ -84,7 +82,6 @@ export function SearchResultGroups({
   onResultClick,
   loadingResultId,
   onKeyDown,
-  onPageTitleClick,
   replacePreview,
 }: SearchResultGroupsProps): React.ReactElement | null {
   const { t } = useTranslation()
@@ -141,7 +138,6 @@ export function SearchResultGroups({
         groups={groups}
         expandedGroups={expandedGroups}
         onToggleGroup={onToggleGroup}
-        {...(onPageTitleClick ? { onPageTitleClick } : {})}
         untitledLabel={t('common.untitled') as string}
         defaultExpanded
         groupClassName={listCardVariants({ className: 'search-result-group' })}

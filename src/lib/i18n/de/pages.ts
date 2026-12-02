@@ -477,8 +477,6 @@ export const pages: Record<string, string> = {
     'Vorlagenstatus von "{{name}}" entfernen? Seiten, die bereits aus dieser Vorlage erstellt wurden, sind davon nicht betroffen.',
   'pageBrowser.loadedMorePages_one': '{{count}} weitere Seite geladen',
   'pageBrowser.loadedMorePages_other': '{{count}} weitere Seiten geladen',
-  'metadata.label': 'Info',
-  'metadata.toggleLabel': 'Seitenmetadaten ein-/ausblenden',
   'metadata.wordCount_one': '{{count}} Wort',
   'metadata.wordCount_other': '{{count}} Wörter',
   'metadata.blockCount_one': '{{count}} Block',

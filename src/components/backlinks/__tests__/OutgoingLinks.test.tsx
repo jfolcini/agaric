@@ -1,10 +1,11 @@
 /**
  * #6749 — a page's Outgoing links section: what the page's blocks link to,
- * grouped by the target's page, unresolved targets on their own, collapsed
- * until opened.
+ * grouped by the target's page, unresolved targets on their own. Read as the
+ * page opens, hidden while the page links nowhere, collapsed until opened, its
+ * header counting the links; a link added or dropped refetches it in place.
  */
 import { invoke } from '@tauri-apps/api/core'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -12,6 +13,7 @@ import { axe } from '@/__tests__/helpers/axe'
 import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import { OutgoingLinks } from '@/components/backlinks/OutgoingLinks'
 import type { OutgoingLinkRow, PageResponse } from '@/lib/bindings'
+import { recordGraphStructureChange } from '@/lib/graph-structure-events'
 import { t } from '@/lib/i18n'
 import { useSpaceStore } from '@/stores/space'
 
@@ -29,8 +31,13 @@ function row(overrides: Partial<OutgoingLinkRow>): OutgoingLinkRow {
   }
 }
 
-function page(items: OutgoingLinkRow[]): PageResponse<OutgoingLinkRow> {
-  return { items, next_cursor: null, has_more: false, total_count: null }
+function page(items: OutgoingLinkRow[], hasMore = false): PageResponse<OutgoingLinkRow> {
+  return {
+    items,
+    next_cursor: hasMore ? 'NEXT' : null,
+    has_more: hasMore,
+    total_count: null,
+  }
 }
 
 const TWO_LINKS = page([
@@ -54,11 +61,22 @@ function renderSection(onNavigateToPage = vi.fn()) {
   }
 }
 
+/** The section's header button, once the first read has landed. */
+const findHeader = () => screen.findByRole('button', { name: /^Outgoing links/ })
+
 async function expand(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(screen.getByRole('button', { name: new RegExp(t('outgoingLinks.header')) }))
+  await user.click(await findHeader())
 }
 
 const listCalls = () => mockedInvoke.mock.calls.filter(([cmd]) => cmd === 'list_outgoing_links')
+
+function answer(
+  listOutgoingLinks: () => PageResponse<OutgoingLinkRow> | Promise<PageResponse<OutgoingLinkRow>>,
+) {
+  mockedInvoke.mockImplementation(
+    mockInvokeCommands({ list_outgoing_links: listOutgoingLinks, batch_resolve: () => [] }),
+  )
+}
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -67,18 +85,52 @@ beforeEach(() => {
     availableSpaces: [{ id: 'SPACE_TEST', name: 'Test', accent_color: null }],
     isReady: true,
   })
-  mockedInvoke.mockImplementation(
-    mockInvokeCommands({ list_outgoing_links: () => TWO_LINKS, batch_resolve: () => [] }),
-  )
+  answer(() => TWO_LINKS)
 })
 
 describe('OutgoingLinks (#6749)', () => {
-  it('is collapsed by default and reads nothing until opened', () => {
+  it('reads the first page as the page opens and counts it in the collapsed header', async () => {
     renderSection()
-    expect(
-      screen.getByRole('button', { name: new RegExp(t('outgoingLinks.header')) }),
-    ).toHaveAttribute('aria-expanded', 'false')
-    expect(listCalls()).toHaveLength(0)
+    const header = await findHeader()
+    expect(header).toHaveAttribute('aria-expanded', 'false')
+    expect(header).toHaveTextContent(`${t('outgoingLinks.header')} 2`)
+    expect(screen.queryByText('see the plan')).not.toBeInTheDocument()
+    expect(listCalls()).toEqual([
+      [
+        'list_outgoing_links',
+        {
+          pageId: 'PAGE_HOME',
+          kind: null,
+          cursor: null,
+          limit: expect.any(Number),
+          scope: { kind: 'active', space_id: 'SPACE_TEST' },
+        },
+      ],
+    ])
+  })
+
+  it('a count past the first page says it is a bound', async () => {
+    answer(() => page([row({})], true))
+    renderSection()
+    expect(await findHeader()).toHaveTextContent(`${t('outgoingLinks.header')} 1+`)
+  })
+
+  it('renders nothing while the page links nowhere, nor before the first read lands', async () => {
+    let resolve: (value: PageResponse<OutgoingLinkRow>) => void = () => {}
+    answer(
+      () =>
+        new Promise<PageResponse<OutgoingLinkRow>>((r) => {
+          resolve = r
+        }),
+    )
+    const { container } = renderSection()
+    await waitFor(() => expect(listCalls()).toHaveLength(1))
+    expect(container).toBeEmptyDOMElement()
+
+    await act(async () => {
+      resolve(page([]))
+    })
+    expect(container).toBeEmptyDOMElement()
   })
 
   it('a page with two links lists both under their pages and jumps to the linking block', async () => {
@@ -86,8 +138,6 @@ describe('OutgoingLinks (#6749)', () => {
     const { onNavigateToPage } = renderSection()
     await expand(user)
 
-    expect(await screen.findByText('see the plan')).toBeInTheDocument()
-    expect(screen.getByText('quote from notes')).toBeInTheDocument()
     expect(
       within(
         screen.getByRole('list', { name: t('outgoingLinks.listLabel', { title: 'Plan' }) }),
@@ -98,83 +148,95 @@ describe('OutgoingLinks (#6749)', () => {
         screen.getByRole('list', { name: t('outgoingLinks.listLabel', { title: 'Notes' }) }),
       ).getByText('quote from notes'),
     ).toBeInTheDocument()
-    expect(listCalls()[0]).toEqual([
-      'list_outgoing_links',
-      {
-        pageId: 'PAGE_HOME',
-        kind: null,
-        cursor: null,
-        limit: expect.any(Number),
-        scope: { kind: 'active', space_id: 'SPACE_TEST' },
-      },
-    ])
+    // Expanding draws the rows already read: no second read.
+    expect(listCalls()).toHaveLength(1)
 
     await user.click(screen.getByText('quote from notes'))
     expect(onNavigateToPage).toHaveBeenCalledExactlyOnceWith('PAGE_HOME', 'Home', 'SRC_2')
   })
 
-  it('a page with no links shows the empty state', async () => {
-    mockedInvoke.mockImplementation(
-      mockInvokeCommands({ list_outgoing_links: () => page([]), batch_resolve: () => [] }),
-    )
-    const user = userEvent.setup()
+  it('a link added while mounted refetches the section and its count in place', async () => {
+    answer(() => page([row({})]))
     renderSection()
-    await expand(user)
-    expect(await screen.findByText(t('outgoingLinks.empty'))).toBeInTheDocument()
+    expect(await findHeader()).toHaveTextContent(`${t('outgoingLinks.header')} 1`)
+
+    answer(() => TWO_LINKS)
+    act(() => {
+      recordGraphStructureChange()
+    })
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: /^Outgoing links/ })).toHaveTextContent(
+        `${t('outgoingLinks.header')} 2`,
+      ),
+    )
   })
 
-  it('lists an unresolved target in a group of its own', async () => {
-    mockedInvoke.mockImplementation(
-      mockInvokeCommands({
-        list_outgoing_links: () =>
-          page([
-            row({ source_id: 'SRC_1' }),
-            row({
-              source_id: 'SRC_3',
-              source_content: 'points at a trashed page',
-              target_id: 'GONE',
-              target_page_id: null,
-              target_page_title: null,
-            }),
-          ]),
-        batch_resolve: () => [],
-      }),
+  it('the last link dropped while mounted hides the section', async () => {
+    const { container } = renderSection()
+    await findHeader()
+
+    answer(() => page([]))
+    act(() => {
+      recordGraphStructureChange()
+    })
+    await waitFor(() => expect(container).toBeEmptyDOMElement())
+  })
+
+  it('lists an unresolved target in a group of its own, titled without a link', async () => {
+    answer(() =>
+      page([
+        row({ source_id: 'SRC_1' }),
+        row({
+          source_id: 'SRC_3',
+          source_content: 'points at a trashed page',
+          target_id: 'GONE',
+          target_page_id: null,
+          target_page_title: null,
+        }),
+      ]),
     )
     const user = userEvent.setup()
     renderSection()
     await expand(user)
-    const unresolved = await screen.findByRole('list', {
+    const unresolved = screen.getByRole('list', {
       name: t('outgoingLinks.listLabel', { title: t('outgoingLinks.unresolved') }),
     })
     expect(within(unresolved).getByText('points at a trashed page')).toBeInTheDocument()
     expect(within(unresolved).queryByText('see the plan')).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Plan' })).toBeInTheDocument()
+    expect(
+      screen.queryByRole('link', { name: t('outgoingLinks.unresolved') }),
+    ).not.toBeInTheDocument()
   })
 
-  it('narrows to block references with the kind toggle', async () => {
+  it('narrows to block references with the kind toggle, and keeps the section on an empty kind', async () => {
     const user = userEvent.setup()
     renderSection()
     await expand(user)
-    await screen.findByText('see the plan')
+    answer(() => page([]))
     await user.click(screen.getByRole('radio', { name: t('references.kindBlockRefs') }))
     await waitFor(() => expect(listCalls().at(-1)?.[1]).toMatchObject({ kind: 'block_ref' }))
+    expect(await screen.findByText(t('outgoingLinks.empty'))).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: t('references.kindBlockRefs') })).toBeChecked()
   })
 
-  it('shows the error state when the read fails', async () => {
-    mockedInvoke.mockImplementation(
-      mockInvokeCommands({
-        list_outgoing_links: () => Promise.reject(new Error('backend gone')),
-        batch_resolve: () => [],
-      }),
-    )
+  it('shows the section, uncounted, and the error in it when the read fails', async () => {
+    answer(() => Promise.reject(new Error('backend gone')))
     const user = userEvent.setup()
     renderSection()
-    await expand(user)
+    // A bare label (no count) is named for its action.
+    const header = await screen.findByRole('button', {
+      name: t('common.expand', { section: t('outgoingLinks.header') }),
+    })
+    expect(header).toHaveTextContent(new RegExp(`^${t('outgoingLinks.header')}$`))
+    await user.click(header)
     expect(await screen.findByText(t('outgoingLinks.loadFailed'))).toBeInTheDocument()
   })
 
   it('has no a11y violations, collapsed or open', async () => {
     const user = userEvent.setup()
     const { container } = renderSection()
+    await findHeader()
     expect(await axe(container)).toHaveNoViolations()
     await expand(user)
     await screen.findByText('see the plan')

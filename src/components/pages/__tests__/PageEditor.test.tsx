@@ -10,7 +10,7 @@
  */
 
 import { invoke } from '@tauri-apps/api/core'
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { Ref } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -198,6 +198,16 @@ vi.mock('@/components/backlinks/UnlinkedReferences', () => ({
       />
     )
   },
+}))
+
+vi.mock('@/components/backlinks/OutgoingLinks', () => ({
+  OutgoingLinks: (props: { pageId: string; pageTitle: string; onNavigateToPage?: unknown }) => (
+    <div
+      data-testid="outgoing-links"
+      data-page-id={props.pageId}
+      data-page-title={props.pageTitle}
+    />
+  ),
 }))
 
 let capturedDuePanelDate: string | undefined
@@ -406,6 +416,33 @@ describe('PageEditor', () => {
       pageId: 'PAGE_123',
       pageTitle: 'Test Title',
     })
+  })
+
+  it('groups the references under a rule and a References label, then ends on the metadata line', () => {
+    render(<PageEditor pageId="PAGE_123" title="Test Title" />)
+
+    const heading = screen.getByRole('heading', { name: t('references.panelLabel'), level: 2 })
+    const group = heading.closest('.page-references') as HTMLElement
+    expect(group).not.toBeNull()
+    expect(group.querySelector('[data-slot="separator"]')).toBeInTheDocument()
+    // In order: Incoming links, Incoming mentions, Outgoing links.
+    const sections = ['linked-references', 'unlinked-references', 'outgoing-links'].map((id) =>
+      within(group).getByTestId(id),
+    )
+    expect(sections[0]?.compareDocumentPosition(sections[1] as Node)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    )
+    expect(sections[1]?.compareDocumentPosition(sections[2] as Node)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    )
+    expect(screen.getByTestId('outgoing-links')).toHaveAttribute('data-page-id', 'PAGE_123')
+    // The page's own content comes first, the metadata line last.
+    expect(screen.getByTestId('pages-tree-section').compareDocumentPosition(group)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    )
+    const metadata = screen.getByTestId('page-metadata-bar')
+    expect(group.compareDocumentPosition(metadata)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(metadata.parentElement?.lastElementChild).toBe(metadata)
   })
 
   it('renders PagesTreeSection with correct pageId and pageTitle', () => {

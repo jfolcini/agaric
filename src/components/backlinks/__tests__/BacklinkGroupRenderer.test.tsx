@@ -12,7 +12,7 @@
  *  - a11y compliance with axe
  */
 
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Component, type ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -59,6 +59,13 @@ vi.mock('@/components/RichContentRenderer', () => ({
   renderRichContent: vi.fn((content: string, _options?: unknown) => content),
 }))
 
+/** Expect the header of the group linking to `pageId` to read `title`, then `count`. */
+function expectHeader(pageId: string, title: string, count: number) {
+  const link = screen.getByTestId(`page-link-${pageId}`)
+  expect(link).toHaveTextContent(title)
+  expect(within(link.parentElement as HTMLElement).getByText(String(count))).toBeInTheDocument()
+}
+
 function makeGroup(pageId: string, pageTitle: string | null, blocks: BlockRow[]): BacklinkGroup {
   return { page_id: pageId, page_title: pageTitle, blocks }
 }
@@ -88,7 +95,7 @@ describe('BacklinkGroupRenderer', () => {
       />,
     )
 
-    expect(screen.getByText('My Page (1)')).toBeInTheDocument()
+    expectHeader('P1', 'My Page', 1)
   })
 
   it('renders collapsed group without showing blocks', () => {
@@ -105,7 +112,7 @@ describe('BacklinkGroupRenderer', () => {
       />,
     )
 
-    expect(screen.getByText('Page One (1)')).toBeInTheDocument()
+    expectHeader('P1', 'Page One', 1)
     expect(screen.queryByText('hidden block')).not.toBeInTheDocument()
   })
 
@@ -162,7 +169,7 @@ describe('BacklinkGroupRenderer', () => {
     expect(screen.getByText('visible block')).toBeInTheDocument()
   })
 
-  it('calls onToggleGroup when header is clicked', async () => {
+  it('calls onToggleGroup when the header chevron is clicked', async () => {
     const user = userEvent.setup()
     const onToggle = vi.fn()
     const groups = [makeGroup('P1', 'Page One', [makeBlock({ id: 'B1', content: 'block' })])]
@@ -178,7 +185,7 @@ describe('BacklinkGroupRenderer', () => {
       />,
     )
 
-    await user.click(screen.getByText('Page One (1)'))
+    await user.click(screen.getByRole('button', { name: 'Collapse group' }))
     expect(onToggle).toHaveBeenCalledWith('P1')
   })
 
@@ -246,7 +253,7 @@ describe('BacklinkGroupRenderer', () => {
       />,
     )
 
-    expect(screen.getByText('Untitled (1)')).toBeInTheDocument()
+    expectHeader('P1', 'Untitled', 1)
   })
 
   it('renders multiple groups', () => {
@@ -269,8 +276,8 @@ describe('BacklinkGroupRenderer', () => {
       />,
     )
 
-    expect(screen.getByText('Page One (1)')).toBeInTheDocument()
-    expect(screen.getByText('Page Two (2)')).toBeInTheDocument()
+    expectHeader('P1', 'Page One', 1)
+    expectHeader('P2', 'Page Two', 2)
     expect(screen.getByText('block 1')).toBeInTheDocument()
     expect(screen.getByText('block 2')).toBeInTheDocument()
     expect(screen.getByText('block 3')).toBeInTheDocument()
@@ -354,7 +361,7 @@ describe('BacklinkGroupRenderer', () => {
       />,
     )
 
-    expect(screen.getByLabelText('Backlinks from Page One')).toBeInTheDocument()
+    expect(screen.getByLabelText('Links from Page One')).toBeInTheDocument()
   })
 
   it('has no a11y violations', async () => {
@@ -436,7 +443,7 @@ describe('BacklinkGroupRenderer', () => {
         />,
       )
 
-      expect(screen.getByText('Empty Page (0)')).toBeInTheDocument()
+      expectHeader('P1', 'Empty Page', 0)
       expect(screen.queryByRole('listitem')).not.toBeInTheDocument()
     })
 

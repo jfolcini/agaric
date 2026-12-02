@@ -57,12 +57,12 @@ function graphNode(page: Page, label: string) {
 /** The unlinked-references panel, expanded. */
 async function expandUnlinkedReferences(page: Page) {
   const unlinked = page.getByTestId('unlinked-references')
-  await unlinked.getByRole('button', { name: /unlinked reference/i }).click()
+  await unlinked.getByRole('button', { name: /^Incoming mentions/ }).click()
   return unlinked
 }
 
 function linkFailedToast(page: Page) {
-  return page.locator('[data-sonner-toast]').getByText('Failed to link reference')
+  return page.locator('[data-sonner-toast]').getByText('Failed to link the mention')
 }
 
 test.describe('Rename and create invalidation @pages', () => {
@@ -90,7 +90,7 @@ test.describe('Rename and create invalidation @pages', () => {
     await expect(page.locator('[aria-label="Page title"]')).toHaveText('Standups')
   })
 
-  test('after a rename, Unlinked References lists the new title and "Link it" succeeds (#5249)', async ({
+  test('after a rename, Incoming mentions lists the new title and "Link it" succeeds (#5249)', async ({
     page,
   }) => {
     await openPage(page, 'Meetings')

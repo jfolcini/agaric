@@ -41,8 +41,8 @@ Property keys reserved for built-ins (`todo_state`, `due_date`, etc.) are denorm
 
 Two flavours:
 
-- **Linked references** — every block carrying a `[[ULID]]`, `((ULID))`, or `#[ULID]` pointing at the target. Backed by the `block_links` / `block_tag_refs` caches.
-- **Unlinked references** — case-insensitive substring matches of the target page's title (and aliases) in other blocks' content. Backed by FTS5 with a post-filter.
+- **Incoming links** (`LinkedReferences`) — every block carrying a `[[ULID]]`, `((ULID))`, or `#[ULID]` pointing at the target. Backed by the `block_links` / `block_tag_refs` caches.
+- **Incoming mentions** (`UnlinkedReferences`) — case-insensitive substring matches of the target page's title (and aliases) in other blocks' content. Backed by FTS5 with a post-filter.
 
 ### Filter dimensions
 

@@ -1,12 +1,14 @@
 /**
- * OutgoingLinks — what a page's blocks link to (#6749), beside its linked and
- * unlinked references: grouped by the page each target lives on, the targets
+ * OutgoingLinks — what a page's blocks link to (#6749), beside its incoming
+ * links and mentions: grouped by the page each target lives on, the targets
  * that do not resolve (trashed, purged, another space) in a group of their
  * own, page links and block references told apart by the kind toggle the
- * linked references use. Each row names the linking block and jumps to it.
+ * incoming links use. Each row names the linking block and jumps to it.
  *
- * Collapsed by default, and read only once opened, so a page open pays
- * nothing for it.
+ * Collapsed by default. Its first page is read as the page opens, the way the
+ * other sections read their counts: it decides whether the section shows at
+ * all and gives the header its count, and an expand then draws it with no
+ * second read. Hidden when the page links nowhere.
  */
 
 import { useInfiniteQuery } from '@tanstack/react-query'
@@ -14,13 +16,22 @@ import type React from 'react'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { KindToggle } from '@/components/backlinks/LinkedReferences'
-import { CollapsibleGroupList } from '@/components/common/CollapsibleGroupList'
+import {
+  KindToggle,
+  REFERENCE_CONTENT_CLASS,
+  REFERENCE_CONTROLS_CLASS,
+} from '@/components/backlinks/LinkedReferences'
+import {
+  CollapsibleGroupList,
+  GROUP_HEADER_CLASS,
+  GROUP_LIST_CLASS,
+} from '@/components/common/CollapsibleGroupList'
 import { CollapsiblePanelHeader } from '@/components/common/CollapsiblePanelHeader'
 import { EmptyState } from '@/components/common/EmptyState'
 import { ListViewState } from '@/components/common/ListViewState'
 import { LoadMoreButton } from '@/components/common/LoadMoreButton'
 import { renderRichContent } from '@/components/RichContentRenderer'
+import { SectionCount } from '@/components/ui/section-count'
 import { useInvalidateOnGraphStructure } from '@/hooks/useInvalidateOnGraphStructure'
 import { useRichContentCallbacks } from '@/hooks/useRichContentCallbacks'
 import { unwrap } from '@/lib/app-error'
@@ -30,6 +41,7 @@ import type { NavigateToPageFn } from '@/lib/block-events'
 import { PAGINATION_LIMIT } from '@/lib/constants'
 import { queryClient } from '@/lib/query-client'
 import { requireActiveScope } from '@/lib/space-scope'
+import { cn } from '@/lib/utils'
 import { useSpaceStore } from '@/stores/space'
 
 export interface OutgoingLinksProps {
@@ -70,7 +82,7 @@ export function OutgoingLinks({
   pageId,
   pageTitle,
   onNavigateToPage,
-}: OutgoingLinksProps): React.ReactElement {
+}: OutgoingLinksProps): React.ReactElement | null {
   const { t } = useTranslation()
   const spaceId = useSpaceStore((s) => s.currentSpaceId)
   const [collapsed, setCollapsed] = useState(true)
@@ -87,6 +99,9 @@ export function OutgoingLinks({
   const callbacks = useRichContentCallbacks()
 
   const prefix = useMemo(() => ['outgoingLinks', spaceId, pageId], [spaceId, pageId])
+  // A save that adds or drops a link bumps the counter once its command has
+  // answered, and the command writes the page's `block_links` rows in its own
+  // transaction, so the refetch reads them.
   useInvalidateOnGraphStructure(prefix)
   const { data, isLoading, isError, refetch, hasNextPage, fetchNextPage, isFetchingNextPage } =
     useInfiniteQuery(
@@ -104,7 +119,7 @@ export function OutgoingLinks({
           ),
         initialPageParam: null as string | null,
         getNextPageParam: (last) => (last.has_more ? last.next_cursor : null),
-        enabled: !collapsed && spaceId !== null,
+        enabled: spaceId !== null,
       },
       queryClient,
     )
@@ -112,18 +127,43 @@ export function OutgoingLinks({
   const rows = useMemo(() => data?.pages.flatMap((p) => p.items) ?? [], [data])
   const groups = useMemo(() => groupRows(rows, t('outgoingLinks.unresolved')), [rows, t])
 
+  // Hidden until the first read for this page lands, and while the page links
+  // nowhere. A chosen kind keeps the section, so the toggle stays to go back to All.
+  const [settledFor, setSettledFor] = useState<string | null>(null)
+  if (!isLoading && settledFor !== pageId) setSettledFor(pageId)
+  if (settledFor !== pageId || spaceId === null) return null
+  if (!isLoading && !isError && rows.length === 0 && kind === null) return null
+
+  // A count of 0 over the skeleton or the retry card would claim what neither knows.
+  const header =
+    (isLoading || isError) && rows.length === 0 ? (
+      t('outgoingLinks.header')
+    ) : (
+      <span>
+        <SectionCount
+          label={t('outgoingLinks.header')}
+          // More links than loaded: the count is a floor, "50+".
+          count={hasNextPage ? `${rows.length}+` : rows.length}
+        />
+      </span>
+    )
+
   return (
     <section
       className="outgoing-links"
       data-testid="outgoing-links"
       aria-label={t('outgoingLinks.header')}
     >
-      <CollapsiblePanelHeader isCollapsed={collapsed} onToggle={() => setCollapsed((c) => !c)}>
-        {t('outgoingLinks.header')}
+      <CollapsiblePanelHeader
+        isCollapsed={collapsed}
+        onToggle={() => setCollapsed((c) => !c)}
+        className="outgoing-links-header"
+      >
+        {header}
       </CollapsiblePanelHeader>
       {!collapsed && (
         <>
-          <div className="mt-1 px-2">
+          <div className={REFERENCE_CONTROLS_CLASS}>
             <KindToggle kind={kind} onKindChange={setKind} />
           </div>
           <ListViewState
@@ -134,7 +174,7 @@ export function OutgoingLinks({
             onRetry={() => void refetch()}
           >
             {() => (
-              <div className="mt-1 space-y-2">
+              <div className={REFERENCE_CONTENT_CLASS}>
                 <CollapsibleGroupList
                   groups={groups}
                   expandedGroups={expandedGroups}
@@ -143,16 +183,18 @@ export function OutgoingLinks({
                   }
                   defaultExpanded
                   untitledLabel={t('references.untitled')}
-                  listClassName="ml-4 mt-1 space-y-1"
+                  groupClassName="outgoing-links-group"
+                  headerClassName={cn('outgoing-links-group-header', GROUP_HEADER_CLASS)}
+                  listClassName={GROUP_LIST_CLASS}
                   listAriaLabel={(title) => t('outgoingLinks.listLabel', { title })}
                   renderBlock={(link) => (
-                    <li key={link.id}>
+                    <li key={link.id} className="border-b last:border-b-0">
                       <button
                         type="button"
-                        className="flex w-full min-w-0 items-center rounded-sm px-2 py-1.5 text-left text-block-sm hover:bg-muted/50 focus-ring-visible coarse:min-h-(--touch-target)"
+                        className="flex w-full min-w-0 items-center px-2 py-1.5 text-left text-block-sm hover:bg-muted/50 focus-ring-visible focus-visible:-outline-offset-3 coarse:min-h-(--touch-target)"
                         onClick={() => onNavigateToPage?.(pageId, pageTitle, link.source_id)}
                       >
-                        <span className="truncate">
+                        <span className="truncate bidi-plaintext">
                           {link.source_content
                             ? renderRichContent(link.source_content, {
                                 interactive: false,

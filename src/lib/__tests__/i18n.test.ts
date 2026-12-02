@@ -155,11 +155,11 @@ describe('key existence', () => {
     'slash.noTemplates',
 
     // References
-    'references.header',
+    'references.incomingLinks',
     'references.loadMore',
 
-    // Unlinked References
-    'unlinkedRefs.header',
+    // Incoming mentions
+    'unlinkedRefs.panelLabel',
     'unlinkedRefs.linkIt',
 
     // Done Panel
@@ -292,16 +292,6 @@ describe('interpolation', () => {
     expect(result).not.toContain('{{')
   })
 
-  it('interpolates {{count}} in references.header', () => {
-    const result = i18n.t('references.header', { count: 42 })
-    expect(result).toBe('42 references')
-  })
-
-  it('interpolates {{count}} in unlinkedRefs.header', () => {
-    const result = i18n.t('unlinkedRefs.header', { count: 7 })
-    expect(result).toBe('7 unlinked references')
-  })
-
   it('interpolates {{count}} in agenda.resultCount', () => {
     const result = i18n.t('agenda.resultCount', { count: 10 })
     expect(result).toBe('10 results')
@@ -334,7 +324,7 @@ describe('interpolation', () => {
 
   it('interpolates {{title}} in references.backlinksFrom', () => {
     const result = i18n.t('references.backlinksFrom', { title: 'My Page' })
-    expect(result).toBe('Backlinks from My Page')
+    expect(result).toBe('Links from My Page')
   })
 
   it('interpolates {{name}} in pageBrowser.deleteDescription', () => {

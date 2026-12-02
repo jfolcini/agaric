@@ -101,16 +101,17 @@ const CONTROLS: Control[] = [
       ).toBeVisible(),
   },
   {
-    name: 'the References header',
-    locate: (page) => references(page).getByRole('button', { name: /1 reference$/ }),
+    name: 'the Incoming links header',
+    locate: (page) =>
+      references(page).getByRole('button', { name: 'Incoming links 1', exact: true }),
     expectLanded: (_page, control) => expect(control).toHaveAttribute('aria-expanded', 'false'),
   },
   {
-    name: 'the Unlinked References header',
+    name: 'the Incoming mentions header',
     locate: (page) =>
       page
         .getByTestId('unlinked-references')
-        .getByRole('button', { name: /1 unlinked reference$/ }),
+        .getByRole('button', { name: 'Incoming mentions 1', exact: true }),
     expectLanded: (_page, control) => expect(control).toHaveAttribute('aria-expanded', 'true'),
   },
 ]
