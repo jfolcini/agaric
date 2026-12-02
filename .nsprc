@@ -98,10 +98,5 @@
     "active": true,
     "notes": "GHSA-c859-jr93-m5j4 - minimatch.escape() output matches more or less than the literal input (moderate), affected range >=7.4.0 <=11.0.7. The 11.x copies are on 11.0.9; this entry covers minimatch 10.2.6, which has no patched 10.x release. Its consumers declare ^10 or ~10 even in their latest releases: @stryker-mutator/core (mutation testing) and mocha (the WebdriverIO test framework); readdir-glob 3 under archiver 8 under webdriverio (readdir-glob 4 takes ^11, but archiver 8.0.0, its latest, declares ^3); and license-checker-rseidelsohn's pinned @npmcli/arborist 9.6.0, through @npmcli/map-workspaces, ignore-walk and @tufjs/models. Dev-only (`npm ls minimatch --omit=dev` is empty), and none of those packages calls minimatch.escape(), the only affected function. Drop this entry once nothing below it remains on minimatch 10.",
     "expiry": "2026-12-31"
-  },
-  "GHSA-ghv9-86vm-4v8m": {
-    "active": true,
-    "notes": "GHSA-ghv9-86vm-4v8m - cross-spawn command injection on Windows when spawning batch files (critical), affected range >=7.0.0 <7.1.0. cross-spawn 7.0.6 is a dev dependency only (`npm ls cross-spawn --omit=dev` is empty) and the shipped app does not contain it. It is pulled in by @stryker-mutator/core > execa (mutation testing, which spawns the build and test commands from the repo's own Stryker config) and @wdio/cli > create-wdio (the WebdriverIO setup wizard). CI runs both only on Linux runners, and no argument they pass comes from outside the repo. The in-range fix, cross-spawn 7.1.0, clears the 7-day release-age gate on 2026-12-05; take it then and delete this entry.",
-    "expiry": "2026-12-12"
   }
 }
