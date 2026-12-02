@@ -10,8 +10,8 @@ use crate::prelude::*;
 use agaric_lib::commands::pages::{anchor_free, get_page_file_inner};
 
 use super::page_cmd_tests::{
-    buffer_lines, counts, dup_child, dup_page, dup_storage, last_seq, ops_after, page_source,
-    plain, save_by_line, save_source, with,
+    buffer_lines, counts, dup_child, dup_page, dup_storage, duplicate, last_seq, ops_after,
+    page_source, plain, save_by_line, save_source, with,
 };
 
 const WORK: &str = "01J5160S8TAGW0RK0000000001";
@@ -262,6 +262,105 @@ async fn page_buffer_hides_a_highlights_place_and_a_save_keeps_it() {
         .await
         .unwrap();
     assert!(md.contains("pdf_page:: 2\n"), "{md}");
+}
+
+/// A connector's style, its label holding `, ` and `"`.
+const EDGE: &str = r#"{"line":"dashed","label":"a, \"b\""}"#;
+
+/// A canvas page (#7214): [`front_matter_page`] marked a canvas, `body` a card
+/// with a place, a shape, a colour and a connector ([`EDGE`]) to the card
+/// `two`. Returns the page, `body` and `two`.
+async fn canvas_page(pool: &SqlitePool, mat: &Materializer) -> (BlockId, BlockId, BlockId) {
+    let (page, body) = front_matter_page(pool, mat).await;
+    let two = dup_child(pool, mat, &page, "two").await;
+    set_text(pool, mat, &page, "canvas", "true").await;
+    let edge = format!("canvas_edge_{two}");
+    for (key, value) in [
+        ("canvas_rect", "[10,20,240,120]"),
+        ("canvas_shape", "ellipse"),
+        ("canvas_color", "blue"),
+        (edge.as_str(), EDGE),
+    ] {
+        set_text(pool, mat, &body, key, value).await;
+    }
+    settle(mat).await;
+    (page, body, two)
+}
+
+/// Every canvas row, `(block, key, value)`, by block then key.
+async fn canvas_rows(pool: &SqlitePool) -> Vec<(String, String, String)> {
+    sqlx::query_as(
+        "SELECT block_id, key, value_text FROM block_properties \
+         WHERE key GLOB 'canvas*' ORDER BY block_id, key",
+    )
+    .fetch_all(pool)
+    .await
+    .unwrap()
+}
+
+/// A canvas's marker, its cards' places and looks and its connectors are the
+/// app's (#7214): the buffer and the mirror's file do not show them, so a save
+/// that edits the front matter and a card keeps every one.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn page_buffer_hides_the_canvas_keys_and_a_save_keeps_them() {
+    let (pool, _dir) = test_pool().await;
+    let mat = Materializer::new(pool.clone());
+    let (page, body, two) = canvas_page(&pool, &mat).await;
+    let stored = canvas_rows(&pool).await;
+    assert_eq!(stored.len(), 5, "{stored:?}");
+    let base = page_source(&pool, &page).await;
+    assert_eq!(
+        base,
+        format!(
+            "---\naliases: [Home base]\ntags: [work]\nstage: open\n---\n\n\
+             body ^{body}\n\ntwo ^{two}\n"
+        )
+    );
+    let file = get_page_file_inner(&pool, page.as_str())
+        .await
+        .unwrap()
+        .text;
+    assert!(!file.contains("canvas"), "{file}");
+
+    let source = with(
+        &with(&base, "body ^", "body, read ^"),
+        "stage: open\n",
+        "stage: done\n",
+    );
+    save_source(&pool, &mat, &page, &source, &base)
+        .await
+        .unwrap();
+
+    assert_eq!(canvas_rows(&pool).await, stored);
+}
+
+/// The export leaves every canvas key out, the marker included (#7214).
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn export_leaves_out_the_canvas_keys() {
+    let (pool, _dir) = test_pool().await;
+    let mat = Materializer::new(pool.clone());
+    let (page, _, _) = canvas_page(&pool, &mat).await;
+
+    let md = export_page_markdown_inner(&pool, page.as_str())
+        .await
+        .unwrap();
+
+    assert!(md.contains("stage: open\n"), "{md}");
+    assert!(!md.contains("canvas"), "{md}");
+}
+
+/// A duplicated card keeps its place, its look and its connectors (#7214),
+/// the label's `, ` and `"` included.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn duplicate_block_keeps_a_cards_canvas_keys() {
+    let (pool, _dir) = test_pool().await;
+    let mat = Materializer::new(pool.clone());
+    let (_, body, _) = canvas_page(&pool, &mat).await;
+
+    let rows = duplicate(&pool, &mat, &body).await;
+
+    let copy = dup_storage(&pool, &rows[0].id).await;
+    assert_eq!(copy, dup_storage(&pool, &body).await);
 }
 
 /// `aliases:` and `tags:` are the page's aliases and tags: an item added is

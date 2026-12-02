@@ -224,7 +224,7 @@
       }
     ],
     "op_log_digest": {
-      "count": 19,
+      "count": 20,
       "ops": [
         {
           "op_type": "add_tag"
@@ -291,6 +291,10 @@
         {
           "key": "glyph",
           "op_type": "set_property"
+        },
+        {
+          "key": "canvas_edge_S11",
+          "op_type": "set_property"
         }
       ]
     },
@@ -301,6 +305,12 @@
         "key": "due",
         "value": "2026-01-01",
         "value_type": "Date"
+      },
+      {
+        "block_id": "B9",
+        "key": "canvas_edge_S11",
+        "value": "{}",
+        "value_type": "Text"
       },
       {
         "block_id": "B9",
@@ -664,6 +674,16 @@
         }
       },
       "command": "set_property"
+    },
+    {
+      "args": {
+        "blockId": "S9",
+        "key": "canvas_edge_S11",
+        "value": {
+          "value_text": "{}"
+        }
+      },
+      "command": "set_property"
     }
   ],
   "queries": [
@@ -770,7 +790,7 @@
     {
       "args": {},
       "command": "list_property_keys",
-      "comment": "`GROUP BY key ORDER BY COUNT(*) DESC, key ASC` over every `block_properties` row, deleted holders included (no join to `blocks`): `kind` and `status` hold three rows each (S10's rows survive its delete), so `key ASC` puts `kind` first, and the single `due` row comes last. An alphabetical listing, or one that adds keys nobody set, diverges here.",
+      "comment": "`GROUP BY key ORDER BY COUNT(*) DESC, key ASC` over every `block_properties` row, deleted holders included (no join to `blocks`): `kind` and `status` hold three rows each (S10's rows survive its delete), so `key ASC` puts `kind` first, and the single `due` row comes last; S9's canvas connector key `canvas_edge_S11` is left out (#7214). An alphabetical listing, one that adds keys nobody set, or one that lists a connector key diverges here.",
       "name": "property_keys_usage_ranked_then_key_asc"
     },
     {
