@@ -4,7 +4,15 @@ import path from 'node:path'
 
 import type { Page } from '@playwright/test'
 
-import { expect, ipc, navigateToView, openSettingsTab, test, waitForBoot } from './helpers'
+import {
+  expect,
+  ipc,
+  navigateToView,
+  openSettingsTab,
+  stubFolderPick,
+  test,
+  waitForBoot,
+} from './helpers'
 
 /**
  * #6540 — *Open a folder of notes*: a folder of Markdown notes, picked once in Settings › Data, is
@@ -15,8 +23,8 @@ import { expect, ipc, navigateToView, openSettingsTab, test, waitForBoot } from 
  * reading back in a notice that names the space.
  *
  * The folder dialog is the OS's, so the one command that opens it, `pick_mirror_folder`, answers
- * with this spec's folder from an in-page stub; every other command reaches the real backend.
- * Only here can it be stubbed: in the Tauri app `__TAURI_INTERNALS__.invoke` is non-writable.
+ * with this spec's folder from an in-page stub (`stubFolderPick`); every other command reaches
+ * the real backend.
  */
 
 interface MirrorStatus {
@@ -45,18 +53,6 @@ function filesOnDisk(folder: string): Record<string, string> {
         return [path.relative(folder, file).split(path.sep).join('/'), readFileSync(file, 'utf8')]
       }),
   )
-}
-
-/** Answer `pick_mirror_folder` with `folder`, passing every other command through. */
-async function stubFolderPick(page: Page, folder: string): Promise<void> {
-  await page.evaluate((picked) => {
-    type Invoke = (cmd: string, args?: unknown, options?: unknown) => Promise<unknown>
-    const internals = (window as unknown as { __TAURI_INTERNALS__: { invoke: Invoke } })
-      .__TAURI_INTERNALS__
-    const real = internals.invoke
-    internals.invoke = (cmd, args, options) =>
-      cmd === 'pick_mirror_folder' ? Promise.resolve(picked) : real(cmd, args, options)
-  }, folder)
 }
 
 const status = (page: Page) => ipc<MirrorStatus>(page, 'get_mirror_status', {})

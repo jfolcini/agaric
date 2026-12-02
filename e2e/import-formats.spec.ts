@@ -1,4 +1,7 @@
 import { createHash } from 'node:crypto'
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
 
 import type { Locator, Page } from '@playwright/test'
 import JSZip from 'jszip'
@@ -18,6 +21,7 @@ import {
   openPageProperties,
   reopenTitled,
   rowOf,
+  stubFolderPick,
   switchToSpace,
   test,
   waitForBoot,
@@ -25,8 +29,8 @@ import {
 
 /**
  * What the real backend's importers and exporters store and write, by format:
- * a folder with its attachments, an Evernote `.enex`, a Joplin `.jex`, an
- * Obsidian vault, a re-import that merges into a page, a bibliography, the
+ * a folder with its attachments, a folder the backend reads from disk, an
+ * Evernote `.enex`, a Joplin `.jex`, an Obsidian vault, a re-import that merges into a page, a bibliography, the
  * space's ZIP export read back by a folder pick, and an image rendered from
  * its stored bytes. The mock's import is a declared approximation (no
  * attachments, links, task keywords, nesting or properties;
@@ -686,6 +690,74 @@ test.describe('Logseq tag pages @markdown @pages', { tag: '@real-only' }, () => 
     await page.getByTestId('tag-item-lst-solo').click()
     await expect(page.locator('[aria-label="Page title"]')).toHaveText('lst-solo')
     await expect(page.getByTestId('tag-notes')).toContainText('lst-solo-note')
+  })
+})
+
+/** A folder named `name` in a fresh temp directory, holding `files` keyed by their paths in it. */
+function folderOnDisk(name: string, files: Record<string, string>): string {
+  const root = path.join(mkdtempSync(path.join(os.tmpdir(), 'pw-7201-')), name)
+  for (const [rel, text] of Object.entries(files)) {
+    mkdirSync(path.dirname(path.join(root, rel)), { recursive: true })
+    writeFileSync(path.join(root, rel), text)
+  }
+  return root
+}
+
+// #7201 — the desktop app's Import folder opens the system's folder dialog and
+// the backend reads the folder from disk: WebKitGTK's file chooser ignores
+// `webkitdirectory`, so on Linux the input offered files only. The dialog is
+// stubbed; listing the folder and reading each file are the backend's.
+test.describe('Folder picked in the system dialog @markdown', { tag: '@real-only' }, () => {
+  test('Import folder imports a Logseq graph read from disk', async ({ page }) => {
+    await stubFolderPick(
+      page,
+      folderOnDisk('pw7201-graph', {
+        'logseq/config.edn': '{:file/name-format :triple-lowbar}\n',
+        'pages/pw7201-notes.md': '- pw7201-first\n',
+        'pages/pw7201-plan.md': '- pw7201-step\n',
+      }),
+    )
+    await navigateToDataSettings(page)
+    await page.getByTestId('import-folder-button').click()
+    await expect(page.getByTestId('import-result')).toContainText('Imported “2 files”')
+
+    await reopenTitled(page, 'pw7201-notes')
+    await expect(rowOf(page, 'pw7201-first')).toBeVisible()
+  })
+
+  test('an unzipped all-spaces export restores each space from its hidden space file', async ({
+    page,
+  }) => {
+    const spaceFile = (name: string, keys: string[]) =>
+      JSON.stringify({
+        name,
+        propertyDefinitions: keys.map((key) => ({ key, value_type: 'number', options: null })),
+        titles: {},
+      })
+    await stubFolderPick(
+      page,
+      folderOnDisk('pw7201-vault', {
+        'Personal/.agaric/space.json': spaceFile('Personal', []),
+        'Personal/pw7201-kept.md': '- from the vault\n',
+        'pw7201_space/.agaric/space.json': spaceFile('pw7201/space', ['pw7201effort']),
+        'pw7201_space/pw7201-trip.md': '- go\n',
+      }),
+    )
+    await navigateToDataSettings(page)
+    await page.getByTestId('import-folder-button').click()
+    const dialog = page.getByTestId('import-vault-dialog')
+    await expect(dialog).toContainText('pw7201/space: created')
+    await dialog.getByRole('button', { name: 'Restore spaces' }).click()
+    await expect(page.getByTestId('import-result')).toContainText('2 files')
+
+    const spaces = await ipc<{ id: string; name: string }[]>(page, 'list_spaces', undefined)
+    const spaceId = spaces.find(({ name }) => name === 'pw7201/space')?.id
+    const defs = await ipc<{ items: { key: string; value_type: string }[] }>(
+      page,
+      'list_property_defs',
+      { spaceId, cursor: null, limit: null },
+    )
+    expect(defs.items.find(({ key }) => key === 'pw7201effort')?.value_type).toBe('number')
   })
 })
 
