@@ -148,13 +148,12 @@ test.describe('page mode toolbar (#5691) @editor @pages', () => {
       .getByRole('radio', { name: 'Page' })
       .click()
     await expect(page.locator(`${EDITOR} [data-page-block]`)).toHaveCount(5)
-    await expect(toolbar(page)).toBeVisible()
-
-    expect(await axeViolations(page, '[data-testid="formatting-toolbar"]')).toEqual([])
-    await expect(toolbar(page).getByRole('button', { name: 'Discard' })).toHaveCount(0)
 
     // Bold, from the Format menu, on a selected word.
     await select(page, 0, 0)
+    await expect(toolbar(page)).toBeVisible()
+    expect(await axeViolations(page, '[data-testid="formatting-toolbar"]')).toEqual([])
+    await expect(toolbar(page).getByRole('button', { name: 'Discard' })).toHaveCount(0)
     await pressButton(page, 'Format')
     await page
       .getByRole('toolbar', { name: 'Format', exact: true })

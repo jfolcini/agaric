@@ -1,7 +1,6 @@
 /**
- * FormattingToolbar — the toolbar of the editor being used: block mode's, one per
- * view while a block is edited (`./FormattingToolbar/view-toolbar.tsx`), and page
- * mode's, above its document.
+ * FormattingToolbar — the toolbar of the editor being used, one per view while a
+ * block or page mode's document is edited (`./FormattingToolbar/view-toolbar.tsx`).
  *
  * Buttons: Format, Turn into, Internal link, Tag | TODO, Cycle priority, Date (a
  * menu of Insert date, Due date and Scheduled date), Properties | Undo, Redo, then
@@ -75,7 +74,7 @@ interface FormattingToolbarProps {
   onTurnIntoCode?: (() => void) | undefined
   /** Tooltip keys in place of the bar's own, by item key: where a button acts differently (page mode). */
   tips?: Readonly<Record<string, string>> | undefined
-  /** Added to the bar's classes (page mode's sticky bar, block mode's view bar). */
+  /** Added to the bar's classes (`VIEW_TOOLBAR_CLASS`). */
   className?: string | undefined
   /** The block-menu button, last on the bar: where nothing else opens the menu (page mode on touch). */
   blockMenu?: { open: boolean; onOpen: (anchor: HTMLElement) => void } | undefined

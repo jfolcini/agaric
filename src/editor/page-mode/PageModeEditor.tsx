@@ -398,11 +398,6 @@ function caretOf(editor: Editor): BlockCaret | null {
     : { blockId: blockIdOf($head.node(1)) as string, pos: $head.pos - $head.start(1) }
 }
 
-/** The toolbar pinned on touch over this page's text (`ToolbarFrame`), if any. */
-function pinnedBar(frame: HTMLElement | null): Element | null | undefined {
-  return frame?.querySelector(':scope > [data-pinned]')
-}
-
 interface PageModeDocumentProps {
   pageId: string
   blocks: readonly FlatBlock[]
@@ -437,11 +432,10 @@ function PageModeDocument({
   const pageStore = usePageBlockStoreApi()
   const onTagClick = useTagClickHandler()
   const editorRef = useRef<Editor | null>(null)
-  const frameRef = useRef<HTMLDivElement>(null)
-  // On touch the toolbar pins to the screen's foot, over the quick-capture button: as block
-  // mode's, it shows only while the text is edited, by block mode's rule for leaving it.
   const isTouch = useIsTouch()
   const phoneLayout = usePhoneLayout()
+  // As block mode's, the toolbar shows in the view's slot only while the text is edited, by block
+  // mode's rule for leaving it (`focusStaysInEditor`); on touch it pins to the screen's foot.
   const [editing, setEditing] = useState(false)
   const flushRef = useRef<() => Promise<boolean>>(() => Promise.resolve(true))
   const [properties] = useState(() => new PageProperties(openedWith))
@@ -612,7 +606,7 @@ function PageModeDocument({
         right: 0,
         left: 0,
         get bottom() {
-          return pinnedToolbarCover(pinnedBar(frameRef.current))
+          return pinnedToolbarCover(document.querySelector('.formatting-toolbar[data-pinned]'))
         },
       },
       scrollMargin: {
@@ -620,7 +614,7 @@ function PageModeDocument({
         right: 5,
         left: 5,
         get bottom() {
-          return 5 + pinnedToolbarCover(pinnedBar(frameRef.current))
+          return 5 + pinnedToolbarCover(document.querySelector('.formatting-toolbar[data-pinned]'))
         },
       },
     },
@@ -1165,35 +1159,33 @@ function PageModeDocument({
     [],
   )
 
+  // Focus left the document (the box `SURFACE` and the text in it), or the toolbar, for `related`.
+  const leave = (related: Element | null): void => {
+    const surface = editor?.view.dom.closest<HTMLElement>(`[${SURFACE}]`)
+    if (surface == null || !focusStaysInEditor(surface, related)) setEditing(false)
+  }
+
   return (
     <>
-      {/* The document's frame, as GitLab's editor draws one: the toolbar, the text, and a footer
-          under it with a hint and the switch to Edit as Markdown. It starts what block mode's
-          rows hang left of the column (`page-mode-frame`); a phone's runs to the screen's sides. */}
+      {editor !== null && editing && (
+        <PageToolbar
+          editor={editor}
+          actions={actions}
+          lists={lists}
+          pageStore={pageStore}
+          blockMenuOpen={blockMenuOpen}
+          onBlur={leave}
+        />
+      )}
+      {/* The document's frame, as GitLab's editor draws one: the text, and a footer under it
+          with a hint and the switch to Edit as Markdown. It starts what block mode's rows hang
+          left of the column (`page-mode-frame`); a phone's runs to the screen's sides. */}
       <div
-        ref={frameRef}
         className={cn(
           'page-mode-frame rounded-md border border-border',
           isTouch && phoneLayout && '-mr-(--block-hang) rounded-none border-x-0',
         )}
-        onBlur={
-          isTouch
-            ? (e) => {
-                if (!focusStaysInEditor(e.currentTarget, e.relatedTarget as Element | null))
-                  setEditing(false)
-              }
-            : undefined
-        }
       >
-        {editor !== null && (!isTouch || editing) && (
-          <PageToolbar
-            editor={editor}
-            actions={actions}
-            lists={lists}
-            pageStore={pageStore}
-            blockMenuOpen={blockMenuOpen}
-          />
-        )}
         <BlockResolversProvider value={resolvers}>
           {/* Where Escape leaves the focus: ringed, and Tab from it goes back into the text.
               Positioned: the grip is placed in it (`page-gutter.ts`). */}
@@ -1205,7 +1197,8 @@ function PageModeDocument({
               'relative rounded-md focus-ring-visible',
               isTouch && phoneLayout && 'page-mode-phone',
             )}
-            onFocus={isTouch ? () => setEditing(true) : undefined}
+            onFocus={() => setEditing(true)}
+            onBlur={(e) => leave(e.relatedTarget as Element | null)}
             {...{ [SURFACE]: '' }}
             {...linkClick}
           />

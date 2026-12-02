@@ -1,6 +1,6 @@
 /**
  * Block mode's toolbar in page mode (#5691, `page-toolbar.tsx`): it renders
- * without Discard, sticky, and its block commands reach page mode's own
+ * without Discard, in the view's toolbar slot, and its block commands reach page mode's own
  * actions through the bus: Turn into on every block the selection touches,
  * the task button setting or clearing TODO, the rest on the caret's block.
  * Turn into shows the caret block's list style. On touch it ends with the
@@ -16,6 +16,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { makeBlock } from '@/__tests__/fixtures'
 import { axe } from '@/__tests__/helpers/axe'
+import { ViewToolbarSlot } from '@/components/FormattingToolbar/view-toolbar'
 import { setActiveEditor } from '@/editor/active-editor'
 import {
   blockId,
@@ -82,13 +83,17 @@ function mount(todo: Record<string, string> = {}, blockMenuOpen = false) {
   }
   setActiveEditor(editor as unknown as Parameters<typeof setActiveEditor>[0])
   const view = render(
-    <PageToolbar
-      editor={editor as unknown as React.ComponentProps<typeof PageToolbar>['editor']}
-      actions={actions}
-      lists={lists}
-      pageStore={pageStore}
-      blockMenuOpen={blockMenuOpen}
-    />,
+    <>
+      <ViewToolbarSlot room />
+      <PageToolbar
+        editor={editor as unknown as React.ComponentProps<typeof PageToolbar>['editor']}
+        actions={actions}
+        lists={lists}
+        pageStore={pageStore}
+        blockMenuOpen={blockMenuOpen}
+        onBlur={vi.fn()}
+      />
+    </>,
   )
   return { ...view, actions: actions.current, lists, editor }
 }
@@ -114,10 +119,10 @@ function turnInto(name: string): void {
 }
 
 describe('PageToolbar', () => {
-  it('is block mode toolbar, sticky, without Discard, with no axe violations', async () => {
+  it('is block mode toolbar, in the view slot, without Discard, with no axe violations', async () => {
     const { container } = mount()
     const bar = screen.getByTestId('formatting-toolbar')
-    expect(bar.className).toContain('sticky')
+    expect(bar.closest('[data-view-toolbar]')).not.toBeNull()
     expect(screen.queryByRole('button', { name: t('toolbar.discard') })).toBeNull()
     expect(button(t('toolbar.undo'))).toBeTruthy()
     expect(await axe(container)).toHaveNoViolations()
