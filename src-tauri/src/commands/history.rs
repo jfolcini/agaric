@@ -28,9 +28,9 @@ use agaric_store::space::SpaceScope;
 use super::*;
 
 /// C5 (#344): upper bound on the number of ops a single batch revert may
-/// process. Matches the interactive `undo_depth` ceiling enforced in
-/// [`undo_page_op_inner`] (`undo_depth > 1000` → `Validation`) and the
-/// `count <= 1000` redo-walk bound in [`redo_page_op_inner`]. A
+/// process. Matches the `count_so_far < 1000` group-walk bound in
+/// [`undo_page_group_inner`] and the `count <= 1000` redo-walk bound in
+/// [`redo_page_op_inner`]. A
 /// point-in-time restore (`restore_page_to_op_inner`) previously
 /// collected *every* reversible op past the restore point with no
 /// ceiling, so a long-lived page could hand `revert_ops_inner` a Vec
@@ -550,9 +550,9 @@ fn reverse_add_attachment_fs_path(
 /// into `non_reversible_skipped` there.
 ///
 /// So today this guard only ever fires with `skip_non_reversible = false`
-/// (`revert_ops`, `undo_ops`/`undo_op`, `undo_page_op` (since #4247 made the
-/// positional path able to select a `delete_attachment` at all),
-/// `undo_page_group`, `redo_page_op`),
+/// (`revert_ops`, `undo_ops`/`undo_op`, `undo_page_group` (since #4247 made
+/// the positional path able to select a `delete_attachment` at all),
+/// `redo_page_op`),
 /// where aborting the transaction is the whole behaviour and the pre-append
 /// preflight in [`revert_ops_in_tx`] and the in-arm check in
 /// [`apply_reverse_in_tx`] are indistinguishable. The preflight is kept
@@ -1595,19 +1595,8 @@ async fn apply_reverse_delete_property(
 /// whole reverse back.
 ///
 /// `revert_ops_in_tx` runs the same check as a pre-append preflight; this one
-/// covers the paths that do not go through it — `undo_page_op_inner` and
-/// `redo_page_op_inner` redoing an undone `add_attachment` after a sweep.
-///
-/// #4247 update: `undo_page_op_inner` used to be UNREACHABLE here, and the
-/// note that stood in this spot recorded why — its target-selection query
-/// admitted a `delete_attachment` only via `EXISTS (SELECT 1 FROM attachments
-/// a WHERE a.id = ...)`, which the delete's own hard-DELETE had already
-/// falsified, while `ol.block_id IN (page_blocks)` never matched because
-/// `DeleteAttachmentPayload` carries no `block_id`. That was the #4247 bug
-/// (positional Ctrl-Z silently reversed the PREVIOUS op), and closing it makes
-/// this arm reachable from the positional path too. The intended consequence:
-/// a Ctrl-Z after the sweep now hits the refusal below instead of quietly
-/// undoing something else.
+/// covers the path that does not go through it — `redo_page_op_inner`
+/// redoing an undone `add_attachment` after a sweep.
 ///
 /// The row is written by the forward `apply_add_attachment_via_loro`
 /// (#5608), which clears the engine tombstone and runs the #3029 filename
@@ -2078,7 +2067,7 @@ async fn apply_reverses_in_order(
         let new_op_type = reverse_payload.op_type_str().to_owned();
 
         // Append reverse op to log first, then apply — same order as
-        // undo_page_op_inner / redo_page_op_inner.  The clone is needed
+        // redo_page_op_inner.  The clone is needed
         // because append_local_op_in_tx consumes the payload.
         // #659: batch reverts are undo-producing too — their `new_op_ref`s
         // are legitimate redo targets (activity-feed / point-in-time
@@ -2420,338 +2409,6 @@ async fn select_ops_after_target(
     Ok(ops_after)
 }
 
-/// Undo the Nth most recent undoable op on a page.
-///
-/// `undo_depth` is 0-based: 0 = most recent op, 1 = second most recent, etc.
-/// Queries the page's op history (using recursive CTE), applies OFFSET to
-/// skip `undo_depth` ops, then computes and applies the reverse.
-#[instrument(skip_all, fields(page_id, undo_depth), err(level = "info"))]
-pub async fn undo_page_op_inner(
-    pool: &SqlitePool,
-    device_id: &str,
-    materializer: &Materializer,
-    page_id: String,
-    undo_depth: i64,
-) -> Result<UndoResult, AppError> {
-    if undo_depth < 0 {
-        return Err(AppError::validation(
-            "undo_depth must be non-negative".into(),
-        ));
-    }
-    if undo_depth > 1000 {
-        return Err(AppError::validation(
-            "undo_depth exceeds maximum of 1000".into(),
-        ));
-    }
-
-    use agaric_engine::reverse;
-
-    let target = find_positional_undo_target(pool, &page_id, undo_depth).await?;
-    let target = target.ok_or_else(|| {
-        AppError::NotFound(format!(
-            "no op found at undo_depth {undo_depth} for page '{page_id}'"
-        ))
-    })?;
-
-    // Compute reverse
-    let reverse_payload = reverse::compute_reverse(pool, &target.device_id, target.seq).await?;
-    let new_op_type = reverse_payload.op_type_str().to_owned();
-
-    // Apply in single IMMEDIATE transaction.
-    //
-    // See `revert_ops_inner` for the rationale — CommandTx
-    // makes the commit + dispatch pair atomic and impossible to
-    // desequence.
-    let mut tx = CommandTx::begin_immediate(pool, "undo_page_op").await?;
-    // #2604 — rollback-safe engine apply (rewind reverse-move on tx abort).
-    tx.arm_engine_rollback(materializer.loro_state());
-
-    // #659: flag the reverse op as an undo op (`op_log.is_undo = 1`) so
-    // `redo_page_op_inner` can verify that the ref it is asked to reverse
-    // really came from an undo.
-    //
-    // ONE timestamp threads through BOTH the append and the apply
-    // (`reverse_op_timestamp`): the DeleteBlock arm stamps it into
-    // `blocks.deleted_at`, preserving the `op.created_at == deleted_at`
-    // cohort invariant (#1549) that redo relies on.
-    // #2468: stamp the reversed op's ref (`reverses_*`, migration 0101) so
-    // the ref-addressed undo's already-reversed guard also sees reverses
-    // produced by this positional path.
-    let target_ref = OpRef {
-        device_id: target.device_id,
-        seq: target.seq,
-    };
-    let reverse_payload =
-        with_recorded_prior_in_tx(&mut tx, &reverse_payload, (target.created_at, &target_ref))
-            .await?;
-    let op_ts = reverse_op_timestamp(&reverse_payload);
-    let op_record = op_log::append_local_undo_op_in_tx(
-        &mut tx,
-        device_id,
-        reverse_payload.clone(),
-        op_ts,
-        &target_ref,
-    )
-    .await?;
-
-    let app_data_dir = materializer.app_data_dir();
-    let cohort_fanout = apply_reverse_in_tx(
-        &mut tx,
-        materializer.loro_state(),
-        device_id,
-        &reverse_payload,
-        op_ts,
-        app_data_dir.as_deref(),
-    )
-    .await?;
-
-    // Retain the identity fields the UndoResult needs after the tx
-    // consumes its owned clone.
-    let new_op_device_id = op_record.device_id.clone();
-    let new_op_seq = op_record.seq;
-    tx.enqueue_background(op_record);
-    tx.commit_and_dispatch(materializer).await?;
-
-    // #4733: POST-COMMIT FTS repair for the cascade this reverse ran. The
-    // `enqueue_background(op_record)` above reaches the SEED only — see
-    // [`ReverseCohortFanout`].
-    cohort_fanout.apply(pool).await;
-
-    Ok(UndoResult {
-        reversed_op: target_ref,
-        reversed_op_type: target.op_type,
-        new_op_ref: OpRef {
-            device_id: new_op_device_id,
-            seq: new_op_seq,
-        },
-        new_op_type,
-        is_redo: false,
-        paired_rename_of: None,
-    })
-}
-
-/// Find the op to undo for [`undo_page_op_inner`]: page ops ordered newest
-/// first, offset by `undo_depth`. Uses the write pool for consistency — this
-/// read feeds into the caller's write transaction.
-async fn find_positional_undo_target(
-    pool: &SqlitePool,
-    page_id: &str,
-    undo_depth: i64,
-) -> Result<Option<HistoryEntry>, AppError> {
-    //
-    // Recursive CTE with `depth < 100` to bound the walk against
-    // runaway recursion on corrupted data (invariant #9).
-    //
-    // `LIMIT 1 OFFSET ?2` is a deliberate carve-out of invariant #3 ("no
-    // offset pagination"): we are not paginating a list, we are fetching the
-    // single Nth-most-recent op in the page's history. `undo_depth` is
-    // validated to `[0, 1000]` upstream (see the bounds check at the top of
-    // `undo_page_op_inner`), so the OFFSET is bounded by a small constant; combined
-    // with the indexed `(created_at DESC, seq DESC)` order, scan cost is
-    // fixed. Invariant #3 protects unbounded list-query latency, which does
-    // not apply to this "fetch Nth row" semantics.
-    // I-CommandsCRUD-1 — the AGENTS.md "Backend Patterns"
-    // carve-out for this pattern is deferred (locked AGENTS.md self-rule).
-    // depth<100: DESCENDANT_DEPTH_CAP, see block_descendants
-    //
-    // #2481 phase 2: `is_replicated = 0` — implicit (Ctrl+Z) undo targets
-    // only locally-authored ops. Replicated foreign audit rows (migration
-    // 0099) appear in History but were never applied to local state, so
-    // reversing one from the undo stack would mutate state that the op
-    // never produced. The explicit History-view `revert_ops` refuses one too
-    // (`reject_replicated_targets` in `compute_reverses_newest_first`).
-    // also #2549: this interactive-undo target-selection query calls
-    // `reverse::compute_reverse` directly and never routes through
-    // `revert_ops_in_tx`'s `reject_replicated_targets` guard, so the filter
-    // here is the sole line of defense against selecting an audit-only row.
-    //
-    // #4247: the attachment disjunct needs its SECOND `EXISTS` — the one
-    // that resolves the owning block from the paired `add_attachment`
-    // op-log row — or a `delete_attachment` can never be selected at all:
-    //
-    //   * `ol.block_id IN (page_blocks)` never matches, because
-    //     `DeleteAttachmentPayload` carries no `block_id`
-    //     (`OpPayload::block_id()` returns `None` for it) and the indexed
-    //     `op_log.block_id` column is therefore NULL on these rows;
-    //   * the live-`attachments` `EXISTS` is false from the instant the op
-    //     is appended, because `delete_attachment_inner` hard-DELETEs that
-    //     row inside the very transaction that writes the op.
-    //
-    // Both disjuncts false ⇒ the positional undo skipped straight past the
-    // delete and reversed the PREVIOUS op — the user pressed Ctrl-Z to get
-    // an attachment back and silently lost an unrelated edit instead. The
-    // `add_attachment` probe does not depend on the row the delete removed
-    // and reads the indexed `op_log.attachment_id` column (migration 0064;
-    // `idx_op_log_attachment_id` is EQP-confirmed to serve the correlated
-    // subquery as `SEARCH src_add USING INDEX … (attachment_id=?)`).
-    //
-    // The probe is gated on `ol.op_type = 'delete_attachment'` INSIDE the
-    // outer `op_type IN ('delete_attachment', 'rename_attachment')`
-    // predicate, and that apparent redundancy is load-bearing (#4278
-    // review). The outer gate predates this fix and is there for
-    // `rename_attachment`, whose owning block the live-`attachments` probe
-    // resolves. Ungated, the paired-`add` probe would ALSO admit renames
-    // whose `attachments` row is already gone — `add → rename → delete` —
-    // and reversing one of those is a silent nothing:
-    // `reverse::attachment_ops::reverse_rename_attachment` is a pure
-    // payload swap that reads no row, and
-    // `agaric_engine::apply::attachments::apply_rename_attachment_tx` never
-    // checks `rows_affected`, so the zero-row `UPDATE` still "succeeds" —
-    // spending a Ctrl-Z, appending a no-effect reverse op and inflating
-    // `find_undo_group_inner`'s count, all invisibly.
-    //
-    // Only the delete needs the fallback: it is the op that removed the
-    // row the first probe looks for, and the only one of the two whose
-    // payload cannot name its own block. An orphaned rename therefore
-    // stays invisible exactly as it was before #4247 — which is also what
-    // `list_page_history` shows today (#4277) — and it self-heals: undoing
-    // the delete restores the row, so the live-`attachments` probe admits
-    // the rename again on the very next Ctrl-Z. The alternative the review
-    // weighed (making the rename reverse assert `rows_affected == 1`) was
-    // rejected: it converts a silent no-op into a hard failure on EVERY
-    // rename reverse, including the ref-addressed `revert_ops` and redo
-    // paths this fix does not touch, and it would leave the user's second
-    // Ctrl-Z as an error with no way forward instead of a working undo.
-    // Pinned by `undo_page_op_skips_orphaned_rename_attachment_4278` and
-    // its two per-site siblings.
-    //
-    // It is the SAME source `reverse::attachment_ops::reverse_delete_attachment`
-    // reads, an add of either provenance (#5608: a peer's add reaches this
-    // device through the engine) — but the admitted set and the rebuildable
-    // set are NOT equal, and neither containment holds.
-    // Two deliberate residuals, both narrower than the bug being closed:
-    //
-    //   * ADMITTED BUT NOT REBUILDABLE. This probe has no "strictly before
-    //     `(created_at, seq, device_id)`" bound; `reverse_delete_attachment`
-    //     does. So a delete whose only surviving `add_attachment` sits AFTER
-    //     it — compaction (`snapshot::compact_op_log` → `op_log::prune`)
-    //     reclaimed the original add while a later undo-produced add
-    //     survived — is selected here and then refused by `compute_reverse`
-    //     with `NonReversible`. That is the outcome this fix wants (a
-    //     visible refusal, transaction rolled back, nothing reversed) and is
-    //     why the bound is NOT added: adding it would put those deletes back
-    //     in the blind spot and restore the silent wrong undo. Pinned by
-    //     `undo_page_op_refuses_delete_attachment_whose_only_add_is_later_4247`.
-    //     Note the amplification on `undo_page_group_inner`
-    //     (`skip_non_reversible = false`): the refusal aborts the WHOLE
-    //     coalesced group, including reversible siblings.
-    //
-    //   * REBUILDABLE BUT NOT ADMITTED — the residual #4247 blind spot. If
-    //     NO `add_attachment` row for the attachment survives at all (same
-    //     compaction, nothing left to pair with), both disjuncts are false
-    //     again and the positional undo walks past the delete exactly as it
-    //     did before this fix. Unclosable from this query: the owning page
-    //     is only recoverable from the paired add, and
-    //     `DeleteAttachmentPayload` carries no `block_id` to fall back on
-    //     (closing it for real means the issue's option 1 — put the owning
-    //     block on the delete's op-log row). `compute_reverse` would refuse
-    //     these deletes anyway, so nothing reversible is lost; what is lost
-    //     is the refusal being visible. Pinned by
-    //     `undo_page_op_skips_delete_attachment_with_no_surviving_add_4247`.
-    //
-    // Deliberate consequence (#3706): now that the op is reachable, a
-    // Ctrl-Z issued after the orphan GC has reclaimed the bytes surfaces
-    // the `NonReversible` refusal from `require_reverse_attachment_bytes`
-    // instead of silently reversing the wrong op. That is the correct
-    // outcome — a visible refusal beats a silent wrong undo. The same
-    // amplification flagged for the compaction boundary above applies
-    // here, and THIS is the common case: a byte-less `delete_attachment`
-    // that joined a 500 ms coalescing window makes `undo_page_group_inner`
-    // call `revert_ops_in_tx` with `skip_non_reversible = false`, so the
-    // refusal aborts the WHOLE group and rolls back its reversible
-    // siblings — an adjacent `edit_block` that used to undo fine now does
-    // not. That is the pre-existing ref-addressed contract, pinned by
-    // `a_batch_undo_containing_a_byte_less_delete_attachment_aborts_the_whole_batch_3706`;
-    // the UX follow-up is #4249.
-    //
-    // #4741: `origin` allow-list — only `'user'` and `'agent:%'` rows are
-    // positional-undo targets. The boot-time empty-block sweep
-    // (`agaric_engine::empty_blocks`) appends real, local, non-undo
-    // `delete_block` ops under `Actor::Housekeeping` (`origin =
-    // 'housekeeping'`), in one batch with consecutive timestamps, and at
-    // boot they are the newest ops on every page it touched. The frontend
-    // undo stack is empty at boot, so the first Ctrl+Z of a session falls
-    // through to `undo_page_group(depth = 0)` — which, filtered on
-    // `is_undo`/`is_replicated` alone, seeds on a sweep op and resurrects
-    // the whole grouped batch in one keypress. An allow-list rather than
-    // `origin <> 'housekeeping'` so a future non-user origin (`import`,
-    // `migration` — the namespace `Actor::origin_tag` reserves) is
-    // excluded until someone decides it belongs on Ctrl+Z, instead of
-    // silently undoable. Agent ops stay in: an MCP edit is something the
-    // user asked for. Explicit `revert_ops` (History view) and Trash
-    // restore are untouched — a swept block is still recoverable, just
-    // not by the keystroke meant for the user's own last edit.
-    //
-    // `find_undo_group_inner` and `undo_page_group_inner` carry the
-    // IDENTICAL predicate; all three MUST share one row-numbering universe
-    // (see the #2549 note in `find_undo_group_inner`).
-    //
-    // #5259: the page's BIRTH ops — the root's own `create_block` and its
-    // first `set_property(space)` — are not undo targets. Page creation
-    // pushes no frontend undo entry, so a Ctrl+Z past the page's content fell
-    // through to this walk and reversed the birth: a trashed root left open,
-    // or a page in no space. Past the content there is nothing left to undo
-    // (empty group / `NotFound`), which the frontend treats as a no-op.
-    // "First" mirrors `reverse::property_ops::find_prior_property`: no
-    // earlier `set_property(space)` on the root, replicated ones included
-    // (#5262), because without one the reverse is `DeleteProperty(space)` —
-    // the no-space outcome. A peer-born page's first local move has its
-    // replicated birth as the prior, so Ctrl+Z undoes it back to that space.
-    // Explicit `revert_ops` and `restore_page_to_op` are untouched.
-    let target = sqlx::query_as!(
-        HistoryEntry,
-        "WITH RECURSIVE page_blocks(id, depth) AS ( \
-             SELECT id, 0 FROM blocks WHERE id = ?1 \
-             UNION ALL \
-             SELECT b.id, pb.depth + 1 FROM blocks b JOIN page_blocks pb ON b.parent_id = pb.id \
-             WHERE pb.depth < 100 \
-         ) \
-         SELECT ol.device_id, ol.seq, ol.op_type, ol.payload, ol.created_at, \
-                ol.is_replicated AS \"is_replicated!: bool\", \
-                CASE WHEN ol.origin LIKE 'agent:%' THEN substr(ol.origin, 7) END AS \"agent?: String\" \
-         FROM op_log ol \
-         WHERE ( \
-             ol.block_id IN (SELECT id FROM page_blocks) \
-             OR ( \
-                 ol.op_type IN ('delete_attachment', 'rename_attachment') \
-                 AND ( \
-                     EXISTS ( \
-                         SELECT 1 FROM attachments a \
-                         WHERE a.id = json_extract(ol.payload, '$.attachment_id') \
-                         AND a.block_id IN (SELECT id FROM page_blocks) \
-                     ) \
-                     OR ( \
-                         ol.op_type = 'delete_attachment' \
-                         AND EXISTS ( \
-                             SELECT 1 FROM op_log src_add \
-                             WHERE src_add.op_type = 'add_attachment' \
-                             AND src_add.attachment_id = json_extract(ol.payload, '$.attachment_id') \
-                             AND src_add.block_id IN (SELECT id FROM page_blocks) \
-                         ) \
-                     ) \
-                 ) \
-             ) \
-         ) \
-           AND ol.is_undo = 0 \
-           AND ol.is_replicated = 0 \
-           AND (ol.origin = 'user' OR ol.origin LIKE 'agent:%') \
-           AND NOT (ol.block_id = ?1 AND (ol.op_type = 'create_block' OR ( \
-               ol.op_type = 'set_property' AND json_extract(ol.payload, '$.key') = 'space' \
-               AND NOT EXISTS (SELECT 1 FROM op_log prior WHERE prior.block_id = ?1 \
-                   AND prior.op_type = 'set_property' \
-                   AND json_extract(prior.payload, '$.key') = 'space' \
-                   AND (prior.created_at, prior.seq, prior.device_id) \
-                       < (ol.created_at, ol.seq, ol.device_id))))) \
-         ORDER BY ol.created_at DESC, ol.seq DESC, ol.device_id DESC \
-         LIMIT 1 OFFSET ?2",
-        page_id,    // ?1
-        undo_depth, // ?2
-    )
-    .fetch_optional(pool)
-    .await?;
-    Ok(target)
-}
-
 /// Redo by reversing an undo op.
 ///
 /// The `(undo_device_id, undo_seq)` identifies the UNDO op that was
@@ -2788,7 +2445,7 @@ pub async fn redo_page_op_inner(
     // provenance before reversing anything. Without this check a buggy IPC
     // caller could hand any forward op ref to redo and get it reversed,
     // mislabelled `is_redo: true`. The flag is stamped at append time by
-    // `undo_page_op_inner` (`op_log.is_undo`, migration 0090); pre-0090
+    // `revert_ops_in_tx` (`op_log.is_undo`, migration 0090); pre-0090
     // undo ops backfill to 0 and are no longer redoable (the FE redo stack
     // is session-scoped, so no live ref can point at one).
     if undo_row.is_undo == 0 {
@@ -2898,7 +2555,7 @@ pub async fn redo_page_op_inner(
 /// Ctrl+Z:
 ///
 /// * "Undoable" excludes reverse ops — those carry `op_log.is_undo = 1`
-///   (stamped by [`undo_page_op_inner`] via
+///   (stamped by `revert_ops_in_tx` via
 ///   `op_log::append_local_undo_op_in_tx`, migration 0090). They use a
 ///   plain `op_type` (e.g. `edit_block`), NOT an `undo_`/`redo_` prefix,
 ///   so the filter must key on the `is_undo` flag, not the op_type. They
@@ -2915,11 +2572,10 @@ pub async fn redo_page_op_inner(
 ///   undo).
 ///
 /// The query mirrors the standard page-scoped recursive CTE used by
-/// `list_page_history` / `undo_page_op_inner`: `depth < 100` for the
-/// page-blocks recursion, plus a second recursive CTE that walks the
-/// ordered op stream until the group boundary is reached. The walk is
-/// bounded by `count <= 1000` to match the `undo_depth` ceiling
-/// enforced in [`undo_page_op_inner`].
+/// `list_page_history`: `depth < 100` for the page-blocks recursion, plus a
+/// second recursive CTE that walks the ordered op stream until the group
+/// boundary is reached. The walk is bounded at 1000 ops, against a
+/// pathological burst of same-device ops.
 ///
 /// Returns `i32` (FE callers store group sizes as JS numbers; the
 /// 1000-row ceiling fits comfortably).
@@ -2950,7 +2606,7 @@ pub async fn find_undo_group_inner(
     }
 
     // Two-stage CTE:
-    //   1. `page_blocks` — page subtree (matches `list_page_history` / `undo_page_op_inner`).
+    //   1. `page_blocks` — page subtree (matches `list_page_history`).
     //   2. `ordered_ops` — undoable ops for those blocks, numbered newest-first.
     //   3. `walk` — recursive same-device + within-window walk seeded at row N+1.
     //
@@ -2959,49 +2615,44 @@ pub async fn find_undo_group_inner(
     // o.created_at`) — no `julianday()` parse / `* 86400000` day-fraction
     // conversion needed (and `julianday()` would mis-parse a bare integer).
     //
-    // The walk's `count <= 1000` matches the `undo_depth` ceiling in
-    // `undo_page_op_inner`, bounding worst-case recursion against a
+    // The walk's `count <= 1000` bounds worst-case recursion against a
     // pathological burst of same-device ops.
     //
     // #2549: `AND ol.is_replicated = 0` — replicated audit rows (#2495,
     // never applied to local state) are excluded from `ordered_ops`, exactly
-    // as in `undo_page_op_inner`'s target query and `undo_page_group_inner`'s
-    // enumeration. All three MUST share the same row-numbering universe:
-    // the FE sizes the group here and then addresses ops by depth/rn, so a
-    // replicated row visible to one query but not the others would skew
-    // depth addressing (and a replicated row in the walk would either break
-    // the same-device chain or seed a group that `reject_replicated_targets`
-    // then aborts wholesale).
+    // as in `undo_page_group_inner`'s enumeration. Both MUST share the same
+    // row-numbering universe, or this oracle sizes a group over a different
+    // op set than the one the group undo reverts (and a replicated row in
+    // the walk would either break the same-device chain or seed a group that
+    // `reject_replicated_targets` then aborts wholesale).
     let seed_rn: i64 = depth + 1; // depth=0 → rn=1 (newest)
     // depth<100: DESCENDANT_DEPTH_CAP, see block_descendants
     //
     // #4247: `ordered_ops` carries the same two-branch attachment disjunct
-    // as `undo_page_op_inner` — the live-`attachments` probe PLUS the
+    // as `enumerate_undo_group_in_tx` — the live-`attachments` probe PLUS the
     // paired-`add_attachment` probe, the latter gated on
-    // `delete_attachment` alone (#4278; see the rationale there). Without the second branch a
-    // `delete_attachment` was invisible to `ordered_ops` (no `block_id` on
-    // the row, and the delete hard-deleted the `attachments` row the first
-    // probe looks for), so the group MISCOUNTED: the delete neither seeded
-    // nor extended a group, and two ops it sat between stayed rn-adjacent
-    // as if it had never happened. Sizing here must enumerate exactly what
-    // `undo_page_op_inner` selects and `undo_page_group_inner` reverts, or
-    // the FE's depth addressing skews.
+    // `delete_attachment` alone (#4278; see the rationale there). Without
+    // the second branch a `delete_attachment` was invisible to `ordered_ops`
+    // (no `block_id` on the row, and the delete hard-deleted the
+    // `attachments` row the first probe looks for), so the group MISCOUNTED:
+    // the delete neither seeded nor extended a group, and two ops it sat
+    // between stayed rn-adjacent as if it had never happened. Sizing here
+    // must enumerate exactly what `undo_page_group_inner` reverts.
     //
     // #2481 phase 2: `is_replicated = 0` in `ordered_ops` — undo groups are
-    // built over locally-authored ops only, matching `undo_page_op_inner`'s
-    // target filter. A replicated foreign audit row (migration 0099) must
-    // neither seed/extend a group nor BREAK one: filtered out here, two
-    // local ops with a replicated row between them stay adjacent in the
-    // walk, exactly as they present in the implicit undo stack.
+    // built over locally-authored ops only. A replicated foreign audit row
+    // (migration 0099) must neither seed/extend a group nor BREAK one:
+    // filtered out here, two local ops with a replicated row between them
+    // stay adjacent in the walk, exactly as they present in the implicit
+    // undo stack.
     //
     // #4741: the `origin` allow-list (`'user'` / `'agent:%'`) is part of
-    // the same shared universe — see the note on `undo_page_op_inner`'s
-    // target query. A boot-sweep `delete_block` (`origin = 'housekeeping'`)
-    // must neither seed a group nor be counted into one.
+    // the same shared universe — see the note on
+    // `enumerate_undo_group_in_tx`. A boot-sweep `delete_block` (`origin =
+    // 'housekeeping'`) must neither seed a group nor be counted into one.
     //
     // #5259: so is the page-birth exclusion (the root's `create_block` and
-    // first `set_property(space)`) — see the note on
-    // `find_positional_undo_target`.
+    // first `set_property(space)`) — same note.
     let count: Option<i64> = undo_group_size(pool, page_id, seed_rn, window_ms).await?;
 
     // `MAX(count_so_far)` is NULL when the seed row doesn't exist (depth
@@ -3097,29 +2748,20 @@ async fn undo_group_size(
 }
 
 /// #2190: Undo an entire consecutive same-device, within-window undo group in a
-/// SINGLE IMMEDIATE transaction, replacing the frontend's `find_undo_group` +
-/// N × `undo_page_op` IPC loop (one IPC / one page-subtree CTE walk / one
-/// writer-lock acquisition per op) with one command.
-///
-/// This is the fused batch analogue of [`undo_page_op_inner`] +
-/// `find_undo_group_inner`:
+/// SINGLE IMMEDIATE transaction — one IPC, one page-subtree CTE walk and one
+/// writer-lock acquisition for the whole group:
 ///
 ///  1. The page subtree is resolved ONCE (the `page_blocks` CTE) and the
 ///     group's op refs are enumerated ONCE by the same `ordered_ops` +
 ///     recursive `walk` used to *size* the group in `find_undo_group_inner`
 ///     — here the walk additionally carries `seq`, so it projects the concrete
 ///     `(device_id, seq)` of every op in the group instead of just the count.
-///     Previously the FE loop re-ran the page-subtree recursive CTE plus a
-///     `LIMIT 1 OFFSET N` membership scan on every `undo_page_op` call.
 ///  2. The enumerated ops are reverted through the shared
 ///     `revert_ops_in_tx`, which sorts them newest-first
 ///     (`created_at DESC, seq DESC, device_id DESC`) and applies the reverses
-///     in that order — preserving the newest-first offset semantics the
-///     sequential `undo_page_op(undo_depth = depth + i)` loop had (each of
-///     those calls walked the same is_undo = 0 ordered stream at increasing
-///     offsets). `skip_non_reversible = false` keeps the interactive contract:
-///     a single non-reversible op aborts the whole batch before any reverse is
-///     applied.
+///     in that order. `skip_non_reversible = false` keeps the interactive
+///     contract: a single non-reversible op aborts the whole batch before any
+///     reverse is applied.
 ///
 /// # Snapshot semantics — atomic read+revert (mirrors #1551)
 ///
@@ -3127,9 +2769,6 @@ async fn undo_group_size(
 /// transaction that performs the revert (it executes on `tx`, sharing the write
 /// lock). There is therefore no TOCTOU window: an op landing between deciding
 /// *which* ops form the group and applying the reverses cannot slip through.
-/// This is stronger than the old FE loop, which sized the group once and then
-/// issued N offset-based undos that could drift if the op stream shifted
-/// mid-loop.
 ///
 /// `depth` is 0-based (0 = seed at the most-recent undoable op, matching
 /// `find_undo_group_inner`); `window_ms` is the same grouping window the FE
@@ -3206,32 +2845,121 @@ pub async fn undo_page_group_inner(
 /// stream, for [`undo_page_group_inner`].
 ///
 /// The `page_blocks` + `ordered_ops` CTEs are identical to
-/// `find_undo_group_inner`; the recursive `walk` additionally threads `seq`
-/// so we can project each op's concrete `(device_id, seq)` rather than only
-/// `MAX(count_so_far)`. The `count_so_far < 1000` bound matches the
-/// `undo_depth` ceiling in `undo_page_op_inner`. #2481 phase 2:
-/// `is_replicated = 0` keeps replicated foreign audit rows out of the group
-/// (and out of the rn-numbering, so they don't break a local group either) —
-/// implicit undo is local-only; explicit `revert_ops` stays unfiltered.
-/// also #2549: without this filter a replicated audit row seeding or
-/// joining the walk would flow into `revert_ops_in_tx`, whose
-/// `reject_replicated_targets` guard aborts the WHOLE group; excluding it
-/// here keeps group undo usable and the rn universe identical to
-/// `find_undo_group_inner` / `undo_page_op_inner`.
-/// also #4247: the attachment disjunct's second `EXISTS` (owning block
-/// resolved from the paired `add_attachment` op, gated on
-/// `delete_attachment` alone per #4278) is part of that same shared rn
-/// universe — see the note on `find_positional_undo_target`. Without it a
-/// `delete_attachment` was enumerated by none of the three, so a group undo
-/// silently skipped the delete.
-/// also #4741: the `origin` allow-list (`'user'` / `'agent:%'`) — this
-/// is the query the first Ctrl+Z of a session reaches with an empty
-/// frontend stack, so it is where a boot-sweep batch (`origin =
-/// 'housekeeping'`, newest ops on the page) would otherwise be seeded
-/// on and reverted wholesale. See the note on `find_positional_undo_target`.
-/// also #5259: the page-birth exclusion (the root's `create_block` and first
-/// `set_property(space)`) — same note. A group that would have seeded on the
-/// birth is empty, which the caller answers with `Ok(vec![])`.
+/// `find_undo_group_inner`, and the two MUST share one row-numbering universe:
+/// that oracle sizes the very group this enumerates. The recursive `walk`
+/// additionally threads `seq` so we can project each op's concrete
+/// `(device_id, seq)` rather than only `MAX(count_so_far)`. The
+/// `count_so_far < 1000` bound caps the walk against a pathological burst of
+/// same-device ops. `depth < 100` bounds the subtree walk against runaway
+/// recursion on corrupted data (invariant 9).
+///
+/// #2481 phase 2: `is_replicated = 0` keeps replicated foreign audit rows
+/// (migration 0099) out of the group and out of the rn-numbering, so they
+/// don't break a local group either — implicit (Ctrl+Z) undo is local-only.
+/// They appear in History but were never applied to local state, so
+/// reversing one would mutate state the op never produced; the explicit
+/// History-view `revert_ops` refuses one too. also #2549: without this filter
+/// a replicated audit row seeding or joining the walk would flow into
+/// `revert_ops_in_tx`, whose `reject_replicated_targets` guard aborts the
+/// WHOLE group.
+///
+/// #4247: the attachment disjunct needs its SECOND `EXISTS` — the one that
+/// resolves the owning block from the paired `add_attachment` op-log row — or
+/// a `delete_attachment` is never enumerated at all:
+///
+///   * `ol.block_id IN (page_blocks)` never matches, because
+///     `DeleteAttachmentPayload` carries no `block_id`
+///     (`OpPayload::block_id()` returns `None` for it) and the indexed
+///     `op_log.block_id` column is therefore NULL on these rows;
+///   * the live-`attachments` `EXISTS` is false from the instant the op is
+///     appended, because `delete_attachment_inner` hard-DELETEs that row
+///     inside the very transaction that writes the op.
+///
+/// Both disjuncts false ⇒ the group undo skipped straight past the delete —
+/// the user pressed Ctrl-Z to get an attachment back and lost an unrelated
+/// edit instead. The `add_attachment` probe does not depend on the row the
+/// delete removed and reads the indexed `op_log.attachment_id` column
+/// (migration 0064; `idx_op_log_attachment_id` serves the correlated
+/// subquery).
+///
+/// #4278: the probe is gated on `ol.op_type = 'delete_attachment'` INSIDE the
+/// outer `op_type IN ('delete_attachment', 'rename_attachment')` predicate,
+/// and that apparent redundancy is load-bearing. The outer gate is there for
+/// `rename_attachment`, whose owning block the live-`attachments` probe
+/// resolves. Ungated, the paired-`add` probe would ALSO admit renames whose
+/// `attachments` row is already gone — `add → rename → delete` — and
+/// reversing one of those is a silent nothing:
+/// `reverse::attachment_ops::reverse_rename_attachment` is a pure payload
+/// swap that reads no row, and
+/// `agaric_engine::apply::attachments::apply_rename_attachment_tx` never
+/// checks `rows_affected`, so the zero-row `UPDATE` still "succeeds" —
+/// spending a Ctrl-Z, appending a no-effect reverse op and inflating the
+/// group, all invisibly. Only the delete needs the fallback: it removed the
+/// row the first probe looks for, and its payload alone cannot name its
+/// block. An orphaned rename stays invisible — as in `list_page_history`
+/// (#4277) — and self-heals: undoing the delete restores the row, so the
+/// live-`attachments` probe admits the rename again on the next Ctrl-Z.
+/// Making the rename reverse assert `rows_affected == 1` instead was
+/// rejected: it turns a silent no-op into a hard failure on EVERY rename
+/// reverse, including `revert_ops` and redo.
+///
+/// The probe reads the SAME source
+/// `reverse::attachment_ops::reverse_delete_attachment` reads, an add of
+/// either provenance (#5608: a peer's add reaches this device through the
+/// engine) — but the admitted set and the rebuildable set are NOT equal. Two
+/// deliberate residuals, both narrower than the bug being closed:
+///
+///   * ADMITTED BUT NOT REBUILDABLE. This probe has no "strictly before
+///     `(created_at, seq, device_id)`" bound; `reverse_delete_attachment`
+///     does. So a delete whose only surviving `add_attachment` sits AFTER it
+///     — compaction (`snapshot::compact_op_log` → `op_log::prune`) reclaimed
+///     the original add while a later undo-produced add survived — is
+///     enumerated and then refused by `compute_reverse` with
+///     `NonReversible`, aborting the whole group: a visible refusal, not a
+///     silent wrong undo, which is why the bound is NOT added. Pinned by
+///     `undo_page_group_refuses_delete_attachment_whose_only_add_is_later_4247`.
+///   * REBUILDABLE BUT NOT ADMITTED. If NO `add_attachment` row for the
+///     attachment survives at all, both disjuncts are false again and the
+///     group undo walks past the delete. Unclosable from this query: the
+///     owning page is only recoverable from the paired add (closing it means
+///     putting the owning block on the delete's op-log row). `compute_reverse`
+///     would refuse these deletes anyway, so nothing reversible is lost; what
+///     is lost is the refusal being visible. Pinned by
+///     `undo_page_group_skips_delete_attachment_with_no_surviving_add_4247`.
+///
+/// #3706: a Ctrl-Z after the orphan GC has reclaimed a delete's bytes
+/// surfaces the `NonReversible` refusal from
+/// `require_reverse_attachment_bytes`, and with `skip_non_reversible = false`
+/// it aborts the WHOLE group, rolling back its reversible siblings — the
+/// ref-addressed contract, pinned by
+/// `a_batch_undo_containing_a_byte_less_delete_attachment_aborts_the_whole_batch_3706`;
+/// the UX follow-up is #4249.
+///
+/// #4741: `origin` allow-list — only `'user'` and `'agent:%'` rows are undo
+/// targets. The boot-time empty-block sweep (`agaric_engine::empty_blocks`)
+/// appends real, local, non-undo `delete_block` ops under
+/// `Actor::Housekeeping` (`origin = 'housekeeping'`), in one batch with
+/// consecutive timestamps, and at boot they are the newest ops on every page
+/// it touched. The frontend undo stack is empty at boot, so the first Ctrl+Z
+/// of a session reaches this query, which would otherwise seed on a sweep op
+/// and resurrect the whole batch in one keypress. An allow-list rather than
+/// `origin <> 'housekeeping'` so a future non-user origin (`import`,
+/// `migration` — the namespace `Actor::origin_tag` reserves) is excluded
+/// until someone decides it belongs on Ctrl+Z. Agent ops stay in: an MCP edit
+/// is something the user asked for. Explicit `revert_ops` (History view) and
+/// Trash restore are untouched.
+///
+/// #5259: the page's BIRTH ops — the root's own `create_block` and its first
+/// `set_property(space)` — are not undo targets. Page creation pushes no
+/// frontend undo entry, so a Ctrl+Z past the page's content reversed the
+/// birth: a trashed root left open, or a page in no space. Past the content
+/// the group is empty, which the caller answers with `Ok(vec![])`. "First"
+/// mirrors `reverse::property_ops::find_prior_property`: no earlier
+/// `set_property(space)` on the root, replicated ones included (#5262),
+/// because without one the reverse is `DeleteProperty(space)` — the no-space
+/// outcome. A peer-born page's first local move has its replicated birth as
+/// the prior, so Ctrl+Z undoes it back to that space. Explicit `revert_ops`
+/// and `restore_page_to_op` are untouched.
 async fn enumerate_undo_group_in_tx(
     tx: &mut CommandTx,
     page_id: &str,
@@ -3410,12 +3138,12 @@ pub async fn undo_ops_inner(
     Ok(results)
 }
 
-/// #2468: ref-addressed single undo — the `undo_page_op` successor. Same
-/// [`UndoResult`] contract (`is_redo: false`, `new_op_ref` is the redo
-/// target), same reverse-move preflight → `NonReversible` ABORTS (no
-/// skip), but the target is the exact `(device_id, seq)` the frontend
-/// captured when the action was performed, not the Nth row of a shifting
-/// positional walk. See [`undo_ops_inner`] for the guard semantics.
+/// #2468: ref-addressed single undo. [`UndoResult`] contract (`is_redo:
+/// false`, `new_op_ref` is the redo target), reverse-move preflight →
+/// `NonReversible` ABORTS (no skip), and the target is the exact
+/// `(device_id, seq)` the frontend captured when the action was performed,
+/// not the Nth row of a shifting positional walk. See [`undo_ops_inner`] for
+/// the guard semantics.
 #[instrument(skip_all, fields(device_id = %op_ref.device_id, seq = op_ref.seq), err(level = "info"))]
 pub async fn undo_op_inner(
     pool: &SqlitePool,
@@ -3586,29 +3314,9 @@ pub async fn restore_page_to_op(
     .map_err(sanitize_internal_error)
 }
 
-/// Tauri command: undo page op. Delegates to [`undo_page_op_inner`].
-#[tauri::command]
-#[specta::specta]
-pub async fn undo_page_op(
-    ctx: State<'_, WriteCtx>,
-    page_id: String,
-    undo_depth: i64,
-) -> Result<UndoResult, AppError> {
-    undo_page_op_inner(
-        ctx.pool(),
-        ctx.device_id(),
-        ctx.materializer(),
-        page_id,
-        undo_depth,
-    )
-    .await
-    .map_err(sanitize_internal_error)
-}
-
 /// Tauri command: ref-addressed single undo (#2468). Delegates to
-/// [`undo_op_inner`]. The `undo_page_op` successor: the frontend passes the
-/// exact `OpRef` it captured when the action was performed, killing the
-/// positional-offset race (#2446). Same `UndoResult` contract.
+/// [`undo_op_inner`]. The frontend passes the exact `OpRef` it captured when
+/// the action was performed, killing the positional-offset race (#2446).
 #[tauri::command]
 #[specta::specta]
 pub async fn undo_op(ctx: State<'_, WriteCtx>, op_ref: OpRef) -> Result<UndoResult, AppError> {
@@ -3652,8 +3360,7 @@ pub async fn redo_page_op(
 
 /// Tauri command: undo an entire consecutive same-device, within-window undo
 /// group in a single IMMEDIATE transaction. Delegates to
-/// [`undo_page_group_inner`]. #2190 — replaces the FE's `find_undo_group` +
-/// N × `undo_page_op` IPC loop with one command.
+/// [`undo_page_group_inner`] (#2190).
 #[tauri::command]
 #[specta::specta]
 pub async fn undo_page_group(
@@ -4133,7 +3840,7 @@ mod tests {
     }
 
     /// #384 regression: `find_undo_group_inner`'s `ordered_ops` CTE must
-    /// enumerate the SAME op set as `undo_page_op_inner` — including
+    /// enumerate the SAME op set as `undo_page_group_inner` — including
     /// `delete_attachment` ops, whose `block_id` index column is NULL but
     /// which target an attachment on a page block (resolved via the
     /// `attachments.block_id IN page_blocks` EXISTS branch).
@@ -4541,67 +4248,6 @@ mod tests {
             .unwrap();
     }
 
-    /// #4247 ACCEPTANCE: with `[… , edit X, delete_attachment A]`, the
-    /// positional undo at depth 0 must reverse the **delete_attachment**.
-    ///
-    /// Before the fix it reversed the `edit_block` underneath: the user
-    /// pressed Ctrl-Z to get their attachment back and silently lost an
-    /// unrelated edit instead, with no error and nothing to indicate the
-    /// wrong thing had happened.
-    ///
-    /// No `set_app_data_dir`, so the #3706 byte-existence guard is skipped
-    /// — this test is about WHICH op is selected. The byte-gone path is
-    /// pinned by `undo_page_op_refuses_delete_attachment_when_bytes_gone_4247`.
-    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-    async fn undo_page_op_targets_delete_attachment_not_prior_edit_4247() {
-        let (pool, _dir) = test_pool().await;
-        let (page_id, child_id, att_id) = seed_page_with_attachment(&pool).await;
-        append_edit_then_delete_attachment(&pool, &child_id, &att_id).await;
-
-        let mat = Materializer::new(pool.clone());
-        let res = undo_page_op_inner(&pool, DEV, &mat, page_id.to_string(), 0)
-            .await
-            .expect("positional undo at depth 0 must succeed");
-
-        assert_eq!(
-            res.reversed_op_type, "delete_attachment",
-            "#4247: the newest undoable op on the page is the delete_attachment, \
-             so a positional Ctrl-Z must reverse IT, not the edit underneath"
-        );
-        assert_eq!(
-            res.new_op_type, "add_attachment",
-            "the reverse of a delete_attachment is an add_attachment"
-        );
-
-        // The delete really was taken back …
-        let restored: Option<String> =
-            sqlx::query_scalar("SELECT block_id FROM attachments WHERE id = ?")
-                .bind(att_id.as_str())
-                .fetch_optional(&pool)
-                .await
-                .unwrap();
-        assert_eq!(
-            restored.as_deref(),
-            Some(child_id.as_str()),
-            "undoing the delete_attachment must put the row back on its block"
-        );
-
-        // … and the edit under it was left alone. This is the user-visible
-        // harm #4247 describes: pre-fix the content went back to 'v1' while
-        // the attachment stayed deleted.
-        let content: String = sqlx::query_scalar("SELECT content FROM blocks WHERE id = ?")
-            .bind(child_id.as_str())
-            .fetch_one(&pool)
-            .await
-            .unwrap();
-        assert_eq!(
-            content, "v2",
-            "#4247: the edit beneath the delete_attachment must NOT be reversed"
-        );
-
-        mat.shutdown();
-    }
-
     /// #4247 error path, and the deliberate interaction with #3706: once the
     /// `delete_attachment` is reachable, a Ctrl-Z issued after the orphan GC
     /// has reclaimed its bytes surfaces the `NonReversible` refusal.
@@ -4611,7 +4257,7 @@ mod tests {
     /// transaction must roll back whole: no restored row, no reverse op,
     /// and the edit underneath still untouched.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-    async fn undo_page_op_refuses_delete_attachment_when_bytes_gone_4247() {
+    async fn undo_page_group_refuses_delete_attachment_when_bytes_gone_4247() {
         let (pool, dir) = test_pool().await;
         let (page_id, child_id, att_id) = seed_page_with_attachment(&pool).await;
         append_edit_then_delete_attachment(&pool, &child_id, &att_id).await;
@@ -4621,7 +4267,8 @@ mod tests {
         let mat = Materializer::new(pool.clone());
         mat.set_app_data_dir(dir.path().to_path_buf());
 
-        let err = undo_page_op_inner(&pool, DEV, &mat, page_id.to_string(), 0)
+        // Window 0: the delete alone (the edit is 1 ms below it).
+        let err = undo_page_group_inner(&pool, DEV, &mat, page_id.to_string(), 0, 0)
             .await
             .expect_err("undo of a delete_attachment whose bytes are gone must refuse");
         assert!(
@@ -4672,10 +4319,9 @@ mod tests {
     /// seed landed on the `edit_block`, which has no within-window
     /// predecessor (999 ms back) and the group collapsed to 1.
     ///
-    /// The distinction matters beyond the number: `find_undo_group_inner`,
-    /// `undo_page_op_inner` and `undo_page_group_inner` must share ONE
-    /// row-numbering universe, or the FE sizes a group over one op set and
-    /// then addresses ops by depth in another.
+    /// The distinction matters beyond the number: `find_undo_group_inner`
+    /// and `undo_page_group_inner` must share ONE row-numbering universe, or
+    /// the oracle sizes a group over a different op set than the one reverted.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn find_undo_group_counts_delete_attachment_after_its_row_is_gone_4247() {
         let (pool, _dir) = test_pool().await;
@@ -4783,7 +4429,7 @@ mod tests {
     /// only add for its `attachment_id` is strictly after it. No live
     /// `attachments` row, so the first `EXISTS` cannot be what admits it.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-    async fn undo_page_op_refuses_delete_attachment_whose_only_add_is_later_4247() {
+    async fn undo_page_group_refuses_delete_attachment_whose_only_add_is_later_4247() {
         use agaric_store::op::{AddAttachmentPayload, DeleteAttachmentPayload};
 
         let (pool, _dir) = test_pool().await;
@@ -4850,9 +4496,10 @@ mod tests {
         assert_eq!(live_rows, 0, "premise: the attachments row must be absent");
 
         // depth 1 — newest-first the ops are [add_attachment,
-        // delete_attachment, create_block].
+        // delete_attachment, create_block], 1 s apart, so window 0 groups the
+        // delete alone.
         let mat = Materializer::new(pool.clone());
-        let err = undo_page_op_inner(&pool, DEV, &mat, page_id.to_string(), 1)
+        let err = undo_page_group_inner(&pool, DEV, &mat, page_id.to_string(), 1, 0)
             .await
             .expect_err("a delete whose only add is LATER must refuse, not resolve");
         assert!(
@@ -4884,9 +4531,9 @@ mod tests {
 
     /// #4247 RESIDUAL (rebuildable-set empty ⇒ not admitted): when NO
     /// `add_attachment` row for the attachment survives — `op_log::prune`
-    /// took it — both disjuncts are false again and the positional undo
-    /// walks straight past the `delete_attachment`, exactly as it did
-    /// before this fix.
+    /// took it — both disjuncts are false again and the group undo walks
+    /// straight past the `delete_attachment`, exactly as it did before this
+    /// fix.
     ///
     /// This is the acknowledged, unclosable half of #4247: the owning page
     /// is only recoverable through the paired add, and
@@ -4896,7 +4543,7 @@ mod tests {
     /// so a future fix that closes it fails loudly here instead of silently
     /// changing which op Ctrl-Z targets.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-    async fn undo_page_op_skips_delete_attachment_with_no_surviving_add_4247() {
+    async fn undo_page_group_skips_delete_attachment_with_no_surviving_add_4247() {
         let (pool, _dir) = test_pool().await;
         let page_id = BlockId::test_id("PAGE1");
         let child_id = BlockId::test_id("CHILD1");
@@ -4941,11 +4588,13 @@ mod tests {
         assert_eq!(adds, 0, "premise: no add_attachment op survives");
 
         let mat = Materializer::new(pool.clone());
-        let res = undo_page_op_inner(&pool, DEV, &mat, page_id.to_string(), 0)
+        // Window 0: the edit stands alone (the create is 1 s below it).
+        let res = undo_page_group_inner(&pool, DEV, &mat, page_id.to_string(), 0, 0)
             .await
             .expect("undo at depth 0 resolves — to the edit, not the delete");
+        assert_eq!(res.len(), 1, "the edit alone forms the group");
         assert_eq!(
-            res.reversed_op_type, "edit_block",
+            res[0].reversed_op_type, "edit_block",
             "#4247 residual: with its paired add gone the delete_attachment is \
              invisible to the page-membership predicate again, so depth 0 lands \
              on the edit underneath"
@@ -4979,9 +4628,9 @@ mod tests {
     // which point the live-`attachments` probe admits the rename again on
     // the very next Ctrl-Z.
     //
-    // One test per site. The three queries MUST share one row-numbering
+    // One test per site. The two queries MUST share one row-numbering
     // universe (see the #2549 note in `find_undo_group_inner`), so a fix
-    // landed in two of the three would be worse than no fix at all.
+    // landed in one of the two would be worse than no fix at all.
     // -----------------------------------------------------------------
 
     /// Seed the orphaned-rename shape on one page, one device:
@@ -5052,61 +4701,7 @@ mod tests {
         (page_id, child_id, att_id)
     }
 
-    /// #4278 site 1 of 3 — `undo_page_op_inner`'s target query.
-    ///
-    /// Depth 1 is the op one Ctrl-Z below the delete. With the orphaned
-    /// rename admitted it landed THERE: the reverse updated zero rows, the
-    /// block text stayed at `v2`, and the user's second Ctrl-Z bought
-    /// nothing. Depth 1 must be the `edit_block`, and reversing it must
-    /// actually put `v1` back.
-    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-    async fn undo_page_op_skips_orphaned_rename_attachment_4278() {
-        let (pool, _dir) = test_pool().await;
-        let (page_id, child_id, att_id) = seed_add_rename_delete_attachment(&pool).await;
-
-        // Premise: the rename op really is in the log, and its row really
-        // is gone — so only the paired-`add` probe could admit it.
-        let renames: i64 =
-            sqlx::query_scalar("SELECT COUNT(*) FROM op_log WHERE op_type = 'rename_attachment'")
-                .fetch_one(&pool)
-                .await
-                .unwrap();
-        assert_eq!(renames, 1, "premise: exactly one rename_attachment op");
-        let live_rows: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM attachments WHERE id = ?")
-            .bind(att_id.as_str())
-            .fetch_one(&pool)
-            .await
-            .unwrap();
-        assert_eq!(
-            live_rows, 0,
-            "premise: the delete hard-deleted the row, so the live-`attachments` \
-             probe cannot admit the rename"
-        );
-
-        let mat = Materializer::new(pool.clone());
-        let res = undo_page_op_inner(&pool, DEV, &mat, page_id.to_string(), 1)
-            .await
-            .expect("undo at depth 1 must resolve");
-
-        assert_eq!(
-            res.reversed_op_type, "edit_block",
-            "#4278: an orphaned rename_attachment must not be admitted — its \
-             reverse is a zero-row UPDATE that silently spends an undo step"
-        );
-        let content: String = sqlx::query_scalar("SELECT content FROM blocks WHERE id = ?")
-            .bind(child_id.as_str())
-            .fetch_one(&pool)
-            .await
-            .unwrap();
-        assert_eq!(
-            content, "v1",
-            "the undo step must have a visible effect: the edit is reversed"
-        );
-
-        mat.shutdown();
-    }
-
-    /// #4278 site 2 of 3 — `find_undo_group_inner`, the FE's group sizer.
+    /// #4278 site 1 of 2 — `find_undo_group_inner`, the group sizer.
     ///
     /// The orphaned rename sat between the delete and the edit, 1 ms from
     /// each, so it did not merely appear in the group: it INFLATED it to
@@ -5136,7 +4731,7 @@ mod tests {
         assert_eq!(ops, 5, "expected exactly five seeded ops; got {ops}");
     }
 
-    /// #4278 site 3 of 3 — `undo_page_group_inner`, the fused batch undo.
+    /// #4278 site 2 of 2 — `undo_page_group_inner`, the fused batch undo.
     ///
     /// Reverting newest-first restores the row before the rename is
     /// reached, so here the stray reverse was not a no-op but something
@@ -5397,12 +4992,12 @@ mod tests {
 
     /// #4277 — the SECOND consumer of the `list_page_history` index space.
     ///
-    /// `undoDeleteOfImpl` (`src/stores/undo.ts`) finds the `delete_block`
-    /// entry in `list_page_history`'s result and feeds that ARRAY INDEX
-    /// straight into `undo_page_op`'s `undo_depth`. The two only agree if
+    /// `undoDeleteOfImpl` (`src/stores/undo.ts`) found the `delete_block`
+    /// entry in `list_page_history`'s result and fed that ARRAY INDEX
+    /// straight into the positional undo's depth. The two only agree if
     /// both queries admit the same op-log rows.
     ///
-    /// #4278 gave the three positional-undo queries a paired-`add_attachment`
+    /// #4278 gave the positional-undo queries a paired-`add_attachment`
     /// probe and deliberately left `list_page_history` without one, so the
     /// skew became one-sided: every `delete_attachment` newer than the
     /// target that the undo path admits and the history list does not shifts
@@ -5411,8 +5006,8 @@ mod tests {
     /// via `redoPageOp`, and the swipe-delete undo reports failure.
     ///
     /// This test IS that consumer: resolve the index the way the FE does,
-    /// then assert `undo_page_op_inner` at that depth reverses the very op
-    /// the index named. RED before the fix (depth 0 lands on the newer
+    /// then assert `undo_page_group_inner` at that depth reverses the very
+    /// op the index named. RED before the fix (depth 0 lands on the newer
     /// `delete_attachment`).
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn list_page_history_index_matches_undo_depth_with_attachment_deletes_4277() {
@@ -5528,15 +5123,19 @@ mod tests {
         let mat = Materializer::new(pool.clone());
         let undo_depth =
             i64::try_from(index).expect("a history index must fit in the undo depth type");
-        let res = undo_page_op_inner(&pool, DEV, &mat, page_id.to_string(), undo_depth)
+        // Window 0: every op sits 1 s from its neighbours, so the group is
+        // the seed alone.
+        let res = undo_page_group_inner(&pool, DEV, &mat, page_id.to_string(), undo_depth, 0)
             .await
             .expect("undo at the index list_page_history reported must resolve");
+        assert_eq!(res.len(), 1, "the seed alone forms the group");
+        let res = &res[0];
 
         let listed: Vec<&str> = history.items.iter().map(|e| e.op_type.as_str()).collect();
         assert_eq!(
             (res.reversed_op.device_id.as_str(), res.reversed_op.seq),
             (deleted.device_id.as_str(), deleted.seq),
-            "#4277: `undo_page_op` must act on the op `list_page_history` \
+            "#4277: the positional undo must act on the op `list_page_history` \
              indexed. Two newer delete_attachment ops the history list drops \
              but the undo query admits shift the mapping by two — the FE's \
              [index, index + 1] probe window then misses entirely and \
@@ -5797,24 +5396,6 @@ mod tests {
         );
     }
 
-    /// The single-op positional command (still an IPC surface) selects by
-    /// `LIMIT 1 OFFSET depth` over the same universe.
-    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-    async fn undo_page_op_reverses_the_users_edit_not_a_swept_block_4741() {
-        let (pool, _dir) = test_pool().await;
-        let mat = Materializer::new(pool.clone());
-        let page = seed_swept_page_4741(&pool, &mat, true).await;
-
-        let result = undo_page_op_inner(&pool, DEV, &mat, page.page_id.clone(), 0)
-            .await
-            .expect("positional undo must succeed");
-
-        assert_eq!(result.reversed_op_type, "edit_block");
-        assert_eq!(&result.reversed_op, page.edit_ref.as_ref().unwrap());
-        assert_eq!(content_4741(&pool, &page.real_id).await, "v1");
-        assert_still_swept_4741(&pool, &page.swept).await;
-    }
-
     // ------------------------------------------------------------------
     // #4733 — the reverse path owes the same cohort fan-out the command
     // sites run. `apply_reverse_in_tx` cascades a whole subtree, but its
@@ -6014,20 +5595,14 @@ mod tests {
             .unwrap();
         assert_eq!(group, 0, "#4741: nothing to size");
 
-        let err = undo_page_op_inner(&pool, DEV, &mat, page.page_id.clone(), 0)
-            .await
-            .expect_err("#4741: no positional target");
-        assert!(matches!(err, AppError::NotFound(_)), "got {err:?}");
-
         assert_still_swept_4741(&pool, &page.swept).await;
     }
 
-    /// Control, both arms: a USER-initiated delete appended after the sweep
-    /// — through the real `delete_block_inner`, so its row is what
-    /// production writes (`origin = 'user'`) and lands inside
-    /// `GROUP_WINDOW_MS_4741` of the sweep's last op — is still the positional target of both the group
-    /// and the single-op paths, and the group is exactly that one op (the
-    /// sweep's rows below it do not extend it).
+    /// Control: a USER-initiated delete appended after the sweep — through
+    /// the real `delete_block_inner`, so its row is what production writes
+    /// (`origin = 'user'`) and lands inside `GROUP_WINDOW_MS_4741` of the
+    /// sweep's last op — is still the group undo's target, and the group is
+    /// exactly that one op (the sweep's rows below it do not extend it).
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn a_user_delete_stays_positionally_undoable_after_the_sweep_4741() {
         let (pool, _dir) = test_pool().await;
@@ -6068,7 +5643,6 @@ mod tests {
             "the user's delete alone forms the group; got {group}"
         );
 
-        // Arm 1: the fused group undo.
         let results = undo_page_group_inner(
             &pool,
             DEV,
@@ -6089,17 +5663,6 @@ mod tests {
             None,
             "the user's block is restored"
         );
-        assert_still_swept_4741(&pool, &page.swept).await;
-
-        // Arm 2: delete again, undo through the single-op positional path.
-        crate::commands::delete_block_inner(&pool, DEV, &mat, page.real_id.clone())
-            .await
-            .expect("second user delete must succeed");
-        let result = undo_page_op_inner(&pool, DEV, &mat, page.page_id.clone(), 0)
-            .await
-            .expect("positional undo of a user delete must succeed");
-        assert_eq!(result.reversed_op_type, "delete_block");
-        assert_eq!(deleted_at_4741(&pool, page.real_id.as_str()).await, None);
         assert_still_swept_4741(&pool, &page.swept).await;
     }
 
@@ -6394,12 +5957,12 @@ mod tests {
         let (page_id, _child_id) = seed_move_then_delete(&pool, false).await;
         let mat = Materializer::new(pool.clone());
 
-        // Depth 1 addresses the MOVE, and refuses exactly as the group does.
-        // `compute_reverse` runs before `CommandTx::begin_immediate`, so this
-        // refusal leaves the seeded state for the probe below.
-        let d1_err = undo_page_op_inner(&pool, DEV, &mat, page_id.to_string(), 1)
+        // Depth 1 with window 0 addresses the MOVE alone, and refuses exactly
+        // as the two-op group does. A refused group rolls back whole, so the
+        // seeded state stays for the probe below.
+        let d1_err = undo_page_group_inner(&pool, DEV, &mat, page_id.to_string(), 1, 0)
             .await
-            .expect_err("the single-op path refuses the move for the same reason");
+            .expect_err("the move alone is refused for the same reason");
         assert!(
             matches!(&d1_err, AppError::NonReversible { op_type } if op_type == "move_block"),
             "depth 1 (the move): got {d1_err:?}"

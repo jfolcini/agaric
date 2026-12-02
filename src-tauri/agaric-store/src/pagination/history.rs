@@ -89,7 +89,7 @@ fn history_cursor(last: &HistoryEntry) -> Cursor {
 /// `op_log.block_id` is NULL on those rows and a bare `block_id = ?1` never
 /// matched them — the per-block History sheet omitted the delete and the
 /// rename for the very block that owned the attachment. The disjunct below
-/// is the one `list_page_history` and `undo_page_op_inner` share, scoped to
+/// is the one `list_page_history` and `undo_page_group_inner` share, scoped to
 /// this one block instead of a page subtree; see `list_page_history`'s doc
 /// block for why both probes exist and for the divergence this scoping
 /// creates.
@@ -188,9 +188,9 @@ pub async fn list_block_history(
 /// omitted every attachment delete/rename from the History view.
 ///
 /// Both branches therefore carry the SAME two-probe disjunct #4278 added
-/// to the three positional-undo queries (`undo_page_op_inner`,
-/// `find_undo_group_inner`, `undo_page_group_inner`), scoped to whichever
-/// block set that branch already uses:
+/// to the positional-undo queries (`find_undo_group_inner`,
+/// `undo_page_group_inner`), scoped to whichever block set that branch
+/// already uses:
 ///
 ///   1. the live-`attachments` probe, which resolves a
 ///      `rename_attachment`'s owning block from the row it renamed;
@@ -232,7 +232,7 @@ pub async fn list_block_history(
 ///
 /// Residual divergence NOT closed here, and no longer load-bearing
 /// (#4328): this query has no `is_undo = 0` / `is_replicated = 0` filter
-/// while the three undo queries do, so reverse ops and foreign audit rows
+/// while the undo queries do, so reverse ops and foreign audit rows
 /// (migration 0099) are listed here but are not implicit-undo targets.
 /// That is now a statement about two queries answering two different
 /// questions — "what happened to this page" vs "what may Ctrl+Z reverse" —
@@ -244,7 +244,7 @@ pub async fn list_block_history(
 /// (`reverse_add_attachment`, `agaric-engine/src/reverse/attachment_ops.rs`), and probe 2
 /// above admits that row into this list — via `src_add.block_id IN (...)`,
 /// which the reverse row itself satisfies once its `add_attachment` source
-/// is resolved — while `undo_page_op_inner` excludes it via its own `AND
+/// is resolved — while `undo_page_group_inner` excludes it via its own `AND
 /// ol.is_undo = 0`. Before #4328 each such reversal added +1 to a skew
 /// `undoDeleteOfImpl` could only absorb ONE of (its retry window was
 /// `[index, index + 1]`); that is what made #4328 urgent. It is now
@@ -469,8 +469,8 @@ async fn list_single_page_history(
     // a hot path (unlike the sync/apply paths op_log's other indexes
     // serve), tens-of-ms worst case at these row counts is within that
     // budget, and the identical predicate shape already shipped in
-    // `undo_page_op_inner` via #4278 (see the doc block above), so
-    // swipe-undo already pays this cost — this change extends the SAME
+    // `undo_page_group_inner`'s enumeration via #4278 (see the doc block
+    // above), so swipe-undo already pays this cost — this change extends the SAME
     // trade to the History panel, it doesn't introduce a new one.
     // op_log is append-only and grows unboundedly, so this scan's cost
     // grows with total vault history, not with page size — worth

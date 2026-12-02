@@ -1787,114 +1787,10 @@ async fn restore_page_to_op_finds_delete_attachment_in_page_scope() {
     );
 }
 
-// -- undo_page_op tests --
+// -- page undo tests --
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn undo_page_op_depth_0_reverses_most_recent() {
-    let (pool, _dir) = test_pool().await;
-    let mat = Materializer::new(pool.clone());
-
-    let (page_id, child_ids) = create_page_with_children(&pool, &mat).await;
-
-    // Edit child1
-    edit_block_inner(
-        &pool,
-        DEV,
-        &mat,
-        child_ids[0].clone().into(),
-        "edited".into(),
-    )
-    .await
-    .unwrap();
-    mat.flush_background().await.unwrap();
-
-    // Verify block is "edited"
-    let before = get_block_inner(&pool, child_ids[0].clone().into())
-        .await
-        .unwrap();
-    assert_eq!(
-        before.content,
-        Some("edited".into()),
-        "block should be edited before undo"
-    );
-
-    // Undo most recent op (depth=0) — the edit
-    let result = undo_page_op_inner(&pool, DEV, &mat, page_id.clone(), 0)
-        .await
-        .unwrap();
-
-    assert_eq!(
-        result.reversed_op.device_id, DEV,
-        "reversed op device_id should match"
-    );
-    assert_eq!(
-        result.new_op_type, "edit_block",
-        "undo should produce edit_block op"
-    );
-    assert!(
-        !result.is_redo,
-        "undo operation should not be flagged as redo"
-    );
-
-    // Block should be back to "child one"
-    let after = get_block_inner(&pool, child_ids[0].clone().into())
-        .await
-        .unwrap();
-    assert_eq!(
-        after.content,
-        Some("child one".into()),
-        "content should revert to original after undo"
-    );
-}
-
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn undo_page_op_depth_1_reverses_second_most_recent() {
-    let (pool, _dir) = test_pool().await;
-    let mat = Materializer::new(pool.clone());
-
-    let (page_id, child_ids) = create_page_with_children(&pool, &mat).await;
-
-    // Edit child1 twice
-    edit_block_inner(
-        &pool,
-        DEV,
-        &mat,
-        child_ids[0].clone().into(),
-        "edit1".into(),
-    )
-    .await
-    .unwrap();
-    mat.flush_background().await.unwrap();
-
-    edit_block_inner(
-        &pool,
-        DEV,
-        &mat,
-        child_ids[0].clone().into(),
-        "edit2".into(),
-    )
-    .await
-    .unwrap();
-    mat.flush_background().await.unwrap();
-
-    // Undo depth=1 — should reverse the first edit (second most recent op)
-    let result = undo_page_op_inner(&pool, DEV, &mat, page_id.clone(), 1)
-        .await
-        .unwrap();
-
-    // The second most recent op is "edit1" (edit_block)
-    assert_eq!(
-        result.new_op_type, "edit_block",
-        "depth-1 undo should reverse an edit_block"
-    );
-    assert!(
-        !result.is_redo,
-        "depth-1 undo should not be flagged as redo"
-    );
-}
-
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn undo_page_op_finds_delete_attachment_op() {
+async fn undo_page_group_finds_delete_attachment_op() {
     let (pool, _dir) = test_pool().await;
     let mat = Materializer::new(pool.clone());
 
@@ -1992,10 +1888,13 @@ async fn undo_page_op_finds_delete_attachment_op() {
         .await
         .unwrap();
 
-    // 4. Undo most recent op — should find the delete_attachment op
-    let result = undo_page_op_inner(&pool, DEV, &mat, page.id.clone().into_string(), 0)
+    // 4. Undo the page's newest group — the 1 s gap keeps the delete alone in
+    // it, so the group is exactly the delete_attachment op.
+    let mut results = undo_page_group_inner(&pool, DEV, &mat, page.id.clone().into_string(), 0, 0)
         .await
         .expect("undo should find delete_attachment op on the page");
+    assert_eq!(results.len(), 1, "the delete alone forms the group");
+    let result = results.remove(0);
 
     assert_eq!(
         result.new_op_type, "add_attachment",
@@ -2020,7 +1919,7 @@ async fn undo_page_op_finds_delete_attachment_op() {
 // reverse-apply path must read `new_filename` (the restore target); reading
 // `old_filename` made undo a silent no-op.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn undo_page_op_restores_renamed_attachment_filename() {
+async fn undo_op_restores_renamed_attachment_filename() {
     use sqlx::Row;
 
     let (pool, _dir) = test_pool().await;
@@ -2108,7 +2007,7 @@ async fn undo_page_op_restores_renamed_attachment_filename() {
         .unwrap();
 
     // Undo the most-recent op (the rename).
-    let result = undo_page_op_inner(&pool, DEV, &mat, page.id.clone().into_string(), 0)
+    let result = undo_op_inner(&pool, DEV, &mat, newest_op_ref(&pool, "rename_attachment", att_id).await)
         .await
         .expect("undo should find the rename_attachment op");
     assert_eq!(result.new_op_type, "rename_attachment");
@@ -2147,7 +2046,7 @@ async fn redo_page_op_reverses_undo_restoring_state() {
     mat.flush_background().await.unwrap();
 
     // Undo the edit
-    let undo_result = undo_page_op_inner(&pool, DEV, &mat, page_id.clone(), 0)
+    let undo_result = undo_op_inner(&pool, DEV, &mat, newest_op_ref(&pool, "edit_block", child_ids[0].as_str()).await)
         .await
         .unwrap();
 
@@ -2237,7 +2136,7 @@ async fn full_cycle_create_edit_undo_redo() {
     );
 
     // Undo the edit (depth=0 = most recent)
-    let undo = undo_page_op_inner(&pool, DEV, &mat, page.id.clone().into_string(), 0)
+    let undo = undo_op_inner(&pool, DEV, &mat, newest_op_ref(&pool, "edit_block", child.id.as_str()).await)
         .await
         .unwrap();
     assert!(!undo.is_redo, "undo should not be flagged as redo");
@@ -3008,39 +2907,7 @@ async fn revert_add_attachment_hard_deletes_row_c7() {
     );
 }
 
-// -- Group 2: Error paths (5 tests) --
-
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn undo_page_op_nonexistent_page_returns_error() {
-    let (pool, _dir) = test_pool().await;
-    let mat = Materializer::new(pool.clone());
-
-    let result = undo_page_op_inner(&pool, DEV, &mat, "NONEXISTENT_PAGE".into(), 0).await;
-
-    assert!(result.is_err(), "undo on nonexistent page should fail");
-    assert!(
-        matches!(result, Err(AppError::NotFound(_))),
-        "should return NotFound, got: {result:?}"
-    );
-}
-
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn undo_page_op_depth_exceeds_ops_returns_error() {
-    let (pool, _dir) = test_pool().await;
-    let mat = Materializer::new(pool.clone());
-
-    let (page_id, _child_ids) = create_page_with_children(&pool, &mat).await;
-
-    // Page has 3 ops: create page, create child1, create child2.
-    // Undo with depth=10 should exceed available ops.
-    let result = undo_page_op_inner(&pool, DEV, &mat, page_id, 10).await;
-
-    assert!(result.is_err(), "undo with depth exceeding ops should fail");
-    assert!(
-        matches!(result, Err(AppError::NotFound(_))),
-        "should return NotFound, got: {result:?}"
-    );
-}
+// -- Group 2: Error paths --
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn redo_nonexistent_undo_op_returns_error() {
@@ -3443,16 +3310,16 @@ async fn undo_redo_undo_redo_full_cycle_multiple_edits() {
         .await
         .unwrap();
     mat.flush_background().await.unwrap();
+    let edit_v1 = newest_op_ref(&pool, "edit_block", child.id.as_str()).await;
 
     edit_block_inner(&pool, DEV, &mat, child.id.clone(), "v2".into())
         .await
         .unwrap();
     mat.flush_background().await.unwrap();
+    let edit_v2 = newest_op_ref(&pool, "edit_block", child.id.as_str()).await;
 
-    // 1) undo(depth=0) → reverses edit "v2" → content="v1"
-    let undo1 = undo_page_op_inner(&pool, DEV, &mat, page.id.clone().into_string(), 0)
-        .await
-        .unwrap();
+    // 1) undo edit "v2" → content="v1"
+    let undo1 = undo_op_inner(&pool, DEV, &mat, edit_v2).await.unwrap();
     let after = get_block_inner(&pool, child.id.clone()).await.unwrap();
     assert_eq!(
         after.content,
@@ -3460,16 +3327,8 @@ async fn undo_redo_undo_redo_full_cycle_multiple_edits() {
         "after first undo, content should be v1"
     );
 
-    // 2) undo(depth=1) → reverses edit "v1"
-    //    #2018: `undo_page_op_inner`'s target SELECT now filters `is_undo = 0`,
-    //    so the reverse op appended by step 1's undo (a plain `edit_block` with
-    //    `is_undo = 1`) is NOT counted by the depth OFFSET — matching the op
-    //    set `find_undo_group_inner` walks. The undoable ops newest-first are:
-    //      depth=0: edit_v2, depth=1: edit_v1, depth=2: create_child.
-    //    So edit "v1" (prior text "original") is now at depth=1, not depth=2.
-    let undo2 = undo_page_op_inner(&pool, DEV, &mat, page.id.clone().into_string(), 1)
-        .await
-        .unwrap();
+    // 2) undo edit "v1" → content="original"
+    let undo2 = undo_op_inner(&pool, DEV, &mat, edit_v1).await.unwrap();
     let after = get_block_inner(&pool, child.id.clone()).await.unwrap();
     assert_eq!(
         after.content,
@@ -3727,7 +3586,7 @@ async fn list_page_history_includes_ops_after_block_moved_to_different_page() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn undo_page_op_reverses_delete_block() {
+async fn undo_op_reverses_delete_block() {
     let (pool, _dir) = test_pool().await;
     let mat = Materializer::new(pool.clone());
 
@@ -3768,7 +3627,7 @@ async fn undo_page_op_reverses_delete_block() {
     assert!(deleted.deleted_at.is_some(), "child should be deleted");
 
     // Undo the delete (depth=0)
-    let result = undo_page_op_inner(&pool, DEV, &mat, page.id.clone().into_string(), 0)
+    let result = undo_op_inner(&pool, DEV, &mat, newest_op_ref(&pool, "delete_block", child.id.as_str()).await)
         .await
         .unwrap();
     mat.flush_background().await.unwrap();
@@ -3787,7 +3646,7 @@ async fn undo_page_op_reverses_delete_block() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn undo_page_op_reverses_move_block() {
+async fn undo_op_reverses_move_block() {
     let (pool, _dir) = test_pool().await;
     let mat = Materializer::new(pool.clone());
 
@@ -3868,7 +3727,7 @@ async fn undo_page_op_reverses_move_block() {
     );
 
     // Undo the move (depth=0)
-    let result = undo_page_op_inner(&pool, DEV, &mat, page.id.clone().into_string(), 0)
+    let result = undo_op_inner(&pool, DEV, &mat, newest_op_ref(&pool, "move_block", child.id.as_str()).await)
         .await
         .unwrap();
     mat.flush_background().await.unwrap();
@@ -3891,7 +3750,7 @@ async fn undo_page_op_reverses_move_block() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn undo_page_op_reverses_add_tag() {
+async fn undo_op_reverses_add_tag() {
     let (pool, _dir) = test_pool().await;
     let mat = Materializer::new(pool.clone());
 
@@ -3951,7 +3810,7 @@ async fn undo_page_op_reverses_add_tag() {
     assert_eq!(count_before, 1, "tag should be applied before undo");
 
     // Undo the add_tag (depth=0)
-    let result = undo_page_op_inner(&pool, DEV, &mat, page.id.clone().into_string(), 0)
+    let result = undo_op_inner(&pool, DEV, &mat, newest_op_ref(&pool, "add_tag", child.id.as_str()).await)
         .await
         .unwrap();
     mat.flush_background().await.unwrap();
@@ -3973,7 +3832,7 @@ async fn undo_page_op_reverses_add_tag() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn undo_page_op_reverses_set_property() {
+async fn undo_op_reverses_set_property() {
     let (pool, _dir) = test_pool().await;
     let mat = Materializer::new(pool.clone());
 
@@ -4031,7 +3890,7 @@ async fn undo_page_op_reverses_set_property() {
     );
 
     // Undo the set_property (depth=0) — should produce delete_property since it was the first set
-    let result = undo_page_op_inner(&pool, DEV, &mat, page.id.clone().into_string(), 0)
+    let result = undo_op_inner(&pool, DEV, &mat, newest_op_ref(&pool, "set_property", child.id.as_str()).await)
         .await
         .unwrap();
     mat.flush_background().await.unwrap();
@@ -4134,11 +3993,9 @@ async fn sequential_undo_from_multiple_devices() {
         "child B should have edited content"
     );
 
-    // Sequential undo from two devices.
-    // Page op history (newest first): edit_b(0), edit_a(1), create_b(2), create_a(3)
-    //
-    // First undo at depth=0 reverses edit_b.
-    let result_b = undo_page_op_inner(&pool, "device-B", &mat, page.id.clone().into_string(), 0)
+    // Sequential undo from two devices: device-B undoes its edit, then
+    // device-A undoes its own.
+    let result_b = undo_op_inner(&pool, "device-B", &mat, newest_op_ref(&pool, "edit_block", child_b.id.as_str()).await)
         .await
         .expect("undo edit_b should succeed");
     assert!(
@@ -4146,13 +4003,7 @@ async fn sequential_undo_from_multiple_devices() {
         "first undo should not be flagged as redo"
     );
 
-    // After first undo, the op_log contains reverse_edit_b (a plain
-    // `edit_block` with `is_undo = 1`) as the newest row, but #2018's fix
-    // makes `undo_page_op_inner` filter `is_undo = 0` for its depth OFFSET
-    // (matching `find_undo_group_inner`). The UNDOABLE ops newest-first are:
-    //   depth=0: edit_b, depth=1: edit_a, depth=2: create_b, depth=3: create_a.
-    // Second undo at depth=1 targets edit_a (the reverse op is skipped).
-    let result_a = undo_page_op_inner(&pool, "device-A", &mat, page.id.clone().into_string(), 1)
+    let result_a = undo_op_inner(&pool, "device-A", &mat, newest_op_ref(&pool, "edit_block", child_a.id.as_str()).await)
         .await
         .expect("undo edit_a should succeed");
     assert!(
@@ -4197,22 +4048,22 @@ async fn sequential_undo_from_multiple_devices() {
 }
 
 // ======================================================================
-// undo_page_op_inner – input validation
+// undo_page_group_inner – input validation
 // ======================================================================
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn undo_rejects_negative_depth() {
+async fn undo_page_group_rejects_negative_depth() {
     let (pool, _dir) = test_pool().await;
     let mat = Materializer::new(pool.clone());
 
-    let result = undo_page_op_inner(&pool, DEV, &mat, "nonexistent-page".into(), -1).await;
+    let result = undo_page_group_inner(&pool, DEV, &mat, "nonexistent-page".into(), -1, 0).await;
 
-    assert!(result.is_err(), "negative undo_depth should be rejected");
+    assert!(result.is_err(), "negative depth should be rejected");
     let err = result.unwrap_err();
     let msg = err.to_string();
     assert!(
-        msg.contains("undo_depth must be non-negative"),
-        "error should mention undo_depth validation, got: {msg}"
+        msg.contains("depth must be non-negative"),
+        "error should mention depth validation, got: {msg}"
     );
     assert!(
         matches!(err, AppError::Validation { .. }),
@@ -5093,7 +4944,7 @@ async fn undo_ops_are_flagged_is_undo_659() {
     .unwrap();
     mat.flush_background().await.unwrap();
 
-    let undo = undo_page_op_inner(&pool, DEV, &mat, page_id, 0)
+    let undo = undo_op_inner(&pool, DEV, &mat, newest_op_ref(&pool, "edit_block", child_ids[0].as_str()).await)
         .await
         .unwrap();
 
@@ -5123,8 +4974,8 @@ async fn undo_ops_are_flagged_is_undo_659() {
 // undo_page_group tests (#2190)
 //
 // The batched group-undo command resolves the page subtree + the group's
-// op refs ONCE and reverts them in a single IMMEDIATE transaction, replacing
-// the FE's `find_undo_group` + N × `undo_page_op` IPC loop. These tests pin:
+// op refs ONCE and reverts them in a single IMMEDIATE transaction. These
+// tests pin:
 //   * a multi-op group reverts every op newest-first in one tx, appending the
 //     reverse ops to the op_log in application (newest-first) order,
 //   * a single-op group degenerates to one reverse,
@@ -5519,36 +5370,6 @@ async fn undo_page_group_restores_properties_a_peer_set_5918() {
     a.mat.shutdown();
 }
 
-/// #5918 — the positional undo runs the single-op kernel: the same delete
-/// comes back the same way.
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn undo_page_op_restores_a_property_a_peer_set_5918() {
-    let a = peer_set_properties_synced_to_a().await;
-    delete_property_inner(
-        &a.pool,
-        DEV,
-        &a.mat,
-        a.block.as_str().into(),
-        "status".into(),
-    )
-    .await
-    .unwrap();
-    settle(&a.mat).await;
-
-    let undo = undo_page_op_inner(&a.pool, DEV, &a.mat, a.page.as_str().to_owned(), 0)
-        .await
-        .expect("#5918: undoing the delete of a peer's value must not fail");
-    settle(&a.mat).await;
-
-    assert_eq!(undo.reversed_op_type, "delete_property");
-    assert_eq!(
-        peer_values(&a.pool, &a.block).await,
-        values_b_set(),
-        "`status` is back"
-    );
-    a.mat.shutdown();
-}
-
 /// #6014 — A changes the values B set, then undoes the page's group: every
 /// value B set is back. Each set's undo used to look for a local op that set
 /// the key before it, find none, and clear the key instead. Covers a freeform
@@ -5607,11 +5428,10 @@ async fn undo_page_group_restores_values_a_peer_set_6014() {
     a.mat.shutdown();
 }
 
-/// #6014 — the positional undo runs the single-op kernel. Clearing a date is a
-/// `set_property` with no value, so clearing the date B set and undoing it
-/// brings the date back the same way.
+/// #6014 — clearing a date is a `set_property` with no value, so clearing the
+/// date B set and undoing it brings the date back the same way.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn undo_page_op_restores_a_date_a_peer_set_after_a_clear_6014() {
+async fn undo_op_restores_a_date_a_peer_set_after_a_clear_6014() {
     let a = peer_set_properties_synced_to_a().await;
     set_due_date_inner(&a.pool, DEV, &a.mat, a.block.as_str().into(), None)
         .await
@@ -5623,7 +5443,7 @@ async fn undo_page_op_restores_a_date_a_peer_set_after_a_clear_6014() {
         "sanity: A cleared `due_date`"
     );
 
-    undo_page_op_inner(&a.pool, DEV, &a.mat, a.page.as_str().to_owned(), 0)
+    undo_op_inner(&a.pool, DEV, &a.mat, newest_op_ref(&a.pool, "set_property", a.block.as_str()).await)
         .await
         .unwrap();
     settle(&a.mat).await;
@@ -5636,8 +5456,7 @@ async fn undo_page_op_restores_a_date_a_peer_set_after_a_clear_6014() {
     a.mat.shutdown();
 }
 
-/// A single-op group degenerates to one reverse (the batch command is a
-/// drop-in for the old single `undo_page_op`).
+/// A single-op group degenerates to one reverse.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn undo_page_group_single_op_group_degenerates() {
     let (pool, _dir) = test_pool().await;
@@ -5833,9 +5652,9 @@ async fn undo_page_group_rolls_back_on_non_reversible() {
 }
 
 /// #2190 DIFFERENTIAL: the fused batch enumeration must select EXACTLY the op
-/// set the old `find_undo_group` + N × `undo_page_op(depth + i)` loop walked —
-/// same same-device rule, same chained (not seed-anchored) `window_ms` gap,
-/// same `is_undo = 0` exclusion, same depth seeding.
+/// set `find_undo_group` sizes — same same-device rule, same chained (not
+/// seed-anchored) `window_ms` gap, same `is_undo = 0` exclusion, same depth
+/// seeding.
 ///
 /// Fixture (newest-first undoable stream, all on one page, window = 1000 ms):
 ///   [raw is_undo=1 op]            ← excluded from the stream entirely
@@ -6528,7 +6347,7 @@ async fn create_undo_redo_roundtrip_restores_block_live() {
     .unwrap();
     mat.flush_background().await.unwrap();
 
-    let undo = undo_page_op_inner(&pool, DEV, &mat, page_id.clone(), 0)
+    let undo = undo_op_inner(&pool, DEV, &mat, newest_op_ref(&pool, "create_block", c.id.as_str()).await)
         .await
         .unwrap();
     settle(&mat).await;
@@ -6582,7 +6401,7 @@ async fn delete_undo_redo_undo_chain_ends_with_block_live() {
     mat.flush_background().await.unwrap();
 
     // Undo the delete → restore.
-    let undo = undo_page_op_inner(&pool, DEV, &mat, page_id.clone(), 0)
+    let undo = undo_op_inner(&pool, DEV, &mat, newest_op_ref(&pool, "delete_block", target.as_str()).await)
         .await
         .unwrap();
     settle(&mat).await;
@@ -6608,7 +6427,7 @@ async fn delete_undo_redo_undo_chain_ends_with_block_live() {
 
     // Undo again — targets the redo's delete op (newest is_undo = 0 op) and
     // must find its cohort.
-    undo_page_op_inner(&pool, DEV, &mat, page_id.clone(), 0)
+    undo_op_inner(&pool, DEV, &mat, newest_op_ref(&pool, "delete_block", target.as_str()).await)
         .await
         .unwrap();
     settle(&mat).await;
@@ -6741,7 +6560,7 @@ async fn undo_of_move_keeps_engine_order_in_step_with_sql() {
     assert_eq!(sql_order(&pool).await, vec![Y, Z, X], "after move: Y,Z,X");
 
     // Undo the move: SQL must return to X,Y,Z AND the engine must follow.
-    let undo = undo_page_op_inner(&pool, DEV, &mat, S1.to_owned(), 0)
+    let undo = undo_op_inner(&pool, DEV, &mat, newest_op_ref(&pool, "move_block", X).await)
         .await
         .expect("undo move");
     settle(&mat).await;
@@ -6871,7 +6690,7 @@ async fn undo_of_delete_keeps_engine_in_step_for_next_move() {
     .await;
     assert_eq!(sql_order(&pool).await, vec![X, Z], "after delete: X,Z");
 
-    undo_page_op_inner(&pool, DEV, &mat, S1.to_owned(), 0)
+    undo_op_inner(&pool, DEV, &mat, newest_op_ref(&pool, "delete_block", Y).await)
         .await
         .expect("undo delete");
     settle(&mat).await;
@@ -6971,7 +6790,7 @@ async fn undo_of_create_keeps_engine_in_step_for_next_move() {
     }
     assert_eq!(sql_order(&pool).await, vec![X, Z, Y], "sanity: X,Z,Y");
 
-    undo_page_op_inner(&pool, DEV, &mat, S1.to_owned(), 0)
+    undo_op_inner(&pool, DEV, &mat, newest_op_ref(&pool, "create_block", Z).await)
         .await
         .expect("undo create");
     settle(&mat).await;
@@ -7027,126 +6846,6 @@ async fn mark_op_replicated(pool: &SqlitePool, device_id: &str, seq: i64) {
         .await
         .unwrap();
     set_op_log_mutation_bypass(pool, false).await;
-}
-
-/// Ctrl+Z must skip a replicated foreign op even when it is the NEWEST op
-/// in the page's history, targeting the newest LOCAL op instead. A
-/// replicated audit row was never applied to local state (#2481 phase 1),
-/// so reversing it from the implicit undo stack would mutate state the op
-/// never produced.
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn undo_page_op_skips_replicated_foreign_op_2481() {
-    let (pool, _dir) = test_pool().await;
-    let mat = Materializer::new(pool.clone());
-
-    let (page_id, child_ids) = create_page_with_children(&pool, &mat).await;
-
-    // Newest LOCAL op: edit child1.
-    edit_block_inner(
-        &pool,
-        DEV,
-        &mat,
-        child_ids[0].clone().into(),
-        "edited locally".into(),
-    )
-    .await
-    .unwrap();
-    settle(&mat).await;
-
-    // Replicated foreign op on child2, far-future timestamp so it sorts as
-    // the page's NEWEST op. Audit-only: never applied to blocks state.
-    let foreign_op = op_log::append_local_op_at(
-        &pool,
-        "device-B",
-        OpPayload::EditBlock(EditBlockPayload {
-            block_id: child_ids[1].clone().into(),
-            to_text: "foreign edit never applied".into(),
-            prev_edit: None,
-            prior_text: None,
-        }),
-        4_070_908_800_000,
-    )
-    .await
-    .unwrap();
-    mark_op_replicated(&pool, "device-B", foreign_op.seq).await;
-
-    // Depth 0 must resolve to the newest LOCAL op (the child1 edit), not
-    // the newer replicated foreign row.
-    let result = undo_page_op_inner(&pool, DEV, &mat, page_id, 0)
-        .await
-        .unwrap();
-    settle(&mat).await;
-
-    assert_eq!(
-        result.reversed_op.device_id, DEV,
-        "#2481: implicit undo must target the newest locally-authored op, \
-         not the newer replicated foreign op"
-    );
-    assert_eq!(result.reversed_op_type, "edit_block");
-
-    // child1 is back to its pre-edit content; child2 untouched (the foreign
-    // audit row was neither applied nor reversed).
-    let child1 = get_block_inner(&pool, child_ids[0].clone().into())
-        .await
-        .unwrap();
-    assert_eq!(child1.content, Some("child one".into()));
-    let child2 = get_block_inner(&pool, child_ids[1].clone().into())
-        .await
-        .unwrap();
-    assert_eq!(child2.content, Some("child two".into()));
-
-    // The replicated row itself is untouched.
-    let still_replicated: i64 =
-        sqlx::query_scalar("SELECT is_replicated FROM op_log WHERE device_id = ? AND seq = ?")
-            .bind("device-B")
-            .bind(foreign_op.seq)
-            .fetch_one(&pool)
-            .await
-            .unwrap();
-    assert_eq!(still_replicated, 1);
-    mat.shutdown();
-}
-
-/// A page whose ONLY ops are replicated has nothing implicitly undoable:
-/// `undo_page_op` returns NotFound instead of reversing a foreign audit row.
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn undo_page_op_all_ops_replicated_returns_not_found_2481() {
-    let (pool, _dir) = test_pool().await;
-    let mat = Materializer::new(pool.clone());
-
-    let created = create_block_inner(
-        &pool,
-        DEV,
-        &mat,
-        "content".into(),
-        "v0".into(),
-        None,
-        Some(1),
-    )
-    .await
-    .unwrap();
-    settle(&mat).await;
-
-    // Flip the block's single (create) op to replicated — the page's op
-    // history now consists exclusively of replicated rows.
-    let create_seq: i64 = sqlx::query_scalar(
-        "SELECT seq FROM op_log WHERE device_id = ? AND op_type = 'create_block' \
-         AND block_id = ?",
-    )
-    .bind(DEV)
-    .bind(created.id.as_str())
-    .fetch_one(&pool)
-    .await
-    .unwrap();
-    mark_op_replicated(&pool, DEV, create_seq).await;
-
-    let result = undo_page_op_inner(&pool, DEV, &mat, created.id.clone().into_string(), 0).await;
-    assert!(
-        matches!(result, Err(AppError::NotFound(_))),
-        "#2481: a page with only replicated ops has no implicit undo target, \
-         got: {result:?}"
-    );
-    mat.shutdown();
 }
 
 /// #2549 supersedes #2481 phase 2 here: explicit History-view revert of a
@@ -7384,9 +7083,8 @@ async fn op_count(pool: &SqlitePool, device: &str) -> i64 {
         .unwrap()
 }
 
-/// Happy path: `undo_op` reverses exactly the given ref with
-/// `undo_page_op`'s semantics — same `UndoResult` shape (`is_redo: false`,
-/// `new_op_ref` is the redo target), reverse op flagged `is_undo = 1` AND
+/// Happy path: `undo_op` reverses exactly the given ref — `UndoResult` with
+/// `is_redo: false` and `new_op_ref` as the redo target, reverse op flagged `is_undo = 1` AND
 /// linked to the reversed ref via `reverses_*` (migration 0101).
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn undo_op_reverses_captured_ref_2468() {
@@ -7677,12 +7375,12 @@ async fn undo_op_rejects_already_reversed_ref_2468() {
     mat.shutdown();
 }
 
-/// Cross-path stamping: a ref reversed via the POSITIONAL `undo_page_op`
+/// Cross-path stamping: a ref reversed via the POSITIONAL `undo_page_group`
 /// is equally rejected by the ref-addressed guard — every reverse-producing
 /// path stamps `reverses_*` (migration 0101), so the two addressing models
-/// share one source of truth during the frontend migration.
+/// share one source of truth.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn undo_op_rejects_ref_reversed_by_positional_undo_2468() {
+async fn undo_op_rejects_ref_reversed_by_group_undo_2468() {
     let (pool, _dir) = test_pool().await;
     let mat = Materializer::new(pool.clone());
 
@@ -7708,12 +7406,15 @@ async fn undo_op_rejects_ref_reversed_by_positional_undo_2468() {
         seq: newest_op_seq(&pool, DEV, "edit_block", created.id.as_str()).await,
     };
 
-    // Positional undo at depth 0 reverses the edit.
-    let positional = undo_page_op_inner(&pool, DEV, &mat, created.id.clone().into_string(), 0)
-        .await
-        .unwrap();
+    // Positional undo at depth 0 reverses the edit (the root's create is the
+    // page's birth, never a group member).
+    let positional =
+        undo_page_group_inner(&pool, DEV, &mat, created.id.clone().into_string(), 0, 0)
+            .await
+            .unwrap();
     settle(&mat).await;
-    assert_eq!(positional.reversed_op.seq, edit_ref.seq, "sanity");
+    assert_eq!(positional.len(), 1, "sanity: the edit alone");
+    assert_eq!(positional[0].reversed_op.seq, edit_ref.seq, "sanity");
 
     let err = undo_op_inner(&pool, DEV, &mat, edit_ref)
         .await
@@ -7728,12 +7429,12 @@ async fn undo_op_rejects_ref_reversed_by_positional_undo_2468() {
 /// Mixed-style coherence, the OTHER direction: a POSITIONAL undo issued
 /// AFTER a ref-addressed undo. The frontend advances its positional anchor
 /// (`undoDepth`) for ref-addressed undos too, so a fallback
-/// `undo_page_op(depth = 1)` after one ref-undo must land on the NEXT-OLDER
-/// op — the OFFSET enumeration deliberately keeps the ref-reversed op in
-/// the walk (at offset 0), neither skipping an extra op nor double-reverting
+/// `undo_page_group(depth = 1)` after one ref-undo must land on the
+/// NEXT-OLDER op — the enumeration deliberately keeps the ref-reversed op in
+/// the walk (at depth 0), neither skipping an extra op nor double-reverting
 /// the ref-undone one.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn undo_page_op_after_ref_undo_stays_offset_coherent_2468() {
+async fn undo_page_group_after_ref_undo_stays_offset_coherent_2468() {
     let (pool, _dir) = test_pool().await;
     let mat = Materializer::new(pool.clone());
 
@@ -7778,13 +7479,15 @@ async fn undo_page_op_after_ref_undo_stays_offset_coherent_2468() {
     assert_eq!(mid.content, Some("v1".into()), "ref-undo applied");
 
     // Positional fallback at the FE's advanced anchor (1 op undone so far):
-    // offset 0 is the ref-reversed e2 (still enumerated), offset 1 is e1.
-    let positional = undo_page_op_inner(&pool, DEV, &mat, created.id.clone().into_string(), 1)
-        .await
-        .expect("positional undo after a ref-undo must target the next-older op");
+    // depth 0 is the ref-reversed e2 (still enumerated), depth 1 is e1.
+    let positional =
+        undo_page_group_inner(&pool, DEV, &mat, created.id.clone().into_string(), 1, 0)
+            .await
+            .expect("positional undo after a ref-undo must target the next-older op");
     settle(&mat).await;
+    assert_eq!(positional.len(), 1, "e1 alone: nothing older on the page");
     assert_eq!(
-        positional.reversed_op.seq, e1_seq,
+        positional[0].reversed_op.seq, e1_seq,
         "depth 1 must reverse e1, not double-revert the ref-undone e2"
     );
     let after = get_block_inner(&pool, created.id.clone()).await.unwrap();
@@ -7851,7 +7554,7 @@ async fn undo_op_allowed_again_after_redo_2468() {
     mat.shutdown();
 }
 
-/// Redo after a ref-addressed undo works exactly like redo after positional
+/// Redo after a ref-addressed undo works exactly like redo after a group
 /// undo — the `UndoResult.new_op_ref` is a legitimate redo target.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn redo_after_ref_addressed_undo_works_2468() {
@@ -7909,7 +7612,7 @@ async fn redo_after_ref_addressed_undo_works_2468() {
 /// A NonReversible target (reverse move onto a tombstoned prior parent)
 /// aborts the interactive ref-addressed undo atomically: classified error,
 /// no reverse op appended, live state untouched — the same contract as
-/// `undo_page_op` (no skip).
+/// `undo_page_group` (no skip).
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn undo_op_nonreversible_move_aborts_atomically_2468() {
     let (pool, _dir) = test_pool().await;
@@ -8212,12 +7915,11 @@ async fn undo_ops_empty_returns_empty_2468() {
 // #2549 — reviewer-added completeness fixes.
 //
 // The original #2549 fix filtered `find_prior_*` prior-state walks and
-// added `reject_replicated_targets` to `revert_ops_in_tx`. It missed two
-// other op_log reads that feed the SAME reverse-computation surface:
+// added `reject_replicated_targets` to `revert_ops_in_tx`. It missed the
+// op_log reads that pick which ops a page undo or restore reverts:
 //
-//   * `undo_page_op_inner`'s target-selection query calls
-//     `reverse::compute_reverse` DIRECTLY — it never routes through
-//     `revert_ops_in_tx`, so `reject_replicated_targets` never runs for it.
+//   * `undo_page_group_inner`'s group enumeration: a replicated row seeding
+//     or joining the group trips the whole-batch reject.
 //   * `restore_page_to_op_inner`'s "ops after target" sweep feeds
 //     `revert_ops_in_tx` a whole-batch-reject guard: a single unrelated
 //     replicated audit row anywhere in the swept range would abort an
@@ -8226,83 +7928,6 @@ async fn undo_ops_empty_returns_empty_2468() {
 // Both are fixed by adding `is_replicated = 0` to the respective queries
 // (see `commands/history.rs`). These tests cover the two gaps.
 // ======================================================================
-
-/// #2549: `undo_page_op_inner` must skip a replicated (foreign, never-
-/// applied) audit row even when it is NEWER than the last local op —
-/// undo_depth=0 must still target the local edit, not the audit row.
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn undo_page_op_skips_replicated_op_newer_than_local_2549() {
-    let (pool, _dir) = test_pool().await;
-    let mat = Materializer::new(pool.clone());
-
-    let (page_id, child_ids) = create_page_with_children(&pool, &mat).await;
-
-    // The only LOCAL edit this device actually applied.
-    edit_block_inner(
-        &pool,
-        DEV,
-        &mat,
-        child_ids[0].clone().into(),
-        "local-edit".into(),
-    )
-    .await
-    .unwrap();
-    mat.flush_background().await.unwrap();
-
-    // A REPLICATED (foreign, never-applied) edit on the SAME block, stamped
-    // with a LATER created_at than the local edit above. Without the
-    // `is_replicated = 0` filter on the undo target-selection query, this
-    // newer-but-foreign row would be picked as the undo_depth=0 target
-    // instead of the local edit, and `compute_reverse` +
-    // `apply_reverse_in_tx` would mutate local state from a row this device
-    // never actually applied.
-    append_replicated_op(
-        &pool,
-        "remote-dev-2549",
-        1,
-        OpPayload::EditBlock(EditBlockPayload {
-            block_id: child_ids[0].clone().into(),
-            to_text: "foreign-edit".into(),
-            prev_edit: None,
-            prior_text: None,
-        }),
-        FIXED_TS + 999_999_999,
-    )
-    .await;
-
-    let result = undo_page_op_inner(&pool, DEV, &mat, page_id.clone(), 0)
-        .await
-        .expect("undo must succeed by skipping the replicated row");
-
-    assert_eq!(
-        result.reversed_op.device_id, DEV,
-        "undo must target the LOCAL edit, not the newer replicated audit row (#2549)"
-    );
-    assert_eq!(result.new_op_type, "edit_block");
-
-    let after = get_block_inner(&pool, child_ids[0].clone().into())
-        .await
-        .unwrap();
-    assert_eq!(
-        after.content,
-        Some("child one".into()),
-        "content should revert to the pre-local-edit value, unaffected by the \
-         never-applied foreign row"
-    );
-
-    // The replicated row itself must remain untouched.
-    let (is_replicated,): (i64,) =
-        sqlx::query_as("SELECT is_replicated FROM op_log WHERE device_id = ? AND seq = ?")
-            .bind("remote-dev-2549")
-            .bind(1i64)
-            .fetch_one(&pool)
-            .await
-            .unwrap();
-    assert_eq!(
-        is_replicated, 1,
-        "replicated row must stay marked as replicated"
-    );
-}
 
 /// #2549: `restore_page_to_op_inner`'s sweep must exclude replicated audit
 /// rows so an unrelated foreign op does not trip `reject_replicated_targets`
@@ -8515,7 +8140,7 @@ async fn undo_page_group_skips_replicated_rows_2549() {
 // #3644 — Ctrl+Z on a block that ARRIVED VIA SYNC.
 // ======================================================================
 
-/// #3644: the single-op undo path (Ctrl+Z) on the first LOCAL edit of a
+/// #3644: the ref-addressed undo (Ctrl+Z) of the first LOCAL edit of a
 /// block that arrived via sync must restore the peer's content.
 ///
 /// A peer-originated block is materialized locally through Loro, but the only
@@ -8525,11 +8150,10 @@ async fn undo_page_group_skips_replicated_rows_2549() {
 /// pointer `EditBlockPayload::prev_edit`, which names the peer's audit row.
 ///
 /// This exercises the whole chain end-to-end: `find_prev_edit_in_tx` stamping
-/// the pointer, `resolve_prev_edit_target` resolving it, and
-/// `undo_page_op_inner` applying the result — the single-op kernel, which no
-/// other test covers for this shape.
+/// the pointer, `resolve_prev_edit_target` resolving it, and `undo_op_inner`
+/// applying the result.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn undo_page_op_restores_peer_content_for_synced_block_3644() {
+async fn undo_op_restores_peer_content_for_synced_block_3644() {
     let (pool, _dir) = test_pool().await;
     let mat = Materializer::new(pool.clone());
 
@@ -8598,7 +8222,7 @@ async fn undo_page_op_restores_peer_content_for_synced_block_3644() {
         .unwrap();
     mat.flush_background().await.unwrap();
 
-    let result = undo_page_op_inner(&pool, DEV, &mat, page.id.clone().into_string(), 0).await;
+    let result = undo_op_inner(&pool, DEV, &mat, newest_op_ref(&pool, "edit_block", block.id.as_str()).await).await;
     assert!(
         result.is_ok(),
         "#3644: Ctrl+Z after editing a synced block must not fail — got {result:?}"
@@ -8615,17 +8239,17 @@ async fn undo_page_op_restores_peer_content_for_synced_block_3644() {
 }
 
 // ---------------------------------------------------------------------------
-// #4328 — a `list_page_history` position is NOT an `undo_page_op` `undo_depth`
+// #4328 — a `list_page_history` position is NOT a positional undo depth
 //
 // `list_page_history` carries no `is_undo = 0` and no `is_replicated = 0`
-// filter; all three positional-undo queries carry both. The two walks
+// filter; the positional-undo queries carry both. The two walks
 // therefore number the same op-log differently, and anything mapping a
 // position in one onto a position in the other is wrong by however many
 // reverse ops and foreign audit rows sit ABOVE the target row.
 //
 // The consumer that did exactly that was `undoDeleteOfImpl`
 // (`src/stores/undo.ts`), the swipe-delete toast's Undo: it took the delete's
-// INDEX in the history list and passed it as `undo_depth`. It is now
+// INDEX in the history list and passed it as the undo depth. It is now
 // ref-addressed — it reads `(device_id, seq)` off the `HistoryEntry` it
 // selected and calls `undo_op`.
 //
@@ -8639,23 +8263,22 @@ async fn undo_page_op_restores_peer_content_for_synced_block_3644() {
 //     pinned separately by
 //     `undo_op_refuses_a_replicated_foreign_delete_listed_by_history_4328`.
 //
-// The two tests below are a pair. The first PINS the divergence — it is a
-// property of the two queries and nothing here changes it (option 1 in the
-// issue, adding the filters to `list_page_history`, was rejected: those rows
-// genuinely happened and the History view exists to show what happened). The
-// second shows the divergence no longer decides anything, because
+// The divergence is a property of the two queries and nothing here changes
+// it (option 1 in the issue, adding the filters to `list_page_history`, was
+// rejected: those rows genuinely happened and the History view exists to show
+// what happened). The test below shows it no longer decides anything, because
 // `(device_id, seq)` — already on every `HistoryEntry` — addresses the op
 // regardless of how either query numbers its rows.
 // ---------------------------------------------------------------------------
 
-/// Fixture for the pair below. A page with two children and an edit; then the
+/// Fixture for the test below. A page with two children and an edit; then the
 /// swipe's `delete_block`; then ONE undo of the earlier edit, whose `is_undo =
 /// 1` reverse row lands ABOVE the delete. That single row is the whole skew:
-/// the delete is at history index 1 and at `undo_depth` 0.
+/// the delete is at history index 1 and at undo depth 0.
 ///
 /// Returns `(page_id, child2_id, delete_ref, delete_index)`, where
-/// `delete_index` is exactly the number the frontend used to hand to
-/// `undo_page_op` as `undo_depth`.
+/// `delete_index` is exactly the number the frontend used to hand to the
+/// positional undo as its depth.
 async fn seed_history_index_vs_undo_depth_4328(
     pool: &SqlitePool,
     mat: &Materializer,
@@ -8735,59 +8358,9 @@ async fn find_op_ref(pool: &SqlitePool, page_id: &str, op_type: &str) -> OpRef {
     }
 }
 
-/// PIN: with one prior undo on the page, the delete's `list_page_history`
-/// INDEX addresses a DIFFERENT op in `undo_page_op`'s walk. This is #4328
-/// reproduced at the layer it lives in. It is deliberately left in place; what
-/// changed is that no frontend consumer depends on the two numbers agreeing.
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn list_page_history_index_is_not_undo_depth_after_one_undo_4328() {
-    let (pool, _dir) = test_pool().await;
-    let mat = Materializer::new(pool.clone());
-
-    let (page_id, child2, delete_ref, delete_index) =
-        seed_history_index_vs_undo_depth_4328(&pool, &mat).await;
-
-    assert_eq!(
-        delete_index, 1,
-        "#4328 fixture: the prior undo's `is_undo = 1` reverse row sits above \
-         the delete, so the delete is at history index 1"
-    );
-
-    // Feed that index straight in as `undo_depth`, exactly as the frontend
-    // used to. `undo_page_op` skips the reverse row, so depth 1 is the op
-    // BELOW the delete.
-    let depth = i64::try_from(delete_index).expect("history index fits in i64");
-    let mis = undo_page_op_inner(&pool, DEV, &mat, page_id.clone(), depth)
-        .await
-        .expect("undo_depth 1 is in range — it just points at the wrong op");
-    mat.flush_background().await.unwrap();
-
-    assert_ne!(
-        (mis.reversed_op.device_id.as_str(), mis.reversed_op.seq),
-        (delete_ref.device_id.as_str(), delete_ref.seq),
-        "#4328: positional undo at the delete's HISTORY index must NOT land on \
-         the delete — if it does, the two queries have been brought into \
-         agreement and this pin (plus `list_page_history`'s doc block) needs \
-         rewriting"
-    );
-    assert_eq!(
-        mis.reversed_op_type, "edit_block",
-        "#4328: it lands one op too deep, on the edit under the delete"
-    );
-
-    // …and the block the user asked to get back is still deleted.
-    let still_gone = get_block_inner(&pool, child2.clone().into()).await.unwrap();
-    assert!(
-        still_gone.deleted_at.is_some(),
-        "#4328: the positional undo reversed an unrelated op, so child2 is \
-         still deleted"
-    );
-}
-
 /// The fix: address the op by `(device_id, seq)` read straight off the
-/// `HistoryEntry` the scan selected, and the SAME fixture undoes the right op.
-/// Non-tautology: this is the identical fixture the test above proves the
-/// positional path gets wrong.
+/// `HistoryEntry` the scan selected, and the fixture undoes the right op
+/// although the delete's history index is skewed by one.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn swipe_delete_undo_targets_the_delete_by_ref_after_one_undo_4328() {
     let (pool, _dir) = test_pool().await;
@@ -9056,41 +8629,6 @@ async fn undo_page_group_survives_a_bulk_clear_of_never_completed_blocks_5074() 
 // ======================================================================
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn undo_page_op_reverses_move_of_appended_block() {
-    let (pool, _dir) = test_pool().await;
-    let mat = Materializer::new(pool.clone());
-    let page = space_page(&pool, &mat).await;
-    let a = append_child(&pool, &mat, &page, "A").await;
-    let b = append_child(&pool, &mat, &page, "B").await;
-    let c = append_child(&pool, &mat, &page, "C").await;
-
-    move_block_inner(&pool, DEV, &mat, a.clone(), Some(page.clone()), 2)
-        .await
-        .unwrap();
-    settle(&mat).await;
-    assert_eq!(
-        live_children(&pool, &page).await,
-        [b.as_str(), c.as_str(), a.as_str()],
-        "fixture: A moved to the end"
-    );
-
-    let result = undo_page_op_inner(&pool, DEV, &mat, page.clone().into_string(), 0)
-        .await
-        .expect("a move of an appended block must undo (#5155)");
-    settle(&mat).await;
-
-    assert_eq!(
-        result.reversed_op_type, "move_block",
-        "the move is the op undone"
-    );
-    assert_eq!(
-        live_children(&pool, &page).await,
-        [a.as_str(), b.as_str(), c.as_str()],
-        "A is back at the slot its append resolved to"
-    );
-}
-
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn undo_ops_reverses_move_of_appended_block() {
     let (pool, _dir) = test_pool().await;
     let mat = Materializer::new(pool.clone());
@@ -9189,8 +8727,8 @@ async fn undo_move_to_space_rehomes_the_page_between_docs_5238() {
         );
     }
 
-    // Ctrl+Z falls through to the positional undo, which picks the space op.
-    let undo = undo_page_op_inner(&pool, DEV, &mat, page.as_str().to_owned(), 0)
+    // Ctrl+Z undoes the space op.
+    let undo = undo_op_inner(&pool, DEV, &mat, newest_op_ref(&pool, "set_property", page.as_str()).await)
         .await
         .unwrap();
     settle(&mat).await;
@@ -9593,54 +9131,6 @@ async fn peer_born_page_moved_to_b(pool: &SqlitePool, mat: &Materializer) -> (Bl
     (page, block)
 }
 
-/// #5262 — the "first" in the #5259 birth exclusion mirrors
-/// `find_prior_property`, which for `space` counts a replicated prior: the
-/// peer's assignment is what placed the page in the doc this device received it
-/// through. So a peer-born page's first local move IS a positional target, and
-/// undoing it puts the page back where it arrived — not in no space.
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn page_undo_restores_the_space_of_a_peer_born_page_5262() {
-    let (pool, _dir) = test_pool().await;
-    let mat = Materializer::new(pool.clone());
-    let (page, block) = peer_born_page_moved_to_b(&pool, &mat).await;
-
-    let undo = undo_page_op_inner(&pool, DEV, &mat, page.as_str().to_owned(), 0)
-        .await
-        .unwrap();
-    settle(&mat).await;
-    assert_eq!(undo.reversed_op_type, "set_property");
-    assert_homed_in(
-        &pool,
-        &mat,
-        &[&page, &block],
-        TEST_SPACE_ID,
-        TEST_SPACE_B_ID,
-        "after the undo",
-    )
-    .await;
-
-    redo_page_op_inner(
-        &pool,
-        DEV,
-        &mat,
-        undo.new_op_ref.device_id.clone(),
-        undo.new_op_ref.seq,
-    )
-    .await
-    .unwrap();
-    settle(&mat).await;
-    assert_homed_in(
-        &pool,
-        &mat,
-        &[&page, &block],
-        TEST_SPACE_B_ID,
-        TEST_SPACE_ID,
-        "after the redo",
-    )
-    .await;
-    mat.shutdown();
-}
-
 /// #5262 — the group path shares the row universe: the move seeds a group of
 /// one (the replicated birth rows neither join nor break it) and the group
 /// undo re-homes the page the same way.
@@ -9943,7 +9433,7 @@ async fn undo_ops_renests_the_pages_a_space_move_detached_5267() {
 
     // Ctrl+Z once more: neither the detach nor the re-nest recorded an op, so
     // the latest placement ops still point under P.
-    let again = undo_page_op_inner(&pool, DEV, &mat, page.as_str().to_owned(), 0)
+    let again = undo_op_inner(&pool, DEV, &mat, newest_op_ref(&pool, "set_property", page.as_str()).await)
         .await
         .unwrap();
     settle(&mat).await;
@@ -9957,8 +9447,7 @@ async fn undo_ops_renests_the_pages_a_space_move_detached_5267() {
     mat.shutdown();
 }
 
-/// #5267 — the same through the Pages view's batch move and the positional
-/// page undo Ctrl+Z falls back to.
+/// #5267 — the same through the Pages view's batch move.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn page_undo_of_move_blocks_to_space_renests_the_detached_page_5267() {
     let (pool, _dir) = test_pool().await;
@@ -9988,7 +9477,7 @@ async fn page_undo_of_move_blocks_to_space_renests_the_detached_page_5267() {
         "sanity: the batch move re-rooted K"
     );
 
-    let undo = undo_page_op_inner(&pool, DEV, &mat, page.as_str().to_owned(), 0)
+    let undo = undo_op_inner(&pool, DEV, &mat, newest_op_ref(&pool, "set_property", page.as_str()).await)
         .await
         .unwrap();
     settle(&mat).await;
@@ -10200,7 +9689,7 @@ async fn undo_add_tag_clears_the_inherited_tag_on_children_5240() {
         "sanity: y inherits the tag from x"
     );
 
-    let undo = undo_page_op_inner(&pool, DEV, &mat, page.as_str().to_owned(), 0)
+    let undo = undo_op_inner(&pool, DEV, &mat, newest_op_ref(&pool, "add_tag", x.as_str()).await)
         .await
         .unwrap();
     settle(&mat).await;
@@ -10233,7 +9722,7 @@ async fn undo_indent_clears_the_tag_inherited_while_indented_5240() {
         "sanity: indented y inherits x's tag"
     );
 
-    let undo = undo_page_op_inner(&pool, DEV, &mat, page.as_str().to_owned(), 0)
+    let undo = undo_op_inner(&pool, DEV, &mat, newest_op_ref(&pool, "move_block", y.as_str()).await)
         .await
         .unwrap();
     settle(&mat).await;
@@ -10267,7 +9756,7 @@ async fn undo_outdent_restores_the_inherited_tag_5240() {
         "sanity: outdented y inherits nothing"
     );
 
-    let undo = undo_page_op_inner(&pool, DEV, &mat, page.as_str().to_owned(), 0)
+    let undo = undo_op_inner(&pool, DEV, &mat, newest_op_ref(&pool, "move_block", y.as_str()).await)
         .await
         .unwrap();
     settle(&mat).await;
@@ -10317,7 +9806,7 @@ async fn undo_delete_relinks_references_to_restored_children_5252() {
         "sanity: a trashed y has no backlinks"
     );
 
-    let undo = undo_page_op_inner(&pool, DEV, &mat, page.as_str().to_owned(), 0)
+    let undo = undo_op_inner(&pool, DEV, &mat, newest_op_ref(&pool, "delete_block", x.as_str()).await)
         .await
         .unwrap();
     settle(&mat).await;
@@ -10371,16 +9860,11 @@ async fn page_undo_stops_at_the_pages_birth_5259() {
     });
 
     // Ctrl+Z again (the frontend advances the depth by the ops reverted):
-    // nothing left to undo, on both positional paths.
+    // nothing left to undo.
     let second = undo_page_group_inner(&pool, DEV, &mat, page_id.clone(), 1, 60_000)
         .await
         .unwrap();
     assert!(second.is_empty(), "past the content the group is empty");
-    let single = undo_page_op_inner(&pool, DEV, &mat, page_id.clone(), 1).await;
-    assert!(
-        matches!(single, Err(AppError::NotFound(_))),
-        "past the content there is no op at depth 1: {single:?}"
-    );
 
     let (deleted_at, space_id): (Option<i64>, Option<String>) =
         sqlx::query_as("SELECT deleted_at, space_id FROM blocks WHERE id = ?")
@@ -10455,7 +9939,7 @@ async fn undo_of_deleting_a_peers_attachment_restores_it_5608() {
         .await
         .unwrap();
 
-    let result = undo_page_op_inner(&pool, DEV, &mat, page_id, 0)
+    let result = undo_op_inner(&pool, DEV, &mat, newest_op_ref(&pool, "delete_attachment", att_id).await)
         .await
         .expect("the delete reverses from the peer's add");
 
@@ -11218,8 +10702,7 @@ async fn set_note_over_a_peer_delete(pool: &SqlitePool, mat: &Materializer, bloc
 
 /// #6014 — a set over a key a peer has since deleted records that the key was
 /// absent, so its undo deletes the key instead of restoring the older local
-/// value the op log still holds. The positional undo runs the single-op
-/// kernel, `revert_ops` the batch kernel.
+/// value the op log still holds, through `undo_op` and `revert_ops`.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn undo_of_a_set_over_a_key_a_peer_deleted_deletes_it_6014() {
     let (pool, _dir) = test_pool().await;
@@ -11227,14 +10710,14 @@ async fn undo_of_a_set_over_a_key_a_peer_deleted_deletes_it_6014() {
     let (page_id, child_ids) = create_page_with_children(&pool, &mat).await;
 
     set_note_over_a_peer_delete(&pool, &mat, &child_ids[0]).await;
-    undo_page_op_inner(&pool, DEV, &mat, page_id, 0)
+    undo_op_inner(&pool, DEV, &mat, newest_op_ref(&pool, "set_property", child_ids[0].as_str()).await)
         .await
         .unwrap();
     settle(&mat).await;
     assert_eq!(
         note_of(&pool, &child_ids[0]).await,
         None,
-        "single-op kernel: the key is gone, not back to the logged \"old\""
+        "undo_op: the key is gone, not back to the logged \"old\""
     );
 
     set_note_over_a_peer_delete(&pool, &mat, &child_ids[1]).await;
@@ -11368,9 +10851,8 @@ async fn indent(on: &Peer, z: &BlockId, x: &BlockId) {
 
 /// #6046 — B makes the blocks, A indents one and undoes it. A's op log holds
 /// no create for a block born on B, so the undo found no slot to restore and
-/// refused; the move now records the slot it left. The positional undo runs
-/// the single-op kernel, the ref undo the batch kernel, each on a block that
-/// no earlier move or undo on A has placed.
+/// refused; the move now records the slot it left. The group undo and the ref
+/// undo each run on a block that no earlier move or undo on A has placed.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn undo_of_moving_a_peer_born_block_restores_its_slot_6046() {
     let b = peer(OTHER_DEV).await;
@@ -11392,14 +10874,15 @@ async fn undo_of_moving_a_peer_born_block_restores_its_slot_6046() {
     );
 
     indent(&a, &z, &x).await;
-    undo_page_op_inner(&a.pool, DEV, &a.mat, page.as_str().to_owned(), 0)
+    let group = undo_page_group_inner(&a.pool, DEV, &a.mat, page.as_str().to_owned(), 0, 0)
         .await
-        .expect("#6046: the positional undo of the move must not refuse");
+        .expect("#6046: the group undo of the move must not refuse");
     settle(&a.mat).await;
+    assert_eq!(group.len(), 1, "the move is A's only op on the page");
     assert_eq!(
         children(&a.pool, &page).await,
         laid_out,
-        "single-op kernel: z is back in its slot"
+        "group undo: z is back in its slot"
     );
 
     indent(&a, &y, &x).await;
@@ -11442,7 +10925,7 @@ async fn undo_of_moving_a_block_a_peer_moved_restores_the_peers_slot_6046() {
     );
 
     indent(&a, &z, &x).await;
-    undo_page_op_inner(&a.pool, DEV, &a.mat, page.as_str().to_owned(), 0)
+    undo_op_inner(&a.pool, DEV, &a.mat, newest_op_ref(&a.pool, "move_block", z.as_str()).await)
         .await
         .unwrap();
     settle(&a.mat).await;
@@ -11545,7 +11028,7 @@ async fn text_undo_after_a_peer_edit_at_a_lower_seq_restores_the_peers_text_6046
         "B's row holds the overwritten text, so the edit records none"
     );
 
-    undo_page_op_inner(&a.pool, DEV, &a.mat, page.as_str().to_owned(), 0)
+    undo_op_inner(&a.pool, DEV, &a.mat, newest_op_ref(&a.pool, "edit_block", x.as_str()).await)
         .await
         .unwrap();
     settle(&a.mat).await;
@@ -11600,8 +11083,8 @@ async fn status_of(pool: &SqlitePool, block: &BlockId) -> Option<String> {
 /// #6046 — every undo and redo records the value it overwrites, so each
 /// restores what was live when the one it reverses ran, a value a peer set in
 /// between included. Undoing a redo used to restore the last value this
-/// device's op log held, over the peer's. Covers the three places a reverse is
-/// appended: the positional undo, the redo, and the ref undo.
+/// device's op log held, over the peer's. Covers both places a reverse is
+/// appended: the undo and the redo.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn undo_and_redo_keep_a_value_a_peer_set_in_between_6046() {
     let a = peer_set_properties_synced_to_a().await;
@@ -11623,7 +11106,7 @@ async fn undo_and_redo_keep_a_value_a_peer_set_in_between_6046() {
     settle(&a.mat).await;
 
     peer_sets_status(&a.pool, &a.block, "blocked").await;
-    let undo = undo_page_op_inner(&a.pool, DEV, &a.mat, a.page.as_str().to_owned(), 0)
+    let undo = undo_op_inner(&a.pool, DEV, &a.mat, newest_op_ref(&a.pool, "set_property", a.block.as_str()).await)
         .await
         .unwrap();
     settle(&a.mat).await;
@@ -11647,7 +11130,7 @@ async fn undo_and_redo_keep_a_value_a_peer_set_in_between_6046() {
     assert_eq!(
         status_of(&a.pool, &a.block).await.as_deref(),
         Some("blocked"),
-        "the redo restores what the positional undo overwrote, not the set's \"done\""
+        "the redo restores what the undo overwrote, not the set's \"done\""
     );
 
     peer_sets_status(&a.pool, &a.block, "paused").await;
@@ -11873,8 +11356,8 @@ async fn undo_of_a_rename_onto_a_taken_name_is_refused_6051() {
             &format!("undoing the {block_type} rename while `{old_name}` is taken"),
         );
         assert_name_taken_6051(
-            undo_page_op_inner(&pool, DEV, &mat, renamed.as_str().into(), 0).await,
-            &format!("the positional undo of the {block_type} rename"),
+            undo_page_group_inner(&pool, DEV, &mat, renamed.as_str().into(), 0, 0).await,
+            &format!("the group undo of the {block_type} rename"),
         );
         assert_eq!(
             deleted_and_content_6051(&pool, &renamed).await,
