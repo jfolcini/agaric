@@ -30,9 +30,9 @@ import {
 /**
  * What the real backend's importers and exporters store and write, by format:
  * a folder with its attachments, a folder the backend reads from disk, an
- * Evernote `.enex`, a Joplin `.jex`, an Obsidian vault, a re-import that merges into a page, a bibliography, the
- * space's ZIP export read back by a folder pick, and an image rendered from
- * its stored bytes. The mock's import is a declared approximation (no
+ * Evernote `.enex`, a Joplin `.jex`, an Obsidian vault, a re-import that
+ * merges into a page, a bibliography, the space's ZIP export read back by a
+ * folder pick, and an image rendered from its stored bytes. The mock's import is a declared approximation (no
  * attachments, links, task keywords, nesting or properties;
  * src/lib/tauri-mock/handlers/pages.ts) and its export writes no names, so
  * these run on the bridge only. Each asserts on what a page or a command shows
