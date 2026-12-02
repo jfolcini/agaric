@@ -45,6 +45,7 @@ function createTestStore(blocks: FlatBlock[]): StoreApi<PageBlockState> {
     createBelow: vi.fn(),
     edit: vi.fn(),
     remove: vi.fn(),
+    removeMany: vi.fn(),
     splitBlock: vi.fn(),
     splitOff: vi.fn(),
     mergeInto: vi.fn(),

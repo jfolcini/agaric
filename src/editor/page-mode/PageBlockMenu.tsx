@@ -58,6 +58,8 @@ export interface PageBlockMenuActions {
   /** Set one task state, none to clear it, on every block of `ids`, once they are saved. */
   setTodo: (ids: string[], state: string | null) => void
   cyclePriority: (id: string) => void
+  /** Step every block of `ids` to its next priority, once they are saved. */
+  cyclePriorities: (ids: string[]) => void
   openPropertyDrawer: (id: string) => void
   openHistory: (id: string) => void
   /** Run slash item `turn-*` or `callout-*` on a block, once it is saved. */
@@ -286,6 +288,7 @@ function menuActions(
     onToggleTodo: (id) => actions.current.cycle(id),
     onBatchSetTodo: (state) => actions.current.setTodo(menu.selectedIds, state),
     onTogglePriority: (id) => actions.current.cyclePriority(id),
+    onBatchCyclePriority: (ids) => actions.current.cyclePriorities(ids),
     onShowProperties: (id) => actions.current.openPropertyDrawer(id),
     onShowHistory: (id) => actions.current.openHistory(id),
     onIndent: once('indent', () => run(indentIds(() => roots))),

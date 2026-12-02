@@ -16,14 +16,16 @@ import {
 import { useBlockMultiSelect } from '@/components/block-tree/use-block-multi-select'
 import { useBlockResolve } from '@/components/block-tree/use-block-resolve'
 import { performPageUndo } from '@/hooks/useUndoShortcuts'
+import type { OpRef } from '@/lib/bindings'
 import { i18n } from '@/lib/i18n'
 import { loadLocale } from '@/lib/i18n/set-locale'
+import { MAX_BATCH_BLOCK_IDS } from '@/lib/ipc-helpers'
 import type { NameChange } from '@/lib/name-change-bus'
 import { NAME_CACHE_FANOUT_MAX_IDS, subscribeToNameChanges } from '@/lib/name-change-bus'
 import { createPageBlockStore, PageBlockContext, type PageBlockState } from '@/stores/page-blocks'
 import { useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
-import { useUndoStore } from '@/stores/undo'
+import { MAX_REVERT_OPS, useUndoStore } from '@/stores/undo'
 
 const mockedInvoke = vi.mocked(invoke)
 
@@ -57,7 +59,6 @@ function makeDefaultParams(overrides?: Partial<Parameters<typeof useBlockMultiSe
     // #4524 — the ORIGIN space every name-cache eviction is scoped to.
     currentSpaceId: 'SPACE_TEST' as string | null,
     t: vi.fn((key: string) => key) as unknown as TFunction,
-    handleTogglePriority: vi.fn(),
     ...overrides,
   }
 }
@@ -237,20 +238,34 @@ describe('useBlockMultiSelect handleBatchSetTodo', () => {
 })
 
 describe('useBlockMultiSelect handleBatchSetPriority (#1734)', () => {
-  // No dedicated single-IPC batch priority endpoint exists, so the toolbar
-  // fans out the canonical per-block cycle (the same path the bulk context
-  // menu uses) — one `handleTogglePriority` call per selected block.
-  it('fans out handleTogglePriority across the whole selection', async () => {
-    const params = makeDefaultParams()
+  // Each block steps to the next priority from its own, as the single cycle
+  // does; one `set_property_batch` per target value, never `set_priority`.
+  beforeEach(() => {
+    stubMultiSelectInvoke({ set_property_batch: (args) => batchIds(args).length })
+  })
+
+  it('writes each target priority to its blocks in one batch call', async () => {
+    pageStore.setState({
+      blocks: [
+        makeBlock({ id: 'BLOCK_1' }),
+        makeBlock({ id: 'BLOCK_2', priority: '1' }),
+        makeBlock({ id: 'BLOCK_3' }),
+      ],
+    })
+    const params = makeDefaultParams({ selectedBlockIds: ['BLOCK_1', 'BLOCK_2', 'BLOCK_3'] })
     const { result } = renderHook(() => useBlockMultiSelect(params), { wrapper })
 
     await act(async () => {
       await result.current.handleBatchSetPriority()
     })
 
-    expect(params.handleTogglePriority).toHaveBeenCalledTimes(2)
-    expect(params.handleTogglePriority).toHaveBeenCalledWith('BLOCK_1')
-    expect(params.handleTogglePriority).toHaveBeenCalledWith('BLOCK_2')
+    const calls = mockedInvoke.mock.calls.filter(([cmd]) => cmd === 'set_property_batch')
+    expect(calls.map(([, args]) => args)).toEqual([
+      { blockIds: ['BLOCK_1', 'BLOCK_3'], key: 'priority', value: '1' },
+      { blockIds: ['BLOCK_2'], key: 'priority', value: '2' },
+    ])
+    expect(mockedInvoke.mock.calls.filter(([cmd]) => cmd === 'set_priority')).toHaveLength(0)
+    expect(pageStore.getState().blocks.map((b) => b.priority)).toEqual(['1', '2', '1'])
   })
 
   it('clears selection after success', async () => {
@@ -277,10 +292,8 @@ describe('useBlockMultiSelect handleBatchSetPriority (#1734)', () => {
 })
 
 describe('useBlockMultiSelect handleBatchDelete', () => {
-  // Was N IPCs (one `delete_block` per block); is
-  // now ONE `delete_blocks_by_ids` IPC carrying the whole id list.
-  // The backend's recursive CTE walks every root's subtree in one tx,
-  // So the FE no longer needs the ancestor pre-walk.
+  // One `delete_blocks_by_ids` IPC per chunk of selection roots; the
+  // backend cascades every root's subtree in one tx.
   it('fires a single delete_blocks_by_ids IPC for the whole selection', async () => {
     const params = makeDefaultParams()
     const { result } = renderHook(() => useBlockMultiSelect(params), { wrapper })
@@ -296,6 +309,14 @@ describe('useBlockMultiSelect handleBatchDelete', () => {
   })
 
   it('takes the siblings a selected folded heading hides along (#7040 decision 30)', async () => {
+    pageStore.setState({
+      blocks: [
+        makeBlock({ id: 'BLOCK_1' }),
+        makeBlock({ id: 'HIDDEN_1' }),
+        makeBlock({ id: 'HIDDEN_2' }),
+        makeBlock({ id: 'BLOCK_2' }),
+      ],
+    })
     const params = {
       ...makeDefaultParams(),
       foldedSiblings: (id: string) => (id === 'BLOCK_1' ? ['HIDDEN_1', 'HIDDEN_2'] : []),
@@ -322,14 +343,15 @@ describe('useBlockMultiSelect handleBatchDelete', () => {
     expect(params.clearSelected).toHaveBeenCalled()
   })
 
-  // The FE no longer pre-walks ancestors. The
-  // backend's recursive CTE handles ancestor coalescing in one tx, so
-  // even when both an ancestor and its descendant are selected the FE
-  // sends the raw selection unchanged. Asserts the new behaviour:
-  // single IPC, every selected id present in the payload.
-  it('passes both ancestor and descendant ids through unchanged (backend coalesces)', async () => {
+  // Only the selection roots are sent: the backend cascades each root's
+  // subtree, and a selected descendant would cost an id of the batch cap and
+  // an op of its own.
+  it('sends only the ancestor when its descendant is selected too (backend cascades)', async () => {
     pageStore.setState({
-      blocks: [makeBlock({ id: 'PARENT' }), makeBlock({ id: 'CHILD', parent_id: 'PARENT' })],
+      blocks: [
+        makeBlock({ id: 'PARENT' }),
+        makeBlock({ id: 'CHILD', parent_id: 'PARENT', depth: 1 }),
+      ],
     })
     const params = makeDefaultParams({
       selectedBlockIds: ['PARENT', 'CHILD'],
@@ -342,19 +364,16 @@ describe('useBlockMultiSelect handleBatchDelete', () => {
 
     expect(mockedInvoke).toHaveBeenCalledTimes(1)
     expect(mockedInvoke).toHaveBeenCalledWith('delete_blocks_by_ids', {
-      blockIds: ['PARENT', 'CHILD'],
+      blockIds: ['PARENT'],
     })
   })
 
-  // The ancestor-walk filter is gone (the
-  // backend's recursive CTE seeded from every root subsumes the same
-  // descendant set). Transitive descendants are passed through unchanged.
-  it('passes transitive descendants through unchanged (backend coalesces via CTE)', async () => {
+  it('sends only the ancestor when a transitive descendant is selected too', async () => {
     pageStore.setState({
       blocks: [
         makeBlock({ id: 'A' }),
-        makeBlock({ id: 'B', parent_id: 'A' }),
-        makeBlock({ id: 'C', parent_id: 'B' }),
+        makeBlock({ id: 'B', parent_id: 'A', depth: 1 }),
+        makeBlock({ id: 'C', parent_id: 'B', depth: 2 }),
       ],
     })
     const params = makeDefaultParams({
@@ -367,7 +386,7 @@ describe('useBlockMultiSelect handleBatchDelete', () => {
     })
 
     expect(mockedInvoke).toHaveBeenCalledTimes(1)
-    expect(mockedInvoke).toHaveBeenCalledWith('delete_blocks_by_ids', { blockIds: ['A', 'C'] })
+    expect(mockedInvoke).toHaveBeenCalledWith('delete_blocks_by_ids', { blockIds: ['A'] })
   })
 
   it('deletes independent siblings when neither is an ancestor of the other', async () => {
@@ -440,15 +459,27 @@ describe('useBlockMultiSelect handleBatchDelete', () => {
     )
   })
 
-  // #6547 — undoing a selected child as well as its selected parent would fail
-  // the whole atomic undo, so the Undo hands the store the selection roots.
-  it("the toast's Undo takes back the selection roots' deletes and reloads the page", async () => {
+  // #6547 — the Undo takes back exactly the deletes this batch appended, by
+  // the refs the delete returned.
+  it("the toast's Undo takes back the batch's deletes by their refs and reloads the page", async () => {
     pageStore.setState({
       blocks: [
         makeBlock({ id: 'P1', depth: 0 }),
         makeBlock({ id: 'P1_C', parent_id: 'P1', depth: 1 }),
         makeBlock({ id: 'P2', depth: 0 }),
       ],
+    })
+    const refs = [
+      { device_id: 'dev1', seq: 7 },
+      { device_id: 'dev1', seq: 8 },
+    ]
+    stubMultiSelectInvoke({
+      delete_blocks_by_ids: () => ({
+        deleted_count: 3,
+        affected_page_ids: [],
+        deleted_at: 1,
+        op_refs: refs,
+      }),
     })
     const undoDeleteOf = vi.fn().mockResolvedValue(undefined)
     useUndoStore.setState({ undoDeleteOf })
@@ -464,12 +495,8 @@ describe('useBlockMultiSelect handleBatchDelete', () => {
     }
     opts.action.onClick()
 
-    expect(undoDeleteOf).toHaveBeenCalledExactlyOnceWith(
-      'PAGE_1',
-      ['P1', 'P2'],
-      expect.any(Function),
-    )
-    const [, , reloadPage] = undoDeleteOf.mock.calls[0] as [string, string[], () => Promise<void>]
+    expect(undoDeleteOf).toHaveBeenCalledExactlyOnceWith('PAGE_1', refs, expect.any(Function))
+    const [, , reloadPage] = undoDeleteOf.mock.calls[0] as [string, OpRef[], () => Promise<void>]
     await reloadPage()
     expect(load).toHaveBeenCalledTimes(1)
   })
@@ -501,7 +528,7 @@ describe('useBlockMultiSelect handleBatchDelete', () => {
       await result.current.handleBatchDelete()
     })
 
-    // Only the raw selection is sent — backend coalesces the descendants.
+    // Only the selected roots are sent — the backend cascades their descendants.
     expect(mockedInvoke).toHaveBeenCalledWith('delete_blocks_by_ids', {
       blockIds: ['P1', 'P2'],
     })
@@ -643,6 +670,217 @@ describe('useBlockMultiSelect handleBatchDelete', () => {
   })
 })
 
+// The backend refuses an id list past `MAX_BATCH_BLOCK_IDS` (`ensure_batch_within_cap`),
+// so a Select All on a page past it must reach the backend in chunks.
+describe('useBlockMultiSelect past the backend id cap', () => {
+  const OVER_CAP = MAX_BATCH_BLOCK_IDS + 1
+  const onNewActionSpy = vi.fn()
+
+  beforeEach(() => {
+    onNewActionSpy.mockClear()
+    useUndoStore.setState({ ...useUndoStore.getState(), onNewAction: onNewActionSpy })
+  })
+
+  /** `count` top-level blocks `P_i`, each with one child `C_i`; resolves every id. */
+  function seedParents(count: number): string[] {
+    const blocks = Array.from({ length: count }, (_, i) => [
+      makeBlock({ id: `P_${i}`, depth: 0 }),
+      makeBlock({ id: `C_${i}`, parent_id: `P_${i}`, depth: 1 }),
+    ]).flat()
+    pageStore.setState({ blocks })
+    return blocks.map((b) => b.id)
+  }
+
+  /** One ref per id of the `n`th call, so each chunk's refs are told apart. */
+  function refsFor(ids: string[], n: number): OpRef[] {
+    return ids.map((_, i) => ({ device_id: 'dev1', seq: n * 10_000 + i }))
+  }
+
+  /**
+   * The batch command's ids, refused past the cap as the backend refuses them,
+   * and refused outright on the call numbered `refuseCall`.
+   */
+  function capped(args: Record<string, unknown>, sent: string[][], refuseCall?: number): string[] {
+    const ids = batchIds(args)
+    sent.push(ids)
+    if (ids.length > MAX_BATCH_BLOCK_IDS) throw new Error('block_ids exceeds the batch cap')
+    if (sent.length === refuseCall) throw new Error('refused')
+    return ids
+  }
+
+  it('deletes only the selection roots, in chunks within the cap, and undoes by every ref', async () => {
+    const ids = seedParents(OVER_CAP)
+    const sent: string[][] = []
+    stubMultiSelectInvoke({
+      delete_blocks_by_ids: (args) => {
+        const chunk = capped(args, sent)
+        return {
+          deleted_count: chunk.length * 2,
+          affected_page_ids: [],
+          deleted_at: 1,
+          op_refs: refsFor(chunk, sent.length),
+        }
+      },
+    })
+    const undoDeleteOf = vi.fn().mockResolvedValue(undefined)
+    useUndoStore.setState({ undoDeleteOf })
+    const params = makeDefaultParams({ selectedBlockIds: ids })
+    const { result } = renderHook(() => useBlockMultiSelect(params), { wrapper })
+
+    await act(async () => {
+      await result.current.handleBatchDelete()
+    })
+
+    const roots = ids.filter((id) => id.startsWith('P_'))
+    expect(sent.map((chunk) => chunk.length)).toEqual([MAX_BATCH_BLOCK_IDS, 1])
+    expect(sent.flat()).toEqual(roots)
+    expect(pageStore.getState().blocks).toEqual([])
+    expect(params.t).toHaveBeenCalledWith('blockTree.deletedMessageUndo', { count: ids.length })
+    // One undo entry per chunk, so each Ctrl+Z stays within one `undo_ops` call.
+    expect(onNewActionSpy.mock.calls).toEqual([
+      ['PAGE_1', refsFor(sent[0] ?? [], 1)],
+      ['PAGE_1', refsFor(sent[1] ?? [], 2)],
+    ])
+
+    const opts = vi.mocked(toast.success).mock.calls[0]?.[1] as unknown as {
+      action: { onClick: () => void }
+    }
+    opts.action.onClick()
+    expect(undoDeleteOf).toHaveBeenCalledExactlyOnceWith(
+      'PAGE_1',
+      [...refsFor(sent[0] ?? [], 1), ...refsFor(sent[1] ?? [], 2)],
+      expect.any(Function),
+    )
+  })
+
+  it('a refused later chunk keeps its rows, leaves the landed chunk undoable and counts what failed', async () => {
+    const ids = seedParents(OVER_CAP)
+    const sent: string[][] = []
+    stubMultiSelectInvoke({
+      delete_blocks_by_ids: (args) => {
+        const chunk = capped(args, sent, 2)
+        return {
+          deleted_count: chunk.length * 2,
+          affected_page_ids: [],
+          deleted_at: 1,
+          op_refs: refsFor(chunk, sent.length),
+        }
+      },
+    })
+    const params = makeDefaultParams({ selectedBlockIds: ids })
+    const { result } = renderHook(() => useBlockMultiSelect(params), { wrapper })
+
+    await act(async () => {
+      await result.current.handleBatchDelete()
+    })
+
+    // The backend's truth: the first chunk's subtrees are gone, the refused root and its child stay.
+    const last = OVER_CAP - 1
+    expect(pageStore.getState().blocks.map((b) => b.id)).toEqual([`P_${last}`, `C_${last}`])
+    expect(params.t).toHaveBeenCalledWith('blockTree.deleteFailedMessage', {
+      failCount: 2,
+      totalCount: ids.length,
+    })
+    expect(vi.mocked(toast.error)).toHaveBeenCalledWith('blockTree.deleteFailedMessage')
+    expect(onNewActionSpy).toHaveBeenCalledExactlyOnceWith('PAGE_1', refsFor(sent[0] ?? [], 1))
+    expect(params.clearSelected).toHaveBeenCalledTimes(1)
+  })
+
+  it('sets a task state in chunks within the cap, counting every chunk and recording each', async () => {
+    const ids = Array.from({ length: OVER_CAP }, (_, i) => `T_${i}`)
+    pageStore.setState({ blocks: ids.map((id) => makeBlock({ id })) })
+    const sent: string[][] = []
+    const propertyReads: number[] = []
+    stubMultiSelectInvoke({
+      set_todo_state_batch: (args) => {
+        const chunk = capped(args, sent)
+        return { updated: chunk.length, op_refs: refsFor(chunk, sent.length) }
+      },
+      // The list-style read that follows the write has the same cap.
+      get_batch_properties: (args) => {
+        propertyReads.push(batchIds(args).length)
+        if (batchIds(args).length > MAX_BATCH_BLOCK_IDS) throw new Error('over the cap')
+        return {}
+      },
+    })
+    const params = makeDefaultParams({ selectedBlockIds: ids })
+    const { result } = renderHook(() => useBlockMultiSelect(params), { wrapper })
+
+    await act(async () => {
+      await result.current.handleBatchSetTodo('TODO')
+    })
+
+    expect(sent.map((chunk) => chunk.length)).toEqual([MAX_BATCH_BLOCK_IDS, 1])
+    expect(sent.flat()).toEqual(ids)
+    expect(propertyReads).toEqual([MAX_BATCH_BLOCK_IDS, 1])
+    expect(vi.mocked(toast.error)).not.toHaveBeenCalled()
+    expect(params.t).toHaveBeenCalledWith('blockTree.setStateMessage', {
+      successCount: OVER_CAP,
+      state: 'TODO',
+    })
+    expect(onNewActionSpy.mock.calls).toEqual([
+      ['PAGE_1', refsFor(sent[0] ?? [], 1)],
+      ['PAGE_1', refsFor(sent[1] ?? [], 2)],
+    ])
+  })
+
+  it('records a chunk whose writes append more refs than one undo takes back in several entries', async () => {
+    const ids = Array.from({ length: OVER_CAP }, (_, i) => `T_${i}`)
+    pageStore.setState({ blocks: ids.map((id) => makeBlock({ id, todo_state: 'TODO' })) })
+    const sent: string[][] = []
+    stubMultiSelectInvoke({
+      // Each block's state write appends a timestamp op beside it, as the backend's does.
+      set_todo_state_batch: (args) => {
+        const chunk = capped(args, sent)
+        const n = sent.length
+        return { updated: chunk.length, op_refs: [...refsFor(chunk, n), ...refsFor(chunk, n + 2)] }
+      },
+    })
+    const params = makeDefaultParams({ selectedBlockIds: ids })
+    const { result } = renderHook(() => useBlockMultiSelect(params), { wrapper })
+
+    await act(async () => {
+      await result.current.handleBatchSetTodo('DONE')
+    })
+
+    expect(onNewActionSpy.mock.calls.map(([, refs]) => (refs as OpRef[]).length)).toEqual([
+      MAX_REVERT_OPS,
+      MAX_REVERT_OPS,
+      2,
+    ])
+    expect(onNewActionSpy.mock.calls.flatMap(([, refs]) => refs as OpRef[])).toEqual([
+      ...refsFor(sent[0] ?? [], 1),
+      ...refsFor(sent[0] ?? [], 3),
+      ...refsFor(sent[1] ?? [], 2),
+      ...refsFor(sent[1] ?? [], 4),
+    ])
+  })
+
+  it('a refused later task-state chunk counts its blocks failed and records the landed chunk', async () => {
+    const ids = Array.from({ length: OVER_CAP }, (_, i) => `T_${i}`)
+    pageStore.setState({ blocks: ids.map((id) => makeBlock({ id })) })
+    const sent: string[][] = []
+    stubMultiSelectInvoke({
+      set_todo_state_batch: (args) => {
+        const chunk = capped(args, sent, 2)
+        return { updated: chunk.length, op_refs: refsFor(chunk, sent.length) }
+      },
+    })
+    const params = makeDefaultParams({ selectedBlockIds: ids })
+    const { result } = renderHook(() => useBlockMultiSelect(params), { wrapper })
+
+    await act(async () => {
+      await result.current.handleBatchSetTodo('TODO')
+    })
+
+    expect(params.t).toHaveBeenCalledWith('blockTree.updateFailedMessage', {
+      failCount: 1,
+      totalCount: OVER_CAP,
+    })
+    expect(onNewActionSpy).toHaveBeenCalledExactlyOnceWith('PAGE_1', refsFor(sent[0] ?? [], 1))
+  })
+})
+
 describe('useBlockMultiSelect undo notifications', () => {
   const onNewActionSpy = vi.fn()
 
@@ -691,9 +929,17 @@ describe('useBlockMultiSelect undo notifications', () => {
   })
 
   // C4 (#217): batch delete appends DeleteBlock ops to the page op-log,
-  // so the toast advertises Ctrl+Z. We mark a new action (resetting the
-  // redo stack) so the advertised undo lands on a clean slate.
-  it('calls onNewAction after successful batch delete', async () => {
+  // so the toast advertises Ctrl+Z. The new action carries their refs and
+  // resets the redo stack, so the advertised undo lands on a clean slate.
+  it('calls onNewAction with the refs after successful batch delete', async () => {
+    stubMultiSelectInvoke({
+      delete_blocks_by_ids: (args) => ({
+        deleted_count: batchIds(args).length,
+        affected_page_ids: [],
+        deleted_at: 1,
+        op_refs: [BATCH_REF],
+      }),
+    })
     const params = makeDefaultParams()
     const { result } = renderHook(() => useBlockMultiSelect(params), { wrapper })
 
@@ -701,10 +947,12 @@ describe('useBlockMultiSelect undo notifications', () => {
       await result.current.handleBatchDelete()
     })
 
-    expect(onNewActionSpy).toHaveBeenCalledWith('PAGE_1')
+    expect(onNewActionSpy).toHaveBeenCalledExactlyOnceWith('PAGE_1', [BATCH_REF])
   })
 
   it('does not call onNewAction after a batch delete when rootParentId is null', async () => {
+    // BlockTree passes the store's own root, which the delete files its undo under.
+    pageStore.setState({ rootParentId: null })
     const params = makeDefaultParams({ rootParentId: null })
     const { result } = renderHook(() => useBlockMultiSelect(params), { wrapper })
 

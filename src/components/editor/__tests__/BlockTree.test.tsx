@@ -6901,8 +6901,9 @@ describe('BlockTree batch toolbar (#657)', () => {
     await user.click(screen.getByRole('button', { name: /Delete/i }))
     await user.click(screen.getByRole('button', { name: /Yes, delete/i }))
 
+    // Only the roots: B, under A, goes with it.
     await waitFor(() => {
-      expect(mockedInvoke).toHaveBeenCalledWith('delete_blocks_by_ids', { blockIds: ['A', 'B'] })
+      expect(mockedInvoke).toHaveBeenCalledWith('delete_blocks_by_ids', { blockIds: ['A'] })
     })
   })
 
@@ -8072,9 +8073,8 @@ describe('BlockTree zoom × Ctrl+A × batch actions (#3344)', () => {
     // page, so a fix that simply narrowed select-all everywhere would pass the
     // two tests above while silently breaking this. Together the three pin the
     // real contract: the selection tracks the ACTIVE projection, whatever it is.
-    expect(mockedInvoke).toHaveBeenCalledWith('delete_blocks_by_ids', {
-      blockIds: ['Z', 'C1', 'C2', 'S', 'S1'],
-    })
+    // The delete sends its roots, which take their children with them.
+    expect(mockedInvoke).toHaveBeenCalledWith('delete_blocks_by_ids', { blockIds: ['Z', 'S'] })
   })
 
   // #3643 — the branch where `selectAllIds` diverges MOST from what is
@@ -8100,21 +8100,22 @@ describe('BlockTree zoom × Ctrl+A × batch actions (#3344)', () => {
     fireEvent.keyDown(document, { key: 'a', ctrlKey: true })
 
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: /Delete/i })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'TODO' })).toBeInTheDocument()
     })
-    await user.click(screen.getByRole('button', { name: /Delete/i }))
-    await user.click(await screen.findByRole('button', { name: /Yes, delete/i }))
+    // Set TODO sends every selected id; a delete sends only the roots, S without S1.
+    await user.click(screen.getByRole('button', { name: 'TODO' }))
 
     await waitFor(() => {
       expect(
-        mockedInvoke.mock.calls.filter(([cmd]) => cmd === 'delete_blocks_by_ids'),
+        mockedInvoke.mock.calls.filter(([cmd]) => cmd === 'set_todo_state_batch'),
       ).toHaveLength(1)
     })
 
     // S1 is in the payload despite never having been rendered — narrowing
     // page-root select-all to the rendered list would drop it here.
-    expect(mockedInvoke).toHaveBeenCalledWith('delete_blocks_by_ids', {
+    expect(mockedInvoke).toHaveBeenCalledWith('set_todo_state_batch', {
       blockIds: ['Z', 'C1', 'C2', 'S', 'S1'],
+      state: 'TODO',
     })
   })
 })

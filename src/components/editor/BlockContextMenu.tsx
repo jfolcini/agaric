@@ -62,7 +62,7 @@ import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { openUrl } from '@/lib/open-url'
 import { TURN_INTO_OPTIONS, turnIntoTypeKey } from '@/lib/slash-commands'
-import type { FlatBlock } from '@/lib/tree-utils'
+import type { FlatBlock, SelectionMoveKind } from '@/lib/tree-utils'
 import { computeSelectionRoots } from '@/lib/tree-utils'
 import { isAllowedUrl } from '@/lib/url-validation'
 import { cn } from '@/lib/utils'
@@ -100,7 +100,10 @@ interface MenuGroupContext {
   actions: BlockContextMenuProps['actions']
   isBulk: boolean
   bulkIds: string[] | null
-  dispatch: (action: ((blockId: string) => void | Promise<void>) | undefined) => void
+  dispatch: (
+    action: ((blockId: string) => void | Promise<void>) | undefined,
+    batch?: (ids: string[]) => void | Promise<void>,
+  ) => void
   handleAction: (action: ((blockId: string) => void | Promise<void>) | undefined) => void
   handleBulkAction: (
     action: ((blockId: string) => void | Promise<void>) | undefined,
@@ -138,7 +141,7 @@ interface MenuGroupContext {
 function buildDeleteGroup(ctx: MenuGroupContext): MenuItem[] {
   const { t, isBulk, bulkIds, onClose, handleAction, handleBulkAction, actions } = ctx
   const { onDelete, onBatchDelete } = actions
-  // Fix 6 — in bulk mode prefer the dedicated single-IPC batch delete
+  // Fix 6 — in bulk mode prefer the batch delete
   // (`onBatchDelete`: confirm dialog + undo toast) over looping `onDelete`.
   const deleteAction = isBulk
     ? onBatchDelete
@@ -182,14 +185,16 @@ function buildDeleteGroup(ctx: MenuGroupContext): MenuItem[] {
  */
 function buildMoveArrangeChildren(ctx: MenuGroupContext): MenuItem[] {
   const { t, dispatch, handleAction, isBulk, actions, moveArrangeGroupId } = ctx
-  const { onIndent, onDedent, onMoveUp, onMoveDown, onDuplicate, onMerge } = actions
+  const { onIndent, onDedent, onMoveUp, onMoveDown, onDuplicate, onMerge, onBatchMove } = actions
   const disclosureLabel = t('contextMenu.moveArrange')
+  const batchMove = (kind: SelectionMoveKind) =>
+    onBatchMove && ((ids: string[]) => onBatchMove(ids, kind))
   return [
     {
       id: 'indent',
       label: t('contextMenu.indent'),
       icon: <ArrowRightToLine />,
-      action: onIndent ? () => dispatch(onIndent) : undefined,
+      action: onIndent ? () => dispatch(onIndent, batchMove('indent')) : undefined,
       shortcut: shortcutHint('indentBlock'),
       indented: true,
       disclosureId: moveArrangeGroupId,
@@ -199,7 +204,7 @@ function buildMoveArrangeChildren(ctx: MenuGroupContext): MenuItem[] {
       id: 'dedent',
       label: t('contextMenu.dedent'),
       icon: <ArrowLeftToLine />,
-      action: onDedent ? () => dispatch(onDedent) : undefined,
+      action: onDedent ? () => dispatch(onDedent, batchMove('dedent')) : undefined,
       shortcut: shortcutHint('dedentBlock'),
       indented: true,
       disclosureId: moveArrangeGroupId,
@@ -209,7 +214,7 @@ function buildMoveArrangeChildren(ctx: MenuGroupContext): MenuItem[] {
       id: 'moveUp',
       label: t('contextMenu.moveUp'),
       icon: <MoveUp />,
-      action: onMoveUp ? () => dispatch(onMoveUp) : undefined,
+      action: onMoveUp ? () => dispatch(onMoveUp, batchMove('up')) : undefined,
       shortcut: shortcutHint('moveBlockUp'),
       indented: true,
       disclosureId: moveArrangeGroupId,
@@ -219,7 +224,7 @@ function buildMoveArrangeChildren(ctx: MenuGroupContext): MenuItem[] {
       id: 'moveDown',
       label: t('contextMenu.moveDown'),
       icon: <MoveDown />,
-      action: onMoveDown ? () => dispatch(onMoveDown) : undefined,
+      action: onMoveDown ? () => dispatch(onMoveDown, batchMove('down')) : undefined,
       shortcut: shortcutHint('moveBlockDown'),
       indented: true,
       disclosureId: moveArrangeGroupId,
@@ -332,7 +337,7 @@ const BATCH_TODO_STATES = [
 /** Group 4: TODO cycle, on a selection one state set on all of it, Priority cycle. */
 function buildTaskGroup(ctx: MenuGroupContext): MenuItem[] {
   const { t, dispatch, handleAction, isBulk, actions, todoState, priority } = ctx
-  const { onToggleTodo, onTogglePriority, onBatchSetTodo } = actions
+  const { onToggleTodo, onTogglePriority, onBatchSetTodo, onBatchCyclePriority } = actions
   return [
     {
       id: 'cycleTodo',
@@ -356,7 +361,7 @@ function buildTaskGroup(ctx: MenuGroupContext): MenuItem[] {
       id: 'cyclePriority',
       label: isBulk ? t('contextMenu.cyclePrioritySelected') : getPriorityLabel(priority, t),
       icon: <Signal />,
-      action: onTogglePriority ? () => dispatch(onTogglePriority) : undefined,
+      action: onTogglePriority ? () => dispatch(onTogglePriority, onBatchCyclePriority) : undefined,
       shortcut: priorityHint(),
     },
   ]
@@ -934,7 +939,8 @@ export function BlockContextMenu({
 
   // Fix 6 — "bulk" mode: the menu was opened on a block that is part of an
   // active multi-selection of >1 block. In that case Delete / TODO / Priority /
-  // Move apply to EVERY selected block this page holds. Single-block behaviour
+  // Move apply to EVERY selected block this page holds, Move once on the
+  // selection's roots. Single-block behaviour
   // (no selection, or a selection that does not contain the right-clicked
   // block) is unchanged.
   const bulkIds =
@@ -964,8 +970,9 @@ export function BlockContextMenu({
 
   // Fix 6 — apply a per-block action across the whole selection. Each id is
   // awaited in turn so one failure surfaces a toast but doesn't abort the rest;
-  // the menu closes once the batch is dispatched. Used for ops that have no
-  // dedicated single-IPC batch endpoint (TODO cycle, priority cycle, move).
+  // the menu closes once the batch is dispatched. Used for an op the bag has no
+  // batch action for: the TODO cycle, whose single form runs recurrence on DONE
+  // and the batch write does not, and any op a surface wires no batch for.
   const handleBulkAction = useCallback(
     (action: ((blockId: string) => void | Promise<void>) | undefined, ids: string[]) => {
       if (!action) return
@@ -988,11 +995,18 @@ export function BlockContextMenu({
 
   // Route an action through bulk mode when a multi-selection is active, else
   // run it against the single right-clicked block. `action` is the per-block
-  // callback (e.g. `onTogglePriority`); the returned thunk is dropped into a
-  // menu item's `action` slot.
+  // callback (e.g. `onTogglePriority`); in bulk mode `batch`, when the bag has
+  // one, runs once on the whole selection instead of looping `action`.
   const dispatch = useCallback(
-    (action: ((blockId: string) => void | Promise<void>) | undefined) =>
-      isBulk ? handleBulkAction(action, bulkIds) : handleAction(action),
+    (
+      action: ((blockId: string) => void | Promise<void>) | undefined,
+      batch?: (ids: string[]) => void | Promise<void>,
+    ) =>
+      !isBulk
+        ? handleAction(action)
+        : batch
+          ? handleAction(() => batch(bulkIds))
+          : handleBulkAction(action, bulkIds),
     [isBulk, bulkIds, handleBulkAction, handleAction],
   )
 

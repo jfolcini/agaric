@@ -24,7 +24,7 @@ import { parsePayloadObject } from '@/lib/history-utils'
 import { t } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
-import { PAGINATION_MAX, paginationLimit } from '@/lib/safe-limit'
+import { paginationLimit } from '@/lib/safe-limit'
 import { requireActiveScope } from '@/lib/space-scope'
 import { useSpaceStore } from '@/stores/space'
 
@@ -46,6 +46,12 @@ export const MAX_UNDO_STACK = 100
  * the cap `onNewAction` pushes a fresh entry, so each Ctrl+Z reverts one chunk.
  */
 export const MAX_COALESCED_UNDO_REFS = 200
+
+/**
+ * The refs one `undo_ops` call takes back (`MAX_REVERT_OPS` in
+ * `src-tauri/src/commands/history.rs`); a longer list is refused.
+ */
+export const MAX_REVERT_OPS = 1000
 
 /** Whether two ISO-8601 timestamps are within `UNDO_GROUP_WINDOW_MS` of each other. */
 export function isWithinUndoGroup(ts1: string, ts2: string): boolean {
@@ -137,12 +143,13 @@ interface UndoStore {
   reanchorAfterRemoteOps: (pageId: string) => void
 
   /**
-   * Toast Undo for a swipe or batch delete (#2901). Undoes the block's newest
-   * `delete_block` op by its `(device_id, seq)` ref, not the top of the stack:
-   * tapping the toast blurs a dirty editor, whose flush lands an `edit_block`
-   * above the delete. For a batch, `blockId` is the selection roots, undone in
-   * one atomic `undoOps`; a batch larger than one history page can report
-   * failure (Trash still has it).
+   * Toast Undo for a swipe or batch delete (#2901), by ref rather than the top
+   * of the stack: tapping the toast blurs a dirty editor, whose flush lands an
+   * `edit_block` above the delete. A swipe passes the block's id, and its
+   * newest local `delete_block` op is found in recent page history. A batch
+   * passes the op refs its delete returned, undone newest first in `undoOps`
+   * calls of at most `MAX_REVERT_OPS`; when a later call is refused, what the
+   * earlier ones restored stays restored and the page reloads to show it.
    *
    * The scan cannot see `is_undo` (`HistoryEntry` lacks it), so an undo op
    * newer than the swipe's delete would be picked and refused; the swipe path
@@ -153,7 +160,7 @@ interface UndoStore {
    */
   undoDeleteOf: (
     pageId: string,
-    blockId: string | readonly string[],
+    target: string | readonly OpRef[],
     reloadPage: () => void | Promise<void>,
   ) => Promise<void>
 }
@@ -502,65 +509,75 @@ export const useUndoStore = create<UndoStore>((set, get) => {
     return results[0] ?? null
   }
 
+  /**
+   * The swiped block's own local `delete_block` ref in recent page history;
+   * none once the miss is told.
+   */
+  async function swipeDeleteRefs(pageId: string, blockId: string): Promise<OpRef[]> {
+    // With no active space known, the caller's catch refuses the undo.
+    const spaceId = useSpaceStore.getState().currentSpaceId
+    if (spaceId == null) throw new Error('No active space; cannot undo')
+    const history = unwrap(
+      await commands.listPageHistory(
+        pageId,
+        null,
+        requireActiveScope(spaceId),
+        null,
+        paginationLimit(SWIPE_UNDO_HISTORY_SCAN),
+      ),
+    )
+    // Newest first. A peer's delete arrives as a replicated audit row that
+    // `undo_op` rejects (#4328); the local row beneath it is the swipe's.
+    const entry = history.items.find(
+      (item) =>
+        item.op_type === 'delete_block' &&
+        !item.is_replicated &&
+        historyEntryBlockId(item.payload) === blockId,
+    )
+    if (entry === undefined) {
+      logger.warn('UndoStore', 'swipe-delete undo: delete op not found in page history', {
+        pageId,
+        blockId,
+      })
+      notifySwipeUndoFailed()
+      return []
+    }
+    return [{ device_id: entry.device_id, seq: entry.seq }]
+  }
+
   async function undoDeleteOfImpl(
     pageId: string,
-    blockId: string | readonly string[],
+    target: string | readonly OpRef[],
     reloadPage: () => void | Promise<void>,
   ): Promise<void> {
-    const blockIds = typeof blockId === 'string' ? [blockId] : blockId
+    let undone = 0
     try {
-      // With no active space known, the catch below refuses the undo.
-      const spaceId = useSpaceStore.getState().currentSpaceId
-      if (spaceId == null) throw new Error('No active space; cannot undo')
-      const history = unwrap(
-        await commands.listPageHistory(
-          pageId,
-          null,
-          requireActiveScope(spaceId),
-          null,
-          // A batch appends one row per selected block, the roots' among them
-          // in no set order, so it scans the widest page.
-          paginationLimit(typeof blockId === 'string' ? SWIPE_UNDO_HISTORY_SCAN : PAGINATION_MAX),
-        ),
-      )
-      // Newest first, each block's own local `delete_block` row. A peer's
-      // delete arrives as a replicated audit row that `undo_op` rejects
-      // (#4328); the local row beneath it is the swipe's.
-      const unfound = new Set(blockIds)
-      const refs: OpRef[] = []
-      for (const entry of history.items) {
-        if (entry.op_type !== 'delete_block' || entry.is_replicated) continue
-        const id = historyEntryBlockId(entry.payload)
-        if (id !== null && unfound.delete(id)) {
-          refs.push({ device_id: entry.device_id, seq: entry.seq })
-        }
+      const refs = typeof target === 'string' ? await swipeDeleteRefs(pageId, target) : target
+      if (refs.length === 0) return
+      // Newest first, the backend's revert order.
+      const newestFirst = refs.toReversed()
+      for (let i = 0; i < newestFirst.length; i += MAX_REVERT_OPS) {
+        const chunk = newestFirst.slice(i, i + MAX_REVERT_OPS)
+        if (chunk.length === 1) unwrap(await commands.undoOp(chunk[0] as OpRef))
+        else unwrap(await commands.undoOps(chunk))
+        undone += chunk.length
       }
-      if (unfound.size > 0) {
-        logger.warn('UndoStore', 'swipe-delete undo: delete op not found in page history', {
-          pageId,
-          blockId,
-        })
-        notifySwipeUndoFailed()
-        return
-      }
-
-      if (refs.length === 1) {
-        unwrap(await commands.undoOp(refs[0] as OpRef))
-      } else {
-        unwrap(await commands.undoOps(refs))
-      }
-
-      // This undo bypasses the stack, so stale depth and redo anchors could
-      // target the ops it shifted; treat it as a new action.
-      get().onNewAction(pageId)
       notify(t('undo.op.deleteBlock', { defaultValue: t('undo.undoneMessage') }), {
         duration: 1500,
       })
-      await reloadPage()
     } catch (err) {
-      logger.error('UndoStore', 'swipe-delete undo failed', { pageId, blockId }, err)
+      const context =
+        typeof target === 'string'
+          ? { pageId, blockId: target }
+          : { pageId, refCount: target.length }
+      logger.error('UndoStore', 'swipe-delete undo failed', context, err)
       notifySwipeUndoFailed(takenNameReason(err))
     }
+    if (undone === 0) return
+    // This undo bypasses the stack, so stale depth and redo anchors could
+    // target the ops it shifted; treat it as a new action.
+    get().onNewAction(pageId)
+    await reloadPage()
   }
 
   return {
@@ -726,9 +743,9 @@ export const useUndoStore = create<UndoStore>((set, get) => {
 
     undoDeleteOf: (
       pageId: string,
-      blockId: string | readonly string[],
+      target: string | readonly OpRef[],
       reloadPage: () => void | Promise<void>,
-    ) => undoDeleteOfImpl(pageId, blockId, reloadPage),
+    ) => undoDeleteOfImpl(pageId, target, reloadPage),
   }
 })
 
