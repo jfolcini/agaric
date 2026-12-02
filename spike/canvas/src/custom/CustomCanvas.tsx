@@ -7,7 +7,8 @@ import { CanvasStore } from './store'
 import { useCanvasController } from './useCanvasController'
 import { CardsLayer, EdgesLayer, GroupsLayer } from './views'
 
-export function Canvas({ scene, cull }: { scene: Scene; cull: boolean }) {
+export function Canvas(props: { scene: Scene; cull: boolean; minimap: boolean }) {
+  const { scene, cull, minimap } = props
   const [store] = useState(() => new CanvasStore(scene))
   const ctl = useCanvasController(store, scene, cull)
   const m = ctl.marquee
@@ -42,12 +43,14 @@ export function Canvas({ scene, cull }: { scene: Scene; cull: boolean }) {
           />
         )}
       </div>
-      <Minimap
-        store={store}
-        transform={ctl.transform}
-        onViewport={ctl.onViewport}
-        panTo={ctl.panTo}
-      />
+      {minimap && (
+        <Minimap
+          store={store}
+          transform={ctl.transform}
+          onViewport={ctl.onViewport}
+          panTo={ctl.panTo}
+        />
+      )}
       <div className="cv-controls">
         <button type="button" aria-label="Zoom in" onClick={() => ctl.zoomBy(1.25)}>
           +

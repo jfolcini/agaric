@@ -1,7 +1,8 @@
 #!/usr/bin/env python3.12
 # Runs window.__bench.suite() in a real WebKitGTK WebView (the engine Tauri
 # uses on Linux) and prints the result as JSON.
-# Usage: DISPLAY=:99 python3.12 bench/run-webkitgtk.py <url>
+# Usage: DISPLAY=:99 python3.12 bench/run-webkitgtk.py <url> [js-body]
+# js-body runs after the bench is installed and must return a JSON string.
 import json
 import sys
 
@@ -11,10 +12,8 @@ gi.require_version("Gtk", "3.0")
 gi.require_version("WebKit2", "4.1")
 from gi.repository import GLib, Gtk, WebKit2  # noqa: E402
 
-SCRIPT = """
-await new Promise((r) => { const w = () => (window.__bench ? r() : setTimeout(w, 50)); w() })
-return JSON.stringify(await window.__bench.suite(3000))
-"""
+WAIT = "await new Promise((r) => { const w = () => (window.__bench ? r() : setTimeout(w, 50)); w() })\n"
+SCRIPT = WAIT + (sys.argv[2] if len(sys.argv) > 2 else "return JSON.stringify(await window.__bench.suite(3000))")
 
 result = {}
 win = Gtk.Window()
