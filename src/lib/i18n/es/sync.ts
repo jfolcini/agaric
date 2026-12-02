@@ -90,7 +90,7 @@ export const sync: Record<string, string> = {
     'Confirmar esta dirección de sincronización; el aviso volverá si la dirección cambia',
   'device.internetRelayLabel': 'Red local, con alternativa por internet',
   'device.internetRelayDescription':
-    'Desactivado salvo que lo actives. Cuando tus dispositivos no pueden conectarse directamente o un dispositivo emparejado está fuera de esta red, la sincronización intenta usar un servidor de conexión en internet gestionado por n0, los creadores de la biblioteca de red iroh. Tus notas siguen cifradas, así que no puede leerlas, pero ve qué dispositivos tuyos se comunican y cuántos datos se transfieren. Actívalo en ambos dispositivos; surte efecto la próxima vez que se inicie Agaric.',
+    'Desactivado salvo que lo actives. Cuando tus dispositivos no pueden conectarse directamente, por ejemplo detrás de algunas VPN, o un dispositivo emparejado está fuera de esta red, la sincronización intenta usar un servidor de conexión en internet gestionado por n0, los creadores de la biblioteca de red iroh. Tus notas siguen cifradas, así que no puede leerlas, pero ve qué dispositivos tuyos se comunican y cuántos datos se transfieren. Actívalo en ambos dispositivos; surte efecto la próxima vez que se inicie Agaric.',
   'device.internetRelayLoadFailed':
     'No se ha podido cargar la configuración de la alternativa por internet',
   'device.internetRelaySaveFailed':
