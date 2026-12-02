@@ -23,6 +23,7 @@ import { ListMarkerProvider } from '@/components/editor/ListMarkerContext'
 import { StaticBlock } from '@/components/editor/StaticBlock'
 import { clearRichContentParseCache } from '@/components/RichContentRenderer'
 import { TooltipProvider } from '@/components/ui/tooltip'
+import { _resetAttachmentObjectUrlsForTest } from '@/lib/attachment-object-urls'
 import type { AttachmentRow, PropertyRow } from '@/lib/bindings'
 import { useSpaceStore } from '@/stores/space'
 
@@ -254,6 +255,7 @@ describe('StaticBlock', () => {
     // `mockedParse.mockReturnValueOnce(...)` — the cache is keyed on the markdown
     // string and would otherwise bypass the per-test mock.
     clearRichContentParseCache()
+    _resetAttachmentObjectUrlsForTest()
     vi.stubGlobal('IntersectionObserver', AutoEnterIntersectionObserver)
     // Restore default behavior for mocked tauri functions.
     // `getProperty` returns the single row (or

@@ -6,6 +6,7 @@ import {
   getAttachmentInvalidationKey,
   subscribeToAttachmentInvalidation,
 } from '@/lib/attachment-invalidation'
+import { dropAttachmentObjectUrls } from '@/lib/attachment-object-urls'
 import type { AttachmentRow } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
 import { i18n } from '@/lib/i18n'
@@ -93,6 +94,8 @@ export function useBlockAttachments(blockId: string | null): UseBlockAttachments
       if (!blockId) return
       try {
         unwrap(await commands.deleteAttachment(attachmentId))
+        // An inline `attachment:<id>` image mounted later must find the file gone.
+        dropAttachmentObjectUrls(attachmentId)
         const { rootParentId } = pageStore.getState()
         if (rootParentId) useUndoStore.getState().onNewAction(rootParentId)
         const deleted = attachments.find((a) => a.id === attachmentId)
