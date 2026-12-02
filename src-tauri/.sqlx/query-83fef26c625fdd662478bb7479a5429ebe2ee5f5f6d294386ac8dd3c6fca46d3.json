@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT key FROM block_properties GROUP BY key ORDER BY COUNT(*) DESC, key ASC LIMIT 1001",
+  "query": "SELECT bp.key FROM block_properties bp JOIN blocks b ON b.id = bp.block_id WHERE b.space_id = ?1 AND b.deleted_at IS NULL GROUP BY bp.key ORDER BY COUNT(*) DESC, bp.key ASC LIMIT 1001",
   "describe": {
     "columns": [
       {
@@ -16,11 +16,11 @@
       }
     ],
     "parameters": {
-      "Right": 0
+      "Right": 1
     },
     "nullable": [
       false
     ]
   },
-  "hash": "9259ca1f0bc0840e0409a4275f5999526aebf4de4285900a273a82758426a2e9"
+  "hash": "83fef26c625fdd662478bb7479a5429ebe2ee5f5f6d294386ac8dd3c6fca46d3"
 }

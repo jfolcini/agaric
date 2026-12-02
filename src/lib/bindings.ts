@@ -421,13 +421,13 @@ export const commands = {
 	listUnlinkedReferences: (pageId: PageId, filters: BacklinkFilter[] | null, sort: BacklinkSort | null, cursor: string | null, limit: number | null, scope: SpaceScope, options?: InvokeOptions) => typedError<GroupedBacklinkResponse, AppError>(__TAURI_INVOKE("list_unlinked_references", { pageId, filters, sort, cursor, limit, scope }, options)),
 	/**  Tauri command: count unlinked references. Delegates to [`count_unlinked_references_inner`]. */
 	countUnlinkedReferences: (pageId: PageId, scope: SpaceScope, options?: InvokeOptions) => typedError<GroupedBacklinkResponse, AppError>(__TAURI_INVOKE("count_unlinked_references", { pageId, scope }, options)),
-	/**  Tauri command: list distinct property keys. Delegates to [`list_property_keys_inner`]. */
-	listPropertyKeys: (options?: InvokeOptions) => typedError<string[], AppError>(__TAURI_INVOKE("list_property_keys", undefined, options)),
+	/**  Tauri command: list the property keys of a space. Delegates to [`list_property_keys_inner`]. */
+	listPropertyKeys: (scope: SpaceScope, options?: InvokeOptions) => typedError<string[], AppError>(__TAURI_INVOKE("list_property_keys", { scope }, options)),
 	/**
-	 *  Tauri command: list distinct text values for a property key
+	 *  Tauri command: list distinct text values for a property key in a space
 	 *  (#1425). Delegates to [`list_property_values_inner`].
 	 */
-	listPropertyValues: (key: string, options?: InvokeOptions) => typedError<string[], AppError>(__TAURI_INVOKE("list_property_values", { key }, options)),
+	listPropertyValues: (key: string, scope: SpaceScope, options?: InvokeOptions) => typedError<string[], AppError>(__TAURI_INVOKE("list_property_values", { key, scope }, options)),
 	/**
 	 *  Tauri command: create a property definition in a space. Delegates to
 	 *  [`create_property_def_inner`]; the response carries the op refs it

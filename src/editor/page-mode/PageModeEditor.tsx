@@ -584,7 +584,7 @@ function PageModeDocument({
       commands: {
         searchSlashCommands: searchPageSlashCommands,
         onSlashCommand: (item: PickerItem) => actions.current.command(item),
-        searchPropertyKeys,
+        searchPropertyKeys: (query: string) => searchPropertyKeys(query, spaceId()),
       },
       blockPath: (paste: BlockPathPaste) => actions.current.pasteOnBlockPath(paste),
     }),

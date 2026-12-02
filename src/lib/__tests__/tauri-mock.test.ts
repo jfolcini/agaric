@@ -1003,7 +1003,8 @@ describe('property reads after a space move', () => {
         Record<string, unknown>[]
       >
       expect(batch[page]?.map((p) => p['key'])).toEqual(['category'])
-      expect(invoke('list_property_keys', {})).not.toContain('space')
+      const scope = { kind: 'active', space_id: spaceId }
+      expect(invoke('list_property_keys', { scope })).not.toContain('space')
     }
 
     const work = invoke('create_space', { name: 'Work', accentColor: null }) as string
@@ -1691,6 +1692,8 @@ describe('get_backlinks', () => {
 // list_property_keys
 // ---------------------------------------------------------------------------
 
+const PERSONAL = { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL }
+
 describe('list_property_keys', () => {
   it('returns sorted distinct keys', () => {
     invoke('set_property', {
@@ -1715,7 +1718,7 @@ describe('list_property_keys', () => {
         value_bool: null,
       },
     })
-    const result = invoke('list_property_keys') as string[]
+    const result = invoke('list_property_keys', { scope: PERSONAL }) as string[]
     // Usage-ranked, `key ASC` on ties (#1424): both hold one row, so
     // `category` precedes `status`.
     expect(result).toContain('status')
@@ -1725,7 +1728,7 @@ describe('list_property_keys', () => {
 
   it('lists only keys a block holds', () => {
     // No synthetic defaults: the backend groups `block_properties` and nothing else.
-    const result = invoke('list_property_keys') as string[]
+    const result = invoke('list_property_keys', { scope: PERSONAL }) as string[]
     expect(result).not.toContain('todo')
     expect(result).not.toContain('priority')
   })
@@ -1754,7 +1757,7 @@ describe('list_property_values', () => {
     setStatus(SEED_IDS.BLOCK_GS_1, 'done')
     setStatus(SEED_IDS.BLOCK_GS_2, 'done')
     setStatus(SEED_IDS.BLOCK_GS_3, 'paused')
-    const result = invoke('list_property_values', { key: 'status' }) as string[]
+    const result = invoke('list_property_values', { key: 'status', scope: PERSONAL }) as string[]
     // `done` used twice (leads), `paused` once.
     expect(result).toEqual(['done', 'paused'])
   })
@@ -1772,12 +1775,12 @@ describe('list_property_values', () => {
         value_bool: null,
       },
     })
-    expect(invoke('list_property_values', { key: 'status' })).toEqual(['done'])
-    expect(invoke('list_property_values', { key: 'category' })).toEqual(['work'])
+    expect(invoke('list_property_values', { key: 'status', scope: PERSONAL })).toEqual(['done'])
+    expect(invoke('list_property_values', { key: 'category', scope: PERSONAL })).toEqual(['work'])
   })
 
   it('returns an empty array for an unknown key', () => {
-    expect(invoke('list_property_values', { key: 'nonexistent' })).toEqual([])
+    expect(invoke('list_property_values', { key: 'nonexistent', scope: PERSONAL })).toEqual([])
   })
 })
 

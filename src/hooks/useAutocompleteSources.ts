@@ -25,15 +25,12 @@ import { getPathHistory } from '@/lib/path-history'
 import { PRIORITY_LEVELS } from '@/lib/priority-levels'
 import {
   ensurePropertyKeysInvalidationListener,
-  propertyKeysQueryFn,
-  propertyKeysQueryKey,
-  PROPERTY_KEYS_GLOBAL_KEY,
+  propertyKeysQueryOptions,
 } from '@/lib/property-keys-cache'
 import {
   ensurePropertyValuesInvalidationListener,
   PROPERTY_VALUES_EMPTY,
-  propertyValuesQueryFn,
-  propertyValuesQueryKey,
+  propertyValuesQueryOptions,
 } from '@/lib/property-values-cache'
 import { queryClient } from '@/lib/query-client'
 import { paginationLimit } from '@/lib/safe-limit'
@@ -117,34 +114,23 @@ export function useAutocompleteSources(
   // (picker, backlink filter) may have already primed the cache, in which
   // case the popover gets results instantly. The explicit `queryClient` arg
   // keeps the hook independent of a `QueryClientProvider` ancestor.
-  const spaceKey = spaceId ?? PROPERTY_KEYS_GLOBAL_KEY
   const { data: propKeysData } = useQuery(
-    {
-      queryKey: propertyKeysQueryKey(spaceKey),
-      queryFn: propertyKeysQueryFn,
-      enabled: active === 'propKey',
-    },
+    { ...propertyKeysQueryOptions(spaceId), enabled: active === 'propKey' },
     queryClient,
   )
   const propKeys = propKeysData ?? EMPTY
 
   // #1425 — property-VALUE suggestions for the value side of
   // `prop:key=value`. The candidate list is the union of (a) the live
-  // usage-ranked `value_text` values from the backend (key-scoped query,
-  // invalidated on `block:properties-changed`) and (b) for a `select`-typed
+  // usage-ranked `value_text` values from the backend (key- and space-scoped
+  // query, invalidated on `block:properties-changed`) and (b) for a `select`-typed
   // definition, the definition's configured options. The select options
   // are *preferred*: they lead the list so the canonical vocabulary surfaces
   // first even before any block has recorded that value yet.
   const propValueKey = anchor?.active === 'propValue' ? anchor.key : null
-  // A single derived key (empty string when no propValue anchor) keeps the
-  // query-key + queryFn in sync and the `enabled` gate to one truthiness check.
-  const propValuesKey = propValueKey ?? ''
+  // The empty key (no propValue anchor) disables the query.
   const { data: propValuesData } = useQuery(
-    {
-      queryKey: propertyValuesQueryKey(propValuesKey),
-      queryFn: () => propertyValuesQueryFn(propValuesKey),
-      enabled: propValuesKey !== '',
-    },
+    propertyValuesQueryOptions(propValueKey ?? '', spaceId),
     queryClient,
   )
   const propValues = propValuesData ?? PROPERTY_VALUES_EMPTY

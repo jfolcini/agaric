@@ -981,7 +981,9 @@ describe('AgendaFilterBuilder', () => {
 
     // Wait for the rejected promise to settle and the picker to render
     await waitFor(() => {
-      expect(mockedInvoke).toHaveBeenCalledWith('list_property_keys')
+      expect(mockedInvoke).toHaveBeenCalledWith('list_property_keys', {
+        scope: { kind: 'active', space_id: 'SPACE_TEST' },
+      })
     })
 
     // The property key select should render but with no real keys — only the placeholder

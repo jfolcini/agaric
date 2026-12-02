@@ -1,5 +1,5 @@
 {
-  "description": "#3827 — READ-command differential over the four tag / property listings: `list_all_tags_in_space`, `list_tags_by_prefix`, `list_property_keys`, `list_property_values`. The tag half pins what `tags_cache` projects: BINARY name order (`WIP-1`, `Zed` ahead of `a_b`, `apple`), `usage_count` as the number of LIVE holders (S10 is deleted after tagging), an unheld tag still listed, the ASCII case-fold of `LIKE`, `escape_like` on `_`, the validated `[1, 200]` limit, and #768's exact-match splice under `LIMIT 1`. The property half pins the two usage rankings and their ASC tiebreaks, that a deleted holder's rows still count (neither query joins `blocks`), and that `list_property_values` reads the text column only. The tag blocks sit under the page rather than at the root: a parentless non-page block is the shape the two harnesses seed `page_id` differently for (backend `insert_block`: self; mock `loadSeed`: null), and both stamps propagate the page's space to its children, which is all `list_all_tags_in_space` reads. NOT pinned: the space filter itself (one space in the harness) and the normalized-name de-duplication of `tags_cache` (no two tags here share a fold).",
+  "description": "#3827 — READ-command differential over the four tag / property listings: `list_all_tags_in_space`, `list_tags_by_prefix`, `list_property_keys`, `list_property_values`. The tag half pins what `tags_cache` projects: BINARY name order (`WIP-1`, `Zed` ahead of `a_b`, `apple`), `usage_count` as the number of LIVE holders (S10 is deleted after tagging), an unheld tag still listed, the ASCII case-fold of `LIKE`, `escape_like` on `_`, the validated `[1, 200]` limit, and #768's exact-match splice under `LIMIT 1`. The property half pins the two usage rankings and their ASC tiebreaks, that only the asked space's LIVE holders count (S10 is deleted; `Away` and its child `there` move to a second space, `C1`), and that `list_property_values` reads the text column only. The tag blocks sit under the page rather than at the root: a parentless non-page block is the shape the two harnesses seed `page_id` differently for (backend `insert_block`: self; mock `loadSeed`: null), and both stamps propagate the page's space to its children, which is all `list_all_tags_in_space` reads. NOT pinned: the tag listings' space filter and the normalized-name de-duplication of `tags_cache` (no two tags here share a fold).",
   "expected": {
     "block_tags": [
       {
@@ -221,10 +221,49 @@
         "priority": null,
         "scheduled_date": null,
         "todo_state": null
+      },
+      {
+        "block_type": "page",
+        "content": "Away",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B15",
+        "page_id": "B15",
+        "parent_id": null,
+        "position": 2,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "there",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B16",
+        "page_id": "B15",
+        "parent_id": "B15",
+        "position": 1,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "page",
+        "content": "Work",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B17",
+        "page_id": "B17",
+        "parent_id": null,
+        "position": 1,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
       }
     ],
     "op_log_digest": {
-      "count": 19,
+      "count": 31,
       "ops": [
         {
           "op_type": "add_tag"
@@ -278,7 +317,15 @@
           "op_type": "set_property"
         },
         {
+          "key": "kind",
+          "op_type": "set_property"
+        },
+        {
           "key": "due",
+          "op_type": "set_property"
+        },
+        {
+          "key": "phase",
           "op_type": "set_property"
         },
         {
@@ -291,6 +338,40 @@
         {
           "key": "glyph",
           "op_type": "set_property"
+        },
+        {
+          "key": "kind",
+          "op_type": "set_property"
+        },
+        {
+          "key": "away",
+          "op_type": "set_property"
+        },
+        {
+          "op_type": "create_block"
+        },
+        {
+          "key": "is_space",
+          "op_type": "set_property"
+        },
+        {
+          "op_type": "set_property_def"
+        },
+        {
+          "op_type": "set_property_def"
+        },
+        {
+          "op_type": "set_property_def"
+        },
+        {
+          "op_type": "set_property_def"
+        },
+        {
+          "op_type": "set_property_def"
+        },
+        {
+          "key": "space",
+          "op_type": "set_property"
         }
       ]
     },
@@ -301,6 +382,12 @@
         "key": "due",
         "value": "2026-01-01",
         "value_type": "Date"
+      },
+      {
+        "block_id": "B1",
+        "key": "kind",
+        "value": "idea",
+        "value_type": "Text"
       },
       {
         "block_id": "B9",
@@ -328,6 +415,12 @@
       },
       {
         "block_id": "B10",
+        "key": "phase",
+        "value": "draft",
+        "value_type": "Text"
+      },
+      {
+        "block_id": "B10",
         "key": "status",
         "value": "closed",
         "value_type": "Text"
@@ -349,9 +442,41 @@
         "key": "status",
         "value": "archived",
         "value_type": "Text"
+      },
+      {
+        "block_id": "B16",
+        "key": "away",
+        "value": "far",
+        "value_type": "Text"
+      },
+      {
+        "block_id": "B16",
+        "key": "kind",
+        "value": "elsewhere",
+        "value_type": "Text"
+      },
+      {
+        "block_id": "B17",
+        "key": "is_space",
+        "value": "true",
+        "value_type": "Text"
       }
     ]
   },
+  "expected_ops": [
+    {
+      "code": null,
+      "error": null,
+      "name": "a_second_space",
+      "returns": ["create_space#space_id=B17"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "name": "away_moves_to_the_second_space",
+      "returns": ["move_blocks_to_space#moved=1"]
+    }
+  ],
   "expected_queries": [
     {
       "cursor": null,
@@ -444,7 +569,15 @@
       "error": null,
       "has_more": null,
       "name": "property_keys_usage_ranked_then_key_asc",
-      "rows": ["kind", "status", "glyph", "due"],
+      "rows": ["kind", "glyph", "status", "due", "is_space"],
+      "total_count": null
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": null,
+      "name": "property_keys_of_the_second_space",
+      "rows": ["away", "kind"],
       "total_count": null
     },
     {
@@ -459,8 +592,16 @@
       "cursor": null,
       "error": null,
       "has_more": null,
+      "name": "property_values_of_the_second_space",
+      "rows": ["elsewhere"],
+      "total_count": null
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": null,
       "name": "property_values_tiebreak_value_asc",
-      "rows": ["archived", "closed", "open"],
+      "rows": ["archived", "open"],
       "total_count": null
     },
     {
@@ -632,12 +773,33 @@
     {
       "args": {
         "blockId": "S1",
+        "key": "kind",
+        "value": {
+          "value_text": "idea"
+        }
+      },
+      "command": "set_property"
+    },
+    {
+      "args": {
+        "blockId": "S1",
         "key": "due",
         "value": {
           "value_date": "2026-01-01"
         }
       },
       "command": "set_property"
+    },
+    {
+      "args": {
+        "blockId": "S10",
+        "key": "phase",
+        "value": {
+          "value_text": "draft"
+        }
+      },
+      "command": "set_property",
+      "comment": "A key only S10 holds, before S10 is deleted."
     },
     {
       "args": {
@@ -664,6 +826,46 @@
         }
       },
       "command": "set_property"
+    },
+    {
+      "args": {
+        "blockId": "S16",
+        "key": "kind",
+        "value": {
+          "value_text": "elsewhere"
+        }
+      },
+      "command": "set_property"
+    },
+    {
+      "args": {
+        "blockId": "S16",
+        "key": "away",
+        "value": {
+          "value_text": "far"
+        }
+      },
+      "command": "set_property"
+    },
+    {
+      "args": {
+        "accentColor": null,
+        "name": "Work"
+      },
+      "command": "create_space",
+      "comment": "The second space, `C1`.",
+      "name": "a_second_space",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockIds": ["S15"],
+        "spaceId": "C1"
+      },
+      "command": "move_blocks_to_space",
+      "comment": "`Away` and its child `there` leave the harness space with their properties.",
+      "name": "away_moves_to_the_second_space",
+      "via": "command"
     }
   ],
   "queries": [
@@ -768,30 +970,70 @@
       "name": "tags_prefix_limit_over_cap_rejected"
     },
     {
-      "args": {},
+      "args": {
+        "scope": {
+          "kind": "active",
+          "space_id": "$SPACE"
+        }
+      },
       "command": "list_property_keys",
-      "comment": "`GROUP BY key ORDER BY COUNT(*) DESC, key ASC` over every `block_properties` row, deleted holders included (no join to `blocks`): `kind` and `status` hold three rows each (S10's rows survive its delete), so `key ASC` puts `kind` first, and the single `due` row comes last. An alphabetical listing, or one that adds keys nobody set, diverges here.",
+      "comment": "`GROUP BY key ORDER BY COUNT(*) DESC, key ASC` over the asked space's LIVE holders: `kind` holds three rows (S1, S9, S11), so it leads although `glyph` sorts first; `glyph` and `status` hold two each (S9, S11), so `key ASC` orders them; `due` and `is_space` one each, by `key ASC`: S1, and the `Work` space's own block, which the harness stamps into `$SPACE` as it does every top-level page (in the app a space block belongs to no space, and the pickers drop `is_space`). `phase` (only the deleted S10 holds it) and `away` (only `there`, in the second space) are left out.",
       "name": "property_keys_usage_ranked_then_key_asc"
     },
     {
       "args": {
-        "key": "kind"
+        "scope": {
+          "kind": "active",
+          "space_id": "C1"
+        }
+      },
+      "command": "list_property_keys",
+      "comment": "The second space lists its own block's keys, `away` and `kind`, one row each.",
+      "name": "property_keys_of_the_second_space"
+    },
+    {
+      "args": {
+        "key": "kind",
+        "scope": {
+          "kind": "active",
+          "space_id": "$SPACE"
+        }
       },
       "command": "list_property_values",
-      "comment": "Distinct `value_text` for the key, most-used first: `note` (S9, S11) before `idea` (S10, deleted but still counted).",
+      "comment": "Distinct `value_text` for the key over the asked space's live holders, most used first: `note` (S9, S11), then `idea` (S1), although `idea` sorts first. Counting the deleted S10's `idea` would tie them and put `idea` first; `elsewhere` (`there`, in the second space) is left out.",
       "name": "property_values_usage_ranked"
     },
     {
       "args": {
-        "key": "status"
+        "key": "kind",
+        "scope": {
+          "kind": "active",
+          "space_id": "C1"
+        }
       },
       "command": "list_property_values",
-      "comment": "Three values with one row each: `value_text ASC` orders them, so `archived`, `closed`, `open`.",
+      "comment": "The same key in the second space: its own block's value alone.",
+      "name": "property_values_of_the_second_space"
+    },
+    {
+      "args": {
+        "key": "status",
+        "scope": {
+          "kind": "active",
+          "space_id": "$SPACE"
+        }
+      },
+      "command": "list_property_values",
+      "comment": "Two values with one live row each: `value_text ASC` orders them, so `archived`, `open` (`closed` is the deleted S10's).",
       "name": "property_values_tiebreak_value_asc"
     },
     {
       "args": {
-        "key": "due"
+        "key": "due",
+        "scope": {
+          "kind": "active",
+          "space_id": "$SPACE"
+        }
       },
       "command": "list_property_values",
       "comment": "`value_text IS NOT NULL`: a key whose only row lives in `value_date` lists nothing.",
@@ -800,7 +1042,11 @@
     },
     {
       "args": {
-        "key": "nope"
+        "key": "nope",
+        "scope": {
+          "kind": "active",
+          "space_id": "$SPACE"
+        }
       },
       "command": "list_property_values",
       "comment": "No rows, no error.",
@@ -834,7 +1080,11 @@
     },
     {
       "args": {
-        "key": "glyph"
+        "key": "glyph",
+        "scope": {
+          "kind": "active",
+          "space_id": "$SPACE"
+        }
       },
       "command": "list_property_values",
       "comment": "`glyph` holds one row per value, so `ORDER BY COUNT(*) DESC` ties and `value ASC` decides it under BINARY: `ｱ` (`EF BD B1`) then `🍎` (`F0 9F 8D 8E`). The apple is written first, so a UTF-16 code-unit tiebreak and a dropped sort give the same wrong answer, and both redden.",
@@ -940,6 +1190,20 @@
         "id": "S14",
         "parent_id": "S1",
         "position": 13
+      },
+      {
+        "block_type": "page",
+        "content": "Away",
+        "id": "S15",
+        "parent_id": null,
+        "position": 2
+      },
+      {
+        "block_type": "content",
+        "content": "there",
+        "id": "S16",
+        "parent_id": "S15",
+        "position": 1
       }
     ],
     "properties": [],
