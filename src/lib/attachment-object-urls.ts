@@ -1,6 +1,6 @@
 /**
- * Object URLs for attachment bytes, one per attachment shared by every image
- * that shows it.
+ * Object URLs for attachment bytes, one per attachment and blob type, shared by
+ * every image that shows it.
  *
  * The roving editor swaps a block between its static render and its editor node
  * view on every focus and blur, and the block tree unmounts rows scrolled out of
@@ -137,8 +137,6 @@ export function dropAttachmentObjectUrls(id: string): void {
 }
 
 // A revert or a restore can delete an attachment behind the app's back.
-// Subscribed at import: only a test reset clears these subscribers, in files
-// that render no image.
 subscribeToAttachmentInvalidation(() => {
   for (const entry of idle) forget(entry)
 })

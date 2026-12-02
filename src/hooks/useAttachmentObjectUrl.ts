@@ -10,7 +10,6 @@ export interface AttachmentObjectUrl {
 
 interface Settled extends AttachmentObjectUrl {
   id: string
-  mimeType: string
 }
 
 /**
@@ -35,10 +34,10 @@ export function useAttachmentObjectUrl(
     let current = true
     lease.ready.then(
       (url) => {
-        if (current) setSettled({ id, mimeType, url, error: false })
+        if (current) setSettled({ id, url, error: false })
       },
       () => {
-        if (current) setSettled({ id, mimeType, url: null, error: true })
+        if (current) setSettled({ id, url: null, error: true })
       },
     )
     return () => {
@@ -48,7 +47,7 @@ export function useAttachmentObjectUrl(
   }, [id, mimeType, holds])
 
   if (id === null) return { url: null, error: false }
-  if (settled?.id === id && settled.mimeType === mimeType) {
+  if (settled?.id === id) {
     return { url: settled.url, error: settled.error }
   }
   return { url: cached, error: false }
