@@ -32,11 +32,17 @@
  *    sync batch) expires every entry parked before it, so a page restored from
  *    the Trash never opens from the pre-restore snapshot the Pages list parked
  *    on the way there, nor a trashed page from the pre-delete one.
+ *  - So does a block-property change (`block-property-events`: a
+ *    `block:properties-changed` event, or the change feed's `properties`
+ *    domain), which names no structure change: a task ticked or rescheduled
+ *    from an Agenda or Due row never opens from the snapshot its page link
+ *    parked before the write.
  */
 
 import { unwrap } from '@/lib/app-error'
 import type { PageSubtree } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
+import { getRecordedBlockPropertyChanges } from '@/lib/block-property-events'
 import { getRecordedGraphStructureChanges } from '@/lib/graph-structure-events'
 import { logger } from '@/lib/logger'
 
@@ -71,6 +77,7 @@ interface PrefetchEntry {
   promise: Promise<PageSubtree>
   expiresAt: number
   structureChanges: number
+  propertyChanges: number
 }
 
 const prefetchMap = new Map<string, PrefetchEntry>()
@@ -83,7 +90,8 @@ function isLive(entry: PrefetchEntry | undefined, now: number): entry is Prefetc
   return (
     entry != null &&
     entry.expiresAt > now &&
-    entry.structureChanges === getRecordedGraphStructureChanges()
+    entry.structureChanges === getRecordedGraphStructureChanges() &&
+    entry.propertyChanges === getRecordedBlockPropertyChanges()
   )
 }
 
@@ -151,21 +159,23 @@ export function prefetchPageSubtree(spaceId: string, pageId: string): void {
     promise,
     expiresAt: now + PREFETCH_TTL_MS,
     structureChanges: getRecordedGraphStructureChanges(),
+    propertyChanges: getRecordedBlockPropertyChanges(),
   })
 }
 
 /**
  * #5438 — park an already-empty subtree for a page created this instant, so
  * the BlockTree that mounts for it skips the `load_page_subtree` round trip
- * that would return nothing. Same single-consumption, TTL and
- * structure-change rules as a speculative entry; not counted against the cap
- * because it is certain to be consumed, not a guess.
+ * that would return nothing. Same single-consumption, TTL and change-expiry
+ * rules as a speculative entry; not counted against the cap because it is
+ * certain to be consumed, not a guess.
  */
 export function parkEmptyPageSubtree(spaceId: string, pageId: string): void {
   prefetchMap.set(keyFor(spaceId, pageId), {
     promise: Promise.resolve({ blocks: [], truncated: false, total: 0 }),
     expiresAt: Date.now() + PREFETCH_TTL_MS,
     structureChanges: getRecordedGraphStructureChanges(),
+    propertyChanges: getRecordedBlockPropertyChanges(),
   })
 }
 
