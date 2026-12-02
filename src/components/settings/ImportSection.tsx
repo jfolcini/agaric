@@ -24,6 +24,7 @@ import {
 import { folderGroup } from '@/components/settings/folder-group'
 import { ImportMergeDialog } from '@/components/settings/ImportMergeDialog'
 import { ImportVaultDialog, type VaultQuestion } from '@/components/settings/ImportVaultDialog'
+import { diskEntry, folderName } from '@/components/settings/useAdoptFolder'
 import {
   type FailedFile,
   type RunGroup,
@@ -37,16 +38,19 @@ import { SettingRow } from '@/components/ui/setting-row'
 import { unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
 import { countEvernoteNoteLinks, parseEnex } from '@/lib/enex-import'
+import { formatErrorForDisplay } from '@/lib/error-display'
 import { formatBytes } from '@/lib/format'
 import { NOTE_EXTENSIONS } from '@/lib/import-attachments'
 import { parseJex } from '@/lib/jex-import'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
+import { isMobilePlatform } from '@/lib/platform'
 import {
   type ImportUnit,
   enexNotesToUnits,
   importErrorReason,
   jexNotesToUnits,
+  type VaultEntry,
   type VaultSpace,
   vaultRestoreSpaces,
 } from '@/lib/vault-import'
@@ -58,17 +62,16 @@ export function ImportSection(): React.ReactElement {
   const availableSpaces = useSpaceStore((s) => s.availableSpaces)
 
   const fileInputRef = useRef<HTMLInputElement>(null)
-  // #1927 — second hidden input carrying `webkitdirectory` so the user
-  // can pick a whole folder/vault. The plain `fileInputRef` above keeps
-  // its `.md`-only single-file/multi-file behaviour; this one populates
-  // `file.webkitRelativePath` to drive the #1446 folder→namespace mapping.
+  // #1927 — a phone's folder pick: a hidden `webkitdirectory` input, whose
+  // files carry the `webkitRelativePath` the #1446 folder→namespace mapping
+  // reads. The desktop app reads the folder from disk instead, because
+  // WebKitGTK ignores `webkitdirectory` and offers only files (#7201).
   const folderInputRef = useRef<HTMLInputElement>(null)
-  // #2510 — dedicated hidden `webkitdirectory` input for the "Import Obsidian
-  // vault" affordance. It drives the exact SAME `handleFileImport` folder
-  // pipeline as `folderInputRef` (an Obsidian vault IS a folder of `.md` files);
-  // the separate, explicitly-named button/input just makes Obsidian support
-  // discoverable. No behavioural fork on the FE — the backend already resolves
-  // Obsidian wikilinks/`^block-id` anchors unconditionally on import.
+  // #2510 — the "Import Obsidian vault" affordance's input: the SAME folder
+  // import as `folderInputRef` (an Obsidian vault IS a folder of `.md` files);
+  // the separate, explicitly-named button just makes Obsidian support
+  // discoverable. The backend resolves Obsidian wikilinks/`^block-id` anchors
+  // unconditionally on import.
   const obsidianVaultInputRef = useRef<HTMLInputElement>(null)
   // #1282 — hidden input for the Evernote `.enex` importer. Kept separate
   // from the `.md`/folder inputs since each `.enex` file expands into one
@@ -113,8 +116,8 @@ export function ImportSection(): React.ReactElement {
   // Null when the user declines, which writes nothing.
   const restoreVault = useCallback(
     async (
-      e: React.ChangeEvent<HTMLInputElement>,
       vault: VaultSpace[],
+      e?: React.ChangeEvent<HTMLInputElement>,
     ): Promise<RunOutcome | null> => {
       // Two exported spaces of one name stay two: each takes a live space of
       // that name no earlier one took.
@@ -137,7 +140,7 @@ export function ImportSection(): React.ReactElement {
       })
       if (!go) {
         setImporting(false)
-        e.target.value = ''
+        if (e) e.target.value = ''
         return null
       }
       const groups: RunGroup[] = []
@@ -167,10 +170,9 @@ export function ImportSection(): React.ReactElement {
     [t, run, setImporting],
   )
 
-  const handleFileImport = useCallback(
-    async (e: React.ChangeEvent<HTMLInputElement>) => {
-      const files = e.target.files
-      if (!files || files.length === 0) return
+  const importFiles = useCallback(
+    async (files: VaultEntry[], e?: React.ChangeEvent<HTMLInputElement>) => {
+      if (files.length === 0) return
 
       // `import_markdown` now requires a space_id; the backend rejects empty /
       // unknown ULIDs with `AppError::Validation`. The buttons are disabled
@@ -178,16 +180,15 @@ export function ImportSection(): React.ReactElement {
       const activeSpaceId = useSpaceStore.getState().currentSpaceId
       if (activeSpaceId == null) {
         notify.error(t('data.importSpaceNotReady'))
-        e.target.value = ''
+        if (e) e.target.value = ''
         return
       }
 
       begin()
-      const fileArray = Array.from(files)
-      const vault = await vaultRestoreSpaces(fileArray)
+      const vault = await vaultRestoreSpaces(files)
       let outcome: RunOutcome
       if (vault === null) {
-        const { spaceId, ...group } = await folderGroup(fileArray, activeSpaceId)
+        const { spaceId, ...group } = await folderGroup(files, activeSpaceId)
         outcome = await run({
           event: e,
           activeSpaceId: spaceId,
@@ -196,7 +197,7 @@ export function ImportSection(): React.ReactElement {
           loggerFailLabel: 'file import failed',
         })
       } else {
-        const restored = await restoreVault(e, vault)
+        const restored = await restoreVault(vault, e)
         if (restored === null) return
         outcome = restored
       }
@@ -249,6 +250,32 @@ export function ImportSection(): React.ReactElement {
     },
     [t, begin, run, goToImportedPage, restoreVault],
   )
+
+  const handleFileImport = useCallback(
+    (e: React.ChangeEvent<HTMLInputElement>) => importFiles(Array.from(e.target.files ?? []), e),
+    [importFiles],
+  )
+
+  // #7201 — the desktop app's folder pick: the system's folder dialog, then
+  // each file read from disk as the import reaches it. Hidden files are
+  // listed, as a browser folder pick gives them, for an export's
+  // `.agaric/space.json`.
+  const importDiskFolder = useCallback(async () => {
+    let files: VaultEntry[]
+    try {
+      const folder = unwrap(await commands.pickMirrorFolder())
+      if (folder === null) return
+      const name = folderName(folder)
+      files = unwrap(await commands.listAdoptionFolder(folder, true)).map((file) =>
+        diskEntry(folder, name, file),
+      )
+    } catch (err) {
+      logger.error('DataSettingsTab', 'folder pick failed', undefined, err)
+      notify.error(t('data.mirrorAdoptFailed', { reason: formatErrorForDisplay(err) }))
+      return
+    }
+    await importFiles(files)
+  }, [t, importFiles])
 
   // #1282 — Evernote `.enex` import. Frontend-only: each picked `.enex` file
   // is parsed in the browser (`parseEnex`) and each note it contains becomes a
@@ -513,13 +540,12 @@ export function ImportSection(): React.ReactElement {
               {importing ? t('data.importingMessage') : t('data.importButton')}
             </Button>
           </SettingRow>
-          {/* #1927 — folder/vault import affordance. Same gating + flow as the
-              files button; only the source input differs. Its input carries
-              `webkitdirectory` so the OS opens a folder picker, which is what
-              populates `file.webkitRelativePath`, the only way the #1446
-              folder→namespace mapping can ever trigger. `webkitdirectory` is
-              not in the React DOM typings, so spread it as a lowercased
-              attribute. */}
+          {/* #1927 — folder/vault import affordance. Same gating + import as
+              the files button. The desktop app opens the system's folder
+              dialog, since WebKitGTK ignores `webkitdirectory` (#7201); a
+              phone, and a WebDriver spec, which cannot answer a native
+              dialog, use the input. `webkitdirectory` is not in the React DOM
+              typings, so spread it as a lowercased attribute. */}
           <SettingRow label={t('data.importFolderLabel')}>
             <input
               type="file"
@@ -533,7 +559,9 @@ export function ImportSection(): React.ReactElement {
             <Button
               variant="outline"
               size="sm"
-              onClick={() => folderInputRef.current?.click()}
+              onClick={() =>
+                isMobilePlatform() ? folderInputRef.current?.click() : void importDiskFolder()
+              }
               disabled={importDisabled}
               aria-describedby={importGatedDescribedBy}
               data-testid="import-folder-button"
@@ -543,10 +571,9 @@ export function ImportSection(): React.ReactElement {
             </Button>
           </SettingRow>
           {/* #2510 — dedicated "Import Obsidian vault" affordance. A vault is
-              a folder pick, so it reuses the SAME `webkitdirectory` input +
-              `handleFileImport` flow as the generic folder button; the
-              explicit Obsidian label/icon makes the (already-working)
-              Obsidian support discoverable. */}
+              a folder pick, so it is wired exactly as the generic folder
+              button; the explicit Obsidian label/icon makes the
+              (already-working) Obsidian support discoverable. */}
           <SettingRow label={t('data.importObsidianLabel')}>
             <input
               type="file"
@@ -560,7 +587,11 @@ export function ImportSection(): React.ReactElement {
             <Button
               variant="outline"
               size="sm"
-              onClick={() => obsidianVaultInputRef.current?.click()}
+              onClick={() =>
+                isMobilePlatform()
+                  ? obsidianVaultInputRef.current?.click()
+                  : void importDiskFolder()
+              }
               disabled={importDisabled}
               aria-describedby={importGatedDescribedBy}
               data-testid="import-obsidian-button"

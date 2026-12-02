@@ -1,8 +1,8 @@
 /**
  * Frontend half of the #1925 attachment-import detector.
  *
- * When importing a Logseq/Obsidian *vault* (a `webkitdirectory` folder pick),
- * the picked `FileList` carries every file in the chosen folder — including the
+ * When importing a Logseq/Obsidian *vault* (a folder pick), the picked
+ * files are every file in the chosen folder — including the
  * non-markdown assets the markdown references (images, pdfs, …). To pass only
  * the *referenced* sibling files over IPC (and avoid reading megabytes of
  * unreferenced assets), the importer pre-scans each markdown file for the

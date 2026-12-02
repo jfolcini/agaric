@@ -3,7 +3,7 @@
 
 ## Import (Settings → Data)
 
-Settings → Data offers one row per source, each with its own button: Markdown, text or Org files, a folder (labelled for a Logseq graph, a Notion export or any Markdown folder, which it tells apart below), an **Obsidian vault**, **Evernote** (`.enex`), **Joplin** (`.jex`), and a bibliography file.
+Settings → Data offers one row per source, each with its own button: Markdown, text or Org files, a folder (labelled for a Logseq graph, a Notion export or any Markdown folder, which it tells apart below), an **Obsidian vault**, **Evernote** (`.enex`), **Joplin** (`.jex`), and a bibliography file. In the desktop app the folder and Obsidian vault buttons open the system's folder dialog and read the folder from disk; a phone keeps the browser's folder picker.
 
 - **Markdown** files. Import is per file: each `.md`, `.markdown`, `.mdx` or `.txt` file is read as Markdown and becomes a page titled by its file name without the extension, and each `.org` file goes through the Org import below. Picking a folder imports every such file inside it independently — each file's relative path builds a namespaced page title, so the folder structure is reflected in page titles. A folder's files that its notes embed or link are their attachments; any other file that is not an image or a PDF is skipped and counted in one warning, and hidden files and folders (`.obsidian/`, `.DS_Store`) are skipped without one.
 - **What import resolves:**
