@@ -1,4 +1,4 @@
-# Session 4575 — sync across two networks through the internet fallback works
+# Session 4577 — sync across two networks through the internet fallback works
 
 #6519 asked whether two paired devices on different networks sync with the opt-in internet fallback on at both ends, and made a session log holding four observations its exit criterion. The maintainer answered it from daily use; no hardware run was repeated here.
 

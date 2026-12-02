@@ -65,7 +65,7 @@ If you click the Sync button before any device is paired, the **NoPeersDialog** 
 > a Linux desktop and an Android phone sync both ways in daily use. Behind a VPN
 > that blocked the direct path, the internet fallback carried the sync (maintainer
 > test), and it carries the two devices' daily sync across two networks
-> ([`session-4575`](../session-log/session-4575-sync-across-networks.md)). A genuinely
+> ([`session-4577`](../session-log/session-4577-sync-across-networks.md)). A genuinely
 > restrictive network has not been tried: the fabric carried multicast fine. An isolated guest
 > network, AP/client isolation and two subnets all remain untested. The run is recorded in
 > [`session-1345`](../session-log/sessions-1301-1400.md).
