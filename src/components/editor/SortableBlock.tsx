@@ -68,7 +68,7 @@ import { useIsBlockBeingRead } from '@/hooks/useReadAloud'
 import { useRescheduleDragSourceEnabled } from '@/hooks/useRescheduleDragSource'
 import { performActivePageUndo } from '@/hooks/useUndoShortcuts'
 import { detectBlockType } from '@/lib/block-type-convert'
-import { INTERNAL_PROPERTY_KEYS } from '@/lib/block-utils'
+import { isInternalPropertyKey } from '@/lib/block-utils'
 import { notify } from '@/lib/notify'
 import { isInsideEditableText } from '@/lib/touch-press'
 import { cn } from '@/lib/utils'
@@ -668,7 +668,7 @@ function SortableBlockInner({
   )
 
   const filteredProperties = useMemo(
-    () => (properties ?? []).filter((p) => !INTERNAL_PROPERTY_KEYS.has(p.key)),
+    () => (properties ?? []).filter((p) => !isInternalPropertyKey(p.key)),
     [properties],
   )
 

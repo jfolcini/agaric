@@ -26,7 +26,7 @@ import { useSuggestedProperties } from '@/hooks/useSuggestedProperties'
 import { unwrap } from '@/lib/app-error'
 import type { PropertyDefinition, PropertyRow } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
-import { INTERNAL_PROPERTY_KEYS } from '@/lib/block-utils'
+import { isInternalPropertyKey } from '@/lib/block-utils'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { propertyDefsQueryKey } from '@/lib/property-caches'
@@ -329,7 +329,7 @@ export function PagePropertyTable({
       !properties.some((p) => p.key === d.key) &&
       !TASK_ONLY_PROPERTIES.has(d.key) &&
       !APP_MANAGED_BUILTIN_KEYS.has(d.key) &&
-      !INTERNAL_PROPERTY_KEYS.has(d.key),
+      !isInternalPropertyKey(d.key),
   )
 
   // No Radix trigger opens this, so Radix would drop focus on close: return it to the opener.

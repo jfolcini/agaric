@@ -22,7 +22,7 @@
 import { unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
 import { EVENT_PROPERTY_CHANGED } from '@/lib/block-event-names'
-import { INTERNAL_PROPERTY_KEYS } from '@/lib/block-utils'
+import { isInternalPropertyKey } from '@/lib/block-utils'
 import { logger } from '@/lib/logger'
 import {
   _resetPropertyChangeDispatchForTest,
@@ -61,9 +61,7 @@ export function propertyKeysQueryKey(
  */
 export const propertyKeysQueryFn = async (): Promise<string[]> => {
   try {
-    return unwrap(await commands.listPropertyKeys()).filter(
-      (key) => !INTERNAL_PROPERTY_KEYS.has(key),
-    )
+    return unwrap(await commands.listPropertyKeys()).filter((key) => !isInternalPropertyKey(key))
   } catch (e) {
     logger.warn('property-keys-cache', 'failed to load property data', undefined, e)
     return []

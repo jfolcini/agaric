@@ -11,7 +11,7 @@ import { QueryTableCell } from '@/components/query/QueryTableCell'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { useSpacePropertyDefs } from '@/hooks/useSpacePropertyDefs'
 import type { BlockRow, PropertyRow } from '@/lib/bindings'
-import { EXCLUDED_COLUMN_KEYS } from '@/lib/query-result-columns'
+import { isExcludedColumnKey } from '@/lib/query-result-columns'
 import { handleBlockNavigation, resolveBlockDisplay } from '@/lib/query-result-utils'
 
 /** Column definition for table mode. */
@@ -221,7 +221,7 @@ function ValueCell({
   defs: ReturnType<typeof useSpacePropertyDefs>
 }): React.ReactElement {
   // A named column can be any key; the app's own (`created_at`, `space`) are not the user's to set.
-  if (defs === undefined || (col.propKey !== undefined && EXCLUDED_COLUMN_KEYS.has(col.propKey))) {
+  if (defs === undefined || (col.propKey !== undefined && isExcludedColumnKey(col.propKey))) {
     return <span className="text-muted-foreground">{display || '\u2014'}</span>
   }
   return (

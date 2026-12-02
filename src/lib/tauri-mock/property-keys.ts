@@ -12,7 +12,7 @@
  */
 
 import type { AppError, PropertyMergeCounts } from '@/lib/bindings'
-import { INTERNAL_PROPERTY_KEYS } from '@/lib/block-utils'
+import { isInternalPropertyKey } from '@/lib/block-utils'
 import { NON_DELETABLE_PROPERTIES } from '@/lib/property-save-utils'
 import { compareUtf8Bytes } from '@/lib/sqlite-collation'
 import { coerce, type Held, isList } from '@/lib/tauri-mock/coerce'
@@ -93,7 +93,7 @@ export function refusePropertyKeyShape(key: string): void {
  * onto) or retyped.
  */
 export function refuseInternalKey(key: string): void {
-  if (INTERNAL_PROPERTY_KEYS.has(key)) {
+  if (isInternalPropertyKey(key)) {
     throw validation(`property '${key}' is the app's own and cannot be changed`)
   }
 }
