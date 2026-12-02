@@ -40,7 +40,10 @@ import type { CardData, Rect, Scene } from '../scene'
 
 type CardNode = Node<{ card: CardData }, 'card'>
 type GroupNode = Node<{ label: string }, 'groupBox'>
-type AnyNode = CardNode | GroupNode
+// One Node over a data union, not a union of Nodes: CI installs only the root
+// package, so `@xyflow/react` types are unresolved there and a union of them
+// trips no-redundant-type-constituents.
+type AnyNode = Node<{ card: CardData } | { label: string }>
 
 const POS: Record<Side, Position> = {
   top: Position.Top,
