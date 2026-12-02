@@ -14,6 +14,7 @@ How the system is built. Companion to:
 
 | Area | File |
 | --- | --- |
+| C4 diagrams: system context, containers, components | [`architecture/c4.md`](architecture/c4.md) |
 | Stack + data model + database + op log + materializer | [`architecture/data-and-events.md`](architecture/data-and-events.md) |
 | ↳ Op-log wire format (byte layout, versioning) | [`architecture/op-log-format.md`](architecture/op-log-format.md) |
 | ↳ Schema-design lessons learned | [`architecture/schema-lessons.md`](architecture/schema-lessons.md) |
