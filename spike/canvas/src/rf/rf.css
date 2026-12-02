@@ -1,0 +1,41 @@
+/* React Flow themed with Agaric's tokens. */
+.rf-root {
+  width: 100vw;
+  height: 100vh;
+}
+.rf-root .react-flow {
+  --xy-background-color: var(--background);
+  --xy-background-pattern-dots-color: color-mix(in oklch, var(--muted-foreground) 35%, transparent);
+  --xy-edge-stroke: color-mix(in oklch, var(--muted-foreground) 70%, transparent);
+  --xy-edge-stroke-selected: var(--ring);
+  --xy-edge-stroke-width: 1.5;
+  --xy-connectionline-stroke: var(--ring);
+  --xy-handle-background-color: var(--background);
+  --xy-handle-border-color: var(--ring);
+  --xy-selection-background-color: color-mix(in oklch, var(--ring) 8%, transparent);
+  --xy-selection-border: 1px solid color-mix(in oklch, var(--ring) 50%, transparent);
+  --xy-resize-background-color: var(--ring);
+  --xy-minimap-background-color: var(--popover);
+  --xy-minimap-node-background-color: var(--muted);
+  --xy-minimap-mask-background-color: color-mix(in oklch, var(--background) 60%, transparent);
+  --xy-controls-button-background-color: var(--popover);
+  --xy-controls-button-background-color-hover: var(--secondary);
+  --xy-controls-button-color: var(--foreground);
+  --xy-controls-button-border-color: var(--border);
+}
+.rf-root .react-flow__minimap,
+.rf-root .react-flow__controls {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.rf-handle {
+  width: 10px;
+  height: 10px;
+  opacity: 0;
+  transition: opacity 120ms;
+}
+.react-flow__node:hover .rf-handle,
+.react-flow__node.selected .rf-handle {
+  opacity: 1;
+}
