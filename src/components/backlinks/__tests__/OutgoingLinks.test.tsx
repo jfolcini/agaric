@@ -171,6 +171,53 @@ describe('OutgoingLinks (#6749)', () => {
     )
   })
 
+  // The section stays mounted from page to page, and a change made on another
+  // page invalidates only that page's prefix: returning must read again, not
+  // serve the entry cached before the change.
+  it('returning to a page read before reads its links again', async () => {
+    let homeLinks = page([row({})])
+    const elsewhere = page([
+      row({ source_id: 'SRC_7' }),
+      row({ source_id: 'SRC_8' }),
+      row({ source_id: 'SRC_9' }),
+    ])
+    mockedInvoke.mockImplementation(
+      mockInvokeCommands({
+        list_outgoing_links: (args) => (args['pageId'] === 'PAGE_HOME' ? homeLinks : elsewhere),
+        batch_resolve: () => [],
+      }),
+    )
+    const currentHeader = () => screen.getByRole('button', { name: /^Outgoing links/ })
+    const { rerender } = renderSection()
+    expect(await findHeader()).toHaveTextContent(`${t('outgoingLinks.header')} 1`)
+
+    rerender(<OutgoingLinks pageId="PAGE_OTHER" pageTitle="Other" />)
+    await waitFor(() => expect(currentHeader()).toHaveTextContent(`${t('outgoingLinks.header')} 3`))
+
+    homeLinks = TWO_LINKS
+    rerender(<OutgoingLinks pageId="PAGE_HOME" pageTitle="Home" />)
+
+    await waitFor(() => expect(currentHeader()).toHaveTextContent(`${t('outgoingLinks.header')} 2`))
+  })
+
+  // A link renamed or added while no page showed the section must show when it
+  // mounts again.
+  it('a section mounted again reads its links again', async () => {
+    answer(() => page([row({})]))
+    const { unmount } = renderSection()
+    expect(await findHeader()).toHaveTextContent(`${t('outgoingLinks.header')} 1`)
+    unmount()
+
+    answer(() => TWO_LINKS)
+    renderSection()
+
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: /^Outgoing links/ })).toHaveTextContent(
+        `${t('outgoingLinks.header')} 2`,
+      ),
+    )
+  })
+
   it('the last link dropped while mounted hides the section', async () => {
     const { container } = renderSection()
     await findHeader()

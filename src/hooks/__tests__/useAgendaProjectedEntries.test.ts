@@ -119,6 +119,38 @@ describe('useAgendaProjectedEntries', () => {
     expect(mockedListProjectedAgenda).toHaveBeenCalledTimes(2)
   })
 
+  // Agenda stays mounted across range switches, and a change made under the
+  // other range invalidates only that range's key: switching back must read
+  // again, not serve the entry cached before the change.
+  it('switching back to a cached range reads it again', async () => {
+    const nextTwoWeeks: AgendaFilter[] = [{ dimension: 'dueDate', values: ['Next 14 days'] }]
+    const first = makeProjectedEntry({
+      projected_date: day(1),
+      block: { id: 'R1', due_date: day(-6) },
+    })
+    const added = makeProjectedEntry({
+      projected_date: day(2),
+      block: { id: 'R2', due_date: day(-5) },
+    })
+    let week = [first]
+    mockedListProjectedAgenda.mockImplementation((_start: string, end: string) =>
+      Promise.resolve(page(end === day(6) ? week : [])),
+    )
+
+    const { result, rerender } = renderHook(({ filters }) => useAgendaProjectedEntries(filters), {
+      initialProps: { filters: DEFAULT_FILTERS },
+    })
+    await waitFor(() => expect(result.current.entries).toEqual([first]))
+
+    rerender({ filters: nextTwoWeeks })
+    await waitFor(() => expect(result.current.entries).toEqual([]))
+
+    week = [first, added]
+    rerender({ filters: DEFAULT_FILTERS })
+
+    await waitFor(() => expect(result.current.entries).toEqual([first, added]))
+  })
+
   it('asks nothing under a filter no occurrence can answer', async () => {
     mockedListProjectedAgenda.mockResolvedValue(page([makeProjectedEntry()]))
     const { result } = renderHook(() =>
