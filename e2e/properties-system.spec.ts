@@ -619,7 +619,7 @@ test.describe('Per-space property definitions @editor @spaces @settings', () => 
   })
 
   test('copies a definition to another space, where it stays', async ({ page }) => {
-    let panel = await openPropertiesSettings(page)
+    await openPropertiesSettings(page)
     const sheet = await openPropertySheet(page, 'project')
     await sheet.getByRole('button', { name: 'Copy to another space…' }).click()
     await activePopover(page).getByRole('button', { name: 'Work', exact: true }).click()
@@ -630,7 +630,7 @@ test.describe('Per-space property definitions @editor @spaces @settings', () => 
 
     // Leave the view and come back: the copy is in Work's stored definitions.
     await navigateToView(page, 'Journal')
-    panel = await openPropertiesSettings(page)
+    const panel = await openPropertiesSettings(page)
     await chooseSelectOption(page, DEFINITIONS_IN, 'Work')
     await expect(panel.locator('ul > li', { hasText: 'project' })).toContainText('select')
   })
