@@ -606,7 +606,7 @@ function PageModeDocument({
         right: 0,
         left: 0,
         get bottom() {
-          return pinnedToolbarCover(document.querySelector('.formatting-toolbar[data-pinned]'))
+          return pinnedToolbarCover()
         },
       },
       scrollMargin: {
@@ -614,7 +614,7 @@ function PageModeDocument({
         right: 5,
         left: 5,
         get bottom() {
-          return 5 + pinnedToolbarCover(document.querySelector('.formatting-toolbar[data-pinned]'))
+          return 5 + pinnedToolbarCover()
         },
       },
     },

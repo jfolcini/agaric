@@ -126,48 +126,47 @@ export function HelpTab({ onReportBugClick }: HelpTabProps): React.ReactElement 
           <ShowWelcomeTourRow />
           <div className="space-y-1">
             <SettingRow label={t('help.updateTitle')} description={updateDescription}>
-              {mobile
-                ? showsUpdater && (
-                    <Button variant="outline" size="sm" onClick={() => void openUrl(RELEASES_URL)}>
-                      {t('help.updateOpenReleasesButton')}
-                    </Button>
-                  )
-                : showsUpdater && (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => void handleCheckNow()}
-                      disabled={busy}
-                      aria-label={t('help.updateCheckNowButton')}
-                    >
-                      {busy ? t('help.updateCheckingLabel') : t('help.updateCheckNowButton')}
-                    </Button>
-                  )}
+              {showsUpdater &&
+                (mobile ? (
+                  <Button variant="outline" size="sm" onClick={() => void openUrl(RELEASES_URL)}>
+                    {t('help.updateOpenReleasesButton')}
+                  </Button>
+                ) : (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => void handleCheckNow()}
+                    disabled={busy}
+                    aria-label={t('help.updateCheckNowButton')}
+                  >
+                    {busy ? t('help.updateCheckingLabel') : t('help.updateCheckNowButton')}
+                  </Button>
+                ))}
             </SettingRow>
-            {mobile
-              ? showsUpdater &&
+            {showsUpdater &&
+              (mobile ? (
                 updateStatus.status === 'available' && (
                   <output className="block text-sm text-muted-foreground">{statusLabel}</output>
                 )
-              : showsUpdater && (
-                  <>
-                    {/* Persistent status — `<output>` is an implicit polite live
+              ) : (
+                <>
+                  {/* Persistent status — `<output>` is an implicit polite live
                         region (role="status"), so a boot check completing (or
                         failing) while Settings is open is announced, not silent. */}
-                    <output
-                      className={
-                        isError
-                          ? 'block text-sm text-destructive'
-                          : 'block text-sm text-muted-foreground'
-                      }
-                    >
-                      {statusLabel}
-                    </output>
-                    {lastCheckedLabel != null && (
-                      <p className="text-xs text-muted-foreground">{lastCheckedLabel}</p>
-                    )}
-                  </>
-                )}
+                  <output
+                    className={
+                      isError
+                        ? 'block text-sm text-destructive'
+                        : 'block text-sm text-muted-foreground'
+                    }
+                  >
+                    {statusLabel}
+                  </output>
+                  {lastCheckedLabel != null && (
+                    <p className="text-xs text-muted-foreground">{lastCheckedLabel}</p>
+                  )}
+                </>
+              ))}
           </div>
         </CardContent>
       </Card>
