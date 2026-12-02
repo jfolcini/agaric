@@ -403,7 +403,7 @@ export const historyHandlers = {
     if (windowMs < 0) throw validationRejection('window_ms must be non-negative')
     // Enumerated ONCE, then reverted by ref: `applyUndoForTarget` addresses the
     // entry itself, so the group survives its own reverts moving a block out of
-    // the page's scope. Re-entering `undo_page_op` per iteration did not.
+    // the page's scope.
     const pageId = a['pageId'] as string
     const group = enumerateUndoGroup(pageId, depth, windowMs, pageSubtreeIds(pageId))
     // #6755 — a tag's rename and its page's are reverted together.
@@ -448,82 +448,6 @@ export const historyHandlers = {
 
     return results
   }),
-
-  undo_page_op: (args) => {
-    const a = args as Record<string, unknown>
-    const undoDepth = (a['undoDepth'] as number) ?? 0
-
-    // Newest-first ordering on (created_at DESC, seq DESC), matching
-    // `undo_page_op_inner`'s own `ORDER BY created_at DESC, seq DESC, …`
-    // target-selection query (`src-tauri/src/commands/history.rs:1574`) — see
-    // `sortOpLogNewestFirst` (shared.ts). `undo_depth` then indexes directly
-    // into the sorted (newest-first) array: depth 0 is the newest op.
-    // #4868 — `is_undo`, not an op_type prefix. `undo_page_op_inner`'s
-    // `AND ol.is_undo = 0` admits a REDO op (`src-tauri/src/commands/history.rs:2401` keeps
-    // it `is_undo = 0`, "its effect is forward-equivalent"), so undo-after-redo
-    // targets the redo. The prefix filter excluded it and targeted the op
-    // BEFORE it instead.
-    const pageId = a['pageId'] as string
-    const scope = pageSubtreeIds(pageId)
-    // #5259 — the page's birth ops are outside the row universe, as on the
-    // backend (`find_positional_undo_target`).
-    const undoableOps = sortOpLogNewestFirst(
-      opLog.filter((o) => !o.is_undo && opInPageScope(o, scope) && !isPageBirthOp(o, pageId)),
-    )
-    // #5057 — a NEGATIVE depth is Validation, not NotFound. `undo_page_op_inner`
-    // checks the sign BEFORE the lookup and returns
-    // `AppError::validation("undo_depth must be non-negative")`; folding both
-    // into NotFound made an out-of-contract argument look like an empty history.
-    if (undoDepth < 0) throw validationRejection('undo_depth must be non-negative')
-    // The upper bound sits right beside the sign check in
-    // `undo_page_op_inner` and is Validation too, so a depth past it must not
-    // fall through to the NotFound an in-range overrun gives.
-    if (undoDepth > 1000) throw validationRejection('undo_depth exceeds maximum of 1000')
-    // #2463 — mirrors `undo_page_op_inner`'s `NotFound` rejection
-    // (`src-tauri/src/commands/history.rs`) when `undo_depth` overruns history.
-    if (undoDepth >= undoableOps.length) {
-      throw notFoundRejection(`no op found at undo_depth ${undoDepth}`)
-    }
-    const picked = undoableOps[undoDepth]
-    if (!picked) throw notFoundRejection(`no op found at undo_depth ${undoDepth}`)
-
-    // #4868 — a REDO op is undoable, and undoing it reverses the op it
-    // re-applied, so the result names the original.
-    const target = effectiveUndoTarget(picked)
-
-    // The shared table, not a local default. A `reverseOpType` local defaulted
-    // to `edit_block`, so a positional undo of a `set_property` / `add_tag` /
-    // `remove_tag` op stamped `edit_block` on the reverse row. Since #4868 that
-    // row is one History displays and the #763 op-log digest compares, so the
-    // wrong type is now observable rather than inert.
-    const reverseOpType = reverseOpTypeFor(target)
-    // #4870 — the shared reversal core, not a second per-type chain. This arm
-    // owned an if/else covering the five block-row types only, so it stamped a
-    // `remove_tag` reverse row while `blockTags` kept the tag, and reversed
-    // `restore_block` on the target row alone where the backend cascades the
-    // cohort. Two paths with different coverage is what produced that.
-    const reversePayload = reversePayloadFor(target)
-    applyRevertForOp(target, blocks, { properties, blockTags, attachments, pageAliases })
-
-    // #4868 — the GENUINE reverse op type with `is_undo`, the way the backend
-    // appends it, over a genuine reverse payload (#4870) whose `block_id` is
-    // what `opBlockId` reads: without one the per-page scope and
-    // `get_block_history` drop every undo the backend lists. `reversed` rides
-    // along for `redo_page_op`'s lookup.
-    const newOp = pushOp(reverseOpType, { ...reversePayload, reversed: target }, true)
-    return {
-      reversed_op: { device_id: target.device_id, seq: target.seq },
-      // #5057 — `UndoResult` declares this field and the FE builds its toast key
-      // from it (`undo.op.${snakeToCamel(reversed_op_type)}`), so omitting it
-      // silently degraded every browser-mode undo toast to the generic fallback.
-      // `applyUndoForTarget` (the ref-addressed path) always set it; these two
-      // inline returns are where the two paths had drifted.
-      reversed_op_type: target.op_type,
-      new_op_ref: { device_id: newOp.device_id, seq: newOp.seq },
-      new_op_type: reverseOpType,
-      is_redo: false,
-    }
-  },
 
   redo_page_op: (args) => {
     const a = args as Record<string, unknown>
@@ -587,8 +511,7 @@ export const historyHandlers = {
     }
   },
 
-  // #2468 — ref-addressed single undo (`undo_page_op` successor). The FE
-  // submits the exact `OpRef` it captured from the mutation's `op_refs`
+  // #2468 — ref-addressed single undo. The FE submits the exact `OpRef` it captured from the mutation's `op_refs`
   // response; validation + reversal live in `resolveUndoTarget` /
   // `applyUndoForTarget` (shared with `undo_ops`), which delegate to the
   // mock op-log's reversal core (`applyRevertForOp`) and enforce the
@@ -852,7 +775,6 @@ export const historyHandlers = {
   | 'list_page_history'
   | 'undo_page_group'
   | 'revert_ops'
-  | 'undo_page_op'
   | 'redo_page_op'
   | 'undo_op'
   | 'undo_ops'

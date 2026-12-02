@@ -314,7 +314,7 @@ export function useBlockMultiSelect({
         useResolveStore.getState().markDeleted(currentSpaceId, [...removed, ...cascadedPageIds])
         // C4 (#217) — the batch delete appended DeleteBlock ops to the
         // page op-log (one per root), so Ctrl+Z genuinely reverses it
-        // via undo_page_op. Mark a new action so the redo stack/depth
+        // via undo_page_group. Mark a new action so the redo stack/depth
         // reset to a clean slate (mirrors handleBatchSetTodo) and the
         // toast below can honestly advertise the undo path.
         if (rootParentId) {

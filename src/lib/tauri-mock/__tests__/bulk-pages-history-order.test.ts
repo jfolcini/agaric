@@ -5,16 +5,14 @@
  * pushed LAST — so `opLog`'s in-memory ARRAY order does not match
  * chronological order for that block of pushes.
  *
- * `list_page_history` and `undo_page_op` (`handlers/history.ts`) both used to
- * assume the array order WAS chronological — `[...opLog].toReversed()` and
- * `undoableOps.length - 1 - undoDepth` respectively — which is exactly
- * backwards once a caller pushes newest-first like `addBulkPages` does. Both
- * now go through `sortOpLogNewestFirst` (`handlers/shared.ts`), which sorts
- * explicitly on `(created_at DESC, seq DESC)` — the same ordering the real
- * backend's own `ORDER BY created_at DESC, seq DESC, device_id DESC` uses in
- * both `list_page_history` (`agaric-store/src/pagination/history.rs:180,222`)
- * and `undo_page_op_inner` (`src-tauri/src/commands/history.rs:1574`), and
- * the same ordering `find_undo_group` already used before this fix. Sorting
+ * `list_page_history` and `undo_page_group` (`handlers/history.ts`) must not
+ * treat the array order as chronological, which is exactly backwards once a
+ * caller pushes newest-first like `addBulkPages` does. Both go through
+ * `sortOpLogNewestFirst` (`handlers/shared.ts`), which sorts explicitly on
+ * `(created_at DESC, seq DESC)` — the same ordering the real backend's own
+ * `ORDER BY created_at DESC, seq DESC, device_id DESC` uses in both
+ * `list_page_history` (`agaric-store/src/pagination/history.rs`) and
+ * `enumerate_undo_group_in_tx` (`src-tauri/src/commands/history.rs`). Sorting
  * explicitly closes the whole class rather than merely re-seeding this one
  * fixture in ascending order: any FUTURE non-chronological push (a different
  * fixture, a multi-device merge) would silently reopen the same bug in a
@@ -73,7 +71,7 @@ function listHistory(): HistoryItem[] {
   ).items
 }
 
-describe('addBulkPages op_log ordering — list_page_history / undo_page_op read chronological order, not push order', () => {
+describe('addBulkPages op_log ordering — list_page_history / undo_page_group read chronological order, not push order', () => {
   beforeEach(() => {
     seedWithBulkPages(3)
   })
@@ -90,8 +88,8 @@ describe('addBulkPages op_log ordering — list_page_history / undo_page_op read
     }
   })
 
-  it("undo_page_op's undo_depth 0 reverses the chronologically NEWEST op, not the last one pushed", () => {
-    // `undo_page_op` reads one page's ops, and each bulk page carries one, so
+  it("undo_page_group's depth 0 reverses the chronologically NEWEST op, not the last one pushed", () => {
+    // `undo_page_group` reads one page's ops, and each bulk page carries one, so
     // the cross-page push order above cannot reach it. Give Bulk Page 001 a
     // second, OLDER stamp pushed AFTER its newer one.
     const bulk1 = pageIdByTitle('Bulk Page 001')
@@ -103,10 +101,13 @@ describe('addBulkPages op_log ordering — list_page_history / undo_page_op read
     const older = stampPageLastEdited(bulk1, olderTs)
     expect(older.seq).toBeGreaterThan(newest.seq)
 
-    const result = dispatch('undo_page_op', { pageId: bulk1, undoDepth: 0 }) as {
+    // The older stamp is an hour behind, far outside a zero window, so the
+    // group is the newest op alone.
+    const group = dispatch('undo_page_group', { pageId: bulk1, depth: 0, windowMs: 0 }) as Array<{
       reversed_op: { device_id: string; seq: number }
-    }
+    }>
 
-    expect(result.reversed_op.seq).toBe(newest.seq)
+    expect(group).toHaveLength(1)
+    expect(group[0]?.reversed_op.seq).toBe(newest.seq)
   })
 })

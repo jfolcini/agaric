@@ -218,7 +218,7 @@ const mockDeleteProperty = vi.fn().mockResolvedValue({})
 // reversed-ref verification, mis-undo rollback) moved into the undo store's
 // `undoDeleteOf` action (see `src/stores/__tests__/undo.test.ts`); SortableBlock
 // now just delegates to it, so it no longer needs `listPageHistory` /
-// `undoPageOp` / `redoPageOp` mocked here. `loadPageSubtree` is still needed
+// `redoPageOp` mocked here. `loadPageSubtree` is still needed
 // for the `PageBlockStoreProvider` mount below.
 const mockLoadPageSubtree = vi.fn().mockResolvedValue({ blocks: [] })
 // #2927 phase 4 — the real (unmocked) `BlockPropertyEditor` rendered inside

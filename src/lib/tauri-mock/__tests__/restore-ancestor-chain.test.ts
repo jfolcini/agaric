@@ -194,12 +194,14 @@ describe('#3693 — restore walks the upward ancestor chain', () => {
     expect(deletedAt(SIB)).toBeTruthy()
   })
 
-  it('undo_page_op (positional) of the delete also walks the chain', () => {
+  it('undo_page_group of the delete also walks the chain', () => {
     dispatch('delete_block', { blockId: C })
     dispatch('delete_block', { blockId: GP })
 
-    // undoDepth 1 = the second-most-recent undoable op = the C delete.
-    dispatch('undo_page_op', { pageId: PAGE, undoDepth: 1 })
+    // depth 1 = the second-most-recent undoable op = the C delete, the page's
+    // oldest op, so the window has nothing older to take.
+    const group = dispatch('undo_page_group', { pageId: PAGE, depth: 1, windowMs: 0 })
+    expect(group).toHaveLength(1)
 
     expect(deletedAt(C)).toBeFalsy()
     expect(deletedAt(P)).toBeFalsy()

@@ -1,12 +1,12 @@
 /**
  * #958 — structural reorder/reparent undo must revert IN PLACE.
  *
- * This drives the EXACT e2e undo path — the `move_block` + `undo_page_op`
+ * This drives the EXACT e2e undo path — the `move_block` + `undo_page_group`
  * handlers in `handlers.ts`, then a fresh `load_page_subtree` (what the
  * production `refreshAfterUndoRedo` → store `load()` re-fetches) — and asserts
  * the reloaded order/parent reverts to the pre-move state without any reopen.
  *
- * Before the fix, `undo_page_op` wrote the raw `old_position` back onto the
+ * Before the fix, the undo wrote the raw `old_position` back onto the
  * moved block WITHOUT renumbering its sibling group, so the moved block
  * collided (same `position`) with the sibling now occupying its old slot.
  * `load_page_subtree` orders by `position ASC, id ASC`, so the tie broke on id
@@ -56,6 +56,20 @@ function loadedRootOrder(): string[] {
     .map((r) => r['id'] as string)
 }
 
+/** The ref of the newest forward op of `opType`, for undoing it by ref. */
+function lastOpRef(opType: string): { device_id: string; seq: number } {
+  const op = opLog.findLast((o) => o.op_type === opType && !o.is_undo)
+  if (!op) throw new Error(`no ${opType} op to undo`)
+  return { device_id: op.device_id, seq: op.seq }
+}
+
+/** Undo the page's newest op, which is its ONLY one: a `windowMs: 0` group is a single op. */
+function undoOnlyOp<T = unknown>(pageId: string): [T] {
+  const group = dispatch('undo_page_group', { pageId, depth: 0, windowMs: 0 }) as T[]
+  expect(group).toHaveLength(1)
+  return group as [T]
+}
+
 function rowOf(id: string): Record<string, unknown> {
   const b = blocks.get(id)
   if (!b) throw new Error(`block ${id} missing`)
@@ -81,7 +95,7 @@ describe('#958 — reorder/reparent undo reverts in place', () => {
     expect(loadedRootOrder()).toEqual([B, A])
 
     // Undo — the e2e path. Must restore A,B in the reloaded snapshot.
-    dispatch('undo_page_op', { pageId: PAGE, undoDepth: 0 })
+    undoOnlyOp(PAGE)
 
     expect(loadedRootOrder()).toEqual([A, B])
     // Dense, distinct ranks — no collision.
@@ -119,13 +133,11 @@ describe('#958 — reorder/reparent undo reverts in place', () => {
     expect(rowOf(A)['position']).toBe(1)
 
     dispatch('move_block', { blockId: B, newParentId: OTHER, newIndex: 0 })
-    // #5057 — undone from OTHER, not PAGE. The positional undo scopes through
+    // #5057 — undone from OTHER, not PAGE. The undo scopes through
     // `page_blocks`, a live `parent_id` walk, and B sits under OTHER by the
-    // time the undo runs, so PAGE's scope no longer contains the move op.
-    // `undo_page_scoping.json` pins that the backend counts depth within the
-    // named page; this test is about the tombstone's rank, and the page it
-    // names was incidental until the mock started scoping too.
-    dispatch('undo_page_op', { pageId: OTHER, undoDepth: 0 })
+    // time the undo runs, so PAGE's scope no longer contains the move op. That
+    // scoping also leaves the move as OTHER's only op, so the group is one op.
+    undoOnlyOp(OTHER)
 
     expect(rowOf(B)['parent_id']).toBe(PAGE)
     // The live target group was EMPTY (A is a tombstone), so the slot clamps to
@@ -136,9 +148,9 @@ describe('#958 — reorder/reparent undo reverts in place', () => {
     expect(loadedRootOrder()).toEqual([B])
   })
 
-  it('#4669 — revert_ops takes the same live-only reverse path as undo_page_op', () => {
+  it('#4669 — revert_ops takes the same live-only reverse path as undo_page_group', () => {
     // `revert_ops` goes through `revert.ts`'s `applyRevertForOp`, which carries
-    // its OWN copies of the two position helpers. `undo_page_op` above never
+    // its OWN copies of the two position helpers. `undo_page_group` above never
     // reaches them, so without this the copies could drift and nothing would
     // say so. Same expected shape, for the same reason.
     const A = '000000000000000000REVTOMBA'
@@ -190,7 +202,9 @@ describe('#958 — reorder/reparent undo reverts in place', () => {
     dispatch('move_block', { blockId: B, newParentId: PAGE, newIndex: 1 })
     expect(rowOf(B)['position']).toBe(2)
 
-    const undone = dispatch('undo_page_op', { pageId: PAGE, undoDepth: 0 }) as {
+    // By ref: the delete above is older than the move in the same page, and a
+    // `windowMs: 0` group takes every older op stamped the same millisecond.
+    const undone = dispatch('undo_op', { opRef: lastOpRef('move_block') }) as {
       new_op_ref: { seq: number }
     }
     dispatch('redo_page_op', { pageId: PAGE, undoSeq: undone.new_op_ref.seq })
@@ -202,13 +216,11 @@ describe('#958 — reorder/reparent undo reverts in place', () => {
     expect(loadedRootOrder()).toEqual([B])
   })
 
-  it('#5057 — both positional paths report reversed_op_type', () => {
+  it('#5057 — undo and redo report reversed_op_type', () => {
     // `UndoResult.reversed_op_type` is what the FE turns into its toast
     // (`undo.op.${snakeToCamel(reversed_op_type)}` in `useUndoShortcuts.ts`),
     // so an undefined here degrades every browser-mode undo to the generic
-    // fallback. `applyUndoForTarget` — the ref-addressed path shared by
-    // `undo_op` / `undo_ops` — always set it; these two POSITIONAL handlers
-    // build their result inline and had both dropped it.
+    // fallback. `redo_page_op` builds its result inline and had dropped it.
     //
     // `create_block` deliberately, NOT `move_block`: undo and redo name
     // DIFFERENT ops (undo names the op it reversed, redo names the undo row it
@@ -226,10 +238,7 @@ describe('#958 — reorder/reparent undo reverts in place', () => {
     }) as { id: string }
     expect(created.id).toBeTruthy()
 
-    const undone = dispatch('undo_page_op', { pageId: PAGE, undoDepth: 0 }) as {
-      reversed_op_type: string
-      new_op_ref: { seq: number }
-    }
+    const [undone] = undoOnlyOp<{ reversed_op_type: string; new_op_ref: { seq: number } }>(PAGE)
     // Undo names the op it reversed: the create.
     expect(undone.reversed_op_type).toBe('create_block')
 
@@ -261,8 +270,10 @@ describe('#958 — reorder/reparent undo reverts in place', () => {
     expect(loadedRootOrder()).toEqual([GS1, GS2, GS3])
 
     // Undo the dedent — GS_3 must re-nest under GS_2 (the indented depth),
-    // and the reloaded snapshot must reflect it with no reopen.
-    dispatch('undo_page_op', { pageId: PAGE, undoDepth: 0 })
+    // and the reloaded snapshot must reflect it with no reopen. By ref: the
+    // indent is an older op of the same page, and a `windowMs: 0` group takes
+    // every older op stamped the same millisecond.
+    dispatch('undo_op', { opRef: lastOpRef('move_block') })
 
     expect(rowOf(GS3)['parent_id']).toBe(GS2)
     // page_id recomputed from the restored parent (still the page).
@@ -286,9 +297,7 @@ describe('#958 — reorder/reparent undo reverts in place', () => {
     seedPage([A, B])
 
     dispatch('move_block', { blockId: A, newParentId: PAGE, newIndex: 1 })
-    const undoResult = dispatch('undo_page_op', { pageId: PAGE, undoDepth: 0 }) as {
-      new_op_ref: { seq: number }
-    }
+    const [undoResult] = undoOnlyOp<{ new_op_ref: { seq: number } }>(PAGE)
     expect(loadedRootOrder()).toEqual([A, B])
 
     // The undo op's ref (`new_op_ref`) is the redo target — the frontend
