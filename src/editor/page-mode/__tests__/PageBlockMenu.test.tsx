@@ -7,7 +7,7 @@
 
 import type { InvokeArgs } from '@tauri-apps/api/core'
 import { invoke } from '@tauri-apps/api/core'
-import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { Editor } from '@tiptap/core'
 import { TextSelection } from '@tiptap/pm/state'
@@ -16,6 +16,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { axe } from '@/__tests__/helpers/axe'
 import { EnteringIntersectionObserver } from '@/__tests__/helpers/viewport-observer-mocks'
+import { ViewToolbarSlot } from '@/components/FormattingToolbar/view-toolbar'
 import {
   editorIn,
   renderPageMode,
@@ -346,6 +347,11 @@ describe('PageBlockMenu: opening', () => {
 })
 
 describe('PageBlockMenu: the touch toolbar’s button', () => {
+  // The bar shows in the view's slot, which the view renders.
+  beforeEach(() => {
+    render(<ViewToolbarSlot room />)
+  })
+
   const blockMenuButton = () => screen.getByRole('button', { name: t('contextMenu.blockActions') })
 
   async function pressBlockMenu(): Promise<HTMLElement> {

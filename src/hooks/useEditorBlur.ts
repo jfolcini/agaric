@@ -6,7 +6,7 @@
  *   2. Stale blur (editor moved to a different block) -> bail
  *   3. Early-persist for newly created (empty) blocks
  *   4. Portal / transient-UI guard (`focusStaysInEditor`, which page mode's
- *      touch toolbar shares)
+ *      toolbar shares)
  *   5. Unmount -> save-or-split -> discard draft -> clear focus. A blur by a
  *      mouse press saves at once but unmounts and clears focus only once that
  *      press ends (#5807).

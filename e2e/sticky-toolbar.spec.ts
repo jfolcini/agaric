@@ -18,6 +18,7 @@ import {
   test,
   waitForBoot,
 } from './helpers'
+import { backendTexts, caret, modeSwitch, PAGE_EDITOR, seedPage as seedRows } from './page-mode'
 
 /**
  * One formatting toolbar per view, hidden at rest (#6562). Block mode's bar
@@ -26,6 +27,8 @@ import {
  * text, and a double-click on a word cannot land on a toolbar button. The
  * view owns the bar, so it stays mounted while the focus moves between blocks,
  * and a journal week or stream view, one tree per day, shows exactly one.
+ * Page mode's document hands its bar to the same place while it is edited, on
+ * a page and on the journal's day, and its buttons act on the document's selection.
  */
 
 const SCOPE = { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL }
@@ -452,10 +455,9 @@ test.describe('block mode formatting toolbar, one per view (#6562) @editor @page
       Array.from({ length: 40 }, (_, i) => `line ${i}`),
     )
     await openPage(page, 'Long page')
-    await page
-      .getByRole('radiogroup', { name: 'Editing mode' })
-      .getByRole('radio', { name: 'Page' })
-      .click()
+    await modeSwitch(page, 'Page').click()
+    await expect(page.locator(`${PAGE_EDITOR} [data-page-block]`)).toHaveCount(40)
+    await caret(page, 0, 'end')
     await expect(toolbar(page)).toBeVisible()
     await page.evaluate(() => {
       const viewport = document.querySelector(
@@ -466,6 +468,161 @@ test.describe('block mode formatting toolbar, one per view (#6562) @editor @page
     await expect
       .poll(async () => (await toolbar(page).boundingBox())?.y)
       .toBe(await scrollportTop(page))
+  })
+})
+
+test.describe('page mode’s formatting toolbar in the view’s slot (#5691) @editor @pages @journal', () => {
+  test.beforeEach(async ({ page }) => {
+    await waitForBoot(page)
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+  })
+
+  const pageText = (page: Page): Locator => page.locator(`${PAGE_EDITOR} .page-block-content`)
+  /** The document's frame: the box around its text, and its footer. */
+  const frame = (page: Page): Locator => page.locator('[data-page-mode-surface]').locator('..')
+  const firstLineTop = (page: Page): Promise<number> =>
+    pageText(page)
+      .first()
+      .evaluate((el) => el.getBoundingClientRect().top)
+
+  for (const where of ['page', 'journal day'] as const) {
+    test(`on a ${where}, the bar shows in the view’s slot while the document is edited, and focusing it moves no text`, async ({
+      page,
+    }) => {
+      if (where === 'page') {
+        await seedPage(page, 'Page mode bar', TEXTS)
+        await openPage(page, 'Page mode bar')
+      } else {
+        await startEmptyDay(page)
+      }
+      await modeSwitch(page, 'Page').click()
+      await expect(pageText(page)).toHaveText(TEXTS)
+      await expect(toolbar(page)).toHaveCount(0)
+      // At the scroll's top, where the room is: further down the bar covers what scrolls under it.
+      await page.evaluate(() => {
+        const viewport = document.querySelector(
+          '[data-slot="main-content"] [data-slot="scroll-area-viewport"]',
+        ) as Element
+        viewport.scrollTop = 0
+      })
+      const atRest = await firstLineTop(page)
+
+      await pageText(page).nth(1).click()
+      await expect(page.locator(PAGE_EDITOR)).toBeFocused()
+      await expect(
+        page.locator('[data-view-toolbar]').getByTestId('formatting-toolbar'),
+      ).toBeVisible()
+      await expect(frame(page).getByTestId('formatting-toolbar')).toHaveCount(0)
+      expect(await firstLineTop(page)).toBe(atRest)
+      // In the room the view keeps for it: the bar's strip covers none of the frame.
+      const strip = await toolbar(page).locator('xpath=..').boundingBox()
+      const frameTop = (await frame(page).boundingBox())?.y ?? Number.NaN
+      expect((strip?.y ?? Number.NaN) + (strip?.height ?? Number.NaN)).toBeLessThanOrEqual(frameTop)
+    })
+  }
+
+  test('its buttons act on the document’s selection, which keeps the focus, and the edits are saved', async ({
+    page,
+  }) => {
+    const { pageId, ids } = await seedRows(page, 'Page mode bold', [
+      [0, 'alpha beta'],
+      [0, 'gamma'],
+    ])
+    await openPage(page, 'Page mode bold')
+    await modeSwitch(page, 'Page').click()
+    await expect(pageText(page)).toHaveText(['alpha beta', 'gamma'])
+
+    // A mark, which the bar runs on the editor itself.
+    await caret(page, 0, 0, { index: 0, offset: 5 })
+    await toolbar(page).getByRole('button', { name: 'Format', exact: true }).click()
+    await page
+      .getByRole('toolbar', { name: 'Format', exact: true })
+      .getByRole('button', { name: 'Bold' })
+      .click()
+    await expect(pageText(page).first().locator('strong')).toHaveText('alpha')
+    await expect(page.locator(PAGE_EDITOR)).toBeFocused()
+
+    // A block command, which reaches page mode through the block command bus.
+    await caret(page, 1, 'end')
+    await toolbar(page).getByRole('button', { name: 'Toggle TODO state', exact: true }).click()
+    await expect(
+      page.locator(`${PAGE_EDITOR} [data-page-block-id="${ids[1]}"] [data-testid="task-marker"]`),
+    ).toHaveCount(1)
+    await expect(page.locator(PAGE_EDITOR)).toBeFocused()
+
+    await expect.poll(() => backendTexts(page, pageId)).toEqual(['**alpha** beta', 'gamma'])
+    await expect
+      .poll(
+        async () =>
+          (await ipc<{ todo_state: string | null }>(page, 'get_block', { blockId: ids[1] }))
+            .todo_state,
+      )
+      .toBe('TODO')
+  })
+
+  test('the bar goes once the focus leaves the document', async ({ page }) => {
+    await seedRows(page, 'Page mode leave', [
+      [0, 'first'],
+      [0, 'second'],
+    ])
+    await openPage(page, 'Page mode leave')
+    await modeSwitch(page, 'Page').click()
+    await expect(pageText(page)).toHaveText(['first', 'second'])
+
+    await caret(page, 1, 'end')
+    await expect(toolbar(page)).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(page.locator('[data-page-mode-surface]')).toBeFocused()
+    const pane = await page.locator('[data-slot="main-content"]').boundingBox()
+    await page.mouse.click((pane?.x ?? 0) + 40, (pane?.y ?? 0) + (pane?.height ?? 0) - 40)
+    await expect(page.locator('[data-page-mode-surface]')).not.toBeFocused()
+    await expect(toolbar(page)).toHaveCount(0)
+  })
+
+  test('back in blocks from the text, the bar is block mode’s and goes with its edit', async ({
+    page,
+  }) => {
+    const { ids } = await seedRows(page, 'Page mode to blocks', [
+      [0, 'first'],
+      [0, 'second'],
+    ])
+    await openPage(page, 'Page mode to blocks')
+    await modeSwitch(page, 'Page').click()
+    await expect(pageText(page)).toHaveText(['first', 'second'])
+
+    await caret(page, 1, 'end')
+    await expect(toolbar(page)).toBeVisible()
+    await page.keyboard.press('Control+e')
+    await expect(page.locator(PAGE_EDITOR)).toHaveCount(0)
+    // Block mode edits the cursor's block, under its own bar.
+    await expect(editor(page)).toBeFocused()
+    await expect(toolbar(page)).toHaveAttribute('aria-controls', `editor-${ids[1]}`)
+    await page.keyboard.press('Escape')
+    await expect(editor(page)).toHaveCount(0)
+    await expect(toolbar(page)).toHaveCount(0)
+  })
+
+  test('with Tab moving focus, Shift+Tab from the text reaches the bar and Tab goes back', async ({
+    page,
+  }) => {
+    await navigateToView(page, 'Settings')
+    await openSettingsTab(page, 'Editor')
+    await page.getByRole('switch', { name: 'Tab indents blocks' }).click()
+    await seedRows(page, 'Page mode keys', [
+      [0, 'first'],
+      [0, 'second'],
+    ])
+    await openPage(page, 'Page mode keys')
+    await modeSwitch(page, 'Page').click()
+    await expect(pageText(page)).toHaveText(['first', 'second'])
+
+    await caret(page, 1, 'end')
+    await page.keyboard.press('Shift+Tab')
+    await expect(toolbar(page).locator(':focus')).toHaveCount(1)
+    await page.keyboard.press('Tab')
+    await expect(page.locator(PAGE_EDITOR)).toBeFocused()
+    await page.keyboard.type('!')
+    await expect(pageText(page)).toHaveText(['first', 'second!'])
   })
 })
 
@@ -494,5 +651,29 @@ test.describe('the formatting toolbar on a phone (#6562) @editor @mobile', () =>
     const bar = await toolbar(page).boundingBox()
     expect(bar && Math.round(bar.y + bar.height)).toBe(phone.viewport.height)
     expect(await layout(page)).toEqual(atRest)
+  })
+
+  test('page mode pins its bar above the keyboard too, from the view’s slot, and a tap moves no text', async ({
+    page,
+  }) => {
+    await waitForBoot(page)
+    await seedPage(page, 'Phone page mode', TEXTS)
+    await openPageMobile(page, 'Phone page mode')
+    await page.getByRole('button', { name: 'Page actions', exact: true }).tap()
+    await page.getByRole('menuitem', { name: 'Edit as page', exact: true }).tap()
+    const text = page.locator(`${PAGE_EDITOR} .page-block-content`)
+    await expect(text).toHaveText(TEXTS)
+    await expect(toolbar(page)).toHaveCount(0)
+    const top = () => text.first().evaluate((el) => el.getBoundingClientRect().top)
+    const atRest = await top()
+
+    await text.nth(1).tap()
+    await expect(page.locator(PAGE_EDITOR)).toBeFocused()
+    await expect(
+      page.locator('[data-view-toolbar]').getByTestId('formatting-toolbar'),
+    ).toHaveAttribute('data-pinned', 'true')
+    const bar = await toolbar(page).boundingBox()
+    expect(bar && Math.round(bar.y + bar.height)).toBe(phone.viewport.height)
+    expect(await top()).toBe(atRest)
   })
 })

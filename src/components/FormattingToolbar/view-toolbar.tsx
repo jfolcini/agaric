@@ -1,11 +1,12 @@
 /**
- * The view's one formatting toolbar (#6562). The focused block's editor surface
- * publishes its bar here, and `ViewToolbarSlot`, which the view owns, renders
- * it pinned under the view header, in room the view keeps for it. The bar
- * does not live in the block's row, so focusing a block, moving between
- * blocks and leaving the editor move no text. It stays
+ * The view's one formatting toolbar (#6562). The focused block's editor surface,
+ * or page mode's document while it is edited, publishes its bar here, and
+ * `ViewToolbarSlot`, which the view owns, renders it pinned under the view
+ * header, in room the view keeps for it. The bar does not live in the block's
+ * row or the document's frame, so focusing a block, moving between blocks and
+ * leaving the editor move no text. It stays
  * one mounted bar while the focus moves between blocks, as the slot renders
- * the same component in the same place, and it goes once no block is edited.
+ * the same component in the same place, and it goes once nothing is edited.
  *
  * This module imports no TipTap: the bar arrives as an element.
  */
@@ -15,6 +16,10 @@ import { useLayoutEffect, useState, useSyncExternalStore } from 'react'
 
 import { useIsTouch } from '@/hooks/useIsTouch'
 import { cn } from '@/lib/utils'
+
+/** A `FormattingToolbar`'s classes in the slot: its buttons over the reading column. */
+export const VIEW_TOOLBAR_CLASS =
+  'mx-auto h-full max-w-reading rounded-none border-b-0 bg-transparent px-0'
 
 interface ViewBar {
   bar: React.ReactElement
@@ -37,7 +42,7 @@ function subscribe(listener: () => void): () => void {
 
 /**
  * Show `bar` as the view's toolbar while the calling surface is mounted. The bar
- * is outside the block, so its blur does not reach the block's: `onBlur` takes it.
+ * is outside the editor, so its blur does not reach the editor's: `onBlur` takes it.
  */
 export function useViewToolbar(
   bar: React.ReactElement,

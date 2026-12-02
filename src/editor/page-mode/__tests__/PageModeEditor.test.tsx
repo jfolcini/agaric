@@ -17,6 +17,7 @@ import {
   EnteringIntersectionObserver,
   MockIntersectionObserver,
 } from '@/__tests__/helpers/viewport-observer-mocks'
+import { ViewToolbarSlot } from '@/components/FormattingToolbar/view-toolbar'
 import { getActiveEditor } from '@/editor/active-editor'
 import { markdownOf, type as typeText } from '@/editor/page-mode/__tests__/page-mode-fixtures'
 import {
@@ -204,6 +205,39 @@ describe('PageModeEditor', () => {
       await waitFor(async () => {
         expect(await axe(container)).toHaveNoViolations()
       })
+    },
+  )
+
+  it.each([false, true])(
+    'shows the toolbar in the view slot while the document is edited, through the bar, on touch %s',
+    async (isTouch) => {
+      touch = isTouch
+      const { pageId } = seedPage(['first', 'second'])
+      const { container } = renderPageMode(pageId)
+      render(
+        <>
+          <ViewToolbarSlot room />
+          <input aria-label="Elsewhere" />
+        </>,
+      )
+      const editor = await editorIn(container)
+      const bar = () => screen.queryByTestId('formatting-toolbar')
+      expect(bar()).toBeNull()
+
+      act(() => editor.view.focus())
+      const shown = bar() as HTMLElement
+      expect(shown.closest('[data-view-toolbar]')).not.toBeNull()
+      expect(container.contains(shown)).toBe(false)
+
+      // Into the bar and back keeps it; anywhere else ends the edit.
+      const task = within(shown).getByRole('button', { name: t('toolbar.todoToggle') })
+      act(() => task.focus())
+      expect(bar()).toBe(shown)
+      expect(task).toHaveFocus()
+      act(() => editor.view.focus())
+      expect(bar()).toBe(shown)
+      act(() => screen.getByRole('textbox', { name: 'Elsewhere' }).focus())
+      expect(bar()).toBeNull()
     },
   )
 

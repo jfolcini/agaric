@@ -1,7 +1,8 @@
 /**
- * Block mode's formatting toolbar (`FormattingToolbar`) above page mode's
- * document (#5691), sticky as *Edit as Markdown*'s is. Its editor commands (the
- * marks, links, refs, tags, the table, a line break, undo) act on page mode's
+ * Block mode's formatting toolbar (`FormattingToolbar`) for page mode's
+ * document (#5691), in the view's toolbar slot (`useViewToolbar`) where block
+ * mode's shows, while the document is edited (`PageModeEditor`). Its editor
+ * commands (the marks, links, refs, tags, the table, a line break, undo) act on page mode's
  * editor as they act on the roving one. Its block commands go through the
  * block command bus, which page mode answers while its editor is the one in
  * use (`registerFocusedCommandTarget`), with the commands its block menu,
@@ -20,9 +21,8 @@
  * Discard is left off: page mode saves as it goes, with no edit to throw away.
  * The task button's tooltip says what it does here: Ctrl+Enter cycles the task.
  *
- * On touch the bar shows only while the text is edited (`PageModeEditor`), and
- * ends with the block-menu button (`BlockMenuButton`), which opens the block
- * menu as a click on the grip does, on the caret's block, or on the selection
+ * On touch the bar ends with the block-menu button (`BlockMenuButton`), which
+ * opens the block menu as a click on the grip does, on the caret's block, or on the selection
  * when it spans blocks: a phone has no pointer to bring the grip, no right
  * click and no menu key, and a hold in the text selects it.
  */
@@ -34,6 +34,7 @@ import { useCallback, useEffect, useSyncExternalStore } from 'react'
 import { type StoreApi, useStore } from 'zustand'
 
 import { FormattingToolbar } from '@/components/FormattingToolbar'
+import { useViewToolbar, VIEW_TOOLBAR_CLASS } from '@/components/FormattingToolbar/view-toolbar'
 import { getActiveEditor } from '@/editor/active-editor'
 import { blockIdsBetween } from '@/editor/page-mode/page-block-actions'
 import { GRIP_MENU, type GripMenuDetail } from '@/editor/page-mode/page-gutter'
@@ -129,6 +130,8 @@ interface PageToolbarProps {
   pageStore: StoreApi<PageBlockState>
   /** Whether the block menu is open, which its button on touch shows. */
   blockMenuOpen: boolean
+  /** Focus left the bar, or a menu it opened, for `related`. */
+  onBlur: (related: Element | null) => void
 }
 
 export function PageToolbar({
@@ -137,7 +140,8 @@ export function PageToolbar({
   lists,
   pageStore,
   blockMenuOpen,
-}: PageToolbarProps): React.ReactElement {
+  onBlur,
+}: PageToolbarProps): null {
   const isTouch = useIsTouch()
   useEffect(
     () =>
@@ -161,7 +165,7 @@ export function PageToolbar({
   const priority = useStore(pageStore, (s) =>
     caretId === null ? null : (s.blocksById.get(caretId)?.priority ?? null),
   )
-  return (
+  useViewToolbar(
     <FormattingToolbar
       editor={editor}
       currentPriority={priority}
@@ -170,7 +174,7 @@ export function PageToolbar({
         for (const id of selectedBlocks(editor)) actions.current.setListStyle(id, 'none')
       }}
       tips={TIPS}
-      className="sticky -top-(--pane-gutter) z-10 bg-background"
+      className={VIEW_TOOLBAR_CLASS}
       blockMenu={
         isTouch
           ? { open: blockMenuOpen, onOpen: (anchor) => openBlockMenu(editor, anchor) }
@@ -180,6 +184,8 @@ export function PageToolbar({
         onIndent: () => indentBlocks(editor.state, editor.view.dispatch, editor.view),
         onOutdent: () => outdentBlocks(editor.state, editor.view.dispatch, editor.view),
       }}
-    />
+    />,
+    onBlur,
   )
+  return null
 }

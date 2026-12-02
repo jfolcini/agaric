@@ -24,7 +24,7 @@ import { TableHandles } from '@/components/editor-toolbar/TableHandles'
 import type { EditorSurfaceProps } from '@/components/editor/editor-surface-context'
 import { useListMarker } from '@/components/editor/ListMarkerContext'
 import { FormattingToolbar } from '@/components/FormattingToolbar'
-import { useViewToolbar } from '@/components/FormattingToolbar/view-toolbar'
+import { useViewToolbar, VIEW_TOOLBAR_CLASS } from '@/components/FormattingToolbar/view-toolbar'
 
 export function EditorSurface({
   editor,
@@ -46,7 +46,7 @@ export function EditorSurface({
       blockId={blockId}
       currentPriority={currentPriority}
       listStyle={listStyle}
-      className="mx-auto h-full max-w-reading rounded-none border-b-0 bg-transparent px-0"
+      className={VIEW_TOOLBAR_CLASS}
       indent={
         onIndent && onDedent
           ? { onIndent: () => void onIndent(blockId), onOutdent: () => void onDedent(blockId) }

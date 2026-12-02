@@ -154,7 +154,7 @@ export function ToolbarFrame({
         // #925 f3 — touch: pinned to the screen's foot; desktop: inline, beside its editor.
         isTouch
           ? 'fixed inset-x-0 bottom-0 z-30 gap-1 overflow-x-auto border-t py-1.5 bg-muted/90 backdrop-blur supports-[backdrop-filter]:bg-muted/80'
-          : // `rounded-t-md` matches the frame it heads (page mode, Edit as Markdown).
+          : // `rounded-t-md` matches the frame it heads (Edit as Markdown).
             cn('relative rounded-t-md border-b', className),
       )}
       data-testid={testId}
