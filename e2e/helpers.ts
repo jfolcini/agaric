@@ -2271,6 +2271,22 @@ export async function importFolder(
   await expect(page.getByTestId('import-result')).toContainText(summary)
 }
 
+/**
+ * Answer `pick_mirror_folder`, the system's folder dialog, with `folder`, passing every other
+ * command through to the backend. Only the bridge can stub it: in the Tauri app
+ * `__TAURI_INTERNALS__.invoke` is non-writable.
+ */
+export async function stubFolderPick(page: Page, folder: string): Promise<void> {
+  await page.evaluate((picked) => {
+    type Invoke = (cmd: string, args?: unknown, options?: unknown) => Promise<unknown>
+    const internals = (window as unknown as { __TAURI_INTERNALS__: { invoke: Invoke } })
+      .__TAURI_INTERNALS__
+    const real = internals.invoke
+    internals.invoke = (cmd, args, options) =>
+      cmd === 'pick_mirror_folder' ? Promise.resolve(picked) : real(cmd, args, options)
+  }, folder)
+}
+
 /** Open the page titled exactly `title` from Pages, after leaving the current view. */
 export async function reopenTitled(page: Page, title: string) {
   await navigateToView(page, 'Tags')
