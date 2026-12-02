@@ -19,7 +19,6 @@ import { stubInvoke } from '@/__tests__/helpers/invoke'
 import { ImportSection } from '@/components/settings/ImportSection'
 import type { PropertyDefinition, SpaceRow } from '@/lib/bindings'
 import { t } from '@/lib/i18n'
-import { __resetPlatformCacheForTests } from '@/lib/platform'
 import { useSpaceStore } from '@/stores/space'
 
 const notified = vi.hoisted(() =>
@@ -190,6 +189,7 @@ describe.each([
     await user.click(screen.getByTestId(buttonId))
 
     await waitFor(() => expect(screen.getByTestId(buttonId)).toBeEnabled())
+    expect(pickMirrorFolder).toHaveBeenCalledTimes(1)
     expect(listAdoptionFolder).not.toHaveBeenCalled()
     expect(mockImportMarkdown).not.toHaveBeenCalled()
     expect(notified.error).not.toHaveBeenCalled()
@@ -219,12 +219,10 @@ describe.each([
 
     beforeEach(() => {
       userAgent = vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(PHONE_UA)
-      __resetPlatformCacheForTests()
     })
 
     afterEach(() => {
       userAgent.mockRestore()
-      __resetPlatformCacheForTests()
     })
 
     it("opens the browser's folder picker, not the system dialog", async () => {

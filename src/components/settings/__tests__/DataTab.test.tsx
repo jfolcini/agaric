@@ -1333,30 +1333,6 @@ describe('DataTab', () => {
     expect(screen.getByRole('button', { name: /Import Obsidian vault/i })).toBeInTheDocument()
   })
 
-  // #2510 — on a phone, clicking the Obsidian button opens ITS folder picker
-  // (the dedicated `webkitdirectory` input), reusing the same folder-import
-  // pipeline. The desktop app opens the system's folder dialog instead (#7201).
-  it('on a phone, Obsidian vault button triggers its folder input click (#2510)', async () => {
-    const userAgent = vi
-      .spyOn(navigator, 'userAgent', 'get')
-      .mockReturnValue(
-        'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36',
-      )
-    try {
-      const user = userEvent.setup()
-      render(<DataTab />)
-
-      const vaultInput = screen.getByTestId('import-obsidian-input') as HTMLInputElement
-      const clickSpy = vi.spyOn(vaultInput, 'click')
-
-      await user.click(screen.getByTestId('import-obsidian-button'))
-
-      expect(clickSpy).toHaveBeenCalled()
-    } finally {
-      userAgent.mockRestore()
-    }
-  })
-
   // #2510 — a vault import lands in a space, so the affordance is gated on an
   // active space exactly like the other import buttons (no doomed IPC).
   it('disables the Obsidian vault button when no active space is selected (#2510)', () => {
