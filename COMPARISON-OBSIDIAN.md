@@ -17,7 +17,7 @@ Obsidian is ahead wherever files being the truth matters: other editors, any syn
 | --- | --- | --- |
 | Where notes live | Markdown files in a folder you choose | A SQLite database. A Markdown mirror folder is optional and desktop only; it can be the vault folder you already have |
 | Licence and price | Closed source, free for personal and commercial use. Sync and Publish are paid subscriptions | Free software (GPL-3.0-or-later). Nothing to buy |
-| Sync | Obsidian Sync: any network, through Obsidian's servers, end-to-end encrypted, with version history, selective sync and shared vaults. Or a third-party tool such as iCloud, Syncthing or git | Directly between your own paired devices on one local network. No account, no server, no subscription. Android syncs only in the foreground |
+| Sync | Obsidian Sync: any network, through Obsidian's servers, end-to-end encrypted, with version history, selective sync and shared vaults. Or a third-party tool such as iCloud, Syncthing or git | Directly between your own paired devices. They pair on one local network; after that they sync from anywhere while both apps are open, through an opt-in relay run by a third party (n0, iroh's maintainers). No account, no subscription, and not a hosted service: no remote version history or selective sync. Android syncs only in the foreground |
 | Phones | iOS and Android, from the stores, with widgets and, on iOS, a share sheet and quick capture | Android as a sideloaded APK. No iOS |
 | Extending it | A community plugin API and directory, themes, CSS snippets, a CLI and a URI scheme. Plugins are not sandboxed: they inherit the app's access | No plugins or scripting, so no third-party code runs in the app. A custom stylesheet, rebindable keys, `agaric://` links, and an MCP server |
 | Who makes it | A company with paying customers and independent security audits | One maintainer, pre-1.0, desktop installers without a developer signature |
@@ -59,7 +59,7 @@ The table is the summary. [The feature matrix](COMPARISON-OBSIDIAN-MATRIX.md) ha
 ## Where Obsidian is the better tool
 
 - **You want your notes as files**, readable and editable by anything, with any backup or sync tool.
-- **Your devices are not on one network**, or you use an iPhone or iPad.
+- **Your devices never share a network to pair on**, or you use an iPhone or iPad.
 - **You want plugins**, community themes, a CLI, or a workflow someone has already built.
 - **You keep a database of notes**: Bases' cards layout and computed columns (#6757), over files, with a board for any property.
 - **You think visually**: Canvas, and drawing through plugins.
@@ -72,7 +72,7 @@ The table is the summary. [The feature matrix](COMPARISON-OBSIDIAN-MATRIX.md) ha
 
 - **Outliner first.** Blocks, zoom and references are the model, not a layer over a document.
 - **Tasks and a journal without plugins.** States, dates, priorities, repeat rules, an Agenda and week, month and stream views come with the app.
-- **Sync between your own devices at no cost and with no third party**, merging concurrent edits without conflict files. Only on one local network.
+- **Sync between your own devices at no cost**, merging concurrent edits without conflict files: with no third party on one local network, and across networks through an opt-in relay a third party runs.
 - **Properties and task state on any block**, with select and reference types.
 - **Rename safety and history.** Links hold ids, and every change to every block can be inspected and reverted.
 - **PDF highlights and comments as blocks**, today.
@@ -106,7 +106,7 @@ An export from Agaric is Markdown that Obsidian reads: wikilinks, `^id` block li
 - **One page at a time.** Tabs, but no split, no pop-out window, no saved workspace (#6550).
 - **Editor habits.** No Vim keys, no multiple cursors, and a `%%comment%%` shows as a comment callout, or as text inside a sentence (#6751).
 - **A tag name holds no spaces.**
-- **Sync means the same Wi-Fi, with the phone's app open** (#6519, #6740), on Android only, installed from a file (#79). No iPhone or iPad (#6739).
+- **Sync means pairing on the same Wi-Fi, and the phone's app open** (#6740). Away from that network it goes through an opt-in relay a third party runs (#6519). Android only, installed from a file (#79). No iPhone or iPad (#6739).
 - **Capture is thinner.** No web clipper (#6753), and Android's share sheet takes text only, into Quick Capture (#6555).
 - **Five interface languages, and no right-to-left interface** (#6750).
 
