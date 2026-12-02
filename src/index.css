@@ -1420,12 +1420,11 @@
 .page-mode-editor [data-list-item] + [data-list-item] {
   --page-block-gap: 0.25em;
 }
-/* A heading's own space above, and a rule under the first two levels. */
+/* A heading's own space above. */
 .page-mode-editor .page-block-content :is(h1, h2, h3, h4, h5, h6) {
   margin-top: 0.75em;
 }
 .page-mode-editor .page-block-content :is(h1, h2) {
-  @apply border-b border-border pb-1;
   margin-top: 1em;
 }
 .page-mode-editor > [data-page-block]:first-child :is(h1, h2, h3, h4, h5, h6) {
@@ -1777,6 +1776,12 @@
 .ProseMirror h6 {
   @apply text-heading-6 font-semibold uppercase tracking-wide;
   margin: 0;
+}
+/* A rule under the first two levels, in both editing modes; block mode's
+   static render draws it too, so focus does not move it. */
+:is(.block-tree :is(.block-static, .ProseMirror), .page-mode-editor .page-block-content)
+  :is(h1, h2) {
+  @apply border-b border-border pb-1;
 }
 
 /* Code block styles inside the editor */
