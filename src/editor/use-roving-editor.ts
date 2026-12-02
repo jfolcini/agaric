@@ -181,7 +181,7 @@ const EDITOR_PROPS = {
     right: 0,
     left: 0,
     get bottom() {
-      return pinnedToolbarCover(document.querySelector('.formatting-toolbar[data-pinned]'))
+      return pinnedToolbarCover()
     },
   },
   scrollMargin: {
@@ -189,7 +189,7 @@ const EDITOR_PROPS = {
     right: 5,
     left: 5,
     get bottom() {
-      return 5 + pinnedToolbarCover(document.querySelector('.formatting-toolbar[data-pinned]'))
+      return 5 + pinnedToolbarCover()
     },
   },
 } as const
