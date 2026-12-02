@@ -9,10 +9,18 @@ const params = new URLSearchParams(location.search)
 const engine = params.get('engine') === 'rf' ? 'rf' : 'custom'
 const n = Number(params.get('n') ?? 300)
 const cull = params.get('cull') !== '0'
+const minimap = params.get('minimap') !== '0'
 if (params.get('theme') === 'dark') document.documentElement.classList.add('dark')
 
 const scene = makeScene(n)
-installBench(scene, { engine, n, cull, edges: scene.edges.length, groups: scene.groups.length })
+installBench(scene, {
+  engine,
+  n,
+  cull,
+  minimap,
+  edges: scene.edges.length,
+  groups: scene.groups.length,
+})
 
 const { Canvas } =
   engine === 'rf' ? await import('./rf/RfCanvas') : await import('./custom/CustomCanvas')
@@ -41,7 +49,7 @@ function Hud() {
 startClock()
 createRoot(document.getElementById('root') as HTMLElement).render(
   <>
-    <Canvas scene={scene} cull={cull} />
+    <Canvas scene={scene} cull={cull} minimap={minimap} />
     {params.get('hud') !== '0' && <Hud />}
   </>,
 )

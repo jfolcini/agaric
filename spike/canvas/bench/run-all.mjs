@@ -11,11 +11,15 @@ const print = (...xs) => process.stdout.write(`${xs.join(' ')}\n`)
 
 const [out, cReps = '3', wReps = '2'] = process.argv.slice(2)
 const base = 'http://localhost:4317'
-const SIZES = [200, 1000, 3000]
-const CULL = [true, false]
+// SIZES=1000,3000 CULL=1 VARIANT='&minimap=0' narrow the matrix for a follow-up run.
+const SIZES = process.env.SIZES ? process.env.SIZES.split(',').map(Number) : [200, 1000, 3000]
+const CULL = process.env.CULL ? process.env.CULL.split(',').map((c) => c === '1') : [true, false]
+const VARIANT = process.env.VARIANT ?? ''
 const ENGINES = ['rf', 'custom']
-const url = (engine, n, cull) => `${base}/?engine=${engine}&n=${n}&cull=${cull ? 1 : 0}&hud=0`
-const log = (row) => {
+const url = (engine, n, cull) =>
+  `${base}/?engine=${engine}&n=${n}&cull=${cull ? 1 : 0}&hud=0${VARIANT}`
+const log = (fields) => {
+  const row = VARIANT ? { variant: VARIANT, ...fields } : fields
   appendFileSync(out, `${JSON.stringify(row)}\n`)
   const s = (k) => (row[k] ? `${row[k].fps}fps/p95 ${row[k].p95}` : '-')
   print(

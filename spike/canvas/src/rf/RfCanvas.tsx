@@ -193,7 +193,7 @@ function BenchBridge({ setNodes }: { setNodes: ReturnType<typeof useNodesState<A
   return null
 }
 
-function Flow({ scene, cull }: { scene: Scene; cull: boolean }) {
+function Flow({ scene, cull, minimap }: CanvasProps) {
   const [nodes, setNodes, onNodesChange] = useNodesState<AnyNode>(toNodes(scene))
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>(toEdges(scene))
   const [home] = useState(() => homeViewport(scene))
@@ -246,7 +246,7 @@ function Flow({ scene, cull }: { scene: Scene; cull: boolean }) {
         colorMode={dark ? 'dark' : 'light'}
       >
         <Background variant={BackgroundVariant.Dots} gap={20} size={1.2} />
-        <MiniMap pannable zoomable />
+        {minimap && <MiniMap pannable zoomable />}
         <Controls showInteractive={false} />
         <BenchBridge setNodes={setNodes} />
       </ReactFlow>
@@ -254,7 +254,13 @@ function Flow({ scene, cull }: { scene: Scene; cull: boolean }) {
   )
 }
 
-export function Canvas(props: { scene: Scene; cull: boolean }) {
+interface CanvasProps {
+  scene: Scene
+  cull: boolean
+  minimap: boolean
+}
+
+export function Canvas(props: CanvasProps) {
   return (
     <ReactFlowProvider>
       <Flow {...props} />
