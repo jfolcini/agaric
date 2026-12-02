@@ -17,7 +17,6 @@ import { BacklinkGroupRenderer } from '@/components/backlinks/BacklinkGroupRende
 import { CollapsiblePanelHeader } from '@/components/common/CollapsiblePanelHeader'
 import { ListViewState } from '@/components/common/ListViewState'
 import { LoadMoreButton } from '@/components/common/LoadMoreButton'
-import { SourcePageFilter } from '@/components/filters/SourcePageFilter'
 import { LoadingSkeleton } from '@/components/rendering/LoadingSkeleton'
 import { SectionCount } from '@/components/ui/section-count'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
@@ -86,7 +85,7 @@ export function KindToggle({
   return (
     <ToggleGroup
       type="single"
-      // As tall as the Add filter, sort and source-page controls around it.
+      // As tall as the Add filter and sort controls around it.
       size="sm"
       aria-label={t('references.kindFilterLabel')}
       className="linked-references-kind-filter"
@@ -117,15 +116,13 @@ export function LinkedReferences({
   const [groupExpanded, setGroupExpanded] = useState<Record<string, boolean>>({})
   const [filters, setFilters] = useState<BacklinkFilter[]>([])
   const [sort, setSort] = useState<BacklinkSort | null>(null)
-  const [sourcePageIncluded, setSourcePageIncluded] = useState<string[]>([])
-  const [sourcePageExcluded, setSourcePageExcluded] = useState<string[]>([])
   const [kind, setKind] = useState<LinkKind | null>(null)
   // The keys only feed the filter builder's add-filter row and sort menu, so they
   // load on the first touch of the builder instead of at every page open.
   const [filterBuilderTouched, setFilterBuilderTouched] = useState(false)
   const propertyKeys = usePropertyKeysCache(currentSpaceId, filterBuilderTouched)
 
-  // Page-scoped filter/sort/source-page, reset by a render-phase adjust rather
+  // Page-scoped filter/sort, reset by a render-phase adjust rather
   // than an effect (#4407). Comparing the PREVIOUS pageId forgets; storing the
   // current one would remember, and A → B → A would bring A's filters back.
   const [filtersForPage, setFiltersForPage] = useState(targetId)
@@ -133,8 +130,6 @@ export function LinkedReferences({
     setFiltersForPage(targetId)
     setFilters([])
     setSort(null)
-    setSourcePageIncluded([])
-    setSourcePageExcluded([])
     setKind(null)
   }
 
@@ -156,8 +151,6 @@ export function LinkedReferences({
     targetId,
     filters,
     sort,
-    sourcePageIncluded,
-    sourcePageExcluded,
     spaceId: currentSpaceId,
     invalidationKey,
     kind,
@@ -186,17 +179,8 @@ export function LinkedReferences({
   // refetches the SAME query, so what comes back is the user's expanded groups,
   // not a fresh first page.
   const queryIdentity = useMemo(
-    () =>
-      JSON.stringify([
-        currentSpaceId,
-        targetId,
-        filters,
-        sort,
-        sourcePageIncluded,
-        sourcePageExcluded,
-        kind,
-      ]),
-    [currentSpaceId, targetId, filters, sort, sourcePageIncluded, sourcePageExcluded, kind],
+    () => JSON.stringify([currentSpaceId, targetId, filters, sort, kind]),
+    [currentSpaceId, targetId, filters, sort, kind],
   )
   const seededIdentityRef = useRef<string | null>(null)
   // useLayoutEffect (not useEffect) so the seed is applied after the DOM commit
@@ -314,7 +298,7 @@ export function LinkedReferences({
     [handleListKeyDown],
   )
 
-  // Derive sourcePages from groups for SourcePageFilter.
+  // Derive sourcePages from groups for Add filter's Source page list.
   // Memoized on [groups] (matching pageTitles above) so its identity is stable
   // across focus-driven re-renders (focusedIndex is state; useFocusedRowEffect
   // fires on keyboard navigation) -- avoids rebuilding this array each focus move.
@@ -354,11 +338,7 @@ export function LinkedReferences({
   // filter controls vanish. A load after the first keeps the panel so nothing
   // flashes mid-fetch, and `isError` keeps the panel so a failed read shows the
   // retry card instead of reading as "nothing links here" (#4962).
-  const hasActiveFilters =
-    filters.length > 0 ||
-    sourcePageIncluded.length > 0 ||
-    sourcePageExcluded.length > 0 ||
-    kind !== null
+  const hasActiveFilters = filters.length > 0 || kind !== null
   if (settledFor !== targetId) return null
   if (!loading && !isError && totalCount === 0 && groups.length === 0 && !hasActiveFilters) {
     return null
@@ -410,19 +390,8 @@ export function LinkedReferences({
             propertyKeys={propertyKeys}
             loadSortProperties={filterBuilderTouched}
             tagResolver={resolveTagName}
-            afterAddFilter={
-              (totalCount > 0 || hasActiveFilters) && (
-                <SourcePageFilter
-                  sourcePages={sourcePages}
-                  included={sourcePageIncluded}
-                  excluded={sourcePageExcluded}
-                  onChange={(inc, exc) => {
-                    setSourcePageIncluded(inc)
-                    setSourcePageExcluded(exc)
-                  }}
-                />
-              )
-            }
+            sourcePages={sourcePages}
+            pageResolver={resolveBlockTitle}
           />
         </div>
       )}

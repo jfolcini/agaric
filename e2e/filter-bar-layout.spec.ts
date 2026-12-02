@@ -134,19 +134,15 @@ for (const phone of [false, true]) {
       })
     }
 
-    test('References: Source pages follows Add filter; the header line holds only its toggle', async ({
+    // Source page is one of Add filter's categories, not a button of its own.
+    test('References: Add filter alone starts the actions row; the header line holds only its toggle', async ({
       page,
     }) => {
       await (phone ? openPageMobile : openPage)(page, 'Getting Started')
       const references = page.getByTestId('linked-references')
       const actions = references.locator('[data-slot="filter-bar-actions"]')
       await actions.scrollIntoViewIfNeeded()
-      await expect(actions.locator(':scope > button')).toHaveText(['Add filter', 'Source pages'])
-      const source = actions.getByRole('button', { name: 'Source pages' })
-      await expect(source.locator('svg')).toHaveCount(0)
-      const addFilterBox = await actions.getByRole('button', { name: 'Add filter' }).boundingBox()
-      const sourceBox = await source.boundingBox()
-      expect(sourceBox?.height).toBe(addFilterBox?.height)
+      await expect(actions.locator(':scope > button')).toHaveText(['Add filter'])
 
       const header = references.locator('.linked-references-header')
       const onHeaderLine = await references.getByRole('button').evaluateAll(
@@ -160,11 +156,6 @@ for (const phone of [false, true]) {
         await header.elementHandle(),
       )
       expect(onHeaderLine).toBe(1)
-
-      await source.click()
-      await page.locator('.source-page-filter-item').first().click()
-      // An open sheet hides the page from the accessibility tree, so not by role.
-      await expect(actions.locator('.source-page-filter-trigger')).toHaveText('Source pages · 1')
     })
 
     test("References: each control takes the taps on its own face, not a neighbour's hit area", async ({
@@ -176,7 +167,6 @@ for (const phone of [false, true]) {
         references.locator('button.linked-references-header'),
         ...(await references.getByRole('radio').all()),
         references.getByRole('button', { name: 'Add filter', exact: true }),
-        references.getByRole('button', { name: 'Source pages' }),
         references.getByRole('combobox', { name: 'Sort by' }),
         references.getByTestId('backlink-sort-direction'),
       ]

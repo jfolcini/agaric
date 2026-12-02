@@ -25,6 +25,10 @@ import { ContainsFilterForm } from '@/components/backlink-filter/categories/Cont
 import { HasTagFilterForm } from '@/components/backlink-filter/categories/HasTagFilterForm'
 import { PropertyEmptyFilterForm } from '@/components/backlink-filter/categories/PropertyEmptyFilterForm'
 import { PropertySetFilterForm } from '@/components/backlink-filter/categories/PropertySetFilterForm'
+import {
+  type SourcePageOption,
+  SourcePageFilterForm,
+} from '@/components/backlink-filter/categories/SourcePageFilterForm'
 import { TagPrefixFilterForm } from '@/components/backlink-filter/categories/TagPrefixFilterForm'
 import { TypeFilterForm } from '@/components/backlink-filter/categories/TypeFilterForm'
 import type { BuildState, FilterFormHandle } from '@/components/backlink-filter/categories/types'
@@ -47,6 +51,7 @@ import { TASK_STATES } from '@/lib/task-states'
 import { useSpaceStore } from '@/stores/space'
 
 type FilterCategory =
+  | 'source-page'
   | 'type'
   | 'status'
   | 'priority'
@@ -159,12 +164,25 @@ function buildTagPrefixFilter(s: BuildState, t: TFunc): BuildResult {
   return { filter: { type: 'HasTagPrefix', prefix } }
 }
 
+function buildSourcePageFilter(s: BuildState, t: TFunc): BuildResult {
+  if (!s.sourcePageId) return { error: t('backlink.sourcePageRequired') }
+  const page = [s.sourcePageId]
+  return {
+    filter: s.sourcePageExclude
+      ? { type: 'SourcePage', included: [], excluded: page }
+      : { type: 'SourcePage', included: page, excluded: [] },
+  }
+}
+
 function buildFilterForCategory(
   category: FilterCategory,
   state: BuildState,
   t: TFunc,
 ): BuildResult {
   switch (category) {
+    case 'source-page': {
+      return buildSourcePageFilter(state, t)
+    }
     case 'type': {
       return buildTypeFilter(state)
     }
@@ -204,6 +222,8 @@ function buildFilterForCategory(
 
 export interface AddFilterRowProps {
   propertyKeys: string[]
+  /** The pages the loaded references come from; without them there is no Source page category. */
+  sourcePages?: SourcePageOption[] | undefined
   onApply: (filter: BacklinkFilter) => void
   onCancel: () => void
 }
@@ -223,10 +243,13 @@ const DEFAULT_BUILD_STATE: Omit<BuildState, 'propertyKeys'> = {
   propEmptyKey: '',
   tagValue: '',
   prefixValue: '',
+  sourcePageId: '',
+  sourcePageExclude: false,
 }
 
 export function AddFilterRow({
   propertyKeys,
+  sourcePages,
   onApply,
   onCancel,
 }: AddFilterRowProps): React.ReactElement {
@@ -282,7 +305,9 @@ export function AddFilterRow({
         if (category) handleApply()
       }}
       onKeyDown={(e) => {
-        if (e.key === 'Escape') onCancel()
+        // A dropdown or picker open in the row (portalled, its keys still bubble here) took this
+        // Escape to close itself, and marks it so: the row stays.
+        if (e.key === 'Escape' && !e.defaultPrevented) onCancel()
       }}
     >
       <Select
@@ -294,6 +319,9 @@ export function AddFilterRow({
         </SelectTrigger>
         <SelectContent>
           <SelectItem value="__none__">{t('backlink.selectFilter')}</SelectItem>
+          {sourcePages && (
+            <SelectItem value="source-page">{t('backlink.sourcePageOption')}</SelectItem>
+          )}
           <SelectItem value="type">{t('backlink.typeOption')}</SelectItem>
           <SelectItem value="status">{t('backlink.statusOption')}</SelectItem>
           <SelectItem value="priority">{t('backlink.priorityOption')}</SelectItem>
@@ -307,6 +335,9 @@ export function AddFilterRow({
         </SelectContent>
       </Select>
 
+      {category === 'source-page' && sourcePages && (
+        <SourcePageFilterForm ref={formRef} sourcePages={sourcePages} />
+      )}
       {category === 'type' && <TypeFilterForm ref={formRef} />}
       {category === 'status' && <BacklinkStateFilterForm ref={formRef} />}
       {category === 'priority' && <BacklinkPriorityFilterForm ref={formRef} />}

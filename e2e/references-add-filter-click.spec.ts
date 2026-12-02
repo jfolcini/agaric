@@ -10,15 +10,7 @@
 import { devices, type Locator, type Page } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
-import {
-  activePopover,
-  expect,
-  openPage,
-  openPageMobile,
-  reopenPage,
-  test,
-  waitForBoot,
-} from './helpers'
+import { expect, openPage, openPageMobile, reopenPage, test, waitForBoot } from './helpers'
 
 const TARGET = 'Refclick Target'
 const TYPED = 'saved on the press'
@@ -91,14 +83,6 @@ const CONTROLS: Control[] = [
     name: 'the Page links toggle',
     locate: (page) => references(page).getByRole('radio', { name: 'Page links', exact: true }),
     expectLanded: (_page, control) => expect(control).toBeChecked(),
-  },
-  {
-    name: 'Source pages',
-    locate: (page) => references(page).getByRole('button', { name: 'Source pages' }),
-    expectLanded: (page) =>
-      expect(
-        activePopover(page).getByRole('textbox', { name: 'Search source pages' }),
-      ).toBeVisible(),
   },
   {
     name: 'the Incoming links header',

@@ -64,10 +64,6 @@ vi.mock('@/hooks/useBlockPropertyEvents', () => ({
   useBlockPropertyEvents: vi.fn(() => ({ invalidationKey: 0 })),
 }))
 
-vi.mock('@/components/filters/SourcePageFilter', () => ({
-  SourcePageFilter: () => <div data-testid="source-page-filter" />,
-}))
-
 vi.mock('@/components/BacklinkFilterBuilder', () => ({
   BacklinkFilterBuilder: () => <div data-testid="backlink-filter-builder" />,
 }))

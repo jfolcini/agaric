@@ -409,13 +409,16 @@ export const references: Record<string, string> = {
   'backlink.invalidDateBefore': 'Invalid date format for "before" (expected YYYY-MM-DD)',
   'backlink.tagRequired': 'Tag is required',
   'backlink.tagPrefixRequired': 'Tag prefix is required',
+  'backlink.sourcePageRequired': 'Source page is required',
 
   // Translators: References panel filter bar: "Add filter" button (also the add row's aria-label),
-  // the category dropdown's aria-label and placeholder, then its options. "Block Type" = page, text
-  // block or tag; "Contains" = text search; "Tag Prefix" = tags starting with some text.
+  // the category dropdown's aria-label and placeholder, then its options. "Source page" = the page
+  // a reference is written on; "Block Type" = page, text block or tag; "Contains" = text search;
+  // "Tag Prefix" = tags starting with some text.
   'backlink.addFilterLabel': 'Add filter',
   'backlink.filterCategoryLabel': 'Filter category',
   'backlink.selectFilter': 'Select filter...',
+  'backlink.sourcePageOption': 'Source page',
   'backlink.typeOption': 'Block type',
   'backlink.statusOption': 'Status',
   'backlink.priorityOption': 'Priority',
@@ -467,7 +470,7 @@ export const references: Record<string, string> = {
 
   // Translators: Add filter row, property forms: aria-labels and placeholders. "key" and "value"
   // are lowercase placeholders inside inputs; the type options set how the value is compared (as
-  // text, number or date).
+  // text, number or date). "Comparison operator" also labels the Source page form's is / is not.
   'backlink.propertyKeyLabel': 'Property key',
   'backlink.keyPlaceholder': 'key',
   'backlink.comparisonOpLabel': 'Comparison operator',
@@ -476,6 +479,13 @@ export const references: Record<string, string> = {
   'backlink.numberType': 'Number',
   'backlink.dateType': 'Date',
   'backlink.valuePlaceholder': 'value',
+
+  // Translators: Add filter row, Source page form: the two operator choices (lowercase, read
+  // "Source page is / is not <page>"; "is not" hides the references written on that page), and the
+  // page button's text before a page is chosen.
+  'backlink.sourcePageIs': 'is',
+  'backlink.sourcePageIsNot': 'is not',
+  'backlink.selectSourcePage': 'Select page',
 
   // Translators: Add filter row, Created Date form: aria-labels of the two date inputs; "to" is the
   // short lowercase word between them.

@@ -100,8 +100,7 @@ Incoming links and Incoming mentions share a **BacklinkFilterBuilder** with thes
 | Due / scheduled / completed / created date | Date-preset filter |
 | Tag | Boolean tag expression |
 | Property | `key:value` |
-| Source page | Show only references from one or more specific pages (multi-select pill) |
-| Source page exclude | Hide references from one or more pages |
+| Source page | *is* a page shows only the references written on it, *is not* hides them; picked from the pages the references come from, one pill per page (Linked references only) |
 
 The filter pills compose; clear with *"Clear all"*.
 

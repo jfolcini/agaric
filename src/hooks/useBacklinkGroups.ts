@@ -51,8 +51,6 @@ export interface UseBacklinkGroupsParams {
   targetId: string
   filters: BacklinkFilter[]
   sort: BacklinkSort | null
-  sourcePageIncluded: string[]
-  sourcePageExcluded: string[]
   spaceId: string | null
   /** #4551 — narrow to one link shape, or `null` for every shape. */
   kind: LinkKind | null
@@ -93,16 +91,7 @@ export interface UseBacklinkGroupsResult {
 }
 
 export function useBacklinkGroups(params: UseBacklinkGroupsParams): UseBacklinkGroupsResult {
-  const {
-    targetId,
-    filters,
-    sort,
-    sourcePageIncluded,
-    sourcePageExcluded,
-    spaceId,
-    invalidationKey,
-    kind,
-  } = params
+  const { targetId, filters, sort, spaceId, invalidationKey, kind } = params
 
   // Both refresh axes invalidate this prefix rather than joining the key; see
   // `useInvalidateOnCounter`.
@@ -118,33 +107,15 @@ export function useBacklinkGroups(params: UseBacklinkGroupsParams): UseBacklinkG
       {
         // TanStack hashes query keys deterministically, so passing the
         // arrays/objects directly is fine.
-        queryKey: [
-          'backlinkGroups',
-          spaceId,
-          targetId,
-          filters,
-          sort,
-          sourcePageIncluded,
-          sourcePageExcluded,
-          kind,
-        ],
+        queryKey: ['backlinkGroups', spaceId, targetId, filters, sort, kind],
         queryFn: async ({ pageParam }): Promise<GroupedBacklinkResponse> => {
           // #5415 — no active space: nothing to list, never dispatch.
           if (spaceId == null) return EMPTY_GROUPED_RESPONSE
           try {
-            // Build combined filters: advanced filters + source page filter.
-            const allFilters = [...filters]
-            if (sourcePageIncluded.length > 0 || sourcePageExcluded.length > 0) {
-              allFilters.push({
-                type: 'SourcePage',
-                included: sourcePageIncluded,
-                excluded: sourcePageExcluded,
-              })
-            }
             return unwrap(
               await commands.listBacklinksGrouped(
                 targetId,
-                allFilters.length > 0 ? allFilters : null,
+                filters.length > 0 ? filters : null,
                 sort,
                 pageParam ?? null,
                 PAGINATION_LIMIT,

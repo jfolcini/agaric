@@ -717,17 +717,13 @@ export const properties: Record<string, string> = {
   'properties.holdsSeveralValues': 'Holds several values',
   'properties.severalValuesType': '{{type}} · several values',
 
-  // Translators: Linked references section of a page: the filter bar's "Source pages" button
-  // opens a list of the pages the references come from (search box, empty text, "Clear all"
-  // button). This string titles that list when it opens as a phone sheet.
+  // Translators: Linked references › Add filter › Source page: the list of the pages the references
+  // come from. Its title when it opens as a phone sheet, its search box (placeholder, screen-reader
+  // label) and the text when no page matches.
   'sourceFilter.filterLabel': 'Filter by source page',
-  'sourceFilter.buttonLabel': 'Source pages',
-  'sourceFilter.buttonLabelCount_one': 'Source pages · {{count}}',
-  'sourceFilter.buttonLabelCount_other': 'Source pages · {{count}}',
   'sourceFilter.searchPlaceholder': 'Search pages...',
   'sourceFilter.searchLabel': 'Search source pages',
   'sourceFilter.noPagesFound': 'No pages found',
-  'sourceFilter.clearAllButton': 'Clear all',
 
   // Translators: Property chip on a block ("key: value"): toast when renaming its key fails,
   // screen-reader label of the key button (renames the key), and the chip's screen-reader label.
@@ -785,6 +781,11 @@ export const properties: Record<string, string> = {
   'filter.summary.created': 'created',
   'filter.summary.after': 'after',
   'filter.summary.before': 'before',
+
+  // Translators: Filter pills of a source page, "is" or "is not" as picked in Add filter;
+  // {{page}} = the page's title. Lowercase, like the pills above.
+  'filter.summary.sourcePageIs': 'source page is {{page}}',
+  'filter.summary.sourcePageIsNot': 'source page is not {{page}}',
 
   // Translators: Filter pill screen-reader labels; {{summary}} = the pill text.
   'filter.remove': 'Remove filter {{summary}}',

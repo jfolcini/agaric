@@ -415,7 +415,7 @@ function AddFilterForm({
           ) : (
             // Replace bare `overflow-y-auto` with the shared ScrollArea
             // primitive (AGENTS.md mandates ScrollArea for every scrollable
-            // container — see `SourcePageFilter` for the reference pattern).
+            // container).
             <ScrollArea className="max-h-40">
               <div className="flex flex-col gap-1">
                 {allTags.map((tag) => (

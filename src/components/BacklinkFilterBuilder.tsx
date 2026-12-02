@@ -13,6 +13,7 @@ import type React from 'react'
 import { lazy, Suspense, useCallback, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import type { SourcePageOption } from '@/components/backlink-filter/categories/SourcePageFilterForm'
 import { FilterBar } from '@/components/filters/FilterBar'
 import { FilterPillRow, type FilterWithKey } from '@/components/filters/FilterPillRow'
 import { FilterSortControls } from '@/components/filters/FilterSortControls'
@@ -41,8 +42,10 @@ export interface BacklinkFilterBuilderProps {
   /** Passed to `FilterSortControls` as `loadProperties`. */
   loadSortProperties?: boolean
   tagResolver?: (id: string) => string
-  /** A control that sits right after Add filter (the source-page filter). */
-  afterAddFilter?: React.ReactNode
+  /** The pages the loaded references come from; given, Add filter offers a Source page filter. */
+  sourcePages?: SourcePageOption[]
+  /** Names a Source page pill's page. */
+  pageResolver?: (id: string) => string
 }
 
 // ---------------------------------------------------------------------------
@@ -122,13 +125,20 @@ function getFilterKey(filter: BacklinkFilter): string {
     case 'HasTagPrefix': {
       return `HasTagPrefix:${filter.prefix}`
     }
+    case 'SourcePage': {
+      return `SourcePage:${filter.included.join(',')}:${filter.excluded.join(',')}`
+    }
     case 'And':
     case 'DueDate':
-    case 'Or':
-    case 'SourcePage': {
+    case 'Or': {
       return JSON.stringify(filter)
     }
   }
+}
+
+/** The one page a Source page pill names; `undefined` for every other filter. */
+function sourcePageOf(filter: BacklinkFilter): string | undefined {
+  return filter.type === 'SourcePage' ? (filter.included[0] ?? filter.excluded[0]) : undefined
 }
 
 // ---------------------------------------------------------------------------
@@ -145,7 +155,8 @@ export function BacklinkFilterBuilder({
   propertyKeys,
   loadSortProperties = true,
   tagResolver,
-  afterAddFilter,
+  sourcePages,
+  pageResolver,
 }: BacklinkFilterBuilderProps): React.ReactElement {
   const { t } = useTranslation()
   const [showAddRow, setShowAddRow] = useState(false)
@@ -165,7 +176,10 @@ export function BacklinkFilterBuilder({
       // dedup above. `_addId` rides along on the filter object; the Rust
       // serde layer silently drops the extra field on the IPC boundary.
       const stamped: FilterWithKey = { ...filter, _addId: ++nextFilterAddId }
-      onFiltersChange([...filters, stamped])
+      // A page is either included or excluded: the opposite pill for it flips in place.
+      const page = sourcePageOf(filter)
+      const flipped = page === undefined ? -1 : filters.findIndex((f) => sourcePageOf(f) === page)
+      onFiltersChange(flipped === -1 ? [...filters, stamped] : filters.with(flipped, stamped))
       setShowAddRow(false)
       requestAnimationFrame(() => addFilterButtonRef.current?.focus())
     },
@@ -207,23 +221,21 @@ export function BacklinkFilterBuilder({
             filters={filters.map(ensureAddId)}
             onRemove={handleRemoveFilter}
             tagResolver={tagResolver}
+            pageResolver={pageResolver}
           />
         }
         addFilter={
-          <>
-            <Button
-              ref={addFilterButtonRef}
-              variant="outline"
-              size="xs"
-              className="add-filter-button"
-              onClick={() => setShowAddRow(true)}
-              aria-label={t('backlink.addFilterLabel')}
-            >
-              <Filter className="h-3 w-3" />
-              {t('backlink.addFilterLabel')}
-            </Button>
-            {afterAddFilter}
-          </>
+          <Button
+            ref={addFilterButtonRef}
+            variant="outline"
+            size="xs"
+            className="add-filter-button"
+            onClick={() => setShowAddRow(true)}
+            aria-label={t('backlink.addFilterLabel')}
+          >
+            <Filter className="h-3 w-3" />
+            {t('backlink.addFilterLabel')}
+          </Button>
         }
         clearAll={
           <Button
@@ -251,6 +263,7 @@ export function BacklinkFilterBuilder({
         <Suspense fallback={null}>
           <AddFilterRow
             propertyKeys={propertyKeys}
+            sourcePages={sourcePages}
             onApply={handleAddFilter}
             onCancel={() => {
               setShowAddRow(false)

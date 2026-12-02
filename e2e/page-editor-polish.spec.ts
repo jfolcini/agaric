@@ -6,8 +6,8 @@
  * left bar.
  * A table takes the code block's corners, with lighter inner rules than its
  * frame.
- * The linked references' controls (link kind, source page, Add filter, sort
- * field and direction) are one height, and each is a 44 px target on a phone.
+ * The linked references' controls (link kind, Add filter, sort field and
+ * direction) are one height, and each is a 44 px target on a phone.
  */
 
 import { devices, type Locator, type Page } from '@playwright/test'
@@ -125,7 +125,6 @@ async function expectTableLikeCode(table: Locator, code: Locator): Promise<void>
 
 interface ReferenceControls {
   kind: Locator
-  source: Locator
   addFilter: Locator
   sortField: Locator
   sortDirection: Locator
@@ -135,7 +134,6 @@ function referenceControls(page: Page): ReferenceControls {
   const refs = page.getByTestId('linked-references')
   return {
     kind: refs.getByRole('radiogroup', { name: 'Filter by link kind' }),
-    source: refs.getByRole('button', { name: 'Source pages' }),
     addFilter: refs.getByRole('button', { name: 'Add filter' }),
     sortField: refs.getByRole('combobox', { name: 'Sort by' }),
     sortDirection: refs.getByTestId('backlink-sort-direction'),

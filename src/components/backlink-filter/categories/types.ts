@@ -29,6 +29,8 @@ export interface BuildState {
   propEmptyKey: string
   tagValue: string
   prefixValue: string
+  sourcePageId: string
+  sourcePageExclude: boolean
   propertyKeys: string[]
 }
 

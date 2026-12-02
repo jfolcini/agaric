@@ -285,9 +285,30 @@ describe('FilterPillRow', () => {
       { type: 'And', filters: [] },
       { type: 'Or', filters: [] },
       { type: 'DueDate', op: 'Eq', value: '2024-12-31' },
-      { type: 'SourcePage', included: ['P'], excluded: [] },
     ] satisfies BacklinkFilter[])('returns "filter" for $type', (filter) => {
       expect(filterSummary(filter)).toBe('filter')
+    })
+
+    it('names an included or excluded source page through the page resolver', () => {
+      const titles: Record<string, string> = { '01PAGEAAAAAAAAAAAAAAAAAAAA': 'Quick Notes' }
+      const pageResolver = (id: string) => titles[id] ?? id
+      const included: BacklinkFilter = {
+        type: 'SourcePage',
+        included: ['01PAGEAAAAAAAAAAAAAAAAAAAA'],
+        excluded: [],
+      }
+      const excluded: BacklinkFilter = {
+        type: 'SourcePage',
+        included: [],
+        excluded: ['01PAGEAAAAAAAAAAAAAAAAAAAA'],
+      }
+
+      expect(filterSummary(included, undefined, t, pageResolver)).toBe('source page is Quick Notes')
+      expect(filterSummary(excluded, undefined, t, pageResolver)).toBe(
+        'source page is not Quick Notes',
+      )
+      // Without a resolver the id stands in, shortened as a tag's is.
+      expect(filterSummary(excluded)).toBe('source page is not 01PAGEAA...')
     })
   })
 
