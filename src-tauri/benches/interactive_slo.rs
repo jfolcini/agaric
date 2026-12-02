@@ -3153,6 +3153,282 @@ fn bench_move_block(c: &mut Criterion) {
     assert_under_budget("move_block (2K-block page) @ 100K", &acc, BUDGET_MS);
 }
 
+/// The cross-page move's other end, a second page of the write-path vault.
+const WRITE_PATH_OTHER_PAGE_ID: &str = "01SWRTPATHPG00000000000002";
+
+/// Tags of the cross-page move and `add_tag` probes' vault, one on every
+/// [`WRITE_PATH_TAGGED_EVERY`]-th background block, round-robin.
+const WRITE_PATH_TAGS: usize = 500;
+const WRITE_PATH_TAGGED_EVERY: usize = 10;
+
+fn write_path_tag_id(i: usize) -> String {
+    format!("01SWRTPATHTG{i:014}")
+}
+
+/// Tag the write-path vault: [`WRITE_PATH_TAGS`] tags in [`SLO_SPACE_ID`] on
+/// every [`WRITE_PATH_TAGGED_EVERY`]-th background block, and the first tag on
+/// [`WRITE_PATH_PAGE_ID`] too, so the tag-inheritance rebuild walks its 2K
+/// children. Both caches start from the production rebuilds.
+async fn seed_write_path_tags(pool: &SqlitePool) {
+    let mut tx = pool.begin().await.unwrap();
+    for i in 0..WRITE_PATH_TAGS {
+        sqlx::query(
+            "INSERT INTO blocks (id, block_type, content, space_id) VALUES (?, 'tag', ?, ?)",
+        )
+        .bind(write_path_tag_id(i))
+        .bind(format!("write-path-tag-{i}"))
+        .bind(SLO_SPACE_ID)
+        .execute(&mut *tx)
+        .await
+        .unwrap();
+    }
+    let tagged = (0..FIXTURE_SIZE)
+        .step_by(WRITE_PATH_TAGGED_EVERY)
+        .enumerate()
+        .map(|(n, i)| (format!("SEED{i:020}"), write_path_tag_id(n % WRITE_PATH_TAGS)));
+    for (block, tag) in tagged.chain([(WRITE_PATH_PAGE_ID.to_owned(), write_path_tag_id(0))]) {
+        sqlx::query("INSERT INTO block_tags (block_id, tag_id) VALUES (?, ?)")
+            .bind(block)
+            .bind(tag)
+            .execute(&mut *tx)
+            .await
+            .unwrap();
+    }
+    tx.commit().await.unwrap();
+    rebuild_tags_cache(pool).await.unwrap();
+    agaric_store::tag_inheritance::rebuild_all(pool)
+        .await
+        .unwrap();
+    let inherited: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM block_tag_inherited")
+        .fetch_one(pool)
+        .await
+        .unwrap();
+    assert_eq!(
+        inherited, WRITE_PATH_PAGE_CHILDREN as i64,
+        "write-path tags: the page's 2K children inherit its tag, and nothing else inherits"
+    );
+}
+
+/// `move_block` across pages: one child of the 2K-block page moves to the top
+/// of [`WRITE_PATH_OTHER_PAGE_ID`] and the next call moves it back to its slot.
+/// A move that changes the block's page enqueues the whole-vault tags, pages,
+/// page-link, agenda and projected-agenda rebuilds an in-page move skips
+/// (`push_move_block_invalidations`), which the settled loop pays; the vault
+/// carries the `set_property` probe's repeating tasks and the write-path tags,
+/// so they have rows to rewrite. Measurement only: no budget until `bench-slo`
+/// has measured it.
+fn bench_move_block_cross_page(c: &mut Criterion) {
+    let rt = Runtime::new().unwrap();
+    let dir = TempDir::new().unwrap();
+    let pool = rt.block_on(fresh_pool(&dir, "slo_move_block_cross_page"));
+    let materializer = rt.block_on(async { Materializer::new(pool.clone()) });
+    let children = rt.block_on(async {
+        seed_repeating_blocks(&pool, WRITE_PATH_REPEATING_BLOCKS).await;
+        let children = seed_write_path_fixture(&pool, &materializer).await;
+        seed_write_path_tags(&pool).await;
+        rebuild_projected_agenda_cache(&pool).await.unwrap();
+        // Into SQL and then into the space's engine through the production
+        // `space` write, as the fixture does for its own page.
+        sqlx::query(
+            "INSERT INTO blocks (id, block_type, content, page_id, space_id) \
+             VALUES (?, 'page', 'Write Path Other Page', ?, ?)",
+        )
+        .bind(WRITE_PATH_OTHER_PAGE_ID)
+        .bind(WRITE_PATH_OTHER_PAGE_ID)
+        .bind(SLO_SPACE_ID)
+        .execute(&pool)
+        .await
+        .unwrap();
+        agaric_lib::commands::set_property_inner(
+            &pool,
+            "dev-bench",
+            &materializer,
+            WRITE_PATH_OTHER_PAGE_ID.into(),
+            "space".into(),
+            None,
+            None,
+            None,
+            Some(SLO_SPACE_ID.into()),
+            None,
+            None,
+        )
+        .await
+        .unwrap();
+        materializer.flush_background().await.unwrap();
+        children
+    });
+    let slot = WRITE_PATH_PAGE_CHILDREN / 2;
+    let moved = children[slot].clone();
+    let fallbacks = agaric_lib::materializer::sql_only_fallback_count();
+    // Even calls move the block to the other page; odd calls bring it back.
+    let page_for = |n: u64| {
+        if n.is_multiple_of(2) {
+            WRITE_PATH_OTHER_PAGE_ID
+        } else {
+            WRITE_PATH_PAGE_ID
+        }
+    };
+
+    let materializer_ref = &materializer;
+    let (acc, settled) = time_write_probe(
+        c,
+        &rt,
+        materializer_ref,
+        "move_block_cross_page_in_100k",
+        |n| {
+            let pool = pool.clone();
+            let moved = moved.clone();
+            let page = page_for(n);
+            let index = if n.is_multiple_of(2) { 0 } else { slot as i64 };
+            async move {
+                agaric_lib::commands::move_block_inner(
+                    &pool,
+                    "dev-bench",
+                    materializer_ref,
+                    moved.into(),
+                    Some(page.into()),
+                    index,
+                )
+                .await
+                .unwrap();
+            }
+        },
+    );
+
+    let calls = acc.iters() + settled.iters();
+    let (move_ops, moves_out, placement) = rt.block_on(async {
+        let counts: (i64, i64) = sqlx::query_as(
+            "SELECT COUNT(*), \
+                    COALESCE(SUM(json_extract(payload, '$.new_parent_id') = ?), 0) \
+             FROM op_log WHERE op_type = 'move_block' AND block_id = ?",
+        )
+        .bind(WRITE_PATH_OTHER_PAGE_ID)
+        .bind(&moved)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        let placement: (Option<String>, Option<String>) =
+            sqlx::query_as("SELECT parent_id, page_id FROM blocks WHERE id = ?")
+                .bind(&moved)
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        (counts.0, counts.1, placement)
+    });
+    assert_eq!(
+        (u64::try_from(move_ops).unwrap(), u64::try_from(moves_out).unwrap()),
+        (calls, calls.div_ceil(2)),
+        "move_block (cross-page) @ 100K: every timed call must append one move_block op, \
+         every even one to the other page (#3304)"
+    );
+    if calls > 0 {
+        let page = page_for(calls - 1).to_owned();
+        assert_eq!(
+            placement,
+            (Some(page.clone()), Some(page)),
+            "move_block (cross-page) @ 100K: the block's parent and page must be the page the \
+             last timed move put it on (#3304)"
+        );
+    }
+    assert_eq!(
+        agaric_lib::materializer::sql_only_fallback_count(),
+        fallbacks,
+        "move_block (cross-page) @ 100K: the timed moves must take the engine path, not the \
+         SQL-only fallback"
+    );
+
+    report_measurement_only("move_block (cross-page, 2K-block page) @ 100K", &acc);
+    report_settled(
+        "move_block (cross-page, 2K-block page) settled @ 100K",
+        &settled,
+    );
+}
+
+/// `add_tag` — each call puts the next new (block, tag) pair of the write-path
+/// tags on a child of the 2K-block page, whose page carries the first tag.
+/// Every `add_tag` op enqueues the whole-vault tag-inheritance rebuild, so
+/// every settled sample pays it. The children are leaves, so no call grows
+/// `block_tag_inherited` and later samples rebuild the vault earlier ones did.
+/// Measurement only: no budget until `bench-slo` has measured it.
+fn bench_add_tag(c: &mut Criterion) {
+    let rt = Runtime::new().unwrap();
+    let dir = TempDir::new().unwrap();
+    let pool = rt.block_on(fresh_pool(&dir, "slo_add_tag"));
+    let materializer = rt.block_on(async { Materializer::new(pool.clone()) });
+    let children = rt.block_on(async {
+        let children = seed_write_path_fixture(&pool, &materializer).await;
+        seed_write_path_tags(&pool).await;
+        children
+    });
+    let seeded_tags: i64 = rt.block_on(async {
+        sqlx::query_scalar("SELECT COUNT(*) FROM block_tags")
+            .fetch_one(&pool)
+            .await
+            .unwrap()
+    });
+    let fallbacks = agaric_lib::materializer::sql_only_fallback_count();
+    // The page's own tag is not in the cycle: a child already inherits it.
+    let cycle = (WRITE_PATH_TAGS - 1) as u64;
+
+    let materializer_ref = &materializer;
+    let (acc, settled) = time_write_probe(
+        c,
+        &rt,
+        materializer_ref,
+        "add_tag_2k_page_in_100k",
+        |n| {
+            let pool = pool.clone();
+            let block = children[usize::try_from(n / cycle).unwrap()].clone();
+            let tag = write_path_tag_id(1 + usize::try_from(n % cycle).unwrap());
+            async move {
+                agaric_lib::commands::add_tag_inner(
+                    &pool,
+                    "dev-bench",
+                    materializer_ref,
+                    block.into(),
+                    tag.into(),
+                )
+                .await
+                .unwrap();
+            }
+        },
+    );
+
+    let calls = acc.iters() + settled.iters();
+    let (tag_ops, tag_rows, inherited) = rt.block_on(async {
+        materializer.flush_background().await.unwrap();
+        sqlx::query_as::<_, (i64, i64, i64)>(
+            "SELECT (SELECT COUNT(*) FROM op_log WHERE op_type = 'add_tag'), \
+                    (SELECT COUNT(*) FROM block_tags), \
+                    (SELECT COUNT(*) FROM block_tag_inherited)",
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap()
+    });
+    assert_eq!(
+        (
+            u64::try_from(tag_ops).unwrap(),
+            u64::try_from(tag_rows - seeded_tags).unwrap()
+        ),
+        (calls, calls),
+        "add_tag @ 100K: every timed call must append one add_tag op and one block_tags row \
+         (#3304)"
+    );
+    assert_eq!(
+        inherited, WRITE_PATH_PAGE_CHILDREN as i64,
+        "add_tag @ 100K: tagging leaves must leave the inherited rows the rebuild writes unchanged"
+    );
+    assert_eq!(
+        agaric_lib::materializer::sql_only_fallback_count(),
+        fallbacks,
+        "add_tag @ 100K: the timed calls must take the engine path, not the SQL-only fallback"
+    );
+
+    report_measurement_only("add_tag (2K-block page) @ 100K", &acc);
+    report_settled("add_tag (2K-block page) settled @ 100K", &settled);
+}
+
 /// `delete_block` and `restore_block` — the commands page mode's save calls
 /// when a block leaves or comes back to the page (`PageModeEditor`'s `remove`
 /// and `restore`), on one leaf of the 2K-block page (#5691). Each iteration
@@ -3853,6 +4129,404 @@ fn bench_revert_ops_50op_at_100k(c: &mut Criterion) {
     group.finish();
 
     assert_under_budget("revert_ops (50op) @ 100K", &acc, BUDGET_MS);
+}
+
+// ---------------------------------------------------------------------------
+// Positional undo and page History on an op log spread over many pages: both
+// filter `op_log` with one predicate whose attachment arm the `block_id` index
+// cannot serve, so their cost follows the whole log, not the page.
+// ---------------------------------------------------------------------------
+
+/// The op-log-spread vault: this many pages of [`SPREAD_CHILDREN_PER_PAGE`]
+/// children, [`FIXTURE_SIZE`] blocks.
+const SPREAD_PAGES: usize = 1_000;
+const SPREAD_CHILDREN_PER_PAGE: usize = 99;
+
+/// Seeded ops sit this far apart, past [`SPREAD_UNDO_WINDOW_MS`], so every
+/// positional undo group holds one op.
+const SPREAD_OP_SPACING_MS: i64 = 1_000;
+
+/// `UNDO_GROUP_WINDOW_MS` in `src/lib/constants.ts`, the window the frontend
+/// passes to `undo_page_group`.
+const SPREAD_UNDO_WINDOW_MS: i64 = 500;
+
+/// The undo page's ops, spread evenly through the log: more than Criterion's
+/// warm-up and samples reverse at one op per call, so no timed call meets an
+/// empty group.
+const SPREAD_UNDO_PAGE_OPS: usize = 2_500;
+
+/// The undo page's children: its oldest ops create them with content and the
+/// rest edit them, so every timed undo reverses an edit to a prior text.
+const SPREAD_UNDO_PAGE_EDITED: usize = 10;
+
+/// The sparse page's ops, spread evenly through the log: fewer than one
+/// History page, so its first page cannot stop early.
+const SPREAD_SPARSE_PAGE_OPS: usize = 40;
+
+/// The dense page's ops: every other op of the newest `2 *` this many.
+const SPREAD_DENSE_PAGE_OPS: usize = 200;
+
+/// One op in this many is an attachment delete or rename (no `block_id`, as
+/// production writes them), for the predicate's attachment arm to evaluate; its
+/// `add_attachment` sits a quarter of this many ops earlier on a background page.
+const SPREAD_ATTACHMENT_EVERY: usize = 200;
+
+/// The History panel's page size.
+const SPREAD_HISTORY_PAGE_SIZE: usize = 50;
+
+/// The measured pages; every page from [`SPREAD_FIRST_BACKGROUND_PAGE`] on
+/// takes the background ops.
+const SPREAD_UNDO_PAGE: usize = 0;
+const SPREAD_SPARSE_PAGE: usize = 1;
+const SPREAD_DENSE_PAGE: usize = 2;
+const SPREAD_FIRST_BACKGROUND_PAGE: usize = 3;
+
+fn spread_page_id(p: usize) -> String {
+    format!("01SPRDPG{p:018}")
+}
+
+fn spread_child_id(p: usize, c: usize) -> String {
+    format!("01SPRDCH{p:014}{c:04}")
+}
+
+fn spread_background_block(n: usize) -> String {
+    let pages = SPREAD_PAGES - SPREAD_FIRST_BACKGROUND_PAGE;
+    spread_child_id(
+        SPREAD_FIRST_BACKGROUND_PAGE + n % pages,
+        (n / pages) % SPREAD_CHILDREN_PER_PAGE,
+    )
+}
+
+/// One spread `op_log` row: `(op_type, payload, block_id, attachment_id)`.
+type SpreadOp = (&'static str, String, Option<String>, Option<String>);
+
+fn spread_edit(block: String, text: &str) -> SpreadOp {
+    let payload = format!(r#"{{"block_id":"{block}","to_text":"{text}","prev_edit":null}}"#);
+    ("edit_block", payload, Some(block), None)
+}
+
+/// The op at `seq` (from 1) of a `total`-op spread log. The roles take
+/// disjoint seqs; `seed_oplog_spread_vault` asserts each role's count.
+fn spread_op(seq: usize, total: usize) -> SpreadOp {
+    let undo_stride = total / SPREAD_UNDO_PAGE_OPS;
+    let sparse_stride = total / SPREAD_SPARSE_PAGE_OPS;
+    let attachment = seq / SPREAD_ATTACHMENT_EVERY;
+    let attachment_id = format!("01SPRDAT{attachment:018}");
+    if seq > total - 2 * SPREAD_DENSE_PAGE_OPS && seq.is_multiple_of(2) {
+        let block = spread_child_id(SPREAD_DENSE_PAGE, seq % SPREAD_CHILDREN_PER_PAGE);
+        spread_edit(block, &format!("dense-{seq}"))
+    } else if seq % undo_stride == 1 {
+        let j = seq / undo_stride;
+        let c = j % SPREAD_UNDO_PAGE_EDITED;
+        let block = spread_child_id(SPREAD_UNDO_PAGE, c);
+        if j < SPREAD_UNDO_PAGE_EDITED {
+            let page = spread_page_id(SPREAD_UNDO_PAGE);
+            let payload = format!(
+                r#"{{"block_id":"{block}","block_type":"content","parent_id":"{page}","position":{},"content":"undo-{j}"}}"#,
+                c + 1
+            );
+            ("create_block", payload, Some(block), None)
+        } else {
+            spread_edit(block, &format!("undo-{j}"))
+        }
+    } else if seq % sparse_stride == 3 {
+        let block = spread_child_id(SPREAD_SPARSE_PAGE, seq / sparse_stride);
+        spread_edit(block, &format!("sparse-{seq}"))
+    } else if seq % SPREAD_ATTACHMENT_EVERY == SPREAD_ATTACHMENT_EVERY / 4 + 1 {
+        let block = spread_background_block(attachment);
+        let payload = format!(
+            r#"{{"attachment_id":"{attachment_id}","block_id":"{block}","mime_type":"text/plain","filename":"file-{attachment}.txt","size_bytes":1,"fs_path":"attachments/{attachment_id}"}}"#
+        );
+        ("add_attachment", payload, Some(block), Some(attachment_id))
+    } else if seq % SPREAD_ATTACHMENT_EVERY == SPREAD_ATTACHMENT_EVERY / 2 + 1 {
+        let (op_type, payload) = if attachment.is_multiple_of(2) {
+            let payload = format!(
+                r#"{{"attachment_id":"{attachment_id}","fs_path":"attachments/{attachment_id}","filename":"file-{attachment}.txt"}}"#
+            );
+            ("delete_attachment", payload)
+        } else {
+            let payload = format!(
+                r#"{{"attachment_id":"{attachment_id}","old_filename":"file-{attachment}.txt","new_filename":"renamed-{attachment}.txt"}}"#
+            );
+            ("rename_attachment", payload)
+        };
+        (op_type, payload, None, Some(attachment_id))
+    } else {
+        spread_edit(spread_background_block(seq), &format!("edit-{seq}"))
+    }
+}
+
+/// The op-log-spread vault with a `total_ops`-op log laid out by [`spread_op`],
+/// one device, [`SPREAD_OP_SPACING_MS`] apart. Every block joins
+/// [`SLO_SPACE_ID`], and the production `space` write hydrates the undo page
+/// into the space's Loro engine, so its undos take the engine path. Returns the
+/// undo, sparse and dense pages.
+async fn seed_oplog_spread_vault(
+    pool: &SqlitePool,
+    materializer: &Materializer,
+    total_ops: usize,
+) -> [String; 3] {
+    const OPS_PER_STATEMENT: usize = 1_000;
+    let mut tx = pool.begin().await.unwrap();
+    let blocks_sql = format!(
+        "INSERT INTO blocks (id, block_type, content, parent_id, position, page_id) VALUES {}",
+        vec!["(?, ?, ?, ?, ?, ?)"; 1 + SPREAD_CHILDREN_PER_PAGE].join(", ")
+    );
+    for p in 0..SPREAD_PAGES {
+        let page = spread_page_id(p);
+        let mut blocks = sqlx::query(sqlx::AssertSqlSafe(blocks_sql.as_str()))
+            .bind(page.clone())
+            .bind("page")
+            .bind(format!("Spread page {p}"))
+            .bind(None::<String>)
+            .bind(p as i64 + 1)
+            .bind(page.clone());
+        for c in 0..SPREAD_CHILDREN_PER_PAGE {
+            blocks = blocks
+                .bind(spread_child_id(p, c))
+                .bind("content")
+                .bind(format!("Spread block {c} of page {p}"))
+                .bind(Some(page.clone()))
+                .bind(c as i64 + 1)
+                .bind(page.clone());
+        }
+        blocks.execute(&mut *tx).await.unwrap();
+    }
+    for start in (1..=total_ops).step_by(OPS_PER_STATEMENT) {
+        let seqs = start..=(start + OPS_PER_STATEMENT - 1).min(total_ops);
+        let ops_sql = format!(
+            "INSERT INTO op_log \
+             (device_id, seq, hash, op_type, payload, created_at, block_id, attachment_id) \
+             VALUES {}",
+            vec!["(?, ?, 'fakehash', ?, ?, ?, ?, ?)"; seqs.clone().count()].join(", ")
+        );
+        let mut ops = sqlx::query(sqlx::AssertSqlSafe(ops_sql.as_str()));
+        for seq in seqs {
+            let (op_type, payload, block_id, attachment_id) = spread_op(seq, total_ops);
+            ops = ops
+                .bind(HISTORY_BENCH_DEVICE)
+                .bind(seq as i64)
+                .bind(op_type)
+                .bind(payload)
+                .bind(SLO_BASE_TS_MS + seq as i64 * SPREAD_OP_SPACING_MS)
+                .bind(block_id)
+                .bind(attachment_id);
+        }
+        ops.execute(&mut *tx).await.unwrap();
+    }
+    tx.commit().await.unwrap();
+    assign_all_to_slo_space(pool).await;
+    let pages = [SPREAD_UNDO_PAGE, SPREAD_SPARSE_PAGE, SPREAD_DENSE_PAGE].map(spread_page_id);
+    agaric_lib::commands::set_property_inner(
+        pool,
+        HISTORY_BENCH_DEVICE,
+        materializer,
+        pages[0].clone().into(),
+        "space".into(),
+        None,
+        None,
+        None,
+        Some(SLO_SPACE_ID.into()),
+        None,
+        None,
+    )
+    .await
+    .unwrap();
+    materializer.flush_background().await.unwrap();
+
+    // Untimed shape probe: a role that lost seqs to another changes what the
+    // probes time, and an attachment op without its add leaves the attachment
+    // arm's second EXISTS nothing to find.
+    for (page, ops) in pages.iter().zip([
+        SPREAD_UNDO_PAGE_OPS,
+        SPREAD_SPARSE_PAGE_OPS,
+        SPREAD_DENSE_PAGE_OPS,
+    ]) {
+        let owned: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM op_log \
+             WHERE block_id IN (SELECT id FROM blocks WHERE page_id = ?1 AND id <> ?1)",
+        )
+        .bind(page)
+        .fetch_one(pool)
+        .await
+        .unwrap();
+        assert_eq!(
+            owned, ops as i64,
+            "op-log-spread vault @ {total_ops} ops: page {page} must own exactly its seeded ops"
+        );
+    }
+    let (attachment_ops, unpaired): (i64, i64) = sqlx::query_as(
+        "SELECT COUNT(*), \
+                SUM(NOT EXISTS (SELECT 1 FROM op_log a WHERE a.op_type = 'add_attachment' \
+                    AND a.attachment_id = e.attachment_id AND a.seq < e.seq)) \
+         FROM op_log e WHERE e.op_type IN ('delete_attachment', 'rename_attachment')",
+    )
+    .fetch_one(pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        (attachment_ops, unpaired),
+        ((total_ops / SPREAD_ATTACHMENT_EVERY) as i64, 0),
+        "op-log-spread vault @ {total_ops} ops: one attachment delete or rename per \
+         {SPREAD_ATTACHMENT_EVERY} ops, each after its add_attachment"
+    );
+    pages
+}
+
+/// Positional undo (`undo_page_group`, the frontend's fallback when its stack
+/// holds no refs for the page) and the History panel's first page, on the
+/// op-log-spread vault with a `total_ops`-op log. History reads a page with
+/// recent ops (dense) and one with fewer ops than a page (sparse); undo reverses
+/// one op of the undo page per call, each older than the last, as the frontend's
+/// growing undo depth does. The History probes run first, so the undo ops are
+/// not in the log they read. Measurement only: no budget until `bench-slo` has
+/// measured them.
+fn time_oplog_spread_probes(c: &mut Criterion, total_ops: usize) {
+    let scale = format!("{}K ops", total_ops / 1_000);
+    let rt = Runtime::new().unwrap();
+    let dir = TempDir::new().unwrap();
+    let pool = rt.block_on(fresh_pool(&dir, &format!("slo_oplog_spread_{total_ops}")));
+    let materializer = rt.block_on(async { Materializer::new(pool.clone()) });
+    let [undo_page, sparse_page, dense_page] =
+        rt.block_on(seed_oplog_spread_vault(&pool, &materializer, total_ops));
+    let scope = SpaceScope::Active(SpaceId::from_trusted(SLO_SPACE_ID));
+    let history = &|page: String| {
+        let pool = pool.clone();
+        let scope = scope.clone();
+        async move {
+            agaric_lib::commands::list_page_history_inner(
+                &pool,
+                page,
+                None,
+                &scope,
+                None,
+                Some(SPREAD_HISTORY_PAGE_SIZE as i64),
+            )
+            .await
+            .unwrap()
+        }
+    };
+
+    // Untimed shape probe (#3304): the dense page fills a page and has more,
+    // the sparse page returns all of its ops on one.
+    let (dense, sparse) = rt.block_on(async {
+        (
+            history(dense_page.clone()).await,
+            history(sparse_page.clone()).await,
+        )
+    });
+    assert_eq!(
+        (dense.items.len(), dense.next_cursor.is_some()),
+        (SPREAD_HISTORY_PAGE_SIZE, true),
+        "list_page_history (dense page) @ {scale}: a full first page with a next cursor"
+    );
+    assert_eq!(
+        (sparse.items.len(), sparse.next_cursor.is_some()),
+        (SPREAD_SPARSE_PAGE_OPS, false),
+        "list_page_history (sparse page) @ {scale}: every op of the page, no next cursor"
+    );
+
+    let (dense_acc, sparse_acc, undo_acc) = (Acc::new(), Acc::new(), Acc::new());
+    let fallbacks = agaric_lib::materializer::sql_only_fallback_count();
+    let undos = &Cell::new(0_i64);
+    let (pool_ref, materializer_ref, undo_page_ref) = (&pool, &materializer, &undo_page);
+    let mut group = c.benchmark_group("interactive_slo");
+    group.sample_size(SAMPLE_SIZE);
+    for (density, page, acc) in [
+        ("dense", &dense_page, &dense_acc),
+        ("sparse", &sparse_page, &sparse_acc),
+    ] {
+        group.bench_function(
+            format!("list_page_history_{density}_page_{total_ops}_ops"),
+            |b| {
+                b.to_async(&rt).iter_custom(|iters| async move {
+                    let start = Instant::now();
+                    for _ in 0..iters {
+                        history(page.clone()).await;
+                    }
+                    let elapsed = start.elapsed();
+                    acc.record(elapsed, iters);
+                    elapsed
+                });
+            },
+        );
+    }
+    group.bench_function(
+        format!("undo_page_group_positional_{total_ops}_ops"),
+        |b| {
+            let acc = &undo_acc;
+            b.to_async(&rt).iter_custom(|iters| async move {
+                let start = Instant::now();
+                for _ in 0..iters {
+                    let depth = undos.get();
+                    undos.set(depth + 1);
+                    agaric_lib::commands::undo_page_group_inner(
+                        pool_ref,
+                        HISTORY_BENCH_DEVICE,
+                        materializer_ref,
+                        undo_page_ref.clone(),
+                        depth,
+                        SPREAD_UNDO_WINDOW_MS,
+                    )
+                    .await
+                    .unwrap();
+                }
+                let elapsed = start.elapsed();
+                acc.record(elapsed, iters);
+                elapsed
+            });
+        },
+    );
+    group.finish();
+
+    let undone: i64 = rt.block_on(async {
+        sqlx::query_scalar(
+            "SELECT COUNT(*) FROM op_log \
+             WHERE is_undo = 1 AND block_id IN (SELECT id FROM blocks WHERE page_id = ?)",
+        )
+        .bind(&undo_page)
+        .fetch_one(&pool)
+        .await
+        .unwrap()
+    });
+    assert_eq!(
+        u64::try_from(undone).unwrap(),
+        undo_acc.iters(),
+        "undo_page_group @ {scale}: every timed call must reverse exactly one op (#3304)"
+    );
+    assert!(
+        undo_acc.iters() <= (SPREAD_UNDO_PAGE_OPS - SPREAD_UNDO_PAGE_EDITED) as u64,
+        "undo_page_group @ {scale}: {} timed calls reversed past the undo page's edits; \
+         raise SPREAD_UNDO_PAGE_OPS",
+        undo_acc.iters()
+    );
+    assert_eq!(
+        agaric_lib::materializer::sql_only_fallback_count(),
+        fallbacks,
+        "undo_page_group @ {scale}: the timed undos must take the engine path, not the \
+         SQL-only fallback"
+    );
+
+    report_measurement_only(
+        &format!("list_page_history (dense page) @ {scale} / 100K blocks"),
+        &dense_acc,
+    );
+    report_measurement_only(
+        &format!("list_page_history (sparse page) @ {scale} / 100K blocks"),
+        &sparse_acc,
+    );
+    report_measurement_only(
+        &format!("undo_page_group (positional fallback) @ {scale} / 100K blocks"),
+        &undo_acc,
+    );
+}
+
+fn bench_oplog_spread_100k_ops(c: &mut Criterion) {
+    time_oplog_spread_probes(c, 100_000);
+}
+
+fn bench_oplog_spread_300k_ops(c: &mut Criterion) {
+    time_oplog_spread_probes(c, 300_000);
 }
 
 /// `list_page_links` — graph-view roll-up, read for one space: the only form
@@ -6895,10 +7569,16 @@ criterion_group!(
     bench_filtered_blocks_query,
     bench_list_page_links,
     bench_revert_ops_50op_at_100k,
+    // Positional undo and page History on an op log spread over many pages; no budget yet.
+    bench_oplog_spread_100k_ops,
+    bench_oplog_spread_300k_ops,
     bench_create_block,
     bench_edit_block,
     bench_set_property,
     bench_move_block,
+    // The writes whose settle pays a whole-vault rebuild; no budget yet.
+    bench_move_block_cross_page,
+    bench_add_tag,
     // #5691 — the other save-path commands; no budget yet.
     bench_delete_restore_block,
     // #6559 — what Enter and a merge wait for; no budget.
