@@ -3058,6 +3058,71 @@ body:has([data-slot='dialog-content'], [data-slot='alert-dialog-content']) [data
   }
 }
 
+/* ── Icon micro-animations ─────────────────────────────────── */
+/* An icon that shows what its control does moves while the control is pointed
+   at or reached by the keyboard: the bin's lid lifts, an outbound arrow leaves
+   its box, refresh turns once. Only an icon that is the control's own (`>`),
+   never a drawing of it elsewhere; hover only where the pointer is not touch,
+   so a tap leaves no pose behind. The tokens time them, so the Animations
+   setting and reduced motion reach them. A path is picked by its `d`, not its
+   place: lucide reorders an icon's paths between versions, and a miss is
+   only no motion. The svg shows what leaves its box. */
+.lucide-trash,
+.lucide-external-link {
+  overflow: visible;
+}
+.lucide-trash > path:is([d='M3 6h18'], [d^='M8 6V4']) {
+  transform-box: view-box;
+  transform-origin: 21px 6px;
+  transition: transform var(--duration-moderate) var(--ease-out);
+}
+.lucide-external-link > path:is([d='M15 3h6v6'], [d='M10 14 21 3']),
+.external-link > .lucide-arrow-up-right {
+  transition: transform var(--duration-normal) var(--ease-out);
+}
+:is(button, a, [role='link'], [role='menuitem']):not(:disabled, [aria-disabled='true']) {
+  &:is(:focus-visible, [data-highlighted]),
+  :root:not([data-touch]) &:hover {
+    & > .lucide-trash > path:is([d='M3 6h18'], [d^='M8 6V4']) {
+      transform: translateY(-1.5px) rotate(14deg);
+    }
+    & > .lucide-external-link > path:is([d='M15 3h6v6'], [d='M10 14 21 3']) {
+      transform: translate(1.5px, -1.5px);
+    }
+    & > .lucide-arrow-up-right {
+      transform: translate(0.1em, -0.1em);
+    }
+    /* It looks the same half a turn on, so it never turns back. */
+    & > .lucide-refresh-cw:not(.animate-spin) {
+      animation: icon-half-turn var(--duration-moderate) var(--ease-in-out);
+    }
+  }
+}
+@keyframes icon-half-turn {
+  to {
+    transform: rotate(180deg);
+  }
+}
+/* A fold's solid caret and its open chevron are two glyphs, so the swap cannot
+   transition: the glyph shown after a toggle turns into place from where the
+   other pointed (`ChevronToggle`, `page-gutter.ts`). */
+[data-slot='chevron-toggle'][data-turned] {
+  animation: chevron-turn-open var(--duration-normal) var(--ease-out);
+}
+[data-slot='chevron-toggle'][data-turned][data-solid] {
+  animation-name: chevron-turn-closed;
+}
+@keyframes chevron-turn-open {
+  from {
+    rotate: 0deg;
+  }
+}
+@keyframes chevron-turn-closed {
+  from {
+    rotate: 90deg;
+  }
+}
+
 /* #1347: swipe-row slide transition. Driven by the `--duration-fast` token
    (not a hardcoded duration) so the prefers-reduced-motion block below — which
    zeroes the token at `:root` — disables the animation for reduced-motion

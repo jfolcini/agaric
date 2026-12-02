@@ -287,14 +287,7 @@ export function DonePanel({
         loading={loading}
         items={blocks}
         skeleton={
-          <div
-            className="done-panel-loading flex items-center gap-2 px-2 py-2"
-            aria-busy="true"
-            // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- <output> takes phrasing content only, and this wraps <LoadingSkeleton>'s block rows
-            role="status"
-          >
-            <LoadingSkeleton count={3} height="h-10" />
-          </div>
+          <LoadingSkeleton count={3} height="h-10" className="done-panel-loading px-2 py-2" />
         }
         empty={null}
       >

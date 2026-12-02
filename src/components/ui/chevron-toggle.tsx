@@ -14,6 +14,7 @@ import { cva, type VariantProps } from 'class-variance-authority'
 // as media playback.
 import { ChevronRight, Play as SolidCaret } from 'lucide-react'
 import type React from 'react'
+import { useState } from 'react'
 
 import { Spinner } from '@/components/ui/spinner'
 import { cn } from '@/lib/utils'
@@ -62,6 +63,16 @@ export function ChevronToggle({
   className,
   ...rest
 }: ChevronToggleProps) {
+  // The two glyphs are two elements, so swapping them cannot transition: the
+  // one shown once the state has changed turns into place instead
+  // (`[data-turned]`, `index.css`). Not on the first render, which stays still.
+  const [shownExpanded, setShownExpanded] = useState(isExpanded)
+  const [turned, setTurned] = useState(false)
+  if (shownExpanded !== isExpanded) {
+    setShownExpanded(isExpanded)
+    setTurned(true)
+  }
+
   if (loading) {
     return (
       <Spinner
@@ -77,6 +88,7 @@ export function ChevronToggle({
       <SolidCaret
         data-slot="chevron-toggle"
         data-solid="true"
+        data-turned={turned || undefined}
         {...rest}
         // `fill-current` turns lucide's outline triangle into a solid wedge;
         // the 0.8 scale trims it back to the optical weight of the hairline
@@ -89,6 +101,7 @@ export function ChevronToggle({
   return (
     <ChevronRight
       data-slot="chevron-toggle"
+      data-turned={(solidWhenCollapsed && turned) || undefined}
       {...rest}
       className={cn(chevronToggleVariants({ size }), isExpanded && 'rotate-90', className)}
     />
