@@ -134,7 +134,7 @@ impl Fx {
     /// Every file below the vault, hidden ones left out, with its text.
     fn files(&self) -> BTreeMap<String, String> {
         let mut found = Vec::new();
-        files_below(&self.vault, &self.vault, &mut found).unwrap();
+        files_below(&self.vault, &self.vault, false, &mut found).unwrap();
         found
             .into_iter()
             .map(|path| {
@@ -593,7 +593,8 @@ async fn a_refused_folder_leaves_the_adopted_one_adopted() {
 
 /// What the importer is served of a folder picked to adopt (#6540): every
 /// file but the hidden ones, by path and size, and one file's bytes at a
-/// time.
+/// time. The folder import is served the hidden ones too (#7201), as a
+/// browser folder pick gives them.
 #[tokio::test]
 async fn a_folder_offered_for_adoption_is_listed_and_read_file_by_file() {
     let fx = Fx::new(&[
@@ -601,38 +602,50 @@ async fn a_folder_offered_for_adoption_is_listed_and_read_file_by_file() {
         ("Projects/Plan.md", PLAN),
         ("diagram.png", "png"),
         (".obsidian/app.json", "{}"),
+        (".agaric/space.json", "{\"name\":\"Work\"}"),
     ])
     .await;
-    let listed = list_folder(&fx.vault).unwrap();
+    let inbox = FolderFile {
+        path: "Inbox.md".into(),
+        size_bytes: 16,
+    };
+    let plan = FolderFile {
+        path: "Projects/Plan.md".into(),
+        size_bytes: i64::try_from(PLAN.len()).unwrap(),
+    };
+    let diagram = FolderFile {
+        path: "diagram.png".into(),
+        size_bytes: 3,
+    };
     assert_eq!(
-        listed,
+        list_folder(&fx.vault, false).unwrap(),
+        [inbox.clone(), plan.clone(), diagram.clone()]
+    );
+    assert_eq!(
+        list_folder(&fx.vault, true).unwrap(),
         [
             FolderFile {
-                path: "Inbox.md".into(),
-                size_bytes: 16
+                path: ".agaric/space.json".into(),
+                size_bytes: 15
             },
             FolderFile {
-                path: "Projects/Plan.md".into(),
-                size_bytes: i64::try_from(PLAN.len()).unwrap()
+                path: ".obsidian/app.json".into(),
+                size_bytes: 2
             },
-            FolderFile {
-                path: "diagram.png".into(),
-                size_bytes: 3
-            },
+            inbox,
+            plan,
+            diagram,
         ]
     );
     use base64::Engine;
-    let bytes = base64::engine::general_purpose::STANDARD
-        .decode(read_folder_file(&fx.vault, "Projects/Plan.md").unwrap())
-        .unwrap();
-    assert_eq!(bytes, PLAN.as_bytes());
-    for refused in [
-        "../outside.md",
-        ".obsidian/app.json",
-        "/etc/passwd",
-        "Projects",
-        "Gone.md",
-    ] {
+    let read = |path: &str| {
+        base64::engine::general_purpose::STANDARD
+            .decode(read_folder_file(&fx.vault, path).unwrap())
+            .unwrap()
+    };
+    assert_eq!(read("Projects/Plan.md"), PLAN.as_bytes());
+    assert_eq!(read(".agaric/space.json"), b"{\"name\":\"Work\"}");
+    for refused in ["../outside.md", "/etc/passwd", "Projects", "Gone.md"] {
         assert!(
             matches!(
                 read_folder_file(&fx.vault, refused),

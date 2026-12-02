@@ -207,7 +207,7 @@ async fn plan(
         })
         .collect();
     let mut on_disk = Vec::new();
-    files_below(folder, folder, &mut on_disk)
+    files_below(folder, folder, false, &mut on_disk)
         .map_err(|e| AppError::validation(format!("cannot read the folder: {e}")))?;
     on_disk.sort_unstable();
     let mapped = mapped(files, &pages, &on_disk)?;
@@ -363,14 +363,16 @@ pub struct FolderFile {
     pub size_bytes: i64,
 }
 
-/// Every file of `folder` but the hidden ones, as the importer is served it
-/// before an adoption (#6540), sorted by path.
+/// Every file of `folder`, sorted by path, as the importer is served it: with
+/// `hidden`, hidden ones too, as a browser folder pick gives them to the
+/// folder import (#7201); without, as the mirror sees the folder before an
+/// adoption (#6540).
 ///
 /// # Errors
 ///
 /// [`AppError::Validation`] when `folder` is no absolute path to a folder,
 /// or cannot be read.
-pub fn list_folder(folder: &Path) -> Result<Vec<FolderFile>, AppError> {
+pub fn list_folder(folder: &Path, hidden: bool) -> Result<Vec<FolderFile>, AppError> {
     if !folder.is_absolute() || !folder.is_dir() {
         return Err(AppError::validation(
             "the folder must be an absolute path to an existing folder".to_owned(),
@@ -379,7 +381,7 @@ pub fn list_folder(folder: &Path) -> Result<Vec<FolderFile>, AppError> {
     let unreadable =
         |e: std::io::Error| AppError::validation(format!("cannot read the folder: {e}"));
     let mut paths = Vec::new();
-    files_below(folder, folder, &mut paths).map_err(unreadable)?;
+    files_below(folder, folder, hidden, &mut paths).map_err(unreadable)?;
     paths.sort_unstable();
     paths
         .into_iter()
@@ -398,15 +400,14 @@ pub fn list_folder(folder: &Path) -> Result<Vec<FolderFile>, AppError> {
 ///
 /// # Errors
 ///
-/// [`AppError::Validation`] when `path` climbs out of the folder, names a
-/// hidden entry, or names no file of it.
+/// [`AppError::Validation`] when `path` climbs out of the folder or names no
+/// file of it.
 pub fn read_folder_file(folder: &Path, path: &str) -> Result<String, AppError> {
     use base64::Engine;
     let refuse = || AppError::validation(format!("{path} is no file of the folder"));
-    let below = Path::new(path).components().all(|part| match part {
-        Component::Normal(name) => !name.to_string_lossy().starts_with('.'),
-        _ => false,
-    });
+    let below = Path::new(path)
+        .components()
+        .all(|part| matches!(part, Component::Normal(_)));
     let file = folder.join(path);
     if !below || path.is_empty() || !file.is_file() {
         return Err(refuse());
@@ -425,17 +426,22 @@ pub fn read_folder_file(folder: &Path, path: &str) -> Result<String, AppError> {
     Ok(base64::engine::general_purpose::STANDARD.encode(bytes))
 }
 
-/// Every file below `dir`, as `/`-separated paths below `root`, hidden
-/// entries left out as the mirror's scan leaves them out.
-fn files_below(root: &Path, dir: &Path, found: &mut Vec<String>) -> std::io::Result<()> {
+/// Every file below `dir`, as `/`-separated paths below `root`; hidden
+/// entries only with `hidden`, since the mirror's scan leaves them out.
+fn files_below(
+    root: &Path,
+    dir: &Path,
+    hidden: bool,
+    found: &mut Vec<String>,
+) -> std::io::Result<()> {
     for entry in std::fs::read_dir(dir)? {
         let entry = entry?;
-        if entry.file_name().to_string_lossy().starts_with('.') {
+        if !hidden && entry.file_name().to_string_lossy().starts_with('.') {
             continue;
         }
         let path = entry.path();
         if entry.file_type()?.is_dir() {
-            files_below(root, &path, found)?;
+            files_below(root, &path, hidden, found)?;
         } else if let Ok(below) = path.strip_prefix(root) {
             let parts: Vec<String> = below
                 .components()

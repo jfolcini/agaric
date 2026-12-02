@@ -80,7 +80,7 @@ export function useAdoptFolder(onAdopted: (status: MirrorStatus) => void): UseAd
     try {
       const folder = unwrap(await commands.pickMirrorFolder())
       if (folder === null) return
-      const listed = unwrap(await commands.listAdoptionFolder(folder))
+      const listed = unwrap(await commands.listAdoptionFolder(folder, false))
       if (isLogseqGraph(listed.map((file) => file.path))) {
         notify.error(t('data.mirrorAdoptLogseq'))
         return
