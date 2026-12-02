@@ -89,7 +89,7 @@ export const sync: Record<string, string> = {
     'Prendre acte de cette adresse de synchronisation\u00A0; l’avertissement réapparaîtra si l’adresse change',
   'device.internetRelayLabel': 'Réseau local, avec secours par Internet',
   'device.internetRelayDescription':
-    'Désactivé sauf si vous l’activez. Lorsque vos appareils ne peuvent pas se joindre directement, par exemple derrière un VPN, ou qu’un appareil associé est hors de ce réseau, la synchronisation essaie un serveur de connexion sur Internet géré par n0, les créateurs de la bibliothèque réseau iroh. Vos notes restent chiffrées et il ne peut donc pas les lire, mais il voit lesquels de vos appareils communiquent et la quantité de données échangées. Activez cette option sur les deux appareils\u00A0; elle prend effet au prochain démarrage d’Agaric.',
+    'Désactivé sauf si vous l’activez. Lorsque vos appareils ne peuvent pas se joindre directement ou qu’un appareil associé est hors de ce réseau, la synchronisation essaie un serveur de connexion sur Internet géré par n0, les créateurs de la bibliothèque réseau iroh. Vos notes restent chiffrées et il ne peut donc pas les lire, mais il voit lesquels de vos appareils communiquent et la quantité de données échangées. Activez cette option sur les deux appareils\u00A0; elle prend effet au prochain démarrage d’Agaric.',
   'device.internetRelayLoadFailed': 'Impossible de charger le paramètre de secours par Internet',
   'device.internetRelaySaveFailed': 'Impossible d’enregistrer le paramètre de secours par Internet',
   'device.noAddress': 'Aucune adresse',
