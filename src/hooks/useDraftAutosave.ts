@@ -71,6 +71,7 @@ export function useDraftAutosave(
 ) {
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const blockIdRef = useRef(blockId)
+  // oxlint-disable-next-line react/refs -- render-phase mirror kept as is: it decides which block a draft save or discard targets, and moving the write to a layout effect changes what a read before this commit's layout effects sees, a timing change on a data-loss path that a lint fix should not take on; see #4406
   blockIdRef.current = blockId
   // #2938 — serialize the live editor ON DEMAND (only at debounce-fire / flush
   // time), instead of consuming a per-frame mirrored `liveContent`. `readLive`
@@ -199,6 +200,7 @@ export function useDraftAutosave(
   // identity every render and force EditableBlock to re-register the signal).
   // `discardDraftFor` only touches refs + stable imports, so this is safe.
   const discardDraftForRef = useRef(discardDraftFor)
+  // oxlint-disable-next-line react/refs -- render-phase mirror, written alongside `blockIdRef` for the same reason; see that line's note
   discardDraftForRef.current = discardDraftFor
 
   // #2938 — the debounced-saveDraft driver, formerly "Effect A" (keyed on

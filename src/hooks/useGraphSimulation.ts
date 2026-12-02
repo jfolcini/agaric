@@ -37,7 +37,7 @@
 
 import { zoomTransform } from 'd3-zoom'
 import type React from 'react'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
 import { useGraphMainThreadSim } from '@/hooks/useGraphMainThreadSim'
 import { useGraphRenderElements } from '@/hooks/useGraphRenderElements'
@@ -190,12 +190,16 @@ export function useGraphSimulation({
   const marksRef = useRef(marks)
   const renderElementsRef = useRef(renderElements)
   const layoutRef = useRef(layout)
-  nodesRef.current = nodes
-  edgesRef.current = edges
-  nodeActionsRef.current = nodeActions
-  marksRef.current = marks
-  renderElementsRef.current = renderElements
-  layoutRef.current = layout
+  // Latest-value mirrors (docs/architecture/frontend.md § Latest-value
+  // mirrors): every reader is a passive effect, which runs after this.
+  useLayoutEffect(() => {
+    nodesRef.current = nodes
+    edgesRef.current = edges
+    nodeActionsRef.current = nodeActions
+    marksRef.current = marks
+    renderElementsRef.current = renderElements
+    layoutRef.current = layout
+  })
 
   // ── Setup effect ─────────────────────────────────────────────────
   // Runs only when the simulation *kind* changes (mount, worker

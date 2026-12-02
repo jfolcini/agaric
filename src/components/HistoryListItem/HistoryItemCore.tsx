@@ -263,6 +263,7 @@ export function HistoryItemCore({
           >
             {(() => {
               const IconComponent = opIcon(entry.op_type)
+              // oxlint-disable-next-line react/static-components -- `opIcon` returns one of the module-level lucide icons, so the component identity is stable per op type and nothing is created during render
               return <IconComponent className="h-3 w-3" />
             })()}
             {opTypeLabel(entry.op_type, t)}

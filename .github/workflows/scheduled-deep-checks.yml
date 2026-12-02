@@ -91,9 +91,8 @@ name: Scheduled deep checks
 #                    hook, so every rule blocks per-PR. This lane STAYS anyway,
 #                    and the liveness guard is why. The blocking gate cannot
 #                    tell "clean" from "not scanned": a tsgolint that stops
-#                    resolving types reports zero findings and the hook passes,
-#                    which is the same failure #4493 argues about one level up
-#                    in `.oxlintrc.json`. The guard here is the only thing that
+#                    resolving types reports zero findings and the hook passes.
+#                    The guard here is the only thing that
 #                    reds when the type-aware machinery goes quiet, and its
 #                    30-day report artifact is the trail for reading a
 #                    regression back. Maintainer decision, 2026-09-09.

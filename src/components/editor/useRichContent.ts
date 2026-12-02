@@ -59,19 +59,26 @@ export function useRichContent(
   // Callbacks don't affect the rendered output — they only affect click behaviour —
   // so they can safely live in refs that are read at call-time.
   const onNavigateRef = useRef(onNavigate)
+  // oxlint-disable-next-line react/refs -- render-phase mirrors: the click handlers read theirs on user action, and the memo below calls the resolvers while rendering, so each must hold this render's value; see the note above and #4406
   onNavigateRef.current = onNavigate
   const resolveBlockTitleRef = useRef(resolveBlockTitle)
+  // oxlint-disable-next-line react/refs -- render-phase mirror; see the first one above
   resolveBlockTitleRef.current = resolveBlockTitle
   const resolveTagNameRef = useRef(resolveTagName)
+  // oxlint-disable-next-line react/refs -- render-phase mirror; see the first one above
   resolveTagNameRef.current = resolveTagName
   const resolveBlockStatusRef = useRef(resolveBlockStatus)
+  // oxlint-disable-next-line react/refs -- render-phase mirror; see the first one above
   resolveBlockStatusRef.current = resolveBlockStatus
   const resolveTagStatusRef = useRef(resolveTagStatus)
+  // oxlint-disable-next-line react/refs -- render-phase mirror; see the first one above
   resolveTagStatusRef.current = resolveTagStatus
   const onRemoveBrokenLinkRef = useRef(onRemoveBrokenLink)
+  // oxlint-disable-next-line react/refs -- render-phase mirror; see the first one above
   onRemoveBrokenLinkRef.current = onRemoveBrokenLink
   const onTagClick = useTagClickHandler()
   const onTagClickRef = useRef(onTagClick)
+  // oxlint-disable-next-line react/refs -- render-phase mirror; see the first one above
   onTagClickRef.current = onTagClick
 
   // The resolve callbacks are wired through stable refs (so the memo's
@@ -98,7 +105,8 @@ export function useRichContent(
   return useMemo(
     () =>
       content
-        ? renderRichContent(content, {
+        ? // oxlint-disable-next-line react/refs -- the closures read the render-phase mirrors above, written earlier in this same render; see #4406
+          renderRichContent(content, {
             interactive: true,
             onNavigate: onNavigate ? (id: string) => onNavigateRef.current?.(id) : undefined,
             onTagClick: (id: string) => onTagClickRef.current(id),

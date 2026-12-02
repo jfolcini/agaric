@@ -162,6 +162,7 @@ export function BatchPropertiesProvider({
       // Nothing to show, but keep the cache — a subsequent non-empty window
       // may re-include ids already resolved (e.g. transient empty window
       // during a page swap).
+      // oxlint-disable-next-line react/set-state-in-effect -- clears the spinner of the fetch this effect owns when the window empties and no fetch runs; `loading` tracks that IPC, not render inputs; see #4407
       setLoading(false)
       return
     }
