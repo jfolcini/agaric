@@ -399,13 +399,10 @@ export function useQueryExecution(options: UseQueryExecutionOptions): UseQueryEx
       // Preserve the current behaviour: an empty expression never fetches and
       // surfaces its own `error` string (derived below).
       enabled: expression.trim() !== '',
-      // The hand-rolled hook re-ran `fetchResults()` in a mount effect on every
-      // mount / `expression` change — it never served stale data from a prior
-      // mount. Preserve that: keep the client's `staleTime: Infinity` (no
-      // time-based refetch) but force a fresh fetch whenever a QueryResult
-      // mounts, so a remount reflects the current backend rather than a stale
-      // cached page. In-flight fetches for the same key are still deduped.
-      refetchOnMount: 'always',
+      // The expression re-keys while the block stays mounted, and the counters
+      // invalidate only the mounted prefix: an expression it returns to or
+      // mounts on runs again.
+      staleTime: 0,
     },
     queryClient,
   )

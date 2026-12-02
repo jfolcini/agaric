@@ -120,6 +120,10 @@ export function OutgoingLinks({
         initialPageParam: null as string | null,
         getNextPageParam: (last) => (last.has_more ? last.next_cursor : null),
         enabled: spaceId !== null,
+        // The section re-keys page to page while mounted, and the counter
+        // invalidates only the mounted prefix: a key it returns to or mounts on
+        // is read again.
+        staleTime: 0,
       },
       queryClient,
     )

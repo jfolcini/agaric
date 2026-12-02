@@ -190,10 +190,10 @@ export function useUnlinkedReferences(
         },
         initialPageParam: undefined as string | undefined,
         getNextPageParam: (lastPage) => (lastPage.has_more ? lastPage.next_cursor : undefined),
-        // The old component refetched on every mount via its load effect. Keep
-        // the client's `staleTime: Infinity` (no time-based refetch) but force a
-        // fresh fetch whenever the panel mounts.
-        refetchOnMount: 'always',
+        // The panel re-keys page to page while mounted, and the counter
+        // invalidates only the mounted prefix: a key it returns to or mounts on
+        // is read again.
+        staleTime: 0,
       },
       queryClient,
     )
