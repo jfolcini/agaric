@@ -731,7 +731,7 @@ export const commands = {
 	getMirrorStatus: (options?: InvokeOptions) => typedError<MirrorStatus, AppError>(__TAURI_INVOKE("get_mirror_status", undefined, options)),
 	previewMirrorAdoption: (folder: string, spaceId: string, files: AdoptFile[], options?: InvokeOptions) => typedError<AdoptionPreview, AppError>(__TAURI_INVOKE("preview_mirror_adoption", { folder, spaceId, files }, options)),
 	adoptMirrorFolder: (folder: string, spaceId: string, files: AdoptFile[], readBack: boolean, options?: InvokeOptions) => typedError<MirrorStatus, AppError>(__TAURI_INVOKE("adopt_mirror_folder", { folder, spaceId, files, readBack }, options)),
-	listAdoptionFolder: (folder: string, options?: InvokeOptions) => typedError<FolderFile[], AppError>(__TAURI_INVOKE("list_adoption_folder", { folder }, options)),
+	listAdoptionFolder: (folder: string, hidden: boolean, options?: InvokeOptions) => typedError<FolderFile[], AppError>(__TAURI_INVOKE("list_adoption_folder", { folder, hidden }, options)),
 	readAdoptionFile: (folder: string, path: string, options?: InvokeOptions) => typedError<string, AppError>(__TAURI_INVOKE("read_adoption_file", { folder, path }, options)),
 	/**
 	 *  Tauri command: when the newest daily snapshot was taken, in Unix

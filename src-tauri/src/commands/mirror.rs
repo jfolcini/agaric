@@ -202,17 +202,18 @@ pub async fn preview_mirror_adoption_inner(
     .await
 }
 
-/// Every file of `folder` but the hidden ones, which the importer reads
-/// before the folder is adopted ([`mirror::adopt::list_folder`]).
+/// Every file of `folder`, which the importer reads: the folder import with
+/// `hidden`, as a browser folder pick gives them, an adoption without
+/// ([`mirror::adopt::list_folder`]).
 ///
 /// # Errors
 ///
 /// [`AppError::Validation`] on mobile, or when the folder cannot be read.
-pub fn list_adoption_folder_inner(folder: &str) -> Result<Vec<FolderFile>, AppError> {
+pub fn list_adoption_folder_inner(folder: &str, hidden: bool) -> Result<Vec<FolderFile>, AppError> {
     if cfg!(mobile) {
         return Err(unsupported());
     }
-    mirror::adopt::list_folder(Path::new(folder))
+    mirror::adopt::list_folder(Path::new(folder), hidden)
 }
 
 /// The bytes of one file of `folder`, as base64
@@ -582,8 +583,11 @@ pub async fn adopt_mirror_folder(
 #[tauri::command]
 #[specta::specta]
 #[tracing::instrument(skip_all, err(level = "info"))]
-pub async fn list_adoption_folder(folder: String) -> Result<Vec<FolderFile>, AppError> {
-    list_adoption_folder_inner(&folder).map_err(sanitize_internal_error)
+pub async fn list_adoption_folder(
+    folder: String,
+    hidden: bool,
+) -> Result<Vec<FolderFile>, AppError> {
+    list_adoption_folder_inner(&folder, hidden).map_err(sanitize_internal_error)
 }
 
 #[tauri::command]
