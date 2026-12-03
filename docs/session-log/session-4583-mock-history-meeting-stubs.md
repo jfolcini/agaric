@@ -1,4 +1,4 @@
-# Session 4581 — the mock leaves the meeting and the History view's writes and diffs to the real backend
+# Session 4583 — the mock leaves the meeting and the History view's writes and diffs to the real backend
 
 The maintainer approved a cleanup of #6529 on 2026-11-19, and this PR does it. The tauri-mock's `add_meeting`, `revert_ops`, `restore_page_to_op`, `compute_edit_diff`, `compute_block_vs_current_diff` and `compact_op_log_cmd` now refuse with a validation error (`needsRealBackend` in `handlers/shared.ts`) that tells an `npm run dev` user the action needs the real backend. Page-level undo and redo stay, so Ctrl+Z still works in `npm run dev`. So do their reversal core (`revert.ts`, `reversePayloadFor`) and the three history reads. `revert_ops` was never on the Ctrl+Z path: the frontend undoes with `undo_ops` / `undo_page_op` and redoes with `redo_page_op`.
 
