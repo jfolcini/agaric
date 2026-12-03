@@ -59,8 +59,8 @@ export interface Scene {
   grid: UnplacedGrid
 }
 
-const UNPLACED_W = 240
-const UNPLACED_H = 120
+/** A card's size until the user sets one: an unplaced card's, and a new card's. */
+export const CARD_SIZE = { w: 240, h: 120 } as const
 const GAP = 40
 const MIN_COLS = 4
 
@@ -135,10 +135,10 @@ function placedOrSlotted(
   slots.set(id, slot)
   return {
     id,
-    x: base.x + (slot % base.cols) * (UNPLACED_W + GAP),
-    y: base.y + Math.floor(slot / base.cols) * (UNPLACED_H + GAP),
-    w: UNPLACED_W,
-    h: UNPLACED_H,
+    x: base.x + (slot % base.cols) * (CARD_SIZE.w + GAP),
+    y: base.y + Math.floor(slot / base.cols) * (CARD_SIZE.h + GAP),
+    w: CARD_SIZE.w,
+    h: CARD_SIZE.h,
   }
 }
 

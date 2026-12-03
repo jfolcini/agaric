@@ -212,11 +212,14 @@ export const pages: Record<string, string> = {
   'canvas.roleDescription': 'quadro branco',
   'canvas.empty': 'Ainda não há cartões',
   'canvas.zoomActual': 'Zoom em 100%',
-  'canvas.emptyHint':
+  'canvas.emptyHint': 'Clique duas vezes em qualquer lugar para adicionar um cartão.',
+  'canvas.emptyHintTouch':
     'Cada bloco de nível superior desta página é um cartão. Adicione um na visualização Blocos.',
+  'canvas.addCard': 'Adicionar cartão',
   'canvas.moveFailed': 'Os cartões não foram movidos: {{reason}}',
   'canvas.resizeFailed': 'O cartão não foi redimensionado: {{reason}}',
   'canvas.connectFailed': 'Os cartões não foram ligados: {{reason}}',
+  'canvas.createFailed': 'O cartão não foi adicionado: {{reason}}',
   'canvas.moveTooMany': 'Cartões demais para mover de uma vez: selecione no máximo {{max}}.',
   'canvas.toolbarLabel': 'Estilo do cartão',
   'canvas.shapeLabel': 'Forma do cartão',

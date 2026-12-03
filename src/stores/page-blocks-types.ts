@@ -114,6 +114,12 @@ export interface PageBlockState {
     content: string,
     options?: { merge?: boolean; undoGroup?: string; baseText?: string },
   ) => Promise<boolean>
+  /**
+   * Resolves once no `edit` of `blockId` whose text is in the store is still
+   * unanswered, a resend after `pool_busy` included: its undo entry is pushed
+   * by then.
+   */
+  whenEditsSettle: (blockId: string) => Promise<void>
   /** Delete a block and its subtree; `options` default to a user-initiated delete. */
   remove: (blockId: string, options?: DeleteBlockOptions) => Promise<void>
   /**

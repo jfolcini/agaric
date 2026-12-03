@@ -782,6 +782,11 @@ export interface RovingEditorOptions {
   onCheckbox?: ((state: TodoState) => void) | null
   /** Called when the block-level `1. ` / `- ` list-marker syntax is detected during typing (#4552). */
   onListStyle?: ((style: 'bullet' | 'ordered') => void) | null
+  /**
+   * Default `true`. `false` keeps a typed `- `, `1. ` or leading `[ ] ` as text: a surface with no
+   * list style or task state to give the block (a canvas card). Read when the editor is made.
+   */
+  listInputRules?: boolean
   /** Return property keys matching query (for :: picker). */
   searchPropertyKeys?: (query: string) => PickerItem[] | Promise<PickerItem[]>
   /** Called when a property is selected from the :: picker. */
@@ -937,6 +942,7 @@ export function useRovingEditor(options: RovingEditorOptions = {}): RovingEditor
     onSlashCommand,
     onCheckbox,
     onListStyle,
+    listInputRules = true,
     searchPropertyKeys = () => [],
     onPropertySelect,
   } = options
@@ -1014,8 +1020,9 @@ export function useRovingEditor(options: RovingEditorOptions = {}): RovingEditor
   // BlockTree render. This file is plain `.ts` (no JSX), so the React Compiler —
   // which only transforms `.tsx`/`.jsx` — does NOT auto-memoize it; the churn is
   // genuine. Every configured option already reads from a ref (`*.current`), so
-  // the instances have no reactive inputs and an empty dep list is correct: the
-  // placeholder, callbacks and resolvers all stay live via their refs.
+  // the instances have no reactive inputs: the placeholder, callbacks and
+  // resolvers all stay live via their refs. `listInputRules` is the one dep, and
+  // a caller never changes it.
   const extensions = useMemo(() => {
     // oxlint-disable-next-line react/refs -- every ref here is read inside a closure TipTap invokes at edit/paste/render time, never during this render; handing a ref to a consumer that defers the read is the intended use — the resolvers, click handlers, pickers' searches and their creates; see #4406
     const content = contentExtensions({
@@ -1040,7 +1047,7 @@ export function useRovingEditor(options: RovingEditorOptions = {}): RovingEditor
       searchBlockRefs: (query: string) => searchBlockRefsRef.current(query),
       findAnchor: (pageId: string | undefined, anchor: string) =>
         findAnchorRef.current?.(pageId, anchor) ?? Promise.resolve(undefined),
-      listInputRules: true,
+      listInputRules,
       footnotes: () => footnotesRef.current?.() ?? NO_FOOTNOTES,
     })
     return [
@@ -1092,26 +1099,30 @@ export function useRovingEditor(options: RovingEditorOptions = {}): RovingEditor
         embedItems: (query: string) =>
           embedTargets(query, searchPagesRef.current, searchBlockRefsRef.current),
       }),
-      // oxlint-disable-next-line react/refs -- the ref is read inside a TipTap `.configure` closure that TipTap invokes at edit/paste/render time, never during this render; handing a ref to a consumer that defers the read is the intended use — `onCheckboxRef` fires when a typed markdown checkbox pattern (`[ ]`, `[/]`, `[x]`, `[-]`) completes; see #4406
-      CheckboxInputRule.configure({
-        onCheckbox: (state: TodoState) => onCheckboxRef.current?.(state),
-      }),
-      // #4552 slice 2 — block-level `1. ` / `- ` list-marker syntax. Its
-      // bullet rule excludes a leading `[` precisely so it never competes
-      // with CheckboxInputRule's `- [ ] ` unwrap rules above (see this
-      // extension's own doc comment for why BulletList/OrderedList's stock
-      // input rules stay enabled rather than being replaced outright).
-      // oxlint-disable-next-line react/refs -- same deferred-read pattern as `onCheckboxRef` immediately above; see #4406
-      ListStyleInputRule.configure({
-        onListStyle: (style: 'bullet' | 'ordered') => onListStyleRef.current?.(style),
-      }),
+      ...(listInputRules
+        ? [
+            // oxlint-disable-next-line react/refs -- the ref is read inside a TipTap `.configure` closure that TipTap invokes at edit/paste/render time, never during this render; handing a ref to a consumer that defers the read is the intended use — `onCheckboxRef` fires when a typed markdown checkbox pattern (`[ ]`, `[/]`, `[x]`, `[-]`) completes; see #4406
+            CheckboxInputRule.configure({
+              onCheckbox: (state: TodoState) => onCheckboxRef.current?.(state),
+            }),
+            // #4552 slice 2 — block-level `1. ` / `- ` list-marker syntax. Its
+            // bullet rule excludes a leading `[` precisely so it never competes
+            // with CheckboxInputRule's `- [ ] ` unwrap rules above (see this
+            // extension's own doc comment for why BulletList/OrderedList's stock
+            // input rules stay enabled rather than being replaced outright).
+            // oxlint-disable-next-line react/refs -- same deferred-read pattern as `onCheckboxRef` immediately above; see #4406
+            ListStyleInputRule.configure({
+              onListStyle: (style: 'bullet' | 'ordered') => onListStyleRef.current?.(style),
+            }),
+          ]
+        : []),
       // #1481 — route a pasted single-line GFM task (`- [ ] x`) through the
       // markdown parser so it becomes a task paragraph (carrying `todoState`)
       // instead of literal `- [ ] x` text. Narrowly scoped to task lines on an
       // empty selection; every other paste falls through to default handling.
       TaskPaste,
     ]
-  }, [])
+  }, [listInputRules])
 
   // #3134 — `immediatelyRender: false` is load-bearing, not a perf tweak.
   //

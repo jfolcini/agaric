@@ -214,11 +214,14 @@ export const pages: Record<string, string> = {
   'canvas.roleDescription': 'lienzo',
   'canvas.empty': 'Aún no hay tarjetas',
   'canvas.zoomActual': 'Zoom al 100%',
-  'canvas.emptyHint':
+  'canvas.emptyHint': 'Haz doble clic en cualquier lugar para añadir una tarjeta.',
+  'canvas.emptyHintTouch':
     'Cada bloque de primer nivel de esta página es una tarjeta. Añade uno en la vista Bloques.',
+  'canvas.addCard': 'Añadir tarjeta',
   'canvas.moveFailed': 'No se han movido las tarjetas: {{reason}}',
   'canvas.resizeFailed': 'No se ha cambiado el tamaño de la tarjeta: {{reason}}',
   'canvas.connectFailed': 'No se han conectado las tarjetas: {{reason}}',
+  'canvas.createFailed': 'No se ha añadido la tarjeta: {{reason}}',
   'canvas.moveTooMany':
     'Demasiadas tarjetas para moverlas a la vez: selecciona {{max}} como máximo.',
   'canvas.toolbarLabel': 'Estilo de la tarjeta',

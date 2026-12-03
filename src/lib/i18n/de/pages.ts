@@ -215,11 +215,14 @@ export const pages: Record<string, string> = {
   'canvas.roleDescription': 'Leinwand',
   'canvas.empty': 'Noch keine Karten',
   'canvas.zoomActual': 'Auf 100\u00A0% zoomen',
-  'canvas.emptyHint':
+  'canvas.emptyHint': 'Doppelklicke irgendwo, um eine Karte hinzuzufügen.',
+  'canvas.emptyHintTouch':
     'Jeder Block der obersten Ebene dieser Seite ist eine Karte. Füge in der Ansicht "Blöcke" einen hinzu.',
+  'canvas.addCard': 'Karte hinzufügen',
   'canvas.moveFailed': 'Die Karten wurden nicht verschoben: {{reason}}',
   'canvas.resizeFailed': 'Die Größe der Karte wurde nicht geändert: {{reason}}',
   'canvas.connectFailed': 'Die Karten wurden nicht verbunden: {{reason}}',
+  'canvas.createFailed': 'Die Karte wurde nicht hinzugefügt: {{reason}}',
   'canvas.moveTooMany':
     'Zu viele Karten, um sie auf einmal zu verschieben: Wähle höchstens {{max}} aus.',
   'canvas.toolbarLabel': 'Kartenstil',

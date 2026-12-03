@@ -147,7 +147,7 @@ describe('CanvasView', () => {
     expect(await axe(container)).toHaveNoViolations()
   })
 
-  it('a canvas with no blocks says so and points at the Blocks view', async () => {
+  it('a canvas with no blocks says so and how to add a card', async () => {
     const { pageId } = seedCanvas([])
     const { container } = renderCanvas(pageId)
 
@@ -155,6 +155,32 @@ describe('CanvasView', () => {
     expect(screen.getByText(t('canvas.emptyHint'))).toBeInTheDocument()
     expect(drawn()).toEqual([])
     expect(await axe(container)).toHaveNoViolations()
+  })
+
+  it('on a touch screen, which adds no card, a canvas with no blocks points at the Blocks view', async () => {
+    const matchMedia = Object.getOwnPropertyDescriptor(window, 'matchMedia')
+    const touchPoints = Object.getOwnPropertyDescriptor(navigator, 'maxTouchPoints')
+    Object.defineProperty(window, 'matchMedia', {
+      configurable: true,
+      value: (query: string) => ({
+        matches: query.includes('coarse'),
+        media: query,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      }),
+    })
+    Object.defineProperty(navigator, 'maxTouchPoints', { configurable: true, value: 5 })
+    try {
+      const { pageId } = seedCanvas([])
+      renderCanvas(pageId)
+
+      expect(await screen.findByText(t('canvas.emptyHintTouch'))).toBeInTheDocument()
+      expect(screen.queryByText(t('canvas.emptyHint'))).not.toBeInTheDocument()
+    } finally {
+      if (matchMedia) Object.defineProperty(window, 'matchMedia', matchMedia)
+      if (touchPoints) Object.defineProperty(navigator, 'maxTouchPoints', touchPoints)
+      else Reflect.deleteProperty(navigator, 'maxTouchPoints')
+    }
   })
 
   it('says so where the page was cut at the subtree cap', async () => {

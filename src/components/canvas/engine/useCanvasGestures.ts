@@ -1,8 +1,9 @@
 /**
  * useCanvasGestures — what the pointer and the keys do to a canvas's cards (#7214): select them,
  * by a click or a marquee, move them, by a drag or the arrow keys, resize one, by a handle or
- * Alt+Shift and the arrow keys, connect two, by a side dot (`useConnectSession`), delete them, and
- * open one for editing, by a double-click or a key. A pointer move writes to the `CanvasStore` and
+ * Alt+Shift and the arrow keys, connect two, by a side dot (`useConnectSession`), delete them,
+ * open one for editing, by a double-click or a key, and add one, by a double-click on empty canvas
+ * or a key. A pointer move writes to the `CanvasStore` and
  * to the marquee's style only, so a drag frame renders the cards it moves and nothing else; the
  * write goes out when the gesture ends
  * (`commit.ts`).
@@ -43,7 +44,9 @@ import {
   dotUnder,
   type DotPress,
   useConnectSession,
+  worldAt,
 } from '@/components/canvas/engine/useConnectSession'
+import type { NewCard } from '@/components/canvas/useNewCard'
 import { pressesFocusedControl } from '@/hooks/useListKeyboardNavigation'
 import { matchesShortcutBinding } from '@/lib/keyboard-config'
 import { notifyPagesRemoved } from '@/lib/name-change-bus'
@@ -82,6 +85,7 @@ export interface CardEditing {
   /** Open the editor in card `id`, its caret where `click` landed or, with none, at the end. */
   begin: (id: string, click?: CardClick | null) => void
   caretToEnd: () => void
+  create: NewCard
 }
 
 /** Whether `target` is in the open editor, as `CardView` marks it inside its card. */
@@ -292,6 +296,10 @@ export function useCanvasGestures(
       store.select(store.order)
       return true
     }
+    if (session.current === null && matchesShortcutBinding(e, 'canvasNewCard')) {
+      editing.create()
+      return true
+    }
     if (store.selection.size === 0) return false
     if (matchesShortcutBinding(e, 'canvasEditCard')) {
       const [only] = store.selection
@@ -386,6 +394,12 @@ export function useCanvasGestures(
       // Touch is view-only, and its double tap arrives as a double-click.
       if (lastPressWasTouch.current || !e.currentTarget.contains(e.target as Node)) return
       const target = e.target as Element
+      // Empty canvas is the viewport itself: a card, a handle or a dot lies over it.
+      const viewport = viewportRef.current
+      if (viewport !== null && target === viewport) {
+        editing.create(worldAt(viewport, e.clientX, e.clientY))
+        return
+      }
       const id = target.closest<HTMLElement>('[data-card-id]')?.dataset['cardId']
       // In the card being edited it selects a word, or does nothing.
       if (id === undefined || id === editing.editingId) return
