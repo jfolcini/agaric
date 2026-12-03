@@ -37,10 +37,11 @@ export function useCanvasChoice(
 
   const leave = useCallback(
     (mode: EditMode) => {
-      setOutlineOf(pageId)
+      // Only a canvas has an outline to choose over it: a page made one later opens as one.
+      if (canvasPage) setOutlineOf(pageId)
       changeMode(mode)
     },
-    [pageId, changeMode],
+    [pageId, canvasPage, changeMode],
   )
   const option = useMemo(
     () =>

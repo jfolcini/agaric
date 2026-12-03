@@ -214,6 +214,7 @@ export const pages: Record<string, string> = {
   'canvas.label': 'Karten von {{title}}',
   'canvas.roleDescription': 'Leinwand',
   'canvas.empty': 'Noch keine Karten',
+  'canvas.zoomActual': 'Auf 100\u00A0% zoomen',
   'canvas.emptyHint':
     'Jeder Block der obersten Ebene dieser Seite ist eine Karte. Füge in der Ansicht "Blöcke" einen hinzu.',
   'pageMode.todoToggleTip': 'TODO setzen oder entfernen',

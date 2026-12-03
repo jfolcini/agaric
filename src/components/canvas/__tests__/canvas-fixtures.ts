@@ -6,8 +6,18 @@ import { SEED_IDS } from '@/lib/tauri-mock/seed'
 
 export const SCOPE = { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL } as const
 
-function setText(blockId: string, key: string, value: string): void {
+/** Set text property `key` of `blockId`, as `set_property` does. */
+export function setText(blockId: string, key: string, value: string): void {
   dispatch('set_property', { blockId, key, value: { value_text: value } })
+}
+
+/** A page with no blocks and no canvas marker. */
+export function seedPlainPage(title: string): string {
+  return dispatch('create_page_in_space', {
+    parentId: null,
+    content: title,
+    spaceId: SCOPE.space_id,
+  }) as string
 }
 
 /**
@@ -18,11 +28,7 @@ export function seedCanvas(
   cards: ReadonlyArray<readonly [text: string, rect?: string]>,
   title = 'Board',
 ): { pageId: string; ids: string[] } {
-  const pageId = dispatch('create_page_in_space', {
-    parentId: null,
-    content: title,
-    spaceId: SCOPE.space_id,
-  }) as string
+  const pageId = seedPlainPage(title)
   setText(pageId, 'canvas', 'true')
   const ids: string[] = []
   for (const [content, rect] of cards) {

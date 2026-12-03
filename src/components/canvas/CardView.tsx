@@ -16,6 +16,7 @@ export interface CardResolvers {
   title: (id: string) => string
   tagName: (id: string) => string
   status: (id: string) => 'active' | 'deleted'
+  tagStatus: (id: string) => 'active' | 'deleted'
 }
 
 export interface CardViewProps {
@@ -34,7 +35,7 @@ function CardViewInner({ store, id, resolve }: CardViewProps): React.ReactElemen
   if (!card) return null
   return (
     <div
-      className="absolute top-0 left-0 overflow-hidden rounded-lg border border-border bg-card p-2 text-card-foreground shadow-sm [&_.block-static]:cursor-default [&_.block-static:hover]:bg-transparent"
+      className="absolute top-0 left-0 overflow-hidden rounded-lg border border-border bg-card p-2 text-card-foreground shadow-(--shadow-resting) [&_.block-static]:cursor-default [&_.block-static:hover]:bg-transparent"
       style={{
         transform: `translate(${card.x}px, ${card.y}px)`,
         width: card.w,
@@ -50,7 +51,7 @@ function CardViewInner({ store, id, resolve }: CardViewProps): React.ReactElemen
         resolveBlockTitle={resolve.title}
         resolveTagName={resolve.tagName}
         resolveBlockStatus={resolve.status}
-        resolveTagStatus={resolve.status}
+        resolveTagStatus={resolve.tagStatus}
       />
     </div>
   )

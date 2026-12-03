@@ -149,7 +149,7 @@ export function useCanvasController(store: CanvasStore): CanvasController {
     if (e.key === ' ') holdSpace(true)
     else if (matchesShortcutBinding(e, 'graphZoomIn')) camera.current?.step(1)
     else if (matchesShortcutBinding(e, 'graphZoomOut')) camera.current?.step(-1)
-    else if (matchesShortcutBinding(e, 'graphZoomReset')) camera.current?.zoomTo(1)
+    else if (matchesShortcutBinding(e, 'canvasActualSize')) camera.current?.zoomTo(1)
     else if (matchesShortcutBinding(e, 'canvasFit')) camera.current?.fit()
     else return
     e.preventDefault()

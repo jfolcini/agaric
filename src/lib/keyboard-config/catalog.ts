@@ -721,8 +721,16 @@ export const DEFAULT_SHORTCUTS: ShortcutBinding[] = [
     description: 'graph.zoomReset',
   },
 
-  // Canvas: the camera keys of a canvas page, heard by its viewport. `+`, `-` and `0` are the
-  // `graphZoom*` bindings above; Shift + 1 cannot be a binding (it arrives as `!`), so Fit is `1`.
+  // Canvas: the camera keys of a canvas page, heard by its viewport. `+` and `-` are the
+  // `graphZoom*` bindings above; `0` is 100% here, where it fits the graph. Shift + 1 cannot be a
+  // binding (it arrives as `!`), so Fit is `1`.
+  {
+    id: 'canvasActualSize',
+    keys: '0',
+    category: 'keyboard.category.canvas',
+    description: 'canvas.zoomActual',
+    condition: 'keyboard.condition.canvasFocused',
+  },
   {
     id: 'canvasFit',
     keys: '1',

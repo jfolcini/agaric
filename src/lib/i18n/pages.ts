@@ -394,11 +394,13 @@ export const pages: Record<string, string> = {
   // {{title}}" is the board's screen-reader name (aria-label), {{title}} the page's title, and
   // "canvas" the kind of thing it is (aria-roledescription), read out after the name. "No cards
   // yet" and its hint show on a canvas page with no blocks; "Blocks" in the hint is the switch
-  // option, so use the same word.
+  // option, so use the same word. "Zoom to 100%" names the button and the shortcut that show the
+  // cards at their real size; a key follows it in parentheses, so it has none of its own.
   'pageMode.canvas': 'Canvas',
   'canvas.label': 'Cards of {{title}}',
   'canvas.roleDescription': 'canvas',
   'canvas.empty': 'No cards yet',
+  'canvas.zoomActual': 'Zoom to 100%',
   'canvas.emptyHint': 'Each top-level block of this page is a card. Add one in the Blocks view.',
 
   // Translators: Page mode: tooltip of the task button in the toolbar (TODO is the task marker); an

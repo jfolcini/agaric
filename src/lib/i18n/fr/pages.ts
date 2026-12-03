@@ -213,6 +213,7 @@ export const pages: Record<string, string> = {
   'canvas.label': 'Cartes de {{title}}',
   'canvas.roleDescription': 'canevas',
   'canvas.empty': 'Aucune carte pour l’instant',
+  'canvas.zoomActual': 'Zoom à 100\u00A0%',
   'canvas.emptyHint':
     'Chaque bloc de premier niveau de cette page est une carte. Ajoutez-en un dans la vue Blocs.',
   'pageMode.todoToggleTip': 'Ajouter ou retirer TODO',

@@ -35,6 +35,8 @@ export interface ZoomControlsProps {
   resetShortcut?: string | undefined
   /** Adds a 100% button, for a surface whose zoom 1 is the content's natural size. */
   actualSize?: boolean | undefined
+  /** The 100% button's label, where its shortcut would follow the default's own parentheses. */
+  actualSizeLabel?: string | undefined
   /** The 100% button's shortcut id, where the surface has one. */
   actualSizeShortcut?: string | undefined
   testIdPrefix: string
@@ -46,11 +48,13 @@ export function ZoomControls({
   resetLabel,
   resetShortcut = 'graphZoomReset',
   actualSize = false,
+  actualSizeLabel,
   actualSizeShortcut,
   testIdPrefix,
   className,
 }: ZoomControlsProps): React.ReactElement {
   const { t } = useTranslation()
+  const actualLabel = actualSizeLabel ?? t('diagramViewer.actualSize')
   const { zoom, zoomed, canZoomIn, canZoomOut = zoomed, zoomBy, zoomTo, resetZoom } = zoomPan
   const step = (e: React.MouseEvent, action: () => void) => {
     e.stopPropagation()
@@ -96,11 +100,9 @@ export function ZoomControls({
           variant="outline"
           disabled={zoom === 1}
           onClick={(e) => step(e, () => zoomTo(1))}
-          tooltip={t('diagramViewer.actualSize')}
+          tooltip={actualLabel}
           ariaLabel={
-            actualSizeShortcut
-              ? withShortcut(t('diagramViewer.actualSize'), actualSizeShortcut)
-              : t('diagramViewer.actualSize')
+            actualSizeShortcut ? withShortcut(actualLabel, actualSizeShortcut) : actualLabel
           }
           {...(actualSizeShortcut ? { shortcut: getShortcutKeys(actualSizeShortcut) } : {})}
           data-testid={`${testIdPrefix}-zoom-actual`}

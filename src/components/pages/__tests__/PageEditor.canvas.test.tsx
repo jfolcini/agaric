@@ -12,7 +12,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { axe } from '@/__tests__/helpers/axe'
 import { deferred } from '@/__tests__/helpers/invoke'
-import { SCOPE, seedCanvas } from '@/components/canvas/__tests__/canvas-fixtures'
+import { SCOPE, seedCanvas, seedPlainPage } from '@/components/canvas/__tests__/canvas-fixtures'
 import type { EditModeSwitchProps } from '@/components/pages/EditModeSwitch'
 import { PageEditor } from '@/components/pages/PageEditor'
 import { t } from '@/lib/i18n'
@@ -60,14 +60,6 @@ const radio = (name: string) => screen.getByRole('radio', { name })
 const canvas = () => screen.queryByRole('application')
 const cardTexts = () => screen.queryAllByTestId('canvas-card').map((el) => el.textContent)
 
-function plainPage(title: string): string {
-  return dispatch('create_page_in_space', {
-    parentId: null,
-    content: title,
-    spaceId: SCOPE.space_id,
-  }) as string
-}
-
 beforeEach(() => {
   autoCreate = []
   removePreference(PREFERENCES.editMode)
@@ -94,7 +86,7 @@ describe('PageEditor on a canvas page (#7214)', () => {
   })
 
   it('holds the outline’s first block until the marker is read', async () => {
-    const pageId = plainPage('Plain')
+    const pageId = seedPlainPage('Plain')
     const marker = deferred<null>()
     vi.mocked(invoke).mockImplementation(async (cmd, args) => {
       if (cmd === 'get_properties') await marker.promise
@@ -118,7 +110,7 @@ describe('PageEditor on a canvas page (#7214)', () => {
   it('Blocks shows the outline until the page is left; Canvas brings the cards back', async () => {
     const user = userEvent.setup()
     const { pageId } = seedCanvas([['Alpha'], ['Beta']])
-    const other = plainPage('Plain')
+    const other = seedPlainPage('Plain')
     const { container, rerender } = render(<PageEditor pageId={pageId} title="Board" />)
     await screen.findByRole('application')
 
@@ -145,7 +137,7 @@ describe('PageEditor on a canvas page (#7214)', () => {
   })
 
   it('a page without the marker opens as its outline, with no Canvas to choose', async () => {
-    const pageId = plainPage('Plain')
+    const pageId = seedPlainPage('Plain')
     render(<PageEditor pageId={pageId} title="Plain" />)
 
     await waitFor(() => expect(autoCreate.at(-1)).toBe(true))

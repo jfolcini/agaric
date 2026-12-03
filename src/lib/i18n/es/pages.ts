@@ -213,6 +213,7 @@ export const pages: Record<string, string> = {
   'canvas.label': 'Tarjetas de {{title}}',
   'canvas.roleDescription': 'lienzo',
   'canvas.empty': 'Aún no hay tarjetas',
+  'canvas.zoomActual': 'Zoom al 100%',
   'canvas.emptyHint':
     'Cada bloque de primer nivel de esta página es una tarjeta. Añade uno en la vista Bloques.',
   'pageMode.todoToggleTip': 'Poner o quitar TODO',

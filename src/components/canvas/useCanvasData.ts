@@ -15,17 +15,17 @@ import type { CanvasStore } from '@/components/canvas/engine/store'
 import { useScopedBlockPropertyEvents } from '@/hooks/useBlockPropertyEvents'
 import { unwrap } from '@/lib/app-error'
 import { commands, type PropertyRow } from '@/lib/bindings'
+import { MAX_BATCH_BLOCK_IDS } from '@/lib/ipc-helpers'
 import { logger } from '@/lib/logger'
 import { usePageBlockStore, usePageBlockStoreApi } from '@/stores/page-blocks'
-
-/** `get_batch_properties` takes at most this many ids a call. */
-const PROPERTY_CHUNK = 1000
 
 type PropsById = Record<string, PropertyRow[]>
 
 async function readProperties(ids: readonly string[]): Promise<PropsById> {
   const chunks: string[][] = []
-  for (let i = 0; i < ids.length; i += PROPERTY_CHUNK) chunks.push(ids.slice(i, i + PROPERTY_CHUNK))
+  for (let i = 0; i < ids.length; i += MAX_BATCH_BLOCK_IDS) {
+    chunks.push(ids.slice(i, i + MAX_BATCH_BLOCK_IDS))
+  }
   const parts = await Promise.all(
     chunks.map(async (chunk) => unwrap(await commands.getBatchProperties(chunk))),
   )

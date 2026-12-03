@@ -4,6 +4,7 @@ import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   axeViolations,
   expect,
+  expect44,
   expectNoHorizontalOverflow,
   ipc,
   openPage,
@@ -135,8 +136,8 @@ test.describe('Canvas page (#7214) @canvas @pages', () => {
         }
       })
       .toEqual({ dx: 2000, dy: 1400, width: 240, gammaRightOfBeta: true, gammaTop: 0 })
-    // 2,000 px apart, the three no longer fit the window.
-    expect(await cardsInView(page)).toBeLessThan(3)
+    // 100% keeps the board's middle in the middle: the cards, 2,000 px apart, are all outside.
+    expect(await cardsInView(page)).toBe(0)
 
     await page.getByTestId('canvas-zoom-reset').click()
     await expect.poll(() => cardsInView(page)).toBe(3)
@@ -151,7 +152,7 @@ test.describe('Canvas page (#7214) @canvas @pages', () => {
 
     await viewport(page).focus()
     await page.keyboard.press('0')
-    await expect.poll(() => cardsInView(page)).toBeLessThan(3)
+    await expect.poll(() => cardsInView(page)).toBe(0)
     await page.keyboard.press('1')
     await expect.poll(() => cardsInView(page)).toBe(3)
   })
@@ -231,5 +232,21 @@ test.describe('Canvas page (#7214) @canvas @pages', () => {
     await expect(cards(page)).toHaveCount(3)
 
     expect(await axeViolations(page, '[data-testid="canvas-view"]')).toEqual([])
+  })
+})
+
+test.describe('Canvas page on a touch screen (#7214) @canvas @pages @mobile', () => {
+  // A tablet's width: the sidebar `openPage` goes through is there, and the pointer is coarse.
+  test.use({ viewport: { width: 1024, height: 768 }, hasTouch: true })
+
+  test('each camera button keeps a 44 px tap area of its own', async ({ page }) => {
+    await waitForBoot(page)
+    await seedBoard(page)
+    await openPage(page, BOARD)
+    await expect(cards(page)).toHaveCount(3)
+
+    for (const button of ['in', 'out', 'reset', 'actual']) {
+      await expect44(page.getByTestId(`canvas-zoom-${button}`), `zoom ${button}`)
+    }
   })
 })

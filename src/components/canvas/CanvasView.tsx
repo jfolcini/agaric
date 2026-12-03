@@ -26,14 +26,16 @@ export interface CanvasViewProps {
 }
 
 function useCardResolvers(): CardResolvers {
-  const { resolveBlockTitle, resolveTagName, resolveBlockStatus } = useRichContentCallbacks()
+  const { resolveBlockTitle, resolveTagName, resolveBlockStatus, resolveTagStatus } =
+    useRichContentCallbacks()
   return useMemo(
     () => ({
       title: (id) => resolveBlockTitle(id) ?? unresolvedBlockLabel(id),
       tagName: (id) => resolveTagName(id) ?? unresolvedTagLabel(id),
       status: resolveBlockStatus,
+      tagStatus: resolveTagStatus,
     }),
-    [resolveBlockTitle, resolveTagName, resolveBlockStatus],
+    [resolveBlockTitle, resolveTagName, resolveBlockStatus, resolveTagStatus],
   )
 }
 
@@ -86,9 +88,11 @@ function CanvasSurface({ store, pageTitle }: { store: CanvasStore; pageTitle: st
         resetLabel={t('graph.zoomReset')}
         resetShortcut="canvasFit"
         actualSize
-        actualSizeShortcut="graphZoomReset"
+        actualSizeLabel={t('canvas.zoomActual')}
+        actualSizeShortcut="canvasActualSize"
         testIdPrefix="canvas"
-        className="absolute right-3 bottom-3 flex flex-col gap-1"
+        // On touch each button's tap area is `--touch-target` high: the wider gap keeps them apart.
+        className="absolute right-3 bottom-3 flex flex-col gap-1 coarse:gap-2"
       />
     </div>
   )

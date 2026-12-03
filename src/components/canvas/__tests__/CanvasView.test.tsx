@@ -5,17 +5,31 @@
  */
 
 import { invoke } from '@tauri-apps/api/core'
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, render, renderHook, screen, waitFor } from '@testing-library/react'
+import type { ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { axe } from '@/__tests__/helpers/axe'
-import { SCOPE, seedBlock, seedCanvas } from '@/components/canvas/__tests__/canvas-fixtures'
+import {
+  SCOPE,
+  seedBlock,
+  seedCanvas,
+  setText,
+} from '@/components/canvas/__tests__/canvas-fixtures'
 import { CanvasView } from '@/components/canvas/CanvasView'
+import { CanvasStore } from '@/components/canvas/engine/store'
+import { useCanvasData } from '@/components/canvas/useCanvasData'
 import { t } from '@/lib/i18n'
+import { MAX_BATCH_BLOCK_IDS } from '@/lib/ipc-helpers'
 import { logger } from '@/lib/logger'
 import { dispatch } from '@/lib/tauri-mock/handlers'
 import { seedBlocks } from '@/lib/tauri-mock/seed'
-import { getPageStore, PageBlockStoreProvider } from '@/stores/page-blocks'
+import {
+  createPageBlockStore,
+  getPageStore,
+  PageBlockContext,
+  PageBlockStoreProvider,
+} from '@/stores/page-blocks'
 import { useSpaceStore } from '@/stores/space'
 
 type Answer = (cmd: string, args: unknown) => unknown
@@ -67,6 +81,9 @@ describe('CanvasView', () => {
       ['Gamma', 'translate(630px, 20px)', '240px', '120px'],
     ])
     expect(screen.queryByRole('heading', { name: t('canvas.empty') })).not.toBeInTheDocument()
+    // Each camera button names the key that does the same while the canvas has focus.
+    expect(screen.getByRole('button', { name: `${t('graph.zoomReset')} (1)` })).toBeEnabled()
+    expect(screen.getByRole('button', { name: `${t('canvas.zoomActual')} (0)` })).toBeDisabled()
     expect(await axe(container)).toHaveNoViolations()
   })
 
@@ -163,5 +180,73 @@ describe('CanvasView', () => {
       { pageId },
       expect.anything(),
     )
+  })
+})
+
+/** `useCanvasData` on `pageId`, filling a store of its own. */
+function readCanvas(pageId: string) {
+  const canvasStore = new CanvasStore()
+  const pageStore = createPageBlockStore(pageId)
+  const hook = renderHook(() => useCanvasData(pageId, canvasStore), {
+    wrapper: ({ children }: { children: ReactNode }) => (
+      <PageBlockContext.Provider value={pageStore}>{children}</PageBlockContext.Provider>
+    ),
+  })
+  return { canvasStore, pageStore, hook }
+}
+
+/** Let the answers given so far land. */
+const landed = () =>
+  act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0))
+  })
+
+describe('useCanvasData', () => {
+  it('a read that answers after a newer one does not put the cards back', async () => {
+    const { pageId, ids } = seedCanvas([['Alpha', '[0,0,240,120]']])
+    const alpha = ids[0] ?? ''
+    // Each read's answer is the backend's as it stood when asked, given when the test says.
+    const answers: Array<() => void> = []
+    answerWith((cmd, args) => {
+      if (cmd !== 'get_batch_properties') return undefined
+      const answer = dispatch(cmd, args)
+      return new Promise((resolve) => {
+        answers.push(() => resolve(answer))
+      })
+    })
+    const { canvasStore, pageStore } = readCanvas(pageId)
+    await waitFor(() => expect(answers.length).toBeGreaterThan(0))
+    await landed()
+    const older = [...answers]
+
+    setText(alpha, 'canvas_rect', '[500,600,240,120]')
+    await act(async () => pageStore.getState().load())
+    await waitFor(() => expect(answers).toHaveLength(older.length + 1))
+    answers.at(-1)?.()
+    await landed()
+    expect(canvasStore.cards.get(alpha)).toEqual({ id: alpha, x: 500, y: 600, w: 240, h: 120 })
+
+    for (const answer of older) answer()
+    await landed()
+    expect(canvasStore.cards.get(alpha)).toEqual({ id: alpha, x: 500, y: 600, w: 240, h: 120 })
+  })
+
+  it('reads the properties of more cards than one call may name', async () => {
+    const cards = Array.from({ length: MAX_BATCH_BLOCK_IDS + 1 }, (_, i): [string] => [`Card ${i}`])
+    const { pageId, ids } = seedCanvas(cards)
+    const last = ids.at(-1) ?? ''
+    setText(last, 'canvas_rect', '[7000,8000,240,120]')
+    // The backend's cap, which the mock does not have.
+    answerWith((cmd, args) =>
+      cmd === 'get_batch_properties' &&
+      (args as { blockIds: string[] }).blockIds.length > MAX_BATCH_BLOCK_IDS
+        ? Promise.reject(new Error('too many ids'))
+        : undefined,
+    )
+    const { canvasStore, hook } = readCanvas(pageId)
+
+    await waitFor(() => expect(hook.result.current).toBe(true))
+    expect(canvasStore.cards.size).toBe(MAX_BATCH_BLOCK_IDS + 1)
+    expect(canvasStore.cards.get(last)).toEqual({ id: last, x: 7000, y: 8000, w: 240, h: 120 })
   })
 })
