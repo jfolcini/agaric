@@ -211,7 +211,7 @@ function CardViewInner({
         id={cardElementId(id)}
         aria-label={nameOf(line)}
         aria-selected={selected}
-        // #1349: an sr-only span, not `aria-description`, which screen readers take unevenly.
+        // #1349: a span, not `aria-description`, which screen readers take unevenly.
         aria-describedby={descriptionId}
         data-testid="canvas-card"
         data-card-id={id}
@@ -282,8 +282,9 @@ function CardViewInner({
           )}
         </div>
       </div>
-      {/* Beside the card, not in it: its text is the card's text. */}
-      <span id={descriptionId} className="sr-only">
+      {/* Beside the card, not in it: its text is the card's text. Hidden, so the tree's browse
+          mode does not read it again: a description is read from a hidden element it names. */}
+      <span id={descriptionId} hidden>
         {description}
       </span>
     </>

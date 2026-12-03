@@ -826,6 +826,14 @@ export const DEFAULT_SHORTCUTS: ShortcutBinding[] = [
     description: 'keyboard.canvasMenu',
     condition: 'keyboard.condition.canvasFocused',
   },
+  {
+    // Tab walks the cards, so this is the keyboard's way into the floating toolbar.
+    id: 'canvasFocusToolbar',
+    keys: 'Alt + F10',
+    category: 'keyboard.category.canvas',
+    description: 'keyboard.canvasFocusToolbar',
+    condition: 'keyboard.condition.canvasFocused',
+  },
   // Documentation-only: the viewport hears Tab through `isTabKey`, as WebKitGTK sends Shift + Tab
   // as `Unidentified`, and past either end leaves it to the browser, which moves the focus on.
   {

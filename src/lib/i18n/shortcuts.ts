@@ -222,8 +222,10 @@ export const shortcuts: Record<string, string> = {
   // what its keys do to the cards: the arrow keys move the selected cards a short step, and a
   // longer one with Shift held; one key opens the selected card's text for editing, and another,
   // pressed in that text, ends the editing with the card still selected; one adds a new card; and
-  // one opens the menu of actions on the selected cards (edit, copy a link, delete). The last two
-  // select the next or the previous card, reading the board row by row, each row left to right.
+  // one opens the menu of actions on the selected cards (edit, copy a link, delete); one moves the
+  // keyboard focus onto the toolbar that floats over the selected cards or connector (a line
+  // between two cards). The last two select the next or the previous card, reading the board row
+  // by row, each row left to right.
   'keyboard.category.canvas': 'Canvas',
   'keyboard.condition.canvasFocused': 'When the canvas has focus',
   'keyboard.canvasSelectAll': 'Select all cards',
@@ -236,6 +238,7 @@ export const shortcuts: Record<string, string> = {
   'keyboard.canvasResize': 'Resize the selected card',
   'keyboard.canvasNewConnectedCard': 'Add a card connected to the selected card',
   'keyboard.canvasMenu': 'Open the menu of the selected cards',
+  'keyboard.canvasFocusToolbar': 'Go to the toolbar of the selected cards or connector',
   'keyboard.canvasNextCard': 'Select the next card in reading order',
   'keyboard.canvasPreviousCard': 'Select the previous card in reading order',
 
