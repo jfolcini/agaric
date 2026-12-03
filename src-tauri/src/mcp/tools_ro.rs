@@ -928,7 +928,7 @@ fn tool_desc_search() -> ToolDescription {
             "required": ["query", "space_id"],
             "properties": {
                 "query": { "type": "string", "description": "Words to find; empty for a filter-only search." },
-                "cursor": { "type": "string" },
+                "cursor": { "type": "string", "description": "Opaque pagination cursor from a prior response's `next_cursor`, passed back unchanged; not a row offset." },
                 "limit": {
                     "type": "integer",
                     "minimum": 1,
@@ -993,7 +993,7 @@ fn tool_desc_list_backlinks() -> ToolDescription {
             "required": ["block_id", "space_id"],
             "properties": {
                 "block_id": { "type": "string", "description": "ULID of the target block/page." },
-                "cursor": { "type": "string" },
+                "cursor": { "type": "string", "description": "Opaque pagination cursor from a prior response." },
                 "limit": {
                     "type": "integer",
                     "minimum": 1,
@@ -1205,7 +1205,7 @@ fn history_input_schema(id_key: &str, id_description: &str) -> Value {
                 "type": "string",
                 "description": format!("ULID of the space the agent is operating in. The read is rejected with a Validation error if `{id_key}` lives in a different space."),
             },
-            "cursor": { "type": "string" },
+            "cursor": { "type": "string", "description": "Opaque pagination cursor from a prior response." },
             "limit": {
                 "type": "integer",
                 "minimum": 1,
