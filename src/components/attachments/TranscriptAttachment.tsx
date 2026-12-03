@@ -251,6 +251,10 @@ function TranscriptRows({
     estimateSize: () => ESTIMATED_ROW_HEIGHT,
     overscan: OVERSCAN,
     scrollMargin: margin,
+    // On attaching, the virtualizer scrolls its element to this offset. The
+    // page's scroller is already somewhere, and the default 0 jumped it to the
+    // top, which left this transcript off-screen and unmounted.
+    initialOffset: () => scroller?.scrollTop ?? 0,
     enabled: windowed && scroller !== undefined,
   })
 
