@@ -1,4 +1,4 @@
-# Session 4636 — Rebuild caches repairs the last-edited times
+# Session 4642 — Rebuild caches repairs the last-edited times
 
 The integrity check on the user's phone listed 136 `pages_cache.last_edited_ms` rows below the newest op on their page, and **Rebuild caches** left every one of them in place.
 
