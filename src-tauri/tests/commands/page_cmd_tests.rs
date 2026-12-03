@@ -9889,84 +9889,6 @@ async fn list_page_links_excludes_deleted_pages() {
     mat.shutdown();
 }
 
-/// SQL/C1 (#341): an upgrading user who opens the graph/backlinks view
-/// before any edit has an empty `page_link_cache` but a populated
-/// `block_links` table (migration 0065 creates the cache empty with no
-/// backfill). The lazy rebuild that fires in that state is a
-/// DELETE+INSERT, so it MUST run on the write pool — driving it through
-/// the `query_only=ON` read pool produced "attempt to write a readonly
-/// database". This test reproduces the exact upgrade state against a
-/// real split pool (`init_pools` → `query_only` reader) and asserts the
-/// read both succeeds AND backfills the rolled-up edge.
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn list_page_links_split_lazy_rebuild_on_readonly_pool_c1() {
-    use agaric_lib::db::init_pools;
-
-    let dir = tempfile::TempDir::new().unwrap();
-    let db_path = dir.path().join("test.db");
-    let pools = init_pools(&db_path).await.unwrap();
-    let write = pools.write.clone();
-    let read = pools.read.clone();
-
-    // Two pages + a content block under p1 linking to p2 — written via
-    // the write pool (the read pool is query_only).
-    insert_block(&write, "PAGE-AAAA", "page", "Page A", None, Some(0)).await;
-    insert_block(&write, "PAGE-BBBB", "page", "Page B", None, Some(1)).await;
-    insert_block(
-        &write,
-        "BLCK-AAAA",
-        "content",
-        "see [[PAGE-BBBB]]",
-        Some("PAGE-AAAA"),
-        Some(0),
-    )
-    .await;
-
-    // Populate `block_links` directly (mimicking a backfilled-but-cache-
-    // empty upgrade window) and leave `page_link_cache` empty.
-    sqlx::query("INSERT OR IGNORE INTO block_links (source_id, target_id) VALUES (?, ?)")
-        .bind("BLCK-AAAA")
-        .bind("PAGE-BBBB")
-        .execute(&write)
-        .await
-        .unwrap();
-
-    // Sanity: cache is empty before the read.
-    let cache_rows: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM page_link_cache")
-        .fetch_one(&read)
-        .await
-        .unwrap();
-    assert_eq!(cache_rows, 0, "page_link_cache must start empty");
-
-    // The read drives the lazy rebuild. Pre-fix this returned
-    // "attempt to write a readonly database"; post-fix the rebuild lands
-    // on the write pool and the call succeeds.
-    assign_all_to_test_space(&write).await;
-    let links =
-        agaric_lib::commands::list_page_links_inner_split(&write, &read, &test_space_scope(), None)
-            .await
-            .expect("split read must not write through the read pool")
-            .edges;
-
-    let edge = links
-        .iter()
-        .find(|l| l.source_id == "PAGE-AAAA" && l.target_id == "PAGE-BBBB");
-    assert!(
-        edge.is_some(),
-        "rolled-up p1→p2 edge must be present after the lazy rebuild"
-    );
-
-    // The rebuild must have committed to the cache via the write pool.
-    let cache_rows_after: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM page_link_cache")
-        .fetch_one(&read)
-        .await
-        .unwrap();
-    assert_eq!(
-        cache_rows_after, 1,
-        "lazy rebuild must persist the edge to page_link_cache"
-    );
-}
-
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn list_page_links_excludes_self_links() {
     let (pool, _dir) = test_pool().await;
@@ -10455,14 +10377,6 @@ async fn list_page_links_optimized_matches_oracle() {
     // runs whenever `block_links` moves outside the per-block reindex path
     // (every delete / restore / purge / cross-page move and the inbound-sync
     // set all enqueue `RebuildPageLinkCache`).
-    //
-    // Until #3296 this line was unnecessary — but only by accident: `create_block`
-    // enqueued NO link reindex at all, so the cache was still ENTIRELY empty
-    // here and `list_page_links_inner`'s lazy self-heal (which fires only on a
-    // completely empty table) rebuilt it from `block_links` as a side effect.
-    // With creates now maintaining the roll-up, the cache is non-empty, the lazy
-    // path correctly does not fire, and the fixture has to settle its own
-    // hand-written edges instead of relying on a bug to do it.
     // The space goes on first: the rebuild copies it into each edge (#5426).
     assign_all_to_test_space(&pool).await;
     mat.enqueue_background(agaric_lib::materializer::MaterializeTask::RebuildPageLinkCache)
@@ -10525,6 +10439,9 @@ async fn list_page_links_inner_drops_cross_space_edges_pend18() {
             .await
             .unwrap();
     }
+    agaric_store::cache::rebuild_page_link_cache(&pool)
+        .await
+        .unwrap();
 
     let scope_a = list_page_links_inner(
         &pool,
@@ -10805,8 +10722,8 @@ async fn list_page_links_no_tag_filter_returns_all() {
 ///   CAP_PA → CAP_PD  ref_count 1 (direct page→page link)
 ///   CAP_PC → CAP_PD  ref_count 1 (direct page→page link)
 ///
-/// `block_links` is seeded directly; the lazy-rebuild guard in the read
-/// path materialises `page_link_cache` on the first call.
+/// `block_links` is seeded directly; the caller rolls it into
+/// `page_link_cache` ([`assign_all_to_test_space_for_graph`]).
 async fn seed_capped_links_fixture_2298(pool: &SqlitePool) {
     insert_block(pool, "CAP_PA", "page", "Page A", None, Some(0)).await;
     insert_block(pool, "CAP_PB", "page", "Page B", None, Some(1)).await;
@@ -10858,8 +10775,8 @@ async fn list_page_links_cap_enforced_with_true_total_2298() {
     let (pool, _dir) = test_pool().await;
     seed_capped_links_fixture_2298(&pool).await;
 
-    assign_all_to_test_space(&pool).await;
-    let resp = list_page_links_inner_split_with_cap(&pool, &pool, &test_space_scope(), None, 2)
+    assign_all_to_test_space_for_graph(&pool).await;
+    let resp = list_page_links_inner_with_cap(&pool, &test_space_scope(), None, 2)
         .await
         .unwrap();
 
@@ -10887,7 +10804,7 @@ async fn list_page_links_under_cap_reports_full_total_2298() {
     seed_capped_links_fixture_2298(&pool).await;
 
     // Production cap (20K) — far above the 4-edge fixture.
-    assign_all_to_test_space(&pool).await;
+    assign_all_to_test_space_for_graph(&pool).await;
     let resp = list_page_links_inner(&pool, &test_space_scope(), None)
         .await
         .unwrap();
@@ -10901,7 +10818,7 @@ async fn list_page_links_under_cap_reports_full_total_2298() {
 
     // Exact boundary: cap == total. The returned set hits the cap, so
     // the independent COUNT runs — and must conclude nothing was cut.
-    let at_cap = list_page_links_inner_split_with_cap(&pool, &pool, &test_space_scope(), None, 4)
+    let at_cap = list_page_links_inner_with_cap(&pool, &test_space_scope(), None, 4)
         .await
         .unwrap();
     assert_eq!(at_cap.edges.len(), 4);
@@ -10917,7 +10834,7 @@ async fn list_page_links_orders_strongest_first_deterministic_tiebreak_2298() {
     let (pool, _dir) = test_pool().await;
     seed_capped_links_fixture_2298(&pool).await;
 
-    assign_all_to_test_space(&pool).await;
+    assign_all_to_test_space_for_graph(&pool).await;
     let resp = list_page_links_inner(&pool, &test_space_scope(), None)
         .await
         .unwrap();

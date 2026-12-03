@@ -3878,6 +3878,121 @@ async fn rebuild_fts_index_split_clears_stale_entries() {
 }
 
 // ======================================================================
+// A full rebuild and a change that lands while it runs
+// ======================================================================
+
+/// A full rebuild, in each of its two forms.
+#[derive(Debug, Clone, Copy)]
+enum FullRebuild {
+    OnePool,
+    Split,
+}
+
+impl FullRebuild {
+    const BOTH: [Self; 2] = [Self::OnePool, Self::Split];
+
+    async fn run(self, pool: &SqlitePool) {
+        match self {
+            Self::OnePool => rebuild_fts_index(pool).await.unwrap(),
+            Self::Split => rebuild_fts_index_split(pool, pool).await.unwrap(),
+        }
+    }
+}
+
+/// Run `body` in the transaction in which the next full rebuild marks the
+/// strip record: what an inbound sync does when it commits right behind that
+/// transaction. The record is removed first, so the mark is an `INSERT`.
+async fn on_rebuild_mark(pool: &SqlitePool, body: &str) {
+    use crate::derivations::{Derivation, REBUILDING, forget};
+
+    forget(pool, Derivation::FtsStrip).await.unwrap();
+    sqlx::query(sqlx::AssertSqlSafe(format!(
+        "CREATE TRIGGER on_rebuild_mark AFTER INSERT ON app_settings \
+         WHEN NEW.key = '{}' AND NEW.value = '{REBUILDING}' \
+         BEGIN {body}; END",
+        Derivation::FtsStrip.key()
+    )))
+    .execute(pool)
+    .await
+    .unwrap();
+}
+
+async fn strip_is_stale(pool: &SqlitePool) -> bool {
+    crate::derivations::stale(pool)
+        .await
+        .unwrap()
+        .contains(&crate::derivations::Derivation::FtsStrip)
+}
+
+/// A `forget` that lands while a full rebuild runs is not undone by the
+/// rebuild's last step, so the index stays recorded as stale.
+#[tokio::test]
+async fn a_forget_during_a_full_rebuild_leaves_the_index_stale() {
+    for rebuild in FullRebuild::BOTH {
+        let (pool, _dir) = test_pool().await;
+        insert_block(&pool, BLOCK_A, "content", "alpha content", None, Some(0)).await;
+        insert_block(&pool, BLOCK_B, "content", "beta content", None, Some(1)).await;
+        on_rebuild_mark(&pool, "DELETE FROM app_settings WHERE key = NEW.key").await;
+
+        rebuild.run(&pool).await;
+
+        let indexed: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM fts_blocks")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        assert_eq!(indexed, 2, "{rebuild:?}: the rebuild indexed every block");
+        assert!(
+            strip_is_stale(&pool).await,
+            "{rebuild:?}: the forget outlives the rebuild it overtook"
+        );
+
+        sqlx::query("DROP TRIGGER on_rebuild_mark")
+            .execute(&pool)
+            .await
+            .unwrap();
+        rebuild.run(&pool).await;
+        assert!(
+            !strip_is_stale(&pool).await,
+            "{rebuild:?}: a rebuild nothing overtook records the version"
+        );
+    }
+}
+
+/// A page committed with a full rebuild's mark, the earliest a change can
+/// find the mark to forget, is in the rebuilt index, under its own row and in
+/// the row of the block that links to it: the rebuild reads after its clear.
+#[tokio::test]
+async fn a_page_committed_as_a_full_rebuild_starts_is_indexed() {
+    for rebuild in FullRebuild::BOTH {
+        let (pool, _dir) = test_pool().await;
+        let link = format!("see [[{PAGE_ULID}]]");
+        insert_block(&pool, BLOCK_A, "content", &link, None, Some(0)).await;
+        on_rebuild_mark(
+            &pool,
+            &format!(
+                "INSERT INTO blocks (id, block_type, content, page_id) \
+                 VALUES ('{PAGE_ULID}', 'page', 'zyzzyva', '{PAGE_ULID}')"
+            ),
+        )
+        .await;
+
+        rebuild.run(&pool).await;
+
+        let hits: Vec<String> = sqlx::query_scalar(
+            "SELECT block_id FROM fts_blocks WHERE fts_blocks MATCH 'zyzzyva' ORDER BY block_id",
+        )
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+        assert_eq!(
+            hits,
+            vec![BLOCK_A.to_owned(), PAGE_ULID.to_owned()],
+            "{rebuild:?}: the page's row and its referrer's carry the title"
+        );
+    }
+}
+
+// ======================================================================
 // update_fts_for_block_split tests
 // ======================================================================
 

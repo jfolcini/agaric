@@ -1165,10 +1165,10 @@ async fn rebuild_caches_after_engine_reproject(pool: &SqlitePool) {
     //
     // Nothing later in boot covers that: the vault-wide `RebuildPageIds`
     // backstop (`page_ids_backstop_job`) first runs about a minute after
-    // boot, and the boot fan-out (`spawn_boot_maintenance`) only rebuilds FTS
-    // when `fts_blocks` is EMPTY (a stale-but-non-empty index after a partial
-    // corruption never triggers it) and never rebuilds tag-inheritance
-    // unconditionally. So we cannot rely on either to cover the reprojected
+    // boot, and the boot gating (`boot_cache_gating`) rebuilds FTS only when
+    // `fts_blocks` is empty or the strip's current version is not recorded
+    // (a stale-but-non-empty index after a partial corruption is neither) and
+    // never rebuilds tag-inheritance unconditionally. So we cannot rely on either to cover the reprojected
     // content. Rebuild the visibility-critical derived caches synchronously
     // and deterministically here instead (the disaster path is rare, so the
     // one-shot full rebuild cost is acceptable — and correctness/visibility

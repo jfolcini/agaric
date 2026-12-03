@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO materializer_retry_queue (block_id, task_kind, attempts, last_error, next_attempt_at) SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]'), 1, ?2, ?3 FROM json_each(?1) WHERE true ON CONFLICT(block_id, task_kind) DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "d3eae6d737deff835fe25f5c79e14cb9ce441ed4a1e1f5d358ee43a433ab126a"
+}

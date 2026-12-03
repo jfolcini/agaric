@@ -97,6 +97,7 @@ pub use change_feed::{ChangeDomain, ChangeFeed, PendingChanges};
 pub use coordinator::INBOUND_REBUILD_DEBOUNCE;
 pub use dispatch::CommitOp;
 pub use dispatch::FULL_CACHE_REBUILD_TASKS;
+pub use dispatch::seed_inbound_sync_rebuilds_tx;
 // #3886: the `move_same_page` hint PRODUCER, re-exported unconditionally — the
 // local move command (`commands/blocks/move_ops.rs`) is its production caller.
 // It lives next to `invalidations_for_op`'s `MoveBlock` arm because the
