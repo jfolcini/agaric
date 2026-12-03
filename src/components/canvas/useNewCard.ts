@@ -115,6 +115,8 @@ export function useNewCard(
   /** Take card `id`, made by `refs`, back out of history, and off the page. */
   const discard = async (id: string, pageId: string, refs: OpRef[]): Promise<void> => {
     if (!(await useUndoStore.getState().discard(pageId, `edit:${id}`, refs))) return
+    // No reducer drops a row without an op. After the revert answered, as `remove` drops a row a
+    // racing load restored (#2543).
     pageStore.setState((state) =>
       state.blocksById.has(id)
         ? {
@@ -131,17 +133,28 @@ export function useNewCard(
       stopEnding()
       ending.current = null
       if (!isBlank(textOf(id))) return
-      // A save the editor still owes the card is sent right after it writes the store: discarded
-      // first, the card would be gone under that save.
-      const saved = (): boolean => isBlank(pageStore.getState().blocksById.get(id)?.content)
-      if (saved()) {
-        void discard(id, pageId, refs)
+      // The editor may still owe the card its blank text, saved as it writes the store; once every
+      // save has answered, its undo entry holds them all.
+      const blank = (): boolean => isBlank(pageStore.getState().blocksById.get(id)?.content)
+      let reopened = false
+      const stopReopening = useBlockStore.subscribe((state) => {
+        if (state.focusedBlockId === id) reopened = true
+      })
+      const settleThenDiscard = async (): Promise<void> => {
+        await pageStore.getState().whenEditsSettle(id)
+        stopReopening()
+        // Opened again, or given text, meanwhile: a new edit of the card, which keeps it.
+        if (!blank() || reopened) return
+        await discard(id, pageId, refs)
+      }
+      if (blank()) {
+        void settleThenDiscard()
         return
       }
       const stopWaiting = pageStore.subscribe(() => {
-        if (!saved()) return
+        if (!blank()) return
         stopWaiting()
-        queueMicrotask(() => void discard(id, pageId, refs))
+        void settleThenDiscard()
       })
     }
     const stopEnding = useBlockStore.subscribe((state) => {

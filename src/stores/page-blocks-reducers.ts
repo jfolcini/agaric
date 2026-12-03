@@ -169,6 +169,7 @@ export function createReducers({
   PageBlockState,
   | 'createBelow'
   | 'edit'
+  | 'whenEditsSettle'
   | 'remove'
   | 'removeMany'
   | 'splitBlock'
@@ -188,6 +189,8 @@ export function createReducers({
 > {
   /** How many `edit`s of each block have not answered yet. */
   const editsInFlight = new Map<string, number>()
+  /** What waits for each block's `edit`s to answer (`whenEditsSettle`). */
+  const editsSettled = new Map<string, Array<() => void>>()
 
   /**
    * Take the text the backend wrote for `blockId` when it is not the text
@@ -311,16 +314,17 @@ export function createReducers({
     edit: async (blockId: string, content: string, { merge = true, undoGroup, baseText } = {}) => {
       const { rootParentId, blocksById } = get()
       const previousContent = blocksById.get(blockId)?.content
-      // Copy only the edited slot and key: rows memo on block object identity,
-      // and a whole-array walk or Map rebuild per keystroke fans out to every
-      // mounted row (#2200).
-      set((state) => withContent(state, blockId, content))
       // An edit of the block still on its way has not moved the editor's
       // baseline yet: rebased from the older text, this one would write that
       // edit's change a second time. It goes as sent instead.
       const base = editsInFlight.has(blockId) ? null : (baseText ?? null)
+      // Counted before the text is in the store, which a waiter may be watching.
       editsInFlight.set(blockId, (editsInFlight.get(blockId) ?? 0) + 1)
       try {
+        // Copy only the edited slot and key: rows memo on block object identity,
+        // and a whole-array walk or Map rebuild per keystroke fans out to every
+        // mounted row (#2200).
+        set((state) => withContent(state, blockId, content))
         const held = heldBlocks.get(blockId)
         if (held) await held
         // Retry pool_busy before rolling back text the user can see (#730).
@@ -356,10 +360,21 @@ export function createReducers({
         return false
       } finally {
         const others = (editsInFlight.get(blockId) ?? 1) - 1
-        if (others > 0) editsInFlight.set(blockId, others)
-        else editsInFlight.delete(blockId)
+        if (others > 0) {
+          editsInFlight.set(blockId, others)
+        } else {
+          editsInFlight.delete(blockId)
+          for (const settled of editsSettled.get(blockId) ?? []) settled()
+          editsSettled.delete(blockId)
+        }
       }
     },
+
+    whenEditsSettle: (blockId: string) =>
+      new Promise<void>((settled) => {
+        if (!editsInFlight.has(blockId)) settled()
+        else editsSettled.set(blockId, [...(editsSettled.get(blockId) ?? []), settled])
+      }),
 
     remove: async (blockId: string, options?: DeleteBlockOptions) => {
       // Before the splice too: the create's reconcile would find the row gone

@@ -280,6 +280,34 @@ test.describe('Canvas cards: create (#7214) @canvas @pages', () => {
     await expect.poll(() => storedBlocks(page, pageId)).toEqual(['Alpha card', 'Beta card'])
   })
 
+  test('two cards made at once: the blank one goes, and each Ctrl+Z after is one step back', async ({
+    page,
+  }) => {
+    const pageId = await seedBoard(page)
+    await openPage(page, BOARD)
+    await expect(cards(page)).toHaveCount(2)
+    await nudgeAlpha(page)
+
+    // Two creates: the editor opens in the first and moves to the second, leaving the first blank.
+    await page.getByRole('button', { name: 'Add card' }).dblclick()
+    await editing(page)
+    await expect.poll(() => storedBlocks(page, pageId)).toHaveLength(3)
+    await page.keyboard.type('Second')
+    await page.keyboard.press('Escape')
+    await expect
+      .poll(() => storedBlocks(page, pageId))
+      .toEqual(['Alpha card', 'Beta card', 'Second'])
+
+    await expect(viewport(page)).toBeFocused()
+    await page.keyboard.press('Control+z')
+    await expect.poll(() => storedBlocks(page, pageId)).toEqual(['Alpha card', 'Beta card'])
+    await page.keyboard.press('Control+z')
+    await expect.poll(() => place(card(page, 'Alpha card'))).toEqual([0, 0])
+    await expect(page.getByText('Undid property change')).toBeVisible()
+    await expect(page.getByText(/Undo failed/)).toHaveCount(0)
+    await expect(cards(page)).toHaveCount(2)
+  })
+
   test('one Ctrl+Z takes a new card and its text away', async ({ page }) => {
     const pageId = await seedBoard(page)
     await openPage(page, BOARD)

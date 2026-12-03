@@ -2,6 +2,7 @@
 // splitting and indent/dedent structural edits.
 import type { InvokeArgs } from '@tauri-apps/api/core'
 import { invoke } from '@tauri-apps/api/core'
+import { waitFor } from '@testing-library/react'
 import { toast } from 'sonner'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StoreApi } from 'zustand'
@@ -557,6 +558,77 @@ describe('PageBlockStore', () => {
       })
     })
   })
+  describe('whenEditsSettle (#7214)', () => {
+    /** Whether `promise` has settled once every queued task so far has run. */
+    async function hasSettled(promise: Promise<void>): Promise<boolean> {
+      let settled = false
+      void promise.then(() => (settled = true))
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      return settled
+    }
+
+    /** `edit_block` answers held until `answer` is called, each its own. */
+    function holdEditAnswers(first: 'pool_busy' | null = null) {
+      const answers: Array<() => void> = []
+      let attempt = 0
+      stubInvoke(mockedInvoke, {
+        edit_block: (args) => {
+          if (attempt++ === 0 && first !== null) return Promise.reject({ kind: first, message: '' })
+          return new Promise((resolve) => answers.push(() => resolve(echoEditBlock(args))))
+        },
+      })
+      return { answer: () => answers.shift()?.(), sent: () => answers.length }
+    }
+
+    it('resolves at once with no edit of the block on its way', async () => {
+      store.setState({ blocks: [makeBlock({ id: 'A', content: 'old' })] })
+      expect(await hasSettled(store.getState().whenEditsSettle('A'))).toBe(true)
+    })
+
+    it('waits for every edit of the block, and for no other block', async () => {
+      store.setState({
+        blocks: [makeBlock({ id: 'A', content: 'old' }), makeBlock({ id: 'B', content: 'b' })],
+      })
+      const held = holdEditAnswers()
+      void store.getState().edit('A', 'new')
+      void store.getState().edit('A', 'newer')
+      const settled = store.getState().whenEditsSettle('A')
+
+      expect(await hasSettled(store.getState().whenEditsSettle('B'))).toBe(true)
+      held.answer()
+      expect(await hasSettled(settled)).toBe(false)
+      held.answer()
+      expect(await hasSettled(settled)).toBe(true)
+    })
+
+    it('waits through a resend after pool_busy', async () => {
+      store.setState({ blocks: [makeBlock({ id: 'A', content: 'old' })] })
+      const held = holdEditAnswers('pool_busy')
+      void store.getState().edit('A', 'new')
+      const settled = store.getState().whenEditsSettle('A')
+
+      await waitFor(() => expect(held.sent()).toBe(1))
+      expect(await hasSettled(settled)).toBe(false)
+      held.answer()
+      expect(await hasSettled(settled)).toBe(true)
+    })
+
+    it('counts an edit by the time its text is in the store', async () => {
+      store.setState({ blocks: [makeBlock({ id: 'A', content: 'old' })] })
+      const held = holdEditAnswers()
+      let settled: Promise<void> | null = null
+      const stop = store.subscribe((state) => {
+        if (state.blocksById.get('A')?.content === 'new') settled ??= state.whenEditsSettle('A')
+      })
+      void store.getState().edit('A', 'new')
+      stop()
+
+      expect(await hasSettled(settled ?? Promise.resolve())).toBe(false)
+      held.answer()
+      expect(await hasSettled(settled ?? Promise.reject(new Error('never written')))).toBe(true)
+    })
+  })
+
   describe('pool_busy retry (#730)', () => {
     it('edit retries a transient pool_busy blip and commits without reverting', async () => {
       store.setState({ blocks: [makeBlock({ id: 'A', content: 'old' })] })

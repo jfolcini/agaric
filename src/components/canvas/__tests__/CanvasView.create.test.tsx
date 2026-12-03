@@ -8,6 +8,7 @@
  * backend.
  */
 
+import { invoke } from '@tauri-apps/api/core'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import type { Editor } from '@tiptap/core'
 import { toast } from 'sonner'
@@ -87,6 +88,10 @@ async function newCardEditor(known: readonly string[]): Promise<{ id: string; ed
   })
   return { id, editor: getActiveEditor() as Editor }
 }
+
+/** How many times the view has sent command `cmd`. */
+const sent = (cmd: string): number =>
+  vi.mocked(invoke).mock.calls.filter(([called]) => called === cmd).length
 
 const addCardButton = () => screen.getByRole('button', { name: t('canvas.addCard') })
 
@@ -326,13 +331,13 @@ describe('CanvasView new cards: ending the edit', () => {
 
   it.each([
     ['answered at once', 0],
-    ['answered after the card went', 300],
+    ['answered late', 300],
   ])(
     'a card whose saved text was erased goes, its erase %s, and the next undo is the action before',
     async (_when, delay) => {
       const { pageId, alpha, beta } = await openBoard()
       const nudge = await nudgeAlpha(pageId)
-      // Written at once, as the backend writes in the order asked; answered `delay` later.
+      // Written at once, answered `delay` later.
       withBackend(async (cmd, args) => {
         if (cmd !== 'edit_block' || (args as { toText: string }).toText !== '') return undefined
         const written = dispatch(cmd, args)
@@ -423,6 +428,72 @@ describe('CanvasView new cards: ending the edit', () => {
     expect(storedBlocks(pageId).map((b) => b.id)).toEqual([alpha, beta])
     expect(undoStack(pageId)).toEqual([nudge])
     expect(toast.error).not.toHaveBeenCalled()
+  })
+
+  it('of two cards made at once, the one left blank goes, and each undo after is one step back', async () => {
+    const { pageId, alpha, beta } = await openBoard()
+    const nudge = await nudgeAlpha(pageId)
+
+    fireEvent.click(addCardButton())
+    fireEvent.click(addCardButton())
+    // The first is reverted once the editor has moved on to the second.
+    await waitFor(() => expect(sent('undo_ops')).toBe(1))
+    const { id, editor } = await newCardEditor([alpha, beta])
+    act(() => void editor.commands.insertContent('Second'))
+    press(editor, 'Escape')
+    await landed()
+    await landed()
+
+    expect(storedBlocks(pageId).map((b) => b.id)).toEqual([alpha, beta, id])
+    expect(undoStack(pageId).map((entry) => entry.coalesceKey)).toEqual([
+      `edit:${id}`,
+      nudge?.coalesceKey,
+    ])
+    await undo(pageId)
+    await undo(pageId)
+    expect(storedBlocks(pageId).map((b) => b.id)).toEqual([alpha, beta])
+    expect(storedRect(alpha)).toBe('[0,0,240,120]')
+    expect(toast.warning).not.toHaveBeenCalled()
+  })
+
+  it('a card left blank goes when the view goes', async () => {
+    const { pageId, alpha, beta } = await openBoard()
+    fireEvent.keyDown(viewport(), { key: 'n' })
+    await newCardEditor([alpha, beta])
+
+    cleanup()
+
+    await waitFor(() => expect(storedBlocks(pageId).map((b) => b.id)).toEqual([alpha, beta]))
+  })
+
+  it('a card opened again while its erased text is still being saved stays', async () => {
+    const { pageId, alpha, beta } = await openBoard()
+    let answer = (): void => {}
+    withBackend(async (cmd, args) => {
+      if (cmd !== 'edit_block' || (args as { toText: string }).toText !== '') return undefined
+      const written = dispatch(cmd, args)
+      await new Promise<void>((resolve) => (answer = resolve))
+      return written
+    })
+    fireEvent.keyDown(viewport(), { key: 'n' })
+    const { id, editor } = await newCardEditor([alpha, beta])
+    act(() => void editor.commands.insertContent('Hel'))
+    await waitFor(() => expect(storedBlocks(pageId).at(-1)?.content).toBe('Hel'), {
+      timeout: 2000,
+    })
+    act(() => void editor.commands.clearContent(true))
+    press(editor, 'Escape')
+
+    fireEvent.doubleClick(cardEls()[2] as HTMLElement)
+    await waitFor(() => expect(editingIds()).toEqual([id]))
+    await act(async () => {
+      answer()
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+    await landed()
+
+    expect(cardIds()).toEqual([alpha, beta, id])
+    expect(storedBlocks(pageId).map((b) => b.id)).toEqual([alpha, beta, id])
   })
 
   it('text saved slower than the undo window still joins the create’s one entry', async () => {

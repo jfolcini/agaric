@@ -2054,7 +2054,7 @@ describe('useUndoStore', () => {
       expect(page()?.undoDepth).toBe(1)
     })
 
-    it('with no entry of its key on top, reverts the refs it was given and leaves the stacks', async () => {
+    it('with no entry of its key, reverts the refs it was given and leaves the stacks', async () => {
       useUndoStore.getState().onNewAction('page1', [ref(1)])
       mockedUndoPageGroup.mockResolvedValueOnce(ok([makeUndoResult({ deviceId: 'dev1', seq: 0 })]))
       useUndoStore.getState().onNewAction('page1')
@@ -2071,18 +2071,18 @@ describe('useUndoStore', () => {
       expect(page()?.undoDepth).toBe(2)
     })
 
-    it('counts a save of its key that answers afterwards, and opens no entry for it', async () => {
+    it('reverts and removes the entry of its key from below the top, where another card left it', async () => {
       const before = recordCardOverAction()
+      const created = page()?.undoStack[0]
+      useUndoStore.getState().onNewAction('page1', [ref(8)], 'edit:D', { merge: false })
+      const other = page()?.undoStack[0]
       mockedUndoOp.mockResolvedValueOnce(ok(makeUndoResult({ deviceId: 'dev1', seq: 5 })))
-      await useUndoStore.getState().discard('page1', 'edit:C', [ref(5)])
 
-      useUndoStore.getState().onNewAction('page1', [ref(6)], 'edit:C')
-      expect(page()?.undoStack).toEqual([before])
-      expect(page()?.undoDepth).toBe(2)
+      expect(await useUndoStore.getState().discard('page1', 'edit:C', [ref(5)])).toBe(true)
 
-      useUndoStore.getState().onNewAction('page1', [ref(7)], 'edit:D', { merge: false })
-      expect(page()?.undoStack.map((entry) => entry.refs)).toEqual([[ref(7)], [ref(1)]])
-      expect(page()?.undoDepth).toBe(0)
+      expect(mockedUndoOp).toHaveBeenCalledWith(ref(5))
+      expect(page()?.undoStack).toEqual([other, before])
+      expect(page()?.undoStack).not.toContain(created)
     })
 
     it('a refused revert resolves false and keeps the entry', async () => {
