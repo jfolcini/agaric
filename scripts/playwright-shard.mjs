@@ -1,24 +1,20 @@
 #!/usr/bin/env node
 // The Playwright spec files one CI shard runs, dealt by measured time.
 //
-//   node scripts/playwright-shard.mjs [--bridge] 3/4                prints shard 3's files
-//   node scripts/playwright-shard.mjs --update [--bridge] <report>  rewrites the times
+//   node scripts/playwright-shard.mjs 3/4                prints shard 3's files
+//   node scripts/playwright-shard.mjs --update <report>  rewrites the times
 //
 // Playwright's own `--shard` cuts the test list into contiguous runs of equal
 // count, so the files with the slowest tests, which sort together, made one
 // shard the long pole of `validate-all`. Each file's time is the sum of its
 // tests' durations in a JSON-reporter run
 // (`npx playwright test --reporter=json > report.json`), kept in
-// e2e/spec-durations.json for the mock lane and e2e/bridge-spec-durations.json
-// for the bridge lane (`--bridge`: the `REAL_BACKEND_SPECS` files, timed in a
-// run with `AGARIC_E2E_BRIDGE` set). A file the times do not know counts as
-// their median, so a newly listed spec is dealt, never dropped.
+// e2e/spec-durations.json. A file the times do not know counts as their median.
 import { globSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 
 const ROOT = path.join(import.meta.dirname, '..')
 const DURATIONS = 'e2e/spec-durations.json'
-const BRIDGE_DURATIONS = 'e2e/bridge-spec-durations.json'
 // Playwright's default `testMatch`, under the config's `testDir`.
 const SPEC_GLOB = 'e2e/**/*.{spec,test}.{js,jsx,cjs,mjs,ts,tsx,cts,mts}'
 
@@ -75,34 +71,25 @@ function realBackendSpecs() {
   return specs
 }
 
-const USAGE = 'usage: playwright-shard.mjs [--bridge] <k>/<n> | --update [--bridge] <report.json>'
-
-/** @param {string[]} argv `[--bridge] <k>/<n>` or `--update [--bridge] <report.json>` */
-function main(argv) {
-  const update = argv[0] === '--update'
-  const rest = update ? argv.slice(1) : argv
-  const bridge = rest[0] === '--bridge'
-  const [arg] = bridge ? rest.slice(1) : rest
-  const durations = path.join(ROOT, bridge ? BRIDGE_DURATIONS : DURATIONS)
-  if (update) {
-    if (arg === undefined) throw new Error(USAGE)
-    const seconds = secondsFromReport(JSON.parse(readFileSync(arg, 'utf8')))
-    if (Object.keys(seconds).length === 0) throw new Error(`${arg} times no spec file`)
-    writeFileSync(durations, `${JSON.stringify(seconds, null, 2)}\n`)
+/** @param {string[]} argv `<k>/<n>` or `--update <report.json>` */
+function main([arg, reportPath]) {
+  if (arg === '--update') {
+    if (reportPath === undefined)
+      throw new Error('usage: playwright-shard.mjs --update <report.json>')
+    const seconds = secondsFromReport(JSON.parse(readFileSync(reportPath, 'utf8')))
+    if (Object.keys(seconds).length === 0) throw new Error(`${reportPath} times no spec file`)
+    writeFileSync(path.join(ROOT, DURATIONS), `${JSON.stringify(seconds, null, 2)}\n`)
     return
   }
   const match = /^(\d+)\/(\d+)$/.exec(arg ?? '')
   /** @type {[number, number]} */
   const [shard, total] = match ? [Number(match[1]), Number(match[2])] : [0, 0]
-  if (shard < 1 || shard > total) throw new Error(USAGE)
-  const listed = realBackendSpecs().map((spec) => `e2e/${spec}`)
-  const seconds = JSON.parse(readFileSync(durations, 'utf8'))
-  let files = listed
-  if (!bridge) {
-    files = globSync(SPEC_GLOB, { cwd: ROOT }).toSorted()
-    // The mock lane runs a listed spec's `@mock-only` tests alone, a few seconds.
-    for (const spec of listed) seconds[spec] = 0
-  }
+  if (shard < 1 || shard > total)
+    throw new Error('usage: playwright-shard.mjs <k>/<n> | --update <report.json>')
+  const files = globSync(SPEC_GLOB, { cwd: ROOT }).toSorted()
+  const seconds = JSON.parse(readFileSync(path.join(ROOT, DURATIONS), 'utf8'))
+  // The mock lane runs a listed spec's `@mock-only` tests alone, a few seconds.
+  for (const spec of realBackendSpecs()) seconds[`e2e/${spec}`] = 0
   const mine = dealSpecFiles(files, total, seconds)[shard - 1] ?? []
   // An empty list would make `npx playwright test` run every spec.
   if (mine.length === 0) throw new Error(`shard ${arg} has no spec files`)
