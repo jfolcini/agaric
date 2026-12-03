@@ -415,6 +415,8 @@ export const pages: Record<string, string> = {
   'canvas.emptyHintTouch':
     'Each top-level block of this page is a card. Add one in the Blocks view.',
   'canvas.addCard': 'Add card',
+  // Translators: tooltip on the small dot at the middle of each side of a selected canvas card.
+  'canvas.dotHint': 'Click to add a connected card · Drag to connect',
   'canvas.moveFailed': 'The cards were not moved: {{reason}}',
   'canvas.resizeFailed': 'The card was not resized: {{reason}}',
   'canvas.connectFailed': 'The cards were not connected: {{reason}}',

@@ -1,20 +1,25 @@
 /**
  * ConnectDots — the four connect dots of a card (#7214), just outside the midpoints of its sides,
- * shown on the card under the pointer and on a single selected card; dragging one draws a
- * connector (`useConnectSession`).
+ * shown on the card under the pointer and on a single selected card; dragging one draws a connector
+ * (`useConnectSession`).
  *
  * Like the resize handles they sit in the world and keep one size on screen, and they hide while
  * the camera moves and on touch. They stand off the card so they never cover the handles on the
  * same midpoints; the pointer keeps a card's dots while it crosses that gap.
+ *
+ * A hovered dot's tooltip says that a click adds a connected card and a drag connects. It is for
+ * the eye only, as the dots are: the keyboard has Alt and an arrow key, listed with the shortcuts.
  */
 
 import { zoomTransform } from 'd3-zoom'
 import type React from 'react'
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
+import { useTranslation } from 'react-i18next'
 
 import { NORMALS, SIDES, sidePoint } from '@/components/canvas/engine/geometry'
 import { type CanvasStore, sameRect } from '@/components/canvas/engine/store'
 import { cardAt, dotUnder, worldAt } from '@/components/canvas/engine/useConnectSession'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import type { CanvasRect } from '@/lib/canvas-props'
 
 /** A dot's diameter, in screen pixels. */
@@ -101,6 +106,7 @@ function useDrawnRect(store: CanvasStore, id: string): CanvasRect | null {
 }
 
 function CardDots({ store, id, zoom }: CardDotsProps): React.ReactElement | null {
+  const { t } = useTranslation()
   const box = useDrawnRect(store, id)
   if (!box) return null
   return (
@@ -112,20 +118,33 @@ function CardDots({ store, id, zoom }: CardDotsProps): React.ReactElement | null
         const at = sidePoint({ x: 0, y: 0, w: box.w, h: box.h }, side)
         const out = NORMALS[side]
         return (
-          <div
-            key={side}
-            className="pointer-events-auto absolute cursor-crosshair rounded-full border-2 border-primary bg-background hover:bg-primary"
-            style={{
-              left: at.x,
-              top: at.y,
-              width: DOT_SIZE,
-              height: DOT_SIZE,
-              transform: `translate(-50%, -50%) scale(${1 / zoom}) translate(${out.x * DOT_OFFSET}px, ${out.y * DOT_OFFSET}px)`,
-            }}
-            data-testid="canvas-connect-dot"
-            data-dot-for={id}
-            data-side={side}
-          />
+          <Tooltip key={side} disableHoverableContent>
+            <TooltipTrigger asChild>
+              <div
+                className="pointer-events-auto absolute cursor-crosshair rounded-full border-2 border-primary bg-background hover:bg-primary"
+                style={{
+                  left: at.x,
+                  top: at.y,
+                  width: DOT_SIZE,
+                  height: DOT_SIZE,
+                  transform: `translate(-50%, -50%) scale(${1 / zoom}) translate(${out.x * DOT_OFFSET}px, ${out.y * DOT_OFFSET}px)`,
+                }}
+                data-testid="canvas-connect-dot"
+                data-dot-for={id}
+                data-side={side}
+              />
+            </TooltipTrigger>
+            {/* Hidden with its dot while the camera moves; never in the way of the pointer. */}
+            <TooltipContent
+              side={side}
+              sideOffset={6}
+              hideWhenDetached
+              aria-hidden="true"
+              className="pointer-events-none"
+            >
+              {t('canvas.dotHint')}
+            </TooltipContent>
+          </Tooltip>
         )
       })}
     </div>

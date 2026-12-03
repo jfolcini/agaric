@@ -1,17 +1,17 @@
 /**
- * useNewCard — a canvas's new cards (#7214), of the default size, each opened in the editor. A
- * double-click on empty canvas centres one on the pointer; *Add card* and `N` put one at the first
- * free spot from the middle of the view (`freeSpot`). A card made from another, by a click on its
- * side dot or Alt and an arrow key, goes at the first free spot on that side of it, and one made
- * by a drag from a dot onto empty canvas is centred on the drop; both are connected from that
- * card.
+ * useNewCard — a canvas's new cards (#7214), each opened in the editor. A double-click on empty
+ * canvas centres one of the default size on the pointer; *Add card* and `N` put one at the first
+ * free spot from the middle of the view (`freeSpot`). A card made from another takes that card's
+ * shape, colour and size: by a click on its side dot or Alt and an arrow key it goes at the first
+ * free spot on that side of it, and by a drag from a dot onto empty canvas it is centred on the
+ * drop; either way it is connected from that card.
  *
  * The create opens an undo entry that the card's edits join, so one Ctrl+Z takes the card and its
  * text away. A connected card is two writes, the card and then the connector on the card it came
  * from, and both are in that one entry. A card still blank when its edit ends is taken back out of
  * history: that entry is reverted with no toast and no redo (`useUndoStore.discard`), so no Ctrl+Z
- * or Ctrl+Y brings it, or its connector, back. The first Ctrl+Z of a later visit can still pick
- * the reverted create, as positional undo picks any reverted op.
+ * or Ctrl+Y brings it, or its connector, back. The first Ctrl+Z of a later visit can still pick the
+ * reverted create, as positional undo picks any reverted op.
  */
 
 import type React from 'react'
@@ -28,7 +28,13 @@ import type { RovingEditorHandle } from '@/editor/use-roving-editor'
 import { unwrap } from '@/lib/app-error'
 import { commands, type OpRef } from '@/lib/bindings'
 import { newBlockId } from '@/lib/block-id'
-import { CANVAS_RECT_KEY, type CanvasRect, formatRect } from '@/lib/canvas-props'
+import {
+  CANVAS_COLOR_KEY,
+  CANVAS_RECT_KEY,
+  CANVAS_SHAPE_KEY,
+  type CanvasRect,
+  formatRect,
+} from '@/lib/canvas-props'
 import { formatErrorForDisplay } from '@/lib/error-display'
 import { t } from '@/lib/i18n'
 import { notify } from '@/lib/notify'
@@ -73,7 +79,11 @@ async function createCard(
           parentId: pageId,
           blockId: card.id,
           position: null,
-          properties: { [CANVAS_RECT_KEY]: formatRect(card) },
+          properties: {
+            [CANVAS_RECT_KEY]: formatRect(card),
+            ...(card.shape && { [CANVAS_SHAPE_KEY]: card.shape }),
+            ...(card.color && { [CANVAS_COLOR_KEY]: card.color }),
+          },
         },
       ]),
     )
@@ -209,11 +219,11 @@ export function useNewCard(
   /** Whether a card drawn as `spot` would overlap a card. */
   const taken = (spot: CanvasRect): boolean => store.cardsIn(spot).length > 0
 
-  /** Make a card at `rect`, connected from card `source` if one is given, and edit it. */
-  const make = async (rect: CanvasRect, source: string | null): Promise<void> => {
+  /** Make a card as `look`, connected from card `source` if one is given, and edit it. */
+  const make = async (look: Omit<SceneCard, 'id'>, source: string | null): Promise<void> => {
     const pageId = pageStore.getState().rootParentId
     if (pageId === null) return
-    const card = { id: newBlockId(), ...rect }
+    const card = { id: newBlockId(), ...look }
     // Each write holds the cards' reads and moves `writeSeq`, so a read answered between the two
     // is dropped for a new one, as after any write (`useCanvasData`).
     const created = await createCard(store, pageStore, pageId, card)
@@ -245,13 +255,16 @@ export function useNewCard(
       )
     },
     createConnected: (source, where) => {
+      const origin = store.cards.get(source)
+      // Spaced from the source as drawn, but sized as stored: text that grew it is not the copy's.
       const from = store.drawnRect(source)
-      if (from === null) return
+      if (!origin || from === null) return
+      const { w, h, shape, color } = origin
       const rect =
         typeof where === 'string'
-          ? freeSpot(besideSpot(from, where), where, taken)
-          : centredOn(where)
-      void make(rect, source)
+          ? freeSpot(besideSpot(from, where, { w, h }), where, taken)
+          : centredOn(where, { w, h })
+      void make({ ...rect, ...(shape && { shape }), ...(color && { color }) }, source)
     },
   }
 }

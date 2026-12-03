@@ -2,10 +2,11 @@
  * CanvasView's connectors (#7214): the side dots a card under the pointer or selected shows, the
  * drag from a dot onto another card as one write and one undo step, the drops and cancels that
  * write nothing (a click on a dot and a drop on empty canvas add a card instead:
- * `CanvasView.quick-create.test.tsx`), the connector drawn between the cards and following them, and the connectors not
- * drawn because an end is not a card. Over the mock backend; the fixtures size the viewport, so
- * the board opens at 100 % and a screen pixel is a world pixel. `e2e/canvas-connect.spec.ts` runs
- * the same on the real backend, with real layout and pointer capture.
+ * `CanvasView.quick-create.test.tsx`), the connector drawn between the cards and following them,
+ * and the connectors not drawn because an end is not a card. Over the mock backend; the fixtures
+ * size the viewport, so the board opens at 100 % and a screen pixel is a world pixel.
+ * `e2e/canvas-connect.spec.ts` runs the same on the real backend, with real layout and pointer
+ * capture.
  */
 
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'

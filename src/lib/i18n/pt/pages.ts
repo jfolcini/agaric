@@ -218,6 +218,7 @@ export const pages: Record<string, string> = {
   'canvas.emptyHintTouch':
     'Cada bloco de nível superior desta página é um cartão. Adicione um na visualização Blocos.',
   'canvas.addCard': 'Adicionar cartão',
+  'canvas.dotHint': 'Clique para adicionar um cartão ligado · Arraste para ligar',
   'canvas.moveFailed': 'Os cartões não foram movidos: {{reason}}',
   'canvas.resizeFailed': 'O cartão não foi redimensionado: {{reason}}',
   'canvas.connectFailed': 'Os cartões não foram ligados: {{reason}}',
