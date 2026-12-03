@@ -1828,12 +1828,20 @@ pub(super) fn render_clipboard_source(
     output
 }
 
-/// A PDF highlight's place in its file (#6629) is the app's: the buffer and the
-/// mirror's file leave it out, so their save keeps it, while a duplicate points
-/// back to the same page and the export writes it.
-fn drop_pdf_places(properties: &mut HashMap<String, Vec<FrontmatterRow>>) {
+/// Leave out of the blocks' properties the app's keys `read` does not write. A
+/// PDF highlight's place in its file (#6629): the buffer and the mirror's file
+/// leave it out, so their save keeps it, while a duplicate points back to the
+/// same page and the export writes it. A canvas's keys (#7214): only a
+/// duplicate writes them.
+fn drop_app_keys(properties: &mut HashMap<String, Vec<FrontmatterRow>>, read: PageRead) {
+    let pdf = matches!(read, PageRead::Buffer | PageRead::File);
+    let canvas = read != PageRead::Duplicate;
     for rows in properties.values_mut() {
-        rows.retain(|prop| !agaric_store::op::PDF_PLACE_KEYS.contains(&prop.key.as_str()));
+        rows.retain(|prop| {
+            let key = prop.key.as_str();
+            !((pdf && agaric_store::op::PDF_PLACE_KEYS.contains(&key))
+                || (canvas && agaric_store::op::is_canvas_property_key(key)))
+        });
     }
 }
 
@@ -1874,14 +1882,14 @@ pub(super) async fn load_page_export_data(
     // Only an export writes the template flag, so a restore makes a template
     // page again (#6277 G3); the buffer keeps it the app's, and so the page's
     // bookmark, which the sidebar orders by, and a saved view's payload (#6544).
+    // No read writes the canvas marker (#7214).
     if !export {
         properties
             .retain(|prop| !matches!(prop.key.as_str(), "template" | "bookmark" | "saved_view"));
     }
+    properties.retain(|prop| !agaric_store::op::is_canvas_property_key(&prop.key));
     let mut descendant = load_descendant_properties(conn, &descendants).await?;
-    if matches!(read, PageRead::Buffer | PageRead::File) {
-        drop_pdf_places(&mut descendant.properties);
-    }
+    drop_app_keys(&mut descendant.properties, read);
     let ref_titles = if front_matter {
         resolve_property_ref_titles(conn, &properties, &descendant.properties).await?
     } else {

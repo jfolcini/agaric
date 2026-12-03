@@ -900,8 +900,8 @@ pub const BUILTIN_PROPERTY_DEFS: [BuiltinPropertyDef; 15] = [
 /// `attachments`, the key a file writes a block's files under (#6277
 /// decision 9), `bookmark`, a page's place in the sidebar's bookmarks,
 /// `saved_view`, which makes a page a saved view (#6544), and
-/// [`TAG_PROPERTIES_KEY`]. With [`PDF_PLACE_KEYS`], mirrored by
-/// `INTERNAL_PROPERTY_KEYS` in `src/lib/block-utils.ts`.
+/// [`TAG_PROPERTIES_KEY`]. With [`PDF_PLACE_KEYS`] and [`CANVAS_KEYS`],
+/// mirrored by `INTERNAL_PROPERTY_KEYS` in `src/lib/block-utils.ts`.
 pub const INTERNAL_PROPERTY_KEYS: [&str; 18] = [
     "repeat",
     "created_at",
@@ -930,9 +930,23 @@ pub const TAG_PROPERTIES_KEY: &str = "tag_properties";
 /// A PDF highlight's or comment's place in its file (#6629), internal keys too.
 pub const PDF_PLACE_KEYS: [&str; 3] = ["pdf_attachment", "pdf_page", "pdf_boxes"];
 
+/// A canvas page's marker and its cards' place, shape and colour (#7214),
+/// internal keys too.
+pub const CANVAS_KEYS: [&str; 4] = ["canvas", "canvas_rect", "canvas_shape", "canvas_color"];
+
+/// A canvas connector's key is this prefix and its target card's id (#7214).
+pub const CANVAS_EDGE_KEY_PREFIX: &str = "canvas_edge_";
+
+/// Whether `key` is one of a canvas's: [`CANVAS_KEYS`] or a connector's.
+pub fn is_canvas_property_key(key: &str) -> bool {
+    CANVAS_KEYS.contains(&key) || key.starts_with(CANVAS_EDGE_KEY_PREFIX)
+}
+
 /// Whether `key` is one the app writes for its own bookkeeping.
 pub fn is_internal_property_key(key: &str) -> bool {
-    INTERNAL_PROPERTY_KEYS.contains(&key) || PDF_PLACE_KEYS.contains(&key)
+    INTERNAL_PROPERTY_KEYS.contains(&key)
+        || PDF_PLACE_KEYS.contains(&key)
+        || is_canvas_property_key(key)
 }
 
 /// The built-in definition of `key`, or `None` for a user's key.
@@ -2938,10 +2952,21 @@ mod tests {
             "saved_view",
             "pdf_page",
             "tag_properties",
+            "canvas",
+            "canvas_rect",
+            "canvas_edge_01J7214CANVASTARGET000000001",
         ] {
             assert!(is_internal_property_key(key), "'{key}' is the app's own");
         }
-        for key in ["project", "status", "due_date"] {
+        for key in [
+            "project",
+            "status",
+            "due_date",
+            "canvas_edge",
+            "canvas_edges",
+            "canvasx",
+            "my_canvas_edge_X",
+        ] {
             assert!(!is_internal_property_key(key), "'{key}' is not internal");
         }
     }
