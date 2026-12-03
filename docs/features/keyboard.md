@@ -132,6 +132,23 @@ The global shortcuts follow Obsidian's.
 | `Alt+→` | Next day / week / month |
 | `Alt+T` | Jump to today |
 
+## Canvas (when the canvas has focus)
+
+| Shortcut | Action |
+| --- | --- |
+| `Tab` / `Shift+Tab` | Select the next / previous card in reading order: rows top to bottom, each row left to right. Past the last card, `Tab` moves on to the cards' links and the toolbar; `Shift+Tab` past the first card leaves the canvas |
+| `Ctrl+A` | Select all cards |
+| `Esc` | Clear the selection; in a card's editor, finish editing |
+| `Enter` / `F2` | Edit the selected card |
+| `N` | Add a card |
+| Arrow keys | Move the selected cards; with `Shift`, further |
+| `Alt+Shift+Arrow` | Resize the selected card |
+| `Alt+Arrow` | Add a card on that side of the selected card, connected from it |
+| `Delete` / `Backspace` | Delete the selected cards or connector |
+| `Shift+F10` | Open the menu of the selected cards |
+| `Alt+F10` / `F6` | Move the focus to the toolbar of the selected cards or connector; `Esc` returns to the canvas, keeping the selection |
+| `+` / `-` / `0` / `1` | Zoom in / out / to 100 % / to fit |
+
 ## List & history views
 
 | Shortcut | Action |
