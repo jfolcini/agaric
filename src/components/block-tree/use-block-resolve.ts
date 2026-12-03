@@ -95,8 +95,9 @@ export interface UseBlockResolveReturn {
    *     `onCreatePage`, one registers
    *     (`src/components/block-tree/use-block-date-picker.ts`, the #4319 site above).
    *  2. THE REST CANNOT REGISTER — they did not forget to.
-   *     `useBlockResolve()` has exactly one caller (`BlockTree`), and every
-   *     other site sits above or beside it: `useJournalBlockCreation` (via
+   *     `useBlockResolve()` is called by `BlockTree` and a canvas's
+   *     `useCardEditor`, and every other site sits above or beside them:
+   *     `useJournalBlockCreation` (via
    *     `JournalPage`/`StreamView`), `JournalTemplateRow`, the App-level
    *     New page dialog (`usePageCreation`), `TemplatesView`, and
    *     `WelcomeModal`'s `ensureSamplePage`. A paste's `[[Name]]` now creates

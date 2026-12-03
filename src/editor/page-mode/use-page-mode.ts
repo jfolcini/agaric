@@ -38,14 +38,15 @@ export interface PageModeState {
   mode: EditMode
   /** Why page mode is not offered for this page, once known. */
   blocked: string | null
+  /** The open editor of the view shown in the outline's place: page mode's, or a canvas's card editor. */
   editorRef: React.RefObject<PageModeEditorHandle | null>
   /** Where page mode opens: on block mode's caret, and scrolled as block mode was. */
   opening: PageModeOpening | null
   onBlocked: (blocker: PageModeBlocker) => void
   changeMode: (mode: EditMode) => void
   /**
-   * Run `then` once page mode's text is saved and the page store read again, page mode set to
-   * open again where the page is now: at once outside it, never if the save failed.
+   * Run `then` once `editorRef`'s text is saved and the page store read again, page mode set to
+   * open again where the page is now: at once with no such editor, never if the save failed.
    */
   afterFlush: (then: () => void) => void
 }

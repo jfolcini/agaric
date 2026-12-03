@@ -40,7 +40,11 @@ import {
   BLOCK_MENU_ITEMS,
   BlockMenuButton,
 } from '@/components/FormattingToolbar/BlockMenuButton'
-import { buildConfigByKey, buildToolbarItems } from '@/components/FormattingToolbar/items'
+import {
+  buildConfigByKey,
+  type BuildToolbarItemsOptions,
+  buildToolbarItems,
+} from '@/components/FormattingToolbar/items'
 import { renderCyclePriority, renderDateMenu } from '@/components/FormattingToolbar/MetadataGroup'
 import {
   renderFormatButton,
@@ -80,6 +84,7 @@ interface FormattingToolbarProps {
   blockMenu?: { open: boolean; onOpen: (anchor: HTMLElement) => void } | undefined
   /** Indent and outdent of the block being edited: buttons on the bar on touch, where there is no Tab. */
   indent?: { onIndent: () => void; onOutdent: () => void } | undefined
+  blockCommands?: BuildToolbarItemsOptions['blockCommands']
 }
 
 function getHeadingLevel(editor: Editor): number {
@@ -99,6 +104,7 @@ export function FormattingToolbar({
   className,
   blockMenu,
   indent,
+  blockCommands,
 }: FormattingToolbarProps): React.ReactElement {
   const { t } = useTranslation()
   const isTouch = useIsTouch()
@@ -162,9 +168,10 @@ export function FormattingToolbar({
     const shown = buildToolbarItems(groups, {
       includeTableOps: state.isInsideTable,
       touch: isTouch,
+      blockCommands,
     })
     return hasBlockMenu ? [...shown, ...BLOCK_MENU_ITEMS] : shown
-  }, [groups, state.isInsideTable, isTouch, hasBlockMenu])
+  }, [groups, state.isInsideTable, isTouch, hasBlockMenu, blockCommands])
 
   // ── Item renderer dispatch ────────────────────────────────────────────
 

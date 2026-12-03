@@ -55,6 +55,7 @@ const REAL_BACKEND_SPECS = [
   'block-undo-chains-page-undo.spec.ts',
   'bookmarked-pages.spec.ts',
   'canvas-connect.spec.ts',
+  'canvas-edit.spec.ts',
   'canvas-move.spec.ts',
   'canvas-resize.spec.ts',
   'capture-deep-link.spec.ts',

@@ -32,6 +32,7 @@ export function EditorSurface({
   currentPriority,
   isDragOver,
   onToolbarBlur,
+  blockCommands,
 }: EditorSurfaceProps): React.ReactElement {
   const { t } = useTranslation()
   const { onIndent, onDedent } = useBlockActions()
@@ -47,6 +48,7 @@ export function EditorSurface({
       currentPriority={currentPriority}
       listStyle={listStyle}
       className={VIEW_TOOLBAR_CLASS}
+      blockCommands={blockCommands}
       indent={
         onIndent && onDedent
           ? { onIndent: () => void onIndent(blockId), onOutdent: () => void onDedent(blockId) }
