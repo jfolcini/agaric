@@ -60,12 +60,12 @@ use crate::commands::blocks::crud::{
 /// Expand a short label into a 26-char `[0-9A-Z]` id (the ULID shape the
 /// `BlockId` contract and the `[[link]]` tokeniser expect), by left-padding
 /// with `'0'`. Same trick the conformance runner uses for its seed labels.
-fn id(label: &str) -> String {
+pub(super) fn id(label: &str) -> String {
     format!("{label:0>26}")
 }
 
 const SPACE: &str = "SPACE";
-const PAGE: &str = "PAGE";
+pub(super) const PAGE: &str = "PAGE";
 /// Roots handed to the bulk call. `R1` is a 3-level subtree, `R2` a 2-level
 /// one — different depths so a cascade that truncates at one depth is visible.
 const R1: &str = "R1";
@@ -88,7 +88,7 @@ const R3: &str = "R3";
 /// self-referencing `space_id` would violate the FK at insert time. The
 /// `blocks` row must precede the `spaces` row (`spaces.id REFERENCES
 /// blocks(id)`).
-async fn seed_space_row(pool: &SqlitePool) {
+pub(super) async fn seed_space_row(pool: &SqlitePool) {
     let space = id(SPACE);
     // dynamic-sql: test-only oracle fixture seed (not a production query path)
     sqlx::query(
@@ -115,7 +115,7 @@ async fn seed_space_row(pool: &SqlitePool) {
 /// block EXISTS in the resolved space's tree. A SQL-only fixture would make
 /// every op record an `EngineMissingTarget` fallback, and the harness's
 /// zero-fallback guard would (correctly) fail the scenario as false-green.
-async fn seed_block(
+pub(super) async fn seed_block(
     pool: &SqlitePool,
     state: &LoroState,
     label: &str,

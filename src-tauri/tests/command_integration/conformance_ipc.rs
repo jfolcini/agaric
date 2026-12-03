@@ -198,10 +198,12 @@ async fn expand_op_args(
         resolve_key(value, "value_ref", created_ids);
     }
     // Lists of objects that each name blocks: `create_blocks_batch`'s specs,
-    // `edit_blocks_batch`'s edits, `link_import_anchors`'s anchors.
+    // `edit_blocks_batch`'s edits, `set_canvas_properties`' writes,
+    // `link_import_anchors`'s anchors.
     for (list, keys) in [
         ("specs", &["parentId", "blockId"][..]),
         ("edits", &["blockId"][..]),
+        ("writes", &["blockId"][..]),
         ("anchors", &["page_id", "block_id"][..]),
     ] {
         for entry in out

@@ -1,0 +1,316 @@
+{
+  "description": "#7214 — `set_canvas_properties` writes the canvas marker on a page (S1) and a card's place, shape, colour and connector on a content block (S2, S3), as text, in one call. A removal of a held key (S2's colour) appends a `delete_property`; a removal of a key the block does not hold (S3's shape) appends nothing. A block that does not exist and one in the Trash (S4) are skipped. An empty list is refused, and a key on the wrong kind of block fails the whole call: S2 keeps the rect the first batch gave it, and the marker stays off S3.",
+  "expected": {
+    "block_tags": [],
+    "blocks": [
+      {
+        "block_type": "page",
+        "content": "Board",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B1",
+        "page_id": "B1",
+        "parent_id": null,
+        "position": 1,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "card a",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B2",
+        "page_id": "B1",
+        "parent_id": "B1",
+        "position": 1,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "card b",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B3",
+        "page_id": "B1",
+        "parent_id": "B1",
+        "position": 2,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "card c",
+        "deleted_at": "DELETED",
+        "due_date": null,
+        "id": "B4",
+        "page_id": "B1",
+        "parent_id": "B1",
+        "position": 3,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      }
+    ],
+    "op_log_digest": {
+      "count": 8,
+      "ops": [
+        {
+          "key": "canvas_color",
+          "op_type": "set_property"
+        },
+        {
+          "op_type": "delete_block"
+        },
+        {
+          "key": "canvas",
+          "op_type": "set_property"
+        },
+        {
+          "key": "canvas_rect",
+          "op_type": "set_property"
+        },
+        {
+          "key": "canvas_shape",
+          "op_type": "set_property"
+        },
+        {
+          "key": "canvas_color",
+          "op_type": "set_property"
+        },
+        {
+          "key": "canvas_edge_01J7214CANVASTARGET000000001",
+          "op_type": "set_property"
+        },
+        {
+          "op_type": "delete_property"
+        }
+      ]
+    },
+    "page_links": [],
+    "properties": [
+      {
+        "block_id": "B1",
+        "key": "canvas",
+        "value": "true",
+        "value_type": "Text"
+      },
+      {
+        "block_id": "B2",
+        "key": "canvas_rect",
+        "value": "[0,0,240,120]",
+        "value_type": "Text"
+      },
+      {
+        "block_id": "B2",
+        "key": "canvas_shape",
+        "value": "ellipse",
+        "value_type": "Text"
+      },
+      {
+        "block_id": "B3",
+        "key": "canvas_color",
+        "value": "blue",
+        "value_type": "Text"
+      },
+      {
+        "block_id": "B3",
+        "key": "canvas_edge_01J7214CANVASTARGET000000001",
+        "value": "{\"line\":\"dashed\"}",
+        "value_type": "Text"
+      }
+    ]
+  },
+  "expected_ops": [
+    {
+      "code": null,
+      "error": null,
+      "name": "a_card_in_the_trash",
+      "returns": ["B4#deleted_at=DELETED#descendants_affected=1"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "name": "every_key_kind_one_removal_three_skips",
+      "returns": ["set_canvas_properties"]
+    },
+    {
+      "code": null,
+      "error": "validation",
+      "name": "an_empty_list_is_refused",
+      "returns": []
+    },
+    {
+      "code": null,
+      "error": "validation",
+      "name": "a_card_key_on_a_page_rolls_back_the_batch",
+      "returns": []
+    },
+    {
+      "code": null,
+      "error": "validation",
+      "name": "the_marker_on_a_content_block_is_refused",
+      "returns": []
+    }
+  ],
+  "name": "set_canvas_properties",
+  "ops": [
+    {
+      "args": {
+        "blockId": "S4"
+      },
+      "command": "delete_block",
+      "comment": "S4 goes to the Trash.",
+      "name": "a_card_in_the_trash",
+      "via": "command"
+    },
+    {
+      "args": {
+        "writes": [
+          {
+            "blockId": "S1",
+            "key": "canvas",
+            "value": "true"
+          },
+          {
+            "blockId": "S2",
+            "key": "canvas_rect",
+            "value": "[0,0,240,120]"
+          },
+          {
+            "blockId": "S2",
+            "key": "canvas_shape",
+            "value": "ellipse"
+          },
+          {
+            "blockId": "S3",
+            "key": "canvas_color",
+            "value": "blue"
+          },
+          {
+            "blockId": "S3",
+            "key": "canvas_edge_01J7214CANVASTARGET000000001",
+            "value": "{\"line\":\"dashed\"}"
+          },
+          {
+            "blockId": "S2",
+            "key": "canvas_color",
+            "value": null
+          },
+          {
+            "blockId": "S3",
+            "key": "canvas_shape",
+            "value": null
+          },
+          {
+            "blockId": "01HZZZZZZZZZZZZZZZZZZZZZZZ",
+            "key": "canvas_rect",
+            "value": "[0,0,1,1]"
+          },
+          {
+            "blockId": "S4",
+            "key": "canvas_rect",
+            "value": "[0,0,2,2]"
+          }
+        ]
+      },
+      "command": "set_canvas_properties",
+      "comment": "Five sets and one removal are written; the absent removal, the missing block and the trashed one append nothing.",
+      "name": "every_key_kind_one_removal_three_skips",
+      "via": "command"
+    },
+    {
+      "args": {
+        "writes": []
+      },
+      "command": "set_canvas_properties",
+      "comment": "Nothing to write is a caller bug.",
+      "expect_error": "validation",
+      "name": "an_empty_list_is_refused",
+      "via": "command"
+    },
+    {
+      "args": {
+        "writes": [
+          {
+            "blockId": "S2",
+            "key": "canvas_rect",
+            "value": "[40,40,240,120]"
+          },
+          {
+            "blockId": "S1",
+            "key": "canvas_rect",
+            "value": "[0,0,1,1]"
+          }
+        ]
+      },
+      "command": "set_canvas_properties",
+      "comment": "A card key on a page fails the call, so S2 keeps `[0,0,240,120]`.",
+      "expect_error": "validation",
+      "name": "a_card_key_on_a_page_rolls_back_the_batch",
+      "via": "command"
+    },
+    {
+      "args": {
+        "writes": [
+          {
+            "blockId": "S3",
+            "key": "canvas",
+            "value": "true"
+          }
+        ]
+      },
+      "command": "set_canvas_properties",
+      "comment": "The marker belongs on a page.",
+      "expect_error": "validation",
+      "name": "the_marker_on_a_content_block_is_refused",
+      "via": "command"
+    }
+  ],
+  "seed": {
+    "blocks": [
+      {
+        "block_type": "page",
+        "content": "Board",
+        "id": "S1",
+        "parent_id": null,
+        "position": 1
+      },
+      {
+        "block_type": "content",
+        "content": "card a",
+        "id": "S2",
+        "parent_id": "S1",
+        "position": 1
+      },
+      {
+        "block_type": "content",
+        "content": "card b",
+        "id": "S3",
+        "parent_id": "S1",
+        "position": 2
+      },
+      {
+        "block_type": "content",
+        "content": "card c",
+        "id": "S4",
+        "parent_id": "S1",
+        "position": 3
+      }
+    ],
+    "properties": [
+      {
+        "block_id": "S2",
+        "key": "canvas_color",
+        "value": {
+          "value_text": "rose"
+        }
+      }
+    ],
+    "tags": []
+  }
+}

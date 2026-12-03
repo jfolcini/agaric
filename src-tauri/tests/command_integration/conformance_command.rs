@@ -255,6 +255,8 @@ const RETURN_SHAPE: &[(&str, &str, &[&str], &[&str])] = &[
     ),
     // #6608 — the blocks the batch left alone; the snapshot pins the rest.
     ("edit_blocks_batch", HEADED_ID_KEY, &[], &["skipped"]),
+    // #7214 — answers `()`; the snapshot pins what it wrote.
+    ("set_canvas_properties", HEADED_ID_KEY, &[], &[]),
     // #6054 — the four the differential fuzz drives as commands, so it compares
     // what each returns or refuses, not only the state it leaves.
     (

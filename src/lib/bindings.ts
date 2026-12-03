@@ -554,6 +554,11 @@ export const commands = {
 	 *  the ops it appended for the toast's Undo.
 	 */
 	setPropertyOnTaggedBlocks: (write: TaggedBlocksWrite, acknowledged: TaggedWriteCounts, options?: InvokeOptions) => typedError<WithOps<TaggedWriteCounts>, AppError>(__TAURI_INVOKE("set_property_on_tagged_blocks", { write, acknowledged }, options)),
+	/**
+	 *  Tauri command: [`set_canvas_properties_inner`], with the refs of the ops it
+	 *  appended for the undo stack.
+	 */
+	setCanvasProperties: (writes: CanvasWrite[], options?: InvokeOptions) => typedError<CanvasWriteOps, AppError>(__TAURI_INVOKE("set_canvas_properties", { writes }, options)),
 	/**  Tauri command: list all sync peers. Delegates to [`list_peer_refs_inner`]. */
 	listPeerRefs: (options?: InvokeOptions) => typedError<PeerRef[], AppError>(__TAURI_INVOKE("list_peer_refs", undefined, options)),
 	/**  Tauri command: delete (unpair) a sync peer. Delegates to [`delete_peer_ref_inner`]. */
@@ -1930,6 +1935,25 @@ export type BugReport = {
 
 export type BulkTrashResponse = {
 	affected_count: number,
+};
+
+/**
+ *  One write of [`set_canvas_properties`]: `value` as the key's text, or
+ *  `None` to remove the key.
+ */
+export type CanvasWrite = {
+	blockId: BlockId,
+	key: string,
+	value: string | null,
+};
+
+/**
+ *  Reply of [`set_canvas_properties`]: the [`WithOps`] wire shape with no
+ *  payload. `WithOps<()>` would bind as `{ op_refs } & null`, which is `never`.
+ */
+export type CanvasWriteOps = {
+	/**  The op-log refs appended, in append order; empty when nothing was. */
+	op_refs: OpRef[],
 };
 
 /**

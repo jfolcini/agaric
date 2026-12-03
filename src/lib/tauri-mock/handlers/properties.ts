@@ -81,6 +81,7 @@ import {
 import { shiftDate } from '@/lib/tauri-mock/recurrence'
 import { setPageGroupSpace, valueFieldsOf } from '@/lib/tauri-mock/revert'
 import {
+  allOrNothing,
   appSettings,
   blocks,
   type MockOpLogEntry,
@@ -1482,6 +1483,48 @@ export const propertiesHandlers = {
     return { ...counts, op_refs: opRefs }
   },
 
+  // #7214 — mirror of `set_canvas_properties_inner`: the marker on a page,
+  // every other canvas key on a content block, as text; `null` removes a key
+  // the block holds. A gone or trashed block is skipped, and one refused write
+  // fails the whole call. The cap is `MAX_BATCH_BLOCK_IDS`, which equals
+  // `MAX_REVERT_OPS`.
+  set_canvas_properties: allOrNothing((args) => {
+    const writes = ((args as Record<string, unknown>)['writes'] ?? []) as Array<{
+      blockId: string
+      key: string
+      value: string | null
+    }>
+    if (writes.length === 0) throw validationRejection('writes list cannot be empty')
+    if (writes.length > MAX_REVERT_OPS) {
+      throw validationRejection(`writes length ${writes.length} exceeds maximum ${MAX_REVERT_OPS}`)
+    }
+    const opRefs: Array<{ device_id: string; seq: number }> = []
+    for (const { blockId, key, value } of writes) {
+      const kind =
+        key === 'canvas'
+          ? 'page'
+          : ['canvas_rect', 'canvas_shape', 'canvas_color'].includes(key) ||
+              key.startsWith(CANVAS_EDGE_KEY_PREFIX)
+            ? 'content'
+            : null
+      if (kind === null) throw validationRejection(`'${key}' is not a canvas property key`)
+      const b = blocks.get(blockId)
+      if (!b || b['deleted_at'] != null) continue
+      if (b['block_type'] !== kind) {
+        throw validationRejection(
+          `'${key}' can only be set on a ${kind} block; block '${blockId}' is a '${String(b['block_type'])}' block`,
+        )
+      }
+      if (value !== null) {
+        const op = writePropertyRow(blockId, key, { value_text: value })
+        opRefs.push({ device_id: op.device_id, seq: op.seq })
+      } else if (properties.get(blockId)?.has(key)) {
+        opRefs.push(deletePropertyRow(blockId, key))
+      }
+    }
+    return { op_refs: opRefs }
+  }),
+
   // ---------------------------------------------------------------------------
   // Peer name update
   // ---------------------------------------------------------------------------
@@ -1584,6 +1627,7 @@ export const propertiesHandlers = {
   | 'list_suggested_properties'
   | 'preview_set_property_on_tagged_blocks'
   | 'set_property_on_tagged_blocks'
+  | 'set_canvas_properties'
   | 'list_projected_agenda'
   | 'notify_task'
   | 'get_reminder_settings'
