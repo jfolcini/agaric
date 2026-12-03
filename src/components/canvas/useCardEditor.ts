@@ -186,6 +186,13 @@ export function useCardEditor(
     editingId,
     begin,
     create,
-    caretToEnd: () => void editor?.commands.focus('end'),
+    caretToEnd: () => {
+      if (editor === null) return
+      editor.commands.focus('end')
+      // A caret key ProseMirror has not read yet moves only the DOM's caret, so its selection is
+      // still at the end and `focus` sets nothing; it writes the DOM on the next frame, which the
+      // late `selectionchange` can beat and so keep the key's caret. This writes it now.
+      editor.view.focus()
+    },
   }
 }
