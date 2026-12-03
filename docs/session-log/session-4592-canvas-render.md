@@ -1,4 +1,4 @@
-# Session 4587 — a canvas page opens as a read-only board of its blocks
+# Session 4592 — a canvas page opens as a read-only board of its blocks
 
 Slice 1a of the canvas plan (#7214), on slice 0b's internal canvas keys. A page whose `canvas` marker is `true` opens as a board: each top-level block is a static card at its `canvas_rect`, or in a grid right of the placed cards in outline order; nested blocks are not drawn. The engine is ported from the custom spike, trimmed to what a read-only board needs: `CanvasStore` (records with per-id subscribe and a `reconcile` that emits only for changed ids), the pure `sceneFrom`, and `useCanvasController` (d3-zoom writing the world transform straight to style, so a pan frame renders nothing in React). `CanvasSlot` lazy-loads it, so outline pages never fetch the chunk. `useCanvasData` reads card properties with `getBatchProperties` in `MAX_BATCH_BLOCK_IDS` chunks and drops a read that a newer one overtook; a rejected read logs and shows the cards unplaced rather than a blank board.
 
