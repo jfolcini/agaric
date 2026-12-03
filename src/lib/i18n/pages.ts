@@ -406,6 +406,7 @@ export const pages: Record<string, string> = {
   'canvas.zoomActual': 'Zoom to 100%',
   'canvas.emptyHint': 'Each top-level block of this page is a card. Add one in the Blocks view.',
   'canvas.moveFailed': 'The cards were not moved: {{reason}}',
+  'canvas.resizeFailed': 'The card was not resized: {{reason}}',
   'canvas.moveTooMany': 'Too many cards to move at once: select {{max}} or fewer.',
 
   // Translators: Page mode: tooltip of the task button in the toolbar (TODO is the task marker); an
