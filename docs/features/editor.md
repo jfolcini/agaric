@@ -380,6 +380,7 @@ Every card stays a block, so search, tags, links, backlinks, the agenda, history
 - **Cards**: a double-click on empty canvas, *Add card* or `N` adds a card and opens it for typing; a new card left blank is removed.
   `Enter`, `F2` or a double-click edits a card's text, with formatting and the `[[`, `#` and `((` pickers; `Enter` inside a card breaks the line, and `Esc` or a click outside saves it.
   A click selects a card, `Shift`- or `Ctrl`-click adds one, a drag on empty canvas selects the cards it touches, and `Ctrl+A` selects them all.
+  From the keyboard, `Tab` and `Shift+Tab` select the next or previous card in reading order, and `Alt+F10` or `F6` moves to the toolbar over the selection; a screen reader hears each card by its first line, and what a selection, move, resize or delete changed.
   A drag or the arrow keys move the selection on a grid, a single selected card resizes from its eight handles or with `Alt+Shift` and an arrow key, and `Delete` sends the selection to the Trash, with any blocks nested under the cards.
   The toolbar over the selection sets its shape (rectangle, ellipse or diamond) and colour.
   Each move, resize or restyle is one undo step.

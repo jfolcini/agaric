@@ -88,6 +88,12 @@ A single selected card has eight resize handles (`ResizeHandles`), and Alt+Shift
 Delete sends the selected cards, and the blocks nested under them, to the Trash through the page store's `removeMany`.
 Shape and colour come from the floating `SelectionToolbar`, as one write for every selected card.
 
+From the keyboard, the viewport keeps the focus and points `aria-activedescendant` at the single selected card.
+Cards are `treeitem`s in an `aria-multiselectable` tree, each named by its first line, because `option` would make their links, fields and editor presentational.
+Tab and Shift+Tab, only with the focus on the viewport, select the next or previous card in reading order (`readingOrder`): rows top to bottom, a card joining a row when its vertical centre lies within half the row's first card's height below it, then left to right, with ties broken by id.
+The toolbars sit beside the viewport, outside the tab order of the cards; Alt+F10 or F6 (`focusToolbar`) focuses their first control (a group's checked option), and Esc returns to the viewport with the selection kept.
+`useCanvasAnnouncer` says through `announce()` what is selected when that changes, and a move, resize or delete once its write is saved, never per frame.
+
 ## Editing and creating cards
 
 `CanvasView` owns one roving editor (`useCardEditor`), which moves between cards as `BlockTree`'s moves between rows; every other card renders static.
