@@ -7,7 +7,8 @@
  * registers an `OnBackPressedCallback`. By default it routes back
  * presses through WebView history (`canGoBack()` — always false here,
  * the SPA never pushes history, see `url-state.ts`), so the FIRST press
- * finishes the activity. BUT: as soon as JS registers a plugin listener
+ * reaches `MainActivity.onBackPressed`, which sends the app to the
+ * background. BUT: as soon as JS registers a plugin listener
  * for the `back-button` event (`addPluginListener('app', 'back-button')`
  * → `plugin:app|register_listener`, allowed by `core:app:default` ⊂
  * `core:default` in `src-tauri/capabilities/default.json`), the Kotlin
@@ -25,9 +26,11 @@
  *      stack was opened from / non-root view → journal
  *      (`navigationBackHandler`)
  *   4. nothing handled (true root: journal view, no zoom, no overlay) →
- *      exit the app via `@tauri-apps/plugin-process` `exit(0)`
- *      (`process:default` is already granted; matches the platform
- *      behavior the activity's default `finish()` had).
+ *      the app goes to the background and keeps running:
+ *      `AgaricBackBridge.moveTaskToBack()`, bound by `MainActivity.kt`.
+ *      Tauri has no call for this, and its `exit(0)` ends the process, so
+ *      a launch during the seconds that takes showed the app for a moment
+ *      and then closed it.
  *
  * Desktop / browser dev: the effect bails before touching any Tauri API
  * unless we're on Android inside a Tauri WebView — desktop behavior is
@@ -35,7 +38,6 @@
  */
 
 import { addPluginListener, type PluginListener } from '@tauri-apps/api/core'
-import { exit } from '@tauri-apps/plugin-process'
 import { useEffect } from 'react'
 
 import {
@@ -47,6 +49,13 @@ import {
 import { logger } from '@/lib/logger'
 import { isAndroid } from '@/lib/platform'
 import { navigationBackHandler, overlayBackHandler } from '@/stores/back-handlers'
+
+declare global {
+  interface Window {
+    /** Bound by `MainActivity.kt`; present only inside the Android wry webview. */
+    AgaricBackBridge?: { moveTaskToBack: () => void }
+  }
+}
 
 export function useAndroidBackButton(): void {
   useEffect(() => {
@@ -68,10 +77,9 @@ export function useAndroidBackButton(): void {
 
     addPluginListener('app', 'back-button', () => {
       if (runBackChain()) return
-      // True root — leave the app like the system default would have.
-      exit(0).catch((err: unknown) => {
-        logger.warn('android-back', 'exit at back-stack root failed', undefined, err)
-      })
+      // True root. `MainActivity` binds the bridge in the webview whose Back
+      // presses arrive here; `?.` is for a webview that is not its own.
+      window.AgaricBackBridge?.moveTaskToBack()
     })
       .then((l) => {
         if (disposed) {
