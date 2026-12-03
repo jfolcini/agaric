@@ -7,6 +7,7 @@
 
 import { invoke } from '@tauri-apps/api/core'
 import { Editor } from '@tiptap/core'
+import { AllSelection, NodeSelection } from '@tiptap/pm/state'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { idMinter, posIn, rowsOf } from '@/editor/page-mode/__tests__/page-mode-fixtures'
@@ -19,8 +20,9 @@ import {
   landOnBlockPath,
   mapPaste,
   pageSplice,
+  pasteAsText,
 } from '@/editor/page-mode/page-paste'
-import type { BlockRow } from '@/lib/bindings'
+import type { BlockRow, PasteInput } from '@/lib/bindings'
 import { logger } from '@/lib/logger'
 import { dispatch } from '@/lib/tauri-mock/handlers'
 import { seedBlocks } from '@/lib/tauri-mock/seed'
@@ -349,5 +351,187 @@ describe('the caret once a paste landed', () => {
     caretAtJoin(ed.view, pasted, landed)
 
     expect(ed.state.selection.head).toBe(posIn(ed, 2, 1))
+  })
+})
+
+/** Drop `text` at `pos` as a drag from outside the editor does. */
+function drop(ed: Editor, text: string, pos: number): void {
+  ed.view.posAtCoords = () => ({ pos, inside: -1 })
+  const event = new Event('drop', { bubbles: true, cancelable: true })
+  Object.defineProperty(event, 'dataTransfer', {
+    value: { getData: (type: string) => (type === 'text/plain' ? text : ''), files: [] },
+  })
+  ed.view.dom.dispatchEvent(event)
+}
+
+describe('the pastes block mode’s block path does not take', () => {
+  it('takes none over a rule, which is no text to splice', () => {
+    const ed = open([{ id: 'A', depth: 0, content: '---\n\nHello' }])
+    ed.view.dispatch(ed.state.tr.setSelection(NodeSelection.create(ed.state.doc, 1)))
+    expect(goesToBlockPath('see [[Fresh page]]', ed.state.selection)).toBe(false)
+  })
+
+  it('keeps a drop of text naming a page in the document, after a paste left unread', () => {
+    const ed = open([{ id: 'A', depth: 0, content: 'Hello ' }])
+    ed.commands.setTextSelection(posIn(ed, 0, 6))
+    drop(ed, 'see [[Fresh page]]', posIn(ed, 0, 6))
+    ed.setEditable(false)
+    paste(ed, 'ignored')
+    ed.setEditable(true)
+    drop(ed, ' and [[Other page]]', ed.state.doc.content.size - 2)
+
+    expect(routed).toEqual([])
+    expect(rowsOf(ed.state.doc)).toEqual([
+      ['A', 0, 'Hello see \\[\\[Fresh page\\]\\] and \\[\\[Other page\\]\\]'],
+    ])
+  })
+
+  it('keeps a plain-text paste (Shift) from the keyboard in the document', () => {
+    const ed = open([{ id: 'A', depth: 0, content: 'Hello ' }])
+    ed.commands.setTextSelection(posIn(ed, 0, 6))
+    // Page mode leaves a key to the browser while the editor has no focus.
+    document.body.append(ed.view.dom)
+    ed.view.focus()
+
+    ed.view.dom.dispatchEvent(new KeyboardEvent('keydown', { key: 'Shift', shiftKey: true }))
+    paste(ed, 'see [[Fresh page]]')
+    ed.view.dom.remove()
+
+    expect(routed).toEqual([])
+    expect(rowsOf(ed.state.doc)).toEqual([['A', 0, 'Hello see \\[\\[Fresh page\\]\\]']])
+  })
+})
+
+describe('the splice of a range at its block’s edges', () => {
+  it('is the block’s text up to a range from its start and after a range to its end, none outside a block', () => {
+    const ed = open([{ id: 'A', depth: 0, content: 'Hello world' }])
+    const start = 1
+    const end = start + ed.state.doc.child(0).content.size
+    const range = (from: number, to: number): BlockPathPaste => ({
+      blockId: 'A',
+      text: 'x',
+      from,
+      to,
+    })
+
+    expect(pageSplice(ed.state.doc, range(start, posIn(ed, 0, 6)))).toEqual({
+      before: '',
+      after: 'world',
+    })
+    expect(pageSplice(ed.state.doc, range(posIn(ed, 0, 6), end))).toEqual({
+      before: 'Hello ',
+      after: '',
+    })
+    expect(pageSplice(ed.state.doc, range(0, 0))).toBeNull()
+  })
+})
+
+describe('a paste put in as text', () => {
+  it('goes over the range it was pasted over, wherever the caret went since', () => {
+    const ed = open([{ id: 'A', depth: 0, content: 'Hello world' }])
+    ed.commands.setTextSelection(posIn(ed, 0, 0))
+
+    pasteAsText(ed.view, {
+      blockId: 'A',
+      text: 'there',
+      from: posIn(ed, 0, 6),
+      to: posIn(ed, 0, 11),
+    })
+
+    expect(rowsOf(ed.state.doc)).toEqual([['A', 0, 'Hello there']])
+  })
+
+  it('goes nowhere once the page closed', () => {
+    const ed = open([{ id: 'A', depth: 0, content: 'Hello world' }])
+    const { view } = ed
+    const range = { blockId: 'A', text: 'there', from: posIn(ed, 0, 6), to: posIn(ed, 0, 11) }
+    ed.destroy()
+    editor = null
+
+    expect(() => pasteAsText(view, range)).not.toThrow()
+  })
+})
+
+describe('a paste whose range left its block', () => {
+  it('goes in as text, and the backend pastes none of it', async () => {
+    const { pageId, ids, ed } = openSeeded(['Hello world', 'next'], 'Hello '.length)
+    const store = createPageBlockStore(pageId)
+    await store.getState().load()
+    paste(ed, 'see [[Fresh page]] ')
+    const pasted = { ...(routed[0] as BlockPathPaste), blockId: ids[1] as string }
+
+    const landed = await landOnBlockPath(ed.view, pasted, store.getState().pasteBlocks)
+
+    expect(landed).toBeNull()
+    expect(rowsOf(ed.state.doc).map(([, , markdown]) => markdown)).toEqual([
+      'Hello see \\[\\[Fresh page\\]\\] world',
+      'next',
+    ])
+    expect(storedTexts(pageId)).toEqual(['Hello world', 'next'])
+  })
+
+  it('reaches paste_blocks as text', async () => {
+    const { pageId, ed } = openSeeded(['Hello world'], 'Hello '.length)
+    const store = createPageBlockStore(pageId)
+    await store.getState().load()
+    paste(ed, 'see [[Fresh page]] ')
+    const inputs: PasteInput[] = []
+
+    await landOnBlockPath(ed.view, routed[0] as BlockPathPaste, (anchor, input, splice) => {
+      inputs.push(input)
+      return store.getState().pasteBlocks(anchor, input, splice)
+    })
+
+    expect(inputs).toEqual([{ kind: 'text', text: 'see [[Fresh page]] ' }])
+  })
+})
+
+describe('the caret once a paste landed, by the document alone', () => {
+  const pasted: BlockPathPaste = { blockId: 'A', text: 'x', from: 0, to: 0 }
+
+  it('goes before the text that followed one line, in the block pasted into', () => {
+    const ed = open([
+      { id: 'A', depth: 0, content: 'Hello there world' },
+      { id: 'B', depth: 0, content: 'next' },
+    ])
+    ed.commands.setTextSelection(posIn(ed, 0, 0))
+
+    caretAtJoin(ed.view, pasted, { ids: ['A'], after: 'world' })
+
+    expect(ed.state.selection.head).toBe(posIn(ed, 0, 'Hello there '.length))
+  })
+
+  it('goes to the end of the last block pasted when no text followed, not into the next', () => {
+    const ed = open([
+      { id: 'A', depth: 0, content: 'Hello' },
+      { id: 'C', depth: 0, content: 'there' },
+      { id: 'B', depth: 0, content: 'next' },
+    ])
+    ed.commands.setTextSelection(posIn(ed, 0, 0))
+
+    caretAtJoin(ed.view, pasted, { ids: ['A', 'C'], after: '' })
+
+    expect(ed.state.selection.head).toBe(posIn(ed, 1, 'there'.length))
+  })
+
+  it('goes from a rule selected in the block pasted into', () => {
+    const ed = open([{ id: 'A', depth: 0, content: '---\n\ntext' }])
+    ed.view.dispatch(ed.state.tr.setSelection(NodeSelection.create(ed.state.doc, 1)))
+
+    caretAtJoin(ed.view, pasted, { ids: ['A'], after: '' })
+
+    const { $head } = ed.state.selection
+    expect([$head.parent.textContent, $head.parentOffset]).toEqual(['text', 'text'.length])
+  })
+
+  it('stays where it is when the page is all selected, or the last block pasted is not shown yet', () => {
+    const ed = open([{ id: 'A', depth: 0, content: 'Hello world' }])
+    ed.view.dispatch(ed.state.tr.setSelection(new AllSelection(ed.state.doc)))
+    caretAtJoin(ed.view, pasted, { ids: ['A'], after: '' })
+    expect(ed.state.selection.toJSON()).toEqual({ type: 'all' })
+
+    ed.commands.setTextSelection(posIn(ed, 0, 2))
+    caretAtJoin(ed.view, pasted, { ids: ['UNSHOWN'], after: '' })
+    expect(ed.state.selection.head).toBe(posIn(ed, 0, 2))
   })
 })

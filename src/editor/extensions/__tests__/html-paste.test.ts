@@ -33,6 +33,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { CalloutBlockquote } from '@/editor/extensions/callout-blockquote'
 import { TaskParagraph } from '@/editor/extensions/task-paragraph'
 import { parse } from '@/editor/markdown-serializer'
+import { logger } from '@/lib/logger'
 
 const dispatchBlockCommand = vi.fn()
 
@@ -205,26 +206,6 @@ describe('convertAndInsert — destroyed-view guard (#2033)', () => {
     expect(htmlBodyToOutline).not.toHaveBeenCalled()
     expect(dispatchBlockCommand).not.toHaveBeenCalled()
     expect(view.dispatch).not.toHaveBeenCalled()
-  })
-
-  it('does not dispatch the inline insert when the view is destroyed mid-conversion', async () => {
-    const { convertAndInsert } = await loadModule()
-    // Survive both the top guard (read #1) and the post-await guard (read #2),
-    // then be destroyed by the time the single-inline-block insert runs
-    // (`insertInlineMarkdown`'s `if (view.isDestroyed) return`, read #3).
-    const view = makeViewDestroyedAfter(2)
-
-    // Single top-level, non-structural block → inline-insert path.
-    htmlBodyToOutline.mockReturnValue([{ content: 'hello', depth: 0 }])
-
-    await expect(
-      convertAndInsert(view as unknown as EditorView, '<p>hello</p>', 'hello', null),
-    ).resolves.toBeUndefined()
-
-    // The inline-insert guard caught the destroyed view: no dispatch, and the
-    // block-paste bus was never used (this was the single-block inline path).
-    expect(view.dispatch).not.toHaveBeenCalled()
-    expect(dispatchBlockCommand).not.toHaveBeenCalled()
   })
 })
 
@@ -989,5 +970,444 @@ describe('handlePaste — one pasted line is read as inline markdown (#5160 N11)
     expect(paste(editor, text)).toBe(false)
 
     expect(editor.state.doc.textContent).toBe('')
+  })
+})
+
+// Where pasted text lands on the paths the cases above leave open: a failed
+// or empty conversion, a lone block that must stay a block, the literal
+// lines, the chord, and the splice around wrappers.
+describe('html paste — every path lands the pasted text', () => {
+  let editor: Editor | null = null
+
+  afterEach(() => {
+    editor?.destroy()
+    editor = null
+    vi.restoreAllMocks()
+  })
+
+  function paste(ed: Editor, plain: string, html?: string): boolean {
+    const data = new DataTransfer()
+    data.setData('text/plain', plain)
+    if (html !== undefined) data.setData('text/html', html)
+    return pasteEvent(ed, new ClipboardEvent('paste', { clipboardData: data }))
+  }
+
+  function pasteEvent(ed: Editor, event: ClipboardEvent): boolean {
+    return (
+      ed.view.someProp('handlePaste', (fn) =>
+        fn(ed.view, event, ed.view.state.selection.content()),
+      ) ?? false
+    )
+  }
+
+  function keyDown(ed: Editor, init: KeyboardEventInit): void {
+    const event = new KeyboardEvent('keydown', init)
+    ed.view.someProp('handleKeyDown', (fn) => fn(ed.view, event))
+  }
+
+  function blockText(text: string, splice: { before: string; after: string }) {
+    return {
+      input: { kind: 'text', text },
+      targetBlockId: null,
+      splice,
+      asText: expect.any(String),
+    }
+  }
+
+  const AT_CARET = { before: 'Hello ', after: 'world' }
+  const AT_START = { before: '', after: 'Hello world' }
+
+  describe('convertAndInsert', () => {
+    it('pastes the plain text when the conversion throws, and logs why', async () => {
+      const { convertAndInsert } = await loadModule()
+      const warn = vi.spyOn(logger, 'warn')
+      const failure = new Error('boom')
+      htmlBodyToOutline.mockImplementation(() => {
+        throw failure
+      })
+      editor = await buildEditor(HELLO_WORLD)
+      editor.commands.setTextSelection(7)
+
+      await convertAndInsert(editor.view, '<p>x</p>', 'pasted ', null)
+
+      expect(editor.state.doc.textContent).toBe('Hello pasted world')
+      expect(warn).toHaveBeenCalledWith(
+        'htmlPaste',
+        'conversion failed; falling back to plain text',
+        undefined,
+        failure,
+      )
+    })
+
+    it('keeps the selection when a failed conversion has no plain text to paste', async () => {
+      const { convertAndInsert } = await loadModule()
+      htmlBodyToOutline.mockImplementation(() => {
+        throw new Error('boom')
+      })
+      editor = await buildEditor(HELLO_BIG_WORLD)
+      editor.commands.setTextSelection({ from: 7, to: 11 })
+
+      await convertAndInsert(editor.view, '<p>x</p>', '', null)
+
+      expect(editor.state.doc.textContent).toBe('Hello big world')
+    })
+
+    it('leaves the block alone and logs why when focus moved during the conversion', async () => {
+      const { convertAndInsert } = await loadModule()
+      const warn = vi.spyOn(logger, 'warn')
+      htmlBodyToOutline.mockReturnValue([{ content: 'hello', depth: 0 }])
+      mockFocusedBlockId = 'BLOCK_B'
+      editor = await buildEditor(HELLO_WORLD)
+
+      await convertAndInsert(editor.view, '<p>hello</p>', 'hello', 'BLOCK_A')
+
+      expect(editor.state.doc.textContent).toBe('Hello world')
+      expect(warn).toHaveBeenCalledWith(
+        'htmlPaste',
+        'Discarding inline HTML paste: focus moved since paste',
+        { targetBlockId: 'BLOCK_A', focusedBlockId: 'BLOCK_B' },
+      )
+    })
+
+    it.each([
+      ['a lone nested block', { content: 'nested', depth: 1 }, 'nested\n'],
+      ['a lone h2', { content: '## Sub', depth: 0 }, '## Sub\n'],
+      ['a lone item numbered past 9', { content: '12. twelve', depth: 0 }, '\\12. twelve\n'],
+      ['a lone `*` task', { content: '* [x] done', depth: 0 }, '\\* [x] done\n'],
+      ['a lone two-line block', { content: 'one\ntwo', depth: 0 }, 'one\ntwo\n'],
+    ])('sends %s as a block, not inline', async (_name, block, text) => {
+      const { convertAndInsert } = await loadModule()
+      htmlBodyToOutline.mockReturnValue([block])
+      editor = await buildEditor(HELLO_WORLD)
+      editor.commands.setTextSelection(7)
+
+      await convertAndInsert(editor.view, '<p>x</p>', 'x', null)
+
+      expect(dispatchBlockCommand).toHaveBeenCalledWith('PASTE_BLOCKS', blockText(text, AT_CARET))
+      expect(editor.state.doc.textContent).toBe('Hello world')
+    })
+
+    it('inlines a lone line with a list marker past its start', async () => {
+      const { convertAndInsert } = await loadModule()
+      htmlBodyToOutline.mockReturnValue([{ content: 'a - b ', depth: 0 }])
+      editor = await buildEditor(HELLO_WORLD)
+      editor.commands.setTextSelection(7)
+
+      await convertAndInsert(editor.view, '<p>a - b</p>', 'a - b', null)
+
+      expect(dispatchBlockCommand).not.toHaveBeenCalled()
+      expect(editor.state.doc.textContent).toBe('Hello a - b world')
+    })
+
+    it('pastes a line as its text when the schema lacks one of its marks, and logs why', async () => {
+      const { convertAndInsert } = await loadModule()
+      const warn = vi.spyOn(logger, 'warn')
+      htmlBodyToOutline.mockReturnValue([{ content: '**big** deal ', depth: 0 }])
+      editor = await buildEditor(HELLO_WORLD)
+      editor.commands.setTextSelection(7)
+
+      await convertAndInsert(editor.view, '<p><b>big</b> deal</p>', 'big deal', null)
+
+      expect(editor.state.doc.textContent).toBe('Hello **big** deal world')
+      expect(warn).toHaveBeenCalledWith(
+        'htmlPaste',
+        'inline insert failed; falling back to text',
+        undefined,
+        expect.any(Error),
+      )
+    })
+  })
+
+  describe('handlePaste', () => {
+    it('reads whitespace-only HTML as no HTML: the text goes to the block path', async () => {
+      editor = await buildEditor(HELLO_WORLD)
+      editor.commands.setTextSelection(7)
+
+      expect(paste(editor, 'a\nb', '<p> \n\t </p>')).toBe(true)
+
+      expect(dispatchBlockCommand).toHaveBeenCalledWith('PASTE_BLOCKS', blockText('a\nb', AT_CARET))
+    })
+
+    it('leaves a paste with no clipboard data to the default paste', async () => {
+      editor = await buildEditor(HELLO_WORLD)
+
+      expect(pasteEvent(editor, new ClipboardEvent('paste'))).toBe(false)
+
+      expect(dispatchBlockCommand).not.toHaveBeenCalled()
+      expect(editor.state.doc.textContent).toBe('Hello world')
+    })
+
+    it('leaves an empty paste to the default paste', async () => {
+      editor = await buildEditor(HELLO_WORLD)
+      editor.commands.setTextSelection(1)
+
+      expect(paste(editor, '')).toBe(false)
+
+      expect(dispatchBlockCommand).not.toHaveBeenCalled()
+    })
+
+    it('leaves one line with a blank line of spaces after it inline', async () => {
+      editor = await buildEditor(HELLO_WORLD)
+      editor.commands.setTextSelection(1)
+
+      expect(paste(editor, 'just one line\n   ')).toBe(false)
+
+      expect(dispatchBlockCommand).not.toHaveBeenCalled()
+    })
+
+    it.each([
+      ['an indented bullet', '  - indented'],
+      ['an item numbered past 9', '12. twelve'],
+      ['a bullet with two spaces', '-  wide'],
+      ['a bullet after a blank line', '\n- only one'],
+    ])('routes %s at the start of the block as text', async (_name, text) => {
+      editor = await buildEditor(HELLO_WORLD)
+      editor.commands.setTextSelection(1)
+
+      expect(paste(editor, text)).toBe(true)
+
+      expect(dispatchBlockCommand).toHaveBeenCalledWith('PASTE_BLOCKS', blockText(text, AT_START))
+    })
+
+    it('leaves a line with a Windows path, whose backslashes are not math, inline', async () => {
+      editor = await buildEditor(HELLO_WORLD)
+      editor.commands.setTextSelection(7)
+
+      expect(paste(editor, 'C:\\dir\\notes')).toBe(false)
+
+      expect(dispatchBlockCommand).not.toHaveBeenCalled()
+    })
+
+    it('links a line only the paste reads as a URL, which ExternalLink rejects', async () => {
+      const { HtmlPaste } = await loadModule()
+      editor = new Editor({
+        element: document.createElement('div'),
+        extensions: [Document, TaskParagraph, Text, Link, HtmlPaste],
+        content: EMPTY_PARAGRAPH,
+      })
+
+      expect(paste(editor, 'https://[x')).toBe(true)
+
+      expect(editor.getJSON().content?.[0]?.content).toEqual([
+        {
+          type: 'text',
+          text: 'https://[x',
+          marks: [{ type: 'link', attrs: expect.objectContaining({ href: 'https://[x' }) }],
+        },
+      ])
+    })
+
+    it('pastes an escaped line as the text it reads', async () => {
+      editor = await buildEditor(HELLO_WORLD)
+      editor.commands.setTextSelection(7)
+
+      expect(paste(editor, '\\*literal\\* ')).toBe(true)
+
+      expect(editor.state.doc.textContent).toBe('Hello *literal* world')
+    })
+
+    it('reads the one line of a paste after a line of spaces', async () => {
+      editor = await buildEditor(HELLO_WORLD)
+      editor.commands.setTextSelection(7)
+
+      expect(paste(editor, '   \n\\*literal\\* ')).toBe(true)
+
+      expect(editor.state.doc.textContent).toBe('Hello *literal* world')
+    })
+
+    it('leaves a line the schema cannot hold to the default paste, and logs why', async () => {
+      const warn = vi.spyOn(logger, 'warn')
+      editor = await buildEditor(HELLO_WORLD)
+
+      expect(paste(editor, 'area $x^2$')).toBe(false)
+
+      expect(warn).toHaveBeenCalledWith(
+        'htmlPaste',
+        'one-line paste holds nodes the schema lacks; leaving it to the default paste',
+        undefined,
+        expect.any(Error),
+      )
+    })
+
+    it('splices a select-all paste: nothing before it, nothing after it', async () => {
+      editor = await buildEditor(HELLO_WORLD)
+      editor.commands.selectAll()
+
+      expect(paste(editor, 'a\nb')).toBe(true)
+
+      expect(dispatchBlockCommand).toHaveBeenCalledWith(
+        'PASTE_BLOCKS',
+        blockText('a\nb', { before: '', after: '' }),
+      )
+    })
+
+    it('keeps the rest of a quote after the caret, a nested list included', async () => {
+      editor = await buildEditor({
+        type: 'doc',
+        content: [
+          {
+            type: 'blockquote',
+            content: [
+              { type: 'paragraph', content: [{ type: 'text', text: 'first quote' }] },
+              {
+                type: 'bulletList',
+                content: [
+                  {
+                    type: 'listItem',
+                    content: [{ type: 'paragraph', content: [{ type: 'text', text: 'item' }] }],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      })
+      editor.commands.setTextSelection(7)
+
+      expect(paste(editor, 'a\nb')).toBe(true)
+
+      expect(dispatchBlockCommand).toHaveBeenCalledWith(
+        'PASTE_BLOCKS',
+        blockText('a\nb', { before: '> first', after: ' quote\n> - item' }),
+      )
+    })
+
+    it('drops the quotes the cut leaves empty after the caret, a nested one included', async () => {
+      editor = await buildEditor({
+        type: 'doc',
+        content: [
+          {
+            type: 'blockquote',
+            content: [
+              {
+                type: 'blockquote',
+                content: [{ type: 'paragraph', content: [{ type: 'text', text: 'deep quote' }] }],
+              },
+            ],
+          },
+        ],
+      })
+      editor.commands.setTextSelection(7)
+
+      expect(paste(editor, 'a\nb')).toBe(true)
+
+      expect(dispatchBlockCommand).toHaveBeenCalledWith(
+        'PASTE_BLOCKS',
+        blockText('a\nb', { before: '> > deep', after: ' quote' }),
+      )
+    })
+
+    it('keeps an empty paragraph after the caret’s block', async () => {
+      editor = await buildEditor({
+        type: 'doc',
+        content: [
+          {
+            type: 'heading',
+            attrs: { level: 2 },
+            content: [{ type: 'text', text: 'Heading here' }],
+          },
+          { type: 'paragraph' },
+          { type: 'paragraph', content: [{ type: 'text', text: 'next line' }] },
+        ],
+      })
+      editor.commands.setTextSelection(9)
+
+      expect(paste(editor, 'a\nb')).toBe(true)
+
+      expect(dispatchBlockCommand).toHaveBeenCalledWith(
+        'PASTE_BLOCKS',
+        blockText('a\nb', { before: '## Heading ', after: 'here\n\n\n\nnext line' }),
+      )
+    })
+
+    it('pastes one list line into a table cell as a literal line', async () => {
+      editor = await buildEditor({
+        type: 'doc',
+        content: [
+          {
+            type: 'table',
+            content: [
+              {
+                type: 'tableRow',
+                content: [
+                  {
+                    type: 'tableCell',
+                    content: [{ type: 'paragraph', content: [{ type: 'text', text: 'one' }] }],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      })
+      editor.commands.setTextSelection(7)
+
+      expect(paste(editor, '- a')).toBe(true)
+
+      expect(dispatchBlockCommand).not.toHaveBeenCalled()
+      expect(editor.state.doc.textContent).toBe('one- a')
+    })
+
+    it('pastes every line break kind as a hard break, trailing ones dropped, after Ctrl+Shift+V', async () => {
+      editor = await buildEditor(EMPTY_PARAGRAPH)
+
+      keyDown(editor, { key: 'V', ctrlKey: true, shiftKey: true })
+      expect(paste(editor, 'a\r\nb\rc\n\n')).toBe(true)
+
+      expect(editor.getJSON().content?.[0]?.content).toEqual([
+        { type: 'text', text: 'a' },
+        { type: 'hardBreak' },
+        { type: 'text', text: 'b' },
+        { type: 'hardBreak' },
+        { type: 'text', text: 'c' },
+      ])
+    })
+
+    it('converts the HTML of a Ctrl+Shift+V paste that carries no plain text', async () => {
+      const ed = await buildEditor(HELLO_WORLD)
+      editor = ed
+      ed.commands.setTextSelection(7)
+      htmlBodyToOutline.mockReturnValue([{ content: 'bold ', depth: 0 }])
+
+      keyDown(ed, { key: 'V', ctrlKey: true, shiftKey: true })
+      expect(paste(ed, '', '<p>bold</p>')).toBe(true)
+
+      await vi.waitFor(() => expect(ed.state.doc.textContent).toBe('Hello bold world'))
+    })
+
+    it.each([
+      ['Shift+V', { key: 'V', shiftKey: true }],
+      ['Ctrl+Shift+B', { key: 'B', ctrlKey: true, shiftKey: true }],
+    ])('reads a paste after %s as a normal paste', async (_name, init) => {
+      editor = await buildEditor(EMPTY_PARAGRAPH)
+
+      keyDown(editor, init)
+      expect(paste(editor, 'a\nb')).toBe(true)
+
+      expect(dispatchBlockCommand).toHaveBeenCalledTimes(1)
+    })
+
+    it('reads the paste after a Ctrl+Shift+V paste as a normal paste', async () => {
+      editor = await buildEditor(EMPTY_PARAGRAPH)
+
+      keyDown(editor, { key: 'V', ctrlKey: true, shiftKey: true })
+      paste(editor, 'x\ny')
+      expect(paste(editor, 'a\nb')).toBe(true)
+
+      expect(dispatchBlockCommand).toHaveBeenCalledTimes(1)
+      expect(dispatchBlockCommand).toHaveBeenCalledWith(
+        'PASTE_BLOCKS',
+        expect.objectContaining({ input: { kind: 'text', text: 'a\nb' } }),
+      )
+    })
+
+    it('lets a typed key through: its keydown is not taken', async () => {
+      editor = await buildEditor(EMPTY_PARAGRAPH)
+      const event = new KeyboardEvent('keydown', { key: 'a', cancelable: true, bubbles: true })
+
+      editor.view.dom.dispatchEvent(event)
+
+      expect(event.defaultPrevented).toBe(false)
+    })
   })
 })

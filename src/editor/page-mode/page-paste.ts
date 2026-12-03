@@ -191,7 +191,8 @@ function blockIds(doc: PMNode): string[] {
  * each block it landed as the style its item gave: the block the paste was in,
  * which the first joins, and the new ones after it, in order. The first only
  * when the paste starts its block, as block mode's anchor takes it only there.
- * A paste that landed as other than its blocks, over whole blocks, gives none.
+ * It is no paste event to the paste rules: its text was read as Markdown
+ * already, and a delimiter that read escaped stays text, as in block mode.
  */
 function pasteWithStyles(
   view: EditorView,
@@ -203,10 +204,8 @@ function pasteWithStyles(
   const { $from } = state.selection
   const anchor = $from.depth >= 1 ? blockIdOf($from.node(1)) : null
   const before = new Set(blockIds(state.doc))
-  const tr = pasteKeepingIds(state.tr, slice, false)
-  view.dispatch(tr.setMeta('paste', true).setMeta('uiEvent', 'paste'))
+  view.dispatch(pasteKeepingIds(state.tr, slice, false))
   const ids = blockIds(view.state.doc).filter((id) => id === anchor || !before.has(id))
-  if (ids.length !== styles.length) return
   ids.forEach((id, k) => {
     const style = styles[k] ?? 'none'
     if (style !== 'none' && (k > 0 || atBlockStart)) setStyle(id, style)
@@ -231,7 +230,6 @@ export interface BlockPathPaste {
  */
 export function goesToBlockPath(text: string, { $from, $to }: Selection): boolean {
   if ($from.depth < 2 || $from.index(0) !== $to.index(0) || insideListOrTable($from)) return false
-  if (blockIdOf($from.node(1)) === null) return false
   return (
     needsBlockPath(text) || (holdsLines(text, startsItsBlock($from)) && onlyBlockPathReads(text))
   )
@@ -290,15 +288,12 @@ export async function landOnBlockPath(
   pasteBlocks: PasteBlocks,
 ): Promise<Landed | null> {
   const splice = pageSplice(view.state.doc, paste)
-  const ids =
-    splice === null
-      ? []
-      : await pasteBlocks(paste.blockId, { kind: 'text', text: paste.text }, splice)
-  if (splice === null || ids.length === 0) {
-    pasteAsText(view, paste)
-    return null
+  if (splice !== null) {
+    const ids = await pasteBlocks(paste.blockId, { kind: 'text', text: paste.text }, splice)
+    if (ids.length > 0) return { ids, after: splice.after }
   }
-  return { ids, after: splice.after }
+  pasteAsText(view, paste)
+  return null
 }
 
 /**
@@ -316,8 +311,7 @@ export function caretAtJoin(view: EditorView, paste: BlockPathPaste, { ids, afte
   })
   const block = at === -1 ? null : doc.nodeAt(at)
   if (block === null) return
-  const tail = inlineSize(doc.type.schema.nodeFromJSON(parse(after)))
-  const inBlock = tail === 0 ? null : posBeforeTail(block, tail)
+  const inBlock = posBeforeTail(block, inlineSize(doc.type.schema.nodeFromJSON(parse(after))))
   const pos = inBlock === null ? at + block.nodeSize - 1 : at + 1 + inBlock
   view.dispatch(
     view.state.tr.setSelection(TextSelection.near(doc.resolve(pos), -1)).scrollIntoView(),
@@ -363,6 +357,7 @@ export const PagePaste = Extension.create<PagePasteOptions>({
     // Whether the text parsed is a paste's: a drop of text is parsed too, at the drop point, and no
     // `handlePaste` follows it, so a drop claimed here would be lost.
     let pasting = false
+    const setStyle: PageListSource['setStyle'] = (id, style) => lists?.setStyle(id, style)
     // ProseMirror's own paste, whose event carries no clipboard, so it is not converted again.
     const pasteOwn = (view: EditorView, html: string): void => {
       if (!view.isDestroyed) view.pasteHTML(html)
@@ -379,7 +374,7 @@ export const PagePaste = Extension.create<PagePasteOptions>({
         // Open at both ends, as ProseMirror leaves the slice of a text paste, so the first block
         // joins the block pasted into, which keeps its id.
         const slice = Slice.maxOpen(pasted.slice.content)
-        pasteWithStyles(view, slice, pasted.styles, (id, style) => lists?.setStyle(id, style))
+        pasteWithStyles(view, slice, pasted.styles, setStyle)
       } catch (err) {
         logger.warn('pagePaste', 'HTML list conversion failed; pasting it as it is', undefined, err)
         pasteOwn(view, html)
@@ -420,7 +415,6 @@ export const PagePaste = Extension.create<PagePasteOptions>({
             },
           },
           handlePaste(view, event, slice) {
-            pasting = false
             const paste = routed
             routed = null
             if (paste !== null) {
@@ -435,9 +429,8 @@ export const PagePaste = Extension.create<PagePasteOptions>({
             }
             const styles = read
             read = null
-            if (lists === undefined || styles === null) return false
-            if (styles.styles.every((style) => style === 'none')) return false
-            pasteWithStyles(view, slice, styles, lists.setStyle)
+            if (styles === null) return false
+            pasteWithStyles(view, slice, styles, setStyle)
             return true
           },
         },

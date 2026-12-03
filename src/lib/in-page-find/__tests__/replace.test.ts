@@ -6,13 +6,20 @@
 import { describe, expect, it } from 'vitest'
 
 import { blockFindText } from '@/lib/in-page-find/block-text'
-import { type CompiledQuery, compileQuery, type FindOptions } from '@/lib/in-page-find/matcher'
+import {
+  type CompiledQuery,
+  compileQuery,
+  type FindOptions,
+  REGEX_NODE_MAX,
+  REGEX_NODE_SCAN_MAX,
+} from '@/lib/in-page-find/matcher'
 import {
   indexAfter,
   replaceAllInContent,
   replaceInContent,
   replacementFor,
   type ReplaceSpec,
+  skippedMatches,
 } from '@/lib/in-page-find/replace'
 
 const PAGE_ID = '01HZZZZZZZZZZZZZZZZZZZPAGE'
@@ -131,6 +138,49 @@ describe('replaceAllInContent', () => {
     )
   })
 
+  it('leaves the Markdown as written when every match is skipped', () => {
+    expect(replaceAll(`__x__ [[${PAGE_ID}]]`, spec('garden', 'yard'))).toEqual({
+      content: `__x__ [[${PAGE_ID}]]`,
+      replaced: 0,
+      skipped: 1,
+    })
+  })
+
+  it('replaces a match between marked text without touching the marks on either side', () => {
+    expect(replaceAll('**a**foo b **tail**', spec('foo', 'bar')).content).toBe(
+      '**a**bar b **tail**',
+    )
+  })
+
+  it('expands each match of a case-sensitive regex at its own offset', () => {
+    expect(
+      replaceAll('foo Foo foo', spec('f(o+)', 'X$1', { isRegex: true, caseSensitive: true })),
+    ).toEqual({ content: 'Xoo Foo Xoo', replaced: 2, skipped: 0 })
+  })
+
+  it('expands a match at the regex scan cap against the text the scan saw', () => {
+    const content = 'a'.repeat(REGEX_NODE_SCAN_MAX + 5)
+    expect(replaceAll(content, spec('(a)$', 'X$1', { isRegex: true }))).toEqual({
+      content: `${'a'.repeat(REGEX_NODE_SCAN_MAX - 1)}Xa${'a'.repeat(5)}`,
+      replaced: 1,
+      skipped: 0,
+    })
+  })
+
+  it('leaves a block longer than the regex cap alone in regex mode only', () => {
+    const long = `z${'x'.repeat(REGEX_NODE_MAX)}`
+    expect(replaceAll(long, spec('z', 'y', { isRegex: true }))).toEqual({
+      content: long,
+      replaced: 0,
+      skipped: 0,
+    })
+    expect(replaceAll(long, spec('z', 'y')).content).toBe(`y${'x'.repeat(REGEX_NODE_MAX)}`)
+    const atCap = `z${'x'.repeat(REGEX_NODE_MAX - 1)}`
+    expect(replaceAll(atCap, spec('z', 'y', { isRegex: true })).content).toBe(
+      `y${'x'.repeat(REGEX_NODE_MAX - 1)}`,
+    )
+  })
+
   it('changes nothing in a query block', () => {
     expect(replaceAll('{{query tag:x}}', spec('query', 'q'))).toEqual({
       content: '{{query tag:x}}',
@@ -145,6 +195,38 @@ describe('replaceInContent', () => {
     expect(
       replaceInContent('foo foo foo', [{ start: 4, end: 7, text: 'X' }], resolveTitle),
     ).toEqual({ content: 'foo X foo', replaced: 1, skipped: 0 })
+  })
+
+  it('applies ranges given out of order', () => {
+    const ranges = [
+      { start: 8, end: 11, text: 'Z' },
+      { start: 0, end: 3, text: 'X' },
+      { start: 4, end: 7, text: 'Y' },
+    ]
+    expect(replaceInContent('foo foo foo', ranges, resolveTitle)).toEqual({
+      content: 'X Y Z',
+      replaced: 3,
+      skipped: 0,
+    })
+  })
+
+  it('changes nothing in a block with no find text, whatever ranges it is given', () => {
+    expect(
+      replaceInContent('{{query tag:x}}', [{ start: 0, end: 3, text: 'X' }], resolveTitle),
+    ).toEqual({ content: '{{query tag:x}}', replaced: 0, skipped: 0 })
+  })
+})
+
+describe('skippedMatches', () => {
+  it('counts the ranges a replace leaves as they are', () => {
+    const content = `garden [[${PAGE_ID}]] and #[${TAG_ID}]`
+    const ranges = [
+      { start: 0, end: 6 },
+      { start: 7, end: 13 },
+      { start: 18, end: 24 },
+    ]
+    expect(blockFindText(content, resolveTitle)).toBe('garden Garden and garden')
+    expect(skippedMatches(content, ranges, resolveTitle)).toBe(2)
   })
 })
 
@@ -169,6 +251,17 @@ describe('indexAfter', () => {
 
   it('moves to the next match in the block, past the replaced text', () => {
     expect(indexAfter(matches, order, 'A', 5)).toBe(1)
+    expect(indexAfter(matches, order, 'A', 10)).toBe(1)
+  })
+
+  it('places a block missing from the order before every other block', () => {
+    expect(indexAfter(matches, order, 'Z', 5)).toBe(0)
+    const withStray = [
+      { blockId: 'A', start: 0 },
+      { blockId: 'Z', start: 0 },
+      { blockId: 'C', start: 3 },
+    ]
+    expect(indexAfter(withStray, order, 'B', 0)).toBe(2)
   })
 
   it('moves to a later block when the replaced one has no match left after it', () => {
