@@ -145,6 +145,8 @@ export const shortcuts: Record<string, string> = {
   'keyboard.condition.canvasFocused': 'Lorsque le canevas a le focus',
   'keyboard.canvasSelectAll': 'Sélectionner toutes les cartes',
   'keyboard.canvasDelete': 'Supprimer les cartes sélectionnées',
+  'keyboard.canvasEditCard': 'Modifier la carte sélectionnée',
+  'keyboard.canvasFinishEditing': 'Terminer la modification de la carte',
   'keyboard.canvasNudge': 'Déplacer les cartes sélectionnées',
   'keyboard.canvasNudgeFar': 'Déplacer plus loin les cartes sélectionnées',
   'keyboard.zoomIn': 'Entrer dans le bloc ayant le focus',

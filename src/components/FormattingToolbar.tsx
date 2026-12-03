@@ -80,6 +80,8 @@ interface FormattingToolbarProps {
   blockMenu?: { open: boolean; onOpen: (anchor: HTMLElement) => void } | undefined
   /** Indent and outdent of the block being edited: buttons on the bar on touch, where there is no Tab. */
   indent?: { onIndent: () => void; onOutdent: () => void } | undefined
+  /** False where nothing answers the block command bus (a canvas card): the buttons that only send it a command are left off. */
+  blockCommands?: boolean | undefined
 }
 
 function getHeadingLevel(editor: Editor): number {
@@ -99,6 +101,7 @@ export function FormattingToolbar({
   className,
   blockMenu,
   indent,
+  blockCommands,
 }: FormattingToolbarProps): React.ReactElement {
   const { t } = useTranslation()
   const isTouch = useIsTouch()
@@ -162,9 +165,10 @@ export function FormattingToolbar({
     const shown = buildToolbarItems(groups, {
       includeTableOps: state.isInsideTable,
       touch: isTouch,
+      blockCommands,
     })
     return hasBlockMenu ? [...shown, ...BLOCK_MENU_ITEMS] : shown
-  }, [groups, state.isInsideTable, isTouch, hasBlockMenu])
+  }, [groups, state.isInsideTable, isTouch, hasBlockMenu, blockCommands])
 
   // ── Item renderer dispatch ────────────────────────────────────────────
 

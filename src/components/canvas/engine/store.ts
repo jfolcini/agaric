@@ -209,6 +209,12 @@ export class CanvasStore {
     return { x: card.x, y: card.y, w: card.w, h }
   }
 
+  /** Card `id`'s drawn box, or null if it is no card. */
+  drawnRect(id: string): CanvasRect | null {
+    const card = this.cards.get(id)
+    return card ? this.drawn(card) : null
+  }
+
   /** The ids of the cards whose drawn box intersects `r`. */
   cardsIn(r: CanvasRect): string[] {
     const out = new Set<string>()

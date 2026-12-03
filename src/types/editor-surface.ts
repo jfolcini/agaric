@@ -23,6 +23,8 @@ export interface EditorSurfaceProps {
   isDragOver: boolean
   /** Focus left the view's formatting toolbar, which renders outside the block, for `related`. */
   onToolbarBlur: (related: Element | null) => void
+  /** False where nothing answers the block command bus (a canvas card): the toolbar leaves its buttons off. */
+  blockCommands?: boolean | undefined
 }
 
 export type EditorSurfaceComponent = ComponentType<EditorSurfaceProps>

@@ -218,11 +218,14 @@ export const shortcuts: Record<string, string> = {
   // Translators: Canvas section heading of the shortcuts list (a canvas page shows its blocks as a
   // board of cards), the condition of its keys (they act while the board has keyboard focus), and
   // what its keys do to the cards: the arrow keys move the selected cards a short step, and a
-  // longer one with Shift held.
+  // longer one with Shift held; one key opens the selected card's text for editing, and another,
+  // pressed in that text, ends the editing with the card still selected.
   'keyboard.category.canvas': 'Canvas',
   'keyboard.condition.canvasFocused': 'When the canvas has focus',
   'keyboard.canvasSelectAll': 'Select all cards',
   'keyboard.canvasDelete': 'Delete the selected cards',
+  'keyboard.canvasEditCard': 'Edit the selected card',
+  'keyboard.canvasFinishEditing': 'Finish editing the card',
   'keyboard.canvasNudge': 'Move the selected cards',
   'keyboard.canvasNudgeFar': 'Move the selected cards further',
 

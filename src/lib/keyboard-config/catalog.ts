@@ -760,6 +760,22 @@ export const DEFAULT_SHORTCUTS: ShortcutBinding[] = [
     description: 'keyboard.canvasDelete',
     condition: 'keyboard.condition.canvasFocused',
   },
+  {
+    id: 'canvasEditCard',
+    keys: 'Enter / F2',
+    category: 'keyboard.category.canvas',
+    description: 'keyboard.canvasEditCard',
+    condition: 'keyboard.condition.canvasFocused',
+  },
+  // Documentation-only: the open editor hears Escape itself, as it does in an outline.
+  {
+    id: 'canvasFinishEditing',
+    keys: 'Escape',
+    category: 'keyboard.category.canvas',
+    description: 'keyboard.canvasFinishEditing',
+    condition: 'keyboard.condition.inEditor',
+    rebindable: false,
+  },
   // Documentation-only: one row stands for four keys, each with its own direction.
   {
     id: 'canvasNudge',

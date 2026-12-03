@@ -1,0 +1,469 @@
+/**
+ * CanvasView's card editor (#7214): a key or a double-click opens the one roving editor in a card;
+ * Escape or a click outside saves its text and leaves the card selected; in it Enter breaks the
+ * line and no key or drag reaches the canvas. Over the mock backend with the real editor, whose
+ * state is driven through its commands where the test DOM has no layout to type or click into.
+ * `e2e/canvas-edit.spec.ts` runs the same on the real backend, with real typing, focus and zoom.
+ */
+
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import type { Editor } from '@tiptap/core'
+import { createRef } from 'react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { axe } from '@/__tests__/helpers/axe'
+import {
+  SCOPE,
+  seedCanvas,
+  sizeCanvasViewport,
+  storedRect,
+  withBackend,
+} from '@/components/canvas/__tests__/canvas-fixtures'
+import { CanvasView } from '@/components/canvas/CanvasView'
+import type { OpenEditorRef } from '@/components/canvas/useCardEditor'
+import { getActiveEditor, setActiveEditor } from '@/editor/active-editor'
+import type { BlockRow } from '@/lib/bindings'
+import { dispatch } from '@/lib/tauri-mock/handlers'
+import { seedBlocks } from '@/lib/tauri-mock/seed'
+import { useBlockStore } from '@/stores/blocks'
+import { PageBlockStoreProvider } from '@/stores/page-blocks'
+import { useResolveStore } from '@/stores/resolve'
+import { useSpaceStore } from '@/stores/space'
+import { useUndoStore } from '@/stores/undo'
+
+interface Board {
+  pageId: string
+  alpha: string
+  beta: string
+  container: HTMLElement
+  editorRef: OpenEditorRef
+}
+
+/** Alpha at (0, 0) and Beta at (400, 0), drawn at 100 %. */
+async function openBoard(): Promise<Board> {
+  const { pageId, ids } = seedCanvas([
+    ['Alpha', '[0,0,240,120]'],
+    ['Beta', '[400,0,240,120]'],
+  ])
+  const editorRef: OpenEditorRef = createRef()
+  const { container } = render(
+    <PageBlockStoreProvider pageId={pageId}>
+      <CanvasView pageId={pageId} pageTitle="Board" editorRef={editorRef} />
+    </PageBlockStoreProvider>,
+  )
+  await waitFor(() => expect(screen.queryAllByTestId('canvas-card')).toHaveLength(2))
+  const [alpha = '', beta = ''] = ids
+  return { pageId, alpha, beta, container, editorRef }
+}
+
+const viewport = () => screen.getByTestId('canvas-viewport')
+const cardEls = () => screen.queryAllByTestId('canvas-card')
+const cardOf = (id: string): HTMLElement => {
+  const el = cardEls().find((c) => c.dataset['cardId'] === id)
+  if (!el) throw new Error(`no card ${id}`)
+  return el
+}
+const selectedIds = () =>
+  cardEls()
+    .filter((el) => el.hasAttribute('data-selected'))
+    .map((el) => el.dataset['cardId'])
+const editingIds = () =>
+  cardEls()
+    .filter((el) => el.hasAttribute('data-editing'))
+    .map((el) => el.dataset['cardId'])
+
+const MOUSE = { pointerId: 1, pointerType: 'mouse', button: 0 }
+
+function click(el: Element, init: object = {}): void {
+  fireEvent.pointerDown(el, { ...MOUSE, buttons: 1, clientX: 300, clientY: 200, ...init })
+  fireEvent.pointerUp(viewport(), { ...MOUSE, buttons: 0, ...init })
+}
+
+/** Let the answers given so far, and a press's deferred swap, land. */
+const landed = () =>
+  act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0))
+  })
+
+/** The editor, once it is live in card `id` and focused. */
+async function editorIn(id: string): Promise<Editor> {
+  await waitFor(() => {
+    const dom = cardOf(id).querySelector('.ProseMirror')
+    expect(dom).not.toBeNull()
+    expect(document.activeElement).toBe(dom)
+    expect(getActiveEditor()?.view.dom).toBe(dom)
+  })
+  return getActiveEditor() as Editor
+}
+
+/** Select card `id` and open its editor with `key`. */
+async function editWithKey(id: string, key = 'Enter'): Promise<Editor> {
+  click(cardOf(id))
+  fireEvent.keyDown(viewport(), { key })
+  return editorIn(id)
+}
+
+/** The text the backend holds for each block of the page, in sibling order. */
+const storedBlocks = (pageId: string): Array<string | null> =>
+  (
+    dispatch('load_page_subtree', { rootBlockId: pageId, scope: SCOPE }) as { blocks: BlockRow[] }
+  ).blocks.map((b) => b.content)
+
+const press = (editor: Editor, init: KeyboardEventInit): boolean =>
+  fireEvent.keyDown(editor.view.dom, init)
+
+/** A native paste onto the editor, of `text` and, with it, `html`. */
+function paste(editor: Editor, text: string, html?: string): void {
+  const data = new DataTransfer()
+  data.setData('text/plain', text)
+  if (html !== undefined) data.setData('text/html', html)
+  act(() => {
+    editor.view.dom.dispatchEvent(
+      new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }),
+    )
+  })
+}
+
+let restoreViewport = (): void => {}
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  restoreViewport = sizeCanvasViewport()
+  seedBlocks()
+  useResolveStore.setState({ cache: new Map(), version: 0 })
+  useSpaceStore.setState({ currentSpaceId: SCOPE.space_id })
+  useUndoStore.setState({ pages: new Map() })
+  useBlockStore.setState({ focusedBlockId: null })
+  setActiveEditor(null)
+  withBackend()
+})
+
+afterEach(() => restoreViewport())
+
+describe('CanvasView card editor: opening', () => {
+  it.each(['Enter', 'F2'])('%s opens the editor in the one selected card', async (key) => {
+    const { alpha, container } = await openBoard()
+    expect(getActiveEditor()).toBeNull()
+
+    const editor = await editWithKey(alpha, key)
+
+    expect(editingIds()).toEqual([alpha])
+    expect(cardEls().filter((c) => c.querySelector('.ProseMirror'))).toHaveLength(1)
+    expect(editor.getText()).toBe('Alpha')
+    // The caret is at the end of the text.
+    expect(editor.state.selection.head).toBe(editor.state.doc.content.size - 1)
+    expect(await axe(container)).toHaveNoViolations()
+  })
+
+  it('a double-click opens the editor in the card under it, and selects that card', async () => {
+    const { beta } = await openBoard()
+
+    click(cardOf(beta))
+    click(cardOf(beta))
+    fireEvent.doubleClick(cardOf(beta))
+    await editorIn(beta)
+
+    expect(editingIds()).toEqual([beta])
+    expect(selectedIds()).toEqual([beta])
+  })
+
+  it('Enter opens nothing with two cards selected, and a finger’s double tap opens nothing', async () => {
+    const { alpha, beta } = await openBoard()
+
+    click(cardOf(alpha))
+    click(cardOf(beta), { shiftKey: true })
+    expect(selectedIds()).toEqual([alpha, beta])
+    fireEvent.keyDown(viewport(), { key: 'Enter' })
+    fireEvent.pointerDown(cardOf(alpha), { pointerId: 2, pointerType: 'touch', button: 0 })
+    fireEvent.pointerUp(viewport(), { pointerId: 2, pointerType: 'touch', button: 0 })
+    fireEvent.doubleClick(cardOf(alpha))
+    await landed()
+
+    expect(useBlockStore.getState().focusedBlockId).toBeNull()
+    expect(editingIds()).toEqual([])
+  })
+
+  it('zoomed out to titles it goes to 100 % on the card', async () => {
+    const { pageId, ids } = seedCanvas([
+      ['Alpha', '[0,0,240,120]'],
+      ['Far away', '[6000,0,240,120]'],
+    ])
+    const [alpha = ''] = ids
+    render(
+      <PageBlockStoreProvider pageId={pageId}>
+        <CanvasView pageId={pageId} pageTitle="Board" />
+      </PageBlockStoreProvider>,
+    )
+    await waitFor(() => expect(screen.queryAllByTestId('canvas-card-title')).toHaveLength(2))
+
+    await editWithKey(alpha)
+
+    // Alpha's centre, (120, 60), at the middle of the 1,000 × 600 viewport.
+    expect(screen.getByTestId('canvas-world').style.transform).toBe(
+      'translate(380px, 240px) scale(1)',
+    )
+    expect(cardOf(alpha).querySelector('[data-testid="canvas-card-title"]')).toBeNull()
+  })
+
+  it('a card panned out of view is brought back in, and one in view leaves the camera alone', async () => {
+    const { alpha, beta } = await openBoard()
+    const world = screen.getByTestId('canvas-world')
+    expect(world.style.transform).toBe('translate(180px, 240px) scale(1)')
+
+    const first = await editWithKey(beta)
+    expect(world.style.transform).toBe('translate(180px, 240px) scale(1)')
+    press(first, { key: 'Escape' })
+    await landed()
+
+    click(cardOf(alpha))
+    fireEvent.wheel(viewport(), { deltaX: 600 })
+    expect(world.style.transform).toBe('translate(-420px, 240px) scale(1)')
+    fireEvent.keyDown(viewport(), { key: 'Enter' })
+    await editorIn(alpha)
+
+    // Alpha's left edge, world 0, a margin inside the viewport's.
+    expect(world.style.transform).toBe('translate(16px, 240px) scale(1)')
+  })
+})
+
+describe('CanvasView card editor: leaving', () => {
+  it('typed text is saved when Escape ends the edit, and the card stays selected', async () => {
+    const { pageId, alpha } = await openBoard()
+    const editor = await editWithKey(alpha)
+
+    act(() => void editor.commands.insertContent(' typed'))
+    press(editor, { key: 'Escape' })
+    await landed()
+
+    expect(editingIds()).toEqual([])
+    expect(selectedIds()).toEqual([alpha])
+    expect(document.activeElement).toBe(viewport())
+    expect(useBlockStore.getState().focusedBlockId).toBeNull()
+    expect(storedBlocks(pageId)).toEqual(['Alpha typed', 'Beta'])
+    // A second Escape is the canvas's: it clears the selection.
+    fireEvent.keyDown(viewport(), { key: 'Escape' })
+    expect(selectedIds()).toEqual([])
+  })
+
+  it('a click on empty canvas saves the text and leaves the card selected', async () => {
+    const { pageId, alpha } = await openBoard()
+    const editor = await editWithKey(alpha)
+    act(() => void editor.commands.insertContent(' typed'))
+
+    // The press takes the focus, as a real one does on mousedown.
+    fireEvent.pointerDown(viewport(), { ...MOUSE, buttons: 1, clientX: 900, clientY: 500 })
+    act(() => viewport().focus())
+    fireEvent.pointerUp(viewport(), { ...MOUSE, buttons: 0 })
+    await landed()
+
+    expect(editingIds()).toEqual([])
+    expect(selectedIds()).toEqual([alpha])
+    expect(storedBlocks(pageId)).toEqual(['Alpha typed', 'Beta'])
+    // With no edit to end, the same click clears the selection.
+    click(viewport(), { clientX: 900, clientY: 500 })
+    expect(selectedIds()).toEqual([])
+  })
+
+  it('opening another card saves the first and moves the editor', async () => {
+    const { pageId, alpha, beta } = await openBoard()
+    const editor = await editWithKey(alpha)
+    act(() => void editor.commands.insertContent(' typed'))
+
+    fireEvent.doubleClick(cardOf(beta))
+    await editorIn(beta)
+    await landed()
+
+    expect(editingIds()).toEqual([beta])
+    expect(storedBlocks(pageId)).toEqual(['Alpha typed', 'Beta'])
+  })
+
+  it('a save the backend refuses puts the stored text back and ends the edit', async () => {
+    const { pageId, alpha } = await openBoard()
+    withBackend((cmd) =>
+      cmd === 'edit_block' ? Promise.reject(new Error('disk full')) : undefined,
+    )
+    const editor = await editWithKey(alpha)
+
+    act(() => void editor.commands.insertContent(' typed'))
+    press(editor, { key: 'Escape' })
+    await landed()
+
+    expect(editingIds()).toEqual([])
+    expect(cardOf(alpha).textContent).toBe('Alpha')
+    expect(storedBlocks(pageId)).toEqual(['Alpha', 'Beta'])
+  })
+
+  it('the view holds its open editor for a switch of views: flushing it saves and ends the edit', async () => {
+    const { pageId, alpha, editorRef } = await openBoard()
+    expect(editorRef.current).toBeNull()
+    const editor = await editWithKey(alpha)
+    act(() => void editor.commands.insertContent(' typed'))
+
+    let saved = false
+    await act(async () => {
+      saved = (await editorRef.current?.flush()) ?? false
+    })
+    await landed()
+
+    expect(saved).toBe(true)
+    expect(editingIds()).toEqual([])
+    expect(editorRef.current).toBeNull()
+    expect(storedBlocks(pageId)).toEqual(['Alpha typed', 'Beta'])
+  })
+
+  it('unmounting the view withdraws its editor from the app', async () => {
+    const { alpha } = await openBoard()
+    await editWithKey(alpha)
+    expect(getActiveEditor()).not.toBeNull()
+
+    cleanup()
+
+    expect(getActiveEditor()).toBeNull()
+  })
+})
+
+describe('CanvasView card editor: keys and presses in the editor', () => {
+  it('Enter breaks the line: after it and a blur the page still has its two blocks', async () => {
+    const { pageId, alpha } = await openBoard()
+    const editor = await editWithKey(alpha)
+
+    expect(press(editor, { key: 'Enter' })).toBe(false)
+    act(() => void editor.commands.insertContent('second line'))
+    press(editor, { key: 'Escape' })
+    await landed()
+
+    expect(storedBlocks(pageId)).toEqual(['Alpha\nsecond line', 'Beta'])
+  })
+
+  it('a paste of several lines stays in the card, as lines of its one block', async () => {
+    const { pageId, alpha } = await openBoard()
+    const editor = await editWithKey(alpha)
+
+    paste(editor, 'first\nsecond\nthird')
+    expect(editor.getText({ blockSeparator: '|' })).toBe('Alphafirst\nsecond\nthird')
+    press(editor, { key: 'Escape' })
+    await landed()
+
+    expect(storedBlocks(pageId)).toEqual(['Alphafirst\nsecond\nthird', 'Beta'])
+  })
+
+  it('pasted Markdown blocks are lines of the card’s text, their marks read', async () => {
+    const { pageId, alpha } = await openBoard()
+    const editor = await editWithKey(alpha)
+    act(() => void editor.commands.selectAll())
+
+    paste(editor, '# Title\n\n- one **bold**\n  - nested')
+    press(editor, { key: 'Escape' })
+    await landed()
+
+    const [first, ...rest] = storedBlocks(pageId)
+    expect(rest).toEqual(['Beta'])
+    // The markers are escaped and the blank line is a break: read again, each line is text of
+    // this block, not a heading, a list or a second paragraph.
+    expect(first).toBe('\\# Title\\\n\\\n\\- one **bold**\n  \\- nested')
+    expect(dispatch('get_block', { blockId: alpha })).toMatchObject({ parent_id: pageId })
+    expect(cardOf(alpha).querySelector('strong')?.textContent).toBe('bold')
+  })
+
+  it('a pasted HTML list is lines of the card’s text too', async () => {
+    const { pageId, alpha } = await openBoard()
+    const editor = await editWithKey(alpha)
+
+    paste(editor, 'one\ntwo', '<ul><li>one</li><li>two</li></ul>')
+    await waitFor(() => expect(editor.getText()).toContain('two'))
+    press(editor, { key: 'Escape' })
+    await landed()
+
+    expect(storedBlocks(pageId)).toEqual(['Alpha- one\n\\- two', 'Beta'])
+  })
+
+  it('pasted HTML converted after the editor moved on lands in neither card', async () => {
+    const { pageId, alpha, beta } = await openBoard()
+    const editor = await editWithKey(alpha)
+
+    paste(editor, 'one\ntwo', '<ul><li>one</li><li>two</li></ul>')
+    fireEvent.doubleClick(cardOf(beta))
+    await editorIn(beta)
+    // The conversion loads these before it answers.
+    await import('@/editor/inline-turndown')
+    await import('@/editor/html-to-blocks')
+    await landed()
+    press(editor, { key: 'Escape' })
+    await landed()
+
+    expect(storedBlocks(pageId)).toEqual(['Alpha', 'Beta'])
+  })
+
+  it('the keymap follows the editor to the next card', async () => {
+    const { pageId, alpha, beta } = await openBoard()
+    const first = await editWithKey(alpha)
+    press(first, { key: 'Escape' })
+    await landed()
+
+    const editor = await editWithKey(beta)
+    press(editor, { key: 'Enter' })
+    act(() => void editor.commands.insertContent('second line'))
+    press(editor, { key: 'Escape' })
+    await landed()
+
+    expect(editingIds()).toEqual([])
+    expect(storedBlocks(pageId)).toEqual(['Alpha', 'Beta\nsecond line'])
+  })
+
+  it('Tab and Backspace at the start change no block', async () => {
+    const { pageId, beta } = await openBoard()
+    const editor = await editWithKey(beta)
+    act(() => void editor.commands.setTextSelection(1))
+
+    // Both are taken from ProseMirror and the browser, and do nothing.
+    expect(press(editor, { key: 'Backspace' })).toBe(false)
+    expect(press(editor, { key: 'Tab' })).toBe(false)
+    expect(editingIds()).toEqual([beta])
+    press(editor, { key: 'Escape' })
+    await landed()
+
+    const { blocks } = dispatch('load_page_subtree', { rootBlockId: pageId, scope: SCOPE }) as {
+      blocks: BlockRow[]
+    }
+    expect(blocks.map((b) => [b.content, b.parent_id])).toEqual([
+      ['Alpha', pageId],
+      ['Beta', pageId],
+    ])
+  })
+
+  it('the canvas’s keys do nothing while the editor has them', async () => {
+    const { pageId, alpha } = await openBoard()
+    const editor = await editWithKey(alpha)
+    const frame = cardOf(alpha).querySelector('[data-testid="block-editor"]') as HTMLElement
+
+    for (const target of [editor.view.dom, frame]) {
+      fireEvent.keyDown(target, { key: 'Delete' })
+      fireEvent.keyDown(target, { key: 'ArrowRight' })
+      fireEvent.keyUp(target, { key: 'ArrowRight' })
+      fireEvent.keyDown(target, { key: 'a', ctrlKey: true })
+      fireEvent.keyDown(target, { key: '1' })
+    }
+    await landed()
+
+    expect(selectedIds()).toEqual([alpha])
+    expect(screen.getByTestId('canvas-world').style.transform).toBe(
+      'translate(180px, 240px) scale(1)',
+    )
+    expect(storedRect(alpha)).toBe('[0,0,240,120]')
+    expect(storedBlocks(pageId)).toEqual(['Alpha', 'Beta'])
+  })
+
+  it('a drag inside the editor does not move the card', async () => {
+    const { alpha } = await openBoard()
+    const editor = await editWithKey(alpha)
+
+    fireEvent.pointerDown(editor.view.dom, { ...MOUSE, buttons: 1, clientX: 300, clientY: 200 })
+    fireEvent.pointerMove(viewport(), { ...MOUSE, buttons: 1, clientX: 380, clientY: 260 })
+    fireEvent.pointerUp(viewport(), { ...MOUSE, buttons: 0 })
+    await landed()
+
+    expect(cardOf(alpha).style.transform).toBe('translate(0px, 0px)')
+    expect(storedRect(alpha)).toBe('[0,0,240,120]')
+    expect(editingIds()).toEqual([alpha])
+  })
+})
