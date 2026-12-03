@@ -42,8 +42,8 @@ The page header menu's checkable *Canvas* row (`useCanvasToggle`) is offered on 
 - `CanvasSlot` loads `CanvasView` with `React.lazy`, so a page that is no canvas never fetches the view, d3 or the gesture code. `useCanvasToggle` needs `sceneFrom` and `useCanvasData`'s `readProperties` to lay out the cards, so those are in `PageEditor`'s bundle.
 - Opening a canvas never writes. The first-block auto-create of an empty page waits until the marker is read.
 - A canvas opens fitted, and the camera is not stored.
-- A navigation's target block (`selectedBlockId`, from `navigateToPage(pageId, title, blockId)`) is spent by whichever view shows the page. `CanvasSurface` selects it through the announcer, centres the camera on it (`centre`: at the zoom it has, or at 100 % in the far tier), gives the viewport the focus and clears it. A target that is not a card yet waits: it lands once it arrives as one, unplaced or not, and the user selecting first spends it. A block nested under a card is never a card, so it stays for the outline, whose reveal waits for the marker too, since the page may be a canvas.
-- *Open in outline* in the card menu (`openInOutline`, passed from `PageEditor` through `CanvasSlot`) switches the visit to Blocks with `useCanvasChoice`'s `leave`, then sets the block as the target, so the outline's reveal opens its editor.
+- A navigation's target block (`selectedBlockId`, from `navigateToPage(pageId, title, blockId)`) is spent by whichever view shows the page. `CanvasSurface` selects it through the announcer, centres the camera on it (`centre`: at the zoom it has, or at 100 % in the far tier), gives the viewport the focus and clears it; on a touch screen it is centred, not selected, since no finger could clear the selection. A target that is not a card yet waits: it lands once it arrives as one, unplaced or not, and the user selecting first spends it. A block nested under a card is never a card, so it stays for the outline, whose reveal waits for the marker too, since the page may be a canvas.
+- *Open in Blocks view* in the card menu (`openInOutline`, passed from `PageEditor` through `CanvasSlot`) switches the visit to Blocks with `useCanvasChoice`'s `leave`, then sets the block as the target, so the outline's reveal opens its editor.
 - On a canvas the page drops its reading width, and nothing renders below the board: the linked references show in the outline only.
 
 ## The engine
@@ -90,7 +90,7 @@ A drag or the arrow keys move the selection on a grid of `SNAP`; a held arrow ke
 A single selected card has eight resize handles (`ResizeHandles`), and Alt+Shift with an arrow key resizes it; a card never gets shorter than its text.
 Delete sends the selected cards, and the blocks nested under them, to the Trash through the page store's `removeMany`.
 Shape and colour come from the floating `SelectionToolbar`, as one write for every selected card.
-Its `⋯` menu holds, for a single card, *Edit text*, *Open in outline* and *Copy block link*, and *Delete* for any selection.
+Its `⋯` menu holds, for a single card, *Edit text*, *Open in Blocks view* and *Copy block link*, and *Delete* for any selection.
 
 From the keyboard, the viewport keeps the focus and points `aria-activedescendant` at the single selected card.
 Cards are `treeitem`s in an `aria-multiselectable` tree, each named by its first line, because `option` would make their links, fields and editor presentational.

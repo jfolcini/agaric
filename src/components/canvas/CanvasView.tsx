@@ -57,7 +57,7 @@ export interface CanvasViewProps {
   pageTitle: string
   /** Holds the open card editor, so a switch to another view of the page saves it first. */
   editorRef?: OpenEditorRef | undefined
-  /** Show the page's outline for this visit, at block `id`: the card menu's *Open in outline*. */
+  /** The card menu's *Open in Blocks view*: the page's outline for this visit, at block `id`. */
   openInOutline?: ((id: string) => void) | undefined
 }
 
@@ -127,13 +127,15 @@ function CanvasSurface({ store, pageId, pageTitle, editorRef, openInOutline }: C
     if (target === null) return undefined
     const spend = (): void => useNavigationStore.getState().clearSelection()
     if (!order.includes(target)) return store.subscribe('selection', spend)
-    announcer.select([target])
+    // A finger can neither select a card nor clear a selection, so on touch the card is only
+    // centred; with nothing selected there is nothing for the keys to act on either.
+    if (!touch) announcer.select([target])
     centre(target)
     // The keys act on the card at once, as the outline's editor opens in its block.
-    viewportRef.current?.focus({ preventScroll: true })
+    if (!touch) viewportRef.current?.focus({ preventScroll: true })
     spend()
     return undefined
-  }, [target, order, store, announcer, centre, viewportRef])
+  }, [target, order, store, announcer, centre, viewportRef, touch])
 
   /** Tab and Alt+F10 move the keyboard on: to the next card, or into the selection's toolbar. */
   const steers = (e: React.KeyboardEvent<HTMLDivElement>): boolean =>

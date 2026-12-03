@@ -31,6 +31,8 @@ import { useSpaceStore } from '@/stores/space'
 import { useUndoStore } from '@/stores/undo'
 
 vi.mock('@/lib/announcer', () => ({ announce: vi.fn() }))
+let touch = false
+vi.mock('@/hooks/useIsTouch', () => ({ useIsTouch: () => touch }))
 
 type Seed = ReadonlyArray<readonly [text: string, rect?: string]>
 
@@ -95,6 +97,7 @@ beforeEach(() => {
   useUndoStore.setState({ pages: new Map() })
   useBlockStore.setState({ focusedBlockId: null })
   useNavigationStore.setState({ selectedBlockId: null })
+  touch = false
   setActiveEditor(null)
   withBackend()
 })
@@ -115,6 +118,19 @@ describe('CanvasView opened at a card', () => {
     expect(document.activeElement).toBe(viewport())
     expect(viewport()).toHaveAttribute('aria-activedescendant', `canvas-card-${far}`)
     expect(await axe(container)).toHaveNoViolations()
+  })
+
+  it('on a touch screen centres the target card but does not select it: no finger could clear it', async () => {
+    touch = true
+    const { ids } = await openBoard(FAR_BOARD, ([, far = '']) => far)
+    await waitFor(() => expect(target()).toBeNull())
+
+    expect(camera()).toEqual(centredOn(4120, 3060, 1))
+    expect(selectedIds()).toEqual([])
+    expect(screen.queryByTestId('canvas-toolbar')).toBeNull()
+    expect(said()).toEqual([])
+    expect(document.activeElement).not.toBe(viewport())
+    expect(screen.getAllByTestId('canvas-card').map((c) => c.dataset['cardId'])).toContain(ids[1])
   })
 
   it('a later navigation to a card of the open board centres it at the zoom it has', async () => {

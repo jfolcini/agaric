@@ -175,7 +175,7 @@ describe('PageEditor on a canvas page (#7214)', () => {
     expect(useBlockStore.getState().focusedBlockId).toBeNull()
   })
 
-  it('Open in outline on a card’s menu shows the outline on that block', async () => {
+  it('Open in Blocks view on a card’s menu shows the outline on that block', async () => {
     const { pageId, ids } = seedCanvas([
       ['Alpha', '[0,0,240,120]'],
       ['Beta', '[400,0,240,120]'],

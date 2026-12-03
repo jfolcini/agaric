@@ -296,10 +296,13 @@ function PageEditorInner({ pageId, title, onNavigateToPage }: PageEditorProps): 
   const pageModeOffered = isTagPage === false && !sourceMode
   const canvasShown = pageModeOffered && canvas.wanted
   const toggleCanvas = useCanvasToggle(pageId, title, pageModeOffered, afterFlush)
-  // The card menu's *Open in outline*: Blocks for this visit, then the outline goes to the block.
+  // The card menu's *Open in Blocks view*: Blocks for this visit, then the outline goes to the
+  // block.
   const { leave } = canvas
   const openInOutline = useCallback(
     (blockId: string) => {
+      // One render: the card menu shows only while no card is edited, so `leave` has nothing to
+      // flush and switches at once, and the canvas is gone before it could spend the target.
       leave('blocks')
       useNavigationStore.getState().setSelectedBlockId(blockId)
     },

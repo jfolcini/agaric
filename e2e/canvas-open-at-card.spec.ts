@@ -15,8 +15,8 @@ import {
 /**
  * #7214 slice 12 — a canvas page opened at a card. A search result for a card's text opens the
  * canvas with that card selected and centred, though the board alone would open fitted; the card
- * menu's *Open in outline* goes the other way, to the outline with the block's editor open. The
- * real backend indexes the text, stores the layout and serves both views.
+ * menu's *Open in Blocks view* goes the other way, to the outline with the block's editor open.
+ * The real backend indexes the text, stores the layout and serves both views.
  */
 
 const SCOPE = { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL }
@@ -97,7 +97,7 @@ test.describe('A canvas page opened at a card (#7214) @canvas @pages @search', (
     expect((await card(page, FAR).boundingBox())?.width).toBe(240)
   })
 
-  test('Open in outline on a card shows the outline with that block’s editor open', async ({
+  test('Open in Blocks view on a card shows the outline with that block’s editor open', async ({
     page,
   }) => {
     const { alpha } = await seedBoard(page)
@@ -107,7 +107,7 @@ test.describe('A canvas page opened at a card (#7214) @canvas @pages @search', (
     await card(page, 'Alpha card').click()
     await expect(selectedCard(page)).toHaveAccessibleName('Alpha card')
     await page.getByRole('button', { name: 'More actions', exact: true }).click()
-    await page.getByRole('button', { name: 'Open in outline', exact: true }).click()
+    await page.getByRole('button', { name: 'Open in Blocks view', exact: true }).click()
 
     await expect(viewport(page)).toHaveCount(0)
     await expect(
