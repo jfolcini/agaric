@@ -15,16 +15,25 @@ import {
 /**
  * #7214 slice 8 — a card connected from another is added in one move: a click on the card's side
  * dot puts it at a free spot on that side, a drag from the dot onto empty canvas puts it at the
- * drop, and Alt with an arrow key is the click's keyboard twin. The card opens for editing; the
- * card and its connector are one Ctrl+Z, and a card left blank goes with its connector. Both are
- * what the real backend stores: each test reads them back after leaving the page and returning.
+ * drop, and Alt with an arrow key is the click's keyboard twin. The card takes the shape, colour
+ * and stored size of the card it came from and opens for editing; the card and its connector are
+ * one Ctrl+Z, and a card left blank goes with its connector. Both are what the real backend stores:
+ * each test reads them back after leaving the page and returning.
  */
 
 const SCOPE = { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL }
 const BOARD = 'Branching canvas board'
 
 /** Alpha at (0, 0) and Beta at (700, 300), each 240 × 120: Alpha's four sides are clear. */
-async function seedBoard(page: Page): Promise<{ pageId: string; alpha: string }> {
+const BOARD_CARDS = [
+  ['Alpha card', '[0,0,240,120]'],
+  ['Beta card', '[700,300,240,120]'],
+] as const
+
+async function seedBoard(
+  page: Page,
+  cards: ReadonlyArray<readonly [content: string, rect: string]> = BOARD_CARDS,
+): Promise<{ pageId: string; alpha: string }> {
   const pageId = await ipc<string>(page, 'create_page_in_space', {
     parentId: null,
     content: BOARD,
@@ -36,10 +45,7 @@ async function seedBoard(page: Page): Promise<{ pageId: string; alpha: string }>
     value: { value_text: 'true' },
   })
   const ids: string[] = []
-  for (const [content, rect] of [
-    ['Alpha card', '[0,0,240,120]'],
-    ['Beta card', '[700,300,240,120]'],
-  ] as const) {
+  for (const [content, rect] of cards) {
     const { id } = await ipc<{ id: string }>(page, 'create_block', {
       blockType: 'content',
       content,
@@ -107,6 +113,16 @@ async function storedEdges(page: Page, blockId: string): Promise<Record<string, 
       .filter((row) => row.key.startsWith('canvas_edge_'))
       .map((row) => [row.key, row.value_text]),
   )
+}
+
+/** The `canvas_*` text property `key` the backend holds for a block, or null. */
+async function stored(page: Page, blockId: string, key: string): Promise<string | null> {
+  const rows = await ipc<Record<string, Array<{ key: string; value_text: string | null }>>>(
+    page,
+    'get_batch_properties',
+    { blockIds: [blockId] },
+  )
+  return rows[blockId]?.find((row) => row.key === key)?.value_text ?? null
 }
 
 /** The text the backend holds for each block of the page, in sibling order. */
@@ -270,5 +286,45 @@ test.describe('Canvas cards: quick-create connected cards (#7214) @canvas @pages
     await reopenPage(page, BOARD)
     await expect(cards(page)).toHaveCount(2)
     await expect(page.getByTestId('canvas-edge')).toHaveCount(0)
+  })
+
+  test('a card made from a blue ellipse is a blue ellipse of its stored size, there after leaving the page and returning', async ({
+    page,
+  }) => {
+    // Alpha's text makes it drawn taller than the 160 px it stores; a blank copy stays 160.
+    const long = Array.from({ length: 8 }, (_, i) => `word${i} of a long card`).join(' ')
+    const { pageId, alpha } = await seedBoard(page, [
+      [`Alpha card ${long}`, '[0,0,300,160]'],
+      ['Beta card', '[900,600,240,120]'],
+    ])
+    await openPage(page, BOARD)
+    await expect(cards(page)).toHaveCount(2)
+    await card(page, 'Alpha card').click()
+    const toolbar = page.getByRole('toolbar', { name: 'Card style' })
+    await toolbar.getByRole('radio', { name: 'Ellipse', exact: true }).click()
+    await toolbar.getByRole('radio', { name: 'Blue', exact: true }).click()
+    await expect.poll(() => stored(page, alpha, 'canvas_color')).toBe('blue')
+
+    await dot(page, alpha, 'right').click()
+    await editing(page)
+    await page.keyboard.type('Copy')
+    await page.keyboard.press('Escape')
+    await expect.poll(async () => (await storedBlocks(page, pageId))[2]).toBe('Copy')
+    const copy = await idOf(page, 'Copy')
+
+    await reopenPage(page, BOARD)
+    await expect(cards(page)).toHaveCount(3)
+    await expect(card(page, 'Copy')).toHaveAttribute('data-shape', 'ellipse')
+    await expect(card(page, 'Copy')).toHaveAttribute('data-color', 'blue')
+    expect(await stored(page, copy, 'canvas_shape')).toBe('ellipse')
+    expect(await stored(page, copy, 'canvas_color')).toBe('blue')
+    // One gap right of Alpha, at its stored size, not its drawn one.
+    expect(await stored(page, copy, 'canvas_rect')).toMatch(/^\[380,-?\d+,300,160\]$/)
+    const [source, made] = await Promise.all([
+      card(page, 'Alpha card').boundingBox(),
+      card(page, 'Copy').boundingBox(),
+    ])
+    expect((made?.height ?? 0) + 20).toBeLessThan(source?.height ?? 0)
+    await expect.poll(() => drawnEdges(page)).toEqual([`${alpha}>${copy}`])
   })
 })

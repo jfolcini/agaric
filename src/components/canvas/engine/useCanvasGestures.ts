@@ -1,14 +1,14 @@
 /**
- * useCanvasGestures — what the pointer and the keys do to a canvas's cards (#7214): select them,
- * by a click or a marquee, move them, by a drag or the arrow keys, resize one, by a handle or
- * Alt+Shift and the arrow keys, connect two, by a side dot (`useConnectSession`), delete them,
- * open one for editing, by a double-click or a key, and add one, by a double-click on empty canvas
- * or a key, or connected from another, by a click on its dot, a drag from its dot onto empty
- * canvas, or Alt and an arrow key (`useNewCard`). A click on empty canvas within `CONNECTOR_REACH` screen pixels of a connector selects
- * that connector instead, which Delete removes; cards and a connector are never selected together,
- * so a modified click selects either kind alone. A pointer move writes to the `CanvasStore` and to
- * the marquee's style only, so a drag frame renders the cards it moves and nothing else; the write
- * goes out when the gesture ends (`commit.ts`).
+ * useCanvasGestures — what the pointer and the keys do to a canvas's cards (#7214): select them, by
+ * a click or a marquee, move them, by a drag or the arrow keys, resize one, by a handle or
+ * Alt+Shift and the arrow keys, connect two, by a side dot (`useConnectSession`), delete them, open
+ * one for editing, by a double-click or a key, and add one, by a double-click on empty canvas or a
+ * key, or connected from another, by a click on its dot, a drag from its dot onto empty canvas, or
+ * Alt and an arrow key (`useNewCard`). A click on empty canvas within `CONNECTOR_REACH` screen
+ * pixels of a connector selects that connector instead, which Delete removes; cards and a connector
+ * are never selected together, so a modified click selects either kind alone. A pointer move writes
+ * to the `CanvasStore` and to the marquee's style only, so a drag frame renders the cards it moves
+ * and nothing else; the write goes out when the gesture ends (`commit.ts`).
  *
  * A press inside the open card editor is the editor's, as its keys are (`CanvasView`), and one on
  * its card around the text leaves it open. A finger does none of this: until the tablet gestures

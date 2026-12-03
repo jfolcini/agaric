@@ -220,6 +220,7 @@ export const pages: Record<string, string> = {
   'canvas.emptyHintTouch':
     'Chaque bloc de premier niveau de cette page est une carte. Ajoutez-en un dans la vue Blocs.',
   'canvas.addCard': 'Ajouter une carte',
+  'canvas.dotHint': 'Cliquer pour ajouter une carte reliée · Faire glisser pour relier',
   'canvas.moveFailed': 'Les cartes n’ont pas été déplacées\u00A0: {{reason}}',
   'canvas.resizeFailed': 'La carte n’a pas été redimensionnée\u00A0: {{reason}}',
   'canvas.connectFailed': 'Les cartes n’ont pas été reliées\u00A0: {{reason}}',

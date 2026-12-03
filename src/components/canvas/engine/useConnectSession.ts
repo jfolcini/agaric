@@ -33,7 +33,6 @@ import {
 } from '@/components/canvas/engine/geometry'
 import { connected } from '@/components/canvas/engine/sessions'
 import type { CanvasStore } from '@/components/canvas/engine/store'
-import type { NewConnectedCard } from '@/components/canvas/useNewCard'
 
 /** A press on a connect dot: the dot's card and side. */
 export interface DotPress {
@@ -88,7 +87,8 @@ export function useConnectSession(
   store: CanvasStore,
   pageId: string,
   viewportRef: React.RefObject<HTMLDivElement | null>,
-  createConnected: NewConnectedCard,
+  /** Add a card centred on world point `at`, connected from card `source` (`useNewCard`). */
+  createConnected: (source: string, at: Point) => void,
 ): Connect {
   const previewRef = useRef<HTMLDivElement>(null)
 

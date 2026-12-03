@@ -16,11 +16,10 @@ import {
 /**
  * #7214 slice 3b — a card is added on the canvas by a double-click on empty canvas, the *Add card*
  * button or `N`, the button and `N` at the first free spot from the middle of the view, and opens
- * for editing. A card left blank when its edit ends is removed, and the
- * next Ctrl+Z is the action before it, on a fresh visit too; text typed in it stays, a typed list
- * marker included. The
- * card is a block the real backend stores, with its `canvas_rect`: each test reads it back after
- * leaving the page and returning.
+ * for editing. A card left blank when its edit ends is removed, and the next Ctrl+Z is the action
+ * before it, on a fresh visit too; text typed in it stays, a typed list marker included. The card
+ * is a block the real backend stores, with its `canvas_rect`: each test reads it back after leaving
+ * the page and returning.
  */
 
 const SCOPE = { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL }

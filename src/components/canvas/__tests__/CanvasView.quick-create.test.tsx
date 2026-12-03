@@ -1,10 +1,11 @@
 /**
  * CanvasView's quick-created cards (#7214): a click on a card's side dot, a drag from one onto
- * empty canvas, or Alt and an arrow key with one card selected adds a card connected from that
- * card and opens the editor in it. The card and the connector are two writes and one undo entry,
- * which the card's text joins and which a card left blank takes back whole. Over the mock backend
- * with the real editor; the fixtures size the viewport, so the board opens at 100 % and a screen
- * pixel is a world pixel. `e2e/canvas-quick-create.spec.ts` runs the same on the real backend.
+ * empty canvas, or Alt and an arrow key with one card selected adds a card connected from that card
+ * and opens the editor in it, in that card's shape, colour and size, and a hovered dot says so. The
+ * card and the connector are two writes and one undo entry, which the card's text joins and which a
+ * card left blank takes back whole. Over the mock backend with the real editor; the fixtures size
+ * the viewport, so the board opens at 100 % and a screen pixel is a world pixel.
+ * `e2e/canvas-quick-create.spec.ts` runs the same on the real backend.
  */
 
 import { invoke } from '@tauri-apps/api/core'
@@ -17,6 +18,7 @@ import { axe } from '@/__tests__/helpers/axe'
 import {
   SCOPE,
   seedCanvas,
+  setText,
   sizeCanvasViewport,
   storedRect,
   withBackend,
@@ -43,8 +45,10 @@ interface Board {
 /** A canvas of `cards`, each its text and rect, drawn; Alpha is the first. */
 async function openBoard(
   cards: ReadonlyArray<readonly [string, string]> = [['Alpha', '[0,0,240,120]']],
+  before: (ids: string[]) => void = () => {},
 ): Promise<Board> {
   const { pageId, ids } = seedCanvas(cards)
+  before(ids)
   const { container } = render(
     <PageBlockStoreProvider pageId={pageId}>
       <CanvasView pageId={pageId} pageTitle="Board" />
@@ -436,6 +440,23 @@ describe('CanvasView quick-create: Alt and an arrow key', () => {
     expect(storedEdges(alpha)).toEqual({})
     expect(undoStack(pageId)).toEqual([])
   })
+
+  it('adds nothing while a nudge of the card is under way', async () => {
+    const { pageId, alpha, ids } = await openBoard(THREE)
+    selectAlpha()
+
+    // ArrowRight held: its nudge is open until the key comes up.
+    fireEvent.keyDown(viewport(), { key: 'ArrowRight' })
+    fireEvent.keyDown(viewport(), { key: 'ArrowRight', altKey: true })
+    fireEvent.keyUp(viewport(), { key: 'ArrowRight' })
+    await waitFor(() => expect(undoStack(pageId)).toHaveLength(1))
+    await landed()
+
+    expect(sent('create_blocks_batch')).toBe(0)
+    expect(storedIds(pageId)).toEqual(ids)
+    expect(storedEdges(alpha)).toEqual({})
+    expect(storedRect(alpha)).toBe('[10,0,240,120]')
+  })
 })
 
 describe('CanvasView quick-create: the spot of a card from the view', () => {
@@ -462,5 +483,136 @@ describe('CanvasView quick-create: the spot of a card from the view', () => {
     const third = await newCardEditor([alpha, first.id, second.id])
     expect(storedRect(third.id)).toBe('[180,0,240,120]')
     expect(storedEdges(alpha)).toEqual({})
+  })
+})
+
+describe('CanvasView quick-create: the look of the card it came from', () => {
+  /** Alpha at (0, 0), 300 × 160, a blue ellipse. */
+  const openStyled = () =>
+    openBoard([['Alpha', '[0,0,300,160]']], ([alpha = '']) => {
+      setText(alpha, 'canvas_shape', 'ellipse')
+      setText(alpha, 'canvas_color', 'blue')
+    })
+
+  /** The shape and colour the backend holds for a block, by key. */
+  function storedLook(blockId: string): Record<string, string | null> {
+    const rows = dispatch('get_batch_properties', { blockIds: [blockId] }) as Record<
+      string,
+      PropertyRow[]
+    >
+    return Object.fromEntries(
+      (rows[blockId] ?? [])
+        .filter((row) => row.key === 'canvas_shape' || row.key === 'canvas_color')
+        .map((row) => [row.key, row.value_text]),
+    )
+  }
+
+  /** The property keys the view's one create sent. */
+  const createdKeys = (): string[] => {
+    const call = vi.mocked(invoke).mock.calls.find(([cmd]) => cmd === 'create_blocks_batch')
+    const args = call?.[1] as { specs: Array<{ properties: Record<string, string> }> } | undefined
+    const [spec] = args?.specs ?? []
+    return Object.keys(spec?.properties ?? {}).toSorted()
+  }
+
+  it.each([
+    ['a click on its dot', (alpha: string) => clickDot(alpha, 'right'), '[380,0,300,160]'],
+    [
+      'a drop on empty canvas',
+      (alpha: string) => {
+        pressDot(alpha, 'right')
+        moveTo(703, 297)
+        release()
+      },
+      '[550,220,300,160]',
+    ],
+    [
+      'Alt+ArrowDown',
+      (_alpha: string) => {
+        selectAlpha()
+        fireEvent.keyDown(viewport(), { key: 'ArrowDown', altKey: true })
+      },
+      '[0,240,300,160]',
+    ],
+  ])(
+    '%s makes a card of its shape, colour and size, drawn so before any read, in one entry',
+    async (_how, make, rect) => {
+      const { pageId, alpha } = await openStyled()
+      const refs = recordWrites()
+      // No read of the cards' properties answers from here on: the card is drawn as it was made.
+      withBackend(async (cmd, args) => {
+        if (cmd === 'get_batch_properties') return new Promise(() => {})
+        if (cmd !== 'create_blocks_batch' && cmd !== 'set_canvas_properties') return undefined
+        const answer = dispatch(cmd, args) as { op_refs: OpRef[] }
+        refs[cmd === 'create_blocks_batch' ? 'create' : 'connect'].push(...answer.op_refs)
+        return answer
+      })
+
+      make(alpha)
+      const { id } = await newCardEditor([alpha])
+
+      const el = cardEls().find((c) => c.dataset['cardId'] === id)
+      expect(el?.dataset['shape']).toBe('ellipse')
+      expect(el?.dataset['color']).toBe('blue')
+      expect(storedRect(id)).toBe(rect)
+      expect(storedLook(id)).toEqual({ canvas_shape: 'ellipse', canvas_color: 'blue' })
+      expect(createdKeys()).toEqual(['canvas_color', 'canvas_rect', 'canvas_shape'])
+      expect(storedEdges(alpha)).toEqual({ [`canvas_edge_${id}`]: '{}' })
+      // The block, its rect, shape and colour, then the connector.
+      expect(refs.create).toHaveLength(4)
+      expect(undoStack(pageId)).toEqual([
+        expect.objectContaining({ refs: [...refs.create, ...refs.connect] }),
+      ])
+    },
+  )
+
+  it('a card from a plain card writes no shape or colour', async () => {
+    const { alpha } = await openBoard()
+
+    clickDot(alpha, 'right')
+    const { id } = await newCardEditor([alpha])
+
+    expect(createdKeys()).toEqual(['canvas_rect'])
+    expect(storedLook(id)).toEqual({})
+    expect(storedRect(id)).toBe('[320,0,240,120]')
+  })
+
+  it('N with the styled card selected makes a plain card of the default size', async () => {
+    const { alpha } = await openStyled()
+    selectAlpha()
+
+    fireEvent.keyDown(viewport(), { key: 'n' })
+    const { id } = await newCardEditor([alpha])
+
+    expect(createdKeys()).toEqual(['canvas_rect'])
+    expect(storedLook(id)).toEqual({})
+    expect(storedRect(id)).toMatch(/,240,120]$/)
+  })
+})
+
+describe('CanvasView quick-create: what a dot says', () => {
+  it('a hovered dot says what a click and a drag do, to the eye only, and a press closes it', async () => {
+    const { alpha, container } = await openBoard()
+    fireEvent.pointerMove(viewport(), { ...MOUSE, buttons: 0, ...onScreen(120, 60) })
+
+    // A finger shows none: touch has no dots, and a tooltip opens on a mouse's hover alone.
+    fireEvent.pointerMove(dot(alpha, 'right'), { ...MOUSE, pointerType: 'touch', buttons: 0 })
+    await landed()
+    expect(document.querySelector('[data-slot="tooltip-content"]')).toBeNull()
+
+    fireEvent.pointerMove(dot(alpha, 'right'), { ...MOUSE, buttons: 0 })
+    const tip = await waitFor(() => {
+      const el = document.querySelector<HTMLElement>('[data-slot="tooltip-content"]')
+      expect(el).not.toBeNull()
+      return el as HTMLElement
+    })
+    expect(tip).toHaveTextContent(t('canvas.dotHint'))
+    expect(tip).toHaveAttribute('aria-hidden', 'true')
+    expect(screen.queryByRole('tooltip')).toBeNull()
+    expect(await axe(container)).toHaveNoViolations()
+
+    fireEvent.pointerDown(dot(alpha, 'right'), { ...MOUSE, buttons: 1 })
+    await waitFor(() => expect(document.querySelector('[data-slot="tooltip-content"]')).toBeNull())
+    release()
   })
 })

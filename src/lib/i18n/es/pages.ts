@@ -220,6 +220,7 @@ export const pages: Record<string, string> = {
   'canvas.emptyHintTouch':
     'Cada bloque de primer nivel de esta página es una tarjeta. Añade uno en la vista Bloques.',
   'canvas.addCard': 'Añadir tarjeta',
+  'canvas.dotHint': 'Haz clic para añadir una tarjeta conectada · Arrastra para conectar',
   'canvas.moveFailed': 'No se han movido las tarjetas: {{reason}}',
   'canvas.resizeFailed': 'No se ha cambiado el tamaño de la tarjeta: {{reason}}',
   'canvas.connectFailed': 'No se han conectado las tarjetas: {{reason}}',
