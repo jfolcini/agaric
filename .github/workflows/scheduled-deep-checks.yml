@@ -2,8 +2,8 @@ name: Scheduled deep checks
 
 # Heavy correctness/perf tooling that is too slow for the per-PR critical
 # path (the PR gate is `ci.yml` → `_validate.yml`). Runs every lane weekly, the
-# `full-suite` and `android-launch` lanes nightly on the other six days (#6553),
-# and on manual dispatch. None of these jobs is a required check; they surface
+# `android-launch` lane nightly on the other six days (#6553), and on a manual
+# dispatch of the lanes it names. None of these jobs is a required check; they surface
 # signal via step summaries and uploaded artifacts, and a maintainer triages
 # survivors.
 #
@@ -133,8 +133,9 @@ on:
     # drains before this lane starts; the two used to share this exact minute
     # and contended for the same runner pool. See #3168.
     - cron: '17 4 * * 1'
-    # The other six days, only `full-suite` and `android-launch` (#6553): a red
-    # whole-tree run then implies one day of commits, not a week's.
+    # The other six days, only `android-launch` (#6553): a red launch then
+    # implies one day of commits, not a week's. `full-suite` is weekly: `main`
+    # runs `_validate.yml`'s full set on every merge, which covers most of it.
     # `select-lanes` keys on this exact string.
     - cron: '17 4 * * 0,2-6'
   workflow_dispatch:
@@ -209,7 +210,7 @@ env:
   # selects them and `report-scheduled-failures` judges only them on that cron.
   # Lane names here are also their job ids, which the reporter's `--scope` needs.
   NIGHTLY_CRON: '17 4 * * 0,2-6'
-  NIGHTLY_LANES: full-suite android-launch
+  NIGHTLY_LANES: android-launch
   # #3960 — the runs the fuzz and scheduled-failure writers
   # (`file-fuzz-findings`, `report-scheduled-failures`) treat as
   # authoritative: the cron alone. Their trackers span the whole run, and only
@@ -3038,7 +3039,7 @@ jobs:
   # `scripts/verify-ci-equivalent.sh` Phase A now SKIP the prek hooks whose
   # category (frontend/backend/ci/docs) a given push did not touch — trading
   # whole-tree coverage of the ABSENT categories for a faster gate. The legs
-  # below are the counterweight: nightly (and on demand) they
+  # below are the counterweight: weekly (and on demand) they
   # run the FULL, UNSKIPPED prek suite (both pre-commit and pre-push stages)
   # plus the FULL vitest / playwright / nextest / doc-test suites over the
   # entire tree, so a latent breach in an untouched, unchanged-category file
@@ -3230,7 +3231,7 @@ jobs:
         run: bash scripts/pins.sh github-output
 
       - name: Install Node at the `engines.node` floor
-        # The Node floor is checked nightly here, not per PR. The exact floor
+        # The Node floor is checked weekly here, not per PR. The exact floor
         # of `engines.node` (pins.sh reads its first x.y.z), not a floating 24,
         # so the lane tests the lowest version we claim to support.
         uses: ./.github/actions/setup-node
