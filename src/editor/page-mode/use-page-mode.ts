@@ -220,15 +220,21 @@ export function usePageMode(pageId: string): PageModeState {
 
 /**
  * The `togglePageMode` shortcut and the palette's command flip `mode`, a blocked Page included, so
- * `onChange` can say why. The page mounts it, not its switch, which a phone shows in a menu.
+ * `onChange` can say why. On a canvas page (`canvas`, #7214) they go between the canvas and the
+ * outline in `mode` instead. The page mounts it, not its switch, which a phone shows in a menu.
  */
 export function useEditModeShortcut(
   mode: EditMode,
   onChange: ((mode: EditMode) => void) | undefined,
+  canvas?: { shown: boolean; onShow: () => void },
 ): void {
   useEffect(() => {
     if (onChange === undefined) return
-    const toggle = (): void => onChange(mode === 'page' ? 'blocks' : 'page')
+    const toggle = (): void => {
+      if (canvas === undefined) onChange(mode === 'page' ? 'blocks' : 'page')
+      else if (canvas.shown) onChange(mode)
+      else canvas.onShow()
+    }
     const onKeyDown = (e: KeyboardEvent): void => {
       if (!matchesShortcutBinding(e, 'togglePageMode')) return
       e.preventDefault()
@@ -240,5 +246,5 @@ export function useEditModeShortcut(
       document.removeEventListener('keydown', onKeyDown)
       window.removeEventListener(TOGGLE_PAGE_MODE_EVENT, toggle)
     }
-  }, [mode, onChange])
+  }, [mode, onChange, canvas])
 }

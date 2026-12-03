@@ -1,5 +1,6 @@
 import {
   BookTemplate,
+  Check,
   ChevronLeft,
   Clock,
   Copy,
@@ -16,6 +17,7 @@ import {
   Printer,
   Redo2,
   Settings2,
+  Shapes,
   Smile,
   Tag,
   Trash2,
@@ -26,6 +28,7 @@ import { useTranslation } from 'react-i18next'
 
 import { shortcutHint } from '@/components/editor/block-context-menu/hints'
 import { EditModeItem } from '@/components/pages/EditModeItem'
+import type { EditModeSwitchProps } from '@/components/pages/EditModeSwitch'
 import { Button } from '@/components/ui/button'
 import { Kbd } from '@/components/ui/kbd'
 import { MenuPopoverContent } from '@/components/ui/menu-popover-content'
@@ -67,6 +70,10 @@ export interface PageHeaderMenuProps {
   onOpenProperties: () => void
   onToggleTemplate: () => void
   onToggleJournalTemplate: () => void
+  /** The page is a canvas (#7214): the Canvas row is checked. */
+  isCanvas?: boolean | undefined
+  /** Turns the page into a canvas or back; the Canvas row is hidden without it. */
+  onToggleCanvas?: (() => void) | undefined
   onExport: () => void
   /** Saves the page as a `.md` file; the row is hidden without it. */
   onSaveMarkdownFile?: (() => void) | undefined
@@ -81,6 +88,11 @@ export interface PageHeaderMenuProps {
   onEditModeChange?: ((mode: EditMode) => void) | undefined
   /** Why page mode is not offered for this page: the row says so and does nothing. */
   editModeBlocked?: string | null | undefined
+  /**
+   * A canvas page's view switch, beside the editing-mode row: on its outline, a row shows the
+   * canvas; on its canvas, the editing-mode row names the outline it goes to.
+   */
+  canvasView?: EditModeSwitchProps['canvas']
   /** The kebab trigger, so focus can return to it. */
   kebabRef?: React.Ref<HTMLButtonElement> | undefined
   onDeleteRequest: () => void
@@ -107,6 +119,8 @@ interface MenuFlags {
   hasHistory: boolean
   hasSaveMarkdownFile: boolean
   hasPrint: boolean
+  hasCanvasToggle: boolean
+  canvasView: PageHeaderMenuProps['canvasView']
   hasEditMode: boolean
   hasEditSource: boolean
   showMoveEntry: boolean
@@ -142,8 +156,10 @@ function menuIds(f: MenuFlags): string[] {
     ...(f.offersNewTab ? ['openInNewTab'] : []),
     'toggleTemplate',
     'toggleJournalTemplate',
+    ...(f.hasCanvasToggle ? ['toggleCanvas'] : []),
     'undo',
     ...(f.canRedo ? ['redo'] : []),
+    ...(f.hasEditMode && f.canvasView?.shown === false ? ['showCanvas'] : []),
     ...(f.hasEditMode ? ['editMode'] : []),
     ...(f.hasEditSource ? ['editSource'] : []),
     ...(f.showMoveEntry ? ['moveTo'] : []),
@@ -216,6 +232,75 @@ function ExportRows({
   )
 }
 
+type ItemProps = (id: string) => React.ComponentProps<'button'>
+
+/** The checkable Canvas row, which turns the page into a canvas or back (#7214). */
+function CanvasToggleRow({
+  isCanvas = false,
+  onToggleCanvas,
+  itemProps,
+}: Pick<PageHeaderMenuProps, 'isCanvas' | 'onToggleCanvas'> & {
+  itemProps: ItemProps
+}): React.ReactElement | null {
+  const { t } = useTranslation()
+  if (onToggleCanvas == null) return null
+  return (
+    <button
+      type="button"
+      className={menuRowVariants()}
+      onClick={onToggleCanvas}
+      {...itemProps('toggleCanvas')}
+      role="menuitemcheckbox"
+      aria-checked={isCanvas}
+    >
+      <Shapes />
+      {t('pageHeader.canvas')}
+      {isCanvas && <Check aria-hidden="true" className={SHORTCUT_HINT_CLASS} />}
+    </button>
+  )
+}
+
+/**
+ * A phone's rows for the page's view: its editing mode, and on a canvas page's outline the
+ * canvas (#7214), as the header's switch offers them elsewhere.
+ */
+function ViewRows({
+  editMode,
+  onEditModeChange,
+  editModeBlocked,
+  canvasView,
+  itemProps,
+}: Pick<PageHeaderMenuProps, 'editMode' | 'onEditModeChange' | 'editModeBlocked' | 'canvasView'> & {
+  itemProps: ItemProps
+}): React.ReactElement | null {
+  const { t } = useTranslation()
+  if (onEditModeChange == null) return null
+  const row = menuRowVariants()
+  return (
+    <>
+      {canvasView?.shown === false && (
+        <button
+          type="button"
+          className={row}
+          onClick={canvasView.onShow}
+          {...itemProps('showCanvas')}
+        >
+          <Shapes />
+          {t('pageMode.viewAsCanvas')}
+        </button>
+      )}
+      <EditModeItem
+        className={row}
+        mode={editMode}
+        blocked={editModeBlocked}
+        onModeChange={onEditModeChange}
+        canvasShown={canvasView?.shown === true}
+        {...itemProps('editMode')}
+      />
+    </>
+  )
+}
+
 export function PageHeaderMenu({
   canRedo,
   kebabOpen,
@@ -233,6 +318,8 @@ export function PageHeaderMenu({
   onOpenProperties,
   onToggleTemplate,
   onToggleJournalTemplate,
+  isCanvas,
+  onToggleCanvas,
   onExport,
   onSaveMarkdownFile,
   onPrint,
@@ -241,6 +328,7 @@ export function PageHeaderMenu({
   editMode,
   onEditModeChange,
   editModeBlocked,
+  canvasView,
   kebabRef,
   onDeleteRequest,
   onOpenInNewTab,
@@ -290,6 +378,8 @@ export function PageHeaderMenu({
     hasHistory: onOpenHistory != null,
     hasSaveMarkdownFile: onSaveMarkdownFile != null,
     hasPrint: onPrint != null,
+    hasCanvasToggle: onToggleCanvas != null,
+    canvasView,
     hasEditMode: onEditModeChange != null,
     hasEditSource: onEditSource != null,
     showMoveEntry,
@@ -540,6 +630,11 @@ export function PageHeaderMenu({
             ? t('pageHeader.removeJournalTemplate')
             : t('pageHeader.setJournalTemplate')}
         </button>
+        <CanvasToggleRow
+          isCanvas={isCanvas}
+          onToggleCanvas={onToggleCanvas}
+          itemProps={menuItemProps}
+        />
       </div>
       {separator}
       {/* oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- a group of items inside a menu; see exportRows */}
@@ -572,15 +667,13 @@ export function PageHeaderMenu({
             />
           )}
         </button>
-        {onEditModeChange != null && (
-          <EditModeItem
-            className={row}
-            mode={editMode}
-            blocked={editModeBlocked}
-            onModeChange={onEditModeChange}
-            {...menuItemProps('editMode')}
-          />
-        )}
+        <ViewRows
+          editMode={editMode}
+          onEditModeChange={onEditModeChange}
+          editModeBlocked={editModeBlocked}
+          canvasView={canvasView}
+          itemProps={menuItemProps}
+        />
         {onEditSource != null && (
           <button
             type="button"

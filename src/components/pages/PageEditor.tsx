@@ -17,6 +17,7 @@ import { UnlinkedReferences } from '@/components/backlinks/UnlinkedReferences'
 import { BlockRefPeek } from '@/components/BlockRefPeek'
 import { CanvasSlot } from '@/components/canvas/CanvasSlot'
 import { useCanvasChoice } from '@/components/canvas/useCanvasChoice'
+import { useCanvasToggle } from '@/components/canvas/useCanvasToggle'
 import { FeatureErrorBoundary } from '@/components/common/FeatureErrorBoundary'
 import { AddBlockButton } from '@/components/editor/AddBlockButton'
 import { BlockTree } from '@/components/editor/BlockTree'
@@ -292,6 +293,7 @@ function PageEditorInner({ pageId, title, onNavigateToPage }: PageEditorProps): 
   }, [pageId, setFocused, afterFlush])
   const pageModeOffered = isTagPage === false && !sourceMode
   const canvasShown = pageModeOffered && canvas.wanted
+  const toggleCanvas = useCanvasToggle(pageId, title, pageModeOffered, afterFlush)
   // Back to the kebab source mode was opened from, rather than `body`. The
   // header remounts first: a save may have changed the page's properties,
   // aliases and tags, which it reads once per mount (#5160 S8).
@@ -421,6 +423,7 @@ function PageEditorInner({ pageId, title, onNavigateToPage }: PageEditorProps): 
         onEditModeChange={pageModeOffered ? canvas.leave : undefined}
         editModeBlocked={pageMode.blocked}
         canvasView={canvas.option}
+        onToggleCanvas={toggleCanvas}
       />
 
       {isTagPage === false && tagOfPageTitle(title) !== null && <TagPageLink pageTitle={title} />}

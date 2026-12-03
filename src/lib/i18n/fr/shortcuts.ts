@@ -128,7 +128,8 @@ export const shortcuts: Record<string, string> = {
   'keyboard.showKeyboardShortcuts': 'Afficher les raccourcis clavier',
   'keyboard.exportPageMarkdown': 'Copier la page en Markdown',
   'keyboard.showPageInGraph': 'Afficher cette page dans le graphe',
-  'keyboard.togglePageMode': 'Modifier cette page par blocs ou comme une seule page',
+  'keyboard.togglePageMode':
+    'Modifier cette page par blocs ou comme une seule page\u00A0; sur une page canevas, passer du canevas à ses blocs et inversement',
   'keyboard.closeOverlays':
     'Fermer les fenêtres superposées, annuler l’édition, effacer la sélection',
   'keyboard.condition.whenOverlayOpen':

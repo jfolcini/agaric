@@ -1,0 +1,215 @@
+import type { Locator, Page } from '@playwright/test'
+
+import { SEED_IDS } from '../src/lib/tauri-mock/seed'
+import {
+  axeViolations,
+  expect,
+  ipc,
+  openPage,
+  reopenPage,
+  settleBackend,
+  test,
+  waitForBoot,
+} from './helpers'
+
+/**
+ * #7214 slice 4 — the page header menu's *Canvas* row turns a page into a canvas and back. Turning
+ * it on writes the marker and lays the top-level blocks out in the canvas's grid, in one undo
+ * step; turning it off removes only the marker, so the layout is kept for the next time. Ctrl+E
+ * toggles between the canvas and the outline. The real backend stores the marker and the rects,
+ * so each test reads them back after leaving the page and returning.
+ */
+
+const SCOPE = { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL }
+const BOARD = 'Launch canvas board'
+const TEXTS = ['Alpha card', 'Beta card']
+
+interface Board {
+  pageId: string
+  alpha: string
+  beta: string
+}
+
+/** A plain page, not a canvas, holding the two blocks of `TEXTS`. */
+async function seedPage(page: Page): Promise<Board> {
+  const pageId = await ipc<string>(page, 'create_page_in_space', {
+    parentId: null,
+    content: BOARD,
+    spaceId: SEED_IDS.SPACE_PERSONAL,
+  })
+  const ids: string[] = []
+  for (const content of TEXTS) {
+    const { id } = await ipc<{ id: string }>(page, 'create_block', {
+      blockType: 'content',
+      content,
+      parentId: pageId,
+      index: null,
+      scope: SCOPE,
+      blockId: null,
+    })
+    ids.push(id)
+  }
+  await settleBackend(page)
+  const [alpha = '', beta = ''] = ids
+  return { pageId, alpha, beta }
+}
+
+const viewport = (page: Page): Locator => page.getByTestId('canvas-viewport')
+const cards = (page: Page): Locator => page.getByTestId('canvas-card')
+const card = (page: Page, content: string): Locator => cards(page).filter({ hasText: content })
+const outlineRows = (page: Page): Locator =>
+  page.locator('.page-editor [data-testid="block-static"]')
+const viewSwitch = (page: Page): Locator => page.getByRole('radiogroup', { name: 'Editing mode' })
+
+/** Check or uncheck the header menu's Canvas row, from the state opposite to `on`. */
+async function setCanvas(page: Page, on: boolean): Promise<void> {
+  await page.getByRole('button', { name: 'Page actions', exact: true }).click()
+  const row = page.getByRole('menuitemcheckbox', { name: 'Canvas' })
+  await expect(row).toHaveAttribute('aria-checked', String(!on))
+  await row.click()
+}
+
+/** The text properties the backend holds for a block, by key. */
+async function stored(page: Page, blockId: string): Promise<Record<string, string | null>> {
+  const rows = await ipc<Record<string, Array<{ key: string; value_text: string | null }>>>(
+    page,
+    'get_batch_properties',
+    { blockIds: [blockId] },
+  )
+  return Object.fromEntries((rows[blockId] ?? []).map((row) => [row.key, row.value_text]))
+}
+
+const storedRect = async (page: Page, blockId: string): Promise<string | null> =>
+  (await stored(page, blockId))['canvas_rect'] ?? null
+const storedMarker = async (page: Page, pageId: string): Promise<string | null> =>
+  (await stored(page, pageId))['canvas'] ?? null
+
+/** Where the canvas draws a card, in world pixels. */
+async function place(el: Locator): Promise<[x: number, y: number]> {
+  const [x = Number.NaN, y = Number.NaN] = await el.evaluate((node) =>
+    [...(node as HTMLElement).style.transform.matchAll(/-?\d+(?:\.\d+)?/g)].map(Number),
+  )
+  return [x, y]
+}
+
+/** Drag card `el` by (`dx`, `dy`) world pixels; it is 240 world pixels wide. */
+async function dragBy(page: Page, el: Locator, dx: number, dy: number): Promise<void> {
+  const box = await el.boundingBox()
+  if (box === null) throw new Error('no layout box')
+  const k = box.width / 240
+  const from = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+  await page.mouse.move(from.x, from.y)
+  await page.mouse.down()
+  await page.mouse.move(from.x + (dx * k) / 2, from.y + (dy * k) / 2)
+  await page.mouse.move(from.x + dx * k, from.y + dy * k)
+  await page.mouse.up()
+}
+
+test.describe('Turning a page into a canvas (#7214) @canvas @pages', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await waitForBoot(page)
+  })
+
+  test('turns a two-block page into two cards, the same blocks under Blocks, and a canvas again on return', async ({
+    page,
+  }) => {
+    const { pageId, alpha, beta } = await seedPage(page)
+    await openPage(page, BOARD)
+    await expect(outlineRows(page)).toHaveText(TEXTS)
+    await expect(viewport(page)).toHaveCount(0)
+
+    await setCanvas(page, true)
+    await expect(cards(page)).toHaveText(TEXTS)
+    // The canvas's grid for unplaced cards: a row from the origin, 240 × 120 with a gap of 40.
+    await expect.poll(() => place(card(page, 'Alpha card'))).toEqual([0, 0])
+    await expect.poll(() => place(card(page, 'Beta card'))).toEqual([280, 0])
+    expect(await storedMarker(page, pageId)).toBe('true')
+    expect(await storedRect(page, alpha)).toBe('[0,0,240,120]')
+    expect(await storedRect(page, beta)).toBe('[280,0,240,120]')
+    expect(await axeViolations(page, '[data-testid="canvas-view"]')).toEqual([])
+
+    await viewSwitch(page).getByRole('radio', { name: 'Blocks' }).click()
+    await expect(viewport(page)).toHaveCount(0)
+    await expect(outlineRows(page)).toHaveText(TEXTS)
+
+    await reopenPage(page, BOARD)
+    await expect(viewport(page)).toBeVisible()
+    await expect(cards(page)).toHaveText(TEXTS)
+    await expect(viewSwitch(page).getByRole('radio', { name: 'Canvas' })).toBeChecked()
+  })
+
+  test('Ctrl+Z un-converts the page, which then opens as blocks', async ({ page }) => {
+    const { pageId, alpha, beta } = await seedPage(page)
+    await openPage(page, BOARD)
+    await expect(outlineRows(page)).toHaveText(TEXTS)
+
+    await setCanvas(page, true)
+    await expect(cards(page)).toHaveText(TEXTS)
+    await expect.poll(() => storedMarker(page, pageId)).toBe('true')
+
+    await page.keyboard.press('Control+z')
+    await expect(viewport(page)).toHaveCount(0)
+    await expect(outlineRows(page)).toHaveText(TEXTS)
+    // One step: the marker and the rects written with it are all gone.
+    expect(await storedMarker(page, pageId)).toBeNull()
+    expect(await storedRect(page, alpha)).toBeNull()
+    expect(await storedRect(page, beta)).toBeNull()
+
+    await reopenPage(page, BOARD)
+    await expect(outlineRows(page)).toHaveText(TEXTS)
+    await expect(viewport(page)).toHaveCount(0)
+  })
+
+  test('turned off and on again, the cards keep the places they had', async ({ page }) => {
+    const { pageId, alpha, beta } = await seedPage(page)
+    await openPage(page, BOARD)
+    await setCanvas(page, true)
+    await expect(cards(page)).toHaveText(TEXTS)
+
+    await dragBy(page, card(page, 'Alpha card'), 0, 300)
+    await expect.poll(() => storedRect(page, alpha)).toBe('[0,300,240,120]')
+
+    await setCanvas(page, false)
+    await expect(viewport(page)).toHaveCount(0)
+    await expect(outlineRows(page)).toHaveText(TEXTS)
+    expect(await storedMarker(page, pageId)).toBeNull()
+    expect(await storedRect(page, alpha)).toBe('[0,300,240,120]')
+    expect(await storedRect(page, beta)).toBe('[280,0,240,120]')
+
+    await reopenPage(page, BOARD)
+    await expect(outlineRows(page)).toHaveText(TEXTS)
+    await expect(viewport(page)).toHaveCount(0)
+
+    await setCanvas(page, true)
+    await expect(cards(page)).toHaveText(TEXTS)
+    await expect.poll(() => place(card(page, 'Alpha card'))).toEqual([0, 300])
+    await expect.poll(() => place(card(page, 'Beta card'))).toEqual([280, 0])
+
+    // Turning it off is one undo step too.
+    await setCanvas(page, false)
+    await expect(viewport(page)).toHaveCount(0)
+    await page.keyboard.press('Control+z')
+    await expect(cards(page)).toHaveText(TEXTS)
+    await expect.poll(() => storedMarker(page, pageId)).toBe('true')
+    await expect.poll(() => place(card(page, 'Alpha card'))).toEqual([0, 300])
+  })
+
+  test('Ctrl+E on a canvas page goes to the outline and back', async ({ page }) => {
+    await seedPage(page)
+    await openPage(page, BOARD)
+    await setCanvas(page, true)
+    await expect(cards(page)).toHaveText(TEXTS)
+
+    await viewport(page).focus()
+    await page.keyboard.press('Control+e')
+    await expect(viewport(page)).toHaveCount(0)
+    await expect(outlineRows(page)).toHaveText(TEXTS)
+    // The device's usual outline mode, not Page.
+    await expect(viewSwitch(page).getByRole('radio', { name: 'Blocks' })).toBeChecked()
+
+    await page.keyboard.press('Control+e')
+    await expect(cards(page)).toHaveText(TEXTS)
+    await expect(viewSwitch(page).getByRole('radio', { name: 'Canvas' })).toBeChecked()
+  })
+})

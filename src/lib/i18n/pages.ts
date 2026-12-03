@@ -177,13 +177,15 @@ export const pages: Record<string, string> = {
 
   // Translators: PageHeader kebab menu: "Page actions" is the menu button's tooltip and aria-label
   // and the menu title. Template items toggle: make this page a template (copied into other pages)
-  // or not; make it the journal template (copied into each new journal day) or not. The three "Add"
+  // or not; make it the journal template (copied into each new journal day) or not. "Canvas" is a
+  // checkable item that turns the page into a canvas (a board of cards) or back. The three "Add"
   // items add an alias, a tag or a property to this page.
   'pageHeader.pageActions': 'Page actions',
   'pageHeader.saveAsTemplate': 'Save as template',
   'pageHeader.removeTemplate': 'Remove template status',
   'pageHeader.setJournalTemplate': 'Set as journal template',
   'pageHeader.removeJournalTemplate': 'Remove journal template',
+  'pageHeader.canvas': 'Canvas',
   'pageHeader.menuAddAlias': 'Add alias',
   'pageHeader.menuAddTag': 'Add tag',
   'pageHeader.menuProperties': 'Properties…',
@@ -397,10 +399,13 @@ export const pages: Record<string, string> = {
   // cards, the second hint shows, where "Blocks" is the switch option, so use the same word. "Add
   // card" names the button that adds a card in the middle of the view. "Zoom to 100%" names the
   // button and the shortcut that show the cards at their real size; a key follows it in
-  // parentheses, so it has none of its own. The rest are error toasts: the cards the user moved,
-  // resized, connected or added were not saved, {{reason}} the error's own sentence; and a move
-  // that was not started because more than {{max}} cards (a number) were selected.
+  // parentheses, so it has none of its own. "View as canvas" is the same option as a "Page
+  // actions" menu item on phones. The rest are error toasts: the cards the user moved, resized,
+  // connected or added were not saved, {{reason}} the error's own sentence; the page was not made a
+  // canvas, or not turned back from one; and a move that was not started because more than {{max}}
+  // cards (a number) were selected.
   'pageMode.canvas': 'Canvas',
+  'pageMode.viewAsCanvas': 'View as canvas',
   'canvas.label': 'Cards of {{title}}',
   'canvas.roleDescription': 'canvas',
   'canvas.empty': 'No cards yet',
@@ -413,6 +418,8 @@ export const pages: Record<string, string> = {
   'canvas.resizeFailed': 'The card was not resized: {{reason}}',
   'canvas.connectFailed': 'The cards were not connected: {{reason}}',
   'canvas.createFailed': 'The card was not added: {{reason}}',
+  'canvas.turnOnFailed': 'The page was not made a canvas: {{reason}}',
+  'canvas.turnOffFailed': 'The page is still a canvas: {{reason}}',
   'canvas.moveTooMany': 'Too many cards to move at once: select {{max}} or fewer.',
 
   // Translators: Canvas page toolbar, which floats over the selected cards. "Card style" is the

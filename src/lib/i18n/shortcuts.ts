@@ -192,10 +192,12 @@ export const shortcuts: Record<string, string> = {
 
   // Translators: Page editor section, while a page is open: save it as a Markdown file, show it
   // in the Graph view (map of linked pages), and switch its edit mode: "as blocks" (one block
-  // at a time) or "as one page" (the whole page as a single document).
+  // at a time) or "as one page" (the whole page as a single document); a canvas page (a board of
+  // cards) switches between the board and its blocks instead.
   'keyboard.exportPageMarkdown': 'Copy page as Markdown',
   'keyboard.showPageInGraph': 'Show this page in graph',
-  'keyboard.togglePageMode': 'Edit this page as blocks or as one page',
+  'keyboard.togglePageMode':
+    'Edit this page as blocks or as one page; on a canvas page, switch between the canvas and its blocks',
 
   // Translators: Global section, continued. "Overlays" = open dialogs, menus and pop-ups;
   // whenOverlayOpen is its condition. A "palette command" is one run from the command palette.

@@ -364,6 +364,30 @@ The journal's day has no Markdown mode, so no link.
   A page that grows past it while open in page mode goes back to blocks, with a notice.
   Page mode draws every block, so a key costs more the longer the page; `scripts/measure-page-mode-webkit.mjs` measures it against block mode on WebKitGTK, Linux's webview.
 
+## Canvas
+
+A page can be a canvas: a board on which each of its top-level blocks is a card, placed freely and joined to other cards by connectors (#7214).
+Every card stays a block, so search, tags, links, backlinks, the agenda, history and sync see it as one.
+
+- **Turning a page into a canvas**: the page header's *Page actions* menu has a checkable *Canvas* row, on any page but a journal day or a tag.
+  Checking it lays the page's top-level blocks out in a grid, as one undo step, so `Ctrl+Z` turns the page back.
+  Unchecking it keeps where each card sits, so checking it again brings the layout back.
+- **Viewing**: a canvas page opens as a canvas on every device.
+  The header's *Canvas | Blocks | Page* switch shows its blocks as an outline for the visit, without changing the page; `Ctrl+E` goes between the canvas and the outline, and on a touch phone the *Page actions* menu has the same choices.
+  The page's references show under the outline only.
+- **Moving around**: the wheel pans, `Ctrl`+wheel or a pinch zooms, and the zoom buttons, `+`, `-`, `0` (100 %) and `1` (fit) do too.
+  Zoomed far out, a card shows only its first line.
+- **Cards**: a double-click on empty canvas, *Add card* or `N` adds a card and opens it for typing; a new card left blank is removed.
+  `Enter`, `F2` or a double-click edits a card's text, with formatting and the `[[`, `#` and `((` pickers; `Enter` inside a card breaks the line, and `Esc` or a click outside saves it.
+  A click selects a card, `Shift`- or `Ctrl`-click adds one, a drag on empty canvas selects the cards it touches, and `Ctrl+A` selects them all.
+  A drag or the arrow keys move the selection on a grid, a single selected card resizes from its eight handles or with `Alt+Shift` and an arrow key, and `Delete` sends the selection to the Trash, with any blocks nested under the cards.
+  The toolbar over the selection sets its shape (rectangle, ellipse or diamond) and colour.
+  Each move, resize or restyle is one undo step.
+- **Connectors**: dragging one of a card's side dots onto another card joins them with a curved arrow, at most one in each direction between two cards.
+  A connector whose card is deleted disappears, and comes back if the card is restored.
+- **Touch**: on a touch screen a finger pans and zooms the canvas; editing it needs a mouse or a keyboard for now.
+- **Elsewhere**: a nested block is not drawn on the canvas, and the outline, the Markdown export and the mirror show the cards as a plain outline, without their layout.
+
 ## File attachments
 
 - **Drag-and-drop** files into the editor to upload them.

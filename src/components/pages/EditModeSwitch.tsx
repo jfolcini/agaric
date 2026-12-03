@@ -67,7 +67,10 @@ export function EditModeSwitch({
         <Tooltip {...(blocked ? { open: false } : {})}>
           <TooltipTrigger asChild>{page}</TooltipTrigger>
           <TooltipContent>
-            {`${t('pageMode.pageHint')} (${getShortcutKeys('togglePageMode')})`}
+            {/* On a canvas page the shortcut goes between the canvas and the outline. */}
+            {canvas
+              ? t('pageMode.pageHint')
+              : `${t('pageMode.pageHint')} (${getShortcutKeys('togglePageMode')})`}
           </TooltipContent>
         </Tooltip>
       </ToggleGroup>
