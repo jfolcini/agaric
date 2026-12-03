@@ -2043,6 +2043,20 @@ describe('useUndoStore', () => {
       expect(mockedToastWarning).not.toHaveBeenCalled()
     })
 
+    it('reverts every entry of its key, as an edit past the coalesce cap leaves two', async () => {
+      const before = recordCardOverAction()
+      const typed = Array.from({ length: MAX_COALESCED_UNDO_REFS }, (_, i) => ref(6 + i))
+      useUndoStore.getState().onNewAction('page1', typed, 'edit:C')
+      expect(page()?.undoStack).toHaveLength(3)
+      mockedUndoOps.mockResolvedValueOnce(ok(makeGroup(5 + typed.length, typed.length + 1)))
+
+      expect(await useUndoStore.getState().discard('page1', 'edit:C', [ref(5)])).toBe(true)
+
+      expect(mockedUndoOps).toHaveBeenCalledWith([...typed.toReversed(), ref(5)])
+      expect(page()?.undoStack).toEqual([before])
+      expect(page()?.undoDepth).toBe(typed.length + 1)
+    })
+
     it('reverts a create alone by its one ref', async () => {
       const before = recordCardOverAction()
       mockedUndoOp.mockResolvedValueOnce(ok(makeUndoResult({ deviceId: 'dev1', seq: 5 })))

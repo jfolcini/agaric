@@ -17,7 +17,7 @@
  */
 
 import { zoomTransform } from 'd3-zoom'
-import { type TFunction } from 'i18next'
+import type { TFunction } from 'i18next'
 import { Circle, Diamond, Ellipsis, Square } from 'lucide-react'
 import type React from 'react'
 import {
