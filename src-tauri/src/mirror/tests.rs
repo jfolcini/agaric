@@ -707,7 +707,11 @@ async fn a_page_that_keeps_failing_to_be_written_is_tried_less_often_until_it_is
     assert_eq!(fx.status().await.failed.len(), 1, "the write failed");
     let renders = count_renders(&mut fx);
 
-    assert_eq!(render_ticks(&mut fx, &renders, 15).await, [1, 3, 7, 15]);
+    assert_eq!(
+        render_ticks(&mut fx, &renders, 61).await,
+        [1, 3, 7, 15, 31, 61],
+        "doubling, then at most RETRY_CAP_TICKS apart"
+    );
 
     std::fs::remove_dir_all(&blocker).unwrap();
     fx.edit(&blocks[0], "fixed").await;

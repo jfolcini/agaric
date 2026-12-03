@@ -2446,6 +2446,28 @@ async fn a_file_edited_as_its_page_is_renamed_is_read_in_then_moved() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_file_edited_as_its_page_is_renamed_is_read_in_two_ticks_and_moved_on_the_next() {
+    let mut fx = Fx::new().await;
+    let (page, _) = fx.page("Alpha", &["one"]).await;
+    fx.tick().await;
+    let gamma = fx.root.join("TestSpace/Gamma.md");
+
+    fx.write(fx.read().replace("one", "uno"));
+    fx.edit(&page, "Gamma").await;
+    fx.settle_file().await;
+    assert_eq!(fx.contents(&page).await, ["uno"], "read in at its old path");
+    assert!(
+        fx.root.join(ALPHA).exists() && !gamma.exists(),
+        "not moved yet"
+    );
+
+    fx.tick().await;
+    assert!(!fx.root.join(ALPHA).exists(), "then moved");
+    let moved = std::fs::read_to_string(&gamma).unwrap();
+    assert!(moved.contains("uno"), "{moved}");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn reading_a_renamed_page_s_edited_file_does_not_end_the_pass() {
     let mut fx = Fx::new().await;
     let (page, _) = fx.page("Alpha", &["one"]).await;
@@ -2778,6 +2800,32 @@ async fn files_put_back_as_they_were_turn_reading_back_on_again() {
     assert_eq!(status.failed, []);
     for (page, file) in &made {
         assert!(!is_trashed(&fx, page).await, "{file}");
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_hold_ended_by_a_file_put_back_reads_the_other_edits_within_two_ticks() {
+    let mut fx = Fx::new().await;
+    let (_, made) = alpha_and_pages(&mut fx, MASS_CHANGE + 1).await;
+    let (_, first) = &made[0];
+    let written = std::fs::read_to_string(fx.root.join(first)).unwrap();
+    for (_, file) in &made {
+        let edited = std::fs::read_to_string(fx.root.join(file)).unwrap();
+        write_at(&fx, file, edited.replace("text", "edited"));
+    }
+    for _ in 0..20 {
+        fx.tick().await;
+    }
+    assert_eq!(fx.status().await.held, ["TestSpace"], "the fixture: held");
+
+    write_at(&fx, first, &written);
+    fx.tick().await;
+    fx.tick().await;
+
+    assert_eq!(fx.status().await.held, Vec::<String>::new());
+    assert_eq!(fx.contents(&made[0].0).await, ["text"], "put back");
+    for (page, file) in &made[1..] {
+        assert_eq!(fx.contents(page).await, ["edited"], "{file}: read in");
     }
 }
 

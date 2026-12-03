@@ -208,6 +208,11 @@ impl Inner {
     fn back_off(&mut self, page_id: &str) {
         let tick = self.tick;
         let (failures, due) = self.backoff.entry(page_id.to_owned()).or_default();
+        // One booking a tick: the retry already booked stands, as `vacate`'s
+        // before the pass reads the same page at its old path.
+        if *due > tick {
+            return;
+        }
         *failures = failures.saturating_add(1);
         *due = tick.saturating_add(2_u64.saturating_pow(*failures - 1).min(RETRY_CAP_TICKS));
     }
@@ -334,6 +339,11 @@ impl MirrorState {
                 .collect();
         if inner.held.is_empty() && !held.is_empty() {
             tracing::warn!(?held, "the Markdown mirror holds reading back");
+        }
+        if !inner.held.is_empty() && held.is_empty() {
+            // As `confirm_read_back`: the files left diverged while held are
+            // read in now, not once their wait runs out.
+            inner.backoff.clear();
         }
         inner.held = held;
         !inner.held.is_empty()
