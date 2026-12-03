@@ -15,10 +15,10 @@ import CodeBlock from '@tiptap/extension-code-block'
 import Document from '@tiptap/extension-document'
 import Heading from '@tiptap/extension-heading'
 import Highlight from '@tiptap/extension-highlight'
-import History from '@tiptap/extension-history'
 import Italic from '@tiptap/extension-italic'
 import Strike from '@tiptap/extension-strike'
 import Text from '@tiptap/extension-text'
+import { UndoRedo } from '@tiptap/extensions'
 import { undoDepth } from '@tiptap/pm/history'
 import { NodeSelection } from '@tiptap/pm/state'
 import { EditorContent } from '@tiptap/react'
@@ -76,7 +76,7 @@ function createEditor(source: string, more: AnyExtension[] = []): Editor {
       Strike,
       Heading,
       ExternalLink,
-      History,
+      UndoRedo,
       MarkdownReveal,
       ...more,
     ],

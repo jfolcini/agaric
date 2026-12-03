@@ -314,7 +314,7 @@ updates:
           - patch
     ignore:
       # Held at 11: mermaid 12 makes `elkjs` (EPL-2.0) a production
-      # dependency, and the `license-checker` allowlist admits only
+      # dependency, and the license-check allowlist admits only
       # GPL-3-compatible licences (the maintainer's call on #5125).
       - dependency-name: 'mermaid'
         update-types:
@@ -488,12 +488,12 @@ updates:
   # Fuzz crate (#2734). `src-tauri/fuzz` is its OWN workspace (excluded from
   # `src-tauri/Cargo.toml` members = [".", "agaric-core", "agaric-store",
   # "diagnostics"]) with an independent `Cargo.lock`, so the `/src-tauri`
-  # entry above does not resolve or update it — and neither the blocking
-  # `cargo audit` step nor `deny.toml` (both `working-directory: src-tauri`)
-  # covers it. Its libFuzzer deps are compiled and run monthly in
-  # scheduled-deep-checks.yml, so they need the same cooldown-quarantined
-  # update signal as every other lockfile. Small dep set (libfuzzer-sys,
-  # arbitrary, the parent crate as a path dep) → one catch-all group.
+  # entry above does not resolve or update it — and `cargo deny check`
+  # (`working-directory: src-tauri`) does not cover it. Its libFuzzer deps
+  # are compiled and run monthly in scheduled-deep-checks.yml, so they need
+  # the same cooldown-quarantined update signal as every other lockfile.
+  # Small dep set (libfuzzer-sys, arbitrary, the parent crate as a path dep)
+  # → one catch-all group.
   #
   # `versioning-strategy: lockfile-only` is load-bearing, not a style choice
   # (#3432). The fuzz crate takes FOUR *path* deps — `agaric` (`..`),

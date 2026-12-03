@@ -3,9 +3,9 @@ import { Editor, Extension } from '@tiptap/core'
 import Bold from '@tiptap/extension-bold'
 import Document from '@tiptap/extension-document'
 import HardBreak from '@tiptap/extension-hard-break'
-import History from '@tiptap/extension-history'
 import Paragraph from '@tiptap/extension-paragraph'
 import Text from '@tiptap/extension-text'
+import { UndoRedo } from '@tiptap/extensions'
 import { Plugin, PluginKey } from '@tiptap/pm/state'
 import { Decoration, DecorationSet } from '@tiptap/pm/view'
 import { common, createLowlight } from 'lowlight'
@@ -987,7 +987,7 @@ describe('mount logic (real Editor)', () => {
   })
 
   it('history plugin reset clears undo stack', () => {
-    editor = createEditor([History])
+    editor = createEditor([UndoRedo])
     // Type something to create undo history
     editor.commands.insertContent('first edit')
     expect(editor.can().undo()).toBe(true)
@@ -1009,7 +1009,7 @@ describe('mount logic (real Editor)', () => {
   })
 
   it('replaceDocSilently does not add to undo history', () => {
-    editor = createEditor([History])
+    editor = createEditor([UndoRedo])
     const doc = parse('new content')
     replaceDocSilently(editor, doc as unknown as Record<string, unknown>)
     // The replacement should not be undoable

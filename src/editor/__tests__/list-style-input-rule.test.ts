@@ -2,11 +2,10 @@ import { Editor } from '@tiptap/core'
 import Blockquote from '@tiptap/extension-blockquote'
 import Bold from '@tiptap/extension-bold'
 import Document from '@tiptap/extension-document'
-import History from '@tiptap/extension-history'
-import { BulletList, OrderedList } from '@tiptap/extension-list'
-import ListItem from '@tiptap/extension-list-item'
+import { BulletList, ListItem, OrderedList } from '@tiptap/extension-list'
 import Paragraph from '@tiptap/extension-paragraph'
 import Text from '@tiptap/extension-text'
+import { UndoRedo } from '@tiptap/extensions'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { CheckboxInputRule } from '@/editor/extensions/checkbox-input-rule'
@@ -67,7 +66,7 @@ describe('ListStyleInputRule real-editor integration', () => {
         Text,
         Bold,
         Blockquote,
-        History,
+        UndoRedo,
         BulletList,
         OrderedList,
         ListItem,

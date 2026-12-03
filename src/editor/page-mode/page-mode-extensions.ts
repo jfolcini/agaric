@@ -20,7 +20,7 @@
  */
 
 import type { Extensions } from '@tiptap/core'
-import Placeholder from '@tiptap/extension-placeholder'
+import { Placeholder } from '@tiptap/extensions'
 
 import { EmojiPicker } from '@/editor/extensions/emoji-picker'
 import { MarkdownReveal } from '@/editor/extensions/markdown-reveal'
