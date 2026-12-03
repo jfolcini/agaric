@@ -60,7 +60,7 @@ The Markdown ↔ ProseMirror serializer lives on the frontend (`src/editor/markd
 
 ### Document form: the Rust readers
 
-Every reader is in `src-tauri/agaric-engine/src/import.rs` and reads CRLF, CR and a BOM. They differ in what they take from outside Agaric:
+Every reader is in `src-tauri/agaric-engine/src/import/` and reads CRLF, CR and a BOM. They differ in what they take from outside Agaric:
 
 | Reader | Reads | Differs |
 |---|---|---|
@@ -104,7 +104,7 @@ HTML on the clipboard is read by its elements, then pasted as the Document text 
 - `conformance/block-content.vectors.json`: stored content and what Rust and the editor must agree it means. `src-tauri/src/commands/pages/markdown_source_tests.rs` authors the rows' reading and FTS text; `src/lib/__tests__/block-content-conformance.test.ts` runs the editor's save flush, parse and write-back over them.
 - `conformance/reference-tokens.vectors.json` pins the name rules (`[[Name]]`, `#name`, heading anchors) and `conformance/attachment-refs.vectors.json` the attachment refs, each on both stacks.
 - `conformance/fixtures/markdown_documents.json`, with the backend's renders beside it (`markdown_documents.export.txt`, `markdown_documents.clipboard.txt`): the export and the copy over one page. `markdown_imports.json` runs a Markdown import and a bibliography import on the backend alone; `import_markdown_plain.json` and `import_markdown_dialects.json` run one input on both stacks; `paste_blocks.json` and the `apply_page_source*.json` fixtures pin paste and the buffer save.
-- The corpus under `src-tauri/agaric-engine/tests/markdown-corpus/`: real-shaped documents from each source tool. `corpus_documents_read_as_snapshotted` in `import.rs` snapshots each one's reading under `LogseqOrg`, as a buffer and as a paste (`src-tauri/agaric-engine/src/snapshots/`); the editor's property test round-trips each through the serializer.
+- The corpus under `src-tauri/agaric-engine/tests/markdown-corpus/`: real-shaped documents from each source tool. `corpus_documents_read_as_snapshotted` in `import/tests.rs` snapshots each one's reading under `LogseqOrg`, as a buffer and as a paste (`src-tauri/agaric-engine/src/import/snapshots/`); the editor's property test round-trips each through the serializer.
 - Property tests: `arb_document_forest` in `markdown_document_tests.rs` renders a page, reads it back and imports its export as a `Markdown` file; `src/editor/__tests__/markdown-roundtrip.property.test.ts` and `markdown-serializer.property.test.ts` hold the serializer's round trip.
 
 A change to a written or read construct changes the Rust reader or writer, its TypeScript twin and the vector rows in one commit; `CONFORMANCE_UPDATE=1` re-authors the rows.

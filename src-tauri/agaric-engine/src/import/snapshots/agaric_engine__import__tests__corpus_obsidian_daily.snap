@@ -1,0 +1,200 @@
+---
+source: agaric-engine/src/import/tests.rs
+expression: "serde_json::json!({\n    \"import\": output_shape(parse_logseq_markdown(&text)), \"document\":\n    output_shape(parse_document_outline(&text)), \"paste\":\n    blocks_shape(parse_pasted_text(&text)),\n})"
+---
+document:
+  blocks:
+    - block_anchor: ~
+      content: "# 2026-09-24"
+      depth: 0
+      is_code: false
+      properties: []
+    - block_anchor: ~
+      content: "## Tasks"
+      depth: 0
+      is_code: false
+      properties: []
+    - block_anchor: ~
+      content: Call the bank
+      depth: 0
+      is_code: false
+      properties:
+        - - todo_state
+          - TODO
+        - - due_date
+          - 2026-09-25
+    - block_anchor: ~
+      content: Draft the RFC
+      depth: 0
+      is_code: false
+      properties:
+        - - todo_state
+          - TODO
+        - - priority
+          - "1"
+    - block_anchor: ~
+      content: Outline
+      depth: 1
+      is_code: false
+      properties:
+        - - todo_state
+          - TODO
+    - block_anchor: ~
+      content: Collect feedback
+      depth: 1
+      is_code: false
+      properties:
+        - - todo_state
+          - DONE
+        - - completed_at
+          - 2026-09-23
+    - block_anchor: ~
+      content: "## Log"
+      depth: 0
+      is_code: false
+      properties: []
+    - block_anchor: ~
+      content: "09:30 Standup"
+      depth: 0
+      is_code: false
+      properties:
+        - - listStyle
+          - bullet
+    - block_anchor: ~
+      content: "14:00 1:1 with [[Alice]]"
+      depth: 0
+      is_code: false
+      properties:
+        - - listStyle
+          - bullet
+  frontmatter: []
+  frontmatter_list_items: {}
+  warnings: []
+import:
+  blocks:
+    - block_anchor: ~
+      content: "# 2026-09-24"
+      depth: 0
+      is_code: false
+      properties: []
+    - block_anchor: ~
+      content: "## Tasks"
+      depth: 1
+      is_code: false
+      properties: []
+    - block_anchor: ~
+      content: Call the bank
+      depth: 2
+      is_code: false
+      properties:
+        - - todo_state
+          - TODO
+        - - due_date
+          - 2026-09-25
+    - block_anchor: ~
+      content: Draft the RFC
+      depth: 2
+      is_code: false
+      properties:
+        - - todo_state
+          - TODO
+        - - priority
+          - "1"
+    - block_anchor: ~
+      content: Outline
+      depth: 3
+      is_code: false
+      properties:
+        - - todo_state
+          - TODO
+    - block_anchor: ~
+      content: Collect feedback
+      depth: 3
+      is_code: false
+      properties:
+        - - todo_state
+          - DONE
+        - - completed_at
+          - 2026-09-23
+    - block_anchor: ~
+      content: "## Log"
+      depth: 1
+      is_code: false
+      properties: []
+    - block_anchor: ~
+      content: "09:30 Standup"
+      depth: 2
+      is_code: false
+      properties: []
+    - block_anchor: ~
+      content: "14:00 1:1 with [[Alice]]"
+      depth: 2
+      is_code: false
+      properties: []
+  frontmatter: []
+  frontmatter_list_items: {}
+  warnings: []
+paste:
+  - block_anchor: ~
+    content: "# 2026-09-24"
+    depth: 0
+    is_code: false
+    properties: []
+  - block_anchor: ~
+    content: "## Tasks"
+    depth: 0
+    is_code: false
+    properties: []
+  - block_anchor: ~
+    content: Call the bank
+    depth: 0
+    is_code: false
+    properties:
+      - - todo_state
+        - TODO
+      - - due_date
+        - 2026-09-25
+  - block_anchor: ~
+    content: Draft the RFC
+    depth: 0
+    is_code: false
+    properties:
+      - - todo_state
+        - TODO
+      - - priority
+        - "1"
+  - block_anchor: ~
+    content: Outline
+    depth: 1
+    is_code: false
+    properties:
+      - - todo_state
+        - TODO
+  - block_anchor: ~
+    content: Collect feedback
+    depth: 1
+    is_code: false
+    properties:
+      - - todo_state
+        - DONE
+      - - completed_at
+        - 2026-09-23
+  - block_anchor: ~
+    content: "## Log"
+    depth: 0
+    is_code: false
+    properties: []
+  - block_anchor: ~
+    content: "09:30 Standup"
+    depth: 0
+    is_code: false
+    properties:
+      - - listStyle
+        - bullet
+  - block_anchor: ~
+    content: "14:00 1:1 with [[Alice]]"
+    depth: 0
+    is_code: false
+    properties:
+      - - listStyle
+        - bullet

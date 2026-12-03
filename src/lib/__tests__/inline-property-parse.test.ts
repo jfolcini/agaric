@@ -2,7 +2,7 @@
  * Unit tests for the inline `key:: value` property parser (#2675).
  *
  * The line-level rules mirror the Logseq import parser
- * (`src-tauri/agaric-engine/src/import.rs`): split at the FIRST `::` and a space or tab, key must match
+ * (`src-tauri/agaric-engine/src/import/`): split at the FIRST `::` and a space or tab, key must match
  * `^[A-Za-z0-9_-]{1,64}$`, value must be non-empty after trimming, reserved
  * keys and fenced code are skipped. Divergences (reserved keys stay literal
  * instead of being dropped) are documented in the module docstring.
@@ -26,7 +26,7 @@ import {
  * Both reserved-key tests below drive off THIS literal, never off
  * `INLINE_PROPERTY_RESERVED_KEYS` — a test whose fixtures come from the value
  * it asserts over passes for any value of that constant (#3797). Mirrors
- * `FRONTMATTER_RESERVED_KEYS` in `src-tauri/agaric-engine/src/import.rs` and
+ * `FRONTMATTER_RESERVED_KEYS` in `src-tauri/agaric-engine/src/import/properties.rs` and
  * the two `key NOT IN (…)` SQL lists in `export_page_markdown_inner`
  * (`src-tauri/src/commands/pages/markdown.rs`). The recurrence rule
  * (`repeat`, `repeat-until`, `repeat-count`) is a property line on every
@@ -62,8 +62,8 @@ describe('parseInlineProperties', () => {
     ])
   })
 
-  it('trims surrounding whitespace on the line, key, and value (import.rs parity)', () => {
-    // import.rs trims the line, then trims each side of split_once(":: ").
+  it('trims surrounding whitespace on the line, key, and value (importer parity)', () => {
+    // The importer trims the line, then trims each side of split_once(":: ").
     expect(parseInlineProperties('  status :: active  ')).toEqual([
       { key: 'status', value: 'active', lineIndex: 0 },
     ])
@@ -120,7 +120,7 @@ describe('parseInlineProperties', () => {
 
   it('rejects an empty value — `key:: ` then blur stays literal', () => {
     // The trimmed line is `key::`, which has no ":: " separator — exactly how
-    // import.rs falls through to the content branch. The backend rejects
+    // the importer falls through to the content branch. The backend rejects
     // empty values, so the text must stay literal.
     expect(parseInlineProperties('status:: ')).toEqual([])
     expect(parseInlineProperties('status::')).toEqual([])
@@ -151,7 +151,7 @@ describe('parseInlineProperties', () => {
   // Membership half — line 58-68 [ArrayDeclaration / StringLiteral]: pins the
   // constant's actual contents against the independent literal, so an
   // empty-set mutant or any single key blanked to `''` fails here.
-  it('has the exact reserved key list (mirrors FRONTMATTER_RESERVED_KEYS in src-tauri/agaric-engine/src/import.rs)', () => {
+  it('has the exact reserved key list (mirrors FRONTMATTER_RESERVED_KEYS in src-tauri/agaric-engine/src/import/properties.rs)', () => {
     expect([...INLINE_PROPERTY_RESERVED_KEYS].toSorted()).toEqual(EXPECTED_RESERVED_KEYS.toSorted())
   })
 

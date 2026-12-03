@@ -12,7 +12,7 @@
 //! Markdown save, and `parse_pasted_text`, which reads the Document dialect too
 //! (#6190), on every plain-text paste, each on raw user text through its own
 //! paths. The structured proptest in
-//! `import.rs` generates VALID-ish Markdown shapes; libFuzzer's coverage-guided
+//! `import/parse_proptest.rs` generates VALID-ish Markdown shapes; libFuzzer's coverage-guided
 //! mutation is the right tool for the truncated/garbage boundary.
 //!
 //! Run: `cargo +nightly fuzz run import_parse`.

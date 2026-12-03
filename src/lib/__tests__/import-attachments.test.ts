@@ -3,7 +3,7 @@
  * detector (`src/lib/import-attachments.ts`). The rows of
  * `conformance/attachment-refs.vectors.json` are read here and by
  * `detect_attachment_refs_matches_the_vectors` in
- * `src-tauri/agaric-engine/src/import.rs`, so the FE scanner and BE matcher
+ * `src-tauri/agaric-engine/src/import/tests_attachment_ref_vectors_6052.rs`, so the FE scanner and BE matcher
  * agree on which in-content refs are attachment candidates. The fenced-code
  * cases stay here: the backend skips a fenced block before its detector runs.
  */

@@ -236,7 +236,7 @@ test.describe('Property picker — :: trigger @editor', () => {
   test('typing a value after a picked key commits the property on blur (#2675)', async ({
     page,
   }) => {
-    // A property line must be a WHOLE line (import.rs line-level semantics),
+    // A property line must be a WHOLE line (the importer's line-level semantics),
     // so start a fresh empty block below the first one.
     const editor = await focusBlock(page)
     await editor.press('End')

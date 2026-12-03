@@ -1245,7 +1245,7 @@ describe('serializer idempotence firewall: serialize(parse(x)) is a byte-for-byt
 /**
  * The #5160 corpus: real-shaped documents from each tool Agaric imports from,
  * committed for the Rust grammar's snapshot (`corpus_documents_read_as_snapshotted`
- * in `import.rs`). The editor reads the same text: what it stores must read
+ * in `import/tests.rs`). The editor reads the same text: what it stores must read
  * back as what it read, and be a fixed point from there.
  */
 const MARKDOWN_CORPUS_DIR = path.resolve(
