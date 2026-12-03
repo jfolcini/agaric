@@ -2059,6 +2059,60 @@ describe('BlockContextMenu bulk mode (Fix 6)', () => {
     }
   })
 
+  it.each([
+    ['indent', 'contextMenu.indent'],
+    ['dedent', 'contextMenu.dedent'],
+    ['up', 'contextMenu.moveUp'],
+    ['down', 'contextMenu.moveDown'],
+  ] as const)(
+    'runs the %s once on the selection through onBatchMove when the bag has it',
+    async (kind, labelKey) => {
+      const user = userEvent.setup()
+      const onBatchMove = vi.fn()
+      const { props } = renderMenu(
+        { selectedBlockIds: SELECTION, actions: { onBatchMove } },
+        onPage(),
+      )
+
+      await expandMoveArrange(user)
+      await user.click(screen.getByText(t(labelKey)))
+
+      expect(onBatchMove).toHaveBeenCalledTimes(1)
+      expect(onBatchMove).toHaveBeenCalledWith(SELECTION, kind)
+      for (const single of [props.onIndent, props.onDedent, props.onMoveUp, props.onMoveDown]) {
+        expect(single).not.toHaveBeenCalled()
+      }
+      await waitFor(() => expect(props.onClose).toHaveBeenCalled())
+    },
+  )
+
+  it('cycles priority once on the selection through onBatchCyclePriority when the bag has it', async () => {
+    const user = userEvent.setup()
+    const onBatchCyclePriority = vi.fn()
+    const { props } = renderMenu(
+      { selectedBlockIds: SELECTION, actions: { onBatchCyclePriority } },
+      onPage(),
+    )
+
+    await user.click(screen.getByText(t('contextMenu.cyclePrioritySelected')))
+
+    expect(onBatchCyclePriority).toHaveBeenCalledTimes(1)
+    expect(onBatchCyclePriority).toHaveBeenCalledWith(SELECTION)
+    expect(props.onTogglePriority).not.toHaveBeenCalled()
+  })
+
+  it('keeps a single block’s move on the per-block action when the bag has a batch one', async () => {
+    const user = userEvent.setup()
+    const onBatchMove = vi.fn()
+    const { props } = renderMenu({ actions: { onBatchMove } })
+
+    await expandMoveArrange(user)
+    await user.click(screen.getByText(t('contextMenu.moveDown')))
+
+    expect(props.onMoveDown).toHaveBeenCalledWith('BLOCK_01')
+    expect(onBatchMove).not.toHaveBeenCalled()
+  })
+
   it('stays single-block when the right-clicked block is NOT in the selection', async () => {
     const user = userEvent.setup()
     // Selection of others; the menu opened on BLOCK_01 which is not selected.

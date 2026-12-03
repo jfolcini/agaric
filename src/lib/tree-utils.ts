@@ -242,6 +242,100 @@ export function computeSelectionRoots(
   return roots
 }
 
+/** How a selection moves: the store's indent, dedent, moveUp and moveDown. */
+export type SelectionMoveKind = 'indent' | 'dedent' | 'up' | 'down'
+
+/** A move of the sibling run `ids` under `parentId`, landing at slot `index` among its other children. */
+export interface RunMove {
+  ids: string[]
+  parentId: string | null
+  index: number
+}
+
+/**
+ * The roots of `selectedIds` over `items` (`computeSelectionRoots`), in
+ * document order, grouped into runs of adjacent siblings: each run moves as
+ * one batch.
+ */
+export function selectionRuns(
+  items: readonly TreeItem[],
+  selectedIds: Iterable<string>,
+): string[][] {
+  const indexById = buildIndexById(items)
+  const nextSiblingId = (id: string): string | null => {
+    const i = indexById.get(id) ?? -1
+    const depth = (items[i] as TreeItem).depth
+    for (let j = i + 1; j < items.length; j++) {
+      const item = items[j] as TreeItem
+      if (item.depth < depth) return null
+      if (item.depth === depth) return item.id
+    }
+    return null
+  }
+  const runs: string[][] = []
+  for (const id of computeSelectionRoots(items, selectedIds)) {
+    const run = runs.at(-1)
+    const last = run?.at(-1)
+    if (run !== undefined && last !== undefined && nextSiblingId(last) === id) run.push(id)
+    else runs.push([id])
+  }
+  return runs
+}
+
+/**
+ * Where the sibling run `run` goes over `items`, as the store's one-block
+ * movers take one block: indent under the sibling before it, after its
+ * children; dedent to just after its parent; up and down past the sibling
+ * next to it and the siblings its fold hides (`hidden`, #7040), or out of the
+ * parent at its first or last child (#922). Null where it has nowhere to go,
+ * as a top-level block has no parent the page holds.
+ */
+export function planRunMove(
+  items: readonly TreeItem[],
+  run: readonly string[],
+  kind: SelectionMoveKind,
+  hidden: (id: string) => readonly string[] = () => [],
+): RunMove | null {
+  const first = items.find((b) => b.id === run[0])
+  if (first === undefined) return null
+  const parentId = first.parent_id ?? null
+  const siblingsOf = (b: TreeItem) =>
+    items.filter((s) => (s.parent_id ?? null) === (b.parent_id ?? null) && s.depth === b.depth)
+  const siblings = siblingsOf(first)
+  const firstSlot = siblings.indexOf(first)
+  const ids = [...run]
+  const outOfParent = (after: boolean): RunMove | null => {
+    const parent = items.find((b) => b.id === parentId)
+    if (parent === undefined) return null
+    const slot = siblingsOf(parent).indexOf(parent) + (after ? 1 : 0)
+    return { ids, parentId: parent.parent_id ?? null, index: slot }
+  }
+  switch (kind) {
+    case 'indent': {
+      const prev = siblings[firstSlot - 1]
+      if (prev === undefined) return null
+      const index = items.filter((b) => b.parent_id === prev.id).length
+      return { ids, parentId: prev.id, index }
+    }
+    case 'dedent': {
+      return outOfParent(true)
+    }
+    case 'up': {
+      const prev = siblings[firstSlot - 1]
+      if (prev === undefined) return outOfParent(false)
+      // Before the folded heading that hides the sibling before it, if one does.
+      const fold = siblings.findIndex((s, i) => i < firstSlot - 1 && hidden(s.id).includes(prev.id))
+      return { ids, parentId, index: fold === -1 ? firstSlot - 1 : fold }
+    }
+    case 'down': {
+      const next = siblings[firstSlot + run.length]
+      if (next === undefined) return outOfParent(true)
+      // Slots count the parent's other children, so past the next sibling is one after the run's own.
+      return { ids, parentId, index: firstSlot + 1 + hidden(next.id).length }
+    }
+  }
+}
+
 // ── Projection ───────────────────────────────────────────────────────────
 
 export interface Projection {

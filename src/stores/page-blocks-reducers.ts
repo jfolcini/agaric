@@ -19,6 +19,7 @@ import {
 } from '@/lib/block-tree-ops'
 import { recordGraphStructureChange } from '@/lib/graph-structure-events'
 import { i18n } from '@/lib/i18n'
+import { MAX_BATCH_BLOCK_IDS } from '@/lib/ipc-helpers'
 import { clearListStyle, contentShowsListMarker } from '@/lib/list-style'
 import { logger } from '@/lib/logger'
 import { notifyPageAdded, notifyTagAdded } from '@/lib/name-change-bus'
@@ -37,7 +38,11 @@ import {
   reconcileProvisionalMoveSuccess,
   rollbackProvisionalMove,
 } from '@/stores/page-blocks-move'
-import type { DeleteBlockOptions, PageBlockState } from '@/stores/page-blocks-types'
+import type {
+  DeleteBlockOptions,
+  PageBlockState,
+  RemoveManyResult,
+} from '@/stores/page-blocks-types'
 import { useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
 import { useUndoStore } from '@/stores/undo'
@@ -165,6 +170,7 @@ export function createReducers({
   | 'createBelow'
   | 'edit'
   | 'remove'
+  | 'removeMany'
   | 'splitBlock'
   | 'splitOff'
   | 'mergeInto'
@@ -417,6 +423,47 @@ export function createReducers({
         logger.error('page-blocks', 'Failed to delete block', { blockId }, err)
         notify.error(i18n.t('error.deleteBlockFailed'))
       }
+    },
+
+    removeMany: async (ids: readonly string[]): Promise<RemoveManyResult> => {
+      // As `remove`: a block's create must land before its delete.
+      await Promise.all(ids.flatMap((id) => heldBlocks.get(id) ?? []))
+      const { rootParentId } = get()
+      const spaceId = useSpaceStore.getState().currentSpaceId
+      const result: RemoveManyResult = { failed: [], affectedPageIds: [], opRefs: [] }
+      const committed: string[] = []
+      for (let i = 0; i < ids.length; i += MAX_BATCH_BLOCK_IDS) {
+        const chunk = ids.slice(i, i + MAX_BATCH_BLOCK_IDS)
+        try {
+          const resp = await retryOnPoolBusy(() =>
+            commands.deleteBlocksByIds([...chunk]).then(unwrap),
+          )
+          committed.push(...chunk)
+          result.affectedPageIds.push(...resp.affected_page_ids)
+          result.opRefs.push(...resp.op_refs)
+          notifyUndoNewAction(rootParentId, resp.op_refs)
+        } catch (err) {
+          logger.error('page-blocks', 'Failed to delete blocks', { count: chunk.length }, err)
+          result.failed = ids.slice(i)
+          break
+        }
+      }
+      if (committed.length === 0) return result
+      // Spliced from the state current now, which a load during the await may have replaced.
+      const removed = new Set(committed)
+      set((state) => {
+        const indexById = buildIndexById(state.blocks)
+        for (const id of committed) {
+          for (const descendantId of getDragDescendants(state.blocks, id, indexById)) {
+            removed.add(descendantId)
+          }
+        }
+        const blocks = state.blocks.filter((b) => !removed.has(b.id))
+        return { blocks, blocksById: cloneBlocksByIdWithout(state.blocksById, removed) }
+      })
+      // Chips pointing into the removed subtrees render deleted (#5246).
+      useResolveStore.getState().markDeleted(spaceId, [...removed, ...result.affectedPageIds])
+      return result
     },
 
     // Resolves `true` only when the plan fully committed (a noop included).

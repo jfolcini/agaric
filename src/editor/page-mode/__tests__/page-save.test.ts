@@ -27,6 +27,7 @@ import {
   type SaveResult,
   savePage,
 } from '@/editor/page-mode/page-save'
+import { MAX_BATCH_BLOCK_IDS } from '@/lib/ipc-helpers'
 import { logger } from '@/lib/logger'
 
 vi.mock('@/editor/content-delta', async (importOriginal) => {
@@ -834,6 +835,24 @@ describe('batches', () => {
       [C, 0, 'c'],
     ])
     expect([...state.saved.keys()]).toEqual([A, C])
+  })
+
+  it('sends a delete of more blocks than one batch takes in batches of the cap', async () => {
+    const rows: Row[] = Array.from({ length: MAX_BATCH_BLOCK_IDS + 3 }, (_, i) => [
+      blockId(i + 1),
+      0,
+      `block ${i}`,
+    ])
+    const { ed, backend, save } = open(rows)
+    ed.view.dispatch(ed.state.tr.delete(posIn(ed, 1, 0) - 2, ed.state.doc.content.size))
+
+    expect(await save()).toBeUndefined()
+
+    expect(backend.batches.map((batch) => batch.split(' ').length - 1)).toEqual([
+      MAX_BATCH_BLOCK_IDS,
+      2,
+    ])
+    expect(backend.live()).toEqual([rows[0]])
   })
 
   it('sends a lone create or delete by its own command', async () => {

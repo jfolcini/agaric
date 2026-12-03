@@ -46,6 +46,7 @@ import { serialize } from '@/editor/markdown-serializer'
 import { blockDocJson, depthOf } from '@/editor/page-mode/page-document'
 import { blockIdOf } from '@/editor/token-ids'
 import type { OpRef } from '@/lib/bindings'
+import { MAX_BATCH_BLOCK_IDS } from '@/lib/ipc-helpers'
 import { logger } from '@/lib/logger'
 
 export interface SavedBlock {
@@ -630,6 +631,9 @@ export async function savePage(
   await runAll(planMoves(desired, state), state, api, result, { stopOnFailure: true })
   await runAll(planEdits(desired, state), state, api, result)
   const deletes = planDeletes(desired, state)
-  if (!(await runBatch(deletes, state, api, result))) await runAll(deletes, state, api, result)
+  for (let i = 0; i < deletes.length; i += MAX_BATCH_BLOCK_IDS) {
+    const chunk = deletes.slice(i, i + MAX_BATCH_BLOCK_IDS)
+    if (!(await runBatch(chunk, state, api, result))) await runAll(chunk, state, api, result)
+  }
   return result
 }

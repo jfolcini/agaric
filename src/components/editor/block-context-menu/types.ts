@@ -74,7 +74,8 @@ export interface BlockContextMenuProps {
    * The action keys consumed by this menu are: `onOpenLinkInNewTab`, `onDelete`, `onIndent`,
    * `onDedent`, `onToggleTodo`, `onTogglePriority`, `onToggleCollapse`,
    * `onMoveUp`, `onMoveDown`, `onMerge`, `onDuplicate`, `onShowHistory`,
-   * `onShowProperties`, `onZoomIn`, `onTurnInto`, `onBatchDelete`, and `onBatchSetTodo`.
+   * `onShowProperties`, `onZoomIn`, `onTurnInto`, `onBatchDelete`, `onBatchSetTodo`,
+   * `onBatchMove`, and `onBatchCyclePriority`.
    */
   actions: BlockActions
   hasChildren?: boolean | undefined
