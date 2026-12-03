@@ -126,3 +126,41 @@ test('Ctrl+Z removes the alias just added, and the page keeps only the other one
   await expect(badge('Kept')).toBeVisible()
   await expect(badge('Undone')).toHaveCount(0)
 })
+
+test(
+  "a page reached from another never shows the other page's aliases while its own load @pages",
+  // The slow round trip comes from the mock's `__setMockLatency`.
+  { tag: '@mock-only' },
+  async ({ page }) => {
+    await waitForBoot(page)
+    await openPage(page, 'Getting Started')
+    const badge = (alias: string) => page.locator('[data-slot="badge"]').filter({ hasText: alias })
+    await expect(badge('getting-started')).toBeVisible()
+    await page.keyboard.press('Control+k')
+    await page.getByRole('combobox').first().fill('Projects')
+    await expect(page.getByRole('option', { name: /Projects/ }).first()).toBeVisible()
+
+    // Every frame the header paints from the jump until Projects' own alias shows.
+    const stale = await page.evaluate(
+      () =>
+        new Promise<string[]>((resolve) => {
+          ;(window as unknown as { __setMockLatency: (ms: number) => void }).__setMockLatency(120)
+          const frames: string[] = []
+          const tick = () => {
+            const title = document.querySelector('[aria-label="Page title"]')?.textContent ?? ''
+            const badges = [...document.querySelectorAll('[data-slot="badge"]')].map(
+              (b) => b.textContent ?? '',
+            )
+            if (title === 'Projects' && badges.includes('gs')) frames.push(badges.join(','))
+            if (badges.includes('proj')) resolve(frames)
+            else requestAnimationFrame(tick)
+          }
+          document.activeElement?.dispatchEvent(
+            new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }),
+          )
+          requestAnimationFrame(tick)
+        }),
+    )
+    expect(stale, "frames with Projects' title and Getting Started's aliases").toEqual([])
+  },
+)

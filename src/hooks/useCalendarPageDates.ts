@@ -125,8 +125,12 @@ export function useCalendarPageDates(
     const start = performance.now()
     if (shownRangeRef.current !== rangeKey) {
       shownRangeRef.current = rangeKey
-      setLoading(true)
-      setPageMap(new Map())
+      // A range already settled (a neighbouring month `JournalPage` prefetched)
+      // shows at once; any other blanks behind the loading skeleton.
+      const settled =
+        currentSpaceId == null ? null : settledEntry(makeKey(currentSpaceId, startDate, endDate))
+      setLoading(settled == null)
+      setPageMap(settled?.map ?? new Map())
     }
     // b1 — `listJournalPagesInRange` is required-active: with no active
     // space there are no journal pages to show, so short-circuit locally

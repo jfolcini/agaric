@@ -10,7 +10,8 @@
  *   - `'system'` — DEFAULT. Writes NO inline scale, so the CSS
  *     `prefers-reduced-motion` media query governs: full motion normally,
  *     none when the OS asks for reduced motion. Existing users are unaffected.
- *   - `'full'` — scale 1, forcing full motion even if the OS flag is set.
+ *   - `'full'` — scale 1 plus `data-motion='full'`, forcing full motion even
+ *     if the OS flag is set: the attribute lifts the reduced-motion reset.
  *   - `'fast'` — scale 0.5 (snappier).
  *   - `'off'`  — scale 0 plus `data-motion='off'`, which also hard-kills
  *     non-token motion (tw-animate-css enter/exit, spinners).
@@ -46,7 +47,9 @@ const MOTION_SCALE: Record<Exclude<MotionPreference, 'system'>, string> = {
  * SSR-safe (no-op without a `document`).
  *
  * - `system`   → remove any inline override; the media query decides.
- * - `full/fast`→ inline `--motion-scale`; clear the `off` attribute.
+ * - `fast`     → inline `--motion-scale`; no attribute.
+ * - `full`     → inline `--motion-scale: 1` + `data-motion='full'`, which
+ *                keeps the OS flag's blanket reset off.
  * - `off`      → inline `--motion-scale: 0` + `data-motion='off'` so the
  *                CSS blanket reset also stops non-token motion.
  */
@@ -59,10 +62,10 @@ export function applyMotionPreference(pref: MotionPreference): void {
     return
   }
   root.style.setProperty('--motion-scale', MOTION_SCALE[pref])
-  if (pref === 'off') {
-    root.setAttribute('data-motion', 'off')
-  } else {
+  if (pref === 'fast') {
     root.removeAttribute('data-motion')
+  } else {
+    root.setAttribute('data-motion', pref)
   }
 }
 
