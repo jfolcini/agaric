@@ -67,11 +67,13 @@ describe('queryClient eviction', () => {
   it('keeps the property key and value lists for the session', () => {
     vi.useFakeTimers()
     queryClient.setQueryData(propertyKeysQueryKey('SPACE_A'), ['status'])
-    queryClient.setQueryData(propertyValuesQueryKey('status'), ['active'])
+    queryClient.setQueryData(propertyValuesQueryKey('status', 'SPACE_A'), ['active'])
 
     vi.advanceTimersByTime(ONE_DAY)
 
     expect(queryClient.getQueryData(propertyKeysQueryKey('SPACE_A'))).toEqual(['status'])
-    expect(queryClient.getQueryData(propertyValuesQueryKey('status'))).toEqual(['active'])
+    expect(queryClient.getQueryData(propertyValuesQueryKey('status', 'SPACE_A'))).toEqual([
+      'active',
+    ])
   })
 })

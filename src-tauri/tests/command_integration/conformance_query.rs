@@ -1533,10 +1533,14 @@ async fn run_step(pool: &SqlitePool, args: &StepArgs<'_>) -> Result<RawResult, A
             let space_id = scope.space_id();
             tag_rows(&list_tags_by_prefix_inner(pool, space_id.as_str(), prefix, limit).await?)
         }
-        "list_property_keys" => bare_scalars(&list_property_keys_inner(pool).await?),
+        "list_property_keys" => {
+            let scope: SpaceScope = arg_req(args, "scope");
+            bare_scalars(&list_property_keys_inner(pool, scope.space_id().as_str()).await?)
+        }
         "list_property_values" => {
             let key: String = arg_req(args, "key");
-            bare_scalars(&list_property_values_inner(pool, &key).await?)
+            let scope: SpaceScope = arg_req(args, "scope");
+            bare_scalars(&list_property_values_inner(pool, &key, scope.space_id().as_str()).await?)
         }
         // ── The property-definition registry (#3830) ──
         //
@@ -2770,20 +2774,18 @@ fn assert_unique_step_names(fixture_name: &str, steps: &[Value]) {
 ///
 /// ## Why these three tables and not all of them
 ///
-/// `page_link_cache` is the only table any WIRED read command can write today.
-/// That is the conclusion of the write sweep recorded in
-/// [`reader_delegation_tests`] — see `the_write_sweep_denominator_still_matches`
-/// there for the enumeration and for what was ruled out. The one writer is
-/// `list_page_links` → `list_page_links_inner_split_with_cap`'s lazy rebuild (a
-/// DELETE+INSERT), gated on the cache being empty while `block_links` is not.
+/// No WIRED read command writes today. That is the conclusion of the write
+/// sweep recorded in [`reader_delegation_tests`] — see
+/// `the_write_sweep_denominator_still_matches` there for the enumeration and
+/// for what was ruled out.
 ///
-/// `pages_cache` and `fts_blocks` are digested anyway, and neither is
-/// speculative padding: they are the app's other two lazily-rebuildable derived
-/// caches (`rebuild_pages_cache`, `rebuild_fts_index`), so they are what arm
-/// #21 is most likely to touch. Digesting them costs two more subqueries over
-/// tables a conformance fixture holds a handful of rows in, and it means a
-/// future read arm that backfills one is CAUGHT rather than discovered by the
-/// fixture author whose later step read the rebuilt state.
+/// `page_link_cache`, `pages_cache` and `fts_blocks` are the derived caches a
+/// reader could rebuild for itself (`rebuild_page_link_cache`,
+/// `rebuild_pages_cache`, `rebuild_fts_index`), so they are what a new arm is
+/// most likely to touch. Digesting them costs three subqueries over tables a
+/// conformance fixture holds a handful of rows in, and it means a read arm
+/// that backfills one is CAUGHT rather than discovered by the fixture author
+/// whose later step read the rebuilt state.
 ///
 /// A general all-tables digest is still declined: it would need dynamic SQL
 /// over `pragma_table_info` to stay schema-agnostic, and it would fold in the
@@ -2857,24 +2859,8 @@ pub async fn run_query_steps(
     assert_unique_step_names(fixture_name, steps);
 
     // #3833 item 8 — the read phase must leave the backend exactly as the
-    // snapshot found it.
-    //
-    // `list_page_links` is a read command that can WRITE: it delegates to
-    // `list_page_links_inner_split(pool, pool, …)`, which rebuilds
-    // `page_link_cache` (DELETE+INSERT) when the cache is empty while
-    // `block_links` is not. Neither end of that is removable. The write is
-    // production behaviour — a documented redundancy behind migration 0110's
-    // backfill — and #3928 is the standing lesson that a harness arm which
-    // calls something OTHER than what the shipped command calls certifies a
-    // path the IPC surface does not take. Nor is the phase classification
-    // wrong: `list_page_links` really is a read.
-    //
-    // So the write stays and is DETECTED instead. It is inert today (the
-    // materializer's per-`ReindexBlockLinks` rollup leaves the cache
-    // non-empty, and the one fixture with a `list_page_links` step positions
-    // it first), but "inert today" is precisely the shape of every other item
-    // in #3833: nothing stopped a later step in the same fixture from reading
-    // state the backend had just rebuilt for itself and the mock never
+    // snapshot found it. A read command that rebuilt a derived cache for
+    // itself would hand every later step in the fixture state the mock never
     // produces — a divergence that would present as a mock bug.
     let cache_before = derived_cache_digest(pool).await;
     // What a `Cn` arg names: the ops are settled, so this is the whole list.
@@ -3023,8 +3009,7 @@ pub async fn run_query_steps(
         }));
     }
 
-    // #3833 item 8 — see the `cache_before` capture above for why these tables
-    // and why detection rather than removal.
+    // #3833 item 8 — see the `cache_before` capture above.
     assert_eq!(
         cache_before,
         derived_cache_digest(pool).await,
@@ -3032,10 +3017,7 @@ pub async fn run_query_steps(
          (`page_link_cache` / `pages_cache` / `fts_blocks`). A read step rebuilt \
          backend-only derived state that the mock never produces, so every LATER \
          step in this fixture compared against a backend the snapshot no longer describes. \
-         The usual cause is a fixture whose link edges reach `block_links` without the \
-         materializer: drive them through an op (`edit_block` with a `[[id]]` token) so \
-         the per-`ReindexBlockLinks` rollup fills `page_link_cache` during the OP phase, \
-         where both stacks can see it."
+         A read command must not write: move the rebuild to the op that staled the cache."
     );
 
     Value::Array(out)
@@ -3073,10 +3055,7 @@ mod reader_delegation_tests {
     ///
     /// All 19 arms (20 before #3264 retired `get_blocks`) were checked against
     /// their `#[tauri::command]`. Eighteen
-    /// reach the same function the command does (`list_page_links` reaches
-    /// `list_page_links_inner`, whose whole body is
-    /// `list_page_links_inner_split(pool, pool, …)` — the documented
-    /// single-pool entry point, not a second implementation). `get_block` was
+    /// reach the same function the command does. `get_block` was
     /// the only FUNCTION mismatch and is fixed above.
     ///
     /// Three ARGUMENT-marshalling divergences remain, and are recorded here
@@ -3136,8 +3115,7 @@ mod reader_delegation_tests {
     // (the `#[tauri::command]` wrapper is what takes `ReadPool`) and
     // is `PageRequest::new` (pure) plus `pagination::list_backlinks` — one
     // `query_as!` SELECT over `block_links JOIN blocks` and
-    // `build_page_response`. No lazy rebuild, unlike its `list_page_links`
-    // neighbour. Writer set unchanged.
+    // `build_page_response`. Writer set unchanged.
     // #3824 wired `list_page_history` and `get_block_history`: both are
     // `PageRequest::new` (pure) plus one `query_as!` SELECT over `op_log` and
     // `build_page_response` (`pagination::list_page_history` /
@@ -3281,19 +3259,14 @@ mod reader_delegation_tests {
     /// #3833 item 8 — the WRITE sweep, recorded where its conclusion is cited.
     ///
     /// [`super::derived_cache_digest`] scopes the read-phase purity guard to
-    /// three tables on the strength of "exactly one wired read command can
-    /// write". That claim was checked by hand over all
+    /// three tables on the strength of "no wired read command writes". That
+    /// claim was checked by hand over all
     /// [`SWEPT_ARM_COUNT`] arms, and this is where the result lives:
     ///
-    ///   * **The one writer.** `list_page_links` →
-    ///     `list_page_links_inner_split_with_cap` (`commands/pages/links.rs`),
-    ///     whose lazy-rebuild guard calls
-    ///     `agaric_store::cache::rebuild_page_link_cache_split`
-    ///     (`agaric-store/src/cache/page_links.rs`) — a DELETE+INSERT over
-    ///     `page_link_cache`, gated on the cache being empty while
-    ///     `block_links` is not. A documented redundancy behind migration
-    ///     0110's backfill.
     ///   * **Ruled out, explicitly, because each is a plausible lazy writer.**
+    ///     `list_page_links_inner` (`commands/pages/links.rs`) READS
+    ///     `page_link_cache` and never rebuilds it, whatever `block_links`
+    ///     holds (`a_page_links_read_leaves_a_cache_behind_block_links_alone`).
     ///     The FTS rebuild (`rebuild_fts_index`) is a boot/maintenance path,
     ///     not something `search_blocks_inner` triggers; the `pages_cache`
     ///     rebuild is likewise a materializer/boot path, and
@@ -4491,17 +4464,12 @@ mod query_runner_context_tests {
         let _ = run_query_steps(&pool, &fixture, &BTreeMap::new()).await;
     }
 
-    /// #3833 item 8 — the read phase writing is DETECTED.
-    ///
-    /// This reproduces the exact state `list_page_links_inner_split_with_cap`'s
-    /// lazy-rebuild branch is gated on: `block_links` populated OUTSIDE the
-    /// materializer (a direct INSERT, which is what the branch's own comment
-    /// names as its trigger) while `page_link_cache` is still empty. The read
-    /// step then rebuilds the cache, and the guard reddens instead of letting
-    /// a later step in the same fixture read the rebuilt state.
+    /// #3833 item 8 — a `list_page_links` step reads `page_link_cache` as it
+    /// stands. `block_links` holds an edge the cache lacks (a direct INSERT,
+    /// outside the materializer): the step answers no edge and writes none,
+    /// or the read-phase purity guard in `run_query_steps` would redden.
     #[tokio::test]
-    #[should_panic(expected = "fixture 'writing_reader': the READ phase mutated a derived cache")]
-    async fn a_read_step_that_rebuilds_the_link_cache_is_caught() {
+    async fn a_page_links_read_leaves_a_cache_behind_block_links_alone() {
         let (pool, _dir) = seeded_pool().await;
         insert_block(&pool, PAGE2, "page", "Page Two", None, Some(2)).await;
         assign_all_to_test_space(&pool).await;
@@ -4513,21 +4481,26 @@ mod query_runner_context_tests {
             .expect("seed a block_links edge outside the materializer");
 
         let fixture = json!({
-            "name": "writing_reader",
+            "name": "reader_behind_block_links",
             "queries": [{
                 "name": "page_links_in_space",
                 "command": "list_page_links",
                 "args": { "scope": { "kind": "active", "space_id": TEST_SPACE_ID } },
             }],
         });
-        let _ = run_query_steps(&pool, &fixture, &BTreeMap::new()).await;
+        let out = run_query_steps(&pool, &fixture, &BTreeMap::new()).await;
+        assert_eq!(
+            out[0]["total_count"],
+            json!(0),
+            "the step reads the cache, which holds no edge"
+        );
     }
 
-    /// The purity guard is exactly as wide as [`derived_cache_digest`], and two
-    /// of its three tables have no wired read command that writes them — so if
-    /// either subquery were silently empty (a renamed column, a table that no
+    /// The purity guard is exactly as wide as [`derived_cache_digest`], and
+    /// none of its three tables has a wired read command that writes it — so if
+    /// a subquery were silently empty (a renamed column, a table that no
     /// longer exists, a `coalesce` swallowing an error) nothing else in the
-    /// suite would notice and the widening would be decoration. This pins that
+    /// suite would notice and the guard would be decoration. This pins that
     /// each of the three actually contributes.
     #[tokio::test]
     async fn every_digested_table_contributes_to_the_digest() {
@@ -4573,23 +4546,5 @@ mod query_runner_context_tests {
             derived_cache_digest(&pool).await,
             "an `fts_blocks` row did not change the digest"
         );
-    }
-
-    /// The PAIR of the test above: the same step over a fixture whose link
-    /// state came from the materializer leaves the cache alone, so the guard
-    /// is not simply "any fixture with a `list_page_links` step fails".
-    #[tokio::test]
-    async fn a_read_step_that_does_not_rebuild_passes_the_guard() {
-        let (pool, _dir) = seeded_pool().await;
-        let fixture = json!({
-            "name": "clean_reader",
-            "queries": [{
-                "name": "page_links_in_space",
-                "command": "list_page_links",
-                "args": { "scope": { "kind": "active", "space_id": TEST_SPACE_ID } },
-            }],
-        });
-        let out = run_query_steps(&pool, &fixture, &BTreeMap::new()).await;
-        assert_eq!(out[0]["name"], json!("page_links_in_space"));
     }
 }

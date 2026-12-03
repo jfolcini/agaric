@@ -1,8 +1,20 @@
-/** The canvas's gesture reducers (#7214): where a drag or a nudge puts cards, what a marquee spans. */
+/**
+ * The canvas's gesture reducers (#7214): where a drag or a nudge puts cards, how a handle resizes
+ * one, what a marquee spans.
+ */
 
 import { describe, expect, it } from 'vitest'
 
-import { dragged, rectBetween, shifted, snap, toggled } from '@/components/canvas/engine/sessions'
+import {
+  dragged,
+  type Handle,
+  MIN_CARD,
+  rectBetween,
+  resized,
+  shifted,
+  snap,
+  toggled,
+} from '@/components/canvas/engine/sessions'
 
 const rec = (id: string, x: number, y: number) => ({ id, x, y, w: 240, h: 120 })
 const origin = (...cards: Array<ReturnType<typeof rec>>) => new Map(cards.map((c) => [c.id, c]))
@@ -78,5 +90,88 @@ describe('toggled', () => {
     expect([...toggled(selection, 'C')]).toEqual(['A', 'B', 'C'])
     expect([...toggled(selection, 'A')]).toEqual(['B'])
     expect([...selection]).toEqual(['A', 'B'])
+  })
+})
+
+describe('resized', () => {
+  /** 240 × 120 at (100, 100): its right edge is at 340 and its bottom at 220. */
+  const card = { id: 'A', x: 100, y: 100, w: 240, h: 120 }
+  const box = ({ x, y, w, h }: { x: number; y: number; w: number; h: number }) => [x, y, w, h]
+
+  it('moves the edges each handle names onto the grid, and holds the opposite ones', () => {
+    const cases: ReadonlyArray<readonly [Handle, [x: number, y: number, w: number, h: number]]> = [
+      ['e', [100, 100, 260, 120]],
+      ['w', [120, 100, 220, 120]],
+      ['s', [100, 100, 240, 140]],
+      ['n', [100, 120, 240, 100]],
+      ['se', [100, 100, 260, 140]],
+      ['nw', [120, 120, 220, 100]],
+      ['ne', [100, 120, 260, 100]],
+      ['sw', [120, 100, 220, 140]],
+    ]
+    for (const [handle, want] of cases) {
+      expect([handle, box(resized(card, handle, 23, 17, 0))]).toEqual([handle, want])
+    }
+  })
+
+  it('lands a moving edge on the grid and leaves a held edge off it where it was', () => {
+    const offGrid = { id: 'A', x: 13, y: 27, w: 240, h: 120 }
+
+    // The right edge at 253 and the bottom at 147 snap with no travel; the left and top hold.
+    expect(box(resized(offGrid, 'se', 0, 0, 0))).toEqual([13, 27, 237, 123])
+    expect(box(resized(offGrid, 'nw', 0, 0, 0))).toEqual([10, 30, 243, 117])
+  })
+
+  it('stops at the minimum size, holding the opposite edges', () => {
+    expect(box(resized(card, 'se', -500, -500, 0))).toEqual([100, 100, MIN_CARD.w, MIN_CARD.h])
+    expect(box(resized(card, 'nw', 500, 500, 0))).toEqual([
+      340 - MIN_CARD.w,
+      220 - MIN_CARD.h,
+      MIN_CARD.w,
+      MIN_CARD.h,
+    ])
+  })
+
+  it('brings a card smaller than the minimum up to it, on either axis', () => {
+    const small = { id: 'A', x: 0, y: 0, w: 50, h: 20 }
+
+    expect(box(resized(small, 'e', 0, 0, 0))).toEqual([0, 0, MIN_CARD.w, MIN_CARD.h])
+  })
+
+  it('never leaves the card shorter than its text needs, holding the opposite edge', () => {
+    expect(box(resized(card, 's', 0, -500, 75))).toEqual([100, 100, 240, 75])
+    expect(box(resized(card, 'n', 0, 500, 75))).toEqual([100, 145, 240, 75])
+    // Text shorter than the minimum: the minimum counts.
+    expect(box(resized(card, 's', 0, -500, 30))).toEqual([100, 100, 240, MIN_CARD.h])
+  })
+
+  it('resizes a card its text outgrew from the edge it is drawn at', () => {
+    // Drawn 200 tall, its bottom at 300, though its rect is 120 tall.
+    expect(box(resized(card, 's', 0, 20, 200))).toEqual([100, 100, 240, 220])
+    expect(box(resized(card, 'n', 0, -20, 200))).toEqual([100, 80, 240, 220])
+    // A width-only resize keeps the rect's height: the card still grows to its text when drawn.
+    expect(box(resized(card, 'e', 20, 0, 200))).toEqual([100, 100, 260, 120])
+  })
+
+  it('a card narrowed until its text outgrows it, then widened back, keeps the height it had', () => {
+    const short = { id: 'A', x: 0, y: 300, w: 240, h: 60 }
+
+    // Narrowed, its text wraps onto more lines and needs 122: the card is drawn that tall.
+    const narrowed = resized(short, 'e', -120, 0, 122)
+    expect(box(narrowed)).toEqual([0, 300, 120, 60])
+    // Widened back, its text needs 40 again.
+    expect(box(resized(narrowed, 'e', 120, 0, 40))).toEqual([0, 300, 240, 60])
+    // The same from the left edge.
+    expect(box(resized(resized(short, 'w', 120, 0, 122), 'w', -120, 0, 40))).toEqual([
+      0, 300, 240, 60,
+    ])
+  })
+
+  it('leaves the record it was given as it was', () => {
+    const before = { ...card }
+
+    resized(card, 'se', 100, 100, 0)
+
+    expect(card).toEqual(before)
   })
 })

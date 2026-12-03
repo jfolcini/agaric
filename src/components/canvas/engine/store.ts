@@ -6,14 +6,15 @@
  *
  * It also holds what the camera shows: the visible set, the cards worth mounting, found through a
  * grid index over the cards as drawn; and the tier, whether cards are drawn titles-only. A card
- * is drawn at least its rect's height and grows with its text, so its measured height counts.
+ * is drawn at least its rect's height and grows with its text, so the height its text needs,
+ * measured on screen, counts.
  *
  * And it holds what the user is doing: the selection, and whether a gesture or its write is still
  * under way, during which a read of the cards' properties would put them back where they were.
  *
  * Listener keys: a card's id, its record or whether it is selected changed; `order`, the ids or
- * their order changed; `scene`, anything did; `visible`, the set of visible ids did; `far`, the
- * tier flipped; `idle`, the last gesture or write under way ended.
+ * their order changed; `scene`, anything did; `selection`, the selection did; `visible`, the set
+ * of visible ids did; `far`, the tier flipped; `idle`, the last gesture or write under way ended.
  */
 
 import type { SceneCard } from '@/components/canvas/engine/scene'
@@ -62,7 +63,7 @@ export class CanvasStore {
   private holds = 0
   /** The world rect the visible set covers, or null before the camera is first set. */
   private view: CanvasRect | null = null
-  /** Each card's last measured height at the near tier, in world pixels. */
+  /** The height each card's text last needed at the near tier, in world pixels. */
   private measured = new Map<string, number>()
   private grid = new Map<string, Set<string>>()
   private cellKeys = new Map<string, string[]>()
@@ -119,6 +120,7 @@ export class CanvasStore {
       }
       if ([...this.selection].some((id) => !ids.has(id))) {
         this.selection = new Set([...this.selection].filter((id) => ids.has(id)))
+        this.emit('selection')
       }
       if (scene.length !== this.order.length || scene.some((c, i) => c.id !== this.order[i])) {
         this.order = scene.map((c) => c.id)
@@ -152,6 +154,7 @@ export class CanvasStore {
       for (const id of prior) if (!next.has(id)) this.emit(id)
       for (const id of next) if (!prior.has(id)) this.emit(id)
       this.selection = next
+      this.emit('selection')
       this.refreshVisible()
     })
   }
@@ -190,7 +193,10 @@ export class CanvasStore {
     })
   }
 
-  /** Take the cards' heights as measured on screen: a card taller than its rect is found by it. */
+  /**
+   * Take the heights the cards' text needs, as measured on screen: a card whose text outgrows its
+   * rect is found by it.
+   */
   setMeasuredHeights(heights: Iterable<readonly [id: string, h: number]>): void {
     this.batch(() => {
       for (const [id, h] of heights) {
@@ -201,6 +207,11 @@ export class CanvasStore {
       }
       this.refreshVisible()
     })
+  }
+
+  /** The height card `id`'s text needs, or 0 before it is first measured. */
+  textHeight(id: string): number {
+    return this.measured.get(id) ?? 0
   }
 
   /** A card as drawn: its rect, as tall as its text if that is taller. */

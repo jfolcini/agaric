@@ -4845,6 +4845,51 @@ mod boot_cache_gating_tests {
         mat.shutdown();
     }
 
+    /// A full FTS rebuild killed after its clear and part of its refill leaves
+    /// an index that is neither empty nor whole. The clear marks the strip
+    /// record as being rebuilt, so the next boot runs the rebuild again.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_cut_short_fts_rebuild_reruns_at_the_next_boot() {
+        const INDEXED: &str = "SELECT COUNT(*) FROM fts_blocks";
+        let dir = tempfile::TempDir::new().unwrap();
+        let pools = db::init_pools(&dir.path().join("test.db")).await.unwrap();
+        seed_tag_and_source(&pools.write, "a note".to_owned()).await;
+        agaric_store::fts::rebuild_fts_index(&pools.write)
+            .await
+            .unwrap();
+        assert_eq!(
+            count(&pools.read, INDEXED).await,
+            2,
+            "the completed rebuild indexed both blocks"
+        );
+
+        // The kill: the next rebuild's clear, and one block of its refill.
+        agaric_store::fts::clear_fts_index(&pools.write)
+            .await
+            .unwrap();
+        agaric_store::fts::update_fts_for_block(&pools.write, TAG)
+            .await
+            .unwrap();
+        assert_eq!(
+            count(&pools.read, INDEXED).await,
+            1,
+            "the cut-short refill left one block of two"
+        );
+
+        let mat =
+            materializer::Materializer::with_read_pool(pools.write.clone(), pools.read.clone());
+        boot_cache_gating(pools.write.clone(), pools.read.clone(), mat.clone()).await;
+        mat.flush_background()
+            .await
+            .expect("drain the boot rebuilds");
+        assert_eq!(
+            count(&pools.read, INDEXED).await,
+            2,
+            "boot reruns the rebuild the kill cut short"
+        );
+        mat.shutdown();
+    }
+
     /// #6488 — a vault upgrading past a change to the FTS strip holds rows the
     /// old rule wrote. The first boot re-strips them and leaves the marker; the
     /// next boot schedules nothing.

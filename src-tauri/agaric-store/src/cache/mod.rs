@@ -1,15 +1,12 @@
 //! Cache materializer functions.
 //!
-//! Full-recompute rebuilds for the two read-path caches (`tags_cache`,
-//! `pages_cache`), an incremental diff-based rebuild for `agenda_cache`,
-//! and incremental diff-based reindexing of `block_links`.
-//!
-//! `rebuild_agenda_cache` computes the desired state, reads the current DB
-//! state, then inserts only missing rows and deletes only stale rows —
-//! reducing write amplification for large datasets.
-//!
-//! `rebuild_tags_cache` and `rebuild_pages_cache` still use a full
-//! DELETE + INSERT cycle wrapped in a transaction for atomicity.
+//! The vault-wide rebuilds of `tags_cache`, `pages_cache`, `agenda_cache` and
+//! `block_tag_refs` compare the desired state with the cache on the read pool
+//! and take the writer only to re-derive the rows that differ, in one
+//! transaction, so an unchanged row is not rewritten. `page_link_cache` and
+//! `projected_agenda_cache` are recomputed whole: a DELETE + INSERT in one
+//! transaction. `block_links` and `block_tag_refs` are also reindexed one
+//! block at a time, from that block's content.
 
 mod agenda;
 mod block_links;

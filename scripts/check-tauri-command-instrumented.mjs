@@ -26,7 +26,7 @@
 //      resolved by NAME against the file's instrumented-fn set, NOT by a
 //      `_inner` suffix — several real delegates are named differently
 //      (`create_block` → `create_block_inner_with_space`, `get_block` →
-//      `get_active_block_inner`, `list_page_links` → `list_page_links_inner_split`).
+//      `get_active_block_inner`).
 //
 // Anything else is flagged. A command that delegates to a helper in ANOTHER
 // module (which this in-file check cannot resolve) or is a trivial span-free

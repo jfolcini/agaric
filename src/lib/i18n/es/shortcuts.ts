@@ -148,6 +148,7 @@ export const shortcuts: Record<string, string> = {
   'keyboard.canvasFinishEditing': 'Terminar de editar la tarjeta',
   'keyboard.canvasNudge': 'Mover las tarjetas seleccionadas',
   'keyboard.canvasNudgeFar': 'Mover más lejos las tarjetas seleccionadas',
+  'keyboard.canvasResize': 'Cambiar el tamaño de la tarjeta seleccionada',
   'keyboard.zoomIn': 'Entrar en el bloque enfocado',
   'keyboard.condition.onFocusedParentBlock': 'Cuando un bloque con hijos tiene el foco',
   'keyboard.zoomOut': 'Volver a la raíz de la página',

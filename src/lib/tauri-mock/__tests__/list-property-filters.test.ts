@@ -148,7 +148,11 @@ describe('list_backlinks_grouped — the property leaves over a list', () => {
 })
 
 describe('list_property_values — the items of a text, select, url or undeclared list', () => {
-  const values = (key: string) => dispatch('list_property_values', { key }) as string[]
+  const values = (key: string) =>
+    dispatch('list_property_values', {
+      key,
+      scope: { kind: 'active', space_id: SPACE },
+    }) as string[]
   const define = (key: string, valueType: string) =>
     spacePropertyDefs(SPACE).set(key, {
       key,

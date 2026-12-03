@@ -35,7 +35,7 @@ export interface CardViewProps {
   resolve: CardResolvers
   /** Draw the first line only. */
   far: boolean
-  /** The card's ref, which measures it while it shows everything. */
+  /** The ref of the card's text box: measures the height the text needs while it shows it all. */
   measure: React.RefCallback<HTMLElement>
   /** The canvas's roving editor while this card's text is being edited, else null. */
   editor: RovingEditorHandle | null
@@ -121,11 +121,9 @@ function CardViewInner({
   if (!card) return null
   return (
     <div
-      // Measured only near: a title-only card is shorter than the card it stands for.
-      ref={titleOnly ? undefined : measure}
       // The card being edited clips nothing: the editor's bubble menu shows above its text, and
       // its `scrollIntoView` would scroll a hidden box under the camera.
-      className="absolute top-0 left-0 overflow-hidden rounded-lg border border-border bg-card p-2 text-card-foreground shadow-(--shadow-resting) data-editing:z-10 data-editing:overflow-visible data-selected:border-primary data-selected:ring-2 data-selected:ring-primary [&_.block-static]:cursor-default [&_.block-static:hover]:bg-transparent"
+      className="absolute top-0 left-0 overflow-hidden rounded-lg border border-border bg-card text-card-foreground shadow-(--shadow-resting) data-editing:z-10 data-editing:overflow-visible data-selected:border-primary data-selected:ring-2 data-selected:ring-primary [&_.block-static]:cursor-default [&_.block-static:hover]:bg-transparent"
       style={{
         transform: `translate(${card.x}px, ${card.y}px)`,
         width: card.w,
@@ -136,40 +134,44 @@ function CardViewInner({
       data-selected={selected ? '' : undefined}
       data-editing={editor ? '' : undefined}
     >
-      {editor ? (
-        // The viewport is `select-none`, under which WebKit lets no caret into the text.
-        <div className="select-text" data-card-editor="">
-          <EditableBlock
+      {/* The text's own box, not the card's, which is never shorter than its rect: a resize needs
+          the height the text alone takes. Measured only near: a title is shorter than the text. */}
+      <div ref={titleOnly ? undefined : measure} className="p-2">
+        {editor ? (
+          // The viewport is `select-none`, under which WebKit lets no caret into the text.
+          <div className="select-text" data-card-editor="">
+            <EditableBlock
+              blockId={id}
+              content={content}
+              isFocused
+              rovingEditor={editor}
+              resolveBlockTitle={resolve.title}
+              resolveTagName={resolve.tagName}
+              resolveBlockStatus={resolve.status}
+              resolveTagStatus={resolve.tagStatus}
+            />
+          </div>
+        ) : titleOnly ? (
+          // 14 px on screen whatever the zoom (`--canvas-zoom`, from the controller), up to 36 px
+          // in the world, where a short title still fits a default card.
+          <p
+            className="line-clamp-3 text-[length:min(calc(0.875rem/var(--canvas-zoom,1)),2.25rem)] leading-tight font-medium break-words"
+            data-testid="canvas-card-title"
+          >
+            {title}
+          </p>
+        ) : (
+          <StaticBlock
             blockId={id}
             content={content}
-            isFocused
-            rovingEditor={editor}
+            onFocus={noFocus}
             resolveBlockTitle={resolve.title}
             resolveTagName={resolve.tagName}
             resolveBlockStatus={resolve.status}
             resolveTagStatus={resolve.tagStatus}
           />
-        </div>
-      ) : titleOnly ? (
-        // 14 px on screen whatever the zoom (`--canvas-zoom`, from the controller), up to 36 px
-        // in the world, where a short title still fits a default card.
-        <p
-          className="line-clamp-3 text-[length:min(calc(0.875rem/var(--canvas-zoom,1)),2.25rem)] leading-tight font-medium break-words"
-          data-testid="canvas-card-title"
-        >
-          {title}
-        </p>
-      ) : (
-        <StaticBlock
-          blockId={id}
-          content={content}
-          onFocus={noFocus}
-          resolveBlockTitle={resolve.title}
-          resolveTagName={resolve.tagName}
-          resolveBlockStatus={resolve.status}
-          resolveTagStatus={resolve.tagStatus}
-        />
-      )}
+        )}
+      </div>
     </div>
   )
 }

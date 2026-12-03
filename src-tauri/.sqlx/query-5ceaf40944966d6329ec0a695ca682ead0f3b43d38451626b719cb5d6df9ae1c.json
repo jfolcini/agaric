@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE app_settings SET value = ?, updated_at = ? WHERE key = ? AND value = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": []
+  },
+  "hash": "5ceaf40944966d6329ec0a695ca682ead0f3b43d38451626b719cb5d6df9ae1c"
+}

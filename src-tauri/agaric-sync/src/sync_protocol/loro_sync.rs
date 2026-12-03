@@ -1607,13 +1607,17 @@ pub async fn sweep_deferred_purges_if_last(
     sqlx::query!("DELETE FROM sync_deferred_purges")
         .execute(&mut **tx)
         .await?;
+    let purged: Vec<agaric_core::ulid::BlockId> = unheld
+        .into_iter()
+        .map(agaric_core::ulid::BlockId::from_trusted)
+        .collect();
+    // The rebuilds the caller fans out over the purged set, owed from the
+    // commit on.
+    agaric_engine::materializer::seed_inbound_sync_rebuilds_tx(&mut tx, &[], &purged).await?;
     tx.commit().await?;
     // #6843: a `((ref))` to a purged block no longer shows its text.
     agaric_engine::materializer::reindex_purge_referrers_fts(pool, &fts_referrers).await;
-    Ok(unheld
-        .into_iter()
-        .map(agaric_core::ulid::BlockId::from_trusted)
-        .collect())
+    Ok(purged)
 }
 
 /// #4775: the space's own block travels in its own doc, and its `is_space`
@@ -1679,12 +1683,19 @@ async fn clear_inbox_slots(
 /// failed` naming neither table nor row. Name the offending edges before
 /// propagating, so the next occurrence is diagnosable from the log alone
 /// instead of from a live two-device pairing.
+///
+/// The rebuilds the caller fans out over `changed_blocks` are seeded in the
+/// commit, so they are owed whether or not the caller lives to run them. Pass
+/// D deferred its purges, so the sweep that ends the pull seeds theirs.
 async fn commit_projection(
-    tx: agaric_store::db::WriteTx,
+    mut tx: agaric_store::db::WriteTx,
     pool: &SqlitePool,
     space_id: &SpaceId,
     block_states: &[ProjectedBlockState],
+    changed_blocks: &[agaric_core::ulid::BlockId],
 ) -> Result<(), AppError> {
+    agaric_engine::materializer::seed_inbound_sync_rebuilds_tx(&mut tx, changed_blocks, &[])
+        .await?;
     if let Err(err) = tx.commit().await {
         let parent_edges: Vec<(&str, &str)> = block_states
             .iter()
@@ -2782,14 +2793,14 @@ async fn import_and_project_saving(
 
     clear_inbox_slots(&mut tx, &clearable_ids, space_id, unsaved_delta.as_deref()).await?;
 
-    commit_projection(tx, pool, space_id, &block_states).await?;
+    let changed_blocks = with_reprojected(changed_blocks, retyped, healed);
+    commit_projection(tx, pool, space_id, &block_states, &changed_blocks).await?;
     *unsaved_delta = None;
 
     fan_out_swept_tombstones(pool, registry, device_id, space_id, &swept_tombstones).await;
 
     refresh_tag_inheritance(pool, tag_scope, &tagged).await;
 
-    let changed_blocks = with_reprojected(changed_blocks, retyped, healed);
     failed.map_or(Ok((changed_blocks, kept)), Err)
 }
 

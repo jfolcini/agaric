@@ -547,6 +547,148 @@ fn inbound_sync_block_links_tasks(
     }
 }
 
+/// #5241: the blocks among `changed_blocks` whose text other blocks' FTS
+/// rows embed, with their `block_type`: every page and tag, and a
+/// content block that a `block_links` or `block_links_unresolved` row
+/// targets, for its first line (#6277 B3). A content block nothing
+/// references is skipped: its reindex would find no referrer, and each
+/// one takes a slot in the bounded queue that a shed task never gets back.
+async fn changed_ref_targets<'e, E>(
+    executor: E,
+    changed_blocks: &[agaric_core::ulid::BlockId],
+) -> Result<Vec<ChangedRefTarget>, AppError>
+where
+    E: sqlx::SqliteExecutor<'e>,
+{
+    let ids: Vec<&str> = changed_blocks
+        .iter()
+        .map(agaric_core::ulid::BlockId::as_str)
+        .collect();
+    let ids_json = serde_json::to_string(&ids)?;
+    Ok(sqlx::query_as!(
+        ChangedRefTarget,
+        "SELECT id, block_type FROM blocks b \
+         WHERE id IN (SELECT value FROM json_each(?)) \
+           AND (block_type IN ('page', 'tag') \
+                OR EXISTS (SELECT 1 FROM block_links WHERE target_id = b.id) \
+                OR EXISTS (SELECT 1 FROM block_links_unresolved WHERE target_id = b.id))",
+        ids_json,
+    )
+    .fetch_all(executor)
+    .await?)
+}
+
+/// The tasks an inbound sync owes over the blocks it changed, beside the
+/// debounced [`INBOUND_SYNC_CACHE_REBUILD_TASKS`]: the one selection the live
+/// fan-out enqueues ([`Materializer::enqueue_inbound_sync_rebuilds`]) and the
+/// projection persists ([`seed_inbound_sync_rebuilds_tx`]), so the two name
+/// the same set when they are given the same blocks. The boot inbox replay
+/// gives them different ones: each import seeds over its own blocks and one
+/// fan-out covers their union (`recovery/sync_inbox.rs`).
+///
+/// FTS is not in `FULL_CACHE_REBUILD_TASKS` (local edits reindex per-block
+/// via `UpdateFtsBlock`), so it is driven from `changed_blocks`
+/// ([`inbound_sync_fts_tasks`], #421), as are `block_tag_refs`
+/// ([`inbound_sync_block_tag_refs_tasks`], #2667) and `block_links`
+/// ([`inbound_sync_block_links_tasks`], #4293).
+///
+/// #5241: a renamed page or tag arrives as a changed block, and the FTS rows
+/// of the blocks referencing it still carry its old name (`strip.rs`
+/// substitutes titles at index time), as do the rows of the blocks whose
+/// `((ULID))` names an edited block (#6277 B3). A local edit enqueues
+/// `ReindexFtsReferences` from the `EditBlock` arm; this does for sync. Above
+/// the threshold the full `RebuildFtsIndex` re-resolves every reference
+/// anyway. A purge-only import has nothing to look up, so it skips the read
+/// (the debounce tests arm with one under paused time, where a pool acquire
+/// times out).
+///
+/// #6209: a changed tag may have changed space, and the blocks naming it are
+/// not in `changed_blocks`, so the whole `block_tag_refs` table is
+/// re-derived, as the local `space` arm does.
+async fn inbound_sync_changed_tasks<'e, E>(
+    executor: E,
+    changed_blocks: &[agaric_core::ulid::BlockId],
+) -> Result<Vec<MaterializeTask>, AppError>
+where
+    E: sqlx::SqliteExecutor<'e>,
+{
+    let mut tasks = inbound_sync_fts_tasks(changed_blocks);
+    let mut a_tag_changed = false;
+    if !changed_blocks.is_empty() && changed_blocks.len() <= SYNC_FTS_PER_BLOCK_MAX {
+        for row in changed_ref_targets(executor, changed_blocks).await? {
+            a_tag_changed |= row.block_type == "tag";
+            tasks.push(MaterializeTask::ReindexFtsReferences {
+                block_id: Arc::from(row.id),
+            });
+        }
+    }
+    if a_tag_changed {
+        tasks.push(MaterializeTask::RebuildBlockTagRefsCache);
+    } else {
+        tasks.extend(inbound_sync_block_tag_refs_tasks(changed_blocks));
+    }
+    tasks.extend(inbound_sync_block_links_tasks(changed_blocks));
+    Ok(tasks)
+}
+
+/// Persist the rebuilds an inbound sync owes, in the transaction that commits
+/// its projection (or its purge sweep), so a kill before the in-memory fan-out
+/// ([`Materializer::enqueue_inbound_sync_rebuilds`]) runs does not lose them:
+/// the sweeper runs the seeded rows, and boot the rebuilds whose
+/// [`Derivation`](agaric_store::derivations::Derivation) record is gone.
+/// Nothing changed and nothing purged seeds nothing.
+///
+/// Accepted gap: a task of the same block and kind that read its state before
+/// this commit and succeeds after it deletes the row seeded here, as it does a
+/// shed row (`clear_on_success` keys on block and kind; the seed is `ON
+/// CONFLICT DO NOTHING`). A kill before this import's own fan-out runs then
+/// loses that rebuild until the next change touches it. The window is that
+/// task's wait in the queue and its run, plus the debounce for a global one.
+///
+/// # Errors
+/// Returns [`AppError`] if a statement fails, or if the fan-out selects a
+/// task that has no durable form.
+pub async fn seed_inbound_sync_rebuilds_tx(
+    conn: &mut sqlx::SqliteConnection,
+    changed_blocks: &[agaric_core::ulid::BlockId],
+    purged_blocks: &[agaric_core::ulid::BlockId],
+) -> Result<(), AppError> {
+    use agaric_store::derivations::{Derivation, forget};
+
+    if changed_blocks.is_empty() && purged_blocks.is_empty() {
+        return Ok(());
+    }
+    let changed_tasks = inbound_sync_changed_tasks(&mut *conn, changed_blocks).await?;
+    let mut rows = Vec::new();
+    for task in INBOUND_SYNC_CACHE_REBUILD_TASKS
+        .iter()
+        .chain(&changed_tasks)
+    {
+        match task {
+            MaterializeTask::RebuildFtsIndex => forget(&mut *conn, Derivation::FtsStrip).await?,
+            // The batch is not vault-wide, so it never records the marker
+            // again and the next boot re-derives every link once. One row per
+            // id instead would be re-enqueued by each sweep while the batch
+            // is still running.
+            MaterializeTask::ReindexBlockLinksBatch { .. } => {
+                forget(&mut *conn, Derivation::LinkTokens).await?;
+            }
+            _ => rows.push(
+                super::retry_queue::RetryKind::from_task(task).ok_or_else(|| {
+                    AppError::Internal(format!("inbound sync rebuild {task:?} has no retry row"))
+                })?,
+            ),
+        }
+    }
+    super::retry_queue::seed_obligations_tx(
+        conn,
+        &rows,
+        super::retry_queue::SEED_INBOUND_SYNC_LAST_ERROR,
+    )
+    .await?;
+    Ok(())
+}
+
 impl Materializer {
     pub(super) fn fg_sender(&self) -> Result<mpsc::Sender<MaterializeTask>, AppError> {
         sender_or_closed(
@@ -682,10 +824,26 @@ impl Materializer {
     /// error must not unwind the sync session (the per-block projection has
     /// already committed), so the orchestrator logs and continues.
     ///
+    /// ## The durable copy
+    ///
+    /// Everything enqueued here lives in memory. The sync paths' projection
+    /// persisted the same selection in its own transaction
+    /// ([`seed_inbound_sync_rebuilds_tx`]), so a kill, or an error, before
+    /// these tasks run leaves them to the retry sweeper and to boot. The gauge
+    /// is raised here by the rows that seed wrote, before anything is
+    /// enqueued, so each task's success clears its row at once
+    /// (`clear_on_success`) and the sweeper does not run it a second time.
+    /// The boot inbox replay is the exception: imports that each seeded
+    /// per-block rows can add up to a union over `SYNC_FTS_PER_BLOCK_MAX`,
+    /// whose fan-out enqueues the full rebuilds instead, so the sweeper runs
+    /// those per-block rows afterwards, which is redundant and correct. A
+    /// caller that seeded nothing leaves the gauge high until the sweeper's
+    /// next recount, which costs a 0-row DELETE per success.
+    ///
     /// ## Queue-saturation safety (#483 M1)
     ///
-    /// Two tasks here are NOT persistable via `RetryKind::from_task`
-    /// (returns `None`), so the normal `try_enqueue_background` shed path
+    /// Two tasks here have no retry row (`RetryKind::from_task` returns
+    /// `None`), so the normal `try_enqueue_background` shed path
     /// would silently lose them on a full queue: `RebuildFtsIndex`, the
     /// large-import fallback of `inbound_sync_fts_tasks`, and
     /// `ReindexBlockLinksBatch`, the large-import fallback of
@@ -703,98 +861,31 @@ impl Materializer {
         if changed_blocks.is_empty() && purged_blocks.is_empty() {
             return Ok(());
         }
-        // #2291: instead of fanning out the 7 global full-vault rebuilds on
-        // EVERY inbound drain (~7 O(vault) scans per import), ARM a trailing
-        // debounce. The driver loop fires the identical
+        // #2291: instead of fanning out the global full-vault rebuilds on
+        // EVERY inbound drain (an O(vault) scan each, per import), ARM a
+        // trailing debounce. The driver loop fires the identical
         // `INBOUND_SYNC_CACHE_REBUILD_TASKS` set exactly once after a burst
-        // settles (bounded by max-wait). Each of those 7 tasks is
+        // settles (bounded by max-wait). Each of those tasks is
         // argument-less and reads current SQL state, so one fire covers
-        // every coalesced import. The FTS and `block_tag_refs` paths below
-        // are UNCHANGED by the debounce: both are enqueued inline here per
-        // import, from the changed set.
-        self.arm_inbound_rebuild_debounce();
-        // FTS is not in `FULL_CACHE_REBUILD_TASKS` (local edits reindex
-        // per-block via `UpdateFtsBlock`). #421: drive FTS from the exact
-        // `changed_blocks` set `apply_remote` already computed, instead of
-        // an unconditional full O(vault) `RebuildFtsIndex` on every inbound
-        // sync message. For an ordinary incremental update (a handful of
-        // changed blocks) this enqueues one `UpdateFtsBlock` per block —
-        // the same targeted, delete-correct, queue-deduped path local edits
-        // use — turning O(vault) into O(changed). A `RebuildFtsIndex` is
-        // reserved for the large-import case (a snapshot/boot re-sync can
-        // change ~every block): enqueueing one `UpdateFtsBlock` each would
-        // risk saturating the bounded background queue (`BACKGROUND_CAPACITY`)
-        // and dropping tasks, so above the threshold a single chunked full
-        // rebuild is both safer and cheaper. The threshold is a queue-safety
-        // bound (a fraction of the channel capacity leaving headroom for the
-        // cache fan-out above and concurrent ops), NOT a measured perf
-        // crossover. The selection itself is the pure, unit-tested
-        // [`inbound_sync_fts_tasks`].
-        for task in inbound_sync_fts_tasks(changed_blocks) {
-            match task {
-                MaterializeTask::RebuildFtsIndex => {
-                    // #483 M1: cannot be shed — use blocking enqueue so it
-                    // cannot be lost on a full queue.
-                    self.enqueue_background(task).await?;
-                }
-                _ => {
-                    self.try_enqueue_background(task)?;
-                }
-            }
-        }
-        // #5241: a renamed page or tag arrives as a changed block, and the
-        // FTS rows of the blocks referencing it still carry its old name
-        // (`strip.rs` substitutes titles at index time), as do the rows of
-        // the blocks whose `((ULID))` names an edited block (#6277 B3). A
-        // local edit enqueues this from the `EditBlock` arm; nothing did for
-        // sync. Same threshold as the siblings: above it the full `RebuildFtsIndex`
-        // enqueued above re-resolves every reference anyway. A purge-only
-        // import has nothing to look up, so it skips the pool read like the
-        // sibling selectors do (the debounce tests arm with one under paused
-        // time, where a pool acquire times out).
-        let mut a_tag_changed = false;
-        if !changed_blocks.is_empty() && changed_blocks.len() <= SYNC_FTS_PER_BLOCK_MAX {
-            for row in self.changed_ref_targets(changed_blocks).await? {
-                a_tag_changed |= row.block_type == "tag";
-                self.try_enqueue_background(MaterializeTask::ReindexFtsReferences {
-                    block_id: Arc::from(row.id),
-                })?;
-            }
-        }
-        // #2667: `block_tag_refs` is likewise NOT in the debounced global set
-        // (see [`INBOUND_SYNC_CACHE_REBUILD_TASKS`]) — it is driven from the
-        // same exact `changed_blocks` set, exactly like FTS above. A block's
-        // rows derive only from its own content's inline `#[ULID]` tokens, and
-        // the full rebuild is by design the per-block union, so below the
-        // threshold one `ReindexBlockTagRefs` per changed block equals the old
-        // global `RebuildBlockTagRefsCache` (matching the local-edit reindex
-        // path; modulo the transient tag-space-propagation-gap subset noted on
-        // the selector) — turning O(vault) into O(changed); above it a single
-        // full rebuild avoids
-        // saturating the bounded queue. UNLIKE the FTS `RebuildFtsIndex`,
-        // BOTH tasks this can produce (`ReindexBlockTagRefs` AND
-        // `RebuildBlockTagRefsCache`) are persistable via `RetryKind::from_task`
-        // (the latter under the `'__GLOBAL__'` sentinel), so a saturation shed
-        // self-heals through the retry sweeper — the plain non-blocking
-        // `try_enqueue_background` is correct for both (no blocking enqueue
-        // needed). The selection is the pure, unit-tested
-        // [`inbound_sync_block_tag_refs_tasks`].
+        // every coalesced import. The per-changed-block tasks below are not
+        // debounced: they are enqueued here per import.
         //
-        // #6209: a changed tag may have changed space, and the blocks naming
-        // it are not in `changed_blocks`, so the whole table is re-derived,
-        // as the local `space` arm does.
-        let tag_ref_tasks = if a_tag_changed {
-            vec![MaterializeTask::RebuildBlockTagRefsCache]
-        } else {
-            inbound_sync_block_tag_refs_tasks(changed_blocks)
-        };
-        for task in tag_ref_tasks {
-            self.try_enqueue_background(task)?;
-        }
-        // #4293: `block_links`; [`inbound_sync_block_links_tasks`] carries the why.
-        for task in inbound_sync_block_links_tasks(changed_blocks) {
+        // The gauge rises by the rows the projection seeded for each set
+        // before that set is enqueued ("The durable copy" above).
+        self.metrics
+            .note_retry_rows_inserted(INBOUND_SYNC_CACHE_REBUILD_TASKS.len() as u64);
+        self.arm_inbound_rebuild_debounce();
+        let tasks = inbound_sync_changed_tasks(&self.reader_pool, changed_blocks).await?;
+        let seeded = tasks
+            .iter()
+            .filter(|task| super::retry_queue::RetryKind::from_task(task).is_some())
+            .count();
+        self.metrics.note_retry_rows_inserted(seeded as u64);
+        for task in tasks {
             match task {
-                MaterializeTask::ReindexBlockLinksBatch { .. } => {
+                // #483 M1: neither has a retry row, so a shed would lose it.
+                MaterializeTask::RebuildFtsIndex
+                | MaterializeTask::ReindexBlockLinksBatch { .. } => {
                     self.enqueue_background(task).await?;
                 }
                 _ => {
@@ -805,36 +896,8 @@ impl Materializer {
         Ok(())
     }
 
-    /// #5241: the blocks among `changed_blocks` whose text other blocks' FTS
-    /// rows embed, with their `block_type`: every page and tag, and a
-    /// content block that a `block_links` or `block_links_unresolved` row
-    /// targets, for its first line (#6277 B3). A content block nothing
-    /// references is skipped: its reindex would find no referrer, and each
-    /// one takes a slot in the bounded queue that a shed task never gets back.
-    async fn changed_ref_targets(
-        &self,
-        changed_blocks: &[agaric_core::ulid::BlockId],
-    ) -> Result<Vec<ChangedRefTarget>, AppError> {
-        let ids: Vec<&str> = changed_blocks
-            .iter()
-            .map(agaric_core::ulid::BlockId::as_str)
-            .collect();
-        let ids_json = serde_json::to_string(&ids)?;
-        Ok(sqlx::query_as!(
-            ChangedRefTarget,
-            "SELECT id, block_type FROM blocks b \
-             WHERE id IN (SELECT value FROM json_each(?)) \
-               AND (block_type IN ('page', 'tag') \
-                    OR EXISTS (SELECT 1 FROM block_links WHERE target_id = b.id) \
-                    OR EXISTS (SELECT 1 FROM block_links_unresolved WHERE target_id = b.id))",
-            ids_json,
-        )
-        .fetch_all(&self.reader_pool)
-        .await?)
-    }
-
     /// #2291: arm the inbound-sync cache-rebuild trailing debounce instead
-    /// of fanning out the 8 global rebuilds inline.
+    /// of fanning out the global rebuilds inline.
     ///
     /// Records the request time (extending the trailing quiet-window) and,
     /// on the FIRST arm of an otherwise-idle burst, the burst start
@@ -863,7 +926,7 @@ impl Materializer {
         self.inbound_rebuild_debounce.notify.notify_one();
     }
 
-    /// #2291: enqueue the 8 global inbound-sync cache rebuilds — the exact
+    /// #2291: enqueue the global inbound-sync cache rebuilds — the exact
     /// same set/order and `try_enqueue_background` path the pre-debounce
     /// inline fan-out used. Called once per settled burst by
     /// [`Self::inbound_rebuild_debounce_loop`].
@@ -991,7 +1054,7 @@ impl Materializer {
     /// Each iteration snapshots the armed instants under the state
     /// `std::sync::Mutex` (dropped BEFORE any `.await`), then either:
     ///   - parks on `notify` when idle (nothing armed);
-    ///   - fires the 8 global rebuilds and disarms when the deadline has
+    ///   - fires the global rebuilds and disarms when the deadline has
     ///     passed; or
     ///   - sleeps until the deadline, racing a fresh arm (`notify`) so a
     ///     newer request recomputes the deadline on the next iteration.
@@ -1673,11 +1736,9 @@ fn push_create_block_invalidations(
         // reached `block_links` but never `page_link_cache`, so the
         // Graph view and the page-links panel — which read
         // `page_link_cache` exclusively — showed no edge until the block
-        // was later EDITED (the `EditBlock` arm below does enqueue it),
-        // a delete/restore/purge/cross-page-move fired the full
-        // `RebuildPageLinkCache`, or the read path's lazy rebuild fired
-        // — and that only self-heals when the cache is ENTIRELY empty
-        // (`commands/pages/links.rs`).
+        // was later EDITED (the `EditBlock` arm below does enqueue it)
+        // or a delete/restore/purge/cross-page-move fired the full
+        // `RebuildPageLinkCache`.
         //
         // Idempotent and retry-persistable: the in-tx
         // `reindex_block_links_conn` already wrote the `block_links`

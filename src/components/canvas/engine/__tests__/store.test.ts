@@ -237,6 +237,22 @@ describe('CanvasStore measured heights', () => {
   })
 })
 
+describe('CanvasStore.textHeight', () => {
+  it('is the height last measured for a card’s text, 0 before any, and forgotten with the card', () => {
+    const store = new CanvasStore()
+    store.reconcile([rec('A'), rec('B', 300)])
+    expect(store.textHeight('A')).toBe(0)
+
+    store.setMeasuredHeights([['A', 42]])
+    expect(store.textHeight('A')).toBe(42)
+    expect(store.textHeight('B')).toBe(0)
+
+    store.reconcile([rec('B', 300)])
+    store.reconcile([rec('A'), rec('B', 300)])
+    expect(store.textHeight('A')).toBe(0)
+  })
+})
+
 describe('CanvasStore.place', () => {
   it('puts each card at its new rect, telling each listener once', () => {
     const store = new CanvasStore()
@@ -310,6 +326,22 @@ describe('CanvasStore.select', () => {
     store.reconcile([rec('B', 300)])
 
     expect([...store.selection]).toEqual(['B'])
+  })
+
+  it('tells `selection` of a selection made, and of a selected card leaving the scene', () => {
+    const store = new CanvasStore()
+    store.reconcile([rec('A'), rec('B', 300)])
+    const spies = listen(store, ['selection'])
+
+    store.select(['A', 'B'])
+    expect(spies['selection']).toHaveBeenCalledTimes(1)
+    store.reconcile([rec('A')])
+    expect(spies['selection']).toHaveBeenCalledTimes(2)
+    store.select([])
+    expect(spies['selection']).toHaveBeenCalledTimes(3)
+    // With none selected, a card leaving changes no selection.
+    store.reconcile([])
+    expect(spies['selection']).toHaveBeenCalledTimes(3)
   })
 
   it('a selected card stays mounted outside the camera’s view, and is culled once deselected', () => {

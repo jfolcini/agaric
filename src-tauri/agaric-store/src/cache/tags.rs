@@ -1,5 +1,5 @@
 //! `tags_cache` — materialized `(tag_id, space_id, name, usage_count)` per
-//! live tag block, a DELETE+INSERT recompute of the GROUP BY in
+//! live tag block, the GROUP BY in
 //! [`DESIRED_TAGS_SQL`] (a `COUNT(DISTINCT block_id)` over
 //! `block_tags ∪ block_tag_refs`). `space_id` mirrors `blocks.space_id`:
 //! the name slot is `UNIQUE (space_id, name)` (migration 0121, #5237), so

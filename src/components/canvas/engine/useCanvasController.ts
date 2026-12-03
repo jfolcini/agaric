@@ -50,7 +50,7 @@ export interface CanvasController {
   visible: readonly string[]
   /** Whether cards are drawn titles-only. */
   far: boolean
-  /** A card's ref: reports its drawn height to the store while it is mounted. */
+  /** A card's text box's ref: reports the height the text needs to the store while mounted. */
   measure: React.RefCallback<HTMLElement>
   /** Pan card `id` into view, at 100 % if cards are drawn titles-only. */
   reveal: (id: string) => void
@@ -79,17 +79,20 @@ export function useCanvasController(store: CanvasStore): CanvasController {
   const [measure] = useState(() => {
     const heights = new ResizeObserver((entries) =>
       store.setMeasuredHeights(
-        entries.map(({ target }) => {
-          const card = target as HTMLElement
-          return [card.dataset['cardId'] ?? '', card.offsetHeight] as const
+        entries.flatMap(({ target }) => {
+          const card = target.closest<HTMLElement>('[data-card-id]')
+          if (card === null) return []
+          // The text box and the card's own border: what the card needs, whatever its rect says.
+          const need = (target as HTMLElement).offsetHeight + card.offsetHeight - card.clientHeight
+          return [[card.dataset['cardId'] ?? '', need] as const]
         }),
       ),
     )
-    return (card: HTMLElement | null) => {
+    return (box: HTMLElement | null) => {
       // React passes null only to a ref that returns no cleanup; the type still allows it.
-      if (card === null) return undefined
-      heights.observe(card)
-      return () => heights.unobserve(card)
+      if (box === null) return undefined
+      heights.observe(box)
+      return () => heights.unobserve(box)
     }
   })
 
@@ -130,7 +133,12 @@ export function useCanvasController(store: CanvasStore): CanvasController {
         // Synchronous, so the cards a zoom out brings in are drawn in the frame it lands in.
         if (frame === 0) frame = requestAnimationFrame(() => flushSync(cull))
       })
-      .on('end', () => syncScale())
+      // Marked while the camera moves, so what is drawn at a fixed screen size can step aside.
+      .on('start', () => viewport.toggleAttribute('data-moving', true))
+      .on('end', () => {
+        viewport.removeAttribute('data-moving')
+        syncScale()
+      })
     // A double-click is not a zoom here: on a card it opens the editor (`useCanvasGestures`),
     // and later, on empty canvas, it adds a card.
     selection.call(behavior).on('dblclick.zoom', null)

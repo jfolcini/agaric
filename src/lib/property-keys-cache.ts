@@ -1,6 +1,7 @@
 /**
  * property-keys-cache — TanStack Query-backed cache for
- * `commands.listPropertyKeys()` results, keyed on the active `spaceId`.
+ * `commands.listPropertyKeys(scope)` results: the keys the live blocks of one
+ * space hold, keyed on that `spaceId`. No active space means no keys and no IPC.
  *
  * #2596 (pilot proof-point 1): the hand-rolled module-level cache
  * (Map / in-flight dedup / subscriber set / epoch race-guard) that used to
@@ -14,10 +15,12 @@
  * Invalidation follows the existing `block:properties-changed` convention
  * emitted by the materializer, fanned out through the single module-level
  * dispatcher (`property-change-dispatch.ts`). The key cache uses the
- * skip-when-no-new-key strategy (#2507): the cached value is the DISTINCT-key
- * list, so a write only changes it when it introduces a key not already
- * present — otherwise the refetch is skipped entirely.
+ * skip-when-no-new-key strategy (#2507) per space: a space's cached value is
+ * its DISTINCT-key list, so a write only changes it when it introduces a key
+ * that list lacks — otherwise that space's refetch is skipped.
  */
+
+import { queryOptions, skipToken } from '@tanstack/react-query'
 
 import { unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
@@ -30,12 +33,9 @@ import {
   registerPropertyChangeTarget,
 } from '@/lib/property-change-dispatch'
 import { queryClient } from '@/lib/query-client'
+import { requireActiveScope } from '@/lib/space-scope'
 
 export { EVENT_PROPERTY_CHANGED }
-
-/** Sentinel cache key for the no-active-space slot (boot, tests, the
- *  slash-command picker which does not yet plumb a spaceId). */
-export const PROPERTY_KEYS_GLOBAL_KEY = '__global__'
 
 /** Query-key root shared by every space-scoped property-keys entry. */
 const PROPERTY_KEYS_QUERY_ROOT = 'propKeys' as const
@@ -45,11 +45,11 @@ const PROPERTY_KEYS_QUERY_ROOT = 'propKeys' as const
 // refetched once the client's `gcTime` passes.
 queryClient.setQueryDefaults([PROPERTY_KEYS_QUERY_ROOT], { gcTime: Number.POSITIVE_INFINITY })
 
-/** Build the TanStack query key for a given `spaceKey`. */
+/** Build the TanStack query key for the keys of `spaceId`. */
 export function propertyKeysQueryKey(
-  spaceKey: string = PROPERTY_KEYS_GLOBAL_KEY,
-): readonly [typeof PROPERTY_KEYS_QUERY_ROOT, string] {
-  return [PROPERTY_KEYS_QUERY_ROOT, spaceKey]
+  spaceId: string | null,
+): readonly [typeof PROPERTY_KEYS_QUERY_ROOT, string | null] {
+  return [PROPERTY_KEYS_QUERY_ROOT, spaceId]
 }
 
 /**
@@ -59,27 +59,36 @@ export function propertyKeysQueryKey(
  * rather than hanging in a loading state forever. The error is logged once
  * per fetch.
  */
-export const propertyKeysQueryFn = async (): Promise<string[]> => {
+async function propertyKeysQueryFn(spaceId: string): Promise<string[]> {
   try {
-    return unwrap(await commands.listPropertyKeys()).filter((key) => !isInternalPropertyKey(key))
+    return unwrap(await commands.listPropertyKeys(requireActiveScope(spaceId))).filter(
+      (key) => !isInternalPropertyKey(key),
+    )
   } catch (e) {
-    logger.warn('property-keys-cache', 'failed to load property data', undefined, e)
+    logger.warn('property-keys-cache', 'failed to load property data', { spaceId }, e)
     return []
   }
 }
 
+/** The query for the keys of `spaceId`, disabled while no space is active. */
+export function propertyKeysQueryOptions(spaceId: string | null) {
+  return queryOptions({
+    queryKey: propertyKeysQueryKey(spaceId),
+    queryFn: spaceId === null ? skipToken : () => propertyKeysQueryFn(spaceId),
+  })
+}
+
 /**
- * Trigger (or join) a single in-flight `commands.listPropertyKeys()` fetch for
- * `spaceKey`. Returns a promise that resolves to the cached array. A cache
+ * Trigger (or join) a single in-flight `commands.listPropertyKeys(scope)` fetch
+ * for `spaceId`. Returns a promise that resolves to the cached array. A cache
  * hit resolves synchronously with the cached value; a second concurrent
  * call before the first resolves shares the same in-flight promise, so two
  * callers fire ONE IPC. After resolution the entry is cached until
  * `invalidatePropertyKeysCache()` (manually or via the materializer event)
- * marks it stale.
+ * marks it stale. No active space resolves to `[]` without an IPC.
  */
-export function fetchPropertyKeysOnce(
-  spaceKey: string = PROPERTY_KEYS_GLOBAL_KEY,
-): Promise<string[]> {
+export function fetchPropertyKeysOnce(spaceId: string | null): Promise<string[]> {
+  if (spaceId === null) return Promise.resolve([])
   // `query` (not `ensureQueryData`): both give cache-hit reuse and
   // in-flight de-duplication, but `query` gates on `isStaleByTime`, which
   // returns true for an invalidated query — so an event-driven
@@ -87,13 +96,13 @@ export function fetchPropertyKeysOnce(
   // matching the old cache's invalidate→refetch contract. `ensureQueryData`
   // would return the stale cached array instead.
   return queryClient.query({
-    queryKey: propertyKeysQueryKey(spaceKey),
-    queryFn: propertyKeysQueryFn,
+    queryKey: propertyKeysQueryKey(spaceId),
+    queryFn: () => propertyKeysQueryFn(spaceId),
   })
 }
 
 /**
- * Drop every cached `spaceKey` entry (marks them stale so the next consumer
+ * Drop every cached space's entry (marks them stale so the next consumer
  * refetches). Exposed for the Tauri listener and for test setup.
  */
 export function invalidatePropertyKeysCache(): void {
@@ -106,9 +115,10 @@ let unregisterTarget: (() => void) | null = null
 /**
  * Lazily register the materializer-event fan-out target. Process-lifetime —
  * once registered it stays for the rest of the session. The registered
- * callback implements the skip-when-no-new-key strategy (#2507): it reads the
- * union of every currently-cached key list and only invalidates when a
- * `changed_keys` entry is not already known (or the payload is missing).
+ * callback implements the skip-when-no-new-key strategy (#2507) per space: it
+ * invalidates each cached space whose key list lacks a `changed_keys` entry
+ * (every space when the payload is missing). The event names no space, so a
+ * key new to one space cannot hide behind another space that already has it.
  */
 export function ensurePropertyKeysInvalidationListener(): void {
   if (!targetRegistered) {
@@ -118,15 +128,11 @@ export function ensurePropertyKeysInvalidationListener(): void {
         void queryClient.invalidateQueries({ queryKey: [PROPERTY_KEYS_QUERY_ROOT] })
         return
       }
-      const known = new Set<string>()
-      for (const [, keys] of queryClient.getQueriesData<string[]>({
+      for (const [queryKey, keys] of queryClient.getQueriesData<string[]>({
         queryKey: [PROPERTY_KEYS_QUERY_ROOT],
       })) {
-        if (keys) for (const k of keys) known.add(k)
-      }
-      const introducesNewKey = payload.changed_keys.some((key) => !known.has(key))
-      if (introducesNewKey) {
-        void queryClient.invalidateQueries({ queryKey: [PROPERTY_KEYS_QUERY_ROOT] })
+        if (keys && payload.changed_keys.every((key) => keys.includes(key))) continue
+        void queryClient.invalidateQueries({ queryKey, exact: true })
       }
     })
   }
@@ -141,14 +147,14 @@ export function ensurePropertyKeysInvalidationListener(): void {
 }
 
 /**
- * Convenience helper for non-React callers (slash-command picker,
- * future plain-TS consumers): ensures the invalidation listener is
- * registered, joins/starts a single in-flight fetch, and returns the
- * cached array. Equivalent to a one-shot version of the React hook.
+ * Convenience helper for non-React callers (the slash-command picker):
+ * ensures the invalidation listener is registered, joins/starts a single
+ * in-flight fetch, and returns the cached array. Equivalent to a one-shot
+ * version of the React hook.
  */
-export function getPropertyKeys(spaceKey: string = PROPERTY_KEYS_GLOBAL_KEY): Promise<string[]> {
+export function getPropertyKeys(spaceId: string | null): Promise<string[]> {
   ensurePropertyKeysInvalidationListener()
-  return fetchPropertyKeysOnce(spaceKey)
+  return fetchPropertyKeysOnce(spaceId)
 }
 
 /**

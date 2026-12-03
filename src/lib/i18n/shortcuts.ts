@@ -228,6 +228,7 @@ export const shortcuts: Record<string, string> = {
   'keyboard.canvasFinishEditing': 'Finish editing the card',
   'keyboard.canvasNudge': 'Move the selected cards',
   'keyboard.canvasNudgeFar': 'Move the selected cards further',
+  'keyboard.canvasResize': 'Resize the selected card',
 
   // Translators: Block tree section: "zoom in" shows only the focused block and the blocks nested
   // under it, as if it were the page; "zoom out" returns to the whole page. Not a visual zoom.

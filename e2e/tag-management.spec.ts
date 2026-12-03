@@ -1,5 +1,6 @@
 import { devices } from '@playwright/test'
 
+import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   activePopover,
   expect,
@@ -395,7 +396,8 @@ test.describe('Tag colour from the synced property (#6544) @pages', () => {
     await navigateToView(page, 'Journal')
     await navigateToTags(page)
     await expect.poll(colour).toBe(rose)
-    expect(await ipc<string[]>(page, 'list_property_values', { key: 'color' })).toContain(
+    const scope = { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL }
+    expect(await ipc<string[]>(page, 'list_property_values', { key: 'color', scope })).toContain(
       'accent-rose',
     )
   })

@@ -2189,7 +2189,11 @@
     },
     {
       "args": {
-        "key": "authors"
+        "key": "authors",
+        "scope": {
+          "kind": "active",
+          "space_id": "$SPACE"
+        }
       },
       "command": "list_property_values",
       "comment": "The items of a text list, counted with each other: `Ann` twice, then `Bob` and `Cy` by value.",
@@ -2197,7 +2201,11 @@
     },
     {
       "args": {
-        "key": "related"
+        "key": "related",
+        "scope": {
+          "kind": "active",
+          "space_id": "$SPACE"
+        }
       },
       "command": "list_property_values",
       "comment": "A ref list holds block ids, which the picker never offers: nothing.",
@@ -2206,7 +2214,11 @@
     },
     {
       "args": {
-        "key": "points"
+        "key": "points",
+        "scope": {
+          "kind": "active",
+          "space_id": "$SPACE"
+        }
       },
       "command": "list_property_values",
       "comment": "Nor number items: nothing.",

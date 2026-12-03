@@ -89,8 +89,11 @@ async fn backlinks_list_property_keys_returns_distinct_sorted() {
     .await
     .unwrap();
     settle(&mat).await;
+    assign_all_to_test_space(&pool).await;
 
-    let keys = list_property_keys_inner(&pool).await.unwrap();
+    let keys = list_property_keys_inner(&pool, TEST_SPACE_ID)
+        .await
+        .unwrap();
 
     assert_eq!(
         keys,
@@ -103,7 +106,9 @@ async fn backlinks_list_property_keys_returns_distinct_sorted() {
 async fn backlinks_list_property_keys_empty_when_no_properties() {
     let (pool, _dir) = test_pool().await;
 
-    let keys = list_property_keys_inner(&pool).await.unwrap();
+    let keys = list_property_keys_inner(&pool, TEST_SPACE_ID)
+        .await
+        .unwrap();
 
     assert!(keys.is_empty(), "no properties → empty vec");
 }
@@ -179,8 +184,11 @@ async fn backlinks_list_property_keys_includes_all_types() {
     .await
     .unwrap();
     settle(&mat).await;
+    assign_all_to_test_space(&pool).await;
 
-    let keys = list_property_keys_inner(&pool).await.unwrap();
+    let keys = list_property_keys_inner(&pool, TEST_SPACE_ID)
+        .await
+        .unwrap();
 
     assert_eq!(keys.len(), 3, "three distinct keys");
     assert!(keys.contains(&"note".to_string()), "text key included");

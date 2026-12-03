@@ -734,14 +734,18 @@ export function searchSlashCommands(
   ]
 }
 
-export async function searchPropertyKeys(query: string): Promise<PickerItem[]> {
+/** The `::` picker's items: the keys in use in `spaceId`, folded-matched against `query`. */
+export async function searchPropertyKeys(
+  query: string,
+  spaceId: string | null,
+): Promise<PickerItem[]> {
   try {
     // Share the module-level cache from
     // `src/lib/property-keys-cache.ts` instead of firing a fresh
     // `list_property_keys` IPC on every keystroke. The cache also
     // dedupes concurrent fetches and invalidates on
     // `block:properties-changed`.
-    const keys = await getPropertyKeys()
+    const keys = await getPropertyKeys(spaceId)
     // Unicode-aware fold.
     const filtered = query ? keys.filter((k) => matchesSearchFolded(k, query)) : keys
     return filtered.map((k) => ({ id: k, label: k }))
