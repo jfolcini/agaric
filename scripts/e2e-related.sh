@@ -48,6 +48,7 @@ export LC_ALL=C # byte-order sort, the same on every machine
 AREA_WORDS=(
   'attachments: attachment image camera microphone voice speech pdf'
   'boot: boot onboarding welcome recovery'
+  'canvas: canvas'
   'editor: editor block property properties slash clipboard undo draft toolbar emoji
     callout task priority liststyle list-style template richcontent mermaid katex diagram'
   'graph: graph'

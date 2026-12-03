@@ -389,6 +389,20 @@ export const pages: Record<string, string> = {
   'pageMode.editAsBlocks': 'Edit as blocks',
   'pageMode.editorLabel': 'Page text',
 
+  // Translators: Canvas page, a page shown as a board of cards that pans and zooms. "Canvas" is the
+  // option of the "Editing mode" switch that shows the board, beside Blocks and Page. "Cards of
+  // {{title}}" is the board's screen-reader name (aria-label), {{title}} the page's title, and
+  // "canvas" the kind of thing it is (aria-roledescription), read out after the name. "No cards
+  // yet" and its hint show on a canvas page with no blocks; "Blocks" in the hint is the switch
+  // option, so use the same word. "Zoom to 100%" names the button and the shortcut that show the
+  // cards at their real size; a key follows it in parentheses, so it has none of its own.
+  'pageMode.canvas': 'Canvas',
+  'canvas.label': 'Cards of {{title}}',
+  'canvas.roleDescription': 'canvas',
+  'canvas.empty': 'No cards yet',
+  'canvas.zoomActual': 'Zoom to 100%',
+  'canvas.emptyHint': 'Each top-level block of this page is a card. Add one in the Blocks view.',
+
   // Translators: Page mode: tooltip of the task button in the toolbar (TODO is the task marker); an
   // error toast; the placeholder of an empty page ([[, @ and (( are characters the user types, keep
   // them); and the two links in the footer under the page, read as "Supports Markdown. Type / for

@@ -215,6 +215,11 @@ export const shortcuts: Record<string, string> = {
   'keyboard.savePageSource': 'Save the Markdown in Edit as Markdown',
   'keyboard.condition.inPageSource': 'In Edit as Markdown',
 
+  // Translators: Canvas section heading of the shortcuts list (a canvas page shows its blocks as a
+  // board of cards), and the condition of its keys: they act while the board has keyboard focus.
+  'keyboard.category.canvas': 'Canvas',
+  'keyboard.condition.canvasFocused': 'When the canvas has focus',
+
   // Translators: Block tree section: "zoom in" shows only the focused block and the blocks nested
   // under it, as if it were the page; "zoom out" returns to the whole page. Not a visual zoom.
   // Each condition key says when the action above it applies.

@@ -15,6 +15,8 @@ import { LinkedReferences } from '@/components/backlinks/LinkedReferences'
 import { OutgoingLinks } from '@/components/backlinks/OutgoingLinks'
 import { UnlinkedReferences } from '@/components/backlinks/UnlinkedReferences'
 import { BlockRefPeek } from '@/components/BlockRefPeek'
+import { CanvasSlot } from '@/components/canvas/CanvasSlot'
+import { useCanvasChoice } from '@/components/canvas/useCanvasChoice'
 import { FeatureErrorBoundary } from '@/components/common/FeatureErrorBoundary'
 import { AddBlockButton } from '@/components/editor/AddBlockButton'
 import { BlockTree } from '@/components/editor/BlockTree'
@@ -40,6 +42,7 @@ import { logger } from '@/lib/logger'
 import { tagOfPageTitle } from '@/lib/name-tokens'
 import { notify } from '@/lib/notify'
 import { scrollElementIntoView } from '@/lib/scroll-into-view'
+import { cn } from '@/lib/utils'
 import { useBlockStore } from '@/stores/blocks'
 import { addBlockAtEnd } from '@/stores/empty-block-cleanup'
 import { useNavigationStore } from '@/stores/navigation'
@@ -78,6 +81,8 @@ function PageEditorInner({ pageId, title, onNavigateToPage }: PageEditorProps): 
   const pageStore = usePageBlockStoreApi()
   // #5691 — page mode: the page as one document in place of the block tree.
   const pageMode = usePageMode(pageId)
+  // #7214 — a canvas page opens as a canvas, unless this visit chose its outline.
+  const canvas = useCanvasChoice(pageId, pageMode)
 
   // Scroll to and focus a specific block when navigating via a link
   const selectedBlockId = useNavigationStore((s) => s.selectedBlockId)
@@ -191,6 +196,8 @@ function PageEditorInner({ pageId, title, onNavigateToPage }: PageEditorProps): 
     if (!selectedBlockId || blocks.length === 0) return
     // Page mode puts the cursor on the block itself.
     if (pageMode.wanted) return
+    // A canvas has no row to scroll to; the outline goes to the block once it shows.
+    if (canvas.wanted) return
     const target = blocksById.get(selectedBlockId)
     if (!target) return
     setFocused(selectedBlockId)
@@ -222,7 +229,15 @@ function PageEditorInner({ pageId, title, onNavigateToPage }: PageEditorProps): 
         pendingRevealBlockIdRef.current = null
       }
     }
-  }, [selectedBlockId, blocks, blocksById, setFocused, clearSelection, pageMode.wanted])
+  }, [
+    selectedBlockId,
+    blocks,
+    blocksById,
+    setFocused,
+    clearSelection,
+    pageMode.wanted,
+    canvas.wanted,
+  ])
 
   // #4725 — a tag holds the blocks tagged with it, never children of its own,
   // so its page has no block tree of its own; its notes are the blocks of its
@@ -276,6 +291,7 @@ function PageEditorInner({ pageId, title, onNavigateToPage }: PageEditorProps): 
     })
   }, [pageId, setFocused, afterFlush])
   const pageModeOffered = isTagPage === false && !sourceMode
+  const canvasShown = pageModeOffered && canvas.wanted
   // Back to the kebab source mode was opened from, rather than `body`. The
   // header remounts first: a save may have changed the page's properties,
   // aliases and tags, which it reads once per mount (#5160 S8).
@@ -387,7 +403,11 @@ function PageEditorInner({ pageId, title, onNavigateToPage }: PageEditorProps): 
     <div
       ref={pageRef}
       // `w-full`: the auto margins turn off the flex stretch, so a short page would shrink.
-      className="page-editor outline-column flex flex-col gap-3 min-w-0 w-full max-w-reading mx-auto"
+      className={cn(
+        'page-editor outline-column flex flex-col gap-3 min-w-0 w-full',
+        // A canvas takes the width and the height the view has left.
+        canvasShown ? 'min-h-0 flex-1' : 'max-w-reading mx-auto',
+      )}
       onPointerDown={handleBackgroundMouseDown}
     >
       {/* Header: back button + editable title + tag badges */}
@@ -398,8 +418,9 @@ function PageEditorInner({ pageId, title, onNavigateToPage }: PageEditorProps): 
         onEditSource={isTagPage === false && !sourceMode ? handleEditSource : undefined}
         kebabRef={kebabRef}
         editMode={pageModeOffered ? pageMode.mode : 'blocks'}
-        onEditModeChange={pageModeOffered ? pageMode.changeMode : undefined}
+        onEditModeChange={pageModeOffered ? canvas.leave : undefined}
         editModeBlocked={pageMode.blocked}
+        canvasView={canvas.option}
       />
 
       {isTagPage === false && tagOfPageTitle(title) !== null && <TagPageLink pageTitle={title} />}
@@ -429,6 +450,8 @@ function PageEditorInner({ pageId, title, onNavigateToPage }: PageEditorProps): 
           onSwitchToPage={handleSwitchToPage}
           pageModeBlocked={pageMode.blocked}
         />
+      ) : canvasShown ? (
+        <CanvasSlot pageId={pageId} pageTitle={title} />
       ) : (
         isTagPage !== true && (
           <ModeSwap
@@ -455,7 +478,8 @@ function PageEditorInner({ pageId, title, onNavigateToPage }: PageEditorProps): 
                 {/* Block tree — loads children of pageId. */}
                 <BlockTree
                   parentId={pageId}
-                  autoCreateFirstBlock={isTagPage === false}
+                  // Not before the marker is read: opening a canvas page writes nothing.
+                  autoCreateFirstBlock={isTagPage === false && canvas.markerRead}
                   onNavigateToPage={onNavigateToPage}
                   onRevealSettled={handleRevealSettled}
                   revealNonce={revealNonce}
@@ -473,14 +497,55 @@ function PageEditorInner({ pageId, title, onNavigateToPage }: PageEditorProps): 
         )
       )}
 
+      {/* Below a canvas there is nothing: it takes the height the view has left. */}
+      {!canvasShown && (
+        <PageOutlineFooter
+          pageId={pageId}
+          pageTitle={title}
+          referencesTargetId={zoomedBlockId ?? pageId}
+          onNavigateToPage={onNavigateToPage}
+        />
+      )}
+
+      {/* Link preview tooltip — covers all external links in the page */}
+      <LinkPreviewTooltip container={pageContainerEl} />
+
+      {/* Block-reference peek (#4551) — one delegated host for every
+          `((ULID))` chip on the page. The same container covers the editor
+          body, the linked-references list and the unlinked list, so a chip
+          anywhere below is served without a per-chip listener. */}
+      <BlockRefPeek container={pageContainerEl} />
+    </div>
+  )
+}
+
+/** What follows a page's outline: its date panels, child pages, references and metadata line. */
+function PageOutlineFooter({
+  pageId,
+  pageTitle,
+  referencesTargetId,
+  onNavigateToPage,
+}: Pick<PageEditorProps, 'pageId' | 'onNavigateToPage'> & {
+  pageTitle: string
+  /** The page, or the block its tree is zoomed into (#4551). */
+  referencesTargetId: string
+}): React.ReactElement {
+  const { t } = useTranslation()
+  const blocks = usePageBlockStore((s) => s.blocks)
+  return (
+    <>
       {/* Due/Done panels — shown on date-formatted pages (mirrors DaySection daily view) */}
-      {isDateFormattedPage(title) && (
+      {isDateFormattedPage(pageTitle) && (
         <>
           <div id="journal-due-panel">
-            <DuePanel date={title} onNavigateToPage={onNavigateToPage} excludePageId={pageId} />
+            <DuePanel date={pageTitle} onNavigateToPage={onNavigateToPage} excludePageId={pageId} />
           </div>
           <div id="journal-done-panel">
-            <DonePanel date={title} onNavigateToPage={onNavigateToPage} excludePageId={pageId} />
+            <DonePanel
+              date={pageTitle}
+              onNavigateToPage={onNavigateToPage}
+              excludePageId={pageId}
+            />
           </div>
         </>
       )}
@@ -494,7 +559,7 @@ function PageEditorInner({ pageId, title, onNavigateToPage }: PageEditorProps): 
       <FeatureErrorBoundary name="PagesTreeSection">
         <PagesTreeSection
           pageId={pageId}
-          pageTitle={title}
+          pageTitle={pageTitle}
           onNavigateToPage={onNavigateToPage ?? (() => {})}
         />
       </FeatureErrorBoundary>
@@ -513,34 +578,26 @@ function PageEditorInner({ pageId, title, onNavigateToPage }: PageEditorProps): 
           </SectionGroupHeader>
         </div>
         <FeatureErrorBoundary name="LinkedReferences">
-          <LinkedReferences
-            targetId={zoomedBlockId ?? pageId}
-            onNavigateToPage={onNavigateToPage}
-          />
+          <LinkedReferences targetId={referencesTargetId} onNavigateToPage={onNavigateToPage} />
         </FeatureErrorBoundary>
         <FeatureErrorBoundary name="UnlinkedReferences">
           <UnlinkedReferences
             pageId={pageId}
-            pageTitle={title}
+            pageTitle={pageTitle}
             onNavigateToPage={onNavigateToPage}
           />
         </FeatureErrorBoundary>
         <FeatureErrorBoundary name="OutgoingLinks">
-          <OutgoingLinks pageId={pageId} pageTitle={title} onNavigateToPage={onNavigateToPage} />
+          <OutgoingLinks
+            pageId={pageId}
+            pageTitle={pageTitle}
+            onNavigateToPage={onNavigateToPage}
+          />
         </FeatureErrorBoundary>
       </div>
 
       {/* Word count, block count, created date: the page's last line. */}
       <PageMetadataBar blocks={blocks} pageId={pageId} />
-
-      {/* Link preview tooltip — covers all external links in the page */}
-      <LinkPreviewTooltip container={pageContainerEl} />
-
-      {/* Block-reference peek (#4551) — one delegated host for every
-          `((ULID))` chip on the page. The same container covers the editor
-          body, the linked-references list and the unlinked list, so a chip
-          anywhere below is served without a per-chip listener. */}
-      <BlockRefPeek container={pageContainerEl} />
-    </div>
+    </>
   )
 }

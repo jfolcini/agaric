@@ -140,6 +140,8 @@ export const shortcuts: Record<string, string> = {
   'keyboard.condition.inPageEditor': 'Beim Anzeigen einer Seite',
   'keyboard.savePageSource': 'Markdown in "Als Markdown bearbeiten" speichern',
   'keyboard.condition.inPageSource': 'In "Als Markdown bearbeiten"',
+  'keyboard.category.canvas': 'Leinwand',
+  'keyboard.condition.canvasFocused': 'Wenn die Leinwand fokussiert ist',
   'keyboard.zoomIn': 'In den fokussierten Block hineinzoomen',
   'keyboard.condition.onFocusedParentBlock': 'Wenn ein Block mit Unterblöcken fokussiert ist',
   'keyboard.zoomOut': 'Zur obersten Seitenebene herauszoomen',

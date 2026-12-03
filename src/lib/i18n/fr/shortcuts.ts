@@ -141,6 +141,8 @@ export const shortcuts: Record<string, string> = {
   'keyboard.condition.inPageEditor': 'Lors de l’affichage d’une page',
   'keyboard.savePageSource': 'Enregistrer le Markdown dans Modifier en Markdown',
   'keyboard.condition.inPageSource': 'Dans Modifier en Markdown',
+  'keyboard.category.canvas': 'Canevas',
+  'keyboard.condition.canvasFocused': 'Lorsque le canevas a le focus',
   'keyboard.zoomIn': 'Entrer dans le bloc ayant le focus',
   'keyboard.condition.onFocusedParentBlock': 'Lorsqu’un bloc ayant des enfants a le focus',
   'keyboard.zoomOut': 'Revenir à la racine de la page',
