@@ -505,6 +505,32 @@ pub async fn rekey_title_sort_keys(pool: &SqlitePool) -> Result<u64, AppError> {
     Ok(rewritten)
 }
 
+/// Raise every `pages_cache.last_edited_ms` below the newest op on its page's
+/// blocks to that op's time, in one statement. The op-landing paths raise it
+/// as ops land and the page-row rebuild fills only unfilled rows, so a row
+/// that missed a raise (before 0.22.0 a synced op never raised one, #6048)
+/// is repaired only here. Returns the rows raised.
+///
+/// # Errors
+/// Returns [`AppError`] if the statement fails.
+pub async fn raise_pages_last_edited_to_op_floor(pool: &SqlitePool) -> Result<u64, AppError> {
+    let mut tx = crate::db::begin_immediate_logged(pool, "cache_pages_last_edited_floor").await?;
+    let raised = sqlx::query!(
+        "UPDATE pages_cache SET last_edited_ms = newest.ms \
+           FROM (SELECT d.page_id AS page_id, MAX(o.created_at) AS ms \
+                   FROM blocks AS d JOIN op_log AS o ON o.block_id = d.id \
+                  WHERE d.page_id IS NOT NULL \
+                  GROUP BY d.page_id) AS newest \
+          WHERE pages_cache.page_id = newest.page_id \
+            AND newest.ms > pages_cache.last_edited_ms"
+    )
+    .execute(&mut **tx)
+    .await?
+    .rows_affected();
+    tx.commit().await?;
+    Ok(raised)
+}
+
 // ---------------------------------------------------------------------------
 // rebuild_pages_cache_counts (#417 — RESET-only full count recompute)
 // ---------------------------------------------------------------------------

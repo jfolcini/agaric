@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE pages_cache SET child_block_count = child_block_count + 5, title_sort_key = 'zzz', last_edited_ms = 1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": []
+  },
+  "hash": "c5eb4d64526e12587ef789275bfa81481cbbe69fb2de48c12aacbe0e59640deb"
+}

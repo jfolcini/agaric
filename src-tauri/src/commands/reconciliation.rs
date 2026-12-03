@@ -233,8 +233,8 @@ pub async fn compute_reconciliation_report(
 /// which no rebuild can repair. The user copies the report first, so the
 /// evidence outlives the rebuild.
 ///
-/// The two passes with no materializer task (the link graph and the Pages
-/// title keys) run here on the writer; everything else goes through the
+/// The passes with no materializer task (the link graph, the Pages title
+/// keys and the last-edited floor) run here on the writer; everything else goes through the
 /// background queue, page ids first since the page caches read them, and the
 /// report waits for it to drain.
 #[instrument(skip(write_pool, read_pool, materializer), err(level = "info"))]
@@ -254,6 +254,7 @@ pub async fn rebuild_derived_state_inner(
     materializer.flush_background().await?;
     agaric_store::cache::rederive_block_links(write_pool).await?;
     agaric_store::cache::rekey_title_sort_keys(write_pool).await?;
+    agaric_store::cache::raise_pages_last_edited_to_op_floor(write_pool).await?;
     for task in FULL_CACHE_REBUILD_TASKS {
         materializer.enqueue_background(task).await?;
     }
@@ -937,13 +938,14 @@ mod tests {
     }
 
     /// #6488 — Rebuild rewrites every stale cache and returns the report it
-    /// leaves: a count, a search row and a title key, each written stale.
+    /// leaves: a count, a search row, a title key and a last edit, each
+    /// written stale.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn rebuild_rewrites_every_stale_cache_6488() {
         let (pool, _dir, mat, page_id) = settled_vault().await;
         sqlx::query!(
             "UPDATE pages_cache SET child_block_count = child_block_count + 5, \
-             title_sort_key = 'zzz'"
+             title_sort_key = 'zzz', last_edited_ms = 1"
         )
         .execute(&pool)
         .await
@@ -966,9 +968,10 @@ mod tests {
             vec![
                 "fts_blocks.stripped".to_owned(),
                 "pages_cache.child_block_count".to_owned(),
+                "pages_cache.last_edited_ms".to_owned(),
                 "pages_cache.title_sort_key".to_owned(),
             ],
-            "the three caches are stale before the rebuild"
+            "the four caches are stale before the rebuild"
         );
 
         let after = rebuild_derived_state_inner(&pool, &pool, &mat, None, pinned_today())
