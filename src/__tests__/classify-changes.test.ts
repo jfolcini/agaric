@@ -445,11 +445,11 @@ describe('classify-changes.sh', () => {
     expect(classify([path])).toMatchObject(LINT_ONLY_RUST)
   })
 
-  it('a lint-only path next to Rust source runs the Rust suites and both builds', () => {
+  it('a lint-only path next to a build path runs the Rust suites and both builds', () => {
     expect(
       classify([
         'src-tauri/benches/interactive_slo.rs',
-        'src-tauri/src/lib.rs',
+        'src-tauri/build.rs',
         'src-tauri/deny.toml',
       ]),
     ).toMatchObject({
@@ -539,12 +539,64 @@ describe('classify-changes.sh', () => {
       'src-tauri/agaric-sync/src/sync_daemon/session_supervisor.rs',
       'src-tauri/src/mcp/tools_ro/tests.rs',
     ])
-    expect(out).toMatchObject({ desktop: 'true', android: 'true', real_backend: 'true' })
+    expect(out).toMatchObject({ rust_tests: 'true', real_backend: 'true' })
   })
 
-  it('src/commands/tests/ also builds under the test-util feature, so it is not test-only', () => {
-    const out = classify(['src-tauri/src/commands/tests/common.rs'])
-    expect(out).toMatchObject({ desktop: 'true' })
+  // On a PR the two bundle builds run for what can break a bundle or a cross-compile without
+  // breaking a suite; `main` builds both on every run.
+  it.each([
+    'src-tauri/src/lib.rs',
+    'src-tauri/src/commands/blocks/crud.rs',
+    'src-tauri/agaric-sync/src/sync_daemon/session_supervisor.rs',
+    'src-tauri/agaric-store/src/db/mod.rs',
+  ])('%s is ordinary Rust source: the suites run, neither bundle build', (path) => {
+    expect(classify([path])).toMatchObject({
+      rust_tests: 'true',
+      desktop: 'false',
+      android: 'false',
+    })
+  })
+
+  it.each([
+    'src-tauri/Cargo.toml',
+    'src-tauri/Cargo.lock',
+    'src-tauri/tauri.conf.json',
+    'src-tauri/build.rs',
+    'src-tauri/capabilities/desktop.json',
+    'src-tauri/icons/icon.png',
+    'src-tauri/scripts/appimage-xdg-open.sh',
+    '.cargo/config.toml.example',
+    'scripts/fix-appimage-icons.sh',
+    'scripts/prepare-external-bins.mjs',
+    'package.json',
+    'package-lock.json',
+    '.github/workflows/ci.yml',
+    '.github/actions/toolchain/action.yml',
+  ])('%s is a dependency or bundle path: the Linux bundle builds', (path) => {
+    expect(classify([path])).toMatchObject({ desktop: 'true' })
+  })
+
+  it.each([
+    'src-tauri/gen/android/app/build.gradle.kts',
+    'src-tauri/tauri.android.conf.json',
+    'src-tauri/Cargo.lock',
+    'src-tauri/agaric-sync/Cargo.toml',
+    'src-tauri/capabilities/mobile.json',
+    'src-tauri/src/android_jni.rs',
+    'src-tauri/agaric-sync/src/android_context.rs',
+    'src-tauri/agaric-sync/src/sync_daemon/android_multicast.rs',
+    'src-tauri/agaric-sync/src/sync_daemon/android_network_block.rs',
+    'scripts/patch-android-build.sh',
+    'package-lock.json',
+  ])('%s is a dependency, Android-package or Android-only path: the APK builds', (path) => {
+    expect(classify([path])).toMatchObject({ android: 'true' })
+  })
+
+  it('an Android-only Rust file builds the APK, not the Linux bundle', () => {
+    expect(classify(['src-tauri/src/android_jni.rs'])).toMatchObject({
+      desktop: 'false',
+      android: 'true',
+    })
   })
 
   it('an unclassifiable path runs the full set', () => {

@@ -37,8 +37,9 @@ set -euo pipefail
 #                .vscode/. `_validate.yml` and the composites its jobs run
 #                through also set every `_validate.yml` lane
 #                (`validate_lanes_re`).
-#   desktop      a Linux-bundle-relevant path: `ci.yml`'s `build`.
-#   android      an Android-package-relevant path: `ci.yml`'s `android-build`.
+#   desktop      a dependency or Linux-bundle path: `ci.yml`'s `build`.
+#   android      a dependency, Android-package or Android-only Rust path:
+#                `ci.yml`'s `android-build`.
 #   vitest       the whole sharded suite and its coverage gate: any `frontend`
 #                path outside the three lane-local trees below, or a vitest
 #                test file.
@@ -192,20 +193,22 @@ frontend_re='(^src/|^e2e/|\.(ts|tsx|js|jsx|css)$|^package(-lock)?\.json$|^(vite|
 # `mutation-accepted.tsv` is read only by the mutation lanes' scripts, never by a validate lane.
 ci_re='(^\.github/|^scripts/|^\.claude/|^prek\.toml$|^\.taplo\.toml$|^lychee\.toml$|^\.gitleaks\.toml$|^justfile$|^\.editorconfig$|^\.vscode/|^mutation-accepted\.tsv$)'
 
-# Bundle/packaging gates for `ci.yml`'s two build jobs. Narrow on purpose:
-# logic correctness lives in the suites above, so these only guard bundling /
-# packaging / cross-compile drift. Android is deliberately NOT every
-# `src-tauri/**` change (host Rust almost always cross-compiles), so it names
-# the scaffold/conf files, the cross-compile dependency graph, and each file
-# carrying an `cfg(target_os = "android")` / `cfg(mobile)` gate. Move one of
-# those files and move its entry here in the same commit;
-# `scripts/check-android-trigger.mjs` asserts every literal path listed still
-# exists. Both name `.github/actions/`: the build jobs run their toolchain
-# preamble through the composites there, so a SHA bump inside one is a change
-# to the bundle job and must run it (bar `sqlx-offline-check`, which neither
-# runs: `rust_lint_only_re`).
-desktop_re='^(src-tauri/|\.cargo/config\.toml\.example$|scripts/(fix-appimage-icons\.sh|check-appimage-media-plugins\.sh|prepare-external-bins\.mjs|sbom\.mjs|generate-vex\.mjs)$|package(-lock)?\.json$|\.github/workflows/ci\.yml$|\.github/actions/)'
-android_re='^(src-tauri/gen/android/|src-tauri/tauri\.android\.conf\.json$|src-tauri/tauri\.conf\.json$|src-tauri/Cargo\.(toml|lock)$|src-tauri/build\.rs$|src-tauri/src/(lib|lifecycle|android_jni|commands/speech|commands/file_save|commands/release_check)\.rs$|src-tauri/agaric-store/src/db/mod\.rs$|src-tauri/agaric-sync/src/android_context\.rs$|src-tauri/agaric-sync/src/sync_daemon/(android_multicast|android_network_block|mod|session_supervisor)\.rs$|scripts/patch-android-build\.sh$|scripts/check-android-so-alignment\.mjs$|scripts/(prepare-external-bins|sbom|generate-vex)\.mjs$|\.github/workflows/ci\.yml$|\.github/actions/)'
+# Bundle/packaging gates for `ci.yml`'s two build jobs on a PR (a `main` run
+# takes the full set, so `main` builds both every time). Logic correctness
+# lives in the suites above, so these name only what can break a bundle or a
+# cross-compile without breaking a suite: the dependency graph (the manifests
+# and lockfiles), the Tauri config, capabilities, icons and build script, the
+# bundling scripts and the workflow and composites that run them, and for
+# Android its generated project and the Rust files that compile only there.
+# Ordinary Rust source, a `cfg(target_os = "android")` block in a shared file
+# included, is left to `main`: the PR failures these jobs caught were
+# dependency bumps, and no source change failed only here. A member
+# crate's manifest moves `Cargo.lock` whenever it changes what resolves; the
+# two that declare Android-only dependencies are named for Android.
+# `scripts/check-android-trigger.mjs` asserts every literal path `android_re`
+# lists still exists, so it names each one plainly.
+desktop_re='^(src-tauri/(Cargo\.(toml|lock)|tauri(\.[a-z]+)?\.conf\.json|build\.rs|\.cargo/config\.toml)$|src-tauri/(capabilities|icons)/|src-tauri/scripts/appimage-xdg-open\.sh$|\.cargo/config\.toml\.example$|scripts/(fix-appimage-icons\.sh|check-appimage-media-plugins\.sh|prepare-external-bins\.mjs|sbom\.mjs|generate-vex\.mjs)$|package(-lock)?\.json$|\.github/workflows/ci\.yml$|\.github/actions/)'
+android_re='^(src-tauri/gen/android/|src-tauri/tauri\.android\.conf\.json$|src-tauri/tauri\.conf\.json$|src-tauri/Cargo\.(toml|lock)$|src-tauri/(agaric-store|agaric-sync)/Cargo\.toml$|src-tauri/build\.rs$|src-tauri/capabilities/|src-tauri/src/android_jni\.rs$|src-tauri/agaric-sync/src/android_context\.rs$|src-tauri/agaric-sync/src/sync_daemon/(android_multicast|android_network_block)\.rs$|scripts/patch-android-build\.sh$|scripts/check-android-so-alignment\.mjs$|scripts/(prepare-external-bins|sbom|generate-vex)\.mjs$|package\.json$|package-lock\.json$|\.github/workflows/ci\.yml$|\.github/actions/)'
 
 # A lane's own definition: `_validate.yml` and the composites its jobs run
 # through. Such a change runs every `_validate.yml` lane whole, so the PR that
@@ -234,13 +237,10 @@ real_backend_re='^(src-tauri/(capabilities/|tauri\.conf\.json$|build\.rs$|Cargo\
 # `src-tauri/<crate>/tests/`), modules every one of whose `mod` declarations
 # is `#[cfg(test)]` (`tests.rs`, `*_tests.rs`, and everything under a `tests/`
 # or `*_tests/` directory), insta snapshots, proptest regression seeds, and
-# the nextest config. `src/commands/tests/` is the exception: it is
-# `cfg(any(test, feature = "test-util"))`, so it stays non-test-only. A new
-# module matching these names must be `#[cfg(test)]` or be listed as an
-# exception here. Classified by FILE, never by diff hunk: an edit inside the
+# the nextest config. A new module matching these names must be
+# `#[cfg(test)]`. Classified by FILE, never by diff hunk: an edit inside the
 # `mod tests` block of a production file is a production-file change.
 test_only_re='^src-tauri/((.*/)?(tests/.*|[^/]*_tests/.*|tests\.rs|[^/]*_tests\.rs|snapshots/[^/]*\.snap|proptest-regressions/.*)|\.config/nextest\.toml)$'
-test_only_exception_re='^src-tauri/src/commands/tests/'
 
 # Test-only classes, which narrow the three frontend lanes. A test file can
 # break only itself and its own lane's coverage, so each lane sees a path as
@@ -324,7 +324,7 @@ for f in "${changed[@]}"; do
   docs_only=false
   matched_cat=false
   test_only=false
-  if [[ "$f" =~ $test_only_re ]] && [[ ! "$f" =~ $test_only_exception_re ]]; then test_only=true; fi
+  if [[ "$f" =~ $test_only_re ]]; then test_only=true; fi
   # A lint-only path builds nothing either, so the build gates treat it alike.
   if [[ "$f" =~ $rust_lint_only_re ]]; then test_only=true; fi
   if [[ "$f" =~ $frontend_re ]]; then
