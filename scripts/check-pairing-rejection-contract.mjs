@@ -11,8 +11,8 @@
 //   * the same two names in `src/lib/pairing-rejections.ts` — where
 //     `isPairingWindowRejection` reads both to keep a pairing-window refusal
 //     out of the red "Sync failed" toast (#3505), and from where
-//     `src/components/dialogs/PairingDialog.tsx` imports the proof message to
-//     abandon a joiner's wait and say "wrong code".
+//     `src/components/dialogs/PairingDialog.tsx` imports both to abandon a
+//     joiner's wait with "wrong code" or "the other device stopped pairing".
 //
 // Nothing connects them. The messages travel inside a generic
 // `SyncEvent::Error { message }`, so neither `cargo check` nor `tsc` can see
@@ -45,17 +45,16 @@
 //      (`.includes(NAME)` in the declaring module). Same failure in the other
 //      direction: an exported constant nothing reads is decoration, and
 //      checks 1-2 would pass over a re-inlined, already-drifted matcher.
-//   5. For `PAIRING_PROOF_REQUIRED_MESSAGE` only: the dialog's own matcher
-//      reads it (`syncError.includes(...)` in PairingDialog.tsx). This is a
-//      SEPARATE consumer with a separate job — it decides a pairing has
-//      failed, where check 4's consumer only decides whether to toast — so
-//      check 4 passing says nothing about it.
+//   5. The dialog's own matcher reads each constant (`syncError.includes(...)`
+//      in PairingDialog.tsx). This is a SEPARATE consumer with a separate job
+//      — it decides a pairing has failed, where check 4's consumer only
+//      decides whether to toast — so check 4 passing says nothing about it.
 //
-//      There is deliberately no equivalent for `PEER_NOT_PAIRED_MESSAGE`. The
-//      dialog must NOT treat it as a terminal pairing failure: while a pairing
-//      window is open the daemon dials every discovered *unpaired* peer, so it
-//      is the ordinary reply from every third device on the LAN, and acting on
-//      it would break pairing a third device into an existing pair. See
+//      The dialog acts on `PEER_NOT_PAIRED_MESSAGE` only when the refusal
+//      comes from the host the joiner scanned: while a pairing window is open
+//      the daemon dials every discovered *unpaired* peer, so from any other
+//      device it is the ordinary reply, and acting on it unscoped would break
+//      pairing a third device into an existing pair. See
 //      `isPairingWindowRejection`'s doc comment.
 //
 // Checks 3-5 are what stop this from becoming a guard whose condition cannot be
@@ -92,21 +91,11 @@ const TSX_MATCHER_PATH = join(REPO_ROOT, 'src', 'components', 'dialogs', 'Pairin
  * The constants under contract. Same name on each side on purpose: grep finds
  * both.
  *
- * `rustVariant` is the `Rejection` arm the constant must be the value of, and
- * `readByDialog` records whether `PairingDialog.tsx` is a second consumer —
- * see check 5 above for why exactly one constant has it.
+ * `rustVariant` is the `Rejection` arm the constant must be the value of.
  */
 const CONTRACT = [
-  {
-    name: 'PAIRING_PROOF_REQUIRED_MESSAGE',
-    rustVariant: 'PairingProofMissing',
-    readByDialog: true,
-  },
-  {
-    name: 'PEER_NOT_PAIRED_MESSAGE',
-    rustVariant: 'Unpaired',
-    readByDialog: false,
-  },
+  { name: 'PAIRING_PROOF_REQUIRED_MESSAGE', rustVariant: 'PairingProofMissing' },
+  { name: 'PEER_NOT_PAIRED_MESSAGE', rustVariant: 'Unpaired' },
 ]
 
 // ---------------------------------------------------------------------------
@@ -194,7 +183,7 @@ export function tsMatcherUsesConst(text, name) {
 export function checkContract(states) {
   const problems = []
 
-  for (const { name, readByDialog, rustValue, tsValue, rustUses, declUses, dialogUses } of states) {
+  for (const { name, rustValue, tsValue, rustUses, declUses, dialogUses } of states) {
     if (rustValue === null) {
       problems.push(
         `no \`pub const ${name}: &str = "…";\` found in src-tauri/agaric-sync/src/sync_daemon/server.rs — ` +
@@ -236,7 +225,7 @@ export function checkContract(states) {
           'so this guard would be comparing a value nothing matches.',
       )
     }
-    if (readByDialog && !dialogUses) {
+    if (!dialogUses) {
       problems.push(
         `src/components/dialogs/PairingDialog.tsx has no \`.includes(${name})\` — the dialog's ` +
           'failure path is a SECOND consumer with a different job (it decides a pairing failed, ' +
@@ -264,7 +253,6 @@ export function assertPairingRejectionContract({
   const states = CONTRACT.map((entry) => ({
     name: entry.name,
     rustVariant: entry.rustVariant,
-    readByDialog: entry.readByDialog,
     rustValue: extractRustConst(rustText, entry.name),
     tsValue: extractTsConst(declText, entry.name),
     rustUses: rustArmUsesConst(rustText, entry),

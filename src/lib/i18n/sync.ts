@@ -44,10 +44,20 @@ export const sync: Record<string, string> = {
   // #3469: this text now labels the inline WAITING state (not a toast) —
   // the dialog stays open until the outcome is actually known.
   'pairing.awaitingPeerMessage': 'Waiting for the other device…',
-  // #3469 — supporting copy under the waiting-state title, explaining WHY
-  // this device can't confirm success yet.
-  'pairing.waitingDescription':
-    'This device armed its side of the pairing handshake. It will confirm automatically once the other device connects.',
+  // #3469 — supporting copy under the waiting-state title: the one thing the
+  // user can do while waiting, as the dial needs both ends running.
+  'pairing.waitingDescription': 'Keep Agaric open on both devices until they connect.',
+
+  // Translators: Pair device dialog, still waiting for the other device: a hint shown once it has
+  // not answered for a while. "Show the code" / "enter it" = the two ways to pair (this device
+  // shows its four-word code, or types the other device's). Then, when the code was scanned from a
+  // QR, what this device is trying to reach: {{address}} = an IP address (e.g. 192.168.1.20 or
+  // fe80::1), {{port}} = a network port number; keep "UDP" as is.
+  'pairing.noAnswerHint':
+    'Still no answer from the other device. A VPN or firewall on either device may be blocking the connection. Try it the other way round: cancel, open pairing again on this device, and enter the code it shows on the other one.',
+  'pairing.noAnswerTrying': 'Trying {{address}}.',
+  'pairing.noAnswerFirewallPort':
+    'If that device has a firewall, allow UDP port {{port}} from your local network.',
 
   // Translators: Toast once the other device has confirmed the pairing.
   // #3469 — fired only once the peer actually appears in peer_refs
@@ -62,24 +72,19 @@ export const sync: Record<string, string> = {
   // required") surfaced back into the dialog that caused it, with a path
   // back to retype (the entry form re-renders once this error is set).
   'pairing.proofRejectedError': 'The passphrase did not match. Check it and try again.',
-  // #3469 — the pending-marker TTL elapsed with no peer appearing and no
-  // rejection observed. Bounds the wait instead of hanging indefinitely.
-  // #3952 — this string used to assert a single cause ("the code may have
-  // expired"), which is a diagnosis this code path cannot make. The timeout
-  // fires after PAIRING_TIMEOUT_SECONDS whether the code expired OR the two
-  // devices never discovered each other, and the second case is the common
-  // one on a multicast-hostile network (AP client isolation, guest WiFi,
-  // separate subnets). `MdnsDisabled` does NOT cover that: it fires only when
-  // the mDNS socket cannot be created, and on those networks the socket binds
-  // fine and the packets are simply dropped — so no hint is shown at all.
-  // A user told the code expired retries with a fresh code, which fails
-  // identically, for ever. Naming both causes is what makes the second one
-  // actionable. The transport gap itself is #4037. #3504: the host's code
-  // is armed when its dialog opens and the joiner's wait starts at confirm,
-  // so the host's window always closes first; a fresh code comes from the
-  // host, not from retyping here.
+  // #3504 — the host this device scanned refused the dial: its pairing window
+  // is closed, so only a new code from it can succeed.
+  'pairing.hostStoppedPairingError':
+    "The other device isn't pairing any more: its code expired or its pairing screen was closed. Open pairing on it again and use the new code.",
+  // #3469 — the pending-marker TTL elapsed with no peer pinned and no
+  // rejection seen. #3952 — this path cannot tell which cause it was, so it
+  // names each rather than asserting one. VPN, firewall and guest network are
+  // the blocks that drop the dial while everything else looks fine. The device
+  // that enters a scanned code dials the address in it, while the other can
+  // reach it only through discovery, so swapping roles gets round a block on
+  // one side.
   'pairing.waitTimedOut':
-    'No response from the other device. Either the pairing code expired, or the two devices could not find each other on this network — some guest and corporate WiFi networks block the discovery pairing needs. If the code expired, reopen pairing on the other device to get a fresh one.',
+    'No response from the other device. The code may have expired, or a VPN, firewall or guest network is blocking the connection. Try again the other way round: show the code on this device and enter it on the other one.',
   // #3852 \u2014 the OS is dropping this app's packets (Android 15+'s per-uid
   // background firewall fires the moment the screen sleeps, even with the app
   // top-of-stack). This is the ONLY wording for that banner: the daemon sends

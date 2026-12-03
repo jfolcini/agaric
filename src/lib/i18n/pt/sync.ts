@@ -18,11 +18,18 @@ export const sync: Record<string, string> = {
   'pairing.unpairFailed': 'Não foi possível desparear o dispositivo: {{message}}',
   'pairing.awaitingPeerMessage': 'Aguardando o outro dispositivo…',
   'pairing.waitingDescription':
-    'Este dispositivo já preparou a sua parte do pareamento. A confirmação será automática assim que o outro dispositivo se conectar.',
+    'Mantenha o Agaric aberto nos dois dispositivos até que se conectem.',
+  'pairing.noAnswerHint':
+    'Ainda sem resposta do outro dispositivo. Uma VPN ou um firewall em qualquer um dos dispositivos pode estar bloqueando a conexão. Tente no sentido inverso: cancele, abra o pareamento de novo neste dispositivo e digite no outro o código que ele mostrar.',
+  'pairing.noAnswerTrying': 'Tentando conectar a {{address}}.',
+  'pairing.noAnswerFirewallPort':
+    'Se o outro dispositivo tiver um firewall, permita a porta UDP {{port}} a partir da sua rede local.',
   'pairing.pairSuccessMessage': 'Dispositivo pareado com sucesso',
   'pairing.proofRejectedError': 'A frase secreta não confere. Verifique-a e tente novamente.',
+  'pairing.hostStoppedPairingError':
+    'O outro dispositivo não está mais pareando: o código dele expirou ou a tela de pareamento foi fechada. Abra o pareamento nele de novo e use o novo código.',
   'pairing.waitTimedOut':
-    'Nenhuma resposta do outro dispositivo. Ou o código de pareamento expirou, ou os dois dispositivos não conseguiram se encontrar nesta rede — algumas redes Wi-Fi de visitantes e corporativas bloqueiam a descoberta de que o pareamento precisa. Se o código expirou, reabra o pareamento no outro dispositivo para obter um novo.',
+    'Nenhuma resposta do outro dispositivo. O código pode ter expirado, ou uma VPN, um firewall ou uma rede de visitantes pode estar bloqueando a conexão. Tente de novo no sentido inverso: mostre o código neste dispositivo e digite-o no outro.',
   'pairing.osNetworkBlocked':
     'Este dispositivo pausou o acesso do aplicativo à rede. Mantenha a tela ligada e este aplicativo aberto durante o pareamento.',
   'pairing.qrScannedMessage': 'Código QR escaneado — verifique e toque em Parear',

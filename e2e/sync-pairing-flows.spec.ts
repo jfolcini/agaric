@@ -160,6 +160,9 @@ test.describe('Sync pairing flows @sync', () => {
     const waiting = dialog.getByTestId('pairing-waiting-state')
     await expect(waiting).toBeVisible()
     await expect(waiting.getByText('Waiting for the other device…')).toBeVisible()
+    await expect(
+      waiting.getByText('Keep Agaric open on both devices until they connect.'),
+    ).toBeVisible()
 
     // ...and it PERSISTS. Both of the joiner's pre-tick reads have already
     // resolved by now (the baseline snapshot and the poll's immediate
@@ -190,6 +193,41 @@ test.describe('Sync pairing flows @sync', () => {
     await expect(page.locator('[data-testid="settings-panel-sync"] .device-peer-name')).toHaveText(
       'Paired Device',
     )
+  })
+
+  // A VPN or firewall that drops the joiner's dial leaves it nothing but
+  // silence, so past two dial budgets the wait says what to try. The mock's
+  // `confirm_pairing` arms a peer reveal for the first poll; answering it here
+  // instead, without reaching the mock, is a dial that never gets through.
+  test('a wait nothing answers says what to try once it outlasts the dial', async ({ page }) => {
+    const dialog = await openPairNewDevice(page, () => page.clock.install())
+    // An installed clock still runs in real time; paused, the countdown moves only by `runFor`.
+    await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000)
+    await chooseJoinerRole(dialog)
+    await page.evaluate(() => {
+      const internals = (
+        window as unknown as {
+          __TAURI_INTERNALS__: { invoke: (cmd: string, ...rest: unknown[]) => Promise<unknown> }
+        }
+      ).__TAURI_INTERNALS__
+      const invoke = internals.invoke.bind(internals)
+      internals.invoke = (cmd, ...rest) =>
+        cmd === 'confirm_pairing' ? Promise.resolve(null) : invoke(cmd, ...rest)
+    })
+
+    await fillPassphrase(dialog, ['alpha', 'bravo', 'charlie', 'delta'])
+    await dialog.getByRole('button', { name: 'Pair', exact: true }).click()
+    const waiting = dialog.getByTestId('pairing-waiting-state')
+    await expect(waiting).toBeVisible()
+    const hint = dialog.getByTestId('pairing-no-answer-hint')
+    await expect(hint).toHaveCount(0)
+
+    await page.clock.runFor(21_000)
+
+    await expect(hint).toHaveText(
+      'Still no answer from the other device. A VPN or firewall on either device may be blocking the connection. Try it the other way round: cancel, open pairing again on this device, and enter the code it shows on the other one.',
+    )
+    await expect(waiting).toBeVisible()
   })
 
   test.describe('confirm_pairing failure', () => {

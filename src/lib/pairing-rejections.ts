@@ -20,7 +20,8 @@
  *
  *   * `PairingDialog` matches the *proof* message to turn a waiting joiner's
  *     dialog into an immediate "wrong code" instead of a five-minute timeout
- *     that then blames an expired one;
+ *     that then blames an expired one, and the not-paired message when the
+ *     host the joiner scanned sends it;
  *   * `useSyncEvents` uses [`isPairingWindowRejection`] to keep either message
  *     out of the red "Sync failed" toast (#3505).
  *
@@ -74,6 +75,8 @@ export const PEER_NOT_PAIRED_MESSAGE = 'peer not paired with this device'
  *     the reply that device gives. Pairing a third device into an existing pair
  *     — the common case, not an edge case — would then report "the other device
  *     is no longer pairing" while the real host was still answering correctly.
+ *     So `PairingDialog` acts on it only when the refusal's `remote_device_id`
+ *     is the host a scanned QR named, which no third device can be.
  *
  * Suppressing the toast for both is safe in a way that acting on both is not: a
  * suppressed toast costs a notification the user could not have acted on, while

@@ -275,10 +275,11 @@ export function useSyncEvents(): void {
         }
         const message = codedSyncErrorMessage(event.payload) ?? event.payload.message
         // The store update is unconditional: it is the signal `PairingDialog`
-        // reads to turn a waiting joiner into an immediate "wrong code", and
-        // it is also what the status panel reflects. Only the *toast* is
+        // reads to turn a waiting joiner into an immediate "wrong code" (and,
+        // by the device id, a scanned host that stopped pairing), and it is
+        // also what the status panel reflects. Only the *toast* is
         // conditional below.
-        useSyncStore.getState().setState('error', message)
+        useSyncStore.getState().setState('error', message, event.payload.remote_device_id)
         // #3505 — a pairing-window refusal is the handshake working, not a
         // failed sync, and shouting "Sync failed" about it is worst exactly
         // where it happens: both dialogs arm their marker on open, so both

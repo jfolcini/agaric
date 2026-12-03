@@ -32,12 +32,15 @@ export interface PairingWaitingStateProps {
   waitCountdownDisplay: string | null
   /** Raw seconds remaining, used to gate the sr-only countdown announcements (#424 parity). */
   waitCountdown: number | null
+  /** Advice once the wait has outlasted the dial; empty until then. */
+  noAnswerHint?: React.ReactNode
   onCancel: () => void
 }
 
 export function PairingWaitingState({
   waitCountdownDisplay,
   waitCountdown,
+  noAnswerHint,
   onCancel,
 }: PairingWaitingStateProps): React.ReactElement {
   const { t } = useTranslation()
@@ -67,6 +70,11 @@ export function PairingWaitingState({
             : t('pairing.srCountdownSeconds', { count: waitCountdown })
           : ''}
       </p>
+      {/* Mounted for the whole wait: screen readers announce a status region
+          when its text changes, not when it is inserted already filled. */}
+      <output className="pairing-no-answer-hint text-xs text-muted-foreground max-w-xs">
+        {noAnswerHint}
+      </output>
       <Button
         variant="outline"
         size="sm"

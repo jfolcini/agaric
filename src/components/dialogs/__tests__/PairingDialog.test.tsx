@@ -33,7 +33,7 @@
  */
 
 import { invoke } from '@tauri-apps/api/core'
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { toast } from 'sonner'
@@ -121,13 +121,15 @@ const { mockSyncStoreState } = vi.hoisted(() => {
   const state = {
     state: 'idle',
     error: null as string | null,
+    errorPeerId: null as string | null,
     peers: [],
     lastSyncedAt: null,
     opsReceived: 0,
     opsSent: 0,
-    setState: vi.fn((newState: string, error?: string | null) => {
+    setState: vi.fn((newState: string, error?: string | null, errorPeerId?: string | null) => {
       state.state = newState
       state.error = error ?? null
+      state.errorPeerId = errorPeerId ?? null
     }),
     setPeers: vi.fn(),
     updateLastSynced: vi.fn(),
@@ -1354,9 +1356,7 @@ describe('PairingDialog', () => {
 
       expect(screen.getByText('Waiting for the other device…')).toBeInTheDocument()
       expect(
-        screen.getByText(
-          'This device armed its side of the pairing handshake. It will confirm automatically once the other device connects.',
-        ),
+        screen.getByText('Keep Agaric open on both devices until they connect.'),
       ).toBeInTheDocument()
       expect(screen.getByText(/Session expires in 5:00/)).toBeInTheDocument()
       expect(vi.mocked(announce)).toHaveBeenCalledWith(
@@ -1810,6 +1810,30 @@ describe('PairingDialog', () => {
       }
     })
 
+    // #3504 — a typed code names no host, so a not-paired answer cannot be told
+    // from any other unpaired device's: the wait runs on, as it always has.
+    it('a typed code keeps waiting through a not-paired answer', async () => {
+      mockInvokeByCommand({ list_peer_refs: [], confirm_pairing: undefined })
+
+      vi.useFakeTimers()
+      try {
+        render(<PairingDialog open onOpenChange={vi.fn()} />)
+        await enterWaitingStateFake()
+        mockSyncStoreState.error = 'peer not paired with this device'
+        mockSyncStoreState.errorPeerId = 'b7f0d0f4-4d9a-4a1e-9f0b-2f6a1c3d4e5f'
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(2000)
+        })
+
+        expect(screen.getByTestId('pairing-waiting-state')).toBeInTheDocument()
+        expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+      } finally {
+        mockSyncStoreState.error = null
+        mockSyncStoreState.errorPeerId = null
+        vi.useRealTimers()
+      }
+    })
+
     it('surfaces a timeout with a retry path when the TTL elapses with no success or rejection', async () => {
       mockedInvoke.mockImplementation(async (cmd: string) => {
         if (cmd === 'list_peer_refs') return []
@@ -1839,24 +1863,19 @@ describe('PairingDialog', () => {
         expect(screen.queryByTestId('pairing-waiting-state')).not.toBeInTheDocument()
         expect(screen.getByLabelText('Passphrase word 1')).toBeInTheDocument()
         // #3952 — the message must name BOTH causes. The timeout cannot tell
-        // an expired code from a discovery failure, and on a multicast-hostile
-        // network the second is the common one and gets no other hint (the
-        // `MdnsDisabled` banner needs a socket that failed to open, not one
-        // whose packets were dropped). Asserting only "no response" would let
-        // the single-cause wording back in, so both halves are pinned.
+        // an expired code from a blocked connection, and a VPN or firewall
+        // that drops the dial gets no other hint. Asserting only "no response"
+        // would let the single-cause wording back in, so both halves are
+        // pinned, plus the way round a one-sided block.
         const timeoutAlert = screen.getByRole('alert')
         expect(timeoutAlert).toHaveTextContent('No response from the other device')
-        expect(timeoutAlert).toHaveTextContent(/pairing code expired/i)
-        expect(timeoutAlert).toHaveTextContent(/could not find each other/i)
-        // #3504: the fresh code comes from the host, so the copy sends the
-        // user there instead of back to the word inputs.
-        expect(timeoutAlert).toHaveTextContent(/reopen pairing on the other device/i)
+        expect(timeoutAlert).toHaveTextContent(/code may have expired/i)
+        expect(timeoutAlert).toHaveTextContent(/VPN, firewall or guest network/i)
+        expect(timeoutAlert).toHaveTextContent(/Try again the other way round/i)
         // Pin the DEFECT, not the hedge: the old string asserted a single
-        // cause. Rejecting /may have expired/ would also redden a legitimate
-        // future rewording that names both ("the code may have expired, or
-        // the two devices could not find each other"), so reject the whole
-        // old sentence instead. The three positive assertions above carry
-        // the real guarantee.
+        // cause. The wording above legitimately contains /may have expired/,
+        // so reject the whole old sentence instead. The positive assertions
+        // above carry the real guarantee.
         expect(timeoutAlert).not.toHaveTextContent(
           'No response from the other device. The pairing code may have expired.',
         )
@@ -1872,6 +1891,75 @@ describe('PairingDialog', () => {
       // real timers are restored (see the success test above for details).
       const results = await axe(container)
       expect(results).toHaveNoViolations()
+    })
+
+    // A VPN or firewall that drops the joiner's dial leaves nothing to observe but
+    // silence, so past two dial budgets the wait says what to try instead.
+    it('says what to try once the wait runs past two dial budgets with no answer', async () => {
+      mockInvokeByCommand({ list_peer_refs: [], confirm_pairing: undefined })
+
+      let container!: HTMLElement
+      vi.useFakeTimers()
+      try {
+        ;({ container } = render(<PairingDialog open onOpenChange={vi.fn()} />))
+        await enterWaitingStateFake()
+
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(19_000)
+        })
+        expect(screen.queryByTestId('pairing-no-answer-hint')).not.toBeInTheDocument()
+        // The status region is there, empty, before the hint: a screen reader
+        // announces a region's text changing, not a region inserted filled.
+        const region = within(screen.getByTestId('pairing-waiting-state')).getByRole('status')
+        expect(region).toBeEmptyDOMElement()
+
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(2000)
+        })
+        const hint = screen.getByTestId('pairing-no-answer-hint')
+        expect(region).toContainElement(hint)
+        expect(hint).toHaveTextContent(
+          'Still no answer from the other device. A VPN or firewall on either device may be blocking the connection. Try it the other way round: cancel, open pairing again on this device, and enter the code it shows on the other one.',
+        )
+        // A typed code names no host, so there is no address to name.
+        expect(hint).not.toHaveTextContent(/Trying/)
+      } finally {
+        vi.useRealTimers()
+      }
+
+      const results = await axe(container)
+      expect(results).toHaveNoViolations()
+    })
+
+    it('drops the no-answer hint when the wait ends, and a new wait starts without it', async () => {
+      mockInvokeByCommand({ list_peer_refs: [], confirm_pairing: undefined })
+
+      vi.useFakeTimers()
+      try {
+        render(<PairingDialog open onOpenChange={vi.fn()} />)
+        await enterWaitingStateFake()
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(21_000)
+        })
+        expect(screen.getByTestId('pairing-no-answer-hint')).toBeInTheDocument()
+
+        await act(async () => {
+          vi.advanceTimersByTime(300_000)
+        })
+        expect(screen.getByLabelText('Passphrase word 1')).toBeInTheDocument()
+        expect(screen.queryByTestId('pairing-no-answer-hint')).not.toBeInTheDocument()
+
+        const inputs = screen.getAllByRole('textbox')
+        for (const [i, word] of ['echo', 'foxtrot', 'golf', 'hotel'].entries()) {
+          fireEvent.change(inputs[i] as HTMLElement, { target: { value: word } })
+        }
+        fireEvent.click(screen.getByRole('button', { name: /^Pair$/i }))
+        await flushMicrotasks()
+        expect(screen.getByTestId('pairing-waiting-state')).toBeInTheDocument()
+        expect(screen.queryByTestId('pairing-no-answer-hint')).not.toBeInTheDocument()
+      } finally {
+        vi.useRealTimers()
+      }
     })
 
     // #3496 — the issue's stated cause ("polling leaks on parent unmount")
@@ -2263,6 +2351,106 @@ describe('PairingDialog', () => {
       expect(toast.success).not.toHaveBeenCalled()
       expect(onOpenChange).not.toHaveBeenCalledWith(false)
     })
+  })
+
+  // -----------------------------------------------------------------------
+  // A re-pair: this device already holds a row for the other device, left
+  // unpinned (`endpoint_id: null`) by an earlier half-finished attempt.
+  // Completing the pair pins that row instead of adding one, so "a new peer
+  // id" never happens and the dialog used to wait out its whole TTL. Both
+  // roles judge the pair the same way, so both are asserted, and so is the
+  // other arm: a row pinned before the wait is no fresh pair.
+  // -----------------------------------------------------------------------
+  describe('re-pair: an unpinned row getting its key completes the pair', () => {
+    const halfPaired = {
+      peer_id: 'peer-half-paired',
+      last_hash: null,
+      last_sent_hash: null,
+      streamed_at: null,
+      synced_at: null,
+      reset_count: 0,
+      last_reset_at: null,
+      cert_hash: null,
+      device_name: null,
+      endpoint_id: null as string | null,
+    }
+    const pinned = { ...halfPaired, endpoint_id: 'a'.repeat(64) }
+    const pinnedBefore = {
+      ...halfPaired,
+      peer_id: 'peer-pinned-before',
+      endpoint_id: 'b'.repeat(64),
+    }
+
+    // `enterWaitingStateFake` without its closing check: a false success fires
+    // on the poll's first fetch, and must surface in the test's own assertion.
+    async function armWindow(role: 'host' | 'joiner') {
+      await flushMicrotasks()
+      if (role === 'host') return
+      fireEvent.click(screen.getByRole('button', { name: /Have a code from the other device\?/i }))
+      await flushMicrotasks()
+      const inputs = screen.getAllByRole('textbox')
+      for (const [i, word] of ['echo', 'foxtrot', 'golf', 'hotel'].entries()) {
+        fireEvent.change(inputs[i] as HTMLElement, { target: { value: word } })
+      }
+      fireEvent.click(screen.getByRole('button', { name: /^Pair$/i }))
+      await flushMicrotasks()
+    }
+
+    it.each(['host', 'joiner'] as const)(
+      '%s: a row unpinned before the wait and pinned during it closes the dialog as paired',
+      async (role) => {
+        const onOpenChange = vi.fn()
+        let peerRows = [halfPaired]
+        mockedInvoke.mockImplementation(async (cmd: string) => {
+          if (cmd === 'start_pairing') return mockPairingInfo
+          if (cmd === 'list_peer_refs') return peerRows
+          return undefined
+        })
+
+        vi.useFakeTimers()
+        try {
+          render(<PairingDialog open onOpenChange={onOpenChange} />)
+          await armWindow(role)
+          expect(toast.success).not.toHaveBeenCalled()
+
+          peerRows = [pinned]
+          await act(async () => {
+            await vi.advanceTimersByTimeAsync(2000)
+          })
+
+          expect(toast.success).toHaveBeenCalledWith('Device paired successfully')
+          expect(onOpenChange).toHaveBeenCalledWith(false)
+        } finally {
+          vi.useRealTimers()
+        }
+      },
+    )
+
+    it.each(['host', 'joiner'] as const)(
+      '%s: a row already pinned before the wait is not a fresh pair',
+      async (role) => {
+        const onOpenChange = vi.fn()
+        mockedInvoke.mockImplementation(async (cmd: string) => {
+          if (cmd === 'start_pairing') return mockPairingInfo
+          if (cmd === 'list_peer_refs') return [pinnedBefore]
+          return undefined
+        })
+
+        vi.useFakeTimers()
+        try {
+          render(<PairingDialog open onOpenChange={onOpenChange} />)
+          await armWindow(role)
+          await act(async () => {
+            await vi.advanceTimersByTimeAsync(2000)
+          })
+
+          expect(toast.success).not.toHaveBeenCalled()
+          expect(onOpenChange).not.toHaveBeenCalledWith(false)
+        } finally {
+          vi.useRealTimers()
+        }
+      },
+    )
   })
 
   // -----------------------------------------------------------------------
@@ -3516,6 +3704,124 @@ describe('PairingDialog', () => {
           scannedPeer: null,
         })
       })
+    })
+
+    describe('waiting on the scanned host', () => {
+      const host = {
+        device_id: 'b7f0d0f4-4d9a-4a1e-9f0b-2f6a1c3d4e5f',
+        endpoint_id: '8n7prc4b3ns4c9m4tvbjjqp62aiiff5v5rss3f2mmn2yg7q7bg9a',
+        addrs: ['192.168.1.42:59553'],
+      }
+
+      // Scans under real timers, then presses Pair under fake ones, so the
+      // wait's intervals land on the fake clock (see `enterWaitingStateFake`).
+      // The caller restores real timers.
+      async function scanThenWaitFake(addrs: string[] = host.addrs) {
+        const user = userEvent.setup()
+        await scan(
+          user,
+          JSON.stringify({ v: 2, passphrase: 'alpha bravo charlie delta', ...host, addrs }),
+        )
+        vi.useFakeTimers()
+        fireEvent.click(screen.getByRole('button', { name: /^Pair$/i }))
+        await flushMicrotasks()
+        expect(screen.getByTestId('pairing-waiting-state')).toBeInTheDocument()
+      }
+
+      /** A `sync:error` as `useSyncEvents` writes it, seen on the next poll tick. */
+      async function syncErrorFrom(deviceId: string, message: string) {
+        mockSyncStoreState.error = message
+        mockSyncStoreState.errorPeerId = deviceId
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(2000)
+        })
+      }
+
+      afterEach(() => {
+        mockSyncStoreState.error = null
+        mockSyncStoreState.errorPeerId = null
+        vi.useRealTimers()
+      })
+
+      it('ends the wait when the scanned host says it is not pairing, and the retry does not dial it again', async () => {
+        await scanThenWaitFake()
+        await syncErrorFrom(host.device_id, 'peer not paired with this device')
+
+        expect(screen.queryByTestId('pairing-waiting-state')).not.toBeInTheDocument()
+        expect(screen.getByRole('alert')).toHaveTextContent(
+          "The other device isn't pairing any more: its code expired or its pairing screen was closed. Open pairing on it again and use the new code.",
+        )
+
+        // Its code is gone, so the next attempt must not ride on that scan.
+        const inputs = screen.getAllByRole('textbox')
+        for (const [i, word] of ['echo', 'foxtrot', 'golf', 'hotel'].entries()) {
+          fireEvent.change(inputs[i] as HTMLElement, { target: { value: word } })
+        }
+        mockedInvoke.mockClear()
+        fireEvent.click(screen.getByRole('button', { name: /^Pair$/i }))
+        await flushMicrotasks()
+        expect(mockedInvoke).toHaveBeenCalledWith('confirm_pairing', {
+          passphrase: 'echo foxtrot golf hotel',
+          scannedPeer: null,
+        })
+      })
+
+      it('does not carry the scan into the attempt after a timed-out wait', async () => {
+        await scanThenWaitFake()
+        await act(async () => {
+          vi.advanceTimersByTime(301_000)
+        })
+
+        const inputs = screen.getAllByRole('textbox')
+        for (const [i, word] of ['echo', 'foxtrot', 'golf', 'hotel'].entries()) {
+          fireEvent.change(inputs[i] as HTMLElement, { target: { value: word } })
+        }
+        mockedInvoke.mockClear()
+        fireEvent.click(screen.getByRole('button', { name: /^Pair$/i }))
+        await flushMicrotasks()
+        expect(mockedInvoke).toHaveBeenCalledWith('confirm_pairing', {
+          passphrase: 'echo foxtrot golf hotel',
+          scannedPeer: null,
+        })
+      })
+
+      // #3504 — every unpaired device on the LAN answers a pairing dial this
+      // way, so the same words from any other device say nothing about the host.
+      it('keeps waiting when another device says it is not paired', async () => {
+        await scanThenWaitFake()
+        await syncErrorFrom(
+          'c0ffee00-0000-4000-8000-000000000003',
+          'peer not paired with this device',
+        )
+
+        expect(screen.getByTestId('pairing-waiting-state')).toBeInTheDocument()
+        expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+      })
+
+      it.each([
+        ['an IPv4 address', '192.168.1.42:59553', 'Trying 192.168.1.42.', 59_553],
+        ['an IPv6 address', '[fe80::1%2]:59553', 'Trying fe80::1%2.', 59_553],
+        ['an address it cannot read', 'not-an-address', null, null],
+      ])(
+        'names what it is dialling in the no-answer hint for %s',
+        async (_what, addr, trying, port) => {
+          await scanThenWaitFake([addr])
+          await act(async () => {
+            await vi.advanceTimersByTimeAsync(21_000)
+          })
+
+          const hint = screen.getByTestId('pairing-no-answer-hint')
+          expect(hint).toHaveTextContent(/^Still no answer from the other device\./)
+          if (trying === null) {
+            expect(hint).not.toHaveTextContent(/Trying|UDP port/)
+            return
+          }
+          expect(hint).toHaveTextContent(trying)
+          expect(hint).toHaveTextContent(
+            `If that device has a firewall, allow UDP port ${port} from your local network.`,
+          )
+        },
+      )
     })
 
     it('the scan view is accessible', async () => {
