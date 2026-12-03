@@ -19,7 +19,10 @@
  * `inline-image-1434.spec.ts`) would clamp pan to ~0px and make the drag
  * assertion meaningless.
  */
-import { attachFile, expect, openPage, test, waitForBoot } from './helpers'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+
+import { attachFile, expect, expect44, openPage, test, waitForBoot } from './helpers'
 
 const BLOCK_GS_1 = '0000000000000000000B10CK01'
 
@@ -253,5 +256,33 @@ test.describe('ImageLightbox (zoom/pan viewer) @attachments', () => {
     // exercise Radix's outside-click dismissal.
     await page.locator('[data-slot="dialog-overlay"]').click({ position: { x: 5, y: 5 } })
     await expect(dialog).toBeHidden()
+  })
+})
+
+/** Taller than the 130 px zoom cluster: the lightbox is as tall as its image. */
+const PNG_310 = [
+  ...readFileSync(join(import.meta.dirname, '..', 'src-tauri', 'icons', 'Square310x310Logo.png')),
+]
+
+test.describe('ImageLightbox on a touch screen @attachments @mobile', () => {
+  // A tablet's width: the sidebar `openPage` goes through is there, and the pointer is coarse.
+  test.use({ viewport: { width: 1024, height: 768 }, hasTouch: true })
+
+  test('each zoom button keeps a 44 px tap area of its own', async ({ page }) => {
+    await waitForBoot(page)
+    await attachFile(page, BLOCK_GS_1, 'photo.png', 'image/png', PNG_310)
+    await openPage(page, 'Getting Started')
+    await expect(page.getByTestId('image-resize-wrapper').first()).toBeVisible({
+      timeout: 10_000,
+    })
+    await page.getByRole('button', { name: 'Open image photo.png in full screen' }).tap()
+    await expect(page.getByTestId('lightbox-image')).toBeVisible()
+    // Zoomed past fit, every button is live.
+    await page.keyboard.press('+') // not the button: its tooltip would cover the probe above it
+    await expect(page.getByTestId('lightbox-zoom-badge')).toContainText('125%')
+
+    for (const button of ['in', 'out', 'reset']) {
+      await expect44(page.getByTestId(`lightbox-zoom-${button}`), `zoom ${button}`)
+    }
   })
 })
