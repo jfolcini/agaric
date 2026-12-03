@@ -661,6 +661,19 @@ describe('CanvasView connector labels', () => {
     expect(canvasWrites()).toHaveLength(0)
   })
 
+  it('WebKit IME-confirm Enter (compositionend first, keyCode 229) leaves the field open and writes nothing', async () => {
+    await openBoard()
+    doubleClickConnector()
+    fireEvent.change(field(), { target: { value: '原因' } })
+
+    fireEvent.keyDown(field(), { key: 'Enter', keyCode: 229, isComposing: false })
+    await landed()
+
+    expect(field()).toHaveFocus()
+    expect(field()).toHaveValue('原因')
+    expect(canvasWrites()).toHaveLength(0)
+  })
+
   it('a press and drag in the open field neither draws a marquee nor lets go of the connector', async () => {
     const { alpha, beta } = await openBoard()
     doubleClickConnector()

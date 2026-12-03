@@ -60,7 +60,8 @@ function LabelField({ initial, onDone }: LabelFieldProps): React.ReactElement {
         className="w-48 select-text"
         onKeyDown={(e) => {
           // Enter or Esc that confirms or cancels an IME candidate is the IME's.
-          if (e.nativeEvent.isComposing) return
+          // oxlint-disable-next-line typescript/no-deprecated -- WebKit fires compositionend before the confirming Enter, whose keydown is marked only by keyCode 229
+          if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return
           if (e.key === 'Enter') finish(e.currentTarget.value, true)
           else if (e.key === 'Escape') finish(null, true)
           else return
