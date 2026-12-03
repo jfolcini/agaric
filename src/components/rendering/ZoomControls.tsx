@@ -11,6 +11,7 @@ import { useTranslation } from 'react-i18next'
 import { IconButton } from '@/components/ui/icon-button'
 import type { useZoomPan } from '@/hooks/useZoomPan'
 import { getShortcutKeys } from '@/lib/keyboard-config'
+import { cn } from '@/lib/utils'
 
 /** Append the current binding, if any, so the hotkey is in the accessible name. */
 function withShortcut(label: string, shortcutId: string): string {
@@ -61,7 +62,11 @@ export function ZoomControls({
     action()
   }
   return (
-    <div className={className} data-testid={`${testIdPrefix}-zoom-controls`}>
+    // On touch each button's tap area is `--touch-target` high: the wider gap keeps them apart.
+    <div
+      className={cn('flex flex-col gap-1 coarse:gap-2', className)}
+      data-testid={`${testIdPrefix}-zoom-controls`}
+    >
       <IconButton
         variant="outline"
         disabled={!canZoomIn}

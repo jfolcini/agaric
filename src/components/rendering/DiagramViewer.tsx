@@ -205,7 +205,6 @@ export function DiagramViewer({
             resetLabel={t('diagramViewer.fit')}
             actualSize
             testIdPrefix="diagram-viewer"
-            className="flex flex-col gap-1"
           />
         </div>
       </DialogContent>
