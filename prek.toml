@@ -1298,22 +1298,18 @@ pass_filenames = false
 files = "(^package\\.json$|^package-lock\\.json$)"
 stages = ["pre-push"]
 
-# JS: license-checker-rseidelsohn (license compliance). The repo is
-# GPL-3.0-or-later, so every accepted license below must be one-way-
-# compatible with GPL-3 (permissive or weak-copyleft compatible). The
-# Rust side enforces the equivalent allowlist in `src-tauri/deny.toml`
-# `[licenses].allow`; see the comment block there for the full
-# compatibility rationale.
+# JS: production-dependency license compliance. The allowlist and its
+# GPL-3 compatibility rationale live in `scripts/check-npm-licenses.mjs`.
 # WHY: a dependency arriving under a disallowed license — standard toolchain lane
 [[repos]]
 repo = "local"
 [[repos.hooks]]
 id = "license-checker"
 name = "license check"
-entry = "npx license-checker-rseidelsohn --onlyAllow 'MIT;ISC;Apache-2.0;BSD-3-Clause;BSD-2-Clause;MPL-2.0;MIT-0;CC0-1.0;Python-2.0;BlueOak-1.0.0;CC-BY-3.0;CC-BY-4.0;0BSD;Unlicense;OFL-1.1' --excludePrivatePackages --production"
+entry = "node scripts/check-npm-licenses.mjs"
 language = "system"
 pass_filenames = false
-files = "(^package\\.json$|^package-lock\\.json$)"
+files = "(^package\\.json$|^package-lock\\.json$|^scripts/check-npm-licenses\\.mjs$)"
 stages = ["manual"]
 
 # JS: knip (dead export detection — also covers unused-dep detection, so

@@ -314,7 +314,7 @@ updates:
           - patch
     ignore:
       # Held at 11: mermaid 12 makes `elkjs` (EPL-2.0) a production
-      # dependency, and the `license-checker` allowlist admits only
+      # dependency, and the license-check allowlist admits only
       # GPL-3-compatible licences (the maintainer's call on #5125).
       - dependency-name: 'mermaid'
         update-types:

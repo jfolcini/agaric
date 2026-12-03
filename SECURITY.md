@@ -98,7 +98,7 @@ The repository already runs the following on every push to `main` and on every r
 - **CodeQL** — JavaScript/TypeScript and Rust default queries (configured under GitHub Code scanning, baseline established in commit `91073a7`).
 - **Dependabot** — npm and Cargo, with triage notes in `.nsprc` for accepted exceptions.
 - **OpenSSF Scorecard** — weekly supply-chain audit (`.github/workflows/scorecard.yml`); the public badge is in the README.
-- **`prek` hook bundle** (`prek.toml`) — `gitleaks` (committed-secret scan), `cargo-deny` (license + advisory + crate-source policy), `cargo-machete` (unused deps), `npm audit` + `better-npm-audit` against `.nsprc`, and a `license-checker` pass.
+- **`prek` hook bundle** (`prek.toml`) — `gitleaks` (committed-secret scan), `cargo-deny` (license + advisory + crate-source policy), `cargo-machete` (unused deps), `npm audit` + `better-npm-audit` against `.nsprc`, and a license check of the production npm dependencies (`scripts/check-npm-licenses.mjs`).
 - **`unsafe_code = "deny"`** in `src-tauri/Cargo.toml` — new `unsafe { … }` blocks fail CI before they land.
 
 A report that points at an issue already covered by one of the above is still useful — it usually means a config gap. Please mention which tool(s) you ran when filing.
