@@ -157,6 +157,9 @@ source_readers() { # <package>
     agaric-diagnostics)
       echo '(package(=agaric) & test(/^commands::(observability|bug_report)::/))'
       ;;
+    agaric-tests)
+      echo '(package(=agaric) & test(/^upgrade_vault_tests::/))'
+      ;;
   esac
 }
 

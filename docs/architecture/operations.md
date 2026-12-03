@@ -112,7 +112,7 @@ What one space's engine costs as it grows, on the engine as #6521 left it: the s
 ```sh
 cd src-tauri
 CARGO_PROFILE_BENCH_LTO=off CARGO_PROFILE_BENCH_CODEGEN_UNITS=16 \
-  cargo bench --bench engine_bench -- 'loro_snapshot|pulled_vault'
+  cargo bench --features test-util --bench engine_bench -- 'loro_snapshot|pulled_vault'
 ```
 
 That runs the Loro group (`src-tauri/benches/groups/loro_snapshot_bench.rs`) and the pulled-vault group below in the release profile without LTO (the shipped profile's thin LTO does not finish on a shared box); `LORO_SNAPSHOT_MAX_BLOCKS=10000` skips the 100K scale. Both scales take about 20 minutes on the container below after a compile of about 20 minutes cold; 10K takes about 5. These groups gate nothing; the budgets on the Loro engine are `interactive_slo`'s (§ Product SLO).

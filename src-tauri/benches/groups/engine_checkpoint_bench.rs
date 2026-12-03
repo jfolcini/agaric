@@ -40,7 +40,7 @@
 //! full table:
 //!
 //! ```text
-//! ENGINE_CHECKPOINT_FULL=1 cargo bench --bench engine_checkpoint_bench
+//! ENGINE_CHECKPOINT_FULL=1 cargo bench --features test-util --bench engine_checkpoint_bench
 //! ```
 //!
 //! This is a MEASUREMENT bench (no timing budget / `assert`) — it reports

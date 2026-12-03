@@ -13,8 +13,8 @@ use agaric_lib::commands::{
     get_batch_properties_inner, get_block_history_inner, get_block_inner, list_blocks_inner,
     set_property_inner,
 };
-// #4499: `test-util` is on for bench targets (they resolve dev-dependencies),
-// so the shared fixture is reachable and the inline copies are gone.
+// #4499: every bench requires `test-util`, so the shared fixture is reachable
+// and the inline copies are gone.
 use agaric_lib::commands::tests::common::{
     DEV, TEST_SPACE_ID, append_child, assign_all_to_test_space, space_page,
 };

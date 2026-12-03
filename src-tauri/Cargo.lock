@@ -68,7 +68,6 @@ dependencies = [
 name = "agaric"
 version = "1.0.1"
 dependencies = [
- "agaric",
  "agaric-core",
  "agaric-engine",
  "agaric-observability",
@@ -275,6 +274,34 @@ dependencies = [
  "tracing-subscriber",
  "ulid",
  "uuid",
+]
+
+[[package]]
+name = "agaric-tests"
+version = "0.1.0"
+dependencies = [
+ "agaric",
+ "agaric-core",
+ "agaric-engine",
+ "agaric-store",
+ "agaric-sync",
+ "base64 0.23.1",
+ "blake3",
+ "chrono",
+ "futures-util",
+ "insta",
+ "proptest",
+ "regex",
+ "serde",
+ "serde_json",
+ "sqlx",
+ "tauri",
+ "tempfile",
+ "tokio",
+ "tokio-tungstenite",
+ "tracing",
+ "tracing-subscriber",
+ "ulid",
 ]
 
 [[package]]

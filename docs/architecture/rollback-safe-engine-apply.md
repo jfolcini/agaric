@@ -98,7 +98,7 @@ figures; re-run it for hardware-specific numbers rather than trusting any
 transcribed table:
 
 ```sh
-ENGINE_CHECKPOINT_FULL=1 cargo bench --bench engine_bench -- engine_checkpoint
+ENGINE_CHECKPOINT_FULL=1 cargo bench --features test-util --bench engine_bench -- engine_checkpoint
 ```
 
 (Release profile. The 10K/100K scales are gated behind `ENGINE_CHECKPOINT_FULL`

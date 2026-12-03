@@ -32,7 +32,7 @@ use tempfile::TempDir;
 
 const CORPUS: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
-    "/agaric-engine/tests/markdown-corpus"
+    "/../agaric-engine/tests/markdown-corpus"
 );
 
 /// A block of the generated page: how far it nests below the block before it

@@ -15,11 +15,11 @@
 
 ### The three integration-test binaries
 
-`src-tauri/tests/` holds `app_tests/`, `commands/` and `command_integration/`, each a `main.rs` root with its suites as sibling modules (a `tests/commands.rs` root would resolve `mod foo;` to `tests/foo.rs`, E0583). Add a suite as a module of an existing binary, not a new binary: each root links `agaric_lib` afresh. Inside them lib paths are `agaric_lib::`, so anything reached must be `pub` or `#[cfg(any(test, feature = "test-util"))]` (`commands::tests::common` takes the latter route).
+`src-tauri/tests/` is the `agaric-tests` package. It dev-depends on `agaric` with `test-util`, which keeps a self dev-dependency (and the wait it puts between the lib build and the lib's unit-test build) out of the app crate; nothing depends on it. It holds `app_tests/`, `commands/` and `command_integration/`, each a `main.rs` root declared as a `[[test]]` in its `Cargo.toml`, with its suites as sibling modules (a `tests/commands.rs` root would resolve `mod foo;` to `tests/foo.rs`, E0583). Add a suite as a module of an existing binary, not a new binary: each root links `agaric_lib` afresh. Inside them lib paths are `agaric_lib::`, so anything reached must be `pub` or `#[cfg(any(test, feature = "test-util"))]` (`commands::tests::common` takes the latter route).
 
 ## Running tests
 
-The package is `agaric` (filter with `-p agaric` / `package(agaric)`); `agaric_lib` is only the import path.
+The app crate's package is `agaric` (its unit tests: `-p agaric` / `package(agaric)`); `agaric_lib` is only the import path. The integration-test binaries are in `agaric-tests`; `--test <binary>` and `binary(<binary>)` select them under `--workspace`.
 
 ```bash
 . "$HOME/.cargo/env"                                  # once per shell if cargo is not on PATH
@@ -27,7 +27,7 @@ cargo test --doc --workspace                          # doctests; nextest cannot
 
 cargo nextest run --workspace -E 'test(create_block_returns)'   # by name substring
 cargo nextest run -p agaric -E 'test(op_log::)'                 # by module
-cargo nextest run -p agaric -E 'binary(command_integration)'    # one whole test binary
+cargo nextest run --workspace --test command_integration       # one whole test binary
 
 cargo insta test                                      # writes .snap.new for changed snapshots
 cargo insta review                                    # accept / reject

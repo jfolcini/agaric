@@ -64,7 +64,7 @@ pub async fn run(
         // What the headless bridge's `settle` waits for. The emit above has
         // already reached the bridge: its app never runs, so the main-thread
         // task ran inline, and its socket sends events before replies.
-        #[cfg(feature = "test-util")]
+        #[cfg(any(test, feature = "test-util"))]
         materializer.change_feed().emitted();
     }
 }

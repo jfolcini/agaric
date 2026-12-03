@@ -76,7 +76,7 @@ struct Scenario {
 fn load_vectors() -> Vectors {
     let raw = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../conformance/pages-metadata/tag-property.vectors.json"
+        "/../../conformance/pages-metadata/tag-property.vectors.json"
     ))
     .expect("read fixture");
     serde_json::from_str(&raw).expect("parse fixture")

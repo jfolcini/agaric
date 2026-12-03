@@ -17,7 +17,7 @@
 //! ## Running
 //!
 //! ```text
-//! cargo bench --bench interactive_slo
+//! cargo bench --features test-util --bench interactive_slo
 //! ```
 //!
 //! Uses `sample_size(10)` and is intended to be run **once in CI**
@@ -36,7 +36,7 @@
 //! budget (#2178). To run the gated probes locally:
 //!
 //! ```text
-//! SLO_INCLUDE_PROBLEM=1 cargo bench --bench interactive_slo
+//! SLO_INCLUDE_PROBLEM=1 cargo bench --features test-util --bench interactive_slo
 //! ```
 //!
 //! Remove a probe's gate only after a warm run demonstrates that its purpose
@@ -6025,7 +6025,7 @@ const SLO_PAGES_MOSTLINKED_LIVE_SQL: &str = "SELECT \
 /// a NEW measurement probe, not a known-over-budget command, but #2508
 /// notes the 100K fixture isn't runnable in this dev sandbox, so it rides
 /// the same nightly-only gate rather than claiming an unverified green
-/// pass. `SLO_INCLUDE_PROBLEM=1 cargo bench --bench interactive_slo` (the
+/// pass. `SLO_INCLUDE_PROBLEM=1 cargo bench --features test-util --bench interactive_slo` (the
 /// scheduled `bench-slo` workflow) produces the real 100K measurement this
 /// scope item asks for.
 fn bench_tags_cache_direct_query(c: &mut Criterion) {

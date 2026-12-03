@@ -13,7 +13,7 @@ prek run --all-files                     # every pre-commit-stage hook, whole tr
 
 **`scripts/setup.sh` is the single canonical dev-environment setup — run it and it handles the repository-managed toolchain.** `npm run setup` and `just setup` are exact aliases for it (use whichever you have; `just` is optional). It is idempotent, so re-run it any time. It provisions the Node version pinned in [`.nvmrc`](../.nvmrc) via `nvm` when your active `node` does not satisfy the `engines.node` range, runs `npm ci`, copies `src-tauri/.env.example` to the gitignored `.env` beside it (sqlx reads `DATABASE_URL` at compile time), seeds the sidecar placeholder, provisions the local dev DB via `scripts/setup-dev-db.sh`, and installs the prek hook toolchain via `scripts/setup-hooks.sh` (see [Hook toolchain](#hook-toolchain) below). System package installation stays opt-in so normal local setup never invokes a privileged package manager; Claude's remote hook supplies `--install-system-deps` on its disposable Linux VM. The sidecar placeholder is also re-run automatically by `beforeDevCommand`, so `cargo tauri dev` needs no manual prep step after the platform prerequisites are present. On Claude's cloud VMs setup runs automatically — see [Claude Code on the web](#claude-code-on-the-web).
 
-Tests: `npx vitest run` (frontend), `cd src-tauri && cargo nextest run --workspace` (backend; `--workspace` is mandatory, see AGENTS.md), `npx playwright test` (e2e), `cargo bench --bench interactive_slo` (warm latency mean-budget gate).
+Tests: `npx vitest run` (frontend), `cd src-tauri && cargo nextest run --workspace` (backend; `--workspace` is mandatory, see AGENTS.md), `npx playwright test` (e2e), `cargo bench --features test-util --bench interactive_slo` (warm latency mean-budget gate).
 
 ## After-clone setup
 
@@ -195,7 +195,7 @@ just test-fe src/lib/foo.test.ts                 # one frontend file (args go to
 just test-doc                                    # Rust doc-tests: nextest does not run them (`just test` does)
 just clippy                                      # clippy as CI runs it: --workspace --all-targets -D warnings
 just test-be-release                             # backend under RELEASE semantics (#4677)
-cargo bench --bench interactive_slo              # warm latency mean budgets at 100K blocks
+cargo bench --features test-util --bench interactive_slo  # warm latency mean budgets at 100K blocks
 ```
 
 - **`just test-be-related`** runs `scripts/test-related-rust.sh --worktree`. It maps each

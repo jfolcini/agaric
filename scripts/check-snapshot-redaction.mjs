@@ -151,8 +151,8 @@ function derivationFailure(why) {
 }
 
 /**
- * `<member>/src` and `<member>/tests` for every workspace member plus
- * `src-tauri/tests`, relative to the repo root.
+ * `<member>/src` and `<member>/tests` for every workspace member (the
+ * `tests` member's own directory for it), relative to the repo root.
  *
  * @returns {string[]}
  */
@@ -179,7 +179,14 @@ function deriveRustSourceRoots() {
 
   const roots = []
   for (const name of names) {
-    const rel = name === '.' ? 'src-tauri/src' : `src-tauri/${name}/src`
+    // `tests` is `agaric-tests`, the app crate's integration-test binaries
+    // (#4499 phase 0d): their roots sit in the member directory itself.
+    const rel =
+      name === '.'
+        ? 'src-tauri/src'
+        : name === 'tests'
+          ? 'src-tauri/tests'
+          : `src-tauri/${name}/src`
     // A declared member with no `src/` means the layout moved under the
     // guard's feet — the precise condition that produced #3465. Stop, loudly.
     if (!fs.existsSync(path.join(ROOT, rel))) {
@@ -193,11 +200,6 @@ function deriveRustSourceRoots() {
       if (fs.existsSync(path.join(ROOT, tests))) roots.push(tests)
     }
   }
-  // #4499 phase 0d moved the app crate's suites into integration-test
-  // binaries under `src-tauri/tests/`; a fixture const declared there is as
-  // deliberate as one under `src/`, and a root shaped `<member>/src` cannot
-  // reach it.
-  if (fs.existsSync(path.join(ROOT, 'src-tauri/tests'))) roots.push('src-tauri/tests')
   return roots
 }
 

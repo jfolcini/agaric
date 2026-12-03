@@ -68,6 +68,7 @@ The Rust side is a Cargo workspace rooted at `src-tauri/`. Its members (see `[wo
 | `agaric-sync` | Peer discovery (mDNS), pairing, the iroh QUIC transport, sync protocol + daemon — **plus op-log compaction** (`src-tauri/agaric-sync/src/snapshot/`) |
 | `agaric-observability` | Tracing / OTLP / metrics plumbing |
 | `diagnostics` | Read-only DB inspection binaries, kept out of the app crate so `tauri-bundler` doesn't scan them |
+| `tests` — `agaric-tests` | The app crate's integration-test binaries (`app_tests`, `commands`, `command_integration`); dev-depends on `agaric` with `test-util`, and nothing depends on it |
 
 > **Compaction lives in `agaric-sync` but is not sync code.** `compact_op_log` (`src-tauri/agaric-sync/src/snapshot/`) is reached only through the user-facing `compact_op_log_cmd` (`src-tauri/src/commands/compaction.rs`, registered in `src-tauri/src/lib.rs`) and the 24 h maintenance tick — never from the protocol. So the carve-out to invariant #1 ("the op log is append-only *except compaction*") is exercised from `agaric-sync`, not from `agaric-store`, whose own `op_log/bypass.rs` holds only the row-deletion primitive (`prune`) that path calls. The module keeps its `snapshot/` name from the zstd-CBOR blob it used to build; #4699 deleted the blob and everything that read it. Details in [`architecture/crdt-and-recovery.md`](architecture/crdt-and-recovery.md).
 
