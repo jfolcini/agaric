@@ -63,6 +63,7 @@ import {
   attachFile,
   expect,
   focusBlock,
+  ipc,
   navigateToView,
   openPage,
   settleBackend,
@@ -1681,10 +1682,12 @@ interface ModeSample {
  * attachment, a third with a scheduled date too and a tenth an image, so each
  * carries its checkbox, list marker, badge, chips and previews in both modes,
  * and one in 25 a query and another an embed (#5743). Each size
- * runs `AGARIC_PERF_REPEATS` times (default 3) on a fresh vault, alternating
- * which mode opens the page first; each cell is the median with the band the
- * repeats fell in. Per mode: the open (block mode to its first block, page
- * mode to its whole document, since ProseMirror renders every block),
+ * runs `AGARIC_PERF_REPEATS` times (default 3), each on a page of its own
+ * seeded after a reload (the bridge's vault outlives the reload and keeps the
+ * earlier repeats' pages beside it), alternating which mode opens it first;
+ * each cell is the median with the band the repeats fell in. Per mode: the
+ * open (block mode to its first block, page mode to its whole document, since
+ * ProseMirror renders every block),
  * keystroke-to-paint latency over 30 keys (p50, p95), INP and long frames
  * while typing; and each page-mode save's time and block writes. A save's time
  * includes the mock IPC, which `installProbes` defers a task per call.
@@ -1727,7 +1730,9 @@ test('perf: page mode next to block mode (#5691) @editor @pages @journal @search
       // A reload reopens the last view.
       await sidebar('Journal').click()
       await page.locator('[data-testid="block-static"]').first().waitFor()
-      const title = `Perf modes ${size}`
+      // A title of its own: on the bridge the same title answers with the page an earlier repeat
+      // seeded and typed into. No title contains another, so the palette's text match picks it.
+      const title = `Perf modes ${size} run ${repeat + 1} of ${MODE_REPEATS}`
       await seedBigPage(page, [], size, title, true)
       const order = repeat % 2 === 0 ? (['blocks', 'page'] as const) : (['page', 'blocks'] as const)
       for (const mode of order) {
@@ -1888,8 +1893,8 @@ function twoHourTranscript(segments: number): string {
  * #5364 — opening a recording's transcript. A transcript under a recording is
  * never capped (`MARKDOWN_PREVIEW_CHAR_CAP` is `MarkdownAttachment`'s): a
  * two-hour meeting's is about 1,500 rows of rich text with a seek button each,
- * around 140 KB, of which only the rows near the view mount. Each repeat seeds
- * a fresh vault with an audio file and that transcript on one block, opens the
+ * around 140 KB, of which only the rows near the view mount. Each repeat boots
+ * a vault with an audio file and that transcript on one block, opens the
  * page, and times the click on *Transcript* to its first row in the DOM, with
  * the commits, worst frame and peak DOM nodes of that click. Run it at CPU 1
  * and 4; each cell is the median with the band the repeats fell in.
@@ -1919,8 +1924,14 @@ test('perf: opening a two-hour transcript (#5364) @attachments', async ({ page }
 
   for (let repeat = 0; repeat < MODE_REPEATS; repeat += 1) {
     await waitForBoot(page)
-    await attachFile(page, TRANSCRIPT_BLOCK, 'standup.ogg', 'audio/ogg', [79, 103, 103, 83])
-    await attachFile(page, TRANSCRIPT_BLOCK, 'standup.transcript.md', 'text/markdown', transcript)
+    // The bridge's vault outlives a boot, and its block holds the pair the first repeat attached.
+    const held = await ipc<Array<{ filename: string }>>(page, 'list_attachments', {
+      blockId: TRANSCRIPT_BLOCK,
+    })
+    if (!held.some((att) => att.filename === 'standup.transcript.md')) {
+      await attachFile(page, TRANSCRIPT_BLOCK, 'standup.ogg', 'audio/ogg', [79, 103, 103, 83])
+      await attachFile(page, TRANSCRIPT_BLOCK, 'standup.transcript.md', 'text/markdown', transcript)
+    }
     await openPage(page, 'Getting Started')
     const toggle = page
       .getByTestId('transcript-attachment')
