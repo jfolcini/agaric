@@ -828,7 +828,7 @@ export const DEFAULT_SHORTCUTS: ShortcutBinding[] = [
   },
   {
     // Tab walks the cards, so this is the keyboard's way into the floating toolbar. F6 too:
-    // GNOME, Xfce and Cinnamon keep Alt + F10 for maximizing the window.
+    // GNOME keeps Alt + F10 for maximizing the window.
     id: 'canvasFocusToolbar',
     keys: 'Alt + F10 / F6',
     category: 'keyboard.category.canvas',
