@@ -650,7 +650,7 @@ pub async fn first_child_for_blocks(
 
 /// Count soft-deleted blocks scoped to a single space.
 ///
-/// Used by the sidebar trash badge via `useItemCount`. Pushing the count
+/// Used by the sidebar trash badge via `useTrashCount`. Pushing the count
 /// into SQL keeps the badge accurate regardless of trash size (the
 /// paginated `listTrash` endpoint would silently clamp at the page
 /// limit).
