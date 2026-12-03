@@ -1,6 +1,6 @@
 /**
  * commit — how a canvas gesture reaches the backend (#7214). A gesture snapshots the records it
- * may change and moves them in the `CanvasStore` alone; when it ends, what differs from the
+ * may change and changes them in the `CanvasStore` alone; when it ends, what differs from the
  * snapshot goes out as one `set_canvas_properties` call, so one gesture is one transaction and
  * one undo step. A cancelled gesture puts the snapshot back and sends nothing; a refused write
  * puts back the cards that still hold what it sent.
@@ -10,7 +10,7 @@ import type { SceneCard } from '@/components/canvas/engine/scene'
 import { type CanvasStore, sameRect } from '@/components/canvas/engine/store'
 import { unwrap } from '@/lib/app-error'
 import { type CanvasWrite, commands } from '@/lib/bindings'
-import { CANVAS_RECT_KEY, formatRect } from '@/lib/canvas-props'
+import { CANVAS_RECT_KEY, edgeKey, formatRect } from '@/lib/canvas-props'
 import { formatErrorForDisplay } from '@/lib/error-display'
 import { t } from '@/lib/i18n'
 import { MAX_BATCH_BLOCK_IDS } from '@/lib/ipc-helpers'
@@ -52,8 +52,13 @@ export function writesSince(
   const writes: CanvasWrite[] = []
   for (const [id, was] of snapshot) {
     const now = cards.get(id)
-    if (now && !sameRect(now, was)) {
+    if (!now) continue
+    if (!sameRect(now, was)) {
       writes.push({ blockId: id, key: CANVAS_RECT_KEY, value: formatRect(now) })
+    }
+    for (const [target, value] of now.edges ?? []) {
+      if (was.edges?.get(target) !== value)
+        writes.push({ blockId: id, key: edgeKey(target), value })
     }
   }
   return writes
@@ -73,7 +78,7 @@ export async function commitGesture(
   store: CanvasStore,
   pageId: string,
   gesture: Gesture,
-  failed: 'canvas.moveFailed' | 'canvas.resizeFailed',
+  failed: 'canvas.moveFailed' | 'canvas.resizeFailed' | 'canvas.connectFailed',
 ): Promise<void> {
   const writes = writesSince(gesture.snapshot, store.cards)
   if (writes.length === 0) {

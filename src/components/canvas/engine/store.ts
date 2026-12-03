@@ -17,7 +17,7 @@
  * of visible ids did; `far`, the tier flipped; `idle`, the last gesture or write under way ended.
  */
 
-import type { SceneCard } from '@/components/canvas/engine/scene'
+import { type SceneCard, sameEdges } from '@/components/canvas/engine/scene'
 import type { CanvasRect } from '@/lib/canvas-props'
 
 type Listener = () => void
@@ -104,7 +104,7 @@ export class CanvasStore {
       for (const card of scene) {
         ids.add(card.id)
         const held = this.cards.get(card.id)
-        if (held && sameRect(held, card)) continue
+        if (held && sameRect(held, card) && sameEdges(held.edges, card.edges)) continue
         this.cards.set(card.id, card)
         this.index(card.id)
         this.emit(card.id)

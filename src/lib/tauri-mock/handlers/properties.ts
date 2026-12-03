@@ -18,7 +18,7 @@ import type {
   UnfitValueReplacement,
 } from '@/lib/bindings'
 import { EVENT_PROPERTY_CHANGED } from '@/lib/block-event-names'
-import { CANVAS_EDGE_KEY_PREFIX } from '@/lib/block-utils'
+import { CANVAS_EDGE_KEY_PREFIX, INTERNAL_PROPERTY_KEYS } from '@/lib/block-utils'
 import {
   BUILTIN_PROPERTY_DEFS,
   REPEAT_RULE_BOUNDS,
@@ -630,6 +630,11 @@ function suggestedProperties(blockId: string): Record<string, string>[] {
   }
   return rows
 }
+
+/** A card's canvas keys, read from the internal ones so a key added there is a card key here too. */
+const CANVAS_CARD_KEYS: ReadonlySet<string> = new Set(
+  INTERNAL_PROPERTY_KEYS.filter((key) => key.startsWith('canvas_')),
+)
 
 export const propertiesHandlers = {
   // Mirrors `pagination::query_by_property` (#3827). One `block_properties`
@@ -1502,8 +1507,7 @@ export const propertiesHandlers = {
       const kind =
         key === 'canvas'
           ? 'page'
-          : ['canvas_rect', 'canvas_shape', 'canvas_color'].includes(key) ||
-              key.startsWith(CANVAS_EDGE_KEY_PREFIX)
+          : CANVAS_CARD_KEYS.has(key) || key.startsWith(CANVAS_EDGE_KEY_PREFIX)
             ? 'content'
             : null
       if (kind === null) throw validationRejection(`'${key}' is not a canvas property key`)
