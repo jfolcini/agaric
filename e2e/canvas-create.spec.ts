@@ -15,7 +15,8 @@ import {
 
 /**
  * #7214 slice 3b — a card is added on the canvas by a double-click on empty canvas, the *Add card*
- * button or `N`, and opens for editing. A card left blank when its edit ends is removed, and the
+ * button or `N`, the button and `N` at the first free spot from the middle of the view, and opens
+ * for editing. A card left blank when its edit ends is removed, and the
  * next Ctrl+Z is the action before it, on a fresh visit too; text typed in it stays, a typed list
  * marker included. The
  * card is a block the real backend stores, with its `canvas_rect`: each test reads it back after
@@ -335,7 +336,9 @@ test.describe('Canvas cards: create (#7214) @canvas @pages', () => {
     ['N', (page: Page) => viewport(page).press('n')],
     ['Add card', (page: Page) => page.getByRole('button', { name: 'Add card' }).click()],
   ] as const) {
-    test(`${how} adds a card in the middle of the view`, async ({ page }) => {
+    test(`${how} adds a card at the first free spot from the middle of the view`, async ({
+      page,
+    }) => {
       const pageId = await seedBoard(page)
       await openPage(page, BOARD)
       await expect(cards(page)).toHaveCount(2)
@@ -346,8 +349,9 @@ test.describe('Canvas cards: create (#7214) @canvas @pages', () => {
       await page.keyboard.type(`Made by ${how}`)
       await page.keyboard.press('Escape')
 
-      // The board's middle, world (320, 60), less half a card.
-      await expect.poll(() => place(card(page, `Made by ${how}`))).toEqual([200, 0])
+      // The board's middle, world (320, 60), less half a card, is Alpha's and Beta's; the next
+      // spot tried, one step down, is free.
+      await expect.poll(() => place(card(page, `Made by ${how}`))).toEqual([200, 200])
       await reopenPage(page, BOARD)
       await expect(card(page, `Made by ${how}`)).toHaveCount(1)
       await expect

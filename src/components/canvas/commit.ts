@@ -9,7 +9,7 @@
 import type { SceneCard } from '@/components/canvas/engine/scene'
 import { type CanvasStore, sameRect } from '@/components/canvas/engine/store'
 import { unwrap } from '@/lib/app-error'
-import { type CanvasWrite, commands } from '@/lib/bindings'
+import { type CanvasWrite, commands, type OpRef } from '@/lib/bindings'
 import {
   CANVAS_COLOR_KEY,
   CANVAS_RECT_KEY,
@@ -92,6 +92,46 @@ export function cancelGesture(store: CanvasStore, gesture: Gesture): void {
   gesture.release()
 }
 
+/** The toast each kind of gesture shows when its write is refused. */
+type GestureFailed =
+  | 'canvas.moveFailed'
+  | 'canvas.resizeFailed'
+  | 'canvas.connectFailed'
+  | 'canvas.styleFailed'
+  | 'canvas.connectorStyleFailed'
+  | 'canvas.disconnectFailed'
+
+/**
+ * End `gesture`, sending what it changed as one write; resolves the write's op refs, none when it
+ * changed nothing, or null when the write was refused, which toasts `failed`.
+ */
+export async function sendGesture(
+  store: CanvasStore,
+  gesture: Gesture,
+  failed: GestureFailed,
+): Promise<OpRef[] | null> {
+  const writes = writesSince(gesture.snapshot, store.cards)
+  if (writes.length === 0) {
+    gesture.release()
+    return []
+  }
+  const sent = new Map(writes.map(({ blockId }) => [blockId, store.cards.get(blockId)]))
+  store.writeSeq++
+  try {
+    return unwrap(await commands.setCanvasProperties(writes)).op_refs
+  } catch (err) {
+    // Only a card still holding the record this write sent goes back: one moved again since
+    // holds a newer one, and keeps it.
+    store.place(
+      [...gesture.snapshot.values()].filter(({ id }) => store.cards.get(id) === sent.get(id)),
+    )
+    notify.error(t(failed, { reason: formatErrorForDisplay(err) }))
+    return null
+  } finally {
+    gesture.release()
+  }
+}
+
 /**
  * End `gesture`, sending what it changed as one write and recording it as one undo step; a
  * refused write toasts `failed`.
@@ -100,32 +140,8 @@ export async function commitGesture(
   store: CanvasStore,
   pageId: string,
   gesture: Gesture,
-  failed:
-    | 'canvas.moveFailed'
-    | 'canvas.resizeFailed'
-    | 'canvas.connectFailed'
-    | 'canvas.styleFailed'
-    | 'canvas.connectorStyleFailed'
-    | 'canvas.disconnectFailed',
+  failed: GestureFailed,
 ): Promise<void> {
-  const writes = writesSince(gesture.snapshot, store.cards)
-  if (writes.length === 0) {
-    gesture.release()
-    return
-  }
-  const sent = new Map(writes.map(({ blockId }) => [blockId, store.cards.get(blockId)]))
-  store.writeSeq++
-  try {
-    const { op_refs } = unwrap(await commands.setCanvasProperties(writes))
-    useUndoStore.getState().onNewAction(pageId, op_refs, undefined, { merge: false })
-  } catch (err) {
-    // Only a card still holding the record this write sent goes back: one moved again since
-    // holds a newer one, and keeps it.
-    store.place(
-      [...gesture.snapshot.values()].filter(({ id }) => store.cards.get(id) === sent.get(id)),
-    )
-    notify.error(t(failed, { reason: formatErrorForDisplay(err) }))
-  } finally {
-    gesture.release()
-  }
+  const refs = await sendGesture(store, gesture, failed)
+  if (refs !== null) useUndoStore.getState().onNewAction(pageId, refs, undefined, { merge: false })
 }

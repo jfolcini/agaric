@@ -16,8 +16,9 @@ import {
 /**
  * #7214 slice 7 — a card's side dots draw connectors: dragging one onto another card stores
  * `canvas_edge_<target>` on the source, drawn as a curve with an arrow at the target. One runs
- * each way at most, so a drop on a card already connected selects that connector; a cancelled or
- * empty drop writes nothing, and a connector whose target is not a card of the canvas is not
+ * each way at most, so a drop on a card already connected selects that connector; a cancelled
+ * drag or a drop on the source writes nothing (a drop on empty canvas adds a card:
+ * `canvas-quick-create.spec.ts`), and a connector whose target is not a card of the canvas is not
  * drawn. The connector is a property the real backend stores: each test reads it back after
  * leaving the page and returning.
  */
@@ -373,7 +374,7 @@ test.describe('Canvas connectors: draw (#7214) @canvas @pages', () => {
       .toBeLessThanOrEqual(0.5)
   })
 
-  test('Esc mid-connect, or a drop on empty canvas, writes nothing', async ({ page }) => {
+  test('Esc mid-connect, or a drop on the source, writes nothing', async ({ page }) => {
     const board = await seedBoard(page)
     const { alpha } = board
     await openPage(page, BOARD)
@@ -395,11 +396,11 @@ test.describe('Canvas connectors: draw (#7214) @canvas @pages', () => {
     await expect(page.getByTestId('canvas-connect-preview')).toBeHidden()
     await page.mouse.up()
 
-    // Empty canvas below Beta and right of Gamma.
-    const beta = await layoutBox(card(page, 'Beta card'))
+    // On Alpha, off the line straight up from its bottom dot, so the preview has a width.
+    const source = await layoutBox(card(page, 'Alpha card'))
     await dragDotTo(page, card(page, 'Alpha card'), alpha, 'bottom', {
-      x: beta.x + beta.w / 2,
-      y: beta.y + beta.h * 2.5,
+      x: source.x + source.w / 4,
+      y: source.y + source.h / 2,
     })
     await expect(page.getByTestId('canvas-connect-preview')).toBeVisible()
     await expect(page.getByTestId('canvas-connect-target')).toBeHidden()

@@ -245,21 +245,19 @@ describe('CanvasView connector selection', () => {
     expect(selectedCards()).toEqual(['Gamma'])
   })
 
-  it('a press on a shown dot over a connector stays a dot press, and its drag connects', async () => {
+  it('a press on a shown dot over a connector stays a dot press: its drag connects, its click adds a connected card', async () => {
     const { alpha, beta, gamma, pageId } = await openBoard()
     clickCard('Alpha')
     // Alpha's right dot sits 20 px out from its side, on the connector's first pixels.
-    const dot = screen
-      .queryAllByTestId('canvas-connect-dot')
-      .find((d) => d.dataset['dotFor'] === alpha && d.dataset['side'] === 'right')
-    if (!dot) throw new Error('no right dot on Alpha')
+    const dot = (): HTMLElement => {
+      const el = screen
+        .queryAllByTestId('canvas-connect-dot')
+        .find((d) => d.dataset['dotFor'] === alpha && d.dataset['side'] === 'right')
+      if (!el) throw new Error('no right dot on Alpha')
+      return el
+    }
 
-    fireEvent.pointerDown(dot, { ...MOUSE, buttons: 1, ...onScreen(260, 60) })
-    fireEvent.pointerUp(viewport(), { ...MOUSE, buttons: 0 })
-    expect(selectedEdges()).toEqual([])
-    expect(selectedCards()).toEqual(['Alpha'])
-
-    fireEvent.pointerDown(dot, { ...MOUSE, buttons: 1, ...onScreen(260, 60) })
+    fireEvent.pointerDown(dot(), { ...MOUSE, buttons: 1, ...onScreen(260, 60) })
     fireEvent.pointerMove(viewport(), { ...MOUSE, buttons: 1, ...onScreen(120, 360) })
     fireEvent.pointerUp(viewport(), { ...MOUSE, buttons: 0 })
 
@@ -271,6 +269,12 @@ describe('CanvasView connector selection', () => {
     )
     expect(selectedEdges()).toEqual([])
     expect(undoStack(pageId)).toHaveLength(1)
+
+    fireEvent.pointerDown(dot(), { ...MOUSE, buttons: 1, ...onScreen(260, 60) })
+    fireEvent.pointerUp(viewport(), { ...MOUSE, buttons: 0 })
+    await waitFor(() => expect(Object.keys(storedEdges(alpha))).toHaveLength(3))
+    expect(selectedEdges()).toEqual([])
+    await waitFor(() => expect(undoStack(pageId)).toHaveLength(2))
   })
 
   it('draws the selected connector with a ring whose width on screen does not follow the zoom', async () => {

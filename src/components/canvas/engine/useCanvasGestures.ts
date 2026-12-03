@@ -3,7 +3,8 @@
  * by a click or a marquee, move them, by a drag or the arrow keys, resize one, by a handle or
  * Alt+Shift and the arrow keys, connect two, by a side dot (`useConnectSession`), delete them,
  * open one for editing, by a double-click or a key, and add one, by a double-click on empty canvas
- * or a key. A click on empty canvas within `CONNECTOR_REACH` screen pixels of a connector selects
+ * or a key, or connected from another, by a click on its dot, a drag from its dot onto empty
+ * canvas, or Alt and an arrow key (`useNewCard`). A click on empty canvas within `CONNECTOR_REACH` screen pixels of a connector selects
  * that connector instead, which Delete removes; cards and a connector are never selected together,
  * so a modified click selects either kind alone. A pointer move writes to the `CanvasStore` and to
  * the marquee's style only, so a drag frame renders the cards it moves and nothing else; the write
@@ -25,7 +26,7 @@ import {
   commitGesture,
   type Gesture,
 } from '@/components/canvas/commit'
-import { CONNECTOR_REACH } from '@/components/canvas/engine/geometry'
+import { CONNECTOR_REACH, NORMALS, type Side } from '@/components/canvas/engine/geometry'
 import {
   disconnected,
   DRAG_THRESHOLD,
@@ -49,7 +50,7 @@ import {
   useConnectSession,
   worldAt,
 } from '@/components/canvas/engine/useConnectSession'
-import type { NewCard } from '@/components/canvas/useNewCard'
+import type { NewCard, NewConnectedCard } from '@/components/canvas/useNewCard'
 import { pressesFocusedControl } from '@/hooks/useListKeyboardNavigation'
 import { matchesShortcutBinding } from '@/lib/keyboard-config'
 import { notifyPagesRemoved } from '@/lib/name-change-bus'
@@ -89,6 +90,7 @@ export interface CardEditing {
   begin: (id: string, click?: CardClick | null) => void
   caretToEnd: () => void
   create: NewCard
+  createConnected: NewConnectedCard
 }
 
 /** Whether `target` is in the open editor, as `CardView` marks it inside its card. */
@@ -103,11 +105,11 @@ type Session =
   | { kind: 'connect'; press: Press; connect: ConnectSession }
   | { kind: 'nudge' | 'keyResize'; gesture: Gesture }
 
-const ARROWS: Readonly<Record<string, readonly [dx: number, dy: number]>> = {
-  ArrowLeft: [-1, 0],
-  ArrowRight: [1, 0],
-  ArrowUp: [0, -1],
-  ArrowDown: [0, 1],
+const ARROWS: Readonly<Record<string, Side>> = {
+  ArrowLeft: 'left',
+  ArrowRight: 'right',
+  ArrowUp: 'top',
+  ArrowDown: 'bottom',
 }
 
 export interface CanvasGestures {
@@ -139,7 +141,7 @@ export function useCanvasGestures(
   const press = useRef<Press | null>(null)
   const session = useRef<Session | null>(null)
   const lastPressWasTouch = useRef(false)
-  const connect = useConnectSession(store, pageId, viewportRef)
+  const connect = useConnectSession(store, pageId, viewportRef, editing.createConnected)
 
   /** The marquee from where `from` went down to where `e` is: drawn, and selecting what it touches. */
   const sweep = (from: Press, before: ReadonlySet<string>, e: React.PointerEvent): void => {
@@ -314,6 +316,20 @@ export function useCanvasGestures(
       })
   }
 
+  /** An arrow key moves the selection; with Alt, on one card, it resizes it or adds a card. */
+  const arrowKey = (e: React.KeyboardEvent): boolean => {
+    const side = e.ctrlKey || e.metaKey ? undefined : ARROWS[e.key]
+    if (side === undefined) return false
+    const arrow = [NORMALS[side].x, NORMALS[side].y] as const
+    const [only] = store.selection
+    if (!e.altKey) nudge(e, arrow)
+    else if (store.selection.size > 1 || only === undefined) return false
+    else if (e.shiftKey) resizeBy(arrow)
+    // One card each press: a held key adds no more.
+    else if (session.current === null && !e.repeat) editing.createConnected(only, side)
+    return true
+  }
+
   const ownsKey = (e: React.KeyboardEvent): boolean => {
     if (matchesShortcutBinding(e, 'canvasClearSelection')) {
       if (session.current !== null) end(false)
@@ -343,11 +359,7 @@ export function useCanvasGestures(
       editing.begin(only)
       return true
     }
-    const arrow = e.ctrlKey || e.metaKey ? undefined : ARROWS[e.key]
-    if (arrow && !e.altKey) nudge(e, arrow)
-    else if (arrow && e.shiftKey && store.selection.size === 1) resizeBy(arrow)
-    else return false
-    return true
+    return arrowKey(e)
   }
 
   return {
@@ -415,8 +427,10 @@ export function useCanvasGestures(
       const pressed = press.current
       press.current = null
       if (session.current === null) {
-        // A click on a connect dot is not one on empty canvas: it keeps the selection.
-        if (pressed?.pointerId === e.pointerId && pressed.dot === null) click(pressed)
+        if (pressed?.pointerId !== e.pointerId) return
+        // A click on a connect dot adds a card on that side, connected from the dot's card.
+        if (pressed.dot === null) click(pressed)
+        else editing.createConnected(pressed.dot.cardId, pressed.dot.side)
       } else if ('press' in session.current) end(true)
     },
     onPointerCancel: () => {

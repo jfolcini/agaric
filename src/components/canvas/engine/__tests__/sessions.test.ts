@@ -1,18 +1,22 @@
 /**
  * The canvas's gesture reducers (#7214): where a drag or a nudge puts cards, how a handle resizes
  * one, what a marquee spans, what a connect drop adds, what a toolbar's style does to a card and
- * to a connector, and what deleting a connector leaves.
+ * to a connector, what deleting a connector leaves, and where a new card finds a free spot.
  */
 
 import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 
-import { fitHeight } from '@/components/canvas/engine/geometry'
+import { fitHeight, SIDES } from '@/components/canvas/engine/geometry'
 import {
+  besideSpot,
+  CARD_GAP,
+  centredOn,
   connected,
   disconnected,
   dragged,
   edgeRestyled,
+  freeSpot,
   type Handle,
   HANDLES,
   MIN_CARD,
@@ -21,9 +25,10 @@ import {
   restyled,
   shifted,
   snap,
+  spotsFrom,
   toggled,
 } from '@/components/canvas/engine/sessions'
-import { formatRect, parseRect } from '@/lib/canvas-props'
+import { type CanvasRect, formatRect, parseRect } from '@/lib/canvas-props'
 
 const rec = (id: string, x: number, y: number) => ({ id, x, y, w: 240, h: 120 })
 const origin = (...cards: Array<ReturnType<typeof rec>>) => new Map(cards.map((c) => [c.id, c]))
@@ -298,5 +303,96 @@ describe('disconnected', () => {
     const source = { ...rec('A', 0, 0), edges: new Map([['B', '{}']]) }
     expect(disconnected(source, 'B')).toEqual(rec('A', 0, 0))
     expect(disconnected(source, 'Z')).toBe(source)
+  })
+})
+
+describe('new card spots', () => {
+  const box = (x: number, y: number, w = 240, h = 120): CanvasRect => ({ x, y, w, h })
+  const overlaps = (a: CanvasRect, b: CanvasRect): boolean =>
+    a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y
+  const takenBy =
+    (cards: readonly CanvasRect[]) =>
+    (spot: CanvasRect): boolean =>
+      cards.some((c) => overlaps(c, spot))
+
+  it('centres a default card on a point, on the grid', () => {
+    expect(centredOn({ x: 723, y: 257 })).toEqual(box(600, 200))
+    expect(centredOn({ x: 0, y: 0 }, { w: 100, h: 50 })).toEqual(box(-50, -20, 100, 50))
+  })
+
+  it('puts the first spot one gap past the side, centred along it, on the grid', () => {
+    const source = box(0, 0)
+    expect(CARD_GAP).toBe(80)
+    expect(SIDES.map((side) => besideSpot(source, side))).toEqual([
+      box(0, -200),
+      box(320, 0),
+      box(0, 200),
+      box(-320, 0),
+    ])
+    // A source taller and wider than the grid steps: centred on it, then snapped.
+    expect(besideSpot(box(0, 0, 245, 170), 'right')).toEqual(box(330, 30))
+    expect(besideSpot(box(0, 0, 245, 170), 'bottom')).toEqual(box(0, 250))
+  })
+
+  it('tries the row along the side, nearest first and alternating, then the row one step out', () => {
+    const spots = [...spotsFrom(box(320, 0), 'right')]
+    expect(spots.slice(0, 8)).toEqual([
+      box(320, 0),
+      box(320, 200),
+      box(320, -200),
+      box(320, 400),
+      box(320, -400),
+      box(320, 600),
+      box(320, -600),
+      box(640, 0),
+    ])
+    expect(spots).toHaveLength(28)
+    expect(spots.at(-1)).toEqual(box(1280, -600))
+    expect([...spotsFrom(box(0, 200), 'bottom')].slice(0, 3)).toEqual([
+      box(0, 200),
+      box(320, 200),
+      box(-320, 200),
+    ])
+    expect([...spotsFrom(box(-320, 0), 'left')][7]).toEqual(box(-640, 0))
+    expect([...spotsFrom(box(0, -200), 'top')][7]).toEqual(box(0, -400))
+  })
+
+  it('takes the first spot no card overlaps', () => {
+    // Beta sits where the first spot right of Alpha would be; Gamma lies below Alpha.
+    const cards = [box(0, 0), box(400, 0), box(0, 300)]
+    expect(freeSpot(box(320, 0), 'right', takenBy(cards))).toEqual(box(320, 200))
+    expect(freeSpot(box(0, 200), 'bottom', takenBy(cards))).toEqual(box(320, 200))
+    // A card that only touches a spot's edge leaves it free.
+    expect(freeSpot(box(320, 0), 'right', takenBy([box(560, 0)]))).toEqual(box(320, 0))
+  })
+
+  it('falls back to the first spot when every spot it tries is taken', () => {
+    expect(freeSpot(box(320, 0), 'right', () => true)).toEqual(box(320, 0))
+  })
+
+  it('never lands on a card it was given while a spot it tries is free', () => {
+    const spot = fc
+      .record({
+        x: fc.integer({ min: -100, max: 100 }),
+        y: fc.integer({ min: -100, max: 100 }),
+        w: fc.integer({ min: 1, max: 60 }),
+        h: fc.integer({ min: 1, max: 60 }),
+      })
+      .map(({ x, y, w, h }) => box(x * 10, y * 10, w * 10, h * 10))
+    fc.assert(
+      fc.property(
+        spot,
+        fc.constantFrom(...SIDES),
+        fc.array(spot, { maxLength: 40 }),
+        (first, side, cards) => {
+          const taken = takenBy(cards)
+          const found = freeSpot(first, side, taken)
+          const tried = [...spotsFrom(first, side)]
+          expect(tried).toContainEqual(found)
+          if (tried.some((s) => !taken(s))) expect(taken(found)).toBe(false)
+          else expect(found).toEqual(first)
+        },
+      ),
+    )
   })
 })
