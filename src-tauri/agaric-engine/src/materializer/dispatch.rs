@@ -642,8 +642,8 @@ where
 /// this commit and succeeds after it deletes the row seeded here, as it does a
 /// shed row (`clear_on_success` keys on block and kind; the seed is `ON
 /// CONFLICT DO NOTHING`). A kill before this import's own fan-out runs then
-/// loses that rebuild until the next change touches it. The window is one
-/// task run plus the debounce.
+/// loses that rebuild until the next change touches it. The window is that
+/// task's wait in the queue and its run, plus the debounce for a global one.
 ///
 /// # Errors
 /// Returns [`AppError`] if a statement fails, or if the fan-out selects a

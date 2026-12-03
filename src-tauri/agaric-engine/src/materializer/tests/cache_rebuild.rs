@@ -862,7 +862,7 @@ async fn global_retry_kinds(pool: &SqlitePool) -> (Vec<String>, i64) {
 /// An import past the per-block bound owes vault-wide passes. The seed drops
 /// the two markers whose pass has no retry row (the FTS rebuild and the link
 /// batch), so boot reruns them, and queues the tag-ref rebuild beside the
-/// seven global rebuilds. An import that changed nothing seeds nothing.
+/// global rebuilds. An import that changed nothing seeds nothing.
 #[tokio::test]
 async fn a_large_inbound_change_seeds_its_vault_wide_rebuilds() {
     use agaric_store::derivations::{Derivation, record, stale};

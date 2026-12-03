@@ -3884,7 +3884,7 @@ async fn a_pulls_fan_out_clears_the_rows_its_projection_seeded() {
             row("__GLOBAL__", "RebuildTagsCache"),
         ],
         "the projection seeded the block's link, tag-ref and FTS reindex and \
-         the seven global rebuilds"
+         the global rebuilds"
     );
 
     mat.enqueue_inbound_sync_rebuilds(&changed, &[])
