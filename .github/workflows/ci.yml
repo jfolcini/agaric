@@ -50,9 +50,8 @@ jobs:
   # environment's wait timer (15 minutes, Settings → Environments) holds this
   # job, and every heavy job waits on it, so a newer merge cancels the run
   # (`concurrency` above) before it spends a runner on work the newer run
-  # repeats: three in four `main` runs used to be cancelled mid-flight. Without
-  # the environment's protection rules the job just runs. On a PR it is
-  # skipped, and the jobs after it keep running through their `if:`.
+  # repeats. Without the environment's protection rules the job just runs. On
+  # a PR it is skipped, and the jobs after it keep running through their `if:`.
   # ---------------------------------------------------------------------------
   debounce:
     # `refs/heads/main` is only ever a push here: PR runs carry `refs/pull/N/merge`.

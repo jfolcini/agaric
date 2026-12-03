@@ -1,6 +1,7 @@
 //! YAML front matter: its fence, scalars, flow and block sequences, and block scalars.
 
 use super::*;
+use agaric_core::text_utils::strip_yaml_quotes;
 
 /// Excise a leading YAML frontmatter block from already-EOL-normalized
 /// markdown and parse it into page-property pairs (#1432).
@@ -616,9 +617,3 @@ pub(super) fn parse_block_scalar_indicator(value: &str) -> Option<BlockScalarSpe
     }
     Some(BlockScalarSpec { folded })
 }
-
-/// Strip a single layer of matching surrounding quotes from a frontmatter
-/// scalar — defined in `commands::pages::markdown_yaml` so the
-/// import-side parser and the export-side emitter share one definition (#1920,
-/// the symmetric counterpart of `yaml_flow_item`'s quoting).
-use agaric_core::text_utils::strip_yaml_quotes;
