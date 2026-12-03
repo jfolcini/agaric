@@ -267,6 +267,7 @@ export const common: Record<string, string> = {
   'tabs.openInNewTab': 'Abrir en una pestaña nueva',
   'tabs.openedInBackground': 'Se ha abierto {{title}} en una pestaña nueva',
   'sidePane.label': 'Panel lateral: {{title}}',
+  'sidePane.openIn': 'Abrir en el panel lateral',
   'sidePane.opened': 'Se ha abierto {{title}} en el panel lateral',
   'sidePane.close': 'Cerrar el panel lateral',
   'sidePane.resize': 'Cambiar el tamaño del panel lateral',

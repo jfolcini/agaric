@@ -13,7 +13,6 @@ import { axe } from '@/__tests__/helpers/axe'
 import { SidePane } from '@/components/layout/SidePane'
 import { ViewDispatcher } from '@/components/pages/ViewDispatcher'
 import { SidePaneProvider, useSidePane } from '@/hooks/useSidePane'
-import { notifyPageRemoved } from '@/lib/name-change-bus'
 import { useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
 
@@ -88,6 +87,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   phoneWidth = false
   useSpaceStore.setState({ currentSpaceId: 'SPACE_A' })
+  useResolveStore.getState().clearAllForSpace('SPACE_A')
   useResolveStore.getState().set('PANE_PAGE', 'Pane page', false)
   // React and the boundary both log the deliberate render errors.
   vi.spyOn(console, 'error').mockImplementation(() => {})
@@ -164,15 +164,32 @@ describe('SidePane — opening and closing', () => {
     expect(queryPane()).not.toBeInTheDocument()
   })
 
-  it('the removal of its page closes it, and of another page does not', async () => {
+  it.each([
+    ['trashed', (id: string) => useResolveStore.getState().markDeleted('SPACE_A', [id])],
+    [
+      'moved to another space',
+      (id: string) => useResolveStore.getState().markMovedOut('SPACE_A', [id]),
+    ],
+  ])('its page %s closes it, and another page so removed does not', async (_how, remove) => {
+    useResolveStore.getState().set('OTHER_PAGE', 'Other page', false)
     const user = userEvent.setup()
     renderShell()
     await openInPane(user, 'PANE_PAGE')
 
-    act(() => notifyPageRemoved('OTHER_PAGE', 'SPACE_A'))
+    act(() => remove('OTHER_PAGE'))
     expect(queryPane()).toBeInTheDocument()
 
-    act(() => notifyPageRemoved('PANE_PAGE', 'SPACE_A'))
+    act(() => remove('PANE_PAGE'))
+    expect(queryPane()).not.toBeInTheDocument()
+  })
+
+  it('does not stay open on a page already known to be trashed', async () => {
+    useResolveStore.getState().set('PANE_PAGE', 'Pane page', true)
+    const user = userEvent.setup()
+    renderShell()
+
+    await openInPane(user, 'PANE_PAGE')
+
     expect(queryPane()).not.toBeInTheDocument()
   })
 

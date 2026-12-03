@@ -12,7 +12,7 @@ import { useTranslation } from 'react-i18next'
 
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { announce } from '@/lib/announcer'
-import { subscribeToNameChanges } from '@/lib/name-change-bus'
+import { useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
 
 interface SidePaneContextValue {
@@ -33,13 +33,15 @@ export function SidePaneProvider({ children }: { children: ReactNode }): ReactEl
   const open = useCallback((id: string) => setHeld({ pageId: id, spaceId }), [spaceId])
   const close = useCallback(() => setHeld(null), [])
 
+  // The resolve store hears of every page trashed or moved out of the space, a batch the
+  // name-change bus leaves unannounced included.
   useEffect(() => {
     if (pageId === null) return undefined
-    return subscribeToNameChanges((change) => {
-      if (change.kind === 'removed' && change.entity === 'page' && change.id === pageId) {
-        setHeld(null)
-      }
-    })
+    const closeIfGone = (): void => {
+      if (useResolveStore.getState().resolveStatus(pageId) === 'deleted') setHeld(null)
+    }
+    closeIfGone()
+    return useResolveStore.subscribe(closeIfGone)
   }, [pageId])
 
   const value = useMemo(() => ({ pageId, open, close }), [pageId, open, close])
