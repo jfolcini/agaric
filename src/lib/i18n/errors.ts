@@ -66,6 +66,7 @@ export const errors: Record<string, string> = {
   // sections reuse the `sidebar.*` labels; the App-shell boundaries below have
   // no sidebar entry, so they get dedicated `errorBoundary.section.*` keys.
   'errorBoundary.section.pageEditor': 'Page editor',
+  'errorBoundary.section.sidePane': 'Side pane',
   'errorBoundary.section.tabBar': 'Tab bar',
   'errorBoundary.section.quickAccess': 'Quick access',
   'errorBoundary.section.findInPage': 'Find in page',

@@ -1,7 +1,7 @@
 /**
  * Opening a page in a background tab, the way a browser opens a middle-clicked
  * or Ctrl/Cmd+clicked link: a new tab behind the active one, with the view left
- * as it is.
+ * as it is. A Shift+clicked link opens in the side pane instead (#6550).
  */
 
 import type React from 'react'
@@ -10,6 +10,7 @@ import { useTranslation } from 'react-i18next'
 
 import { useIsTouch } from '@/hooks/useIsTouch'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
+import { useOpenInSidePane } from '@/hooks/useSidePane'
 import { announce } from '@/lib/announcer'
 import type { NavigateToPageFn } from '@/lib/block-events'
 import { pageLinkIdAt } from '@/lib/link-chip'
@@ -37,8 +38,11 @@ export function useOpenInBackgroundTab(): OpenInBackgroundTab | undefined {
   return isTouch && phoneLayout ? undefined : open
 }
 
-/** Opens a link chip's target in a new tab behind the active one, on the block a `((ref))` names. */
-export type OpenLinkInNewTab = (linkId: string) => void
+/**
+ * Opens a link chip's target in a new tab behind the active one, on the block a `((ref))` names;
+ * `'side-pane'` opens its page in the side pane instead, where there is one.
+ */
+export type OpenLinkInNewTab = (linkId: string, where?: 'tab' | 'side-pane') => void
 
 /**
  * The opener for a link chip's target, given the editor's link navigation
@@ -48,14 +52,16 @@ export function useOpenLinkInNewTab(
   navigate: (linkId: string, openPage: NavigateToPageFn) => Promise<void>,
 ): OpenLinkInNewTab | undefined {
   const openInBackgroundTab = useOpenInBackgroundTab()
+  const openInSidePane = useOpenInSidePane()
   return useMemo(
     () =>
       openInBackgroundTab &&
-      ((linkId) =>
-        void navigate(linkId, (pageId, title = '', blockId) =>
-          openInBackgroundTab(pageId, title, blockId),
-        )),
-    [navigate, openInBackgroundTab],
+      ((linkId, where = 'tab') =>
+        void navigate(linkId, (pageId, title = '', blockId) => {
+          if (where === 'side-pane' && openInSidePane) openInSidePane(pageId, title)
+          else openInBackgroundTab(pageId, title, blockId)
+        })),
+    [navigate, openInBackgroundTab, openInSidePane],
   )
 }
 
@@ -100,23 +106,31 @@ export interface LinkClickProps extends MiddleClickProps {
 
 /**
  * Mouse props for a container of link chips: a middle click or a Ctrl/Cmd+click
- * on a chip opens its target in a background tab. A click anywhere else is left
- * alone, so Ctrl+click still selects a block.
+ * on a chip opens its target in a background tab, and a Shift+click in the side
+ * pane. A click anywhere else is left alone, so Ctrl+click still selects a
+ * block and Shift+click still extends the selection.
  */
 export function delegatedLinkClickProps(open: OpenLinkInNewTab): LinkClickProps {
+  const middleClick = delegatedMiddleClickProps((e) => {
+    const linkId = pageLinkIdAt(e.target)
+    return linkId === undefined ? undefined : () => open(linkId)
+  })
   return {
-    ...delegatedMiddleClickProps((e) => {
-      const linkId = pageLinkIdAt(e.target)
-      return linkId === undefined ? undefined : () => open(linkId)
-    }),
+    ...middleClick,
+    onMouseDown: (e) => {
+      middleClick.onMouseDown?.(e)
+      // A Shift+press would stretch the text selection to the chip before the click opens it.
+      if (e.button === 0 && e.shiftKey && pageLinkIdAt(e.target) !== undefined) e.preventDefault()
+    },
     // Capture: a chip's own click handler stops the click and follows the link in this tab.
     onClickCapture: (e) => {
-      if (e.button !== 0 || !(e.ctrlKey || e.metaKey)) return
+      if (e.button !== 0 || !(e.ctrlKey || e.metaKey || e.shiftKey)) return
       const linkId = pageLinkIdAt(e.target)
       if (linkId === undefined) return
       e.preventDefault()
       e.stopPropagation()
-      open(linkId)
+      if (e.ctrlKey || e.metaKey) open(linkId)
+      else open(linkId, 'side-pane')
     },
   }
 }

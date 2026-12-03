@@ -547,6 +547,17 @@ export const common: Record<string, string> = {
   'tabs.openInNewTab': 'Open in new tab',
   'tabs.openedInBackground': 'Opened {{title}} in a new tab',
 
+  // Translators: the side pane, a second page shown read-only to the right of the view (desktop).
+  // label: the pane's screen-reader name; {{title}} = the page title. opened: an Announcer message
+  // (spoken by the screen reader) when a Shift+clicked link opens there. close / resize: its close
+  // button and the divider that is dragged, or moved with the arrow keys, to change its width.
+  // emptyPage: shown in the pane for a page with no blocks.
+  'sidePane.label': 'Side pane: {{title}}',
+  'sidePane.opened': 'Opened {{title}} in the side pane',
+  'sidePane.close': 'Close side pane',
+  'sidePane.resize': 'Resize side pane',
+  'sidePane.emptyPage': 'This page has no blocks.',
+
   // Translators: TabBar (strip of open editor tabs above the view) and its tab-switcher pop-up:
   // fallback tab name, screen-reader names, the switcher's filter placeholder and no-match message,
   // and a hidden screen-reader marker on the current tab.

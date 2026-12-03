@@ -1,7 +1,8 @@
 /**
  * A link chip's new-tab paths, through the tabs store: a middle click or a
  * Ctrl/Cmd+click opens the target behind the active tab, and a click anywhere
- * else is left to the element under it.
+ * else is left to the element under it. A Shift+click opens the target's page
+ * in the side pane (#6550).
  */
 
 import { fireEvent, render, renderHook, screen } from '@testing-library/react'
@@ -13,6 +14,7 @@ import {
   useOpenInBackgroundTab,
   useOpenLinkInNewTab,
 } from '@/hooks/useOpenInBackgroundTab'
+import { SidePaneProvider, useSidePane } from '@/hooks/useSidePane'
 import type { NavigateToPageFn } from '@/lib/block-events'
 import { useNavigationStore } from '@/stores/navigation'
 import { useTabsStore } from '@/stores/tabs'
@@ -133,6 +135,84 @@ describe('link chips and new tabs', () => {
     expect(onTextClick.mock.calls[0]?.[0]).toMatchObject({ ctrlKey: true })
     expect(onChipClick).toHaveBeenCalledTimes(1)
     expect(useTabsStore.getState().tabs).toHaveLength(1)
+  })
+})
+
+function PaneProbe(): React.ReactElement {
+  return <output data-testid="pane-page">{useSidePane()?.pageId ?? 'closed'}</output>
+}
+
+function renderLinksBesideAPane() {
+  render(
+    <SidePaneProvider>
+      <Links />
+      <PaneProbe />
+    </SidePaneProvider>,
+  )
+  return screen.getByTestId('pane-page')
+}
+
+describe('link chips and the side pane', () => {
+  it.each([
+    ['page link', 'LINKED'],
+    ['block ref', 'REF_PAGE'],
+  ])('a Shift+click on a %s opens its page in the pane, not in a tab', (chip, pageId) => {
+    const panePage = renderLinksBesideAPane()
+    expect(panePage).toHaveTextContent('closed')
+
+    expect(fireEvent.click(screen.getByText(chip), { shiftKey: true })).toBe(false)
+
+    expect(panePage).toHaveTextContent(pageId)
+    expect(useTabsStore.getState().tabs).toHaveLength(1)
+    expect(activeTop()).toEqual({ pageId: 'CUR', title: 'Current' })
+    expect(onChipClick).not.toHaveBeenCalled()
+  })
+
+  it('a Ctrl+Shift+click opens a tab, as the browser’s does', () => {
+    const panePage = renderLinksBesideAPane()
+
+    fireEvent.click(screen.getByText('page link'), { ctrlKey: true, shiftKey: true })
+
+    expect(panePage).toHaveTextContent('closed')
+    expect(useTabsStore.getState().tabs).toHaveLength(2)
+  })
+
+  it('a Shift+press selects no text on a chip, and still extends the selection off one', () => {
+    renderLinksBesideAPane()
+
+    expect(fireEvent.mouseDown(screen.getByText('page link'), { shiftKey: true })).toBe(false)
+    expect(fireEvent.mouseDown(screen.getByText('page link'))).toBe(true)
+    expect(fireEvent.mouseDown(screen.getByText('block text'), { shiftKey: true })).toBe(true)
+  })
+
+  it('leaves a Shift+click off a chip to the element', () => {
+    const panePage = renderLinksBesideAPane()
+
+    expect(fireEvent.click(screen.getByText('block text'), { shiftKey: true })).toBe(true)
+
+    expect(onTextClick).toHaveBeenCalledTimes(1)
+    expect(panePage).toHaveTextContent('closed')
+  })
+
+  it.each([
+    ['outside a pane provider', () => render(<Links />)],
+    [
+      'in a phone layout',
+      () => {
+        phoneWidth = true
+        renderLinksBesideAPane()
+      },
+    ],
+  ])('where there is no pane (%s), a Shift+click opens a background tab', (_, renderLinks) => {
+    renderLinks()
+
+    fireEvent.click(screen.getByText('page link'), { shiftKey: true })
+
+    expect(screen.queryByTestId('pane-page')?.textContent ?? 'closed').toBe('closed')
+    expect(useTabsStore.getState().tabs[1]?.pageStack).toEqual([
+      { pageId: 'LINKED', title: 'Linked page' },
+    ])
+    expect(useTabsStore.getState().activeTabIndex).toBe(0)
   })
 })
 
