@@ -31,10 +31,29 @@ function turn(el: Locator): Promise<number> {
   })
 }
 
-/** The CSS animations running on `el`, by name. */
-function animations(el: Locator): Promise<string[]> {
+/** From now on, records each CSS animation that starts on the page, for `started` to read. */
+function recordAnimations(page: Page): Promise<void> {
+  return page.evaluate(() => {
+    const w = window as unknown as { __animationsStarted: AnimationEvent[] }
+    w.__animationsStarted = []
+    document.addEventListener('animationstart', (e) => {
+      // One with no length ends as it starts: nothing moved.
+      if (parseFloat(getComputedStyle(e.target as Element).animationDuration) > 0) {
+        w.__animationsStarted.push(e)
+      }
+    })
+  })
+}
+
+/**
+ * The CSS animations that have started on `el` since `recordAnimations`, by name. Not the ones
+ * running: a short one can end before a read after the input lands, on a loaded runner.
+ */
+function started(el: Locator): Promise<string[]> {
   return el.evaluate((node) =>
-    node.getAnimations().map((a) => (a as CSSAnimation).animationName ?? ''),
+    (window as unknown as { __animationsStarted: AnimationEvent[] }).__animationsStarted
+      .filter((e) => e.target === node)
+      .map((e) => e.animationName),
   )
 }
 
@@ -91,8 +110,9 @@ test.describe('micro-animations @editor @graph @journal @pages', () => {
     await expect.poll(offset, 'pointed at').toEqual({ right: true, up: true })
 
     const sync = page.getByRole('button', { name: /^Sync/ }).first()
+    await recordAnimations(page)
     await sync.hover()
-    expect(await animations(sync.locator('svg').first())).toEqual(['icon-half-turn'])
+    await expect.poll(() => started(sync.locator('svg').first())).toEqual(['icon-half-turn'])
   })
 
   test("a fold's chevron turns into place when toggled, in both modes, and stands still on load @editor @pages", async ({
@@ -106,17 +126,22 @@ test.describe('micro-animations @editor @graph @journal @pages', () => {
       scope: { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL },
       blockId: null,
     })
+    await recordAnimations(page)
     await openPage(page, 'Getting Started')
     const row = page.locator(
       `[data-testid="sortable-block"][data-block-id="${SEED_IDS.BLOCK_GS_1}"]`,
     )
     const toggle = row.getByTestId('collapse-toggle')
     await row.hover()
-    expect(await animations(toggle.locator('svg')), 'on load').toEqual([])
+    expect(await started(toggle.locator('svg')), 'on load').toEqual([])
     await toggle.click()
-    expect(await animations(toggle.locator('svg')), 'folded').toEqual(['chevron-turn-closed'])
+    await expect
+      .poll(() => started(toggle.locator('svg')), 'folded')
+      .toEqual(['chevron-turn-closed'])
     await toggle.click()
-    expect(await animations(toggle.locator('svg')), 'unfolded').toEqual(['chevron-turn-open'])
+    await expect
+      .poll(() => started(toggle.locator('svg')), 'unfolded')
+      .toEqual(['chevron-turn-open'])
 
     await page
       .getByRole('radiogroup', { name: 'Editing mode' })
@@ -125,11 +150,11 @@ test.describe('micro-animations @editor @graph @journal @pages', () => {
     const editor = page.getByTestId('page-mode-editor')
     await editor.locator('[data-page-block]').first().hover()
     const pageToggle = editor.getByTestId('collapse-toggle').first()
-    expect(await animations(pageToggle.locator('svg')), 'page mode, on load').toEqual([])
+    expect(await started(pageToggle.locator('svg')), 'page mode, on load').toEqual([])
     await pageToggle.click()
-    expect(await animations(pageToggle.locator('svg')), 'page mode, folded').toEqual([
-      'chevron-turn-closed',
-    ])
+    await expect
+      .poll(() => started(pageToggle.locator('svg')), 'page mode, folded')
+      .toEqual(['chevron-turn-closed'])
   })
 
   test('a popover grows from its trigger, not from its own middle @journal', async ({ page }) => {
