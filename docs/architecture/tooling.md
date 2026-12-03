@@ -79,7 +79,7 @@ Enforced by the `tauri-command-sanitize` prek hook: every new `#[tauri::command]
 
 ### Code-level
 
-- `unsafe_code = "deny"` in every crate's `[lints.rust]`. The only escape hatch is a per-file `#![allow(unsafe_code)]`, and each one must be listed in `src-tauri/unsafe-allowlist.txt` (audited by the `unsafe-allowlist` prek hook). See [`ci-and-tooling.md`](ci-and-tooling.md) § JNI / Android unsafe_code reconciliation.
+- `unsafe_code = "deny"` for every crate, in `[workspace.lints.rust]` or the member's own `[lints.rust]`. The only escape hatch is a per-file `#![allow(unsafe_code)]`, and each one must be listed in `src-tauri/unsafe-allowlist.txt` (audited by the `unsafe-allowlist` prek hook). See [`ci-and-tooling.md`](ci-and-tooling.md) § JNI / Android unsafe_code reconciliation.
 - `gitleaks` pre-commit hook + GitHub secret scanning.
 - `cargo deny` + `npm audit` pre-push.
 - `zizmor` pre-commit on GitHub Actions workflows (template-injection / artipacked / excessive-permissions baseline; unpinned-uses and cache-poisoning are deferred policy calls).

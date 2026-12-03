@@ -1,4 +1,8 @@
 fn main() {
+    // `fuzzing` is the cfg cargo-fuzz sets for src-tauri/fuzz, which lib.rs gates
+    // `run()` on (#2123). Declared here, not in `[lints.rust]`, so this crate takes
+    // `[workspace.lints]` without declaring the cfg for every member.
+    println!("cargo::rustc-check-cfg=cfg(fuzzing)");
     android_16kb_page_alignment();
     tauri_build::build();
 }

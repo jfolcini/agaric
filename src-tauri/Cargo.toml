@@ -43,16 +43,16 @@ default-run = "agaric"
 # tests; discovering its binaries here would build them twice.
 autotests = false
 
-[lints.rust]
-unsafe_code = "deny"
-# `fuzzing` is set by cargo-fuzz when the src-tauri/fuzz crate compiles this lib
-# as a path dependency. `run()` (the tauri app entry, which expands
-# `generate_context!`) is gated `#[cfg(not(fuzzing))]` so the parser-only fuzz
-# targets never compile the GUI/ACL codegen (#2123). Declare the cfg so the
-# normal `-D warnings` build doesn't reject it as unexpected.
-unexpected_cfgs = { level = "warn", check-cfg = ['cfg(fuzzing)'] }
+[lints]
+workspace = true
 
-[lints.clippy]
+# A member takes these with `[lints] workspace = true`. Cargo cannot mix that
+# with entries of the member's own, so a member whose table differs keeps a
+# `[lints.*]` table of its own and does not get what is added here.
+[workspace.lints.rust]
+unsafe_code = "deny"
+
+[workspace.lints.clippy]
 # A mid-character index panics, and release builds abort on panic (AGENTS.md
 # pattern 8); a `debug_assert!` body is compiled out of release (pattern 5).
 string_slice = "deny"

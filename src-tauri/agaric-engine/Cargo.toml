@@ -126,8 +126,7 @@ agaric-store = { path = "../agaric-store", version = "0.1.0", features = ["test-
 # build synthetic `BlockId::test_id(..)` fixtures (#2621, wave E2).
 agaric-core = { path = "../agaric-core", version = "0.1.0", features = ["test-util"] }
 
-# Mirror the app crate's lint posture so clippy/rustc behave identically under
-# CI (same pattern as the `agaric-core` / `agaric-store` members).
+# A subset of `[workspace.lints]` (../Cargo.toml), so its own table.
 [lints.rust]
 unsafe_code = "deny"
 
