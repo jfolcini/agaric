@@ -1,6 +1,6 @@
 /**
  * Page mode's keys (#5691). Enter in a block's own paragraph or heading splits
- * the block; Backspace at its start joins its text to the block before, and
+ * the block; Backspace at its start joins it to the block before, and
  * Delete at its end joins the next one's, both past the blocks a collapsed
  * block hides, which they leave alone. Tab and Shift+Tab move a block and the
  * blocks under it a level in or out, by block mode's own rules
@@ -18,7 +18,11 @@
  */
 
 import { Extension } from '@tiptap/core'
-import { joinTextblockBackward, joinTextblockForward } from '@tiptap/pm/commands'
+import {
+  joinBackward as baseJoinBackward,
+  joinTextblockBackward,
+  joinTextblockForward,
+} from '@tiptap/pm/commands'
 import type { Node as PMNode, NodeType, ResolvedPos } from '@tiptap/pm/model'
 import {
   type Command,
@@ -92,8 +96,7 @@ export function inOwnTextblock($pos: ResolvedPos): boolean {
 
 /** Enter: split the block at the cursor; past a heading's end the new block is a paragraph. */
 export const splitPageBlock: Command = (state, dispatch) => {
-  const tr = state.tr
-  if (!tr.selection.empty) tr.deleteSelection()
+  const tr = state.tr.deleteSelection()
   const { $from } = tr.selection
   if (!inOwnTextblock($from) || $from.parent.type.spec.code === true) return false
   const atEnd = $from.parentOffset === $from.parent.content.size
@@ -113,7 +116,7 @@ export function treeRows(doc: PMNode): TreeItem[] {
   doc.forEach((node) => {
     const id = blockIdOf(node) as string
     const depth = depthOf(node)
-    rows.push({ id, depth, parent_id: depth === 0 ? null : (atDepth[depth - 1] ?? null) })
+    rows.push({ id, depth, parent_id: atDepth[depth - 1] ?? null })
     atDepth[depth] = id
   })
   return rows
@@ -137,23 +140,24 @@ export function selectedRoots(state: EditorState, rows: readonly TreeItem[]): st
  * an undo rebased past a change made elsewhere does not bring back copies.
  */
 export function applyRows(tr: Transaction, rows: readonly TreeItem[]): void {
-  const now = treeRows(tr.doc)
-  let i = 0
-  while (i < rows.length && now[i]?.id === rows[i]?.id) i += 1
-  if (i < rows.length) {
-    // One run moved later: it starts where the orders first differ.
-    const at = rows.findIndex((row) => row.id === now[i]?.id)
+  const idAt = (index: number) => blockIdOf(tr.doc.child(index))
+  // One run moved later: it starts where the orders first differ.
+  const i = rows.findIndex((row, index) => row.id !== idAt(index))
+  if (i !== -1) {
+    const at = rows.findIndex((row) => row.id === idAt(i))
     let length = 0
-    while (now[i + length]?.id === rows[at + length]?.id) length += 1
+    while (idAt(i + length) === rows[at + length]?.id) length += 1
     const from = startOf(tr.doc, i)
     const nodes: PMNode[] = []
     for (let k = i; k < i + length; k += 1) nodes.push(tr.doc.child(k))
     tr.delete(from, startOf(tr.doc, i + length))
     tr.insert(startOf(tr.doc, at), nodes)
   }
-  tr.doc.forEach((node, offset, index) => {
-    const depth = rows[index]?.depth
-    if (depth !== undefined && depthOf(node) !== depth) tr.setNodeAttribute(offset, 'depth', depth)
+  let offset = 0
+  rows.forEach((row, index) => {
+    const node = tr.doc.child(index)
+    if (depthOf(node) !== row.depth) tr.setNodeAttribute(offset, 'depth', row.depth)
+    offset += node.nodeSize
   })
 }
 
@@ -233,19 +237,21 @@ function shownAbove(state: EditorState, index: number): number {
 }
 
 /**
- * Backspace at the start of a block's first textblock: join it to the text
- * before. After the blocks a collapsed block hides, the text joins that block,
- * as block mode's merge does, and they stay under it, unseen and unchanged.
+ * Backspace at the start of a block: join it to the block before, its own
+ * paragraph's or heading's text to the text there, and a list or quote it
+ * opens with whole, as ProseMirror's join does. After the blocks a collapsed
+ * block hides, it joins that block, as block mode's merge does, and they stay
+ * under it, unseen and unchanged.
  */
 export const joinBackward: Command = (state, dispatch, view) => {
   const { $from, empty } = state.selection
-  if (!empty || !inOwnTextblock($from) || $from.parentOffset !== 0 || $from.index(1) !== 0) {
+  const index = $from.index(0)
+  if (!empty || index === 0 || $from.pos !== firstTokenPos($from.node(1), $from.before(1))) {
     return false
   }
-  const index = $from.index(0)
-  if (index === 0) return false
+  const join = inOwnTextblock($from) ? joinTextblockBackward : baseJoinBackward
   const above = shownAbove(state, index)
-  if (above === index - 1) return joinTextblockBackward(state, dispatch, view)
+  if (above === index - 1) return join(state, dispatch, view)
   // ProseMirror joins a block to the one just before it: the block goes there first.
   const tr = state.tr
   const block = $from.node(1)
@@ -256,7 +262,7 @@ export const joinBackward: Command = (state, dispatch, view) => {
     doc: tr.doc,
     selection: TextSelection.create(tr.doc, firstTokenPos(block, at)),
   })
-  return joinTextblockBackward(
+  return join(
     moved,
     dispatch &&
       ((joined) => {
@@ -269,7 +275,8 @@ export const joinBackward: Command = (state, dispatch, view) => {
 
 /**
  * Delete at the end of a block's last textblock: join the next block's text to
- * it; a collapsed block's, the next block shown, not the first it hides.
+ * it; a collapsed block's, the next block shown, not the first it hides, as
+ * Backspace at that block's start does.
  */
 const joinForward: Command = (state, dispatch, view) => {
   const { $from, empty } = state.selection
@@ -293,22 +300,20 @@ const joinForward: Command = (state, dispatch, view) => {
  * paragraph or a heading opens with a heading of `level` instead, as block
  * mode's chord writes `# `. A list block's style goes with it (`leftTheirList`).
  */
-function headingBlocks(level: number): Command {
-  return (state, dispatch) => {
-    const heading = state.schema.nodes['heading'] as NodeType
-    const first = state.doc.resolve(state.selection.from).index(0)
-    const last = state.doc.resolve(state.selection.to).index(0)
-    const tr = state.tr
-    state.doc.forEach((block, pos, index) => {
-      const opening = block.child(0)
-      if (index < first || index > last) return
-      if (opening.type.name === 'paragraph' || opening.type === heading) {
-        tr.setNodeMarkup(pos + 1, heading, { level })
-      }
-    })
-    if (tr.docChanged) dispatch?.(tr.scrollIntoView())
-    return true
-  }
+function headingBlocks(view: EditorView, level: number): void {
+  const { state } = view
+  const heading = state.schema.nodes['heading'] as NodeType
+  const first = state.doc.resolve(state.selection.from).index(0)
+  const last = state.doc.resolve(state.selection.to).index(0)
+  const tr = state.tr
+  state.doc.forEach((block, pos, index) => {
+    const opening = block.child(0)
+    if (index < first || index > last) return
+    if (opening.type.name === 'paragraph' || opening.type === heading) {
+      tr.setNodeMarkup(pos + 1, heading, { level })
+    }
+  })
+  if (tr.docChanged) view.dispatch(tr.scrollIntoView())
 }
 
 /** The attribute on the box around page mode's text: where Escape leaves the focus. */
@@ -322,14 +327,11 @@ function leaveText(view: EditorView): boolean {
 
 export interface PageKeysOptions {
   /** Follows a page link or block ref, as a click on it does: Alt+Enter at one calls it. */
-  onNavigate: ((linkId: string) => void) | undefined
+  onNavigate: (linkId: string) => void
 }
 
 export const PageKeys = Extension.create<PageKeysOptions>({
   name: 'pageKeys',
-  addOptions() {
-    return { onNavigate: undefined }
-  },
   // Ahead of the base keymap and the list, table and code-block keys.
   priority: 1000,
   addKeyboardShortcuts() {
@@ -376,13 +378,14 @@ export const PageKeys = Extension.create<PageKeysOptions>({
             }
             const level = headingChordLevel(event)
             if (level !== null) {
-              return headingBlocks(level)(view.state, view.dispatch)
+              headingBlocks(view, level)
+              return true
             }
             const link = matchesShortcutBinding(event, 'followLink')
               ? linkAtCaret(view.state)
               : null
             if (link !== null) {
-              options.onNavigate?.(link)
+              options.onNavigate(link)
               return true
             }
             let command: Command | null = null

@@ -409,6 +409,30 @@ describe('what pastedBlocks reads as Markdown', () => {
     expect(pastedBlocks('- [ ] buy\n- [x] sold').map((b) => b.content[0]?.attrs)).toHaveLength(2)
   })
 
+  it('reads text whose only Markdown is escapes as Markdown, as block mode does', () => {
+    const ed = open([[A, 0, '']])
+    caret(ed, 0, 0)
+
+    paste(ed, '\\*not bold\\*\n1\\. not a list')
+
+    expect(ed.state.doc.textContent).toBe('*not bold*1. not a list')
+    expect(rowsOf(ed.state.doc)).toEqual([[A, 0, '\\*not bold\\*\n1\\. not a list']])
+  })
+
+  it('reads lines indented by a tab, or holding a backslash that escapes nothing, as none', () => {
+    expect(pastedBlocks('\tindented\nC:\\path\\x')).toEqual([])
+  })
+
+  it('reads lines holding a bare URL as Markdown, the URL a link', () => {
+    const [block] = pastedBlocks('see https://x.com\nok')
+    expect(block?.content[0]?.content?.map((node) => node.marks?.[0]?.type ?? node.type)).toEqual([
+      'text',
+      'link',
+      'hardBreak',
+      'text',
+    ])
+  })
+
   it('reads Windows and old Mac line ends as line ends, a property line kept', () => {
     const texts = (text: string) =>
       pastedBlocks(text).map((b) => b.content[0]?.content?.map((node) => node.text ?? node.type))

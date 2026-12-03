@@ -50,16 +50,16 @@
  * `html-to-blocks.ts` for the per-construct emission.
  */
 
-import { Extension } from '@tiptap/core'
+import { Extension, findParentNodeClosestToPos } from '@tiptap/core'
 import type { Node as PMNode, ResolvedPos } from '@tiptap/pm/model'
 import { Fragment, Slice } from '@tiptap/pm/model'
-import { Plugin, PluginKey } from '@tiptap/pm/state'
+import { Plugin } from '@tiptap/pm/state'
 import type { EditorView } from '@tiptap/pm/view'
 
 import { isValidHttpUrl } from '@/editor/extensions/external-link'
 import { pastedTaskParagraph } from '@/editor/extensions/task-paste'
 import { notifyUnknownNodeTypeToast } from '@/editor/markdown-serialize-toast'
-import { parse, parseLine, serialize } from '@/editor/markdown-serializer'
+import { parseLine, serialize } from '@/editor/markdown-serializer'
 import type { DocNode } from '@/editor/types'
 import type { PasteInput, PasteSplice } from '@/lib/bindings'
 import { logger } from '@/lib/logger'
@@ -78,8 +78,6 @@ export interface PasteBlocksDetail {
   splice: PasteSplice
   asText: string
 }
-
-const htmlPastePluginKey = new PluginKey('htmlPaste')
 
 /**
  * Parse a clipboard HTML string and return its `body` iff it is "usable" —
@@ -362,11 +360,11 @@ function dispatchPasteBlocks(
  * paste that would make blocks stays literal there.
  */
 function inTableOrList($from: ResolvedPos): boolean {
-  for (let depth = $from.depth; depth > 0; depth -= 1) {
-    const { name } = $from.node(depth).type
-    if (name === 'table' || name === 'listItem') return true
-  }
-  return false
+  const found = findParentNodeClosestToPos(
+    $from,
+    ({ type }) => type.name === 'table' || type.name === 'listItem',
+  )
+  return found !== undefined
 }
 
 /** Ctrl/Cmd+Shift+V, the paste-as-plain-text chord. */
@@ -392,20 +390,18 @@ function isStructuralLine(content: string): boolean {
   return /^(#{1,6} |- |\d+\. |[-*] \[[ xX/-]\]|\||```|>|!\[)/.test(content)
 }
 
-/** Insert single-line markdown as inline PM content (marks) at the caret. */
+/**
+ * Insert one line of markdown at the caret as inline content, read as
+ * `parseLine` reads it: a line shaped like a block (`* item`) stays inline.
+ */
 function insertInlineMarkdown(view: EditorView, markdown: string): void {
-  const doc = parse(markdown) as DocNode
-  const inlineNodes = doc.content?.[0]?.content
+  const nodes = parseLine(markdown)
   const { schema } = view.state
-  if (!inlineNodes) {
-    insertPlainText(view, markdown)
-    return
-  }
   try {
     // Splice the INLINE nodes into the current textblock as an open slice.
     // Wrapping them in a paragraph NODE (replaceSelectionWith) would split the
     // parent textblock in three instead of inserting at the caret.
-    const fragment = Fragment.from(inlineNodes.map((node) => schema.nodeFromJSON(node)))
+    const fragment = Fragment.from(nodes.map((node) => schema.nodeFromJSON(node)))
     const tr = view.state.tr.replaceSelection(new Slice(fragment, 0, 0))
     view.dispatch(tr)
   } catch (err) {
@@ -425,11 +421,10 @@ function pasteOneLine(view: EditorView, text: string): boolean {
   const line = text.split(/\r?\n/).find((l) => l.trim() !== '')
   if (line === undefined || pastedTaskParagraph(text) !== null || isValidHttpUrl(line)) return false
   const nodes = parseLine(line)
-  const first = nodes[0]
-  if (first?.type === 'text' && !first.marks && first.text === line) return false
+  const { schema } = view.state
   let fragment: Fragment
   try {
-    fragment = Fragment.from(nodes.map((node) => view.state.schema.nodeFromJSON(node)))
+    fragment = Fragment.from(nodes.map((node) => schema.nodeFromJSON(node)))
   } catch (err) {
     logger.warn(
       'htmlPaste',
@@ -439,6 +434,7 @@ function pasteOneLine(view: EditorView, text: string): boolean {
     )
     return false
   }
+  if (fragment.eq(Fragment.from(schema.text(line)))) return false
   view.dispatch(view.state.tr.replaceSelection(new Slice(fragment, 0, 0)))
   return true
 }
@@ -461,7 +457,6 @@ export const HtmlPaste = Extension.create({
     let plainPasteChord = false
     return [
       new Plugin({
-        key: htmlPastePluginKey,
         props: {
           handleKeyDown: (_view, event) => {
             plainPasteChord = isPlainPasteChord(event)

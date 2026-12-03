@@ -393,6 +393,22 @@ describe('MarkdownReveal with the preference on', () => {
     outside.remove()
   })
 
+  // Every editor on the page hears focus move: one it does not concern gets no transaction.
+  it('dispatches nothing as focus moves between controls outside the editor', () => {
+    const ed = createEditor(BOLD)
+    ed.commands.setTextSelection(9)
+    const first = document.createElement('button')
+    const second = document.createElement('button')
+    document.body.append(first, second)
+    first.focus()
+    expect(markers(ed)).toEqual([])
+    const state = ed.state
+    second.focus()
+    expect(ed.state).toBe(state)
+    first.remove()
+    second.remove()
+  })
+
   it('keeps the markers while focus is in an overlay of the editor, and drops them once it leaves for nowhere', async () => {
     const ed = createEditor(BOLD)
     ed.commands.setTextSelection(9)
@@ -448,6 +464,18 @@ describe('MarkdownReveal with the preference on', () => {
     document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }))
     vi.runAllTimers()
     expect(markers(ed)).toEqual([])
+  })
+
+  // Every editor on the page hears a release anywhere: one not pressed on gets no transaction.
+  it('dispatches nothing for a release whose press was not on the editor', () => {
+    vi.useFakeTimers()
+    const ed = createEditor(BOLD)
+    ed.commands.setTextSelection(9)
+    expect(markers(ed)).toEqual(['**', '**'])
+    const state = ed.state
+    document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }))
+    vi.runAllTimers()
+    expect(ed.state).toBe(state)
   })
 
   it('a press whose release never comes ends when focus leaves for another window', () => {
