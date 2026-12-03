@@ -2,9 +2,10 @@
  * CanvasView's selection toolbar (#7214): the selected cards' shape and colour, written as one
  * write and one undo step however many are selected and taken back with a toast when refused,
  * and its `⋯` menu, which Shift+F10 or the Menu key opens and whose rows edit a card, open the
- * Blocks view at it where the page offers that, copy a link to it and delete it; where it sits.
- * Over the mock backend; `e2e/canvas-style.spec.ts` runs the same on the real backend, with real
- * layout and the toolbar's hiding while the camera or a card moves.
+ * Blocks view at it where the page offers that, copy a link to it and delete it (its *Connect to…*
+ * and *Connections*: `CanvasView.connect-menu.test.tsx`); where it sits. Over the mock backend;
+ * `e2e/canvas-style.spec.ts` runs the same on the real backend, with real layout and the
+ * toolbar's hiding while the camera or a card moves.
  */
 
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
@@ -297,6 +298,8 @@ describe('CanvasView selection toolbar: menu', () => {
     fireEvent.keyDown(viewport(), { key: 'F10', shiftKey: true })
     expect(menuRows()).toEqual([
       t('canvas.editText'),
+      t('canvas.connectTo'),
+      t('canvas.connections'),
       t('palette.actionCopyBlockLink'),
       t('action.delete'),
     ])
@@ -322,6 +325,8 @@ describe('CanvasView selection toolbar: menu', () => {
 
     expect(menuRows()).toEqual([
       t('canvas.editText'),
+      t('canvas.connectTo'),
+      t('canvas.connections'),
       t('palette.actionCopyBlockLink'),
       t('action.delete'),
     ])
@@ -361,6 +366,8 @@ describe('CanvasView selection toolbar: menu', () => {
 
     expect(menuRows()).toEqual([
       t('canvas.editText'),
+      t('canvas.connectTo'),
+      t('canvas.connections'),
       t('canvas.openInOutline'),
       t('palette.actionCopyBlockLink'),
       t('action.delete'),

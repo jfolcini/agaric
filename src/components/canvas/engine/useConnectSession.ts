@@ -6,7 +6,8 @@
  * one write and one undo step (`commit.ts`). A drop on a card the source already runs to selects
  * that connector, since one runs each way at most; it, a drop on the source and a cancelled drag
  * write nothing. A drop on empty canvas adds a card there, connected from the source
- * (`useNewCard`).
+ * (`useNewCard`). The card menu's *Connect to…* stores its connector the same way
+ * (`storeConnector`).
  *
  * The card under the pointer is found by its world point in the store's grid index, not by the
  * DOM: the viewport captures the pointer, so every move is the viewport's.
@@ -73,6 +74,30 @@ export function cardAt(store: CanvasStore, p: Point): string | null {
   return store.order.findLast((id) => hits.has(id)) ?? null
 }
 
+/**
+ * End `gesture`, begun on card `source`, by storing a default connector from it to card `target`
+ * as one write and one undo step (`commit.ts`), resolving whether the write was saved. Null, with
+ * the gesture cancelled and nothing sent, where `connected` adds none: no target, the source
+ * itself, or a card it already runs to. The dot's drop and the card menu's *Connect to…* both
+ * connect through it.
+ */
+export function storeConnector(
+  store: CanvasStore,
+  pageId: string,
+  gesture: Gesture,
+  source: string,
+  target: string | null,
+): Promise<boolean> | null {
+  const card = store.cards.get(source)
+  const next = card ? connected(card, target) : null
+  if (next === null) {
+    cancelGesture(store, gesture)
+    return null
+  }
+  store.place([next])
+  return commitGesture(store, pageId, gesture, 'canvas.connectFailed')
+}
+
 export interface Connect {
   /** The preview's root (`ConnectPreview`). */
   previewRef: React.RefObject<HTMLDivElement | null>
@@ -131,17 +156,9 @@ export function useConnectSession(
     end: (session, commit) => {
       if (previewRef.current) previewRef.current.hidden = true
       if (commit && session.drop !== null) createConnected(session.cardId, session.drop)
-      const source = store.cards.get(session.cardId)
-      const next = commit && source ? connected(source, session.target) : null
-      if (next === null) {
-        cancelGesture(store, session.gesture)
-        if (commit && session.target !== null) {
-          store.selectEdge({ source: session.cardId, target: session.target })
-        }
-        return
-      }
-      store.place([next])
-      void commitGesture(store, pageId, session.gesture, 'canvas.connectFailed')
+      const target = commit ? session.target : null
+      if (storeConnector(store, pageId, session.gesture, session.cardId, target) !== null) return
+      if (target !== null) store.selectEdge({ source: session.cardId, target })
     },
   }
 }

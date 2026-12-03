@@ -241,6 +241,14 @@ export const pages: Record<string, string> = {
   'canvas.clearColor': 'Keine Farbe',
   'canvas.moreActions': 'Weitere Aktionen',
   'canvas.editText': 'Text bearbeiten',
+  'canvas.connectTo': 'Verbinden mit…',
+  'canvas.connections': 'Verbindungen',
+  'canvas.searchCards': 'Karten suchen',
+  'canvas.noCardsFound': 'Keine Karten gefunden',
+  'canvas.alreadyConnected': 'Verbunden',
+  'canvas.connectionTo': 'Zu {{name}}',
+  'canvas.connectionFrom': 'Von {{name}}',
+  'canvas.noConnections': 'Keine Verbindungen',
   'canvas.openInOutline': 'In der Ansicht "Blöcke" öffnen',
   'canvas.deleteHint':
     'Verschiebt die ausgewählten Karten in den Papierkorb, mit allen darunter verschachtelten Blöcken',
@@ -279,6 +287,7 @@ export const pages: Record<string, string> = {
   'canvas.cardsDeleted_other': '{{count}} Karten gelöscht',
   'canvas.connectorSelected': 'Verbindung von {{source}} zu {{target}} ausgewählt',
   'canvas.connectorDeleted': 'Verbindung von {{source}} zu {{target}} gelöscht',
+  'canvas.connectorAdded': 'Verbindung von {{source}} zu {{target}} hinzugefügt',
   'pageMode.todoToggleTip': 'TODO setzen oder entfernen',
   'pageMode.saveFailed':
     'Einige Änderungen an dieser Seite konnten noch nicht gespeichert werden; sie werden bei deiner nächsten Bearbeitung erneut versucht.',
