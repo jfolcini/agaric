@@ -1,4 +1,4 @@
-# Session 4615 — the folder dialog froze the desktop app; the logs name the build
+# Session 4619 — the folder dialog froze the desktop app; the logs name the build
 
 The maintainer's AppImage hung on Settings → Data → Import folder. It reproduces on a build of `main` under Xvfb, so it is not the AppImage. After the click, the app's main thread moves from its GTK poll to a futex wait, no dialog window appears, and no further command answers.
 
