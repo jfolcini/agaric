@@ -417,7 +417,7 @@ function insertInlineMarkdown(view: EditorView, markdown: string): void {
  * default paste, `TaskPaste` and `ExternalLink`, and so is a line whose nodes
  * this editor's schema cannot hold.
  */
-function pasteOneLine(view: EditorView, text: string): boolean {
+export function pasteOneLine(view: EditorView, text: string): boolean {
   const line = text.split(/\r?\n/).find((l) => l.trim() !== '')
   if (line === undefined || pastedTaskParagraph(text) !== null || isValidHttpUrl(line)) return false
   const nodes = parseLine(line)

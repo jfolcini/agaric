@@ -4,10 +4,12 @@
  * marks and list styles, and the pastes it leaves to ProseMirror.
  */
 
+import { invoke } from '@tauri-apps/api/core'
 import type { Editor } from '@tiptap/core'
 import { AllSelection, NodeSelection } from '@tiptap/pm/state'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import {
   blockId,
   caret,
@@ -20,10 +22,19 @@ import { listSource } from '@/editor/page-mode/__tests__/page-node-view-fixtures
 import { PageLists } from '@/editor/page-mode/page-lists'
 import { pastedBlocks } from '@/editor/page-mode/page-paste'
 import { leadingTask } from '@/editor/page-mode/page-tasks'
+import type { LinkMetadata } from '@/lib/bindings'
 import { logger } from '@/lib/logger'
 
 const A = blockId(1)
 const B = blockId(2)
+const LINK: LinkMetadata = {
+  url: 'https://x.com',
+  title: null,
+  favicon_url: null,
+  description: null,
+  fetched_at: 0,
+  auth_required: false,
+}
 const NEW = idMinter()
 const [N1, N2, N3] = [NEW(), NEW(), NEW()]
 
@@ -235,6 +246,90 @@ describe('pasting Markdown text in page mode', () => {
     paste(ed, 'x')
 
     expect(rowsOf(ed.state.doc)).toEqual([[A, 0, 'axb']])
+  })
+
+  it('reads one line as block mode does, its escapes off', () => {
+    const ed = open([[A, 0, 'ab']])
+    caret(ed, 0, 1)
+
+    paste(ed, '\\*one\\*')
+
+    expect(ed.state.doc.textContent).toBe('a*one*b')
+    expect(rowsOf(ed.state.doc)).toEqual([[A, 0, 'a\\*one\\*b']])
+  })
+
+  it('reads one line’s marks: `**x**` lands bold, and a bare URL as a link', () => {
+    // The link's paste fetches its metadata.
+    vi.mocked(invoke).mockImplementation(mockInvokeCommands({ fetch_link_metadata: () => LINK }))
+    try {
+      const ed = open([
+        [A, 0, 'ab'],
+        [B, 0, 'ab'],
+      ])
+      caret(ed, 0, 1)
+      paste(ed, '**x**')
+      caret(ed, 1, 1)
+      paste(ed, 'https://x.com')
+
+      expect(rowsOf(ed.state.doc)).toEqual([
+        [A, 0, 'a**x**b'],
+        [B, 0, 'a[https\\://x.com](https://x.com)b'],
+      ])
+    } finally {
+      vi.mocked(invoke).mockReset()
+    }
+  })
+
+  it('keeps one line pasted as plain text (Shift) as its text, its escapes kept', () => {
+    const ed = open([[A, 0, 'ab']])
+    caret(ed, 0, 1)
+    // ProseMirror reads Shift from a key while the editor has focus.
+    document.body.append(ed.view.dom)
+    ed.view.focus()
+
+    ed.view.dom.dispatchEvent(new KeyboardEvent('keydown', { key: 'Shift', shiftKey: true }))
+    paste(ed, '\\*one\\*')
+    ed.view.dom.remove()
+
+    expect(ed.state.doc.textContent).toBe('a\\*one\\*b')
+  })
+
+  it('keeps one line pasted into code as its text', () => {
+    const ed = open([[A, 0, '```\ncode\n```']])
+    caret(ed, 0, 0)
+
+    paste(ed, '\\*one\\*')
+
+    expect(rowsOf(ed.state.doc)).toEqual([[A, 0, '```\n\\*one\\*code\n```']])
+  })
+
+  it('keeps one line with HTML or a file beside it to ProseMirror’s own paste', () => {
+    const ed = open([
+      [A, 0, 'ab'],
+      [B, 0, 'ab'],
+    ])
+    caret(ed, 0, 1)
+    pasteHtml(ed, '<p>a\\*b</p>', 'a\\*b')
+    caret(ed, 1, 1)
+    const event = new Event('paste', { bubbles: true, cancelable: true })
+    Object.defineProperty(event, 'clipboardData', {
+      value: {
+        getData: (type: string) => (type === 'text/plain' ? '\\*one\\*' : ''),
+        files: [new File(['x'], 'x.txt')],
+      },
+    })
+    ed.view.dom.dispatchEvent(event)
+
+    expect(ed.state.doc.textContent).toBe('aa\\*bba\\*one\\*b')
+  })
+
+  it('leaves lines pasted into a list in a block’s content to that list, each line kept', () => {
+    const ed = open([[A, 0, '- in a list']])
+    caret(ed, 0, 2)
+
+    paste(ed, '**a**\n**b**')
+
+    expect(rowsOf(ed.state.doc)).toEqual([[A, 0, '- **a**\n  **b**in a list']])
   })
 
   it('reads one bullet line where it starts a block as its item, and one task line as a task', () => {

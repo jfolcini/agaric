@@ -21,9 +21,12 @@
  * that reads as no blocks where it lands keep ProseMirror's own paste.
  *
  * One line (but a list or task line where it starts a block, as block mode
- * reads them), lines with no Markdown in them, a plain-text paste (Shift), and
- * a paste into code, or into a list or a table in a block's content, keep
- * ProseMirror's own paste.
+ * reads them) is read as block mode reads one line (`pasteOneLine`): its marks,
+ * links, math and refs land at the caret, its escapes off, with no paste event
+ * for the paste rules. A line that reads as its own text, a bare URL, a task
+ * line, and a line beside HTML or files keep ProseMirror's own paste. So do
+ * lines with no Markdown in them, a plain-text paste (Shift), a paste into
+ * code, and lines pasted into a list or a table in a block's content.
  *
  * Text naming a page or holding a foreign form, which only block mode's block
  * path resolves or writes in Agaric's form (`onlyBlockPathReads`, #6033), goes
@@ -62,6 +65,7 @@ import {
   needsBlockPath,
   onlyBlockPathReads,
   parseUsableHtmlBody,
+  pasteOneLine,
   spliceAround,
 } from '@/editor/extensions/html-paste'
 import { parse } from '@/editor/markdown-serializer'
@@ -132,16 +136,18 @@ export function pastedBlocks(text: string): PastedBlock[] {
 /** A list or task line with text, as block mode tells one: `-`, `*`, `+`, `1.` or `1)`. */
 const LIST_LINE = /^\s*(?:[-*+]|\d{1,9}[.)])\s+\S/
 
+/** The lines of `text` that hold something. */
+function filledLines(text: string): string[] {
+  return text.split(/\r\n?|\n/).filter((line) => line.trim() !== '')
+}
+
 /**
  * Text worth reading as blocks: more than one line holding something, or one
  * list line where it starts its block. After text it stays the text pasted,
  * where its item would drop the marker.
  */
 function holdsLines(text: string, startsBlock: boolean): boolean {
-  return (
-    text.split(/\r\n?|\n/).filter((line) => line.trim() !== '').length > 1 ||
-    (startsBlock && LIST_LINE.test(text))
-  )
+  return filledLines(text).length > 1 || (startsBlock && LIST_LINE.test(text))
 }
 
 /** `blocks` as a slice of new blocks under `depth`. */
@@ -365,6 +371,9 @@ export const PagePaste = Extension.create<PagePasteOptions>({
     // parse: a drop of text is parsed too, at the drop point, and no `handlePaste` follows it, so
     // a drop claimed here would be lost.
     let pasting: boolean
+    // Whether the text parsed is a plain-text paste's (Shift), set by the parse, which a paste of
+    // text alone runs before `handlePaste`.
+    let plainPaste: boolean
     const setStyle: PageListSource['setStyle'] = (id, style) => lists?.setStyle(id, style)
     // ProseMirror's own paste, whose event carries no clipboard, so it is not converted again.
     const pasteOwn = (view: EditorView, html: string): void => {
@@ -394,6 +403,7 @@ export const PagePaste = Extension.create<PagePasteOptions>({
       plain: boolean,
       view: EditorView,
     ): Slice | null => {
+      plainPaste = plain
       const { selection } = view.state
       if (pasting && blockPath !== undefined && !plain && goesToBlockPath(text, selection)) {
         const blockId = blockIdOf(selection.$from.node(1)) as string
@@ -430,16 +440,31 @@ export const PagePaste = Extension.create<PagePasteOptions>({
               return true
             }
             const html = event.clipboardData?.getData('text/html') ?? ''
-            const body = view.state.selection.$from.parent.type.spec.code ? null : outsideList(html)
+            const inCode = view.state.selection.$from.parent.type.spec.code
+            const body = inCode ? null : outsideList(html)
             if (body !== null) {
               void pasteHtmlList(view, html, body)
               return true
             }
             const styles = read
             read = null
-            if (styles === null) return false
-            pasteWithStyles(view, slice, styles, setStyle)
-            return true
+            if (styles !== null) {
+              pasteWithStyles(view, slice, styles, setStyle)
+              return true
+            }
+            // Files beside the line go to the block, as block mode's: `page-tasks.ts`, after this.
+            const clipboard = event.clipboardData
+            if (
+              clipboard === null ||
+              plainPaste ||
+              inCode ||
+              html !== '' ||
+              clipboard.files.length > 0
+            ) {
+              return false
+            }
+            const text = clipboard.getData('text/plain')
+            return filledLines(text).length === 1 && pasteOneLine(view, text)
           },
         },
       }),
