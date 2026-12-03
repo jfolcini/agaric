@@ -18,6 +18,7 @@ import type { BlockTypeToken } from '@/lib/block-type-convert'
  */
 export const BLOCK_MENU_ACTION_IDS = [
   'openInNewTab',
+  'openInSidePane',
   'openLink',
   'copyUrl',
   'copyBlockRef',

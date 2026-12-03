@@ -72,7 +72,7 @@ export interface PageBlockMenuProps {
   pageStore: StoreApi<PageBlockState>
   actions: React.RefObject<PageBlockMenuActions>
   /** Absent on a touch phone, which has no tab bar to open a tab on. */
-  onOpenLinkInNewTab: ((id: string) => void) | undefined
+  onOpenLinkInNewTab: BlockActions['onOpenLinkInNewTab']
   /** Told as the menu opens and closes, for the touch toolbar's button. */
   onOpenChange?: ((open: boolean) => void) | undefined
 }
@@ -272,7 +272,7 @@ function menuActions(
   editor: Editor,
   menu: OpenMenu,
   actions: React.RefObject<PageBlockMenuActions>,
-  onOpenLinkInNewTab: ((id: string) => void) | undefined,
+  onOpenLinkInNewTab: BlockActions['onOpenLinkInNewTab'],
 ): BlockActions {
   const { view } = editor
   const roots = computeSelectionRoots(treeRows(view.state.doc), menu.selectedIds)

@@ -4,14 +4,17 @@
  */
 
 import { invoke } from '@tauri-apps/api/core'
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { axe } from '@/__tests__/helpers/axe'
 import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
+import { SidePane } from '@/components/layout/SidePane'
 import { PageReader } from '@/components/pages/PageReader'
+import { SidePaneProvider, useSidePane } from '@/hooks/useSidePane'
 import { notify } from '@/lib/notify'
+import { getPageStore } from '@/stores/page-blocks'
 import { useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
 
@@ -138,5 +141,50 @@ describe('PageReader', () => {
     })
 
     expect(await axe(container)).toHaveNoViolations()
+  })
+})
+
+// A reload is how the pane hears of a page that went without the resolve store being told.
+describe('PageReader in the side pane', () => {
+  function OpenPane(): React.ReactElement {
+    const pane = useSidePane()
+    return (
+      <button type="button" onClick={() => pane?.open(PAGE)}>
+        open
+      </button>
+    )
+  }
+
+  it.each([
+    ['in the trash', { kind: 'not_found' }],
+    ['in another space', { kind: 'validation', code: 'PageNotInSpace' }],
+  ])('a page that a reload finds %s closes the pane', async (_where, rejection) => {
+    const user = userEvent.setup()
+    let gone = false
+    mockedInvoke.mockImplementation(
+      mockInvokeCommands({
+        load_page_subtree: () => {
+          if (gone) throw Object.assign(new Error('stale page reference'), rejection)
+          return { blocks: [row('B1', 'First block', PAGE, 0)], truncated: false, total: 1 }
+        },
+        batch_resolve: () => [],
+        get_batch_properties: () => ({}),
+      }),
+    )
+    useResolveStore.getState().set(PAGE, 'Reader page', false)
+    render(
+      <SidePaneProvider>
+        <OpenPane />
+        <SidePane onClosed={vi.fn()} />
+      </SidePaneProvider>,
+    )
+    await user.click(screen.getByRole('button', { name: 'open' }))
+    const pane = screen.getByRole('complementary', { name: 'Side pane: Reader page' })
+    expect(await within(pane).findByText('First block')).toBeInTheDocument()
+
+    gone = true
+    await act(() => getPageStore(PAGE)?.getState().load())
+
+    expect(screen.queryByRole('complementary')).not.toBeInTheDocument()
   })
 })

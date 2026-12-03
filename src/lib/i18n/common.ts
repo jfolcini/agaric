@@ -553,6 +553,7 @@ export const common: Record<string, string> = {
   // button and the divider that is dragged, or moved with the arrow keys, to change its width.
   // emptyPage: shown in the pane for a page with no blocks.
   'sidePane.label': 'Side pane: {{title}}',
+  'sidePane.openIn': 'Open in side pane',
   'sidePane.opened': 'Opened {{title}} in the side pane',
   'sidePane.close': 'Close side pane',
   'sidePane.resize': 'Resize side pane',

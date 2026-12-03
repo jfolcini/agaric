@@ -63,6 +63,7 @@ AREA_WORDS=(
   'search: search fts query filter palette'
   'settings: setting preference theme keyboard-config shortcut font language
     bug-report bugreport'
+  'sidepane: sidepane'
   'spaces: space'
   'sync: sync peer pairing unpair mdns transport device'
 )

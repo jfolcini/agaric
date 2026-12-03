@@ -268,6 +268,7 @@ export const common: Record<string, string> = {
   'tabs.openInNewTab': 'In neuem Tab öffnen',
   'tabs.openedInBackground': '{{title}} in einem neuen Tab geöffnet',
   'sidePane.label': 'Seitenbereich: {{title}}',
+  'sidePane.openIn': 'Im Seitenbereich öffnen',
   'sidePane.opened': '{{title}} im Seitenbereich geöffnet',
   'sidePane.close': 'Seitenbereich schließen',
   'sidePane.resize': 'Größe des Seitenbereichs ändern',

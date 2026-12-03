@@ -270,6 +270,7 @@ export const common: Record<string, string> = {
   'tabs.openInNewTab': 'Ouvrir dans un nouvel onglet',
   'tabs.openedInBackground': 'Page {{title}} ouverte dans un nouvel onglet',
   'sidePane.label': 'Panneau latéral : {{title}}',
+  'sidePane.openIn': 'Ouvrir dans le panneau latéral',
   'sidePane.opened': 'Page {{title}} ouverte dans le panneau latéral',
   'sidePane.close': 'Fermer le panneau latéral',
   'sidePane.resize': 'Redimensionner le panneau latéral',

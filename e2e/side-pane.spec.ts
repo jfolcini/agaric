@@ -18,12 +18,12 @@ import {
 /**
  * E2E — the side pane (#6550): a second page, read-only, beside the view.
  *
- * Shift+click on a page link opens its page there; Escape inside it or its
- * close button closes it. The pane draws the page from a page store of its
- * own, so these specs check what a second store can get wrong: one block
- * mounted as an editor twice, a write that reaches one pane and not the other,
- * and a reload (an MCP write, a sync, an undo) that leaves a pane stale or
- * takes its page away.
+ * Shift+click on a page link, or the block menu’s entry on one, opens its page
+ * there; Escape inside it or its close button closes it. The pane draws the
+ * page from a page store of its own, so these specs check what a second store
+ * can get wrong: one block mounted as an editor twice, a write that reaches one
+ * pane and not the other, and a reload (an MCP write, a sync, an undo) that
+ * leaves a pane stale or takes its page away.
  *
  * On the bridge: the reloads read the backend's own rows, and the undo is its
  * own. No MCP server or peer runs there, so a write through the app's commands
@@ -114,7 +114,7 @@ async function openQuickNotesInThePaneSecond(page: Page): Promise<void> {
   await expect(paneRow(page, QN_2)).toHaveText(QN_2_TEXT)
 }
 
-test.describe('Side pane @pages @editor @sync @mcp', () => {
+test.describe('Side pane @sidepane @pages @editor @sync @mcp', () => {
   test.beforeEach(async ({ page }) => {
     await waitForBoot(page)
   })
@@ -140,6 +140,30 @@ test.describe('Side pane @pages @editor @sync @mcp', () => {
     await page.keyboard.press('Escape')
     await expect(sidePane(page)).toHaveCount(0)
     await expect(page.locator('#main-content')).toBeFocused()
+  })
+
+  test('the block menu’s "Open in side pane" opens the pane, by keyboard alone', async ({
+    page,
+  }) => {
+    await openPage(page, 'Getting Started')
+    const link = mainLink(page, GS_LINK_BLOCK)
+    await expect(async () => {
+      await page.keyboard.press('Tab')
+      await expect(link).toBeFocused({ timeout: 100 })
+    }).toPass()
+
+    await page.keyboard.press('Shift+F10')
+    const menu = page.getByRole('menu', { name: 'Block actions' })
+    await expect(menu.getByRole('menuitem', { name: 'Open in new tab' })).toBeFocused()
+    await page.keyboard.press('ArrowDown')
+    await expect(menu.getByRole('menuitem', { name: 'Open in side pane' })).toBeFocused()
+    await page.keyboard.press('Enter')
+
+    await expect(sidePane(page)).toHaveAccessibleName('Side pane: Quick Notes')
+    await expect(paneRow(page, QN_2)).toHaveText(QN_2_TEXT)
+    await expect(page.locator('#sr-announcer')).toHaveText('Opened Quick Notes in the side pane')
+    await expect(mainTitle(page)).toHaveText('Getting Started')
+    await expect(menu).toHaveCount(0)
   })
 
   test('the divider resizes the pane, by drag and by arrow key', async ({ page }) => {
@@ -242,6 +266,16 @@ test.describe('Side pane @pages @editor @sync @mcp', () => {
     await expect(paneRow(page, QN_1)).toHaveText('Rewritten elsewhere.')
     await expect(mainTitle(page)).toHaveText('Getting Started')
     await expect(mainRow(page, GS_1)).toHaveText(viewText)
+  })
+
+  test('the pane closes when its page is trashed out of band', async ({ page }) => {
+    await openQuickNotesInPane(page)
+
+    await ipc(page, 'delete_block', { blockId: PAGE_QN })
+    await emitMockEvent(page, 'blocks:changed', { changed_page_ids: [PAGE_QN] })
+
+    await expect(sidePane(page)).toHaveCount(0)
+    await expect(mainTitle(page)).toHaveText('Getting Started')
   })
 
   test('with the pane opened second, an edit, its undo and an MCP write reach both panes', async ({
