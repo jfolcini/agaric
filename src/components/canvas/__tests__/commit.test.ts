@@ -96,6 +96,16 @@ describe('writesSince connectors', () => {
       { blockId: 'A', key: 'canvas_edge_B', value: '{}' },
     ])
   })
+
+  it('writes only the rect of a card that moved, not the connectors it kept', () => {
+    const edges = new Map([['B', '{ "line": "dashed" }']])
+    const snapshot = new Map<string, SceneCard>([['A', { ...rec('A', 0, 0), edges }]])
+    const cards = new Map<string, SceneCard>([['A', { ...rec('A', 50, 20), edges }]])
+
+    expect(writesSince(snapshot, cards)).toEqual([
+      { blockId: 'A', key: 'canvas_rect', value: '[50,20,240,120]' },
+    ])
+  })
 })
 
 describe('beginGesture', () => {

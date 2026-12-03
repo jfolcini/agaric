@@ -24,7 +24,6 @@ import {
   type ConnectorPaths,
   connectorPaths,
   curve,
-  drawnBox,
   type Point,
   type Side,
   SIDES,
@@ -32,7 +31,6 @@ import {
 } from '@/components/canvas/engine/geometry'
 import { connected } from '@/components/canvas/engine/sessions'
 import type { CanvasStore } from '@/components/canvas/engine/store'
-import type { CanvasRect } from '@/lib/canvas-props'
 
 /** A press on a connect dot: the dot's card and side. */
 export interface DotPress {
@@ -71,12 +69,6 @@ export function cardAt(store: CanvasStore, p: Point): string | null {
   return store.order.findLast((id) => hits.has(id)) ?? null
 }
 
-/** Card `id` as drawn, or undefined once it is gone. */
-export function drawnCard(store: CanvasStore, id: string): CanvasRect | undefined {
-  const card = store.cards.get(id)
-  return card && drawnBox(card, store.textHeight(id))
-}
-
 export interface Connect {
   /** The preview's root (`ConnectPreview`). */
   previewRef: React.RefObject<HTMLDivElement | null>
@@ -96,9 +88,9 @@ export function useConnectSession(
 
   const draw = (session: ConnectSession, pointer: Point): void => {
     const root = previewRef.current
-    const from = drawnCard(store, session.cardId)
+    const from = store.drawnRect(session.cardId)
     if (!root || !from) return
-    const to = session.target === null ? undefined : drawnCard(store, session.target)
+    const to = session.target === null ? null : store.drawnRect(session.target)
     // Over a card, the connector the drop would draw; elsewhere a line from the dot.
     const paths: ConnectorPaths = to
       ? connectorPaths(from, to, undefined)
@@ -108,8 +100,8 @@ export function useConnectSession(
     root.querySelector('[data-part="heads"]')?.setAttribute('d', paths.heads)
     const mark = root.querySelector<HTMLElement>('[data-part="target"]')
     if (!mark) return
-    mark.hidden = to === undefined
-    if (to === undefined) return
+    mark.hidden = to === null
+    if (to === null) return
     mark.style.transform = `translate(${to.x}px, ${to.y}px)`
     mark.style.width = `${to.w}px`
     mark.style.height = `${to.h}px`

@@ -31,11 +31,6 @@ const ARROW_HALF_WIDTH = 6
 /** How far a control point stands off its end at least, in world pixels. */
 const MIN_PULL = 30
 
-/** A card as drawn: its rect, as tall as its text if that is taller. */
-export function drawnBox(rect: CanvasRect, textHeight: number): CanvasRect {
-  return { x: rect.x, y: rect.y, w: rect.w, h: Math.max(rect.h, textHeight) }
-}
-
 export function sidePoint(r: CanvasRect, side: Side): Point {
   switch (side) {
     case 'top': {
@@ -53,7 +48,7 @@ export function sidePoint(r: CanvasRect, side: Side): Point {
   }
 }
 
-/** The side of `a` that faces `b`, and of `b` that faces `a`: across the axis with the wider gap. */
+/** The side of `a` facing `b`, and of `b` facing `a`: across the axis with the wider gap. */
 export function facingSides(a: CanvasRect, b: CanvasRect): [Side, Side] {
   const gapX = Math.max(b.x - (a.x + a.w), a.x - (b.x + b.w))
   const gapY = Math.max(b.y - (a.y + a.h), a.y - (b.y + b.h))

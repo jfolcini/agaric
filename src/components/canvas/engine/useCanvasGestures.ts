@@ -1,9 +1,10 @@
 /**
  * useCanvasGestures — what the pointer and the keys do to a canvas's cards (#7214): select them,
  * by a click or a marquee, move them, by a drag or the arrow keys, resize one, by a handle or
- * Alt+Shift and the arrow keys, connect two, by a side dot (`useConnectSession`), and delete them. A pointer move writes to the `CanvasStore` and to
- * the marquee's style only, so a drag frame renders the cards it moves and nothing else; the
- * write goes out when the gesture ends (`commit.ts`).
+ * Alt+Shift and the arrow keys, connect two, by a side dot (`useConnectSession`), and delete
+ * them. A pointer move writes to the `CanvasStore` and to the marquee's style only, so a drag
+ * frame renders the cards it moves and nothing else; the write goes out when the gesture ends
+ * (`commit.ts`).
  *
  * A finger does none of this: until the tablet gestures exist, touch only moves the camera.
  */

@@ -18,6 +18,7 @@ import {
   parseEdge,
   parseRect,
 } from '@/lib/canvas-props'
+import { TAG_COLOR_PRESETS } from '@/lib/tag-colors'
 
 const arbRect = fc.record({
   x: fc.integer(),
@@ -139,13 +140,43 @@ describe('connector value codec', () => {
     expect(parseEdge('{}')).toEqual({})
   })
 
-  it('parseEdge never throws, and what it returns holds only valid members', () => {
+  it('parseEdge never throws, and keeps exactly the members that are valid', () => {
+    const COLORS = TAG_COLOR_PRESETS.map((p) => p.name as string)
+    const valid: Record<string, (v: unknown) => boolean> = {
+      line: (v) => v === 'dashed' || v === 'dotted',
+      ends: (v) => v === 'none' || v === 'both',
+      color: (v) => typeof v === 'string' && COLORS.includes(v),
+      label: (v) => typeof v === 'string' && v.trim() !== '' && Array.from(v).length <= 200,
+    }
+    // Each member valid, of the wrong kind, or anything at all; and members no build knows.
+    const member = (good: fc.Arbitrary<unknown>) => fc.oneof(good, fc.string(), fc.jsonValue())
+    const arbRaw = fc.record(
+      {
+        line: member(fc.constantFrom('dashed', 'dotted', 'solid')),
+        ends: member(fc.constantFrom('none', 'both', 'end')),
+        color: member(fc.constantFrom(...COLORS, 'teal')),
+        label: member(fc.string({ maxLength: 210, unit: 'grapheme' })),
+        route: fc.jsonValue(),
+      },
+      { requiredKeys: [] },
+    )
     fc.assert(
-      fc.property(fc.oneof(fc.string(), fc.json()), (text) => {
-        const e = parseEdge(text)
-        if (e === null) return
-        expect(parseEdge(formatEdge(e))).toEqual(e)
-      }),
+      fc.property(
+        fc.oneof(
+          fc.string(),
+          fc.json(),
+          arbRaw.map((raw) => JSON.stringify(raw)),
+        ),
+        (text) => {
+          const e = parseEdge(text)
+          if (e === null) return
+          const raw = JSON.parse(text) as Record<string, unknown>
+          const kept = Object.keys(valid).filter((key) => valid[key]?.(raw[key]))
+          expect(Object.keys(e).toSorted()).toEqual(kept.toSorted())
+          for (const key of kept) expect(e[key as keyof CanvasEdge]).toBe(raw[key])
+          expect(parseEdge(formatEdge(e))).toEqual(e)
+        },
+      ),
     )
   })
 
@@ -182,6 +213,11 @@ describe('connector value codec', () => {
     expect(parseEdge(JSON.stringify({ label: 'x'.repeat(200) }))).toEqual({
       label: 'x'.repeat(200),
     })
+    // Counted in characters, not UTF-16 units: an emoji is one.
+    expect(parseEdge(JSON.stringify({ label: '🍄'.repeat(200) }))).toEqual({
+      label: '🍄'.repeat(200),
+    })
+    expect(parseEdge(JSON.stringify({ label: '🍄'.repeat(201) }))).toEqual({})
   })
 
   it('a write keeps the members it does not change, those it cannot read included', () => {

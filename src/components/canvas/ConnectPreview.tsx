@@ -24,10 +24,11 @@ export function ConnectPreview({ ref }: ConnectPreviewProps): React.ReactElement
         />
         <path data-part="heads" fill="currentColor" />
       </svg>
+      {/* Dashed and set off the card, so it does not read as the selection's solid ring. */}
       <div
         data-part="target"
         hidden
-        className="absolute top-0 left-0 rounded-lg ring-2 ring-primary ring-offset-2 ring-offset-background"
+        className="absolute top-0 left-0 rounded-lg outline-2 outline-offset-4 outline-primary outline-dashed"
         data-testid="canvas-connect-target"
       />
     </div>

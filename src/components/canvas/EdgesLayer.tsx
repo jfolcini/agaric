@@ -12,10 +12,9 @@ import type React from 'react'
 import { useCallback, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 
 import { connectorPaths } from '@/components/canvas/engine/geometry'
-import { drawnEdges, type SceneEdge } from '@/components/canvas/engine/scene'
+import { drawnEdges, type SceneCard, type SceneEdge } from '@/components/canvas/engine/scene'
 import type { CanvasStore } from '@/components/canvas/engine/store'
-import { drawnCard } from '@/components/canvas/engine/useConnectSession'
-import type { CanvasEdge, CanvasRect } from '@/lib/canvas-props'
+import type { CanvasEdge } from '@/lib/canvas-props'
 import { cn } from '@/lib/utils'
 
 const DASHES: Readonly<Record<NonNullable<CanvasEdge['line']>, string>> = {
@@ -31,13 +30,14 @@ function useDrawnEdges(store: CanvasStore): readonly SceneEdge[] {
   const subscribe = useCallback((notify: () => void) => store.subscribe('scene', notify), [store])
   const [read] = useState(() => {
     let order: readonly string[] | null = null
-    let held: ReadonlyArray<ReadonlyMap<string, string> | undefined> = []
+    const held = new Map<string, ReadonlyMap<string, string> | undefined>()
     let edges: readonly SceneEdge[] = []
     return (): readonly SceneEdge[] => {
-      const now = store.order.map((id) => store.cards.get(id)?.edges)
-      if (order === store.order && now.every((e, i) => e === held[i])) return edges
+      const same = (id: string): boolean => store.cards.get(id)?.edges === held.get(id)
+      if (order === store.order && store.order.every(same)) return edges
       order = store.order
-      held = now
+      held.clear()
+      for (const id of order) held.set(id, store.cards.get(id)?.edges)
       edges = drawnEdges(store.cards, store.order)
       return edges
     }
@@ -45,7 +45,13 @@ function useDrawnEdges(store: CanvasStore): readonly SceneEdge[] {
   return useSyncExternalStore(subscribe, read)
 }
 
-const boxKey = (r: CanvasRect): string => `${r.x},${r.y},${r.w},${r.h}`
+/** What a connector was last drawn between: its cards' records and their text heights. */
+interface DrawnAt {
+  a: SceneCard
+  b: SceneCard
+  ha: number
+  hb: number
+}
 
 export interface EdgesLayerProps {
   store: CanvasStore
@@ -58,16 +64,22 @@ export function EdgesLayer({ store }: EdgesLayerProps): React.ReactElement {
   useLayoutEffect(() => {
     const svg = svgRef.current
     if (!svg) return
-    // The boxes each connector was last drawn between.
-    const drawnAt: string[] = []
+    // A card's record is replaced whenever its rect changes, so its identity says it moved.
+    const drawnAt: Array<DrawnAt | undefined> = []
     const draw = (): void => {
       edges.forEach(({ source, target, edge }, i) => {
-        const [a, b, g] = [drawnCard(store, source), drawnCard(store, target), svg.children[i]]
+        const a = store.cards.get(source)
+        const b = store.cards.get(target)
+        const g = svg.children[i]
         if (!a || !b || !g) return
-        const at = `${boxKey(a)} ${boxKey(b)}`
-        if (drawnAt[i] === at) return
-        drawnAt[i] = at
-        const { line, heads } = connectorPaths(a, b, edge.ends)
+        const ha = store.textHeight(source)
+        const hb = store.textHeight(target)
+        const at = drawnAt[i]
+        if (at && at.a === a && at.b === b && at.ha === ha && at.hb === hb) return
+        drawnAt[i] = { a, b, ha, hb }
+        const [from, to] = [store.drawnRect(source), store.drawnRect(target)]
+        if (!from || !to) return
+        const { line, heads } = connectorPaths(from, to, edge.ends)
         g.querySelector('[data-part="line"]')?.setAttribute('d', line)
         g.querySelector('[data-part="heads"]')?.setAttribute('d', heads)
       })

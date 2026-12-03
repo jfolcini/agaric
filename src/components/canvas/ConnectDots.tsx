@@ -12,13 +12,14 @@ import { zoomTransform } from 'd3-zoom'
 import type React from 'react'
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 
-import { drawnBox, NORMALS, SIDES, sidePoint } from '@/components/canvas/engine/geometry'
-import type { CanvasStore } from '@/components/canvas/engine/store'
-import { cardAt, dotUnder, drawnCard, worldAt } from '@/components/canvas/engine/useConnectSession'
+import { NORMALS, SIDES, sidePoint } from '@/components/canvas/engine/geometry'
+import { type CanvasStore, sameRect } from '@/components/canvas/engine/store'
+import { cardAt, dotUnder, worldAt } from '@/components/canvas/engine/useConnectSession'
+import type { CanvasRect } from '@/lib/canvas-props'
 
 /** A dot's diameter, in screen pixels. */
 const DOT_SIZE = 12
-/** How far a dot's centre stands outside its card's edge, in screen pixels: clear of the handles. */
+/** How far a dot's centre stands outside its card's edge, in screen pixels: clear of handles. */
 const DOT_OFFSET = 20
 /** How far from a card the pointer keeps its dots, in screen pixels: past its dots. */
 const REACH = DOT_OFFSET + DOT_SIZE
@@ -49,9 +50,9 @@ function useHoveredCard(
       setHovered((held) => {
         const over = cardAt(store, p)
         if (over !== null || held === null) return over
-        const box = drawnCard(store, held)
+        const box = store.drawnRect(held)
         const near =
-          box !== undefined &&
+          box !== null &&
           p.x > box.x - reach &&
           p.x < box.x + box.w + reach &&
           p.y > box.y - reach &&
@@ -76,7 +77,8 @@ interface CardDotsProps {
   zoom: number
 }
 
-function CardDots({ store, id, zoom }: CardDotsProps): React.ReactElement | null {
+/** Card `id`'s drawn box, kept as one object while it stays the same. */
+function useDrawnRect(store: CanvasStore, id: string): CanvasRect | null {
   const subscribe = useCallback(
     (notify: () => void) => {
       const offs = [store.subscribe(id, notify), store.subscribe('scene', notify)]
@@ -86,10 +88,21 @@ function CardDots({ store, id, zoom }: CardDotsProps): React.ReactElement | null
     },
     [store, id],
   )
-  const card = useSyncExternalStore(subscribe, () => store.cards.get(id))
-  const textHeight = useSyncExternalStore(subscribe, () => store.textHeight(id))
-  if (!card) return null
-  const box = drawnBox(card, textHeight)
+  // `drawnRect` answers a new object each call; a snapshot must not change unless the box does.
+  const [read] = useState(() => {
+    let held: CanvasRect | null = null
+    return (): CanvasRect | null => {
+      const now = store.drawnRect(id)
+      if (now === null || held === null || !sameRect(now, held)) held = now
+      return held
+    }
+  })
+  return useSyncExternalStore(subscribe, read)
+}
+
+function CardDots({ store, id, zoom }: CardDotsProps): React.ReactElement | null {
+  const box = useDrawnRect(store, id)
+  if (!box) return null
   return (
     <div
       className="absolute top-0 left-0"

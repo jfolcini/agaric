@@ -8,7 +8,6 @@ import { describe, expect, it } from 'vitest'
 import {
   ARROW_LENGTH,
   connectorPaths,
-  drawnBox,
   facingSides,
   sidePoint,
 } from '@/components/canvas/engine/geometry'
@@ -18,13 +17,6 @@ const box = (x: number, y: number, w = 240, h = 120) => ({ x, y, w, h })
 /** The points of a path's commands, in order. */
 const points = (d: string): Array<[number, number]> =>
   [...d.matchAll(/(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/g)].map((m) => [Number(m[1]), Number(m[2])])
-
-describe('drawnBox', () => {
-  it('is the rect, as tall as its text where that is taller', () => {
-    expect(drawnBox(box(10, 20), 80)).toEqual(box(10, 20))
-    expect(drawnBox(box(10, 20), 300)).toEqual(box(10, 20, 240, 300))
-  })
-})
 
 describe('sidePoint', () => {
   it('is the midpoint of each side', () => {

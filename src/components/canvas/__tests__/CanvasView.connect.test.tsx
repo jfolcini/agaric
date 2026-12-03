@@ -243,8 +243,11 @@ describe('CanvasView connect drag', () => {
     await waitFor(() => expect(undoStack(pageId)).toHaveLength(1))
     await act(async () => {
       await useUndoStore.getState().undo(pageId)
+      // What the app's undo path does after an undo (`refreshAfterUndoRedo`).
+      await getPageStore(pageId)?.getState().load()
     })
     expect(storedEdges(alpha)).toEqual({})
+    expect(drawn()).toEqual([])
   })
 
   it('a drop onto a card the source already runs to writes nothing, and the way back is a connector of its own', async () => {

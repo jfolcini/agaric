@@ -101,6 +101,13 @@ function CardViewInner({
   const subscribe = useCallback((notify: () => void) => store.subscribe(id, notify), [store, id])
   const card = useSyncExternalStore(subscribe, () => store.cards.get(id))
   const selected = useSyncExternalStore(subscribe, () => store.selection.has(id))
+  // Far, the title does not fill the card as the text did: the card keeps the height the text
+  // last measured, the box its connectors are drawn to.
+  const subscribeScene = useCallback(
+    (notify: () => void) => (far ? store.subscribe('scene', notify) : () => {}),
+    [store, far],
+  )
+  const textHeight = useSyncExternalStore(subscribeScene, () => (far ? store.textHeight(id) : 0))
   const content = usePageBlockStore((s) => s.blocksById.get(id)?.content ?? '')
   // The resolvers are stable and read a cache: its version is what says a name changed.
   // `StaticBlock` follows it itself, so only the title listens.
@@ -117,7 +124,7 @@ function CardViewInner({
       style={{
         transform: `translate(${card.x}px, ${card.y}px)`,
         width: card.w,
-        minHeight: card.h,
+        minHeight: Math.max(card.h, textHeight),
       }}
       data-testid="canvas-card"
       data-card-id={id}

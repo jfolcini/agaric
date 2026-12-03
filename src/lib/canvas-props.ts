@@ -71,7 +71,8 @@ const EDGE_MEMBERS: { readonly [K in keyof Required<CanvasEdge>]: (v: unknown) =
   line: (v) => v === 'dashed' || v === 'dotted',
   ends: (v) => v === 'none' || v === 'both',
   color: (v) => TAG_COLOR_PRESETS.some((p) => p.name === v),
-  label: (v) => typeof v === 'string' && v.trim() !== '' && v.length <= 200,
+  // Characters, not UTF-16 units, so an emoji counts as one.
+  label: (v) => typeof v === 'string' && v.trim() !== '' && Array.from(v).length <= 200,
 }
 
 const isObject = (v: unknown): v is Record<string, unknown> =>

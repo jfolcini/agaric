@@ -1,8 +1,8 @@
 /**
  * CanvasView — a page drawn as a canvas (#7214): its top-level blocks as cards on a surface that
- * pans and zooms, where they are selected, moved, resized, connected and deleted. It replaces the page's
- * `BlockTree`, as page mode does; a card's text is edited in the Blocks view, which shows the same
- * blocks.
+ * pans and zooms, where they are selected, moved, resized, connected and deleted. It replaces the
+ * page's `BlockTree`, as page mode does; a card's text is edited in the Blocks view, which shows
+ * the same blocks.
  */
 
 import { StickyNote } from 'lucide-react'

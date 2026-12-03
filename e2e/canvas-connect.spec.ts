@@ -233,18 +233,23 @@ test.describe('Canvas connectors: draw (#7214) @canvas @pages', () => {
     await expect.poll(() => drawnEdges(page)).toEqual([`${alpha}>${beta}:end`])
   })
 
-  test('a second drop onto the same target writes nothing, and the way back is a connector of its own', async ({
+  test('a drop onto a target already connected writes nothing, and the way back is a connector of its own', async ({
     page,
   }) => {
     const board = await seedBoard(page)
     const { alpha, beta } = board
+    // Styled, so a drop that wrote a fresh connector would show in the stored value.
+    await ipc(page, 'set_canvas_properties', {
+      writes: [{ blockId: alpha, key: `canvas_edge_${beta}`, value: '{"line":"dashed"}' }],
+    })
+    await settleBackend(page)
     await openPage(page, BOARD)
     await expect(cards(page)).toHaveCount(3)
-    await connectAlphaToBeta(page, board)
-    await expect.poll(() => storedEdges(page, alpha)).toEqual({ [`canvas_edge_${beta}`]: '{}' })
+    await expect.poll(() => drawnEdges(page)).toEqual([`${alpha}>${beta}:end`])
     const written = await propertyWrites(page, alpha)
 
     await connectAlphaToBeta(page, board)
+    await expect(page.getByTestId('canvas-connect-preview')).toBeHidden()
     await expect.poll(() => drawnEdges(page)).toEqual([`${alpha}>${beta}:end`])
 
     await dragDotTo(
@@ -261,7 +266,109 @@ test.describe('Canvas connectors: draw (#7214) @canvas @pages', () => {
     await expect
       .poll(async () => (await drawnEdges(page)).toSorted())
       .toEqual([`${alpha}>${beta}:end`, `${beta}>${alpha}:end`].toSorted())
+    expect(await storedEdges(page, alpha)).toEqual({
+      [`canvas_edge_${beta}`]: '{"line":"dashed"}',
+    })
     expect(await propertyWrites(page, alpha)).toBe(written)
+  })
+
+  test('Ctrl+Z after a connect removes the connector, gone after leaving the page and returning', async ({
+    page,
+  }) => {
+    const board = await seedBoard(page)
+    const { alpha, beta } = board
+    await openPage(page, BOARD)
+    await expect(cards(page)).toHaveCount(3)
+    await connectAlphaToBeta(page, board)
+    await expect.poll(() => storedEdges(page, alpha)).toEqual({ [`canvas_edge_${beta}`]: '{}' })
+
+    await expect(viewport(page)).toBeFocused()
+    await page.keyboard.press('Control+z')
+    await expect(edges(page)).toHaveCount(0)
+    await expect.poll(() => storedEdges(page, alpha)).toEqual({})
+
+    await reopenPage(page, BOARD)
+    await expect(cards(page)).toHaveCount(3)
+    await expect(edges(page)).toHaveCount(0)
+  })
+
+  test('moving a card rewrites only its rect, not its connectors, live or dangling', async ({
+    page,
+  }) => {
+    const { pageId, alpha, beta } = await seedBoard(page)
+    const trashed = await createBlock(page, pageId, 'Trashed card')
+    await ipc(page, 'delete_block', { blockId: trashed })
+    // Spaced and with a member this build does not know: a rewrite would normalise them.
+    const live = '{ "line": "dashed", "wobble": 3 }'
+    const dangling = '{ "ends": "both" }'
+    await ipc(page, 'set_canvas_properties', {
+      writes: [
+        { blockId: alpha, key: `canvas_edge_${beta}`, value: live },
+        { blockId: alpha, key: `canvas_edge_${trashed}`, value: dangling },
+      ],
+    })
+    await settleBackend(page)
+    await openPage(page, BOARD)
+    await expect(cards(page)).toHaveCount(3)
+    await expect.poll(() => drawnEdges(page)).toEqual([`${alpha}>${beta}:end`])
+    const written = await propertyWrites(page, alpha)
+
+    const from = await centre(card(page, 'Alpha card'))
+    await page.mouse.move(from.x, from.y)
+    await page.mouse.down()
+    await page.mouse.move(from.x, from.y + 60, { steps: 4 })
+    await page.mouse.up()
+    await expect.poll(() => propertyWrites(page, alpha)).toBe(written + 1)
+
+    await reopenPage(page, BOARD)
+    await expect(cards(page)).toHaveCount(3)
+    expect(await storedEdges(page, alpha)).toEqual({
+      [`canvas_edge_${beta}`]: live,
+      [`canvas_edge_${trashed}`]: dangling,
+    })
+    expect(await propertyWrites(page, alpha)).toBe(written + 1)
+  })
+
+  test('a connector from a card its text makes taller than its rect starts at the card’s drawn bottom, near and zoomed far out', async ({
+    page,
+  }) => {
+    const { pageId } = await seedBoard(page)
+    const long = Array.from({ length: 12 }, (_, i) => `word${i} of a long card`).join(' ')
+    const tall = await createBlock(page, pageId, `Tall card ${long}`)
+    const low = await createBlock(page, pageId, 'Low card')
+    await ipc(page, 'set_canvas_properties', {
+      writes: [
+        { blockId: tall, key: 'canvas_rect', value: '[800,0,240,120]' },
+        { blockId: low, key: 'canvas_rect', value: '[800,600,240,120]' },
+        { blockId: tall, key: `canvas_edge_${low}`, value: '{}' },
+      ],
+    })
+    await settleBackend(page)
+    await openPage(page, BOARD)
+    await expect(cards(page)).toHaveCount(5)
+    const line = edges(page).locator('[data-part="line"]')
+    const tallCard = card(page, 'Tall card')
+    const bottom = async (el: Locator): Promise<number> => {
+      const b = await layoutBox(el)
+      return b.y + b.h
+    }
+    // The path's geometry: Playwright's box of an SVG shape pads it for a stroke's miter.
+    const lineTop = (): Promise<number> => line.evaluate((el) => el.getBoundingClientRect().top)
+    // Near, the card grows to show its text, well past its rect.
+    await expect(tallCard.getByTestId('canvas-card-title')).toHaveCount(0)
+    const rectBottom = (await layoutBox(tallCard)).y + 120 * ((await layoutBox(tallCard)).w / 240)
+    expect(await bottom(tallCard)).toBeGreaterThan(rectBottom + 50)
+    await expect
+      .poll(async () => (await lineTop()) - (await bottom(tallCard)))
+      .toBeGreaterThanOrEqual(-0.5)
+
+    // Far, the card shows a title only, and keeps the height its connector is drawn to.
+    await viewport(page).focus()
+    for (let i = 0; i < 6; i++) await page.keyboard.press('-')
+    await expect(tallCard.getByTestId('canvas-card-title')).toBeVisible()
+    await expect
+      .poll(async () => Math.abs((await lineTop()) - (await bottom(tallCard))))
+      .toBeLessThanOrEqual(0.5)
   })
 
   test('Esc mid-connect, or a drop on empty canvas, writes nothing', async ({ page }) => {
@@ -278,8 +385,10 @@ test.describe('Canvas connectors: draw (#7214) @canvas @pages', () => {
       'right',
       await centre(card(page, 'Beta card')),
     )
-    // Over Beta the preview snaps to it and Beta is marked as the target.
+    // Over Beta the preview snaps to it and Beta is marked as the target, dashed, unlike the
+    // selection's solid ring.
     await expect(page.getByTestId('canvas-connect-target')).toBeVisible()
+    await expect(page.getByTestId('canvas-connect-target')).toHaveCSS('outline-style', 'dashed')
     await page.keyboard.press('Escape')
     await expect(page.getByTestId('canvas-connect-preview')).toBeHidden()
     await page.mouse.up()
