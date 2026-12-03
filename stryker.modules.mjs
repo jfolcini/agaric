@@ -390,6 +390,48 @@ export const MODULES = {
     tests: ['src/components/attachments/__tests__/meeting-link.test.ts'],
     setup: true,
   },
+  // Paste, find-and-replace, the raw-markdown reveal and page mode's Enter and
+  // Backspace: a survivor is pasted or replaced text lost or put in the wrong
+  // place, a mark's source shown or kept wrong, or a block split or joined
+  // wrong. `page-mode.property.test.ts` is left out, as each mutant would run
+  // all of it.
+  'page-paste': {
+    setup: true,
+    src: 'src/editor/page-mode/page-paste.ts',
+    tests: [
+      'src/editor/page-mode/__tests__/page-paste.test.ts',
+      'src/editor/page-mode/__tests__/page-paste-block-path.test.ts',
+    ],
+  },
+  'html-paste': {
+    src: 'src/editor/extensions/html-paste.ts',
+    tests: [
+      'src/editor/extensions/__tests__/html-paste.test.ts',
+      'src/editor/extensions/__tests__/html-paste-insert.test.ts',
+    ],
+  },
+  'in-page-find-replace': {
+    src: 'src/lib/in-page-find/replace.ts',
+    tests: [
+      'src/lib/in-page-find/__tests__/replace.test.ts',
+      'src/lib/in-page-find/__tests__/replaceable-ranges.test.ts',
+    ],
+  },
+  'markdown-reveal': {
+    src: 'src/editor/extensions/markdown-reveal.ts',
+    tests: [
+      'src/editor/extensions/__tests__/markdown-reveal.test.ts',
+      'src/editor/extensions/__tests__/markdown-reveal.property.test.ts',
+    ],
+  },
+  'page-keys': {
+    src: 'src/editor/page-mode/page-keys.ts',
+    tests: [
+      'src/editor/page-mode/__tests__/page-keys.test.ts',
+      'src/editor/page-mode/__tests__/page-collapse.test.ts',
+      'src/editor/page-mode/__tests__/page-block-actions.test.ts',
+    ],
+  },
 }
 
 /**
