@@ -250,7 +250,7 @@ describe('CanvasView connect drag', () => {
     expect(drawn()).toEqual([])
   })
 
-  it('a drop onto a card the source already runs to writes nothing, and the way back is a connector of its own', async () => {
+  it('a drop onto a card the source already runs to selects that connector and writes nothing, and the way back is a connector of its own', async () => {
     // Alpha already runs to Beta, styled: a drop must not put a default one in its place.
     const board = await openBoard(([a = '', b = '']) =>
       setText(a, `canvas_edge_${b}`, '{"line":"dashed"}'),
@@ -262,6 +262,7 @@ describe('CanvasView connect drag', () => {
     expect(undoStack(pageId)).toHaveLength(0)
     expect(drawn()).toEqual([`${alpha}>${beta}:end`])
     expect(screen.getByTestId('canvas-edge').dataset['line']).toBe('dashed')
+    expect(screen.getByTestId('canvas-edge').hasAttribute('data-selected')).toBe(true)
     expect(storedEdges(alpha)).toEqual({ [`canvas_edge_${beta}`]: '{"line":"dashed"}' })
 
     pressDot(beta, 'left', 400, 0)

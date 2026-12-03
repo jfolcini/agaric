@@ -8,7 +8,8 @@
  * or enters its card at the midpoint of the side facing the other card, which every card shape
  * touches, so no outline is intersected. The line is a cubic Bézier along the two sides' normals.
  * An arrowhead is a filled path of its own, not an SVG `<marker>`: WebKit lacks `context-stroke`,
- * so a marker would need one definition per colour.
+ * so a marker would need one definition per colour. A press finds a connector by its distance to
+ * the curve and the arrowheads (`connectorDistance`), so the drawn paths take no pointer events.
  */
 
 import type { CanvasEdge, CanvasRect, CanvasShape } from '@/lib/canvas-props'
@@ -84,15 +85,69 @@ const fmt = ({ x, y }: Point): string => `${x},${y}`
 /** The direction into a card through its `side`. */
 const inward = (side: Side): Point => ({ x: -NORMALS[side].x, y: -NORMALS[side].y })
 
+/** A cubic Bézier from `from` to `to`, pulled toward `c1` and then `c2`. */
+export interface Cubic {
+  from: Point
+  c1: Point
+  c2: Point
+  to: Point
+}
+
 /**
  * The curve from `from`, leaving along `fromSide`'s normal, to `to`, entering against `toSide`'s;
  * with no `toSide` it simply heads for `to`.
  */
-export function curve(from: Point, fromSide: Side, to: Point, toSide: Side | null): string {
+function cubic(from: Point, fromSide: Side, to: Point, toSide: Side | null): Cubic {
   const pull = Math.max(MIN_PULL, Math.hypot(to.x - from.x, to.y - from.y) * 0.35)
   const c1 = along(from, NORMALS[fromSide], pull)
   const c2 = toSide === null ? to : along(to, NORMALS[toSide], pull)
-  return `M${fmt(from)} C${fmt(c1)} ${fmt(c2)} ${fmt(to)}`
+  return { from, c1, c2, to }
+}
+
+const pathOf = (c: Cubic): string => `M${fmt(c.from)} C${fmt(c.c1)} ${fmt(c.c2)} ${fmt(c.to)}`
+
+/** `cubic`'s curve as an SVG path. */
+export function curve(from: Point, fromSide: Side, to: Point, toSide: Side | null): string {
+  return pathOf(cubic(from, fromSide, to, toSide))
+}
+
+/** The point at `t`, from 0 at its start to 1 at its end, of curve `c`. */
+function cubicAt({ from, c1, c2, to }: Cubic, t: number): Point {
+  const u = 1 - t
+  const [a, b, c, d] = [u * u * u, 3 * u * u * t, 3 * u * t * t, t * t * t]
+  return {
+    x: a * from.x + b * c1.x + c * c2.x + d * to.x,
+    y: a * from.y + b * c1.y + c * c2.y + d * to.y,
+  }
+}
+
+/** How far `p` lies from the segment from `a` to `b`. */
+function segmentDistance(p: Point, a: Point, b: Point): number {
+  const [dx, dy] = [b.x - a.x, b.y - a.y]
+  const len2 = dx * dx + dy * dy
+  const t = len2 === 0 ? 0 : Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / len2))
+  return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy))
+}
+
+/** The longest chord the curve is measured along, in world pixels: it strays well under one. */
+const CHORD = 8
+
+/** How far `p` lies from curve `c`, measured to the chords that follow it. */
+export function distanceToCubic(c: Cubic, p: Point): number {
+  // The control polygon is at least as long as the curve.
+  const hull =
+    Math.hypot(c.c1.x - c.from.x, c.c1.y - c.from.y) +
+    Math.hypot(c.c2.x - c.c1.x, c.c2.y - c.c1.y) +
+    Math.hypot(c.to.x - c.c2.x, c.to.y - c.c2.y)
+  const steps = Math.max(1, Math.ceil(hull / CHORD))
+  let best = Number.POSITIVE_INFINITY
+  let prev = c.from
+  for (let i = 1; i <= steps; i++) {
+    const next = cubicAt(c, i / steps)
+    best = Math.min(best, segmentDistance(p, prev, next))
+    prev = next
+  }
+  return best
 }
 
 /** A filled arrowhead with its tip at `tip`, pointing along the unit vector `dir`. */
@@ -109,18 +164,64 @@ export interface ConnectorPaths {
   heads: string
 }
 
+/** A connector as drawn: its curve, and the tip and direction of each arrowhead. */
+interface Connector {
+  curve: Cubic
+  tips: Array<{ tip: Point; dir: Point }>
+}
+
 /** A connector from box `a` to box `b`, with arrowheads where `ends` puts them. */
-export function connectorPaths(
-  a: CanvasRect,
-  b: CanvasRect,
-  ends: CanvasEdge['ends'],
-): ConnectorPaths {
+function connector(a: CanvasRect, b: CanvasRect, ends: CanvasEdge['ends']): Connector {
   const [sa, sb] = facingSides(a, b)
   const [pa, pb] = [sidePoint(a, sa), sidePoint(b, sb)]
   const [atStart, atEnd] = [ends === 'both', ends !== 'none']
   // The line stops at an arrowhead's base: under its tip a line's width would show.
   const from = atStart ? along(pa, NORMALS[sa], ARROW_LENGTH) : pa
   const to = atEnd ? along(pb, NORMALS[sb], ARROW_LENGTH) : pb
-  const heads = [atStart ? arrowhead(pa, inward(sa)) : '', atEnd ? arrowhead(pb, inward(sb)) : '']
-  return { line: curve(from, sa, to, sb), heads: heads.filter(Boolean).join(' ') }
+  const tips = [
+    ...(atStart ? [{ tip: pa, dir: inward(sa) }] : []),
+    ...(atEnd ? [{ tip: pb, dir: inward(sb) }] : []),
+  ]
+  return { curve: cubic(from, sa, to, sb), tips }
+}
+
+/** The paths that draw a connector from box `a` to box `b`. */
+export function connectorPaths(
+  a: CanvasRect,
+  b: CanvasRect,
+  ends: CanvasEdge['ends'],
+): ConnectorPaths {
+  const { curve: c, tips } = connector(a, b, ends)
+  return {
+    line: pathOf(c),
+    heads: tips.map(({ tip, dir }) => arrowhead(tip, dir)).join(' '),
+  }
+}
+
+/** How far a mouse press may land from a connector, in screen pixels, and still be on it. */
+export const CONNECTOR_REACH = 6
+
+/** How far `p` lies from the connector from box `a` to box `b` as drawn, its arrowheads included. */
+export function connectorDistance(
+  a: CanvasRect,
+  b: CanvasRect,
+  ends: CanvasEdge['ends'],
+  p: Point,
+): number {
+  const { curve: c, tips } = connector(a, b, ends)
+  const heads = tips.map(({ tip, dir }) => segmentDistance(p, along(tip, dir, -ARROW_LENGTH), tip))
+  return Math.min(distanceToCubic(c, p), ...heads)
+}
+
+/**
+ * The middle of the connector from box `a` to box `b`, and the direction it runs there, not of
+ * unit length. Measured between the sides it joins, so its arrowheads do not move it.
+ */
+export function connectorMidpoint(a: CanvasRect, b: CanvasRect): { at: Point; along: Point } {
+  const [sa, sb] = facingSides(a, b)
+  const c = cubic(sidePoint(a, sa), sa, sidePoint(b, sb), sb)
+  return {
+    at: cubicAt(c, 0.5),
+    along: { x: c.to.x + c.c2.x - c.c1.x - c.from.x, y: c.to.y + c.c2.y - c.c1.y - c.from.y },
+  }
 }

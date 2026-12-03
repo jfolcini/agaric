@@ -77,6 +77,11 @@ export function writesSince(
       if (was.edges?.get(target) !== value)
         writes.push({ blockId: id, key: edgeKey(target), value })
     }
+    for (const target of was.edges?.keys() ?? []) {
+      if (now.edges?.has(target) !== true) {
+        writes.push({ blockId: id, key: edgeKey(target), value: null })
+      }
+    }
   }
   return writes
 }
@@ -99,7 +104,9 @@ export async function commitGesture(
     | 'canvas.moveFailed'
     | 'canvas.resizeFailed'
     | 'canvas.connectFailed'
-    | 'canvas.styleFailed',
+    | 'canvas.styleFailed'
+    | 'canvas.connectorStyleFailed'
+    | 'canvas.disconnectFailed',
 ): Promise<void> {
   const writes = writesSince(gesture.snapshot, store.cards)
   if (writes.length === 0) {

@@ -1,13 +1,17 @@
 /**
  * geometry (#7214): how tall a card's shape must be to hold its text; where a connector leaves and
- * enters its cards, the curve between them and the arrowheads drawn at its ends.
+ * enters its cards, the curve between them and the arrowheads drawn at its ends; how far a point
+ * lies from a connector, and where its middle is.
  */
 
 import { describe, expect, it } from 'vitest'
 
 import {
   ARROW_LENGTH,
+  connectorDistance,
+  connectorMidpoint,
   connectorPaths,
+  distanceToCubic,
   facingSides,
   fitHeight,
   sidePoint,
@@ -107,5 +111,65 @@ describe('connectorPaths', () => {
     expect(tip).toEqual([120, 300])
     expect(left?.[1]).toBe(300 - ARROW_LENGTH)
     expect(right?.[1]).toBe(300 - ARROW_LENGTH)
+  })
+})
+
+describe('distanceToCubic', () => {
+  const pt = (x: number, y: number) => ({ x, y })
+
+  it('is the distance to a straight curve, and to its nearer end past either end', () => {
+    const straight = { from: pt(0, 0), c1: pt(100, 0), c2: pt(200, 0), to: pt(300, 0) }
+
+    expect(distanceToCubic(straight, pt(150, 5))).toBeCloseTo(5, 6)
+    expect(distanceToCubic(straight, pt(-4, 3))).toBeCloseTo(5, 6)
+    expect(distanceToCubic(straight, pt(304, -3))).toBeCloseTo(5, 6)
+    expect(distanceToCubic(straight, pt(42, 0))).toBeCloseTo(0, 6)
+  })
+
+  it('follows the bend, not the chord between the ends', () => {
+    // A U from (0, 0) down to (50, 75) and back up to (100, 0).
+    const bend = { from: pt(0, 0), c1: pt(0, 100), c2: pt(100, 100), to: pt(100, 0) }
+
+    expect(distanceToCubic(bend, pt(50, 75))).toBeCloseTo(0, 1)
+    expect(distanceToCubic(bend, pt(50, 80))).toBeCloseTo(5, 1)
+    // Inside the U: 35 from its bottom, though 40 from the chord.
+    expect(distanceToCubic(bend, pt(50, 40))).toBeCloseTo(35, 1)
+    // Measured along chords: within a tenth of a pixel of the true 11.35.
+    expect(Math.abs(distanceToCubic(bend, pt(-10, 20)) - 11.35)).toBeLessThan(0.1)
+  })
+})
+
+describe('connectorDistance', () => {
+  const a = box(0, 0)
+  const b = box(400, 0)
+
+  it('is the distance to the curve as drawn', () => {
+    expect(connectorDistance(a, b, undefined, { x: 320, y: 66 })).toBeCloseTo(6, 6)
+    expect(connectorDistance(a, b, undefined, { x: 320, y: 50 })).toBeCloseTo(10, 6)
+  })
+
+  it('reaches along an arrowhead to its tip, past where the line stops', () => {
+    // The line stops 12 px short of Beta; the arrow's tip is on Beta's edge.
+    expect(connectorDistance(a, b, undefined, { x: 399, y: 60 })).toBeCloseTo(0, 6)
+    expect(connectorDistance(a, b, 'both', { x: 241, y: 60 })).toBeCloseTo(0, 6)
+    expect(connectorDistance(a, b, 'none', { x: 399, y: 60 })).toBeCloseTo(0, 6)
+  })
+
+  it('follows a connector between stacked cards', () => {
+    expect(connectorDistance(a, box(0, 300), undefined, { x: 124, y: 210 })).toBeCloseTo(4, 6)
+  })
+})
+
+describe('connectorMidpoint', () => {
+  it('is halfway between the facing sides, with the direction the connector runs there', () => {
+    const across = connectorMidpoint(box(0, 0), box(400, 0))
+    expect(across.at).toEqual({ x: 320, y: 60 })
+    expect(across.along.y).toBe(0)
+    expect(across.along.x).toBeGreaterThan(0)
+
+    const down = connectorMidpoint(box(0, 0), box(0, 300))
+    expect(down.at).toEqual({ x: 120, y: 210 })
+    expect(down.along.x).toBe(0)
+    expect(down.along.y).toBeGreaterThan(0)
   })
 })

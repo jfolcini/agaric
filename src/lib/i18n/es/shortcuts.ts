@@ -143,7 +143,7 @@ export const shortcuts: Record<string, string> = {
   'keyboard.category.canvas': 'Lienzo',
   'keyboard.condition.canvasFocused': 'Cuando el lienzo tiene el foco',
   'keyboard.canvasSelectAll': 'Seleccionar todas las tarjetas',
-  'keyboard.canvasDelete': 'Eliminar las tarjetas seleccionadas',
+  'keyboard.canvasDelete': 'Eliminar las tarjetas o el conector seleccionados',
   'keyboard.canvasEditCard': 'Editar la tarjeta seleccionada',
   'keyboard.canvasNewCard': 'Añadir una tarjeta',
   'keyboard.canvasFinishEditing': 'Terminar de editar la tarjeta',

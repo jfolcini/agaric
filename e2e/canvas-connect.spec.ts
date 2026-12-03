@@ -16,7 +16,8 @@ import {
 /**
  * #7214 slice 7 — a card's side dots draw connectors: dragging one onto another card stores
  * `canvas_edge_<target>` on the source, drawn as a curve with an arrow at the target. One runs
- * each way at most, a cancelled or empty drop writes nothing, and a connector whose target is not
+ * each way at most, so a drop on a card already connected selects that connector; a cancelled or
+ * empty drop writes nothing, and a connector whose target is not
  * a card of the canvas is not drawn. The connector is a property the real backend stores: each
  * test reads it back after leaving the page and returning.
  */
@@ -233,7 +234,7 @@ test.describe('Canvas connectors: draw (#7214) @canvas @pages', () => {
     await expect.poll(() => drawnEdges(page)).toEqual([`${alpha}>${beta}:end`])
   })
 
-  test('a drop onto a target already connected writes nothing, and the way back is a connector of its own', async ({
+  test('a drop onto a target already connected selects that connector and writes nothing, and the way back is a connector of its own', async ({
     page,
   }) => {
     const board = await seedBoard(page)
@@ -251,6 +252,7 @@ test.describe('Canvas connectors: draw (#7214) @canvas @pages', () => {
     await connectAlphaToBeta(page, board)
     await expect(page.getByTestId('canvas-connect-preview')).toBeHidden()
     await expect.poll(() => drawnEdges(page)).toEqual([`${alpha}>${beta}:end`])
+    await expect(edges(page)).toHaveAttribute('data-selected', '')
 
     await dragDotTo(
       page,
