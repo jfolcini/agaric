@@ -209,6 +209,12 @@ export const pages: Record<string, string> = {
   'pageMode.editAsPage': 'Editar como página',
   'pageMode.editAsBlocks': 'Editar como bloques',
   'pageMode.editorLabel': 'Texto de la página',
+  'pageMode.canvas': 'Lienzo',
+  'canvas.label': 'Tarjetas de {{title}}',
+  'canvas.roleDescription': 'lienzo',
+  'canvas.empty': 'Aún no hay tarjetas',
+  'canvas.emptyHint':
+    'Cada bloque de primer nivel de esta página es una tarjeta. Añade uno en la vista Bloques.',
   'pageMode.todoToggleTip': 'Poner o quitar TODO',
   'pageMode.saveFailed':
     'Algunos cambios de esta página aún no se han podido guardar; se volverá a intentar con tu próxima edición.',

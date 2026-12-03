@@ -13,7 +13,7 @@ import { FeatureErrorBoundary } from '@/components/common/FeatureErrorBoundary'
 import { ConfirmDialog } from '@/components/dialogs/ConfirmDialog'
 import { EmojiPickerDialog } from '@/components/EmojiPicker'
 import { ViewHeader } from '@/components/layout/ViewHeader'
-import { EditModeSwitch } from '@/components/pages/EditModeSwitch'
+import { EditModeSwitch, type EditModeSwitchProps } from '@/components/pages/EditModeSwitch'
 import { PageAliasSection } from '@/components/pages/PageAliasSection'
 import { PageHeaderMenu } from '@/components/pages/PageHeaderMenu'
 import { PageOutline } from '@/components/pages/PageOutline'
@@ -70,6 +70,8 @@ export interface PageHeaderProps {
   onEditModeChange?: ((mode: EditMode) => void) | undefined
   /** Why page mode is not offered for this page. */
   editModeBlocked?: string | null | undefined
+  /** A canvas page's Canvas option of the switch (#7214). */
+  canvasView?: EditModeSwitchProps['canvas']
 }
 
 /**
@@ -92,6 +94,7 @@ export function PageHeader({
   editMode,
   onEditModeChange,
   editModeBlocked,
+  canvasView,
 }: PageHeaderProps) {
   const { t } = useTranslation()
   const ownKebabRef = useRef<HTMLButtonElement>(null)
@@ -604,6 +607,7 @@ export function PageHeader({
                 mode={editMode ?? 'blocks'}
                 onChange={onEditModeChange}
                 blocked={editModeBlocked}
+                canvas={canvasView}
               />
             )}
             <PageQuickActions

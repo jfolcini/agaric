@@ -721,6 +721,16 @@ export const DEFAULT_SHORTCUTS: ShortcutBinding[] = [
     description: 'graph.zoomReset',
   },
 
+  // Canvas: the camera keys of a canvas page, heard by its viewport. `+`, `-` and `0` are the
+  // `graphZoom*` bindings above; Shift + 1 cannot be a binding (it arrives as `!`), so Fit is `1`.
+  {
+    id: 'canvasFit',
+    keys: '1',
+    category: 'keyboard.category.canvas',
+    description: 'graph.zoomReset',
+    condition: 'keyboard.condition.canvasFocused',
+  },
+
   // Page Editor
   {
     id: 'exportPageMarkdown',

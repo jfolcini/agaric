@@ -210,6 +210,12 @@ export const pages: Record<string, string> = {
   'pageMode.editAsPage': 'Als Seite bearbeiten',
   'pageMode.editAsBlocks': 'Als Blöcke bearbeiten',
   'pageMode.editorLabel': 'Seitentext',
+  'pageMode.canvas': 'Leinwand',
+  'canvas.label': 'Karten von {{title}}',
+  'canvas.roleDescription': 'Leinwand',
+  'canvas.empty': 'Noch keine Karten',
+  'canvas.emptyHint':
+    'Jeder Block der obersten Ebene dieser Seite ist eine Karte. Füge in der Ansicht "Blöcke" einen hinzu.',
   'pageMode.todoToggleTip': 'TODO setzen oder entfernen',
   'pageMode.saveFailed':
     'Einige Änderungen an dieser Seite konnten noch nicht gespeichert werden; sie werden bei deiner nächsten Bearbeitung erneut versucht.',

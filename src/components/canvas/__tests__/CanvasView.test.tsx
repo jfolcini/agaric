@@ -1,0 +1,167 @@
+/**
+ * CanvasView (#7214): a canvas page's top-level blocks as static cards at their stored places,
+ * with the empty state, the loading skeleton and the truncation notice. Over the mock backend.
+ * The camera (pan, zoom, fit) needs layout the test DOM has none of: `e2e/canvas-render.spec.ts`.
+ */
+
+import { invoke } from '@tauri-apps/api/core'
+import { act, render, screen, waitFor } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { axe } from '@/__tests__/helpers/axe'
+import { SCOPE, seedBlock, seedCanvas } from '@/components/canvas/__tests__/canvas-fixtures'
+import { CanvasView } from '@/components/canvas/CanvasView'
+import { t } from '@/lib/i18n'
+import { logger } from '@/lib/logger'
+import { dispatch } from '@/lib/tauri-mock/handlers'
+import { seedBlocks } from '@/lib/tauri-mock/seed'
+import { getPageStore, PageBlockStoreProvider } from '@/stores/page-blocks'
+import { useSpaceStore } from '@/stores/space'
+
+type Answer = (cmd: string, args: unknown) => unknown
+
+/** The mock backend, with `over` answering first where it returns something. */
+function answerWith(over: Answer = () => undefined): void {
+  vi.mocked(invoke).mockImplementation(
+    async (cmd, args) => (await over(cmd, args)) ?? dispatch(cmd, args),
+  )
+}
+
+function renderCanvas(pageId: string, title = 'Board') {
+  return render(
+    <PageBlockStoreProvider pageId={pageId}>
+      <CanvasView pageId={pageId} pageTitle={title} />
+    </PageBlockStoreProvider>,
+  )
+}
+
+/** Each card's text and where its style puts it. */
+function drawn(): Array<
+  [text: string | null, transform: string, width: string, minHeight: string]
+> {
+  return screen
+    .queryAllByTestId('canvas-card')
+    .map((el) => [el.textContent, el.style.transform, el.style.width, el.style.minHeight])
+}
+
+beforeEach(() => {
+  seedBlocks()
+  useSpaceStore.setState({ currentSpaceId: SCOPE.space_id })
+  answerWith()
+})
+
+describe('CanvasView', () => {
+  it('draws the top-level blocks as cards, placed by their rects and the rest in the grid beside them', async () => {
+    const { pageId, ids } = seedCanvas([['Alpha', '[10,20,300,150]'], ['Beta'], ['Gamma']])
+    seedBlock(ids[0] ?? '', 'Nested under alpha')
+    const { container } = renderCanvas(pageId, 'Roadmap')
+
+    const board = await screen.findByRole('application', {
+      name: t('canvas.label', { title: 'Roadmap' }),
+    })
+    expect(board).toHaveAttribute('aria-roledescription', t('canvas.roleDescription'))
+    // The grid starts a gap right of the placed card, level with its top.
+    expect(drawn()).toEqual([
+      ['Alpha', 'translate(10px, 20px)', '300px', '150px'],
+      ['Beta', 'translate(350px, 20px)', '240px', '120px'],
+      ['Gamma', 'translate(630px, 20px)', '240px', '120px'],
+    ])
+    expect(screen.queryByRole('heading', { name: t('canvas.empty') })).not.toBeInTheDocument()
+    expect(await axe(container)).toHaveNoViolations()
+  })
+
+  it('a block made or placed elsewhere shows on the next read, and no other card shifts', async () => {
+    const { pageId, ids } = seedCanvas([['Alpha', '[10,20,300,150]'], ['Beta'], ['Gamma']])
+    renderCanvas(pageId)
+    await waitFor(() => expect(drawn()).toHaveLength(3))
+    const reload = () => act(async () => getPageStore(pageId)?.getState().load())
+
+    seedBlock(pageId, 'Delta')
+    await reload()
+    // The new card takes the grid's next slot.
+    await waitFor(() =>
+      expect(drawn()).toEqual([
+        ['Alpha', 'translate(10px, 20px)', '300px', '150px'],
+        ['Beta', 'translate(350px, 20px)', '240px', '120px'],
+        ['Gamma', 'translate(630px, 20px)', '240px', '120px'],
+        ['Delta', 'translate(910px, 20px)', '240px', '120px'],
+      ]),
+    )
+
+    dispatch('set_property', {
+      blockId: ids[1],
+      key: 'canvas_rect',
+      value: { value_text: '[-500,400,200,100]' },
+    })
+    await reload()
+    // Beta leaves the grid; its slot stays empty rather than pulling the others along.
+    await waitFor(() =>
+      expect(drawn()).toEqual([
+        ['Alpha', 'translate(10px, 20px)', '300px', '150px'],
+        ['Beta', 'translate(-500px, 400px)', '200px', '100px'],
+        ['Gamma', 'translate(630px, 20px)', '240px', '120px'],
+        ['Delta', 'translate(910px, 20px)', '240px', '120px'],
+      ]),
+    )
+  })
+
+  it('shows a busy skeleton until the page is read', async () => {
+    const { pageId } = seedCanvas([['Alpha']])
+    answerWith((cmd) => (cmd === 'load_page_subtree' ? new Promise(() => {}) : undefined))
+    const { container } = renderCanvas(pageId)
+
+    expect(screen.getByRole('status', { name: t('common.loading') })).toHaveAttribute(
+      'aria-busy',
+      'true',
+    )
+    expect(screen.queryByRole('application')).not.toBeInTheDocument()
+    expect(await axe(container)).toHaveNoViolations()
+  })
+
+  it('a canvas with no blocks says so and points at the Blocks view', async () => {
+    const { pageId } = seedCanvas([])
+    const { container } = renderCanvas(pageId)
+
+    expect(await screen.findByRole('heading', { name: t('canvas.empty') })).toBeInTheDocument()
+    expect(screen.getByText(t('canvas.emptyHint'))).toBeInTheDocument()
+    expect(drawn()).toEqual([])
+    expect(await axe(container)).toHaveNoViolations()
+  })
+
+  it('says so where the page was cut at the subtree cap', async () => {
+    const { pageId } = seedCanvas([['Alpha'], ['Beta']])
+    answerWith((cmd, args) =>
+      cmd === 'load_page_subtree'
+        ? { ...(dispatch(cmd, args) as object), truncated: true, total: 9000 }
+        : undefined,
+    )
+    renderCanvas(pageId)
+
+    await waitFor(() => expect(drawn()).toHaveLength(2))
+    expect(screen.getByRole('status')).toHaveTextContent(
+      t('blockTree.truncatedNotice', { shown: 2, total: 9000 }),
+    )
+  })
+
+  it('still draws the cards, unplaced, when their properties cannot be read', async () => {
+    const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {})
+    const { pageId } = seedCanvas([['Alpha', '[10,20,300,150]'], ['Beta']])
+    answerWith((cmd) =>
+      cmd === 'get_batch_properties' ? Promise.reject(new Error('disk gone')) : undefined,
+    )
+    renderCanvas(pageId)
+
+    await waitFor(() =>
+      expect(drawn()).toEqual([
+        ['Alpha', 'translate(0px, 0px)', '240px', '120px'],
+        ['Beta', 'translate(280px, 0px)', '240px', '120px'],
+      ]),
+    )
+    expect(warn).toHaveBeenCalledWith(
+      'CanvasView',
+      'Failed to load the cards’ properties',
+      { pageId },
+      expect.anything(),
+    )
+  })
+})

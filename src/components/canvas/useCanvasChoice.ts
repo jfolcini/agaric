@@ -1,0 +1,57 @@
+/**
+ * useCanvasChoice — whether `PageEditor` shows a page as a canvas (#7214). A page whose `canvas`
+ * marker is set opens as one; the switch's Blocks or Page shows its outline until the page is
+ * left, and changes nothing stored. Nothing of the canvas itself is imported here: `PageEditor`
+ * loads that through `CanvasSlot`.
+ */
+
+import { useCallback, useMemo, useState } from 'react'
+
+import type { EditModeSwitchProps } from '@/components/pages/EditModeSwitch'
+import type { PageModeState } from '@/editor/page-mode/use-page-mode'
+import { usePageProperties } from '@/hooks/usePageProperties'
+import { isCanvasPage } from '@/lib/canvas-props'
+import type { EditMode } from '@/lib/preferences'
+
+export interface CanvasChoice {
+  /** The canvas is this visit's view of the page. */
+  wanted: boolean
+  /** The switch's Canvas option; none on a page that is not a canvas page. */
+  option: EditModeSwitchProps['canvas']
+  /** The switch's Blocks or Page: the outline, in that mode. */
+  leave: (mode: EditMode) => void
+  /** The marker is read. Until then the outline may write nothing: the page may be a canvas. */
+  markerRead: boolean
+}
+
+export function useCanvasChoice(
+  pageId: string,
+  { changeMode, afterFlush }: Pick<PageModeState, 'changeMode' | 'afterFlush'>,
+): CanvasChoice {
+  const properties = usePageProperties(pageId)
+  // The page whose outline this visit chose; another page ends the visit.
+  const [outlineOf, setOutlineOf] = useState<string | null>(null)
+  if (outlineOf !== null && outlineOf !== pageId) setOutlineOf(null)
+  const canvasPage = isCanvasPage(properties.data)
+  const wanted = canvasPage && outlineOf !== pageId
+
+  const leave = useCallback(
+    (mode: EditMode) => {
+      setOutlineOf(pageId)
+      changeMode(mode)
+    },
+    [pageId, changeMode],
+  )
+  const option = useMemo(
+    () =>
+      canvasPage
+        ? {
+            shown: wanted,
+            // Page mode's unsaved text first, or the cards would show the page without it.
+            onShow: () => afterFlush(() => setOutlineOf(null)),
+          }
+        : undefined,
+    [canvasPage, wanted, afterFlush],
+  )
+  return { wanted, option, leave, markerRead: !properties.isPending }
+}

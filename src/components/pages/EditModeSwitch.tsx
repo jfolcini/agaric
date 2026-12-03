@@ -1,6 +1,7 @@
 /**
  * EditModeSwitch — the Blocks | Page switch (#5691): the page on screen edited
- * one block at a time or as one document. Page's tooltip names
+ * one block at a time or as one document. A canvas page (#7214) has Canvas
+ * first, the view it opens in. Page's tooltip names
  * its shortcut; where page mode cannot show the page yet, Page is
  * `aria-disabled`, an ⓘ beside the switch saying why, and choosing it does
  * nothing. A press keeps the focus where it was, so the switch
@@ -24,12 +25,15 @@ export interface EditModeSwitchProps {
   onChange: (mode: EditMode) => void
   /** Why page mode is not offered for this page, or nothing. */
   blocked?: string | null | undefined
+  /** On a canvas page: whether the canvas is the view on screen, and how to show it. */
+  canvas?: { shown: boolean; onShow: () => void } | undefined
 }
 
 export function EditModeSwitch({
   mode,
   onChange,
   blocked,
+  canvas,
 }: EditModeSwitchProps): React.ReactElement {
   const { t } = useTranslation()
   const page = (
@@ -46,14 +50,16 @@ export function EditModeSwitch({
     <span className="inline-flex items-center gap-1">
       <ToggleGroup
         type="single"
-        value={mode}
+        value={canvas?.shown ? 'canvas' : mode}
         onValueChange={(next) => {
           // Radix reports '' when the pressed item is pressed again.
-          if (next === 'blocks' || (next === 'page' && !blocked)) onChange(next)
+          if (next === 'canvas') canvas?.onShow()
+          else if (next === 'blocks' || (next === 'page' && !blocked)) onChange(next)
         }}
         aria-label={t('pageMode.switchLabel')}
         onMouseDown={(event) => event.preventDefault()}
       >
+        {canvas && <ToggleGroupItem value="canvas">{t('pageMode.canvas')}</ToggleGroupItem>}
         <ToggleGroupItem value="blocks">{t('pageMode.blocks')}</ToggleGroupItem>
         {/* Always the same element, so a reason that arrives while Page has
             focus does not remount it and drop the focus; the hint just stays

@@ -27,6 +27,33 @@ describe('EditModeSwitch', () => {
     expect(onChange.mock.calls).toEqual([['page']])
   })
 
+  it('offers Canvas only on a canvas page, checked while the canvas shows', async () => {
+    const user = userEvent.setup()
+    const onChange = vi.fn()
+    const onShow = vi.fn()
+    const { rerender } = render(<EditModeSwitch mode="blocks" onChange={onChange} />)
+    expect(screen.queryByRole('radio', { name: t('pageMode.canvas') })).not.toBeInTheDocument()
+
+    rerender(<EditModeSwitch mode="blocks" onChange={onChange} canvas={{ shown: true, onShow }} />)
+    expect(screen.getAllByRole('radio').map((el) => el.textContent)).toEqual([
+      t('pageMode.canvas'),
+      t('pageMode.blocks'),
+      t('pageMode.page'),
+    ])
+    expect(radio(t('pageMode.canvas'))).toHaveAttribute('aria-checked', 'true')
+    expect(radio(t('pageMode.blocks'))).toHaveAttribute('aria-checked', 'false')
+    // Blocks is the page's mode, and still a choice to make while the canvas shows.
+    await user.click(radio(t('pageMode.blocks')))
+    expect(onChange.mock.calls).toEqual([['blocks']])
+    expect(onShow).not.toHaveBeenCalled()
+
+    rerender(<EditModeSwitch mode="blocks" onChange={onChange} canvas={{ shown: false, onShow }} />)
+    expect(radio(t('pageMode.blocks'))).toHaveAttribute('aria-checked', 'true')
+    await user.click(radio(t('pageMode.canvas')))
+    expect(onShow).toHaveBeenCalledTimes(1)
+    expect(onChange.mock.calls).toEqual([['blocks']])
+  })
+
   it('Page’s tooltip names it and its shortcut', async () => {
     const user = userEvent.setup()
     render(<EditModeSwitch mode="blocks" onChange={() => {}} />)
