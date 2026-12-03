@@ -145,6 +145,7 @@ export const shortcuts: Record<string, string> = {
   'keyboard.canvasSelectAll': 'Seleccionar todas las tarjetas',
   'keyboard.canvasDelete': 'Eliminar las tarjetas seleccionadas',
   'keyboard.canvasEditCard': 'Editar la tarjeta seleccionada',
+  'keyboard.canvasNewCard': 'Añadir una tarjeta',
   'keyboard.canvasFinishEditing': 'Terminar de editar la tarjeta',
   'keyboard.canvasNudge': 'Mover las tarjetas seleccionadas',
   'keyboard.canvasNudgeFar': 'Mover más lejos las tarjetas seleccionadas',

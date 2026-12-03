@@ -139,8 +139,8 @@ export function useCanvasController(store: CanvasStore): CanvasController {
         viewport.removeAttribute('data-moving')
         syncScale()
       })
-    // A double-click is not a zoom here: on a card it opens the editor (`useCanvasGestures`),
-    // and later, on empty canvas, it adds a card.
+    // A double-click is not a zoom here: on a card it opens the editor, and on empty canvas it
+    // adds a card (`useCanvasGestures`).
     selection.call(behavior).on('dblclick.zoom', null)
 
     function syncScale(): void {

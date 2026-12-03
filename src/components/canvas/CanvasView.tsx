@@ -5,7 +5,7 @@
  * that moves between its cards (`useCardEditor`).
  */
 
-import { StickyNote } from 'lucide-react'
+import { SquarePlus, StickyNote } from 'lucide-react'
 import type React from 'react'
 import { useCallback, useMemo, useState, useSyncExternalStore } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -24,9 +24,11 @@ import { EmptyState } from '@/components/common/EmptyState'
 import { EditorSurfaceContext } from '@/components/editor/editor-surface-context'
 import { LoadingSkeleton } from '@/components/rendering/LoadingSkeleton'
 import { ZoomControls } from '@/components/rendering/ZoomControls'
+import { Button } from '@/components/ui/button'
+import { IconButton } from '@/components/ui/icon-button'
 import { useRichContentCallbacks } from '@/hooks/useRichContentCallbacks'
 import { unresolvedBlockLabel, unresolvedTagLabel } from '@/lib/block-title'
-import { isEditableTarget } from '@/lib/keyboard-config'
+import { getShortcutKeys, isEditableTarget } from '@/lib/keyboard-config'
 import { cn } from '@/lib/utils'
 import { usePageBlockStore } from '@/stores/page-blocks'
 
@@ -156,19 +158,42 @@ function CanvasSurface({ store, pageId, pageTitle, editorRef }: CanvasSurfacePro
             icon={StickyNote}
             message={t('canvas.empty')}
             description={t('canvas.emptyHint')}
+            action={
+              // Touch is view-only, so it adds no card.
+              <Button
+                type="button"
+                variant="outline"
+                className="pointer-events-auto mt-4 coarse:hidden"
+                onClick={() => cardEditor.create()}
+              >
+                {t('canvas.addCard')}
+              </Button>
+            }
           />
         </div>
       )}
-      <ZoomControls
-        zoomPan={controller.zoomControls}
-        resetLabel={t('graph.zoomReset')}
-        resetShortcut="canvasFit"
-        actualSize
-        actualSizeLabel={t('canvas.zoomActual')}
-        actualSizeShortcut="canvasActualSize"
-        testIdPrefix="canvas"
-        className="absolute right-3 bottom-3"
-      />
+      <div className="absolute right-3 bottom-3 flex flex-col gap-1 coarse:gap-2">
+        <IconButton
+          variant="outline"
+          className="coarse:hidden"
+          onClick={() => cardEditor.create()}
+          tooltip={t('canvas.addCard')}
+          ariaLabel={t('canvas.addCard')}
+          shortcut={getShortcutKeys('canvasNewCard')}
+          data-testid="canvas-add-card"
+        >
+          <SquarePlus />
+        </IconButton>
+        <ZoomControls
+          zoomPan={controller.zoomControls}
+          resetLabel={t('graph.zoomReset')}
+          resetShortcut="canvasFit"
+          actualSize
+          actualSizeLabel={t('canvas.zoomActual')}
+          actualSizeShortcut="canvasActualSize"
+          testIdPrefix="canvas"
+        />
+      </div>
     </div>
   )
 }

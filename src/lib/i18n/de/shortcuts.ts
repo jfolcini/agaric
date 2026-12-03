@@ -145,6 +145,7 @@ export const shortcuts: Record<string, string> = {
   'keyboard.canvasSelectAll': 'Alle Karten auswählen',
   'keyboard.canvasDelete': 'Ausgewählte Karten löschen',
   'keyboard.canvasEditCard': 'Ausgewählte Karte bearbeiten',
+  'keyboard.canvasNewCard': 'Karte hinzufügen',
   'keyboard.canvasFinishEditing': 'Bearbeiten der Karte beenden',
   'keyboard.canvasNudge': 'Ausgewählte Karten verschieben',
   'keyboard.canvasNudgeFar': 'Ausgewählte Karten weiter verschieben',

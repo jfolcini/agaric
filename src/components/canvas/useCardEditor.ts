@@ -10,7 +10,9 @@
  * A paste that makes blocks in an outline (`HtmlPaste`) is lines of the card's text here, for the
  * same reason.
  *
- * It takes only what editing text and the `[[`, `#` and `((` pickers need.
+ * It takes only what editing text and the `[[`, `#` and `((` pickers need: a typed `- `, `1. ` or
+ * `[ ] ` stays text, as a card has no list style or task state to give it. New cards come from
+ * here too (`useNewCard`), as their edit decides whether they stay.
  */
 
 import { createElement, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
@@ -19,6 +21,7 @@ import { useBlockResolve } from '@/components/block-tree/use-block-resolve'
 import type { CanvasStore } from '@/components/canvas/engine/store'
 import type { CanvasController } from '@/components/canvas/engine/useCanvasController'
 import type { CardClick, CardEditing } from '@/components/canvas/engine/useCanvasGestures'
+import { useNewCard } from '@/components/canvas/useNewCard'
 import { useLazyRovingEditor } from '@/components/editor/useLazyRovingEditor'
 import { getActiveEditor, setActiveEditor } from '@/editor/active-editor'
 import { textPointAtClick } from '@/editor/click-caret'
@@ -76,6 +79,7 @@ export function useCardEditor(
     searchBlockRefs: resolve.searchBlockRefs,
     onCreatePage: resolve.onCreatePage,
     onCreateTag: resolve.onCreateTag,
+    listInputRules: false,
   })
   // The toolbar's block buttons send commands only an outline answers, and a card shows no task
   // state, priority, date or property to change.
@@ -173,12 +177,15 @@ export function useCardEditor(
     }
   }
 
+  const create = useNewCard(store, viewportRef, handle, begin)
+
   return {
     rovingEditor,
     host: editorHost,
     surface,
     editingId,
     begin,
+    create,
     caretToEnd: () => void editor?.commands.focus('end'),
   }
 }

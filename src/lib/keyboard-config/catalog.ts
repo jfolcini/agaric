@@ -767,6 +767,13 @@ export const DEFAULT_SHORTCUTS: ShortcutBinding[] = [
     description: 'keyboard.canvasEditCard',
     condition: 'keyboard.condition.canvasFocused',
   },
+  {
+    id: 'canvasNewCard',
+    keys: 'N',
+    category: 'keyboard.category.canvas',
+    description: 'keyboard.canvasNewCard',
+    condition: 'keyboard.condition.canvasFocused',
+  },
   // Documentation-only: the open editor hears Escape itself, as it does in an outline.
   {
     id: 'canvasFinishEditing',

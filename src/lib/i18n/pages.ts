@@ -393,10 +393,10 @@ export const pages: Record<string, string> = {
   // option of the "Editing mode" switch that shows the board, beside Blocks and Page. "Cards of
   // {{title}}" is the board's screen-reader name (aria-label), {{title}} the page's title, and
   // "canvas" the kind of thing it is (aria-roledescription), read out after the name. "No cards
-  // yet" and its hint show on a canvas page with no blocks; "Blocks" in the hint is the switch
-  // option, so use the same word. "Zoom to 100%" names the button and the shortcut that show the
-  // cards at their real size; a key follows it in parentheses, so it has none of its own. The last
-  // two are error toasts: the cards the user moved went back because the move could not be saved,
+  // yet" and its hint show on a canvas page with no blocks. "Add card" names the button that adds
+  // a card in the middle of the view. "Zoom to 100%" names the button and the shortcut that show
+  // the cards at their real size; a key follows it in parentheses, so it has none of its own. The
+  // rest are error toasts: the cards the user moved went back because the move could not be saved,
   // {{reason}} the error's own sentence; and a move that was not started because more than
   // {{max}} cards (a number) were selected.
   'pageMode.canvas': 'Canvas',
@@ -404,10 +404,12 @@ export const pages: Record<string, string> = {
   'canvas.roleDescription': 'canvas',
   'canvas.empty': 'No cards yet',
   'canvas.zoomActual': 'Zoom to 100%',
-  'canvas.emptyHint': 'Each top-level block of this page is a card. Add one in the Blocks view.',
+  'canvas.emptyHint': 'Double-click anywhere to add a card.',
+  'canvas.addCard': 'Add card',
   'canvas.moveFailed': 'The cards were not moved: {{reason}}',
   'canvas.resizeFailed': 'The card was not resized: {{reason}}',
   'canvas.connectFailed': 'The cards were not connected: {{reason}}',
+  'canvas.createFailed': 'The card was not added: {{reason}}',
   'canvas.moveTooMany': 'Too many cards to move at once: select {{max}} or fewer.',
 
   // Translators: Page mode: tooltip of the task button in the toolbar (TODO is the task marker); an

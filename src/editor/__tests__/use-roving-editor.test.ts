@@ -2868,3 +2868,60 @@ describe('BlockRef NodeView — unresolved ref shape via useRovingEditor (#4551)
     hook.unmount()
   })
 })
+
+describe('list input rules: typed list and task markers', () => {
+  /** Type `text` one character at a time, through the editor's input rules. */
+  function type(editor: Editor, text: string): void {
+    for (const ch of text) {
+      const { from } = editor.state.selection
+      const handled = editor.view.someProp('handleTextInput', (f) =>
+        f(editor.view, from, from, ch, () => editor.state.tr.insertText(ch, from)),
+      )
+      if (!handled) editor.commands.insertContent(ch)
+    }
+  }
+
+  async function typed(text: string, listInputRules?: boolean) {
+    const onListStyle = vi.fn()
+    const onCheckbox = vi.fn()
+    const hook = renderHook(() =>
+      useRovingEditor({
+        onListStyle,
+        onCheckbox,
+        ...(listInputRules === undefined ? {} : { listInputRules }),
+      }),
+    )
+    await waitFor(() => expect(hook.result.current.editor).not.toBeNull())
+    const editor = hook.result.current.editor as Editor
+    act(() => type(editor, text))
+    const result = { text: editor.getText(), onListStyle, onCheckbox }
+    editor.destroy()
+    hook.unmount()
+    return result
+  }
+
+  it.each([
+    ['- x', 'x', 'bullet'],
+    ['1. x', 'x', 'ordered'],
+  ])('by default %j gives the block a list style and leaves %j', async (input, text, style) => {
+    const { text: left, onListStyle } = await typed(input)
+    expect(left).toBe(text)
+    expect(onListStyle).toHaveBeenCalledExactlyOnceWith(style)
+  })
+
+  it('by default a typed [ ] makes the block a task', async () => {
+    const { text, onCheckbox } = await typed('[ ] x')
+    expect(text).toBe('x')
+    expect(onCheckbox).toHaveBeenCalledExactlyOnceWith('TODO')
+  })
+
+  it.each(['- x', '1. x', '[ ] x', '- [ ] x'])(
+    'without list input rules %j stays as typed',
+    async (input) => {
+      const { text, onListStyle, onCheckbox } = await typed(input, false)
+      expect(text).toBe(input)
+      expect(onListStyle).not.toHaveBeenCalled()
+      expect(onCheckbox).not.toHaveBeenCalled()
+    },
+  )
+})

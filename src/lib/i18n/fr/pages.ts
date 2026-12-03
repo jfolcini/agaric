@@ -214,11 +214,12 @@ export const pages: Record<string, string> = {
   'canvas.roleDescription': 'canevas',
   'canvas.empty': 'Aucune carte pour l’instant',
   'canvas.zoomActual': 'Zoom à 100\u00A0%',
-  'canvas.emptyHint':
-    'Chaque bloc de premier niveau de cette page est une carte. Ajoutez-en un dans la vue Blocs.',
+  'canvas.emptyHint': 'Double-cliquez n’importe où pour ajouter une carte.',
+  'canvas.addCard': 'Ajouter une carte',
   'canvas.moveFailed': 'Les cartes n’ont pas été déplacées\u00A0: {{reason}}',
   'canvas.resizeFailed': 'La carte n’a pas été redimensionnée\u00A0: {{reason}}',
   'canvas.connectFailed': 'Les cartes n’ont pas été reliées\u00A0: {{reason}}',
+  'canvas.createFailed': 'La carte n’a pas été ajoutée\u00A0: {{reason}}',
   'canvas.moveTooMany':
     'Trop de cartes à déplacer en une fois\u00A0: sélectionnez-en {{max}} au maximum.',
   'pageMode.todoToggleTip': 'Ajouter ou retirer TODO',
