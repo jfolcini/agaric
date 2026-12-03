@@ -2,19 +2,22 @@
  * CanvasView (#7214): a canvas page's top-level blocks as static cards at their stored places,
  * with the empty state, the loading skeleton and the truncation notice. Over the mock backend.
  * The camera (pan, zoom, fit) needs layout the test DOM has none of: `e2e/canvas-render.spec.ts`.
+ * The fixtures give the viewport a size, so the board opens fitted with its cards mounted.
  */
 
 import { invoke } from '@tauri-apps/api/core'
 import { act, render, renderHook, screen, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { axe } from '@/__tests__/helpers/axe'
 import {
   SCOPE,
   seedBlock,
   seedCanvas,
+  seedPlainPage,
   setText,
+  sizeCanvasViewport,
 } from '@/components/canvas/__tests__/canvas-fixtures'
 import { CanvasView } from '@/components/canvas/CanvasView'
 import { CanvasStore } from '@/components/canvas/engine/store'
@@ -30,6 +33,7 @@ import {
   PageBlockContext,
   PageBlockStoreProvider,
 } from '@/stores/page-blocks'
+import { useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
 
 type Answer = (cmd: string, args: unknown) => unknown
@@ -58,11 +62,18 @@ function drawn(): Array<
     .map((el) => [el.textContent, el.style.transform, el.style.width, el.style.minHeight])
 }
 
+let restoreViewport = (): void => {}
+
 beforeEach(() => {
+  restoreViewport = sizeCanvasViewport()
   seedBlocks()
+  // The mock's ids repeat from test to test: names resolved in one must not leak into the next.
+  useResolveStore.setState({ cache: new Map(), version: 0 })
   useSpaceStore.setState({ currentSpaceId: SCOPE.space_id })
   answerWith()
 })
+
+afterEach(() => restoreViewport())
 
 describe('CanvasView', () => {
   it('draws the top-level blocks as cards, placed by their rects and the rest in the grid beside them', async () => {
@@ -83,6 +94,7 @@ describe('CanvasView', () => {
     expect(screen.queryByRole('heading', { name: t('canvas.empty') })).not.toBeInTheDocument()
     // Each camera button names the key that does the same while the canvas has focus.
     expect(screen.getByRole('button', { name: `${t('graph.zoomReset')} (1)` })).toBeEnabled()
+    // A board narrower than the viewport opens at 100 %: fitting it never enlarges it.
     expect(screen.getByRole('button', { name: `${t('canvas.zoomActual')} (0)` })).toBeDisabled()
     expect(await axe(container)).toHaveNoViolations()
   })
@@ -180,6 +192,44 @@ describe('CanvasView', () => {
       { pageId },
       expect.anything(),
     )
+  })
+})
+
+describe('CanvasView zoomed far out', () => {
+  const titles = () => screen.queryAllByTestId('canvas-card-title').map((el) => el.textContent)
+  /** Cards 5,000 px apart: the board fits the 1,000 px viewport at about 17 %, the far tier. */
+  const far = (i: number) => `[${(i % 2) * 5000},${Math.floor(i / 2) * 2000},240,120]`
+
+  it('titles each card by its first line as plain text, and Untitled where that has no text', async () => {
+    const linked = seedPlainPage('Eng/Platform/Observability')
+    const { pageId } = seedCanvas([
+      [`[[${linked}]] **notes**\nsecond line`, far(0)],
+      ['\nonly a second line', far(1)],
+      ['```\ncode\n```', far(2)],
+      ['![a photo](photo.png)', far(3)],
+    ])
+    renderCanvas(pageId)
+
+    const untitled = t('block.untitled')
+    // A namespaced page link reads as its leaf, as its chip does.
+    await waitFor(() =>
+      expect(titles()).toEqual(['Observability notes', untitled, untitled, untitled]),
+    )
+    expect(screen.queryAllByTestId('block-static')).toHaveLength(0)
+  })
+
+  it('a title follows a rename of the page it links to', async () => {
+    const linked = seedPlainPage('Old name')
+    const { pageId } = seedCanvas([
+      [`See [[${linked}]]`, far(0)],
+      ['Other', far(1)],
+    ])
+    renderCanvas(pageId)
+    await waitFor(() => expect(titles()).toEqual(['See Old name', 'Other']))
+
+    act(() => useResolveStore.getState().set(linked, 'New name', false))
+
+    await waitFor(() => expect(titles()).toEqual(['See New name', 'Other']))
   })
 })
 

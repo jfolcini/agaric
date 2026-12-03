@@ -1,0 +1,9 @@
+# Session 4599 — canvas culling, the far tier and a 1,000-card perf scenario
+
+Slice 1b of the canvas plan (#7214), on the read-only board of slice 1a (#7228). The canvas now mounts only the cards in the viewport plus half a viewport each way, found through a 1,024-px grid index that `CanvasStore` keeps on reconcile; React hears the visible set only when its ids change, the rAF cull runs under `flushSync` so a zoom-out never paints a frame with missing cards, and a pan that brings no card in or out renders nothing. Below 45 % zoom (back above 50 %) cards show only their first line as plain text, sized to stay legible, with links read by their leaf name and Untitled for a blank, code or image line; those titles follow name changes through the resolve store's version.
+
+The trap: a card's text can grow past its stored rect, so culling by the rect hid long cards while they filled the screen. The store now keeps each card's measured height (one shared `ResizeObserver`, near tier only) and indexes, culls and fits by the taller of the two. Fit, on open and from the button, stops at 100 %, so a small board no longer opens magnified (the graph's helper allowed 200 %). The test viewport is sized by an explicit `sizeCanvasViewport()` rather than an import side effect. A tall card is found by its real height only once mounted; nobody reaches that before slice 4.
+
+`e2e/perf.spec.ts` gains a hand-run 1,000-card scenario (on the bridge lane, behind `AGARIC_PERF=1`, no budgets). Run once on the mock on a loaded box, it showed the direction only: 56 of 1,000 cards drawn at 100 %, panning near 60 fps.
+
+Ran: `tsc -b --force`, type-aware oxlint, oxfmt, knip, vitest over the canvas and pages suites (1,055 passed), `e2e/canvas-render.spec.ts` (10, with repeats of the culling, tier and tall-card tests). The grid bounds, negative cells, hysteresis arms, culling, the rAF cull, `flushSync`, the measured height, the fit cap and the title refresh were each shown red.
