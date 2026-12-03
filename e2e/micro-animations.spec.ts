@@ -1,0 +1,169 @@
+/**
+ * The small motions that say what a control does, and the loading state that
+ * holds a panel's place: the bin's lid lifts on Delete, a URL's arrow leaves
+ * its box, refresh turns once, a fold's chevron turns into place in both
+ * editing modes, a popover grows from its trigger, and the Due panel's
+ * skeleton shows its rows while its tasks load.
+ */
+
+import type { Locator, Page } from '@playwright/test'
+
+import { SEED_IDS } from '../src/lib/tauri-mock/seed'
+import {
+  activeMenu,
+  activePopover,
+  expect,
+  ipc,
+  navigateToView,
+  openPage,
+  test,
+  waitForBoot,
+} from './helpers'
+
+test.use({ viewport: { width: 1440, height: 900 } })
+
+/** The clockwise turn of `el`'s computed transform, in whole degrees. */
+function turn(el: Locator): Promise<number> {
+  return el.evaluate((node) => {
+    const { a, b } = new DOMMatrix(getComputedStyle(node).transform)
+    return Math.round((Math.atan2(b, a) * 180) / Math.PI)
+  })
+}
+
+/** The CSS animations running on `el`, by name. */
+function animations(el: Locator): Promise<string[]> {
+  return el.evaluate((node) =>
+    node.getAnimations().map((a) => (a as CSSAnimation).animationName ?? ''),
+  )
+}
+
+async function openDeleteRow(page: Page): Promise<Locator> {
+  await openPage(page, 'Getting Started')
+  await page.getByRole('button', { name: 'Page actions', exact: true }).click()
+  const row = activeMenu(page).getByRole('menuitem', { name: /^Delete/ })
+  await expect(row).toBeVisible()
+  return row
+}
+
+test.describe('micro-animations @editor @journal @pages', () => {
+  test.beforeEach(async ({ page }) => {
+    await waitForBoot(page)
+  })
+
+  test("the bin's lid lifts while Delete is pointed at, and rests again after @pages", async ({
+    page,
+  }) => {
+    const row = await openDeleteRow(page)
+    const lid = row.locator('svg path[d="M3 6h18"]')
+    await expect.poll(() => turn(lid), 'at rest').toBe(0)
+    await row.hover()
+    await expect.poll(() => turn(lid), 'pointed at').toBe(14)
+    await page.mouse.move(0, 0)
+    await expect.poll(() => turn(lid), 'left').toBe(0)
+  })
+
+  test("the bin's lid lifts when the keyboard reaches Delete @pages", async ({ page }) => {
+    const row = await openDeleteRow(page)
+    const lid = row.locator('svg path[d="M3 6h18"]')
+    await page.keyboard.press('End')
+    await expect(row).toBeFocused()
+    await expect.poll(() => turn(lid)).toBe(14)
+  })
+
+  test("a URL's arrow leaves its box, and refresh turns once, while pointed at @editor", async ({
+    page,
+  }) => {
+    await ipc(page, 'edit_block', {
+      blockId: SEED_IDS.BLOCK_GS_2,
+      toText: 'Read [the docs](https://example.com) today',
+    })
+    await openPage(page, 'Getting Started')
+    const link = page.getByTestId('external-link').first()
+    const arrow = link.locator('svg')
+    const offset = () =>
+      arrow.evaluate((node) => {
+        const m = new DOMMatrix(getComputedStyle(node).transform)
+        return { right: m.e > 0, up: m.f < 0 }
+      })
+    await expect.poll(offset, 'at rest').toEqual({ right: false, up: false })
+    await link.hover()
+    await expect.poll(offset, 'pointed at').toEqual({ right: true, up: true })
+
+    const sync = page.getByRole('button', { name: /^Sync/ }).first()
+    await sync.hover()
+    expect(await animations(sync.locator('svg').first())).toEqual(['icon-half-turn'])
+  })
+
+  test("a fold's chevron turns into place when toggled, in both modes, and stands still on load @editor @pages", async ({
+    page,
+  }) => {
+    await ipc(page, 'create_block', {
+      blockType: 'content',
+      content: 'A child, so its parent has a chevron',
+      parentId: SEED_IDS.BLOCK_GS_1,
+      index: null,
+      scope: { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL },
+      blockId: null,
+    })
+    await openPage(page, 'Getting Started')
+    const row = page.locator(
+      `[data-testid="sortable-block"][data-block-id="${SEED_IDS.BLOCK_GS_1}"]`,
+    )
+    const toggle = row.getByTestId('collapse-toggle')
+    await row.hover()
+    expect(await animations(toggle.locator('svg')), 'on load').toEqual([])
+    await toggle.click()
+    expect(await animations(toggle.locator('svg')), 'folded').toEqual(['chevron-turn-closed'])
+    await toggle.click()
+    expect(await animations(toggle.locator('svg')), 'unfolded').toEqual(['chevron-turn-open'])
+
+    await page
+      .getByRole('radiogroup', { name: 'Editing mode' })
+      .getByRole('radio', { name: 'Page' })
+      .click()
+    const editor = page.getByTestId('page-mode-editor')
+    await editor.locator('[data-page-block]').first().hover()
+    const pageToggle = editor.getByTestId('collapse-toggle').first()
+    expect(await animations(pageToggle.locator('svg')), 'page mode, on load').toEqual([])
+    await pageToggle.click()
+    expect(await animations(pageToggle.locator('svg')), 'page mode, folded').toEqual([
+      'chevron-turn-closed',
+    ])
+  })
+
+  test('a popover grows from its trigger, not from its own middle @journal', async ({ page }) => {
+    await page
+      .getByRole('button', { name: /^Group/ })
+      .first()
+      .click()
+    const popover = activePopover(page)
+    await expect(popover).toBeVisible()
+    const { x, y, width } = await popover.evaluate((el) => {
+      const [left, top] = getComputedStyle(el).transformOrigin.split(' ').map(parseFloat)
+      return { x: left, y: top, width: el.getBoundingClientRect().width }
+    })
+    // It opens below its trigger, aligned to the trigger's end: its top right corner.
+    expect(Math.round(x ?? -1), 'the right edge').toBe(Math.round(width))
+    expect(y, 'the top edge').toBe(0)
+  })
+
+  test("the Due panel's skeleton shows its rows while its tasks load @journal", async ({
+    page,
+  }) => {
+    await navigateToView(page, 'Pages')
+    await page.evaluate(() => {
+      ;(window as unknown as { __setMockLatency: (ms: number) => void }).__setMockLatency(5000)
+    })
+    await navigateToView(page, 'Journal')
+    const bars = page
+      .getByTestId('due-panel')
+      .getByRole('status', { name: 'Loading' })
+      .locator('[data-slot="skeleton"]')
+    await expect(bars).toHaveCount(3)
+    for (const bar of await bars.all()) {
+      expect((await bar.boundingBox())?.width ?? 0, 'a bar as wide as the panel').toBeGreaterThan(
+        300,
+      )
+    }
+  })
+})

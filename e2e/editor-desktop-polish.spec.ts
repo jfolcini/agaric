@@ -111,6 +111,42 @@ test.describe('editor on a desktop window (#7040 D3) @editor @journal @markdown 
     await expectBoxHoldsTaskRow(page, SEED_IDS.BLOCK_PROJ_1)
   })
 
+  test('the editing box holds the grip and the chevron, edge to edge with page mode’s frame @editor @pages', async ({
+    page,
+  }) => {
+    await ipc(page, 'create_block', {
+      blockType: 'content',
+      content: 'A child, so its parent has a chevron',
+      parentId: SEED_IDS.BLOCK_GS_1,
+      index: null,
+      scope: { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL },
+      blockId: null,
+    })
+    await openPage(page, 'Getting Started')
+    await focusBlockById(page, SEED_IDS.BLOCK_GS_1)
+    const row = page.locator(
+      `[data-testid="sortable-block"][data-block-id="${SEED_IDS.BLOCK_GS_1}"]`,
+    )
+    const editing = await editingBox(page)
+    expect(contains(editing, await box(row.getByTestId('drag-handle'))), 'holds the grip').toBe(
+      true,
+    )
+    expect(
+      contains(editing, await box(row.getByTestId('collapse-toggle'))),
+      'holds the chevron',
+    ).toBe(true)
+
+    await page.keyboard.press('Escape')
+    await page
+      .getByRole('radiogroup', { name: 'Editing mode' })
+      .getByRole('radio', { name: 'Page' })
+      .click()
+    // The frame around page mode's text and its footer.
+    const frame = await box(page.locator(`div:has(> div > ${PAGE_EDITOR})`))
+    expect(Math.round(editing.left), 'the left edges meet').toBe(Math.round(frame.left))
+    expect(Math.round(editing.right), 'the right edges meet').toBe(Math.round(frame.right))
+  })
+
   test('a row edited inside an unlocked embed has the editing box too @editor', async ({
     page,
   }) => {

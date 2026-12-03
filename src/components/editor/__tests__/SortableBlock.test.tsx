@@ -4576,7 +4576,7 @@ describe('SortableBlock touch rows (#5332 item 10)', () => {
     const { unmount } = renderTouchRow({ hasChildren: true })
     const chevron = screen.getByTestId('collapse-toggle')
     const content = screen.getByTestId('swipe-content')
-    const textColumn = content.querySelector('.flex-1') as HTMLElement
+    const textColumn = screen.getByTestId('block-content')
     expect(content.contains(chevron)).toBe(true)
     expect(chevron.compareDocumentPosition(textColumn) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING,
@@ -4599,7 +4599,7 @@ describe('SortableBlock touch rows (#5332 item 10)', () => {
       const { unmount } = renderTouchRow({ hasChildren: true, todoState: 'TODO' })
       let chevron = screen.getByTestId('collapse-toggle')
       const marker = screen.getByTestId('task-marker')
-      let textColumn = screen.getByTestId('swipe-content').querySelector('.flex-1') as HTMLElement
+      let textColumn = screen.getByTestId('block-content')
       expect(marker.compareDocumentPosition(chevron) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
         Node.DOCUMENT_POSITION_FOLLOWING,
       )
@@ -4611,7 +4611,7 @@ describe('SortableBlock touch rows (#5332 item 10)', () => {
 
       renderTouchRow({ hasChildren: true, depth: 1 })
       chevron = screen.getByTestId('collapse-toggle')
-      textColumn = screen.getByTestId('swipe-content').querySelector('.flex-1') as HTMLElement
+      textColumn = screen.getByTestId('block-content')
       expect(chevron.compareDocumentPosition(textColumn) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
         Node.DOCUMENT_POSITION_FOLLOWING,
       )
