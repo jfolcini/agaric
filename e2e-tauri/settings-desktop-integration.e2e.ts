@@ -289,7 +289,7 @@ describe('Agaric real-backend Settings rows that reach the OS (#5741) @settings 
     await closeQuickCapture()
   })
 
-  // A blocking pick on the main thread froze the whole app (#7201's button).
+  // A blocking pick on the main thread froze the whole app (#7211).
   it('Import folder opens the system folder dialog while the app keeps answering, and Escape cancels it', async () => {
     await openSettingsTab('data')
     const button = $('[data-testid="import-folder-button"]')
