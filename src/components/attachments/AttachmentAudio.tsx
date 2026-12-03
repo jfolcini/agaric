@@ -109,7 +109,7 @@ export function AttachmentAudio({
   const [playing, setPlaying] = useState(false)
   const [time, setTime] = useState(0)
   const [duration, setDuration] = useState(Number.NaN)
-  const [rate, setRate] = useState<number>(1)
+  const [rate, setRate] = useState<(typeof PLAYBACK_RATES)[number]>(1)
 
   useEffect(() => {
     if (!inView) return
@@ -179,9 +179,9 @@ export function AttachmentAudio({
     })
   }
   const cycleRate = () => {
-    const next = PLAYBACK_RATES[(PLAYBACK_RATES.indexOf(rate as never) + 1) % PLAYBACK_RATES.length]
-    setRate(next as number)
-    if (audioRef.current) audioRef.current.playbackRate = next as number
+    const next = PLAYBACK_RATES[(PLAYBACK_RATES.indexOf(rate) + 1) % PLAYBACK_RATES.length] ?? 1
+    setRate(next)
+    if (audioRef.current) audioRef.current.playbackRate = next
   }
 
   return (

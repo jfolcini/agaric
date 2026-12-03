@@ -52,9 +52,8 @@ export function useAttachmentText(
 ): { text: string | null; error: boolean } {
   const [text, setText] = useState<string | null>(null)
   const [error, setError] = useState(false)
-  const wanted = enabled || text !== null
   useEffect(() => {
-    if (!wanted || text !== null) return
+    if (!enabled || text !== null) return
     let cancelled = false
     readAttachment(id)
       .then((bytes) => {
@@ -68,7 +67,7 @@ export function useAttachmentText(
     return () => {
       cancelled = true
     }
-  }, [id, wanted, text])
+  }, [id, enabled, text])
   return { text, error }
 }
 
