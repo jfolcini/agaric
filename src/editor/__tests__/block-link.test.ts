@@ -7,9 +7,9 @@ import userEvent from '@testing-library/user-event'
 import { Editor, type JSONContent } from '@tiptap/core'
 import CodeBlock from '@tiptap/extension-code-block'
 import Document from '@tiptap/extension-document'
-import History from '@tiptap/extension-history'
 import Paragraph from '@tiptap/extension-paragraph'
 import Text from '@tiptap/extension-text'
+import { UndoRedo } from '@tiptap/extensions'
 import { Slice } from '@tiptap/pm/model'
 import { EditorContent } from '@tiptap/react'
 import { createElement } from 'react'
@@ -156,7 +156,7 @@ describe('BlockLink broken link removal (#5736, #6895)', () => {
         Document,
         Paragraph,
         Text,
-        History,
+        UndoRedo,
         BlockLink.configure({
           resolveTitle: (id) => `Title:${id}`,
           resolveStatus: (id) => status(id),

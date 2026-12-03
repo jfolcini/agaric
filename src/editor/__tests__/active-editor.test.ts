@@ -10,9 +10,9 @@
 
 import { Editor as CoreEditor } from '@tiptap/core'
 import Document from '@tiptap/extension-document'
-import History from '@tiptap/extension-history'
 import Paragraph from '@tiptap/extension-paragraph'
 import Text from '@tiptap/extension-text'
+import { UndoRedo } from '@tiptap/extensions'
 import type { Editor } from '@tiptap/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -63,7 +63,7 @@ describe('takeReloadedText (#6533)', () => {
   /** A live editor on block `A`, mounted with `stored`, and the roving handle it belongs to. */
   function mountOnA(stored: string) {
     const editor = new CoreEditor({
-      extensions: [Document, Paragraph, Text, History],
+      extensions: [Document, Paragraph, Text, UndoRedo],
       content: {
         type: 'doc',
         content: [{ type: 'paragraph', content: [{ type: 'text', text: stored }] }],

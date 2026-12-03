@@ -1,8 +1,8 @@
 import { Editor } from '@tiptap/core'
 import Document from '@tiptap/extension-document'
-import History from '@tiptap/extension-history'
 import Paragraph from '@tiptap/extension-paragraph'
 import Text from '@tiptap/extension-text'
+import { UndoRedo } from '@tiptap/extensions'
 import { describe, expect, it } from 'vitest'
 
 import { ExternalLink } from '@/editor/extensions/external-link'
@@ -12,7 +12,7 @@ import type { DocNode } from '@/editor/types'
 describe('autolink stability under repeated update dispatch', () => {
   it('serialized md is stable across repeated no-op transactions (long url)', () => {
     const editor = new Editor({
-      extensions: [Document, Paragraph, Text, History, ExternalLink],
+      extensions: [Document, Paragraph, Text, UndoRedo, ExternalLink],
       content: '<p></p>',
     })
     const longUrl = `https://example.com/${'a'.repeat(3000)}`
