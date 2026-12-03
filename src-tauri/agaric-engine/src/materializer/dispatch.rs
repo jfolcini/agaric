@@ -1723,11 +1723,9 @@ fn push_create_block_invalidations(
         // reached `block_links` but never `page_link_cache`, so the
         // Graph view and the page-links panel — which read
         // `page_link_cache` exclusively — showed no edge until the block
-        // was later EDITED (the `EditBlock` arm below does enqueue it),
-        // a delete/restore/purge/cross-page-move fired the full
-        // `RebuildPageLinkCache`, or the read path's lazy rebuild fired
-        // — and that only self-heals when the cache is ENTIRELY empty
-        // (`commands/pages/links.rs`).
+        // was later EDITED (the `EditBlock` arm below does enqueue it)
+        // or a delete/restore/purge/cross-page-move fired the full
+        // `RebuildPageLinkCache`.
         //
         // Idempotent and retry-persistable: the in-tx
         // `reindex_block_links_conn` already wrote the `block_links`

@@ -3370,7 +3370,7 @@ export type PageLinksResponse = {
 	/**
 	 *  The (possibly capped) edge set — the strongest
 	 *  [`PAGE_LINKS_EDGE_CAP`] edges by `ref_count` (see the ordering
-	 *  note on [`list_page_links_inner_split_with_cap`]).
+	 *  note on [`list_page_links_inner_with_cap`]).
 	 */
 	edges: PageLink[],
 	/**

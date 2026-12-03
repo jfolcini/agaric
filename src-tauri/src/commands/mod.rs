@@ -168,10 +168,10 @@ pub use pages::{
     link_import_anchors, link_import_anchors_inner, list_all_pages_in_space,
     list_all_pages_in_space_inner, list_import_merges, list_import_merges_inner,
     list_page_aliases_by_prefix, list_page_aliases_by_prefix_inner, list_page_links,
-    list_page_links_inner, list_page_links_inner_split, list_page_links_inner_split_with_cap,
-    list_template_page_ids_in_space, list_template_page_ids_in_space_inner, load_page_subtree,
-    load_page_subtree_inner, paste_blocks, paste_blocks_inner, resolve_page_by_alias,
-    resolve_page_by_alias_inner, set_page_aliases, set_page_aliases_inner,
+    list_page_links_inner, list_page_links_inner_with_cap, list_template_page_ids_in_space,
+    list_template_page_ids_in_space_inner, load_page_subtree, load_page_subtree_inner,
+    paste_blocks, paste_blocks_inner, resolve_page_by_alias, resolve_page_by_alias_inner,
+    set_page_aliases, set_page_aliases_inner,
 };
 pub use properties::{
     DEFAULT_PROPERTY_DEFS, PropertyUsage, count_property_usage, count_property_usage_inner,

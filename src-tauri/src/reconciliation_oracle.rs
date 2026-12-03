@@ -4232,8 +4232,7 @@ const PAGE_LINK_OWNER: &str = "reindex_page_link_cache_for_block (the ReindexBlo
      inbound-sync rebuild sets) — and, one level up, the arm of \
      materializer::dispatch::invalidations_for_op that decides whether either \
      task is enqueued at all (#3296): the Graph view and the page-links panel \
-     read page_link_cache EXCLUSIVELY, and the read path's lazy rebuild only \
-     fires when the table is ENTIRELY empty";
+     read page_link_cache EXCLUSIVELY, and nothing rebuilds it on read";
 
 /// Artefact 5 — `page_link_cache` against the roll-up fold, all four columns
 /// (#3296).
