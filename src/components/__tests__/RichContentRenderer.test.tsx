@@ -979,6 +979,29 @@ describe('RichContentRenderer', () => {
     expect(link).not.toHaveAttribute('tabindex')
   })
 
+  // -- Same-page anchor links -------------------------------------------------
+
+  it('scrolls to the heading a `#slug` link names, without opening it', async () => {
+    const user = userEvent.setup()
+    const scrollIntoView = vi.fn()
+    Element.prototype.scrollIntoView = scrollIntoView
+    render(
+      <div data-anchor-scope>
+        {renderRichContent('[Action items](#action-items)\n\n## Action items', {
+          paragraphs: true,
+        })}
+      </div>,
+    )
+
+    const link = screen.getByRole('link', { name: 'Action items' })
+    expect(link).toHaveClass('anchor-link')
+    expect(link).not.toHaveTextContent(t('link.opensInNewTab'))
+    await user.click(link)
+
+    expect(scrollIntoView.mock.contexts).toEqual([screen.getByRole('heading', { level: 2 })])
+    expect(mockedOpenUrl).not.toHaveBeenCalled()
+  })
+
   // -- Block link keyboard interactions ---------------------------------------
 
   it('block_link Enter key triggers onNavigate', async () => {
@@ -1613,6 +1636,46 @@ describe('RichContentRenderer', () => {
   // Preview callers (HistoryItemCore's clamping <span>, DiffDisplay's <p>)
   // wrap the output in an inline element, so block-level nodes are invalid
   // nesting there. inline:true downgrades blocks to inline text only.
+
+  describe('paragraphs (document) mode', () => {
+    const SUMMARY = 'Shipped it.\n\nNext week:\n\n- [ ] Write notes\n- [x] Fix the sheet'
+
+    it('puts each paragraph in its own <p>, where block mode runs them on', () => {
+      const def = render(renderRichContent('One.\n\nTwo.', {}))
+      expect(def.container.querySelector('p')).toBeNull()
+      expect(def.container.textContent).toBe('One. Two.')
+      def.unmount()
+
+      const { container } = render(renderRichContent('One.\n\nTwo.', { paragraphs: true }))
+      expect(Array.from(container.querySelectorAll('p'), (p) => p.textContent)).toEqual([
+        'One.',
+        'Two.',
+      ])
+    })
+
+    it('leads a task with its checkbox, named by its state', () => {
+      render(renderRichContent(SUMMARY, { paragraphs: true }))
+
+      const todo = screen.getByText(t('block.taskState.todo')).closest('p')
+      expect(todo).toHaveTextContent('Write notes')
+      expect(todo?.querySelector('[data-testid="task-checkbox-todo"]')).not.toBeNull()
+      const done = screen.getByText(t('block.taskState.done')).closest('p')
+      expect(done).toHaveTextContent('Fix the sheet')
+    })
+
+    it('keeps headings and lists as block mode draws them', () => {
+      const { container } = render(
+        renderRichContent('## Decisions\n\n- Ship Friday', { paragraphs: true }),
+      )
+      expect(container.querySelector('h2')).toHaveTextContent('Decisions')
+      expect(container.querySelector('ul li')).toHaveTextContent('Ship Friday')
+    })
+
+    it('has no a11y violations', async () => {
+      const { container } = render(<div>{renderRichContent(SUMMARY, { paragraphs: true })}</div>)
+      expect(await axe(container)).toHaveNoViolations()
+    })
+  })
 
   describe('inline (preview) mode (#1533)', () => {
     /** Block tags that are invalid inside an inline <span>/<p> wrapper. */

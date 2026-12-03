@@ -21,6 +21,7 @@
 import Link from '@tiptap/extension-link'
 import { Plugin, PluginKey } from '@tiptap/pm/state'
 
+import { anchorSlug, scrollToAnchor } from '@/editor/heading-anchor'
 import { unwrap } from '@/lib/app-error'
 import { parseAttachmentRef } from '@/lib/attachment-ref'
 import { openAttachmentLink } from '@/lib/attachment-utils'
@@ -82,11 +83,17 @@ export const ExternalLink = Link.extend({
               'a.external-link',
             ) as HTMLAnchorElement | null
             const href = anchor?.getAttribute('href')
-            if (!href) return false
+            if (!anchor || !href) return false
             const attachmentId = parseAttachmentRef(href)
             if (attachmentId !== null) {
               event.preventDefault()
               void openAttachmentLink(attachmentId)
+              return true
+            }
+            const slug = anchorSlug(href)
+            if (slug !== null) {
+              event.preventDefault()
+              scrollToAnchor(slug, anchor)
               return true
             }
             // #2209 — re-check the scheme denylist before handing the href to the

@@ -2845,120 +2845,36 @@ pub async fn undo_page_group_inner(
 ///
 /// The `page_blocks` + `ordered_ops` CTEs are identical to
 /// `find_undo_group_inner`, and the two MUST share one row-numbering universe:
-/// that oracle sizes the very group this enumerates. The recursive `walk`
-/// additionally threads `seq` so we can project each op's concrete
-/// `(device_id, seq)` rather than only `MAX(count_so_far)`. The
-/// `count_so_far < 1000` bound caps the walk against a pathological burst of
-/// same-device ops. `depth < 100` bounds the subtree walk against runaway
-/// recursion on corrupted data (invariant 9).
+/// that oracle sizes the very group this enumerates. The `walk` also threads
+/// `seq` to project each op's `(device_id, seq)`. `count_so_far < 1000` caps a
+/// pathological same-device burst; `depth < 100` is invariant 9.
 ///
-/// #2481 phase 2: `is_replicated = 0` keeps replicated foreign audit rows
-/// (migration 0099) out of the group and out of the rn-numbering, so they
-/// don't break a local group either — implicit (Ctrl+Z) undo is local-only.
-/// They appear in History but were never applied to local state, so
-/// reversing one would mutate state the op never produced; the explicit
-/// History-view `revert_ops` refuses one too. also #2549: without this filter
-/// a replicated audit row seeding or joining the walk would flow into
-/// `revert_ops_in_tx`, whose `reject_replicated_targets` guard aborts the
-/// WHOLE group.
+/// Each predicate of `ordered_ops`, and why:
 ///
-/// #4247: the attachment disjunct needs its SECOND `EXISTS` — the one that
-/// resolves the owning block from the paired `add_attachment` op-log row — or
-/// a `delete_attachment` is never enumerated at all:
+/// - **`is_replicated = 0`** (#2481, #2549): a foreign audit row was never
+///   applied locally, so reversing it would change state it never produced,
+///   and `revert_ops_in_tx` would refuse it and abort the whole group.
+/// - **The paired-`add_attachment` probe** (#4247): a `delete_attachment` row
+///   has a NULL `block_id` and its `attachments` row is gone, so only the
+///   paired add names its page; without the probe Ctrl+Z skips the delete and
+///   undoes an unrelated edit. When the only surviving add is later than the
+///   delete, the delete is admitted and `compute_reverse` refuses it, a
+///   visible refusal (`undo_page_group_refuses_delete_attachment_whose_only_add_is_later_4247`);
+///   when no add survives, the delete is skipped
+///   (`undo_page_group_skips_delete_attachment_with_no_surviving_add_4247`).
+/// - **That probe gated on `delete_attachment`** (#4278): ungated it would
+///   admit a rename whose row a later delete removed, and that rename's
+///   reverse is a silent zero-row update that spends a Ctrl+Z.
+/// - **The `origin` allow-list** (#4741): the boot sweep's `housekeeping`
+///   deletes are the newest ops at boot, and the first Ctrl+Z would resurrect
+///   them; an allow-list so a future non-user origin stays out until chosen.
+/// - **No birth ops** (#5259): the root's `create_block` and first
+///   `set_property(space)` push no frontend undo entry, and reversing them
+///   trashes the open page or leaves it in no space. "First" counts
+///   replicated rows, as `reverse::property_ops::find_prior_property` does.
 ///
-///   * `ol.block_id IN (page_blocks)` never matches, because
-///     `DeleteAttachmentPayload` carries no `block_id`
-///     (`OpPayload::block_id()` returns `None` for it) and the indexed
-///     `op_log.block_id` column is therefore NULL on these rows;
-///   * the live-`attachments` `EXISTS` is false from the instant the op is
-///     appended, because `delete_attachment_inner` hard-DELETEs that row
-///     inside the very transaction that writes the op.
-///
-/// Both disjuncts false ⇒ the group undo skipped straight past the delete —
-/// the user pressed Ctrl-Z to get an attachment back and lost an unrelated
-/// edit instead. The `add_attachment` probe does not depend on the row the
-/// delete removed and reads the indexed `op_log.attachment_id` column
-/// (migration 0064; `idx_op_log_attachment_id` serves the correlated
-/// subquery).
-///
-/// #4278: the probe is gated on `ol.op_type = 'delete_attachment'` INSIDE the
-/// outer `op_type IN ('delete_attachment', 'rename_attachment')` predicate,
-/// and that apparent redundancy is load-bearing. The outer gate is there for
-/// `rename_attachment`, whose owning block the live-`attachments` probe
-/// resolves. Ungated, the paired-`add` probe would ALSO admit renames whose
-/// `attachments` row is already gone — `add → rename → delete` — and
-/// reversing one of those is a silent nothing:
-/// `reverse::attachment_ops::reverse_rename_attachment` is a pure payload
-/// swap that reads no row, and
-/// `agaric_engine::apply::attachments::apply_rename_attachment_tx` never
-/// checks `rows_affected`, so the zero-row `UPDATE` still "succeeds" —
-/// spending a Ctrl-Z, appending a no-effect reverse op and inflating the
-/// group, all invisibly. Only the delete needs the fallback: it removed the
-/// row the first probe looks for, and its payload alone cannot name its
-/// block. An orphaned rename stays invisible — as in `list_page_history`
-/// (#4277) — and self-heals: undoing the delete restores the row, so the
-/// live-`attachments` probe admits the rename again on the next Ctrl-Z.
-/// Making the rename reverse assert `rows_affected == 1` instead was
-/// rejected: it turns a silent no-op into a hard failure on EVERY rename
-/// reverse, including `revert_ops` and redo.
-///
-/// The probe reads the SAME source
-/// `reverse::attachment_ops::reverse_delete_attachment` reads, an add of
-/// either provenance (#5608: a peer's add reaches this device through the
-/// engine) — but the admitted set and the rebuildable set are NOT equal. Two
-/// deliberate residuals, both narrower than the bug being closed:
-///
-///   * ADMITTED BUT NOT REBUILDABLE. This probe has no "strictly before
-///     `(created_at, seq, device_id)`" bound; `reverse_delete_attachment`
-///     does. So a delete whose only surviving `add_attachment` sits AFTER it
-///     — compaction (`snapshot::compact_op_log` → `op_log::prune`) reclaimed
-///     the original add while a later undo-produced add survived — is
-///     enumerated and then refused by `compute_reverse` with
-///     `NonReversible`, aborting the whole group: a visible refusal, not a
-///     silent wrong undo, which is why the bound is NOT added. Pinned by
-///     `undo_page_group_refuses_delete_attachment_whose_only_add_is_later_4247`.
-///   * REBUILDABLE BUT NOT ADMITTED. If NO `add_attachment` row for the
-///     attachment survives at all, both disjuncts are false again and the
-///     group undo walks past the delete. Unclosable from this query: the
-///     owning page is only recoverable from the paired add (closing it means
-///     putting the owning block on the delete's op-log row). `compute_reverse`
-///     would refuse these deletes anyway, so nothing reversible is lost; what
-///     is lost is the refusal being visible. Pinned by
-///     `undo_page_group_skips_delete_attachment_with_no_surviving_add_4247`.
-///
-/// #3706: a Ctrl-Z after the orphan GC has reclaimed a delete's bytes
-/// surfaces the `NonReversible` refusal from
-/// `require_reverse_attachment_bytes`, and with `skip_non_reversible = false`
-/// it aborts the WHOLE group, rolling back its reversible siblings — the
-/// ref-addressed contract, pinned by
-/// `a_batch_undo_containing_a_byte_less_delete_attachment_aborts_the_whole_batch_3706`;
-/// the UX follow-up is #4249.
-///
-/// #4741: `origin` allow-list — only `'user'` and `'agent:%'` rows are undo
-/// targets. The boot-time empty-block sweep (`agaric_engine::empty_blocks`)
-/// appends real, local, non-undo `delete_block` ops under
-/// `Actor::Housekeeping` (`origin = 'housekeeping'`), in one batch with
-/// consecutive timestamps, and at boot they are the newest ops on every page
-/// it touched. The frontend undo stack is empty at boot, so the first Ctrl+Z
-/// of a session reaches this query, which would otherwise seed on a sweep op
-/// and resurrect the whole batch in one keypress. An allow-list rather than
-/// `origin <> 'housekeeping'` so a future non-user origin (`import`,
-/// `migration` — the namespace `Actor::origin_tag` reserves) is excluded
-/// until someone decides it belongs on Ctrl+Z. Agent ops stay in: an MCP edit
-/// is something the user asked for. Explicit `revert_ops` (History view) and
-/// Trash restore are untouched.
-///
-/// #5259: the page's BIRTH ops — the root's own `create_block` and its first
-/// `set_property(space)` — are not undo targets. Page creation pushes no
-/// frontend undo entry, so a Ctrl+Z past the page's content reversed the
-/// birth: a trashed root left open, or a page in no space. Past the content
-/// the group is empty, which the caller answers with `Ok(vec![])`. "First"
-/// mirrors `reverse::property_ops::find_prior_property`: no earlier
-/// `set_property(space)` on the root, replicated ones included (#5262),
-/// because without one the reverse is `DeleteProperty(space)` — the no-space
-/// outcome. A peer-born page's first local move has its replicated birth as
-/// the prior, so Ctrl+Z undoes it back to that space. Explicit `revert_ops`
-/// and `restore_page_to_op` are untouched.
+/// A delete whose bytes the orphan GC reclaimed is refused by
+/// `require_reverse_attachment_bytes` and aborts the whole group (#3706).
 async fn enumerate_undo_group_in_tx(
     tx: &mut CommandTx,
     page_id: &str,

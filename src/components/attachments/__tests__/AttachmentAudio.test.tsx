@@ -1,4 +1,5 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { axe } from '@/__tests__/helpers/axe'
@@ -73,6 +74,72 @@ describe('AttachmentAudio', () => {
       { id: 'att-audio' },
       failure,
     )
+  })
+
+  async function loadedPlayer(): Promise<HTMLAudioElement> {
+    mockedReadAttachment.mockResolvedValue(new Uint8Array([1, 2, 3]))
+    const { container } = render(<AttachmentAudio att={att} fallback={fallback} />)
+    await waitFor(() => expect(container.querySelector('audio')).not.toBeNull())
+    return container.querySelector('audio') as HTMLAudioElement
+  }
+
+  it('plays and pauses from its own button, named for what it does next', async () => {
+    const user = userEvent.setup()
+    const play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined)
+    const pause = vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {})
+    const audio = await loadedPlayer()
+    expect(audio).not.toHaveAttribute('controls')
+
+    await user.click(screen.getByRole('button', { name: t('attachment.playFile', att) }))
+    expect(play).toHaveBeenCalledTimes(1)
+
+    Object.defineProperty(audio, 'paused', { get: () => false })
+    fireEvent(audio, new Event('play'))
+    await user.click(screen.getByRole('button', { name: t('attachment.pauseFile', att) }))
+    expect(pause).toHaveBeenCalledTimes(1)
+  })
+
+  it('holds its seek bar until the length is known, then shows the time and seeks', async () => {
+    const user = userEvent.setup()
+    const audio = await loadedPlayer()
+    const seeks: number[] = []
+    Object.defineProperty(audio, 'currentTime', {
+      get: () => seeks.at(-1) ?? 0,
+      set: (time: number) => {
+        seeks.push(time)
+      },
+    })
+    const bar = screen.getByRole('slider', { name: t('attachment.seekBar', att) })
+    expect(bar).toHaveAttribute('data-disabled')
+
+    Object.defineProperty(audio, 'duration', { get: () => 75 })
+    fireEvent(audio, new Event('durationchange'))
+    expect(screen.getByText('0:00 / 1:15')).toBeInTheDocument()
+    expect(bar).toHaveAttribute(
+      'aria-valuetext',
+      t('attachment.seekPosition', { time: '0:00', duration: '1:15' }),
+    )
+
+    bar.focus()
+    await user.keyboard('{ArrowRight}')
+    expect(seeks).toEqual([1])
+  })
+
+  it('steps through the playback speeds and back to normal', async () => {
+    const user = userEvent.setup()
+    const audio = await loadedPlayer()
+
+    for (const [label, next] of [
+      ['1×', 1.25],
+      ['1.25×', 1.5],
+      ['1.5×', 2],
+      ['2×', 1],
+    ] as const) {
+      await user.click(
+        screen.getByRole('button', { name: t('attachment.playbackRate', { rate: label }) }),
+      )
+      expect(audio.playbackRate).toBe(next)
+    }
   })
 
   it('has no a11y violations with a loaded player', async () => {
