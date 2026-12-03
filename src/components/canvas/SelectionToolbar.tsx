@@ -248,8 +248,14 @@ export function Frame({
       )}
       data-testid="canvas-toolbar"
       onPointerDown={(e) => {
-        // A finger's press keeps its default, which a scroll or the tooltip's long press needs.
-        if (e.pointerType !== 'touch') e.preventDefault()
+        // A finger's press keeps its default, which a scroll or the tooltip's long press needs. So
+        // does a press in the menu, which bubbles here from its portal: the search places its caret.
+        if (
+          e.pointerType !== 'touch' &&
+          e.target instanceof Node &&
+          e.currentTarget.contains(e.target)
+        )
+          e.preventDefault()
       }}
       onKeyDown={(e) => {
         if (openMenu && opensMenu(e)) openMenu()
@@ -387,12 +393,6 @@ function CardMenu({
       close()
       run()
     }
-  /** Run a list's choice and give the canvas the keys, its selection's toolbar a key away (F6). */
-  const chooseFromList = (run: () => void): void =>
-    choose(() => {
-      run()
-      viewportRef.current?.focus()
-    }, true)()
   const copyLink = (id: string) => {
     writeText(`((${id}))`)
       .then(() => notify.success(t('palette.copyLinkSuccess')))
@@ -421,16 +421,14 @@ function CardMenu({
           store={store}
           card={only}
           name={announcer.name}
-          onChoose={(target) =>
-            chooseFromList(() => connectTo(store, pageId, announcer, only, target))
-          }
+          onChoose={(target) => choose(() => connectTo(store, pageId, announcer, only, target))()}
         />
       ) : only !== undefined && list === 'connections' ? (
         <ConnectionsList
           store={store}
           card={only}
           name={announcer.name}
-          onChoose={(edge) => chooseFromList(() => announcer.selectEdge(edge))}
+          onChoose={(edge) => choose(() => announcer.selectEdge(edge))()}
         />
       ) : (
         <ul className="m-0 flex list-none flex-col gap-0.5 p-0">

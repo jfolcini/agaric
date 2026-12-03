@@ -267,6 +267,15 @@ describe('CanvasView Connect to…', () => {
     await landed()
     expect(storedEdges(alpha)).toEqual({})
   })
+
+  it('a mouse press in the search keeps its default, so it can place the caret', async () => {
+    await openBoard()
+    openMenuOn('Alpha')
+    chooseRow(t('canvas.connectTo'))
+    const search = within(menu()).getByRole('combobox', { name: t('canvas.searchCards') })
+
+    expect(fireEvent.pointerDown(search, { pointerType: 'mouse' })).toBe(true)
+  })
 })
 
 describe('CanvasView Connections', () => {
@@ -276,9 +285,10 @@ describe('CanvasView Connections', () => {
       nested = seedBlock(a, 'Nested')
       setText(g, `canvas_edge_${a}`, '{}')
       setText(a, `canvas_edge_${b}`, '{}')
+      setText(b, `canvas_edge_${a}`, '{}')
       // Dangling: a nested block is no card, so this connector is never drawn or listed.
       setText(a, `canvas_edge_${nested}`, '{}')
-    }, 2)
+    }, 3)
     openMenuOn('Alpha')
     chooseRow(t('canvas.connections'))
 
@@ -286,6 +296,7 @@ describe('CanvasView Connections', () => {
     const rows = within(list).getAllByRole('button')
     expect(rows.map((r) => r.textContent)).toEqual([
       t('canvas.connectionTo', { name: 'Beta' }),
+      t('canvas.connectionFrom', { name: 'Beta' }),
       t('canvas.connectionFrom', { name: 'Gamma' }),
     ])
     await waitFor(() => expect(document.activeElement).toBe(rows[0]))
@@ -298,7 +309,11 @@ describe('CanvasView Connections', () => {
     )
 
     await waitFor(() => expect(queryMenu()).toBeNull())
-    expect(drawn()).toEqual([`${gamma}>${alpha} (selected)`, `${alpha}>${beta}`])
+    expect(drawn()).toEqual([
+      `${gamma}>${alpha} (selected)`,
+      `${beta}>${alpha}`,
+      `${alpha}>${beta}`,
+    ])
     expect(said()).toEqual([t('canvas.connectorSelected', { source: 'Gamma', target: 'Alpha' })])
     await waitFor(() => expect(document.activeElement).toBe(viewport()))
     // F6 reaches the connector's toolbar from there.
