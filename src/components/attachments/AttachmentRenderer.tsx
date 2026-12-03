@@ -13,6 +13,7 @@ import {
 } from '@/components/editor-toolbar/ImageResizeToolbar'
 import { MimeIcon } from '@/components/rendering/MimeIcon'
 import { renderRichContent } from '@/components/RichContentRenderer'
+import { useAttachmentObjectUrl } from '@/hooks/useAttachmentObjectUrl'
 import { useBatchPropertyRows } from '@/hooks/useBatchPropertyRows'
 import { useEnteredViewport } from '@/hooks/useEnteredViewport'
 import { unwrap } from '@/lib/app-error'
@@ -102,10 +103,10 @@ export interface AttachmentRendererProps {
 /**
  * Renders a single image attachment from raw bytes.
  *
- * The asset protocol is disabled, so we fetch the file's bytes over IPC via
- * `readAttachment`, wrap them in a `Blob`, and render the resulting
- * `blob:` object URL. The URL is revoked on unmount AND whenever the
- * attachment id changes so we never leak object URLs.
+ * The asset protocol is disabled, so the image is the attachment's shared
+ * `blob:` object URL (`useAttachmentObjectUrl`), typed with the attachment's
+ * mime type: a remount shows the URL it already has instead of reading the
+ * bytes again.
  */
 function AttachmentImage({
   att,
@@ -137,11 +138,10 @@ function AttachmentImage({
   onUrlChange: (id: string, url: string | null) => void
 }): React.ReactElement {
   const { t } = useTranslation()
-  const [url, setUrl] = useState<string | null>(null)
-  const [error, setError] = useState(false)
   // Viewport gate (#758 item 5): don't read the attachment bytes over IPC
   // until the placeholder actually approaches the viewport.
   const [inView, viewGateRef] = useEnteredViewport<HTMLSpanElement>()
+  const { url, error } = useAttachmentObjectUrl(att.id, att.mime_type, inView)
   // The batch this image's properties came from reads them again once one is written: page
   // mode hears of the write no other way.
   const batchProperties = useBatchPropertyRows()
@@ -320,38 +320,12 @@ function AttachmentImage({
     [batchProperties, blockId, imageCaption, onImageCaptionChange, t],
   )
 
+  // The lightbox registry holds this URL only while this image holds its lease.
   useEffect(() => {
-    // Viewport gate (#758 item 5): defer the IPC byte read until the
-    // placeholder enters the viewport (+200px buffer). Once `inView` flips
-    // it never flips back, so the load is one-shot per attachment id.
-    if (!inView) return
-
-    let cancelled = false
-    let objectUrl: string | null = null
-    // oxlint-disable-next-line react/set-state-in-effect -- clears the previous attachment's object URL before this effect's `readAttachment` IPC; the blob URL is created asynchronously, never derived; see #4407
-    setUrl(null)
-    setError(false)
-
-    readAttachment(att.id)
-      .then((bytes) => {
-        if (cancelled) return
-        objectUrl = URL.createObjectURL(bytesToBlob(bytes, att.mime_type))
-        setUrl(objectUrl)
-        onUrlChange(att.id, objectUrl)
-      })
-      .catch((err) => {
-        if (cancelled) return
-        logger.warn('AttachmentRenderer', 'read attachment bytes failed', { id: att.id }, err)
-        setError(true)
-      })
-
-    // Revoke on unmount AND whenever the attachment id changes (effect re-runs).
-    return () => {
-      cancelled = true
-      onUrlChange(att.id, null)
-      if (objectUrl) URL.revokeObjectURL(objectUrl)
-    }
-  }, [att.id, att.mime_type, onUrlChange, inView])
+    if (url === null) return
+    onUrlChange(att.id, url)
+    return () => onUrlChange(att.id, null)
+  }, [att.id, url, onUrlChange])
 
   if (error) {
     return (

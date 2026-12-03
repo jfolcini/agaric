@@ -113,9 +113,8 @@ export function withAbort<T>(promise: Promise<T>, signal?: AbortSignal): Promise
  * in `src-tauri/agaric-store/src/pagination/mod.rs`, enforced by
  * `ensure_batch_within_cap`); a longer list is refused with
  * `AppError::Validation`. Callers that can hold more ids send them in chunks
- * of this size: {@link restoreAllDeletedInSpace}, {@link purgeAllDeletedInSpace}
- * and `fetchAndCacheLinks` (`batch_resolve`). Exported (#3885) so tests size
- * their fixtures off it (`MAX_BATCH_BLOCK_IDS + 1`) instead of a magic literal.
+ * of this size. Exported (#3885) so tests size their fixtures off it
+ * (`MAX_BATCH_BLOCK_IDS + 1`) instead of a magic literal.
  */
 export const MAX_BATCH_BLOCK_IDS = 1000
 

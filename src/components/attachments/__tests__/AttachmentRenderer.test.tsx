@@ -47,6 +47,7 @@ vi.mock('@/lib/bindings', async (importOriginal) => {
 })
 
 import { AttachmentRenderer } from '@/components/attachments/AttachmentRenderer'
+import { _resetAttachmentObjectUrlsForTest } from '@/lib/attachment-object-urls'
 import { t } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 import { __resetPlatformCacheForTests } from '@/lib/platform'
@@ -144,6 +145,7 @@ describe('AttachmentRenderer', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
+    _resetAttachmentObjectUrlsForTest()
     urlCounter = 0
     createSpy = vi
       .spyOn(URL, 'createObjectURL')
@@ -185,18 +187,22 @@ describe('AttachmentRenderer', () => {
     expect(wrapper.style.maxWidth).toBe('50%')
   })
 
-  it('revokes the object URL on unmount', async () => {
+  it('shows a remounted image at once, before the viewport gate, without reading again', async () => {
     const { unmount } = render(
       <AttachmentRenderer {...baseProps} attachments={[makeAttachment()]} />,
     )
     await screen.findByRole('img')
+    unmount()
     expect(revokeSpy).not.toHaveBeenCalled()
 
-    unmount()
-    expect(revokeSpy).toHaveBeenCalledWith('blob:mock/1')
+    MockIntersectionObserver.autoEnter = false
+    render(<AttachmentRenderer {...baseProps} attachments={[makeAttachment()]} />)
+    expect(screen.getByRole('img').getAttribute('src')).toBe('blob:mock/1')
+    expect(screen.queryByTestId('attachment-image-loading')).not.toBeInTheDocument()
+    expect(mockedReadAttachment).toHaveBeenCalledTimes(1)
   })
 
-  it('revokes and recreates the object URL when the attachment id changes', async () => {
+  it('shows the new attachment’s own URL when the attachment id changes', async () => {
     const { rerender } = render(
       <AttachmentRenderer {...baseProps} attachments={[makeAttachment({ id: 'att-1' })]} />,
     )
@@ -204,9 +210,8 @@ describe('AttachmentRenderer', () => {
     expect(createSpy).toHaveBeenCalledTimes(1)
 
     rerender(<AttachmentRenderer {...baseProps} attachments={[makeAttachment({ id: 'att-2' })]} />)
-    await waitFor(() => expect(mockedReadAttachment).toHaveBeenCalledWith('att-2'))
-    // Previous URL revoked, new one created.
-    expect(revokeSpy).toHaveBeenCalledWith('blob:mock/1')
+    await waitFor(() => expect(screen.getByRole('img').getAttribute('src')).toBe('blob:mock/2'))
+    expect(mockedReadAttachment).toHaveBeenCalledWith('att-2')
     expect(createSpy).toHaveBeenCalledTimes(2)
   })
 

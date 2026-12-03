@@ -2,16 +2,17 @@ import type { TFunction } from 'i18next'
 import { useCallback, useRef, useState } from 'react'
 import type { StoreApi } from 'zustand'
 
+import { cyclePriorityOnBlocks } from '@/components/block-tree/use-block-properties'
 import { unwrap } from '@/lib/app-error'
 import type { OpRef } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
+import { MAX_BATCH_BLOCK_IDS } from '@/lib/ipc-helpers'
 import { clearListStyles } from '@/lib/list-style'
 import { notifyPagesRemoved } from '@/lib/name-change-bus'
 import { notify } from '@/lib/notify'
 import { buildIndexById, computeSelectionRoots, getDragDescendants } from '@/lib/tree-utils'
 import type { PageBlockState } from '@/stores/page-blocks'
-import { useResolveStore } from '@/stores/resolve'
-import { useUndoStore } from '@/stores/undo'
+import { MAX_REVERT_OPS, useUndoStore } from '@/stores/undo'
 
 export interface UseBlockMultiSelectParams {
   /**
@@ -40,13 +41,6 @@ export interface UseBlockMultiSelectParams {
   currentSpaceId: string | null
   t: TFunction
   /**
-   * #1734 — single-block priority cycle, fanned out across the selection by
-   * `handleBatchSetPriority`. Mirrors the bulk priority path the context menu
-   * already exposes; passed in so the hook reuses the canonical cycle logic
-   * (optimistic update, undo bookkeeping).
-   */
-  handleTogglePriority: (blockId: string) => void | Promise<void>
-  /**
    * #7040 decision 30 — the siblings a collapsed heading hides
    * (`useBlockCollapse`): the batch delete takes them with it.
    */
@@ -63,13 +57,14 @@ export interface UseBlockMultiSelectReturn {
 }
 
 /**
- * Set task state `state` on every block of `ids` in one IPC, as the batch
- * toolbar does in block mode and the block menu's bulk form in page mode,
- * then say how many it set or failed to. Resolves whether it set every one.
- * A task is a list kind (#5691 D3): once every one is set, the blocks it made
- * tasks lose their list style through `clearLists`, page mode's own in page
- * mode; a refused write clears none. The undo entry holds the refs of both
- * writes (#6156), so its undo takes back these and no later write.
+ * Set task state `state` on every block of `ids`, as the batch toolbar does in
+ * block mode and the block menu's bulk form in page mode, in chunks of the
+ * backend's id cap, then say how many it set or failed to. Resolves whether it
+ * set every one. A task is a list kind (#5691 D3): once every one is set, the
+ * blocks it made tasks lose their list style through `clearLists`, page
+ * mode's own in page mode; a refused write clears none. Each chunk's refs,
+ * both writes' (#6156), go in undo entries of at most what one `undo_ops`
+ * takes, so an undo takes back these and no later write.
  */
 export async function setTodoStateOnBlocks(
   pageStore: StoreApi<PageBlockState>,
@@ -81,42 +76,55 @@ export async function setTodoStateOnBlocks(
 ): Promise<boolean> {
   const idSet = new Set(ids)
   const { blocksById } = pageStore.getState()
-  const madeTasks =
-    state === null ? [] : ids.filter((id) => (blocksById.get(id)?.todo_state ?? null) === null)
+  const madeTasks = new Set(
+    state === null ? [] : ids.filter((id) => (blocksById.get(id)?.todo_state ?? null) === null),
+  )
   // Optimistic FE update — flip the badge instantly while the
-  // single-IPC batch round-trips. On failure the catch below
-  // surfaces an error toast; the next page load will re-read
-  // the truthful state from the backend.
+  // batch round-trips. On failure the toast below says so;
+  // the next page load will re-read the truthful state from the backend.
   pageStore.setState((s) => ({
     blocks: s.blocks.map((b) => (idSet.has(b.id) ? { ...b, todo_state: state } : b)),
   }))
-  // One IPC for the whole batch (was N).
-  // Backend wraps the per-block op_log appends + materialised
-  // `blocks.todo_state` writes in a single IMMEDIATE tx.
+  // Each chunk's per-block op_log appends and materialised
+  // `blocks.todo_state` writes share one IMMEDIATE tx in the backend.
+  const chunks: string[][] = []
+  for (let i = 0; i < ids.length; i += MAX_BATCH_BLOCK_IDS) {
+    chunks.push(ids.slice(i, i + MAX_BATCH_BLOCK_IDS))
+  }
   let successCount = 0
-  let failCount = 0
-  let refs: OpRef[] = []
+  const chunkRefs: OpRef[][] = []
   try {
-    const set = unwrap(await commands.setTodoStateBatch(ids, state))
-    successCount = set.updated
-    refs = set.op_refs
-    // Treat any id we asked for that the backend silently
-    // skipped (missing / already-deleted) as a "fail" for the
-    // toast counter so the user sees an honest summary.
-    failCount = Math.max(0, ids.length - successCount)
+    for (const chunk of chunks) {
+      const set = unwrap(await commands.setTodoStateBatch(chunk, state))
+      successCount += set.updated
+      chunkRefs.push(set.op_refs)
+    }
   } catch {
-    failCount = ids.length
+    // Counted below: every id of the refused chunk and of the chunks after it.
+  }
+  // An id the backend silently skipped (missing / already-deleted) counts as
+  // a fail too, so the user sees an honest summary.
+  const failCount = ids.length - successCount
+  // A block's write appends more than one op (its timestamps, its list style).
+  const recordUndo = () => {
+    if (!rootParentId) return
+    for (const refs of chunkRefs)
+      for (let i = 0; i < refs.length; i += MAX_REVERT_OPS)
+        useUndoStore.getState().onNewAction(rootParentId, refs.slice(i, i + MAX_REVERT_OPS))
   }
   if (failCount > 0) {
-    if (rootParentId) useUndoStore.getState().onNewAction(rootParentId, refs)
+    recordUndo()
     notify.error(t('blockTree.updateFailedMessage', { failCount, totalCount: ids.length }))
     return false
   }
   notify.success(
     t('blockTree.setStateMessage', { successCount, state: state ?? t('task.noneState') }),
   )
-  if (madeTasks.length > 0) refs = [...refs, ...(await clearLists(madeTasks))]
-  if (rootParentId) useUndoStore.getState().onNewAction(rootParentId, refs)
+  for (const [i, chunk] of chunks.entries()) {
+    const made = chunk.filter((id) => madeTasks.has(id))
+    if (made.length > 0) chunkRefs[i] = [...(chunkRefs[i] ?? []), ...(await clearLists(made))]
+  }
+  recordUndo()
   return true
 }
 
@@ -127,7 +135,6 @@ export function useBlockMultiSelect({
   pageStore,
   currentSpaceId,
   t,
-  handleTogglePriority,
   foldedSiblings,
 }: UseBlockMultiSelectParams): UseBlockMultiSelectReturn {
   const [batchDeleteConfirm, setBatchDeleteConfirm] = useState(false)
@@ -154,27 +161,19 @@ export function useBlockMultiSelect({
     [selectedBlockIds, clearSelected, rootParentId, t, pageStore],
   )
 
-  // #1734 — cycle priority across the whole selection. Unlike TODO/delete there
-  // is no dedicated single-IPC batch priority endpoint, so this fans out the
-  // canonical per-block cycle (the exact path the bulk context menu uses),
-  // awaiting each in turn so one failure surfaces a toast (raised inside
-  // `handleTogglePriority`) without aborting the rest. Selection is cleared
-  // afterwards, matching the toolbar's other batch actions.
+  // #1734 — cycle priority across the whole selection, each block from its own.
   const handleBatchSetPriority = useCallback(async () => {
     if (batchInProgressRef.current) return
     batchInProgressRef.current = true
     setBatchInProgress(true)
     try {
-      const ids = selectedBlockIds
-      for (const id of ids) {
-        await Promise.resolve(handleTogglePriority(id))
-      }
+      await cyclePriorityOnBlocks(pageStore, rootParentId, selectedBlockIds)
       clearSelected()
     } finally {
       batchInProgressRef.current = false
       setBatchInProgress(false)
     }
-  }, [selectedBlockIds, handleTogglePriority, clearSelected])
+  }, [selectedBlockIds, clearSelected, rootParentId, pageStore])
 
   const handleBatchDelete = useCallback(async () => {
     if (batchInProgressRef.current) return
@@ -186,168 +185,88 @@ export function useBlockMultiSelect({
         ...new Set(selectedBlockIds.flatMap((id) => [id, ...(foldedSiblings?.(id) ?? [])])),
       ]
       // #4524 review note 2 — captured HERE, alongside `ids` and before the
-      // `deleteBlocksByIds` await below, not read fresh off the store after
-      // it. Same value-at-the-moment-the-user-acted discipline the
-      // `currentSpaceId` prop above is for: a read taken after the await
-      // would reflect whatever the store holds once the IPC settles, and a
-      // reload or navigation mid-flight can replace it before then. The
-      // page-subset fan-out (below) filters `ids` through this snapshot, so
-      // a stale reference after such a swap would silently drop ids from
-      // that subset — never add a wrong one, because a swapped-in store
-      // holds a different id space entirely and a lookup for an old id
-      // simply misses. Low stakes either way: `affected_page_ids` (also
-      // below) already reports every page this call actually deleted, in
-      // full, straight from the backend; this snapshot only ever adds ids
-      // the backend SKIPPED (missing, or soft-deleted by a concurrent
-      // write) to that set, so the asymmetry this closes could only have
-      // under-evicted a page that was not live anyway.
+      // `removeMany` await below, not read fresh off the store after it. Same
+      // value-at-the-moment-the-user-acted discipline the `currentSpaceId`
+      // prop above is for: a reload or navigation mid-flight can replace the
+      // store's rows before the delete answers, and the page-subset fan-out
+      // (below) classifies `ids` through this snapshot. A swapped-in store
+      // holds a different id space, so a stale lookup could only drop an id
+      // from that subset, never add a wrong one; `affected_page_ids` already
+      // reports every page the delete removed, and this snapshot only adds
+      // ids the backend SKIPPED (missing, or soft-deleted by a concurrent
+      // write), which were not live pages anyway.
       const { blocks, blocksById } = pageStore.getState()
-      // #6547 — the toast's Undo takes back only the roots' deletes: undoing a
-      // root restores every block under it, the selected ones included.
+      // Only the roots go to the backend, which cascades each root's subtree:
+      // a selected descendant would cost an id of the batch cap and an op the
+      // toast's Undo would then fail to take back after its ancestor's.
       const roots = computeSelectionRoots(blocks, ids)
-      // The ancestor pre-walk is no
-      // longer needed. The single-row `deleteBlock` IPC required the
-      // FE to filter selected descendants client-side because each
-      // root ran in its own IMMEDIATE tx and the cascade-races would
-      // surface as spurious "delete failed" toast counts. The batch
-      // endpoint `delete_blocks_by_ids` walks descendants in one
-      // recursive CTE seeded from every root simultaneously, so
-      // duplicate descendant ids in the input set are coalesced
-      // server-side. Send the selection unchanged.
-      let successCount = 0
-      let failCount = 0
-      try {
-        // Backend returns `deleted_count`, the number of blocks soft-deleted
-        // (roots + descendants combined). For UX we report against the
-        // selection size: a 1:1 mapping is the common case for a
-        // flat selection; ancestor-coalescing makes the returned
-        // count >= selectedRoots, which still represents "every
-        // requested row is gone".
-        //
-        // #4480 added a sibling `affected_page_ids` field for callers that
-        // maintain the `[[` picker's per-space page cache. This surface is
-        // one of them (#4524) — see the fan-out below.
-        const { deleted_count: affected, affected_page_ids: cascadedPageIds } = unwrap(
-          await commands.deleteBlocksByIds(ids),
-        )
-        // The selection itself was processed atomically. Count
-        // successful "selected rows that are now deleted" by
-        // re-reading the in-memory state shape: since the call
-        // succeeded, every selected id is either a deleted root or
-        // a descendant of a selected ancestor — both gone. Use the
-        // selection size for the toast counter.
-        successCount = ids.length
-        // `affected` is unused in the toast (it would surface
-        // descendants we did not explicitly select), but keeping
-        // the local makes the intent explicit.
-        void affected
+      const { failed, affectedPageIds, opRefs } = await pageStore.getState().removeMany(roots)
+      // A refused root keeps every selected block under it.
+      const kept = new Set(failed)
+      const indexById = buildIndexById(blocks)
+      for (const root of failed) {
+        for (const descendantId of getDragDescendants(blocks, root, indexById))
+          kept.add(descendantId)
+      }
+      const deleted = ids.filter((id) => !kept.has(id))
+      if (deleted.length > 0) {
         // #4524 — evict every PAGE this delete removed from the `[[` picker's
         // per-space name cache, which is filled once per space from
-        // `list_all_pages_in_space` and has no other delete signal. Until now
-        // this surface published NOTHING — not the selected roots, not the
-        // cascaded descendants — so a page trashed from the block tree went on
-        // being offered under `[[` for the rest of the session. That is #4450's
-        // plain symptom on a surface #4450 never covered; the sibling
-        // `PageBrowserBatchToolbar.handleTrash` has published for the identical
-        // cache consequence since #4007, over the identical command. The policy
-        // (de-duplicate, budget the fan-out against what is actually emitted,
-        // skip with no active space) is
+        // `list_all_pages_in_space` and has no other delete signal; the sibling
+        // `PageBrowserBatchToolbar.handleTrash` publishes for the same cache
+        // over the same command. The policy (de-duplicate, budget the fan-out
+        // against what is actually emitted, skip with no active space) is
         // `notifyPagesRemoved`, shared with that toolbar rather than copied.
         //
-        // The cohort is the UNION of two halves, and BOTH are needed — but
-        // they are published under DIFFERENT scopes (#4558, see below):
+        // The cohort is the UNION of two halves, published under DIFFERENT
+        // scopes (#4558: the cascade is space-less, see notifyPageRemoved):
         //
-        //  - `cascadedPageIds` — the backend's page membership of the cascade.
-        //    The recursive CTE walks `parent_id` with no page-boundary stop, so
-        //    deleting a block tombstones nested PAGES the user never selected.
-        //    Only the backend can see that set; re-deriving it here from
-        //    `getDragDescendants` is exactly how two arms drift apart, and it
-        //    would be wrong besides — the store holds only the loaded page's
-        //    rows, not the subtree of a nested page.
-        //  - the PAGE subset of `ids` — a selected id the backend SKIPPED
-        //    (missing, or soft-deleted by a concurrent write) is absent from
-        //    the reported cohort but was in the user's selection and is not a
-        //    live page either way.
+        //  - `affectedPageIds` — the backend's page membership of the cascade.
+        //    The cascade walks `parent_id` with no page-boundary stop, so
+        //    deleting a block tombstones nested PAGES the user never selected,
+        //    which only the backend can see: the store holds only the loaded
+        //    page's rows, not the subtree of a nested page.
+        //  - the PAGE subset of the deleted selection — a selected id the
+        //    backend SKIPPED is absent from the reported cohort but was in the
+        //    user's selection and is not a live page either way.
         //
-        // #4558 — cascade is space-less, see notifyPageRemoved.
-        //
-        // The PAGE SUBSET, not `ids` wholesale — and this is where the hook
-        // must NOT copy `handleTrash`. The toolbar's selection is pages by
-        // construction (it is the Pages view); a block-tree selection is
-        // mostly CONTENT rows, which the picker never offers. Publishing them
-        // would fire O(listeners x pages) of synchronous work per id that
-        // cannot match anything, and a routine 30-block content delete would
-        // exceed `NAME_CACHE_FANOUT_MAX_IDS` and skip the pages it did remove.
-        // `block_type` is on the rows already in the store, so the filter
-        // costs one map lookup per selected id. `blocksById` is the snapshot
-        // captured above, BEFORE both the await and the splice below drop
-        // those rows — see the review-note-2 comment at its capture site.
+        // The PAGE SUBSET, not the selection wholesale: unlike the toolbar's,
+        // a block-tree selection is mostly CONTENT rows, which the picker
+        // never offers. Publishing them would fire O(listeners x pages) of
+        // synchronous work per id that cannot match anything, and a routine
+        // 30-block content delete would exceed `NAME_CACHE_FANOUT_MAX_IDS` and
+        // skip the pages it did remove.
         const selectedPageIds = new Set<string>()
-        for (const id of ids) {
+        for (const id of deleted) {
           if (blocksById.get(id)?.block_type === 'page') selectedPageIds.add(id)
         }
-        notifyPagesRemoved(selectedPageIds, currentSpaceId, cascadedPageIds)
-        // #2653 — the backend soft-deletes every selected root AND its whole
-        // subtree (recursive CTE), but the selection only ever holds the
-        // explicitly-clicked ids (never their hidden/collapsed descendants).
-        // Mirror the single-block remove() reducer: splice out the UNION of the
-        // selected ids plus each root's `getDragDescendants`, so a deleted
-        // parent's non-selected children don't linger as ghost rows backed by
-        // tombstoned blocks. The set is recomputed from `state.blocks` CURRENT
-        // AT COMMIT TIME (#714 discipline), and `pageStore.setState` is
-        // augmented to rebuild `blocksById` from the filtered array, so the
-        // id→block map is reconciled in the same write.
-        const removed = new Set(ids)
-        pageStore.setState((s) => {
-          // #2041 — one shared `id → index` map for the whole selection, so
-          // each root's descendant walk is an O(1) lookup instead of its own
-          // `findIndex` scan over `s.blocks`.
-          const indexById = buildIndexById(s.blocks)
-          for (const id of ids) {
-            for (const descendantId of getDragDescendants(s.blocks, id, indexById)) {
-              removed.add(descendantId)
-            }
-          }
-          return { blocks: s.blocks.filter((b) => !removed.has(b.id)) }
-        })
-        // #5246 — chips pointing into the deleted subtrees render deleted.
-        useResolveStore.getState().markDeleted(currentSpaceId, [...removed, ...cascadedPageIds])
-        // C4 (#217) — the batch delete appended DeleteBlock ops to the
-        // page op-log (one per root), so Ctrl+Z genuinely reverses it
-        // via undo_page_op. Mark a new action so the redo stack/depth
-        // reset to a clean slate (mirrors handleBatchSetTodo) and the
-        // toast below can honestly advertise the undo path.
-        if (rootParentId) {
-          useUndoStore.getState().onNewAction(rootParentId)
-        }
-      } catch {
-        failCount = ids.length
+        notifyPagesRemoved(selectedPageIds, currentSpaceId, affectedPageIds)
       }
       clearSelected()
       setBatchDeleteConfirm(false)
-      if (failCount > 0) {
+      if (deleted.length < ids.length) {
         notify.error(
           t('blockTree.deleteFailedMessage', {
-            failCount,
+            failCount: ids.length - deleted.length,
             totalCount: ids.length,
           }),
         )
       } else if (rootParentId) {
         // One Undo for the whole batch, as a single block's delete offers.
         const pageId = rootParentId
-        notify.success(t('blockTree.deletedMessageUndo', { count: successCount }), {
+        notify.success(t('blockTree.deletedMessageUndo', { count: deleted.length }), {
           duration: 5000,
           action: {
             label: t('action.undo'),
             onClick: () => {
               void useUndoStore
                 .getState()
-                .undoDeleteOf(pageId, roots, () => pageStore.getState().load())
+                .undoDeleteOf(pageId, opRefs, () => pageStore.getState().load())
             },
           },
         })
       } else {
-        notify.success(t('blockTree.deletedMessageUndo', { count: successCount }))
+        notify.success(t('blockTree.deletedMessageUndo', { count: deleted.length }))
       }
     } finally {
       batchInProgressRef.current = false

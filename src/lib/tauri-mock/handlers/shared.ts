@@ -26,7 +26,7 @@ import {
 } from '@/editor/source-buffer-document'
 import { utf8ToBase64Url } from '@/lib/base64url'
 import type { AppError, PageResponse, PageSort, commands } from '@/lib/bindings'
-import { INTERNAL_PROPERTY_KEYS } from '@/lib/block-utils'
+import { isInternalPropertyKey } from '@/lib/block-utils'
 import { isCanonicalDatetime, localDayStartUtc } from '@/lib/datetime-value'
 import { CROCKFORD_BASE32, ulidToDate } from '@/lib/format'
 import { nameKey, tagOfPageTitle } from '@/lib/name-tokens'
@@ -612,7 +612,7 @@ export function assertValidListValue(
     throw validationRejection('set_property.value_list.item_empty')
   }
   if (key === 'tag_properties') return assertTagPropertiesList(list)
-  if (def === undefined && !INTERNAL_PROPERTY_KEYS.has(key)) return
+  if (def === undefined && !isInternalPropertyKey(key)) return
   if (def?.['multiple'] !== true) {
     throw validationRejection(`Property '${key}' holds one value, not a list.`)
   }
@@ -647,7 +647,7 @@ function assertTagPropertiesList(list: readonly unknown[]): void {
     const fits =
       typeof item === 'string' &&
       /^[A-Za-z0-9_-]{1,64}$/.test(item) &&
-      !INTERNAL_PROPERTY_KEYS.has(item) &&
+      !isInternalPropertyKey(item) &&
       !BUILTIN_PROPERTY_DEFS.some((d) => d.key === item)
     if (!fits) {
       throw validationRejection(

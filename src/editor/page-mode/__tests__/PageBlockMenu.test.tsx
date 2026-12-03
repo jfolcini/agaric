@@ -916,6 +916,27 @@ describe('PageBlockMenu: a selection of several blocks', () => {
     )
   })
 
+  it('steps each selected block to its next priority in one batch write', async () => {
+    const view = await open(rows)
+    dispatch('set_priority', { blockId: view.ids[1], level: '1' })
+    await act(async () => {
+      await view.store.getState().load()
+    })
+    selectBlocks(view.editor, 0, 1)
+    await rightClick(view, view.ids[1] as string)
+
+    fireEvent.click(row(t('contextMenu.cyclePrioritySelected')))
+    await settled(view)
+
+    await waitFor(() =>
+      expect(view.ids.map((id) => backendBlock(id).priority)).toEqual(['1', '2', null, null]),
+    )
+    const writes = mockedInvoke.mock.calls
+      .map(([cmd]) => cmd)
+      .filter((cmd) => cmd === 'set_priority' || cmd === 'set_property_batch')
+    expect(writes).toEqual(['set_property_batch', 'set_property_batch'])
+  })
+
   describe('setting one task state, as block mode’s batch toolbar does', () => {
     const tree: Row[] = [
       [0, 'a'],

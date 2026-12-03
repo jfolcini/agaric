@@ -14,6 +14,7 @@ import { describe, expect, it } from 'vitest'
 import { MAX_MARKER_INDENT, TASK_ITEM_RE } from '@/editor/markdown-parse/vocab'
 import {
   INTERNAL_PROPERTY_KEYS,
+  isInternalPropertyKey,
   isSortablePropertyType,
   processCheckboxSyntax,
 } from '@/lib/block-utils'
@@ -157,11 +158,11 @@ describe('INTERNAL_PROPERTY_KEYS', () => {
   })
 
   it('returns true for an internal key (`repeat`)', () => {
-    expect(INTERNAL_PROPERTY_KEYS.has('repeat')).toBe(true)
+    expect(isInternalPropertyKey('repeat')).toBe(true)
   })
 
   it('returns false for `todo_state` (lives in NON_DELETABLE_PROPERTIES, not here)', () => {
-    expect(INTERNAL_PROPERTY_KEYS.has('todo_state')).toBe(false)
+    expect(isInternalPropertyKey('todo_state')).toBe(false)
   })
 })
 

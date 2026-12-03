@@ -7,7 +7,7 @@
  */
 
 import type { BacklinkSort, PropertyDefinition, SortDir } from '@/lib/bindings'
-import { INTERNAL_PROPERTY_KEYS, isSortablePropertyType } from '@/lib/block-utils'
+import { isInternalPropertyKey, isSortablePropertyType } from '@/lib/block-utils'
 import { APP_MANAGED_BUILTIN_KEYS } from '@/lib/property-save-utils'
 
 /** The backend's order when no sort is sent: creation time, oldest first. */
@@ -67,7 +67,7 @@ export function propertySortFields(defs: readonly PropertyDefinition[]): Propert
       (def) =>
         isSortablePropertyType(def.value_type) &&
         def.multiple !== true &&
-        !INTERNAL_PROPERTY_KEYS.has(def.key) &&
+        !isInternalPropertyKey(def.key) &&
         !APP_MANAGED_BUILTIN_KEYS.has(def.key),
     )
     .map((def) => {
