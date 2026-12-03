@@ -3468,11 +3468,10 @@ async fn move_rederives_page_and_space_ids_synchronously_and_its_undo_is_refused
         "moved grandchild space_id → space B (sync) — this is the step the undo arm used to skip"
     );
 
-    // --- UNDO the move. The move op is recorded against the destination
-    //     page's history (B is the moved child's new owner), so undo there
-    //     at depth 0. #6047: its prior parent is in another space, so the
+    // --- UNDO the move. #6047: its prior parent is in another space, so the
     //     undo is refused and leaves the subtree in B. ---
-    let err = undo_page_op_inner(&pool, DEV, &mat, page_b.id.clone().into_string(), 0)
+    let move_ref = newest_op_ref(&pool, "move_block", child_id.as_str()).await;
+    let err = undo_op_inner(&pool, DEV, &mat, move_ref)
         .await
         .expect_err("an undo back into another space is refused (#6047)");
     assert!(

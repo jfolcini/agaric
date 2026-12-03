@@ -7,7 +7,7 @@
 //!   1. `compute_reverse` — reverse-op computation with 100k ops in the log
 //!   2. `list_page_history` — page-level history query with 100k ops
 //!   3. `list_page_history` — deep nesting (10 levels, ~1111 blocks)
-//!   4. `undo_page_op_inner` — undo at various depths (0, 10, 50, 100, 500)
+//!   4. `undo_page_group_inner` — undo at various depths (0, 10, 50, 100, 500)
 //!   5. `revert_ops_inner` — batch revert of 50 ops from 100k op database
 //!
 //! Manual only — never in CI or pre-commit (see AGENTS.md).
@@ -17,7 +17,7 @@ use criterion::{BenchmarkId, Criterion, criterion_group};
 use agaric_engine::reverse;
 use agaric_lib::commands::{
     compute_edit_diff_inner, redo_page_op_inner, restore_page_to_op_inner, revert_ops_inner,
-    undo_page_op_inner,
+    undo_op_inner, undo_page_group_inner,
 };
 use agaric_lib::db::init_pool;
 use agaric_lib::materializer::Materializer;
@@ -389,18 +389,19 @@ fn bench_list_page_history_deep_nesting(c: &mut Criterion) {
 }
 
 // ===========================================================================
-// Benchmark 4: undo_page_op_inner at various depths
+// Benchmark 4: undo_page_group_inner at various depths
 // ===========================================================================
 
-/// Benchmark undo at depth=0, 10, 50, 100, 500.
+/// Benchmark undo at depth=0, 10, 50, 100, 500, window 0: the seeded ops are
+/// 1 ms apart, so each group is the one op at that depth.
 ///
-/// Since `undo_page_op_inner` writes to the DB (appends a reverse op), each
+/// Since `undo_page_group_inner` writes to the DB (appends a reverse op), each
 /// iteration mutates state. To keep the benchmark meaningful we re-seed the
 /// database for each depth group but accept the growing op log across
 /// iterations within a depth. The query cost dominates the write cost, so
 /// this still measures the read-heavy path accurately.
-fn bench_undo_page_op_various_depths(c: &mut Criterion) {
-    let mut group = c.benchmark_group("undo_page_op_depth");
+fn bench_undo_page_group_various_depths(c: &mut Criterion) {
+    let mut group = c.benchmark_group("undo_page_group_depth");
 
     // Cap intentional (#1231): undo depth is bounded session/undo history;
     // 500 ops is already generous, so this is not pushed to a 100K axis.
@@ -420,7 +421,7 @@ fn bench_undo_page_op_various_depths(c: &mut Criterion) {
                 let materializer_ref = &materializer;
                 let page_id = page_id.clone();
                 async move {
-                    undo_page_op_inner(&pool, BENCH_DEVICE, materializer_ref, page_id, depth)
+                    undo_page_group_inner(&pool, BENCH_DEVICE, materializer_ref, page_id, depth, 0)
                         .await
                         .unwrap()
                 }
@@ -550,9 +551,12 @@ fn bench_restore_page_to_op(c: &mut Criterion) {
 // Benchmark 7: redo_page_op_inner — redo at various DB sizes
 // ===========================================================================
 
-/// Setup: create page + block, edit block, undo (so there's something to redo).
+/// Setup: create page + block, edit block.
 /// Parameterize by total blocks in the DB (measures index pressure).
-/// Each iteration: undo then redo (to always have something to redo).
+/// Each iteration: undo the newest op by ref, then redo it (to always have
+/// something to redo). By ref, not positionally: a positional group would
+/// also take the previous iteration's redo when both land in the same
+/// millisecond.
 fn bench_redo_page_op(c: &mut Criterion) {
     let mut group = c.benchmark_group("redo_page_op");
 
@@ -563,11 +567,11 @@ fn bench_redo_page_op(c: &mut Criterion) {
         let materializer = rt.block_on(async { Materializer::new(pool.clone()) });
 
         // Seed db_blocks children (0 extra edits) to create index pressure
-        let (page_id, _last_seq) = rt.block_on(seed_flat_page(&pool, db_blocks, 0));
+        let (page_id, last_seq) = rt.block_on(seed_flat_page(&pool, db_blocks, 0));
 
         // Create one extra block + edit it so we have an edit op to undo/redo
         let target_block_id = format!("REDO_TARGET{:012}", 0);
-        rt.block_on(async {
+        let edit_seq = rt.block_on(async {
             let mut tx = pool.begin().await.unwrap();
 
             sqlx::query(
@@ -583,7 +587,7 @@ fn bench_redo_page_op(c: &mut Criterion) {
 
             // create_block op. op_log.block_id (migration 0030) feeds the
             // undo/redo `find_prior_text` filter; created_at is INTEGER ms.
-            let create_seq = _last_seq + 1;
+            let create_seq = last_seq + 1;
             let create_json = format!(
                 r#"{{"block_id":"{target_block_id}","block_type":"content","parent_id":"{page_id}","position":{},"content":"before"}}"#,
                 db_blocks as i64 + 1
@@ -626,6 +630,11 @@ fn bench_redo_page_op(c: &mut Criterion) {
                 .unwrap();
 
             tx.commit().await.unwrap();
+            edit_seq
+        });
+        let newest = std::sync::Mutex::new(OpRef {
+            device_id: BENCH_DEVICE.to_owned(),
+            seq: edit_seq,
         });
 
         group.bench_with_input(
@@ -635,16 +644,15 @@ fn bench_redo_page_op(c: &mut Criterion) {
                 b.to_async(&rt).iter(|| {
                     let pool = pool.clone();
                     let materializer_ref = &materializer;
-                    let page_id = page_id.clone();
+                    let newest = &newest;
                     async move {
-                        // Undo the last edit so there's something to redo
+                        let target = newest.lock().unwrap().clone();
                         let undo_result =
-                            undo_page_op_inner(&pool, BENCH_DEVICE, materializer_ref, page_id, 0)
+                            undo_op_inner(&pool, BENCH_DEVICE, materializer_ref, target)
                                 .await
                                 .unwrap();
 
-                        // Redo
-                        redo_page_op_inner(
+                        let redo_result = redo_page_op_inner(
                             &pool,
                             BENCH_DEVICE,
                             materializer_ref,
@@ -652,7 +660,9 @@ fn bench_redo_page_op(c: &mut Criterion) {
                             undo_result.new_op_ref.seq,
                         )
                         .await
-                        .unwrap()
+                        .unwrap();
+                        *newest.lock().unwrap() = redo_result.new_op_ref.clone();
+                        redo_result
                     }
                 });
             },
@@ -797,7 +807,7 @@ criterion_group!(
     bench_list_page_history_deep_nesting,
 );
 
-criterion_group!(undo_benches, bench_undo_page_op_various_depths,);
+criterion_group!(undo_benches, bench_undo_page_group_various_depths,);
 
 criterion_group!(revert_benches, bench_revert_ops_batch_50,);
 

@@ -450,13 +450,16 @@ async fn redoing_a_set_after_a_rename_follows_the_key_5841() {
 async fn positional_undo_after_a_rename_follows_the_key_5841() {
     let (pool, _dir) = test_pool().await;
     let mat = Materializer::new(pool.clone());
+    // Window 0 then groups no two ops: each set stands alone.
+    agaric_store::db::distinct_now_ms();
     let (one, _) = set_over_a(&pool, &mat).await;
     rename(&pool, &mat, "project", "area").await.unwrap();
 
-    let undone = undo_page_op_inner(&pool, DEV, &mat, one.clone(), 0)
+    let undone = undo_page_group_inner(&pool, DEV, &mat, one.clone(), 0, 0)
         .await
         .unwrap();
-    assert_eq!(undone.reversed_op_type, "set_property");
+    assert_eq!(undone.len(), 1, "one Ctrl+Z, one op");
+    assert_eq!(undone[0].reversed_op_type, "set_property");
     assert_eq!(props(&pool, &one).await, vec![kv("area", "a")]);
 }
 
@@ -504,15 +507,13 @@ async fn undoing_a_delete_of_a_name_a_rename_reused_keeps_both_values_5841() {
     let p = page(&pool, &mat, "P").await;
     set_text(&pool, &mat, &p, "project", "mine").await;
     set_text(&pool, &mat, &p, "area", "old").await;
-    delete_key(&pool, &mat, &p, "area").await;
+    let delete = delete_key(&pool, &mat, &p, "area").await;
     let renamed = rename(&pool, &mat, "project", "area").await.unwrap();
     undo_ops_inner(&pool, DEV, &mat, renamed.op_refs)
         .await
         .unwrap();
 
-    let undone = undo_page_op_inner(&pool, DEV, &mat, p.clone(), 0)
-        .await
-        .unwrap();
+    let undone = undo_op_inner(&pool, DEV, &mat, delete).await.unwrap();
     assert_eq!(undone.reversed_op_type, "delete_property");
     assert_eq!(
         props(&pool, &p).await,

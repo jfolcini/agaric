@@ -4427,8 +4427,8 @@ async fn test_list_page_history_includes_nested_children() {
 // predicate `ol.block_id IN (page_blocks)` can never match them. Before
 // #4277 `list_page_history` had no fallback at all, so those ops were
 // simply absent from every History view — and, because `undoDeleteOfImpl`
-// feeds a `list_page_history` index straight into `undo_page_op`'s
-// `undo_depth`, absent rows shifted that positional mapping by one each.
+// fed a `list_page_history` index straight into the positional undo's depth,
+// absent rows shifted that positional mapping by one each.
 
 /// Insert an op_log row that also stamps the indexed `attachment_id`
 /// column (migration 0064).
