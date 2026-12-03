@@ -21,6 +21,7 @@ mod batch_edit_tests;
 mod bibliography_cmd_tests;
 mod block_cmd_tests;
 mod block_ref_link_tests;
+mod canvas_cmd_tests;
 mod compaction_cmd_tests;
 mod edge_case_tests;
 mod engine_delta_tests;

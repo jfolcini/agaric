@@ -232,6 +232,8 @@ macro_rules! agaric_commands {
             $crate::commands::tag_properties::list_suggested_properties,
             $crate::commands::tag_properties::preview_set_property_on_tagged_blocks,
             $crate::commands::tag_properties::set_property_on_tagged_blocks,
+            // #7214: a canvas page's marker and its cards' place, look and connectors.
+            $crate::commands::canvas::set_canvas_properties,
             // Sync
             $crate::commands::sync_cmds::list_peer_refs,
             $crate::commands::sync_cmds::delete_peer_ref,

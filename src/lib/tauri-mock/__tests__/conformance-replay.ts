@@ -518,12 +518,15 @@ export function expandOpArgs(
       return copy
     })
   }
-  // `edit_blocks_batch` names its blocks inside a list of edits.
-  if (Array.isArray(out['edits'])) {
-    out['edits'] = out['edits'].map((edit: Record<string, unknown>) => ({
-      ...edit,
-      blockId: resolveOpArgId(edit['blockId'] as string, createdIds),
-    }))
+  // `edit_blocks_batch` and `set_canvas_properties` name their blocks inside
+  // a list of edits or writes.
+  for (const list of ['edits', 'writes']) {
+    if (Array.isArray(out[list])) {
+      out[list] = out[list].map((entry: Record<string, unknown>) => ({
+        ...entry,
+        blockId: resolveOpArgId(entry['blockId'] as string, createdIds),
+      }))
+    }
   }
   for (const key of ['blockIds', 'spaceIds']) {
     if (Array.isArray(out[key])) {

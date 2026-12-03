@@ -148,6 +148,7 @@ use crate::db::init_pool;
 use crate::materializer::Materializer;
 
 mod blocks_lifecycle;
+mod canvas;
 mod reverse_batch;
 
 /// Device id used by every arm. Both arms use the SAME device so `op_log`
