@@ -9,9 +9,9 @@
  * The create opens an undo entry that the card's edits join, so one Ctrl+Z takes the card and its
  * text away. A connected card is two writes, the card and then the connector on the card it came
  * from, and both are in that one entry. A card still blank when its edit ends is taken back out of
- * history: that entry is reverted with no toast and no redo (`useUndoStore.discard`), so no Ctrl+Z
- * or Ctrl+Y brings it, or its connector, back. The first Ctrl+Z of a later visit can still pick the
- * reverted create, as positional undo picks any reverted op.
+ * history: its entries are reverted with no toast and no redo (`useUndoStore.discard`), so no
+ * Ctrl+Z or Ctrl+Y brings it, or its connector, back. The first Ctrl+Z of a later visit can still
+ * pick the reverted create, as positional undo picks any reverted op.
  */
 
 import type React from 'react'
@@ -180,7 +180,7 @@ export function useNewCard(
       ending.current = null
       if (!isBlank(textOf(id))) return
       // The editor may still owe the card its blank text, saved as it writes the store; once every
-      // save has answered, its undo entry holds them all.
+      // save has answered, its undo entries hold them all.
       const blank = (): boolean => isBlank(pageStore.getState().blocksById.get(id)?.content)
       let reopened = false
       const stopReopening = useBlockStore.subscribe((state) => {

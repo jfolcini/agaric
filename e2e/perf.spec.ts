@@ -1996,6 +1996,12 @@ async function seedCanvasPage(page: Page): Promise<void> {
         content: title,
         spaceId,
       })) as string
+      // The bridge's vault outlives a boot, and its page of this title is the one seeded before.
+      const held = (await invoke('get_batch_properties', { blockIds: [pageId] })) as Record<
+        string,
+        Array<{ key: string }>
+      >
+      if (held[pageId]?.some((row) => row.key === 'canvas')) return
       await invoke('set_property', { blockId: pageId, key: 'canvas', value: text('true') })
       const { blocks } = (await invoke('create_blocks_batch', {
         specs: Array.from({ length: count }, (_, i) => ({
@@ -2136,6 +2142,12 @@ test('perf: a canvas of 1,000 cards (#7214) @canvas @pages', async ({ page }) =>
 
   for (let repeat = 0; repeat < MODE_REPEATS; repeat += 1) {
     await waitForBoot(page)
+    // From the journal: on the bridge the reload reopens the canvas the last repeat left.
+    await page
+      .locator('[data-slot="sidebar"]')
+      .getByRole('button', { name: 'Journal', exact: true })
+      .click()
+    await expect(drawn).toHaveCount(0)
     await seedCanvasPage(page)
     // The palette's Enter to the first card in the DOM, which the camera's cull has already
     // trimmed: the cards arrive in the commit that is first painted.

@@ -139,9 +139,10 @@ interface UndoStore {
 
   /**
    * Take back an action the user abandoned (a canvas card left blank, #7214) out of history:
-   * revert the entry keyed `coalesceKey`, wherever it is on the stack, or `refs` when none is
-   * (the stack was reset under it). No toast and no redo, so neither Ctrl+Z nor Ctrl+Y brings
-   * the action back; `undoDepth` counts the reverted ops, so a positional Ctrl+Z skips them.
+   * revert every entry keyed `coalesceKey`, wherever it is on the stack, in one call, or `refs`
+   * when none is (the stack was reset under it). No toast and no redo, so neither Ctrl+Z nor
+   * Ctrl+Y brings the action back; `undoDepth` counts the reverted ops, so a positional Ctrl+Z
+   * skips them.
    * Resolves whether the revert went through.
    */
   discard: (pageId: string, coalesceKey: string, refs: readonly OpRef[]) => Promise<boolean>
@@ -688,19 +689,24 @@ export const useUndoStore = create<UndoStore>((set, get) => {
 
     discard: (pageId, coalesceKey, refs) =>
       enqueuePageHistory(pageId, async () => {
-        const entry =
+        // An edit past `MAX_COALESCED_UNDO_REFS` leaves more than one entry of the key.
+        const entries =
           get()
             .pages.get(pageId)
-            ?.undoStack.find((e) => e.coalesceKey === coalesceKey && e.refs !== null) ?? null
-        if (entry) undoInProgressEntry.set(pageId, entry)
+            ?.undoStack.filter((e) => e.coalesceKey === coalesceKey && e.refs !== null) ?? []
+        // Only the newest can be the top, which `onNewAction` would coalesce into.
+        const newest = entries[0]
+        if (newest) undoInProgressEntry.set(pageId, newest)
         try {
-          const results = await revertNewestFirst(entry?.refs ?? refs)
+          const results = await revertNewestFirst(
+            newest ? entries.toReversed().flatMap((e) => e.refs ?? []) : refs,
+          )
           set((state) => ({
             pages: setPageState(state.pages, pageId, (current) =>
               current
                 ? {
                     ...current,
-                    undoStack: entry ? withoutEntry(current.undoStack, entry) : current.undoStack,
+                    undoStack: entries.reduce(withoutEntry, current.undoStack),
                     undoDepth:
                       current.undoDepth +
                       results.filter((result) => !isOtherPagesHalf(result, pageId)).length,
@@ -713,7 +719,7 @@ export const useUndoStore = create<UndoStore>((set, get) => {
           logger.warn('UndoStore', 'discard failed', { pageId, coalesceKey }, err)
           return null
         } finally {
-          if (entry) undoInProgressEntry.delete(pageId)
+          if (newest) undoInProgressEntry.delete(pageId)
         }
       }).then((result) => result !== null),
 
