@@ -27,32 +27,24 @@ fn unsupported() -> AppError {
 ///
 /// # Errors
 ///
-/// [`AppError::Validation`] on mobile, or for a path that is not UTF-8;
-/// [`AppError::Channel`] when the dialog cannot be shown.
-pub async fn pick_mirror_folder_inner<R: tauri::Runtime>(
-    app: &tauri::AppHandle<R>,
-) -> Result<Option<String>, AppError> {
+/// [`AppError::Validation`] on mobile, or for a path that is not UTF-8.
+pub async fn pick_mirror_folder_inner() -> Result<Option<String>, AppError> {
     #[cfg(mobile)]
     {
-        let _ = app;
         Err(unsupported())
     }
     #[cfg(desktop)]
     {
-        // GTK and AppKit show a dialog only from the main thread.
-        let (tx, rx) = tokio::sync::oneshot::channel();
-        app.run_on_main_thread(move || {
-            let _ = tx.send(rfd::FileDialog::new().pick_folder());
-        })
-        .map_err(|e| AppError::Channel(format!("cannot show the folder dialog: {e}")))?;
-        let picked = rx
+        // The async dialog, awaited off the main thread: rfd's blocking one
+        // waits for the GTK main loop to show it, so called on the main thread
+        // it froze the whole app.
+        rfd::AsyncFileDialog::new()
+            .pick_folder()
             .await
-            .map_err(|e| AppError::Channel(format!("the folder dialog closed early: {e}")))?;
-        picked
-            .map(|path| {
-                path.into_os_string()
-                    .into_string()
-                    .map_err(|_| AppError::validation("the folder's path is not UTF-8".to_owned()))
+            .map(|folder| {
+                folder.path().to_str().map(str::to_owned).ok_or_else(|| {
+                    AppError::validation("the folder's path is not UTF-8".to_owned())
+                })
             })
             .transpose()
     }
@@ -438,10 +430,8 @@ pub async fn get_mirror_status_inner(
 #[tauri::command]
 #[specta::specta]
 #[tracing::instrument(skip_all, err(level = "info"))]
-pub async fn pick_mirror_folder<R: tauri::Runtime>(
-    app: tauri::AppHandle<R>,
-) -> Result<Option<String>, AppError> {
-    pick_mirror_folder_inner(&app)
+pub async fn pick_mirror_folder() -> Result<Option<String>, AppError> {
+    pick_mirror_folder_inner()
         .await
         .map_err(sanitize_internal_error)
 }

@@ -1,7 +1,7 @@
 // ---------------------------------------------------------------------------
 // Real-backend Settings rows that reach outside the app (#5741): launch at
-// login and the Quick Capture system-wide hotkey. The mock implements
-// neither plugin, so only this lane shows the OS side of either.
+// login, the Quick Capture system-wide hotkey and Import folder's system
+// dialog. The mock has none of them, so only this lane shows the OS side.
 //
 // Launch at login: `tauri-plugin-autostart` writes the XDG autostart entry
 // `~/.config/autostart/Agaric.desktop` under the REAL home (`auto-launch`
@@ -25,6 +25,10 @@
 // pressed with the window minimized, the way it is pressed from another app,
 // raises it and captures onto today (#5735).
 //
+// Import folder: the system's folder dialog is a GTK window outside the
+// webview, so the spec sees it only as the app window losing focus, and closes
+// it with Escape pressed at the X server.
+//
 // Globals (`$`, `$$`, `browser`, `expect`) come from @wdio/globals — see
 // helpers.ts.
 // ---------------------------------------------------------------------------
@@ -39,6 +43,7 @@ import {
   NAV_TIMEOUT,
   blockStaticByMarker,
   expectAbsent,
+  invoke,
   isoDay,
   navigateTo,
   openNewPage,
@@ -120,7 +125,7 @@ async function waitForWindowFocus(focused: boolean, why: string): Promise<void> 
   )
 }
 
-describe('Agaric real-backend Settings rows that reach the OS (#5741) @settings @editor @journal', () => {
+describe('Agaric real-backend Settings rows that reach the OS (#5741) @settings @editor @journal @markdown', () => {
   before(async () => {
     // A backup left by a killed run is the developer's entry; the entry beside it is that run's.
     if (existsSync(AUTOSTART_BACKUP)) rmSync(AUTOSTART_ENTRY, { force: true })
@@ -282,5 +287,24 @@ describe('Agaric real-backend Settings rows that reach the OS (#5741) @settings 
     expect(await chordOpensDialog('ctrl+alt+n')).toBe(false)
     expect(await chordOpensDialog('ctrl+alt+j')).toBe(true)
     await closeQuickCapture()
+  })
+
+  // A blocking pick on the main thread froze the whole app (#7201's button).
+  it('Import folder opens the system folder dialog while the app keeps answering, and Escape cancels it', async () => {
+    await openSettingsTab('data')
+    const button = $('[data-testid="import-folder-button"]')
+    await button.waitForClickable({ timeout: NAV_TIMEOUT })
+    await button.click()
+    await waitForWindowFocus(false, 'the folder dialog never took focus from the app window')
+    expect(await invoke<{ supported: boolean }>('get_mirror_status')).toMatchObject({
+      supported: true,
+    })
+
+    pressChord('Escape')
+    await waitForWindowFocus(
+      true,
+      'cancelling the folder dialog never gave the app window focus back',
+    )
+    await button.waitForClickable({ timeout: ACTION_TIMEOUT })
   })
 })
