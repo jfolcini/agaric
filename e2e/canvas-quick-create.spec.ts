@@ -326,5 +326,20 @@ test.describe('Canvas cards: quick-create connected cards (#7214) @canvas @pages
     ])
     expect((made?.height ?? 0) + 20).toBeLessThan(source?.height ?? 0)
     await expect.poll(() => drawnEdges(page)).toEqual([`${alpha}>${copy}`])
+
+    // Below Alpha, the gap is measured from the bottom Alpha is drawn at, not the one it stores.
+    const drawnH = await card(page, 'Alpha card').evaluate((node) =>
+      Number.parseFloat((node as HTMLElement).style.minHeight),
+    )
+    expect(drawnH).toBeGreaterThan(160 + 10)
+    await card(page, 'Alpha card').click()
+    await page.keyboard.press('Alt+ArrowDown')
+    await editing(page)
+    await page.keyboard.type('Under')
+    await page.keyboard.press('Escape')
+    await expect.poll(async () => (await storedBlocks(page, pageId))[3]).toBe('Under')
+    const under = await idOf(page, 'Under')
+    const snap = (v: number): number => Math.round(v / 10) * 10
+    expect(await stored(page, under, 'canvas_rect')).toBe(`[0,${snap(drawnH + 80)},300,160]`)
   })
 })
