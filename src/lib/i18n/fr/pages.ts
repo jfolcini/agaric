@@ -240,6 +240,14 @@ export const pages: Record<string, string> = {
   'canvas.clearColor': 'Aucune couleur',
   'canvas.moreActions': 'Plus d’actions',
   'canvas.editText': 'Modifier le texte',
+  'canvas.connectTo': 'Relier à…',
+  'canvas.connections': 'Connexions',
+  'canvas.searchCards': 'Rechercher des cartes',
+  'canvas.noCardsFound': 'Aucune carte trouvée',
+  'canvas.alreadyConnected': 'Reliée',
+  'canvas.connectionTo': 'Vers {{name}}',
+  'canvas.connectionFrom': 'Depuis {{name}}',
+  'canvas.noConnections': 'Aucune connexion',
   'canvas.openInOutline': 'Ouvrir dans la vue Blocs',
   'canvas.deleteHint':
     'Place les cartes sélectionnées dans la Corbeille, avec les blocs imbriqués dessous',
@@ -278,6 +286,7 @@ export const pages: Record<string, string> = {
   'canvas.cardsDeleted_other': '{{count}} cartes supprimées',
   'canvas.connectorSelected': 'Connecteur de {{source}} vers {{target}} sélectionné',
   'canvas.connectorDeleted': 'Connecteur de {{source}} vers {{target}} supprimé',
+  'canvas.connectorAdded': 'Connecteur de {{source}} vers {{target}} ajouté',
   'pageMode.todoToggleTip': 'Ajouter ou retirer TODO',
   'pageMode.saveFailed':
     'Certaines modifications de cette page n’ont pas encore pu être enregistrées\u00A0; elles seront retentées lors de votre prochaine modification.',

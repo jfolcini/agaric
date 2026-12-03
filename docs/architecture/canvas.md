@@ -90,7 +90,8 @@ A drag or the arrow keys move the selection on a grid of `SNAP`; a held arrow ke
 A single selected card has eight resize handles (`ResizeHandles`), and Alt+Shift with an arrow key resizes it; a card never gets shorter than its text.
 Delete sends the selected cards, and the blocks nested under them, to the Trash through the page store's `removeMany`.
 Shape and colour come from the floating `SelectionToolbar`, as one write for every selected card.
-Its `⋯` menu holds, for a single card, *Edit text*, *Open in Blocks view* and *Copy block link*, and *Delete* for any selection.
+Its `⋯` menu holds, for a single card, *Edit text*, *Connect to…*, *Connections*, *Open in Blocks view* and *Copy block link*, and *Delete* for any selection.
+On a touch screen the toolbar shows only for a selection the keys made, so these rows, as *Delete*, are a keyboard's.
 
 From the keyboard, the viewport keeps the focus and points `aria-activedescendant` at the single selected card.
 Cards are `treeitem`s in an `aria-multiselectable` tree, each named by its first line, because `option` would make their links, fields and editor presentational.
@@ -110,6 +111,7 @@ The toolbars sit beside the viewport, outside the tab order of the cards; Alt+F1
 ## Connectors
 
 - Dragging one of a card's four side dots (`ConnectDots`) onto another card stores a default connector on the source, as one write and one undo step. At most one connector runs in each direction between two cards.
+- The keyboard's twins live in the card menu (`ConnectMenu`). *Connect to…* swaps the menu for a searchable list (`Command`) of the page's other cards in reading order, each named by its first line, matched by name only. Choosing one stores the connector through the drop's own path, `storeConnector`, and announces it once saved; a card the source already runs to is marked, and choosing it selects that connector and writes nothing, as a drop on it does. *Connections* lists the card's drawn connectors (`drawnEdges`), to and from it, in reading order of the other card; choosing one selects it through the announcer. Either choice hands the focus to the viewport, so `F6` or Alt+F10 reaches the selection's toolbar, and Escape closes the list with the selection kept.
 - Each end floats to the midpoint of the side facing the other card, and the line is a cubic Bézier along the sides' normals (`connectorPaths`).
 - `EdgesLayer` draws a connector's stored style: `line` as a dash pattern, `ends` as arrowheads at the target, both ends or none, and `color` as an accent token. An arrowhead is a filled path, not an SVG `<marker>`, because WebKit lacks `context-stroke`.
 - A label is a chip at the curve's midpoint (`EdgeLabels`), in the world above the cards. A press on it acts on its connector. The chips hide in the far tier, while an open label field stays at least 100 % on screen.

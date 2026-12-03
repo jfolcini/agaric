@@ -449,6 +449,14 @@ export const pages: Record<string, string> = {
   'canvas.clearColor': 'No color',
   'canvas.moreActions': 'More actions',
   'canvas.editText': 'Edit text',
+  'canvas.connectTo': 'Connect to…',
+  'canvas.connections': 'Connections',
+  'canvas.searchCards': 'Search cards',
+  'canvas.noCardsFound': 'No cards found',
+  'canvas.alreadyConnected': 'Connected',
+  'canvas.connectionTo': 'To {{name}}',
+  'canvas.connectionFrom': 'From {{name}}',
+  'canvas.noConnections': 'No connections',
   'canvas.openInOutline': 'Open in Blocks view',
   'canvas.deleteHint': 'Moves the selected cards to the Trash, with any blocks nested under them',
   'canvas.styleFailed': 'The cards were not restyled: {{reason}}',
@@ -499,6 +507,7 @@ export const pages: Record<string, string> = {
   'canvas.cardsDeleted_other': '{{count}} cards deleted',
   'canvas.connectorSelected': 'Connector from {{source}} to {{target}} selected',
   'canvas.connectorDeleted': 'Connector from {{source}} to {{target}} deleted',
+  'canvas.connectorAdded': 'Connector from {{source}} to {{target}} added',
 
   // Translators: Page mode: tooltip of the task button in the toolbar (TODO is the task marker); an
   // error toast; the placeholder of an empty page ([[, @ and (( are characters the user types, keep

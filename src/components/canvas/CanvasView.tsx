@@ -257,6 +257,7 @@ function CanvasSurface({ store, pageId, pageTitle, editorRef, openInOutline }: C
           store={store}
           pageId={pageId}
           viewportRef={controller.viewportRef}
+          announcer={announcer}
           editText={cardEditor.begin}
           openInOutline={openInOutline}
           removeSelected={gestures.removeSelected}

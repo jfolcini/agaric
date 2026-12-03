@@ -30,6 +30,16 @@ export function readingOrder(cards: Iterable<PlacedCard>): string[] {
   )
 }
 
+/** The ids of `store`'s cards in reading order, by their drawn boxes. */
+export function cardsInReadingOrder(store: CanvasStore): string[] {
+  return readingOrder(
+    store.order.flatMap((id) => {
+      const rect = store.drawnRect(id)
+      return rect ? [{ id, ...rect }] : []
+    }),
+  )
+}
+
 /**
  * The card Tab (or, `back`, Shift+Tab) selects in `order`: the one after the last selected card,
  * or before the first; from a selected connector, after or before its source card; with nothing
@@ -58,12 +68,8 @@ export function tabToCard(
   go: (id: string) => void,
 ): boolean {
   if (!isTabKey(e) || e.ctrlKey || e.metaKey || e.altKey) return false
-  const placed = store.order.flatMap((id) => {
-    const rect = store.drawnRect(id)
-    return rect ? [{ id, ...rect }] : []
-  })
   const next = tabStop(
-    readingOrder(placed),
+    cardsInReadingOrder(store),
     store.selection,
     store.selectedEdge?.source ?? null,
     e.shiftKey,

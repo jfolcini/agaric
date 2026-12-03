@@ -1,8 +1,8 @@
 /**
  * useCanvasAnnouncer — what a screen reader hears of a canvas (#7214), through the app's live
- * region (`announce`): a change of the selection, of cards or of a connector, and a move, a resize
- * or a delete once it is saved. A gesture is heard when it ends, never per frame, and a selection
- * that did not change is not heard at all.
+ * region (`announce`): a change of the selection, of cards or of a connector, and a move, a resize,
+ * a delete or a connector added from the card menu once it is saved. A gesture is heard when it
+ * ends, never per frame, and a selection that did not change is not heard at all.
  */
 
 import { useMemo } from 'react'
@@ -28,6 +28,9 @@ export interface CanvasAnnouncer {
   selected: () => Selected
   /** Say what is selected, if it is not what `prior` was. */
   since: (prior: Selected) => void
+  /** Card `id`'s name, as a screen reader hears it: its first line. */
+  name: (id: string) => string
+  connected: (edge: EdgeEnds) => void
   moved: (count: number) => void
   resized: (id: string) => void
   deleted: (count: number) => void
@@ -70,6 +73,8 @@ export function useCanvasAnnouncer(store: CanvasStore, resolve: CardResolvers): 
       },
       selected,
       since,
+      name,
+      connected: (edge) => announce(t('canvas.connectorAdded', ends(edge))),
       moved: (count) => announce(t('canvas.cardsMoved', { count })),
       resized: (id) => announce(t('canvas.cardResized', { name: name(id) })),
       deleted: (count) => announce(t('canvas.cardsDeleted', { count })),
