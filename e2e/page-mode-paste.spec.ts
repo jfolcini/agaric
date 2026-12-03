@@ -1,8 +1,8 @@
 /**
  * Pastes page mode takes from outside the app (#5691), against the mock
  * backend, each read back from it: HTML from a web page with its unsafe link
- * taken off, a task line into an empty block and into text, and a
- * URL over selected text. Markdown text, list items and names of pages are in
+ * taken off and the Markdown it shows kept as text, a task line into an empty
+ * block and into text, and a URL over selected text. Markdown text, list items and names of pages are in
  * `page-mode-input.spec.ts` and `page-mode-paste-names-6033.spec.ts`.
  */
 
@@ -100,6 +100,29 @@ test.describe('page mode takes pastes from outside (#5691) @editor @pages', () =
 
     await expect.poll(() => backendTexts(page, pageId)).toEqual(['alpha', 'danger click me end'])
     await expect(page.locator(`${PAGE_EDITOR} a`)).toHaveCount(0)
+  })
+
+  test('Markdown shown in HTML from a web page stays text, and its bare URL is a link', async ({
+    page,
+  }) => {
+    const { pageId } = await seedPage(page, 'Markdown in HTML', [
+      [0, 'alpha'],
+      [0, ''],
+    ])
+    await openInPageMode(page, 'Markdown in HTML', 2)
+    await caret(page, 1, 'end')
+
+    await pasteFromOutside(
+      page,
+      '**not bold** see https://example.com',
+      '<p>**not bold** see https://example.com</p>',
+    )
+
+    await expect
+      .poll(() => backendTexts(page, pageId))
+      .toEqual(['alpha', '\\*\\*not bold\\*\\* see https://example.com'])
+    await expect(page.locator(`${PAGE_EDITOR} strong`)).toHaveCount(0)
+    await expect(page.locator(`${PAGE_EDITOR} a`)).toHaveText('https://example.com')
   })
 
   test('a task line pasted into an empty block is the block’s task once left, and into text it stays text', async ({

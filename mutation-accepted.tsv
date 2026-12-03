@@ -519,8 +519,6 @@ frontend	src/editor/page-mode/page-keys.ts	OptionalChaining	18	1	const parentId 
 frontend	src/editor/page-mode/page-keys.ts	StringLiteral	7	1	name: 'pageKeys',
 # page-paste: a paste lands as its anchor and one new block per pasted block, so `styles[k]` is never missing; the `?? 'none'` only answers noUncheckedIndexedAccess
 frontend	src/editor/page-mode/page-paste.ts	StringLiteral	28	1	const style = styles[k] ?? 'none'
-# page-paste: the stand-in for a paste with no clipboard (ProseMirror's own `pasteHTML` and `pasteText`) only has to hold no list, which any text without one does, and the one-line read returns on the missing clipboard before it reads `html`
-frontend	src/editor/page-mode/page-paste.ts	StringLiteral	59	1	const html = event.clipboardData?.getData('text/html') ?? ''
 # page-paste: TipTap keys the extension by its name and nothing of the paste reads it; only the extension inventory in page-mode-surface-parity.test.tsx names it
 frontend	src/editor/page-mode/page-paste.ts	StringLiteral	7	1	name: 'pagePaste',
 # markdown-reveal: `isOutsideHeadingMarker` tests the key with `in`, never its value; `[data-find-skip]` matches the attribute whatever its value

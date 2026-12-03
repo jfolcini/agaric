@@ -13,20 +13,24 @@
  * block's task state or property once the caret has left it (`page-tasks.ts`,
  * `page-properties.ts`).
  *
- * HTML holding a list goes the same way (#6727): block mode's conversion writes
- * it as Document text (`outlineToDocument`), which is then read as above, so
- * each item is a block where ProseMirror's own paste would put the whole list
- * in one. It lands at the selection as it is once the conversion, loaded on
- * first use, answers. Any other HTML, a copy from an editor of ours, and HTML
- * that reads as no blocks where it lands keep ProseMirror's own paste.
+ * HTML from outside our editors goes the same way (#6727): block mode's
+ * conversion writes it as Document text (`outlineToDocument`), which is then
+ * read as above, or as one line below. So each item of a list is a block where
+ * ProseMirror's own paste would put the whole list in one, and text showing
+ * Markdown stays text, as block mode keeps it, where ProseMirror's paste rules
+ * would read it. It lands at the selection as it is once the conversion, loaded
+ * on first use, answers. A copy from an editor of ours, and HTML that reads as
+ * no blocks or as one line of its own text where it lands, keep ProseMirror's
+ * own paste.
  *
  * One line (but a list or task line where it starts a block, as block mode
  * reads them) is read as block mode reads one line (`pasteOneLine`): its marks,
  * links, math and refs land at the caret, its escapes off, with no paste event
  * for the paste rules. A line that reads as its own text, a bare URL, a task
- * line, and a line beside HTML or files keep ProseMirror's own paste. So do
- * lines with no Markdown in them, a plain-text paste (Shift), a paste into
- * code, and lines pasted into a list or a table in a block's content.
+ * line, and a line beside a copy of ours or files keep ProseMirror's own paste.
+ * So do lines with no Markdown in them, a paste into code, and lines pasted into
+ * a list or a table in a block's content. A plain-text paste (Shift) goes in as
+ * ProseMirror reads its text, with no paste event for the paste rules either.
  *
  * Text naming a page or holding a foreign form, which only block mode's block
  * path resolves or writes in Agaric's form (`onlyBlockPathReads`, #6033), goes
@@ -269,7 +273,6 @@ export function pageSplice(doc: PMNode, { blockId, from, to }: BlockPathPaste): 
 
 /** Put `paste`'s text over its range as a plain-text paste (Shift) puts it. */
 export function pasteAsText(view: EditorView, { from, to, text }: BlockPathPaste): void {
-  if (view.isDestroyed) return
   const { doc } = view.state
   view.dispatch(
     view.state.tr.setSelection(TextSelection.between(doc.resolve(from), doc.resolve(to))),
@@ -331,11 +334,9 @@ export function caretAtJoin(view: EditorView, paste: BlockPathPaste, { ids, afte
   )
 }
 
-/** Clipboard `html` from outside our editors that holds a list, parsed; null for any other. */
-function outsideList(html: string): ParentNode | null {
-  if (html.includes('data-pm-slice')) return null
-  const body = parseUsableHtmlBody(html)
-  return body?.querySelector('ul, ol') == null ? null : body
+/** Clipboard `html` from outside our editors, parsed; null for a copy of ours or HTML holding no text. */
+function outsideHtml(html: string): ParentNode | null {
+  return html.includes('data-pm-slice') ? null : parseUsableHtmlBody(html)
 }
 
 /** `body` as the Document text block mode's HTML paste writes. */
@@ -371,29 +372,30 @@ export const PagePaste = Extension.create<PagePasteOptions>({
     // parse: a drop of text is parsed too, at the drop point, and no `handlePaste` follows it, so
     // a drop claimed here would be lost.
     let pasting: boolean
-    // Whether the text parsed is a plain-text paste's (Shift), set by the parse, which a paste of
-    // text alone runs before `handlePaste`.
+    // Whether this paste is a plain-text one (Shift, or `pasteText`): set by the parse, which
+    // ProseMirror runs before `handlePaste` for a paste it reads as text, and cleared by each
+    // paste's DOM event and by the `handlePaste` that reads it.
     let plainPaste: boolean
     const setStyle: PageListSource['setStyle'] = (id, style) => lists?.setStyle(id, style)
     // ProseMirror's own paste, whose event carries no clipboard, so it is not converted again.
     const pasteOwn = (view: EditorView, html: string): void => {
       if (!view.isDestroyed) view.pasteHTML(html)
     }
-    const pasteHtmlList = async (view: EditorView, html: string, body: ParentNode) => {
+    const pasteConverted = async (view: EditorView, html: string, body: ParentNode) => {
       try {
         const text = await documentText(body)
         if (view.isDestroyed) return
         const pasted = pastedSlice(text, view.state.selection.$from, false)
-        if (pasted === null) {
+        if (pasted !== null) {
+          // Open at both ends, as ProseMirror leaves the slice of a text paste, so the first block
+          // joins the block pasted into, which keeps its id.
+          const slice = Slice.maxOpen(pasted.slice.content)
+          pasteWithStyles(view, slice, pasted.styles, setStyle)
+        } else if (filledLines(text).length !== 1 || !pasteOneLine(view, text)) {
           pasteOwn(view, html)
-          return
         }
-        // Open at both ends, as ProseMirror leaves the slice of a text paste, so the first block
-        // joins the block pasted into, which keeps its id.
-        const slice = Slice.maxOpen(pasted.slice.content)
-        pasteWithStyles(view, slice, pasted.styles, setStyle)
       } catch (err) {
-        logger.warn('pagePaste', 'HTML list conversion failed; pasting it as it is', undefined, err)
+        logger.warn('pagePaste', 'HTML conversion failed; pasting it as it is', undefined, err)
         pasteOwn(view, html)
       }
     }
@@ -425,6 +427,7 @@ export const PagePaste = Extension.create<PagePasteOptions>({
               read = null
               routed = null
               pasting = true
+              plainPaste = false
               return false
             },
             drop: () => {
@@ -439,11 +442,21 @@ export const PagePaste = Extension.create<PagePasteOptions>({
               route()
               return true
             }
-            const html = event.clipboardData?.getData('text/html') ?? ''
+            const plain = plainPaste
+            plainPaste = false
             const inCode = view.state.selection.$from.parent.type.spec.code
-            const body = inCode ? null : outsideList(html)
+            // No paste event for the paste rules, which would read the plain text's delimiters.
+            if (plain && !inCode) {
+              view.dispatch(view.state.tr.replaceSelection(slice).scrollIntoView())
+              return true
+            }
+            // With no clipboard, ProseMirror's own `pasteHTML` (`pasteText` is plain, taken above).
+            const clipboard = event.clipboardData
+            if (clipboard === null) return false
+            const html = clipboard.getData('text/html')
+            const body = inCode ? null : outsideHtml(html)
             if (body !== null) {
-              void pasteHtmlList(view, html, body)
+              void pasteConverted(view, html, body)
               return true
             }
             const styles = read
@@ -453,16 +466,7 @@ export const PagePaste = Extension.create<PagePasteOptions>({
               return true
             }
             // Files beside the line go to the block, as block mode's: `page-tasks.ts`, after this.
-            const clipboard = event.clipboardData
-            if (
-              clipboard === null ||
-              plainPaste ||
-              inCode ||
-              html !== '' ||
-              clipboard.files.length > 0
-            ) {
-              return false
-            }
+            if (inCode || html !== '' || clipboard.files.length > 0) return false
             const text = clipboard.getData('text/plain')
             return filledLines(text).length === 1 && pasteOneLine(view, text)
           },

@@ -294,6 +294,68 @@ describe('pasting Markdown text in page mode', () => {
     expect(ed.state.doc.textContent).toBe('a\\*one\\*b')
   })
 
+  it('keeps delimiters and a URL pasted as plain text (Shift) as text, as block mode does', () => {
+    const ed = open([[A, 0, 'a']])
+    caret(ed, 0, 1)
+    document.body.append(ed.view.dom)
+    ed.view.focus()
+
+    ed.view.dom.dispatchEvent(new KeyboardEvent('keydown', { key: 'Shift', shiftKey: true }))
+    paste(ed, ' **x** `y` https://x.com')
+    ed.view.dom.remove()
+
+    expect(rowsOf(ed.state.doc)).toEqual([[A, 0, 'a \\*\\*x\\*\\* \\`y\\` https\\://x.com']])
+  })
+
+  it('reads a list of HTML pasted after a plain-text paste another handler took as its items', async () => {
+    const ed = open([
+      [A, 0, ''],
+      [B, 0, ''],
+    ])
+    caret(ed, 1, 0)
+    document.body.append(ed.view.dom)
+    ed.view.focus()
+    // `ExternalLink`'s paste, ahead of page mode's, takes a bare URL.
+    vi.mocked(invoke).mockImplementation(mockInvokeCommands({ fetch_link_metadata: () => LINK }))
+    ed.view.dom.dispatchEvent(new KeyboardEvent('keydown', { key: 'Shift', shiftKey: true }))
+    paste(ed, 'https://x.com')
+    // Shift let go: ProseMirror reads it from each key pressed.
+    ed.view.dom.dispatchEvent(new KeyboardEvent('keydown', { key: 'Control' }))
+    ed.view.dom.remove()
+    caret(ed, 0, 0)
+
+    pasteHtml(ed, '<ul><li>a</li><li>b</li></ul>', 'a\nb')
+
+    await vi.waitFor(() =>
+      expect(rowsOf(ed.state.doc)).toEqual([
+        [A, 0, 'a'],
+        [N1, 0, 'b'],
+        [B, 0, 'https://x.com'],
+      ]),
+    )
+  })
+
+  it('keeps the id of a block’s text cut and pasted where a block starts, after a plain-text paste', () => {
+    const ed = open([
+      [A, 0, 'one'],
+      [B, 0, 'two'],
+    ])
+    caret(ed, 0, 3)
+    ed.view.pasteText('x')
+    const block = ed.state.doc.child(1)
+    const start = ed.state.doc.child(0).nodeSize
+    ed.commands.setTextSelection({ from: start + 1, to: start + block.nodeSize - 1 })
+    const data = new DataTransfer()
+    ed.view.dom.dispatchEvent(
+      new ClipboardEvent('cut', { clipboardData: data, bubbles: true, cancelable: true }),
+    )
+    caret(ed, 0, 0)
+
+    ed.view.pasteHTML(data.getData('text/html'))
+
+    expect(rowsOf(ed.state.doc)).toEqual([[B, 0, 'twoonex']])
+  })
+
   it('keeps one line pasted into code as its text', () => {
     const ed = open([[A, 0, '```\ncode\n```']])
     caret(ed, 0, 0)
@@ -303,13 +365,14 @@ describe('pasting Markdown text in page mode', () => {
     expect(rowsOf(ed.state.doc)).toEqual([[A, 0, '```\n\\*one\\*code\n```']])
   })
 
-  it('keeps one line with HTML or a file beside it to ProseMirror’s own paste', () => {
+  it('reads one line beside HTML from outside as the HTML, and keeps one beside a file to ProseMirror’s own paste', async () => {
     const ed = open([
       [A, 0, 'ab'],
       [B, 0, 'ab'],
     ])
     caret(ed, 0, 1)
     pasteHtml(ed, '<p>a\\*b</p>', 'a\\*b')
+    await vi.waitFor(() => expect(ed.state.doc.textContent).toBe('aa\\*bbab'))
     caret(ed, 1, 1)
     const event = new Event('paste', { bubbles: true, cancelable: true })
     Object.defineProperty(event, 'clipboardData', {
@@ -666,7 +729,7 @@ describe('where a paste in page mode reads its text as blocks', () => {
 })
 
 describe('HTML pasted in page mode', () => {
-  it('keeps HTML holding no list to ProseMirror’s own paste, at once', () => {
+  it('reads HTML holding no list as block mode does, its marks kept', async () => {
     const ed = open([
       [A, 0, ''],
       [B, 0, 'after'],
@@ -675,11 +738,13 @@ describe('HTML pasted in page mode', () => {
 
     pasteHtml(ed, '<p><b>a</b></p><p>b</p>', 'a\nb')
 
-    expect(rowsOf(ed.state.doc)).toEqual([
-      [A, 0, '**a**'],
-      [N1, 0, 'b'],
-      [B, 0, 'after'],
-    ])
+    await vi.waitFor(() =>
+      expect(rowsOf(ed.state.doc)).toEqual([
+        [A, 0, '**a**'],
+        [N1, 0, 'b'],
+        [B, 0, 'after'],
+      ]),
+    )
   })
 
   it('keeps HTML holding no text, an image, to ProseMirror’s own paste', () => {
@@ -689,6 +754,63 @@ describe('HTML pasted in page mode', () => {
     pasteHtml(ed, '<img src="x.png" alt="i">', '')
 
     expect(rowsOf(ed.state.doc)).toEqual([[A, 0, '![i](x.png)']])
+  })
+
+  it('keeps Markdown in HTML from outside as text and links its bare URL, as block mode does', async () => {
+    const ed = open([[A, 0, '']])
+    caret(ed, 0, 0)
+
+    pasteHtml(ed, '<p>**x** `y` https://x.com</p>', '**x** `y` https://x.com')
+
+    await vi.waitFor(() =>
+      expect(rowsOf(ed.state.doc)).toEqual([[A, 0, '\\*\\*x\\*\\* \\`y\\` https://x.com']]),
+    )
+  })
+
+  it('keeps Markdown in HTML paragraphs from outside as text, their own marks kept', async () => {
+    const ed = open([
+      [A, 0, ''],
+      [B, 0, 'after'],
+    ])
+    caret(ed, 0, 0)
+
+    pasteHtml(ed, '<p>*a*</p><p><b>b</b></p>', '*a*\nb')
+
+    await vi.waitFor(() =>
+      expect(rowsOf(ed.state.doc)).toEqual([
+        [A, 0, '\\*a\\*'],
+        [N1, 0, '**b**'],
+        [B, 0, 'after'],
+      ]),
+    )
+  })
+
+  it('keeps one line of HTML that reads as its own text to ProseMirror’s own paste, its look kept', async () => {
+    const ed = open([[A, 0, 'ab']])
+    caret(ed, 0, 1)
+
+    pasteHtml(ed, '<p><u>under</u></p>', 'under')
+
+    await vi.waitFor(() => expect(rowsOf(ed.state.doc)).toEqual([[A, 0, 'a<u>under</u>b']]))
+  })
+
+  it('keeps HTML paragraphs pasted into a list in a block’s content to ProseMirror’s own paste', async () => {
+    const ed = open([[A, 0, '- item']])
+    caret(ed, 0, 2 + 'item'.length)
+
+    pasteHtml(ed, '<p><b>x</b></p><p>y</p>', 'x\ny')
+
+    await vi.waitFor(() => expect(ed.state.doc.child(0).textContent).toBe('itemxy'))
+    expect(rowsOf(ed.state.doc)).toEqual([[A, 0, '- item**x**\n  y']])
+  })
+
+  it('keeps one line beside a copy of ours to ProseMirror’s own paste, its escapes kept', () => {
+    const ed = open([[A, 0, 'ab']])
+    caret(ed, 0, 1)
+
+    pasteHtml(ed, '<p data-pm-slice="1 1 []">x\\*y</p>', 'x\\*y')
+
+    expect(ed.state.doc.textContent).toBe('ax\\*yb')
   })
 
   it('makes each item of a list a block once with no list styles to give', async () => {
@@ -761,7 +883,7 @@ describe('HTML pasted in page mode', () => {
       await vi.waitFor(() => expect(rowsOf(ed.state.doc)).toEqual([[A, 0, '- a\n- b']]))
       expect(warn).toHaveBeenCalledWith(
         'pagePaste',
-        'HTML list conversion failed; pasting it as it is',
+        'HTML conversion failed; pasting it as it is',
         undefined,
         failure,
       )
