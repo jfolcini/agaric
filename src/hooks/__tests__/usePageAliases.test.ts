@@ -15,6 +15,7 @@
  */
 
 import { act, renderHook, waitFor } from '@testing-library/react'
+import { useLayoutEffect } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 // #2927 phase 7 — `usePageAliases` calls `commands.getPageAliases` /
@@ -104,6 +105,46 @@ describe('usePageAliases — initial fetch', () => {
     await waitFor(() => {
       expect(mockedGet).toHaveBeenCalled()
     })
+    expect(result.current.aliases).toEqual([])
+  })
+
+  it('never shows the page left its aliases, nor lets their late answer land', async () => {
+    let answerFirst: (aliases: string[]) => void = () => {}
+    mockedGet.mockImplementation((pageId: string) =>
+      pageId === 'page-1'
+        ? new Promise((resolve) => {
+            answerFirst = resolve
+          })
+        : Promise.resolve(['beta']),
+    )
+    const seen: [string, string[]][] = []
+    const { result, rerender } = renderHook(
+      ({ pageId }) => {
+        const r = usePageAliases(pageId, t)
+        // What each committed render paints, not the passes React discards.
+        useLayoutEffect(() => {
+          seen.push([pageId, r.aliases])
+        })
+        return r
+      },
+      { initialProps: { pageId: 'page-1' } },
+    )
+    await act(async () => answerFirst(['alpha']))
+    expect(result.current.aliases).toEqual(['alpha'])
+
+    mockedGet.mockImplementation((pageId: string) =>
+      pageId === 'page-1'
+        ? new Promise((resolve) => {
+            answerFirst = resolve
+          })
+        : new Promise(() => {}),
+    )
+    rerender({ pageId: 'page-2' })
+    rerender({ pageId: 'page-1' })
+    rerender({ pageId: 'page-3' })
+    await act(async () => answerFirst(['stale']))
+
+    expect(seen.filter(([id, a]) => id !== 'page-1' && a.length > 0)).toEqual([])
     expect(result.current.aliases).toEqual([])
   })
 

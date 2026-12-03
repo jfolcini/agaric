@@ -3165,7 +3165,11 @@ body:has([data-slot='dialog-content'], [data-slot='alert-dialog-content']) [data
  * The reset turns transitions off rather than shortening them: a duration on
  * its own leaves `transition-property` at its initial `all`, so every element
  * would gain a transition and report its old size for a frame, which made
- * Mermaid lay diagrams out several times too large (#5692). */
+ * Mermaid lay diagrams out several times too large (#5692).
+ *
+ * The in-app "Full" choice (`data-motion='full'`) overrides the OS flag: its
+ * inline scale restores the tokens, and the reset below stays off. `:where()`
+ * keeps the reset at the specificity it has without the condition. */
 @media (prefers-reduced-motion: reduce) {
   :root {
     --motion-scale: 0;
@@ -3173,9 +3177,9 @@ body:has([data-slot='dialog-content'], [data-slot='alert-dialog-content']) [data
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
+  :where(:root:not([data-motion='full'])) *,
+  :where(:root:not([data-motion='full'])) *::before,
+  :where(:root:not([data-motion='full'])) *::after {
     animation-duration: 0.01ms;
     animation-iteration-count: 1;
     transition: none;
@@ -3194,13 +3198,15 @@ body:has([data-slot='dialog-content'], [data-slot='alert-dialog-content']) [data
      the utilities' specificity. (Skeleton already self-guards via
      `motion-safe:animate-pulse`, so its pulse is never applied under reduced
      motion regardless.) */
-  .animate-spin,
-  .animate-pulse,
-  .animate-bounce,
-  .animate-ping,
-  .animate-in,
-  .animate-out {
-    animation: none !important;
+  :where(:root:not([data-motion='full'])) {
+    .animate-spin,
+    .animate-pulse,
+    .animate-bounce,
+    .animate-ping,
+    .animate-in,
+    .animate-out {
+      animation: none !important;
+    }
   }
 }
 
