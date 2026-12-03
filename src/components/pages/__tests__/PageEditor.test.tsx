@@ -286,6 +286,9 @@ function stubInvoke(handlers: Readonly<TypedInvokeHandlers> = {}): void {
   )
 }
 
+/** The outline reveals no block until the page's canvas marker is read (#7214): wait for that. */
+const markerRead = () => waitFor(() => expect(capturedAutoCreateFirstBlock).toBe(true))
+
 beforeEach(() => {
   vi.clearAllMocks()
   capturedParentId = undefined
@@ -1203,6 +1206,7 @@ describe('PageEditor date-page panels (B-1)', () => {
 describe('PageEditor navigation to a block that never mounts (#3276/#4011)', () => {
   it('does not silently drop the navigation intent — surfaces a visible notice when BlockTree reports the target unreachable', async () => {
     render(<PageEditor pageId="PAGE_1" title="My Page" />)
+    await markerRead()
 
     act(() => {
       getPageStore('PAGE_1')?.setState({
@@ -1289,6 +1293,7 @@ describe('PageEditor navigation to a block that never mounts (#3276/#4011)', () 
   // no-op #3276 exists to prevent, and the one thing the old poll never did.
   it('treats a found report with no DOM row yet as not-settled, and finishes when it appears', async () => {
     render(<PageEditor pageId="PAGE_1" title="My Page" />)
+    await markerRead()
 
     act(() => {
       getPageStore('PAGE_1')?.setState({
@@ -1337,6 +1342,7 @@ describe('PageEditor navigation to a block that never mounts (#3276/#4011)', () 
   // error, selection never cleared. PageEditor therefore re-arms explicitly.
   it('re-arms BlockTree when entering the slow path for an already-focused block', async () => {
     render(<PageEditor pageId="PAGE_1" title="My Page" />)
+    await markerRead()
 
     act(() => {
       getPageStore('PAGE_1')?.setState({
@@ -1381,6 +1387,7 @@ describe('PageEditor navigation to a block that never mounts (#3276/#4011)', () 
 describe('PageEditor navigation to a block that mounts late, but legitimately (#3276/#3881/#4011)', () => {
   it('does not report blockNotFound while the reveal is still pending, however many renders that takes', async () => {
     render(<PageEditor pageId="PAGE_1" title="My Page" />)
+    await markerRead()
 
     act(() => {
       getPageStore('PAGE_1')?.setState({
@@ -1444,6 +1451,7 @@ describe('PageEditor navigation to a block that mounts late, but legitimately (#
   // forever is not a fix for guessing wrong.
   it('reports blockNotFound once BlockTree confirms the target is unreachable', async () => {
     render(<PageEditor pageId="PAGE_1" title="My Page" />)
+    await markerRead()
 
     act(() => {
       getPageStore('PAGE_1')?.setState({

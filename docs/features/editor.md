@@ -375,6 +375,8 @@ Every card stays a block, so search, tags, links, backlinks, the agenda, history
 - **Viewing**: a canvas page opens as a canvas on every device.
   The header's *Canvas | Blocks | Page* switch shows its blocks as an outline for the visit, without changing the page; `Ctrl+E` goes between the canvas and the outline, and on a touch phone the *Page actions* menu has the same choices.
   The page's references show under the outline only.
+  Opening a card from search, a backlink or a link selects it, with the canvas centred on it (on a touch screen it is centred, not selected); a block nested under a card is not drawn, so the outline goes to it once switched to.
+  *Open in Blocks view* in a selected card's `⋯` menu goes the other way: the outline for the visit, with that block open for editing.
 - **Moving around**: the wheel pans, `Ctrl`+wheel or a pinch zooms, and the zoom buttons, `+`, `-`, `0` (100 %) and `1` (fit) do too.
   Zoomed far out, a card shows only its first line.
 - **Cards**: a double-click on empty canvas, *Add card* or `N` adds a card and opens it for typing; a new card left blank is removed.
@@ -382,7 +384,7 @@ Every card stays a block, so search, tags, links, backlinks, the agenda, history
   A click selects a card, `Shift`- or `Ctrl`-click adds one, a drag on empty canvas selects the cards it touches, and `Ctrl+A` selects them all.
   From the keyboard, `Tab` and `Shift+Tab` select the next or previous card in reading order, and `Alt+F10` or `F6` moves to the toolbar over the selection; a screen reader hears each card by its first line, and what a selection, move, resize or delete changed.
   A drag or the arrow keys move the selection on a grid, a single selected card resizes from its eight handles or with `Alt+Shift` and an arrow key, and `Delete` sends the selection to the Trash, with any blocks nested under the cards.
-  The toolbar over the selection sets its shape (rectangle, ellipse or diamond) and colour.
+  The toolbar over the selection sets its shape (rectangle, ellipse or diamond) and colour, and its `⋯` menu (`Shift+F10`) edits the card, opens the Blocks view at it, copies a link to it or deletes it.
   Each move, resize or restyle is one undo step.
 - **Connectors**: dragging one of a card's side dots onto another card joins them with a curved arrow, at most one in each direction between two cards.
   A click on a side dot, or `Alt` and an arrow key with one card selected, adds a card on that side, open for typing, joined from it and with its shape, colour and size; dragging a dot onto empty canvas adds one there.

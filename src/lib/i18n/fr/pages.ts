@@ -240,6 +240,7 @@ export const pages: Record<string, string> = {
   'canvas.clearColor': 'Aucune couleur',
   'canvas.moreActions': 'Plus d’actions',
   'canvas.editText': 'Modifier le texte',
+  'canvas.openInOutline': 'Ouvrir dans la vue Blocs',
   'canvas.deleteHint':
     'Place les cartes sélectionnées dans la Corbeille, avec les blocs imbriqués dessous',
   'canvas.styleFailed': 'Le style des cartes n’a pas été modifié\u00A0: {{reason}}',
