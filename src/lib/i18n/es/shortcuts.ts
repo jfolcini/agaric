@@ -153,6 +153,8 @@ export const shortcuts: Record<string, string> = {
   'keyboard.canvasResize': 'Cambiar el tamaño de la tarjeta seleccionada',
   'keyboard.canvasNewConnectedCard': 'Añadir una tarjeta conectada a la tarjeta seleccionada',
   'keyboard.canvasMenu': 'Abrir el menú de las tarjetas seleccionadas',
+  'keyboard.canvasFocusToolbar':
+    'Ir a la barra de herramientas de las tarjetas o del conector seleccionados',
   'keyboard.canvasNextCard': 'Seleccionar la tarjeta siguiente en orden de lectura',
   'keyboard.canvasPreviousCard': 'Seleccionar la tarjeta anterior en orden de lectura',
   'keyboard.zoomIn': 'Entrar en el bloque enfocado',

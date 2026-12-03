@@ -10,8 +10,8 @@
  *
  * It sits beside the viewport, not in it, so a key pressed on one of its controls never reaches
  * the canvas. A mouse press on it keeps the focus where it was, as the editor's toolbars do, so
- * the canvas keeps its keys after a pick; the keyboard reaches it by Tab, and Escape hands the
- * keys back. Shift+F10 or the Menu key opens the menu here as on the canvas. A finger cannot
+ * the canvas keeps its keys after a pick; the keyboard reaches it by Alt+F10 (`focusToolbar`), and
+ * Escape hands the keys back with the selection kept. Shift+F10 or the Menu key opens the menu here as on the canvas. A finger cannot
  * select a card yet, so on a touch screen it shows only for a selection the keys made; its
  * controls keep their 44 px targets.
  */
@@ -55,6 +55,21 @@ import { cn } from '@/lib/utils'
 /** Whether `e` opens the menu: Shift+F10, or the Menu key as the outline's block menu takes it. */
 export const opensMenu = (e: React.KeyboardEvent): boolean =>
   matchesShortcutBinding(e, 'canvasMenu') || e.key === 'ContextMenu'
+
+/**
+ * Give the first control of the toolbar shown in `surface` the focus, as Alt+F10 does: Tab on the
+ * canvas walks its cards, so this is the keyboard's way in. False with no toolbar shown.
+ */
+export function focusToolbar(surface: Element | null): boolean {
+  // A toggle group's tab stop is the group itself until one of its items had the focus: it hands
+  // the focus on to its checked item.
+  const first = surface?.querySelector<HTMLElement>(
+    '[role="toolbar"] [tabindex="0"], [role="toolbar"] button:not([tabindex]):not(:disabled)',
+  )
+  if (!first) return false
+  first.focus()
+  return true
+}
 
 /** What the canvas's own Shift+F10 asks of the toolbar. */
 export interface ToolbarHandle {

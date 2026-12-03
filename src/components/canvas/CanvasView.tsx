@@ -22,6 +22,7 @@ import { useCanvasController } from '@/components/canvas/engine/useCanvasControl
 import { inCardEditor, useCanvasGestures } from '@/components/canvas/engine/useCanvasGestures'
 import { ResizeHandles } from '@/components/canvas/ResizeHandles'
 import {
+  focusToolbar,
   opensMenu,
   SelectionToolbar,
   type ToolbarHandle,
@@ -38,7 +39,7 @@ import { IconButton } from '@/components/ui/icon-button'
 import { useIsTouch } from '@/hooks/useIsTouch'
 import { useRichContentCallbacks } from '@/hooks/useRichContentCallbacks'
 import { unresolvedBlockLabel, unresolvedTagLabel } from '@/lib/block-title'
-import { getShortcutKeys, isEditableTarget } from '@/lib/keyboard-config'
+import { getShortcutKeys, isEditableTarget, matchesShortcutBinding } from '@/lib/keyboard-config'
 import { cn } from '@/lib/utils'
 import { usePageBlockStore } from '@/stores/page-blocks'
 
@@ -95,6 +96,15 @@ function CanvasSurface({ store, pageId, pageTitle, editorRef }: CanvasSurfacePro
   const label = t('canvas.label', { title: pageTitle })
   const touch = useIsTouch()
   const toolbarRef = useRef<ToolbarHandle>(null)
+  /** Tab and Alt+F10 move the keyboard on: to the next card, or into the selection's toolbar. */
+  const steers = (e: React.KeyboardEvent<HTMLDivElement>): boolean =>
+    // Only from the viewport itself: Tab on a link in a card is the browser's.
+    (e.target === e.currentTarget &&
+      tabToCard(e, store, (id) => {
+        announcer.select([id])
+        controller.reveal(id)
+      })) ||
+    (matchesShortcutBinding(e, 'canvasFocusToolbar') && focusToolbar(e.currentTarget.parentElement))
   return (
     <div className="relative min-h-80 flex-1">
       {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- the canvas is an application widget: it takes the zoom and pan keys itself */}
@@ -105,7 +115,8 @@ function CanvasSurface({ store, pageId, pageTitle, editorRef }: CanvasSurfacePro
         aria-label={label}
         // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- the same widget: its keys act only while it has focus
         tabIndex={0}
-        // The focus stays here, where the keys are heard; a screen reader follows the card.
+        // The focus stays here, where the keys are heard; a screen reader follows the card. The
+        // announcement says it again, for WebKit, which follows an active descendant unevenly.
         aria-activedescendant={active === null ? undefined : cardElementId(active)}
         // `overflow-clip`, not `hidden`: a hidden box can still be scrolled by `focus()` or
         // `scrollIntoView`, which would move the world behind the camera's back. `peer`: the
@@ -135,12 +146,7 @@ function CanvasSurface({ store, pageId, pageTitle, editorRef }: CanvasSurfacePro
           if (opensMenu(e) && (toolbarRef.current || store.selectedEdge !== null)) {
             e.preventDefault()
             toolbarRef.current?.openMenu()
-          } else if (
-            tabToCard(e, store, (id) => {
-              announcer.select([id])
-              controller.reveal(id)
-            })
-          ) {
+          } else if (steers(e)) {
             e.preventDefault()
             e.stopPropagation()
           } else if (!gestures.onKeyDown(e)) controller.onKeyDown(e)

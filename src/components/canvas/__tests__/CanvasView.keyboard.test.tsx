@@ -7,7 +7,15 @@
  * `e2e/canvas-keyboard.spec.ts` runs Tab, the names and a delete on the real backend.
  */
 
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import {
+  act,
+  fireEvent,
+  isInaccessible,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -15,6 +23,7 @@ import { axe } from '@/__tests__/helpers/axe'
 import {
   SCOPE,
   seedCanvas,
+  seedPlainPage,
   setText,
   sizeCanvasViewport,
   withBackend,
@@ -22,7 +31,9 @@ import {
 import { CanvasView } from '@/components/canvas/CanvasView'
 import { setActiveEditor } from '@/editor/active-editor'
 import { announce } from '@/lib/announcer'
+import type { PropertyRow } from '@/lib/bindings'
 import { t } from '@/lib/i18n'
+import { dispatch } from '@/lib/tauri-mock/handlers'
 import { seedBlocks } from '@/lib/tauri-mock/seed'
 import { useBlockStore } from '@/stores/blocks'
 import { PageBlockStoreProvider } from '@/stores/page-blocks'
@@ -196,6 +207,20 @@ describe('CanvasView Tab and Shift+Tab', () => {
     expect(camera()).toEqual([500 - 6120, 300 - 60, 1])
   })
 
+  it('Shift+Tab on a link in a card moves the focus, and leaves the selection alone', async () => {
+    await openBoard([
+      ['Alpha', '[0,0,240,120]'],
+      [`See [[${seedPlainPage('Linked')}]]`, '[400,0,240,120]'],
+    ])
+    tab()
+    tab()
+    const chip = screen.getByTestId('block-link-chip')
+    act(() => chip.focus())
+
+    expect(fireEvent.keyDown(chip, { key: 'Tab', code: 'Tab', shiftKey: true })).toBe(true)
+    expect(screen.getByRole('treeitem', { selected: true })).toContainElement(chip)
+  })
+
   it('in the open editor Tab is the editor’s', async () => {
     await openBoard()
     tab()
@@ -225,6 +250,14 @@ describe('CanvasView cards to a screen reader', () => {
     expect(first).toHaveAccessibleName('First line')
     expect(empty).toHaveAccessibleName(t('canvas.emptyCard'))
     expect(first).toHaveAttribute('aria-selected', 'false')
+    // Its description is read with it, and not again on its own in the tree.
+    const description = t('canvas.cardDescription', {
+      count: 0,
+      shape: t('canvas.shape.rectangle'),
+      color: t('canvas.colorNone'),
+    })
+    expect(first).toHaveAccessibleDescription(description)
+    for (const el of screen.getAllByText(description)) expect(isInaccessible(el)).toBe(true)
 
     click(card('First line'))
 
@@ -372,5 +405,69 @@ describe('CanvasView announcements', () => {
     release()
 
     expect(said()).toEqual([t('canvas.connectorSelected', { source: 'Alpha', target: 'Beta' })])
+  })
+})
+
+/** Alt+F10 on the canvas; true when the browser may act on it. */
+const altF10 = (): boolean => fireEvent.keyDown(viewport(), { key: 'F10', altKey: true })
+
+/** The text property `key` the mock backend holds for a block, or null. */
+function stored(blockId: string, key: string): string | null {
+  const rows = dispatch('get_batch_properties', { blockIds: [blockId] }) as Record<
+    string,
+    PropertyRow[]
+  >
+  return rows[blockId]?.find((row) => row.key === key)?.value_text ?? null
+}
+
+describe('CanvasView Alt+F10', () => {
+  it('moves the focus into the selected card’s toolbar, which acts on that card; Escape gives it back', async () => {
+    const { ids } = await openBoard()
+    const [gamma = '', alpha = '', beta = ''] = ids
+    tab()
+    tab()
+    expect(selectedNames()).toEqual(['Beta'])
+
+    expect(altF10()).toBe(false)
+
+    const toolbar = screen.getByRole('toolbar', { name: t('canvas.toolbarLabel') })
+    const rectangle = within(toolbar).getByRole('radio', { name: t('canvas.shape.rectangle') })
+    expect(document.activeElement).toBe(rectangle)
+    fireEvent.click(within(toolbar).getByRole('radio', { name: t('canvas.shape.ellipse') }))
+    await waitFor(() => expect(stored(beta, 'canvas_shape')).toBe('ellipse'))
+    expect([stored(alpha, 'canvas_shape'), stored(gamma, 'canvas_shape')]).toEqual([null, null])
+
+    fireEvent.keyDown(document.activeElement ?? toolbar, { key: 'Escape' })
+    expect(document.activeElement).toBe(viewport())
+    expect(selectedNames()).toEqual(['Beta'])
+  })
+
+  it('moves the focus into the selected connector’s toolbar, and Escape gives it back', async () => {
+    const { ids } = await openBoard(undefined, [1, 2])
+    const [, alpha = '', beta = ''] = ids
+    press(viewport(), onScreen(320, 63))
+    release()
+
+    expect(altF10()).toBe(false)
+
+    const toolbar = screen.getByRole('toolbar', { name: t('canvas.connectorToolbarLabel') })
+    expect(document.activeElement).toBe(
+      within(toolbar).getByRole('radio', { name: t('canvas.line.solid') }),
+    )
+    fireEvent.click(within(toolbar).getByRole('radio', { name: t('canvas.line.dashed') }))
+    await waitFor(() => expect(stored(alpha, `canvas_edge_${beta}`)).toContain('dashed'))
+
+    fireEvent.keyDown(document.activeElement ?? toolbar, { key: 'Escape' })
+    expect(document.activeElement).toBe(viewport())
+    expect(screen.getByTestId('canvas-edge')).toHaveAttribute('data-selected')
+  })
+
+  it('with nothing selected, does nothing', async () => {
+    await openBoard()
+
+    expect(altF10()).toBe(true)
+
+    expect(document.activeElement).toBe(viewport())
+    expect(screen.queryByRole('toolbar')).toBeNull()
   })
 })
