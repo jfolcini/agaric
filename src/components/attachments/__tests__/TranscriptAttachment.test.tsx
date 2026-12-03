@@ -173,9 +173,29 @@ describe('TranscriptAttachment', () => {
     expect(mockedReadAttachment).toHaveBeenCalledWith(transcript.id)
     expect(screen.getAllByTestId('transcript-segment').map((row) => row.textContent)).toEqual([
       'Standup',
-      '00:00Alice: Morning.',
-      '00:10Bob: Hi.',
-      '01:00Alice: Bye.',
+      'Alice0:00Morning.',
+      'Bob0:10Hi.',
+      'Alice1:00Bye.',
+    ])
+  })
+
+  it('names a speaker above their first row only, until another speaker talks', async () => {
+    mockedReadAttachment.mockImplementation(async (id: string) =>
+      id === transcript.id
+        ? new TextEncoder().encode(
+            ['[00:00] **Alice:** One.', '[00:05] **Alice:** Two.', '[00:09] **Bob:** Three.'].join(
+              '\n\n',
+            ),
+          )
+        : new Uint8Array([1]),
+    )
+    render(<AttachmentRenderer {...props} attachments={[audio, transcript]} />)
+    await expandTranscript()
+
+    expect(screen.getAllByTestId('transcript-segment').map((row) => row.textContent)).toEqual([
+      'Alice0:00One.',
+      '0:05Two.',
+      'Bob0:09Three.',
     ])
   })
 
@@ -187,10 +207,10 @@ describe('TranscriptAttachment', () => {
     const media = fakeMedia(await findPlayer(container), 90)
     await expandTranscript()
 
-    await user.click(seekButton('00:10'))
+    await user.click(seekButton('0:10'))
     expect(media.seeks).toEqual([10])
 
-    seekButton('01:00').focus()
+    seekButton('1:00').focus()
     await user.keyboard('{Enter}')
     expect(media.seeks).toEqual([10, 60])
   })
@@ -202,13 +222,13 @@ describe('TranscriptAttachment', () => {
     const player = await findPlayer(container)
     const media = fakeMedia(player, 90)
     await expandTranscript()
-    expect(currentSegments()).toEqual(['00:00Alice: Morning.'])
+    expect(currentSegments()).toEqual(['Alice0:00Morning.'])
 
     timeUpdate(player, media, 12)
-    expect(currentSegments()).toEqual(['00:10Bob: Hi.'])
+    expect(currentSegments()).toEqual(['Bob0:10Hi.'])
 
     timeUpdate(player, media, 75)
-    expect(currentSegments()).toEqual(['01:00Alice: Bye.'])
+    expect(currentSegments()).toEqual(['Alice1:00Bye.'])
   })
 
   it('re-renders only the segment that stops being current and the one that starts', async () => {
@@ -222,10 +242,7 @@ describe('TranscriptAttachment', () => {
 
     renders.mockClear()
     timeUpdate(player, media, 12)
-    expect(renders.mock.calls.map(([markdown]) => markdown)).toEqual([
-      '**Alice:** Morning.',
-      '**Bob:** Hi.',
-    ])
+    expect(renders.mock.calls.map(([markdown]) => markdown)).toEqual(['Morning.', 'Hi.'])
 
     renders.mockClear()
     timeUpdate(player, media, 13)
@@ -247,7 +264,7 @@ describe('TranscriptAttachment', () => {
     expect(timeListeners(listen)).toBe(0)
     await expandTranscript()
     expect(timeListeners(listen)).toBe(1)
-    expect(currentSegments()).toEqual(['01:00Alice: Bye.'])
+    expect(currentSegments()).toEqual(['Alice1:00Bye.'])
 
     fireEvent.click(transcriptToggle())
     expect(timeListeners(unlisten)).toBe(1)
@@ -259,7 +276,7 @@ describe('TranscriptAttachment', () => {
       <AttachmentRenderer {...props} attachments={[audio, transcript]} />,
     )
     await expandTranscript()
-    fireEvent.click(seekButton('00:10'))
+    fireEvent.click(seekButton('0:10'))
 
     act(() => {
       for (const io of MockIntersectionObserver.instances) io.enterAll()
@@ -278,9 +295,9 @@ describe('TranscriptAttachment', () => {
     const media = fakeMedia(player, Infinity)
     await expandTranscript()
 
-    fireEvent.click(seekButton('00:10'))
+    fireEvent.click(seekButton('0:10'))
     fireEvent(player, new Event('loadedmetadata'))
-    fireEvent.click(seekButton('01:00'))
+    fireEvent.click(seekButton('1:00'))
     media.duration = 90
     fireEvent(player, new Event('durationchange'))
 
@@ -309,7 +326,7 @@ describe('TranscriptAttachment', () => {
     )
     expect(screen.queryByTestId('transcript-attachment')).toBeNull()
     expect(
-      screen.queryByRole('button', { name: t('attachment.seekTo', { time: '00:10' }) }),
+      screen.queryByRole('button', { name: t('attachment.seekTo', { time: '0:10' }) }),
     ).toBeNull()
   })
 

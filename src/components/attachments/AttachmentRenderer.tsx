@@ -3,9 +3,8 @@ import type React from 'react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { AttachmentAudio, useRecordingPlayer } from '@/components/attachments/AttachmentAudio'
 import { groupRecording } from '@/components/attachments/recording-attachments'
-import { TranscriptAttachment } from '@/components/attachments/TranscriptAttachment'
+import { RecordingCard } from '@/components/attachments/RecordingCard'
 import {
   type ImageAlignment,
   ImageResizeToolbar,
@@ -17,7 +16,12 @@ import { useAttachmentObjectUrl } from '@/hooks/useAttachmentObjectUrl'
 import { useBatchPropertyRows } from '@/hooks/useBatchPropertyRows'
 import { useEnteredViewport } from '@/hooks/useEnteredViewport'
 import { unwrap } from '@/lib/app-error'
-import { bytesToBlob, formatSize, triggerDownload } from '@/lib/attachment-utils'
+import {
+  bytesToBlob,
+  formatSize,
+  MARKDOWN_PREVIEW_CHAR_CAP,
+  triggerDownload,
+} from '@/lib/attachment-utils'
 import { commands } from '@/lib/bindings'
 import { readAttachment } from '@/lib/ipc-helpers'
 import { logger } from '@/lib/logger'
@@ -44,16 +48,6 @@ interface Attachment {
   mime_type: string
   size_bytes: number
 }
-
-/**
- * Upper bound on the decoded text we hand to `renderRichContent` for an inline
- * markdown/text preview (#1451). A very large note shouldn't parse + mount an
- * unbounded React tree on every block render; past this we truncate and tell
- * the user to download for the full file. ~256 KB of UTF-8 is a generous cap
- * for a "preview" (well beyond any human-authored note) while keeping the
- * parse/render cost bounded.
- */
-const MARKDOWN_PREVIEW_CHAR_CAP = 256 * 1024
 
 /**
  * Whether an attachment should render as an inline rich-text preview (#1451)
@@ -605,7 +599,7 @@ function MarkdownAttachment({
   }, [att.id, inView])
 
   const rendered = useMemo(
-    () => (text != null ? renderRichContent(text, { interactive: false }) : null),
+    () => (text != null ? renderRichContent(text, { interactive: false, paragraphs: true }) : null),
     [text],
   )
 
@@ -678,7 +672,9 @@ function MarkdownAttachment({
             </span>
           ) : (
             <>
-              <div className="prose-sm max-w-none break-words">{rendered}</div>
+              <div className="prose-sm max-w-none space-y-2 break-words" data-anchor-scope>
+                {rendered}
+              </div>
               {truncated && (
                 <p
                   className="mt-2 text-xs italic text-muted-foreground"
@@ -758,10 +754,8 @@ export function AttachmentRenderer({
     [onLightboxOpen, buildImageSet, altFor, captionForLightbox],
   )
 
-  // A recording lays out its player first, then its summary open, then its
-  // transcript closed, then everything else in stored order (#5364).
+  // A recording's card comes first, then everything else in stored order (#5364).
   const recording = useMemo(() => groupRecording(attachments), [attachments])
-  const player = useRecordingPlayer()
   const chip = (att: Attachment) => <AttachmentFileChip att={att} onPdfOpen={onPdfOpen} />
 
   if (attachments.length === 0) return null
@@ -774,26 +768,12 @@ export function AttachmentRenderer({
       data-alignment={imageAlignment}
     >
       {recording.audio && (
-        <AttachmentAudio
+        <RecordingCard
           key={recording.audio.id}
-          att={recording.audio}
-          player={player}
-          fallback={chip(recording.audio)}
-        />
-      )}
-      {recording.summary && (
-        <MarkdownAttachment
-          key={recording.summary.id}
-          att={recording.summary}
-          onPdfOpen={onPdfOpen}
-        />
-      )}
-      {recording.transcript && (
-        <TranscriptAttachment
-          key={recording.transcript.id}
-          att={recording.transcript}
-          player={player}
-          fallback={chip(recording.transcript)}
+          audio={recording.audio}
+          summary={recording.summary}
+          transcript={recording.transcript}
+          fallback={chip}
         />
       )}
       {recording.rest.map((att) => {
@@ -817,7 +797,7 @@ export function AttachmentRenderer({
           )
         }
         if (att.mime_type.startsWith('audio/')) {
-          return <AttachmentAudio key={att.id} att={att} fallback={chip(att)} />
+          return <RecordingCard key={att.id} audio={att} fallback={chip} />
         }
         // #1451: render `.md` / text attachments as an inline rich-text
         // preview (reusing `renderRichContent`) instead of a download-only chip.

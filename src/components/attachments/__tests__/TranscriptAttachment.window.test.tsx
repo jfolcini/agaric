@@ -47,7 +47,7 @@ async function open(rec: RecordingPlayer) {
   const view = render(
     <div style={{ overflowY: 'auto', height: 600 }}>
       <TranscriptAttachment
-        att={{ id: 'att-transcript', filename: 'rec.transcript.md' }}
+        att={{ id: 'att-transcript', filename: 'rec.transcript.md', mime_type: 'text/markdown' }}
         player={rec}
         fallback={<span>chip</span>}
       />
@@ -72,7 +72,7 @@ describe('TranscriptAttachment — a long transcript', () => {
     const rows = screen.getAllByTestId('transcript-segment')
     expect(rows.length).toBeGreaterThan(0)
     expect(rows.length).toBeLessThan(100)
-    expect(rows[0]).toHaveTextContent('0:00:00Alice: line 0.')
+    expect(rows[0]).toHaveTextContent('Alice0:00line 0.')
   })
 
   it('mounts every row while find-in-page is open, and the window again once it closes', async () => {
@@ -89,9 +89,7 @@ describe('TranscriptAttachment — a long transcript', () => {
     const rec = player()
     await open(rec)
 
-    fireEvent.click(
-      screen.getByRole('button', { name: t('attachment.seekTo', { time: '0:00:04' }) }),
-    )
+    fireEvent.click(screen.getByRole('button', { name: t('attachment.seekTo', { time: '0:04' }) }))
 
     expect(rec.seek).toHaveBeenCalledWith(4)
   })

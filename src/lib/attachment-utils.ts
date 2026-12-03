@@ -7,6 +7,13 @@ import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { isAndroid, isMac } from '@/lib/platform'
 
+/**
+ * Upper bound on the decoded text an inline Markdown preview renders (#1451):
+ * past it the preview is cut and says so, so a huge file does not parse and
+ * mount an unbounded tree on every render.
+ */
+export const MARKDOWN_PREVIEW_CHAR_CAP = 256 * 1024
+
 /** Format bytes into a human-readable size string. */
 export function formatSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`

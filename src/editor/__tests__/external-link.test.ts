@@ -467,6 +467,31 @@ describe('ExternalLink Ctrl/Cmd+Click scheme guard (#2209)', () => {
     expect(mockOpenAttachmentLink).toHaveBeenCalledWith('01ATT0000000000000000AT01')
     expect(mockOpenUrl).not.toHaveBeenCalled()
   })
+
+  it('scrolls to the heading a `#slug` link names on Ctrl+Click, without opening it', () => {
+    editor = createEditor()
+    const scrollIntoView = vi.fn()
+    Element.prototype.scrollIntoView = scrollIntoView
+    const scope = document.createElement('div')
+    scope.setAttribute('data-anchor-scope', '')
+    scope.innerHTML = '<h2>Action items</h2>'
+    const anchor = document.createElement('a')
+    anchor.className = 'external-link'
+    anchor.setAttribute('href', '#action-items')
+    scope.append(anchor)
+    const handleClick = findHandleClick(editor) as (v: unknown, p: number, e: unknown) => boolean
+
+    const handled = handleClick(editor.view, 0, {
+      ctrlKey: true,
+      metaKey: false,
+      target: anchor,
+      preventDefault: vi.fn(),
+    })
+
+    expect(handled).toBe(true)
+    expect(scrollIntoView.mock.contexts).toEqual([scope.querySelector('h2')])
+    expect(mockOpenUrl).not.toHaveBeenCalled()
+  })
 })
 
 describe('ExternalLink attachment hrefs (#6032)', () => {

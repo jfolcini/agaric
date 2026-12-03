@@ -77,16 +77,27 @@ export const editor: Record<string, string> = {
   'attachment.previewTruncated': 'Preview truncated — download to view the full file.',
 
   // Translators: an attached audio file's player under a block's text: a loading placeholder and
-  // the player's aria-label; {{filename}} = the file name.
+  // the player's aria-label; {{filename}} = the file name. play and pause = the tooltip of its
+  // play button; playFile and pauseFile = that button's aria-label. seekBar = aria-label of its
+  // seek bar; seekPosition = what a screen reader says for the bar, {{time}} and {{duration}} like
+  // "1:23". playbackRate = aria-label of the speed button, {{rate}} like "1.5×".
   // #5364 — inline audio player.
   'attachment.loadingAudio': 'Loading audio…',
   'attachment.audioLabel': 'Audio {{filename}}',
+  'attachment.play': 'Play',
+  'attachment.pause': 'Pause',
+  'attachment.playFile': 'Play {{filename}}',
+  'attachment.pauseFile': 'Pause {{filename}}',
+  'attachment.seekBar': 'Seek in {{filename}}',
+  'attachment.seekPosition': '{{time}} of {{duration}}',
+  'attachment.playbackRate': 'Playback speed {{rate}}',
 
-  // Translators: an attached transcript of a recording. transcript = toggle button that shows its
-  // text, beside the file name; seekTo = aria-label of each timestamp, which plays the recording
-  // from there; {{time}} = a timestamp like "01:23".
+  // Translators: a recording's transcript and summary, under its player. transcript and summary =
+  // the toggle button that shows each one's text; seekTo = aria-label of each timestamp, which
+  // plays the recording from there; {{time}} = a timestamp like "1:23".
   // #5410 — a recording's transcript, whose timestamps seek its player.
   'attachment.transcript': 'Transcript',
+  'attachment.summary': 'Summary',
   'attachment.seekTo': 'Seek to {{time}}',
 
   // Translators: voice note dialog, opened by the /voice command: records from the microphone and

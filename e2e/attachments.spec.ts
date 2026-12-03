@@ -7,6 +7,7 @@ import {
   attachFile,
   blurEditors,
   expect,
+  expect44,
   focusBlockById,
   navigateToView,
   openPage,
@@ -366,21 +367,23 @@ test.describe('A transcript seeks its recording @attachments', () => {
     const seekFromTranscript = async () => {
       const section = page.getByTestId('attachment-section')
       const player = section.getByLabel('Audio standup.wav')
-      // The player comes first, though the transcript was attached before it.
-      await expect(section.locator(':scope > *').first()).toHaveAttribute(
-        'aria-label',
-        'Audio standup.wav',
+      // The recording's card comes first, player on top, though the transcript was attached first.
+      const card = section.locator(':scope > *').first()
+      await expect(card).toHaveAttribute('data-testid', 'recording-card')
+      await expect(card.locator(':scope > *').first()).toHaveAttribute(
+        'data-testid',
+        'attachment-audio',
       )
       const toggle = section.getByRole('button', { name: 'Transcript', exact: true })
       await expect(toggle).toHaveAttribute('aria-expanded', 'false')
       await toggle.click()
 
-      await section.getByRole('button', { name: 'Seek to 00:12', exact: true }).click()
+      await section.getByRole('button', { name: 'Seek to 0:12', exact: true }).click()
 
       await expect.poll(() => player.evaluate((el: HTMLAudioElement) => el.currentTime)).toBe(12)
       await expect(
         section.locator('[data-testid="transcript-segment"][aria-current="true"]'),
-      ).toHaveText('00:12Bob: Hi.')
+      ).toHaveText('Bob0:12Hi.')
     }
 
     await openPage(page, 'Getting Started')
@@ -392,22 +395,24 @@ test.describe('A transcript seeks its recording @attachments', () => {
 })
 
 /**
- * The native `<audio controls>` is the player on every platform (#5410). It is
- * a replaced element, so `touch-hit-area`'s pseudo-element cannot grow it; its
- * own box has to be the 44 px target. jsdom has no layout, so the check is here.
+ * The player draws its own controls (#5364); each is a 44 px target under a
+ * coarse pointer, the seek bar across its whole track. jsdom has no layout, so
+ * the check is here.
  */
 test.describe('The audio player on a touch screen @attachments', () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 412, height: 915 } })
 
-  test('is at least 44 px tall under a coarse pointer', async ({ page }) => {
+  test('has 44 px targets under a coarse pointer', async ({ page }) => {
     await waitForBoot(page)
     await attachFile(page, BLOCK_GS_1, 'standup.wav', 'audio/wav', silentWav(2))
     await openPageMobile(page, 'Getting Started')
-    const player = page.getByTestId('attachment-section').getByLabel('Audio standup.wav')
-    await expect(player).toBeVisible()
+    const player = page.getByTestId('attachment-audio')
+    await expect(player.getByText('0:00 / 0:02')).toBeVisible()
 
     expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(true)
-    const box = await player.boundingBox()
-    expect(box?.height).toBeGreaterThanOrEqual(44)
+    await expect44(player.getByRole('button', { name: 'Play standup.wav' }), 'play')
+    await expect44(player.locator('[data-slot="slider"]'), 'seek bar')
+    await expect44(player.getByRole('button', { name: 'Playback speed 1×' }), 'speed')
+    await expect44(player.getByRole('button', { name: 'Download standup.wav' }), 'download')
   })
 })
