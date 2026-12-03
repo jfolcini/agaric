@@ -108,6 +108,28 @@ describe('writesSince connectors', () => {
   })
 })
 
+describe('writesSince shape and colour', () => {
+  it('writes each shape or colour that changed, and deletes the key of one back at its default', () => {
+    const snapshot = new Map<string, SceneCard>([
+      ['A', rec('A', 0, 0)],
+      ['B', { ...rec('B', 400, 0), shape: 'diamond', color: 'rose' }],
+      ['C', { ...rec('C', 0, 300), color: 'blue' }],
+    ])
+    const cards = new Map<string, SceneCard>([
+      ['A', { ...rec('A', 0, 0), shape: 'ellipse', color: 'amber' }],
+      ['B', rec('B', 400, 0)],
+      ['C', { ...rec('C', 0, 300), color: 'blue' }],
+    ])
+
+    expect(writesSince(snapshot, cards)).toEqual([
+      { blockId: 'A', key: 'canvas_shape', value: 'ellipse' },
+      { blockId: 'A', key: 'canvas_color', value: 'amber' },
+      { blockId: 'B', key: 'canvas_shape', value: null },
+      { blockId: 'B', key: 'canvas_color', value: null },
+    ])
+  })
+})
+
 describe('beginGesture', () => {
   it('snapshots the records of the cards it names and holds off reads until it ends', () => {
     const { store, alpha, beta } = board()

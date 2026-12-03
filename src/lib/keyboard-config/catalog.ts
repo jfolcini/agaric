@@ -810,6 +810,13 @@ export const DEFAULT_SHORTCUTS: ShortcutBinding[] = [
     condition: 'keyboard.condition.canvasFocused',
     rebindable: false,
   },
+  {
+    id: 'canvasMenu',
+    keys: 'Shift + F10',
+    category: 'keyboard.category.canvas',
+    description: 'keyboard.canvasMenu',
+    condition: 'keyboard.condition.canvasFocused',
+  },
 
   // Page Editor
   {

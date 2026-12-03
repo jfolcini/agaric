@@ -219,7 +219,8 @@ export const shortcuts: Record<string, string> = {
   // board of cards), the condition of its keys (they act while the board has keyboard focus), and
   // what its keys do to the cards: the arrow keys move the selected cards a short step, and a
   // longer one with Shift held; one key opens the selected card's text for editing, and another,
-  // pressed in that text, ends the editing with the card still selected; one adds a new card.
+  // pressed in that text, ends the editing with the card still selected; one adds a new card; and
+  // one opens the menu of actions on the selected cards (edit, copy a link, delete).
   'keyboard.category.canvas': 'Canvas',
   'keyboard.condition.canvasFocused': 'When the canvas has focus',
   'keyboard.canvasSelectAll': 'Select all cards',
@@ -230,6 +231,7 @@ export const shortcuts: Record<string, string> = {
   'keyboard.canvasNudge': 'Move the selected cards',
   'keyboard.canvasNudgeFar': 'Move the selected cards further',
   'keyboard.canvasResize': 'Resize the selected card',
+  'keyboard.canvasMenu': 'Open the menu of the selected cards',
 
   // Translators: Block tree section: "zoom in" shows only the focused block and the blocks nested
   // under it, as if it were the page; "zoom out" returns to the whole page. Not a visual zoom.

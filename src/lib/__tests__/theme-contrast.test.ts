@@ -23,6 +23,7 @@ import { describe, expect, it } from 'vitest'
 
 import { dueDateColor, getTodayString } from '@/lib/date-utils'
 import { HIGHLIGHT_COLORS } from '@/lib/highlight-colors'
+import { TAG_COLOR_PRESETS } from '@/lib/tag-colors'
 
 type Oklch = readonly [L: number, C: number, h: number]
 
@@ -809,4 +810,70 @@ describe('every foreground token clears WCAG on its background in every theme (#
     )
     expect(ratio).toBeGreaterThanOrEqual(min)
   })
+})
+
+// ─────────────────────────────────────────────────────────────────────────
+// Canvas cards in a colour (#7214).
+//
+// `CardView` tints a coloured card's surface with its accent, `color-mix(in
+// oklab, accent 20%, --card)` in a light theme and 9% in a dark one, and draws
+// its edge in the accent towards the text colour, `color-mix(in oklab, accent
+// 40%, --foreground)`. The card's text must read on every tint, and the edge
+// must show on the canvas (`--background`).
+// ─────────────────────────────────────────────────────────────────────────
+
+/** `color-mix(in oklab, a share, b)`, back in OKLCH. */
+function mixOklab(a: Oklch, share: number, b: Oklch): Oklch {
+  const lab = ([L, C, h]: Oklch) => {
+    const rad = (h * Math.PI) / 180
+    return [L, C * Math.cos(rad), C * Math.sin(rad)] as const
+  }
+  const [la, aa, ba] = lab(a)
+  const [lb, ab, bb] = lab(b)
+  const mix = (x: number, y: number) => share * x + (1 - share) * y
+  const [L, A, B] = [mix(la, lb), mix(aa, ab), mix(ba, bb)]
+  return [L, Math.hypot(A, B), (Math.atan2(B, A) * 180) / Math.PI]
+}
+
+const CANVAS_COLOR_CASES = [false, true].flatMap((highContrast) =>
+  THEMES.flatMap((theme) =>
+    TAG_COLOR_PRESETS.map(({ name }) => ({
+      theme,
+      highContrast,
+      name,
+      label: `${theme.theme}${highContrast ? ' (high contrast)' : ''}`,
+    })),
+  ),
+)
+
+describe('a canvas card in a colour keeps its text and its edge readable in every theme (#7214)', () => {
+  it('mixes as CSS does: none of a colour is the other, all of it is itself', () => {
+    expect(mixOklab([0.6, 0.1, 30], 0, [0.2, 0, 0])).toEqual([0.2, 0, 0])
+    const [L, C, h] = mixOklab([0.6, 0.1, 30], 1, [0.2, 0, 0])
+    expect([L, C, h].map((v) => Number(v.toFixed(9)))).toEqual([0.6, 0.1, 30])
+  })
+
+  it.each(CANVAS_COLOR_CASES)(
+    '$label — $name: text on the tint',
+    ({ theme, highContrast, name }) => {
+      const accent = resolveToken(theme, highContrast, `accent-${name}`)
+      const surface = mixOklab(
+        accent,
+        theme.dark ? 0.09 : 0.2,
+        resolveToken(theme, highContrast, 'card'),
+      )
+      const ratio = contrastRatio(resolveToken(theme, highContrast, 'card-foreground'), surface)
+      expect(ratio).toBeGreaterThanOrEqual(AA_NORMAL)
+    },
+  )
+
+  it.each(CANVAS_COLOR_CASES)(
+    '$label — $name: edge on the canvas',
+    ({ theme, highContrast, name }) => {
+      const accent = resolveToken(theme, highContrast, `accent-${name}`)
+      const edge = mixOklab(accent, 0.4, resolveToken(theme, highContrast, 'foreground'))
+      const ratio = contrastRatio(edge, resolveToken(theme, highContrast, 'background'))
+      expect(ratio).toBeGreaterThanOrEqual(NON_TEXT)
+    },
+  )
 })

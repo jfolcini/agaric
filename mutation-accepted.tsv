@@ -471,6 +471,8 @@ frontend	src/lib/export-graph.ts	ConditionalExpression	5	1	...(spaceName === und
 frontend	src/editor/page-mode/page-save.ts	OptionalChaining	49	1	const refs = await api.edit(op.id, op.markdown, state.saved.get(op.id)?.markdown)
 # #5962 page-save: `runBatch` returns before this line unless `ops` holds two or more; the `?.` is for the indexed type
 frontend	src/editor/page-mode/page-save.ts	OptionalChaining	5	1	if (ops[0]?.kind === 'create') {
+# #7218 page-save: `<=` adds one empty last chunk when the delete count is zero or a multiple of the cap; `runBatch` returns false below two ops and `runAll([])` does nothing
+frontend	src/editor/page-mode/page-save.ts	EqualityOperator	17	1	for (let i = 0; i < deletes.length; i += MAX_BATCH_BLOCK_IDS) {
 # #5965 template-utils: `ids[null]` is undefined, which the next guard drops; the outer check is for the index type
 frontend	src/lib/template-utils.ts	ConditionalExpression	5	1	if (cursorIndex !== null) {
 # #5965 template-utils: `create_blocks_batch` returns one row per spec and `cursorIndex` indexes a spec, so the id is always there; the guard is for the indexed type
@@ -497,3 +499,15 @@ frontend	src/lib/vault-import.ts	ArrayDeclaration	36	1	if (graph === null) retur
 frontend	src/lib/vault-import.ts	OptionalChaining	22	1	({ path }, index) => read[index]?.title ?? graph?.titles[index] ?? path.slice(0, -'.md'.length),
 # vault-import: `relPaths` and `titles` are both `notes.map(...)`, so `relPaths[index]` exists for every title
 frontend	src/lib/vault-import.ts	OptionalChaining	17	1	const tagPage = relPaths[index]?.startsWith('pages/') && tagPages.get(title.toLowerCase())
+# #7218 tree-utils: `nextSiblingId` is called only with a root taken from `items`, so `indexById` always holds it; the `?? -1` is for Map.get's type
+frontend	src/lib/tree-utils.ts	UnaryOperator	32	1	const i = indexById.get(id) ?? -1
+# #7218 tree-utils: `nextSiblingId` runs only on a root with a later root after it, and in a preorder list a later block that is no descendant meets a block at its depth or shallower first, so the walk returns before the end
+frontend	src/lib/tree-utils.ts	EqualityOperator	21	1	for (let j = i + 1; j < items.length; j++) {
+# #7218 tree-utils: a run is never empty, so `run` and `last` are undefined together and either check alone decides
+frontend	src/lib/tree-utils.ts	ConditionalExpression	5	1	if (run !== undefined && last !== undefined && nextSiblingId(last) === id) run.push(id)
+frontend	src/lib/tree-utils.ts	ConditionalExpression	26	1	if (run !== undefined && last !== undefined && nextSiblingId(last) === id) run.push(id)
+frontend	src/lib/tree-utils.ts	LogicalOperator	5	1	if (run !== undefined && last !== undefined && nextSiblingId(last) === id) run.push(id)
+# #7218 tree-utils: a wider scan adds only `prev` and the siblings after it, and a fold hides only siblings after its heading (`foldedSiblingsAt`), so none of them hides `prev`
+frontend	src/lib/tree-utils.ts	ArithmeticOperator	47	1	const fold = siblings.findIndex((s, i) => i < firstSlot - 1 && hidden(s.id).includes(prev.id))
+frontend	src/lib/tree-utils.ts	ConditionalExpression	43	1	const fold = siblings.findIndex((s, i) => i < firstSlot - 1 && hidden(s.id).includes(prev.id))
+frontend	src/lib/tree-utils.ts	EqualityOperator	43	1	const fold = siblings.findIndex((s, i) => i < firstSlot - 1 && hidden(s.id).includes(prev.id))

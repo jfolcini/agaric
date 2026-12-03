@@ -66,7 +66,7 @@
 | Backlinks | Linked mentions per note, in a pane or in the document, with a search filter, sort order and context toggle (help, *Backlinks*) | Linked references grouped by page, paginated, with a filter tree and a link-kind toggle (`src/components/backlinks/LinkedReferences.tsx`) | Done |
 | Unlinked mentions | Incoming, in Backlinks; outgoing, in Outgoing links | Incoming only, on pages, with "Link it" (`docs/features/tags-and-links.md`) | Partial |
 | Outgoing links pane | Core plugin | An *Outgoing links* section with a page's references, grouped by target page, unresolved targets apart (`src/components/backlinks/OutgoingLinks.tsx`). No outgoing unlinked mentions, and no sidebar pane | Partial |
-| Hover preview | Page preview core plugin | Block-ref peek; `Ctrl`/`Cmd`+hover preview of a page link (`docs/FEATURE-MAP.md`) | Done |
+| Hover preview | Page preview core plugin | Block-ref peek; `Ctrl`/`Cmd`+hover preview of a page link (`docs/features/tags-and-links.md`) | Done |
 | Link to a file that is not a note | Any file in the vault | Attachment links only | Partial |
 | Merge and extract notes | Note composer core plugin | None; a block can be merged with the one before it, and a page moved to another space | Gap |
 
@@ -128,7 +128,7 @@
 | Task model | A checkbox line, `- [ ]` / `- [x]`; `task:` search operators | A block with a state: `TODO → DOING → DONE → CANCELLED`, a fixed set (`src/lib/task-states.ts`) | Better |
 | Dates, priority, recurrence | Not in core. The help documents none for tasks; the community **Tasks** and **TaskNotes** plugins add them | Built in: due and scheduled dates, priority 1 to 3 (`src/lib/priority-levels.ts`), repeat rules (`+`, `.+`, `++`) with end conditions, projected occurrences | Better vs core |
 | Agenda | Not in core; Tasks queries, or a Base over one-task-per-file notes | Journal Agenda mode with stackable filter dimensions, Due and Done panels (`docs/features/journal-and-agenda.md`) | Better vs core |
-| Interop with the Tasks plugin | N/A | Tasks' emoji date, priority, recurrence and done fields are read on import, paste, an *Edit as Markdown* save and MCP writes, and written on export, page copy, *Edit as Markdown*, the mirror and MCP page reads (`docs/FEATURE-MAP.md`, #6344) | Done |
+| Interop with the Tasks plugin | N/A | Tasks' emoji date, priority, recurrence and done fields are read on import, paste, an *Edit as Markdown* save and MCP writes, and written on export, page copy, *Edit as Markdown*, the mirror and MCP page reads (`docs/features/import-export.md`, #6344) | Done |
 | Custom statuses | The community Tasks plugin's custom statuses (**unverified**) | A fixed set (`TASK_STATES` in `src/lib/task-states.ts`); no WAITING | Partial |
 | Reminders | Not in core | Desktop only, while the app runs, on `due_date` (`src-tauri/src/reminders.rs`, #4806). Nothing on Android | Partial |
 | Time tracking | Plugins | None (#6745) | Gap |

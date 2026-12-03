@@ -9,7 +9,7 @@ body:
         Before filing, please skim:
 
         - [`AGENTS.md` § Architectural Stability](https://github.com/jfolcini/agaric/blob/main/AGENTS.md#architectural-stability) — the project deliberately avoids new schema, op types, stores, materializer queues, or sync message types. Most features should be expressible within existing abstractions (the properties system is the primary extension point).
-        - [`FEATURE-MAP.md`](https://github.com/jfolcini/agaric/blob/main/docs/FEATURE-MAP.md) — current capability inventory.
+        - [`FEATURE-MAP.md`](https://github.com/jfolcini/agaric/blob/main/docs/FEATURE-MAP.md) — an index of what Agaric does, linking to the detail in `docs/features/`.
 
   - type: checkboxes
     id: prereqs
@@ -18,7 +18,7 @@ body:
       options:
         - label: I searched [open and closed issues](https://github.com/jfolcini/agaric/issues?q=is%3Aissue) and could not find a duplicate.
           required: true
-        - label: I checked `FEATURE-MAP.md` for an existing entry.
+        - label: I checked `FEATURE-MAP.md` and the `docs/features/` file it links to for an existing entry.
           required: true
         - label: This proposal does **not** require introducing a new schema migration, op type, Zustand store, materializer queue, or sync message type — or, if it does, I am opening this issue specifically to discuss whether such a change is justified.
           required: true

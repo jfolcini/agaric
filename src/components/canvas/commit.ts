@@ -10,7 +10,13 @@ import type { SceneCard } from '@/components/canvas/engine/scene'
 import { type CanvasStore, sameRect } from '@/components/canvas/engine/store'
 import { unwrap } from '@/lib/app-error'
 import { type CanvasWrite, commands } from '@/lib/bindings'
-import { CANVAS_RECT_KEY, edgeKey, formatRect } from '@/lib/canvas-props'
+import {
+  CANVAS_COLOR_KEY,
+  CANVAS_RECT_KEY,
+  CANVAS_SHAPE_KEY,
+  edgeKey,
+  formatRect,
+} from '@/lib/canvas-props'
 import { formatErrorForDisplay } from '@/lib/error-display'
 import { t } from '@/lib/i18n'
 import { MAX_BATCH_BLOCK_IDS } from '@/lib/ipc-helpers'
@@ -25,10 +31,14 @@ export interface Gesture {
 }
 
 /**
- * Begin a gesture on the cards `ids`, or refuse it with a message: one write carries at most
- * `MAX_BATCH_BLOCK_IDS` cards, and refusing here means no card moves only to snap back.
+ * Begin a gesture on the cards `ids`, or refuse it with `tooMany`: one write carries at most
+ * `MAX_BATCH_BLOCK_IDS` cards, and refusing here means no card changes only to snap back.
  */
-export function beginGesture(store: CanvasStore, ids: Iterable<string>): Gesture | null {
+export function beginGesture(
+  store: CanvasStore,
+  ids: Iterable<string>,
+  tooMany: 'canvas.moveTooMany' | 'canvas.styleTooMany' = 'canvas.moveTooMany',
+): Gesture | null {
   const snapshot = new Map<string, SceneCard>()
   for (const id of ids) {
     const card = store.cards.get(id)
@@ -36,7 +46,7 @@ export function beginGesture(store: CanvasStore, ids: Iterable<string>): Gesture
   }
   if (snapshot.size > MAX_BATCH_BLOCK_IDS) {
     // One toast however long an arrow key is held.
-    notify.error(t('canvas.moveTooMany', { max: MAX_BATCH_BLOCK_IDS }), {
+    notify.error(t(tooMany, { max: MAX_BATCH_BLOCK_IDS }), {
       id: 'canvas-move-too-many',
     })
     return null
@@ -55,6 +65,13 @@ export function writesSince(
     if (!now) continue
     if (!sameRect(now, was)) {
       writes.push({ blockId: id, key: CANVAS_RECT_KEY, value: formatRect(now) })
+    }
+    // Back to the default deletes the key.
+    if (now.shape !== was.shape) {
+      writes.push({ blockId: id, key: CANVAS_SHAPE_KEY, value: now.shape ?? null })
+    }
+    if (now.color !== was.color) {
+      writes.push({ blockId: id, key: CANVAS_COLOR_KEY, value: now.color ?? null })
     }
     for (const [target, value] of now.edges ?? []) {
       if (was.edges?.get(target) !== value)
@@ -78,7 +95,11 @@ export async function commitGesture(
   store: CanvasStore,
   pageId: string,
   gesture: Gesture,
-  failed: 'canvas.moveFailed' | 'canvas.resizeFailed' | 'canvas.connectFailed',
+  failed:
+    | 'canvas.moveFailed'
+    | 'canvas.resizeFailed'
+    | 'canvas.connectFailed'
+    | 'canvas.styleFailed',
 ): Promise<void> {
   const writes = writesSince(gesture.snapshot, store.cards)
   if (writes.length === 0) {

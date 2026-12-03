@@ -485,9 +485,9 @@ describe('Agaric real-backend agent access from Settings (#5740) @mcp @settings 
     await navigateTo('Journal')
     await reopenPageByTitle(`${MEETING_TITLE} 2031-03-14`)
     // The summary is open: its text shows without a click.
-    await $(`[data-testid="markdown-attachment-body"]*=Recap of ${MEETING_TITLE}`).waitForDisplayed(
-      { timeout: NAV_TIMEOUT },
-    )
+    await $(`[data-testid="recording-summary-body"]*=Recap of ${MEETING_TITLE}`).waitForDisplayed({
+      timeout: NAV_TIMEOUT,
+    })
     const player = 'audio[aria-label="Audio tone-opus.ogg"]'
     await $(player).waitForExist({ timeout: NAV_TIMEOUT })
     await browser.waitUntil(
@@ -506,7 +506,7 @@ describe('Agaric real-backend agent access from Settings (#5740) @mcp @settings 
     // its one later segment sits at its end, where WebKit may clamp the seek
     // onto the duration: the player has moved when it is past 0 and inside it.
     await toggle.click()
-    const seek = $('button[aria-label="Seek to 00:00:01"]')
+    const seek = $('button[aria-label="Seek to 0:01"]')
     await seek.waitForClickable({ timeout: ACTION_TIMEOUT })
     await seek.click()
     await browser.waitUntil(

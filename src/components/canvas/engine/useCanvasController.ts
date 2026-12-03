@@ -82,9 +82,8 @@ export function useCanvasController(store: CanvasStore): CanvasController {
         entries.flatMap(({ target }) => {
           const card = target.closest<HTMLElement>('[data-card-id]')
           if (card === null) return []
-          // The text box and the card's own border: what the card needs, whatever its rect says.
-          const need = (target as HTMLElement).offsetHeight + card.offsetHeight - card.clientHeight
-          return [[card.dataset['cardId'] ?? '', need] as const]
+          // The text box: what the card's shape must hold, whatever its rect says.
+          return [[card.dataset['cardId'] ?? '', (target as HTMLElement).offsetHeight] as const]
         }),
       ),
     )
@@ -106,14 +105,16 @@ export function useCanvasController(store: CanvasStore): CanvasController {
       store.subscribe('visible', () => setVisible(store.visible)),
       store.subscribe('far', () => setFar(store.far)),
     ]
+    const setZoomVar = (k: number): void => world.style.setProperty('--canvas-zoom', String(k))
     let frame = 0
     const cull = (): void => {
       cancelAnimationFrame(frame)
       frame = 0
       const t = zoomTransform(viewport)
       store.setCamera(t, viewport.clientWidth, viewport.clientHeight)
-      // Only titles read it: writing it while near would restyle every card's content per frame.
-      if (store.far) world.style.setProperty('--canvas-zoom', String(t.k))
+      // Every frame only for titles, whose size follows it. Cards' edges read it too, but writing
+      // it per frame would restyle every card: they take it once the camera stops (`end`).
+      if (store.far) setZoomVar(t.k)
     }
 
     const behavior: ZoomBehavior<HTMLDivElement, unknown> = zoom<HTMLDivElement, unknown>()
@@ -137,6 +138,7 @@ export function useCanvasController(store: CanvasStore): CanvasController {
       .on('start', () => viewport.toggleAttribute('data-moving', true))
       .on('end', () => {
         viewport.removeAttribute('data-moving')
+        setZoomVar(zoomTransform(viewport).k)
         syncScale()
       })
     // A double-click is not a zoom here: on a card it opens the editor, and on empty canvas it

@@ -84,9 +84,5 @@ id = "GHSA-72fp-85cc-g945"
 ignoreUntil = 2026-12-31
 
 [[IgnoredVulns]]
-id = "GHSA-ph3c-p786-j4rp"
-ignoreUntil = 2026-12-10
-
-[[IgnoredVulns]]
 id = "GHSA-c859-jr93-m5j4"
 ignoreUntil = 2026-12-31
