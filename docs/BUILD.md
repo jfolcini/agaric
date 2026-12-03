@@ -368,7 +368,7 @@ Useful flags (see `scripts/release.sh --help`):
 ### What `release.yml` does on tag push
 
 1. **`verify-version`** — fail-fast if the tag's version doesn't match the manifests (it's the first job; the bump already happened locally).
-2. **`validate`** — same gate as CI (`prek run --all-files`).
+2. **`validate`** — same gate as CI (`prek run --all-files`), skipped when a `ci.yml` push run on `main` already passed on the tagged commit (it ran the same full set). `scripts/release.sh` pushes the bump commit and the tag together, so a fresh release still runs it; a tag moved onto a commit whose `main` CI is green does not.
 3. **`e2e-tauri`** — the real-backend WebdriverIO lane (`e2e-tauri-weekly.yml`) over every spec, beside the builds; a red run blocks `publish-release`.
 4. **`build-and-release`** — Linux + Windows + macOS (x86_64 + aarch64) desktop bundles, uploaded to a draft Release created up front. Per-platform steps also `cargo tauri signer sign` the updater payloads, in isolated steps whose env holds only the signing secret.
 5. **`android-launch-smoke`** — builds a release-profile x86_64 APK (`android-launch-smoke.yml`), launches it on an emulator and fails on a dead process or a crash in logcat, then runs `scripts/android-e2e-safe-area.mjs` and `scripts/android-e2e-persist.mjs` (a typed block survives `am force-stop`); the nightly lane runs the same workflow.
