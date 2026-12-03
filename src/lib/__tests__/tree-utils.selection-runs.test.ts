@@ -55,6 +55,11 @@ describe('selectionRuns', () => {
   it('does not join a last child to its parent’s next sibling', () => {
     expect(selectionRuns(TREE, ['B3', 'C'])).toEqual([['B3'], ['C']])
   })
+
+  it('does not join a last child to a child of its parent’s next sibling', () => {
+    const cousins = [...TREE.slice(0, 6), row('C1', 'C', 1), ...TREE.slice(6)]
+    expect(selectionRuns(cousins, ['B3', 'C1'])).toEqual([['B3'], ['C1']])
+  })
 })
 
 describe('planRunMove', () => {
@@ -114,6 +119,10 @@ describe('planRunMove', () => {
       parentId: PAGE,
       index: 2,
     })
+  })
+
+  it('skips a run whose block left the rows after the runs were taken', () => {
+    expect(planRunMove(TREE, ['GONE'], 'up')).toBeNull()
   })
 
   it('leaves a top-level run at the page’s edge where it is', () => {

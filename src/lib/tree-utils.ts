@@ -300,7 +300,7 @@ export function planRunMove(
   if (first === undefined) return null
   const parentId = first.parent_id ?? null
   const siblingsOf = (b: TreeItem) =>
-    items.filter((s) => (s.parent_id ?? null) === (b.parent_id ?? null) && s.depth === b.depth)
+    items.filter((s) => (s.parent_id ?? null) === (b.parent_id ?? null))
   const siblings = siblingsOf(first)
   const firstSlot = siblings.indexOf(first)
   const ids = [...run]

@@ -65,9 +65,6 @@ ignore = [
     # use it directly, and specta (exact-pinned rc), rmcp and schemars pull it
     # in too, so moving our own code to jiff would not remove it.
     { id = "RUSTSEC-2026-0543", reason = "chrono is unmaintained (no vulnerability); also required by specta, rmcp and schemars, so dropping it is blocked on them even if Agaric's own code moved to jiff" },
-    # Fixed upstream, but the fix is younger than the 7-day release-age gate
-    # (.github/dependabot.yml cooldown); take it once it clears.
-    { id = "RUSTSEC-2026-0592", reason = "url Url::origin() recursion on nested blob: URLs; neither Agaric, Tauri nor wry calls Url::origin(); the fix, url 2.5.9, clears the 7-day release-age gate on 2026-11-27" },
 ]
 
 # ── Licenses ────────────────────────────────────────────────────────────────
