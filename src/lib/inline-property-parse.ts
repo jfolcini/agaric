@@ -11,14 +11,14 @@
  * committed content ONLY after its write succeeds.
  *
  * The line-level semantics deliberately mirror the Logseq import parser
- * (`agaric-engine/src/import.rs::parse_logseq_markdown`) so inline entry and file
+ * (`parse_logseq_markdown` in `agaric-engine/src/import/outline.rs`) so inline entry and file
  * import agree on what a property line IS:
  *
  *   - A line is a property line when, after trimming, it splits at the FIRST
  *     `::` followed by a space or a tab into a valid key and a non-empty
- *     value (import.rs's `split_property_line`).
+ *     value (`split_property_line` in `import/properties.rs`).
  *   - Keys match the same alphabet `op::validate_set_property` enforces:
- *     `^[A-Za-z0-9_-]{1,64}$` (see `is_property_key` in import.rs). Free-form
+ *     `^[A-Za-z0-9_-]{1,64}$` (see `is_property_key` in `import/properties.rs`). Free-form
  *     text containing `:: ` mid-sentence (URLs, prose, `std::vector`) never
  *     matches because the LHS is not a valid key or there is no separator.
  *   - `key::` / `key:: ` with no value is NOT a property line — the text
@@ -31,14 +31,14 @@
  *     char. Reorder those two steps and this mirror breaks with nothing
  *     pointing at it.
  *   - Reserved / exporter-managed keys (`FRONTMATTER_RESERVED_KEYS` in
- *     import.rs, e.g. `space`, `template`), in any spelling
+ *     `import/properties.rs`, e.g. `space`, `template`), in any spelling
  *     ({@link foldPropertyKey}), are never parsed. DIVERGENCE from
- *     import.rs: import DROPS such lines (round-trip filter); here the line
+ *     the importer: import DROPS such lines (round-trip filter); here the line
  *     stays literal instead — silently deleting text a user just typed would
  *     be data loss, while an imported file's reserved lines are
  *     exporter-noise by construction.
  *   - Lines inside fenced code blocks (``` or ~~~ delimiters) are never
- *     property lines, mirroring import.rs's `line_is_code` guard.
+ *     property lines, mirroring the importer's `line_is_code` guard.
  *   - HARD BREAKS: block content arrives SERIALIZED (see
  *     `markdown-serialize.ts`), where a Shift+Enter hard break is a bare
  *     newline (#5160 D2), or — next to an empty line, and in content stored
@@ -60,14 +60,14 @@ import { readFiniteNumber, splitListItems } from '@/lib/property-list'
 
 /**
  * Keys the parser never treats as inline properties. Mirrors
- * `FRONTMATTER_RESERVED_KEYS` in `src-tauri/agaric-engine/src/import.rs`
+ * `FRONTMATTER_RESERVED_KEYS` in `src-tauri/agaric-engine/src/import/properties.rs`
  * (#1568): keys the exporter manages and keys only the app writes, such as
  * `space`, the space a page belongs to.
  *
  * DRIFT WARNING (#3797) — this key set is duplicated in FOUR places and
  * nothing checks them against each other. Change one, change all four:
  *   1. here — `INLINE_PROPERTY_RESERVED_KEYS` (TypeScript);
- *   2. `FRONTMATTER_RESERVED_KEYS` in `src-tauri/agaric-engine/src/import.rs`;
+ *   2. `FRONTMATTER_RESERVED_KEYS` in `src-tauri/agaric-engine/src/import/properties.rs`;
  *   3. the page-property `key NOT IN (…)` in `export_page_markdown_inner`
  *      (`src-tauri/src/commands/pages/markdown.rs`);
  *   4. the descendant-property `key NOT IN (…)` in that same function.
@@ -91,7 +91,7 @@ export const INLINE_PROPERTY_RESERVED_KEYS: ReadonlySet<string> = new Set([
  * A property key as every surface matches it against the reserved keys and
  * the property definitions (#5160 D13): ASCII case folded and `-` read as
  * `_`, so `Due-Date` is `due_date`. No aliases: `due` is not `due_date`.
- * Mirrors `fold_property_key` in `src-tauri/agaric-engine/src/import.rs` for
+ * Mirrors `fold_property_key` in `src-tauri/agaric-engine/src/import/properties.rs` for
  * a valid key ({@link isInlinePropertyKey}), the only kind any caller has.
  */
 export function foldPropertyKey(key: string): string {
@@ -104,7 +104,7 @@ export const FOLDED_RESERVED_KEYS: ReadonlySet<string> = new Set(
 )
 
 /**
- * Same key alphabet as `is_property_key` in import.rs and
+ * Same key alphabet as `is_property_key` in `import/properties.rs` and
  * `op::validate_set_property` in agaric-store: 1–64 chars of
  * `[A-Za-z0-9_-]`.
  */
@@ -130,17 +130,17 @@ export interface InlinePropertyLine {
   lineIndex: number
 }
 
-/** import.rs `fence_run`: a backtick fence's run (its info holding no backtick) or a tilde fence's. */
+/** `fence_run` (`import/fences_links.rs`): a backtick fence's run (its info holding no backtick) or a tilde fence's. */
 const FENCE_OPEN = /^(`{3,}(?![\s\S]*`)|~{3,})/
 
-/** import.rs `closes_fence` on a trimmed line: a run of the fence's character at least as long. */
+/** `closes_fence` (`import/fences_links.rs`) on a trimmed line: a run of the fence's character at least as long. */
 function closesFence(trimmed: string, fence: string): boolean {
   return trimmed.length >= fence.length && trimmed === fence.charAt(0).repeat(trimmed.length)
 }
 
 /**
  * Parse every property line out of a block's content. Returns one entry per
- * line that is EXACTLY a property line per the import.rs rules (see module
+ * line that is EXACTLY a property line per the importer's rules (see module
  * docstring). Lines that don't qualify — invalid key, empty value, reserved
  * key, inside a code fence — are simply not reported and therefore stay in
  * the content untouched.
@@ -156,7 +156,7 @@ export function parseInlineProperties(content: string): InlinePropertyLine[] {
     const isLast = lineIndex === lines.length - 1
     const raw = !isLast && endsWithHardBreakMarker(line) ? line.slice(0, -1) : line
     const trimmed = raw.trim()
-    // Fenced code guard — mirror import.rs's `line_is_code`: the delimiter
+    // Fenced code guard — mirror the importer's `line_is_code`: the delimiter
     // lines and everything between them are code, never properties.
     if (fence !== null) {
       if (closesFence(trimmed, fence)) fence = null

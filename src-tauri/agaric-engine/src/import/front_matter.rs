@@ -1,0 +1,624 @@
+//! YAML front matter: its fence, scalars, flow and block sequences, and block scalars.
+
+use super::*;
+
+/// Excise a leading YAML frontmatter block from already-EOL-normalized
+/// markdown and parse it into page-property pairs (#1432).
+///
+/// Returns the markdown with the fenced block removed; `frontmatter`,
+/// `list_items` (#2829 — real item boundaries for sequence-valued keys) and
+/// `warnings` are appended in place. Two fence positions are accepted (see
+/// the call site): the very top of the file, or immediately after a single
+/// leading `# Heading` line (Agaric's older export shape). In the latter case
+/// the heading line is left in the returned body. An unterminated fence is
+/// treated as plain content (returns the input unchanged, no properties).
+pub(super) fn strip_frontmatter<'a>(
+    normalized: &'a str,
+    frontmatter: &mut Vec<(String, String)>,
+    list_items: &mut std::collections::HashMap<String, Vec<String>>,
+    warnings: &mut Vec<String>,
+) -> std::borrow::Cow<'a, str> {
+    use std::borrow::Cow;
+    // Helper: given a slice that begins exactly at an opening `---` fence,
+    // parse the fenced block and return the byte length consumed (through the
+    // closing `\n---` and its line), or `None` if there is no closing fence.
+    let parse_fence = |slice: &str,
+                       frontmatter: &mut Vec<(String, String)>,
+                       list_items: &mut std::collections::HashMap<String, Vec<String>>,
+                       warnings: &mut Vec<String>|
+     -> Option<usize> {
+        let (yaml, consumed) = front_matter_fence(slice)?;
+        frontmatter.extend(parse_frontmatter(yaml, list_items, warnings));
+        Some(consumed)
+    };
+
+    // Case 1: fence at the very top of the file.
+    if normalized.starts_with("---") {
+        if let Some(after_fence) = parse_fence(normalized, frontmatter, list_items, warnings)
+            .and_then(|consumed| normalized.get(consumed..))
+        {
+            return Cow::Owned(after_fence.to_string());
+        }
+        return Cow::Borrowed(normalized);
+    }
+
+    // Case 2: a single leading `# Heading` line, then (optionally blank
+    // lines) the fence — Agaric's older export shape. Find the heading line, scan
+    // past blank lines, and if a fence opens there, excise it while keeping
+    // the heading line + any following body.
+    if normalized.starts_with("# ") {
+        let heading_end = normalized.find('\n').map_or(normalized.len(), |n| n + 1);
+        let (heading, rest) = normalized.split_at(heading_end);
+        // Skip blank lines between the heading and a possible fence. The
+        // blank lines between heading and fence (and any after the fence) are
+        // immaterial — the line-based parser skips blanks.
+        let trimmed_rest = rest.trim_start_matches('\n');
+        if trimmed_rest.starts_with("---") {
+            // #1917 — parse the candidate fence into SCRATCH buffers first.
+            // A legitimate Logseq/Obsidian note can begin with an ATX heading
+            // (`# Something`) of genuine content, then later carry a `---…---`
+            // pair that is a thematic break / section divider, not page
+            // frontmatter. Excising that pair as "frontmatter" would silently
+            // delete content. We only treat the fenced block as frontmatter if
+            // it yields at least one valid `key: value` pair — the exact shape
+            // Agaric's older exports emitted when they wrote frontmatter (they
+            // never emitted an empty fence). A `---…---` pair containing no
+            // scalar pairs is left in place as content.
+            let mut scratch_fm: Vec<(String, String)> = Vec::new();
+            let mut scratch_list_items: std::collections::HashMap<String, Vec<String>> =
+                std::collections::HashMap::new();
+            let mut scratch_warn: Vec<String> = Vec::new();
+            if let Some(after_fence) = parse_fence(
+                trimmed_rest,
+                &mut scratch_fm,
+                &mut scratch_list_items,
+                &mut scratch_warn,
+            )
+            .and_then(|consumed| trimmed_rest.get(consumed..))
+                && !scratch_fm.is_empty()
+            {
+                frontmatter.extend(scratch_fm);
+                list_items.extend(scratch_list_items);
+                warnings.extend(scratch_warn);
+                // Reassemble: heading line + the body after the fence.
+                let mut out = String::with_capacity(heading.len() + after_fence.len());
+                out.push_str(heading);
+                out.push_str(after_fence);
+                return Cow::Owned(out);
+            }
+        }
+    }
+
+    Cow::Borrowed(normalized)
+}
+
+/// The YAML of a front matter fence opening `slice`, and the bytes the fence
+/// takes through its closing `---` line, or `None` when no `---` line closes
+/// it.
+pub fn front_matter_fence(slice: &str) -> Option<(&str, usize)> {
+    let after_open = slice.strip_prefix("---")?;
+    let (yaml, after_close) = after_open.split_once("\n---")?;
+    // Through the rest of the closing line, its line break included, so what
+    // follows starts clean.
+    let rest = after_close.split_once('\n').map_or("", |(_, rest)| rest);
+    Some((yaml, slice.len() - rest.len()))
+}
+
+/// Parse a YAML inline flow sequence (`[a, b, "c, d"]`) into its individual
+/// items, IN ORDER (#1917, item boundaries preserved for #2829). Items are
+/// split on top-level commas (commas inside a quoted item do NOT split), each
+/// item is trimmed and unquoted via [`flow_item`], and empty items are
+/// dropped.
+///
+/// Callers that only need the canonical display/round-trip scalar (the same
+/// shape an exported `aliases: a, b` would carry) join the returned items
+/// with `", "` themselves — but a caller that needs the REAL item boundaries
+/// (e.g. to write one row per alias/tag) must use the returned `Vec`
+/// directly rather than re-splitting the joined scalar on `,`, which cannot
+/// distinguish an item containing a literal comma (`"Beta, Inc"`) from two
+/// separate items (`"Beta"`, `"Inc"`).
+fn parse_flow_sequence_items(raw: &str) -> Vec<String> {
+    let inner = raw
+        .strip_prefix('[')
+        .and_then(|s| s.strip_suffix(']'))
+        .unwrap_or(raw);
+    let mut items: Vec<String> = Vec::new();
+    let mut current = String::new();
+    let mut in_quote: Option<char> = None;
+    let mut prev_backslash = false;
+    for c in inner.chars() {
+        match in_quote {
+            Some(q) => {
+                current.push(c);
+                if c == q && !(q == '"' && prev_backslash) {
+                    in_quote = None;
+                }
+                prev_backslash = q == '"' && c == '\\' && !prev_backslash;
+            }
+            None => match c {
+                '"' | '\'' => {
+                    in_quote = Some(c);
+                    current.push(c);
+                    prev_backslash = false;
+                }
+                ',' => {
+                    let item = flow_item(&current);
+                    if !item.is_empty() {
+                        items.push(item);
+                    }
+                    current.clear();
+                }
+                _ => current.push(c),
+            },
+        }
+    }
+    let item = flow_item(&current);
+    if !item.is_empty() {
+        items.push(item);
+    }
+    items
+}
+
+/// One flow-sequence item, trimmed and unquoted. A double-quoted item also
+/// loses the `\\` and `\"` escapes the exporter's `yaml_flow_item` writes;
+/// any other backslash stays as written.
+fn flow_item(raw: &str) -> String {
+    let raw = raw.trim();
+    let Some(inner) = raw.strip_prefix('"').and_then(|s| s.strip_suffix('"')) else {
+        return strip_yaml_quotes(raw).to_string();
+    };
+    let mut out = String::with_capacity(inner.len());
+    let mut chars = inner.chars().peekable();
+    while let Some(c) = chars.next() {
+        match (c, chars.peek()) {
+            ('\\', Some(&escaped @ ('\\' | '"'))) => {
+                out.push(escaped);
+                chars.next();
+            }
+            _ => out.push(c),
+        }
+    }
+    out
+}
+
+/// One inline front-matter scalar, unquoted. A double-quoted value also loses
+/// the `\\`, `\r` and `\n` escapes the exporter's `yaml_scalar_emit` writes
+/// (#6325); any other backslash stays as written.
+fn front_matter_scalar(raw: &str) -> String {
+    let Some(inner) = raw.strip_prefix('"').and_then(|s| s.strip_suffix('"')) else {
+        return strip_yaml_quotes(raw).to_string();
+    };
+    let mut out = String::with_capacity(inner.len());
+    let mut chars = inner.chars().peekable();
+    while let Some(c) = chars.next() {
+        let decoded = match (c, chars.peek()) {
+            ('\\', Some('\\')) => '\\',
+            ('\\', Some('r')) => '\r',
+            ('\\', Some('n')) => '\n',
+            _ => {
+                out.push(c);
+                continue;
+            }
+        };
+        out.push(decoded);
+        chars.next();
+    }
+    out
+}
+
+/// One open YAML block scalar (#1590). When a key line ends with a `|` / `>`
+/// indicator, the subsequent MORE-INDENTED lines are continuation content
+/// belonging to that key — valid YAML, NOT invalid top-level lines. They are
+/// captured here, joined into a single scalar value, and committed on the
+/// first line that dedents out of the block (or at end of input) by
+/// [`commit_block`]. Lifted to module scope (de-nested from
+/// [`parse_frontmatter`]) for readability; kept private to this module.
+struct BlockScalar {
+    key: String,
+    folded: bool,
+    /// Indentation (in spaces) of the key line that opened the block.
+    /// Continuation lines must be indented MORE than this.
+    key_indent: usize,
+    /// Indentation of the first continuation line — the block's content
+    /// indentation, stripped uniformly from each captured line.
+    content_indent: Option<usize>,
+    lines: Vec<String>,
+}
+
+/// Leading-space count of a raw (untrimmed) line. Tabs are treated as a
+/// single column; frontmatter is space-indented in practice (the exporter
+/// emits spaces), and this is only used for relative indent comparisons.
+fn frontmatter_indent_of(raw: &str) -> usize {
+    raw.chars().take_while(|c| *c == ' ' || *c == '\t').count()
+}
+
+/// Commit a finished block scalar into `pairs` (de-dup aware), joining its
+/// captured continuation lines. Literal (`|`) joins with newlines; folded
+/// (`>`) joins with spaces. Chomping (`-`/`+`) is accepted at parse time but
+/// has no effect on the joined value: it is never given a trailing newline
+/// (we never append one), so clip/keep/strip all yield the same newline-free
+/// text. De-dup keeps the FIRST value and warns byte-for-byte identically to
+/// the scalar / sequence paths.
+fn commit_block(
+    b: BlockScalar,
+    pairs: &mut Vec<(String, String)>,
+    seen: &mut std::collections::HashSet<String>,
+    warnings: &mut Vec<String>,
+) {
+    let joined = if b.folded {
+        b.lines.join(" ")
+    } else {
+        b.lines.join("\n")
+    };
+    if seen.insert(b.key.clone()) {
+        pairs.push((b.key, joined));
+    } else {
+        warnings.push(format!(
+            "frontmatter key '{}' appears more than once; keeping the first value",
+            b.key
+        ));
+    }
+}
+
+/// One open YAML block-style sequence (#1917): a `key:` line with no inline
+/// value, followed by `- item` lines. Items are collected here and committed
+/// as a single comma-joined scalar — the same canonical representation the
+/// inline flow-sequence (`[a, b]`) path produces — so block-style and flow
+/// `aliases:`/`tags:` both round-trip through single-value property storage.
+struct PendingSeq {
+    key: String,
+    items: Vec<String>,
+}
+
+/// State threaded through the [`parse_frontmatter`] line scan: the parsed
+/// pairs plus the de-dup set, the two skip counters, and whichever multi-line
+/// construct (block scalar, block sequence) is currently open. Grouped into
+/// one value so each step of the scan is a method instead of a free function
+/// taking eight `&mut` arguments.
+pub(super) struct FrontmatterScan<'a> {
+    pub(super) pairs: Vec<(String, String)>,
+    seen: std::collections::HashSet<String>,
+    list_items: &'a mut std::collections::HashMap<String, Vec<String>>,
+    warnings: &'a mut Vec<String>,
+    block: Option<BlockScalar>,
+    pending_seq: Option<PendingSeq>,
+    skipped_array: usize,
+    skipped_invalid: usize,
+    /// The line being scanned, counted from 0.
+    line: usize,
+    /// The line each key was read from.
+    pub(super) key_lines: std::collections::HashMap<String, usize>,
+    /// The first line no page property is read from, and why: an import
+    /// skips it, and a source buffer's save refuses it (#5160 S8).
+    pub(super) unread: Option<(usize, String)>,
+    /// A file's front matter, which reads the [`FILE_KEYS`] (#6277 G3).
+    file: bool,
+}
+
+impl<'a> FrontmatterScan<'a> {
+    fn new(
+        list_items: &'a mut std::collections::HashMap<String, Vec<String>>,
+        warnings: &'a mut Vec<String>,
+        file: bool,
+    ) -> Self {
+        Self {
+            pairs: Vec::new(),
+            seen: std::collections::HashSet::new(),
+            list_items,
+            warnings,
+            block: None,
+            pending_seq: None,
+            skipped_array: 0,
+            skipped_invalid: 0,
+            line: 0,
+            key_lines: std::collections::HashMap::new(),
+            unread: None,
+            file,
+        }
+    }
+
+    /// Note the line being scanned as one no page property is read from.
+    fn note_unread(&mut self, why: String) {
+        self.unread.get_or_insert((self.line, why));
+    }
+
+    /// Commit a finished block-style sequence into `pairs` (de-dup aware),
+    /// joining its items into a comma-separated scalar. A sequence with no
+    /// items (`key:` with nothing following) commits as an empty scalar,
+    /// matching the prior `key:` (empty value) behaviour. The unjoined items
+    /// are ALSO recorded into `list_items` (#2829) so a consumer needing exact
+    /// item boundaries (an item may itself contain a literal comma) doesn't
+    /// have to re-split the lossy joined scalar.
+    fn commit_seq(&mut self, seq: PendingSeq) {
+        let joined = seq.items.join(", ");
+        if self.seen.insert(seq.key.clone()) {
+            if !seq.items.is_empty() {
+                self.list_items.insert(seq.key.clone(), seq.items);
+            }
+            self.pairs.push((seq.key, joined));
+        } else {
+            self.warnings.push(format!(
+                "frontmatter key '{}' appears more than once; keeping the first value",
+                seq.key
+            ));
+        }
+    }
+
+    /// While a block scalar is open, a MORE-INDENTED (or blank) line is
+    /// continuation content and must NOT be mis-counted as invalid: capture it
+    /// and report `true`. A line indented at-or-below the opening key ends the
+    /// block — it is committed here and `false` is reported so the caller
+    /// re-processes the line as an ordinary frontmatter line.
+    fn absorb_block_scalar_line(&mut self, raw: &str) -> bool {
+        let Some(b) = self.block.as_mut() else {
+            return false;
+        };
+        let raw_indent = frontmatter_indent_of(raw);
+        let is_blank = raw.trim().is_empty();
+        // Blank lines inside a block are part of the scalar (a blank line
+        // is only a terminator at-or-below the key indent — but a blank
+        // line carries no indent, so treat it as continuation while the
+        // block is open).
+        if is_blank || raw_indent > b.key_indent {
+            let content_indent = *b.content_indent.get_or_insert(raw_indent);
+            // Strip the uniform block indentation; a line shorter than the
+            // content indent (a blank line) strips to nothing.
+            b.lines.push(raw.chars().skip(content_indent).collect());
+            return true;
+        }
+        let finished = self.block.take().expect("block present");
+        commit_block(finished, &mut self.pairs, &mut self.seen, self.warnings);
+        false
+    }
+
+    /// Append a `- item` block-sequence element to the open sequence, so
+    /// block-style `aliases:` / `tags:` round-trip exactly as the inline
+    /// `[a, b]` form does. A `- item` with NO open sequence (a stray bullet)
+    /// is parse-and-ignored with a warning. A bare `-` (empty element) is a
+    /// no-op element.
+    fn absorb_sequence_item(&mut self, line: &str) {
+        let Some(seq) = self.pending_seq.as_mut() else {
+            self.skipped_array += 1;
+            self.note_unread(format!("`{line}` is a list item under no key"));
+            return;
+        };
+        let item = strip_yaml_quotes(line.strip_prefix("- ").unwrap_or("").trim());
+        if !item.is_empty() {
+            seq.items.push(item.to_string());
+        }
+    }
+
+    /// Parse one ordinary frontmatter line — a `key: value` scalar, a
+    /// block-scalar header, a flow sequence/mapping, or the `key:` that opens
+    /// a block sequence. `raw` is the untrimmed line, needed for the
+    /// block-scalar key indent.
+    fn parse_entry_line(&mut self, line: &str, raw: &str) {
+        let Some((key_raw, value_raw)) = line.split_once(':') else {
+            // No colon: not a `key: value` scalar (e.g. a stray scalar or
+            // malformed line). Surface it rather than silently swallow.
+            self.skipped_invalid += 1;
+            self.note_unread(format!("`{line}` is not a `key: value` line"));
+            return;
+        };
+        // Obsidian's older singular keys name the page's aliases and tags.
+        let key = match key_raw.trim() {
+            "alias" => "aliases",
+            "tag" => "tags",
+            key => key,
+        };
+        if !is_property_key(key) {
+            self.skipped_invalid += 1;
+            self.note_unread(format!("`{line}` is not a `key: value` line"));
+            return;
+        }
+        if is_reserved_line_key(key) && !(self.file && file_reads(key, true)) {
+            // Exporter-managed key — silently filtered (it is never meant
+            // to round-trip as a user property).
+            self.note_unread(format!("`{key}` is kept by the app, not the front matter"));
+            return;
+        }
+        if self.key_lines.contains_key(key) {
+            self.note_unread(format!("`{key}` is written twice"));
+        } else {
+            self.key_lines.insert(key.to_string(), self.line);
+        }
+        let value_trimmed = value_raw.trim();
+        // Block-scalar indicator (#1590): `key: |`, `key: >`, with optional
+        // chomping (`-`/`+`) and/or a one-digit indentation indicator, e.g.
+        // `|-`, `>+`, `|2`, `>2-`. The subsequent more-indented lines are the
+        // value and must not be mis-counted as invalid. Open a block instead
+        // of treating the (empty) inline value as a scalar.
+        if let Some(spec) = parse_block_scalar_indicator(value_trimmed) {
+            self.block = Some(BlockScalar {
+                key: key.to_string(),
+                folded: spec.folded,
+                key_indent: frontmatter_indent_of(raw),
+                content_indent: None,
+                lines: Vec::new(),
+            });
+            return;
+        }
+        // Inline flow-sequence syntax (`[a, b]`) — #1917. The exporter writes
+        // `aliases: [..]` / `tags: [..]` as YAML flow sequences, so dropping
+        // them (the pre-fix behaviour) silently lost every exported alias/tag
+        // on re-import. Committed exactly like a block-style sequence: the
+        // items join into a single canonical scalar (`a, b`) — the SAME shape
+        // a re-export of the resulting text property would emit — so the value
+        // round-trips through the existing single-value property storage
+        // (`set_property_in_tx` stamps one row per key; duplicate keys would
+        // collapse under its INSERT-OR-REPLACE, so multiple pairs are NOT a
+        // viable representation — one joined value is). A flow MAPPING
+        // (`{a: b}`) has no single sensible scalar projection and stays
+        // skipped-with-warning.
+        if value_trimmed.starts_with('[') && value_trimmed.ends_with(']') {
+            self.commit_seq(PendingSeq {
+                key: key.to_string(),
+                items: parse_flow_sequence_items(value_trimmed),
+            });
+            return;
+        }
+        if value_trimmed.starts_with('{') && value_trimmed.ends_with('}') {
+            self.skipped_array += 1;
+            self.note_unread(format!(
+                "`{line}` is a mapping, which a property cannot hold"
+            ));
+            return;
+        }
+
+        let value = front_matter_scalar(value_trimmed);
+        // An empty inline value (`key:`) may be the header of a block-style
+        // sequence whose `- item` elements follow on subsequent lines (#1917).
+        // Open a pending sequence keyed on this line; `absorb_sequence_item`
+        // appends to it, and the next non-sequence line (or end of input)
+        // commits it. A `key:` with no following `- item` lines commits as an
+        // empty scalar (unchanged behaviour).
+        if value.is_empty() {
+            self.pending_seq = Some(PendingSeq {
+                key: key.to_string(),
+                items: Vec::new(),
+            });
+            return;
+        }
+        if !self.seen.insert(key.to_string()) {
+            self.warnings.push(format!(
+                "frontmatter key '{key}' appears more than once; keeping the first value"
+            ));
+            return;
+        }
+        self.pairs.push((key.to_string(), value));
+    }
+
+    /// Flush whatever is still open at end of input and append the aggregate
+    /// skip warnings.
+    fn finish(&mut self) {
+        if let Some(b) = self.block.take() {
+            commit_block(b, &mut self.pairs, &mut self.seen, self.warnings);
+        }
+        if let Some(seq) = self.pending_seq.take() {
+            self.commit_seq(seq);
+        }
+        let (skipped_array, skipped_invalid) = (self.skipped_array, self.skipped_invalid);
+        if skipped_array > 0 {
+            self.warnings.push(format!(
+                "{skipped_array} frontmatter line(s) used array/collection syntax \
+                 (not yet supported) and were ignored"
+            ));
+        }
+        if skipped_invalid > 0 {
+            self.warnings.push(format!(
+                "{skipped_invalid} frontmatter line(s) were not a valid `key: value` scalar \
+                 and were ignored"
+            ));
+        }
+    }
+}
+
+/// Parse a leading YAML frontmatter block into page-property pairs (#1432).
+///
+/// This is a deliberately HAND-ROLLED parser over a fixed YAML *subset* — not
+/// a general YAML implementation — chosen to avoid pulling in a YAML crate for
+/// the narrow round-trip the exporter produces. The supported (parsed) grammar
+/// is frozen as:
+///   * top-level `key: value` scalars (split on the FIRST `:` only);
+///   * single- or double-quoted scalar values (one matching layer stripped);
+///   * inline flow sequences `key: [a, b]` (joined to a comma-separated
+///     scalar; quoted items split on top-level commas only);
+///   * block-style sequences (`key:` then `- item` lines, joined identically);
+///   * block scalars `key: |` / `key: >` with optional chomping (`-`/`+`) and
+///     a one-digit indent indicator (`|2`, `>2-`, …) — literal blocks join
+///     with newlines, folded blocks with spaces.
+///
+/// Explicitly REJECTED shapes are parse-and-warn (counted, never crash, never
+/// imported): stray block-sequence items `- item` with no owning `key:`,
+/// inline flow MAPPINGS `{a: b}`, nested maps, and anchors/aliases (`&a`/`*a`,
+/// which fail the `key: value` scalar test). Reserved/exporter-managed keys
+/// (see [`FRONTMATTER_RESERVED_KEYS`]) are silently filtered. Duplicate keys
+/// keep the FIRST value and warn.
+pub(super) fn parse_frontmatter(
+    yaml: &str,
+    list_items: &mut std::collections::HashMap<String, Vec<String>>,
+    warnings: &mut Vec<String>,
+) -> Vec<(String, String)> {
+    scan_frontmatter(yaml, list_items, warnings, true).pairs
+}
+
+/// [`parse_frontmatter`]'s scan, finished, so a source buffer can read which
+/// line each key came from and which line no key did; `file` reads a file's
+/// front matter, a buffer's otherwise.
+pub(super) fn scan_frontmatter<'a>(
+    yaml: &str,
+    list_items: &'a mut std::collections::HashMap<String, Vec<String>>,
+    warnings: &'a mut Vec<String>,
+    file: bool,
+) -> FrontmatterScan<'a> {
+    let mut scan = FrontmatterScan::new(list_items, warnings, file);
+    for (index, raw) in yaml.lines().enumerate() {
+        scan.line = index;
+        if scan.absorb_block_scalar_line(raw) {
+            continue;
+        }
+        let line = raw.trim();
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        // A bare `- item` line is a YAML block-sequence element belonging to a
+        // preceding `key:` with no inline value (#1917).
+        if line.starts_with("- ") || line == "-" {
+            scan.absorb_sequence_item(line);
+            continue;
+        }
+        // Any non-sequence line ends an open block-style sequence: commit it
+        // before processing this line as an ordinary frontmatter entry.
+        if let Some(seq) = scan.pending_seq.take() {
+            scan.commit_seq(seq);
+        }
+        scan.parse_entry_line(line, raw);
+    }
+    scan.finish();
+    scan
+}
+
+/// Parsed YAML block-scalar header (#1590): the `|` / `>` indicator after a
+/// `key:`, with optional chomping and indentation indicators.
+pub(super) struct BlockScalarSpec {
+    /// `true` for a folded block (`>`); `false` for a literal block (`|`).
+    pub(super) folded: bool,
+}
+
+/// Recognise a YAML block-scalar indicator as the inline value of a `key:`
+/// line. Accepts `|`, `>`, optionally followed (in either order, per the YAML
+/// spec) by a chomping indicator (`-`/`+`) and/or a single indentation digit
+/// (`1`–`9`), e.g. `|`, `>-`, `|+`, `|2`, `>2-`. A trailing line comment
+/// (`# …`) is tolerated. Returns `None` for any other value (a normal scalar).
+///
+/// The chomping indicator is ACCEPTED (so `|-`/`>+`/`|2` still parse as block
+/// scalars) but DISCARDED: the captured value is always joined without a
+/// trailing newline, so clip/keep/strip would yield identical text — there is
+/// nothing for the bool to influence.
+pub(super) fn parse_block_scalar_indicator(value: &str) -> Option<BlockScalarSpec> {
+    // Drop a trailing comment so `| # literal block` still parses.
+    let head = match value.split_once('#') {
+        Some((before, _)) => before.trim_end(),
+        None => value,
+    };
+    let mut chars = head.chars();
+    let folded = match chars.next()? {
+        '|' => false,
+        '>' => true,
+        _ => return None,
+    };
+    for c in chars {
+        match c {
+            '-' | '+' => {}   // chomping indicator — accepted, discarded
+            '1'..='9' => {}   // explicit indentation indicator — accepted
+            _ => return None, // anything else: not a block-scalar header
+        }
+    }
+    Some(BlockScalarSpec { folded })
+}
+
+/// Strip a single layer of matching surrounding quotes from a frontmatter
+/// scalar — defined in `commands::pages::markdown_yaml` so the
+/// import-side parser and the export-side emitter share one definition (#1920,
+/// the symmetric counterpart of `yaml_flow_item`'s quoting).
+use agaric_core::text_utils::strip_yaml_quotes;

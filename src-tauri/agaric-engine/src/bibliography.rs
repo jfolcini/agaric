@@ -7,7 +7,7 @@
 //!
 //! # BibTeX subset (deliberately hand-rolled)
 //!
-//! Like the YAML-subset frontmatter parser in `import.rs`, this is a
+//! Like the YAML-subset frontmatter parser in `import/front_matter.rs`, this is a
 //! HAND-ROLLED parser over a fixed BibTeX *subset* — not a general BibTeX/TeX
 //! implementation — chosen to avoid pulling in a bibliography crate for the
 //! narrow import path. Strict about what it accepts; everything it skips is a

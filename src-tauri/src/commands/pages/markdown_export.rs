@@ -1474,7 +1474,7 @@ async fn load_page_properties(
     // FOUR places and nothing checks them against each other. Change one,
     // change all four: (1) here; (2) the descendant-property query further
     // down this function; (3) `FRONTMATTER_RESERVED_KEYS` in
-    // `agaric-engine/src/import.rs`; (4) `INLINE_PROPERTY_RESERVED_KEYS` in
+    // `agaric-engine/src/import/properties.rs`; (4) `INLINE_PROPERTY_RESERVED_KEYS` in
     // `src/lib/inline-property-parse.ts`. Copies (1) and (2) are literal SQL,
     // so grepping for either constant name will NOT find them.
     //
@@ -1599,7 +1599,7 @@ async fn load_descendant_properties(
     // DRIFT WARNING (#3797) — the `key NOT IN (…)` list below is duplicated in
     // FOUR places and nothing checks them against each other. Change one,
     // change all four: (1) here; (2) the page-property query above; (3)
-    // `FRONTMATTER_RESERVED_KEYS` in `agaric-engine/src/import.rs`; (4)
+    // `FRONTMATTER_RESERVED_KEYS` in `agaric-engine/src/import/properties.rs`; (4)
     // `INLINE_PROPERTY_RESERVED_KEYS` in `src/lib/inline-property-parse.ts`.
     // Copies (1) and (2) are literal SQL, so grepping for either constant name
     // will NOT find them.

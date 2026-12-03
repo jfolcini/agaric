@@ -257,7 +257,7 @@ Three requirements to actually get idempotence:
 Rules 4 and 5 describe the TypeScript parser, which reads a block's STORED
 content (the editor and the at-rest renderer). A markdown file read from disk,
 a source-mode buffer and a paste of more than one line all go through the Rust
-grammar instead (`src-tauri/agaric-engine/src/import.rs`, #5160 Phase 2a), which
+grammar instead (`src-tauri/agaric-engine/src/import/`, #5160 Phase 2a), which
 decides:
 
 - **Lone `\r`** — `parse_logseq_markdown` and `source_outline` normalise `\r\n`

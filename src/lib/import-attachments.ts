@@ -10,7 +10,7 @@
  * matched files.
  *
  * {@link scanAttachmentRefs} is that pre-scan. It is a PURE function and the
- * frontend mirror of the Rust detector in `src-tauri/agaric-engine/src/import.rs`
+ * frontend mirror of the Rust detector in `src-tauri/agaric-engine/src/import/fences_links.rs`
  * (`detect_attachment_refs`, `is_skippable_attachment_ref`, `links_a_file`,
  * `link_destination`, `percent_decode`, the `OBSIDIAN_EMBED_RE` /
  * `MARKDOWN_LINK_OPEN_RE` regexes,

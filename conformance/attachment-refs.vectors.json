@@ -1,5 +1,5 @@
 {
-  "description": "The attachment references an import reads in one block's text: `detect_attachment_refs` in `src-tauri/agaric-engine/src/import.rs` and its pre-scan `scanAttachmentRefs` in `src/lib/import-attachments.ts`, each listing the distinct refs in the order it finds them. `tsRefs` is the TypeScript side's answer where it differs, and such a row says why in `note`.",
+  "description": "The attachment references an import reads in one block's text: `detect_attachment_refs` in `src-tauri/agaric-engine/src/import/fences_links.rs` and its pre-scan `scanAttachmentRefs` in `src/lib/import-attachments.ts`, each listing the distinct refs in the order it finds them. `tsRefs` is the TypeScript side's answer where it differs, and such a row says why in `note`.",
   "cases": [
     {
       "name": "an Obsidian embed",

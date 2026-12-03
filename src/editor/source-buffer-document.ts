@@ -1,7 +1,7 @@
 /**
  * Edit as Markdown's Document dialect (#5691), as the Rust grammar reads it
  * (`import::parse_document_text` and `parse_document_outline`, the
- * `ParseMode::Document` branches of `Scan` in `agaric-engine/src/import.rs`),
+ * `ParseMode::Document` branches of `Scan` in `agaric-engine/src/import/block_lines.rs`),
  * and as a paste reads it (`import::parse_pasted_text`, #6190), and the
  * escapes its writer shares with that reading. It follows the grammar
  * and defines none: `conformance/document-lines.vectors.json`, which Rust

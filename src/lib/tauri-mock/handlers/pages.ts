@@ -2199,7 +2199,7 @@ export const pagesHandlers = {
   // ---------------------------------------------------------------------------
 
   // DELIBERATE APPROXIMATION of the Rust importer (#1919). The real import
-  // contract lives in `agaric-engine/src/import.rs` (`parse_markdown_file`)
+  // contract lives in `agaric-engine/src/import/outline.rs` (`parse_markdown_file`)
   // and `src-tauri/src/commands/pages/markdown.rs` (`import_markdown_with_progress`)
   // / `src-tauri/src/commands/pages/markdown_links.rs`
   // (`folder_path_to_namespace_title`). This handler does NOT reimplement that
