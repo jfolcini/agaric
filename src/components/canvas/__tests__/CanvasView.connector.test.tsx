@@ -3,8 +3,8 @@
  * connector selects it alone, a dot over it stays a dot, its toolbar restyles it as one write and
  * one undo step keeping what it does not know, Delete removes it, Esc lets go of it, and a drop
  * onto a card the source already runs to selects that connector. Over the mock backend; the
- * fixtures size the viewport, so a board that fits opens at 100 %. `e2e/canvas-connector-style.spec.ts`
- * runs the same on the real backend.
+ * fixtures size the viewport, so a board that fits opens at 100 %.
+ * `e2e/canvas-connector-style.spec.ts` runs the same on the real backend.
  */
 
 import { invoke } from '@tauri-apps/api/core'
@@ -408,15 +408,39 @@ describe('CanvasView connector toolbar', () => {
     expect(radio(t('canvas.line.solid'))).toHaveAttribute('aria-checked', 'true')
   })
 
-  it('sits off the connector’s midpoint, above a connector that runs across', async () => {
+  it('sits above both of the connector’s cards, clear of them, as over a selection of the two', async () => {
     await openBoard()
     selectConnector()
     const [x, y] = [...toolbar().style.transform.matchAll(/-?\d+(?:\.\d+)?/g)].map(Number)
-    const mid = onScreen(320, 60)
+    const topLeft = onScreen(0, 0)
 
-    // The test DOM gives the toolbar no size: its top left is the midpoint, moved clear.
-    expect(x).toBe(mid.clientX)
-    expect(y).toBeLessThanOrEqual(mid.clientY - 24)
+    // The test DOM gives the toolbar no size: its top left is the cards' box's, moved clear of
+    // their tops by more than a connect dot's reach.
+    expect(x).toBe(topLeft.clientX)
+    expect(y).toBeLessThanOrEqual(topLeft.clientY - 32)
+  })
+
+  it('goes once the connector is no longer drawn, as when its target is deleted', async () => {
+    const { pageId, beta } = await openBoard()
+    selectConnector()
+    expect(toolbar()).toBeInTheDocument()
+
+    await act(async () => {
+      await getPageStore(pageId)?.getState().removeMany([beta])
+    })
+
+    await waitFor(() => expect(screen.queryAllByTestId('canvas-edge')).toHaveLength(0))
+    expect(screen.queryByRole('toolbar')).toBeNull()
+  })
+
+  it('Shift+F10 and the Menu key open no native menu over a selected connector', async () => {
+    await openBoard()
+    selectConnector()
+
+    // `fireEvent` answers false for an event whose default was prevented.
+    expect(fireEvent.keyDown(viewport(), { key: 'F10', shiftKey: true })).toBe(false)
+    expect(fireEvent.keyDown(viewport(), { key: 'ContextMenu' })).toBe(false)
+    expect(toolbar()).toBeInTheDocument()
   })
 
   it('passes axe with a connector selected', async () => {

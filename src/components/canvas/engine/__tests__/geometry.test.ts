@@ -1,7 +1,7 @@
 /**
  * geometry (#7214): how tall a card's shape must be to hold its text; where a connector leaves and
  * enters its cards, the curve between them and the arrowheads drawn at its ends; how far a point
- * lies from a connector, and where its middle is.
+ * lies from a connector.
  */
 
 import { describe, expect, it } from 'vitest'
@@ -9,7 +9,6 @@ import { describe, expect, it } from 'vitest'
 import {
   ARROW_LENGTH,
   connectorDistance,
-  connectorMidpoint,
   connectorPaths,
   distanceToCubic,
   facingSides,
@@ -157,19 +156,5 @@ describe('connectorDistance', () => {
 
   it('follows a connector between stacked cards', () => {
     expect(connectorDistance(a, box(0, 300), undefined, { x: 124, y: 210 })).toBeCloseTo(4, 6)
-  })
-})
-
-describe('connectorMidpoint', () => {
-  it('is halfway between the facing sides, with the direction the connector runs there', () => {
-    const across = connectorMidpoint(box(0, 0), box(400, 0))
-    expect(across.at).toEqual({ x: 320, y: 60 })
-    expect(across.along.y).toBe(0)
-    expect(across.along.x).toBeGreaterThan(0)
-
-    const down = connectorMidpoint(box(0, 0), box(0, 300))
-    expect(down.at).toEqual({ x: 120, y: 210 })
-    expect(down.along.x).toBe(0)
-    expect(down.along.y).toBeGreaterThan(0)
   })
 })

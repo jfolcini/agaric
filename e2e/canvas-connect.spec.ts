@@ -17,9 +17,9 @@ import {
  * #7214 slice 7 — a card's side dots draw connectors: dragging one onto another card stores
  * `canvas_edge_<target>` on the source, drawn as a curve with an arrow at the target. One runs
  * each way at most, so a drop on a card already connected selects that connector; a cancelled or
- * empty drop writes nothing, and a connector whose target is not
- * a card of the canvas is not drawn. The connector is a property the real backend stores: each
- * test reads it back after leaving the page and returning.
+ * empty drop writes nothing, and a connector whose target is not a card of the canvas is not
+ * drawn. The connector is a property the real backend stores: each test reads it back after
+ * leaving the page and returning.
  */
 
 const SCOPE = { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL }
