@@ -1,4 +1,4 @@
-# Session 4614 — a partial index on the attachment ops ends the op-log scans of History and positional undo
+# Session 4623 — a partial index on the attachment ops ends the op-log scans of History and positional undo
 
 Session 4588 measured that per-page History (`list_single_page_history`) and positional undo's group enumeration (`enumerate_undo_group_in_tx`) read the whole op log on every call. The attachment arm of their `OR` has no `block_id` to seek. The maintainer approved the partial index session 4588 proposed.
 
