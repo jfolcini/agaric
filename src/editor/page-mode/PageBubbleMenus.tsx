@@ -39,6 +39,7 @@ import { IconButton } from '@/components/ui/icon-button'
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
 import { Separator } from '@/components/ui/separator'
 import { TruncatedText } from '@/components/ui/truncated-text'
+import { anchorSlug, scrollToAnchor } from '@/editor/heading-anchor'
 import { writeText } from '@/lib/clipboard'
 import { getShortcutKeys } from '@/lib/keyboard-config'
 import { logger } from '@/lib/logger'
@@ -149,6 +150,11 @@ function PageLinkBubble({ editor }: { editor: Editor }): React.ReactElement {
   }, [editor, href])
 
   const open = (url: string) => {
+    const slug = anchorSlug(url)
+    if (slug !== null) {
+      scrollToAnchor(slug, editor.view.dom)
+      return
+    }
     // `openUrl` never rejects; false means nothing opened.
     void openUrl(url).then((opened) => {
       if (opened) return

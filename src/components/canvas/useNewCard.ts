@@ -97,12 +97,16 @@ export function useNewCard(
   const pageStore = usePageBlockStoreApi()
   /** Ends the edit of the card made last while it is open; the view going ends it too. */
   const ending = useRef<(() => void) | null>(null)
+  /** Stop the waits for an erased card's blank save; the view going stops them. */
+  const waits = useRef(new Set<() => void>())
   const gone = useRef(false)
   useEffect(() => {
     gone.current = false
+    const pending = waits.current
     return () => {
       gone.current = true
       ending.current?.()
+      for (const stop of pending) stop()
     }
   }, [])
 
@@ -154,8 +158,14 @@ export function useNewCard(
       const stopWaiting = pageStore.subscribe(() => {
         if (!blank()) return
         stopWaiting()
+        waits.current.delete(stop)
         void settleThenDiscard()
       })
+      const stop = (): void => {
+        stopWaiting()
+        stopReopening()
+      }
+      waits.current.add(stop)
     }
     const stopEnding = useBlockStore.subscribe((state) => {
       if (state.focusedBlockId !== id) end()

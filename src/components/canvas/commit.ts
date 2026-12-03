@@ -47,7 +47,7 @@ export function beginGesture(
   if (snapshot.size > MAX_BATCH_BLOCK_IDS) {
     // One toast however long an arrow key is held.
     notify.error(t(tooMany, { max: MAX_BATCH_BLOCK_IDS }), {
-      id: 'canvas-move-too-many',
+      id: 'canvas-too-many',
     })
     return null
   }
@@ -77,6 +77,11 @@ export function writesSince(
       if (was.edges?.get(target) !== value)
         writes.push({ blockId: id, key: edgeKey(target), value })
     }
+    for (const target of was.edges?.keys() ?? []) {
+      if (now.edges?.has(target) !== true) {
+        writes.push({ blockId: id, key: edgeKey(target), value: null })
+      }
+    }
   }
   return writes
 }
@@ -99,7 +104,9 @@ export async function commitGesture(
     | 'canvas.moveFailed'
     | 'canvas.resizeFailed'
     | 'canvas.connectFailed'
-    | 'canvas.styleFailed',
+    | 'canvas.styleFailed'
+    | 'canvas.connectorStyleFailed'
+    | 'canvas.disconnectFailed',
 ): Promise<void> {
   const writes = writesSince(gesture.snapshot, store.cards)
   if (writes.length === 0) {

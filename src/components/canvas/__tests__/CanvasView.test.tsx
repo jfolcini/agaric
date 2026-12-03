@@ -76,6 +76,8 @@ beforeEach(() => {
 afterEach(() => restoreViewport())
 
 describe('CanvasView', () => {
+  afterEach(() => vi.restoreAllMocks())
+
   it('draws the top-level blocks as cards, placed by their rects and the rest in the grid beside them', async () => {
     const { pageId, ids } = seedCanvas([['Alpha', '[10,20,300,150]'], ['Beta'], ['Gamma']])
     seedBlock(ids[0] ?? '', 'Nested under alpha')
@@ -217,6 +219,28 @@ describe('CanvasView', () => {
       'Failed to load the cards’ properties',
       { pageId },
       expect.anything(),
+    )
+  })
+
+  it('a read that answers after a failed first one puts the unplaced cards beside the placed', async () => {
+    vi.spyOn(logger, 'warn').mockImplementation(() => {})
+    const { pageId } = seedCanvas([['Alpha', '[10,20,300,150]'], ['Beta']])
+    let failed = false
+    answerWith((cmd) => {
+      if (cmd !== 'get_batch_properties' || failed) return undefined
+      failed = true
+      return Promise.reject(new Error('disk busy'))
+    })
+    renderCanvas(pageId)
+    await waitFor(() => expect(drawn()).toHaveLength(2))
+
+    await act(async () => getPageStore(pageId)?.getState().load())
+
+    await waitFor(() =>
+      expect(drawn()).toEqual([
+        ['Alpha', 'translate(10px, 20px)', '300px', '150px'],
+        ['Beta', 'translate(350px, 20px)', '240px', '120px'],
+      ]),
     )
   })
 })

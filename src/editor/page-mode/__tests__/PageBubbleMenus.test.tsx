@@ -10,6 +10,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { Editor, type JSONContent } from '@tiptap/core'
 import CodeBlock from '@tiptap/extension-code-block'
 import Document from '@tiptap/extension-document'
+import Heading from '@tiptap/extension-heading'
 import Link from '@tiptap/extension-link'
 import Paragraph from '@tiptap/extension-paragraph'
 import { Table, TableCell, TableHeader, TableRow } from '@tiptap/extension-table'
@@ -61,6 +62,7 @@ function setup(content: JSONContent[], caret: number | string) {
     extensions: [
       Document,
       Paragraph,
+      Heading,
       Text,
       Link,
       CodeBlock,
@@ -70,6 +72,8 @@ function setup(content: JSONContent[], caret: number | string) {
       TableCell,
     ],
     content: { type: 'doc', content },
+    // As `PageModeEditor` marks its document: a same-page link's headings are in it.
+    editorProps: { attributes: { 'data-anchor-scope': '' } },
   })
   const result = render(<PageBubbleMenus editor={editor} />)
   act(() => {
@@ -90,6 +94,11 @@ const LINK = [
     text('example', [{ type: 'link', attrs: { href: 'https://example.com' } }]),
     text(' here'),
   ),
+]
+const ANCHOR = [
+  para(text('Action items', [{ type: 'link', attrs: { href: '#action-items' } }])),
+  para(text('Notes')),
+  { type: 'heading', attrs: { level: 2 }, content: [text('Action items')] },
 ]
 const TABLE = [
   {
@@ -170,6 +179,19 @@ describe('the link bubble', () => {
     setup(LINK, 7)
     press(t('contextMenu.openLink'))
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith(t('contextMenu.actionFailed')))
+  })
+
+  it('scrolls to the heading a same-page link names, and leaves the system opener alone', () => {
+    mockOpenUrl.mockResolvedValue(true)
+    const scrollIntoView = vi.spyOn(Element.prototype, 'scrollIntoView')
+    try {
+      setup(ANCHOR, 'Action items')
+      press(t('contextMenu.openLink'))
+      expect(mockOpenUrl).not.toHaveBeenCalled()
+      expect(scrollIntoView.mock.contexts).toEqual([host.querySelector('h2')])
+    } finally {
+      scrollIntoView.mockRestore()
+    }
   })
 
   it('removes the whole link from a caret inside it', () => {

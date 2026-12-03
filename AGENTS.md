@@ -28,7 +28,7 @@ Read this section first. It outranks everything below it and every nested `AGENT
 | **AGENTS.md** (this file) | Principles, invariants, conventions |
 | [docs/BUILD.md](docs/BUILD.md) | Build guide: prerequisites, platforms, Android, CI, troubleshooting |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Deep-dive index: data model, op log, materializer, editor, sync, search |
-| [docs/FEATURE-MAP.md](docs/FEATURE-MAP.md) | Feature inventory: schema, commands, sync, editor, stores, testing |
+| [docs/FEATURE-MAP.md](docs/FEATURE-MAP.md) | Feature index: one line per area, linking to its `docs/features/<area>.md` |
 | Nested `AGENTS.md`: read before working there | Frontend: [`src/__tests__`](src/__tests__/AGENTS.md), [`src/components/__tests__`](src/components/__tests__/AGENTS.md), [`src/stores`](src/stores/AGENTS.md), [`src/stores/__tests__`](src/stores/__tests__/AGENTS.md), [`src/editor`](src/editor/AGENTS.md), [`e2e`](e2e/AGENTS.md), [`e2e-tauri`](e2e-tauri/AGENTS.md). Backend: [`src-tauri/tests`](src-tauri/tests/AGENTS.md), [`src-tauri/migrations`](src-tauri/migrations/AGENTS.md), [`src-tauri/benches`](src-tauri/benches/AGENTS.md), [`src-tauri/src/commands`](src-tauri/src/commands/AGENTS.md), [`src-tauri/src/mcp`](src-tauri/src/mcp/AGENTS.md), [`agaric-engine/src/materializer`](src-tauri/agaric-engine/src/materializer/AGENTS.md). CI: [`.github`](.github/AGENTS.md) |
 | [GitHub Issues](https://github.com/jfolcini/agaric/issues) | Backlog |
 
@@ -316,7 +316,7 @@ Detail: [`docs/architecture/filters.md`](docs/architecture/filters.md). A `Filte
 |------|------|
 | `docs/session-log/session-NNN-<slug>.md` | One file per session, never edited after merge; see `docs/session-log/README.md` |
 | [GitHub Issues](https://github.com/jfolcini/agaric/issues) | Only for a user-visible failure you are deferring, something that blocks planned work, or a design decision; name who is hurt and how |
-| `docs/FEATURE-MAP.md` | When a user-facing feature is added or changed |
+| `docs/features/<area>.md` | When a user-facing feature is added or changed; the matching `docs/FEATURE-MAP.md` row only for a new area or a changed one-line summary |
 | `AGENTS.md` | Only with maintainer approval |
 
 Orchestration workflow: [the `batch-issues` skill](.claude/skills/batch-issues/SKILL.md).

@@ -120,15 +120,15 @@ export function parseEdge(value: string | null | undefined): CanvasEdge | null {
   return edge as CanvasEdge
 }
 
+/** Changes to a connector's look: a member null goes back to its default, one absent stays. */
+export type EdgeChanges = { readonly [K in keyof CanvasEdge]?: CanvasEdge[K] | null }
+
 /**
  * The `canvas_edge_*` value for `prior` with `changes` applied: a member set to null goes back to
  * its default, which is written as no member. Whatever else `prior` holds, a member this version
  * does not know or cannot read included, is kept for the version that wrote it.
  */
-export function formatEdge(
-  changes: { readonly [K in keyof CanvasEdge]?: CanvasEdge[K] | null },
-  prior: string | null = null,
-): string {
+export function formatEdge(changes: EdgeChanges, prior: string | null = null): string {
   const next = edgeObject(prior) ?? {}
   for (const [key, value] of Object.entries(changes)) {
     if (value === null) delete next[key]

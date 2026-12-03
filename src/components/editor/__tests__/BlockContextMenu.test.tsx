@@ -1089,6 +1089,36 @@ describe('BlockContextMenu', () => {
     },
   )
 
+  it.each([
+    ['its row in blocks', 'li', 'data-block-id'],
+    ['its node in page mode', 'div', 'data-page-block-id'],
+  ])(
+    '"Open link" on a same-page `#slug` link scrolls to its heading from %s, not through openUrl',
+    (_where, tag, idAttribute) => {
+      const scope = document.createElement('div')
+      scope.setAttribute('data-anchor-scope', '')
+      const block = document.createElement(tag)
+      block.setAttribute(idAttribute, 'BLOCK_01')
+      const heading = document.createElement('h2')
+      heading.textContent = 'Action items'
+      scope.append(block, heading)
+      document.body.append(scope)
+      const scrollIntoView = vi.spyOn(Element.prototype, 'scrollIntoView')
+      try {
+        const { props } = renderMenu({ linkUrl: '#action-items' })
+
+        fireEvent.click(screen.getByText(t('contextMenu.openLink')))
+
+        expect(scrollIntoView.mock.contexts).toEqual([heading])
+        expect(mockedOpenUrl).not.toHaveBeenCalled()
+        expect(props.onClose).toHaveBeenCalled()
+      } finally {
+        scrollIntoView.mockRestore()
+        scope.remove()
+      }
+    },
+  )
+
   it('renders and opens "Open link" for an allowed https linkUrl', async () => {
     const { props } = renderMenu({ linkUrl: 'https://example.com/page' })
 

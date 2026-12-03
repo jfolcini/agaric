@@ -58,7 +58,8 @@ export function useCanvasData(pageId: string, store: CanvasStore): boolean {
     (fresh: boolean) => {
       if (props.current === null) return
       const scene = sceneFrom(pageId, pageStore.getState().blocks, props.current, grid.current)
-      grid.current = scene.grid
+      // Not fixed before a read has answered: without the placed cards it would sit under them.
+      if (fresh || grid.current !== null) grid.current = scene.grid
       // Between reads the store is ahead of the last one by every card moved since.
       store.reconcile(
         fresh ? scene.cards : scene.cards.map((card) => store.cards.get(card.id) ?? card),

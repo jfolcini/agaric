@@ -13,7 +13,7 @@ feature-depth = 1
 # ── Advisories (RustSec) ────────────────────────────────────────────────────
 #
 # A waiver that matches nothing fails the check, so it goes the first run after
-# its advisory is withdrawn or its crate is patched or dropped. The nightly deep
+# its advisory is withdrawn or its crate is patched or dropped. The weekly deep
 # checks run this on main, so that happens even when no dependency changed.
 # The `osv-scanner.toml` files are generated from this list: run
 # `node scripts/sync-audit-from-deny.mjs` after editing it. Each reason

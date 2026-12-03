@@ -5,7 +5,9 @@
  * React renders which connectors there are and how each looks; where each runs is written to the
  * DOM whenever the scene changes, and only for the connectors whose cards moved or grew, so a
  * drag frame renders nothing in React. Not culled: the SVG moves with the world, so a pan costs
- * it nothing, and it draws at every tier.
+ * it nothing, and it draws at every tier. It takes no pointer events: a click finds a connector
+ * by its distance (`CanvasStore.edgeAt`). The selected connector is ringed like a selected card:
+ * a gap and a ring of one width on screen whatever the zoom (`--canvas-zoom`).
  */
 
 import type React from 'react'
@@ -13,11 +15,11 @@ import { useCallback, useLayoutEffect, useRef, useState, useSyncExternalStore } 
 
 import { connectorPaths } from '@/components/canvas/engine/geometry'
 import { drawnEdges, type SceneCard, type SceneEdge } from '@/components/canvas/engine/scene'
-import type { CanvasStore } from '@/components/canvas/engine/store'
+import type { CanvasStore, EdgeEnds } from '@/components/canvas/engine/store'
 import type { CanvasEdge } from '@/lib/canvas-props'
 import { cn } from '@/lib/utils'
 
-const DASHES: Readonly<Record<NonNullable<CanvasEdge['line']>, string>> = {
+export const DASHES: Readonly<Record<NonNullable<CanvasEdge['line']>, string>> = {
   dashed: '8 6',
   dotted: '2 5',
 }
@@ -45,6 +47,20 @@ function useDrawnEdges(store: CanvasStore): readonly SceneEdge[] {
   return useSyncExternalStore(subscribe, read)
 }
 
+function useSelectedEdge(store: CanvasStore): EdgeEnds | null {
+  const subscribe = useCallback(
+    (notify: () => void) => store.subscribe('selection', notify),
+    [store],
+  )
+  return useSyncExternalStore(subscribe, () => store.selectedEdge)
+}
+
+/** The selection ring's paths, under the line: its outer edge, then the gap inside it. */
+const RING = [
+  { stroke: 'var(--primary)', screenPx: 6 },
+  { stroke: 'var(--background)', screenPx: 2 },
+] as const
+
 /** What a connector was last drawn between: its cards' records and their text heights. */
 interface DrawnAt {
   a: SceneCard
@@ -59,6 +75,7 @@ export interface EdgesLayerProps {
 
 export function EdgesLayer({ store }: EdgesLayerProps): React.ReactElement {
   const edges = useDrawnEdges(store)
+  const selected = useSelectedEdge(store)
   const svgRef = useRef<SVGSVGElement>(null)
 
   useLayoutEffect(() => {
@@ -80,13 +97,16 @@ export function EdgesLayer({ store }: EdgesLayerProps): React.ReactElement {
         const [from, to] = [store.drawnRect(source), store.drawnRect(target)]
         if (!from || !to) return
         const { line, heads } = connectorPaths(from, to, edge.ends)
-        g.querySelector('[data-part="line"]')?.setAttribute('d', line)
+        for (const part of g.querySelectorAll('[data-part="line"], [data-part="selection"]')) {
+          part.setAttribute('d', line)
+        }
         g.querySelector('[data-part="heads"]')?.setAttribute('d', heads)
       })
     }
     draw()
     return store.subscribe('scene', draw)
-  }, [store, edges])
+    // A ring mounts with no path: a new selection draws every connector again.
+  }, [store, edges, selected])
 
   return (
     <svg
@@ -96,29 +116,45 @@ export function EdgesLayer({ store }: EdgesLayerProps): React.ReactElement {
       width="1"
       height="1"
     >
-      {edges.map(({ source, target, edge }) => (
-        <g
-          key={`${source}>${target}`}
-          // The default colour is a token with 3:1 on the canvas in every theme.
-          className={cn(edge.color === undefined && 'text-muted-foreground')}
-          style={edge.color === undefined ? undefined : { color: `var(--accent-${edge.color})` }}
-          data-testid="canvas-edge"
-          data-edge-source={source}
-          data-edge-target={target}
-          data-ends={edge.ends ?? 'end'}
-          data-line={edge.line ?? 'solid'}
-        >
-          <path
-            data-part="line"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth={2}
-            strokeLinecap="round"
-            strokeDasharray={edge.line === undefined ? undefined : DASHES[edge.line]}
-          />
-          <path data-part="heads" fill="currentColor" />
-        </g>
-      ))}
+      {edges.map(({ source, target, edge }) => {
+        const isSelected = selected?.source === source && selected.target === target
+        return (
+          <g
+            key={`${source}>${target}`}
+            // The default colour is a token with 3:1 on the canvas in every theme.
+            className={cn(edge.color === undefined && 'text-muted-foreground')}
+            style={edge.color === undefined ? undefined : { color: `var(--accent-${edge.color})` }}
+            data-testid="canvas-edge"
+            data-edge-source={source}
+            data-edge-target={target}
+            data-ends={edge.ends ?? 'end'}
+            data-line={edge.line ?? 'solid'}
+            data-selected={isSelected ? '' : undefined}
+          >
+            {isSelected &&
+              RING.map(({ stroke, screenPx }) => (
+                <path
+                  key={stroke}
+                  data-part="selection"
+                  fill="none"
+                  stroke={stroke}
+                  strokeLinecap="round"
+                  // The line's own width, which scales, plus a width on screen that does not.
+                  style={{ strokeWidth: `calc(2px + ${screenPx}px / var(--canvas-zoom, 1))` }}
+                />
+              ))}
+            <path
+              data-part="line"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={2}
+              strokeLinecap="round"
+              strokeDasharray={edge.line === undefined ? undefined : DASHES[edge.line]}
+            />
+            <path data-part="heads" fill="currentColor" />
+          </g>
+        )
+      })}
     </svg>
   )
 }

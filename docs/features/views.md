@@ -319,7 +319,7 @@ Its text cannot be edited, but a task's checkbox there works, since it changes n
 Its page links and block references are inert; a tag chip opens its tag in the view, and a web link opens in the browser.
 Its close button or Escape inside it closes it; dragging its left edge, or `←` / `→` on that edge, resizes it, except on a touch screen, where it keeps its width.
 It closes when the space is switched, and coming back does not reopen it; it closes when its page is trashed or moved to another space, and it is not kept across a restart.
-A phone layout has no side pane, and there the menu row is absent.
+A phone layout has no side pane, and there the menu row is absent; with a mouse, `Shift+click` on a link opens its page in a tab behind instead.
 
 Code: `src/hooks/useSidePane.tsx`, `src/components/layout/SidePane.tsx`, `src/components/pages/PageReader.tsx`
 

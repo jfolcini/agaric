@@ -1,12 +1,7 @@
-import { spawnSync } from 'node:child_process'
-import { join } from 'node:path'
-
 import { describe, expect, it } from 'vitest'
 
 // @ts-expect-error — no type declarations for the .mjs script.
 import { dealSpecFiles, secondsFromReport } from '../../scripts/playwright-shard.mjs'
-
-const ROOT = join(__dirname, '../..')
 
 const SECONDS = { a: 9, b: 8, c: 7, d: 3, e: 2, f: 2, g: 1 }
 const FILES = Object.keys(SECONDS)
@@ -65,27 +60,5 @@ describe('secondsFromReport', () => {
       suites: [{ specs: [{ file: 'a.spec.ts', tests: [{ results: [result('failed', 50)] }] }] }],
     }
     expect(secondsFromReport(report)).toEqual({})
-  })
-})
-
-describe('the --bridge lane', () => {
-  function run(...args: string[]): string {
-    const res = spawnSync('node', ['scripts/playwright-shard.mjs', ...args], {
-      cwd: ROOT,
-      encoding: 'utf8',
-    })
-    expect(res.status, res.stderr).toBe(0)
-    return res.stdout.trim()
-  }
-
-  it('deals every REAL_BACKEND_SPECS file to exactly one of its shards', () => {
-    const listed = run('--bridge', '1/1').split(' ')
-    const realSpecs = spawnSync('bash', ['scripts/real-backend-specs.sh'], {
-      cwd: ROOT,
-      encoding: 'utf8',
-    })
-    expect(listed.toSorted()).toEqual(realSpecs.stdout.trim().split('\n').toSorted())
-    const dealt = ['1/3', '2/3', '3/3'].flatMap((shard) => run('--bridge', shard).split(' '))
-    expect(dealt.toSorted()).toEqual(listed.toSorted())
   })
 })

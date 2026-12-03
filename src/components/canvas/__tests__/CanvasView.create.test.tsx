@@ -466,6 +466,25 @@ describe('CanvasView new cards: ending the edit', () => {
     await waitFor(() => expect(storedBlocks(pageId).map((b) => b.id)).toEqual([alpha, beta]))
   })
 
+  it('a card erased only in the editor when the view goes is kept if its text is cleared later', async () => {
+    const { pageId, alpha, beta } = await openBoard()
+    fireEvent.keyDown(viewport(), { key: 'n' })
+    const { id, editor } = await newCardEditor([alpha, beta])
+    act(() => void editor.commands.insertContent('Hel'))
+    await waitFor(() => expect(storedBlocks(pageId).at(-1)?.content).toBe('Hel'), {
+      timeout: 2000,
+    })
+    act(() => void editor.commands.clearContent(true))
+    const pageStore = getPageStore(pageId)
+
+    cleanup()
+    await act(async () => void (await pageStore?.getState().edit(id, '')))
+    await landed()
+
+    expect(storedBlocks(pageId).map((b) => b.id)).toEqual([alpha, beta, id])
+    expect(sent('undo_op') + sent('undo_ops')).toBe(0)
+  })
+
   it('a card opened again while its erased text is still being saved stays', async () => {
     const { pageId, alpha, beta } = await openBoard()
     let answer = (): void => {}

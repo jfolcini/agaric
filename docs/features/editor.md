@@ -86,7 +86,7 @@ While the mouse button is down nothing new is drawn, so a click's syntax appears
 - **Remove a link**: open the popover → *Remove*.
 - **Hover preview** (desktop): hovering a link shows a tooltip with the page's title and favicon (cached locally; first hover triggers a fetch).
 - **Long-press copy** (mobile): long-press a link to bring up *Copy URL*.
-- **A link to a heading on the page**: a `[label](#heading-slug)` link in a block, a summary or a Markdown preview scrolls to that heading on the page instead of leaving the app.
+- **A link to a heading on the page**: a `[label](#heading-slug)` link in a block, a summary or a Markdown preview scrolls to that heading on the page instead of leaving the app, and so do `Ctrl+click` and *Open link* on it while editing, in blocks or page mode.
 
 ## Block operations
 

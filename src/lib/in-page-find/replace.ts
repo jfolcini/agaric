@@ -59,7 +59,7 @@ export function replacementFor(
 ): string {
   if (!spec.toggles.isRegex) return spec.replacement
   // The scan saw at most this much of the text (`scanRegex`); a lookahead must see the same.
-  const scanned = text.length > REGEX_NODE_SCAN_MAX ? text.slice(0, REGEX_NODE_SCAN_MAX) : text
+  const scanned = text.slice(0, REGEX_NODE_SCAN_MAX)
   // Sticky, so the one replacement `String.replace` makes is the match at `start`, expanded natively.
   // content-regex-allow: the user's own find pattern, replacing the one match find showed them
   const re = new RegExp(spec.query, spec.toggles.caseSensitive ? 'uy' : 'iuy')
@@ -68,39 +68,50 @@ export function replacementFor(
   return out.slice(range.start, out.length - (scanned.length - range.end))
 }
 
-/** Whether `[start, end)` lies wholly in text nodes, with no chip, break or gap inside it. */
-function ownText(pieces: readonly FindTextPiece[], start: number, end: number): boolean {
+/** A stretch of the block's own text: a text node's. */
+interface TextPiece extends FindTextPiece {
+  node: MarkdownNode & { text: string }
+}
+
+/** The pieces `[start, end)` overlaps, or `null` when a chip, break or gap lies inside it. */
+function ownPieces(
+  pieces: readonly FindTextPiece[],
+  start: number,
+  end: number,
+): TextPiece[] | null {
   // An empty piece strictly inside the range overlaps it too.
-  return pieces.every((piece) => piece.node !== null || piece.start >= end || piece.end <= start)
+  const inside = pieces.filter((piece) => piece.start < end && piece.end > start)
+  return inside.every((piece): piece is TextPiece => piece.node?.text !== undefined) ? inside : null
 }
 
-function replaceIn(pieces: readonly FindTextPiece[], range: ReplaceRange): void {
-  let first = true
-  for (const piece of pieces) {
-    if (piece.node === null || piece.end <= range.start || piece.start >= range.end) continue
-    const text = piece.node.text ?? ''
-    const from = Math.max(range.start - piece.start, 0)
-    const to = Math.min(range.end, piece.end) - piece.start
-    piece.node.text = text.slice(0, from) + (first ? range.text : '') + text.slice(to)
-    first = false
-  }
+/** `range.text` in place of `[range.start, range.end)`, over the text pieces the range overlaps. */
+function replaceIn(pieces: readonly TextPiece[], range: ReplaceRange): void {
+  pieces.forEach(({ start, end, node }, i) => {
+    const from = Math.max(range.start - start, 0)
+    const to = Math.min(range.end, end) - start
+    node.text = node.text.slice(0, from) + (i === 0 ? range.text : '') + node.text.slice(to)
+  })
 }
 
-/** The ranges to replace: overlapping ones keep the first, and one not wholly own text is skipped. */
+/**
+ * The ranges to replace, each with the text pieces it overlaps: overlapping
+ * ranges keep the first, and one not wholly own text is skipped.
+ */
 function selectRanges<R extends { start: number; end: number }>(
   pieces: readonly FindTextPiece[],
   ranges: readonly R[],
-): { applied: R[]; skipped: number } {
-  const applied: R[] = []
+): { applied: Array<{ range: R; own: TextPiece[] }>; skipped: number } {
+  const applied: Array<{ range: R; own: TextPiece[] }> = []
   let skipped = 0
   let reached = 0
   for (const range of ranges.toSorted((a, b) => a.start - b.start)) {
     if (range.start < reached) continue
-    if (!ownText(pieces, range.start, range.end)) {
+    const own = ownPieces(pieces, range.start, range.end)
+    if (own === null) {
       skipped += 1
       continue
     }
-    applied.push(range)
+    applied.push({ range, own })
     reached = range.end
   }
   return { applied, skipped }
@@ -121,8 +132,10 @@ export function replaceableRanges<R extends { start: number; end: number }>(
   ranges: readonly R[],
   resolveTitle: (id: string) => string,
 ): { applied: R[]; skipped: number } {
-  if (!hasFindText(content) || ranges.length === 0) return { applied: [], skipped: 0 }
-  return selectRanges(findTextPieces(parse(content) as MarkdownNode, resolveTitle).pieces, ranges)
+  if (!hasFindText(content)) return { applied: [], skipped: 0 }
+  const { pieces } = findTextPieces(parse(content) as MarkdownNode, resolveTitle)
+  const { applied, skipped } = selectRanges(pieces, ranges)
+  return { applied: applied.map(({ range }) => range), skipped }
 }
 
 /**
@@ -135,13 +148,13 @@ export function replaceInContent(
   ranges: readonly ReplaceRange[],
   resolveTitle: (id: string) => string,
 ): ContentReplacement {
-  if (!hasFindText(content) || ranges.length === 0) return { content, replaced: 0, skipped: 0 }
+  if (!hasFindText(content)) return { content, replaced: 0, skipped: 0 }
   const doc = parse(content) as MarkdownNode
   const { pieces } = findTextPieces(doc, resolveTitle)
   const { applied, skipped } = selectRanges(pieces, ranges)
   if (applied.length === 0) return { content, replaced: 0, skipped }
   // Right to left: a range's offsets stay valid while only text after it has changed.
-  for (const range of applied.toReversed()) replaceIn(pieces, range)
+  for (const { range, own } of applied.toReversed()) replaceIn(own, range)
   return { content: serialize(doc as DocNode), replaced: applied.length, skipped }
 }
 

@@ -53,6 +53,14 @@ export const MAX_COALESCED_UNDO_REFS = 200
  */
 export const MAX_REVERT_OPS = 1000
 
+/** Revert `refs` newest first, the backend's order: one `undoOp`, or one atomic `undoOps`. */
+async function revertNewestFirst(refs: readonly OpRef[]): Promise<UndoResult[]> {
+  const newestFirst = refs.toReversed()
+  return newestFirst.length === 1
+    ? [unwrap(await commands.undoOp(newestFirst[0] as OpRef))]
+    : unwrap(await commands.undoOps(newestFirst))
+}
+
 /** Whether two ISO-8601 timestamps are within `UNDO_GROUP_WINDOW_MS` of each other. */
 export function isWithinUndoGroup(ts1: string, ts2: string): boolean {
   const d1 = new Date(ts1).getTime()
@@ -429,18 +437,12 @@ export const useUndoStore = create<UndoStore>((set, get) => {
    */
   async function undoByRefs(pageId: string, entry: UndoStackEntry): Promise<UndoResult | null> {
     const refs = entry.refs as OpRef[]
-    // Newest first, the backend's revert order.
-    const newestFirst = refs.toReversed()
 
     let results: UndoResult[]
     try {
-      if (newestFirst.length === 1) {
-        results = [unwrap(await commands.undoOp(newestFirst[0] as OpRef))]
-      } else {
-        results = unwrap(await commands.undoOps(newestFirst))
-      }
+      results = await revertNewestFirst(refs)
     } catch (err) {
-      logger.error('UndoStore', 'undo_op failed', { pageId, refCount: newestFirst.length }, err)
+      logger.error('UndoStore', 'undo_op failed', { pageId, refCount: refs.length }, err)
       // An undo reviving a taken name says which name (#6051).
       notify.warning(takenNameReason(err) ?? t('undo.batchUnavailable'))
       // A permanent failure would wedge Ctrl+Z on this entry; drop it.
@@ -690,14 +692,9 @@ export const useUndoStore = create<UndoStore>((set, get) => {
           get()
             .pages.get(pageId)
             ?.undoStack.find((e) => e.coalesceKey === coalesceKey && e.refs !== null) ?? null
-        // Newest first, the backend's revert order.
-        const newestFirst = (entry?.refs ?? refs).toReversed()
         if (entry) undoInProgressEntry.set(pageId, entry)
         try {
-          const results =
-            newestFirst.length === 1
-              ? [unwrap(await commands.undoOp(newestFirst[0] as OpRef))]
-              : unwrap(await commands.undoOps(newestFirst))
+          const results = await revertNewestFirst(entry?.refs ?? refs)
           set((state) => ({
             pages: setPageState(state.pages, pageId, (current) =>
               current

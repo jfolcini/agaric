@@ -749,7 +749,10 @@ export function PaletteBody({
   function copyToClipboard(value: string, successKey: string): void {
     writeText(value)
       .then(() => notify.success(t(successKey)))
-      .catch(() => notify.error(t('palette.copyFailed')))
+      .catch((err: unknown) => {
+        logger.warn('CommandPalette', 'clipboard write failed', { value }, err)
+        notify.error(t('palette.copyFailed'))
+      })
   }
 
   // Centralised "reveal in pages view" so all three row-type handlers

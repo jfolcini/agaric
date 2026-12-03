@@ -21,9 +21,12 @@
  * that reads as no blocks where it lands keep ProseMirror's own paste.
  *
  * One line (but a list or task line where it starts a block, as block mode
- * reads them), lines with no Markdown in them, a plain-text paste (Shift), and
- * a paste into code, or into a list or a table in a block's content, keep
- * ProseMirror's own paste.
+ * reads them) is read as block mode reads one line (`pasteOneLine`): its marks,
+ * links, math and refs land at the caret, its escapes off, with no paste event
+ * for the paste rules. A line that reads as its own text, a bare URL, a task
+ * line, and a line beside HTML or files keep ProseMirror's own paste. So do
+ * lines with no Markdown in them, a plain-text paste (Shift), a paste into
+ * code, and lines pasted into a list or a table in a block's content.
  *
  * Text naming a page or holding a foreign form, which only block mode's block
  * path resolves or writes in Agaric's form (`onlyBlockPathReads`, #6033), goes
@@ -48,11 +51,12 @@ import { Extension, type JSONContent } from '@tiptap/core'
 import {
   Fragment,
   type Node as PMNode,
+  type NodeType,
   type ResolvedPos,
   type Schema,
   Slice,
 } from '@tiptap/pm/model'
-import { Plugin, PluginKey, type Selection, TextSelection } from '@tiptap/pm/state'
+import { Plugin, type Selection, TextSelection } from '@tiptap/pm/state'
 import type { Mappable } from '@tiptap/pm/transform'
 import type { EditorProps, EditorView } from '@tiptap/pm/view'
 
@@ -61,17 +65,18 @@ import {
   needsBlockPath,
   onlyBlockPathReads,
   parseUsableHtmlBody,
+  pasteOneLine,
   spliceAround,
 } from '@/editor/extensions/html-paste'
 import { parse } from '@/editor/markdown-serializer'
 import { depthOf, insideListOrTable, PAGE_BLOCK } from '@/editor/page-mode/page-document'
 import type { PageListSource } from '@/editor/page-mode/page-lists'
 import { type DocumentBlock, parsePastedText } from '@/editor/source-buffer-document'
-import { blockIdOf, pasteKeepingIds } from '@/editor/token-ids'
+import { blockIdOf } from '@/editor/token-ids'
 import type { PasteInput, PasteSplice } from '@/lib/bindings'
 import type { ListStyle } from '@/lib/list-style'
 import { logger } from '@/lib/logger'
-import { isTodoState, TASK_STATE_TO_MARKER } from '@/lib/task-states'
+import { TASK_STATE_TO_MARKER } from '@/lib/task-states'
 
 export interface PastedBlock {
   /** Below the block pasted into: 0 is its level. */
@@ -81,14 +86,22 @@ export interface PastedBlock {
   listStyle: ListStyle
 }
 
-/** A paragraph of text alone: no task, no mark, nothing but text and line breaks. */
-function plainText(node: JSONContent): boolean {
+/** The leaves under `node`, in order: its text, line breaks and atoms, and its empty blocks. */
+function leavesOf(node: JSONContent): JSONContent[] {
+  return node.content === undefined ? [node] : node.content.flatMap(leavesOf)
+}
+
+/**
+ * Whether `text` reads as its own text: every character but whitespace kept, so
+ * no marker, delimiter or escape was taken, and none of it marked (a bare URL
+ * is a link).
+ */
+function holdsNoMarkdown(text: string): boolean {
+  const leaves = leavesOf(parse(text) as JSONContent)
+  const read = leaves.map((leaf) => leaf.text ?? '').join('')
   return (
-    node.type === 'paragraph' &&
-    !isTodoState(node.attrs?.['todoState']) &&
-    (node.content ?? []).every(
-      (child) => child.type === 'hardBreak' || (child.type === 'text' && !child.marks?.length),
-    )
+    leaves.every((leaf) => !leaf.marks?.length) &&
+    read.replace(/\s/g, '') === text.replace(/\s/g, '')
   )
 }
 
@@ -100,7 +113,7 @@ function blockContent(block: DocumentBlock, lines: readonly string[]): JSONConte
   const checkbox = block.todoState === null ? '' : `[${TASK_STATE_TO_MARKER[block.todoState]}] `
   const properties = block.propertyLines
     .filter((line) => line !== block.line)
-    .map((line) => `\n${lines[line - 1]?.trimStart() ?? ''}`)
+    .map((line) => `\n${(lines[line - 1] as string).trimStart()}`)
   const text = `${checkbox}${block.contentAsWritten}${properties.join('')}`
   return (parse(text).content ?? []) as JSONContent[]
 }
@@ -111,7 +124,7 @@ function blockContent(block: DocumentBlock, lines: readonly string[]): JSONConte
  */
 export function pastedBlocks(text: string): PastedBlock[] {
   const normalized = text.replace(/\r\n?/g, '\n')
-  if (((parse(normalized).content ?? []) as JSONContent[]).every(plainText)) return []
+  if (holdsNoMarkdown(normalized)) return []
   const lines = normalized.split('\n')
   return parsePastedText(normalized).map((block) => ({
     depth: block.depth,
@@ -123,22 +136,23 @@ export function pastedBlocks(text: string): PastedBlock[] {
 /** A list or task line with text, as block mode tells one: `-`, `*`, `+`, `1.` or `1)`. */
 const LIST_LINE = /^\s*(?:[-*+]|\d{1,9}[.)])\s+\S/
 
+/** The lines of `text` that hold something. */
+function filledLines(text: string): string[] {
+  return text.split(/\r\n?|\n/).filter((line) => line.trim() !== '')
+}
+
 /**
  * Text worth reading as blocks: more than one line holding something, or one
  * list line where it starts its block. After text it stays the text pasted,
  * where its item would drop the marker.
  */
 function holdsLines(text: string, startsBlock: boolean): boolean {
-  return (
-    text.split(/\r\n?|\n/).filter((line) => line.trim() !== '').length > 1 ||
-    (startsBlock && LIST_LINE.test(text))
-  )
+  return filledLines(text).length > 1 || (startsBlock && LIST_LINE.test(text))
 }
 
 /** `blocks` as a slice of new blocks under `depth`. */
 function blocksSlice(schema: Schema, blocks: readonly PastedBlock[], depth: number): Slice {
-  const type = schema.nodes[PAGE_BLOCK]
-  if (type === undefined) throw new Error(`the schema has no ${PAGE_BLOCK}`)
+  const type = schema.nodes[PAGE_BLOCK] as NodeType
   const nodes = blocks.map((block) =>
     type.create(
       { blockId: null, depth: depth + block.depth },
@@ -176,23 +190,22 @@ function pastedSlice(
   }
 }
 
-/** The ids of `doc`'s blocks, in order. */
+/**
+ * The ids of `doc`'s blocks, in order: the id rules give each block one in the
+ * dispatch that makes it.
+ */
 function blockIds(doc: PMNode): string[] {
-  const ids: string[] = []
-  doc.forEach((node) => {
-    const id = blockIdOf(node)
-    if (id !== null) ids.push(id)
-  })
-  return ids
+  return doc.children.map((node) => blockIdOf(node) as string)
 }
 
 /**
- * Paste `slice` as the id rules paste blocks (`page-block-ids.ts`), then give
- * each block it landed as the style its item gave: the block the paste was in,
- * which the first joins, and the new ones after it, in order. The first only
- * when the paste starts its block, as block mode's anchor takes it only there.
- * It is no paste event to the paste rules: its text was read as Markdown
- * already, and a delimiter that read escaped stays text, as in block mode.
+ * Paste `slice`, whose blocks have no ids for the id rules (`page-block-ids.ts`)
+ * to keep, then give each block it landed as the style its item gave: the block
+ * the paste was in, which the first joins, and the new ones after it, in order.
+ * The first only when the paste starts its block, as block mode's anchor takes
+ * it only there. It is no paste event to the paste rules: its text was read as
+ * Markdown already, and a delimiter that read escaped stays text, as in block
+ * mode.
  */
 function pasteWithStyles(
   view: EditorView,
@@ -204,7 +217,7 @@ function pasteWithStyles(
   const { $from } = state.selection
   const anchor = $from.depth >= 1 ? blockIdOf($from.node(1)) : null
   const before = new Set(blockIds(state.doc))
-  view.dispatch(pasteKeepingIds(state.tr, slice, false))
+  view.dispatch(state.tr.replaceSelection(slice).scrollIntoView())
   const ids = blockIds(view.state.doc).filter((id) => id === anchor || !before.has(id))
   ids.forEach((id, k) => {
     const style = styles[k] ?? 'none'
@@ -307,7 +320,7 @@ export function caretAtJoin(view: EditorView, paste: BlockPathPaste, { ids, afte
   if ($head.depth < 1 || blockIdOf($head.node(1)) !== paste.blockId) return
   let at = -1
   doc.forEach((node, pos) => {
-    if (at === -1 && blockIdOf(node) === ids.at(-1)) at = pos
+    if (blockIdOf(node) === ids.at(-1)) at = pos
   })
   const block = at === -1 ? null : doc.nodeAt(at)
   if (block === null) return
@@ -320,7 +333,7 @@ export function caretAtJoin(view: EditorView, paste: BlockPathPaste, { ids, afte
 
 /** Clipboard `html` from outside our editors that holds a list, parsed; null for any other. */
 function outsideList(html: string): ParentNode | null {
-  if (html === '' || html.includes('data-pm-slice')) return null
+  if (html.includes('data-pm-slice')) return null
   const body = parseUsableHtmlBody(html)
   return body?.querySelector('ul, ol') == null ? null : body
 }
@@ -348,15 +361,19 @@ export const PagePaste = Extension.create<PagePasteOptions>({
   name: 'pagePaste',
   // Ahead of the id rules (`page-block-ids.ts`), whose paste lands the blocks with no style.
   priority: 101,
-  addOptions: () => ({ lists: undefined, blockPath: undefined }),
   addProseMirrorPlugins() {
     const { lists, blockPath } = this.options
-    // What this paste's text read as; each paste's DOM event clears it, so no other paste takes it.
+    // What this paste's text read as, and its hand-over to the block path; each paste's DOM event
+    // clears both, so no other paste takes them.
     let read: PastedStyles | null = null
-    let routed: BlockPathPaste | null = null
-    // Whether the text parsed is a paste's: a drop of text is parsed too, at the drop point, and no
-    // `handlePaste` follows it, so a drop claimed here would be lost.
-    let pasting = false
+    let routed: (() => void) | null = null
+    // Whether the text parsed is a paste's, set by each paste's and drop's DOM event before its
+    // parse: a drop of text is parsed too, at the drop point, and no `handlePaste` follows it, so
+    // a drop claimed here would be lost.
+    let pasting: boolean
+    // Whether the text parsed is a plain-text paste's (Shift), set by the parse, which a paste of
+    // text alone runs before `handlePaste`.
+    let plainPaste: boolean
     const setStyle: PageListSource['setStyle'] = (id, style) => lists?.setStyle(id, style)
     // ProseMirror's own paste, whose event carries no clipboard, so it is not converted again.
     const pasteOwn = (view: EditorView, html: string): void => {
@@ -386,10 +403,12 @@ export const PagePaste = Extension.create<PagePasteOptions>({
       plain: boolean,
       view: EditorView,
     ): Slice | null => {
+      plainPaste = plain
       const { selection } = view.state
       if (pasting && blockPath !== undefined && !plain && goesToBlockPath(text, selection)) {
         const blockId = blockIdOf(selection.$from.node(1)) as string
-        routed = { blockId, text, from: selection.from, to: selection.to }
+        const paste = { blockId, text, from: selection.from, to: selection.to }
+        routed = () => blockPath(paste)
         return Slice.empty
       }
       const pasted = pastedSlice(text, $context, plain)
@@ -398,7 +417,6 @@ export const PagePaste = Extension.create<PagePasteOptions>({
     }
     return [
       new Plugin({
-        key: new PluginKey('pagePaste'),
         props: {
           // ProseMirror reads the text itself when this returns null (`someProp`), which the type leaves out.
           clipboardTextParser: parser as NonNullable<EditorProps['clipboardTextParser']>,
@@ -415,23 +433,38 @@ export const PagePaste = Extension.create<PagePasteOptions>({
             },
           },
           handlePaste(view, event, slice) {
-            const paste = routed
+            const route = routed
             routed = null
-            if (paste !== null) {
-              blockPath?.(paste)
+            if (route !== null) {
+              route()
               return true
             }
             const html = event.clipboardData?.getData('text/html') ?? ''
-            const body = view.state.selection.$from.parent.type.spec.code ? null : outsideList(html)
+            const inCode = view.state.selection.$from.parent.type.spec.code
+            const body = inCode ? null : outsideList(html)
             if (body !== null) {
               void pasteHtmlList(view, html, body)
               return true
             }
             const styles = read
             read = null
-            if (styles === null) return false
-            pasteWithStyles(view, slice, styles, setStyle)
-            return true
+            if (styles !== null) {
+              pasteWithStyles(view, slice, styles, setStyle)
+              return true
+            }
+            // Files beside the line go to the block, as block mode's: `page-tasks.ts`, after this.
+            const clipboard = event.clipboardData
+            if (
+              clipboard === null ||
+              plainPaste ||
+              inCode ||
+              html !== '' ||
+              clipboard.files.length > 0
+            ) {
+              return false
+            }
+            const text = clipboard.getData('text/plain')
+            return filledLines(text).length === 1 && pasteOneLine(view, text)
           },
         },
       }),

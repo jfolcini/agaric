@@ -20,10 +20,8 @@
 //
 // It deliberately does NOT try to check the converse ("every android-gated
 // file is matched"). That direction needs a source scan with its own
-// judgement calls — `lifecycle.rs` is matched and carries no gate today,
-// which is a harmless over-trigger — and a guard that tries to be clever
-// about it would be the next thing to rot. Existence is mechanical and
-// cannot drift.
+// judgement calls, and a guard that tries to be clever about it would be the
+// next thing to rot. Existence is mechanical and cannot drift.
 // ─────────────────────────────────────────────────────────────────────
 
 import { existsSync, readFileSync } from 'node:fs'

@@ -3,10 +3,11 @@
  * by a click or a marquee, move them, by a drag or the arrow keys, resize one, by a handle or
  * Alt+Shift and the arrow keys, connect two, by a side dot (`useConnectSession`), delete them,
  * open one for editing, by a double-click or a key, and add one, by a double-click on empty canvas
- * or a key. A pointer move writes to the `CanvasStore` and
- * to the marquee's style only, so a drag frame renders the cards it moves and nothing else; the
- * write goes out when the gesture ends
- * (`commit.ts`).
+ * or a key. A click on empty canvas within `CONNECTOR_REACH` screen pixels of a connector selects
+ * that connector instead, which Delete removes; cards and a connector are never selected together,
+ * so a modified click selects either kind alone. A pointer move writes to the `CanvasStore` and to
+ * the marquee's style only, so a drag frame renders the cards it moves and nothing else; the write
+ * goes out when the gesture ends (`commit.ts`).
  *
  * A press inside the open card editor is the editor's, as its keys are (`CanvasView`), and one on
  * its card around the text leaves it open. A finger does none of this: until the tablet gestures
@@ -24,7 +25,9 @@ import {
   commitGesture,
   type Gesture,
 } from '@/components/canvas/commit'
+import { CONNECTOR_REACH } from '@/components/canvas/engine/geometry'
 import {
+  disconnected,
   DRAG_THRESHOLD,
   dragged,
   type Handle,
@@ -37,7 +40,7 @@ import {
   SNAP,
   toggled,
 } from '@/components/canvas/engine/sessions'
-import type { CanvasStore } from '@/components/canvas/engine/store'
+import type { CanvasStore, EdgeEnds } from '@/components/canvas/engine/store'
 import {
   type Connect,
   type ConnectSession,
@@ -120,7 +123,7 @@ export interface CanvasGestures {
   onKeyDown: (e: React.KeyboardEvent) => boolean
   onKeyUp: (e: React.KeyboardEvent) => void
   onBlur: () => void
-  /** Send the selected cards to the Trash, as the Delete key does. */
+  /** Send the selected cards to the Trash, or delete the selected connector, as Delete does. */
   removeSelected: () => void
 }
 
@@ -231,10 +234,23 @@ export function useCanvasGestures(
     }
   }
 
-  const click = ({ cardId, additive, endsEdit }: Press): void => {
-    if (cardId === null) {
-      if (!additive && !endsEdit) store.select([])
-    } else store.select(additive ? toggled(store.selection, cardId) : [cardId])
+  /** The connector within reach of screen point (`clientX`, `clientY`), or null. */
+  const connectorAt = (clientX: number, clientY: number): EdgeEnds | null => {
+    const viewport = viewportRef.current
+    if (!viewport) return null
+    const reach = CONNECTOR_REACH / zoomTransform(viewport).k
+    return store.edgeAt(worldAt(viewport, clientX, clientY), reach)
+  }
+
+  const click = ({ cardId, additive, endsEdit, x, y }: Press): void => {
+    if (cardId !== null) {
+      store.select(additive ? toggled(store.selection, cardId) : [cardId])
+      return
+    }
+    if (endsEdit) return
+    const edge = connectorAt(x, y)
+    if (edge !== null) store.selectEdge(edge)
+    else if (!additive) store.select([])
   }
 
   const nudge = (e: React.KeyboardEvent, [dx, dy]: readonly [number, number]): void => {
@@ -266,7 +282,20 @@ export function useCanvasGestures(
     store.place([resized(card, handle, dx * SNAP, dy * SNAP, store.textHeight(card.id))])
   }
 
+  const removeEdge = ({ source, target }: EdgeEnds): void => {
+    const card = store.cards.get(source)
+    const gesture = card ? beginGesture(store, [source]) : null
+    if (!card || gesture === null) return
+    store.select([])
+    store.place([disconnected(card, target)])
+    void commitGesture(store, pageId, gesture, 'canvas.disconnectFailed')
+  }
+
   const removeSelected = (): void => {
+    if (store.selectedEdge !== null) {
+      removeEdge(store.selectedEdge)
+      return
+    }
     const ids = store.order.filter((id) => store.selection.has(id))
     const spaceId = useSpaceStore.getState().currentSpaceId
     void pageStore
@@ -288,12 +317,17 @@ export function useCanvasGestures(
   const ownsKey = (e: React.KeyboardEvent): boolean => {
     if (matchesShortcutBinding(e, 'canvasClearSelection')) {
       if (session.current !== null) end(false)
-      else if (store.selection.size > 0) store.select([])
+      else if (store.selection.size > 0 || store.selectedEdge !== null) store.select([])
       else return false
       return true
     }
     if (matchesShortcutBinding(e, 'canvasSelectAll')) {
       store.select(store.order)
+      return true
+    }
+    if (session.current === null && matchesShortcutBinding(e, 'canvasDelete')) {
+      if (store.selection.size === 0 && store.selectedEdge === null) return false
+      removeSelected()
       return true
     }
     if (session.current === null && matchesShortcutBinding(e, 'canvasNewCard')) {
@@ -312,7 +346,6 @@ export function useCanvasGestures(
     const arrow = e.ctrlKey || e.metaKey ? undefined : ARROWS[e.key]
     if (arrow && !e.altKey) nudge(e, arrow)
     else if (arrow && e.shiftKey && store.selection.size === 1) resizeBy(arrow)
-    else if (session.current === null && matchesShortcutBinding(e, 'canvasDelete')) removeSelected()
     else return false
     return true
   }
@@ -397,7 +430,10 @@ export function useCanvasGestures(
       // Empty canvas is the viewport itself: a card, a handle or a dot lies over it.
       const viewport = viewportRef.current
       if (viewport !== null && target === viewport) {
-        editing.create(worldAt(viewport, e.clientX, e.clientY))
+        // On a connector it is the connector's, which its first click selected.
+        if (connectorAt(e.clientX, e.clientY) === null) {
+          editing.create(worldAt(viewport, e.clientX, e.clientY))
+        }
         return
       }
       const id = target.closest<HTMLElement>('[data-card-id]')?.dataset['cardId']

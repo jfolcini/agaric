@@ -1099,6 +1099,23 @@ describe('html paste — every path lands the pasted text', () => {
       expect(editor.state.doc.textContent).toBe('Hello a - b world')
     })
 
+    it('inlines a lone line shaped like a `*` item as its text, without splitting the block', async () => {
+      const { convertAndInsert } = await loadModule()
+      htmlBodyToOutline.mockReturnValue([{ content: '* item ', depth: 0 }])
+      editor = await buildEditor(HELLO_WORLD)
+      editor.commands.setTextSelection(7)
+
+      await convertAndInsert(editor.view, '<div>* item</div>', '* item', null)
+
+      expect(editor.getJSON().content).toEqual([
+        {
+          type: 'paragraph',
+          attrs: { todoState: null },
+          content: [{ type: 'text', text: 'Hello * item world' }],
+        },
+      ])
+    })
+
     it('pastes a line as its text when the schema lacks one of its marks, and logs why', async () => {
       const { convertAndInsert } = await loadModule()
       const warn = vi.spyOn(logger, 'warn')

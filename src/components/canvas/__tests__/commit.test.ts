@@ -108,6 +108,33 @@ describe('writesSince connectors', () => {
   })
 })
 
+describe('writesSince connector removed', () => {
+  it('deletes the key of each connector a card dropped, and only that one', () => {
+    const snapshot = new Map<string, SceneCard>([
+      [
+        'A',
+        {
+          ...rec('A', 0, 0),
+          edges: new Map([
+            ['B', '{}'],
+            ['C', '{"line":"dotted"}'],
+          ]),
+        },
+      ],
+      ['B', { ...rec('B', 400, 0), edges: new Map([['A', '{}']]) }],
+    ])
+    const cards = new Map<string, SceneCard>([
+      ['A', { ...rec('A', 0, 0), edges: new Map([['C', '{"line":"dotted"}']]) }],
+      ['B', rec('B', 400, 0)],
+    ])
+
+    expect(writesSince(snapshot, cards)).toEqual([
+      { blockId: 'A', key: 'canvas_edge_B', value: null },
+      { blockId: 'B', key: 'canvas_edge_A', value: null },
+    ])
+  })
+})
+
 describe('writesSince shape and colour', () => {
   it('writes each shape or colour that changed, and deletes the key of one back at its default', () => {
     const snapshot = new Map<string, SceneCard>([
@@ -155,7 +182,7 @@ describe('beginGesture', () => {
     expect(toast.error).toHaveBeenCalledTimes(1)
     expect(toast.error).toHaveBeenCalledWith(
       t('canvas.moveTooMany', { max: MAX_BATCH_BLOCK_IDS }),
-      { id: 'canvas-move-too-many' },
+      { id: 'canvas-too-many' },
     )
     expect(store.busy).toBe(false)
 

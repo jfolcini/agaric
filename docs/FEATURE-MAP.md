@@ -5,7 +5,6 @@ What a user can do with Agaric.
 Each linked file is self-contained — open just the one you need.
 
 This page is an index: one line per area, with the detail in the linked `docs/features/` file.
-A change to a feature updates that file; a row here changes only for a new area or a new one-line summary.
 
 Companion docs: [`docs/UI-MAP.md`](UI-MAP.md) (surface vocabulary + glossary) · [`docs/UX.md`](UX.md) (conventions for building UI) · `AGENTS.md` (architectural invariants) · [`docs/session-log/`](session-log/README.md) (chronological history; one file per session).
 

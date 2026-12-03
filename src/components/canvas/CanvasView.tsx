@@ -1,8 +1,9 @@
 /**
  * CanvasView — a page drawn as a canvas (#7214): its top-level blocks as cards on a surface that
  * pans and zooms, where they are selected, moved, resized, connected, styled (`SelectionToolbar`),
- * deleted and their text edited. It replaces the page's `BlockTree`, as page mode does, and owns
- * the one roving editor that moves between its cards (`useCardEditor`).
+ * deleted and their text edited, and their connectors selected, styled (`ConnectorToolbar`) and
+ * deleted. It replaces the page's `BlockTree`, as page mode does, and owns the one roving editor
+ * that moves between its cards (`useCardEditor`).
  */
 
 import { SquarePlus, StickyNote } from 'lucide-react'
@@ -12,6 +13,7 @@ import { useTranslation } from 'react-i18next'
 
 import { type CardResolvers, CardView } from '@/components/canvas/CardView'
 import { ConnectDots } from '@/components/canvas/ConnectDots'
+import { ConnectorToolbar } from '@/components/canvas/ConnectorToolbar'
 import { ConnectPreview } from '@/components/canvas/ConnectPreview'
 import { EdgesLayer } from '@/components/canvas/EdgesLayer'
 import { CanvasStore } from '@/components/canvas/engine/store'
@@ -111,9 +113,10 @@ function CanvasSurface({ store, pageId, pageTitle, editorRef }: CanvasSurfacePro
           if (!e.currentTarget.contains(e.target as Node) || isEditableTarget(e.target)) return
           // So is one pressed on a control of the open editor: an image's resize handle.
           if (inCardEditor(e.target)) return
-          if (opensMenu(e) && toolbarRef.current) {
+          // A connector has no menu, but the key still must not open the webview's own.
+          if (opensMenu(e) && (toolbarRef.current || store.selectedEdge !== null)) {
             e.preventDefault()
-            toolbarRef.current.openMenu()
+            toolbarRef.current?.openMenu()
           } else if (!gestures.onKeyDown(e)) controller.onKeyDown(e)
         }}
         onKeyUp={(e) => {
@@ -174,6 +177,12 @@ function CanvasSurface({ store, pageId, pageTitle, editorRef }: CanvasSurfacePro
           removeSelected={gestures.removeSelected}
         />
       )}
+      <ConnectorToolbar
+        store={store}
+        pageId={pageId}
+        viewportRef={controller.viewportRef}
+        removeSelected={gestures.removeSelected}
+      />
       {order.length === 0 && (
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
           <EmptyState

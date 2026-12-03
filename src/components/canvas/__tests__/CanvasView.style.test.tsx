@@ -24,6 +24,7 @@ import type { PropertyRow } from '@/lib/bindings'
 import { writeText } from '@/lib/clipboard'
 import { t } from '@/lib/i18n'
 import { MAX_BATCH_BLOCK_IDS } from '@/lib/ipc-helpers'
+import { logger } from '@/lib/logger'
 import { dispatch } from '@/lib/tauri-mock/handlers'
 import { seedBlocks } from '@/lib/tauri-mock/seed'
 import { useBlockStore } from '@/stores/blocks'
@@ -237,7 +238,7 @@ describe('CanvasView selection toolbar: style', () => {
     expect(toast.error).toHaveBeenCalledTimes(1)
     expect(toast.error).toHaveBeenCalledWith(
       t('canvas.styleTooMany', { max: MAX_BATCH_BLOCK_IDS }),
-      { id: 'canvas-move-too-many' },
+      { id: 'canvas-too-many' },
     )
     expect(cardOf(ids[0] ?? '')).toHaveAttribute('data-shape', 'rectangle')
     await landed()
@@ -283,6 +284,8 @@ describe('CanvasView selection toolbar: style', () => {
 })
 
 describe('CanvasView selection toolbar: menu', () => {
+  afterEach(() => vi.restoreAllMocks())
+
   it('Shift+F10 opens it on the canvas, and Escape closes it and gives the canvas its keys', async () => {
     const { alpha, container } = await openBoard()
     select(alpha)
@@ -358,15 +361,23 @@ describe('CanvasView selection toolbar: menu', () => {
     await waitFor(() => expect(document.activeElement).toBe(viewport()))
   })
 
-  it('Copy block link that cannot reach the clipboard says so', async () => {
+  it('Copy block link that cannot reach the clipboard says so, and logs why', async () => {
+    const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {})
     const { alpha } = await openBoard()
-    vi.mocked(writeText).mockRejectedValueOnce(new Error('denied'))
+    const denied = new Error('denied')
+    vi.mocked(writeText).mockRejectedValueOnce(denied)
     select(alpha)
     fireEvent.keyDown(viewport(), { key: 'F10', shiftKey: true })
 
     fireEvent.click(menuRow(t('palette.actionCopyBlockLink')))
 
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith(t('palette.copyFailed')))
+    expect(warn).toHaveBeenCalledWith(
+      'CanvasView',
+      'Failed to copy the card’s link',
+      { id: alpha },
+      denied,
+    )
   })
 
   it('Delete sends the selected card to the Trash', async () => {
