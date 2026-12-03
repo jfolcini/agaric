@@ -70,7 +70,14 @@ function CanvasSurface({ store, pageTitle }: { store: CanvasStore; pageTitle: st
           data-testid="canvas-world"
         >
           {controller.visible.map((id) => (
-            <CardView key={id} store={store} id={id} resolve={resolve} far={controller.far} />
+            <CardView
+              key={id}
+              store={store}
+              id={id}
+              resolve={resolve}
+              far={controller.far}
+              measure={controller.measure}
+            />
           ))}
         </div>
       </div>

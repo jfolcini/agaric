@@ -10,9 +10,10 @@
  */
 
 import { select } from 'd3-selection'
-import { zoom, type ZoomBehavior, type ZoomTransform, zoomTransform } from 'd3-zoom'
+import { zoom, type ZoomBehavior, zoomIdentity, type ZoomTransform, zoomTransform } from 'd3-zoom'
 import type React from 'react'
 import { useLayoutEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 
 import type { CanvasStore } from '@/components/canvas/engine/store'
 import type { ZoomControlsTarget } from '@/components/rendering/ZoomControls'
@@ -40,6 +41,8 @@ export interface CanvasController {
   visible: readonly string[]
   /** Whether cards are drawn titles-only. */
   far: boolean
+  /** A card's ref: reports its drawn height to the store while it is mounted. */
+  measure: React.RefCallback<HTMLElement>
   onKeyDown: (e: React.KeyboardEvent) => void
   onKeyUp: (e: React.KeyboardEvent) => void
   onBlur: () => void
@@ -60,6 +63,23 @@ export function useCanvasController(store: CanvasStore): CanvasController {
   const [scale, setScale] = useState({ k: 1, min: MIN_ZOOM })
   const [visible, setVisible] = useState(store.visible)
   const [far, setFar] = useState(store.far)
+  // One observer for every card.
+  const [measure] = useState(() => {
+    const heights = new ResizeObserver((entries) =>
+      store.setMeasuredHeights(
+        entries.map(({ target }) => {
+          const card = target as HTMLElement
+          return [card.dataset['cardId'] ?? '', card.offsetHeight] as const
+        }),
+      ),
+    )
+    return (card: HTMLElement | null) => {
+      // React passes null only to a ref that returns no cleanup; the type still allows it.
+      if (card === null) return undefined
+      heights.observe(card)
+      return () => heights.unobserve(card)
+    }
+  })
 
   useLayoutEffect(() => {
     const viewport = viewportRef.current
@@ -93,7 +113,8 @@ export function useCanvasController(store: CanvasStore): CanvasController {
         world.style.transform = `translate(${t.x}px, ${t.y}px) scale(${t.k})`
         viewport.style.backgroundPosition = `${t.x}px ${t.y}px`
         viewport.style.backgroundSize = `${DOT_PITCH * t.k}px ${DOT_PITCH * t.k}px`
-        if (frame === 0) frame = requestAnimationFrame(cull)
+        // Synchronous, so the cards a zoom out brings in are drawn in the frame it lands in.
+        if (frame === 0) frame = requestAnimationFrame(() => flushSync(cull))
       })
       .on('end', () => syncScale())
     // A double-click is not a zoom here: later it adds a card.
@@ -110,7 +131,7 @@ export function useCanvasController(store: CanvasStore): CanvasController {
       const bounds = store.bounds()
       const { clientWidth, clientHeight } = viewport as HTMLDivElement
       if (bounds === null || clientWidth === 0 || clientHeight === 0) return null
-      return fitTransform(
+      const fit = fitTransform(
         [
           { x: bounds.x, y: bounds.y },
           { x: bounds.x + bounds.w, y: bounds.y + bounds.h },
@@ -118,6 +139,13 @@ export function useCanvasController(store: CanvasStore): CanvasController {
         clientWidth,
         clientHeight,
       )
+      // A board smaller than the viewport is shown at 100 %, centred, never enlarged.
+      return fit.k <= 1
+        ? fit
+        : zoomIdentity.translate(
+            clientWidth / 2 - (bounds.x + bounds.w / 2),
+            clientHeight / 2 - (bounds.y + bounds.h / 2),
+          )
     }
 
     /** The zoom reaches out to the whole board, however large it has grown. */
@@ -200,6 +228,7 @@ export function useCanvasController(store: CanvasStore): CanvasController {
     },
     visible,
     far,
+    measure,
     onKeyDown,
     onKeyUp: (e) => {
       if (e.key === ' ') holdSpace(false)

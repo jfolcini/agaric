@@ -6,12 +6,16 @@
  */
 
 import type React from 'react'
-import { memo, useCallback, useSyncExternalStore } from 'react'
+import { memo, useCallback, useMemo, useSyncExternalStore } from 'react'
 
 import type { CanvasStore } from '@/components/canvas/engine/store'
 import { StaticBlock } from '@/components/editor/StaticBlock'
 import { parse } from '@/editor/markdown-serializer'
+import type { BlockLevelNode, InlineNode } from '@/editor/types'
+import { untitledOr } from '@/lib/block-title'
+import { getPageDisplayName } from '@/lib/page-display'
 import { usePageBlockStore } from '@/stores/page-blocks'
+import { useResolveStore } from '@/stores/resolve'
 
 /** How a card's link and tag chips read their targets. */
 export interface CardResolvers {
@@ -27,53 +31,88 @@ export interface CardViewProps {
   resolve: CardResolvers
   /** Draw the first line only. */
   far: boolean
+  /** The card's ref, which measures it while it shows everything. */
+  measure: React.RefCallback<HTMLElement>
 }
 
-/** Any node of a parsed line: the inline ones name their text or their target. */
-interface LineNode {
-  readonly type: string
-  readonly text?: string
-  readonly attrs?: Readonly<Record<string, unknown>>
-  readonly content?: readonly LineNode[] | undefined
-}
-
-function lineText(node: LineNode, resolve: CardResolvers): string {
-  const id = String(node.attrs?.['id'])
-  const label = node.attrs?.['label']
+function inlineText(node: InlineNode, resolve: CardResolvers): string {
   switch (node.type) {
     case 'text': {
-      return node.text ?? ''
+      return node.text
     }
     case 'block_link': {
-      return typeof label === 'string' ? label : resolve.title(id)
+      return node.attrs.label ?? getPageDisplayName(resolve.title(node.attrs.id), 'leaf').label
     }
     case 'block_ref': {
-      return resolve.title(id)
+      return resolve.title(node.attrs.id)
     }
     case 'tag_ref': {
-      return `#${resolve.tagName(id)}`
+      return `#${resolve.tagName(node.attrs.id)}`
     }
-    default: {
-      return (node.content ?? []).map((child) => lineText(child, resolve)).join('')
+    case 'footnote_ref':
+    case 'hardBreak':
+    case 'image':
+    case 'math_inline': {
+      return ''
     }
   }
 }
 
-/** A card's first line as plain text, its links read as their targets' names. */
+/** The text of a line's block: a paragraph or heading, alone or first in a quote or list. */
+function blockText(node: BlockLevelNode | undefined, resolve: CardResolvers): string {
+  switch (node?.type) {
+    case 'paragraph':
+    case 'heading': {
+      return (node.content ?? []).map((child) => inlineText(child, resolve)).join('')
+    }
+    case 'blockquote': {
+      return blockText(node.content?.[0], resolve)
+    }
+    case 'bulletList':
+    case 'orderedList': {
+      return blockText(node.content?.[0]?.content?.[0], resolve)
+    }
+    case undefined:
+    case 'codeBlock':
+    case 'horizontalRule':
+    case 'math_block':
+    case 'table': {
+      return ''
+    }
+  }
+}
+
+/** A card's first line as plain text, its links read as the chips read them; Untitled if blank. */
 function firstLine(content: string, resolve: CardResolvers): string {
-  return lineText(parse(content.split('\n', 1)[0] ?? ''), resolve)
+  return untitledOr(blockText(parse(content.split('\n', 1)[0] ?? '').content?.[0], resolve))
 }
 
 // A card is read-only until it can host the editor.
 const noFocus = (): void => {}
 
-function CardViewInner({ store, id, resolve, far }: CardViewProps): React.ReactElement | null {
+function CardViewInner({
+  store,
+  id,
+  resolve,
+  far,
+  measure,
+}: CardViewProps): React.ReactElement | null {
   const subscribe = useCallback((notify: () => void) => store.subscribe(id, notify), [store, id])
   const card = useSyncExternalStore(subscribe, () => store.cards.get(id))
   const content = usePageBlockStore((s) => s.blocksById.get(id)?.content ?? '')
+  // The resolvers are stable and read a cache: its version is what says a name changed.
+  // `StaticBlock` follows it itself, so only the title listens.
+  const resolveVersion = useResolveStore((s) => (far ? s.version : 0))
+  const title = useMemo(
+    () => (far ? firstLine(content, resolve) : ''),
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- resolveVersion is the trigger: `resolve` reads a cache that changes under it
+    [far, content, resolve, resolveVersion],
+  )
   if (!card) return null
   return (
     <div
+      // Measured only near: a title-only card is shorter than the card it stands for.
+      ref={far ? undefined : measure}
       className="absolute top-0 left-0 overflow-hidden rounded-lg border border-border bg-card p-2 text-card-foreground shadow-(--shadow-resting) [&_.block-static]:cursor-default [&_.block-static:hover]:bg-transparent"
       style={{
         transform: `translate(${card.x}px, ${card.y}px)`,
@@ -90,7 +129,7 @@ function CardViewInner({ store, id, resolve, far }: CardViewProps): React.ReactE
           className="line-clamp-3 text-[length:min(calc(0.875rem/var(--canvas-zoom,1)),2.25rem)] leading-tight font-medium break-words"
           data-testid="canvas-card-title"
         >
-          {firstLine(content, resolve)}
+          {title}
         </p>
       ) : (
         <StaticBlock

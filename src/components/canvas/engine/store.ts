@@ -5,7 +5,8 @@
  * be rebuilt with `sceneFrom`. Not a Zustand store, whose one listener set would wake every card.
  *
  * It also holds what the camera shows: the visible set, the cards worth mounting, found through a
- * grid index over the card rects; and the tier, whether cards are drawn titles-only.
+ * grid index over the cards as drawn; and the tier, whether cards are drawn titles-only. A card
+ * is drawn at least its rect's height and grows with its text, so its measured height counts.
  *
  * Listener keys: a card's id; `order`, the ids or their order changed; `scene`, anything did;
  * `visible`, the set of visible ids did; `far`, the tier flipped.
@@ -51,6 +52,8 @@ export class CanvasStore {
   far = false
   /** The world rect the visible set covers, or null before the camera is first set. */
   private view: CanvasRect | null = null
+  /** Each card's last measured height at the near tier, in world pixels. */
+  private measured = new Map<string, number>()
   private grid = new Map<string, Set<string>>()
   private cellKeys = new Map<string, string[]>()
   private listeners = new Map<string, Set<Listener>>()
@@ -99,6 +102,7 @@ export class CanvasStore {
       for (const id of this.cards.keys()) {
         if (ids.has(id)) continue
         this.cards.delete(id)
+        this.measured.delete(id)
         this.index(id)
         this.emit(id)
         this.emit('scene')
@@ -133,19 +137,38 @@ export class CanvasStore {
     })
   }
 
-  /** The ids of the cards that intersect `r`. */
+  /** Take the cards' heights as measured on screen: a card taller than its rect is found by it. */
+  setMeasuredHeights(heights: Iterable<readonly [id: string, h: number]>): void {
+    this.batch(() => {
+      for (const [id, h] of heights) {
+        if (!this.cards.has(id) || this.measured.get(id) === h) continue
+        this.measured.set(id, h)
+        this.index(id)
+        this.emit('scene')
+      }
+      this.refreshVisible()
+    })
+  }
+
+  /** A card as drawn: its rect, as tall as its text if that is taller. */
+  private drawn(card: SceneCard): CanvasRect {
+    const h = Math.max(card.h, this.measured.get(card.id) ?? 0)
+    return { x: card.x, y: card.y, w: card.w, h }
+  }
+
+  /** The ids of the cards whose drawn box intersects `r`. */
   cardsIn(r: CanvasRect): string[] {
     const out = new Set<string>()
     for (const key of cellsOf(r)) {
       for (const id of this.grid.get(key) ?? []) {
         const card = this.cards.get(id)
-        if (card && intersects(card, r)) out.add(id)
+        if (card && intersects(this.drawn(card), r)) out.add(id)
       }
     }
     return [...out]
   }
 
-  /** File card `id` under the cells its rect touches now, or under none once it is gone. */
+  /** File card `id` under the cells its drawn box touches now, or under none once it is gone. */
   private index(id: string): void {
     for (const key of this.cellKeys.get(id) ?? []) this.grid.get(key)?.delete(id)
     const card = this.cards.get(id)
@@ -153,7 +176,7 @@ export class CanvasStore {
       this.cellKeys.delete(id)
       return
     }
-    const keys = [...cellsOf(card)]
+    const keys = [...cellsOf(this.drawn(card))]
     for (const key of keys) {
       let ids = this.grid.get(key)
       if (!ids) this.grid.set(key, (ids = new Set()))
@@ -170,14 +193,15 @@ export class CanvasStore {
     this.emit('visible')
   }
 
-  /** The box around every card, or null with none. */
+  /** The box around every card as drawn, or null with none. */
   bounds(): CanvasRect | null {
     if (this.cards.size === 0) return null
     let x0 = Number.POSITIVE_INFINITY
     let y0 = Number.POSITIVE_INFINITY
     let x1 = Number.NEGATIVE_INFINITY
     let y1 = Number.NEGATIVE_INFINITY
-    for (const c of this.cards.values()) {
+    for (const card of this.cards.values()) {
+      const c = this.drawn(card)
       x0 = Math.min(x0, c.x)
       y0 = Math.min(y0, c.y)
       x1 = Math.max(x1, c.x + c.w)

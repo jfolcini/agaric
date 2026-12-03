@@ -25,6 +25,7 @@ const BOARD = 'Canvas board'
 const EMPTY = 'Empty canvas board'
 const TIERED = 'Tiered canvas board'
 const WIDE = 'Wide canvas board'
+const TALL = 'Tall canvas board'
 /** In sibling order: two placed far apart, then one with no rect. */
 const CARD_TEXTS = ['Alpha card', 'Beta card', 'Gamma card']
 const NESTED = 'Nested under alpha'
@@ -246,10 +247,13 @@ test.describe('Canvas page (#7214) @canvas @pages', () => {
     /** The camera's zoom, read from the drawn width of a 240 px card. */
     const zoom = async () => Math.round(((await box(first)).width / 240) * 100) / 100
 
-    await viewport(page).focus()
-    await page.keyboard.press('0')
+    // A board narrower than the viewport opens at 100 %: fitting it never enlarges it.
     await expect.poll(zoom).toBe(1)
+    await expect(page.getByTestId('canvas-zoom-actual')).toBeDisabled()
     await expect(detail).toHaveText('Bold detail')
+    expect(await axeViolations(page, '[data-testid="canvas-view"]')).toEqual([])
+
+    await viewport(page).focus()
 
     // Each step is ×1.3: four steps out land at 35 %, under the far tier's 45 %.
     for (let i = 0; i < 4; i++) await page.keyboard.press('-')
@@ -297,6 +301,64 @@ test.describe('Canvas page (#7214) @canvas @pages', () => {
 
     await page.getByTestId('canvas-zoom-reset').click()
     await expect(cards(page)).toHaveText(['Left card', 'Middle card', 'Right card'])
+
+    // One Ctrl + wheel notch from 100 % to 12.5 %: the cards it brings in are drawn in the frame
+    // it lands in, not the one after.
+    await page.getByTestId('canvas-zoom-actual').click()
+    await expect(cards(page)).toHaveText(['Middle card'])
+    const drawnNextFrame = await viewport(page).evaluate(
+      (el) =>
+        new Promise<number>((resolve) => {
+          const r = el.getBoundingClientRect()
+          el.dispatchEvent(
+            new WheelEvent('wheel', {
+              bubbles: true,
+              cancelable: true,
+              ctrlKey: true,
+              // d3-zoom scales by 2^(-deltaY × 0.02): ÷8.
+              deltaY: 150,
+              clientX: r.x + r.width / 2,
+              clientY: r.y + r.height / 2,
+            }),
+          )
+          // Runs after the camera's frame callback, in the same frame, before it paints.
+          requestAnimationFrame(() =>
+            resolve(document.querySelectorAll('[data-testid="canvas-card"]').length),
+          )
+        }),
+    )
+    expect(drawnNextFrame).toBe(3)
+  })
+
+  test('a card whose text runs past its rect stays drawn while its text is in view', async ({
+    page,
+  }) => {
+    const pageId = await seedCanvasPage(page, TALL)
+    const lines = Array.from({ length: 150 }, (_, i) => `Line ${i + 1}`)
+    const id = await seedBlock(page, pageId, lines.join('\n'))
+    await ipc(page, 'set_property', {
+      blockId: id,
+      key: 'canvas_rect',
+      value: text('[0,0,240,120]'),
+    })
+    await openPage(page, TALL)
+    const tall = cards(page)
+    await expect(tall).toHaveCount(1)
+    await expect.poll(async () => (await box(tall)).height).toBeGreaterThan(2000)
+    const view = await box(viewport(page))
+    const world = page.getByTestId('canvas-world')
+    const before = await world.getAttribute('style')
+
+    // 1,500 px down: the rect is far above the viewport, the card's middle lines are in it.
+    await page.mouse.move(view.x + view.width / 2, view.y + view.height / 2)
+    await page.mouse.wheel(0, 1500)
+    await expect.poll(() => world.getAttribute('style')).not.toBe(before)
+    // The camera hands the pan to the store a frame later.
+    await page.evaluate(
+      () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+    )
+    await expect(tall).toHaveCount(1)
+    await expect(tall.getByText('Line 70', { exact: true })).toBeInViewport()
   })
 
   test('the populated canvas passes axe', async ({ page }) => {
@@ -304,6 +366,7 @@ test.describe('Canvas page (#7214) @canvas @pages', () => {
     await openPage(page, BOARD)
     await expect(cards(page)).toHaveCount(3)
 
+    // Fitted, this board is in the far tier; the tiered board's test scans the near tier.
     expect(await axeViolations(page, '[data-testid="canvas-view"]')).toEqual([])
   })
 })

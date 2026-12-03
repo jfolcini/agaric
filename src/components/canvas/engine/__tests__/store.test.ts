@@ -209,3 +209,30 @@ describe('CanvasStore far tier', () => {
     expect(spies['far']).toHaveBeenCalledTimes(2)
   })
 })
+
+describe('CanvasStore measured heights', () => {
+  it('finds and bounds a card by its drawn height when its text outgrows its rect', () => {
+    const store = new CanvasStore()
+    store.reconcile([rec('TALL'), rec('B', 600)])
+    // A 1,000 × 600 viewport centred 1,500 px below the cards' rects.
+    store.setCamera({ x: 500, y: 300 - 1500, k: 1 }, 1000, 600)
+    expect(store.visible).toEqual([])
+    const spies = listen(store, ['visible', 'scene'])
+
+    store.setMeasuredHeights([
+      ['TALL', 3650],
+      // Shorter than its rect: the rect still counts.
+      ['B', 40],
+    ])
+
+    expect(store.visible).toEqual(['TALL'])
+    expect(store.cardsIn({ x: 10, y: 3000, w: 10, h: 10 })).toEqual(['TALL'])
+    expect(store.bounds()).toEqual({ x: 0, y: 0, w: 840, h: 3650 })
+    expect(spies['visible']).toHaveBeenCalledTimes(1)
+    expect(spies['scene']).toHaveBeenCalledTimes(1)
+
+    // The same heights again change nothing.
+    store.setMeasuredHeights([['TALL', 3650]])
+    expect(spies['scene']).toHaveBeenCalledTimes(1)
+  })
+})
