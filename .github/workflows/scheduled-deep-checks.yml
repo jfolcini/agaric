@@ -633,7 +633,7 @@ jobs:
           # Cargo's build-dir layout is not a stable interface (it moved in
           # 1.100), so the smoke step finds each binary through this map of
           # cargo's own JSON artifact messages instead of a path glob.
-          cargo bench --no-run --message-format=json-render-diagnostics "${args[@]}" \
+          cargo bench --features test-util --no-run --message-format=json-render-diagnostics "${args[@]}" \
             | jq -r 'select(.reason == "compiler-artifact" and .executable != null
                        and (.target.kind | index("bench"))) | "\(.target.name)\t\(.executable)"' \
             > "$RUNNER_TEMP/shard-bench-bins.tsv"
@@ -845,7 +845,7 @@ jobs:
           echo "bench-slo lane runs: ${slo_lane[*]}"
           # Log name is historical (`interactive_slo.log`) and is what the
           # summary step below parses; it carries every bench in the lane.
-          cargo bench "${args[@]}" 2>&1 | tee interactive_slo.log
+          cargo bench --features test-util "${args[@]}" 2>&1 | tee interactive_slo.log
 
       - name: SLO summary + threshold flagging (#978)
         if: always()

@@ -19,7 +19,7 @@
 //!   4. `redo_page_op_inner` — single page redo (after one undo)
 //!
 //! Each is swept over `[1_000, 10_000, 100_000]` total ops on a single
-//! page. Runs via `cargo bench --bench history_bench` — standard Criterion
+//! page. Runs via `cargo bench --features test-util --bench history_bench` — standard Criterion
 //! timing; no in-bench assertions. The 200 ms regression gate for the
 //! 50-op revert at 100K lives in `interactive_slo.rs` (Phase 1 file)
 //! per Phase 2's "each new bench gets a row in interactive_slo.rs"

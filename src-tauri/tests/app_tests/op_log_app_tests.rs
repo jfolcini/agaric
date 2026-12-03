@@ -207,7 +207,7 @@ async fn origin_does_not_affect_op_hash() {
 /// with no SQL in it).
 #[test]
 fn dag_queries_no_longer_use_json_extract_block_id() {
-    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/agaric-engine/src/dag.rs");
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../agaric-engine/src/dag.rs");
     let contents =
         std::fs::read_to_string(path).unwrap_or_else(|e| panic!("failed to read {path}: {e}"));
     assert!(

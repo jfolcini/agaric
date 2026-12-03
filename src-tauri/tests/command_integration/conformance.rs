@@ -223,10 +223,8 @@ pub fn resolve_op_ref_label(label: &str, op_refs: &[(String, i64)]) -> (String, 
 /// `<repo>/conformance/fixtures`, which also holds the sibling documents
 /// `conformance_query::document_result` writes.
 pub(super) fn fixtures_dir() -> PathBuf {
-    // CARGO_MANIFEST_DIR == <repo>/src-tauri; fixtures live at <repo>/conformance.
-    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .parent()
-        .expect("src-tauri has a parent")
+    // CARGO_MANIFEST_DIR == <repo>/src-tauri/tests; fixtures live at <repo>/conformance.
+    PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."))
         .join("conformance")
         .join("fixtures")
 }

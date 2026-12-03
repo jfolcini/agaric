@@ -1989,7 +1989,7 @@ async fn slow_acquire_logs_warning() {
         .connect_with(opts)
         .await
         .unwrap();
-    sqlx::migrate!("./migrations").run(&pool).await.unwrap();
+    sqlx::migrate!("../migrations").run(&pool).await.unwrap();
 
     // Seed BEFORE we install the subscriber so the seed-side
     // queries (which run their own warn-eligible code paths) don't

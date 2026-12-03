@@ -455,9 +455,8 @@ pub mod write_fault {
     /// Set by either `arm_*`. Only `arm_*` ever creates a marker file, so if
     /// nothing in this process armed anything, no marker exists for any of its
     /// `TempDir`s and [`apply`] can skip both stats. That is what keeps
-    /// `attachment_bench` measuring the release path: a bench is a dev target,
-    /// so the self dev-dependency compiles this module in, and the bench never
-    /// arms.
+    /// `attachment_bench` measuring the release path: every bench requires
+    /// `test-util`, which compiles this module in, and the bench never arms.
     static ARMED: AtomicBool = AtomicBool::new(false);
 
     /// Make every subsequent attachment write under `app_data_dir` leave a

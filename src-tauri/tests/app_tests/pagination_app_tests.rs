@@ -940,9 +940,9 @@ mod position_keyset_drift {
         // is circular.
         const DENY_FILES: &[&str] = &["pagination/tests.rs"];
 
-        // Walk both crate source roots. `CARGO_MANIFEST_DIR` is `src-tauri`
-        // (the app crate); `agaric-store/src` is the store crate's tree.
-        let manifest = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        // Walk both crate source roots: `src` is the app crate's tree,
+        // `agaric-store/src` the store crate's.
+        let manifest = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/.."));
         let app_src = manifest.join("src");
         let store_src = manifest.join("agaric-store").join("src");
         let mut sites = collect_rs_files(&app_src, &app_src);
@@ -1038,7 +1038,8 @@ mod position_keyset_drift {
     #[test]
     fn first_child_window_order_matches_canonical() {
         let source = std::fs::read_to_string(
-            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/commands/blocks/queries.rs"),
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../src/commands/blocks/queries.rs"),
         )
         .expect("read commands/blocks/queries.rs");
         let window_order_re = Regex::new(

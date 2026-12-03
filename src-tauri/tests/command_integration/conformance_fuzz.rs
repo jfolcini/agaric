@@ -840,12 +840,9 @@ fn written_dates(fixture: &Value, records: &[Value]) -> Vec<String> {
 // Mock bridge (long-lived node child process)
 // ---------------------------------------------------------------------------
 
-/// `<repo>` — `CARGO_MANIFEST_DIR` is `<repo>/src-tauri`.
+/// `<repo>` — `CARGO_MANIFEST_DIR` is `<repo>/src-tauri/tests`.
 fn repo_root() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .parent()
-        .expect("src-tauri has a parent")
-        .to_owned()
+    PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."))
 }
 
 /// The TS mock, running as a long-lived NDJSON server.

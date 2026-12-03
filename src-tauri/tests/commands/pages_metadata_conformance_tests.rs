@@ -67,11 +67,11 @@ struct ExpectedCursor {
 }
 
 /// Load the shared golden fixture from the repo's `conformance/` dir at
-/// runtime (relative to `CARGO_MANIFEST_DIR` = `src-tauri`).
+/// runtime (relative to `CARGO_MANIFEST_DIR` = `src-tauri/tests`).
 fn load_vectors() -> Vectors {
     let raw = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../conformance/pages-metadata/sort-cursor.vectors.json"
+        "/../../conformance/pages-metadata/sort-cursor.vectors.json"
     ))
     .expect("read fixture");
     serde_json::from_str(&raw).expect("parse fixture")

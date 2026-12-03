@@ -9,7 +9,7 @@
 # #645 — `diagnostics` holds the two read-only DB inspection bins
 # (`op_log_histogram`, `audit_cross_space_refs`) carved out of this app
 # crate so `tauri-bundler` no longer scans them as app `[[bin]]` targets.
-members = [".", "agaric-core", "agaric-store", "agaric-engine", "agaric-sync", "agaric-observability", "diagnostics"]
+members = [".", "agaric-core", "agaric-store", "agaric-engine", "agaric-sync", "agaric-observability", "diagnostics", "tests"]
 # No `default-members` key (#3212): this root manifest is both the
 # workspace root AND a package (`agaric`), so with no `default-members`
 # cargo already defaults every bare invocation without `-p`/`--workspace`
@@ -39,6 +39,9 @@ publish = false
 # further down). `cargo tauri build` needs an unambiguous main-binary
 # pointer when multiple targets exist.
 default-run = "agaric"
+# `tests/` is the `agaric-tests` package, which holds this crate's integration
+# tests; discovering its binaries here would build them twice.
+autotests = false
 
 [lints.rust]
 unsafe_code = "deny"
@@ -109,9 +112,11 @@ ci-smoke = []
 # recovery once-guard reset, the attachment `write_fault` injector) from
 # `#[cfg(test)]` to `#[cfg(any(test, feature = "test-util"))] pub` so the
 # command tests can move to integration-test binaries, which link the lib as
-# an external crate and therefore never see `cfg(test)`. Enabled only by this
-# crate's own `[dev-dependencies]` self-entry below, so no release build gets
-# it — `write_fault` in particular must stay out of shipped binaries. Mirrors
+# an external crate and therefore never see `cfg(test)`. Enabled by the
+# `agaric-tests` package (`tests/`, the integration tests), by
+# `--features test-util` on the benches, and by `agaric-diagnostics`' `bridge`
+# feature, so no release build gets it — `write_fault` in particular must stay
+# out of shipped binaries. Mirrors
 # the `test-util` feature `agaric-core` / `-store` / `-engine` / `-sync` carry.
 # Step 2 added `commands::tests::common` (the shared command-test fixture that
 # the moved suites and the two remaining in-lib test modules both use) to that
@@ -318,11 +323,6 @@ rmcp = { version = "3.1", features = ["client"] }
 # there now; the app crate no longer references it directly.
 
 [dev-dependencies]
-# #4499 — self dev-dependency: the ONLY way to turn `test-util` on for this
-# crate's own test builds without turning it on for `cargo build`. Cargo
-# permits a dev-dependency cycle on the current package; the feature is unified
-# into the lib whenever a test target is built and is absent otherwise.
-agaric = { path = ".", features = ["test-util"] }
 # Test-only mock runtime for exercising the concrete TauriEventSink against
 # real managed-state lookup and event emission. This reuses the production
 # Tauri version; Cargo feature unification applies `test` only to test builds.
@@ -336,6 +336,8 @@ agaric-core = { path = "agaric-core", version = "0.1.0", features = ["test-util"
 # counter (#2621 wave E1, #4502). Only enabled for test builds; the normal
 # `[dependencies]` entry stays lean.
 agaric-engine = { path = "agaric-engine", version = "0.1.0", features = ["test-util"] }
+# `test_support`, which `db::init_pool` seeds every test pool from.
+agaric-store = { path = "agaric-store", version = "0.1.0", features = ["test-util"] }
 # #2621 Sync-D: re-declare agaric-sync with `test-util` so the app-hosted sync
 # tests can reach the cross-crate test helpers gated behind that feature
 # (`transport::test_support::quic_pair`, `sync_events::RecordingEventSink`).
@@ -523,8 +525,8 @@ panic = "abort"
 #
 # `[profile.release]` itself CANNOT run them. `panic = "abort"` makes cargo
 # build every dependency twice — once abort for the lib, once unwind for the
-# test harness — and this crate's `agaric` self dev-dependency (#4499) puts
-# both builds in the same graph, so a test target links an abort-built
+# test harness — and the `agaric-tests` package's dev-dependency on this crate
+# (#4499) puts both builds in the same graph, so a test target links an abort-built
 # `agaric_lib` against an unwind-built `agaric_store` and the mismatch surfaces
 # as a thousand-plus `expected X, found X` errors on identically-named types.
 #
@@ -601,6 +603,9 @@ name = "agaric_lib"
 # dependency graph.
 crate-type = ["lib", "cdylib"]
 
+# Every bench requires `test-util` (`cargo bench --features test-util`) for the
+# shared command fixture, `commands::tests::common`.
+#
 # Benches (#2879): the 30 former single-`criterion_main!` bench crates were
 # consolidated into a handful of THEMED bench binaries to cut Rust build/link
 # time — each `[[bench]]` was a separate crate linking `agaric_lib` + criterion,
@@ -625,23 +630,27 @@ crate-type = ["lib", "cdylib"]
 [[bench]]
 name = "engine_bench"
 harness = false
+required-features = ["test-util"]
 
 # read / query / index: backlink_query_bench, tag_query_bench, pagination_bench,
 # graph_bench, fts_bench, property_bench, property_def_bench, alias_bench.
 [[bench]]
 name = "query_bench"
 harness = false
+required-features = ["test-util"]
 
 # agenda / scheduled-item: agenda_bench, agenda_expansion_bench.
 [[bench]]
 name = "agenda_bench"
 harness = false
+required-features = ["test-util"]
 
 # import / export / attachment / draft I/O: import_bench, export_bench,
 # attachment_bench, draft_bench.
 [[bench]]
 name = "io_bench"
 harness = false
+required-features = ["test-util"]
 
 # core commands / cache / cold-start / resource / move-reorder / hash /
 # page-load: commands_bench, cache_bench, cold_start_bench,
@@ -649,6 +658,7 @@ harness = false
 [[bench]]
 name = "core_bench"
 harness = false
+required-features = ["test-util"]
 
 # Phase 1 of `pending/scale-benchmarks-100k-2026-05-14.md` — latency-gate
 # bench that re-runs every interactive Tauri command at the 100K-scale
@@ -660,6 +670,7 @@ harness = false
 [[bench]]
 name = "interactive_slo"
 harness = false
+required-features = ["test-util"]
 
 # Phase 0 day-10 — paired SQL read benchmark mirroring the
 # (now-archived) spike's `read_path_bench` (day-7); see git tag
@@ -670,6 +681,7 @@ harness = false
 [[bench]]
 name = "loro_vs_sql_reads"
 harness = false
+required-features = ["test-util"]
 
 # Stdio ↔ MCP socket bridge binary shipped alongside the Tauri app.
 # The main Tauri binary is `src/main.rs` (auto-detected); this extra bin is

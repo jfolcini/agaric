@@ -243,7 +243,7 @@ async fn a_replace_across_a_thousand_blocks_is_searchable_once_settled() {
 /// across runs:
 ///
 /// ```sh
-/// cargo nextest run -p agaric --test commands --run-ignored only --no-capture \
+/// cargo nextest run -p agaric-tests --test commands --run-ignored only --no-capture \
 ///     -E 'test(measure_dated_batches_back_to_back)'
 /// ```
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
