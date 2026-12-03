@@ -11,7 +11,7 @@
 //!   instance. It is taken before Tauri starts, so a second launch opens no
 //!   window, no database and no sync or MCP socket.
 //! - The instance listens on a Unix socket. A second launch writes it one JSON
-//!   [`Handoff`] (its argv and working directory) and exits 0.
+//!   [`Handoff`] (its argv) and exits 0.
 //!
 //! The lock is the authority and the socket only the channel: whoever takes
 //! the lock deletes whatever is at the socket path, which a dead instance
@@ -39,21 +39,15 @@ const CONNECT_RETRY: Duration = Duration::from_millis(100);
 #[derive(Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Handoff {
     pub(crate) args: Vec<String>,
-    pub(crate) cwd: String,
 }
 
 impl Handoff {
-    /// This process's argv and working directory, collected as the plugin
-    /// collects them.
+    /// This process's argv, collected as the plugin collects it.
     fn of_this_process() -> Self {
         Self {
             args: std::env::args_os()
                 .map(|arg| arg.to_string_lossy().into_owned())
                 .collect(),
-            cwd: std::env::current_dir()
-                .unwrap_or_default()
-                .to_string_lossy()
-                .into_owned(),
         }
     }
 }
@@ -245,7 +239,6 @@ mod tests {
     fn handoff(arg: &str) -> Handoff {
         Handoff {
             args: vec!["/snap/agaric/x1/usr/bin/agaric".into(), arg.into()],
-            cwd: "/home/user/notes".into(),
         }
     }
 
@@ -258,7 +251,7 @@ mod tests {
     }
 
     #[test]
-    fn a_second_launch_hands_its_argv_and_cwd_to_the_instance() {
+    fn a_second_launch_hands_its_argv_to_the_instance() {
         let dir = tempfile::tempdir().unwrap();
         let lock_path = dir.path().join("common/agaric.lock");
         let socket_path = dir.path().join("run/agaric.sock");
