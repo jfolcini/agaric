@@ -76,6 +76,8 @@ beforeEach(() => {
 afterEach(() => restoreViewport())
 
 describe('CanvasView', () => {
+  afterEach(() => vi.restoreAllMocks())
+
   it('draws the top-level blocks as cards, placed by their rects and the rest in the grid beside them', async () => {
     const { pageId, ids } = seedCanvas([['Alpha', '[10,20,300,150]'], ['Beta'], ['Gamma']])
     seedBlock(ids[0] ?? '', 'Nested under alpha')

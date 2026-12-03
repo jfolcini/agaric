@@ -284,6 +284,8 @@ describe('CanvasView selection toolbar: style', () => {
 })
 
 describe('CanvasView selection toolbar: menu', () => {
+  afterEach(() => vi.restoreAllMocks())
+
   it('Shift+F10 opens it on the canvas, and Escape closes it and gives the canvas its keys', async () => {
     const { alpha, container } = await openBoard()
     select(alpha)

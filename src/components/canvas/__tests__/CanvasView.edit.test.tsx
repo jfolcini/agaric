@@ -483,6 +483,22 @@ describe('CanvasView card editor: keys and presses in the editor', () => {
     expect(storedBlocks(pageId)).toEqual(['Alpha', 'Beta\nsecond line'])
   })
 
+  it('the keymap follows the editor straight from one card to the next', async () => {
+    const { pageId, alpha, beta } = await openBoard()
+    await editWithKey(alpha)
+
+    fireEvent.doubleClick(cardOf(beta))
+    const editor = await editorIn(beta)
+    await landed()
+    press(editor, { key: 'Enter' })
+    act(() => void editor.commands.insertContent('second line'))
+    press(editor, { key: 'Escape' })
+    await landed()
+
+    expect(editingIds()).toEqual([])
+    expect(storedBlocks(pageId)).toEqual(['Alpha', 'Beta\nsecond line'])
+  })
+
   it('Tab and Backspace at the start change no block', async () => {
     const { pageId, beta } = await openBoard()
     const editor = await editWithKey(beta)
