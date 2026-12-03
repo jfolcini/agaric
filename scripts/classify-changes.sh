@@ -20,6 +20,8 @@
 # job running this did not succeed. A classifier error costs CI minutes, never
 # a weakened gate.
 set -euo pipefail
+# shellcheck source=lib/e2e-areas.sh
+. "$(dirname "$0")/lib/e2e-areas.sh"
 
 # Outputs (OR semantics unless noted; a path may match several, except a docs
 # path, which sets `docs` and nothing else):
@@ -55,9 +57,11 @@ set -euo pipefail
 #                on the real commands: a Rust change, the Playwright lane run
 #                whole, or a changed spec the list names.
 #   real_backend the real-binary smoke lane: a path whose failure only the
-#                binary shows (`real_backend_re`), or the lane's own specs.
-#   real_backend_specs  when non-empty, that lane runs only these changed
-#                `e2e-tauri/*.e2e.ts` specs; empty means every spec.
+#                binary shows (`real_backend_re`), the lane's own specs, or a
+#                UI path one of its specs is tagged for.
+#   real_backend_specs  when non-empty, that lane runs only these
+#                `e2e-tauri/*.e2e.ts` specs: the changed ones, and those tagged
+#                with a UI path's areas; empty means every spec.
 # Run it from the repo root with the head checked out: a changed spec that is
 # not on disk was deleted, so it is never listed.
 # A backend change that regenerates src/lib/bindings.ts also flips frontend
@@ -158,7 +162,7 @@ backend_re='(^src-tauri/|\.rs$|^src-tauri/Cargo\.(toml|lock)$|src-tauri/migratio
 # sqlx composite above. Nothing else under `src-tauri/.cargo/`: a `config.toml`
 # there would set every build's flags.
 rust_lint_only_re='^(src-tauri/(benches/|fuzz/|clippy\.toml$|deny\.toml$|osv-scanner\.toml$|\.cargo/mutants\.toml$|(dynamic-sql|migrations-test-coverage|table-ownership)-baseline\.txt$|unsafe-allowlist\.txt$|\.env\.example$)|scripts/(check-unsafe-allowlist|clippy-sqlx-check)\.sh$|\.github/actions/sqlx-offline-check/)'
-frontend_re='(^src/|^e2e/|\.(ts|tsx|js|jsx|css)$|^package(-lock)?\.json$|^(vite|vitest|tailwind|postcss)\.config\.|^tsconfig.*\.json$|^index\.html$|^scripts/check-(axe-presence|test-file-naming)\.sh$|^scripts/axe-presence-baseline\.txt$|^scripts/(coverage-ratchet|print-coverage-thresholds|check-bundle-budget(\.test)?)\.mjs$|^scripts/(bundle-budgets|coverage-baseline)\.json$|^scripts/check-(bare-icon-buttons|import-cycles|store-layering|migrations-strict|mutants-scope|mutation-reports|stryker-modules)\.mjs$|^scripts/lib/js-scanner\.mjs$|^scripts/classify-changes\.sh$|^src-tauri/src/commands/(queries|blocks/queries|pages/metadata)\.rs$|^src-tauri/agaric-store/src/(fts/(toggle_filter|metadata_filter)|query/engine)\.rs$)'
+frontend_re='(^src/|^e2e/|\.(ts|tsx|js|jsx|css)$|^package(-lock)?\.json$|^(vite|vitest|tailwind|postcss)\.config\.|^tsconfig.*\.json$|^index\.html$|^scripts/check-(axe-presence|test-file-naming)\.sh$|^scripts/axe-presence-baseline\.txt$|^scripts/(coverage-ratchet|print-coverage-thresholds|check-bundle-budget(\.test)?)\.mjs$|^scripts/(bundle-budgets|coverage-baseline)\.json$|^scripts/check-(bare-icon-buttons|import-cycles|store-layering|migrations-strict|mutants-scope|mutation-reports|stryker-modules)\.mjs$|^scripts/lib/js-scanner\.mjs$|^scripts/(classify-changes|lib/e2e-areas)\.sh$|^src-tauri/src/commands/(queries|blocks/queries|pages/metadata)\.rs$|^src-tauri/agaric-store/src/(fts/(toggle_filter|metadata_filter)|query/engine)\.rs$)'
 # `scripts/` and `.claude/` are tooling: the guards and their manual-stage
 # self-tests run in `lint` (a `scripts/*.test.mjs` runs wherever it is
 # named: `pr-diff-base` in `lint`, `check-bundle-budget` in
@@ -169,7 +173,8 @@ frontend_re='(^src/|^e2e/|\.(ts|tsx|js|jsx|css)$|^package(-lock)?\.json$|^(vite|
 # its `bundle-budgets.json`, the two coverage
 # scripts, and every script a `src/**/*.test.ts` imports or spawns (the seven
 # `check-*.mjs` guards with unit tests in `src/__tests__/`,
-# `scripts/lib/js-scanner.mjs`, and this classifier) to frontend, since only
+# `scripts/lib/js-scanner.mjs`, and this classifier with the
+# `scripts/lib/e2e-areas.sh` it sources) to frontend, since only
 # the vitest shards run those tests, and likewise the six Rust files
 # `conformance-coverage.test.ts` parses for their dispatch (a Rust-only
 # refactor of one of them, #4988, reached main with the guard never run and
@@ -218,9 +223,10 @@ android_re='^(src-tauri/gen/android/|src-tauri/tauri\.android\.conf\.json$|src-t
 validate_lanes_re='^\.github/(workflows/_validate\.yml$|actions/)'
 validate_lanes_routed_re='^\.github/actions/(playwright-setup|sqlx-offline-check)/'
 
-# The real-binary smoke lane (`e2e-tauri-weekly.yml`) runs on a PR only for
-# what the bridge lane cannot show, and nightly and on every tag over the rest
-# (#6926). By class: the capabilities, `tauri.conf.json` and the build script
+# The real-binary smoke lane (`e2e-tauri-weekly.yml`) runs whole on a PR only
+# for what the bridge lane cannot show, and nightly and on every tag over the
+# rest (#6926); a UI path runs just the specs tagged for it (`ui_re` below).
+# By class: the capabilities, `tauri.conf.json` and the build script
 # that compiles them in; the Tauri and plugin stack's manifests (a path cannot
 # see which dependency moved); the sync crate and the app's sync glue, with
 # the second device's binary; MCP, in-app and the `agaric-mcp` sidecar; the
@@ -269,6 +275,12 @@ e2e_re='^e2e/'
 pw_spec_re='^e2e/[A-Za-z0-9._/-]+\.spec\.ts$'
 vitest_test_re='^src/.*\.(test|spec)\.tsx?$'
 src_test_infra_re='^src/lib/tauri-mock/'
+# The UI the binary bundles, minus the mock and the vitest setup and helpers,
+# which it does not: a smoke spec drives it through its controls, so a path here
+# runs the specs tagged with its areas (`scripts/lib/e2e-areas.sh`) on the PR
+# that changes it. A path with no area runs none; the nightly and tag runs cover it.
+ui_re='^(src|public)/'
+ui_unbundled_re='^src/(lib/tauri-mock/|test-setup\.ts$)|/__tests__/'
 # Files outside the frontend set that the Playwright job reads:
 # `e2e/interface-zoom.spec.ts` sizes its viewport from `tauri.conf.json`, and
 # the job sets up through the `playwright-setup` composite.
@@ -313,6 +325,7 @@ pw_full=false
 real_full=false
 pw_specs=()
 real_specs=()
+real_areas=()
 for f in "${changed[@]}"; do
   if [[ "$f" =~ $docs_re ]]; then
     docs=true
@@ -378,7 +391,12 @@ for f in "${changed[@]}"; do
       pw_full=true
     fi
     if [[ "$f" =~ $pw_reads_re ]]; then pw_full=true; fi
-    if [ "$test_only" = "false" ] && [[ "$f" =~ $real_backend_re ]]; then real_full=true; fi
+    if [ "$test_only" = "false" ] && [[ "$f" =~ $real_backend_re ]]; then
+      real_full=true
+    elif [[ "$f" =~ $ui_re ]] && [[ ! "$f" =~ $ui_unbundled_re ]]; then
+      areas_of "$f"
+      real_areas+=(${AREAS_OF[@]+"${AREAS_OF[@]}"})
+    fi
   fi
   if [ "$matched_cat" = "false" ]; then
     echo "Unrecognized non-docs path: $f → pinning frontend=backend=rust_tests=ci=true, every lane whole (fail-closed)." >&2
@@ -416,6 +434,18 @@ elif [ "${#pw_specs[@]}" -gt 0 ]; then
     echo "REAL_BACKEND_SPECS unreadable: running the bridge lane (fail-closed)." >&2
     bridge=true
   fi
+fi
+
+if [ "$real_full" = "false" ] && [ "${#real_areas[@]}" -gt 0 ]; then
+  if tagged=$(tagged_specs 'e2e-tauri/*.e2e.ts' "${real_areas[@]}"); then
+    if [ -n "$tagged" ]; then mapfile -t -O "${#real_specs[@]}" real_specs <<<"$tagged"; fi
+  else
+    echo "e2e-tauri spec tags unreadable: running every smoke spec (fail-closed)." >&2
+    real_full=true
+  fi
+fi
+if [ "${#real_specs[@]}" -gt 0 ]; then
+  mapfile -t real_specs < <(printf '%s\n' "${real_specs[@]}" | LC_ALL=C sort -u)
 fi
 
 real_backend="$real_full"

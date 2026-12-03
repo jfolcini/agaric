@@ -20,6 +20,7 @@ import { initScratchRepo, scrubbedGitEnv } from './lib/git-scratch-guard.mjs'
 
 const ROOT = join(import.meta.dirname, '..')
 const SCRIPT = join(ROOT, 'scripts/e2e-related.sh')
+const AREAS = join(ROOT, 'scripts/lib/e2e-areas.sh')
 
 const LANES = [
   {
@@ -31,9 +32,9 @@ const LANES = [
 ]
 
 function vocabulary() {
-  const table = /^AREA_WORDS=\(\n([\s\S]*?)\n\)$/m.exec(readFileSync(SCRIPT, 'utf8'))
+  const table = /^AREA_WORDS=\(\n([\s\S]*?)\n\)$/m.exec(readFileSync(AREAS, 'utf8'))
   const areas = [...(table?.[1] ?? '').matchAll(/^\s*'([a-z]+):/gm)].map((m) => m[1])
-  if (areas.length === 0) throw new Error(`no AREA_WORDS table in ${SCRIPT}`)
+  if (areas.length === 0) throw new Error(`no AREA_WORDS table in ${AREAS}`)
   return new Set(areas)
 }
 
@@ -118,20 +119,30 @@ function scanSpecs() {
 
 // The spec files each lane's printed command names; `ALL` for a whole lane.
 const select = (paths) => selectWith(['--stdin'], { input: paths.join('\n') })
+const bridgePick = (paths) =>
+  laneSpecs(related(['--stdin'], { input: paths.join('\n') }), 'just e2e-bridge')
 
 /** @param {string[]} args @param {{ input?: string, cwd?: string, env?: NodeJS.ProcessEnv }} [opts] */
-function selectWith(args, { input, cwd = ROOT, env = process.env } = {}) {
+function related(args, { input, cwd = ROOT, env = process.env } = {}) {
   const res = spawnSync('bash', [SCRIPT, ...args], { input, cwd, env, encoding: 'utf8' })
   assert.equal(res.status, 0, res.stderr)
-  const lane = (command) => {
-    const line = res.stdout
-      .split('\n')
-      .find((l) => l === `  ${command}` || l.startsWith(`  ${command} `))
-    if (line === undefined) return []
-    const files = line.split(' ').filter((w) => /\.(spec|e2e)\.ts$/.test(w))
-    return files.length === 0 ? 'ALL' : files
+  return res.stdout
+}
+
+function laneSpecs(stdout, command) {
+  const line = stdout.split('\n').find((l) => l === `  ${command}` || l.startsWith(`  ${command} `))
+  if (line === undefined) return []
+  const files = line.split(' ').filter((w) => /\.(spec|e2e)\.ts$/.test(w))
+  return files.length === 0 ? 'ALL' : files
+}
+
+/** @param {string[]} args @param {{ input?: string, cwd?: string, env?: NodeJS.ProcessEnv }} [opts] */
+function selectWith(args, opts) {
+  const stdout = related(args, opts)
+  return {
+    playwright: laneSpecs(stdout, 'npx playwright test'),
+    wdio: laneSpecs(stdout, 'npm run test:e2e-tauri'),
   }
-  return { playwright: lane('npx playwright test'), wdio: lane('npm run test:e2e-tauri') }
 }
 
 const { specs, problems } = scanSpecs()
@@ -156,6 +167,50 @@ void test('a backend change selects only real-backend specs', () => {
     playwright: [],
     wdio: tagged('e2e-tauri', 'sync'),
   })
+})
+
+const listedOut = spawnSync('bash', [join(ROOT, 'scripts/real-backend-specs.sh')], {
+  cwd: ROOT,
+  encoding: 'utf8',
+})
+const LISTED = listedOut.stdout.trim().split('\n')
+
+// The UI path's pick is the mock pick's listed specs, tagged @search.
+void test('a Rust change picks the bridge specs a UI change of its areas picks', () => {
+  assert.equal(listedOut.status, 0, listedOut.stderr)
+  const rust = bridgePick(['src-tauri/agaric-store/src/fts/mod.rs'])
+  assert.ok(Array.isArray(rust) && rust.length > 0, String(rust))
+  assert.deepEqual(rust, bridgePick(['src/components/SearchPanel.tsx']))
+})
+
+// A migration reshapes what every command reads; a path with no area could reach any of them.
+for (const path of [
+  'src-tauri/migrations/0015_page_aliases.sql',
+  'src-tauri/Cargo.toml',
+  'e2e/helpers.ts',
+]) {
+  void test(`${path} picks the whole bridge lane`, () => {
+    assert.equal(bridgePick([path]), 'ALL')
+  })
+}
+
+void test('a Rust test-only file picks nothing in any lane', () => {
+  for (const path of [
+    'src-tauri/agaric-store/src/fts/tests.rs',
+    'src-tauri/agaric-store/src/fts/strip_tests.rs',
+    'src-tauri/agaric-sync/src/dag_tests/mod.rs',
+    'src-tauri/agaric-engine/tests/reverse_tests.rs',
+  ]) {
+    assert.deepEqual(
+      { ...select([path]), bridge: bridgePick([path]) },
+      {
+        playwright: [],
+        wdio: [],
+        bridge: [],
+      },
+      path,
+    )
+  }
 })
 
 for (const { path, playwright, wdio } of [
@@ -230,17 +285,25 @@ void test('--worktree with --range before the first commit reads the working tre
     assert.deepEqual(run('--worktree', '--range', 'origin/main...HEAD'), UNCOMMITTED)
   }))
 
-// `--run` runs the Playwright pick through `npx`; a stand-in `npx` records its arguments and port.
-function runWith(paths, { npxStatus = 0 } = {}) {
+// `--run` runs the Playwright pick through `npx`; `--run-bridge` builds the bridge bin first
+// (`scripts/e2e-bridge.sh`). Stand-ins for `npx`, `cargo` and the externalBin placeholder record
+// their arguments, port, bridge and directory.
+function runWith(paths, { flag = '--run', npxStatus = 0, cargoStatus = 0 } = {}) {
   const root = mkdtempSync(join(tmpdir(), 'e2e-related-run-'))
   try {
     const log = join(root, 'npx.log')
-    writeFileSync(
-      join(root, 'npx'),
-      `#!/usr/bin/env bash\necho "$PW_PORT $*" >> "${log}"\nexit ${npxStatus}\n`,
-      { mode: 0o755 },
+    const standIn = (name, body) =>
+      writeFileSync(join(root, name), `#!/usr/bin/env bash\n${body}\n`, { mode: 0o755 })
+    standIn(
+      'npx',
+      `echo "$PW_PORT \${AGARIC_E2E_BRIDGE:+bridge=$AGARIC_E2E_BRIDGE }$*" >> "${log}"\nexit ${npxStatus}`,
     )
-    const res = spawnSync('bash', [SCRIPT, '--stdin', '--run'], {
+    standIn('cargo', `echo "$PWD: cargo $*" >> "${log}"\nexit ${cargoStatus}`)
+    standIn(
+      'node',
+      `if [ "$1" = scripts/prepare-external-bins.mjs ]; then echo "$PWD: node $*" >> "${log}"; exit 0; fi\nexec "${process.execPath}" "$@"`,
+    )
+    const res = spawnSync('bash', [SCRIPT, '--stdin', flag], {
       input: paths.join('\n'),
       cwd: ROOT,
       env: { ...process.env, PATH: `${root}:${process.env['PATH']}`, PW_PORT: '' },
@@ -289,23 +352,44 @@ void test('--run leaves a whole lane, a selection over the cap, and nothing to C
   assert.match(nothing.out, /Playwright: nothing to run/)
 })
 
+const BRIDGED = LISTED[0]
+
 void test('a picked spec REAL_BACKEND_SPECS lists also gets the bridge command', () => {
-  const listed = spawnSync('bash', [join(ROOT, 'scripts/real-backend-specs.sh')], {
-    cwd: ROOT,
-    encoding: 'utf8',
-  })
-  assert.equal(listed.status, 0, listed.stderr)
-  const bridged = listed.stdout.trim().split('\n')[0]
-  const unlisted = SOME_SPECS.find((spec) => !listed.stdout.split('\n').includes(spec))
-  assert.ok(bridged !== undefined && unlisted !== undefined)
-  const res = spawnSync('bash', [SCRIPT, '--stdin'], {
-    input: [bridged, unlisted].join('\n'),
-    cwd: ROOT,
-    encoding: 'utf8',
-  })
-  assert.equal(res.status, 0, res.stderr)
-  const bridgeLines = res.stdout.split('\n').filter((l) => l.includes('AGARIC_E2E_BRIDGE='))
-  assert.deepEqual(bridgeLines, [
-    `  AGARIC_E2E_BRIDGE=$PWD/src-tauri/target/debug/bridge npx playwright test ${bridged}`,
+  const unlisted = SOME_SPECS.find((spec) => !LISTED.includes(spec))
+  assert.ok(BRIDGED !== undefined && unlisted !== undefined)
+  assert.deepEqual(bridgePick([BRIDGED, unlisted]), [BRIDGED])
+})
+
+void test('--run-bridge builds the bridge bin, runs a small bridge pick on it, and stops at a failure', () => {
+  const ok = runWith([BRIDGED], { flag: '--run-bridge' })
+  assert.equal(ok.status, 0, ok.out)
+  assert.deepEqual(ok.calls.slice(0, 2), [
+    `${ROOT}: node scripts/prepare-external-bins.mjs --placeholder-only`,
+    `${ROOT}/src-tauri: cargo build -p agaric-diagnostics --features bridge --bin bridge`,
   ])
+  assert.match(
+    ok.calls[2] ?? '',
+    new RegExp(`^\\d+ bridge=${ROOT}/src-tauri/target/debug/bridge playwright test ${BRIDGED}$`),
+  )
+  assert.equal(ok.calls.length, 3)
+
+  const red = runWith([BRIDGED], { flag: '--run-bridge', npxStatus: 3 })
+  assert.equal(red.status, 3, red.out)
+  // A failed build leaves the previous binary in place: running on it would test old code.
+  const broken = runWith([BRIDGED], { flag: '--run-bridge', cargoStatus: 101 })
+  assert.equal(broken.status, 101, broken.out)
+  assert.equal(broken.calls.length, 2)
+})
+
+void test('--run-bridge leaves a whole lane, a pick over the cap, and nothing to CI without building', () => {
+  const whole = runWith(['src-tauri/Cargo.toml'], { flag: '--run-bridge' })
+  const over = runWith(LISTED.slice(0, 7), { flag: '--run-bridge' })
+  const nothing = runWith(['docs/BUILD.md'], { flag: '--run-bridge' })
+  for (const r of [whole, over, nothing]) {
+    assert.equal(r.status, 0, r.out)
+    assert.deepEqual(r.calls, [])
+  }
+  assert.match(whole.out, /CI runs the whole lane \(Bridge: the selection is the whole lane\)/)
+  assert.match(over.out, /CI runs the whole lane \(7 Bridge specs selected/)
+  assert.match(nothing.out, /Bridge: nothing to run/)
 })

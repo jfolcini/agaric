@@ -2,13 +2,14 @@
 # The real-binary smoke lane: WebdriverIO + tauri-driver (#155, #6926)
 # =============================================================================
 # It runs nightly, on every release tag, and on a PR whose diff touches what
-# only the binary shows (`real_backend` in `scripts/classify-changes.sh`). On
-# every PR its `e2e-tauri-gate` job reports, as a required status-check context
-# (#4671), pinned with `dco` and `validate / validate-all` by
-# `branch-protection-assert.yml`. It stays a separate workflow, not a job of
-# `_validate.yml`, so the real-backend build does not sit in `validate-all`'s
-# `needs`. `release.yml` calls it on every tag and `publish-release` requires
-# it, so a red run leaves the release a draft.
+# only the binary shows or the UI its specs drive (`real_backend` in
+# `scripts/classify-changes.sh`). On every PR its `e2e-tauri-gate` job
+# reports, as a required status-check context (#4671), pinned with `dco` and
+# `validate / validate-all` by `branch-protection-assert.yml`. It stays a
+# separate workflow, not a job of `_validate.yml`, so the real-backend build
+# does not sit in `validate-all`'s `needs`. `release.yml` calls it on every
+# tag and `publish-release` requires it, so a red run leaves the release a
+# draft.
 #
 # It builds the REAL Agaric debug binary and drives it in a real WebKitWebView
 # via `tauri-driver`, over real Tauri IPC. `src/main.tsx` only installs the JS
@@ -71,12 +72,13 @@ env:
 jobs:
   # Is this diff relevant to the lane? `scripts/classify-changes.sh`'s
   # `real_backend`: does the change touch what only the binary shows (its
-  # classes are listed beside `real_backend_re`)? Everything else is the
-  # bridge's per PR. Schedule, dispatch and `release.yml`'s call (a tag push)
-  # have no diff and run every spec. When the lane's only paths are
-  # `e2e-tauri/*.e2e.ts` specs, `real_backend_specs` lists the changed ones
-  # still on disk and the run step passes just those (#5853); helpers,
-  # `wdio.conf.ts` or any other lane path empties it and every spec runs.
+  # classes are listed beside `real_backend_re`), or UI one of its specs is
+  # tagged for? Everything else is the bridge's per PR. Schedule, dispatch and
+  # `release.yml`'s call (a tag push) have no diff and run every spec. When no
+  # path needs the whole lane, `real_backend_specs` lists the changed specs
+  # still on disk and those tagged with a UI path's areas, and the run step
+  # passes just those (#5853); helpers, `wdio.conf.ts` or any other lane path
+  # empties it and every spec runs.
   detect:
     runs-on: ubuntu-24.04
     timeout-minutes: 3

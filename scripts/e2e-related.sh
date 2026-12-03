@@ -1,38 +1,43 @@
 #!/usr/bin/env bash
 # ─────────────────────────────────────────────────────────────────────
-# Picks the e2e specs a change can affect, in both lanes, and prints the
-# command that runs each lane's pick (`just e2e-related`). CI runs both full
-# suites; this is for choosing what to run before a push. It runs nothing, unless
-# given `--run`: then it runs the Playwright pick on the mock (one free port, so a
-# server another worktree left on 5173 is never the one tested) when that is at
-# most MAX_RUN_SPECS specs. The whole lane, or more, prints "CI runs the whole
-# lane" and runs nothing, exit 0. The WebdriverIO lane needs the real backend
-# build and is never run here. A picked spec that `REAL_BACKEND_SPECS` lists
-# runs on the mock only for its @mock-only tests, so the bridge command for
-# those specs is printed too, never run.
+# Picks the e2e specs a change can affect, in each lane, and prints the
+# command that runs each lane's pick (`just e2e-related`). CI runs the full
+# lanes; this is for choosing what to run before a push. It runs nothing, unless
+# given `--run`: then it runs the Playwright pick on the mock when that is at most
+# MAX_RUN_SPECS specs; or `--run-bridge`: then it builds the bridge bin and runs
+# the Bridge pick on it the same way (`scripts/e2e-bridge.sh`). The whole lane,
+# or more, prints "CI runs the whole lane" and runs nothing, exit 0. The
+# WebdriverIO lane needs the real Tauri binary and a WebKit driver and is never
+# run here.
 #
-# Every top-level test or describe title in both lanes ends with its area tags,
-# `… @editor @pages`; Playwright reads them as native tags (`--grep @editor`).
+# Every top-level test or describe title in `e2e/` and `e2e-tauri/` ends with
+# its area tags, `… @editor @pages` (`scripts/lib/e2e-areas.sh` holds the
+# vocabulary); Playwright reads them as native tags (`--grep @editor`).
 # `scripts/e2e-related.test.mjs` (node:test, run by `lint`) fails a spec without a known one.
 #
 # A changed path selects specs by the first rule it matches:
-#   *.md, vitest tests, Rust test-only trees   nothing (no e2e lane runs them)
+#   *.md, vitest tests, Rust test-only files   nothing (no e2e lane runs them)
 #   a spec that still exists                   that spec
 #   e2e/helpers.ts, src/lib/tauri-mock*,       the whole Playwright lane
 #   playwright.config.ts
 #   any other e2e-tauri/*.ts, wdio.conf.ts,    the whole WebdriverIO lane
-#   tsconfig.wdio.json, src-tauri/migrations/**
-#   package.json, package-lock.json,           both whole lanes
-#   tsconfig*.json, vite.config.ts, index.html,
+#   tsconfig.wdio.json
+#   src-tauri/migrations/**                    the whole WebdriverIO and Bridge lanes
+#   package.json, package-lock.json,           the whole Playwright and
+#   tsconfig*.json, vite.config.ts, index.html, WebdriverIO lanes
 #   src-tauri/tauri.conf.json
 #   src/**, public/**                          both lanes' specs tagged with an
 #                                              area whose word the path holds,
 #                                              or both whole lanes if none does
-#   src-tauri/**                               the same in the WebdriverIO lane
-#                                              only: the mock lane has no backend
+#   src-tauri/**                               the same in the WebdriverIO and
+#                                              Bridge lanes: the mock has no backend
 #   anything else                              nothing
+# The Bridge lane is the specs `REAL_BACKEND_SPECS` lists, on the real commands:
+# those of the Playwright pick, and those a Rust path's areas tag. It is whole
+# whenever the Playwright lane is. The mock runs a listed spec only for its
+# @mock-only tests.
 #
-# Flags: `--run` as above, with any diff source. Diff sources (`--range` with
+# Flags: `--run` and `--run-bridge` as above, with any diff source. Diff sources (`--range` with
 # `--worktree` reads both; otherwise the last one given wins):
 #   --cached         (default) files in the git index
 #   --range REVSPEC  files differing in a commit range, e.g. `--range main...HEAD`
@@ -42,36 +47,14 @@
 # ─────────────────────────────────────────────────────────────────────
 set -euo pipefail
 export LC_ALL=C # byte-order sort, the same on every machine
-
-# `<area>: <words>`. A path takes every area one of whose words it contains,
-# lowercased. The areas are the vocabulary the spec tags draw from.
-AREA_WORDS=(
-  'attachments: attachment image camera microphone voice speech pdf'
-  'boot: boot onboarding welcome recovery'
-  'canvas: canvas'
-  'editor: editor block property properties slash clipboard undo draft toolbar emoji
-    callout task priority liststyle list-style template richcontent mermaid katex diagram'
-  'graph: graph'
-  'journal: journal agenda calendar recurrence repeat reminder duepanel reschedule
-    week quickcapture quick-capture'
-  'markdown: markdown import export turndown serializ source-buffer'
-  'mcp: mcp agent'
-  'mobile: mobile android touch platform haptic gesture swipe keyboard-inset
-    longpress pulltodismiss softkeyboard'
-  'pages: page backlink alias tag trash history link reference rename bookmark
-    tabbar tabs'
-  'search: search fts query filter palette'
-  'settings: setting preference theme keyboard-config shortcut font language
-    bug-report bugreport'
-  'sidepane: sidepane'
-  'spaces: space'
-  'sync: sync peer pairing unpair mdns transport device'
-)
+# shellcheck source=lib/e2e-areas.sh
+. "$(dirname "$0")/lib/e2e-areas.sh"
 
 SOURCE="cached"
 RANGE=""
 WORKTREE=0
 RUN=0
+RUN_BRIDGE=0
 MAX_RUN_SPECS=6
 
 while [ $# -gt 0 ]; do
@@ -98,6 +81,10 @@ while [ $# -gt 0 ]; do
       ;;
     --run)
       RUN=1
+      shift
+      ;;
+    --run-bridge)
+      RUN_BRIDGE=1
       shift
       ;;
     --stdin)
@@ -150,28 +137,15 @@ if ! CHANGED_RAW=$(list_changed); then
 fi
 mapfile -t CHANGED <<<"$CHANGED_RAW"
 
-AREAS_OF=()
-areas_of() { # <path> → sets AREAS_OF
-  local path entry word
-  path=$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')
-  AREAS_OF=()
-  for entry in "${AREA_WORDS[@]}"; do
-    for word in ${entry#*:}; do
-      if [[ "$path" == *"$word"* ]]; then
-        AREAS_OF+=("${entry%%:*}")
-        break
-      fi
-    done
-  done
-}
-
-PW_FULL="" WD_FULL=""
-PW_AREAS=() WD_AREAS=() PW_SPECS=() WD_SPECS=()
+PW_FULL="" WD_FULL="" BRIDGE_FULL=""
+PW_AREAS=() WD_AREAS=() BRIDGE_AREAS=() PW_SPECS=() WD_SPECS=()
 for f in "${CHANGED[@]}"; do
   case "$f" in
     '' | *.md | *.test.ts | *.test.tsx | */__tests__/* | src/test-setup.ts | */snapshots/* | */.sqlx/*) ;;
     src-tauri/tests/* | src-tauri/benches/* | src-tauri/fuzz/* | src-tauri/gen/*) ;;
     src-tauri/proptest-regressions/* | src-tauri/*.txt) ;;
+    # Compiled into test targets only (`test_only_re` in classify-changes.sh).
+    src-tauri/*/tests/* | src-tauri/*_tests/* | src-tauri/*/tests.rs | src-tauri/*_tests.rs) ;;
     e2e/*.spec.ts)
       if [ -f "$REPO_ROOT/$f" ]; then PW_SPECS+=("$f"); fi
       ;;
@@ -181,8 +155,12 @@ for f in "${CHANGED[@]}"; do
     e2e/* | src/lib/tauri-mock* | playwright.config.ts)
       PW_FULL="$f"
       ;;
-    e2e-tauri/*.ts | wdio.conf.ts | tsconfig.wdio.json | src-tauri/migrations/*)
+    e2e-tauri/*.ts | wdio.conf.ts | tsconfig.wdio.json)
       WD_FULL="$f"
+      ;;
+    src-tauri/migrations/*)
+      WD_FULL="$f"
+      BRIDGE_FULL="$f"
       ;;
     # `src-tauri/tauri.conf.json`: e2e/interface-zoom.spec.ts sizes its viewport from it.
     package.json | package-lock.json | tsconfig*.json | vite.config.ts | index.html | src-tauri/tauri.conf.json)
@@ -203,29 +181,18 @@ for f in "${CHANGED[@]}"; do
       areas_of "$f"
       if [ ${#AREAS_OF[@]} -eq 0 ]; then
         WD_FULL="$f (no area)"
+        BRIDGE_FULL="$f (no area)"
       else
         WD_AREAS+=("${AREAS_OF[@]}")
+        BRIDGE_AREAS+=("${AREAS_OF[@]}")
       fi
       ;;
   esac
 done
 
-# The specs matching <glob> that carry one of the areas given. grep exits 1 on
-# no match and 2 on an error (a glob that matched no file), which must fail.
-tagged_specs() { # <glob> <area...>
-  local glob=$1 alternation
-  shift
-  alternation=$(
-    IFS='|'
-    echo "$*"
-  )
-  # shellcheck disable=SC2086 # the glob expands to the spec files
-  (cd "$REPO_ROOT" && grep -lE "[\"'\` ]@($alternation)[\"'\` ]" -- $glob) || [ $? -eq 1 ]
-}
-
-# <lane> <whole-lane reason> <command> <glob> <spec flag> <changed specs…> -- <areas…>
+# <lane> <whole-lane reason> <command> <spec files> <spec flag> <changed specs…> -- <areas…>
 report_lane() {
-  local lane=$1 full=$2 command=$3 glob=$4 flag=$5
+  local lane=$1 full=$2 command=$3 files=$4 flag=$5
   shift 5
   local specs=() areas=() matched spec line why=""
   while [ "$1" != "--" ]; do
@@ -243,7 +210,7 @@ report_lane() {
   fi
   if [ $# -gt 0 ]; then
     readarray -t areas < <(printf '%s\n' "$@" | sort -u)
-    matched=$(tagged_specs "$glob" "${areas[@]}")
+    matched=$(cd "$REPO_ROOT" && tagged_specs "$files" "${areas[@]}")
     why="${why:+$why, or }tagged$(printf ' @%s' "${areas[@]}")"
     if [ -n "$matched" ]; then readarray -t -O "${#specs[@]}" specs <<<"$matched"; fi
   fi
@@ -266,40 +233,62 @@ report_lane Playwright "$PW_FULL" 'npx playwright test' 'e2e/*.spec.ts' '' \
   ${PW_SPECS[@]+"${PW_SPECS[@]}"} -- ${PW_AREAS[@]+"${PW_AREAS[@]}"}
 PW_VERDICT=$LANE_VERDICT
 PW_PICK=(${LANE_SPECS[@]+"${LANE_SPECS[@]}"})
-# The mock runs a spec REAL_BACKEND_SPECS lists only for its @mock-only tests;
-# the rest of it needs the bridge, which this script never builds.
-if [ "$PW_VERDICT" = specs ]; then
-  if listed=$(bash "$REPO_ROOT/scripts/real-backend-specs.sh" "$REPO_ROOT/playwright.config.ts"); then
-    BRIDGE_PICK=()
-    for spec in "${PW_PICK[@]}"; do
-      if grep -qxF -- "$spec" <<<"$listed"; then BRIDGE_PICK+=("$spec"); fi
-    done
-    if [ ${#BRIDGE_PICK[@]} -gt 0 ]; then
-      echo "Bridge: ${#BRIDGE_PICK[@]} of them REAL_BACKEND_SPECS lists, on the real commands (build the bin first: cd src-tauri && cargo build -p agaric-diagnostics --features bridge --bin bridge)"
-      echo '  AGARIC_E2E_BRIDGE=$PWD/src-tauri/target/debug/bridge npx playwright test' "${BRIDGE_PICK[*]}"
-    fi
-  else
-    echo "Bridge: cannot tell which of them run on the real commands" >&2
-  fi
+
+BRIDGE_FULL=${BRIDGE_FULL:-$PW_FULL}
+listed=''
+if [ -z "$BRIDGE_FULL" ] && ! listed=$(bash "$REPO_ROOT/scripts/real-backend-specs.sh" "$REPO_ROOT/playwright.config.ts"); then
+  BRIDGE_VERDICT=whole
+  BRIDGE_PICK=()
+  echo "Bridge: REAL_BACKEND_SPECS unreadable — the whole lane"
+  echo "  just e2e-bridge"
+else
+  changed_listed=()
+  for spec in ${PW_SPECS[@]+"${PW_SPECS[@]}"}; do
+    if grep -qxF -- "$spec" <<<"$listed"; then changed_listed+=("$spec"); fi
+  done
+  report_lane Bridge "$BRIDGE_FULL" 'just e2e-bridge' "$listed" '' \
+    ${changed_listed[@]+"${changed_listed[@]}"} -- \
+    ${PW_AREAS[@]+"${PW_AREAS[@]}"} ${BRIDGE_AREAS[@]+"${BRIDGE_AREAS[@]}"}
+  BRIDGE_VERDICT=$LANE_VERDICT
+  BRIDGE_PICK=(${LANE_SPECS[@]+"${LANE_SPECS[@]}"})
 fi
 report_lane WebdriverIO "$WD_FULL" 'npm run test:e2e-tauri' 'e2e-tauri/*.e2e.ts' '--spec' \
   ${WD_SPECS[@]+"${WD_SPECS[@]}"} -- ${WD_AREAS[@]+"${WD_AREAS[@]}"}
 
-if [ "$RUN" = 1 ]; then
-  case "$PW_VERDICT" in
+# <lane> <verdict> <flag> <command…> -- <pick…>: runs a pick of at most
+# MAX_RUN_SPECS specs through the command, on one free port unless PW_PORT names
+# one, so a server another worktree left on 5173 is never the one tested. A whole
+# lane, or more, is CI's.
+run_pick() {
+  local lane=$1 verdict=$2 flag=$3 command=()
+  shift 3
+  while [ "$1" != "--" ]; do
+    command+=("$1")
+    shift
+  done
+  shift
+  case "$verdict" in
     none) ;;
     specs)
-      if [ ${#PW_PICK[@]} -gt "$MAX_RUN_SPECS" ]; then
-        echo "CI runs the whole lane (${#PW_PICK[@]} Playwright specs selected, more than the $MAX_RUN_SPECS --run runs)"
-      else
-        PW_PORT="${PW_PORT:-$(node -e 'const s=require("node:net").createServer();s.listen(0,()=>{console.log(s.address().port);s.close()})')}"
-        export PW_PORT
-        # A spec REAL_BACKEND_SPECS lists runs here only for its @mock-only
-        # tests, and may have none.
-        echo "running on port $PW_PORT: npx playwright test --trace off --pass-with-no-tests ${PW_PICK[*]}"
-        exec npx playwright test --trace off --pass-with-no-tests "${PW_PICK[@]}"
+      if [ $# -gt "$MAX_RUN_SPECS" ]; then
+        echo "CI runs the whole lane ($# $lane specs selected, more than the $MAX_RUN_SPECS $flag runs)"
+        return
       fi
+      PW_PORT="${PW_PORT:-$(node -e 'const s=require("node:net").createServer();s.listen(0,()=>{console.log(s.address().port);s.close()})')}"
+      export PW_PORT
+      echo "running on port $PW_PORT: ${command[*]} $*"
+      "${command[@]}" "$@"
       ;;
-    *) echo "CI runs the whole lane (Playwright: the selection is the whole lane)" ;;
+    *) echo "CI runs the whole lane ($lane: the selection is the whole lane)" ;;
   esac
+}
+
+if [ "$RUN" = 1 ]; then
+  # A spec REAL_BACKEND_SPECS lists runs here only for its @mock-only tests, and may have none.
+  run_pick Playwright "$PW_VERDICT" --run npx playwright test --trace off --pass-with-no-tests \
+    -- ${PW_PICK[@]+"${PW_PICK[@]}"}
+fi
+if [ "$RUN_BRIDGE" = 1 ]; then
+  run_pick Bridge "$BRIDGE_VERDICT" --run-bridge bash "$REPO_ROOT/scripts/e2e-bridge.sh" \
+    -- ${BRIDGE_PICK[@]+"${BRIDGE_PICK[@]}"}
 fi
