@@ -1626,8 +1626,8 @@ async fn random_command_6522(
             let Some(page) = rng.pick(&ids_6522(pool, LIVE_PAGES_6522).await).cloned() else {
                 return "undo: no page".into();
             };
-            let r = undo_page_op_inner(pool, DEV, mat, page.clone(), 0).await;
-            cov.undos += usize::from(r.is_ok());
+            let r = undo_page_group_inner(pool, DEV, mat, page.clone(), 0, 0).await;
+            cov.undos += usize::from(matches!(&r, Ok(undone) if !undone.is_empty()));
             format!("undo on {page}: {}", outcome(r.map(|_| ())))
         }
     }

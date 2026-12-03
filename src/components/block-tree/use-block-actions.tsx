@@ -23,6 +23,7 @@ import { createContext, useContext } from 'react'
 
 import type { OpenLinkInNewTab } from '@/hooks/useOpenInBackgroundTab'
 import type { BlockTypeToken } from '@/lib/block-type-convert'
+import type { SelectionMoveKind } from '@/lib/tree-utils'
 
 /**
  * Per-block action callbacks consumed by SortableBlock's subcomponents.
@@ -66,7 +67,7 @@ export interface BlockActions {
    */
   onDuplicate?: ((blockId: string) => void) | undefined
   /**
-   * Fix 6 — single-IPC bulk delete of the active multi-selection (BlockTree's
+   * Fix 6 — batch delete of the active multi-selection (BlockTree's
    * `handleBatchDelete`: confirm dialog + undo toast). Read by the long-press /
    * right-click context menu when it opens on a block that is part of a
    * multi-selection so "Delete N selected" applies to the whole selection.
@@ -74,6 +75,10 @@ export interface BlockActions {
   onBatchDelete?: (() => void) | undefined
   /** Set one task state (none to clear) on the whole selection, as block mode's batch toolbar does. */
   onBatchSetTodo?: ((state: string | null) => void | Promise<void>) | undefined
+  /** Indent, outdent or move the selected blocks `ids` once, on their roots, a run of siblings per batch. */
+  onBatchMove?: ((ids: string[], kind: SelectionMoveKind) => void | Promise<void>) | undefined
+  /** Step each of the selected blocks `ids` to its next priority, in batch writes. */
+  onBatchCyclePriority?: ((ids: string[]) => void | Promise<void>) | undefined
 }
 
 const BlockActionsContext = createContext<BlockActions | null>(null)

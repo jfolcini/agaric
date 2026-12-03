@@ -84,7 +84,8 @@ describe('undoing a cross-space move (#5057)', () => {
     expect(dispatch('move_blocks_to_space', { blockIds: [PAGE], spaceId: SPACE_B })).toBe(1)
     expect(membership()).toBe(SPACE_B)
 
-    dispatch('undo_page_op', { pageId: PAGE, undoDepth: 0 })
+    const group = dispatch('undo_page_group', { pageId: PAGE, depth: 0, windowMs: 0 })
+    expect(group).toHaveLength(1)
 
     expect(membership()).toBe(SPACE_A)
   })
@@ -99,7 +100,8 @@ describe('undoing a cross-space move (#5057)', () => {
     birth['is_replicated'] = true
 
     expect(dispatch('move_blocks_to_space', { blockIds: [PAGE], spaceId: SPACE_B })).toBe(1)
-    dispatch('undo_page_op', { pageId: PAGE, undoDepth: 0 })
+    const group = dispatch('undo_page_group', { pageId: PAGE, depth: 0, windowMs: 0 })
+    expect(group).toHaveLength(1)
 
     expect(membership()).toBe(SPACE_A)
   })
@@ -113,19 +115,18 @@ describe('undoing a cross-space move (#5057)', () => {
     expect(membership()).toBe(SPACE_B)
 
     // #5259 — this move is the page's FIRST `set_property(space)`, i.e. its
-    // birth, which positional undo stops at: reverting it would leave the page
-    // in no space, which is what the Ctrl+Z path no longer does.
-    expect(() => dispatch('undo_page_op', { pageId: PAGE, undoDepth: 0 })).toThrow(
-      'no op found at undo_depth 0',
-    )
+    // birth, which the undo walk stops at: reverting it would leave the page
+    // in no space, which is what the Ctrl+Z path no longer does. The group is
+    // empty, as on the backend.
+    expect(dispatch('undo_page_group', { pageId: PAGE, depth: 0, windowMs: 0 })).toEqual([])
     expect(membership()).toBe(SPACE_B)
 
-    // The explicit History-view revert still reaches it. `from_value: null`
-    // means "no membership before", so the revert clears it rather than
-    // inventing a space to fall back to.
+    // A ref-addressed undo still reaches it. `from_value: null` means "no
+    // membership before", so the undo clears it rather than inventing a space
+    // to fall back to.
     const move = opLog.at(-1)
     if (!move) throw new Error('the move appended no op')
-    dispatch('revert_ops', { ops: [{ device_id: move.device_id, seq: move.seq }] })
+    dispatch('undo_ops', { ops: [{ device_id: move.device_id, seq: move.seq }] })
     expect(membership()).toBe(null)
   })
 })
@@ -157,7 +158,7 @@ describe('a space write covers the page group', () => {
     }
     expect(childSpace()).toBe(null)
 
-    dispatch('revert_ops', { ops: cleared.op_refs })
+    dispatch('undo_ops', { ops: cleared.op_refs })
     expect(childSpace()).toBe(home)
   })
 })

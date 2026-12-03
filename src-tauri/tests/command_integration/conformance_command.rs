@@ -123,12 +123,6 @@ const RETURN_SHAPE: &[(&str, &str, &[&str], &[&str])] = &[
     // `reversed_op_type` names the UNDO ROW it was handed, not the op it
     // re-applies.
     (
-        "undo_page_op",
-        HEADED_ID_KEY,
-        &["reversed_op_type", "new_op_type", "is_redo"],
-        &[],
-    ),
-    (
         "undo_op",
         HEADED_ID_KEY,
         &["reversed_op_type", "new_op_type", "is_redo"],

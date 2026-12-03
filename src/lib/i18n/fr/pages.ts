@@ -209,6 +209,13 @@ export const pages: Record<string, string> = {
   'pageMode.editAsPage': 'Modifier en mode page',
   'pageMode.editAsBlocks': 'Modifier en mode blocs',
   'pageMode.editorLabel': 'Texte de la page',
+  'pageMode.canvas': 'Canevas',
+  'canvas.label': 'Cartes de {{title}}',
+  'canvas.roleDescription': 'canevas',
+  'canvas.empty': 'Aucune carte pour l’instant',
+  'canvas.zoomActual': 'Zoom à 100\u00A0%',
+  'canvas.emptyHint':
+    'Chaque bloc de premier niveau de cette page est une carte. Ajoutez-en un dans la vue Blocs.',
   'pageMode.todoToggleTip': 'Ajouter ou retirer TODO',
   'pageMode.saveFailed':
     'Certaines modifications de cette page n’ont pas encore pu être enregistrées\u00A0; elles seront retentées lors de votre prochaine modification.',

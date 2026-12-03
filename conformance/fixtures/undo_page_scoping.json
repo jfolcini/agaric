@@ -1,5 +1,5 @@
 {
-  "description": "#5057 — the two-page fixture the positional undo commands had been missing. `find_positional_undo_target` and `enumerate_undo_group_in_tx` both scope through a `WITH RECURSIVE page_blocks` CTE over `parent_id`, so `undoDepth` counts ops on THAT page, not ops globally. A single-page fixture cannot tell a scoped implementation from an unscoped one: both answer the same. Here the newest op in the vault belongs to Beta while the undo names Alpha, so an unscoped depth 0 reverts the wrong page's edit and the snapshot says so.",
+  "description": "#5057 — the two-page fixture positional undo had been missing. `enumerate_undo_group_in_tx` scopes through a `WITH RECURSIVE page_blocks` CTE over `parent_id`, so `depth` counts ops on THAT page, not ops globally. A single-page fixture cannot tell a scoped implementation from an unscoped one: both answer the same. Here the newest op in the vault belongs to Beta while the undo names Alpha. The window swallows every op this fixture made, so an unscoped group would revert Beta's create beside Alpha's, and the snapshot says so. Both ops are creates because the group reaches back to each page's first op, and an edit there has no prior text to restore: the undo would refuse with `non_reversible` on either implementation.",
   "expected": {
     "block_tags": [],
     "blocks": [
@@ -18,7 +18,7 @@
       },
       {
         "block_type": "content",
-        "content": "alpha v1",
+        "content": "alpha seed",
         "deleted_at": null,
         "due_date": null,
         "id": "B2",
@@ -44,7 +44,7 @@
       },
       {
         "block_type": "content",
-        "content": "beta v2",
+        "content": "beta seed",
         "deleted_at": null,
         "due_date": null,
         "id": "B4",
@@ -54,25 +54,45 @@
         "priority": null,
         "scheduled_date": null,
         "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "alpha new",
+        "deleted_at": "DELETED",
+        "due_date": null,
+        "id": "B5",
+        "page_id": "B1",
+        "parent_id": "B1",
+        "position": 2,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "beta new",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B6",
+        "page_id": "B3",
+        "parent_id": "B3",
+        "position": 2,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
       }
     ],
     "op_log_digest": {
-      "count": 5,
+      "count": 3,
       "ops": [
         {
-          "op_type": "edit_block"
+          "op_type": "create_block"
         },
         {
-          "op_type": "edit_block"
+          "op_type": "create_block"
         },
         {
-          "op_type": "edit_block"
-        },
-        {
-          "op_type": "edit_block"
-        },
-        {
-          "op_type": "edit_block"
+          "op_type": "delete_block"
         }
       ]
     },
@@ -84,7 +104,9 @@
       "code": null,
       "error": null,
       "name": "depth_zero_counts_within_the_named_page",
-      "returns": ["undo_page_op#reversed_op_type=edit_block#new_op_type=edit_block#is_redo=false"]
+      "returns": [
+        "undo_page_group#reversed_op_type=create_block#new_op_type=delete_block#is_redo=false"
+      ]
     }
   ],
   "expected_queries": [
@@ -101,7 +123,10 @@
       "error": null,
       "has_more": false,
       "name": "beta_untouched_by_the_scoped_undo",
-      "rows": ["B4#parent_id=B3#page_id=B3#position=1#deleted_at=null"],
+      "rows": [
+        "B4#parent_id=B3#page_id=B3#position=1#deleted_at=null",
+        "B6#parent_id=B3#page_id=B3#position=2#deleted_at=null"
+      ],
       "total_count": null
     }
   ],
@@ -109,43 +134,40 @@
   "ops": [
     {
       "args": {
-        "blockId": "S2",
-        "toText": "alpha v1"
+        "blockType": "content",
+        "content": "alpha new",
+        "index": 1,
+        "parentId": "S1",
+        "scope": {
+          "kind": "active",
+          "space_id": "$SPACE"
+        }
       },
-      "command": "edit_block",
-      "comment": "Alpha's first op — gives S2 a prior text row so the edit below is reversible."
+      "command": "create_block",
+      "comment": "Alpha's only op, and the one the scoped undo must reach."
     },
     {
       "args": {
-        "blockId": "S2",
-        "toText": "alpha v2"
+        "blockType": "content",
+        "content": "beta new",
+        "index": 1,
+        "parentId": "S3",
+        "scope": {
+          "kind": "active",
+          "space_id": "$SPACE"
+        }
       },
-      "command": "edit_block",
-      "comment": "Alpha's newest op, and the one the scoped undo must reach."
-    },
-    {
-      "args": {
-        "blockId": "S4",
-        "toText": "beta v1"
-      },
-      "command": "edit_block",
-      "comment": "Beta's first op."
-    },
-    {
-      "args": {
-        "blockId": "S4",
-        "toText": "beta v2"
-      },
-      "command": "edit_block",
+      "command": "create_block",
       "comment": "The newest op in the whole vault, and deliberately NOT on the page the undo names."
     },
     {
       "args": {
+        "depth": 0,
         "pageId": "S1",
-        "undoDepth": 0
+        "windowMs": 60000
       },
-      "command": "undo_page_op",
-      "comment": "Depth 0 counts within ALPHA, so this reverses `alpha v2` and leaves Beta alone. Unscoped, depth 0 would be Beta's newest edit instead — the snapshot separates the two.",
+      "command": "undo_page_group",
+      "comment": "The group counts within ALPHA, so this deletes `alpha new` and leaves Beta alone. Unscoped, the group would start at Beta's create and take both.",
       "name": "depth_zero_counts_within_the_named_page",
       "via": "command"
     }
@@ -163,7 +185,7 @@
         }
       },
       "command": "list_blocks",
-      "comment": "Alpha rolled back to `alpha v1`.",
+      "comment": "Alpha back to its seed child alone: `alpha new` is gone.",
       "name": "alpha_after_the_scoped_undo"
     },
     {
@@ -178,7 +200,7 @@
         }
       },
       "command": "list_blocks",
-      "comment": "Beta untouched at `beta v2` — the half an unscoped undo would have taken.",
+      "comment": "Beta keeps `beta new` — the half an unscoped undo would have taken.",
       "name": "beta_untouched_by_the_scoped_undo"
     }
   ],

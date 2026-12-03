@@ -373,9 +373,9 @@ export function QueryResult({
       // the user opened the builder and hit Save without changing any
       // criteria), the page store still writes the same string, so the
       // `expression` prop's VALUE never changes, the `useQueryExecution`
-      // query key stays the same, and (staleTime: Infinity) nothing
-      // refetches — a save that should still refresh results silently does
-      // nothing. Force one explicitly in that case only, using the CURRENT
+      // query key stays the same, and nothing refetches — a save that
+      // should still refresh results silently does nothing. Force one
+      // explicitly in that case only, using the CURRENT
       // `expression` (which by construction equals `newExpression` here),
       // so this can't reintroduce the stale-closure bug the unconditional
       // call above had.

@@ -473,16 +473,13 @@ One-time setup:
    gh secret set SNAPCRAFT_STORE_CREDENTIALS < creds.txt && rm creds.txt
    ```
 
-4. Publish the current release: `gh workflow run publish-snap.yml -f tag=<version> -f publish=true`. The store holds this first upload for a manual review, because the snap declares a `dbus` slot.
-5. In the forum's [store-requests](https://forum.snapcraft.io/c/store-requests/19) category, ask in one topic for:
-   - the snap declaration for the `dbus` slot `single-instance` (session-bus name `com.agaric.app.SingleInstance`), and auto-connection of the snap's own `single-instance-plug` to it. `tauri-plugin-single-instance` owns that name so that a second launch, an `agaric://` link included, reaches the running window instead of opening a second pool on the same database;
-   - auto-connection of `camera` (scanning a pairing QR code) and `audio-record` (voice notes), which snapd leaves unconnected. Until then a user runs `sudo snap connect agaric:camera` and `sudo snap connect agaric:audio-record`.
+4. Publish the current release: `gh workflow run publish-snap.yml -f tag=<version> -f publish=true`.
 
-   Once the declaration is granted, run step 4 again.
+The snap declares no interface the store reviews by hand: a second launch reaches the running window through the app's own lock file and socket (`src-tauri/src/snap_single_instance.rs`), not a `dbus` slot. snapd leaves `camera` (scanning a pairing QR code) and `audio-record` (voice notes) unconnected, so a user connects them once: `sudo snap connect agaric:camera` and `sudo snap connect agaric:audio-record`.
 
 From then on every release reaches `stable` with no step of yours. **The credentials expire** a year after `export-login` unless `--expires` gave another date (`snapcraft whoami` prints it when they are in `SNAPCRAFT_STORE_CREDENTIALS`). After that the release's *Publish snap* run fails at the upload and that release is not in the store: repeat step 3, then re-run the failed job.
 
-None of this has run in an installed snap yet. To check a build-only run's artifact, install it with `sudo snap install --dangerous`, connect the plugs above, and try a second launch (the first window should take focus), an `agaric://` link, pairing and syncing over the LAN, a QR scan, a voice note, a due-task notification, and launch at login, which `autostart:` hands to snapd. Two differences from the `.deb` are known. The data folder is `~/snap/agaric/current/.local/share/com.agaric.app`, so moving from the `.deb` or the AppImage means moving `~/.local/share/com.agaric.app` there before the first launch; a copy would leave two installs with one sync identity. And the MCP agent config names the bridge inside the snap's revision folder, which changes with every refresh.
+None of this has run in an installed snap yet. To check a build-only run's artifact, install it with `sudo snap install --dangerous`, connect `camera` and `audio-record`, and try a second launch (the first window should take focus), an `agaric://` link, pairing and syncing over the LAN, a QR scan, a voice note, a due-task notification, and launch at login, which `autostart:` hands to snapd. Two differences from the `.deb` are known. The data folder is `~/snap/agaric/current/.local/share/com.agaric.app`, so moving from the `.deb` or the AppImage means moving `~/.local/share/com.agaric.app` there before the first launch; a copy would leave two installs with one sync identity. And the MCP agent config names the bridge inside the snap's revision folder, which changes with every refresh.
 
 ### AUR
 

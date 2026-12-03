@@ -65,7 +65,8 @@ export function DeviceManagement(): React.ReactElement {
   const { t } = useTranslation()
   const [deviceId, setDeviceId] = useState<string | null>(null)
   const [peers, setPeers] = useState<PeerRef[]>([])
-  const [loading, setLoading] = useState(false)
+  // Loading from the first frame: the mount effect starts the load only after a paint.
+  const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [pairingOpen, setPairingOpen] = useState(false)
   const [unpairPeerId, setUnpairPeerId] = useState<string | null>(null)

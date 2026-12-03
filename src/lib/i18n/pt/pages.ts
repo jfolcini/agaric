@@ -207,6 +207,13 @@ export const pages: Record<string, string> = {
   'pageMode.editAsPage': 'Editar como página',
   'pageMode.editAsBlocks': 'Editar como blocos',
   'pageMode.editorLabel': 'Texto da página',
+  'pageMode.canvas': 'Quadro branco',
+  'canvas.label': 'Cartões de {{title}}',
+  'canvas.roleDescription': 'quadro branco',
+  'canvas.empty': 'Ainda não há cartões',
+  'canvas.zoomActual': 'Zoom em 100%',
+  'canvas.emptyHint':
+    'Cada bloco de nível superior desta página é um cartão. Adicione um na visualização Blocos.',
   'pageMode.todoToggleTip': 'Definir ou limpar TODO',
   'pageMode.saveFailed':
     'Algumas alterações desta página ainda não puderam ser salvas; elas serão tentadas novamente na sua próxima edição.',

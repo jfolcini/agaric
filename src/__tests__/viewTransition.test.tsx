@@ -129,6 +129,39 @@ describe('view transition wrapper', () => {
     }
   })
 
+  it('shows the new view at once when motion is off, and fades it in again once motion is back', async () => {
+    vi.useFakeTimers()
+
+    try {
+      localStorage.setItem('agaric-motion', 'off')
+      render(<App />)
+      await act(async () => {
+        vi.advanceTimersByTime(200)
+      })
+
+      act(() => {
+        useNavigationStore.setState({ currentView: 'pages' })
+      })
+      expect(screen.getByTestId('view-transition-wrapper')).toHaveClass('opacity-100')
+
+      await act(async () => {
+        vi.advanceTimersByTime(150)
+      })
+      localStorage.setItem('agaric-motion', 'full')
+      act(() => {
+        useNavigationStore.setState({ currentView: 'tags' })
+      })
+      expect(screen.getByTestId('view-transition-wrapper')).toHaveClass('opacity-0')
+      await act(async () => {
+        vi.advanceTimersByTime(150)
+      })
+      expect(screen.getByTestId('view-transition-wrapper')).toHaveClass('opacity-100')
+    } finally {
+      localStorage.removeItem('agaric-motion')
+      vi.useRealTimers()
+    }
+  })
+
   // #3388 / e2e-tauri-weekly — the pane that never faded back in.
   //
   // The single-switch case above is only half the pair. When a second view

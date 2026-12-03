@@ -14,9 +14,9 @@
  * wrapper emits (#6054).
  *
  * Keep {@link RETURN_SHAPE} in lockstep with the Rust `RETURN_SHAPE`, exactly
- * as `WIRE` in `conformance-query.ts` mirrors `run_step`. The two importers are
- * the exception: their fixture pins the backend alone (#5071), so they have a
- * Rust entry and none here.
+ * as `WIRE` in `conformance-query.ts` mirrors `run_step`. The two importers and
+ * {@link COMMANDS_BACKEND_ONLY} are the exception: their ops pin the backend
+ * alone (#5071, #6529), so they have a Rust entry and none here.
  */
 
 import { PROPERTY_DEF_ATTRS, idToken } from '@/lib/tauri-mock/__tests__/conformance-query'
@@ -69,6 +69,23 @@ interface ReturnShape {
  */
 const HEADED_ID_KEY = '<headed>'
 
+const MOCK_STUB =
+  'the mock stubs it (#6529); asserted by the backend, and on the bridge by the ' +
+  'REAL_BACKEND_SPECS specs'
+
+/**
+ * Mutating commands whose ops the mock leg does not run (#6529): the mock
+ * answers them with a stub that refuses (`needsRealBackend`), so their ops pin
+ * the backend alone. The replay skips them, and `conformance.test.ts` drops
+ * their records and skips the end state of the fixtures they write in.
+ */
+export const COMMANDS_BACKEND_ONLY: Readonly<Record<string, string>> = {
+  add_meeting: MOCK_STUB,
+  revert_ops: MOCK_STUB,
+  restore_page_to_op: MOCK_STUB,
+  compact_op_log_cmd: MOCK_STUB,
+}
+
 /** MUST match `RETURN_SHAPE` in the Rust twin. */
 const RETURN_SHAPE: Readonly<Record<string, ReturnShape>> = {
   delete_block: {
@@ -77,16 +94,11 @@ const RETURN_SHAPE: Readonly<Record<string, ReturnShape>> = {
     lists: ['affected_page_ids'],
   },
   purge_block: { idKey: 'block_id', attrs: ['purged_count'], lists: [] },
-  // #5057 — `UndoResult` carries two `OpRef`s, and the two runners' device ids
-  // differ, so the shape names only the two op_type fields.
-  undo_page_op: {
-    idKey: HEADED_ID_KEY,
-    attrs: ['reversed_op_type', 'new_op_type', 'is_redo'],
-    lists: [],
-  },
   // #5057 — the undo family all answer `UndoResult`, singly or in a list, so
-  // they share one shape. On a redo, `reversed_op_type` names the UNDO ROW it
-  // was handed rather than the op it re-applies.
+  // they share one shape. `UndoResult` carries two `OpRef`s and the two
+  // runners' device ids differ, so the shape names only the two op_type
+  // fields. On a redo, `reversed_op_type` names the UNDO ROW it was handed
+  // rather than the op it re-applies.
   undo_op: {
     idKey: HEADED_ID_KEY,
     attrs: ['reversed_op_type', 'new_op_type', 'is_redo'],
@@ -97,21 +109,9 @@ const RETURN_SHAPE: Readonly<Record<string, ReturnShape>> = {
     attrs: ['reversed_op_type', 'new_op_type', 'is_redo'],
     lists: [],
   },
-  revert_ops: {
-    idKey: HEADED_ID_KEY,
-    attrs: ['reversed_op_type', 'new_op_type', 'is_redo'],
-    lists: [],
-  },
   redo_page_op: {
     idKey: HEADED_ID_KEY,
     attrs: ['reversed_op_type', 'new_op_type', 'is_redo'],
-    lists: [],
-  },
-  // #5057 — a COUNT envelope over a list; the per-op detail rides in
-  // `results`, which the snapshot and the two counts pin between them.
-  restore_page_to_op: {
-    idKey: HEADED_ID_KEY,
-    attrs: ['ops_reverted', 'non_reversible_skipped'],
     lists: [],
   },
   // A LIST of the same shape: one headed row per `UndoResult`, in the order
@@ -289,13 +289,6 @@ const RETURN_SHAPE: Readonly<Record<string, ReturnShape>> = {
     attrs: ['block_id', 'filename', 'mime_type', 'size_bytes'],
     lists: [],
   },
-  // #5364 — the meeting's ids; its attachments are observed by a
-  // `list_attachments` step, each row being half stack-local as above.
-  add_meeting: {
-    idKey: 'page_id',
-    attrs: ['recording_block_id', 'link_block_id'],
-    lists: [],
-  },
   // #5071 — the markdown import, driven on the mock only with input its
   // approximation reads as the backend does (`import_markdown_plain.json`).
   // `warnings` stay off: they are prose that may carry `#`.
@@ -304,10 +297,6 @@ const RETURN_SHAPE: Readonly<Record<string, ReturnShape>> = {
     attrs: ['page_title', 'blocks_created', 'properties_set'],
     lists: ['collapsed'],
   },
-  // #5057 — op-log maintenance. One count, deterministically zero on this
-  // corpus: the cutoff is `now()` minus a window with a seven-day floor, and
-  // every op a fixture replays is minted during the run.
-  compact_op_log_cmd: { idKey: HEADED_ID_KEY, attrs: ['ops_deleted'], lists: [] },
   // #5057 — the joiner half of pairing answers `()`; the `list_peer_refs` step
   // beside it observes the `unpaired_by_peer_at_ms` clear.
   confirm_pairing: { idKey: HEADED_ID_KEY, attrs: [], lists: [] },

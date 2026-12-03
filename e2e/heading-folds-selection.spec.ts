@@ -161,4 +161,34 @@ test.describe('A selection with a folded heading @editor', () => {
     await expect(row(page, twoA)).toBeVisible()
     expect(await stored(page, p)).toEqual([])
   })
+
+  test('a bulk Move down steps over a folded heading and its section', async ({ page }) => {
+    const { pageId, p, one, oneA, oneB, two, twoA } = ids
+    await select(page, [p, two])
+
+    await bulkMove(page, two, 'Move down')
+
+    await expect.poll(() => stored(page, pageId)).toEqual([one, oneA, oneB, p, twoA, two])
+  })
+
+  test('a bulk Move up steps over a folded section and its heading, which stays folded', async ({
+    page,
+  }) => {
+    const { pageId, p, one, oneA, oneB, two, twoA } = ids
+    await select(page, [two, twoA])
+
+    await bulkMove(page, twoA, 'Move up')
+
+    await expect.poll(() => stored(page, pageId)).toEqual([p, two, twoA, one, oneA, oneB])
+    await expect(row(page, oneA)).toHaveCount(0)
+  })
 })
+
+/** Run `name` from the Move & arrange group of the bulk menu opened on selected block `id`. */
+async function bulkMove(page: Page, id: string, name: string): Promise<void> {
+  await row(page, id).locator('[data-testid="block-static"]').click({ button: 'right' })
+  const menu = activeMenu(page)
+  await menu.getByRole('menuitem', { name: 'Move & arrange' }).click()
+  await menu.getByRole('menuitem', { name }).click()
+  await expect(menu).toHaveCount(0)
+}

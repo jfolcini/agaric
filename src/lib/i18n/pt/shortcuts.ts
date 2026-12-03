@@ -139,6 +139,8 @@ export const shortcuts: Record<string, string> = {
   'keyboard.condition.inPageEditor': 'Ao visualizar uma página',
   'keyboard.savePageSource': 'Salvar o Markdown em Editar como Markdown',
   'keyboard.condition.inPageSource': 'Em Editar como Markdown',
+  'keyboard.category.canvas': 'Quadro branco',
+  'keyboard.condition.canvasFocused': 'Quando o quadro branco está em foco',
   'keyboard.zoomIn': 'Entrar no bloco em foco',
   'keyboard.condition.onFocusedParentBlock': 'Quando um bloco com filhos está em foco',
   'keyboard.zoomOut': 'Voltar à raiz da página',

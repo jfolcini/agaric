@@ -1,15 +1,14 @@
 /**
- * Tauri mock — per-op-type revert helper.
+ * Tauri mock — per-op-type revert helper, the reversal core behind undo and
+ * redo.
  *
- * Extracted from the `revert_ops` handler so the handler body stays flat and
- * stays under oxlint's `eslint/complexity` threshold. The branching
- * over `op_type` lives here as a single switch statement that delegates to a
- * small per-case helper so the public function itself stays well under the
- * complexity budget.
+ * The branching over `op_type` lives here as a single switch statement that
+ * delegates to a small per-case helper, so the public function stays under
+ * oxlint's `eslint/complexity` threshold.
  *
  * Keep behaviour identical to the real backend's reverse logic — this mock is
  * only used in browser/E2E preview, but tests rely on the produced side
- * effects matching what the real `revert_ops` command would produce.
+ * effects matching what the real undo commands produce.
  */
 
 import type { AppError } from '@/lib/bindings'
@@ -672,8 +671,7 @@ export function applyRevertForOp(
       // #4669 — restore `page_id` from the restored parent, and re-stamp the
       // subtree. The backend's reverse-apply MoveBlock arm calls
       // `rederive_page_and_space_ids` for exactly this
-      // (`src-tauri/src/commands/history.rs`); `handlers/history.ts`'s
-      // `undo_page_op` arm already mirrored it, this twin did not. Without it a
+      // (`src-tauri/src/commands/history.rs`). Without it a
       // reverted cross-parent move leaves the block parented correctly but
       // still carrying the OLD page's `page_id`, so `load_page_subtree` — which
       // keys on `page_id` — cannot see it: the block vanishes from the page it

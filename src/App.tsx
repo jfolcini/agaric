@@ -73,6 +73,7 @@ import { commands, type PeerRef } from '@/lib/bindings'
 import { lazyWithPreload } from '@/lib/lazy-with-preload'
 import { logger } from '@/lib/logger'
 import { openNewPageDialog } from '@/lib/overlay-events'
+import { shouldReduceMotion } from '@/lib/preferences'
 import { waitingForPeerLabel } from '@/lib/sync-waiting-label'
 import { cn } from '@/lib/utils'
 import { useNavigationStore, type View } from '@/stores/navigation'
@@ -674,8 +675,12 @@ function App() {
   //     already earned one beat, and this is what BOUNDS (1) — an oscillating
   //     user always has a view that comes back at once instead of a pane that
   //     stays blank for as long as they keep clicking.
+  //
+  // With motion off there is no fade for content to land in the middle of, so
+  // the pane shows at once instead of standing blank for the beat. The effect
+  // still records the key, so turning motion back on cannot strand a hidden pane.
   const [visibleKey, setVisibleKey] = useState(viewKey)
-  const fadeVisible = visibleKey === viewKey
+  const fadeVisible = visibleKey === viewKey || shouldReduceMotion()
 
   useEffect(() => {
     if (visibleKey === viewKey) return undefined

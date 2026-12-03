@@ -844,6 +844,33 @@ describe('useQueryExecution refresh axes', () => {
       expect(result.current.results[0]?.content).toBe('after')
     })
   })
+
+  // A change made while the block showed another expression invalidates only
+  // that expression's key: editing back must run the query again, not serve
+  // the entry cached before the change.
+  it('re-runs the query when its expression returns to a cached one', async () => {
+    let content = 'before'
+    stubTagRows(() => content)
+    const { result, rerender } = renderHook(({ expression }) => useQueryExecution({ expression }), {
+      initialProps: { expression: 'type:tag expr:project' },
+    })
+    await waitFor(() => {
+      expect(result.current.results[0]?.content).toBe('before')
+    })
+
+    content = 'other expression'
+    rerender({ expression: 'type:tag expr:proj' })
+    await waitFor(() => {
+      expect(result.current.results[0]?.content).toBe('other expression')
+    })
+
+    content = 'after'
+    rerender({ expression: 'type:tag expr:project' })
+
+    await waitFor(() => {
+      expect(result.current.results[0]?.content).toBe('after')
+    })
+  })
 })
 
 // #5415 — every fetch helper carries the active space; with none known each

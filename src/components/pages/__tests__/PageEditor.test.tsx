@@ -272,11 +272,15 @@ const TEST_SPACE_ID = '01TESTSPACE0000000000000XX'
 const mockedInvoke = vi.mocked(invoke)
 const mockedToastError = vi.mocked(toast.error)
 
-/** `mockInvokeCommands` plus the `get_block` every PageEditor mount issues (#4725). */
+/**
+ * `mockInvokeCommands` plus the reads every PageEditor mount issues: `get_block` (#4725) and the
+ * page's properties, where its canvas marker is (#7214).
+ */
 function stubInvoke(handlers: Readonly<TypedInvokeHandlers> = {}): void {
   mockedInvoke.mockImplementation(
     mockInvokeCommands({
       get_block: (args) => makePage({ id: args['blockId'] as string }),
+      get_properties: () => [],
       ...handlers,
     }),
   )

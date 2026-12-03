@@ -6,17 +6,18 @@ import {
   latestUndoEntry,
   MAX_COALESCED_UNDO_REFS,
   MAX_REDO_STACK,
+  MAX_REVERT_OPS,
   useUndoStore,
 } from '@/stores/undo'
 
 // #2190 — the undo store reverts an entire Ctrl+Z group through a SINGLE
 // `undoPageGroup` IPC (one IMMEDIATE tx) instead of the old `findUndoGroup` +
-// N × `undoPageOp` loop. #2468 — entries whose refs were captured at
+// N-call loop. #2468 — entries whose refs were captured at
 // `onNewAction` time are reverted by exact ref instead (`undoOp` for a single
 // op, ONE atomic `undoOps` for a coalesced group); `undoPageGroup` remains
 // the positional fallback for ref-less entries and pre-tracking history.
-// #2901 — `listPageHistory` / `undoPageOp` (singular, positional-by-depth)
-// back `undoDeleteOf`, moved in from SortableBlock's old `undoSwipeDelete`.
+// #2901 — `listPageHistory` backs `undoDeleteOf`, moved in from
+// SortableBlock's old `undoSwipeDelete`.
 // The store calls `commands.*` from `@/lib/bindings` directly (#4411); the
 // spies resolve the `{ status: 'ok', data }` envelope `unwrap` expects.
 const spies = vi.hoisted(() => ({
@@ -25,7 +26,6 @@ const spies = vi.hoisted(() => ({
   undoOps: vi.fn(),
   redoPageOp: vi.fn(),
   listPageHistory: vi.fn(),
-  undoPageOp: vi.fn(),
 }))
 
 vi.mock('@/lib/bindings', async (importOriginal) => {
@@ -61,7 +61,6 @@ const mockedUndoOp = spies.undoOp
 const mockedUndoOps = spies.undoOps
 const mockedRedoPageOp = spies.redoPageOp
 const mockedListPageHistory = spies.listPageHistory
-const mockedUndoPageOp = spies.undoPageOp
 const mockedAnnounce = vi.mocked(announce)
 
 const ok = <T>(data: T) => ({ status: 'ok' as const, data })
@@ -2007,8 +2006,8 @@ describe('useUndoStore', () => {
   // the delete) instead.
   //
   // #4328 — "pinned" used to mean "at the delete's INDEX in
-  // `listPageHistory`", fed into `undo_page_op`'s `undo_depth`. The two
-  // queries do not admit the same op-log rows (`list_page_history` has no
+  // `listPageHistory`", fed into a positional undo depth. The two queries do
+  // not admit the same op-log rows (`list_page_history` has no
   // `is_undo = 0` / `is_replicated = 0` filter; the undo queries have both),
   // so the mapping skewed by one per reverse op and per foreign audit row.
   // It now means "at the delete's `(device_id, seq)`", submitted to `undoOp`.
@@ -2070,8 +2069,6 @@ describe('useUndoStore', () => {
       await useUndoStore.getState().undoDeleteOf('page1', 'BLOCK_SWIPE', mockLoad)
 
       expect(mockedUndoOp).toHaveBeenCalledExactlyOnceWith(DELETE_REF)
-      // The positional command is not on this path at all any more.
-      expect(mockedUndoPageOp).not.toHaveBeenCalled()
       expect(mockedRedoPageOp).not.toHaveBeenCalled()
     })
 
@@ -2091,24 +2088,15 @@ describe('useUndoStore', () => {
       await useUndoStore.getState().undoDeleteOf('page1', 'BLOCK_SWIPE', mockLoad)
 
       expect(mockedUndoOp).toHaveBeenCalledExactlyOnceWith(DELETE_REF)
-      expect(mockedUndoPageOp).not.toHaveBeenCalled()
     })
 
     // ------------------------------------------------------------------
     // #4328 — the case the issue names: ONE prior undo.
     //
-    // Both mocked commands are backed by the SAME fake op-log below, each
-    // applying the filter its real query applies:
-    //
-    //   * `listPageHistory` returns EVERY row (no `is_undo` filter);
-    //   * `undoPageOp` walks only `is_undo = 0` rows and reverses the Nth.
-    //
-    // So the reverse op a prior Ctrl+Z appended sits in the list but not in
-    // the undo walk, and the delete's LIST index (1) addresses the wrong row
-    // in the WALK (the older edit at seq 5). This test therefore reddens on
-    // the pre-#4328 implementation rather than merely restating the new one:
-    // depth 1 reverses seq 5, the rollback fires, depth 2 finds nothing, and
-    // the toast reports failure.
+    // `listPageHistory` returns EVERY row (no `is_undo` filter), so the reverse
+    // op a prior Ctrl+Z appended sits in the list but not in the undo walk, and
+    // the delete's LIST index (1) would address the wrong row in the WALK (the
+    // older edit at seq 5). The ref-addressed undo reverses the delete itself.
     // ------------------------------------------------------------------
     it('targets the right op after a prior undo already appended a reverse row (#4328)', async () => {
       const REVERSE_ROW = { device_id: 'dev-1', seq: 7 }
@@ -2134,16 +2122,6 @@ describe('useUndoStore', () => {
       // `100 + seq`, which is how `redoPageOp` finds what to un-reverse.
       const reversed: number[] = []
 
-      // `undo_page_op`'s row-numbering universe: `is_undo = 0` only.
-      const undoableNewestFirst = [SWIPE_DELETE, OLDER_EDIT]
-      mockedUndoPageOp.mockImplementation((_pageId: string, undoDepth: number) => {
-        const op = undoableNewestFirst[undoDepth]
-        if (!op) return Promise.reject(new Error(`no op at undo_depth ${undoDepth}`))
-        reversed.push(op.seq)
-        return Promise.resolve(
-          ok(makeUndoResult({ deviceId: op.device_id, seq: op.seq, newSeq: 100 + op.seq })),
-        )
-      })
       mockedUndoOp.mockImplementation((opRef: OpRef) => {
         reversed.push(opRef.seq)
         return Promise.resolve(
@@ -2163,12 +2141,9 @@ describe('useUndoStore', () => {
       await useUndoStore.getState().undoDeleteOf('page1', 'BLOCK_SWIPE', mockLoad)
 
       // The substantive claim: the swipe's own delete (seq 6) is what ends up
-      // reversed, and nothing else does. Positionally, the delete's LIST index
-      // is 1 and `undo_depth: 1` is the OLDER EDIT (seq 5) — so the old code
-      // leaves this `[]` (edit reversed, rolled back, depth 2 not found).
+      // reversed, and nothing else does.
       expect(reversed).toEqual([SWIPE_DELETE.seq])
       expect(mockedUndoOp).toHaveBeenCalledExactlyOnceWith(SWIPE_DELETE)
-      expect(mockedUndoPageOp).not.toHaveBeenCalled()
       expect(mockedRedoPageOp).not.toHaveBeenCalled()
       expect(mockedToastError).not.toHaveBeenCalled()
       expect(mockLoad).toHaveBeenCalledTimes(1)
@@ -2307,80 +2282,72 @@ describe('useUndoStore', () => {
       )
     })
 
-    // #6547 — the batch bar's Undo: the roots of one batch delete.
+    // #6547 — the batch bar's Undo: the refs one batch delete returned, undone
+    // as they are, with no history scan.
     describe('a batch delete', () => {
       const ROOT_A = { device_id: 'dev-1', seq: 6 }
       const ROOT_B = { device_id: 'dev-1', seq: 7 }
 
-      it("undoes every root's own delete in one undoOps, newest first", async () => {
-        mockedListPageHistory.mockResolvedValue(
-          ok(
-            historyPage([
-              historyEntry('delete_block', 'ROOT_B', ROOT_B),
-              historyEntry('delete_block', 'ROOT_A', ROOT_A),
-              historyEntry('delete_block', 'ROOT_A', { device_id: 'dev-1', seq: 2 }),
-            ]),
-          ),
-        )
+      it('undoes the refs in one undoOps, newest first, without a history scan', async () => {
         mockedUndoOps.mockResolvedValue(
           ok([makeUndoResult({ seq: 7 }), makeUndoResult({ seq: 6 })]),
         )
 
-        await useUndoStore.getState().undoDeleteOf('page1', ['ROOT_A', 'ROOT_B'], mockLoad)
+        await useUndoStore.getState().undoDeleteOf('page1', [ROOT_A, ROOT_B], mockLoad)
 
         expect(mockedUndoOps).toHaveBeenCalledExactlyOnceWith([ROOT_B, ROOT_A])
+        expect(mockedListPageHistory).not.toHaveBeenCalled()
         expect(mockedUndoOp).not.toHaveBeenCalled()
+        expect(mockedToastError).not.toHaveBeenCalled()
+        expect(mockedToastDefault).toHaveBeenCalledExactlyOnceWith('Undid delete', {
+          duration: 1500,
+        })
+        expect(mockLoad).toHaveBeenCalledTimes(1)
+      })
+
+      // `undo_ops` refuses more than `MAX_REVERT_OPS` refs in one call.
+      it('undoes more refs than one undoOps takes in chunks within the cap, newest chunk first', async () => {
+        const refs = Array.from({ length: MAX_REVERT_OPS + 1 }, (_, i) => ({
+          device_id: 'dev-1',
+          seq: i + 1,
+        }))
+        mockedUndoOps.mockImplementation(async (chunk: OpRef[]) =>
+          chunk.length > MAX_REVERT_OPS
+            ? Promise.reject(new Error('more than one undo can take back'))
+            : ok(chunk.map((ref) => makeUndoResult({ seq: ref.seq }))),
+        )
+        mockedUndoOp.mockImplementation(async (ref: OpRef) => ok(makeUndoResult({ seq: ref.seq })))
+
+        await useUndoStore.getState().undoDeleteOf('page1', refs, mockLoad)
+
+        const newestFirst = refs.toReversed()
+        expect(mockedUndoOps).toHaveBeenCalledExactlyOnceWith(newestFirst.slice(0, MAX_REVERT_OPS))
+        expect(mockedUndoOp).toHaveBeenCalledExactlyOnceWith(newestFirst[MAX_REVERT_OPS])
         expect(mockedToastError).not.toHaveBeenCalled()
         expect(mockLoad).toHaveBeenCalledTimes(1)
       })
 
-      // Ctrl+A on a nested page: a row per selected child can sit above a root's.
-      it("finds a root's row below its children's rows", async () => {
-        const rows = [
-          historyEntry('delete_block', 'ROOT_B', ROOT_B),
-          ...Array.from({ length: 60 }, (_, i) =>
-            historyEntry('delete_block', `CHILD_${i}`, { device_id: 'dev-1', seq: 100 - i }),
-          ),
-          historyEntry('delete_block', 'ROOT_A', ROOT_A),
-        ]
-        mockedListPageHistory.mockImplementationOnce(async (_p, _o, _s, _c, limit) =>
-          ok(historyPage(rows.slice(0, limit ?? undefined))),
-        )
-        mockedUndoOps.mockResolvedValue(
-          ok([makeUndoResult({ seq: 7 }), makeUndoResult({ seq: 6 })]),
-        )
+      it('a refused later chunk reports failure and reloads what the earlier chunk restored', async () => {
+        const refs = Array.from({ length: MAX_REVERT_OPS + 2 }, (_, i) => ({
+          device_id: 'dev-1',
+          seq: i + 1,
+        }))
+        mockedUndoOps
+          .mockResolvedValueOnce(ok([makeUndoResult({ seq: 1 })]))
+          .mockRejectedValueOnce(new Error('already reversed'))
 
-        await useUndoStore.getState().undoDeleteOf('page1', ['ROOT_A', 'ROOT_B'], mockLoad)
+        await useUndoStore.getState().undoDeleteOf('page1', refs, mockLoad)
 
-        expect(mockedUndoOps).toHaveBeenCalledExactlyOnceWith([ROOT_B, ROOT_A])
-        expect(mockedToastError).not.toHaveBeenCalled()
-      })
-
-      it('undoes nothing when one root has no delete row in the scan', async () => {
-        mockedListPageHistory.mockResolvedValue(
-          ok(historyPage([historyEntry('delete_block', 'ROOT_A', ROOT_A)])),
-        )
-
-        await useUndoStore.getState().undoDeleteOf('page1', ['ROOT_A', 'ROOT_B'], mockLoad)
-
-        expect(mockedUndoOps).not.toHaveBeenCalled()
-        expect(mockedUndoOp).not.toHaveBeenCalled()
+        expect(mockedUndoOps).toHaveBeenCalledTimes(2)
         expect(mockedToastError).toHaveBeenCalledTimes(1)
-        expect(mockLoad).not.toHaveBeenCalled()
+        expect(mockedToastDefault).not.toHaveBeenCalled()
+        expect(mockLoad).toHaveBeenCalledTimes(1)
       })
 
       it('surfaces an error and reloads nothing when undoOps rejects', async () => {
-        mockedListPageHistory.mockResolvedValue(
-          ok(
-            historyPage([
-              historyEntry('delete_block', 'ROOT_B', ROOT_B),
-              historyEntry('delete_block', 'ROOT_A', ROOT_A),
-            ]),
-          ),
-        )
         mockedUndoOps.mockRejectedValue(new Error('already reversed'))
 
-        await useUndoStore.getState().undoDeleteOf('page1', ['ROOT_A', 'ROOT_B'], mockLoad)
+        await useUndoStore.getState().undoDeleteOf('page1', [ROOT_A, ROOT_B], mockLoad)
 
         expect(mockedToastError).toHaveBeenCalledTimes(1)
         expect(mockedToastDefault).not.toHaveBeenCalled()

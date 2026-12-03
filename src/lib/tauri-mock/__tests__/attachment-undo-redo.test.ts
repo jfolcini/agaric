@@ -132,30 +132,4 @@ describe('attachment add → undo → redo (mock-internal)', () => {
     expect(dispatch('list_attachments', { blockId })).toEqual([])
     expect(opLog.length).toBe(opsBefore)
   })
-
-  // The other arm of that refusal: `restore_page_to_op` skips every
-  // `STATIC_NON_REVERSIBLE_OP_TYPES` op ON SIGHT (agaric-engine
-  // `reverse/batch.rs`) and counts it, even here — where the add op is right
-  // there and the inverse could be computed. The rewind must keep counting
-  // where the undo above rejects.
-  it('counts rather than rejects the same op under a page rewind', () => {
-    const blockId = newPageId()
-    const createOp = opLog.at(-1)
-    const added = dispatch('add_attachment_with_bytes', {
-      blockId,
-      filename: 'notes.txt',
-      mimeType: 'text/plain',
-      bytes: 'aGk=',
-    }) as Record<string, unknown>
-    dispatch('delete_attachment', { attachmentId: added['id'] })
-
-    const restored = dispatch('restore_page_to_op', {
-      pageId: '__all__',
-      targetDeviceId: createOp?.device_id,
-      targetSeq: createOp?.seq,
-    }) as Record<string, unknown>
-
-    expect(restored['non_reversible_skipped']).toBe(1)
-    expect(restored['ops_reverted']).toBe(1)
-  })
 })

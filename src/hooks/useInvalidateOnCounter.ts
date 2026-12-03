@@ -15,6 +15,10 @@
  *
  * `queryKey` is a prefix — `invalidateQueries` prefix-matches, so every variant
  * under it refetches. Memoize it at the call site: it is an effect dependency.
+ *
+ * It reaches only the mounted prefix: an entry the query re-keyed away from
+ * stays fresh, and returning to it serves it as it was. A query that re-keys
+ * while mounted carries `staleTime: 0`, so a key it returns to is read again.
  */
 
 import { useEffect, useRef } from 'react'

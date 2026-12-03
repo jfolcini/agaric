@@ -264,6 +264,7 @@ describe('the block menu', () => {
         cycle: vi.fn(),
         setTodo: vi.fn(),
         cyclePriority: vi.fn(),
+        cyclePriorities: vi.fn(),
         openPropertyDrawer: vi.fn(),
         openHistory: vi.fn(),
         turnInto: vi.fn(),

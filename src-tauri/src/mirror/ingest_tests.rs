@@ -14,7 +14,9 @@ use crate::commands::mirror::{get_mirror_status_inner, set_mirror_folder_inner};
 use crate::commands::tests::common::{
     DEV, TEST_SPACE_ID, ensure_test_space, mark_block_as_space, settle,
 };
-use crate::commands::{create_block_inner, create_page_in_space_inner, edit_block_inner};
+use crate::commands::{
+    create_block_inner, create_page_in_space_inner, edit_block_inner, set_property_inner,
+};
 use crate::db::init_pool;
 use agaric_core::ulid::BlockId;
 
@@ -226,6 +228,65 @@ async fn an_edit_outside_agaric_is_read_into_the_page_and_one_undo_reverts_it() 
         .unwrap();
     settle(&fx.mat).await;
     assert_eq!(fx.contents(&page).await, ["hello", "world"]);
+}
+
+/// Every canvas row, `(block, key, value)`, by block then key.
+async fn canvas_rows(pool: &SqlitePool) -> Vec<(String, String, String)> {
+    sqlx::query_as(
+        "SELECT block_id, key, value_text FROM block_properties \
+         WHERE key GLOB 'canvas*' ORDER BY block_id, key",
+    )
+    .fetch_all(pool)
+    .await
+    .unwrap()
+}
+
+/// A canvas's keys are the app's (#7214): the page's file does not show them,
+/// so an edit read in from it keeps the marker, a card's place and look, and
+/// its connector, whose label holds `, ` and `"`.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_edit_read_in_keeps_the_canvas_keys_the_file_does_not_show() {
+    let mut fx = Fx::new().await;
+    let (page, blocks) = fx.page("Alpha", &["hello", "world"]).await;
+    let edge = format!("canvas_edge_{}", blocks[1]);
+    let keys = [
+        (page.as_str(), "canvas", "true"),
+        (blocks[0].as_str(), "canvas_rect", "[10,20,240,120]"),
+        (blocks[0].as_str(), "canvas_shape", "diamond"),
+        (blocks[0].as_str(), "canvas_color", "rose"),
+        (
+            blocks[0].as_str(),
+            edge.as_str(),
+            r#"{"ends":"both","label":"a, \"b\""}"#,
+        ),
+    ];
+    for (block, key, value) in keys {
+        set_property_inner(
+            &fx.pool,
+            DEV,
+            &fx.mat,
+            block.into(),
+            key.into(),
+            Some(value.into()),
+            None,
+            None,
+            None,
+            None,
+            None,
+        )
+        .await
+        .unwrap();
+    }
+    fx.tick().await;
+    assert!(!fx.read().contains("canvas"), "{}", fx.read());
+    let before = canvas_rows(&fx.pool).await;
+    assert_eq!(before.len(), 5, "{before:?}");
+
+    fx.write(fx.read().replace("hello", "hello there"));
+    fx.settle_file().await;
+
+    assert_eq!(fx.contents(&page).await, ["hello there", "world"]);
+    assert_eq!(canvas_rows(&fx.pool).await, before);
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

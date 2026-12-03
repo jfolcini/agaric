@@ -58,3 +58,52 @@ test.describe('animation speed reaches every overlay @settings', () => {
     })
   }
 })
+
+test.describe('the Animations setting against the OS reduced-motion flag @settings', () => {
+  test('Full overrides the OS flag: transitions and overlay entries run', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.addInitScript(() => localStorage.setItem('agaric-motion', 'full'))
+    await waitForBoot(page)
+
+    expect(await durationOf(page.getByTestId('header-search-button'), 'transitionDuration')).toBe(
+      '0.15s',
+    )
+    await page.getByTestId('header-search-button').click()
+    const dialog = page.getByRole('dialog')
+    expect(await dialog.evaluate((el) => getComputedStyle(el).animationName)).not.toBe('none')
+    expect(await durationOf(dialog, 'animationDuration')).toBe('0.2s')
+  })
+
+  for (const { name, setup } of [
+    { name: 'the OS flag', setup: (page: Page) => page.emulateMedia({ reducedMotion: 'reduce' }) },
+    {
+      name: 'Animations Off',
+      setup: (page: Page) => page.addInitScript(() => localStorage.setItem('agaric-motion', 'off')),
+    },
+  ]) {
+    test(`under ${name}, a view switch shows the new view at once, with no blank beat`, async ({
+      page,
+    }) => {
+      await setup(page)
+      await waitForBoot(page)
+      await expect(page.getByTestId('view-transition-wrapper')).toHaveCSS('opacity', '1')
+
+      // Click and read on the next frame, inside the page, well before the 150 ms beat.
+      const opacity = await page.evaluate(
+        () =>
+          new Promise<string>((resolve) => {
+            const pages = [
+              ...document.querySelectorAll<HTMLElement>('[data-slot="sidebar"] button'),
+            ].find((b) => b.textContent?.trim() === 'Pages')
+            if (!pages) throw new Error('no Pages button in the sidebar')
+            pages.click()
+            requestAnimationFrame(() => {
+              const pane = document.querySelector('[data-testid="view-transition-wrapper"]')
+              resolve(pane ? getComputedStyle(pane).opacity : 'missing')
+            })
+          }),
+      )
+      expect(opacity).toBe('1')
+    })
+  }
+})

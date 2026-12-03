@@ -69,7 +69,7 @@ impl<R: Runtime, T: IpcResponse + Send + 'static> UiChannel<R, T> {
 }
 
 /// Runs `task` inside the caller's span, so it stays in the caller's trace.
-fn run<R: Runtime>(app: &AppHandle<R>, task: impl FnOnce() + Send + 'static) {
+pub(crate) fn run<R: Runtime>(app: &AppHandle<R>, task: impl FnOnce() + Send + 'static) {
     let caller = tracing::Span::current();
     if let Err(e) = app.run_on_main_thread(move || caller.in_scope(task)) {
         tracing::warn!(error = %e, "main thread is gone; dropping a UI event");

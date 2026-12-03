@@ -751,8 +751,10 @@ pub async fn list_journal_days_inner(
 /// content LIKE '____-__-__'`. SQLite can only use a partial index when the
 /// query repeats the index's WHERE predicate, so the query carries the
 /// redundant `content LIKE '____-__-__'` term (the `date` arg is already
-/// format-validated, so it never changes the result set) — that makes the
-/// lookup an index seek, O(log N) regardless of total block count (audit #427).
+/// format-validated, so it never changes the result set). The planner seeks
+/// that index once `ANALYZE` statistics exist; without them (a new or small
+/// vault, see `maintenance::pragma_optimize`) it reads every live page of the
+/// space through `idx_blocks_space_type` and filters on `content`.
 #[instrument(skip(pool), err(level = "info"))]
 pub async fn get_journal_page_by_date_inner(
     pool: &SqlitePool,
@@ -810,9 +812,11 @@ pub async fn get_journal_page_by_date(
 /// calendar grid, fewer for daily/weekly views) so pagination would only add
 /// noise.
 ///
-/// Backed by the `idx_blocks_journal_date` partial index plus a range
-/// predicate on `content`, so the lookup remains O(visible-days) regardless of
-/// total block count or total journal-page count across all time.
+/// The repeated partial-index predicate plus the range on `content` let the
+/// planner range-scan `idx_blocks_journal_date`, which it picks once `ANALYZE`
+/// statistics exist; without them (a new or small vault, see
+/// `maintenance::pragma_optimize`) it reads every live page of the space
+/// through `idx_blocks_space_type`, filters on `content` and sorts.
 ///
 /// Both endpoints are validated against the `YYYY-MM-DD` shape, and
 /// `start_date <= end_date` is enforced — callers passing inverted ranges hit

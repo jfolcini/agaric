@@ -64,7 +64,7 @@
 //!   * ABSENCE of an `is_replicated` predicate on
 //!     `fetch_prev_edit_rows_batch` — the parity oracle (B3_PEER's edit
 //!     points at a replicated audit row) and
-//!     `undo_page_op_restores_peer_content_for_synced_block_3644`.
+//!     `undo_op_restores_peer_content_for_synced_block_3644`.
 //!   * `is_replicated = 0` on `fetch_prior_text_batch` — the parity oracle
 //!     (B3_BLK1 carries a replicated audit row that is the timestamp-newest
 //!     candidate) and `revert_ops_restores_local_content_over_replicated_prior_2549`.

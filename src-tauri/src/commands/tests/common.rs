@@ -352,6 +352,29 @@ pub async fn append_child(
     .id
 }
 
+/// The newest local forward `op_type` op on `entity_id` (a block id, or an
+/// attachment id for the attachment ops whose row carries no block): the
+/// explicit target a test hands to `undo_op_inner`.
+pub async fn newest_op_ref(
+    pool: &SqlitePool,
+    op_type: &str,
+    entity_id: &str,
+) -> agaric_store::op::OpRef {
+    let (device_id, seq): (String, i64) = sqlx::query_as(
+        "SELECT device_id, seq FROM op_log \
+         WHERE op_type = ?1 AND (block_id = ?2 OR attachment_id = ?2) \
+           AND is_undo = 0 AND is_replicated = 0 \
+         ORDER BY created_at DESC, seq DESC, device_id DESC LIMIT 1",
+    )
+    .bind(op_type)
+    .bind(entity_id)
+    .fetch_optional(pool)
+    .await
+    .unwrap()
+    .unwrap_or_else(|| panic!("no local {op_type} op on {entity_id}"));
+    agaric_store::op::OpRef { device_id, seq }
+}
+
 /// `parent`'s live children in sibling order.
 pub async fn live_children(pool: &SqlitePool, parent: &BlockId) -> Vec<String> {
     sqlx::query_scalar(

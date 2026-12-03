@@ -21,6 +21,18 @@ import { invalidateCalendarPageDates } from '@/lib/calendar-page-dates-cache'
 import { recordGraphStructureChange } from '@/lib/graph-structure-events'
 import { invalidateNameCaches } from '@/lib/name-change-bus'
 import { invalidatePropertyCaches } from '@/lib/property-caches'
+import { queryClient } from '@/lib/query-client'
+
+// Defined here, not in their components: those are UI this module must not load.
+export const TRASH_QUERY_ROOT = 'trash'
+export const TRASH_COUNT_QUERY_ROOT = 'trashCount'
+export const BLOCK_REF_PEEK_QUERY_ROOT = 'blockRefPeek'
+
+function invalidateBlockQueries(): void {
+  for (const root of [TRASH_QUERY_ROOT, TRASH_COUNT_QUERY_ROOT, BLOCK_REF_PEEK_QUERY_ROOT]) {
+    void queryClient.invalidateQueries({ queryKey: [root] })
+  }
+}
 
 /**
  * The caches each change domain can stale (#6545), for the change feed's
@@ -30,8 +42,14 @@ import { invalidatePropertyCaches } from '@/lib/property-caches'
  */
 const DOMAIN_INVALIDATIONS: Record<ChangeDomain, ReadonlyArray<() => void>> = {
   // Links: the Graph, the references panels and query blocks. Pages: the Pages
-  // list, and the journal's day-to-page map.
-  structure: [recordGraphStructureChange, invalidatePageBrowserData, invalidateCalendarPageDates],
+  // list, and the journal's day-to-page map. Blocks: the Trash list and its
+  // badge, and the `((ref))` peek.
+  structure: [
+    recordGraphStructureChange,
+    invalidatePageBrowserData,
+    invalidateCalendarPageDates,
+    invalidateBlockQueries,
+  ],
   // Task state and dates: the agenda, Due, Done and Unfinished panels, search;
   // and the property key and value lists, and the open page's own properties.
   properties: [recordBlockPropertyChange, invalidatePropertyCaches, invalidatePageBrowserData],

@@ -25,10 +25,14 @@ import {
   stubInvoke,
   type TypedInvokeHandlers,
 } from '@/__tests__/helpers/invoke'
-import { useBlockProperties } from '@/components/block-tree/use-block-properties'
+import {
+  cyclePriorityOnBlocks,
+  useBlockProperties,
+} from '@/components/block-tree/use-block-properties'
 import { announce } from '@/lib/announcer'
 import type { OpRef } from '@/lib/bindings'
 import { i18n } from '@/lib/i18n'
+import { MAX_BATCH_BLOCK_IDS } from '@/lib/ipc-helpers'
 import { createPageBlockStore, PageBlockContext, type PageBlockState } from '@/stores/page-blocks'
 import { useSpaceStore } from '@/stores/space'
 import { useUndoStore } from '@/stores/undo'
@@ -1096,5 +1100,59 @@ describe('useBlockProperties handleToggleTodo — a repeat reload against anothe
     expect(backend.reads()).toBe(2)
     expect(stateOf('BLOCK_1')).toBe('DONE')
     expect(stateOf('BLOCK_2')).toBe('DOING')
+  })
+})
+
+describe('cyclePriorityOnBlocks', () => {
+  const setPropertyBatchArgs = () =>
+    mockedInvoke.mock.calls.filter(([cmd]) => cmd === 'set_property_batch').map(([, a]) => a)
+
+  it('sends a target value past the backend cap in chunks, under one undo entry', async () => {
+    const ids = Array.from({ length: MAX_BATCH_BLOCK_IDS + 1 }, (_, i) => `B${i}`)
+    pageStore.setState({ blocks: ids.map((id) => makeBlock({ id })) })
+    stubPropertiesInvoke({
+      set_property_batch: (args) => (args['blockIds'] as string[]).length,
+    })
+    const onNewAction = vi.fn()
+    useUndoStore.setState({ ...useUndoStore.getState(), onNewAction })
+
+    await expect(cyclePriorityOnBlocks(pageStore, 'PAGE_1', ids)).resolves.toBe(true)
+
+    expect(setPropertyBatchArgs()).toEqual([
+      { blockIds: ids.slice(0, MAX_BATCH_BLOCK_IDS), key: 'priority', value: '1' },
+      { blockIds: ids.slice(MAX_BATCH_BLOCK_IDS), key: 'priority', value: '1' },
+    ])
+    expect(onNewAction).toHaveBeenCalledTimes(1)
+    expect(onNewAction).toHaveBeenCalledWith('PAGE_1')
+  })
+
+  it('puts back only the blocks a refused write left unwritten, with one toast', async () => {
+    pageStore.setState({
+      blocks: [
+        makeBlock({ id: 'A' }),
+        makeBlock({ id: 'B', priority: '1' }),
+        makeBlock({ id: 'C', priority: '3' }),
+      ],
+    })
+    stubPropertiesInvoke({
+      set_property_batch: (args) => {
+        if (args['value'] === '2') throw new Error('locked')
+        return (args['blockIds'] as string[]).length
+      },
+    })
+    const onNewAction = vi.fn()
+    useUndoStore.setState({ ...useUndoStore.getState(), onNewAction })
+
+    await expect(cyclePriorityOnBlocks(pageStore, 'PAGE_1', ['A', 'B', 'C'])).resolves.toBe(false)
+
+    // A's write ('1') landed before B's ('2') was refused; C's (none) was never sent.
+    expect(setPropertyBatchArgs()).toEqual([
+      { blockIds: ['A'], key: 'priority', value: '1' },
+      { blockIds: ['B'], key: 'priority', value: '2' },
+    ])
+    expect(pageStore.getState().blocks.map((b) => b.priority)).toEqual(['1', '1', '3'])
+    expect(vi.mocked(toast.error)).toHaveBeenCalledTimes(1)
+    expect(vi.mocked(toast.error)).toHaveBeenCalledWith(i18n.t('blockTree.setPriorityFailed'))
+    expect(onNewAction).toHaveBeenCalledTimes(1)
   })
 })

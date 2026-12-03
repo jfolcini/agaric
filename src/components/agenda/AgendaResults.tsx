@@ -348,16 +348,7 @@ export function AgendaResults({
 
   // ── Loading state (initial load, no blocks yet) ────────────────────
   if (loading && blocks.length === 0) {
-    return (
-      <div
-        className="agenda-results-loading flex items-center justify-center gap-2 py-8"
-        aria-busy="true"
-        // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- <output> takes phrasing content only, and this wraps <LoadingSkeleton>'s block rows
-        role="status"
-      >
-        <LoadingSkeleton count={3} height="h-10" />
-      </div>
-    )
+    return <LoadingSkeleton variant="list-row" count={3} className="agenda-results-loading" />
   }
 
   // ── Empty states ───────────────────────────────────────────────────

@@ -10,13 +10,15 @@ import { fireEvent, renderHook, waitFor } from '@testing-library/react'
 import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
-import { stubInvoke } from '@/__tests__/helpers/invoke'
+import { makeBlock } from '@/__tests__/fixtures'
+import { deleteResp, stubInvoke } from '@/__tests__/helpers/invoke'
 import type { UseBlockTreeKeyboardShortcutsOptions } from '@/components/block-tree/use-block-tree-keyboard-shortcuts'
 import { useBlockTreeKeyboardShortcuts } from '@/components/block-tree/use-block-tree-keyboard-shortcuts'
 import { t } from '@/lib/i18n'
 import { __resetLastInteractedTreeForTests } from '@/lib/last-interacted-tree'
 import type { MountedIds, SelectAllScopeIds } from '@/lib/zoom-scope'
 import { useBlockStore } from '@/stores/blocks'
+import { createPageBlockStore } from '@/stores/page-blocks'
 
 // #913 — block cut/copy/paste reads/writes the system clipboard via the
 // app's wrapper. Mock it so the tests assert the copied text without touching
@@ -50,27 +52,27 @@ interface StubRow {
 /**
  * #713 — page-store stub for the ownership gate and the #913 cut/copy/paste
  * actions. `getState()` exposes `blocksById` (for `storeOwnsBlock`), `blocks`
- * (for the cut's selection roots), and the `remove` / `pasteBlocks` spies.
+ * (for the cut's selection roots), and the `removeMany` / `pasteBlocks` spies.
  */
 function makePageStore(
   rows: Array<string | StubRow> = [],
 ): UseBlockTreeKeyboardShortcutsOptions['pageStore'] & {
-  __remove: ReturnType<typeof vi.fn>
+  __removeMany: ReturnType<typeof vi.fn>
   __pasteBlocks: ReturnType<typeof vi.fn>
 } {
   const blocks: StubRow[] = rows.map((r) =>
     typeof r === 'string' ? { id: r, depth: 0, parent_id: null, content: r } : r,
   )
   const blocksById = new Map(blocks.map((b) => [b.id, b]))
-  const remove = vi.fn().mockResolvedValue(undefined)
+  const removeMany = vi.fn().mockResolvedValue({ failed: [], affectedPageIds: [], opRefs: [] })
   const pasteBlocks = vi.fn().mockResolvedValue([])
   const store = {
-    getState: () => ({ blocksById, blocks, remove, pasteBlocks }),
+    getState: () => ({ blocksById, blocks, removeMany, pasteBlocks }),
     setState: vi.fn(),
     getInitialState: vi.fn(),
     subscribe: vi.fn(),
   } as unknown as UseBlockTreeKeyboardShortcutsOptions['pageStore']
-  return Object.assign(store, { __remove: remove, __pasteBlocks: pasteBlocks })
+  return Object.assign(store, { __removeMany: removeMany, __pasteBlocks: pasteBlocks })
 }
 
 /**
@@ -866,14 +868,70 @@ describe('useBlockTreeKeyboardShortcuts', () => {
 
       fireEvent.keyDown(document, { key: 'x', ctrlKey: true })
       await waitFor(() => expect(mockWriteText).toHaveBeenCalledWith(SOURCE))
-      expect(pageStore.__remove).not.toHaveBeenCalled()
+      expect(pageStore.__removeMany).not.toHaveBeenCalled()
 
       finishWrite()
-      // Only the roots A and B are copied and removed (A1 cascades with A).
-      await waitFor(() => expect(pageStore.__remove).toHaveBeenCalledTimes(2))
+      // Only the roots A and B are copied and removed, in one batch (A1 cascades with A).
+      await waitFor(() => expect(pageStore.__removeMany).toHaveBeenCalledTimes(1))
       expect(requests).toEqual([{ blockIds: ['A', 'B'], withChildren: true }])
-      expect(pageStore.__remove.mock.calls).toEqual([['A'], ['B']])
+      expect(pageStore.__removeMany.mock.calls).toEqual([[['A', 'B']]])
       expect(opts.clearSelected).toHaveBeenCalledTimes(1)
+    })
+
+    it('Ctrl+X deletes the roots through one batch delete on the real store, not a delete per root', async () => {
+      const pageStore = createPageBlockStore('PAGE_1')
+      pageStore.setState({
+        blocks: [
+          makeBlock({ id: 'A', depth: 0 }),
+          makeBlock({ id: 'A1', parent_id: 'A', depth: 1 }),
+          makeBlock({ id: 'B', depth: 0 }),
+        ],
+      })
+      const batches: unknown[] = []
+      const singles: unknown[] = []
+      stubInvoke(mockedInvoke, {
+        get_blocks_source: () => SOURCE,
+        delete_blocks_by_ids: (args) => {
+          batches.push(args['blockIds'])
+          return {
+            deleted_count: 3,
+            affected_page_ids: [],
+            deleted_at: 1,
+            op_refs: [{ device_id: 'dev1', seq: 1 }],
+          }
+        },
+        delete_block: (args) => {
+          singles.push(args['blockId'])
+          return deleteResp(args['blockId'] as string)
+        },
+      })
+      const opts = makeOptions({
+        pageStore,
+        focusedBlockId: null,
+        selectedBlockIds: ['A', 'A1', 'B'],
+      })
+      renderHook(() => useBlockTreeKeyboardShortcuts(opts))
+
+      fireEvent.keyDown(document, { key: 'x', ctrlKey: true })
+
+      await waitFor(() => expect(pageStore.getState().blocks).toEqual([]))
+      expect(batches).toEqual([['A', 'B']])
+      expect(singles).toEqual([])
+    })
+
+    it('Ctrl+X says how many roots it could not delete', async () => {
+      stubSource()
+      const { opts, pageStore } = clipboardOpts({ selectedBlockIds: ['A', 'B'] })
+      pageStore.__removeMany.mockResolvedValue({ failed: ['B'], affectedPageIds: [], opRefs: [] })
+      renderHook(() => useBlockTreeKeyboardShortcuts(opts))
+
+      fireEvent.keyDown(document, { key: 'x', ctrlKey: true })
+
+      await waitFor(() =>
+        expect(toast.error).toHaveBeenCalledWith(
+          t('blockTree.deleteFailedMessage', { failCount: 1, totalCount: 2 }),
+        ),
+      )
     })
 
     it('Ctrl+X does NOT remove blocks when the clipboard write fails (no silent destruction)', async () => {
@@ -888,7 +946,7 @@ describe('useBlockTreeKeyboardShortcuts', () => {
       await waitFor(() => expect(toast.error).toHaveBeenCalledWith(t('palette.copyFailed')))
       expect(mockWriteText).toHaveBeenCalledWith(SOURCE)
       // …and the cut is aborted: blocks intact, selection kept.
-      expect(pageStore.__remove).not.toHaveBeenCalled()
+      expect(pageStore.__removeMany).not.toHaveBeenCalled()
       expect(opts.clearSelected).not.toHaveBeenCalled()
     })
 
@@ -901,7 +959,7 @@ describe('useBlockTreeKeyboardShortcuts', () => {
 
       await waitFor(() => expect(toast.error).toHaveBeenCalledWith(t('palette.copyFailed')))
       expect(mockWriteText).not.toHaveBeenCalled()
-      expect(pageStore.__remove).not.toHaveBeenCalled()
+      expect(pageStore.__removeMany).not.toHaveBeenCalled()
     })
 
     it('Ctrl+X removes nothing when the render is empty (nothing to copy)', async () => {
@@ -914,7 +972,7 @@ describe('useBlockTreeKeyboardShortcuts', () => {
       await waitFor(() => expect(requests).toHaveLength(1))
       await Promise.resolve()
       expect(mockWriteText).not.toHaveBeenCalled()
-      expect(pageStore.__remove).not.toHaveBeenCalled()
+      expect(pageStore.__removeMany).not.toHaveBeenCalled()
       expect(toast.error).not.toHaveBeenCalled()
     })
 
@@ -1040,10 +1098,10 @@ describe('useBlockTreeKeyboardShortcuts', () => {
 
         fireEvent.keyDown(document, { key: 'x', ctrlKey: true })
 
-        await waitFor(() => expect(day1.__remove).toHaveBeenCalledWith('D1'))
+        await waitFor(() => expect(day1.__removeMany).toHaveBeenCalledWith(['D1']))
         expect(mockWriteText.mock.calls).toEqual([['D1\n\nD2\n']])
-        expect(day1.__remove).toHaveBeenCalledTimes(1)
-        expect(day2.__remove.mock.calls).toEqual([['D2']])
+        expect(day1.__removeMany).toHaveBeenCalledTimes(1)
+        expect(day2.__removeMany.mock.calls).toEqual([[['D2']]])
         expect(opts1.clearSelected).not.toHaveBeenCalled()
         expect(opts2.clearSelected).toHaveBeenCalledTimes(1)
       })
@@ -1061,8 +1119,8 @@ describe('useBlockTreeKeyboardShortcuts', () => {
 
         await waitFor(() => expect(toast.error).toHaveBeenCalledWith(t('palette.copyFailed')))
         expect(mockWriteText).not.toHaveBeenCalled()
-        expect(day1.__remove).not.toHaveBeenCalled()
-        expect(day2.__remove).not.toHaveBeenCalled()
+        expect(day1.__removeMany).not.toHaveBeenCalled()
+        expect(day2.__removeMany).not.toHaveBeenCalled()
       })
 
       it('Ctrl+V pastes once, after the anchor in the day that holds it', async () => {

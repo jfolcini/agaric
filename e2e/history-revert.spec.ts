@@ -24,8 +24,6 @@ test.describe.configure({ mode: 'serial' })
  *
  * Tests the full flow: perform mutations -> navigate to History ->
  * select entries -> confirm revert -> verify state changed.
- *
- * The tauri-mock tracks an op log and supports batch revert.
  */
 
 async function storedText(page: Page, blockId: string): Promise<string> {

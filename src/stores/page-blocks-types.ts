@@ -3,7 +3,7 @@
  * move core can share `PageBlockState` without an import cycle.
  */
 
-import type { BlockRow, PageSourceReport, PasteInput, PasteSplice } from '@/lib/bindings'
+import type { BlockRow, OpRef, PageSourceReport, PasteInput, PasteSplice } from '@/lib/bindings'
 import type { FlatBlock } from '@/lib/tree-utils'
 
 export type { FlatBlock }
@@ -18,6 +18,18 @@ export type { FlatBlock }
 export interface DeleteBlockOptions {
   /** Default `true`; `false` is housekeeping. */
   undoable?: boolean
+}
+
+/**
+ * What `PageBlockState.removeMany` did. `failed` holds the roots it did not
+ * delete: the chunk the backend refused and every chunk after it.
+ * `affectedPageIds` (the pages the cascade took) and `opRefs` come from the
+ * chunks that committed.
+ */
+export interface RemoveManyResult {
+  failed: string[]
+  affectedPageIds: string[]
+  opRefs: OpRef[]
 }
 
 export interface PageBlockState {
@@ -104,6 +116,15 @@ export interface PageBlockState {
   ) => Promise<boolean>
   /** Delete a block and its subtree; `options` default to a user-initiated delete. */
   remove: (blockId: string, options?: DeleteBlockOptions) => Promise<void>
+  /**
+   * Delete the selection roots `ids` and their subtrees, in chunks of the
+   * backend's id cap sent one after another, stopping at the first refused
+   * chunk. Only committed chunks leave the store, each its own undo entry, so
+   * one Ctrl+Z stays within what `undo_ops` takes. A block nested in another
+   * listed block must not be listed (`computeSelectionRoots`). Shows no toast:
+   * the caller says what failed.
+   */
+  removeMany: (ids: readonly string[]) => Promise<RemoveManyResult>
 
   /**
    * Split `markdown` with newlines into blocks: the first line edits the
