@@ -605,6 +605,8 @@ function PageModeDocument({
         'aria-multiline': 'true',
         'aria-label': t('pageMode.editorLabel'),
         'data-testid': 'page-mode-editor',
+        // A same-page `#slug` link finds its heading in this document (`heading-anchor.ts`).
+        'data-anchor-scope': '',
         class: 'page-mode-editor',
       },
       // The cursor scrolls into view above the toolbar pinned on touch, not under it.

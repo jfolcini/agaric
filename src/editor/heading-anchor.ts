@@ -5,6 +5,7 @@
  */
 
 import { blockFindText } from '@/lib/in-page-find/block-text'
+import { logger } from '@/lib/logger'
 import { shouldReduceMotion } from '@/lib/preferences'
 import { mountedTreeStores } from '@/stores/block-command-bus'
 import { useResolveStore } from '@/stores/resolve'
@@ -31,15 +32,18 @@ export function anchorSlug(href: string): string | null {
 }
 
 /**
- * Scrolls to the heading `slug` names: first in the document the link sits in
- * (an attachment's preview, marked `data-anchor-scope`), else among the
- * heading blocks of the page the link's block is on, read from the page's
- * store so a heading scrolled out of the DOM is found too. Returns whether it
- * found one.
+ * Scrolls to the first heading `slug` names: first in the document the link
+ * sits in (an attachment's preview or page mode's editor, marked
+ * `data-anchor-scope`), else among the heading blocks of the page the link's
+ * block is on, read from the page's store so a heading scrolled out of the DOM
+ * is found too. Returns whether it found one.
  */
 export function scrollToAnchor(slug: string, link: Element): boolean {
   const target = headingInScope(slug, link) ?? headingRowOnPage(slug, link)
-  if (target === null) return false
+  if (target === null) {
+    logger.warn('heading-anchor', 'no heading has the slug', { slug })
+    return false
+  }
   target.scrollIntoView({ block: 'start', behavior: shouldReduceMotion() ? 'auto' : 'smooth' })
   return true
 }

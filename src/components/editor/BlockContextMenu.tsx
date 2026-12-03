@@ -51,6 +51,7 @@ import { useReadAloudRow } from '@/components/editor/block-context-menu/read-alo
 import type { BlockContextMenuProps, MenuItem } from '@/components/editor/block-context-menu/types'
 import { CALLOUT_CONFIG, CALLOUT_TYPES } from '@/components/RichContentRenderer/context'
 import { MenuSheet } from '@/components/ui/menu-sheet'
+import { anchorSlug, scrollToAnchor } from '@/editor/heading-anchor'
 import { useKeyboardHints } from '@/hooks/useKeyboardHints'
 import { useListKeyboardNavigation } from '@/hooks/useListKeyboardNavigation'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
@@ -451,6 +452,17 @@ function buildLinkGroup(ctx: MenuGroupContext): MenuItem[] {
           label: t('contextMenu.openLink'),
           icon: <ExternalLink />,
           action: () => {
+            const slug = anchorSlug(linkUrl)
+            if (slug !== null) {
+              // The heading is looked for from the block's row, or its node in page mode.
+              const id = CSS.escape(blockId)
+              const from = document.querySelector(
+                `li[data-block-id="${id}"], [data-page-block-id="${id}"]`,
+              )
+              if (from) scrollToAnchor(slug, from)
+              onClose()
+              return
+            }
             void (async () => {
               // openUrl never rejects — it returns false when neither the Tauri
               // shell nor window.open could open a tab (including when the url
