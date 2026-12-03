@@ -71,11 +71,27 @@ pub(crate) enum Launch {
     HandedOff,
 }
 
+/// The instance's lock, held in the app's resources table: every restart path
+/// empties that table (`cleanup_before_exit`) before it spawns the next
+/// process, which would otherwise find the lock taken and hand its launch to a
+/// process that is exiting. The plugin keeps its D-Bus name there too.
+struct InstanceLock {
+    _held: File,
+}
+
+impl tauri::Resource for InstanceLock {}
+
+/// Hold `lock` until `app` exits or restarts.
+pub(crate) fn hold_until_exit<R: tauri::Runtime>(app: &tauri::AppHandle<R>, lock: File) {
+    use tauri::Manager;
+    app.resources_table().add(InstanceLock { _held: lock });
+}
+
 /// In Agaric's snap, make this process the one instance, or hand its launch to
 /// the instance and exit. `None` anywhere else, where the plugin does the job.
 ///
-/// The caller keeps the returned lock until the process exits and serves the
-/// listener with [`serve`] once logging is up.
+/// Once the app exists, the caller gives the lock to [`hold_until_exit`] and,
+/// after logging is up, the listener to [`serve`].
 pub(crate) fn claim_or_hand_off() -> Option<(File, io::Result<UnixListener>)> {
     // `SNAP_NAME`, not `SNAP`: the `.deb` started from another snap's terminal
     // inherits that snap's variables, and must keep the plugin every other
@@ -104,14 +120,17 @@ pub(crate) fn claim_or_hand_off() -> Option<(File, io::Result<UnixListener>)> {
 
 /// The lock and socket paths, from the variables snapd sets in every snap.
 fn snap_paths() -> io::Result<(PathBuf, PathBuf)> {
-    let common = std::env::var_os("SNAP_USER_COMMON")
-        .map(PathBuf::from)
-        .ok_or_else(|| io::Error::other("SNAP_NAME is agaric but SNAP_USER_COMMON is unset"))?;
-    // `/run/user/<uid>/snap.agaric` keeps the socket path well inside
-    // `sun_path`'s 108 bytes; a home directory may not.
-    let socket_dir =
-        std::env::var_os("XDG_RUNTIME_DIR").map_or_else(|| common.clone(), PathBuf::from);
-    Ok((common.join("agaric.lock"), socket_dir.join("agaric.sock")))
+    let snap_dir = |name: &str| {
+        std::env::var_os(name)
+            .map(PathBuf::from)
+            .ok_or_else(|| io::Error::other(format!("SNAP_NAME is agaric but {name} is unset")))
+    };
+    // The socket goes in `/run/user/<uid>/snap.agaric`, not beside the lock: a
+    // path under a home directory can outgrow `sun_path`'s 108 bytes.
+    Ok((
+        snap_dir("SNAP_USER_COMMON")?.join("agaric.lock"),
+        snap_dir("XDG_RUNTIME_DIR")?.join("agaric.sock"),
+    ))
 }
 
 /// Take the lock at `lock_path` and bind `socket_path`, or, if another process
@@ -289,5 +308,49 @@ mod tests {
         let sent = handoff("agaric://page/01JDQ0000000000000000000000");
         hand_off(&socket_path, &sent).unwrap();
         assert_eq!(received.recv_timeout(Duration::from_secs(5)).unwrap(), sent);
+    }
+
+    #[test]
+    fn a_second_launch_that_cannot_reach_the_instance_fails_instead_of_starting() {
+        let dir = tempfile::tempdir().unwrap();
+        let lock_path = dir.path().join("agaric.lock");
+        let socket_path = dir.path().join("agaric.sock");
+        let Launch::Instance {
+            lock: _held,
+            listener,
+        } = acquire(&lock_path, &socket_path, &handoff("first")).unwrap()
+        else {
+            panic!("the first launch must become the instance");
+        };
+        // The socket file stays, with nothing listening on it.
+        drop(listener);
+
+        let second = acquire(&lock_path, &socket_path, &handoff("second"));
+        assert_eq!(second.unwrap_err().kind(), io::ErrorKind::ConnectionRefused);
+    }
+
+    #[test]
+    fn a_restart_releases_the_lock_before_the_next_process_starts() {
+        let dir = tempfile::tempdir().unwrap();
+        let lock_path = dir.path().join("agaric.lock");
+        let socket_path = dir.path().join("agaric.sock");
+        let Launch::Instance {
+            lock,
+            listener: _listening,
+        } = acquire(&lock_path, &socket_path, &handoff("first")).unwrap()
+        else {
+            panic!("the first launch must become the instance");
+        };
+        let app = tauri::test::mock_app();
+        hold_until_exit(app.handle(), lock);
+
+        // Every restart path runs this before it spawns the next process.
+        app.handle().cleanup_before_exit();
+
+        let next = acquire(&lock_path, &socket_path, &handoff("next")).unwrap();
+        assert!(
+            matches!(next, Launch::Instance { .. }),
+            "the restarted process must take the lock, got {next:?}"
+        );
     }
 }

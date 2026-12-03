@@ -2764,8 +2764,9 @@ fn fatal_dialog_suppressed(title: &str) -> bool {
     headless
 }
 
-/// The boot-fatal dialog of a failed Tauri build (`.build(...)`) in [`run`]:
-/// the error and an OK button. Best-effort: it ignores the dialog result.
+/// The boot-fatal dialog of a failed Tauri build (`.build(...)`) in [`run`] and
+/// of a snap launch that could not start ([`snap_single_instance`]): the error
+/// and an OK button. Best-effort: it ignores the dialog result.
 fn show_fatal_error_dialog(title: &str, body: &str) {
     if fatal_dialog_suppressed(title) {
         return;
@@ -2975,7 +2976,7 @@ fn install_panic_hook() {
 
 /// A second launch's hand-off, from `tauri-plugin-single-instance` or, in a
 /// snap, [`snap_single_instance`]: bring the window forward and route an
-/// `agaric://` argument. Both call from a thread of their own, and
+/// `agaric://` argument. Either may call off the main thread, and
 /// `handle_cli_arguments` emits, so the work runs on the main thread
 /// (`crate::main_thread`).
 #[cfg(desktop)]
@@ -2983,7 +2984,7 @@ fn focus_and_forward_launch(app: &tauri::AppHandle, args: Vec<String>) {
     use tauri::Manager;
     use tauri_plugin_deep_link::DeepLinkExt;
     let handle = app.clone();
-    let queued = app.run_on_main_thread(move || {
+    main_thread::run(app, move || {
         if let Some(window) = handle.get_webview_window("main") {
             if let Err(e) = window.show() {
                 tracing::warn!(error = %e, "second launch: could not show the window");
@@ -2996,17 +2997,13 @@ fn focus_and_forward_launch(app: &tauri::AppHandle, args: Vec<String>) {
         // `tauri.conf.json`'s schemes (`agaric`) and ignores anything else.
         handle.deep_link().handle_cli_arguments(args.into_iter());
     });
-    if let Err(e) = queued {
-        tracing::warn!(error = %e, "second launch: the main thread is gone");
-    }
 }
 
 /// [`run`]'s plugin registration, in the order upstream requires:
 /// `tauri-plugin-single-instance` first, then the cross-platform set, then the
 /// desktop-only plugins.
-// Both are used only by the `#[cfg(desktop)]` registrations below; Android and
-// iOS never reassign the builder nor read the flag.
-#[cfg_attr(mobile, allow(unused_mut, unused_variables))]
+// Only the `#[cfg(desktop)]` registration reads the flag.
+#[cfg_attr(mobile, allow(unused_variables))]
 fn build_tauri_builder(single_instance_plugin: bool) -> tauri::Builder<tauri::Wry> {
     let mut tauri_builder = tauri::Builder::default();
 
@@ -3493,12 +3490,11 @@ pub fn run() {
     use tauri_specta::Builder;
 
     // #7203 — in a snap, before anything opens a window, the database or a
-    // socket: become the one instance or hand this launch to it and exit. The
-    // lock stays in this frame, which lasts until the process exits.
+    // socket: become the one instance or hand this launch to it and exit.
     #[cfg(target_os = "linux")]
-    let (_snap_instance_lock, snap_listener) = snap_single_instance::claim_or_hand_off().unzip();
+    let snap_instance = snap_single_instance::claim_or_hand_off();
     #[cfg(target_os = "linux")]
-    let single_instance_plugin = snap_listener.is_none();
+    let single_instance_plugin = snap_instance.is_none();
     #[cfg(not(target_os = "linux"))]
     let single_instance_plugin = true;
 
@@ -3517,6 +3513,11 @@ pub fn run() {
 
     build_tauri_builder(single_instance_plugin)
         .setup(move |app| {
+            #[cfg(target_os = "linux")]
+            let snap_listener = snap_instance.map(|(lock, listener)| {
+                snap_single_instance::hold_until_exit(app.handle(), lock);
+                listener
+            });
             setup_app(app)?;
             // After `setup_app`, so the hand-off thread logs to the log file.
             // A launch that arrives sooner waits in the socket's backlog.
