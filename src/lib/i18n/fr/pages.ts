@@ -221,6 +221,23 @@ export const pages: Record<string, string> = {
   'canvas.connectFailed': 'Les cartes n’ont pas été reliées\u00A0: {{reason}}',
   'canvas.moveTooMany':
     'Trop de cartes à déplacer en une fois\u00A0: sélectionnez-en {{max}} au maximum.',
+  'canvas.toolbarLabel': 'Style de la carte',
+  'canvas.shapeLabel': 'Forme de la carte',
+  'canvas.shape.rectangle': 'Rectangle',
+  'canvas.shape.ellipse': 'Ovale',
+  'canvas.shape.diamond': 'Losange',
+  'canvas.colorLabel': 'Couleur de la carte',
+  'canvas.clearColor': 'Aucune couleur',
+  'canvas.moreActions': 'Plus d’actions',
+  'canvas.editText': 'Modifier le texte',
+  'canvas.deleteHint':
+    'Place les cartes sélectionnées dans la Corbeille, avec les blocs imbriqués dessous',
+  'canvas.styleFailed': 'Le style des cartes n’a pas été modifié\u00A0: {{reason}}',
+  'canvas.styleTooMany':
+    'Trop de cartes dont changer le style en une fois\u00A0: sélectionnez-en {{max}} au maximum.',
+  'canvas.colorNone': 'aucune couleur',
+  'canvas.cardDescription_one': '{{shape}}, {{color}}, {{count}}\u00A0connexion',
+  'canvas.cardDescription_other': '{{shape}}, {{color}}, {{count}}\u00A0connexions',
   'pageMode.todoToggleTip': 'Ajouter ou retirer TODO',
   'pageMode.saveFailed':
     'Certaines modifications de cette page n’ont pas encore pu être enregistrées\u00A0; elles seront retentées lors de votre prochaine modification.',

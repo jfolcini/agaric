@@ -22,7 +22,7 @@ const DOT_SIZE = 12
 /** How far a dot's centre stands outside its card's edge, in screen pixels: clear of handles. */
 const DOT_OFFSET = 20
 /** How far from a card the pointer keeps its dots, in screen pixels: past its dots. */
-const REACH = DOT_OFFSET + DOT_SIZE
+export const REACH = DOT_OFFSET + DOT_SIZE
 
 /**
  * The card whose dots the pointer is at: the card it is over, or the one it was at while it stays
