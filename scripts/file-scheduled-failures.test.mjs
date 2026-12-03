@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import test from 'node:test'
 
 const SCRIPT = join(import.meta.dirname, 'file-scheduled-failures.mjs')
-const NIGHTLY_SCOPE = 'select-lanes,full-suite,android-launch'
+const NIGHTLY_SCOPE = 'select-lanes,android-launch'
 const WEEKLY_ONLY = [
   'clippy-clean',
   'bench-smoke',
@@ -20,13 +20,13 @@ const WEEKLY_ONLY = [
   'fuzz',
   'file-fuzz-findings',
   'type-aware-lint',
+  'full-suite',
 ]
 
 /** `toJSON(needs)` of a nightly run: its lanes ran, every weekly-only one skipped. */
-function nightlyNeeds({ fullSuite = 'success', androidLaunch = 'success' } = {}) {
+function nightlyNeeds({ androidLaunch = 'success' } = {}) {
   const needs = {
     'select-lanes': { result: 'success' },
-    'full-suite': { result: fullSuite },
     'android-launch': { result: androidLaunch },
   }
   for (const job of WEEKLY_ONLY) needs[job] = { result: 'skipped' }
@@ -88,7 +88,7 @@ void test('a green nightly run leaves a weekly lane the issue tracks alone', (t)
 void test('a nightly run that recovers its own lane keeps the weekly one tracked', (t) => {
   const out = report(t, {
     needs: nightlyNeeds(),
-    tracked: ['full-suite', 'mutants'],
+    tracked: ['android-launch', 'mutants'],
     scope: NIGHTLY_SCOPE,
   })
   assert.equal(action(out), 'sync')
@@ -97,20 +97,24 @@ void test('a nightly run that recovers its own lane keeps the weekly one tracked
 })
 
 void test('a nightly run that recovers the only tracked lane closes the issue', (t) => {
-  const out = report(t, { needs: nightlyNeeds(), tracked: ['full-suite'], scope: NIGHTLY_SCOPE })
+  const out = report(t, {
+    needs: nightlyNeeds(),
+    tracked: ['android-launch'],
+    scope: NIGHTLY_SCOPE,
+  })
   assert.equal(action(out), 'close')
   assert.deepEqual(trackedIn(out), [])
 })
 
 void test('a nightly failure is reported by its lane name, and only that lane', (t) => {
   const out = report(t, {
-    needs: nightlyNeeds({ fullSuite: 'failure' }),
+    needs: nightlyNeeds({ androidLaunch: 'failure' }),
     tracked: ['mutants'],
     scope: NIGHTLY_SCOPE,
   })
   assert.equal(action(out), 'notify')
-  assert.match(out, /\*\*1 scheduled-deep-checks lane newly failing this run:\*\* `full-suite`/)
-  assert.deepEqual(trackedIn(out), ['full-suite', 'mutants'])
+  assert.match(out, /\*\*1 scheduled-deep-checks lane newly failing this run:\*\* `android-launch`/)
+  assert.deepEqual(trackedIn(out), ['android-launch', 'mutants'])
 })
 
 void test('without a scope every lane is judged, as on the weekly run', (t) => {

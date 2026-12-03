@@ -97,7 +97,7 @@ No key changes which block a line keeps.
 
 ## Global navigation
 
-The global shortcuts follow Obsidian's: `Ctrl+O` quick switcher, `Ctrl+P` commands, `Ctrl+E` page mode, `Ctrl+1`–`Ctrl+9` tabs, `Ctrl+Shift+T` reopens a closed tab, `Ctrl+Alt+←` / `Ctrl+Alt+→` back / forward.
+The global shortcuts follow Obsidian's.
 
 | Shortcut | Action |
 | --- | --- |
