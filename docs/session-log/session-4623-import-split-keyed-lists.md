@@ -1,4 +1,4 @@
-# Session 4618 — Split the engine's import.rs; shared lists in key order
+# Session 4623 — Split the engine's import.rs; shared lists in key order
 
 The maintainer asked for the recommendations of a read-only hotspot analysis (2026-12-03, `origin/main` d5860d1) that ranked files by merge conflicts. Two conflict-reducing refactors, one PR, two commits.
 
