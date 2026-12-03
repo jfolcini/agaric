@@ -150,6 +150,7 @@ export const shortcuts: Record<string, string> = {
   'keyboard.canvasNudge': 'Déplacer les cartes sélectionnées',
   'keyboard.canvasNudgeFar': 'Déplacer plus loin les cartes sélectionnées',
   'keyboard.canvasResize': 'Redimensionner la carte sélectionnée',
+  'keyboard.canvasMenu': 'Ouvrir le menu des cartes sélectionnées',
   'keyboard.zoomIn': 'Entrer dans le bloc ayant le focus',
   'keyboard.condition.onFocusedParentBlock': 'Lorsqu’un bloc ayant des enfants a le focus',
   'keyboard.zoomOut': 'Revenir à la racine de la page',

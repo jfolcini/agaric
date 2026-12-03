@@ -151,8 +151,8 @@ export function HelpTab({ onReportBugClick }: HelpTabProps): React.ReactElement 
               ) : (
                 <>
                   {/* Persistent status — `<output>` is an implicit polite live
-                        region (role="status"), so a boot check completing (or
-                        failing) while Settings is open is announced, not silent. */}
+                      region (role="status"), so a boot check completing (or
+                      failing) while Settings is open is announced, not silent. */}
                   <output
                     className={
                       isError

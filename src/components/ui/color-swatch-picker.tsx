@@ -14,7 +14,8 @@
  * light amber to dark slate.
  *
  * The custom colour is react-colorful's `HexColorPicker` (restyled in
- * `index.css`) and a hex field. The picker commits when a drag or an arrow key
+ * `index.css`) and a hex field, offered only with `onCustomColor`: a canvas
+ * card takes the accents alone. The picker commits when a drag or an arrow key
  * ends (`onChangeEnd`), not on every frame; the field commits on Enter, or on
  * blur once edited.
  */
@@ -28,6 +29,7 @@ import { HexColorPicker } from 'react-colorful'
 import { ChevronToggle } from '@/components/ui/chevron-toggle'
 import { Input } from '@/components/ui/input'
 import { Separator } from '@/components/ui/separator'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
 
 // On a coarse pointer `touch-hit-area` gives a swatch its 44 px target; the
@@ -57,41 +59,47 @@ export interface ColorSwatch {
   color: string
 }
 
-export interface ColorSwatchPickerProps {
-  swatches: readonly ColorSwatch[]
-  /** The current colour: a swatch's value, a custom `#rrggbb`, or unset. */
-  value: string | undefined
-  /** A swatch was picked. Not called for the swatch already picked. */
-  onValueChange: (value: string) => void
+interface CustomColorProps {
   /** A custom colour was committed, as lowercase `#rrggbb`. */
   onCustomColor: (hex: string) => void
-  /** The "no colour" swatch was pressed; it is disabled while `value` is unset. */
-  onClear: () => void
-  clearLabel: string
   customLabel: string
   hexLabel: string
   /** Shown under the hex field when it holds no hex colour. */
   hexError: string
+}
+
+/** The custom colour's props, all or none. */
+type CustomColorChoice = CustomColorProps | { [K in keyof CustomColorProps]?: undefined }
+
+export type ColorSwatchPickerProps = CustomColorChoice & {
+  swatches: readonly ColorSwatch[]
+  /**
+   * The current colour: a swatch's value, a custom `#rrggbb`, or unset. `''` is a colour that
+   * matches no swatch and is not unset, such as several cards' different colours.
+   */
+  value: string | undefined
+  /** A swatch was picked. Not called for the swatch already picked. */
+  onValueChange: (value: string) => void
+  /** The "no colour" swatch was pressed; it is disabled while `value` is unset. */
+  onClear: () => void
+  clearLabel: string
+  /** Each swatch shows its name in a tooltip, as in a toolbar where nothing else names it. */
+  tooltips?: boolean
   'aria-label': string
   className?: string
 }
 
-function ColorSwatchPicker({
-  swatches,
-  value,
-  onValueChange,
-  onCustomColor,
-  onClear,
-  clearLabel,
-  customLabel,
-  hexLabel,
-  hexError,
-  'aria-label': ariaLabel,
-  className,
-}: ColorSwatchPickerProps): React.ReactElement {
-  const custom = value !== undefined && !swatches.some((s) => s.value === value) ? value : undefined
-  const [customOpen, setCustomOpen] = useState(custom !== undefined)
-  const customId = useId()
+function ColorSwatchPicker(props: ColorSwatchPickerProps): React.ReactElement {
+  const {
+    swatches,
+    value,
+    onValueChange,
+    onClear,
+    clearLabel,
+    tooltips = false,
+    'aria-label': ariaLabel,
+    className,
+  } = props
   return (
     <div data-slot="color-swatch-picker" className={cn('flex flex-col gap-2', className)}>
       <div className="flex items-center gap-1 coarse:gap-2">
@@ -106,20 +114,29 @@ function ColorSwatchPicker({
           }}
           className="flex items-center gap-1 coarse:gap-2"
         >
-          {swatches.map((swatch) => (
-            <ToggleGroupPrimitive.Item
-              key={swatch.value}
-              value={swatch.value}
-              aria-label={swatch.label}
-              className={cn(SWATCH_CLASSES, 'hover:border-border aria-checked:border-foreground')}
-            >
-              <span
-                aria-hidden
-                className="size-full rounded-full ring-1 ring-foreground/10 ring-inset"
-                style={{ backgroundColor: swatch.color }}
-              />
-            </ToggleGroupPrimitive.Item>
-          ))}
+          {swatches.map((swatch) => {
+            const item = (
+              <ToggleGroupPrimitive.Item
+                key={swatch.value}
+                value={swatch.value}
+                aria-label={swatch.label}
+                className={cn(SWATCH_CLASSES, 'hover:border-border aria-checked:border-foreground')}
+              >
+                <span
+                  aria-hidden
+                  className="size-full rounded-full ring-1 ring-foreground/10 ring-inset"
+                  style={{ backgroundColor: swatch.color }}
+                />
+              </ToggleGroupPrimitive.Item>
+            )
+            if (!tooltips) return item
+            return (
+              <Tooltip key={swatch.value}>
+                <TooltipTrigger asChild>{item}</TooltipTrigger>
+                <TooltipContent>{swatch.label}</TooltipContent>
+              </Tooltip>
+            )
+          })}
         </ToggleGroupPrimitive.Root>
         <Separator orientation="vertical" className="mx-0.5 data-[orientation=vertical]:h-5" />
         <button
@@ -135,6 +152,34 @@ function ColorSwatchPicker({
           <Ban aria-hidden className="size-4" />
         </button>
       </div>
+      {props.onCustomColor !== undefined && (
+        <CustomDisclosure
+          value={
+            value !== undefined && !swatches.some((s) => s.value === value) ? value : undefined
+          }
+          onCustomColor={props.onCustomColor}
+          customLabel={props.customLabel}
+          hexLabel={props.hexLabel}
+          hexError={props.hexError}
+        />
+      )}
+    </div>
+  )
+}
+ColorSwatchPicker.displayName = 'ColorSwatchPicker'
+
+/** The custom colour behind its disclosure; `value` is the current colour if it is a custom one. */
+function CustomDisclosure({
+  value: custom,
+  onCustomColor,
+  customLabel,
+  hexLabel,
+  hexError,
+}: CustomColorProps & { value: string | undefined }): React.ReactElement {
+  const [customOpen, setCustomOpen] = useState(custom !== undefined)
+  const customId = useId()
+  return (
+    <>
       <button
         type="button"
         aria-expanded={customOpen}
@@ -161,10 +206,9 @@ function ColorSwatchPicker({
           hexError={hexError}
         />
       )}
-    </div>
+    </>
   )
 }
-ColorSwatchPicker.displayName = 'ColorSwatchPicker'
 
 function CustomColor({
   id,

@@ -410,6 +410,32 @@ export const pages: Record<string, string> = {
   'canvas.connectFailed': 'The cards were not connected: {{reason}}',
   'canvas.moveTooMany': 'Too many cards to move at once: select {{max}} or fewer.',
 
+  // Translators: Canvas page toolbar, which floats over the selected cards. "Card style" is the
+  // toolbar's screen-reader name; "Card shape" and "Card color" name its two groups of choices,
+  // the shapes being Rectangle, Ellipse and Diamond; "No color" is a button that takes a card's
+  // color off. "More actions" names the button that opens a menu with "Edit text" (opens the
+  // card's text for editing) and "Delete", whose hint line says what else it takes to the Trash.
+  // Then two error toasts: the shape or color the user picked went back because it could not be
+  // saved, {{reason}} the error's own sentence; and more cards were selected than one change of
+  // shape or color can take, {{max}} a number. Last, a card's screen-reader description: its
+  // shape, its color (a color name, or "no color", lowercase as it sits mid-sentence) and how many
+  // connectors (lines to other cards) it has, {{count}} a number.
+  'canvas.toolbarLabel': 'Card style',
+  'canvas.shapeLabel': 'Card shape',
+  'canvas.shape.rectangle': 'Rectangle',
+  'canvas.shape.ellipse': 'Ellipse',
+  'canvas.shape.diamond': 'Diamond',
+  'canvas.colorLabel': 'Card color',
+  'canvas.clearColor': 'No color',
+  'canvas.moreActions': 'More actions',
+  'canvas.editText': 'Edit text',
+  'canvas.deleteHint': 'Moves the selected cards to the Trash, with any blocks nested under them',
+  'canvas.styleFailed': 'The cards were not restyled: {{reason}}',
+  'canvas.styleTooMany': 'Too many cards to restyle at once: select {{max}} or fewer.',
+  'canvas.colorNone': 'no color',
+  'canvas.cardDescription_one': '{{shape}}, {{color}}, {{count}} connection',
+  'canvas.cardDescription_other': '{{shape}}, {{color}}, {{count}} connections',
+
   // Translators: Page mode: tooltip of the task button in the toolbar (TODO is the task marker); an
   // error toast; the placeholder of an empty page ([[, @ and (( are characters the user types, keep
   // them); and the two links in the footer under the page, read as "Supports Markdown. Type / for

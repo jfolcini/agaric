@@ -63,6 +63,24 @@ describe('CanvasStore.reconcile', () => {
     expect(store.cards.get('B')).toBe(kept)
   })
 
+  it('takes a card whose shape or colour changed in place', () => {
+    const store = new CanvasStore()
+    store.reconcile([rec('A'), rec('B', 300)])
+    const spies = listen(store, ['A', 'B', 'edges'])
+
+    store.reconcile([
+      { ...rec('A'), shape: 'ellipse' },
+      { ...rec('B', 300), color: 'rose' },
+    ])
+
+    expect(store.cards.get('A')?.shape).toBe('ellipse')
+    expect(store.cards.get('B')?.color).toBe('rose')
+    expect(spies['A']).toHaveBeenCalledTimes(1)
+    expect(spies['B']).toHaveBeenCalledTimes(1)
+    // A look is not a connector.
+    expect(spies['edges']).toHaveBeenCalledTimes(0)
+  })
+
   it('emits nothing when the scene is the same', () => {
     const store = new CanvasStore()
     store.reconcile([rec('A'), rec('B', 300)])
@@ -112,6 +130,14 @@ describe('CanvasStore.bounds', () => {
     store.reconcile([rec('A', -100, 20), rec('B', 300, -40)])
 
     expect(store.bounds()).toEqual({ x: -100, y: -40, w: 640, h: 180 })
+  })
+
+  it('is the box around the cards named, skipping an id that is no card', () => {
+    const store = new CanvasStore()
+    store.reconcile([rec('A', -100, 20), rec('B', 300, -40), rec('C', 900, 900)])
+
+    expect(store.bounds(['A', 'B', 'gone'])).toEqual({ x: -100, y: -40, w: 640, h: 180 })
+    expect(store.bounds(['gone'])).toBeNull()
   })
 })
 
@@ -251,6 +277,81 @@ describe('CanvasStore measured heights', () => {
     // The same heights again change nothing.
     store.setMeasuredHeights([['TALL', 3650]])
     expect(spies['scene']).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('CanvasStore drawn box of a shape', () => {
+  it('is as tall as the shape needs to hold the text, and tells the card when its text grows', () => {
+    const store = new CanvasStore()
+    store.reconcile([
+      rec('R'),
+      { ...rec('E', 300), shape: 'ellipse' },
+      { ...rec('D', 600), shape: 'diamond' },
+    ])
+    const spies = listen(store, ['R', 'E', 'D'])
+
+    store.setMeasuredHeights([
+      ['R', 100],
+      ['E', 100],
+      ['D', 100],
+    ])
+
+    expect(store.drawnRect('R')?.h).toBe(120)
+    expect(store.drawnRect('E')?.h).toBe(Math.ceil(100 * Math.SQRT2))
+    expect(store.drawnRect('D')?.h).toBe(200)
+    expect(store.textHeight('D')).toBe(200)
+    expect(store.cardsIn({ x: 610, y: 190, w: 1, h: 1 })).toEqual(['D'])
+    expect(spies['D']).toHaveBeenCalledTimes(1)
+
+    // Back to a rectangle, the same text needs only its own height.
+    store.place([rec('D', 600)])
+    expect(store.drawnRect('D')?.h).toBe(120)
+    expect(store.cardsIn({ x: 610, y: 190, w: 1, h: 1 })).toEqual([])
+  })
+})
+
+describe('CanvasStore.connections', () => {
+  it('counts the connectors drawn to and from each card, and tells of a change to them only', () => {
+    const store = new CanvasStore()
+    store.reconcile([
+      {
+        ...rec('A'),
+        edges: new Map([
+          ['B', '{}'],
+          ['GONE', '{}'],
+        ]),
+      },
+      { ...rec('B', 300), edges: new Map([['A', '{}']]) },
+      rec('C', 600),
+    ])
+    expect([store.connections('A'), store.connections('B'), store.connections('C')]).toEqual([
+      2, 2, 0,
+    ])
+    const spies = listen(store, ['edges'])
+
+    store.place([rec('C', 700)])
+    expect(spies['edges']).toHaveBeenCalledTimes(0)
+
+    store.place([{ ...rec('C', 700), edges: new Map([['A', '{}']]) }])
+    expect(spies['edges']).toHaveBeenCalledTimes(1)
+    expect([store.connections('A'), store.connections('C')]).toEqual([3, 1])
+
+    // The card a connector dangled to arrives: it is drawn now.
+    store.reconcile([...store.order.map((id) => store.cards.get(id) ?? rec(id)), rec('GONE', 900)])
+    expect(spies['edges']).toHaveBeenCalledTimes(2)
+    expect([store.connections('A'), store.connections('GONE')]).toEqual([4, 1])
+  })
+})
+
+describe('CanvasStore camera', () => {
+  it('tells of each move of the camera', () => {
+    const store = new CanvasStore()
+    const spies = listen(store, ['camera'])
+
+    store.setCamera({ x: 0, y: 0, k: 1 }, 1000, 600)
+    store.setCamera({ x: 10, y: 0, k: 1 }, 1000, 600)
+
+    expect(spies['camera']).toHaveBeenCalledTimes(2)
   })
 })
 

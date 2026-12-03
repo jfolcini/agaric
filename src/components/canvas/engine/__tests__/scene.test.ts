@@ -1,7 +1,7 @@
 /**
  * sceneFrom (#7214): which blocks of a canvas page are cards, where each is drawn, the grid a
- * card without a valid `canvas_rect` waits in, and each card's connectors; which connectors are
- * drawn.
+ * card without a valid `canvas_rect` waits in, each card's shape and colour, and its connectors;
+ * which connectors are drawn.
  */
 
 import { describe, expect, it } from 'vitest'
@@ -129,6 +129,27 @@ const B = '01HZ00000000000000000000BB'
 const C = '01HZ00000000000000000000CC'
 const edge = (target: string, value: string | null = '{}') =>
   makePropertyRow({ key: `canvas_edge_${target}`, value_text: value })
+
+describe('sceneFrom shape and colour', () => {
+  it('draws a card in its stored shape and colour, and one with none, or with values it does not know, as a plain rectangle', () => {
+    const style = (shape: string, color: string): PropertyRow[] => [
+      ...rect('[0,0,240,120]'),
+      makePropertyRow({ key: 'canvas_shape', value_text: shape }),
+      makePropertyRow({ key: 'canvas_color', value_text: color }),
+    ]
+    const scene = sceneFrom(PAGE, [card('A'), card('B'), card('C')], {
+      A: style('diamond', 'amber'),
+      B: style('hexagon', 'teal'),
+      C: rect('[0,0,240,120]'),
+    })
+
+    expect(scene.cards).toEqual([
+      { id: 'A', x: 0, y: 0, w: 240, h: 120, shape: 'diamond', color: 'amber' },
+      { id: 'B', x: 0, y: 0, w: 240, h: 120 },
+      { id: 'C', x: 0, y: 0, w: 240, h: 120 },
+    ])
+  })
+})
 
 describe('sceneFrom connectors', () => {
   it('carries each card’s connectors by target, as their stored values', () => {
