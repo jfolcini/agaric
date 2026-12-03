@@ -2,7 +2,11 @@
 
 The user's Pixel 8 (Android 17, the 1.0.1 release build) was on adb, and they reported that opening the app sometimes showed it for a moment and then closed it. Its logcat turned up four defects.
 
-**Reopening after Back closed the app.** With no page left to go back to, wry's back callback calls the activity's `onBackPressed()`. The default finishes the activity, Tauri's `RunEvent::Exit` runs ("compaction check on exit") and the process ends about three seconds later. A launch inside that window lands in the dying process, which dies while on top ("has died: fg TOP"). Reproduced on the phone: the first Back after a cold launch is a web-view history step, and the second closes the task. `MainActivity.onBackPressed` now calls `moveTaskToBack(true)`, which is what Android itself does for a launcher root since Android 12. wry calls `this@WryActivity.onBackPressed()`, a virtual call, so the override is on the real path.
+**Reopening after Back closed the app.** Tauri's `AppPlugin` sends every Back to the web layer once `useAndroidBackButton` has registered its listener, and with nothing left to go back to (the journal, no dialog, no zoom) the hook called `exit(0)`. Tauri finishes the activity, `RunEvent::Exit` runs ("compaction check on exit") and the process ends about three seconds later. A launch inside that window lands in the dying process, which dies while on top ("has died: fg TOP"). Reproduced on the phone: the first Back after a cold launch stays in the app, and the second closes the task.
+
+The hook now calls `AgaricBackBridge.moveTaskToBack()`, so the app leaves the screen and its process keeps running. Tauri has no call that sends an Android app to the background (`hide()` is macOS only, and tao's `set_minimized` does nothing on Android), so `MainActivity` binds the bridge beside the theme and share ones.
+
+`MainActivity.onBackPressed` covers a Back that arrives before the listener is registered: `AppPlugin` then calls the activity's `onBackPressed()`, whose default on Android 11 finishes the activity. While a dispatcher callback is enabled the override passes the press to `super`, because up to Android 15 the Back key reaches `onBackPressed()` first and has to go on to the back chain.
 
 **The 30 s resync never ran while the app was open.** tao's Android window answers `is_visible() == false` always, so the `Focused(true)` that follows every resume read as hidden, and `derive_app_state` returned Background. `session_supervisor` skips its resync round while backgrounded, so only the Resumed handler's one-shot foregrounding ran. A focused window now counts as on screen; minimized and an OS suspend still dominate.
 
@@ -17,9 +21,12 @@ The user's Pixel 8 (Android 17, the 1.0.1 release build) was on adb, and they re
 
 **Ran:**
 - the `agaric-core` foreground tests, with the new test shown red before the fix;
+- `useAndroidBackButton.test.tsx`: the root test red against `exit(0)`, and red again with the bridge call removed, with `exit(0)` added back, and with the chain's early return removed;
 - `cargo clippy --workspace --all-targets -- -D warnings`;
 - the Back-then-relaunch sequence on the phone: red on the release build, as described above.
 
 The new check in `android-e2e-persist.mjs` (press Back until the app leaves the screen, relaunch at once, require the same pid five seconds later) runs in the Android launch smoke lane, which runs nightly and on release tags, not per PR.
 
-**Not run:** the fixed build on a device. A debug APK cannot install over the phone's release build, so the Back fix, the network monitor and the targetSdk pin are checked by the launch smoke lane dispatched on this branch, not on the phone.
+**Not run:** the fixed build on a device. A debug APK cannot install over the phone's release build, so the Back fix, the network monitor and the targetSdk pin are checked by the launch smoke lane dispatched on this branch, not on the phone. The Kotlin of the Back fix was written without an Android SDK and has not been compiled; that lane's build is its first.
+
+The lane's emulator runs Android 14, where Back arrives as a key event through `onBackPressed()`. From Android 16 an app targeting SDK 36 gets Back straight on the dispatcher, the route the phone takes, and no lane runs it.

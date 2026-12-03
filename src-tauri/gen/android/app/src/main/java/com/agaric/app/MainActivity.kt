@@ -104,6 +104,15 @@ import java.util.concurrent.atomic.AtomicReference
  * becomes visible (`src/hooks/useAndroidShareTarget.ts`), then opens Quick
  * Capture holding it. It is pulled, never pushed, for the reason above: an
  * intent that starts the app arrives before the document exists.
+ *
+ * BACK AT THE ROOT: THE `BackBridge`
+ * ----------------------------------
+ * Tauri's `AppPlugin` hands every Back to the web layer once
+ * `src/hooks/useAndroidBackButton.ts` has registered its listener. With
+ * nothing left to go back to, the web layer calls
+ * `AgaricBackBridge.moveTaskToBack()`, and the app leaves the screen with its
+ * process still running; that file says why it does not exit. [onBackPressed]
+ * does the same for a Back that arrives before the listener is registered.
  */
 class MainActivity : TauriActivity() {
   companion object {
@@ -148,15 +157,19 @@ class MainActivity : TauriActivity() {
   }
 
   /**
-   * Back with no page left to go back to: wry's back handler lands here, and
-   * the default finishes the activity, which ends the whole process. Opening
-   * the app while that process was still exiting showed it for a moment and
-   * then closed it. Sending the task to the background instead is what
-   * Android itself does for a launcher activity since Android 12.
+   * `AppPlugin`'s dispatcher callback sends Back to the web layer. Up to
+   * Android 15 the Back key lands here first, and `super` passes it on to
+   * that callback. With no listener registered yet, the callback disables
+   * itself and calls this: Android 11's default finishes the activity, which
+   * ends the process, so the task goes to the background instead.
    */
-  @Suppress("OVERRIDE_DEPRECATION")
+  @Suppress("OVERRIDE_DEPRECATION", "DEPRECATION")
   override fun onBackPressed() {
-    moveTaskToBack(true)
+    if (onBackPressedDispatcher.hasEnabledCallbacks()) {
+      super.onBackPressed()
+    } else {
+      moveTaskToBack(true)
+    }
   }
 
   private fun keepSharedText(intent: Intent?) {
@@ -172,6 +185,7 @@ class MainActivity : TauriActivity() {
     // navigation — see the class doc's "WEB -> NATIVE call" note.
     webView.addJavascriptInterface(ThemeBridge(), "AgaricThemeBridge")
     webView.addJavascriptInterface(ShareBridge(), "AgaricShareBridge")
+    webView.addJavascriptInterface(BackBridge(), "AgaricBackBridge")
 
     // The listener is attached to the webview rather than to its parent
     // because `setContentView` has not run yet — at this point the webview has
@@ -289,5 +303,18 @@ class MainActivity : TauriActivity() {
     /** The shared text, or null; taking it clears it, so a share opens Quick Capture once. */
     @JavascriptInterface
     fun takePendingText(): String? = pendingSharedText.getAndSet(null)
+  }
+
+  /**
+   * JS-callable bridge for Back at the root of the web layer's back chain —
+   * see the class doc's "BACK AT THE ROOT" section. Bound to the webview in
+   * [onWebViewCreate].
+   */
+  private inner class BackBridge {
+    /** Called on the WebView's JavaScript-interface thread, hence [runOnUiThread]. */
+    @JavascriptInterface
+    fun moveTaskToBack() {
+      runOnUiThread { this@MainActivity.moveTaskToBack(true) }
+    }
   }
 }

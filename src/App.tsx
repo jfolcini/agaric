@@ -522,7 +522,7 @@ function App() {
 
   // ── Android system back button (#716) ─────────────────────────────
   // Bridges hardware/gesture back into the in-app priority chain:
-  // overlay-close → zoom-out → page-stack/view back → exit at root.
+  // overlay-close → zoom-out → page-stack/view back → background at root.
   // No-op on desktop and in browser dev (guards on Android + Tauri).
   useAndroidBackButton()
 
