@@ -1550,7 +1550,7 @@ fn parse_depth_clamping_emits_warning() {
 
 /// #1922 (`no-frontmatter-duplicate-key-warning-test`) — the SCALAR
 /// de-dup path: a repeated plain-scalar key keeps the FIRST value and
-/// emits an "appears more than once" warning (import.rs scalar path).
+/// emits an "appears more than once" warning (the scalar path in `front_matter.rs`).
 #[test]
 fn parse_frontmatter_duplicate_scalar_key_keeps_first_and_warns_1922() {
     let mut warns: Vec<String> = Vec::new();
