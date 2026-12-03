@@ -12,11 +12,10 @@
  * cascades over `DescendantWalkFilter::Active`.
  *
  * Every reversal entry point is exercised through the real command surface
- * (`dispatch`), because there are THREE of them and they used to diverge from
+ * (`dispatch`), because there are TWO of them and they used to diverge from
  * the forward handler independently:
  *
  *   * `undo_op` / `undo_ops`  → `applyUndoForTarget` → `applyRevertForOp`
- *   * `revert_ops`            → `applyRevertForOp`
  *   * `undo_page_op`          → its own positional arm in `handlers/history.ts`
  *
  * The boundary case matters as much as the happy path: a descendant deleted
@@ -97,14 +96,6 @@ describe('#3331 — soft-delete lifecycle reversal walks the cohort', () => {
     dispatch('undo_op', { opRef: del.op_refs[0] })
 
     // The whole cohort comes back — not P alone with its children stranded.
-    expect(liveIds().toSorted()).toEqual([A, B, C, D, P, PAGE].toSorted())
-  })
-
-  it('revert_ops of a subtree delete_block restores the whole cohort', () => {
-    const del = dispatch('delete_block', { blockId: P }) as WithOpsResp
-
-    dispatch('revert_ops', { ops: del.op_refs })
-
     expect(liveIds().toSorted()).toEqual([A, B, C, D, P, PAGE].toSorted())
   })
 

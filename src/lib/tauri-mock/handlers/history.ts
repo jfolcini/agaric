@@ -1,12 +1,16 @@
 /**
- * Tauri mock handlers -- Block/page history, undo/redo, and op-log diff/compaction.
+ * Tauri mock handlers -- block/page history reads and page-level undo/redo.
  *
- * Split out of the former monolithic `handlers.ts` (#2931). Every handler
- * body below is UNCHANGED from the original -- only relocated. Shared
- * mutable mock state (`blocks`, `opLog`, `properties`, ...) and cross-domain
- * helpers come from `./shared` / `@/lib/tauri-mock/seed`, the single source
- * every domain module reads and writes -- there is no per-domain copy of any
- * store.
+ * #6529 — the History view's writes and diffs (`revert_ops`,
+ * `restore_page_to_op`, `compute_edit_diff`, `compute_block_vs_current_diff`,
+ * `compact_op_log_cmd`) refuse here: they answer on the real backend only,
+ * where the bridge's specs and the Rust tests pin them. Undo and redo stay, so
+ * Ctrl+Z works in `npm run dev`.
+ *
+ * Shared mutable mock state (`blocks`, `opLog`, `properties`, ...) and
+ * cross-domain helpers come from `./shared` / `@/lib/tauri-mock/seed`, the
+ * single source every domain module reads and writes -- there is no per-domain
+ * copy of any store.
  */
 
 // #3824 — the two history queries page the SAME way every other keyset does
@@ -17,6 +21,7 @@ import { type SortKey, compareSortKeysDesc, paginateKeyset } from '@/lib/tauri-m
 import {
   type TypedHandlers,
   applyUndoForTarget,
+  needsRealBackend,
   pairedRenameOf,
   notFoundRejection,
   ownerSpaceOf,
@@ -98,10 +103,6 @@ function effectiveUndoTarget(entry: MockOpLogEntry): MockOpLogEntry {
  *  rather than one page's subtree (`pagination::list_page_history`). */
 const GLOBAL_HISTORY_PAGE_ID = '__all__'
 
-/** `commands::compaction::MIN_RETENTION_DAYS` — the smallest retention window
- *  `compact_op_log_cmd` accepts. */
-const MIN_RETENTION_DAYS = 7
-
 /** `agaric_sync::snapshot::DEFAULT_RETENTION_DAYS` — the window
  *  `get_compaction_status_inner` both reports and counts against. */
 const DEFAULT_RETENTION_DAYS = 90
@@ -113,7 +114,7 @@ const MS_PER_DAY = 24 * 60 * 60 * 1000
  * (migration 0030). The mock has no such column, so it reads the same value
  * back out of the JSON payload — which is where the backend put it.
  *
- * #4868 — the undo, redo and revert arms now stamp a `block_id` of their own,
+ * #4868 — the undo and redo arms now stamp a `block_id` of their own,
  * so this returns one for them too. It used to return `null`: their payload
  * only wrapped the target op, and the two branches that require a block id —
  * the per-page scope and `get_block_history` — therefore dropped every undo
@@ -166,9 +167,7 @@ function isPageBirthOp(entry: MockOpLogEntry, pageId: string): boolean {
 }
 
 /**
- * Is this op in `pageId`'s scope? `"__all__"` means unscoped, which only
- * `restore_page_to_op` accepts — `select_ops_after_target` branches on it
- * (history.rs) where the two undo queries have no such escape.
+ * Is this op in the page's scope, the ids {@link pageSubtreeIds} yields?
  *
  * An attachment op carries no `block_id` (`OpPayload::block_id()` answers
  * `None` for both), so the indexed column is NULL and the `block_id IN
@@ -179,8 +178,7 @@ function isPageBirthOp(entry: MockOpLogEntry, pageId: string): boolean {
  * EVERY page, and a positional undo silently skips a rename the backend
  * reverses, which is the wrong-target class #4247 closed.
  */
-function opInPageScope(entry: MockOpLogEntry, scope: Set<string> | null): boolean {
-  if (scope === null) return true
+function opInPageScope(entry: MockOpLogEntry, scope: Set<string>): boolean {
   const blockId = opBlockId(entry) ?? attachmentOwnerBlockId(entry)
   return blockId !== null && scope.has(blockId)
 }
@@ -410,45 +408,6 @@ export const historyHandlers = {
     return withTagPathPartners(group.map(effectiveUndoTarget)).map(applyUndoForTarget)
   }),
 
-  revert_ops: allOrNothing((args) => {
-    const a = args as Record<string, unknown>
-    const ops = a['ops'] as Array<{ device_id: string; seq: number }>
-    const results: Array<Record<string, unknown>> = []
-
-    const found = ops.flatMap(
-      (opRef) => opLog.find((o) => o.device_id === opRef.device_id && o.seq === opRef.seq) ?? [],
-    )
-
-    // #6755 — newest first, a tag's rename and its page's together.
-    for (const target of withTagPathPartners(found)) {
-      // #4870 — a reverse row carries a genuine forward payload of its reverse
-      // type, so reverting one re-applies the op it reversed, exactly as on the
-      // backend. This used to skip such rows (`isBookkeepingRow`): their
-      // payload was a stash with no `from_text`, and the `edit_block` arm would
-      // have WIPED the block's content.
-      const reversePayload = reversePayloadFor(target)
-      applyRevertForOp(target, blocks, { properties, blockTags, attachments, pageAliases })
-
-      // #4868 — the genuine reverse type flagged `is_undo`, matching
-      // `revert_ops_in_tx`'s `append_local_undo_op_in_tx`.
-      const reverseOpType = reverseOpTypeFor(target)
-      const newOp = pushOp(reverseOpType, { ...reversePayload, reverted: target }, true)
-      // #5057 — an `UndoResult`, not the raw op-log row. `revert_ops_inner`
-      // answers `Vec<UndoResult>` like its undo siblings; pushing the entry
-      // left every field the contract declares undefined on this path alone.
-      results.push({
-        reversed_op: { device_id: target.device_id, seq: target.seq },
-        reversed_op_type: target.op_type,
-        new_op_ref: { device_id: newOp.device_id, seq: newOp.seq },
-        new_op_type: reverseOpType,
-        is_redo: false,
-        ...pairedRenameOf(target),
-      })
-    }
-
-    return results
-  }),
-
   undo_page_op: (args) => {
     const a = args as Record<string, unknown>
     const undoDepth = (a['undoDepth'] as number) ?? 0
@@ -631,101 +590,6 @@ export const historyHandlers = {
     return withTagPathPartners(targets).map((target) => applyUndoForTarget(target))
   }),
 
-  compute_edit_diff: (args) => {
-    const a = args as Record<string, unknown>
-    const deviceId = a['deviceId'] as string
-    const seq = a['seq'] as number
-    const target = opLog.find((o) => o.device_id === deviceId && o.seq === seq)
-    if (!target || target.op_type !== 'edit_block') return null
-    const payload = JSON.parse(target.payload) as Record<string, unknown>
-    const fromText = ((payload['from_text'] as string) ?? '').split(/\s+/)
-    const toText = ((payload['to_text'] as string) ?? '').split(/\s+/)
-    // Simple word-level diff: mark all old as removed, all new as added
-    const spans: Array<Record<string, unknown>> = []
-    if (fromText.length > 0 && fromText[0] !== '') {
-      spans.push({ tag: 'Delete', value: fromText.join(' ') })
-    }
-    if (toText.length > 0 && toText[0] !== '') {
-      spans.push({ tag: 'Insert', value: toText.join(' ') })
-    }
-    return spans
-  },
-
-  // Part B — diff between a block's historical content (as of
-  // the selected point `(historicalCreatedAt, historicalSeq)`) and its
-  // current live content. Mirrors the Rust command's contract:
-  // empty/all-Equal spans for unmodified blocks, throws on a
-  // soft-deleted block.
-  //
-  // #382: bound/sort on the canonical `(created_at, seq)` keyset rather
-  // than bare per-device `seq`, mirroring the Rust fix. `created_at` in
-  // the mock op-log is an ISO-8601 string (lexicographically ordered),
-  // so string comparison preserves chronological order.
-  compute_block_vs_current_diff: (args) => {
-    const a = args as Record<string, unknown>
-    const blockId = (a['blockId'] as string).toUpperCase()
-    const historicalSeq = a['historicalSeq'] as number
-    const historicalCreatedAt = a['historicalCreatedAt'] as string | null | undefined
-    const block = blocks.get(blockId)
-    if (!block || block['deleted_at']) {
-      throw notFoundRejection(
-        `block '${blockId}' not found or soft-deleted (cannot diff against current)`,
-      )
-    }
-    const current = (block['content'] as string | null | undefined) ?? ''
-    // Walk the op log for the most recent edit_block / create_block at
-    // or before the selected point for this block, bounding on
-    // `(created_at, seq)` so a cross-device op with a smaller seq but a
-    // later created_at cannot leak past the selected point.
-    const createdBound = historicalCreatedAt ?? null
-    const candidates = opLog.filter((o) => {
-      if (o.op_type !== 'edit_block' && o.op_type !== 'create_block') return false
-      if (createdBound == null) {
-        if (o.seq > historicalSeq) return false
-      } else {
-        const oc = String(o.created_at)
-        if (oc > createdBound || (oc === createdBound && o.seq > historicalSeq)) return false
-      }
-      try {
-        const p = JSON.parse(o.payload) as Record<string, unknown>
-        const pid = (p['block_id'] as string | undefined)?.toUpperCase()
-        return pid === blockId
-      } catch {
-        return false
-      }
-    })
-    if (candidates.length === 0) {
-      throw notFoundRejection(
-        `no create_block or edit_block op for '${blockId}' at or before seq ${historicalSeq}`,
-      )
-    }
-    // Canonical order: created_at DESC, then seq DESC.
-    candidates.sort((x, y) => {
-      const xc = String(x.created_at)
-      const yc = String(y.created_at)
-      if (xc !== yc) return xc < yc ? 1 : -1
-      return y.seq - x.seq
-    })
-    const target = candidates[0] as MockOpLogEntry
-    const targetPayload = JSON.parse(target.payload) as Record<string, unknown>
-    const historical =
-      target.op_type === 'edit_block'
-        ? ((targetPayload['to_text'] as string) ?? '')
-        : ((targetPayload['content'] as string) ?? '')
-    if (historical === current) return []
-    // Same simplified word-diff as compute_edit_diff above — Delete the
-    // historical, Insert the current. Tests only assert the SHAPE
-    // (presence of Insert / Delete / Equal tags) so this is fine.
-    const spans: Array<Record<string, unknown>> = []
-    if (historical) spans.push({ tag: 'Delete', value: historical })
-    if (current) spans.push({ tag: 'Insert', value: current })
-    return spans
-  },
-
-  // ---------------------------------------------------------------------------
-  // Property definition commands
-  // ---------------------------------------------------------------------------
-
   // `MIN(op_log.created_at)` in epoch ms, the two things the old expression got
   // wrong: it answered `opLog[0].created_at`, an ISO STRING (the mock's own
   // column type) at the position the first op was PUSHED — and the seed pushes
@@ -750,102 +614,23 @@ export const historyHandlers = {
     }
   },
 
-  // A hard floor at the IPC boundary — a window under seven days is refused
-  // before any work, so the op log cannot be purged to the snapshot frontier
-  // in one call. The mock answered success for every window, including the `0`
-  // that guard exists for.
-  //
-  // The purge is against the window the CALLER passed, not the default the
-  // status reports; `CompactionCard` hands back `status.retention_days`, so
-  // the two agree there and `ops_deleted` equals the `eligible_ops` it showed.
-  // `compact_op_log` bounds its DELETE by the per-device frontier it read in
-  // phase 1 as well as by the cutoff, so ops appended mid-purge survive; the
-  // mock dispatches synchronously, so there is no such op and the cutoff is
-  // the whole bound. This is the one invariant-1 exception: the op log is
-  // append-only EXCEPT compaction.
-  //
-  // Seeded ops are in scope, which is the point — the six ~90-day stamps
-  // `stampPageLastEdited` writes are what `last-edited:` and
-  // `recently-modified` read as `MAX(op_log.created_at)`, and the backend
-  // loses them to a compaction exactly this way (`COALESCE(..., 0)`,
-  // `query/engine.rs`). No fixture reaches this branch — the conformance seed
-  // has no op old enough to clear a seven-day floor — so the delete is pinned
-  // only by the mock-internal test that exercises it.
-  compact_op_log_cmd: (args) => {
-    const retentionDays = (args as Record<string, unknown>)['retentionDays'] as number
-    if (retentionDays < MIN_RETENTION_DAYS) {
-      throw validationRejection('retention_days.too_small')
-    }
-    const cutoffMs = Date.now() - retentionDays * MS_PER_DAY
-    const kept = opLog.filter((op) => new Date(op.created_at).getTime() >= cutoffMs)
-    const opsDeleted = opLog.length - kept.length
-    // Spliced in place: `opLog` is a live binding other handler modules hold.
-    opLog.splice(0, opLog.length, ...kept)
-    return { ops_deleted: opsDeleted }
+  // #6529 — the History view's writes and diffs answer on the real backend
+  // only; see the module doc.
+  revert_ops: () => {
+    throw needsRealBackend('revert_ops')
   },
-
-  // ---------------------------------------------------------------------------
-  // Point-in-time restore
-  // ---------------------------------------------------------------------------
-
-  // #5057 — was a STUB returning zeros, so a page rewind did nothing at all in
-  // browser and e2e mode while the backend walked the op log. Mirrors
-  // `restore_page_to_op_inner`: every undoable op NEWER than the target is
-  // reverted newest-first, the target itself is kept (the page is rewound to
-  // the state that op left), and the two op types a restore skips on sight are
-  // counted rather than aborting the walk (#2020).
-  restore_page_to_op: allOrNothing((args) => {
-    const a = args as Record<string, unknown>
-    const targetDeviceId = a['targetDeviceId'] as string
-    const targetSeq = a['targetSeq'] as number
-    const target = opLog.find((o) => o.device_id === targetDeviceId && o.seq === targetSeq)
-    // #2463 — mirrors the backend's NotFound when the target op does not exist.
-    if (!target) throw notFoundRejection(`op_log (${targetDeviceId}, ${targetSeq})`)
-
-    // NO `is_undo` filter: `select_ops_after_target` (history.rs:2147-2210)
-    // does not have one and `revert_ops_in_tx` does not add one, so a rewind
-    // sweeps undo rows too — reverting one re-applies the op it reversed, the
-    // same way `revert_ops` above already handles them (#4870). Filtering them
-    // out under-counted `ops_reverted` and left the op-log tail short.
-    // `select_ops_after_target` (history.rs) takes an UNSCOPED query when
-    // `page_id == "__all__"` and the page-scoped one otherwise.
-    const pageId = a['pageId'] as string
-    const scope = pageId === GLOBAL_HISTORY_PAGE_ID ? null : pageSubtreeIds(pageId)
-    const newer = sortOpLogNewestFirst(
-      opLog.filter((o) => o.seq > targetSeq && opInPageScope(o, scope)),
-    )
-    const results: Array<Record<string, unknown>> = []
-    let nonReversibleSkipped = 0
-    for (const op of newer) {
-      // `STATIC_NON_REVERSIBLE_OP_TYPES` (agaric-engine reverse/batch.rs):
-      // skipped on sight, `delete_attachment` even where an inverse could be
-      // reconstructed, which is the established restore behaviour.
-      if (op.op_type === 'purge_block' || op.op_type === 'delete_attachment') {
-        nonReversibleSkipped += 1
-        continue
-      }
-      const reverseOpType = reverseOpTypeFor(op)
-      const reversePayload = reversePayloadFor(op)
-      applyRevertForOp(op, blocks, { properties, blockTags, attachments, pageAliases })
-      const newOp = pushOp(reverseOpType, { ...reversePayload, reverted: op }, true)
-      results.push({
-        reversed_op: { device_id: op.device_id, seq: op.seq },
-        reversed_op_type: op.op_type,
-        new_op_ref: { device_id: newOp.device_id, seq: newOp.seq },
-        new_op_type: reverseOpType,
-        is_redo: false,
-      })
-    }
-    return {
-      ops_reverted: results.length,
-      non_reversible_skipped: nonReversibleSkipped,
-      results,
-    }
-  }),
-
-  // ---------------------------------------------------------------------------
-  // Link metadata
-  // ---------------------------------------------------------------------------
+  restore_page_to_op: () => {
+    throw needsRealBackend('restore_page_to_op')
+  },
+  compute_edit_diff: () => {
+    throw needsRealBackend('compute_edit_diff')
+  },
+  compute_block_vs_current_diff: () => {
+    throw needsRealBackend('compute_block_vs_current_diff')
+  },
+  compact_op_log_cmd: () => {
+    throw needsRealBackend('compact_op_log_cmd')
+  },
 } satisfies Pick<
   TypedHandlers,
   | 'get_block_history'

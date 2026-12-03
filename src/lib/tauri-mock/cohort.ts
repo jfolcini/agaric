@@ -19,8 +19,8 @@
  * call sites need them and two of them cannot reach `handlers/shared.ts`:
  *
  *   * `handlers/blocks.ts`   — the forward `delete_block` / `restore_block`.
- *   * `revert.ts`            — the reversal core behind `revert_ops`, `undo_op`
- *                              and `undo_ops`. `handlers/shared.ts` imports
+ *   * `revert.ts`            — the reversal core behind undo and redo.
+ *                              `handlers/shared.ts` imports
  *                              `revert.ts`, so `revert.ts` importing back would
  *                              close an import cycle.
  *   * `handlers/history.ts`  — the positional `undo_page_op`.
