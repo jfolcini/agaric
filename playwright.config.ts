@@ -61,6 +61,7 @@ const REAL_BACKEND_SPECS = [
   'canvas-keyboard.spec.ts',
   'canvas-launch.spec.ts',
   'canvas-move.spec.ts',
+  'canvas-open-at-card.spec.ts',
   'canvas-quick-create.spec.ts',
   'canvas-resize.spec.ts',
   'canvas-style.spec.ts',

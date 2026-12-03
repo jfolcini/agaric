@@ -432,7 +432,8 @@ export const pages: Record<string, string> = {
   // toolbar's screen-reader name; "Card shape" and "Card color" name its two groups of choices,
   // the shapes being Rectangle, Ellipse and Diamond; "No color" is a button that takes a card's
   // color off. "More actions" names the button that opens a menu with "Edit text" (opens the
-  // card's text for editing) and "Delete", whose hint line says what else it takes to the Trash.
+  // card's text for editing), "Open in outline" (shows the page as its list of blocks, the Blocks
+  // view, at this card's block) and "Delete", whose hint line says what else it takes to the Trash.
   // Then two error toasts: the shape or color the user picked went back because it could not be
   // saved, {{reason}} the error's own sentence; and more cards were selected than one change of
   // shape or color can take, {{max}} a number. Last, a card's screen-reader description: its
@@ -447,6 +448,7 @@ export const pages: Record<string, string> = {
   'canvas.clearColor': 'No color',
   'canvas.moreActions': 'More actions',
   'canvas.editText': 'Edit text',
+  'canvas.openInOutline': 'Open in outline',
   'canvas.deleteHint': 'Moves the selected cards to the Trash, with any blocks nested under them',
   'canvas.styleFailed': 'The cards were not restyled: {{reason}}',
   'canvas.styleTooMany': 'Too many cards to restyle at once: select {{max}} or fewer.',

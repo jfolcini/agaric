@@ -82,6 +82,8 @@ export interface SelectionToolbarProps {
   viewportRef: React.RefObject<HTMLDivElement | null>
   /** Open the editor in card `id`. */
   editText: (id: string) => void
+  /** Show the page's outline at card `id`, where the page offers it. */
+  openInOutline?: ((id: string) => void) | undefined
   /** Send the selected cards to the Trash. */
   removeSelected: () => void
   ref?: React.Ref<ToolbarHandle>
@@ -262,6 +264,7 @@ function Toolbar({
   pageId,
   viewportRef,
   editText,
+  openInOutline,
   removeSelected,
   ref,
 }: SelectionToolbarProps): React.ReactElement {
@@ -330,6 +333,7 @@ function Toolbar({
           viewportRef={viewportRef}
           close={() => setOpen(false)}
           editText={editText}
+          openInOutline={openInOutline}
           removeSelected={removeSelected}
         />
       </Popover>
@@ -339,7 +343,7 @@ function Toolbar({
 
 interface CardMenuProps extends Pick<
   SelectionToolbarProps,
-  'viewportRef' | 'editText' | 'removeSelected'
+  'viewportRef' | 'editText' | 'openInOutline' | 'removeSelected'
 > {
   /** The selected card, when only one is. */
   only: string | undefined
@@ -355,6 +359,7 @@ function CardMenu({
   viewportRef,
   close,
   editText,
+  openInOutline,
   removeSelected,
 }: CardMenuProps): React.ReactElement {
   const { t } = useTranslation()
@@ -397,6 +402,14 @@ function CardMenu({
                 {t('canvas.editText')}
               </PopoverMenuItem>
             </li>
+            {openInOutline && (
+              <li>
+                {/* The outline replaces the canvas, and its editor takes the focus. */}
+                <PopoverMenuItem onClick={choose(() => openInOutline(only), true)}>
+                  {t('canvas.openInOutline')}
+                </PopoverMenuItem>
+              </li>
+            )}
             <li>
               <PopoverMenuItem onClick={choose(() => copyLink(only))}>
                 {t('palette.actionCopyBlockLink')}

@@ -54,6 +54,8 @@ export interface CanvasController {
   measure: React.RefCallback<HTMLElement>
   /** Pan card `id` into view, at 100 % if cards are drawn titles-only. */
   reveal: (id: string) => void
+  /** Put card `id` at the viewport's middle, at 100 % if cards are drawn titles-only. */
+  centre: (id: string) => void
   onKeyDown: (e: React.KeyboardEvent) => void
   onKeyUp: (e: React.KeyboardEvent) => void
   onBlur: () => void
@@ -65,6 +67,7 @@ interface Camera {
   zoomTo: (k: number) => void
   fit: () => void
   reveal: (id: string) => void
+  centre: (id: string) => void
 }
 
 export function useCanvasController(store: CanvasStore): CanvasController {
@@ -182,6 +185,21 @@ export function useCanvasController(store: CanvasStore): CanvasController {
     }
 
     const moving = (ms: number) => selection.transition().duration(reducedMotionDuration(ms))
+    // At once, as the opening fit: a navigation lands on its card with nothing to sit through.
+    const centre = (id: string): void => {
+      const card = store.drawnRect(id)
+      if (card === null) return
+      const k = store.far ? 1 : zoomTransform(viewport).k
+      behavior.transform(
+        selection,
+        zoomIdentity
+          .translate(
+            viewport.clientWidth / 2 - k * (card.x + card.w / 2),
+            viewport.clientHeight / 2 - k * (card.y + card.h / 2),
+          )
+          .scale(k),
+      )
+    }
     camera.current = {
       step: (direction) =>
         behavior.scaleBy(
@@ -197,17 +215,11 @@ export function useCanvasController(store: CanvasStore): CanvasController {
       reveal: (id) => {
         const card = store.drawnRect(id)
         if (card === null) return
-        const { clientWidth, clientHeight } = viewport
         if (store.far) {
-          behavior.transform(
-            selection,
-            zoomIdentity.translate(
-              clientWidth / 2 - (card.x + card.w / 2),
-              clientHeight / 2 - (card.y + card.h / 2),
-            ),
-          )
+          centre(id)
           return
         }
+        const { clientWidth, clientHeight } = viewport
         const t = zoomTransform(viewport)
         const [left, top] = t.apply([card.x, card.y])
         behavior.translateBy(
@@ -216,9 +228,11 @@ export function useCanvasController(store: CanvasStore): CanvasController {
           intoView(top, top + card.h * t.k, clientHeight) / t.k,
         )
       },
+      centre,
     }
 
-    // The board opens fitted, with no animation to sit through.
+    // The board opens fitted, with no animation to sit through; `CanvasView` then centres a
+    // navigation's target card.
     const opening = refreshExtent()
     if (opening) behavior.transform(selection, opening)
     cull()
@@ -278,6 +292,7 @@ export function useCanvasController(store: CanvasStore): CanvasController {
     far,
     measure,
     reveal: (id) => camera.current?.reveal(id),
+    centre: (id) => camera.current?.centre(id),
     onKeyDown,
     onKeyUp: (e) => {
       if (e.key === ' ') holdSpace(false)

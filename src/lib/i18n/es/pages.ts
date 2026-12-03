@@ -240,6 +240,7 @@ export const pages: Record<string, string> = {
   'canvas.clearColor': 'Sin color',
   'canvas.moreActions': 'Más acciones',
   'canvas.editText': 'Editar el texto',
+  'canvas.openInOutline': 'Abrir en la vista Bloques',
   'canvas.deleteHint':
     'Mueve las tarjetas seleccionadas a la Papelera, con los bloques anidados en ellas',
   'canvas.styleFailed': 'No se ha cambiado el estilo de las tarjetas: {{reason}}',

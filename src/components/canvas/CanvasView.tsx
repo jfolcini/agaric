@@ -8,7 +8,14 @@
 
 import { SquarePlus, StickyNote } from 'lucide-react'
 import type React from 'react'
-import { useCallback, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import {
+  useCallback,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { cardElementId, type CardResolvers, CardView } from '@/components/canvas/CardView'
@@ -42,6 +49,7 @@ import { useRichContentCallbacks } from '@/hooks/useRichContentCallbacks'
 import { unresolvedBlockLabel, unresolvedTagLabel } from '@/lib/block-title'
 import { getShortcutKeys, isEditableTarget, matchesShortcutBinding } from '@/lib/keyboard-config'
 import { cn } from '@/lib/utils'
+import { useNavigationStore } from '@/stores/navigation'
 import { usePageBlockStore } from '@/stores/page-blocks'
 
 export interface CanvasViewProps {
@@ -49,6 +57,8 @@ export interface CanvasViewProps {
   pageTitle: string
   /** Holds the open card editor, so a switch to another view of the page saves it first. */
   editorRef?: OpenEditorRef | undefined
+  /** Show the page's outline for this visit, at block `id`: the card menu's *Open in outline*. */
+  openInOutline?: ((id: string) => void) | undefined
 }
 
 function useCardResolvers(): CardResolvers {
@@ -84,7 +94,7 @@ function useOnlySelected(store: CanvasStore): string | null {
   )
 }
 
-function CanvasSurface({ store, pageId, pageTitle, editorRef }: CanvasSurfaceProps) {
+function CanvasSurface({ store, pageId, pageTitle, editorRef, openInOutline }: CanvasSurfaceProps) {
   const { t } = useTranslation()
   const controller = useCanvasController(store)
   const cardEditor = useCardEditor(store, controller, editorRef)
@@ -105,6 +115,26 @@ function CanvasSurface({ store, pageId, pageTitle, editorRef }: CanvasSurfacePro
   const label = t('canvas.label', { title: pageTitle })
   const touch = useIsTouch()
   const toolbarRef = useRef<ToolbarHandle>(null)
+
+  // A navigation's target (`selectedBlockId`: a search result, a backlink, a link) is selected and
+  // centred once it is a card here, and then spent, as the outline spends it. Until then it waits,
+  // `order` running this again as cards arrive: a block not read yet may arrive as a card, and one
+  // nested under a card is the outline's to show. The user picking cards first ends the wait.
+  // After the opening fit, before the paint.
+  const target = useNavigationStore((s) => s.selectedBlockId)
+  const { centre, viewportRef } = controller
+  useLayoutEffect(() => {
+    if (target === null) return undefined
+    const spend = (): void => useNavigationStore.getState().clearSelection()
+    if (!order.includes(target)) return store.subscribe('selection', spend)
+    announcer.select([target])
+    centre(target)
+    // The keys act on the card at once, as the outline's editor opens in its block.
+    viewportRef.current?.focus({ preventScroll: true })
+    spend()
+    return undefined
+  }, [target, order, store, announcer, centre, viewportRef])
+
   /** Tab and Alt+F10 move the keyboard on: to the next card, or into the selection's toolbar. */
   const steers = (e: React.KeyboardEvent<HTMLDivElement>): boolean =>
     // Only from the viewport itself: Tab on a link in a card is the browser's.
@@ -226,6 +256,7 @@ function CanvasSurface({ store, pageId, pageTitle, editorRef }: CanvasSurfacePro
           pageId={pageId}
           viewportRef={controller.viewportRef}
           editText={cardEditor.begin}
+          openInOutline={openInOutline}
           removeSelected={gestures.removeSelected}
         />
       )}
@@ -283,7 +314,12 @@ function CanvasSurface({ store, pageId, pageTitle, editorRef }: CanvasSurfacePro
   )
 }
 
-export function CanvasView({ pageId, pageTitle, editorRef }: CanvasViewProps): React.ReactElement {
+export function CanvasView({
+  pageId,
+  pageTitle,
+  editorRef,
+  openInOutline,
+}: CanvasViewProps): React.ReactElement {
   const { t } = useTranslation()
   // One store for this view's life: it holds nothing that outlives the view.
   const [store] = useState(() => new CanvasStore())
@@ -302,7 +338,13 @@ export function CanvasView({ pageId, pageTitle, editorRef }: CanvasViewProps): R
         </output>
       )}
       {ready ? (
-        <CanvasSurface store={store} pageId={pageId} pageTitle={pageTitle} editorRef={editorRef} />
+        <CanvasSurface
+          store={store}
+          pageId={pageId}
+          pageTitle={pageTitle}
+          editorRef={editorRef}
+          openInOutline={openInOutline}
+        />
       ) : (
         <LoadingSkeleton count={3} data-testid="canvas-loading" />
       )}

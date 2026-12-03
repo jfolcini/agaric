@@ -1,9 +1,10 @@
 /**
  * CanvasView's selection toolbar (#7214): the selected cards' shape and colour, written as one
  * write and one undo step however many are selected and taken back with a toast when refused,
- * and its `⋯` menu, which Shift+F10 or the Menu key opens and whose rows edit, copy a link to and
- * delete a card; where it sits. Over the mock backend; `e2e/canvas-style.spec.ts` runs the same on
- * the real backend, with real layout and the toolbar's hiding while the camera or a card moves.
+ * and its `⋯` menu, which Shift+F10 or the Menu key opens and whose rows edit a card, open the
+ * outline at it where the page offers that, copy a link to it and delete it; where it sits. Over
+ * the mock backend; `e2e/canvas-style.spec.ts` runs the same on the real backend, with real
+ * layout and the toolbar's hiding while the camera or a card moves.
  */
 
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
@@ -43,7 +44,10 @@ interface Board {
 }
 
 /** Alpha at (0, 0) and Beta at (400, 0), each 240 × 120, drawn at 100 %. */
-async function openBoard(before: (ids: string[]) => void = () => {}): Promise<Board> {
+async function openBoard(
+  before: (ids: string[]) => void = () => {},
+  openInOutline?: (id: string) => void,
+): Promise<Board> {
   const { pageId, ids } = seedCanvas([
     ['Alpha', '[0,0,240,120]'],
     ['Beta', '[400,0,240,120]'],
@@ -51,7 +55,7 @@ async function openBoard(before: (ids: string[]) => void = () => {}): Promise<Bo
   before(ids)
   const { container } = render(
     <PageBlockStoreProvider pageId={pageId}>
-      <CanvasView pageId={pageId} pageTitle="Board" />
+      <CanvasView pageId={pageId} pageTitle="Board" openInOutline={openInOutline} />
     </PageBlockStoreProvider>,
   )
   await waitFor(() => expect(screen.queryAllByTestId('canvas-card')).toHaveLength(2))
@@ -347,6 +351,36 @@ describe('CanvasView selection toolbar: menu', () => {
       expect(dom).not.toBeNull()
       expect(document.activeElement).toBe(dom)
     })
+  })
+
+  it('Open in outline, where the page offers it, sits before Copy block link and names the card', async () => {
+    const openInOutline = vi.fn()
+    const { alpha, container } = await openBoard(undefined, openInOutline)
+    select(alpha)
+    fireEvent.keyDown(viewport(), { key: 'F10', shiftKey: true })
+
+    expect(menuRows()).toEqual([
+      t('canvas.editText'),
+      t('canvas.openInOutline'),
+      t('palette.actionCopyBlockLink'),
+      t('action.delete'),
+    ])
+    expect(await axe(container)).toHaveNoViolations()
+    fireEvent.click(menuRow(t('canvas.openInOutline')))
+
+    expect(openInOutline.mock.calls).toEqual([[alpha]])
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: t('canvas.moreActions') })).toBeNull(),
+    )
+  })
+
+  it('Open in outline is not offered for several cards', async () => {
+    const { alpha, beta } = await openBoard(undefined, vi.fn())
+    select(alpha)
+    select(beta, { shiftKey: true })
+    fireEvent.keyDown(viewport(), { key: 'F10', shiftKey: true })
+
+    expect(menuRows()).toEqual([t('action.delete')])
   })
 
   it('Copy block link copies the card’s reference, and the canvas has its keys back', async () => {

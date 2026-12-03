@@ -197,8 +197,9 @@ function PageEditorInner({ pageId, title, onNavigateToPage }: PageEditorProps): 
     if (!selectedBlockId || blocks.length === 0) return
     // Page mode puts the cursor on the block itself.
     if (pageMode.wanted) return
-    // A canvas has no row to scroll to; the outline goes to the block once it shows.
-    if (canvas.wanted) return
+    // A canvas goes to its card itself (`CanvasView`), and leaves a block it does not draw for the
+    // outline. Until the marker is read the page may be a canvas.
+    if (!canvas.markerRead || canvas.wanted) return
     const target = blocksById.get(selectedBlockId)
     if (!target) return
     setFocused(selectedBlockId)
@@ -237,6 +238,7 @@ function PageEditorInner({ pageId, title, onNavigateToPage }: PageEditorProps): 
     setFocused,
     clearSelection,
     pageMode.wanted,
+    canvas.markerRead,
     canvas.wanted,
   ])
 
@@ -294,6 +296,15 @@ function PageEditorInner({ pageId, title, onNavigateToPage }: PageEditorProps): 
   const pageModeOffered = isTagPage === false && !sourceMode
   const canvasShown = pageModeOffered && canvas.wanted
   const toggleCanvas = useCanvasToggle(pageId, title, pageModeOffered, afterFlush)
+  // The card menu's *Open in outline*: Blocks for this visit, then the outline goes to the block.
+  const { leave } = canvas
+  const openInOutline = useCallback(
+    (blockId: string) => {
+      leave('blocks')
+      useNavigationStore.getState().setSelectedBlockId(blockId)
+    },
+    [leave],
+  )
   // Back to the kebab source mode was opened from, rather than `body`. The
   // header remounts first: a save may have changed the page's properties,
   // aliases and tags, which it reads once per mount (#5160 S8).
@@ -454,7 +465,12 @@ function PageEditorInner({ pageId, title, onNavigateToPage }: PageEditorProps): 
           pageModeBlocked={pageMode.blocked}
         />
       ) : canvasShown ? (
-        <CanvasSlot pageId={pageId} pageTitle={title} editorRef={pageMode.editorRef} />
+        <CanvasSlot
+          pageId={pageId}
+          pageTitle={title}
+          editorRef={pageMode.editorRef}
+          openInOutline={openInOutline}
+        />
       ) : (
         isTagPage !== true && (
           <ModeSwap

@@ -241,6 +241,7 @@ export const pages: Record<string, string> = {
   'canvas.clearColor': 'Keine Farbe',
   'canvas.moreActions': 'Weitere Aktionen',
   'canvas.editText': 'Text bearbeiten',
+  'canvas.openInOutline': 'In der Ansicht "Blöcke" öffnen',
   'canvas.deleteHint':
     'Verschiebt die ausgewählten Karten in den Papierkorb, mit allen darunter verschachtelten Blöcken',
   'canvas.styleFailed': 'Der Stil der Karten wurde nicht geändert: {{reason}}',

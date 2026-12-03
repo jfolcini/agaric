@@ -6,7 +6,7 @@
  */
 
 import { invoke } from '@tauri-apps/api/core'
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -26,6 +26,8 @@ import { PREFERENCES, removePreference } from '@/lib/preferences'
 import { dispatch } from '@/lib/tauri-mock/handlers'
 import { seedBlocks } from '@/lib/tauri-mock/seed'
 import { useBlockStore } from '@/stores/blocks'
+import { useNavigationStore } from '@/stores/navigation'
+import { getPageStore } from '@/stores/page-blocks'
 import { useSpaceStore } from '@/stores/space'
 
 /** Every `autoCreateFirstBlock` the block tree was rendered with. */
@@ -74,6 +76,7 @@ beforeEach(() => {
   seedBlocks()
   useSpaceStore.setState({ currentSpaceId: SCOPE.space_id })
   useBlockStore.setState({ focusedBlockId: null })
+  useNavigationStore.setState({ selectedBlockId: null })
   vi.mocked(invoke).mockImplementation(async (cmd, args) => dispatch(cmd, args))
 })
 
@@ -144,6 +147,55 @@ describe('PageEditor on a canvas page (#7214)', () => {
     expect(screen.queryByRole('radio', { name: t('pageMode.canvas') })).not.toBeInTheDocument()
     rerender(<PageEditor pageId={pageId} title="Board" />)
     expect(await screen.findByRole('application')).toBeInTheDocument()
+  })
+
+  it('a navigation to a card opens the canvas on it, though the blocks are in before the marker', async () => {
+    const { pageId, ids } = seedCanvas([
+      ['Alpha', '[0,0,240,120]'],
+      ['Beta', '[400,0,240,120]'],
+    ])
+    const [, beta = ''] = ids
+    const marker = deferred<null>()
+    vi.mocked(invoke).mockImplementation(async (cmd, args) => {
+      if (cmd === 'get_properties') await marker.promise
+      return dispatch(cmd, args)
+    })
+    useNavigationStore.setState({ selectedBlockId: beta })
+    render(<PageEditor pageId={pageId} title="Board" />)
+
+    // The outline's tree has read the page; the page may still be a canvas, so it waits.
+    await act(() => getPageStore(pageId)?.getState().load())
+    expect(useBlockStore.getState().focusedBlockId).toBeNull()
+    expect(useNavigationStore.getState().selectedBlockId).toBe(beta)
+
+    await act(async () => marker.resolve(null))
+    expect(await screen.findByRole('treeitem', { name: 'Beta', selected: true })).toBeVisible()
+    expect(useNavigationStore.getState().selectedBlockId).toBeNull()
+    // Selected, not opened for editing.
+    expect(useBlockStore.getState().focusedBlockId).toBeNull()
+  })
+
+  it('Open in outline on a card’s menu shows the outline on that block', async () => {
+    const { pageId, ids } = seedCanvas([
+      ['Alpha', '[0,0,240,120]'],
+      ['Beta', '[400,0,240,120]'],
+    ])
+    const [, beta = ''] = ids
+    const { container } = render(<PageEditor pageId={pageId} title="Board" />)
+    const viewport = await screen.findByRole('application')
+    act(() => viewport.focus())
+    fireEvent.keyDown(viewport, { key: 'Tab', code: 'Tab' })
+    fireEvent.keyDown(viewport, { key: 'Tab', code: 'Tab' })
+    expect(screen.getByRole('treeitem', { name: 'Beta', selected: true })).toBeVisible()
+    fireEvent.keyDown(viewport, { key: 'F10', shiftKey: true })
+
+    fireEvent.click(screen.getByRole('button', { name: t('canvas.openInOutline') }))
+
+    expect(await screen.findByTestId('block-tree')).toBeInTheDocument()
+    expect(canvas()).not.toBeInTheDocument()
+    expect(radio(t('pageMode.blocks'))).toHaveAttribute('aria-checked', 'true')
+    await waitFor(() => expect(useBlockStore.getState().focusedBlockId).toBe(beta))
+    expect(await axe(container)).toHaveNoViolations()
   })
 
   it('a page without the marker opens as its outline, with no Canvas to choose', async () => {
