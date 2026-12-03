@@ -1,4 +1,4 @@
-# Session 4637 — Android: reopening after Back, the resync tick, the network monitor
+# Session 4643 — Android: reopening after Back, the resync tick, the network monitor
 
 The user's Pixel 8 (Android 17, the 1.0.1 release build) was on adb, and they reported that opening the app sometimes showed it for a moment and then closed it. Its logcat turned up four defects.
 
