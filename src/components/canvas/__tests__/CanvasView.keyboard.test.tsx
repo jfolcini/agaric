@@ -420,7 +420,7 @@ function stored(blockId: string, key: string): string | null {
   return rows[blockId]?.find((row) => row.key === key)?.value_text ?? null
 }
 
-describe('CanvasView Alt+F10', () => {
+describe('CanvasView Alt+F10 and F6', () => {
   it('moves the focus into the selected card’s toolbar, which acts on that card; Escape gives it back', async () => {
     const { ids } = await openBoard()
     const [gamma = '', alpha = '', beta = ''] = ids
@@ -460,6 +460,31 @@ describe('CanvasView Alt+F10', () => {
     fireEvent.keyDown(document.activeElement ?? toolbar, { key: 'Escape' })
     expect(document.activeElement).toBe(viewport())
     expect(screen.getByTestId('canvas-edge')).toHaveAttribute('data-selected')
+  })
+
+  it('F6 does as Alt+F10 does, which a desktop may keep for itself', async () => {
+    await openBoard()
+    tab()
+    tab()
+
+    expect(fireEvent.keyDown(viewport(), { key: 'F6' })).toBe(false)
+
+    const toolbar = screen.getByRole('toolbar', { name: t('canvas.toolbarLabel') })
+    expect(document.activeElement).toBe(
+      within(toolbar).getByRole('radio', { name: t('canvas.shape.rectangle') }),
+    )
+  })
+
+  it('a toolbar that takes no focus, as while it hides in a drag, leaves the key alone', async () => {
+    await openBoard()
+    tab()
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus').mockImplementation(() => {})
+    try {
+      expect(fireEvent.keyDown(viewport(), { key: 'F6' })).toBe(true)
+      expect(document.activeElement).toBe(viewport())
+    } finally {
+      focus.mockRestore()
+    }
   })
 
   it('with nothing selected, does nothing', async () => {

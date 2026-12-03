@@ -17,7 +17,7 @@ import {
  * Shift+Tab select them in reading order, rows top to bottom and each row left to right, whatever
  * their order on the page, and past the last card Tab leaves the canvas. Each card is named by its
  * first line and says it is selected; a delete is announced, and the card is in the Trash after
- * leaving the page and returning. Alt+F10 takes the keyboard into the selection's toolbar.
+ * leaving the page and returning. F6, or Alt+F10, takes the keyboard into the selection's toolbar.
  */
 
 const SCOPE = { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL }
@@ -139,7 +139,7 @@ test.describe('Canvas cards from the keyboard (#7214) @canvas @pages', () => {
     expect(trashed.items.map((row) => row.content)).toEqual(['Beta card'])
   })
 
-  test('keyboard only: Alt+F10 on a Tab-selected card colours that card and no other', async ({
+  test('keyboard only: F6 on a Tab-selected card colours that card and no other', async ({
     page,
   }) => {
     const ids = await seedBoard(page)
@@ -150,7 +150,7 @@ test.describe('Canvas cards from the keyboard (#7214) @canvas @pages', () => {
     await page.keyboard.press('Tab')
     await expect(selectedCard(page)).toHaveAccessibleName('Beta card')
 
-    await page.keyboard.press('Alt+F10')
+    await page.keyboard.press('F6')
     const toolbar = page.getByRole('toolbar', { name: 'Card style' })
     await expect(toolbar.getByRole('radio', { name: 'Rectangle' })).toBeFocused()
     // On to the colours, whose first is Emerald; Blue is next.
