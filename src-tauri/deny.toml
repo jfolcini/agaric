@@ -1,8 +1,8 @@
 # cargo-deny configuration for Agaric
 # Docs: https://embarkstudios.github.io/cargo-deny/
 
-# No `targets`: the graph is the whole Cargo.lock, the view `cargo audit`, OSV
-# and Scorecard take, so one waiver list fits every scanner.
+# No `targets`: the graph is the whole Cargo.lock, the view OSV and Scorecard
+# take, so one waiver list fits every scanner.
 [graph]
 all-features = false
 no-default-features = false
@@ -15,9 +15,9 @@ feature-depth = 1
 # A waiver that matches nothing fails the check, so it goes the first run after
 # its advisory is withdrawn or its crate is patched or dropped. The nightly deep
 # checks run this on main, so that happens even when no dependency changed.
-# `.cargo/audit.toml` and the `osv-scanner.toml` files are generated from this
-# list: run `node scripts/sync-audit-from-deny.mjs` after editing it. Each
-# reason becomes a release's VEX impact statement (scripts/generate-vex.mjs).
+# The `osv-scanner.toml` files are generated from this list: run
+# `node scripts/sync-audit-from-deny.mjs` after editing it. Each reason
+# becomes a release's VEX impact statement (scripts/generate-vex.mjs).
 [advisories]
 unused-ignored-advisory = "deny"
 # Transitive unsound and unmaintained crates too: OSV and Scorecard report

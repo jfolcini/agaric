@@ -194,7 +194,7 @@ The boundaries above are the *control* surfaces. The list below is the *attack* 
 **Supply-chain entry points.**
 
 - npm registry — `package-lock.json` pinning, `npm audit signatures` (registry-signature and Sigstore provenance verification, blocking in CI), `better-npm-audit` against [`.nsprc`](../../.nsprc).
-- crates.io — `Cargo.lock` pinning, `cargo deny check` driven by [`src-tauri/deny.toml`](../../src-tauri/deny.toml) (block tier), `cargo audit` (warn tier).
+- crates.io — `Cargo.lock` pinning, `cargo deny check` driven by [`src-tauri/deny.toml`](../../src-tauri/deny.toml) (block tier).
 - GitHub Actions marketplace — every `uses:` SHA-pinned; [`.github/dependabot.yml`](../../.github/dependabot.yml) bumps weekly; `zizmor` lints workflows.
 
 ## Out of scope
@@ -262,12 +262,12 @@ The shape is intentionally narrative, not GSN-formal: the threat model above is 
 
 ### Claim 5 — The supply chain is reviewed in three concentric rings
 
-**Argument.** Dependencies are reviewed at three ringfences: blocking Rust advisory checks via `cargo-deny` and `cargo audit`, blocking npm provenance verification via `npm audit signatures`, and time-boxed npm advisory waivers in `.nsprc`. Rust waivers in `deny.toml` are explicit but do not expire automatically: each carries a written rationale, with a concrete revisit trigger or tracking issue recorded where one is known.
+**Argument.** Dependencies are reviewed at three ringfences: blocking Rust advisory checks via `cargo-deny`, blocking npm provenance verification via `npm audit signatures`, and time-boxed npm advisory waivers in `.nsprc`. Rust waivers in `deny.toml` are explicit but do not expire automatically: each carries a written rationale, with a concrete revisit trigger or tracking issue recorded where one is known.
 
 **Evidence.**
 
 - [`ci-and-tooling.md` §Advisory handling — three concentric rings](ci-and-tooling.md#advisory-handling--three-concentric-rings) documents the policy.
-- `cargo-deny` runs on every PR via the prek hook suite in `_validate.yml`'s `lint` job; `cargo audit` runs in the same job.
+- `cargo-deny` runs on every PR via the prek hook suite in `_validate.yml`'s `lint` job.
 - [`.nsprc`](../../.nsprc) gives every npm advisory waiver an `expiry` date; these are the time-boxed exceptions.
 - `src-tauri/deny.toml` `[advisories].ignore` entries each carry a `reason`. The GTK3 bindings batch documents an upstream-release revisit trigger and the `quick-xml` entries cite tracking issue `#2310`; several other current entries have no explicit trigger and none has an automatic expiry.
 - The Scorecard `Vulnerabilities` check sees the same waivers: `scripts/sync-audit-from-deny.mjs` generates the `osv-scanner.toml` files its scanner reads from `deny.toml` and `.nsprc` (#5207).

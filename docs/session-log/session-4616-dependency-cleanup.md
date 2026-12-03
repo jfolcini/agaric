@@ -12,7 +12,6 @@ The maintainer read a read-only direct-dependency audit and asked for one PR wit
 
 ## Not done, and why
 
-- **Removing cargo-audit (D5).** The auto-mode permission classifier refused deleting `scripts/cargo-audit-guard.sh` and `src-tauri/.cargo/audit.toml`, and refused script-driven edits to the CI audit step. A partial removal would have left an orphaned guard, generator half and pin, so it was reverted whole. `cargo deny check` already blocks on the same advisories and yanks under the same `DEPS_CHANGED` rule, so this needs only the permission, not a design change.
 - **pin-project-lite.** 0.2.17 and 0.2.18 are yanked, and 0.2.19 was released on 2026-12-02, inside the 7-day release-age gate. cargo-deny only warns on yanked crates, so the lock stays on 0.2.17 until 0.2.19 clears the gate on 2026-12-09.
 - **esbuild (D15).** `conformance_fuzz.rs` runs `node_modules/.bin/esbuild` and the bridge's header says to bundle with `npx esbuild`. It is a direct consumer and stays declared.
 - **Node 22.** Without license-checker the tree admits Node 22.23.4+. `engines.node` is unchanged and `.npmrc` / `docs/BUILD.md` now call that line's exclusion a choice. Widening it is the maintainer's call.
@@ -32,3 +31,11 @@ All green:
 - A local replay of `verify-lockfiles` (`--locked` and an offline re-resolve) on both lockfiles.
 
 The new license test went red twice and was restored each time: once with `AND` evaluated as `OR`, once with the non-string-license check narrowed to `null`.
+
+## D5: cargo-audit removed
+
+The first builder's permission classifier refused the file deletions, so a second session added this to the same branch. `cargo deny check` fetches the live RustSec database (no `--disable-fetch`, no `db-path`) and runs under the same gating the `Cargo audit` step had: on a backend diff in `lint`, blocking when `DEPS_CHANGED`, advisory-only otherwise, and whole-tree nightly in the deep checks. It reports yanked crates too. `advisory-waiver-prune.yml` already read cargo deny's diagnostics; it only stopped committing `audit.toml`.
+
+- Deleted `scripts/cargo-audit-guard.sh`, `src-tauri/.cargo/audit.toml`, the `cargo-audit` pin, the CI step and both installs, and the warn-only `cargo audit --no-fetch` in the pre-push verifier's Phase G.
+- `scripts/sync-audit-from-deny.mjs` now writes only the three `osv-scanner.toml` files Scorecard reads; its hook is `osv-scanner-toml-in-sync`.
+- `src-tauri/.cargo/audit.toml` left the classifier's lint-only list and its test case.

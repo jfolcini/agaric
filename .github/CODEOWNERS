@@ -6,4 +6,3 @@
 /src-tauri/migrations/ @jfolcini
 /.nsprc @jfolcini
 /src-tauri/deny.toml @jfolcini
-/src-tauri/.cargo/audit.toml @jfolcini

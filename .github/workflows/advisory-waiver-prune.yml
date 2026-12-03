@@ -80,7 +80,7 @@ jobs:
           # branch's scripts edit them, and the waiver files plus the ones
           # derived from them go back out.
           waivers=(src-tauri/deny.toml .nsprc)
-          files=("${waivers[@]}" src-tauri/.cargo/audit.toml src-tauri/osv-scanner.toml src-tauri/fuzz/osv-scanner.toml osv-scanner.toml)
+          files=("${waivers[@]}" src-tauri/osv-scanner.toml src-tauri/fuzz/osv-scanner.toml osv-scanner.toml)
           for f in "${waivers[@]}"; do
             gh api -H 'Accept: application/vnd.github.raw+json' "repos/$REPO/contents/$f?ref=$HEAD_SHA" > "$f"
           done

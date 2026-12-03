@@ -3,7 +3,7 @@
 This directory holds the structured security reviews that the
 OpenSSF Best Practices Silver-tier [`security_review`](https://www.bestpractices.dev/en/criteria/2#2.security_review)
 criterion asks for. They are distinct from the **continuous-coverage
-tooling** (`cargo-deny`, `cargo audit`, `clippy`, `oxlint`, `gitleaks`,
+tooling** (`cargo-deny`, `clippy`, `oxlint`, `gitleaks`,
 `zizmor`, OpenSSF Scorecard, CodeQL) — those run on every PR and
 score the project's posture; a review here looks at the same surface
 but with a maintainer's brain attached.
@@ -48,8 +48,7 @@ is just an ordering key.
 ## What does NOT belong here
 
 - Continuous-coverage tooling output (Scorecard reports, CodeQL
-  alerts, `cargo audit` dumps). Those have their own dashboards in
-  GitHub's Security tab.
+  alerts). Those have their own dashboards in GitHub's Security tab.
 - Per-CVE post-mortems for vulnerabilities reported via
   [`SECURITY.md`](../../SECURITY.md) — those become GitHub Security
   Advisories, not files here.

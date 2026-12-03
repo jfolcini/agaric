@@ -1728,28 +1728,21 @@ pass_filenames = false
 files = "^src-tauri/Cargo\\.(toml|lock)$"
 stages = ["pre-commit"]
 
-# Cargo-audit accept-list sync (#11). `cargo audit` (run as a
-# warn-only step in `_validate.yml`) does NOT consult `deny.toml`, so
-# every advisory already triaged in `deny.toml`'s `[advisories].ignore`
-# re-surfaces in the CI log. The sync script projects those entries
-# into `src-tauri/.cargo/audit.toml` (where cargo-audit actually
-# reads from). This hook re-runs the script on every change to
-# `deny.toml` or `audit.toml` and fails if the working copy of
-# audit.toml is out of sync — telling the author to run
-# `node scripts/sync-audit-from-deny.mjs`. `deny.toml` stays the
-# single source of truth; `audit.toml` is generated. The same script
-# and check cover the `osv-scanner.toml` files Scorecard reads (#5207),
-# generated from `deny.toml` and `.nsprc`.
-# WHY: audit.toml drifting from deny.toml silently narrows what is actually audited — config-pair drift
+# OSV waiver sync (#5207). OpenSSF Scorecard's Vulnerabilities check runs
+# osv-scanner, which reads neither `deny.toml` nor `.nsprc` but an
+# `osv-scanner.toml` next to each lockfile. `scripts/sync-audit-from-deny.mjs`
+# generates those from the two waiver files; this hook fails when one has
+# drifted, naming the command that re-syncs it.
+# WHY: an osv-scanner.toml drifting from deny.toml / .nsprc makes Scorecard report waived advisories — config-pair drift — #5207
 [[repos]]
 repo = "local"
 [[repos.hooks]]
-id = "audit-toml-in-sync"
-name = "audit.toml and osv-scanner.toml in sync with deny.toml and .nsprc"
+id = "osv-scanner-toml-in-sync"
+name = "osv-scanner.toml in sync with deny.toml and .nsprc"
 entry = "node scripts/sync-audit-from-deny.mjs --check"
 language = "system"
 pass_filenames = false
-files = "^(\\.nsprc|osv-scanner\\.toml|src-tauri/(deny\\.toml|\\.cargo/audit\\.toml|osv-scanner\\.toml|fuzz/osv-scanner\\.toml))$"
+files = "^(\\.nsprc|osv-scanner\\.toml|src-tauri/(deny\\.toml|osv-scanner\\.toml|fuzz/osv-scanner\\.toml))$"
 stages = ["manual"]
 
 # Rust: unsafe-code allowlist. Workspace lint is

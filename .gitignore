@@ -104,7 +104,7 @@ e2e-tauri/artifacts/
 # activating it makes the build depend on host-installed mold).
 # NOTE: this must stay pinned to `config.toml` — `src-tauri/.cargo/mutants.toml`
 # is TRACKED and load-bearing (it is the only path cargo-mutants reads its
-# config from, #3386), as is `src-tauri/.cargo/audit.toml`.
+# config from, #3386).
 .cargo/config.toml
 
 # cargo-mutants output. `--in-place` writes these into the source tree, and

@@ -22,8 +22,8 @@ name: Validate (prek-equivalent)
 #                        manifests (#4142); no build. Gated on backend
 #                        changes.
 #   - lint            — the full prek hook suite (clippy, cargo-deny,
-#                        cargo-audit, zizmor, sqlx-prepare, …); skipped on a
-#                        provably docs-only diff.
+#                        zizmor, sqlx-prepare, …); skipped on a provably
+#                        docs-only diff.
 #   - docs-lint       — a cheap doc-only hook subset (markdownlint, the
 #                        markdown link/citation checks, typos, lychee); runs
 #                        ONLY on a docs-only diff (exactly one of
@@ -431,8 +431,8 @@ jobs:
             # cached copy of a version crates.io would no longer hand out).
             # Step (2) answers "is the committed lock what cargo writes given
             # this cache", NOT "is it what cargo would write against the live
-            # index today". Catching yanks/index movement is `cargo audit`'s and
-            # Dependabot's lane, not this job's — do not read a green here as a
+            # index today". Catching yanks/index movement is `cargo deny check`'s
+            # and Dependabot's lane, not this job's — do not read a green here as a
             # statement about the registry.
             #
             # NOT guard-free: an unguarded failure here would abort the whole
@@ -486,17 +486,17 @@ jobs:
 
   # ---------------------------------------------------------------------------
   # lint — prek hook suite (excluding no-commit-to-branch),
-  # npm audit signatures and cargo audit (blocking when a dependency manifest
-  # changes or the run is not a PR — see PEND-41 R5), and the sqlx
+  # npm audit signatures and cargo deny advisories (blocking when a dependency
+  # manifest changes or the run is not a PR — see PEND-41 R5), and the sqlx
   # offline-cache drift check. Needs the full Node + Rust + mold + cargo
   # plugins stack because prek's hooks invoke clippy, cargo-deny, sqruff,
   # zizmor, etc.
   # ---------------------------------------------------------------------------
   lint:
     needs: detect-changes
-    # #833: the FULL lint job (clippy, cargo-deny, cargo-audit, sqlx-prepare,
-    # zizmor, the whole prek suite + the heavy Rust/Node toolchain it needs)
-    # is skipped on a provably docs-only diff. Docs are still linted by the
+    # #833: the FULL lint job (clippy, cargo-deny, sqlx-prepare, zizmor, the
+    # whole prek suite + the heavy Rust/Node toolchain it needs) is skipped on
+    # a provably docs-only diff. Docs are still linted by the
     # lightweight `docs-lint` job below, which runs the cheap doc-only hooks
     # (typos, markdownlint, lychee) with no toolchain. Fail-closed: an
     # uncertain classification ⇒ docs_only=false ⇒ this full job runs.
@@ -612,7 +612,7 @@ jobs:
           no_manifest_in() {
             local files
             files=$(git diff --name-only "$1") || return 1
-            ! grep -qE '(^|/)(Cargo\.(toml|lock)|package(-lock)?\.json|deny\.toml|audit\.toml|\.nsprc)$' <<<"$files"
+            ! grep -qE '(^|/)(Cargo\.(toml|lock)|package(-lock)?\.json|deny\.toml|\.nsprc)$' <<<"$files"
           }
           changed=true
           if [ "$EVENT_NAME" = "pull_request" ] && no_manifest_in "$PR_BASE_SHA...$PR_HEAD_SHA"; then
@@ -677,7 +677,7 @@ jobs:
         uses: ./.github/actions/install-sqruff
 
       # ci/path-conditional-jobs: the cargo-* plugins are invoked only by the
-      # Rust prek hooks (cargo-deny/cargo-machete) + the cargo-audit step below,
+      # Rust prek hooks (cargo-deny/cargo-machete) + the cargo deny steps below,
       # so they are gated on backend == 'true'. A backend-less PR SKIPs those
       # hooks (see the Run prek step) and never needs these installed.
       - name: Install cargo plugins via prebuilt binaries (PEND-39 C1)
@@ -689,11 +689,11 @@ jobs:
         # invalidated by `Cargo.lock` changes — only by the explicit `@v2`
         # tag bump or a tool-version pin change. cargo-nextest lives on
         # the cargo-tests job (the only consumer); this job needs the
-        # lint/audit set.
+        # lint set.
         uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
         with:
           # Versions: pins.txt, read by the "Read pins.txt" step.
-          tool: cargo-deny@${{ steps.pins.outputs.cargo_deny }},cargo-machete@${{ steps.pins.outputs.cargo_machete }},cargo-audit@${{ steps.pins.outputs.cargo_audit }}
+          tool: cargo-deny@${{ steps.pins.outputs.cargo_deny }},cargo-machete@${{ steps.pins.outputs.cargo_machete }}
 
       - name: Install sqlx-cli (custom features, cargo fallback)
         # ci/path-conditional-jobs: sqlx-cli compiles from source and is used
@@ -967,51 +967,6 @@ jobs:
           fi
           bash scripts/check-migrations-immutable.sh --range "$base...HEAD"
 
-      - name: Cargo audit (RustSec advisory check, blocking)
-        # ci/path-conditional-jobs: `cargo audit` needs the toolchain + the
-        # cargo-audit plugin (both gated above), and only advises on the Rust
-        # dependency tree, so it is skipped on a backend-less PR. Fail-closed:
-        # any Cargo.lock/Rust change pins backend=true, so advisories still run.
-        if: needs.detect-changes.outputs.backend == 'true'
-        # Complements `cargo deny check` (in the prek run above) by hitting
-        # the upstream RustSec advisory DB directly — catches advisories
-        # published since `deny.toml`'s ignore list was last triaged.
-        #
-        # PEND-41 R5 — promoted from warn-only to blocking. A new advisory
-        # surfaces here exactly once; the maintainer must either fix the
-        # underlying dep or add an explicit entry to
-        # `src-tauri/deny.toml [advisories].ignore` with a `reason` field
-        # documenting why the call-site is unaffected — `deny.toml` is the
-        # single source of truth (#11) — then run
-        # `node scripts/sync-audit-from-deny.mjs` to regenerate
-        # `src-tauri/.cargo/audit.toml [advisories].ignore`, the file
-        # `cargo audit` itself actually reads (see `cargo-audit-guard.sh`'s
-        # own banner, which names the generated file because that is the
-        # one this step's tool consults, not the one a human edits). The
-        # `audit-toml-in-sync` prek hook (manual stage, run above) fails,
-        # naming the same command, if the two ever drift. The .nsprc-style
-        # explicit-waiver discipline
-        # applies; same pattern used by the npm-side audit step.
-        #
-        # #3688 — a malformed upstream advisory (RustSec commit e11d6b33,
-        # gettext-rs/gettext-sys directory mismatch) makes bare `cargo
-        # audit` refuse to load the advisory DATABASE and exit non-zero
-        # BEFORE it reads our dependency tree — indistinguishable, from the
-        # exit code alone, from a real vulnerable dependency, and the
-        # waiver above structurally cannot help (no advisory ID is ever
-        # reported to ignore). `scripts/cargo-audit-guard.sh` runs the same
-        # `cargo audit`, unchanged, but classifies a database-load failure
-        # separately (exit 2, with a banner explaining why this is NOT a
-        # statement about our dependencies) from a real advisory report
-        # (exit 1, unchanged). Still blocking either way (fail closed) —
-        # only the diagnosis changes. See the script's own header and
-        # `--self-test` for the full rationale.
-        # Advisory-only when no dependency manifest changed (see "Classify
-        # dependency changes"): the step still runs and shows its findings.
-        continue-on-error: ${{ env.DEPS_CHANGED != 'true' }}
-        working-directory: src-tauri
-        run: bash ../scripts/cargo-audit-guard.sh .
-
       - name: Cargo deny licenses, bans, sources (blocking)
         # Stands in for the skipped `cargo-deny` hook when no dependency
         # manifest changed; these three never depend on upstream advisories.
@@ -1047,7 +1002,7 @@ jobs:
   # provably docs-only diff (the full `lint` job is skipped then) and runs
   # just the cheap doc-relevant prek hooks — markdownlint, the markdown
   # link/citation checks, typos, remove-after-markers, and lychee — with no
-  # Rust toolchain, clippy, cargo-deny, cargo-audit, or sqlx-prepare. This
+  # Rust toolchain, clippy, cargo-deny, or sqlx-prepare. This
   # keeps docs actually linted on the fast path instead of waving them
   # through.
   #
@@ -1096,8 +1051,8 @@ jobs:
 
       - name: Install prek + typos via prebuilt binaries
         # Only the tools the reduced doc-hook set needs — no cargo-deny /
-        # sqruff / zizmor / taplo / cargo-audit (those gate code, which a
-        # docs-only diff does not touch).
+        # sqruff / zizmor / taplo (those gate code, which a docs-only diff
+        # does not touch).
         uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
         with:
           # Versions: pins.txt, read by the "Read pins.txt" step.

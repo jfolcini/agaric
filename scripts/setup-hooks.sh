@@ -600,7 +600,6 @@ fi
 
 # --- Tools only the pre-push stage and the verifier need -------------------
 if have cargo; then
-  cargo_get_pinned cargo-audit "$(pinned_version_for cargo-audit)"
   install_nextest
   cargo_get_pinned just "$(pin version just)"
   install_lychee
@@ -616,7 +615,7 @@ fi
 # surfaced later as a hard-failed push), so instead of relying on the exit
 # code, print an impossible-to-miss `MISSING:` block naming every hook
 # binary still absent after every installer + fallback above ran.
-HOOK_BINS="prek cargo-deny cargo-machete cargo-audit sqruff typos zizmor taplo cargo-nextest just lychee shellcheck shfmt go python3"
+HOOK_BINS="prek cargo-deny cargo-machete sqruff typos zizmor taplo cargo-nextest just lychee shellcheck shfmt go python3"
 missing=""
 for bin in $HOOK_BINS; do
   have "$bin" || missing="$missing $bin"
