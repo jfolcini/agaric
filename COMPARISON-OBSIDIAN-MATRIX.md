@@ -167,7 +167,7 @@
 | Capability | Obsidian | Agaric | Status |
 | --- | --- | --- | --- |
 | Tabs | Yes: drag, pin, stack, link | Per-space tabs with drag reorder, middle-click close, background tabs, a switcher, reopen closed (`docs/features/views.md`) | Done |
-| Split panes | Tab groups split horizontally and vertically | **None** (#6550). One page at a time | Gap |
+| Split panes | Tab groups split horizontally and vertically | One read-only side pane beside the view, desktop only (`docs/features/views.md`); no other split (#6550) | Partial |
 | Pop-out windows | Desktop | None | Gap |
 | Saved layouts | Workspaces core plugin | None; spaces restore their own tabs | Partial |
 | Sidebars | Two, holding rearrangeable tabs (help, *Sidebar*) | One sidebar with fixed entries and bookmarks | Partial |

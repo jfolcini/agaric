@@ -102,7 +102,7 @@ Import on one device and let sync carry the result; two devices that each import
 - **Some queries need rebuilding.** Simple queries of tasks, priorities, tags, properties and pages, joined by `and`, `or` and `not`, import as query blocks (#6754); `(between …)`, other clauses and Datalog arrive as text. The builder, or `{{query tag:#work state:TODO}}`, covers filters (#6742); nothing covers custom views or result transforms (#6757).
 - **Task habits change.** `LATER`, `NOW` and `WAITING` become `TODO` and `DOING`, there are no keywords of your own (#1431), and clock entries are dropped (#6745).
 - **Links and tags are picked, not typed as text you can edit later.** In a block they are chips; *Edit as Markdown* is where a page reads as `[[Title]]` again.
-- **Folding is per device** (#6756), and there is no pane to keep a second page open beside the first (#6550).
+- **Folding is per device** (#6756), and the side pane that shows a second page beside the first is read-only and desktop only (#6550).
 - **No plugins, themes from a marketplace, flashcards or whiteboards.** A stylesheet of your own is the one styling hook.
 - **Sync means pairing on the same Wi-Fi, and the phone's app open** (#6740). Away from that network it goes through an opt-in relay a third party runs (#6519). There is no iPhone app (#6739).
 

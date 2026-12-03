@@ -179,12 +179,12 @@ test.describe('Side pane @sidepane @pages @editor @sync @mcp', () => {
     await page.mouse.down()
     await page.mouse.move(box.x - 100, box.y + box.height / 2, { steps: 4 })
     await page.mouse.up()
+    await expect.poll(width).toBeGreaterThan(initial + 90)
     const dragged = await width()
-    expect(dragged).toBeGreaterThan(initial + 90)
 
     await divider.focus()
     await page.keyboard.press('ArrowRight')
-    expect(await width()).toBeLessThan(dragged)
+    await expect.poll(width).toBeLessThan(dragged)
   })
 
   test('a page open in both panes has one editor, and an edit in the view shows in the pane', async ({
