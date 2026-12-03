@@ -263,7 +263,7 @@
       }
     ],
     "op_log_digest": {
-      "count": 31,
+      "count": 32,
       "ops": [
         {
           "op_type": "add_tag"
@@ -340,6 +340,10 @@
           "op_type": "set_property"
         },
         {
+          "key": "canvas_edge_S11",
+          "op_type": "set_property"
+        },
+        {
           "key": "kind",
           "op_type": "set_property"
         },
@@ -387,6 +391,12 @@
         "block_id": "B1",
         "key": "kind",
         "value": "idea",
+        "value_type": "Text"
+      },
+      {
+        "block_id": "B9",
+        "key": "canvas_edge_S11",
+        "value": "{}",
         "value_type": "Text"
       },
       {
@@ -829,6 +839,16 @@
     },
     {
       "args": {
+        "blockId": "S9",
+        "key": "canvas_edge_S11",
+        "value": {
+          "value_text": "{}"
+        }
+      },
+      "command": "set_property"
+    },
+    {
+      "args": {
         "blockId": "S16",
         "key": "kind",
         "value": {
@@ -977,7 +997,7 @@
         }
       },
       "command": "list_property_keys",
-      "comment": "`GROUP BY key ORDER BY COUNT(*) DESC, key ASC` over the asked space's LIVE holders: `kind` holds three rows (S1, S9, S11), so it leads although `glyph` sorts first; `glyph` and `status` hold two each (S9, S11), so `key ASC` orders them; `due` and `is_space` one each, by `key ASC`: S1, and the `Work` space's own block, which the harness stamps into `$SPACE` as it does every top-level page (in the app a space block belongs to no space, and the pickers drop `is_space`). `phase` (only the deleted S10 holds it) and `away` (only `there`, in the second space) are left out.",
+      "comment": "`GROUP BY key ORDER BY COUNT(*) DESC, key ASC` over the asked space's LIVE holders: `kind` holds three rows (S1, S9, S11), so it leads although `glyph` sorts first; `glyph` and `status` hold two each (S9, S11), so `key ASC` orders them; `due` and `is_space` one each, by `key ASC`: S1, and the `Work` space's own block, which the harness stamps into `$SPACE` as it does every top-level page (in the app a space block belongs to no space, and the pickers drop `is_space`). `phase` (only the deleted S10 holds it) and `away` (only `there`, in the second space) are left out, and so is S9's canvas connector key `canvas_edge_S11` (#7214).",
       "name": "property_keys_usage_ranked_then_key_asc"
     },
     {

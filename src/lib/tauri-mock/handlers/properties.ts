@@ -18,6 +18,7 @@ import type {
   UnfitValueReplacement,
 } from '@/lib/bindings'
 import { EVENT_PROPERTY_CHANGED } from '@/lib/block-event-names'
+import { CANVAS_EDGE_KEY_PREFIX } from '@/lib/block-utils'
 import {
   BUILTIN_PROPERTY_DEFS,
   REPEAT_RULE_BOUNDS,
@@ -919,13 +920,14 @@ export const propertiesHandlers = {
   // ---------------------------------------------------------------------------
 
   // #1424 — `GROUP BY key ORDER BY COUNT(*) DESC, key ASC` over the live
-  // blocks of the scope's space.
+  // blocks of the scope's space, less a canvas's connector keys (#7214).
   list_property_keys: (args) => {
     const spaceId = readActiveSpaceScope('list_property_keys', args as Record<string, unknown>)
     const counts = new Map<string, number>()
     for (const [blockId, blockProps] of properties) {
       if (definitionSpaceOf(blockId) !== spaceId) continue
       for (const key of blockProps.keys()) {
+        if (key.startsWith(CANVAS_EDGE_KEY_PREFIX)) continue
         counts.set(key, (counts.get(key) ?? 0) + 1)
       }
     }

@@ -153,6 +153,10 @@ describe('INTERNAL_PROPERTY_KEYS', () => {
         'pdf_attachment',
         'pdf_page',
         'pdf_boxes',
+        'canvas',
+        'canvas_rect',
+        'canvas_shape',
+        'canvas_color',
       ].toSorted(),
     )
   })
@@ -163,6 +167,13 @@ describe('INTERNAL_PROPERTY_KEYS', () => {
 
   it('returns false for `todo_state` (lives in NON_DELETABLE_PROPERTIES, not here)', () => {
     expect(isInternalPropertyKey('todo_state')).toBe(false)
+  })
+
+  it('returns true for a canvas connector key, and false for its near misses', () => {
+    expect(isInternalPropertyKey('canvas_edge_01J7214CANVASTARGET000000001')).toBe(true)
+    expect(
+      ['canvas_edge', 'canvas_edges', 'canvasx', 'my_canvas_edge_X'].filter(isInternalPropertyKey),
+    ).toEqual([])
   })
 })
 
