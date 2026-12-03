@@ -233,7 +233,7 @@ mod tests {
     fn serve_into_channel(listener: io::Result<UnixListener>) -> mpsc::Receiver<Handoff> {
         let (tx, rx) = mpsc::channel();
         serve(listener, move |handoff| {
-            tx.send(handoff).expect("the test is still receiving")
+            tx.send(handoff).expect("the test is still receiving");
         });
         rx
     }

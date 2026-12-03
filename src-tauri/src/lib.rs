@@ -3030,7 +3030,7 @@ fn build_tauri_builder(single_instance_plugin: bool) -> tauri::Builder<tauri::Wr
     if single_instance_plugin {
         tauri_builder =
             tauri_builder.plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
-                focus_and_forward_launch(app, args)
+                focus_and_forward_launch(app, args);
             }));
     }
 
