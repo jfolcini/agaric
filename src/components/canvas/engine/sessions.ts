@@ -1,11 +1,11 @@
 /**
  * sessions — what a canvas gesture makes of the cards it began with (#7214), as pure functions:
  * a drag and a nudge move them, a handle resizes one, a marquee picks them, a modified click
- * toggles one.
+ * toggles one, a connect drop joins two.
  */
 
 import type { SceneCard } from '@/components/canvas/engine/scene'
-import type { CanvasRect } from '@/lib/canvas-props'
+import { type CanvasRect, formatEdge } from '@/lib/canvas-props'
 
 /** The grid a dragged card lands on, in world pixels. */
 export const SNAP = 10
@@ -109,4 +109,13 @@ export function toggled(selection: ReadonlySet<string>, id: string): Set<string>
   const next = new Set(selection)
   if (!next.delete(id)) next.add(id)
   return next
+}
+
+/**
+ * Card `source` with a default connector to card `target`, or null where the drop adds none: no
+ * target, the source itself, or a target it already runs to, since one runs each way at most.
+ */
+export function connected(source: SceneCard, target: string | null): SceneCard | null {
+  if (target === null || target === source.id || source.edges?.has(target) === true) return null
+  return { ...source, edges: new Map(source.edges).set(target, formatEdge({})) }
 }

@@ -219,6 +219,7 @@ export const pages: Record<string, string> = {
     'Jeder Block der obersten Ebene dieser Seite ist eine Karte. Füge in der Ansicht "Blöcke" einen hinzu.',
   'canvas.moveFailed': 'Die Karten wurden nicht verschoben: {{reason}}',
   'canvas.resizeFailed': 'Die Größe der Karte wurde nicht geändert: {{reason}}',
+  'canvas.connectFailed': 'Die Karten wurden nicht verbunden: {{reason}}',
   'canvas.moveTooMany':
     'Zu viele Karten, um sie auf einmal zu verschieben: Wähle höchstens {{max}} aus.',
   'pageMode.todoToggleTip': 'TODO setzen oder entfernen',

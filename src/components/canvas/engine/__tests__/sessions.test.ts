@@ -1,11 +1,12 @@
 /**
  * The canvas's gesture reducers (#7214): where a drag or a nudge puts cards, how a handle resizes
- * one, what a marquee spans.
+ * one, what a marquee spans, what a connect drop adds.
  */
 
 import { describe, expect, it } from 'vitest'
 
 import {
+  connected,
   dragged,
   type Handle,
   MIN_CARD,
@@ -173,5 +174,33 @@ describe('resized', () => {
     resized(card, 'se', 100, 100, 0)
 
     expect(card).toEqual(before)
+  })
+})
+
+describe('connected', () => {
+  const source = { ...rec('A', 0, 0), edges: new Map([['C', '{"line":"dashed"}']]) }
+
+  it('adds a default connector to the target, keeping the source’s others and its place', () => {
+    const next = connected(source, 'B')
+
+    expect(next).toEqual({
+      ...rec('A', 0, 0),
+      edges: new Map([
+        ['C', '{"line":"dashed"}'],
+        ['B', '{}'],
+      ]),
+    })
+    // The source's record is new; the one the gesture snapshotted is left as it was.
+    expect(source.edges).toEqual(new Map([['C', '{"line":"dashed"}']]))
+  })
+
+  it('adds the first connector of a card with none', () => {
+    expect(connected(rec('A', 0, 0), 'B')?.edges).toEqual(new Map([['B', '{}']]))
+  })
+
+  it('adds nothing where one already runs that way, nor for no target or the source itself', () => {
+    expect(connected(source, 'C')).toBeNull()
+    expect(connected(source, null)).toBeNull()
+    expect(connected(source, 'A')).toBeNull()
   })
 })

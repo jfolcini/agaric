@@ -218,6 +218,7 @@ export const pages: Record<string, string> = {
     'Chaque bloc de premier niveau de cette page est une carte. Ajoutez-en un dans la vue Blocs.',
   'canvas.moveFailed': 'Les cartes n’ont pas été déplacées\u00A0: {{reason}}',
   'canvas.resizeFailed': 'La carte n’a pas été redimensionnée\u00A0: {{reason}}',
+  'canvas.connectFailed': 'Les cartes n’ont pas été reliées\u00A0: {{reason}}',
   'canvas.moveTooMany':
     'Trop de cartes à déplacer en une fois\u00A0: sélectionnez-en {{max}} au maximum.',
   'pageMode.todoToggleTip': 'Ajouter ou retirer TODO',
