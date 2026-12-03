@@ -1,11 +1,11 @@
 /**
  * sessions — what a canvas gesture makes of the cards it began with (#7214), as pure functions:
  * a drag and a nudge move them, a handle resizes one, a marquee picks them, a modified click
- * toggles one, a connect drop joins two.
+ * toggles one, a connect drop joins two, a toolbar restyles them.
  */
 
 import type { SceneCard } from '@/components/canvas/engine/scene'
-import { type CanvasRect, formatEdge } from '@/lib/canvas-props'
+import { type CanvasColor, type CanvasRect, type CanvasShape, formatEdge } from '@/lib/canvas-props'
 
 /** The grid a dragged card lands on, in world pixels. */
 export const SNAP = 10
@@ -45,7 +45,8 @@ function span(
 /**
  * Card `origin` after the pointer dragged its `handle` by (`dx`, `dy`): the edges the handle names
  * land on the grid, and the opposite ones hold. It stays at least `MIN_CARD`; a handle that moves
- * the top or bottom edge also keeps it at least `textHeight` tall, the height its text needs.
+ * the top or bottom edge also keeps it at least `textHeight` tall, the height its shape needs to
+ * hold its text.
  */
 export function resized(
   origin: SceneCard,
@@ -118,4 +119,20 @@ export function toggled(selection: ReadonlySet<string>, id: string): Set<string>
 export function connected(source: SceneCard, target: string | null): SceneCard | null {
   if (target === null || target === source.id || source.edges?.has(target) === true) return null
   return { ...source, edges: new Map(source.edges).set(target, formatEdge({})) }
+}
+
+/** A look the toolbar gives cards: a member null goes back to its default, one absent stays. */
+export interface CardStyle {
+  shape?: CanvasShape | null
+  color?: CanvasColor | null
+}
+
+/** Card `card` in `style`. */
+export function restyled(card: SceneCard, { shape, color }: CardStyle): SceneCard {
+  const next = { ...card }
+  if (shape === null) delete next.shape
+  else if (shape !== undefined) next.shape = shape
+  if (color === null) delete next.color
+  else if (color !== undefined) next.color = color
+  return next
 }

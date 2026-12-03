@@ -64,7 +64,7 @@ Someone who thinks in outlines, keeps a daily journal, tracks tasks beside their
 
 **Fast on a large vault.** Interactive commands are held to latency budgets on a vault of `FIXTURE_SIZE` blocks, checked weekly by [`src-tauri/benches/interactive_slo.rs`](src-tauri/benches/interactive_slo.rs): reading a block within a millisecond, saving an edit or creating a block within a few, loading a page within tens, and the heaviest reads within the product target of 200 ms. The budgets are the `BUDGET_MS` constants in that file; [docs/architecture/operations.md](docs/architecture/operations.md#product-slo) says what the gate measures and which commands it leaves out.
 
-**Templates, tabs, bookmarks, back and forward, a command palette, rebindable shortcuts, themes, a custom stylesheet and printing** are there too. [docs/FEATURE-MAP.md](docs/FEATURE-MAP.md) is the full inventory.
+**Templates, tabs, bookmarks, back and forward, a command palette, rebindable shortcuts, themes, a custom stylesheet and printing** are there too. [docs/FEATURE-MAP.md](docs/FEATURE-MAP.md) indexes the full inventory in `docs/features/`.
 
 ## Getting notes in and out
 

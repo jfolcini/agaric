@@ -1,15 +1,22 @@
 <!-- markdownlint-disable MD060 -->
 # Keyboard
 
-Every action in Agaric is keyboard-reachable. The catalog below lists the shortcuts that ship out of the box; `src/lib/keyboard-config/catalog.ts` is the source of truth.
+Every action in Agaric is keyboard-reachable.
+The catalog below lists the shortcuts that ship out of the box; `src/lib/keyboard-config/catalog.ts` is the source of truth.
 
 ## Where to customise
 
-Settings → Keyboard. On a touch device the tab, the Quick reference (`?`) and the shortcut hints across the app appear once a hardware keyboard has been used. Each row shows the action, then its current keys, then an edit button that opens a field for typing the new binding (`Ctrl + Alt + K`). A binding Agaric cannot read is flagged as you type; one that clashes with another shortcut is flagged on its row once saved. A customised row also has *Reset to default*, and *Reset all to defaults* resets every row. Customisations persist in local storage and propagate live to other open tabs / windows.
+Settings → Keyboard.
+On a touch device the tab, the Quick reference (`?`) and the shortcut hints across the app appear once a hardware keyboard has been used.
+Each row shows the action, then its current keys, then an edit button that opens a field for typing the new binding (`Ctrl + Alt + K`).
+A binding Agaric cannot read is flagged as you type; one that clashes with another shortcut is flagged on its row once saved.
+A customised row also has *Reset to default*, and *Reset all to defaults* resets every row.
+Customisations persist in local storage and propagate live to other open tabs / windows.
 
 ## What's not rebindable
 
-- The **picker triggers** — `[[`, `@`, `((`, `{{`, `/`, `::`, `:` — are part of the editor's character grammar, not shortcuts. They can't be moved.
+- The **picker triggers** — `[[`, `@`, `((`, `{{`, `/`, `::`, `:` — are part of the editor's character grammar, not shortcuts.
+  They can't be moved.
 - A set of **structural** bindings always keeps a binding and offers no Record button: `Enter` (save block), `Escape` (leave the block), `Backspace` (merge / delete), `Shift+Enter`, the arrow-key block navigation and selection chords, `Ctrl+B` / `Ctrl+I`, and the History list's `j` / `k` / range-select.
 
 ## Editor & block operations
@@ -72,7 +79,8 @@ Settings → Keyboard. On a touch device the tab, the Quick reference (`?`) and 
 
 ## Edit as Markdown
 
-The buffer uses the block editor's bindings from the catalog, your rebinds included, on the blocks its lines hold. No key changes which block a line keeps.
+The buffer uses the block editor's bindings from the catalog, your rebinds included, on the blocks its lines hold.
+No key changes which block a line keeps.
 
 | Shortcut | Action |
 | --- | --- |
@@ -88,6 +96,8 @@ The buffer uses the block editor's bindings from the catalog, your rebinds inclu
 | `Escape` | Close an open picker; else close the buffer, asking first when it changed |
 
 ## Global navigation
+
+The global shortcuts follow Obsidian's: `Ctrl+O` quick switcher, `Ctrl+P` commands, `Ctrl+E` page mode, `Ctrl+1`–`Ctrl+9` tabs, `Ctrl+Shift+T` reopens a closed tab, `Ctrl+Alt+←` / `Ctrl+Alt+→` back / forward.
 
 | Shortcut | Action |
 | --- | --- |
@@ -149,6 +159,7 @@ The picker captures these keys *before* the block-keyboard handler sees them; th
 ## Customisation rules
 
 - Bindings live under the `agaric-keyboard-shortcuts` local-storage key; clearing site data resets to defaults.
-- The same shortcut can't be assigned to two actions in the same scope. Chords bound in *disjoint* scopes (`Ctrl+B`, `Ctrl+K`) are not conflicts and aren't flagged.
+- The same shortcut can't be assigned to two actions in the same scope.
+  Chords bound in *disjoint* scopes (`Ctrl+B`, `Ctrl+K`) are not conflicts and aren't flagged.
 - The structural bindings listed above always have a binding and can't be recorded over.
 - Changes propagate to other open tabs immediately via a `storage` event.

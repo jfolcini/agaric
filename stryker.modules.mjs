@@ -109,6 +109,7 @@ export const MODULES = {
     tests: [
       'src/lib/__tests__/tree-utils.test.ts',
       'src/lib/__tests__/tree-utils.property.test.ts',
+      'src/lib/__tests__/tree-utils.selection-runs.test.ts',
       // #3142 — these four were added to kill specific surviving mutants but
       // never wired into this scoping list, so the Stryker-scoped run never
       // saw them and kept reporting already-fixed mutants as survivors.

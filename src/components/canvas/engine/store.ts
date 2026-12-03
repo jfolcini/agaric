@@ -7,17 +7,19 @@
  * It also holds what the camera shows: the visible set, the cards worth mounting, found through a
  * grid index over the cards as drawn; and the tier, whether cards are drawn titles-only. A card
  * is drawn at least its rect's height and grows with its text, so the height its text needs,
- * measured on screen, counts.
+ * measured on screen, counts, in its shape (`fitHeight`).
  *
  * And it holds what the user is doing: the selection, and whether a gesture or its write is still
  * under way, during which a read of the cards' properties would put them back where they were.
  *
- * Listener keys: a card's id, its record or whether it is selected changed; `order`, the ids or
- * their order changed; `scene`, anything did; `selection`, the selection did; `visible`, the set
- * of visible ids did; `far`, the tier flipped; `idle`, the last gesture or write under way ended.
+ * Listener keys: a card's id, its record, its text's height or whether it is selected changed;
+ * `order`, the ids or their order changed; `scene`, anything did; `selection`, the selection did;
+ * `edges`, the connectors drawn may have; `visible`, the set of visible ids did; `far`, the tier
+ * flipped; `camera`, the camera moved; `idle`, the last gesture or write under way ended.
  */
 
-import { type SceneCard, sameEdges } from '@/components/canvas/engine/scene'
+import { fitHeight } from '@/components/canvas/engine/geometry'
+import { drawnEdges, type SceneCard, sameEdges, sameStyle } from '@/components/canvas/engine/scene'
 import type { CanvasRect } from '@/lib/canvas-props'
 
 type Listener = () => void
@@ -65,6 +67,8 @@ export class CanvasStore {
   private view: CanvasRect | null = null
   /** The height each card's text last needed at the near tier, in world pixels. */
   private measured = new Map<string, number>()
+  /** How many connectors drawn touch each card, or null once they may have changed. */
+  private connectionCounts: Map<string, number> | null = null
   private grid = new Map<string, Set<string>>()
   private cellKeys = new Map<string, string[]>()
   private listeners = new Map<string, Set<Listener>>()
@@ -104,7 +108,9 @@ export class CanvasStore {
       for (const card of scene) {
         ids.add(card.id)
         const held = this.cards.get(card.id)
-        if (held && sameRect(held, card) && sameEdges(held.edges, card.edges)) continue
+        const sameConnectors = held !== undefined && sameEdges(held.edges, card.edges)
+        if (held && sameConnectors && sameRect(held, card) && sameStyle(held, card)) continue
+        if (!sameConnectors) this.connectorsChanged()
         this.cards.set(card.id, card)
         this.index(card.id)
         this.emit(card.id)
@@ -114,6 +120,7 @@ export class CanvasStore {
         if (ids.has(id)) continue
         this.cards.delete(id)
         this.measured.delete(id)
+        this.connectorsChanged()
         this.index(id)
         this.emit(id)
         this.emit('scene')
@@ -135,7 +142,9 @@ export class CanvasStore {
   place(cards: Iterable<SceneCard>): void {
     this.batch(() => {
       for (const card of cards) {
-        if (!this.cards.has(card.id)) continue
+        const held = this.cards.get(card.id)
+        if (!held) continue
+        if (held.edges !== card.edges) this.connectorsChanged()
         this.cards.set(card.id, card)
         this.index(card.id)
         this.emit(card.id)
@@ -185,6 +194,7 @@ export class CanvasStore {
       h: (2 * height) / t.k,
     }
     this.batch(() => {
+      this.emit('camera')
       this.refreshVisible()
       const far = t.k < (this.far ? NEAR_ZOOM : FAR_ZOOM)
       if (far === this.far) return
@@ -203,21 +213,43 @@ export class CanvasStore {
         if (!this.cards.has(id) || this.measured.get(id) === h) continue
         this.measured.set(id, h)
         this.index(id)
+        this.emit(id)
         this.emit('scene')
       }
       this.refreshVisible()
     })
   }
 
-  /** The height card `id`'s text needs, or 0 before it is first measured. */
+  /**
+   * The height card `id` needs to hold its text in its shape, or 0 before the text is first
+   * measured.
+   */
   textHeight(id: string): number {
-    return this.measured.get(id) ?? 0
+    return fitHeight(this.cards.get(id)?.shape, this.measured.get(id) ?? 0)
   }
 
-  /** A card as drawn: its rect, as tall as its text if that is taller. */
+  /** A card as drawn: its rect, as tall as its text needs if that is taller. */
   private drawn(card: SceneCard): CanvasRect {
-    const h = Math.max(card.h, this.measured.get(card.id) ?? 0)
+    const h = Math.max(card.h, this.textHeight(card.id))
     return { x: card.x, y: card.y, w: card.w, h }
+  }
+
+  private connectorsChanged(): void {
+    this.connectionCounts = null
+    this.emit('edges')
+  }
+
+  /** How many connectors drawn run to or from card `id`. */
+  connections(id: string): number {
+    if (this.connectionCounts === null) {
+      const counts = new Map<string, number>()
+      for (const { source, target } of drawnEdges(this.cards, this.order)) {
+        counts.set(source, (counts.get(source) ?? 0) + 1)
+        counts.set(target, (counts.get(target) ?? 0) + 1)
+      }
+      this.connectionCounts = counts
+    }
+    return this.connectionCounts.get(id) ?? 0
   }
 
   /** Card `id`'s drawn box, or null if it is no card. */
@@ -264,20 +296,22 @@ export class CanvasStore {
     this.emit('visible')
   }
 
-  /** The box around every card as drawn, or null with none. */
-  bounds(): CanvasRect | null {
-    if (this.cards.size === 0) return null
+  /** The box around the cards `ids`, by default every card, as drawn, or null with none. */
+  bounds(ids: Iterable<string> = this.cards.keys()): CanvasRect | null {
     let x0 = Number.POSITIVE_INFINITY
     let y0 = Number.POSITIVE_INFINITY
     let x1 = Number.NEGATIVE_INFINITY
     let y1 = Number.NEGATIVE_INFINITY
-    for (const card of this.cards.values()) {
+    for (const id of ids) {
+      const card = this.cards.get(id)
+      if (!card) continue
       const c = this.drawn(card)
       x0 = Math.min(x0, c.x)
       y0 = Math.min(y0, c.y)
       x1 = Math.max(x1, c.x + c.w)
       y1 = Math.max(y1, c.y + c.h)
     }
+    if (x0 === Number.POSITIVE_INFINITY) return null
     return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }
   }
 }

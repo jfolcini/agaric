@@ -149,6 +149,7 @@ export const shortcuts: Record<string, string> = {
   'keyboard.canvasNudge': 'Ausgewählte Karten verschieben',
   'keyboard.canvasNudgeFar': 'Ausgewählte Karten weiter verschieben',
   'keyboard.canvasResize': 'Größe der ausgewählten Karte ändern',
+  'keyboard.canvasMenu': 'Menü der ausgewählten Karten öffnen',
   'keyboard.zoomIn': 'In den fokussierten Block hineinzoomen',
   'keyboard.condition.onFocusedParentBlock': 'Wenn ein Block mit Unterblöcken fokussiert ist',
   'keyboard.zoomOut': 'Zur obersten Seitenebene herauszoomen',

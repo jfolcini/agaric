@@ -1,7 +1,8 @@
 /**
  * canvas-props (#7214): the `canvas_rect` codec reads back what it wrote and reads anything else
- * as absent, never throwing; the marker check; the connector keys, and the connector value,
- * whose reader skips what it cannot read and whose writer keeps it.
+ * as absent, never throwing; the shape and colour readers, which read anything they do not know as
+ * the default; the marker check; the connector keys, and the connector value, whose reader skips
+ * what it cannot read and whose writer keeps it.
  */
 
 import fc from 'fast-check'
@@ -15,8 +16,10 @@ import {
   formatEdge,
   formatRect,
   isCanvasPage,
+  parseColor,
   parseEdge,
   parseRect,
+  parseShape,
 } from '@/lib/canvas-props'
 import { TAG_COLOR_PRESETS } from '@/lib/tag-colors'
 
@@ -71,6 +74,50 @@ describe('canvas_rect codec', () => {
   it('reads a missing value as absent', () => {
     expect(parseRect(null)).toBeNull()
     expect(parseRect(undefined)).toBeNull()
+  })
+})
+
+const SHAPES = ['ellipse', 'diamond']
+const COLOR_NAMES = TAG_COLOR_PRESETS.map((p) => p.name as string)
+
+describe('canvas_shape reader', () => {
+  it('reads back every shape a writer stores', () => {
+    for (const shape of SHAPES) expect(parseShape(shape)).toBe(shape)
+  })
+
+  it('never throws, and reads anything but a known shape as a rectangle', () => {
+    fc.assert(
+      fc.property(
+        fc.oneof(fc.string(), fc.constantFrom(...SHAPES, 'rectangle', 'Ellipse')),
+        (s) => {
+          expect(parseShape(s)).toBe(SHAPES.includes(s) ? s : null)
+        },
+      ),
+    )
+    expect(parseShape(null)).toBeNull()
+    expect(parseShape(undefined)).toBeNull()
+  })
+})
+
+describe('canvas_color reader', () => {
+  it('reads back every accent a writer stores', () => {
+    for (const color of COLOR_NAMES) expect(parseColor(color)).toBe(color)
+  })
+
+  it('never throws, and reads anything but a known accent as no colour', () => {
+    fc.assert(
+      fc.property(
+        fc.oneof(
+          fc.string(),
+          fc.constantFrom(...COLOR_NAMES, 'accent-blue', 'teal', '#3b82f6', 'Blue'),
+        ),
+        (s) => {
+          expect(parseColor(s)).toBe(COLOR_NAMES.includes(s) ? s : null)
+        },
+      ),
+    )
+    expect(parseColor(null)).toBeNull()
+    expect(parseColor(undefined)).toBeNull()
   })
 })
 
