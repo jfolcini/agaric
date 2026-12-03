@@ -147,6 +147,18 @@ class MainActivity : TauriActivity() {
     keepSharedText(intent)
   }
 
+  /**
+   * Back with no page left to go back to: wry's back handler lands here, and
+   * the default finishes the activity, which ends the whole process. Opening
+   * the app while that process was still exiting showed it for a moment and
+   * then closed it. Sending the task to the background instead is what
+   * Android itself does for a launcher activity since Android 12.
+   */
+  @Suppress("OVERRIDE_DEPRECATION")
+  override fun onBackPressed() {
+    moveTaskToBack(true)
+  }
+
   private fun keepSharedText(intent: Intent?) {
     if (intent == null || intent.action != Intent.ACTION_SEND) return
     // Reopening the app from Recents redelivers the intent that started it.

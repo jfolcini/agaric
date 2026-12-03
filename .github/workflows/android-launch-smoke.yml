@@ -4,8 +4,9 @@ name: Android launch smoke
 # app and fails when it dies or logcat shows a crash (#6050). Only a release
 # build reproduces `panic = "abort"`; a debug build unwinds, which is how
 # 0.15.0 crashed on every Android launch with CI green. On the same emulator it
-# then checks the system-bar insets (`android-e2e-safe-area.mjs`, #4301) and
-# that a typed block survives a force-stop (`android-e2e-persist.mjs`, #6553).
+# then checks the system-bar insets (`android-e2e-safe-area.mjs`, #4301), that
+# a typed block survives a force-stop (`android-e2e-persist.mjs`, #6553) and
+# that the app opened again right after Back stays open (same script).
 #
 # Runs on a release tag (`release.yml` gates `android-build-and-release` on it)
 # and nightly (`scheduled-deep-checks.yml`), never per PR. `workflow_dispatch`
