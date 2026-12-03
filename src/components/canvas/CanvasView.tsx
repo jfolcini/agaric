@@ -1,8 +1,8 @@
 /**
  * CanvasView — a page drawn as a canvas (#7214): its top-level blocks as cards on a surface that
- * pans and zooms, where they are selected, moved, resized and deleted. It replaces the page's
- * `BlockTree`, as page mode does; a card's text is edited in the Blocks view, which shows the same
- * blocks.
+ * pans and zooms, where they are selected, moved, resized, connected and deleted. It replaces the
+ * page's `BlockTree`, as page mode does; a card's text is edited in the Blocks view, which shows
+ * the same blocks.
  */
 
 import { StickyNote } from 'lucide-react'
@@ -11,6 +11,9 @@ import { useCallback, useMemo, useState, useSyncExternalStore } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { type CardResolvers, CardView } from '@/components/canvas/CardView'
+import { ConnectDots } from '@/components/canvas/ConnectDots'
+import { ConnectPreview } from '@/components/canvas/ConnectPreview'
+import { EdgesLayer } from '@/components/canvas/EdgesLayer'
 import { CanvasStore } from '@/components/canvas/engine/store'
 import { useCanvasController } from '@/components/canvas/engine/useCanvasController'
 import { useCanvasGestures } from '@/components/canvas/engine/useCanvasGestures'
@@ -107,6 +110,7 @@ function CanvasSurface({ store, pageId, pageTitle }: CanvasSurfaceProps) {
           className="absolute top-0 left-0 origin-top-left"
           data-testid="canvas-world"
         >
+          <EdgesLayer store={store} />
           {controller.visible.map((id) => (
             <CardView
               key={id}
@@ -120,6 +124,14 @@ function CanvasSurface({ store, pageId, pageTitle }: CanvasSurfaceProps) {
           {/* Zoomed far out a card shows only its title: its drawn box is not the one a resize
               sets. */}
           {!controller.far && <ResizeHandles store={store} zoom={controller.zoomControls.zoom} />}
+          {!controller.far && (
+            <ConnectDots
+              store={store}
+              zoom={controller.zoomControls.zoom}
+              viewportRef={controller.viewportRef}
+            />
+          )}
+          <ConnectPreview ref={gestures.connectPreviewRef} />
         </div>
         <div
           ref={gestures.marqueeRef}

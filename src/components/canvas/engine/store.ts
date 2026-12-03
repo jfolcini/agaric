@@ -17,7 +17,7 @@
  * of visible ids did; `far`, the tier flipped; `idle`, the last gesture or write under way ended.
  */
 
-import type { SceneCard } from '@/components/canvas/engine/scene'
+import { type SceneCard, sameEdges } from '@/components/canvas/engine/scene'
 import type { CanvasRect } from '@/lib/canvas-props'
 
 type Listener = () => void
@@ -104,7 +104,7 @@ export class CanvasStore {
       for (const card of scene) {
         ids.add(card.id)
         const held = this.cards.get(card.id)
-        if (held && sameRect(held, card)) continue
+        if (held && sameRect(held, card) && sameEdges(held.edges, card.edges)) continue
         this.cards.set(card.id, card)
         this.index(card.id)
         this.emit(card.id)
@@ -218,6 +218,12 @@ export class CanvasStore {
   private drawn(card: SceneCard): CanvasRect {
     const h = Math.max(card.h, this.measured.get(card.id) ?? 0)
     return { x: card.x, y: card.y, w: card.w, h }
+  }
+
+  /** Card `id`'s drawn box, or null if it is no card. */
+  drawnRect(id: string): CanvasRect | null {
+    const card = this.cards.get(id)
+    return card ? this.drawn(card) : null
   }
 
   /** The ids of the cards whose drawn box intersects `r`. */

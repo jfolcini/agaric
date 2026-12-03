@@ -46,6 +46,23 @@ describe('CanvasStore.reconcile', () => {
     expect(store.cards.get('A')).toBe(kept)
   })
 
+  it('takes a card whose connectors changed in place, and keeps one whose connectors are the same', () => {
+    const store = new CanvasStore()
+    store.reconcile([{ ...rec('A'), edges: new Map([['B', '{}']]) }, rec('B', 300)])
+    const spies = listen(store, ['A', 'B'])
+    const kept = store.cards.get('B')
+
+    store.reconcile([
+      { ...rec('A'), edges: new Map([['B', '{"ends":"both"}']]) },
+      { ...rec('B', 300), edges: new Map() },
+    ])
+
+    expect(store.cards.get('A')?.edges).toEqual(new Map([['B', '{"ends":"both"}']]))
+    expect(spies['A']).toHaveBeenCalledTimes(1)
+    expect(spies['B']).toHaveBeenCalledTimes(0)
+    expect(store.cards.get('B')).toBe(kept)
+  })
+
   it('emits nothing when the scene is the same', () => {
     const store = new CanvasStore()
     store.reconcile([rec('A'), rec('B', 300)])

@@ -13,6 +13,7 @@ import {
   withBackend,
 } from '@/components/canvas/__tests__/canvas-fixtures'
 import { beginGesture, cancelGesture, commitGesture, writesSince } from '@/components/canvas/commit'
+import type { SceneCard } from '@/components/canvas/engine/scene'
 import { shifted } from '@/components/canvas/engine/sessions'
 import { CanvasStore } from '@/components/canvas/engine/store'
 import { t } from '@/lib/i18n'
@@ -66,6 +67,43 @@ describe('writesSince', () => {
     expect(writesSince(snapshot, cards)).toEqual([
       { blockId: 'A', key: 'canvas_rect', value: '[200,100,240,120]' },
       { blockId: 'C', key: 'canvas_rect', value: '[0,300,300,120]' },
+    ])
+  })
+})
+
+describe('writesSince connectors', () => {
+  it('writes each connector added or changed on a card, by its target’s key, and leaves the rest', () => {
+    const snapshot = new Map<string, SceneCard>([
+      ['A', { ...rec('A', 0, 0), edges: new Map([['C', '{}']]) }],
+      ['B', rec('B', 400, 0)],
+    ])
+    const cards = new Map<string, SceneCard>([
+      [
+        'A',
+        {
+          ...rec('A', 0, 0),
+          edges: new Map([
+            ['C', '{"ends":"both"}'],
+            ['B', '{}'],
+          ]),
+        },
+      ],
+      ['B', { ...rec('B', 400, 0), edges: new Map() }],
+    ])
+
+    expect(writesSince(snapshot, cards)).toEqual([
+      { blockId: 'A', key: 'canvas_edge_C', value: '{"ends":"both"}' },
+      { blockId: 'A', key: 'canvas_edge_B', value: '{}' },
+    ])
+  })
+
+  it('writes only the rect of a card that moved, not the connectors it kept', () => {
+    const edges = new Map([['B', '{ "line": "dashed" }']])
+    const snapshot = new Map<string, SceneCard>([['A', { ...rec('A', 0, 0), edges }]])
+    const cards = new Map<string, SceneCard>([['A', { ...rec('A', 50, 20), edges }]])
+
+    expect(writesSince(snapshot, cards)).toEqual([
+      { blockId: 'A', key: 'canvas_rect', value: '[50,20,240,120]' },
     ])
   })
 })

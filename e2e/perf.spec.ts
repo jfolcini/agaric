@@ -2014,6 +2014,16 @@ async function seedCanvasPage(page: Page): Promise<void> {
           }),
         ),
       )
+      // A connector from each card to the next, so a pan and a drag draw connectors too.
+      await Promise.all(
+        blocks.slice(1).map(({ id }, i) =>
+          invoke('set_property', {
+            blockId: blocks[i]?.id,
+            key: `canvas_edge_${id}`,
+            value: text('{}'),
+          }),
+        ),
+      )
     },
     {
       count: CANVAS_CARDS,
@@ -2132,6 +2142,7 @@ test('perf: a canvas of 1,000 cards (#7214) @canvas @pages', async ({ page }) =>
     const openMs = await timeToReady(page, CANVAS_CARD, () => openViaPalette(page, CANVAS_TITLE))
     await expect(drawn.first()).toBeVisible()
     const drawnAtFit = await drawn.count()
+    await expect(page.getByTestId('canvas-edge')).toHaveCount(CANVAS_CARDS - 1)
 
     await viewport.focus()
     await page.keyboard.press('0')

@@ -2,13 +2,33 @@
  * sceneFrom — what a canvas page draws (#7214): a card for each direct child of the page, in
  * sibling order (which is paint order), at its stored `canvas_rect`. A card without a valid rect
  * waits in a grid right of the placed ones until the user moves it; nothing is written for it.
+ *
+ * A card carries its connectors as stored, whatever their targets; only those between two cards
+ * of the scene are drawn (`drawnEdges`). A target that was deleted, nested or has not synced yet
+ * draws nothing and is never rewritten, so its connector is back the moment the card is.
  */
 
 import type { PropertyRow } from '@/lib/bindings'
-import { CANVAS_RECT_KEY, type CanvasRect, parseRect } from '@/lib/canvas-props'
+import {
+  CANVAS_RECT_KEY,
+  type CanvasEdge,
+  type CanvasRect,
+  edgeTarget,
+  parseEdge,
+  parseRect,
+} from '@/lib/canvas-props'
 
 export interface SceneCard extends CanvasRect {
   id: string
+  /** Its connectors' stored values by target id; absent with none. */
+  edges?: ReadonlyMap<string, string>
+}
+
+/** A connector to draw: both its ends are cards of the scene. */
+export interface SceneEdge {
+  source: string
+  target: string
+  edge: CanvasEdge
 }
 
 /**
@@ -37,6 +57,42 @@ function rectOf(props: readonly PropertyRow[] | undefined): CanvasRect | null {
   return parseRect(props?.find((p) => p.key === CANVAS_RECT_KEY)?.value_text)
 }
 
+/** The connectors among `props` whose value reads, or null with none. */
+function edgesOf(props: readonly PropertyRow[] | undefined): Map<string, string> | null {
+  const edges = new Map<string, string>()
+  for (const { key, value_text } of props ?? []) {
+    const target = edgeTarget(key)
+    if (target !== null && value_text !== null && parseEdge(value_text) !== null) {
+      edges.set(target, value_text)
+    }
+  }
+  return edges.size > 0 ? edges : null
+}
+
+export function sameEdges(
+  a: ReadonlyMap<string, string> | undefined,
+  b: ReadonlyMap<string, string> | undefined,
+): boolean {
+  if ((a?.size ?? 0) !== (b?.size ?? 0)) return false
+  for (const [target, value] of a ?? []) if (b?.get(target) !== value) return false
+  return true
+}
+
+/** The connectors to draw among `cards`, in their sources' paint order `order`. */
+export function drawnEdges(
+  cards: ReadonlyMap<string, SceneCard>,
+  order: readonly string[],
+): SceneEdge[] {
+  const out: SceneEdge[] = []
+  for (const source of order) {
+    for (const [target, value] of cards.get(source)?.edges ?? []) {
+      if (target === source || !cards.has(target)) continue
+      out.push({ source, target, edge: parseEdge(value) ?? {} })
+    }
+  }
+  return out
+}
+
 /** A grid right of `placed`, level with their top, about as wide as it is tall. */
 function newGrid(placed: readonly CanvasRect[], unplacedCount: number): UnplacedGrid {
   const cols = Math.max(MIN_COLS, Math.ceil(Math.sqrt(unplacedCount)))
@@ -46,6 +102,25 @@ function newGrid(placed: readonly CanvasRect[], unplacedCount: number): Unplaced
     y: Math.min(...placed.map((r) => r.y)),
     cols,
     slots: new Map(),
+  }
+}
+
+/** Card `id` at `rect`, or in its slot of the grid, given the next one free if it has none. */
+function placedOrSlotted(
+  id: string,
+  rect: CanvasRect | null,
+  base: UnplacedGrid,
+  slots: Map<string, number>,
+): SceneCard {
+  if (rect) return { id, x: rect.x, y: rect.y, w: rect.w, h: rect.h }
+  const slot = slots.get(id) ?? slots.size
+  slots.set(id, slot)
+  return {
+    id,
+    x: base.x + (slot % base.cols) * (UNPLACED_W + GAP),
+    y: base.y + Math.floor(slot / base.cols) * (UNPLACED_H + GAP),
+    w: UNPLACED_W,
+    h: UNPLACED_H,
   }
 }
 
@@ -61,17 +136,10 @@ export function sceneFrom(
   const base = prior ?? newGrid(placed, top.length - placed.length)
   const slots = new Map(base.slots)
   const cards = top.map(({ id }): SceneCard => {
-    const rect = rects.get(id)
-    if (rect) return { id, x: rect.x, y: rect.y, w: rect.w, h: rect.h }
-    const slot = slots.get(id) ?? slots.size
-    slots.set(id, slot)
-    return {
-      id,
-      x: base.x + (slot % base.cols) * (UNPLACED_W + GAP),
-      y: base.y + Math.floor(slot / base.cols) * (UNPLACED_H + GAP),
-      w: UNPLACED_W,
-      h: UNPLACED_H,
-    }
+    const card = placedOrSlotted(id, rects.get(id) ?? null, base, slots)
+    const edges = edgesOf(propsById[id])
+    if (edges) card.edges = edges
+    return card
   })
   return { cards, grid: { ...base, slots } }
 }

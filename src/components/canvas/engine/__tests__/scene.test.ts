@@ -1,12 +1,13 @@
 /**
- * sceneFrom (#7214): which blocks of a canvas page are cards, where each is drawn, and the grid a
- * card without a valid `canvas_rect` waits in.
+ * sceneFrom (#7214): which blocks of a canvas page are cards, where each is drawn, the grid a
+ * card without a valid `canvas_rect` waits in, and each card's connectors; which connectors are
+ * drawn.
  */
 
 import { describe, expect, it } from 'vitest'
 
 import { makeBlock, makePropertyRow } from '@/__tests__/fixtures'
-import { sceneFrom } from '@/components/canvas/engine/scene'
+import { drawnEdges, sameEdges, sceneFrom, type SceneCard } from '@/components/canvas/engine/scene'
 import type { PropertyRow } from '@/lib/bindings'
 
 const PAGE = 'PAGE'
@@ -119,5 +120,102 @@ describe('sceneFrom', () => {
 
   it('is empty for a page with no blocks', () => {
     expect(sceneFrom(PAGE, [], {}).cards).toEqual([])
+  })
+})
+
+// Connector keys name their target by ULID.
+const A = '01HZ00000000000000000000AA'
+const B = '01HZ00000000000000000000BB'
+const C = '01HZ00000000000000000000CC'
+const edge = (target: string, value: string | null = '{}') =>
+  makePropertyRow({ key: `canvas_edge_${target}`, value_text: value })
+
+describe('sceneFrom connectors', () => {
+  it('carries each card’s connectors by target, as their stored values', () => {
+    const scene = sceneFrom(PAGE, [card(A), card(B)], {
+      [A]: [...rect('[0,0,240,120]'), edge(B, '{"line":"dashed","route":"elbow"}'), edge(C)],
+      [B]: rect('[400,0,240,120]'),
+    })
+
+    expect(scene.cards).toEqual([
+      {
+        id: A,
+        x: 0,
+        y: 0,
+        w: 240,
+        h: 120,
+        edges: new Map([
+          [B, '{"line":"dashed","route":"elbow"}'],
+          // A target that is not a card of this page is still carried: it may come back.
+          [C, '{}'],
+        ]),
+      },
+      { id: B, x: 400, y: 0, w: 240, h: 120 },
+    ])
+  })
+
+  it('reads a connector whose value does not parse, or whose key names no ULID, as none', () => {
+    const scene = sceneFrom(PAGE, [card(A)], {
+      [A]: [
+        edge(B, 'not json'),
+        edge(C, null),
+        makePropertyRow({ key: 'canvas_edge_beta', value_text: '{}' }),
+      ],
+    })
+
+    expect(scene.cards[0]).not.toHaveProperty('edges')
+  })
+})
+
+describe('drawnEdges', () => {
+  const at = (id: string, x: number, edges?: Array<[string, string]>): SceneCard => ({
+    id,
+    x,
+    y: 0,
+    w: 240,
+    h: 120,
+    ...(edges ? { edges: new Map(edges) } : {}),
+  })
+  const cards = (...list: SceneCard[]) => new Map(list.map((c) => [c.id, c]))
+
+  it('draws a connector whose ends are both cards, both ways, in the source cards’ paint order', () => {
+    const all = cards(
+      at(A, 0, [
+        [B, '{}'],
+        [C, '{"ends":"both","line":"wavy"}'],
+      ]),
+      at(B, 400, [[A, '{"color":"blue"}']]),
+      at(C, 800),
+    )
+
+    expect(drawnEdges(all, [B, A, C])).toEqual([
+      { source: B, target: A, edge: { color: 'blue' } },
+      { source: A, target: B, edge: {} },
+      { source: A, target: C, edge: { ends: 'both' } },
+    ])
+  })
+
+  it('draws no connector whose target is not a card, and none from a card to itself', () => {
+    const all = cards(
+      at(A, 0, [
+        [A, '{}'],
+        [B, '{}'],
+        [C, '{}'],
+      ]),
+      at(C, 800),
+    )
+
+    expect(drawnEdges(all, [A, C])).toEqual([{ source: A, target: C, edge: {} }])
+  })
+})
+
+describe('sameEdges', () => {
+  it('compares connectors by target and value, none and an empty set alike', () => {
+    expect(sameEdges(undefined, new Map())).toBe(true)
+    expect(sameEdges(new Map([[B, '{}']]), new Map([[B, '{}']]))).toBe(true)
+    expect(sameEdges(new Map([[B, '{}']]), new Map([[B, '{"ends":"none"}']]))).toBe(false)
+    expect(sameEdges(new Map([[B, '{}']]), new Map([[C, '{}']]))).toBe(false)
+    expect(sameEdges(new Map([[B, '{}']]), undefined)).toBe(false)
+    expect(sameEdges(undefined, new Map([[B, '{}']]))).toBe(false)
   })
 })

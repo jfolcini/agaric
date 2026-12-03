@@ -1,9 +1,10 @@
 /**
  * useCanvasGestures — what the pointer and the keys do to a canvas's cards (#7214): select them,
  * by a click or a marquee, move them, by a drag or the arrow keys, resize one, by a handle or
- * Alt+Shift and the arrow keys, and delete them. A pointer move writes to the `CanvasStore` and to
- * the marquee's style only, so a drag frame renders the cards it moves and nothing else; the
- * write goes out when the gesture ends (`commit.ts`).
+ * Alt+Shift and the arrow keys, connect two, by a side dot (`useConnectSession`), and delete
+ * them. A pointer move writes to the `CanvasStore` and to the marquee's style only, so a drag
+ * frame renders the cards it moves and nothing else; the write goes out when the gesture ends
+ * (`commit.ts`).
  *
  * A finger does none of this: until the tablet gestures exist, touch only moves the camera.
  */
@@ -33,6 +34,13 @@ import {
   toggled,
 } from '@/components/canvas/engine/sessions'
 import type { CanvasStore } from '@/components/canvas/engine/store'
+import {
+  type Connect,
+  type ConnectSession,
+  dotUnder,
+  type DotPress,
+  useConnectSession,
+} from '@/components/canvas/engine/useConnectSession'
 import { matchesShortcutBinding } from '@/lib/keyboard-config'
 import { notifyPagesRemoved } from '@/lib/name-change-bus'
 import { notify } from '@/lib/notify'
@@ -48,6 +56,8 @@ interface Press {
   cardId: string | null
   /** The resize handle under it, of card `cardId`. */
   handle: Handle | null
+  /** The connect dot under it. */
+  dot: DotPress | null
   /** Shift, Ctrl or Cmd was held: the press adds to the selection. */
   additive: boolean
 }
@@ -57,6 +67,7 @@ type Session =
   | { kind: 'move'; press: Press; gesture: Gesture }
   | { kind: 'resize'; press: Press; handle: Handle; gesture: Gesture }
   | { kind: 'marquee'; press: Press; before: ReadonlySet<string> }
+  | { kind: 'connect'; press: Press; connect: ConnectSession }
   | { kind: 'nudge' | 'keyResize'; gesture: Gesture }
 
 const ARROWS: Readonly<Record<string, readonly [dx: number, dy: number]>> = {
@@ -68,6 +79,7 @@ const ARROWS: Readonly<Record<string, readonly [dx: number, dy: number]>> = {
 
 export interface CanvasGestures {
   marqueeRef: React.RefObject<HTMLDivElement | null>
+  connectPreviewRef: Connect['previewRef']
   onPointerDown: (e: React.PointerEvent) => void
   onPointerMove: (e: React.PointerEvent) => void
   onPointerUp: (e: React.PointerEvent) => void
@@ -89,6 +101,7 @@ export function useCanvasGestures(
   const marqueeRef = useRef<HTMLDivElement>(null)
   const press = useRef<Press | null>(null)
   const session = useRef<Session | null>(null)
+  const connect = useConnectSession(store, pageId, viewportRef)
 
   /** The marquee from where `from` went down to where `e` is: drawn, and selecting what it touches. */
   const sweep = (from: Press, before: ReadonlySet<string>, e: React.PointerEvent): void => {
@@ -134,11 +147,15 @@ export function useCanvasGestures(
   }
 
   /**
-   * The press has become a drag: of a resize handle, of the card under it, or of a marquee on
-   * empty canvas.
+   * The press has become a drag: of a connect dot, of a resize handle, of the card under it, or of
+   * a marquee on empty canvas.
    */
   const begin = (from: Press): void => {
-    if (from.handle !== null && from.cardId !== null) {
+    if (from.dot !== null) {
+      const connecting = connect.begin(from.dot)
+      if (connecting === null) return
+      session.current = { kind: 'connect', press: from, connect: connecting }
+    } else if (from.handle !== null && from.cardId !== null) {
       const gesture = beginGesture(store, [from.cardId])
       if (gesture === null) return
       session.current = { kind: 'resize', press: from, handle: from.handle, gesture }
@@ -163,7 +180,8 @@ export function useCanvasGestures(
     if (ending.kind === 'marquee') {
       if (marqueeRef.current) marqueeRef.current.hidden = true
       if (!commit) store.select(ending.before)
-    } else if (!commit) cancelGesture(store, ending.gesture)
+    } else if (ending.kind === 'connect') connect.end(ending.connect, commit)
+    else if (!commit) cancelGesture(store, ending.gesture)
     else {
       const resizing = ending.kind === 'resize' || ending.kind === 'keyResize'
       void commitGesture(
@@ -251,6 +269,7 @@ export function useCanvasGestures(
 
   return {
     marqueeRef,
+    connectPreviewRef: connect.previewRef,
     onPointerDown: (e) => {
       // A finger, the middle button and a Space-drag are the camera's.
       if (e.pointerType === 'touch' || e.button !== 0) return
@@ -272,6 +291,7 @@ export function useCanvasGestures(
             ? (target.closest<HTMLElement>('[data-card-id]')?.dataset['cardId'] ?? null)
             : selected,
         handle,
+        dot: dotUnder(target),
         additive: e.shiftKey || e.ctrlKey || e.metaKey,
       }
     },
@@ -293,13 +313,15 @@ export function useCanvasGestures(
       }
       if (moving.kind === 'move') drag(moving.press, moving.gesture, e)
       else if (moving.kind === 'resize') stretch(moving.press, moving.handle, moving.gesture, e)
+      else if (moving.kind === 'connect') connect.move(moving.connect, e)
       else sweep(moving.press, moving.before, e)
     },
     onPointerUp: (e) => {
       const pressed = press.current
       press.current = null
       if (session.current === null) {
-        if (pressed?.pointerId === e.pointerId) click(pressed)
+        // A click on a connect dot is not one on empty canvas: it keeps the selection.
+        if (pressed?.pointerId === e.pointerId && pressed.dot === null) click(pressed)
       } else if ('press' in session.current) end(true)
     },
     onPointerCancel: () => {
