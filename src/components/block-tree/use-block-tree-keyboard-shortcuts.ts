@@ -449,18 +449,24 @@ export function useBlockTreeKeyboardShortcuts(options: UseBlockTreeKeyboardShort
       if (isCopy || isCut) {
         // Only the selection ROOTS: a nested selected descendant travels with
         // its ancestor, both on the clipboard (`with_children`) and through
-        // cut's cascading `remove()`. Sending every selected id would also trip
-        // the backend's id-list cap on a large Select All.
+        // cut's cascading delete.
         const pages = selectionByPage(pageStore, sel)
         void copySelection(pages.map((p) => p.roots))
-          .then((copied) => {
+          .then(async (copied) => {
             // Cut removal is gated on the clipboard write RESOLVING: deleting
             // the blocks before the content reached the clipboard would be
             // silent destruction (and a later paste would insert stale data).
             if (!copied || !isCut) return
             // `clearSelected` resets the now-stale set.
-            for (const { state, roots } of pages) for (const id of roots) void state.remove(id)
             clearSelected()
+            const results = await Promise.all(
+              pages.map(({ state, roots }) => state.removeMany(roots)),
+            )
+            const failCount = results.reduce((n, r) => n + r.failed.length, 0)
+            if (failCount > 0) {
+              const totalCount = pages.reduce((n, p) => n + p.roots.length, 0)
+              notify.error(t('blockTree.deleteFailedMessage', { failCount, totalCount }))
+            }
           })
           .catch((err) => {
             logger.warn('block-clipboard', 'copy failed', undefined, err)

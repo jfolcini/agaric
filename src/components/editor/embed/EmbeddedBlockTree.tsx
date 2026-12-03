@@ -52,7 +52,7 @@ import { BatchPropertiesProvider } from '@/hooks/useBatchPropertyRows'
 import { useScopedBlockPropertyEvents } from '@/hooks/useBlockPropertyEvents'
 import { type InlineProperty, useExtraBlockProperties } from '@/hooks/useExtraBlockProperties'
 import { useListStyles } from '@/hooks/useListStyles'
-import { INTERNAL_PROPERTY_KEYS } from '@/lib/block-utils'
+import { isInternalPropertyKey } from '@/lib/block-utils'
 import { parseEmbedToken } from '@/lib/embed-token'
 import { computeListOrdinals } from '@/lib/list-ordinals'
 import { contentShowsListMarker, type ListStyle } from '@/lib/list-style'
@@ -309,7 +309,7 @@ function EmbeddedRowBody({
   const task = row.todo_state || null
   const showsListMarker = listStyle !== 'none' && contentShowsListMarker(content)
   const filteredProperties = useMemo(
-    () => (properties ?? []).filter((p) => !INTERNAL_PROPERTY_KEYS.has(p.key)),
+    () => (properties ?? []).filter((p) => !isInternalPropertyKey(p.key)),
     [properties],
   )
   return (

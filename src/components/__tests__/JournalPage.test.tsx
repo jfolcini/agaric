@@ -671,8 +671,12 @@ describe('JournalPage', () => {
       // The page-list fetch is now `list_journal_pages_in_range`
       // (a single un-paginated call) instead of the cursor-paginated
       // `list_blocks` loop.
+      // The shown month's: the neighbouring months are prefetched besides.
+      const { startDate } = getCalendarMonthRange(useJournalStore.getState().currentDate)
       const pageFetchCalls = mockedInvoke.mock.calls.filter(
-        ([cmd]) => cmd === 'list_journal_pages_in_range',
+        ([cmd, args]) =>
+          cmd === 'list_journal_pages_in_range' &&
+          (args as { startDate: string }).startDate === startDate,
       )
       // Pre- this was 2 (one in JournalPage, one in JournalControls).
       // After consolidation it must be exactly 1.
@@ -932,8 +936,14 @@ describe('JournalPage', () => {
           spaceId: 'SPACE_TEST',
         })
       })
+      const range = getCalendarMonthRange(yesterday)
+      // The day's month: the day view prefetches its neighbours besides.
       const rangeFetches = () =>
-        mockedInvoke.mock.calls.filter(([cmd]) => cmd === 'list_journal_pages_in_range').length
+        mockedInvoke.mock.calls.filter(
+          ([cmd, args]) =>
+            cmd === 'list_journal_pages_in_range' &&
+            (args as { startDate: string }).startDate === range.startDate,
+        ).length
       const fetchesBefore = rangeFetches()
 
       await user.click(screen.getByRole('tab', { name: /daily view/i }))
@@ -942,7 +952,6 @@ describe('JournalPage', () => {
         'data-parent-id',
         'STREAM_PAGE',
       )
-      const range = getCalendarMonthRange(yesterday)
       const cached = await fetchPageMap('SPACE_TEST', range.startDate, range.endDate)
       expect(cached.get(yesterdayStr)).toBe('STREAM_PAGE')
       expect(rangeFetches()).toBe(fetchesBefore)
@@ -1210,11 +1219,11 @@ describe('JournalPage', () => {
         const calButton = screen.getByRole('button', { name: /open calendar picker/i })
         await user.click(calButton)
 
-        // The calendar dropdown should have a translateX transform to shift right
+        // The calendar dropdown should translate right
         await waitFor(() => {
           const dropdown = document.querySelector('.absolute.z-50.rounded-md') as HTMLElement | null
           expect(dropdown).not.toBeNull()
-          expect(dropdown?.style.transform).toBe('translateX(28px)')
+          expect(dropdown?.style.translate).toBe('28px 0')
         })
       } finally {
         gbcr.mockRestore()

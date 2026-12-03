@@ -169,11 +169,45 @@ beforeEach(() => {
 
 async function renderLoaded() {
   const result = render(<MirrorSection />)
-  expect(await screen.findByText(t('data.mirrorTitle'))).toBeInTheDocument()
+  expect(await screen.findByText(t('data.mirrorFolderLabel'))).toBeInTheDocument()
   return result
 }
 
 describe('MirrorSection', () => {
+  it('holds its place with a loading card until the status arrives', async () => {
+    let answer: (s: MirrorStatus) => void = () => {}
+    const loaded = status()
+    stubInvoke(vi.mocked(invoke), {
+      get_mirror_status: () =>
+        new Promise<MirrorStatus>((resolve) => {
+          answer = resolve
+        }),
+    })
+    const { container } = render(<MirrorSection />)
+
+    expect(screen.getByTestId('mirror-panel-title')).toHaveTextContent(t('data.mirrorTitle'))
+    expect(screen.getByRole('status', { name: t('common.loading') })).toBeInTheDocument()
+    expect(await axe(container)).toHaveNoViolations()
+
+    answer(loaded)
+    expect(await screen.findByText(t('data.mirrorFolderLabel'))).toBeInTheDocument()
+    expect(screen.queryByRole('status', { name: t('common.loading') })).toBeNull()
+  })
+
+  it('hides the card, and logs why, when the status cannot be read', async () => {
+    const refused: AppError = { kind: 'io', message: 'disk gone' }
+    statusRefused = refused
+    const { container } = render(<MirrorSection />)
+
+    await waitFor(() => expect(container).toBeEmptyDOMElement())
+    expect(vi.mocked(logger.warn)).toHaveBeenCalledWith(
+      'MirrorSection',
+      'failed to load the mirror status; hiding the card',
+      undefined,
+      refused,
+    )
+  })
+
   it('shows that the mirror is off, with what it does', async () => {
     await renderLoaded()
 

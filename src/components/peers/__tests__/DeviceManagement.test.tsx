@@ -19,6 +19,7 @@
 import { invoke } from '@tauri-apps/api/core'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
@@ -414,6 +415,14 @@ describe('DeviceManagement', () => {
 
     expect(container.querySelector('[data-slot="skeleton"]')).toBeInTheDocument()
     expect(container.querySelector('[aria-busy="true"]')).toBeInTheDocument()
+  })
+
+  // `render` flushes the mount effect that starts the load; the server renderer runs no effects,
+  // so it shows the frame a browser paints before that effect.
+  it('paints the loading skeleton on its first frame, not an empty card', () => {
+    mockInvokeByCommand({ get_device_id: () => new Promise(() => {}), list_peer_refs: () => [] })
+
+    expect(renderToStaticMarkup(<DeviceManagement />)).toContain('data-slot="skeleton"')
   })
 
   it('shows reset count badge for peers with resets', async () => {

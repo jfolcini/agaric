@@ -20,7 +20,7 @@ import {
 } from '@/editor/source-buffer-document'
 import { base64UrlToUtf8 } from '@/lib/base64url'
 import type { PageHeading } from '@/lib/bindings'
-import { INTERNAL_PROPERTY_KEYS } from '@/lib/block-utils'
+import { isInternalPropertyKey } from '@/lib/block-utils'
 import {
   formatDatetimeWithOffset,
   isCanonicalDatetime,
@@ -549,7 +549,7 @@ function frontMatterWrites(
     .map(([key, value]): [string, string] => {
       const def = propertyDefinition(spaceId, key)
       if (!to.lists.has(key) || def?.['multiple'] === true) return [key, value]
-      if (def === undefined && !INTERNAL_PROPERTY_KEYS.has(key)) {
+      if (def === undefined && !isInternalPropertyKey(key)) {
         lists.add(key)
         return [key, value]
       }

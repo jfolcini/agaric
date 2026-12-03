@@ -350,7 +350,7 @@ describe('JournalCalendarDropdown', () => {
       render(<JournalCalendarDropdown {...defaultProps} />)
 
       const dropdown = screen.getByRole('dialog') as HTMLElement
-      expect(dropdown.style.transform).toBe('translateX(28px)')
+      expect(dropdown.style.translate).toBe('28px 0')
     } finally {
       gbcr.mockRestore()
       delete (window as { visualViewport?: unknown }).visualViewport

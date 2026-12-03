@@ -16,13 +16,15 @@
  *   text and always visible.
  * - A faint indent guide per nesting level, under the chevron of the block it
  *   hangs from.
+ * - One frame around all of it, which draws the editing box: it holds the grip
+ *   and the chevron, as page mode's frame does.
  *
- *   Desktop: [grip] [chevron?] | [checkbox] [content]
- *                                           [metadata row]
- *   Touch:          [chevron?] | [checkbox] [content]
- *                                           [metadata row]
- *   Phone, top level:          | [checkbox] [content] [chevron?]
- *                                           [metadata row]
+ *   Desktop:          ( [grip] [chevron?] | [checkbox] [content]          )
+ *                     (                                [metadata row]     )
+ *   Touch:            (        [chevron?] | [checkbox] [content]          )
+ *                     (                                [metadata row]     )
+ *   Phone, top level: (                   | [checkbox] [content] [chevron?] )
+ *                     (                                [metadata row]     )
  *
  * History, Delete, Zoom and the indent/dedent + move ops live in the
  * right-click / long-press context menu (touch-friendly), not the gutter.
@@ -68,7 +70,7 @@ import { useIsBlockBeingRead } from '@/hooks/useReadAloud'
 import { useRescheduleDragSourceEnabled } from '@/hooks/useRescheduleDragSource'
 import { performActivePageUndo } from '@/hooks/useUndoShortcuts'
 import { detectBlockType } from '@/lib/block-type-convert'
-import { INTERNAL_PROPERTY_KEYS } from '@/lib/block-utils'
+import { isInternalPropertyKey } from '@/lib/block-utils'
 import { notify } from '@/lib/notify'
 import { isInsideEditableText } from '@/lib/touch-press'
 import { cn } from '@/lib/utils'
@@ -377,41 +379,9 @@ function SortableBlockBody(props: SortableBlockBodyProps): React.ReactElement {
         transform: isSliding ? `translateX(${swipeTranslateX}px)` : undefined,
       }}
     >
-      {/* ── Leading control lane (desktop) — drag handle ── */}
-      {/* `justify-end` keeps the grip hugging the chevron's slot. Touch
-            reserves nothing: the row is the drag activator, so only the
-            multi-select checkbox renders here, and only while a selection is
-            active. */}
-      {isTouchDevice ? (
-        <BlockGutterControls blockId={blockId} isSelected={isSelected} onSelect={onSelect} />
-      ) : (
-        <div className="block-control-lane relative z-10 flex flex-shrink-0 items-center justify-end min-h-block-line min-w-(--block-lane)">
-          <BlockGutterControls
-            blockId={blockId}
-            dragAttributes={attributes}
-            dragListeners={listeners}
-            isSelected={isSelected}
-            onSelect={onSelect}
-          />
-        </div>
-      )}
-
-      {/* ── Collapse chevron — out of flow, in the text box's inset just left
-            of the first glyph (`--block-hang`), on the first line. A touch
-            row's selection checkbox sits in flow before the text and moves it
-            right by its touch-target slot and the gap, so the chevron moves with it. ── */}
-      {hasChildren && !chevronAtRowEnd && (
-        <div className="pointer-events-none absolute top-0 z-10 left-[calc(var(--block-hang)-1rem)] [.touch-select-slot~&]:left-[calc(var(--block-hang)-1rem+var(--touch-target)+var(--block-gap))] flex min-h-block-line items-center">
-          <BlockCollapseControl
-            blockId={blockId}
-            isCollapsed={isCollapsed}
-            isTouch={isTouchDevice}
-            onToggleCollapse={onToggleCollapse}
-          />
-        </div>
-      )}
-
-      {/* The row's frame: the checkbox, the text and the chips under it. It
+      {/* The row's frame: everything the block shows, the grip and the chevron
+            that hang left of its text included, so the editing box holds them
+            and starts where page mode's frame does (`page-mode-frame`). It
             draws the editing box while the block is edited and the cursor
             row's ring; a selected block shows only its checked selection
             checkbox. The ring shows on `:focus` once a key was pressed
@@ -423,16 +393,50 @@ function SortableBlockBody(props: SortableBlockBodyProps): React.ReactElement {
             column's edge, which cuts off a ring drawn outside it. */}
       <div
         className={cn(
-          'flex flex-1 min-w-0 items-start gap-(--block-gap) rounded-md ring-inset key-led:group-focus/row:ring-[3px] key-led:group-focus/row:ring-ring',
+          'relative flex flex-1 min-w-0 items-start gap-(--block-gap) rounded-md ring-inset key-led:group-focus/row:ring-[3px] key-led:group-focus/row:ring-ring',
           isFocused && 'block-editing',
-          // On a phone, at every depth, the frame moves right, its content
-          // where it was: a top-level frame would hang to the screen's edge on
-          // the left. On the right it stops at the pane's padding, as far from
-          // the scrollbar, which overlays that padding, as from the left edge.
-          isTouchDevice && isPhone && 'ml-2 [&>:first-child]:-ml-2',
+          // A phone's top-level frame would start at the screen's edge, its
+          // chevron ending the row: it moves right, its content where it was,
+          // and on the right it stops at the pane's padding, as far from the
+          // scrollbar, which overlays that padding, as from the left edge.
+          isPhone && depth === 0 && 'ml-2 [&>:first-child]:-ml-2',
         )}
         data-testid="block-frame"
       >
+        {/* ── Leading control lane (desktop) — drag handle ── */}
+        {/* `justify-end` keeps the grip hugging the chevron's slot. Touch
+            reserves nothing: the row is the drag activator, so only the
+            multi-select checkbox renders here, and only while a selection is
+            active. */}
+        {isTouchDevice ? (
+          <BlockGutterControls blockId={blockId} isSelected={isSelected} onSelect={onSelect} />
+        ) : (
+          <div className="block-control-lane relative z-10 flex flex-shrink-0 items-center justify-end min-h-block-line min-w-(--block-lane)">
+            <BlockGutterControls
+              blockId={blockId}
+              dragAttributes={attributes}
+              dragListeners={listeners}
+              isSelected={isSelected}
+              onSelect={onSelect}
+            />
+          </div>
+        )}
+
+        {/* ── Collapse chevron — out of flow, in the text box's inset just left
+            of the first glyph (`--block-hang`), on the first line. A touch
+            row's selection checkbox sits in flow before the text and moves it
+            right by its touch-target slot and the gap, so the chevron moves with it. ── */}
+        {hasChildren && !chevronAtRowEnd && (
+          <div className="pointer-events-none absolute top-0 z-10 left-[calc(var(--block-hang)-1rem)] [.touch-select-slot~&]:left-[calc(var(--block-hang)-1rem+var(--touch-target)+var(--block-gap))] flex min-h-block-line items-center">
+            <BlockCollapseControl
+              blockId={blockId}
+              isCollapsed={isCollapsed}
+              isTouch={isTouchDevice}
+              onToggleCollapse={onToggleCollapse}
+            />
+          </div>
+        )}
+
         {/* ── Inline controls — task checkbox, leading the block text ── */}
         <BlockInlineControls blockId={blockId} todoState={todoState} onToggleTodo={onToggleTodo} />
 
@@ -507,19 +511,19 @@ function SortableBlockBody(props: SortableBlockBodyProps): React.ReactElement {
             onNavigate={onNavigate}
           />
         </div>
-      </div>
 
-      {/* ── Collapse chevron (a phone's top-level row) — the row's right end,
+        {/* ── Collapse chevron (a phone's top-level row) — the row's right end,
             first text line, after the text in the tab order as on screen ── */}
-      {hasChildren && chevronAtRowEnd && (
-        <BlockCollapseControl
-          blockId={blockId}
-          isCollapsed={isCollapsed}
-          isTouch
-          atRowEnd
-          onToggleCollapse={onToggleCollapse}
-        />
-      )}
+        {hasChildren && chevronAtRowEnd && (
+          <BlockCollapseControl
+            blockId={blockId}
+            isCollapsed={isCollapsed}
+            isTouch
+            atRowEnd
+            onToggleCollapse={onToggleCollapse}
+          />
+        )}
+      </div>
 
       {/* ── Collapsible attachment list ────────────────────────────── */}
       {showAttachments && attachmentCount > 0 && (
@@ -668,7 +672,7 @@ function SortableBlockInner({
   )
 
   const filteredProperties = useMemo(
-    () => (properties ?? []).filter((p) => !INTERNAL_PROPERTY_KEYS.has(p.key)),
+    () => (properties ?? []).filter((p) => !isInternalPropertyKey(p.key)),
     [properties],
   )
 
@@ -864,9 +868,8 @@ function SortableBlockInner({
         'coarse:[-webkit-touch-callout:none]',
         // #1232 — keep ONLY the `block-active` class on the row: the
         // `[.block-active_&]` gutter-reveal selector depends on it being an
-        // ancestor of the gutter buttons. The visual highlight (warm-grey tint
-        // + flush primary accent bar) moves onto the editor body below so it
-        // wraps the editor, never the gutter controls.
+        // ancestor of the gutter buttons. The editing box is drawn on the
+        // frame below (`block-editing`).
         isFocused && 'block-active',
         // Lifted-placeholder affordance: dashed outline marks the
         // source row's origin while the overlay floats elsewhere.

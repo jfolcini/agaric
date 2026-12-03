@@ -18,6 +18,7 @@ import type {
   UnfitValueReplacement,
 } from '@/lib/bindings'
 import { EVENT_PROPERTY_CHANGED } from '@/lib/block-event-names'
+import { CANVAS_EDGE_KEY_PREFIX } from '@/lib/block-utils'
 import {
   BUILTIN_PROPERTY_DEFS,
   REPEAT_RULE_BOUNDS,
@@ -920,11 +921,12 @@ export const propertiesHandlers = {
 
   // #1424 — `GROUP BY key ORDER BY COUNT(*) DESC, key ASC` over every
   // `block_properties` row, deleted holders included (the backend does not
-  // join `blocks`).
+  // join `blocks`), less a canvas's connector keys (#7214).
   list_property_keys: () => {
     const counts = new Map<string, number>()
     for (const blockProps of properties.values()) {
       for (const key of blockProps.keys()) {
+        if (key.startsWith(CANVAS_EDGE_KEY_PREFIX)) continue
         counts.set(key, (counts.get(key) ?? 0) + 1)
       }
     }

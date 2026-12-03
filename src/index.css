@@ -1420,12 +1420,11 @@
 .page-mode-editor [data-list-item] + [data-list-item] {
   --page-block-gap: 0.25em;
 }
-/* A heading's own space above, and a rule under the first two levels. */
+/* A heading's own space above. */
 .page-mode-editor .page-block-content :is(h1, h2, h3, h4, h5, h6) {
   margin-top: 0.75em;
 }
 .page-mode-editor .page-block-content :is(h1, h2) {
-  @apply border-b border-border pb-1;
   margin-top: 1em;
 }
 .page-mode-editor > [data-page-block]:first-child :is(h1, h2, h3, h4, h5, h6) {
@@ -1777,6 +1776,12 @@
 .ProseMirror h6 {
   @apply text-heading-6 font-semibold uppercase tracking-wide;
   margin: 0;
+}
+/* A rule under the first two levels, in both editing modes; block mode's
+   static render draws it too, so focus does not move it. */
+:is(.block-tree :is(.block-static, .ProseMirror), .page-mode-editor .page-block-content)
+  :is(h1, h2) {
+  @apply border-b border-border pb-1;
 }
 
 /* Code block styles inside the editor */
@@ -3058,6 +3063,71 @@ body:has([data-slot='dialog-content'], [data-slot='alert-dialog-content']) [data
   }
 }
 
+/* ── Icon micro-animations ─────────────────────────────────── */
+/* An icon that shows what its control does moves while the control is pointed
+   at or reached by the keyboard: the bin's lid lifts, an outbound arrow leaves
+   its box, refresh turns once. Only an icon that is the control's own (`>`),
+   never a drawing of it elsewhere; hover only where the pointer is not touch,
+   so a tap leaves no pose behind. The tokens time them, so the Animations
+   setting and reduced motion reach them. A path is picked by its `d`, not its
+   place: lucide reorders an icon's paths between versions, and a miss is
+   only no motion. The svg shows what leaves its box. */
+.lucide-trash,
+.lucide-external-link {
+  overflow: visible;
+}
+.lucide-trash > path:is([d='M3 6h18'], [d^='M8 6V4']) {
+  transform-box: view-box;
+  transform-origin: 21px 6px;
+  transition: transform var(--duration-moderate) var(--ease-out);
+}
+.lucide-external-link > path:is([d='M15 3h6v6'], [d='M10 14 21 3']),
+.external-link > .lucide-arrow-up-right {
+  transition: transform var(--duration-normal) var(--ease-out);
+}
+:is(button, a, [role='link'], [role='menuitem']):not(:disabled, [aria-disabled='true']) {
+  &:is(:focus-visible, [data-highlighted]),
+  :root:not([data-touch]) &:hover {
+    & > .lucide-trash > path:is([d='M3 6h18'], [d^='M8 6V4']) {
+      transform: translateY(-1.5px) rotate(14deg);
+    }
+    & > .lucide-external-link > path:is([d='M15 3h6v6'], [d='M10 14 21 3']) {
+      transform: translate(1.5px, -1.5px);
+    }
+    & > .lucide-arrow-up-right {
+      transform: translate(0.1em, -0.1em);
+    }
+    /* It looks the same half a turn on, so it never turns back. */
+    & > .lucide-refresh-cw:not(.animate-spin) {
+      animation: icon-half-turn var(--duration-moderate) var(--ease-in-out);
+    }
+  }
+}
+@keyframes icon-half-turn {
+  to {
+    transform: rotate(180deg);
+  }
+}
+/* A fold's solid caret and its open chevron are two glyphs, so the swap cannot
+   transition: the glyph shown after a toggle turns into place from where the
+   other pointed (`ChevronToggle`, `page-gutter.ts`). */
+[data-slot='chevron-toggle'][data-turned] {
+  animation: chevron-turn-open var(--duration-normal) var(--ease-out);
+}
+[data-slot='chevron-toggle'][data-turned][data-solid] {
+  animation-name: chevron-turn-closed;
+}
+@keyframes chevron-turn-open {
+  from {
+    rotate: 0deg;
+  }
+}
+@keyframes chevron-turn-closed {
+  from {
+    rotate: 90deg;
+  }
+}
+
 /* #1347: swipe-row slide transition. Driven by the `--duration-fast` token
    (not a hardcoded duration) so the prefers-reduced-motion block below — which
    zeroes the token at `:root` — disables the animation for reduced-motion
@@ -3095,7 +3165,11 @@ body:has([data-slot='dialog-content'], [data-slot='alert-dialog-content']) [data
  * The reset turns transitions off rather than shortening them: a duration on
  * its own leaves `transition-property` at its initial `all`, so every element
  * would gain a transition and report its old size for a frame, which made
- * Mermaid lay diagrams out several times too large (#5692). */
+ * Mermaid lay diagrams out several times too large (#5692).
+ *
+ * The in-app "Full" choice (`data-motion='full'`) overrides the OS flag: its
+ * inline scale restores the tokens, and the reset below stays off. `:where()`
+ * keeps the reset at the specificity it has without the condition. */
 @media (prefers-reduced-motion: reduce) {
   :root {
     --motion-scale: 0;
@@ -3103,9 +3177,9 @@ body:has([data-slot='dialog-content'], [data-slot='alert-dialog-content']) [data
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
+  :where(:root:not([data-motion='full'])) *,
+  :where(:root:not([data-motion='full'])) *::before,
+  :where(:root:not([data-motion='full'])) *::after {
     animation-duration: 0.01ms;
     animation-iteration-count: 1;
     transition: none;
@@ -3124,13 +3198,15 @@ body:has([data-slot='dialog-content'], [data-slot='alert-dialog-content']) [data
      the utilities' specificity. (Skeleton already self-guards via
      `motion-safe:animate-pulse`, so its pulse is never applied under reduced
      motion regardless.) */
-  .animate-spin,
-  .animate-pulse,
-  .animate-bounce,
-  .animate-ping,
-  .animate-in,
-  .animate-out {
-    animation: none !important;
+  :where(:root:not([data-motion='full'])) {
+    .animate-spin,
+    .animate-pulse,
+    .animate-bounce,
+    .animate-ping,
+    .animate-in,
+    .animate-out {
+      animation: none !important;
+    }
   }
 }
 

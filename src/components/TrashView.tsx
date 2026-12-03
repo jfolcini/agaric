@@ -34,6 +34,7 @@ import { PopoverMenuItem } from '@/components/ui/popover-menu-item'
 import { SearchInput } from '@/components/ui/search-input'
 import { SheetTrigger } from '@/components/ui/sheet'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { TRASH_QUERY_ROOT } from '@/hooks/derived-caches'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { useListKeyboardNavigation } from '@/hooks/useListKeyboardNavigation'
 import { useListMultiSelect } from '@/hooks/useListMultiSelect'
@@ -78,7 +79,7 @@ export function TrashView(): React.ReactElement {
   // as the 2nd arg so no `QueryClientProvider` ancestor is required (bare
   // `render()` tests need no wrapper). `listTrash`
   // takes no AbortSignal, so — as before migration — none is forwarded.
-  const queryKey = useMemo(() => ['trash', currentSpaceId], [currentSpaceId])
+  const queryKey = useMemo(() => [TRASH_QUERY_ROOT, currentSpaceId], [currentSpaceId])
   const { data, isFetching, isError, hasNextPage, fetchNextPage, isFetchingNextPage, refetch } =
     useInfiniteQuery(
       {
@@ -126,10 +127,10 @@ export function TrashView(): React.ReactElement {
     )
 
   const blocks = useMemo<BlockRow[]>(() => data?.pages.flatMap((p) => p.items) ?? [], [data])
-  // usePaginatedQuery's `loading` was true during ANY in-flight fetch (initial
-  // AND load-more), driving both the skeleton and the "Load more" busy state —
-  // `isFetching` reproduces that (`isLoading` would be false during load-more).
-  const loading = isFetching
+  // The first read shows the skeleton and a Load more its busy button; a
+  // refetch over the list on screen, empty or not, shows neither. Not
+  // `isLoading`, which a Retry after a failed first read leaves false.
+  const loading = (isFetching && data === undefined) || isFetchingNextPage
   const hasMore = hasNextPage
   const loadMore = useCallback(() => {
     if (hasNextPage && !isFetchingNextPage) void fetchNextPage()
@@ -145,9 +146,10 @@ export function TrashView(): React.ReactElement {
   // The old setter mutated local state; here the same `(prev) => prev.filter(...)`
   // updater is applied per cached page via `setQueryData`, dropping the block
   // from whichever page holds it (filter-of-concat === concat-of-filtered, so the
-  // flat list loses exactly that block). Fresh page objects, no mutation (#1529),
-  // and — critically — NO refetch: `restoreBlock`/`purgeBlock` emit no query
-  // invalidation, so the removal is purely optimistic, matching the old behaviour.
+  // flat list loses exactly that block). Fresh page objects, no mutation (#1529).
+  // The removal shows at once; the refetch behind it (`reload`, then the change
+  // feed's `structure` invalidation) brings what it cannot know, such as a
+  // restored ancestor or purged descendants.
   const setBlocks = useCallback(
     (updater: (prev: BlockRow[]) => BlockRow[]) => {
       queryClient.setQueryData<InfiniteData<PageResponse<BlockRow>>>(queryKey, (old) => {

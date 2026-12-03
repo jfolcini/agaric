@@ -335,8 +335,9 @@ describe('GraphView', () => {
 
     const { container } = render(<GraphView />)
 
-    const skeletons = container.querySelectorAll('[data-slot="skeleton"]')
-    expect(skeletons.length).toBe(3)
+    // The filter bar and the canvas, under one loading status.
+    expect(container.querySelectorAll('[data-slot="skeleton"]')).toHaveLength(2)
+    expect(screen.getAllByRole('status', { name: 'Loading' })).toHaveLength(1)
   })
 
   it('shows empty state when no pages exist', async () => {

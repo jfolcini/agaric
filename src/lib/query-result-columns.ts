@@ -11,7 +11,7 @@
  */
 
 import type { BlockRow, PropertyRow } from '@/lib/bindings'
-import { INTERNAL_PROPERTY_KEYS } from '@/lib/block-utils'
+import { isInternalPropertyKey } from '@/lib/block-utils'
 import { formatDatetimeForDisplay } from '@/lib/datetime-value'
 import { decodeInlineQueryPayload, encodeInlineQueryPayload } from '@/lib/inline-query-spec'
 import { APP_MANAGED_BUILTIN_KEYS } from '@/lib/property-save-utils'
@@ -24,10 +24,9 @@ export const CUSTOM_COLUMN_PREFIX = 'prop:'
 /** Keys never surfaced as a custom column: the reserved block fields (already
  * shown as `KNOWN_PROPERTY_KEYS`), the app's bookkeeping keys, and the space
  * membership. */
-export const EXCLUDED_COLUMN_KEYS: ReadonlySet<string> = new Set<string>([
-  ...APP_MANAGED_BUILTIN_KEYS,
-  ...INTERNAL_PROPERTY_KEYS,
-])
+export function isExcludedColumnKey(key: string): boolean {
+  return APP_MANAGED_BUILTIN_KEYS.has(key) || isInternalPropertyKey(key)
+}
 
 /** Render a property row to a display string, or `null` when it carries no
  * value. Mirrors the typed-column precedence used elsewhere (text → num →
@@ -65,7 +64,7 @@ export function buildCustomPropsMap(
   for (const [blockId, rows] of Object.entries(batch)) {
     const props = new Map<string, string>()
     for (const row of rows) {
-      if (EXCLUDED_COLUMN_KEYS.has(row.key)) continue
+      if (isExcludedColumnKey(row.key)) continue
       const display = value(row)
       if (display == null) continue
       props.set(row.key, display)

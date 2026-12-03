@@ -9,9 +9,10 @@ import { taskStateFromMarker, type TodoState } from '@/lib/task-states'
 
 /**
  * Property keys the app writes for its own bookkeeping, never the user's: the
- * one rule for what stays out of property chips, sort and filter pickers,
- * add-property lists and query-table columns. Filter sites import this set
- * rather than redeclaring the list inline.
+ * list behind [`isInternalPropertyKey`], the one rule for what stays out
+ * of property chips, sort and filter pickers, add-property lists and
+ * query-table columns. Mirrors the Rust `INTERNAL_PROPERTY_KEYS`,
+ * `PDF_PLACE_KEYS` and `CANVAS_KEYS` in `op.rs`.
  *
  * Besides the recurrence and lifecycle keys: the space marker and accent
  * (`is_space`, `accent_color`), the retired Personal-to-Work migration marker
@@ -19,14 +20,16 @@ import { taskStateFromMarker, type TodoState } from '@/lib/task-states'
  * flags, the list style, the image presentation keys, a page's `bookmark`
  * (its place in the sidebar's bookmarks), `saved_view`, which makes a page
  * a saved view (`src/lib/saved-views.ts`), a tag's `tag_properties` (the keys its
- * blocks are offered, #6755), and a PDF highlight's or comment's place
- * (`pdf_attachment`, `pdf_page`, `pdf_boxes`; `src/lib/pdf-highlights.ts`).
+ * blocks are offered, #6755), a PDF highlight's or comment's place
+ * (`pdf_attachment`, `pdf_page`, `pdf_boxes`; `src/lib/pdf-highlights.ts`),
+ * and a canvas page's marker and its cards' place and look (`canvas`,
+ * `canvas_rect`, `canvas_shape`, `canvas_color`; #7214).
  *
  * Distinct from `NON_DELETABLE_PROPERTIES` in `property-save-utils.ts`,
  * which mirrors `is_builtin_property_key` in `src-tauri/agaric-store/src/op.rs` for
  * deletion guards.
  */
-export const INTERNAL_PROPERTY_KEYS: ReadonlySet<string> = new Set([
+export const INTERNAL_PROPERTY_KEYS: readonly string[] = [
   'repeat',
   'created_at',
   'completed_at',
@@ -48,7 +51,28 @@ export const INTERNAL_PROPERTY_KEYS: ReadonlySet<string> = new Set([
   'pdf_attachment',
   'pdf_page',
   'pdf_boxes',
-])
+  'canvas',
+  'canvas_rect',
+  'canvas_shape',
+  'canvas_color',
+]
+
+/**
+ * A canvas connector's key is this prefix and its target card's id (#7214),
+ * internal too. Mirrors the Rust `CANVAS_EDGE_KEY_PREFIX` in `op.rs`.
+ */
+export const CANVAS_EDGE_KEY_PREFIX = 'canvas_edge_'
+
+const INTERNAL_PROPERTY_KEY_SET: ReadonlySet<string> = new Set(INTERNAL_PROPERTY_KEYS)
+
+/**
+ * Whether the app writes this property key for its own bookkeeping: one of
+ * [`INTERNAL_PROPERTY_KEYS`] or a canvas connector's key. Filter sites call
+ * this rather than testing the list themselves.
+ */
+export function isInternalPropertyKey(key: string): boolean {
+  return INTERNAL_PROPERTY_KEY_SET.has(key) || key.startsWith(CANVAS_EDGE_KEY_PREFIX)
+}
 
 /**
  * Whether a property of this definition type has an order worth sorting by,

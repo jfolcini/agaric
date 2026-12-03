@@ -54,7 +54,10 @@ import { MOUNT_LIMIT_STEP, useBlockMountLimit } from '@/components/block-tree/us
 import { useBlockMultiSelect } from '@/components/block-tree/use-block-multi-select'
 import { useBlockNavigateToLink } from '@/components/block-tree/use-block-navigate-to-link'
 import { useBlockPageHistory } from '@/components/block-tree/use-block-page-history'
-import { useBlockProperties } from '@/components/block-tree/use-block-properties'
+import {
+  cyclePriorityOnBlocks,
+  useBlockProperties,
+} from '@/components/block-tree/use-block-properties'
 import { useBlockResolve } from '@/components/block-tree/use-block-resolve'
 import { BlockResolversProvider } from '@/components/block-tree/use-block-resolvers'
 import {
@@ -94,9 +97,11 @@ import { useTagClickHandler } from '@/hooks/useRichContentCallbacks'
 import { useViewportObserver } from '@/hooks/useViewportObserver'
 import { useViewportWindow } from '@/hooks/useViewportWindow'
 import { flushActiveDraft } from '@/lib/active-draft-flush'
+import { announce } from '@/lib/announcer'
 import { unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
 import type { NavigateToPageFn } from '@/lib/block-events'
+import { indentTooDeep } from '@/lib/block-tree-ops'
 import type { BlockTypeToken } from '@/lib/block-type-convert'
 import { convertBlockContent } from '@/lib/block-type-convert'
 import { listStyleForBlockType, setListStyle } from '@/lib/list-style'
@@ -104,8 +109,8 @@ import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { foldEnd, headingLevel, outlineOf } from '@/lib/section-fold'
 import { searchPropertyKeys } from '@/lib/slash-commands'
-import type { FlatBlock } from '@/lib/tree-utils'
-import { getDragDescendants } from '@/lib/tree-utils'
+import type { FlatBlock, SelectionMoveKind } from '@/lib/tree-utils'
+import { getDragDescendants, planRunMove, selectionRuns } from '@/lib/tree-utils'
 import { mountedScopedIds } from '@/lib/zoom-scope'
 import { selectCursorBlockId, useBlockStore } from '@/stores/blocks'
 import { deleteBlockIfLeakedEmpty } from '@/stores/empty-block-cleanup'
@@ -148,6 +153,14 @@ const BlockTablePicker = lazy(() =>
 const DND_MEASURING = {
   droppable: { strategy: MeasuringStrategy.WhileDragging },
 } as const
+
+/** What a moved selection announces, as one moved block does. */
+const SELECTION_MOVED_KEYS: Record<SelectionMoveKind, string> = {
+  indent: 'announce.blockIndented',
+  dedent: 'announce.blockDedented',
+  up: 'announce.blockMovedUp',
+  down: 'announce.blockMovedDown',
+}
 
 /**
  * Whether `blockId` is structurally inside the active zoom pane — a
@@ -804,7 +817,6 @@ export function BlockTree({
     pageStore,
     currentSpaceId,
     t,
-    handleTogglePriority,
     foldedSiblings,
   })
 
@@ -1105,6 +1117,44 @@ export function BlockTree({
       return moveBlocks(move.ids, move.parentId, move.index)
     },
     [foldedIndent, indent, dedent, moveBlocks, pageStore],
+  )
+
+  // The bulk menu's Indent, Outdent, Move up and Move down run once on the
+  // selection's roots, one batch per run of adjacent siblings. Outdent and Move
+  // down go last run first, and each run is planned on the rows as they then
+  // stand, so the runs keep their order. A move steps over a folded heading
+  // and its section, as one block's does (`moveOver`).
+  const moveSelection = useCallback(
+    async (ids: string[], kind: SelectionMoveKind) => {
+      handleFlush()
+      // A folded heading takes the siblings its fold hides, as its own move does.
+      const runs = selectionRuns(
+        pageStore.getState().blocks,
+        ids.flatMap((id) => [id, ...foldedSiblings(id)]),
+      )
+      const moveRun = landing(moveBlocks)
+      let moved = false
+      for (const run of kind === 'dedent' || kind === 'down' ? runs.toReversed() : runs) {
+        const rows = pageStore.getState().blocks
+        const move = planRunMove(rows, run, kind, foldedSiblings)
+        if (move === null) continue
+        const parent = rows.find((b) => b.id === move.parentId)
+        if (kind === 'indent' && parent && run.some((id) => indentTooDeep(rows, id, parent))) {
+          notify.error(t('error.maxNestingReached'), { id: 'max-nesting-reached' })
+          break
+        }
+        if (!(await moveRun(move.ids, move.parentId, move.index))) break
+        moved = true
+      }
+      announce(t(moved ? SELECTION_MOVED_KEYS[kind] : 'announce.moveFailed'))
+    },
+    [handleFlush, pageStore, foldedSiblings, landing, moveBlocks, t],
+  )
+  const cycleSelectionPriority = useCallback(
+    async (ids: string[]) => {
+      await cyclePriorityOnBlocks(pageStore, rootParentId, ids)
+    },
+    [pageStore, rootParentId],
   )
 
   // ── Keyboard handlers hook ─────────────────────────────────────────
@@ -1545,7 +1595,7 @@ export function BlockTree({
     [handleDuplicate],
   )
   // Fix 6 — bulk-delete the active multi-selection from the long-press /
-  // right-click context menu (single IPC + undo toast).
+  // right-click context menu (batch delete + undo toast).
   const handleBatchDeleteAction = useCallback(() => void handleBatchDelete(), [handleBatchDelete])
   const handleOpenLinkInNewTab = useOpenLinkInNewTab(handleNavigate)
   const { blockActions, blockResolvers } = useBlockTreeContextBags({
@@ -1568,6 +1618,8 @@ export function BlockTree({
     onTurnInto: handleTurnInto,
     onDuplicate: handleDuplicateAction,
     onBatchDelete: handleBatchDeleteAction,
+    onBatchMove: moveSelection,
+    onBatchCyclePriority: cycleSelectionPriority,
     resolveBlockTitle: resolve.resolveBlockTitle,
     resolveTagName: resolve.resolveTagName,
     resolveBlockStatus: resolve.resolveBlockStatus,

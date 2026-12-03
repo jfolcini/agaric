@@ -71,7 +71,7 @@ async function openTrashOfTwo(page: Page) {
   await expect(sidebarTrash(page)).toHaveAccessibleName('Trash, 2 items')
 }
 
-/** The badge sits beside the Trash list, so it empties with the list, not on a later poll. */
+/** The badge recounts on the restore or purge itself, so it empties with the list. */
 async function expectNoBadge(page: Page) {
   await expect(sidebarTrash(page)).toHaveAccessibleName('Trash')
   await expect(page.locator('[data-slot="sidebar"] [data-sidebar="menu-badge"]')).toHaveCount(0)

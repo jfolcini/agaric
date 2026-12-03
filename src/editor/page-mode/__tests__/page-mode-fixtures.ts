@@ -19,6 +19,7 @@ import type { NewBlock, PageSaveApi, TreeRow } from '@/editor/page-mode/page-sav
 import type { PageTaskSource } from '@/editor/page-mode/page-tasks'
 import { blockIdOf } from '@/editor/token-ids'
 import type { OpRef } from '@/lib/bindings'
+import { MAX_BATCH_BLOCK_IDS } from '@/lib/ipc-helpers'
 import { rebasedOnto } from '@/lib/tauri-mock/edit-rebase'
 
 export const PAGE = '01PAGE0000000000000000000P'
@@ -294,6 +295,8 @@ export class FakeBackend implements PageSaveApi {
 
   removeBatch = (ids: readonly string[]): Promise<{ deletedAt: number; refs: OpRef[] }> => {
     this.batches.push(`delete ${ids.join(' ')}`)
+    if (ids.length > MAX_BATCH_BLOCK_IDS)
+      return Promise.reject(new Error(`refused: ${ids.length} ids, more than one batch takes`))
     const deletedAt = this.clock + 1
     const refs = this.atomically(() => ids.flatMap((id) => this.removeNow(id, deletedAt)))
     this.clock = deletedAt

@@ -895,8 +895,10 @@ pub async fn list_property_keys(pool: &SqlitePool) -> Result<Vec<String>, AppErr
     // (most-used first) so the highest-signal keys surface at the top,
     // mirroring how the tag picker ranks by usage. `key ASC` is a stable
     // tiebreaker so equal-count keys have a deterministic order.
+    // #7214: a canvas's connector keys, one per edge, are the app's, and
+    // thousands of them would push the user's keys past the cap.
     let mut rows = sqlx::query_scalar!(
-        "SELECT key FROM block_properties \
+        "SELECT key FROM block_properties WHERE key NOT GLOB 'canvas_edge_*' \
          GROUP BY key ORDER BY COUNT(*) DESC, key ASC LIMIT 1001",
     )
     .fetch_all(pool)
@@ -1114,6 +1116,30 @@ mod tests {
             ],
             "keys must order by usage DESC, then key ASC"
         );
+    }
+
+    /// #7214: a canvas's connector keys, one per edge, are the app's, and so
+    /// many of them would push the user's keys past the picker's cap.
+    #[tokio::test]
+    async fn list_property_keys_leaves_out_canvas_edge_keys() {
+        let (pool, _dir) = test_pool().await;
+        insert_block(&pool, "B1", "content", "card").await;
+        insert_block(&pool, "B2", "content", "plain").await;
+        sqlx::query(
+            "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 1200) \
+             INSERT INTO block_properties (block_id, key, value_text) \
+             SELECT 'B1', printf('canvas_edge_01J7214%019d', i), '{}' FROM n",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        for key in ["alpha", "status", "zeta"] {
+            insert_property(&pool, "B2", key).await;
+        }
+
+        let keys = list_property_keys(&pool).await.unwrap();
+
+        assert_eq!(keys, ["alpha", "status", "zeta"]);
     }
 
     /// #1424: empty vault yields no property keys.

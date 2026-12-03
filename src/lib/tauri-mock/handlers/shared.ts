@@ -26,7 +26,7 @@ import {
 } from '@/editor/source-buffer-document'
 import { utf8ToBase64Url } from '@/lib/base64url'
 import type { AppError, PageResponse, PageSort, commands } from '@/lib/bindings'
-import { INTERNAL_PROPERTY_KEYS } from '@/lib/block-utils'
+import { isInternalPropertyKey } from '@/lib/block-utils'
 import { isCanonicalDatetime, localDayStartUtc } from '@/lib/datetime-value'
 import { CROCKFORD_BASE32, ulidToDate } from '@/lib/format'
 import { nameKey, tagOfPageTitle } from '@/lib/name-tokens'
@@ -76,6 +76,14 @@ export function notFoundRejection(message: string): Error & AppError {
 /** Shorthand for a mock uncoded `validation` rejection — mirrors `AppError::validation(...)` (#2463 kind-parity rule). */
 export function validationRejection(message: string): Error & AppError {
   return appErrorRejection({ kind: 'validation', message })
+}
+
+/** #6529 — the refusal of a command the mock does not model: it answers on the
+ *  real backend only, and `npm run dev` says so rather than approximating it. */
+export function needsRealBackend(command: string): Error & AppError {
+  return validationRejection(
+    `${command} needs the real backend: npm run dev answers from a mock that does not model it`,
+  )
 }
 
 /**
@@ -257,7 +265,7 @@ function copyJournalTemplateBlocks(dayPageId: string, spaceId: string | null, da
 }
 
 /** `is_recording_placeholder`: a block reading `<% recording %>`. */
-export function isRecordingPlaceholder(content: string): boolean {
+function isRecordingPlaceholder(content: string): boolean {
   const m = /^<%(.*)%>$/.exec(content.trim())
   return m !== null && m[1]?.trim().toLowerCase() === 'recording'
 }
@@ -269,7 +277,7 @@ export function isRecordingPlaceholder(content: string): boolean {
  * as `copy_page_blocks_in_tx` does. The same approximation as
  * {@link copyJournalTemplateBlocks}: content and nesting only.
  */
-export function copyTemplateBlocks(
+function copyTemplateBlocks(
   templateId: string,
   destPageId: string,
   expand: (content: string) => string | null,
@@ -604,7 +612,7 @@ export function assertValidListValue(
     throw validationRejection('set_property.value_list.item_empty')
   }
   if (key === 'tag_properties') return assertTagPropertiesList(list)
-  if (def === undefined && !INTERNAL_PROPERTY_KEYS.has(key)) return
+  if (def === undefined && !isInternalPropertyKey(key)) return
   if (def?.['multiple'] !== true) {
     throw validationRejection(`Property '${key}' holds one value, not a list.`)
   }
@@ -639,7 +647,7 @@ function assertTagPropertiesList(list: readonly unknown[]): void {
     const fits =
       typeof item === 'string' &&
       /^[A-Za-z0-9_-]{1,64}$/.test(item) &&
-      !INTERNAL_PROPERTY_KEYS.has(item) &&
+      !isInternalPropertyKey(item) &&
       !BUILTIN_PROPERTY_DEFS.some((d) => d.key === item)
     if (!fits) {
       throw validationRejection(
@@ -2265,8 +2273,8 @@ export type TypedHandlers = {
 // These helpers resolve + validate a ref against the in-memory `opLog`
 // (mirroring `undo_op_inner`'s reject rules) and delegate the actual state
 // reversal to the mock op-log's existing reversal core (`applyRevertForOp`,
-// the same core `revert_ops` uses — it covers the property/tag op types the
-// positional `undo_page_op` core never needed).
+// which covers the property/tag op types the positional `undo_page_op` core
+// never needed).
 
 /** The device id `pushOp` stamps on every locally-appended op. */
 export const MOCK_LOCAL_DEVICE = 'mock-device'
@@ -2487,13 +2495,13 @@ function forwardedPropertyPayload(
 /**
  * #4870 — the FORWARD payload of {@link reverseOpTypeFor}`(target)`:
  * what the backend's reverse row carries, in place of the bookkeeping stash
- * (`{ reversed }` / `{ re_applied }` / `{ reverted }`) the mock used to write.
+ * (`{ reversed }` / `{ re_applied }`) the mock used to write.
  * The stash rides along on top of it — `redo_page_op` and
  * {@link timesReversedNet} look it up, and payload is not compared cross-stack.
  *
  * A genuine payload is what makes a reverse row behave like the op it claims
  * to be: {@link applyRevertForOp} over it re-applies `target`, which is how
- * `revert_ops` and `redo_page_op` reach through it, and an `edit_block` reverse
+ * `redo_page_op` reaches through it, and an `edit_block` reverse
  * carries the `to_text` that makes an undo restorable in block history.
  *
  * Must be built BEFORE the reverse is applied: `set_property`'s inverse needs
@@ -2590,8 +2598,7 @@ export function reversePayloadFor(target: MockOpLogEntry): Record<string, unknow
 export function timesReversedNet(target: MockOpLogEntry): number {
   let net = 0
   // #4868 — the provenance is `is_undo` plus the payload stash, not an op_type
-  // prefix. A `revert_ops` row is `is_undo` too but stashes `reverted`, not
-  // `reversed`, so it scores neither way — as before.
+  // prefix.
   for (const o of opLog) {
     const payload = JSON.parse(o.payload) as {
       reversed?: MockOpLogEntry

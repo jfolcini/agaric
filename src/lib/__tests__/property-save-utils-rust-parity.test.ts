@@ -6,9 +6,11 @@
  * TS mirror of the Rust source of truth, `BUILTIN_PROPERTY_DEFS` in
  * `src-tauri/agaric-store/src/op.rs`; `NON_DELETABLE_PROPERTIES` is its key
  * set. `INTERNAL_PROPERTY_KEYS` (`../block-utils`) mirrors the op.rs const of
- * that name and `PDF_PLACE_KEYS`, which the backend refuses to rename or merge. A definition added to one side without the other would go unnoticed
- * until a user hit a write the backend rejects, or the mock served a
- * definition the backend does not have.
+ * that name, `PDF_PLACE_KEYS` and `CANVAS_KEYS`, and `CANVAS_EDGE_KEY_PREFIX`
+ * its twin: the keys the backend refuses to rename or merge. A definition
+ * added to one side without the other would go unnoticed until a user hit a
+ * write the backend rejects, or the mock served a definition the backend does
+ * not have.
  *
  * This test parses the Rust source text directly (same "read the
  * source-of-truth text and extract the list" approach as the DB-side
@@ -23,7 +25,7 @@ import path from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
-import { INTERNAL_PROPERTY_KEYS } from '../block-utils'
+import { CANVAS_EDGE_KEY_PREFIX, INTERNAL_PROPERTY_KEYS } from '../block-utils'
 import {
   BUILTIN_PROPERTY_DEFS,
   type BuiltinPropertyDef,
@@ -104,11 +106,18 @@ describe('BUILTIN_PROPERTY_DEFS cross-language parity (#2702, #5841)', () => {
 })
 
 describe('INTERNAL_PROPERTY_KEYS cross-language parity (#5841)', () => {
-  it('matches the Rust `INTERNAL_PROPERTY_KEYS` and `PDF_PLACE_KEYS`', () => {
+  it('matches the Rust `INTERNAL_PROPERTY_KEYS`, `PDF_PLACE_KEYS` and `CANVAS_KEYS`', () => {
     const src = readFileSync(OP_RS_PATH, 'utf8')
-    const rust = ['INTERNAL_PROPERTY_KEYS', 'PDF_PLACE_KEYS'].flatMap((name) =>
+    const rust = ['INTERNAL_PROPERTY_KEYS', 'PDF_PLACE_KEYS', 'CANVAS_KEYS'].flatMap((name) =>
       parseStrArrayConst(src, name),
     )
     expect([...INTERNAL_PROPERTY_KEYS].toSorted()).toEqual(rust.toSorted())
+  })
+
+  it('matches the Rust `CANVAS_EDGE_KEY_PREFIX` (#7214)', () => {
+    const src = readFileSync(OP_RS_PATH, 'utf8')
+    const rust = src.match(/pub const CANVAS_EDGE_KEY_PREFIX: &str = "([^"]+)";/)?.[1]
+    if (rust === undefined) throw new Error('Could not locate `CANVAS_EDGE_KEY_PREFIX` in op.rs')
+    expect(rust).toBe(CANVAS_EDGE_KEY_PREFIX)
   })
 })

@@ -14,6 +14,7 @@ import { describe, expect, it } from 'vitest'
 import { MAX_MARKER_INDENT, TASK_ITEM_RE } from '@/editor/markdown-parse/vocab'
 import {
   INTERNAL_PROPERTY_KEYS,
+  isInternalPropertyKey,
   isSortablePropertyType,
   processCheckboxSyntax,
 } from '@/lib/block-utils'
@@ -152,16 +153,27 @@ describe('INTERNAL_PROPERTY_KEYS', () => {
         'pdf_attachment',
         'pdf_page',
         'pdf_boxes',
+        'canvas',
+        'canvas_rect',
+        'canvas_shape',
+        'canvas_color',
       ].toSorted(),
     )
   })
 
   it('returns true for an internal key (`repeat`)', () => {
-    expect(INTERNAL_PROPERTY_KEYS.has('repeat')).toBe(true)
+    expect(isInternalPropertyKey('repeat')).toBe(true)
   })
 
   it('returns false for `todo_state` (lives in NON_DELETABLE_PROPERTIES, not here)', () => {
-    expect(INTERNAL_PROPERTY_KEYS.has('todo_state')).toBe(false)
+    expect(isInternalPropertyKey('todo_state')).toBe(false)
+  })
+
+  it('returns true for a canvas connector key, and false for its near misses', () => {
+    expect(isInternalPropertyKey('canvas_edge_01J7214CANVASTARGET000000001')).toBe(true)
+    expect(
+      ['canvas_edge', 'canvas_edges', 'canvasx', 'my_canvas_edge_X'].filter(isInternalPropertyKey),
+    ).toEqual([])
   })
 })
 

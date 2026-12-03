@@ -44,13 +44,13 @@ async function openFromPages(page: Page, title: string): Promise<void> {
   await expect(page.locator('[data-testid="block-static"]').first()).toBeVisible()
 }
 
-/** Go back to Pages, once its mount has dispatched its IPC (`count_trash`). */
+/** Go back to Pages, once the view change has dispatched its IPC (the window title). */
 async function returnToPages(page: Page): Promise<void> {
   await clearInvokeCalls(page)
   await navigateToView(page, 'Pages')
   await expect(grid(page)).toBeVisible()
   await expect
-    .poll(async () => (await getInvokeCalls(page, 'count_trash')).length)
+    .poll(async () => (await getInvokeCalls(page, 'plugin:window|set_title')).length)
     .toBeGreaterThan(0)
 }
 

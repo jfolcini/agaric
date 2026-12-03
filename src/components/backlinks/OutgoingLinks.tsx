@@ -120,6 +120,8 @@ export function OutgoingLinks({
         initialPageParam: null as string | null,
         getNextPageParam: (last) => (last.has_more ? last.next_cursor : null),
         enabled: spaceId !== null,
+        // Re-keys while mounted: a key it returns to is read again (`useInvalidateOnCounter`).
+        staleTime: 0,
       },
       queryClient,
     )

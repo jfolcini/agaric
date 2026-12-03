@@ -20,7 +20,7 @@ How a highlight or a pinned comment made in the PDF reader becomes a block, and 
 
 A comment has one box, the one it is pinned in; a highlight has one for each box pdf.js drew over its passage. `pdf_boxes` is stored for a reader that draws or scrolls to the exact spot; today the chip uses only the page.
 
-The *Edit as Markdown* buffer and the Markdown mirror's file leave the three keys out (`drop_pdf_places` in `src-tauri/src/commands/pages/markdown_export.rs`), so saving either keeps them as they are; an export writes them.
+The *Edit as Markdown* buffer and the Markdown mirror's file leave the three keys out (`drop_app_keys` in `src-tauri/src/commands/pages/markdown_export.rs`), so saving either keeps them as they are; an export writes them.
 
 ## What a save does
 
