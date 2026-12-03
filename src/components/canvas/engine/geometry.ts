@@ -23,9 +23,12 @@ export const INSCRIBED: Readonly<Record<CanvasShape | 'rectangle', number>> = {
   diamond: 0.5,
 }
 
-/** The height a card of `shape`, a rectangle if none, needs to hold `textHeight` of text. */
+/**
+ * The height a card of `shape`, a rectangle if none, needs to hold `textHeight` of text, up to a
+ * whole pixel: a resize stores it, and a stored rect holds whole numbers (`parseRect`).
+ */
 export function fitHeight(shape: CanvasShape | undefined, textHeight: number): number {
-  return textHeight / INSCRIBED[shape ?? 'rectangle']
+  return Math.ceil(textHeight / INSCRIBED[shape ?? 'rectangle'])
 }
 
 export type Side = 'top' | 'right' | 'bottom' | 'left'

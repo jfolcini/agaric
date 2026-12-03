@@ -7,9 +7,10 @@
  * shows only its first line as plain text, enlarged against the zoom so it stays legible.
  *
  * Its edge and its selection ring keep one width on screen whatever the zoom (`--canvas-zoom`,
- * from the controller). A colour tints its surface with the accent: little enough in a dark theme
- * that its text keeps 4.5:1 on every accent in every theme. Its description says its shape,
- * colour and how many connectors it has.
+ * from the controller). A colour tints its surface with the accent, less in a dark theme, so its
+ * text stays readable, and draws its edge in the accent towards the text colour: both pinned in
+ * every theme by `theme-contrast.test.ts`, which mirrors the shares. Its description says its
+ * shape, colour and how many connectors it has.
  */
 
 import type React from 'react'
@@ -171,98 +172,105 @@ function CardViewInner({
   )
   if (!card) return null
   const shape = card.shape ?? 'rectangle'
+  const descriptionId = `canvas-card-desc-${id}`
   return (
-    <div
-      className={cn(
-        'absolute top-0 left-0 flex flex-col text-card-foreground [&_.block-static]:cursor-default [&_.block-static:hover]:bg-transparent',
-        // The card being edited clips nothing: the editor's bubble menu shows above its text, and
-        // its `scrollIntoView` would scroll a hidden box under the camera.
-        'data-editing:z-10 data-editing:overflow-visible',
-        // The edge has 3:1 on the canvas in every theme; a colour's is the accent towards the
-        // text colour, which keeps 3:1 too.
-        '[--card-surface:var(--card)] [--card-edge:var(--muted-foreground)] [--card-ring:1px]',
-        'data-color:[--card-surface:color-mix(in_oklab,var(--card-tint)_20%,var(--card))] dark:data-color:[--card-surface:color-mix(in_oklab,var(--card-tint)_9%,var(--card))]',
-        'data-color:[--card-edge:color-mix(in_oklab,var(--card-tint)_40%,var(--foreground))]',
-        'data-selected:[--card-edge:var(--primary)] data-selected:[--card-ring:2px]',
-        SHAPE_CLASSES[shape],
-      )}
-      style={{
-        transform: `translate(${card.x}px, ${card.y}px)`,
-        width: card.w,
-        minHeight: height,
-        ...(shape === 'diamond' ? {} : EDGE),
-        ...(card.color === undefined ? {} : tint(card.color)),
-      }}
-      aria-description={description}
-      data-testid="canvas-card"
-      data-card-id={id}
-      data-shape={shape}
-      data-color={card.color}
-      data-selected={selected ? '' : undefined}
-      data-editing={editor ? '' : undefined}
-    >
-      {shape === 'diamond' && (
-        <svg
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 size-full overflow-visible"
-          viewBox="0 0 100 100"
-          preserveAspectRatio="none"
-        >
-          {/* Its stroke is not stretched with the box, and keeps its width against the zoom. */}
-          <polygon
-            points="50,0 100,50 50,100 0,50"
-            className="fill-(--card-surface) stroke-(--card-edge)"
-            style={{ strokeWidth: ON_SCREEN, vectorEffect: 'non-scaling-stroke' }}
-          />
-        </svg>
-      )}
-      {/* The text's own box, not the card's, which is never shorter than its rect: a resize needs
+    <>
+      <div
+        className={cn(
+          'absolute top-0 left-0 flex flex-col text-card-foreground [&_.block-static]:cursor-default [&_.block-static:hover]:bg-transparent',
+          // The card being edited clips nothing: the editor's bubble menu shows above its text, and
+          // its `scrollIntoView` would scroll a hidden box under the camera.
+          'data-editing:z-10 data-editing:overflow-visible',
+          // The tint's and the coloured edge's shares are mirrored in `theme-contrast.test.ts`.
+          '[--card-surface:var(--card)] [--card-edge:var(--muted-foreground)] [--card-ring:1px]',
+          'data-color:[--card-surface:color-mix(in_oklab,var(--card-tint)_20%,var(--card))] dark:data-color:[--card-surface:color-mix(in_oklab,var(--card-tint)_9%,var(--card))]',
+          'data-color:[--card-edge:color-mix(in_oklab,var(--card-tint)_40%,var(--foreground))]',
+          'data-selected:[--card-edge:var(--primary)] data-selected:[--card-ring:2px]',
+          SHAPE_CLASSES[shape],
+        )}
+        style={{
+          transform: `translate(${card.x}px, ${card.y}px)`,
+          width: card.w,
+          minHeight: height,
+          ...(shape === 'diamond' ? {} : EDGE),
+          ...(card.color === undefined ? {} : tint(card.color)),
+        }}
+        // #1349: an sr-only span, not `aria-description`, which screen readers take unevenly.
+        aria-describedby={descriptionId}
+        data-testid="canvas-card"
+        data-card-id={id}
+        data-shape={shape}
+        data-color={card.color}
+        data-selected={selected ? '' : undefined}
+        data-editing={editor ? '' : undefined}
+      >
+        {shape === 'diamond' && (
+          <svg
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 size-full overflow-visible"
+            viewBox="0 0 100 100"
+            preserveAspectRatio="none"
+          >
+            {/* Its stroke is not stretched with the box, and keeps its width against the zoom. */}
+            <polygon
+              points="50,0 100,50 50,100 0,50"
+              className="fill-(--card-surface) stroke-(--card-edge)"
+              style={{ strokeWidth: ON_SCREEN, vectorEffect: 'non-scaling-stroke' }}
+            />
+          </svg>
+        )}
+        {/* The text's own box, not the card's, which is never shorter than its rect: a resize needs
           the height the text alone takes. Measured only near: a title is shorter than the text.
           Over the diamond's polygon. */}
-      <div
-        ref={far ? undefined : measure}
-        className="relative p-2"
-        style={{ width: `${INSCRIBED[shape] * 100}%` }}
-        data-testid="canvas-card-text"
-      >
-        {editor ? (
-          // At any zoom: zooming out to titles leaves the card being edited its text.
-          // The viewport is `select-none`, under which WebKit lets no caret into the text.
-          <div className="select-text" data-card-editor="">
-            <EditableBlock
+        <div
+          ref={far ? undefined : measure}
+          className="relative p-2"
+          style={{ width: `${INSCRIBED[shape] * 100}%` }}
+          data-testid="canvas-card-text"
+        >
+          {editor ? (
+            // At any zoom: zooming out to titles leaves the card being edited its text.
+            // The viewport is `select-none`, under which WebKit lets no caret into the text.
+            <div className="select-text" data-card-editor="">
+              <EditableBlock
+                blockId={id}
+                content={content}
+                isFocused
+                rovingEditor={editor}
+                oneBlock
+                resolveBlockTitle={resolve.title}
+                resolveTagName={resolve.tagName}
+                resolveBlockStatus={resolve.status}
+                resolveTagStatus={resolve.tagStatus}
+              />
+            </div>
+          ) : far ? (
+            // 14 px on screen whatever the zoom (`--canvas-zoom`, from the controller), up to 36 px
+            // in the world, where a short title still fits a default card.
+            <p
+              className="line-clamp-3 text-[length:min(calc(0.875rem/var(--canvas-zoom,1)),2.25rem)] leading-tight font-medium break-words"
+              data-testid="canvas-card-title"
+            >
+              {title}
+            </p>
+          ) : (
+            <StaticBlock
               blockId={id}
               content={content}
-              isFocused
-              rovingEditor={editor}
-              oneBlock
+              onFocus={noFocus}
               resolveBlockTitle={resolve.title}
               resolveTagName={resolve.tagName}
               resolveBlockStatus={resolve.status}
               resolveTagStatus={resolve.tagStatus}
             />
-          </div>
-        ) : far ? (
-          // 14 px on screen whatever the zoom (`--canvas-zoom`, from the controller), up to 36 px
-          // in the world, where a short title still fits a default card.
-          <p
-            className="line-clamp-3 text-[length:min(calc(0.875rem/var(--canvas-zoom,1)),2.25rem)] leading-tight font-medium break-words"
-            data-testid="canvas-card-title"
-          >
-            {title}
-          </p>
-        ) : (
-          <StaticBlock
-            blockId={id}
-            content={content}
-            onFocus={noFocus}
-            resolveBlockTitle={resolve.title}
-            resolveTagName={resolve.tagName}
-            resolveBlockStatus={resolve.status}
-            resolveTagStatus={resolve.tagStatus}
-          />
-        )}
+          )}
+        </div>
       </div>
-    </div>
+      {/* Beside the card, not in it: its text is the card's text. */}
+      <span id={descriptionId} className="sr-only">
+        {description}
+      </span>
+    </>
   )
 }
 

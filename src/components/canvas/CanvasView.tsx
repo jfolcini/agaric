@@ -18,7 +18,11 @@ import { CanvasStore } from '@/components/canvas/engine/store'
 import { useCanvasController } from '@/components/canvas/engine/useCanvasController'
 import { inCardEditor, useCanvasGestures } from '@/components/canvas/engine/useCanvasGestures'
 import { ResizeHandles } from '@/components/canvas/ResizeHandles'
-import { SelectionToolbar, type ToolbarHandle } from '@/components/canvas/SelectionToolbar'
+import {
+  opensMenu,
+  SelectionToolbar,
+  type ToolbarHandle,
+} from '@/components/canvas/SelectionToolbar'
 import { useCanvasData } from '@/components/canvas/useCanvasData'
 import { type OpenEditorRef, useCardEditor } from '@/components/canvas/useCardEditor'
 import { EmptyState } from '@/components/common/EmptyState'
@@ -27,7 +31,7 @@ import { LoadingSkeleton } from '@/components/rendering/LoadingSkeleton'
 import { ZoomControls } from '@/components/rendering/ZoomControls'
 import { useRichContentCallbacks } from '@/hooks/useRichContentCallbacks'
 import { unresolvedBlockLabel, unresolvedTagLabel } from '@/lib/block-title'
-import { isEditableTarget, matchesShortcutBinding } from '@/lib/keyboard-config'
+import { isEditableTarget } from '@/lib/keyboard-config'
 import { cn } from '@/lib/utils'
 import { usePageBlockStore } from '@/stores/page-blocks'
 
@@ -103,7 +107,7 @@ function CanvasSurface({ store, pageId, pageTitle, editorRef }: CanvasSurfacePro
           if (!e.currentTarget.contains(e.target as Node) || isEditableTarget(e.target)) return
           // So is one pressed on a control of the open editor: an image's resize handle.
           if (inCardEditor(e.target)) return
-          if (matchesShortcutBinding(e, 'canvasMenu') && toolbarRef.current) {
+          if (opensMenu(e) && toolbarRef.current) {
             e.preventDefault()
             toolbarRef.current.openMenu()
           } else if (!gestures.onKeyDown(e)) controller.onKeyDown(e)

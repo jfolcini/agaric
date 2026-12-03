@@ -230,6 +230,8 @@ export const pages: Record<string, string> = {
   'canvas.clearColor': 'Aucune couleur',
   'canvas.moreActions': 'Plus d’actions',
   'canvas.editText': 'Modifier le texte',
+  'canvas.deleteHint':
+    'Place les cartes sélectionnées dans la Corbeille, avec les blocs imbriqués dessous',
   'canvas.styleFailed': 'Le style des cartes n’a pas été modifié\u00A0: {{reason}}',
   'canvas.styleTooMany':
     'Trop de cartes dont changer le style en une fois\u00A0: sélectionnez-en {{max}} au maximum.',

@@ -10,7 +10,6 @@ import {
   connectorPaths,
   facingSides,
   fitHeight,
-  INSCRIBED,
   sidePoint,
 } from '@/components/canvas/engine/geometry'
 
@@ -23,14 +22,9 @@ const points = (d: string): Array<[number, number]> =>
 describe('fitHeight', () => {
   it('is the text’s height in a rectangle, √2 times it in an ellipse, twice it in a diamond', () => {
     expect(fitHeight(undefined, 100)).toBe(100)
-    expect(fitHeight('ellipse', 100)).toBeCloseTo(100 * Math.SQRT2, 9)
+    // Rounded up to a whole pixel: a rect stores whole numbers (`parseRect`).
+    expect(fitHeight('ellipse', 100)).toBe(Math.ceil(100 * Math.SQRT2))
     expect(fitHeight('diamond', 100)).toBe(200)
-  })
-
-  it('makes the shape’s inscribed box exactly as tall as the text', () => {
-    for (const shape of [undefined, 'ellipse', 'diamond'] as const) {
-      expect(fitHeight(shape, 57) * INSCRIBED[shape ?? 'rectangle']).toBeCloseTo(57, 9)
-    }
   })
 
   it('needs no height for no text', () => {

@@ -29,6 +29,7 @@ import { HexColorPicker } from 'react-colorful'
 import { ChevronToggle } from '@/components/ui/chevron-toggle'
 import { Input } from '@/components/ui/input'
 import { Separator } from '@/components/ui/separator'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
 
 // On a coarse pointer `touch-hit-area` gives a swatch its 44 px target; the
@@ -82,6 +83,8 @@ export type ColorSwatchPickerProps = CustomColorChoice & {
   /** The "no colour" swatch was pressed; it is disabled while `value` is unset. */
   onClear: () => void
   clearLabel: string
+  /** Each swatch shows its name in a tooltip, as in a toolbar where nothing else names it. */
+  tooltips?: boolean
   'aria-label': string
   className?: string
 }
@@ -93,6 +96,7 @@ function ColorSwatchPicker(props: ColorSwatchPickerProps): React.ReactElement {
     onValueChange,
     onClear,
     clearLabel,
+    tooltips = false,
     'aria-label': ariaLabel,
     className,
   } = props
@@ -110,20 +114,29 @@ function ColorSwatchPicker(props: ColorSwatchPickerProps): React.ReactElement {
           }}
           className="flex items-center gap-1 coarse:gap-2"
         >
-          {swatches.map((swatch) => (
-            <ToggleGroupPrimitive.Item
-              key={swatch.value}
-              value={swatch.value}
-              aria-label={swatch.label}
-              className={cn(SWATCH_CLASSES, 'hover:border-border aria-checked:border-foreground')}
-            >
-              <span
-                aria-hidden
-                className="size-full rounded-full ring-1 ring-foreground/10 ring-inset"
-                style={{ backgroundColor: swatch.color }}
-              />
-            </ToggleGroupPrimitive.Item>
-          ))}
+          {swatches.map((swatch) => {
+            const item = (
+              <ToggleGroupPrimitive.Item
+                key={swatch.value}
+                value={swatch.value}
+                aria-label={swatch.label}
+                className={cn(SWATCH_CLASSES, 'hover:border-border aria-checked:border-foreground')}
+              >
+                <span
+                  aria-hidden
+                  className="size-full rounded-full ring-1 ring-foreground/10 ring-inset"
+                  style={{ backgroundColor: swatch.color }}
+                />
+              </ToggleGroupPrimitive.Item>
+            )
+            if (!tooltips) return item
+            return (
+              <Tooltip key={swatch.value}>
+                <TooltipTrigger asChild>{item}</TooltipTrigger>
+                <TooltipContent>{swatch.label}</TooltipContent>
+              </Tooltip>
+            )
+          })}
         </ToggleGroupPrimitive.Root>
         <Separator orientation="vertical" className="mx-0.5 data-[orientation=vertical]:h-5" />
         <button

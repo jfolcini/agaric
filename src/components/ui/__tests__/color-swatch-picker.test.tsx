@@ -133,6 +133,38 @@ describe('ColorSwatchPicker', () => {
     expect(onClear).toHaveBeenCalledOnce()
   })
 
+  it('with tooltips names the focused swatch in one; without, it shows none', async () => {
+    const user = userEvent.setup()
+    const picker = (tooltips: boolean) => (
+      <ColorSwatchPicker
+        aria-label="Palette"
+        swatches={SWATCHES}
+        value="green"
+        onValueChange={vi.fn()}
+        onClear={vi.fn()}
+        clearLabel="Clear"
+        // Without the prop: no tooltips is the default.
+        {...(tooltips && { tooltips })}
+      />
+    )
+    const { rerender } = render(picker(false))
+    await user.tab()
+    expect(screen.getByRole('radio', { name: 'Green' })).toHaveFocus()
+    // No tooltip's trigger, whose tooltip would open later.
+    expect(screen.getByRole('radio', { name: 'Green' })).not.toHaveAttribute('data-slot')
+    expect(screen.queryByRole('tooltip')).toBeNull()
+
+    await user.tab()
+    rerender(picker(true))
+    await user.tab({ shift: true })
+    expect(screen.getByRole('radio', { name: 'Green' })).toHaveFocus()
+    expect(screen.getByRole('radio', { name: 'Green' })).toHaveAttribute(
+      'data-slot',
+      'tooltip-trigger',
+    )
+    expect((await screen.findAllByRole('tooltip'))[0]).toHaveTextContent('Green')
+  })
+
   describe('custom colour', () => {
     it('stays collapsed for a swatch colour and opens on its toggle', async () => {
       const user = userEvent.setup()

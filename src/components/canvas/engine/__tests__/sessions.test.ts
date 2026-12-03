@@ -3,12 +3,15 @@
  * one, what a marquee spans, what a connect drop adds, what a toolbar's style does to a card.
  */
 
+import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 
+import { fitHeight } from '@/components/canvas/engine/geometry'
 import {
   connected,
   dragged,
   type Handle,
+  HANDLES,
   MIN_CARD,
   rectBetween,
   resized,
@@ -17,6 +20,7 @@ import {
   snap,
   toggled,
 } from '@/components/canvas/engine/sessions'
+import { formatRect, parseRect } from '@/lib/canvas-props'
 
 const rec = (id: string, x: number, y: number) => ({ id, x, y, w: 240, h: 120 })
 const origin = (...cards: Array<ReturnType<typeof rec>>) => new Map(cards.map((c) => [c.id, c]))
@@ -96,6 +100,27 @@ describe('toggled', () => {
 })
 
 describe('resized', () => {
+  it('leaves a rect a stored one can be read back from, for every shape, handle and travel', () => {
+    const whole = fc.integer({ min: -5000, max: 5000 })
+    fc.assert(
+      fc.property(
+        fc.record({ x: whole, y: whole, w: fc.integer({ min: 1, max: 2000 }) }),
+        fc.integer({ min: 1, max: 2000 }),
+        fc.constantFrom(undefined, 'ellipse' as const, 'diamond' as const),
+        // The text box's `offsetHeight`, a whole number of pixels.
+        fc.integer({ min: 0, max: 3000 }),
+        fc.constantFrom(...HANDLES),
+        fc.double({ min: -3000, max: 3000, noNaN: true }),
+        fc.double({ min: -3000, max: 3000, noNaN: true }),
+        (rect, h, shape, text, handle, dx, dy) => {
+          const card = { id: 'A', ...rect, h, ...(shape && { shape }) }
+          const next = resized(card, handle, dx, dy, fitHeight(shape, text))
+          expect(parseRect(formatRect(next))).not.toBeNull()
+        },
+      ),
+    )
+  })
+
   /** 240 × 120 at (100, 100): its right edge is at 340 and its bottom at 220. */
   const card = { id: 'A', x: 100, y: 100, w: 240, h: 120 }
   const box = ({ x, y, w, h }: { x: number; y: number; w: number; h: number }) => [x, y, w, h]

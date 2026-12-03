@@ -1,8 +1,9 @@
 /**
  * CanvasView's selection toolbar (#7214): the selected cards' shape and colour, written as one
  * write and one undo step however many are selected and taken back with a toast when refused,
- * and its `⋯` menu, which Shift+F10 opens and whose rows edit, copy a link to and delete a card. Over the mock backend; `e2e/canvas-style.spec.ts` runs the same on the
- * real backend, with real layout and the toolbar's hiding while the camera or a card moves.
+ * and its `⋯` menu, which Shift+F10 or the Menu key opens and whose rows edit, copy a link to and
+ * delete a card; where it sits. Over the mock backend; `e2e/canvas-style.spec.ts` runs the same on
+ * the real backend, with real layout and the toolbar's hiding while the camera or a card moves.
  */
 
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
@@ -128,8 +129,11 @@ describe('CanvasView selection toolbar: style', () => {
 
     select(alpha)
     expect(radio(t('canvas.shape.rectangle'))).toHaveAttribute('aria-checked', 'true')
-    expect(cardOf(alpha)).toHaveAttribute(
-      'aria-description',
+    // Each shape and colour names itself in a tooltip too.
+    for (const name of [t('canvas.shape.diamond'), t('tagList.color.blue')]) {
+      expect(radio(name)).toHaveAttribute('data-slot', 'tooltip-trigger')
+    }
+    expect(cardOf(alpha)).toHaveAccessibleDescription(
       t('canvas.cardDescription', {
         count: 0,
         shape: t('canvas.shape.rectangle'),
@@ -141,7 +145,7 @@ describe('CanvasView selection toolbar: style', () => {
 
     expect(cardOf(alpha)).toHaveAttribute('data-shape', 'ellipse')
     expect(cardOf(alpha)).toHaveAttribute('data-color', 'blue')
-    expect(cardOf(alpha).getAttribute('aria-description')).toBe('Ellipse, Blue, 0 connections')
+    expect(cardOf(alpha)).toHaveAccessibleDescription('Ellipse, Blue, 0 connections')
     await waitFor(() =>
       expect(storedStyle(alpha)).toEqual({ canvas_shape: 'ellipse', canvas_color: 'blue' }),
     )
@@ -246,17 +250,15 @@ describe('CanvasView selection toolbar: style', () => {
       setText(a, `canvas_edge_${b}`, '{}'),
     )
 
-    expect(cardOf(alpha).getAttribute('aria-description')).toBe('Rectangle, no color, 1 connection')
-    expect(cardOf(beta).getAttribute('aria-description')).toBe('Rectangle, no color, 1 connection')
+    expect(cardOf(alpha)).toHaveAccessibleDescription('Rectangle, no color, 1 connection')
+    expect(cardOf(beta)).toHaveAccessibleDescription('Rectangle, no color, 1 connection')
 
     // A connector to a card in the Trash is not drawn.
     select(beta)
     fireEvent.keyDown(viewport(), { key: 'F10', shiftKey: true })
     fireEvent.click(menuRow(t('action.delete')))
     await waitFor(() =>
-      expect(cardOf(alpha).getAttribute('aria-description')).toBe(
-        'Rectangle, no color, 0 connections',
-      ),
+      expect(cardOf(alpha)).toHaveAccessibleDescription('Rectangle, no color, 0 connections'),
     )
   })
 
@@ -303,6 +305,19 @@ describe('CanvasView selection toolbar: menu', () => {
     )
     expect(document.activeElement).toBe(viewport())
     expect(cardOf(alpha)).toHaveAttribute('data-selected')
+  })
+
+  it('the Menu key opens it too', async () => {
+    const { alpha } = await openBoard()
+    select(alpha)
+
+    fireEvent.keyDown(viewport(), { key: 'ContextMenu' })
+
+    expect(menuRows()).toEqual([
+      t('canvas.editText'),
+      t('palette.actionCopyBlockLink'),
+      t('action.delete'),
+    ])
   })
 
   it('holds only Delete for several cards, and Shift+F10 opens nothing with none', async () => {
@@ -359,6 +374,11 @@ describe('CanvasView selection toolbar: menu', () => {
     select(alpha)
     fireEvent.keyDown(viewport(), { key: 'F10', shiftKey: true })
 
+    // Its tooltip says what else goes to the Trash.
+    act(() => menuRow(t('action.delete')).focus())
+    expect(
+      await screen.findAllByRole('tooltip', { name: t('canvas.deleteHint') }),
+    ).not.toHaveLength(0)
     fireEvent.click(menuRow(t('action.delete')))
 
     await waitFor(() =>
@@ -367,5 +387,68 @@ describe('CanvasView selection toolbar: menu', () => {
       ]),
     )
     expect(screen.queryByRole('toolbar')).toBeNull()
+  })
+})
+
+describe('CanvasView selection toolbar: placement', () => {
+  /** Give the toolbar a `w` × `h` box; the test DOM gives it none. */
+  function sizeToolbar(w: number, h: number): void {
+    const size = (el: HTMLElement, px: number) =>
+      el.dataset['testid'] === 'canvas-toolbar' ? px : 0
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return size(this, w)
+    })
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return size(this, h)
+    })
+  }
+  const placed = () => toolbar().style.transform
+
+  afterEach(() => vi.restoreAllMocks())
+
+  // The board opens at 100 %, centred in the 1,000 × 600 viewport; the toolbar stands off the
+  // card by its dots' reach (32) and a gap (8).
+  it('sits above the selection, clear of its dots, at its left edge', async () => {
+    sizeToolbar(300, 40)
+    // Alpha and Beta span 640 × 120: Alpha's top left is drawn at (180, 240).
+    const { alpha } = await openBoard()
+
+    select(alpha)
+
+    expect(placed()).toBe('translate(180px, 160px)')
+  })
+
+  it('goes below a selection with no room above it, clear of its dots', async () => {
+    sizeToolbar(300, 60)
+    // Alpha and Gamma span 240 × 420: Alpha is drawn at (380, 90), Gamma at (380, 390).
+    const { pageId, ids } = seedCanvas([
+      ['Alpha', '[0,0,240,120]'],
+      ['Gamma', '[0,300,240,120]'],
+    ])
+    render(
+      <PageBlockStoreProvider pageId={pageId}>
+        <CanvasView pageId={pageId} pageTitle="Board" />
+      </PageBlockStoreProvider>,
+    )
+    await waitFor(() => expect(screen.queryAllByTestId('canvas-card')).toHaveLength(2))
+    const [alpha = '', gamma = ''] = ids
+
+    select(alpha)
+    expect(placed()).toBe('translate(380px, 250px)')
+    select(gamma)
+    expect(placed()).toBe('translate(380px, 290px)')
+  })
+
+  it('stays inside the viewport', async () => {
+    sizeToolbar(900, 700)
+    const { alpha } = await openBoard()
+
+    select(alpha)
+
+    expect(placed()).toBe('translate(92px, 8px)')
   })
 })

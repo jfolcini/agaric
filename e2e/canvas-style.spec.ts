@@ -112,17 +112,27 @@ test.describe('Canvas cards: shape and colour toolbar (#7214) @canvas @pages', (
 
     await card(page, 'Alpha card').click()
     await expect(toolbar(page)).toBeVisible()
-    // It sits just above the card, at its left edge.
+    // It sits above the card, at its left edge, past the card's top dot (32 px out) and a gap
+    // (8 px), so the dot is the card's to press.
+    const topDot = page.locator(
+      `[data-testid="canvas-connect-dot"][data-dot-for="${alpha}"][data-side="top"]`,
+    )
+    const dot = await box(topDot)
+    expect(
+      await topDot.evaluate(
+        (el, [x, y]) => document.elementFromPoint(x ?? 0, y ?? 0) === el,
+        [dot.x + dot.width / 2, dot.y + dot.height / 2],
+      ),
+    ).toBe(true)
     const [bar, alphaBox] = [await box(toolbar(page)), await box(card(page, 'Alpha card'))]
-    expect(Math.abs(alphaBox.y - (bar.y + bar.height) - 8)).toBeLessThanOrEqual(1)
+    expect(Math.abs(alphaBox.y - (bar.y + bar.height) - 40)).toBeLessThanOrEqual(1)
     expect(Math.abs(bar.x - alphaBox.x)).toBeLessThanOrEqual(1)
     await expect(shapeOption(page, 'Rectangle')).toHaveAttribute('aria-checked', 'true')
     await shapeOption(page, 'Ellipse').click()
     await expect(card(page, 'Alpha card')).toHaveAttribute('data-shape', 'ellipse')
     await colorOption(page, 'Blue').click()
     await expect(card(page, 'Alpha card')).toHaveAttribute('data-color', 'blue')
-    await expect(card(page, 'Alpha card')).toHaveAttribute(
-      'aria-description',
+    await expect(card(page, 'Alpha card')).toHaveAccessibleDescription(
       'Ellipse, Blue, 0 connections',
     )
     await expect.poll(() => stored(page, alpha, 'canvas_color')).toBe('blue')
@@ -131,8 +141,7 @@ test.describe('Canvas cards: shape and colour toolbar (#7214) @canvas @pages', (
     await expect(cards(page)).toHaveCount(2)
     await expect(card(page, 'Alpha card')).toHaveAttribute('data-shape', 'ellipse')
     await expect(card(page, 'Alpha card')).toHaveAttribute('data-color', 'blue')
-    await expect(card(page, 'Alpha card')).toHaveAttribute(
-      'aria-description',
+    await expect(card(page, 'Alpha card')).toHaveAccessibleDescription(
       'Ellipse, Blue, 0 connections',
     )
     expect(await stored(page, alpha, 'canvas_shape')).toBe('ellipse')
@@ -157,8 +166,7 @@ test.describe('Canvas cards: shape and colour toolbar (#7214) @canvas @pages', (
     await expect.poll(() => stored(page, alpha, 'canvas_shape')).toBe('diamond')
     expect(await stored(page, beta, 'canvas_shape')).toBe('diamond')
 
-    // Escape in the toolbar gives the canvas its keys back.
-    await page.keyboard.press('Escape')
+    // A pick with the mouse leaves the canvas its keys.
     await expect(viewport(page)).toBeFocused()
     await page.keyboard.press('Control+z')
     await expect(card(page, 'Alpha card')).toHaveAttribute('data-shape', 'rectangle')
@@ -170,6 +178,19 @@ test.describe('Canvas cards: shape and colour toolbar (#7214) @canvas @pages', (
     await expect(cards(page)).toHaveCount(2)
     await expect(card(page, 'Alpha card')).toHaveAttribute('data-shape', 'rectangle')
     await expect(card(page, 'Beta card')).toHaveAttribute('data-shape', 'rectangle')
+  })
+
+  test('after a colour picked with the mouse, Delete deletes the card', async ({ page }) => {
+    await seedBoard(page)
+    await openPage(page, BOARD)
+    await expect(cards(page)).toHaveCount(2)
+
+    await card(page, 'Alpha card').click()
+    await colorOption(page, 'Blue').click()
+    await expect(card(page, 'Alpha card')).toHaveAttribute('data-color', 'blue')
+    await page.keyboard.press('Delete')
+
+    await expect(cards(page)).toHaveText(['Beta card'])
   })
 
   test('No color removes the colour key', async ({ page }) => {
@@ -188,8 +209,7 @@ test.describe('Canvas cards: shape and colour toolbar (#7214) @canvas @pages', (
     await reopenPage(page, BOARD)
     await expect(cards(page)).toHaveCount(1)
     await expect(card(page, 'Alpha card')).not.toHaveAttribute('data-color')
-    await expect(card(page, 'Alpha card')).toHaveAttribute(
-      'aria-description',
+    await expect(card(page, 'Alpha card')).toHaveAccessibleDescription(
       'Rectangle, no color, 0 connections',
     )
   })
@@ -233,6 +253,28 @@ test.describe('Canvas cards: shape and colour toolbar (#7214) @canvas @pages', (
         diamondIsTwiceItsText: true,
         inscribed: true,
       })
+  })
+
+  test('an ellipse resized to the height its text needs keeps its place after leaving and returning', async ({
+    page,
+  }) => {
+    const [ellipse = ''] = await seedBoard(page, [
+      [LONG, '[0,0,240,40]', { canvas_shape: 'ellipse' }],
+      ['Beta card', '[400,0,240,120]'],
+    ])
+    await openPage(page, BOARD)
+    await expect(cards(page)).toHaveCount(2)
+    const placed = (el: Locator) => el.evaluate((node) => (node as HTMLElement).style.transform)
+    await expect.poll(() => placed(card(page, LONG))).toBe('translate(0px, 0px)')
+
+    // The text needs more than the rect's 40: the resize stops at the height the ellipse needs.
+    await card(page, LONG).click()
+    await page.keyboard.press('Alt+Shift+ArrowUp')
+    await expect.poll(() => stored(page, ellipse, 'canvas_rect')).toMatch(/^\[0,0,240,\d+\]$/)
+
+    await reopenPage(page, BOARD)
+    await expect(cards(page)).toHaveCount(2)
+    await expect.poll(() => placed(card(page, LONG))).toBe('translate(0px, 0px)')
   })
 
   test('Shift+F10 opens the menu, and Escape closes it and gives the canvas its keys', async ({

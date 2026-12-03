@@ -297,7 +297,7 @@ describe('CanvasStore drawn box of a shape', () => {
     ])
 
     expect(store.drawnRect('R')?.h).toBe(120)
-    expect(store.drawnRect('E')?.h).toBeCloseTo(100 * Math.SQRT2, 9)
+    expect(store.drawnRect('E')?.h).toBe(Math.ceil(100 * Math.SQRT2))
     expect(store.drawnRect('D')?.h).toBe(200)
     expect(store.textHeight('D')).toBe(200)
     expect(store.cardsIn({ x: 610, y: 190, w: 1, h: 1 })).toEqual(['D'])

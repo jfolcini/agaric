@@ -231,6 +231,8 @@ export const pages: Record<string, string> = {
   'canvas.clearColor': 'Keine Farbe',
   'canvas.moreActions': 'Weitere Aktionen',
   'canvas.editText': 'Text bearbeiten',
+  'canvas.deleteHint':
+    'Verschiebt die ausgewählten Karten in den Papierkorb, mit allen darunter verschachtelten Blöcken',
   'canvas.styleFailed': 'Der Stil der Karten wurde nicht geändert: {{reason}}',
   'canvas.styleTooMany':
     'Zu viele Karten, um ihren Stil auf einmal zu ändern: Wähle höchstens {{max}} aus.',

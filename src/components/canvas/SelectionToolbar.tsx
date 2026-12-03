@@ -1,15 +1,18 @@
 /**
  * SelectionToolbar — the selected cards' shape and colour, and a `⋯` menu of what else is done to
- * them (#7214). It floats over the canvas in screen space, above the selection's box, placed by
- * direct style writes as the store changes, so a pan renders nothing. It is invisible while the
- * camera moves or a card is dragged (the viewport's `data-moving` and `data-dragging`) and absent
+ * them (#7214). It floats over the canvas in screen space, above the selection's box and clear of
+ * its connect dots, placed by direct style writes as the store changes, so a pan renders nothing.
+ * It is invisible while a drag pans the canvas, a zoom animates or a card is dragged (the
+ * viewport's `data-moving` and `data-dragging`); a wheel pan only carries it along. It is absent
  * while a card's text is edited. A restyle of several cards is one write and one undo step
  * (`commit.ts`).
  *
  * It sits beside the viewport, not in it, so a key pressed on one of its controls never reaches
- * the canvas; Escape hands the keys back to the canvas, and Shift+F10 opens the menu here as it
- * does there. A finger cannot select a card yet, so on a touch screen it shows only for a
- * selection the keys made; its controls keep their 44 px targets.
+ * the canvas. A mouse press on it keeps the focus where it was, as the editor's toolbars do, so
+ * the canvas keeps its keys after a pick; the keyboard reaches it by Tab, and Escape hands the
+ * keys back. Shift+F10 or the Menu key opens the menu here as on the canvas. A finger cannot
+ * select a card yet, so on a touch screen it shows only for a selection the keys made; its
+ * controls keep their 44 px targets.
  */
 
 import { zoomTransform } from 'd3-zoom'
@@ -26,8 +29,10 @@ import {
 import { useTranslation } from 'react-i18next'
 
 import { beginGesture, commitGesture } from '@/components/canvas/commit'
+import { REACH } from '@/components/canvas/ConnectDots'
 import { type CardStyle, restyled } from '@/components/canvas/engine/sessions'
 import type { CanvasStore } from '@/components/canvas/engine/store'
+import { bubbleMenuClass } from '@/components/FormattingToolbar/toolbar-config'
 import { ColorSwatchPicker } from '@/components/ui/color-swatch-picker'
 import { IconButton } from '@/components/ui/icon-button'
 import { MenuPopoverContent } from '@/components/ui/menu-popover-content'
@@ -35,11 +40,17 @@ import { Popover, PopoverTrigger } from '@/components/ui/popover'
 import { PopoverMenuItem } from '@/components/ui/popover-menu-item'
 import { Separator } from '@/components/ui/separator'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { parseColor, parseShape } from '@/lib/canvas-props'
 import { writeText } from '@/lib/clipboard'
 import { getShortcutKeys, matchesShortcutBinding } from '@/lib/keyboard-config'
 import { notify } from '@/lib/notify'
 import { TAG_COLOR_PRESETS } from '@/lib/tag-colors'
+import { cn } from '@/lib/utils'
+
+/** Whether `e` opens the menu: Shift+F10, or the Menu key as the outline's block menu takes it. */
+export const opensMenu = (e: React.KeyboardEvent): boolean =>
+  matchesShortcutBinding(e, 'canvasMenu') || e.key === 'ContextMenu'
 
 /** What the canvas's own Shift+F10 asks of the toolbar. */
 export interface ToolbarHandle {
@@ -63,8 +74,10 @@ const SHAPES = [
   ['diamond', Diamond],
 ] as const
 
-/** Space kept between the toolbar and the selection, and the viewport's edges. */
+/** Space kept between the toolbar and the viewport's edges, and past the selection's dots. */
 const GAP = 8
+/** How far the toolbar stands off the selection: past its connect dots, and a gap. */
+const CLEARANCE = REACH + GAP
 
 /**
  * The selection's shape and colour, and its card if it is one, `|`-joined: a string, so the
@@ -86,7 +99,10 @@ function selectionKey(store: CanvasStore): string {
 
 const clamp = (v: number, lo: number, hi: number): number => Math.max(lo, Math.min(v, hi))
 
-/** Keep the toolbar above the selection, or below it with no room above, inside the viewport. */
+/**
+ * Keep the toolbar above the selection, or below it with no room above, clear of its dots, and
+ * inside the viewport.
+ */
 function usePlacement(
   store: CanvasStore,
   viewportRef: React.RefObject<HTMLDivElement | null>,
@@ -101,8 +117,8 @@ function usePlacement(
       const t = zoomTransform(viewport)
       const [w, h] = [el.offsetWidth, el.offsetHeight]
       const [vw, vh] = [viewport.clientWidth, viewport.clientHeight]
-      const top = t.y + t.k * box.y - h - GAP
-      const y = top >= GAP ? top : t.y + t.k * (box.y + box.h) + GAP
+      const top = t.y + t.k * box.y - h - CLEARANCE
+      const y = top >= GAP ? top : t.y + t.k * (box.y + box.h) + CLEARANCE
       const x = clamp(t.x + t.k * box.x, GAP, vw - w - GAP)
       el.style.transform = `translate(${x}px, ${clamp(y, GAP, vh - h - GAP)}px)`
     }
@@ -166,10 +182,18 @@ function Toolbar({
       // Its controls take the focus; the toolbar only hears their keys.
       tabIndex={-1}
       aria-label={t('canvas.toolbarLabel')}
-      className="absolute top-0 left-0 z-10 flex max-w-[calc(100%-1rem)] flex-wrap items-center gap-1.5 rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-md peer-data-dragging:invisible peer-data-moving:invisible"
+      // Under the page's own popovers, which `bubbleMenuClass`'s `z-50` would cover.
+      className={cn(
+        bubbleMenuClass,
+        'absolute top-0 left-0 z-10 max-w-[calc(100%-1rem)] flex-wrap gap-1.5 p-1 text-popover-foreground peer-data-dragging:invisible peer-data-moving:invisible',
+      )}
       data-testid="canvas-toolbar"
+      onPointerDown={(e) => {
+        // A finger's press keeps its default, which a scroll or the tooltip's long press needs.
+        if (e.pointerType !== 'touch') e.preventDefault()
+      }}
       onKeyDown={(e) => {
-        if (matchesShortcutBinding(e, 'canvasMenu')) setOpen(true)
+        if (opensMenu(e)) setOpen(true)
         else if (e.key === 'Escape' && !open) viewportRef.current?.focus()
         else return
         e.preventDefault()
@@ -177,7 +201,6 @@ function Toolbar({
     >
       <ToggleGroup
         type="single"
-        size="sm"
         aria-label={t('canvas.shapeLabel')}
         value={shape}
         onValueChange={(next) => {
@@ -185,14 +208,20 @@ function Toolbar({
         }}
       >
         {SHAPES.map(([value, Icon]) => (
-          <ToggleGroupItem
-            key={value}
-            value={value}
-            aria-label={t(`canvas.shape.${value}`)}
-            className="px-2"
-          >
-            <Icon aria-hidden className="size-4" />
-          </ToggleGroupItem>
+          <Tooltip key={value}>
+            <TooltipTrigger asChild>
+              <ToggleGroupItem
+                value={value}
+                aria-label={t(`canvas.shape.${value}`)}
+                // The `sm` height by hand: `size="sm"` finds an item by its `data-slot`, which the
+                // tooltip's trigger takes over.
+                className="px-2 py-0.5"
+              >
+                <Icon aria-hidden className="size-4" />
+              </ToggleGroupItem>
+            </TooltipTrigger>
+            <TooltipContent>{t(`canvas.shape.${value}`)}</TooltipContent>
+          </Tooltip>
         ))}
       </ToggleGroup>
       <Separator orientation="vertical" className="data-[orientation=vertical]:h-5" />
@@ -207,6 +236,7 @@ function Toolbar({
         onValueChange={(next) => restyle({ color: parseColor(next) })}
         onClear={() => restyle({ color: null })}
         clearLabel={t('canvas.clearColor')}
+        tooltips
       />
       <Separator orientation="vertical" className="data-[orientation=vertical]:h-5" />
       <Popover open={open} onOpenChange={setOpen}>
@@ -297,7 +327,15 @@ function CardMenu({
           </>
         )}
         <li>
-          <PopoverMenuItem onClick={choose(removeSelected)}>{t('action.delete')}</PopoverMenuItem>
+          {/* Its blocks' children go with it, which a canvas never shows. */}
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <PopoverMenuItem onClick={choose(removeSelected)}>
+                {t('action.delete')}
+              </PopoverMenuItem>
+            </TooltipTrigger>
+            <TooltipContent side="right">{t('canvas.deleteHint')}</TooltipContent>
+          </Tooltip>
         </li>
       </ul>
     </MenuPopoverContent>

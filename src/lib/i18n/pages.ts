@@ -411,12 +411,13 @@ export const pages: Record<string, string> = {
   'canvas.moveTooMany': 'Too many cards to move at once: select {{max}} or fewer.',
 
   // Translators: Canvas page toolbar, which floats over the selected cards. "Card style" is the
-  // toolbar's screen-reader name; "Card shape" and "Card color" name its two groups of choices, the shapes
-  // being Rectangle, Ellipse and Diamond; "No color" is a button that takes a card's color off.
-  // "More actions" names the button that opens a menu with "Edit text" (opens the card's text for
-  // editing). Then two error toasts: the shape or color the user picked went back because it could
-  // not be saved, {{reason}} the error's own sentence; and more cards were selected than one change
-  // of shape or color can take, {{max}} a number. Last, a card's screen-reader description: its
+  // toolbar's screen-reader name; "Card shape" and "Card color" name its two groups of choices,
+  // the shapes being Rectangle, Ellipse and Diamond; "No color" is a button that takes a card's
+  // color off. "More actions" names the button that opens a menu with "Edit text" (opens the
+  // card's text for editing) and "Delete", whose tooltip says what else it takes to the Trash.
+  // Then two error toasts: the shape or color the user picked went back because it could not be
+  // saved, {{reason}} the error's own sentence; and more cards were selected than one change of
+  // shape or color can take, {{max}} a number. Last, a card's screen-reader description: its
   // shape, its color (a color name, or "no color", lowercase as it sits mid-sentence) and how many
   // connectors (lines to other cards) it has, {{count}} a number.
   'canvas.toolbarLabel': 'Card style',
@@ -428,6 +429,7 @@ export const pages: Record<string, string> = {
   'canvas.clearColor': 'No color',
   'canvas.moreActions': 'More actions',
   'canvas.editText': 'Edit text',
+  'canvas.deleteHint': 'Moves the selected cards to the Trash, with any blocks nested under them',
   'canvas.styleFailed': 'The cards were not restyled: {{reason}}',
   'canvas.styleTooMany': 'Too many cards to restyle at once: select {{max}} or fewer.',
   'canvas.colorNone': 'no color',
