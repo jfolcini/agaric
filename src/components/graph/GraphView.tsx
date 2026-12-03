@@ -510,7 +510,9 @@ export function GraphView(): React.ReactElement {
   if (loading)
     return (
       <GraphShell>
-        <LoadingSkeleton count={3} height="h-16" />
+        {/* The shape of what loads: the filter bar, then the canvas below it. */}
+        <LoadingSkeleton count={1} variant="button" loading={false} />
+        <LoadingSkeleton count={1} height="flex-1" className="flex min-h-0 flex-1 flex-col" />
       </GraphShell>
     )
   // Render `error` via the shared EmptyState primitive instead

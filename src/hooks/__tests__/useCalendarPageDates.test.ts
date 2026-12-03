@@ -241,6 +241,25 @@ describe('useCalendarPageDates', () => {
       expect(result.current.fetchedThisMount).toBe(false)
       expect(fetchCallCount()).toBe(2)
     })
+
+    it('a range change into a prefetched range shows its map at once, never the loading state', async () => {
+      const { result, rerender, seen } = renderObserved()
+      await waitFor(() => {
+        expect(result.current.loading).toBe(false)
+      })
+      journalPagesResponse = () => [makePage({ id: 'P_JULY', content: '2025-07-04' })]
+      await fetchPageMap(SPACE_ID, '2025-07-01', '2025-07-31')
+
+      rerender({ startDate: '2025-07-01', endDate: '2025-07-31' })
+
+      expect(seen.filter((r) => r.range === '2025-07-01' && r.loading)).toEqual([])
+      expect(result.current.pageMap.get('2025-07-04')).toBe('P_JULY')
+      // Nobody had read the prefetch yet, so it counts as this mount's round trip.
+      await waitFor(() => {
+        expect(result.current.fetchedThisMount).toBe(true)
+      })
+      expect(fetchCallCount()).toBe(2)
+    })
   })
 
   it('populates pageMap with pages returned by list_journal_pages_in_range', async () => {

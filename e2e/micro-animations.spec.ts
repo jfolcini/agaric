@@ -2,8 +2,9 @@
  * The small motions that say what a control does, and the loading state that
  * holds a panel's place: the bin's lid lifts on Delete, a URL's arrow leaves
  * its box, refresh turns once, a fold's chevron turns into place in both
- * editing modes, a popover grows from its trigger, and the Due panel's
- * skeleton shows its rows while its tasks load.
+ * editing modes, a popover grows from its trigger, the Due panel's
+ * skeleton shows its rows while its tasks load, the graph's its bar and canvas,
+ * and the journal pages a month on without its loading skeleton.
  */
 
 import type { Locator, Page } from '@playwright/test'
@@ -45,7 +46,7 @@ async function openDeleteRow(page: Page): Promise<Locator> {
   return row
 }
 
-test.describe('micro-animations @editor @journal @pages', () => {
+test.describe('micro-animations @editor @graph @journal @pages', () => {
   test.beforeEach(async ({ page }) => {
     await waitForBoot(page)
   })
@@ -138,11 +139,28 @@ test.describe('micro-animations @editor @journal @pages', () => {
       .click()
     const popover = activePopover(page)
     await expect(popover).toBeVisible()
-    const { x, y, width } = await popover.evaluate((el) => {
+    // The layout width: the box's on-screen width shrinks while it zooms in.
+    const { x, y, width } = await popover.evaluate((el: HTMLElement) => {
       const [left, top] = getComputedStyle(el).transformOrigin.split(' ').map(parseFloat)
-      return { x: left, y: top, width: el.getBoundingClientRect().width }
+      return { x: left, y: top, width: el.offsetWidth }
     })
     // It opens below its trigger, aligned to the trigger's end: its top right corner.
+    expect(Math.round(x ?? -1), 'the right edge').toBe(Math.round(width))
+    expect(y, 'the top edge').toBe(0)
+  })
+
+  test("the journal's date picker enters as the popovers do, from its top right @journal", async ({
+    page,
+  }) => {
+    await page.getByRole('button', { name: 'Open calendar picker' }).click()
+    const picker = page.getByRole('dialog', { name: 'Date picker' })
+    await expect(picker).toBeVisible()
+    expect(await picker.evaluate((el) => getComputedStyle(el).animationName)).toBe('enter')
+    // The layout width: the box's on-screen width shrinks while it zooms in.
+    const { x, y, width } = await picker.evaluate((el: HTMLElement) => {
+      const [left, top] = getComputedStyle(el).transformOrigin.split(' ').map(parseFloat)
+      return { x: left, y: top, width: el.offsetWidth }
+    })
     expect(Math.round(x ?? -1), 'the right edge').toBe(Math.round(width))
     expect(y, 'the top edge').toBe(0)
   })
@@ -165,5 +183,79 @@ test.describe('micro-animations @editor @journal @pages', () => {
         300,
       )
     }
+  })
+
+  test('the Month view pages to the next month at once, never through the loading skeleton @journal', async ({
+    page,
+  }) => {
+    // Counts the journal-range answers the app has received.
+    await page.evaluate(() => {
+      const w = window as unknown as {
+        __rangeAnswers: number
+        __TAURI_INTERNALS__: { invoke: (...a: unknown[]) => Promise<unknown> }
+      }
+      const invoke = w.__TAURI_INTERNALS__.invoke.bind(w.__TAURI_INTERNALS__)
+      w.__rangeAnswers = 0
+      w.__TAURI_INTERNALS__.invoke = async (...a: unknown[]) => {
+        const answer = await invoke(...a)
+        if (a[0] === 'list_journal_pages_in_range') w.__rangeAnswers++
+        return answer
+      }
+    })
+    const answers = () =>
+      page.evaluate(() => (window as unknown as { __rangeAnswers: number }).__rangeAnswers)
+    const monthLabel = (offset: number) => {
+      const now = new Date()
+      return new Date(now.getFullYear(), now.getMonth() + offset, 1).toLocaleDateString('en-US', {
+        month: 'long',
+        year: 'numeric',
+      })
+    }
+    await page.getByRole('tab', { name: 'Monthly view' }).click()
+    await expect(page.getByRole('grid', { name: 'Monthly calendar' })).toBeVisible()
+    const before = await answers()
+    await page.getByRole('button', { name: 'Next month' }).click()
+    await expect(page.getByTestId('date-display')).toHaveText(monthLabel(1))
+    // The month after it has been asked for and answered.
+    await expect.poll(answers).toBeGreaterThan(before)
+
+    const skeletonFrames = await page.evaluate(
+      () =>
+        new Promise<number>((resolve) => {
+          let seen = 0
+          const start = performance.now()
+          const tick = () => {
+            if (document.querySelector('[data-testid="loading-skeleton"]')) seen++
+            if (performance.now() - start < 300) requestAnimationFrame(tick)
+            else resolve(seen)
+          }
+          // A round trip as long as a slow device's, which the skeleton would stand for.
+          ;(window as unknown as { __setMockLatency: (ms: number) => void }).__setMockLatency(150)
+          document.querySelector<HTMLElement>('button[aria-label="Next month"]')?.click()
+          requestAnimationFrame(tick)
+        }),
+    )
+    await expect(page.getByTestId('date-display')).toHaveText(monthLabel(2))
+    expect(skeletonFrames, 'frames that showed the loading skeleton').toBe(0)
+  })
+
+  test("the graph's skeleton is a filter bar over a canvas that fills the view @graph", async ({
+    page,
+  }) => {
+    await page.evaluate(() => {
+      ;(window as unknown as { __setMockLatency: (ms: number) => void }).__setMockLatency(5000)
+    })
+    await navigateToView(page, 'Graph')
+    const shapes = page
+      .getByRole('status', { name: 'Loading' })
+      .locator('xpath=..')
+      .locator('[data-slot="skeleton"]')
+    await expect(shapes).toHaveCount(2)
+    const [bar, canvas] = await Promise.all([
+      shapes.nth(0).boundingBox(),
+      shapes.nth(1).boundingBox(),
+    ])
+    expect(bar?.height ?? 0, 'a bar one control high').toBeLessThan(48)
+    expect(canvas?.height ?? 0, 'a canvas most of the view high').toBeGreaterThan(500)
   })
 })
