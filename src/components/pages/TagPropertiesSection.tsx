@@ -22,7 +22,7 @@ import { Button } from '@/components/ui/button'
 import { unwrap } from '@/lib/app-error'
 import type { PropertyDefinition } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
-import { INTERNAL_PROPERTY_KEYS } from '@/lib/block-utils'
+import { isInternalPropertyKey } from '@/lib/block-utils'
 import { listAllPropertyDefs, savePropertyList } from '@/lib/property-save-utils'
 import { formatPropertyName } from '@/lib/property-utils'
 import { queryClient } from '@/lib/query-client'
@@ -98,7 +98,7 @@ export function TagPropertiesSection({ tagId }: TagPropertiesSectionProps): Reac
   }
 
   const offered = definitions.filter(
-    (d) => !d.builtin && !INTERNAL_PROPERTY_KEYS.has(d.key) && !keys.includes(d.key),
+    (d) => !d.builtin && !isInternalPropertyKey(d.key) && !keys.includes(d.key),
   )
 
   return (

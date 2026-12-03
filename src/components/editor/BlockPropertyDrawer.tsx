@@ -37,7 +37,7 @@ import { usePropertySave } from '@/hooks/usePropertySave'
 import { useSuggestedProperties } from '@/hooks/useSuggestedProperties'
 import { announce } from '@/lib/announcer'
 import type { PropertyDefinition, PropertyRow } from '@/lib/bindings'
-import { INTERNAL_PROPERTY_KEYS } from '@/lib/block-utils'
+import { isInternalPropertyKey } from '@/lib/block-utils'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { isUnfit, valueForm } from '@/lib/property-fit'
@@ -338,7 +338,7 @@ export function BlockPropertyDrawer({
     (d) =>
       !existingKeys.has(d.key) &&
       !APP_MANAGED_BUILTIN_KEYS.has(d.key) &&
-      !INTERNAL_PROPERTY_KEYS.has(d.key),
+      !isInternalPropertyKey(d.key),
   )
 
   return (

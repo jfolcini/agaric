@@ -9,9 +9,9 @@ import { taskStateFromMarker, type TodoState } from '@/lib/task-states'
 
 /**
  * Property keys the app writes for its own bookkeeping, never the user's: the
- * one rule for what stays out of property chips, sort and filter pickers,
- * add-property lists and query-table columns. Filter sites import this set
- * rather than redeclaring the list inline.
+ * list behind [`isInternalPropertyKey`], the one rule for what stays out
+ * of property chips, sort and filter pickers, add-property lists and
+ * query-table columns. Mirrors the Rust `INTERNAL_PROPERTY_KEYS` in `op.rs`.
  *
  * Besides the recurrence and lifecycle keys: the space marker and accent
  * (`is_space`, `accent_color`), the retired Personal-to-Work migration marker
@@ -26,7 +26,7 @@ import { taskStateFromMarker, type TodoState } from '@/lib/task-states'
  * which mirrors `is_builtin_property_key` in `src-tauri/agaric-store/src/op.rs` for
  * deletion guards.
  */
-export const INTERNAL_PROPERTY_KEYS: ReadonlySet<string> = new Set([
+export const INTERNAL_PROPERTY_KEYS: readonly string[] = [
   'repeat',
   'created_at',
   'completed_at',
@@ -48,7 +48,18 @@ export const INTERNAL_PROPERTY_KEYS: ReadonlySet<string> = new Set([
   'pdf_attachment',
   'pdf_page',
   'pdf_boxes',
-])
+]
+
+const INTERNAL_PROPERTY_KEY_SET: ReadonlySet<string> = new Set(INTERNAL_PROPERTY_KEYS)
+
+/**
+ * Whether the app writes this property key for its own bookkeeping: the one
+ * membership check for [`INTERNAL_PROPERTY_KEYS`]. Filter sites call this
+ * rather than testing the list themselves.
+ */
+export function isInternalPropertyKey(key: string): boolean {
+  return INTERNAL_PROPERTY_KEY_SET.has(key)
+}
 
 /**
  * Whether a property of this definition type has an order worth sorting by,

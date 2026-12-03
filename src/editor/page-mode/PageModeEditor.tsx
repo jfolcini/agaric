@@ -78,7 +78,11 @@ import {
 } from '@/components/block-tree/use-block-link-resolve'
 import { setTodoStateOnBlocks } from '@/components/block-tree/use-block-multi-select'
 import { useBlockNavigateToLink } from '@/components/block-tree/use-block-navigate-to-link'
-import { setBlockPriority, useBlockProperties } from '@/components/block-tree/use-block-properties'
+import {
+  cyclePriorityOnBlocks,
+  setBlockPriority,
+  useBlockProperties,
+} from '@/components/block-tree/use-block-properties'
 import { useBlockResolve } from '@/components/block-tree/use-block-resolve'
 import { BlockResolversProvider } from '@/components/block-tree/use-block-resolvers'
 import { SelectionBubbleMenu } from '@/components/editor-toolbar/SelectionBubbleMenu'
@@ -475,12 +479,15 @@ function PageModeDocument({
       turnInto: (id: string, item: PickerItem) => void
       /** The block menu's task state set on a selection, once its blocks are saved. */
       setTodo: (ids: string[], state: string | null) => void
+      /** The block menu's priority cycle on a selection, once its blocks are saved. */
+      cyclePriorities: (ids: string[]) => void
       /** A paste only block mode's block path reads: pasted there once its block is saved. */
       pasteOnBlockPath: (paste: BlockPathPaste) => void
     }
   >({
     cycle: () => {},
     setTodo: () => {},
+    cyclePriorities: () => {},
     cyclePriority: () => {},
     setPriority: () => {},
     openDatePicker: () => {},
@@ -901,6 +908,11 @@ function PageModeDocument({
           }
         }),
       cyclePriority: (id) => afterSave(id, () => cyclePriority(id)),
+      // A refusal puts back the priorities it showed itself.
+      cyclePriorities: (ids) =>
+        void afterSaveAll(ids, async (saved) => {
+          await cyclePriorityOnBlocks(pageStore, pageId, saved)
+        }),
       setPriority: (id, level) =>
         void afterSave(id, () => setBlockPriority(pageStore, pageId, id, level)),
       openDatePicker,

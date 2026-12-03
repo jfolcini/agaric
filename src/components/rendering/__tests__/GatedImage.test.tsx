@@ -14,6 +14,7 @@ import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } fr
 import { axe } from 'vitest-axe'
 
 import { GatedImage } from '@/components/rendering/GatedImage'
+import { _resetAttachmentObjectUrlsForTest } from '@/lib/attachment-object-urls'
 import {
   EXTERNAL_IMAGE_ALLOWLIST_KEY,
   EXTERNAL_IMAGE_POLICY_KEY,
@@ -158,6 +159,7 @@ describe('GatedImage — attachment ref resolution (#1434)', () => {
   let createObjectURL: MockInstance<typeof URL.createObjectURL>
   let revokeObjectURL: MockInstance<typeof URL.revokeObjectURL>
   beforeEach(() => {
+    _resetAttachmentObjectUrlsForTest()
     createObjectURL = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:obj')
     revokeObjectURL = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
   })
@@ -190,7 +192,7 @@ describe('GatedImage — attachment ref resolution (#1434)', () => {
     expect(screen.queryByTestId('image-rendered')).toBeNull()
   })
 
-  it('revokes the object URL on unmount', async () => {
+  it('keeps the object URL for a remount, which shows it at once without reading again', async () => {
     mockReadAttachment.mockResolvedValue(new Uint8Array([9]))
 
     const { unmount } = render(<GatedImage src="attachment:ATT_2" alt="x" />)
@@ -198,6 +200,36 @@ describe('GatedImage — attachment ref resolution (#1434)', () => {
       expect(screen.getByTestId('image-rendered')).toBeTruthy()
     })
     unmount()
-    expect(revokeObjectURL).toHaveBeenCalledWith('blob:obj')
+    expect(revokeObjectURL).not.toHaveBeenCalled()
+
+    render(<GatedImage src="attachment:ATT_2" alt="x" />)
+    expect(screen.getByTestId('image-rendered').getAttribute('src')).toBe('blob:obj')
+    expect(screen.queryByTestId('image-broken')).toBeNull()
+    expect(mockReadAttachment).toHaveBeenCalledTimes(1)
+  })
+
+  it('never shows the previous attachment while the next one loads', async () => {
+    createObjectURL.mockReturnValueOnce('blob:a').mockReturnValueOnce('blob:b')
+    let resolveB: (bytes: Uint8Array) => void = () => {}
+    mockReadAttachment.mockImplementation((id: string) =>
+      id === 'ATT_A'
+        ? Promise.resolve(new Uint8Array([1]))
+        : new Promise<Uint8Array>((resolve) => {
+            resolveB = resolve
+          }),
+    )
+
+    const { rerender } = render(<GatedImage src="attachment:ATT_A" alt="x" />)
+    await waitFor(() => {
+      expect(screen.getByTestId('image-rendered').getAttribute('src')).toBe('blob:a')
+    })
+    rerender(<GatedImage src="attachment:ATT_B" alt="x" />)
+    expect(screen.queryByTestId('image-rendered')).toBeNull()
+    expect(screen.getByTestId('image-broken')).toBeTruthy()
+
+    resolveB(new Uint8Array([2]))
+    await waitFor(() => {
+      expect(screen.getByTestId('image-rendered').getAttribute('src')).toBe('blob:b')
+    })
   })
 })

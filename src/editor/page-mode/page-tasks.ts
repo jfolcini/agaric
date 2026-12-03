@@ -69,7 +69,7 @@ import { blockIdOf } from '@/editor/token-ids'
 import { attachmentRowsEqual } from '@/hooks/useBatchAttachments'
 import { arraysShallowEqual, type InlineProperty } from '@/hooks/useExtraBlockProperties'
 import type { AttachmentRow, OpRef } from '@/lib/bindings'
-import { INTERNAL_PROPERTY_KEYS, processCheckboxSyntax } from '@/lib/block-utils'
+import { isInternalPropertyKey, processCheckboxSyntax } from '@/lib/block-utils'
 import { t } from '@/lib/i18n'
 import { matchesShortcutBinding, tipTapShortcutMap } from '@/lib/keyboard-config'
 import { pdfSourceOf } from '@/lib/pdf-highlights'
@@ -528,7 +528,7 @@ class PageBlockView implements NodeView {
     const { priority, dueDate, scheduledDate, properties, attachments, refCount } = metadata
     // As `SortableBlock` filters them: the repeat rule and a highlight's place have their own
     // chips, the rest are the app's.
-    const filteredProperties = properties.filter(({ key }) => !INTERNAL_PROPERTY_KEYS.has(key))
+    const filteredProperties = properties.filter(({ key }) => !isInternalPropertyKey(key))
     const repeats = properties.some(({ key }) => key === 'repeat')
     const drawn =
       priority !== null ||

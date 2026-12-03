@@ -1,13 +1,18 @@
 import type { Page } from '@playwright/test'
 
+import type { BlockRow } from '../src/lib/bindings'
+import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   activeAlertDialog,
   activeMenu,
   blurEditors,
   expect,
+  focusBlockById,
+  ipc,
   navigateToView,
   openPage,
   reopenPage,
+  settleBackend,
   test,
   waitForBoot,
 } from './helpers'
@@ -17,7 +22,9 @@ import {
  * Delete and Cycle priority, and Indent from the bulk context menu (the
  * toolbar has no indent button). `batch-operations.spec.ts` covers selection
  * and the TODO buttons. Each test re-reads the page after navigating away, so
- * the effect is the stored state, not the optimistic render.
+ * the effect is the stored state, not the optimistic render. The bulk Move
+ * and Indent run once on the selection's roots, and a selection larger than
+ * one batch command takes goes in chunks.
  */
 
 const PAGE = 'Getting Started'
@@ -25,6 +32,7 @@ const PAGE = 'Getting Started'
 const GS_1 = '0000000000000000000B10CK01'
 const GS_2 = '0000000000000000000B10CK02'
 const GS_3 = '0000000000000000000B10CK03'
+const GS_4 = '0000000000000000000B10CK04'
 const GS_5 = '0000000000000000000B10CK05'
 
 const row = (page: Page, id: string) =>
@@ -99,4 +107,138 @@ test.describe('Batch actions beyond TODO @editor', () => {
     await expect(page.locator(`li[data-block-id="${GS_2}"]`)).toHaveAttribute('aria-level', '2')
     await expect(page.locator(`li[data-block-id="${GS_3}"]`)).toHaveAttribute('aria-level', '2')
   })
+
+  test('bulk Move down moves two adjacent blocks past the next one, in their order', async ({
+    page,
+  }) => {
+    await selectBlocks(page, [GS_2, GS_3])
+
+    await bulkMenuItem(page, GS_3, 'Move down')
+
+    await reopenPage(page, PAGE)
+    await expect(page.locator('[data-testid="sortable-block"]')).toHaveCount(5)
+    await expect.poll(() => blockOrder(page)).toEqual([GS_1, GS_4, GS_2, GS_3, GS_5])
+  })
+
+  test('bulk Indent of a block and a child of it indents the child once, with its parent', async ({
+    page,
+  }) => {
+    // GS_3 and GS_4 become GS_2's children.
+    for (const id of [GS_3, GS_4]) {
+      await focusBlockById(page, id)
+      await page.keyboard.press('Tab')
+      await expect(page.locator(`li[data-block-id="${id}"]`)).toHaveAttribute('aria-level', '2')
+    }
+    // Escape out of the editor leaves its block selected; a second clears that.
+    await blurEditors(page)
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('checkbox', { name: 'Select block', checked: true })).toHaveCount(0)
+    await selectBlocks(page, [GS_2, GS_4])
+
+    await bulkMenuItem(page, GS_4, /^Indent/)
+
+    await reopenPage(page, PAGE)
+    await expect(page.locator(`li[data-block-id="${GS_2}"]`)).toHaveAttribute('aria-level', '2')
+    await expect(page.locator(`li[data-block-id="${GS_3}"]`)).toHaveAttribute('aria-level', '3')
+    await expect(page.locator(`li[data-block-id="${GS_4}"]`)).toHaveAttribute('aria-level', '3')
+  })
 })
+
+test.describe('Batch actions on more blocks than one batch command takes @editor', () => {
+  test('Select All on 1,001 blocks sets TODO and deletes every one, and Undo brings them back', async ({
+    page,
+  }) => {
+    test.slow()
+    await waitForBoot(page)
+    const title = 'Over one batch'
+    const pageId = await seedBlocks(page, title, 1001)
+    await openPage(page, title)
+    const toolbar = page.getByTestId('batch-toolbar')
+
+    await selectAll(page)
+    await toolbar.getByRole('button', { name: 'TODO' }).click()
+    await expect(toolbar).toHaveCount(0)
+    await reopenPage(page, title)
+    await expect(page.locator('[data-testid="sortable-block"]').first()).toBeVisible()
+    await expect.poll(() => childStates(page, pageId)).toEqual({ count: 1001, todo: 1001 })
+
+    await selectAll(page)
+    await toolbar.getByRole('button', { name: 'Delete' }).click()
+    await activeAlertDialog(page).getByRole('button', { name: 'Yes, delete', exact: true }).click()
+    const deleted = page.getByLabel('Notifications alt+T').getByText(/Deleted 1,?001 blocks/)
+    await expect(deleted).toBeVisible()
+    // The emptied page offers one blank block to type in.
+    await expect(page.getByText('block 0', { exact: true })).toHaveCount(0)
+    await expect.poll(() => childStates(page, pageId)).toEqual({ count: 0, todo: 0 })
+
+    await page
+      .locator('[data-sonner-toast]', { hasText: /Deleted 1,?001 blocks/ })
+      .getByRole('button', { name: 'Undo' })
+      .click()
+    await expect(
+      page.getByLabel('Notifications alt+T').getByText('Undid delete', { exact: true }),
+    ).toBeVisible()
+    await reopenPage(page, title)
+    await expect(page.locator('[data-testid="sortable-block"]').first()).toBeVisible()
+    await expect.poll(() => childStates(page, pageId)).toEqual({ count: 1001, todo: 1001 })
+  })
+})
+
+/** A Personal page `title` holding `count` blocks, written in batches the backend takes. */
+async function seedBlocks(page: Page, title: string, count: number): Promise<string> {
+  const pageId = await ipc<string>(page, 'create_page_in_space', {
+    parentId: null,
+    content: title,
+    spaceId: SEED_IDS.SPACE_PERSONAL,
+  })
+  for (let from = 0; from < count; from += 1000) {
+    const specs = Array.from({ length: Math.min(1000, count - from) }, (_, i) => ({
+      blockType: 'content',
+      content: `block ${from + i}`,
+      parentId: pageId,
+      position: null,
+    }))
+    await ipc(page, 'create_blocks_batch', { specs })
+  }
+  await settleBackend(page)
+  return pageId
+}
+
+/** Ctrl+A with no block in edit mode, once the tree has taken a click. */
+async function selectAll(page: Page): Promise<void> {
+  await page
+    .locator('[data-testid="block-static"]')
+    .first()
+    .click({ position: { x: 6, y: 6 } })
+  await blurEditors(page)
+  await page.keyboard.press('Control+a')
+  await expect(page.getByTestId('batch-toolbar')).toContainText(/1,?001 selected/)
+}
+
+/** How many of `seedBlocks`' blocks page `pageId` holds live, and how many of them are TODO. */
+async function childStates(page: Page, pageId: string): Promise<{ count: number; todo: number }> {
+  const { blocks } = await ipc<{ blocks: BlockRow[] }>(page, 'load_page_subtree', {
+    rootBlockId: pageId,
+    scope: { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL },
+  })
+  const children = blocks.filter(
+    (b) => b.parent_id === pageId && /^block \d+$/.test(b.content ?? ''),
+  )
+  return { count: children.length, todo: children.filter((b) => b.todo_state === 'TODO').length }
+}
+
+/** Run `name` from the bulk context menu opened on selected block `id`. */
+async function bulkMenuItem(page: Page, id: string, name: string | RegExp): Promise<void> {
+  await row(page, id).locator('[data-testid="block-static"]').click({ button: 'right' })
+  const menu = activeMenu(page)
+  await menu.getByRole('menuitem', { name: 'Move & arrange' }).click()
+  await menu.getByRole('menuitem', { name }).click()
+  await expect(menu).toHaveCount(0)
+}
+
+/** The page's top-level block ids, in document order. */
+async function blockOrder(page: Page): Promise<(string | null)[]> {
+  return page
+    .locator('[data-testid="sortable-block"]')
+    .evaluateAll((rows) => rows.map((r) => r.getAttribute('data-block-id')))
+}

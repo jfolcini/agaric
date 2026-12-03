@@ -18,7 +18,7 @@ Rows below say which one they mean where it matters.
 | | Logseq | Agaric |
 | --- | --- | --- |
 | Where notes live | File version: Markdown or Org files, which any tool can read. DB version: a SQLite database | A SQLite database. A Markdown mirror folder is optional and desktop only |
-| Sync | DB version: through a server, over the internet, with real-time collaboration between users. A paid feature for Open Collective backers and sponsors, or self-hosted. File version: its docs describe Logseq Sync, a paid beta for the same contributors; the files can also be carried by any file-sync tool | Directly between your own paired devices on one local network. Free, with no account and no server. Android syncs only in the foreground. Single user |
+| Sync | DB version: through a server, over the internet, with real-time collaboration between users. A paid feature for Open Collective backers and sponsors, or self-hosted. File version: its docs describe Logseq Sync, a paid beta for the same contributors; the files can also be carried by any file-sync tool | Directly between your own paired devices. They pair on one local network; after that they sync from anywhere while both apps are open, through an opt-in relay run by a third party (n0, iroh's maintainers). Free, with no account and no server of the project's. Android syncs only in the foreground. Single user |
 | Phones | File version in the App Store and on F-Droid. For the DB version a native iOS app is in testing with backers, and Android testing has been announced | Android as a sideloaded APK. No iOS |
 | Extending it | A plugin API and marketplace, custom CSS and JS, a CLI, a local HTTP API, an MCP server | No plugins or scripting. A custom stylesheet, rebindable keys, and an MCP server |
 | Data model | DB version: tags are classes with inherited properties; properties are typed and can hold several values | A tag has a page of notes and names the properties its blocks are offered, with no defaults; tags nest by `/` in the name. Properties are typed, and any type but boolean can hold several values |
@@ -60,12 +60,12 @@ The table is the summary. [The feature matrix](COMPARISON-LOGSEQ-MATRIX.md) has 
 - **You model data.** Classes with `Extends`, defaults, property display control and table views on a tag go well beyond Agaric's tags, which offer their blocks a list of properties to fill and set no defaults.
 - **You write queries.** Datalog reaches joins and transforms that Agaric's builder cannot express.
 - **You depend on plugins**, custom JS, flashcards, whiteboards (file version), publishing or time tracking.
-- **Your devices are not on one network**, you need an iPhone, or you work with other people.
+- **Your devices never share a network to pair on**, you need an iPhone, or you work with other people.
 - **You want a team behind the tool.**
 
 ## Where Agaric is the better tool
 
-- **Sync between your own devices with nothing in the middle.** No subscription, account or server, and concurrent edits merge through a CRDT with no conflict files, attachments included. The limit is the local network.
+- **Sync between your own devices with nothing in the middle.** No subscription, account or server, and concurrent edits merge through a CRDT with no conflict files, attachments included. Across networks, the opt-in relay a third party runs sits in the middle and carries only encrypted traffic.
 - **Tasks without writing queries.** The Agenda, the Due and Done panels, repeat rules with end conditions and projected occurrences are built in.
 - **The journal** has week, month and stream views, and a template applied however a day is created.
 - **Writing longer text.** Page mode and *Edit as Markdown* edit a page as a document.
@@ -104,7 +104,7 @@ Import on one device and let sync carry the result; two devices that each import
 - **Links and tags are picked, not typed as text you can edit later.** In a block they are chips; *Edit as Markdown* is where a page reads as `[[Title]]` again.
 - **Folding is per device** (#6756), and there is no pane to keep a second page open beside the first (#6550).
 - **No plugins, themes from a marketplace, flashcards or whiteboards.** A stylesheet of your own is the one styling hook.
-- **Sync means the same Wi-Fi, with the phone's app open** (#6519, #6740). There is no iPhone app (#6739).
+- **Sync means pairing on the same Wi-Fi, and the phone's app open** (#6740). Away from that network it goes through an opt-in relay a third party runs (#6519). There is no iPhone app (#6739).
 
 ## Sources
 

@@ -18,6 +18,7 @@ import {
 } from '@/__tests__/helpers/invoke'
 import type { BlockRow } from '@/lib/bindings'
 import { t as translate } from '@/lib/i18n'
+import { MAX_BATCH_BLOCK_IDS } from '@/lib/ipc-helpers'
 import { _resetPrefetchPageSubtreeForTest } from '@/lib/prefetch-page-subtree'
 import { dispatch } from '@/lib/tauri-mock/handlers'
 import { blocks as mockBlocks, seedBlocks, SEED_IDS } from '@/lib/tauri-mock/seed'
@@ -1643,6 +1644,123 @@ describe('PageBlockStore', () => {
       expect(useResolveStore.getState().resolveStatus('A')).toBe('active')
     })
   })
+
+  describe('removeMany', () => {
+    const OVER_CAP = MAX_BATCH_BLOCK_IDS + 1
+
+    /** `count` top-level blocks `R_i`, each with one child `R_i_C`. */
+    function seedRoots(count: number): string[] {
+      const roots = Array.from({ length: count }, (_, i) => `R_${i}`)
+      store.setState({
+        blocks: roots.flatMap((id) => [
+          makeBlock({ id, depth: 0 }),
+          makeBlock({ id: `${id}_C`, parent_id: id, depth: 1 }),
+        ]),
+      })
+      return roots
+    }
+
+    /**
+     * `delete_blocks_by_ids`, refusing a list past the cap as the backend does,
+     * and refusing the call numbered `refuseCall`; one ref per id.
+     */
+    function stubBatchDelete(sent: string[][], refuseCall?: number): void {
+      stubInvoke(mockedInvoke, {
+        delete_blocks_by_ids: (args) => {
+          const ids = args['blockIds'] as string[]
+          sent.push(ids)
+          if (ids.length > MAX_BATCH_BLOCK_IDS) throw new Error('block_ids exceeds the batch cap')
+          if (sent.length === refuseCall) throw new Error('refused')
+          return {
+            deleted_count: ids.length * 2,
+            affected_page_ids: [`PAGE_OF_${sent.length}`],
+            deleted_at: 1,
+            op_refs: ids.map((_, i) => ({ device_id: 'dev1', seq: sent.length * 10_000 + i })),
+          }
+        },
+      })
+    }
+
+    it('deletes roots past the id cap in chunks within it, splicing their subtrees', async () => {
+      const roots = seedRoots(OVER_CAP)
+      const sent: string[][] = []
+      stubBatchDelete(sent)
+
+      const result = await store.getState().removeMany(roots)
+
+      expect(sent.map((chunk) => chunk.length)).toEqual([MAX_BATCH_BLOCK_IDS, 1])
+      expect(sent.flat()).toEqual(roots)
+      expect(store.getState().blocks).toEqual([])
+      expect(store.getState().blocksById.size).toBe(0)
+      expect(result.failed).toEqual([])
+      expect(result.affectedPageIds).toEqual(['PAGE_OF_1', 'PAGE_OF_2'])
+      expect(result.opRefs).toHaveLength(OVER_CAP)
+      // One undo entry per chunk: one `undo_ops` call takes back at most the cap.
+      expect(mockOnNewAction.mock.calls.map(([page, refs]) => [page, refs.length])).toEqual([
+        ['PAGE_1', MAX_BATCH_BLOCK_IDS],
+        ['PAGE_1', 1],
+      ])
+    })
+
+    it('a refused later chunk leaves its rows, and returns them with what landed', async () => {
+      const roots = seedRoots(OVER_CAP)
+      const sent: string[][] = []
+      stubBatchDelete(sent, 2)
+
+      const result = await store.getState().removeMany(roots)
+
+      const last = `R_${OVER_CAP - 1}`
+      expect(store.getState().blocks.map((b) => b.id)).toEqual([last, `${last}_C`])
+      expect([...store.getState().blocksById.keys()]).toEqual([last, `${last}_C`])
+      expect(result.failed).toEqual([last])
+      expect(result.affectedPageIds).toEqual(['PAGE_OF_1'])
+      expect(result.opRefs).toHaveLength(MAX_BATCH_BLOCK_IDS)
+      expect(mockOnNewAction).toHaveBeenCalledExactlyOnceWith('PAGE_1', result.opRefs)
+      // The caller says what failed; the store shows no toast of its own.
+      expect(toast.error).not.toHaveBeenCalled()
+    })
+
+    it('sends no chunk after a refused one', async () => {
+      const roots = seedRoots(2 * MAX_BATCH_BLOCK_IDS + 1)
+      const sent: string[][] = []
+      stubBatchDelete(sent, 2)
+
+      const result = await store.getState().removeMany(roots)
+
+      expect(sent.map((chunk) => chunk.length)).toEqual([MAX_BATCH_BLOCK_IDS, MAX_BATCH_BLOCK_IDS])
+      expect(result.failed).toEqual(roots.slice(MAX_BATCH_BLOCK_IDS))
+      expect(store.getState().blocks).toHaveLength(2 * (MAX_BATCH_BLOCK_IDS + 1))
+    })
+
+    it('leaves the store and the undo stack alone when the first chunk is refused', async () => {
+      seedRoots(2)
+      stubBatchDelete([], 1)
+
+      const result = await store.getState().removeMany(['R_0', 'R_1'])
+
+      expect(store.getState().blocks.map((b) => b.id)).toEqual(['R_0', 'R_0_C', 'R_1', 'R_1_C'])
+      expect(result.failed).toEqual(['R_0', 'R_1'])
+      expect(mockOnNewAction).not.toHaveBeenCalled()
+    })
+
+    it('marks the removed subtrees and the cascaded pages deleted in the resolve cache', async () => {
+      useResolveStore.setState({ cache: new Map(), version: 0, _preloaded: false })
+      for (const id of ['R_0', 'R_0_C', 'PAGE_OF_1', 'R_1']) {
+        useResolveStore.getState().set(id, id, false)
+      }
+      seedRoots(2)
+      stubBatchDelete([])
+
+      await store.getState().removeMany(['R_0'])
+
+      const { resolveStatus } = useResolveStore.getState()
+      expect(resolveStatus('R_0')).toBe('deleted')
+      expect(resolveStatus('R_0_C')).toBe('deleted')
+      expect(resolveStatus('PAGE_OF_1')).toBe('deleted')
+      expect(resolveStatus('R_1')).toBe('active')
+    })
+  })
+
   describe('appendBlock', () => {
     it('pushes the row to blocks and rebuilds blocksById (no IPC)', () => {
       store.setState({ blocks: [] })

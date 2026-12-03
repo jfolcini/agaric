@@ -42,6 +42,7 @@ import { Button } from '@/components/ui/button'
 import { TruncatedText } from '@/components/ui/truncated-text'
 import { useDialogOrSheet } from '@/components/ui/use-dialog-or-sheet'
 import { unwrap } from '@/lib/app-error'
+import { dropAttachmentObjectUrls } from '@/lib/attachment-object-urls'
 import { attachmentRef } from '@/lib/attachment-ref'
 import { commands } from '@/lib/bindings'
 import { blobToBase64 } from '@/lib/file-utils'
@@ -474,6 +475,7 @@ export function PdfViewerDialog({
           for (const space of availableSpaces) spaceIds.add(space.id)
           await repointAnnotationBlocks([...spaceIds], attachmentId, row.id)
           unwrap(await commands.deleteAttachment(attachmentId))
+          dropAttachmentObjectUrls(attachmentId)
         }
       } catch (err) {
         logger.warn(
