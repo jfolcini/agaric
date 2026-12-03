@@ -64,6 +64,7 @@ expression: wire
     additionalProperties: false
     properties:
       cursor:
+        description: "Opaque pagination cursor from a prior response's `next_cursor`, passed back unchanged; not a row offset."
         type: string
       filter:
         additionalProperties: false
@@ -192,6 +193,7 @@ expression: wire
         description: ULID of the target block/page.
         type: string
       cursor:
+        description: Opaque pagination cursor from a prior response.
         type: string
       limit:
         description: Max grouped results per response (capped at 100).
@@ -315,6 +317,7 @@ expression: wire
     additionalProperties: false
     properties:
       cursor:
+        description: Opaque pagination cursor from a prior response.
         type: string
       limit:
         description: Max rows per response (capped at 100).
@@ -340,6 +343,7 @@ expression: wire
         description: ULID of the block.
         type: string
       cursor:
+        description: Opaque pagination cursor from a prior response.
         type: string
       limit:
         description: Max rows per response (capped at 100).
