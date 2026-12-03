@@ -25,7 +25,7 @@ npm run typecheck:e2e                         # tsc for this directory only
 
 `reuseExistingServer` is on locally, so Playwright attaches to whatever already listens on its port: a leftover `npm run dev` or older `vite preview` means testing the wrong bundle, and a concurrent run shares or kills the first one's server. Give each worktree its own port (`PW_PORT=5557 npx playwright test …`), and one run at a time per worktree on any port: each run's web server rebuilds the worktree's `dist/` under the other's. Before a run, kill the PID from `lsof -ti :$PW_PORT`, never `pkill -f`, which also matches unrelated shells.
 
-In CI, `scripts/classify-changes.sh` picks the lanes: a diff of only `e2e/*.spec.ts` runs just those specs on one leg (`playwright_specs`), a diff of only vitest tests or `e2e-tauri/` files runs no Playwright, and any other frontend change, like the nightly full suite, runs every shard.
+In CI, `scripts/classify-changes.sh` picks the lanes: a diff of only `e2e/*.spec.ts` runs just those specs on one leg (`playwright_specs`), a diff of only vitest tests or `e2e-tauri/` files runs no Playwright, and any other frontend change, like the weekly full suite, runs every shard.
 
 ## Mock backend
 
@@ -52,7 +52,7 @@ What a spec can rely on there differs from the mock:
 - **Not carried**: a `Channel` argument's messages (an import's progress).
 - **The mirror runs; MCP and sync do not**: each vault copy runs the Markdown mirror, which writes once a spec chooses a folder (`set_mirror_folder` with a temp directory of the spec's own). MCP and sync keep their state, so their Settings panels read it, but no server or peer runs behind them.
 
-Every PR whose diff reaches them runs specs this way, in `_validate.yml`'s `bridge-specs` job, and the nightly `full-suite` lane of `scheduled-deep-checks.yml` again: the `real-backend` project, the specs `REAL_BACKEND_SPECS` lists in `playwright.config.ts`, minus tests tagged `@mock-only`; a test tagged `@real-only` asserts what only the real backend does (BM25 ranking, a second page of results). The mock run skips the listed specs and runs only their `@mock-only` tests, in its `mock-only` project; a listed spec run without the bridge runs nothing else. Tag a test `@mock-only` only when it drives one of the mock's hooks, or when its precondition only the mock's seed can produce (e.g. backdated op-log rows). Show a spec red on the bridge by breaking the Rust command it reads, rebuilding the binary and running it. A build that failed leaves the previous binary in place, so its red is not a kill.
+Every PR whose diff reaches them runs specs this way, in `_validate.yml`'s `bridge-specs` job, and the weekly `full-suite` lane of `scheduled-deep-checks.yml` again: the `real-backend` project, the specs `REAL_BACKEND_SPECS` lists in `playwright.config.ts`, minus tests tagged `@mock-only`; a test tagged `@real-only` asserts what only the real backend does (BM25 ranking, a second page of results). The mock run skips the listed specs and runs only their `@mock-only` tests, in its `mock-only` project; a listed spec run without the bridge runs nothing else. Tag a test `@mock-only` only when it drives one of the mock's hooks, or when its precondition only the mock's seed can produce (e.g. backdated op-log rows). Show a spec red on the bridge by breaking the Rust command it reads, rebuilding the binary and running it. A build that failed leaves the previous binary in place, so its red is not a kill.
 
 ## The mock is a contract, not a convenience
 
