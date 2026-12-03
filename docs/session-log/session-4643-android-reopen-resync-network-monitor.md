@@ -6,8 +6,6 @@ The user's Pixel 8 (Android 17, the 1.0.1 release build) was on adb, and they re
 
 The hook now calls `AgaricBackBridge.moveTaskToBack()`, so the app leaves the screen and its process keeps running. Tauri has no call that sends an Android app to the background (`hide()` is macOS only, and tao's `set_minimized` does nothing on Android), so `MainActivity` binds the bridge beside the theme and share ones.
 
-`MainActivity.onBackPressed` covers a Back that arrives before the listener is registered: `AppPlugin` then calls the activity's `onBackPressed()`, whose default on Android 11 finishes the activity. While a dispatcher callback is enabled the override passes the press to `super`, because up to Android 15 the Back key reaches `onBackPressed()` first and has to go on to the back chain.
-
 **The 30 s resync never ran while the app was open.** tao's Android window answers `is_visible() == false` always, so the `Focused(true)` that follows every resume read as hidden, and `derive_app_state` returned Background. `session_supervisor` skips its resync round while backgrounded, so only the Resumed handler's one-shot foregrounding ran. A focused window now counts as on screen; minimized and an OS suspend still dominate.
 
 **The network-block monitor never started.** `start_monitor_inner` looked up `com.agaric.app.NetworkBlockMonitor` with `FindClass` on a thread Rust attached, which searches only the system class loader. It now loads the class through the Application's loader (`getClassLoader().loadClass`). This was the only Rust lookup of an app class.
@@ -25,7 +23,7 @@ The hook now calls `AgaricBackBridge.moveTaskToBack()`, so the app leaves the sc
 - `cargo clippy --workspace --all-targets -- -D warnings`;
 - the Back-then-relaunch sequence on the phone: red on the release build, as described above.
 
-The new check in `android-e2e-persist.mjs` (press Back until the app leaves the screen, relaunch at once, require the same pid five seconds later) runs in the Android launch smoke lane, which runs nightly and on release tags, not per PR.
+The new check in `android-e2e-persist.mjs` (press Back until the app leaves the screen, relaunch at once, require the same pid five seconds later; it fails when adb cannot see the app on screen first, so it cannot pass without pressing Back) runs in the Android launch smoke lane, which runs nightly and on release tags, not per PR.
 
 **Not run:** the fixed build on a device. A debug APK cannot install over the phone's release build, so the Back fix, the network monitor and the targetSdk pin are checked by the launch smoke lane dispatched on this branch, not on the phone. The Kotlin of the Back fix was written without an Android SDK and has not been compiled; that lane's build is its first.
 

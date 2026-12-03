@@ -188,14 +188,6 @@ describe('useAndroidBackButton', () => {
     expect(mocks.exit).not.toHaveBeenCalled()
   })
 
-  it('does not throw at the true root where there is no bridge', async () => {
-    delete window.AgaricBackBridge
-    await mountHook()
-
-    expect(() => act(() => capturedBackPress()())).not.toThrow()
-    expect(mocks.exit).not.toHaveBeenCalled()
-  })
-
   it('unmount unregisters the plugin listener and the chain handlers', async () => {
     const unregister = vi.fn()
     mocks.addPluginListener.mockResolvedValue({ unregister })

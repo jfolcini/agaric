@@ -186,6 +186,9 @@ async function main() {
   console.log(`OK: '${marker}' survived am force-stop and a relaunch`)
 
   const beforeBack = pidOf()
+  // The marker is on screen: a miss means pidof or dumpsys cannot see the app,
+  // and the loop below would pass without pressing Back.
+  if (!beforeBack || !appOnTop()) fail(`pidof or dumpsys cannot see ${PKG} while it is on screen`)
   for (let n = 0; n < MAX_BACKS && appOnTop(); n++) {
     adb(['shell', 'input', 'keyevent', KEYCODE_BACK])
     await sleep(BACK_SETTLE_MS)
