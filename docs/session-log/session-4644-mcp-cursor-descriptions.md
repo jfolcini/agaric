@@ -1,4 +1,4 @@
-# Session 4638 — MCP cursor arguments say they are opaque
+# Session 4644 — MCP cursor arguments say they are opaque
 
 The user's desktop log had four `invalid cursor: Invalid last symbol 0x30 ('0')` errors from `search_blocks_inner`, each with `cursor: "20"`. The app's own search panel passes back the `next_cursor` it was given; the caller was an MCP agent that guessed the cursor was a row offset, because the `search` tool's `cursor` argument had no description.
 
