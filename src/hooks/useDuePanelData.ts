@@ -61,6 +61,12 @@ interface ProjectedCacheEntry {
 }
 
 const projectedCache = new Map<string, ProjectedCacheEntry>()
+/**
+ * The block-property key `projectedCache` was last checked against. At module
+ * scope with the cache, so a property change made while no Due panel was
+ * mounted still clears it at the next mount.
+ */
+let projectedCacheInvalidationKey = 0
 
 /** @internal — exported for test isolation only. */
 export function clearProjectedCache(): void {
@@ -226,7 +232,6 @@ export function useDuePanelData({
   const requestIdRef = useRef(0)
   const [projectedEntries, setProjectedEntries] = useState<ActiveProjectedAgendaEntry[]>([])
   const [projectedLoading, setProjectedLoading] = useState(false)
-  const prevInvalidationKeyRef = useRef(invalidationKey)
   const [openTasks, setOpenTasks] = useState<BlockRow[]>([])
   const [openTasksLoading, setOpenTasksLoading] = useState(false)
 
@@ -333,13 +338,12 @@ export function useDuePanelData({
     let stale = false
     const cacheKey = `${currentSpaceId}|${date}`
 
-    // #738 sub-3 — clear the projected cache ONLY when `invalidationKey`
-    // actually changes (a property event fired since the last run), not
-    // on every effect re-run. Comparing against the prev-value ref keeps
-    // The 30s-TTL cache alive across plain date / space
-    // navigations that don't carry a fresh invalidation.
-    if (invalidationKey !== prevInvalidationKeyRef.current) {
-      prevInvalidationKeyRef.current = invalidationKey
+    // #738 sub-3 — clear the projected cache only when `invalidationKey`
+    // moved since the cache was last checked, not on every effect re-run: the
+    // 30s TTL outlives date / space navigations and remounts, never a
+    // property change.
+    if (invalidationKey !== projectedCacheInvalidationKey) {
+      projectedCacheInvalidationKey = invalidationKey
       projectedCache.clear()
     }
 

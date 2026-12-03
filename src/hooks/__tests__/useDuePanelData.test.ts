@@ -1144,4 +1144,34 @@ describe('projected cache invalidation (#738 sub-3)', () => {
       expect(mockedListProjectedAgenda).toHaveBeenCalledTimes(2)
     })
   })
+
+  it('a remount after a property change made while no panel was mounted shows the new projection', async () => {
+    const projection = (id: string) => ({
+      items: [
+        {
+          block: makeBlock({ id, content: 'repeating task' }),
+          projected_date: '2026-04-15',
+          source: 'due_date' as const,
+        },
+      ],
+      next_cursor: null,
+      has_more: false,
+      total_count: null,
+    })
+    mockedListProjectedAgenda.mockResolvedValue(projection('PROJ_BEFORE'))
+    const first = renderHook(() => useDuePanelData({ date: '2026-04-15' }))
+    await waitFor(() => {
+      expect(first.result.current.projectedEntries.map((e) => e.block.id)).toEqual(['PROJ_BEFORE'])
+    })
+    first.unmount()
+
+    // Rescheduled from the Agenda while the journal was away.
+    mockedUseBlockPropertyEvents.mockReturnValue({ invalidationKey: 1 })
+    mockedListProjectedAgenda.mockResolvedValue(projection('PROJ_AFTER'))
+
+    const second = renderHook(() => useDuePanelData({ date: '2026-04-15' }))
+    await waitFor(() => {
+      expect(second.result.current.projectedEntries.map((e) => e.block.id)).toEqual(['PROJ_AFTER'])
+    })
+  })
 })

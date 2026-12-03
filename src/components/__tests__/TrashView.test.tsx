@@ -29,6 +29,7 @@ import { emptyPage, makeBlock } from '@/__tests__/fixtures'
 import { type TypedInvokeHandlers, mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import { mockReactVirtual } from '@/__tests__/mocks/react-virtual'
 import { TrashView } from '@/components/TrashView'
+import { invalidateDomains } from '@/hooks/derived-caches'
 import type { AppError } from '@/lib/app-error'
 import {
   _resetGraphStructureEventsForTest,
@@ -208,6 +209,55 @@ describe('TrashView', () => {
       useSpaceStore.setState({ currentSpaceId: 'SPACE_A' })
     })
     await waitFor(() => expect(callsBySpace['SPACE_A']).toBe(2))
+  })
+
+  it('shows a block trashed elsewhere once the structure domain is invalidated', async () => {
+    const items = [makeBlock({ id: 'B1', content: 'trashed here', deleted_at: 1736899200000 })]
+    stubInvoke({
+      list_trash: () => ({
+        items: [...items],
+        next_cursor: null,
+        has_more: false,
+        total_count: null,
+      }),
+      batch_resolve: () => [],
+      trash_descendant_counts: () => ({}),
+    })
+
+    render(<TrashView />)
+    expect(await screen.findByText('trashed here')).toBeInTheDocument()
+
+    items.push(makeBlock({ id: 'B2', content: 'trashed elsewhere', deleted_at: 1736899300000 }))
+    act(() => invalidateDomains(['structure']))
+
+    expect(await screen.findByText('trashed elsewhere')).toBeInTheDocument()
+  })
+
+  it('keeps the empty state, with no skeleton, while a structure change refetches', async () => {
+    let release: (() => void) | undefined
+    let calls = 0
+    stubInvoke({
+      list_trash: async () => {
+        calls += 1
+        if (calls > 1) {
+          await new Promise<void>((resolve) => {
+            release = resolve
+          })
+        }
+        return emptyPage
+      },
+      trash_descendant_counts: () => ({}),
+    })
+
+    const { container } = render(<TrashView />)
+    const empty = await screen.findByText(/Nothing in trash\. Deleted items will appear here\./)
+
+    act(() => invalidateDomains(['structure']))
+    await waitFor(() => expect(calls).toBe(2))
+
+    expect(empty).toBeInTheDocument()
+    expect(container.querySelector('.trash-view-loading')).toBeNull()
+    await act(async () => release?.())
   })
 
   it('renders deleted blocks with restore and purge buttons', async () => {

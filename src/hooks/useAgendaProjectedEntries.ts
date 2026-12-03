@@ -80,7 +80,8 @@ export function useAgendaProjectedEntries(filters: AgendaFilter[]): AgendaProjec
         initialPageParam: undefined as string | undefined,
         getNextPageParam: (last) =>
           last.has_more && last.next_cursor != null ? last.next_cursor : undefined,
-        refetchOnMount: 'always',
+        // Re-keys while mounted: a key it returns to is read again (`useInvalidateOnCounter`).
+        staleTime: 0,
         placeholderData: keepPreviousData,
       },
       queryClient,

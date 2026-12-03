@@ -32,7 +32,7 @@
  * `src/components/common/__tests__/CollapsibleGroupList.virtualization.test.tsx`.
  */
 
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -404,10 +404,15 @@ describe('UnlinkedReferences — the count must agree with the rows', () => {
   it('"Link it" while expanded also decrements the collapsed panel\'s count', async () => {
     const user = userEvent.setup()
     let collapsedFetches = 0
+    let releaseCollapsed: (() => void) | undefined
     mockedListUnlinked.mockImplementation(async (_pageId, _filters, _sort, _cursor, limit) => {
       if (Number(limit) === 1) {
         collapsedFetches += 1
-        return makeResponse({ ids: ['B1'], total: 40, filtered: 40 })
+        if (collapsedFetches === 1) return makeResponse({ ids: ['B1'], total: 40, filtered: 40 })
+        await new Promise<void>((resolve) => {
+          releaseCollapsed = resolve
+        })
+        return makeResponse({ ids: ['B1'], total: 39, filtered: 39 })
       }
       return makeResponse({ ids: ['B1', 'B2'], total: 40, filtered: 40 })
     })
@@ -426,17 +431,19 @@ describe('UnlinkedReferences — the count must agree with the rows', () => {
     const thirtyNine = `${t('unlinkedRefs.panelLabel')} 39`
     await screen.findByRole('button', { name: new RegExp(thirtyNine, 'i') })
 
-    // Collapse: the panel re-keys onto the limit-1 entry.
+    // Collapse: the panel re-keys onto the limit-1 entry and reads it again.
     await user.click(screen.getByRole('button', { name: new RegExp(thirtyNine, 'i') }))
     await waitFor(() => {
       expect(rowCount(container)).toBe(0)
     })
-    // The header renders the cached entry: the change feed's refetch, which
-    // this test does not send, is the only other source of a count.
-    expect(collapsedFetches).toBe(1)
+    await waitFor(() => {
+      expect(collapsedFetches).toBe(2)
+    })
 
+    // Until that read lands, the header renders the cached entry.
     expect(screen.getByRole('button', { name: new RegExp(thirtyNine, 'i') })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: new RegExp(forty, 'i') })).not.toBeInTheDocument()
+    await act(async () => releaseCollapsed?.())
   })
 
   // #3733 note 4 / #3732's sibling concern.
