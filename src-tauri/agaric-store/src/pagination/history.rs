@@ -414,23 +414,17 @@ async fn list_single_page_history(
     let (cursor_flag, cursor_created_at, cursor_seq, cursor_device_id) =
         history_cursor_binds(page)?;
 
-    // IX3 (#4335): the plan is `SCAN ol` plus `USE TEMP B-TREE FOR ORDER BY`,
-    // with or without `ANALYZE`. No index leads with `op_type`, so the
-    // attachment arm of the OR cannot be a lookup: every op_log row is
-    // visited, the two correlated `EXISTS` run on each attachment op, and
-    // every match is sorted before `LIMIT` applies. A page with plenty of
-    // recent history stops no earlier than an empty one, and the cost follows
-    // the whole log, not the page. `undo_page_group_inner`'s enumeration
-    // carries the same predicate and pays the same scan. `interactive_slo`'s
-    // `list_page_history (dense|sparse page)` probes time it on a log spread
-    // over many pages.
-    //
-    // A partial index `ON op_log(op_type) WHERE op_type IN
-    // ('delete_attachment', 'rename_attachment')` turns the plan into a
-    // `MULTI-INDEX OR` (`idx_op_log_block_created` for the block arm, the new
-    // index for the attachment arm) with the same sort, so the cost follows
-    // the page's ops plus the vault's attachment ops. It is a migration, so it
-    // waits on the maintainer.
+    // IX3 (#4335): the plan is a `MULTI-INDEX OR`, with or without `ANALYZE`.
+    // The block arm seeks `idx_op_log_block_created`; the attachment arm,
+    // whose rows carry no `block_id`, seeks the partial
+    // `idx_op_log_attachment_ops` (migration 0135), which this arm's
+    // `op_type IN (...)` must keep implying or the plan falls back to reading
+    // every op_log row. Every match is sorted before `LIMIT` applies, so the
+    // cost follows the page's ops plus the vault's attachment ops.
+    // `enumerate_undo_group_in_tx` carries the same predicate and plan.
+    // `page_history_plan_seeks_the_attachment_ops_index_4335` pins the plan;
+    // `interactive_slo`'s `list_page_history (dense|sparse page)` probes time
+    // it on a log spread over many pages.
     //
     // Recursive CTE with `depth < 100` to bound the walk against
     // runaway recursion on corrupted data (invariant #9).
