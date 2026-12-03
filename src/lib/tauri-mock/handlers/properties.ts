@@ -1486,8 +1486,7 @@ export const propertiesHandlers = {
   // #7214 — mirror of `set_canvas_properties_inner`: the marker on a page,
   // every other canvas key on a content block, as text; `null` removes a key
   // the block holds. A gone or trashed block is skipped, and one refused write
-  // fails the whole call. The cap is `MAX_BATCH_BLOCK_IDS`, which equals
-  // `MAX_REVERT_OPS`.
+  // fails the whole call.
   set_canvas_properties: allOrNothing((args) => {
     const writes = ((args as Record<string, unknown>)['writes'] ?? []) as Array<{
       blockId: string
@@ -1495,9 +1494,6 @@ export const propertiesHandlers = {
       value: string | null
     }>
     if (writes.length === 0) throw validationRejection('writes list cannot be empty')
-    if (writes.length > MAX_REVERT_OPS) {
-      throw validationRejection(`writes length ${writes.length} exceeds maximum ${MAX_REVERT_OPS}`)
-    }
     const opRefs: Array<{ device_id: string; seq: number }> = []
     for (const { blockId, key, value } of writes) {
       const kind =

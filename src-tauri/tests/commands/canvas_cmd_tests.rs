@@ -153,9 +153,14 @@ async fn set_canvas_properties_refuses_a_key_on_the_wrong_block_kind_or_not_a_ca
     let (pool, _dir) = test_pool().await;
     let mat = Materializer::new(pool.clone());
     let [page, a, b] = board(&pool, &mat).await;
+    let gone = BlockId::from("01HZZZZZZZZZZZZZZZZZZZZZZZ");
     let before = op_count(&pool).await;
 
     for (case, bad) in [
+        (
+            "a key that is not a canvas's on a missing block",
+            set(&gone, "status", "x"),
+        ),
         (
             "a card key on a page",
             set(&page, "canvas_rect", "[0,0,1,1]"),
@@ -237,6 +242,9 @@ async fn set_canvas_properties_skips_a_missing_or_trashed_block_and_writes_the_r
     let (pool, _dir) = test_pool().await;
     let mat = Materializer::new(pool.clone());
     let [_page, a, b] = board(&pool, &mat).await;
+    set_canvas_properties_inner(&pool, DEV, &mat, vec![set(&b, "canvas_rect", "[0,0,9,9]")])
+        .await
+        .unwrap();
     delete_block_inner(&pool, DEV, &mat, b.clone())
         .await
         .unwrap();
@@ -251,6 +259,7 @@ async fn set_canvas_properties_skips_a_missing_or_trashed_block_and_writes_the_r
         vec![
             set(&gone, "canvas_rect", "[0,0,1,1]"),
             set(&b, "canvas_rect", "[0,0,2,2]"),
+            delete(&b, "canvas_rect"),
             set(&a, "canvas_rect", "[0,0,3,3]"),
         ],
     ))
@@ -264,9 +273,9 @@ async fn set_canvas_properties_skips_a_missing_or_trashed_block_and_writes_the_r
         Some("[0,0,3,3]")
     );
     assert_eq!(
-        prop(&pool, &b, "canvas_rect").await,
-        None,
-        "trashed: skipped"
+        prop(&pool, &b, "canvas_rect").await.as_deref(),
+        Some("[0,0,9,9]"),
+        "trashed: neither set nor removed"
     );
 
     let all_skipped = capture_op_refs(set_canvas_properties_inner(
