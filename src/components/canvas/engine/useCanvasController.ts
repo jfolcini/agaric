@@ -30,7 +30,7 @@ import { matchesShortcutBinding } from '@/lib/keyboard-config'
 const MAX_ZOOM = 4
 /** How far out the zoom goes when the whole board already fits at a larger scale. */
 const MIN_ZOOM = 0.1
-/** World pixels between the background's dots: every second line of the grid a drag snaps to. */
+/** World pixels between the background's dots: one on every second line of the snap grid. */
 const DOT_PITCH = 2 * SNAP
 
 export interface CanvasController {
@@ -112,8 +112,10 @@ export function useCanvasController(store: CanvasStore): CanvasController {
       })
       .on('zoom', ({ transform: t }: { transform: ZoomTransform }) => {
         world.style.transform = `translate(${t.x}px, ${t.y}px) scale(${t.k})`
-        viewport.style.backgroundPosition = `${t.x}px ${t.y}px`
-        viewport.style.backgroundSize = `${DOT_PITCH * t.k}px ${DOT_PITCH * t.k}px`
+        const tile = DOT_PITCH * t.k
+        // A dot is drawn at its tile's centre: half a tile back puts one on the world's origin.
+        viewport.style.backgroundPosition = `${t.x - tile / 2}px ${t.y - tile / 2}px`
+        viewport.style.backgroundSize = `${tile}px ${tile}px`
         // Synchronous, so the cards a zoom out brings in are drawn in the frame it lands in.
         if (frame === 0) frame = requestAnimationFrame(() => flushSync(cull))
       })

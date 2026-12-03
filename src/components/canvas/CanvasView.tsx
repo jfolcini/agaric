@@ -42,7 +42,7 @@ function useCardResolvers(): CardResolvers {
   )
 }
 
-/** The grid a drag snaps to, as dots; the controller moves and scales them with the camera. */
+/** The background's dots; the controller spaces them and keeps them on the grid (`DOT_PITCH`). */
 const GRID_DOTS =
   'bg-[radial-gradient(circle,color-mix(in_oklch,var(--muted-foreground)_35%,transparent)_1.2px,transparent_1.3px)]'
 

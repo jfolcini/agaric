@@ -7,11 +7,12 @@
  * same on the real backend, with real pointer capture and focus.
  */
 
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react'
 import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { axe } from '@/__tests__/helpers/axe'
+import { useBlockResolve } from '@/components/block-tree/use-block-resolve'
 import {
   SCOPE,
   seedCanvas,
@@ -357,6 +358,24 @@ describe('CanvasView move', () => {
     expect(undoStack(pageId)).toHaveLength(0)
   })
 
+  it('a button released where the canvas did not hear it starts no drag when the pointer returns', async () => {
+    const { pageId, alpha } = await openBoard()
+    press(card('Alpha'))
+
+    // The pointer comes back over the canvas with no button down.
+    moveBy(200, 100, { buttons: 0 })
+    moveBy(300, 300, { buttons: 0 })
+
+    expect(places()['Alpha']).toEqual([0, 0])
+    expect(selected()).toEqual([])
+    // The press is forgotten: a release that follows is not its click.
+    release()
+    expect(selected()).toEqual([])
+    await landed()
+    expect(storedRect(alpha)).toBe('[0,0,240,120]')
+    expect(undoStack(pageId)).toHaveLength(0)
+  })
+
   it.each([
     ['a cancelled pointer', () => fireEvent.pointerCancel(viewport(), MOUSE)],
     ['a lost capture', () => fireEvent.lostPointerCapture(viewport(), MOUSE)],
@@ -409,6 +428,32 @@ describe('CanvasView move', () => {
     expect(storedRect(alpha)).toBe('[0,0,240,120]')
     expect(storedRect(beta)).toBe('[400,0,240,120]')
     expect(undoStack(pageId)).toHaveLength(0)
+  })
+})
+
+describe('CanvasView grid dots', () => {
+  it('a dot sits on the world’s origin, and the dots are 20 world pixels apart, at a zoom that is not 100 %', async () => {
+    // Too wide for the viewport: the board opens fitted, below 100 %.
+    const { pageId } = seedCanvas([
+      ['Alpha', '[0,0,240,120]'],
+      ['Beta', '[1500,0,240,120]'],
+    ])
+    render(
+      <PageBlockStoreProvider pageId={pageId}>
+        <CanvasView pageId={pageId} pageTitle="Board" />
+      </PageBlockStoreProvider>,
+    )
+    await waitFor(() => expect(cardEls()).toHaveLength(2))
+    const numbers = (text: string) => [...text.matchAll(/-?\d+(?:\.\d+)?/g)].map(Number)
+    const [tx = 0, ty = 0, k = 1] = numbers(screen.getByTestId('canvas-world').style.transform)
+    const [left = 0, top = 0] = numbers(viewport().style.backgroundPosition)
+    const [tile = 0] = numbers(viewport().style.backgroundSize)
+    expect(k).toBeLessThan(1)
+
+    expect(tile / k).toBeCloseTo(20, 3)
+    // A dot is drawn at the centre of its tile: where the first one is, in world pixels.
+    expect((left + tile / 2 - tx) / k).toBeCloseTo(0, 3)
+    expect((top + tile / 2 - ty) / k).toBeCloseTo(0, 3)
   })
 })
 
@@ -563,6 +608,27 @@ describe('CanvasView delete', () => {
       expect([alpha, beta, gamma].map(isLive)).toEqual([true, true, true])
     },
   )
+
+  it('a page nested under a deleted card is no longer offered by a warm `[[` picker', async () => {
+    const { alpha } = await openBoard()
+    dispatch('create_page_in_space', {
+      parentId: alpha,
+      content: 'Nested page',
+      spaceId: SCOPE.space_id,
+    })
+    const picker = renderHook(() => useBlockResolve())
+    const offered = async () =>
+      (await picker.result.current.searchPages('Ne')).map((item) => item.label)
+    // The picker reads the space's pages once and answers from that list after.
+    expect(await offered()).toContain('Nested page')
+    click(card('Alpha'))
+
+    fireEvent.keyDown(viewport(), { key: 'Delete' })
+    await waitFor(() => expect(cardEls()).toHaveLength(2))
+    await landed()
+
+    expect(await offered()).not.toContain('Nested page')
+  })
 
   it('keeps the cards, still selected, and says so when the delete is refused', async () => {
     const { pageId, alpha, beta } = await openBoard()

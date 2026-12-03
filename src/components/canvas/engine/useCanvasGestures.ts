@@ -29,8 +29,10 @@ import {
 } from '@/components/canvas/engine/sessions'
 import type { CanvasStore } from '@/components/canvas/engine/store'
 import { matchesShortcutBinding } from '@/lib/keyboard-config'
+import { notifyPagesRemoved } from '@/lib/name-change-bus'
 import { notify } from '@/lib/notify'
 import { usePageBlockStoreApi } from '@/stores/page-blocks'
+import { useSpaceStore } from '@/stores/space'
 
 /** A button held down that has not yet travelled far enough to be a drag. */
 interface Press {
@@ -162,10 +164,13 @@ export function useCanvasGestures(
 
   const removeSelected = (): void => {
     const ids = store.order.filter((id) => store.selection.has(id))
+    const spaceId = useSpaceStore.getState().currentSpaceId
     void pageStore
       .getState()
       .removeMany(ids)
-      .then(({ failed }) => {
+      .then(({ failed, affectedPageIds }) => {
+        // A page nested under a deleted card went with it: the `[[` picker hears of it only here.
+        notifyPagesRemoved([], spaceId, affectedPageIds)
         if (failed.length === 0) return
         notify.error(
           t('blockTree.deleteFailedMessage', {
@@ -183,8 +188,6 @@ export function useCanvasGestures(
       else return false
       return true
     }
-    // Mid-drag the pointer has the cards.
-    if (session.current !== null && session.current.kind !== 'nudge') return false
     if (matchesShortcutBinding(e, 'canvasSelectAll')) {
       store.select(store.order)
       return true
