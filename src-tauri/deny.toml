@@ -20,8 +20,10 @@ feature-depth = 1
 # reason becomes a release's VEX impact statement (scripts/generate-vex.mjs).
 [advisories]
 unused-ignored-advisory = "deny"
-# Transitive unsound crates too: OSV and Scorecard report them.
+# Transitive unsound and unmaintained crates too: OSV and Scorecard report
+# them. cargo-deny 0.22 no longer defaults `unmaintained` to the whole graph.
 unsound = "all"
+unmaintained = "all"
 ignore = [
     # Tauri transitive unmaintained crates
     { id = "RUSTSEC-2024-0370", reason = "Tauri transitive dep: proc-macro-error" },
