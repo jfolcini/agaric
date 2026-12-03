@@ -31,8 +31,8 @@ interface Board {
   beta: string
 }
 
-/** Alpha at (0, 0) and Beta at (400, 0), each 240 × 120. */
-async function seedBoard(page: Page): Promise<Board> {
+/** Alpha at (0, 0) and Beta at (400, 0), each 240 × 120; `first` is Alpha's text. */
+async function seedBoard(page: Page, first = 'Alpha card'): Promise<Board> {
   const pageId = await ipc<string>(page, 'create_page_in_space', {
     parentId: null,
     content: BOARD,
@@ -45,7 +45,7 @@ async function seedBoard(page: Page): Promise<Board> {
   })
   const ids: string[] = []
   for (const [content, rect] of [
-    ['Alpha card', '[0,0,240,120]'],
+    [first, '[0,0,240,120]'],
     ['Beta card', '[400,0,240,120]'],
   ] as const) {
     const { id } = await ipc<{ id: string }>(page, 'create_block', {
@@ -103,12 +103,23 @@ async function zoomTo(page: Page, target: number): Promise<void> {
   await expect.poll(() => zoom(page)).toBeCloseTo(target, 1)
 }
 
-/** Where the open editor draws the gap before character `offset` of its text, on screen. */
+/**
+ * The editor is open, focused, and done taking the focus. ProseMirror writes its own selection
+ * back over the DOM's on a 20 ms timer after a focus: a click or a caret key sent before that
+ * timer has run is undone by it.
+ */
+async function editing(page: Page): Promise<void> {
+  await expect(editor(page)).toBeFocused()
+  await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 20)))
+}
+
+/** Where `within`, the open editor unless given, draws the gap before character `offset` of its text, on screen. */
 function textPoint(
   page: Page,
   offset: number,
+  within: Locator = editor(page),
 ): Promise<{ x: number; y: number; top: number; bottom: number }> {
-  return editor(page).evaluate((dom, at) => {
+  return within.evaluate((dom, at) => {
     const walker = document.createTreeWalker(dom, NodeFilter.SHOW_TEXT)
     let left = at
     for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
@@ -127,7 +138,7 @@ function textPoint(
       }
       left -= text.length
     }
-    throw new Error(`the editor's text is shorter than ${at}`)
+    throw new Error(`the text is shorter than ${at}`)
   }, offset)
 }
 
@@ -146,7 +157,7 @@ test.describe('Canvas cards: edit text (#7214) @canvas @pages @editor', () => {
 
     await card(page, 'Alpha card').click()
     await page.keyboard.press('Enter')
-    await expect(editor(page)).toBeFocused()
+    await editing(page)
     await expect(card(page, 'Alpha card')).toHaveAttribute('data-editing', '')
     await expect(editor(page)).toHaveCount(1)
     expect(await axeViolations(page, '[data-testid="canvas-view"]')).toEqual([])
@@ -176,7 +187,7 @@ test.describe('Canvas cards: edit text (#7214) @canvas @pages @editor', () => {
     await expect(cards(page)).toHaveCount(2)
 
     await card(page, 'Beta card').dblclick()
-    await expect(editor(page)).toBeFocused()
+    await editing(page)
     await page.keyboard.press('Enter')
     await page.keyboard.type('second line')
 
@@ -196,6 +207,51 @@ test.describe('Canvas cards: edit text (#7214) @canvas @pages @editor', () => {
     await expect(card(page, 'Beta card')).toContainText('second line')
   })
 
+  test('text typed after leaving a list in a card stays in that card’s one block', async ({
+    page,
+  }) => {
+    await waitForBoot(page)
+    const { pageId } = await seedBoard(page, '- one\n- two')
+    await openPage(page, BOARD)
+    await expect(cards(page)).toHaveCount(2)
+    const list = cards(page).filter({ has: page.locator('li') })
+    await expect(list.locator('li')).toHaveText(['one', 'two'])
+
+    // The key opens the editor with its caret at the end of the text, in the last item.
+    await list.click()
+    await page.keyboard.press('Enter')
+    await editing(page)
+    // Enter adds an item, and on that empty item leaves the list for a paragraph after it.
+    await page.keyboard.press('Enter')
+    await page.keyboard.press('Enter')
+    await page.keyboard.type('after')
+    await expect(editor(page).locator('li')).toHaveText(['one', 'two'])
+    await expect(editor(page).locator('> p')).toHaveText('after')
+
+    // Empty canvas, below the cards.
+    const box = await viewport(page).boundingBox()
+    if (box === null) throw new Error('no layout box')
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height - 30)
+    await expect(editor(page)).toHaveCount(0)
+    await expect
+      .poll(() => storedBlocks(page, pageId))
+      .toEqual(['- one\n- two\nafter', 'Beta card'])
+
+    await reopenPage(page, BOARD)
+    await expect(cards(page)).toHaveCount(2)
+    await expect(list.locator('li')).toHaveText(['one', 'two'])
+    await expect(list).toContainText('after')
+
+    // Opened and left untouched, it is still that one block.
+    await list.click()
+    await page.keyboard.press('Enter')
+    await editing(page)
+    await page.keyboard.press('Escape')
+    await expect(editor(page)).toHaveCount(0)
+    await settleBackend(page)
+    expect(await storedBlocks(page, pageId)).toEqual(['- one\n- two\nafter', 'Beta card'])
+  })
+
   test('a paste of several lines stays in the card, as lines of its one block', async ({
     page,
   }) => {
@@ -205,7 +261,7 @@ test.describe('Canvas cards: edit text (#7214) @canvas @pages @editor', () => {
     await expect(cards(page)).toHaveCount(2)
 
     await card(page, 'Alpha card').dblclick()
-    await expect(editor(page)).toBeFocused()
+    await editing(page)
     await pasteText(editor(page), 'first\nsecond\nthird')
     await expect(editor(page)).toContainText('third')
     // The caret is after the pasted text.
@@ -235,7 +291,7 @@ test.describe('Canvas cards: edit text (#7214) @canvas @pages @editor', () => {
     })
 
     await card(page, 'Alpha card').dblclick()
-    await expect(editor(page)).toBeFocused()
+    await editing(page)
     const bar = page.getByTestId('formatting-toolbar')
     await expect(bar.getByRole('button', { name: 'Format' })).toBeVisible()
     await expect(bar.getByRole('button', { name: 'Undo' })).toBeVisible()
@@ -256,7 +312,7 @@ test.describe('Canvas cards: edit text (#7214) @canvas @pages @editor', () => {
     const at = await card(page, 'Beta card').boundingBox()
 
     await card(page, 'Beta card').dblclick()
-    await expect(editor(page)).toBeFocused()
+    await editing(page)
     await page.keyboard.press('Control+Home')
     await page.keyboard.press('Backspace')
     await page.keyboard.press('Tab')
@@ -283,6 +339,148 @@ test.describe('Canvas cards: edit text (#7214) @canvas @pages @editor', () => {
     expect(parent_id).toBe(pageId)
   })
 
+  test('a double-click opens the editor with its caret where it landed', async ({ page }) => {
+    await waitForBoot(page)
+    const { pageId } = await seedBoard(page)
+    await openPage(page, BOARD)
+    await expect(cards(page)).toHaveCount(2)
+
+    // Between "Alpha" and " card", on the card's text as drawn.
+    const between = await textPoint(page, 5, card(page, 'Alpha card'))
+    await page.mouse.dblclick(between.x, between.y)
+    await editing(page)
+    await page.keyboard.type('X')
+    await page.keyboard.press('Escape')
+
+    await expect.poll(() => storedBlocks(page, pageId)).toEqual(['AlphaX card', 'Beta card'])
+  })
+
+  test('around the text of the card being edited: a press keeps the editor, and its resize handles are over the card', async ({
+    page,
+  }) => {
+    await waitForBoot(page)
+    const { pageId } = await seedBoard(page)
+    await openPage(page, BOARD)
+    await expect(cards(page)).toHaveCount(2)
+    const alpha = card(page, 'Alpha card')
+
+    await alpha.dblclick()
+    await editing(page)
+    await page.keyboard.press('Control+Home')
+    const box = await alpha.boundingBox()
+    if (box === null) throw new Error('no layout box')
+    // Under the one line of text, and then on the card's padding beside it.
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height - 20)
+    await expect(editor(page)).toBeFocused()
+    await page.keyboard.type('X')
+    await page.keyboard.press('Control+Home')
+    await page.mouse.click(box.x + 3, box.y + 20)
+    await expect(editor(page)).toBeFocused()
+    await page.keyboard.type('Y')
+    await expect(editor(page)).toHaveText('Alpha cardXY')
+
+    // The half of each handle that lies on the card takes the pointer too.
+    const covered = await page.getByTestId('canvas-handles').evaluate((root) => {
+      const centre = (r: DOMRect) => [r.x + r.width / 2, r.y + r.height / 2] as const
+      const [cx, cy] = centre(root.getBoundingClientRect())
+      return [...root.children]
+        .filter((handle) => {
+          const [x, y] = centre(handle.getBoundingClientRect())
+          const inward = document.elementFromPoint(
+            x + 2 * Math.sign(cx - x),
+            y + 2 * Math.sign(cy - y),
+          )
+          return inward !== handle
+        })
+        .map((handle) => handle.getAttribute('data-handle'))
+    })
+    expect(covered).toEqual([])
+
+    await page.keyboard.press('Escape')
+    await expect.poll(() => storedBlocks(page, pageId)).toEqual(['Alpha cardXY', 'Beta card'])
+  })
+
+  test('zoomed out to titles while its text is edited, the card keeps its editor', async ({
+    page,
+  }) => {
+    await waitForBoot(page)
+    const { pageId } = await seedBoard(page)
+    await openPage(page, BOARD)
+    await expect(cards(page)).toHaveCount(2)
+
+    await card(page, 'Alpha card').click()
+    await page.keyboard.press('Enter')
+    await editing(page)
+    await zoomTo(page, 0.3)
+
+    // The other card is a title now.
+    await expect(page.getByTestId('canvas-card-title')).toHaveText(['Beta card'])
+    await expect(editor(page)).toBeFocused()
+    await page.keyboard.type(' typed')
+    await page.keyboard.press('Escape')
+    await expect(page.getByTestId('canvas-card-title')).toHaveText([
+      'Alpha card typed',
+      'Beta card',
+    ])
+    await expect.poll(() => storedBlocks(page, pageId)).toEqual(['Alpha card typed', 'Beta card'])
+  })
+
+  test('opening the editor brings the card as drawn into view: the end of text taller than its rect, the top of a card taller than the viewport', async ({
+    page,
+  }) => {
+    await waitForBoot(page)
+    const lines = Array.from({ length: 12 }, (_, at) => `line ${at + 1}`).join('\n')
+    const { beta } = await seedBoard(page, lines)
+    await ipc(page, 'set_property', {
+      blockId: beta,
+      key: 'canvas_rect',
+      value: { value_text: '[400,0,240,1200]' },
+    })
+    await settleBackend(page)
+    await openPage(page, BOARD)
+    await expect(cards(page)).toHaveCount(2)
+    await zoomTo(page, 1)
+    const within = await viewport(page).evaluate((el) => {
+      const box = el.getBoundingClientRect()
+      const top = box.top + el.clientTop
+      return { top, bottom: top + el.clientHeight, x: box.left + box.width / 2 }
+    })
+    const boxOf = async (of: Locator) => {
+      const box = await of.boundingBox()
+      if (box === null) throw new Error('no layout box')
+      return box
+    }
+    /** Pan until `of`'s top is `y` on screen, as the wheel does. */
+    const panTopTo = async (of: Locator, y: number) => {
+      await page.mouse.move(within.x, (within.top + within.bottom) / 2)
+      await page.mouse.wheel(0, (await boxOf(of)).y - y)
+      await expect.poll(async () => Math.round((await boxOf(of)).y)).toBe(Math.round(y))
+    }
+
+    // Alpha's rect is a margin and more inside the viewport, its last lines below the edge.
+    const alpha = card(page, 'line 1')
+    await panTopTo(alpha, within.bottom - 150)
+    const drawn = await boxOf(alpha)
+    expect(drawn.height).toBeGreaterThan(200)
+    await page.mouse.click(drawn.x + 20, drawn.y + 20)
+    await page.keyboard.press('F2')
+    await editing(page)
+    // Its drawn bottom is the margin above the viewport's.
+    expect((await boxOf(alpha)).y).toBeCloseTo(within.bottom - 16 - drawn.height, 0)
+    await page.keyboard.press('Escape')
+    await expect(editor(page)).toHaveCount(0)
+
+    // Beta starts in view and ends far below it: its top goes to the margin, not its bottom.
+    const betaCard = card(page, 'Beta card')
+    await panTopTo(betaCard, within.top + 100)
+    const tall = await boxOf(betaCard)
+    expect(tall.height).toBeGreaterThan(within.bottom - within.top)
+    await page.mouse.click(tall.x + 20, within.top + 200)
+    await page.keyboard.press('F2')
+    await editing(page)
+    expect((await boxOf(betaCard)).y).toBeCloseTo(within.top + 16, 0)
+  })
+
   for (const target of [0.75, 1.5]) {
     test(`at ${target * 100} % a click puts the caret where it lands, and the [[ picker opens beside it and links a page`, async ({
       page,
@@ -295,7 +493,7 @@ test.describe('Canvas cards: edit text (#7214) @canvas @pages @editor', () => {
 
       await card(page, 'Alpha card').click()
       await page.keyboard.press('F2')
-      await expect(editor(page)).toBeFocused()
+      await editing(page)
       // Opening the editor leaves the zoom alone.
       expect(await zoom(page)).toBeCloseTo(target, 1)
 
@@ -344,7 +542,7 @@ test.describe('Canvas cards: edit text (#7214) @canvas @pages @editor', () => {
 
     await alpha.click()
     await page.keyboard.press('Enter')
-    await expect(editor(page)).toBeFocused()
+    await editing(page)
     const before = await alpha.boundingBox()
     const camera = await world.evaluate((el) => el.style.transform)
     const edge = await viewport(page).boundingBox()
@@ -376,7 +574,28 @@ test.describe('Canvas cards: edit text (#7214) @canvas @pages @editor', () => {
 
     await card(page, 'Alpha card').click()
     await page.keyboard.press('Enter')
-    await expect(editor(page)).toBeFocused()
+    await editing(page)
+    await page.keyboard.type(' typed')
+    await page.keyboard.press('Control+e')
+
+    await expect(page.getByTestId('canvas-view')).toHaveCount(0)
+    await expect(page.getByText('Alpha card typed', { exact: true })).toBeVisible()
+    await expect.poll(() => storedBlocks(page, pageId)).toEqual(['Alpha card typed', 'Beta card'])
+  })
+
+  test('the page mode shortcut on a page too long for page mode shows the outline with what was just typed', async ({
+    page,
+  }) => {
+    // The e2e build's own cap: two cards are over it, as a thousand blocks are over the app's.
+    await page.addInitScript(() => Object.assign(window, { __pageModeBlockCap: 1 }))
+    await waitForBoot(page)
+    const { pageId } = await seedBoard(page)
+    await openPage(page, BOARD)
+    await expect(cards(page)).toHaveCount(2)
+
+    await card(page, 'Alpha card').click()
+    await page.keyboard.press('Enter')
+    await editing(page)
     await page.keyboard.type(' typed')
     await page.keyboard.press('Control+e')
 

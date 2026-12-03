@@ -15,6 +15,7 @@ import { axe } from '@/__tests__/helpers/axe'
 import {
   SCOPE,
   seedCanvas,
+  seedPlainPage,
   sizeCanvasViewport,
   storedRect,
   withBackend,
@@ -224,6 +225,25 @@ describe('CanvasView card editor: opening', () => {
     // Alpha's left edge, world 0, a margin inside the viewport's.
     expect(world.style.transform).toBe('translate(16px, 240px) scale(1)')
   })
+
+  it('Enter on a link in the selected card is the link’s; on the canvas it opens the editor', async () => {
+    const { pageId, ids } = seedCanvas([[`See [[${seedPlainPage('Linked')}]]`, '[0,0,240,120]']])
+    const [alpha = ''] = ids
+    render(
+      <PageBlockStoreProvider pageId={pageId}>
+        <CanvasView pageId={pageId} pageTitle="Board" />
+      </PageBlockStoreProvider>,
+    )
+    await waitFor(() => expect(cardEls()).toHaveLength(1))
+    click(cardOf(alpha))
+
+    fireEvent.keyDown(screen.getByTestId('block-link-chip'), { key: 'Enter' })
+    await landed()
+    expect(useBlockStore.getState().focusedBlockId).toBeNull()
+
+    fireEvent.keyDown(viewport(), { key: 'Enter' })
+    await editorIn(alpha)
+  })
 })
 
 describe('CanvasView card editor: leaving', () => {
@@ -334,6 +354,32 @@ describe('CanvasView card editor: keys and presses in the editor', () => {
 
     expect(storedBlocks(pageId)).toEqual(['Alpha\nsecond line', 'Beta'])
   })
+
+  it.each([
+    ['Escape', (editor: Editor) => void press(editor, { key: 'Escape' })],
+    ['opening another card', (_: Editor, beta: string) => void fireEvent.doubleClick(cardOf(beta))],
+  ])(
+    'a second paragraph in the card’s text stays in its one block: %s',
+    async (_leaving, leave) => {
+      const { pageId, alpha, beta } = await openBoard()
+      const editor = await editWithKey(alpha)
+      // What leaving a list, a code block or a table in the text adds.
+      act(
+        () =>
+          void editor.commands.insertContentAt(editor.state.doc.content.size, {
+            type: 'paragraph',
+            content: [{ type: 'text', text: 'after' }],
+          }),
+      )
+
+      leave(editor, beta)
+      await landed()
+      await landed()
+
+      expect(storedBlocks(pageId)).toEqual(['Alpha\n\nafter', 'Beta'])
+      expect(cardEls()).toHaveLength(2)
+    },
+  )
 
   it('a paste of several lines stays in the card, as lines of its one block', async () => {
     const { pageId, alpha } = await openBoard()
@@ -451,6 +497,59 @@ describe('CanvasView card editor: keys and presses in the editor', () => {
     )
     expect(storedRect(alpha)).toBe('[0,0,240,120]')
     expect(storedBlocks(pageId)).toEqual(['Alpha', 'Beta'])
+  })
+
+  it('a double-click in the card being edited opens nothing again: the camera stays where a pan left it', async () => {
+    const { alpha } = await openBoard()
+    const editor = await editWithKey(alpha)
+    const world = screen.getByTestId('canvas-world')
+    fireEvent.wheel(viewport(), { deltaX: 600 })
+    expect(world.style.transform).toBe('translate(-420px, 240px) scale(1)')
+
+    // On a word of its text, and on the card around the text.
+    fireEvent.doubleClick(editor.view.dom)
+    fireEvent.doubleClick(cardOf(alpha))
+
+    expect(world.style.transform).toBe('translate(-420px, 240px) scale(1)')
+    expect(editingIds()).toEqual([alpha])
+  })
+
+  it('a press on the card being edited, around its text, keeps the editor and puts the caret at the end', async () => {
+    const { alpha } = await openBoard()
+    const editor = await editWithKey(alpha)
+    act(() => void editor.commands.setTextSelection(1))
+
+    // The browser would move the focus off the editor: the press is taken from it.
+    const taken = !fireEvent.pointerDown(cardOf(alpha), {
+      ...MOUSE,
+      buttons: 1,
+      clientX: 300,
+      clientY: 200,
+    })
+    fireEvent.pointerMove(viewport(), { ...MOUSE, buttons: 1, clientX: 380, clientY: 260 })
+    fireEvent.pointerUp(viewport(), { ...MOUSE, buttons: 0 })
+    await landed()
+
+    expect(taken).toBe(true)
+    expect(editor.state.selection.head).toBe(editor.state.doc.content.size - 1)
+    expect(document.activeElement).toBe(editor.view.dom)
+    expect(editingIds()).toEqual([alpha])
+    expect(cardOf(alpha).style.transform).toBe('translate(0px, 0px)')
+  })
+
+  it('a resize handle of the card being edited still resizes it', async () => {
+    const { alpha } = await openBoard()
+    await editWithKey(alpha)
+    const east = screen
+      .getAllByTestId('canvas-resize-handle')
+      .find((el) => el.dataset['handle'] === 'e')
+    if (!east) throw new Error('no east handle')
+
+    fireEvent.pointerDown(east, { ...MOUSE, buttons: 1, clientX: 240, clientY: 60 })
+    fireEvent.pointerMove(viewport(), { ...MOUSE, buttons: 1, clientX: 340, clientY: 60 })
+    fireEvent.pointerUp(viewport(), { ...MOUSE, buttons: 0 })
+
+    await waitFor(() => expect(storedRect(alpha)).toBe('[0,0,340,120]'))
   })
 
   it('a drag inside the editor does not move the card', async () => {

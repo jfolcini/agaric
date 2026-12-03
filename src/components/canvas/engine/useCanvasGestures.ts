@@ -6,8 +6,9 @@
  * renders the cards it moves and nothing else; the write goes out when the gesture ends
  * (`commit.ts`).
  *
- * A press inside the open card editor is the editor's, as its keys are (`CanvasView`). A finger
- * does none of this: until the tablet gestures exist, touch only moves the camera.
+ * A press inside the open card editor is the editor's, as its keys are (`CanvasView`), and one on
+ * its card around the text leaves it open. A finger does none of this: until the tablet gestures
+ * exist, touch only moves the camera.
  */
 
 import { zoomTransform } from 'd3-zoom'
@@ -57,11 +58,20 @@ interface Press {
   endsEdit: boolean
 }
 
+/** Where a double-click landed on a card's text as drawn: `root` is that text's element. */
+export interface CardClick {
+  root: Element
+  x: number
+  y: number
+}
+
 /** The card editor, as the gestures use it (`useCardEditor`). */
 export interface CardEditing {
   /** The card whose text is being edited, or null. */
   editingId: string | null
-  begin: (id: string) => void
+  /** Open the editor in card `id`, its caret where `click` landed or, with none, at the end. */
+  begin: (id: string, click?: CardClick | null) => void
+  caretToEnd: () => void
 }
 
 /** Whether `target` is in the open editor, as `CardView` marks it inside its card. */
@@ -287,20 +297,28 @@ export function useCanvasGestures(
       if (!e.currentTarget.contains(e.target as Node)) return
       // In the open editor it places the caret or selects text.
       if (inCardEditor(e.target)) return
-      end(true)
       const target = e.target as Element
       const name = target.closest<HTMLElement>('[data-handle]')?.dataset['handle']
       // Handles show only on a single selected card.
       const handle = HANDLES.find((h) => h === name) ?? null
       const [selected = null] = store.selection
+      const cardId =
+        handle === null
+          ? (target.closest<HTMLElement>('[data-card-id]')?.dataset['cardId'] ?? null)
+          : selected
+      // Around the text of the card being edited it is still that card's: the editor keeps the
+      // focus the browser would take from it.
+      if (handle === null && cardId !== null && cardId === editing.editingId) {
+        e.preventDefault()
+        editing.caretToEnd()
+        return
+      }
+      end(true)
       press.current = {
         pointerId: e.pointerId,
         x: e.clientX,
         y: e.clientY,
-        cardId:
-          handle === null
-            ? (target.closest<HTMLElement>('[data-card-id]')?.dataset['cardId'] ?? null)
-            : selected,
+        cardId,
         handle,
         additive: e.shiftKey || e.ctrlKey || e.metaKey,
         endsEdit: editing.editingId !== null,
@@ -340,8 +358,12 @@ export function useCanvasGestures(
     onDoubleClick: (e) => {
       // Touch is view-only, and its double tap arrives as a double-click.
       if (lastPressWasTouch.current || !e.currentTarget.contains(e.target as Node)) return
-      const id = (e.target as Element).closest<HTMLElement>('[data-card-id]')?.dataset['cardId']
-      if (id !== undefined && !inCardEditor(e.target)) editing.begin(id)
+      const target = e.target as Element
+      const id = target.closest<HTMLElement>('[data-card-id]')?.dataset['cardId']
+      // In the card being edited it selects a word, or does nothing.
+      if (id === undefined || id === editing.editingId) return
+      const root = target.closest('.block-static')
+      editing.begin(id, root && { root, x: e.clientX, y: e.clientY })
     },
     onKeyDown: (e) => {
       if (!ownsKey(e)) return false

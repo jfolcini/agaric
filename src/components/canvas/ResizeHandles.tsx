@@ -54,7 +54,8 @@ export function ResizeHandles({ store, zoom }: ResizeHandlesProps): React.ReactE
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none absolute top-0 left-0 coarse:hidden in-data-moving:hidden"
+      // Over the card being edited too, which is raised over the other cards (`CardView`).
+      className="pointer-events-none absolute top-0 left-0 z-20 coarse:hidden in-data-moving:hidden"
       style={{
         transform: `translate(${card.x}px, ${card.y}px)`,
         width: card.w,

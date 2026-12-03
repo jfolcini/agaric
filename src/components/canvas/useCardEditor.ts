@@ -18,9 +18,10 @@ import { createElement, type ReactNode, useEffect, useLayoutEffect, useMemo, use
 import { useBlockResolve } from '@/components/block-tree/use-block-resolve'
 import type { CanvasStore } from '@/components/canvas/engine/store'
 import type { CanvasController } from '@/components/canvas/engine/useCanvasController'
-import type { CardEditing } from '@/components/canvas/engine/useCanvasGestures'
+import type { CardClick, CardEditing } from '@/components/canvas/engine/useCanvasGestures'
 import { useLazyRovingEditor } from '@/components/editor/useLazyRovingEditor'
 import { getActiveEditor, setActiveEditor } from '@/editor/active-editor'
+import { textPointAtClick } from '@/editor/click-caret'
 import type { PasteBlocksDetail } from '@/editor/extensions/html-paste'
 import { parseLine } from '@/editor/markdown-serializer'
 import type { PageModeState } from '@/editor/page-mode/use-page-mode'
@@ -156,18 +157,28 @@ export function useCardEditor(
     }
   }, [openEditorRef, editingId])
 
-  const begin = (id: string): void => {
+  const begin = (id: string, click?: CardClick | null): void => {
     const block = pageStore.getState().blocksById.get(id)
     if (block === undefined) return
+    const content = block.content ?? ''
+    // Read before `reveal` moves the text from under the click.
+    const caret = click ? textPointAtClick(click.root, content, click.x, click.y) : null
     store.select([id])
     reveal(id)
     useBlockStore.getState().setFocused(id)
     // An editor still on another card is moved by the card itself, which saves that one first
     // (`EditableBlock`).
     if (handle.current.activeBlockId === null) {
-      handle.current.mount(id, block.content ?? '', { cursorPlacement: 'end' })
+      handle.current.mount(id, content, { cursorPlacement: caret ?? 'end' })
     }
   }
 
-  return { rovingEditor, host: editorHost, surface, editingId, begin }
+  return {
+    rovingEditor,
+    host: editorHost,
+    surface,
+    editingId,
+    begin,
+    caretToEnd: () => void editor?.commands.focus('end'),
+  }
 }

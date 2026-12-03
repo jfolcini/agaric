@@ -43,7 +43,9 @@ export function useCanvasChoice(
         changeMode(mode)
         return
       }
-      // A card's unsaved text first, or the outline would show the page without it.
+      // A card's unsaved text first, or the outline would show the page without it: `changeMode`
+      // saves it on the way to Blocks, but refuses Page on a page too long for it before anything
+      // has taken the focus from the editor.
       afterFlush(() => {
         setOutlineOf(pageId)
         changeMode(mode)

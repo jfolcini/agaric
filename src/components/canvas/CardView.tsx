@@ -104,19 +104,17 @@ function CardViewInner({
   measure,
   editor,
 }: CardViewProps): React.ReactElement | null {
-  // A card being edited shows its text at any zoom.
-  const titleOnly = far && editor === null
   const subscribe = useCallback((notify: () => void) => store.subscribe(id, notify), [store, id])
   const card = useSyncExternalStore(subscribe, () => store.cards.get(id))
   const selected = useSyncExternalStore(subscribe, () => store.selection.has(id))
   const content = usePageBlockStore((s) => s.blocksById.get(id)?.content ?? '')
   // The resolvers are stable and read a cache: its version is what says a name changed.
   // `StaticBlock` follows it itself, so only the title listens.
-  const resolveVersion = useResolveStore((s) => (titleOnly ? s.version : 0))
+  const resolveVersion = useResolveStore((s) => (far ? s.version : 0))
   const title = useMemo(
-    () => (titleOnly ? firstLine(content, resolve) : ''),
+    () => (far ? firstLine(content, resolve) : ''),
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- resolveVersion is the trigger: `resolve` reads a cache that changes under it
-    [titleOnly, content, resolve, resolveVersion],
+    [far, content, resolve, resolveVersion],
   )
   if (!card) return null
   return (
@@ -136,8 +134,9 @@ function CardViewInner({
     >
       {/* The text's own box, not the card's, which is never shorter than its rect: a resize needs
           the height the text alone takes. Measured only near: a title is shorter than the text. */}
-      <div ref={titleOnly ? undefined : measure} className="p-2">
+      <div ref={far ? undefined : measure} className="p-2">
         {editor ? (
+          // At any zoom: zooming out to titles leaves the card being edited its text.
           // The viewport is `select-none`, under which WebKit lets no caret into the text.
           <div className="select-text" data-card-editor="">
             <EditableBlock
@@ -145,13 +144,14 @@ function CardViewInner({
               content={content}
               isFocused
               rovingEditor={editor}
+              oneBlock
               resolveBlockTitle={resolve.title}
               resolveTagName={resolve.tagName}
               resolveBlockStatus={resolve.status}
               resolveTagStatus={resolve.tagStatus}
             />
           </div>
-        ) : titleOnly ? (
+        ) : far ? (
           // 14 px on screen whatever the zoom (`--canvas-zoom`, from the controller), up to 36 px
           // in the world, where a short title still fits a default card.
           <p

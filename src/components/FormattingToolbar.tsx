@@ -40,7 +40,11 @@ import {
   BLOCK_MENU_ITEMS,
   BlockMenuButton,
 } from '@/components/FormattingToolbar/BlockMenuButton'
-import { buildConfigByKey, buildToolbarItems } from '@/components/FormattingToolbar/items'
+import {
+  buildConfigByKey,
+  type BuildToolbarItemsOptions,
+  buildToolbarItems,
+} from '@/components/FormattingToolbar/items'
 import { renderCyclePriority, renderDateMenu } from '@/components/FormattingToolbar/MetadataGroup'
 import {
   renderFormatButton,
@@ -80,8 +84,7 @@ interface FormattingToolbarProps {
   blockMenu?: { open: boolean; onOpen: (anchor: HTMLElement) => void } | undefined
   /** Indent and outdent of the block being edited: buttons on the bar on touch, where there is no Tab. */
   indent?: { onIndent: () => void; onOutdent: () => void } | undefined
-  /** False where nothing answers the block command bus (a canvas card): the buttons that only send it a command are left off. */
-  blockCommands?: boolean | undefined
+  blockCommands?: BuildToolbarItemsOptions['blockCommands']
 }
 
 function getHeadingLevel(editor: Editor): number {

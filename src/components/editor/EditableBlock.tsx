@@ -281,6 +281,9 @@ interface EditableBlockProps {
   resolveTagStatus?: ((id: string) => 'active' | 'deleted') | undefined
   /** Ctrl+Click / Shift+Click selection callback. */
   onSelect?: ((blockId: string, mode: 'toggle' | 'range') => void) | undefined
+  /** The text stays one block however many paragraphs it holds: a surface with no place for the
+   * blocks a split would add (a canvas card). */
+  oneBlock?: boolean | undefined
 }
 
 function EditableBlockInner({
@@ -294,6 +297,7 @@ function EditableBlockInner({
   resolveBlockStatus,
   resolveTagStatus,
   onSelect,
+  oneBlock,
 }: EditableBlockProps): React.ReactElement {
   const setFocused = useBlockStore((s) => s.setFocused)
   // `rootParentId` is immutable for the lifetime of a per-page store (#753),
@@ -301,7 +305,8 @@ function EditableBlockInner({
   // `persistUnmount`'s checkbox branch needs the store API itself (not just a
   // `.getState()` snapshot) for its optimistic `todo_state` write.
   const pageStoreApi = usePageBlockStoreApi()
-  const { edit, splitBlock, rootParentId } = pageStoreApi.getState()
+  const { edit, splitBlock: split, rootParentId } = pageStoreApi.getState()
+  const splitBlock = oneBlock ? edit : split
   const prioritySelector = useCallback(
     (s: PageBlockState) => s.blocksById.get(blockId)?.priority ?? null,
     [blockId],
