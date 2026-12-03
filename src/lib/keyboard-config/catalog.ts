@@ -826,6 +826,24 @@ export const DEFAULT_SHORTCUTS: ShortcutBinding[] = [
     description: 'keyboard.canvasMenu',
     condition: 'keyboard.condition.canvasFocused',
   },
+  // Documentation-only: the viewport hears Tab through `isTabKey`, as WebKitGTK sends Shift + Tab
+  // as `Unidentified`, and past either end leaves it to the browser, which moves the focus on.
+  {
+    id: 'canvasNextCard',
+    keys: 'Tab',
+    category: 'keyboard.category.canvas',
+    description: 'keyboard.canvasNextCard',
+    condition: 'keyboard.condition.canvasFocused',
+    rebindable: false,
+  },
+  {
+    id: 'canvasPreviousCard',
+    keys: 'Shift + Tab',
+    category: 'keyboard.category.canvas',
+    description: 'keyboard.canvasPreviousCard',
+    condition: 'keyboard.condition.canvasFocused',
+    rebindable: false,
+  },
 
   // Page Editor
   {
