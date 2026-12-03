@@ -153,6 +153,8 @@ export const shortcuts: Record<string, string> = {
   'keyboard.canvasResize': 'Größe der ausgewählten Karte ändern',
   'keyboard.canvasNewConnectedCard': 'Mit der ausgewählten Karte verbundene Karte hinzufügen',
   'keyboard.canvasMenu': 'Menü der ausgewählten Karten öffnen',
+  'keyboard.canvasNextCard': 'Nächste Karte in Lesereihenfolge auswählen',
+  'keyboard.canvasPreviousCard': 'Vorherige Karte in Lesereihenfolge auswählen',
   'keyboard.zoomIn': 'In den fokussierten Block hineinzoomen',
   'keyboard.condition.onFocusedParentBlock': 'Wenn ein Block mit Unterblöcken fokussiert ist',
   'keyboard.zoomOut': 'Zur obersten Seitenebene herauszoomen',

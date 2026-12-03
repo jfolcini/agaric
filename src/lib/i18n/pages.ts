@@ -475,6 +475,23 @@ export const pages: Record<string, string> = {
   'canvas.connectorStyleFailed': 'The connector was not restyled: {{reason}}',
   'canvas.disconnectFailed': 'The connector was not deleted: {{reason}}',
 
+  // Translators: Canvas page, for a screen reader. "Empty card" names a card with no text (a
+  // card's name is otherwise its first line). The rest are spoken after an action: {{name}} is a
+  // card's name, {{count}} a number of cards, {{source}} and {{target}} the names of the cards a
+  // connector (a line between two cards) runs from and to. "Moved", "resized" and "deleted" say
+  // the change was made; a deleted card went to the Trash.
+  'canvas.emptyCard': 'Empty card',
+  'canvas.cardSelected': '{{name}} selected',
+  'canvas.cardsSelected_one': '{{count}} card selected',
+  'canvas.cardsSelected_other': '{{count}} cards selected',
+  'canvas.cardsMoved_one': '{{count}} card moved',
+  'canvas.cardsMoved_other': '{{count}} cards moved',
+  'canvas.cardResized': '{{name}} resized',
+  'canvas.cardsDeleted_one': '{{count}} card deleted',
+  'canvas.cardsDeleted_other': '{{count}} cards deleted',
+  'canvas.connectorSelected': 'Connector from {{source}} to {{target}} selected',
+  'canvas.connectorDeleted': 'Connector from {{source}} to {{target}} deleted',
+
   // Translators: Page mode: tooltip of the task button in the toolbar (TODO is the task marker); an
   // error toast; the placeholder of an empty page ([[, @ and (( are characters the user types, keep
   // them); and the two links in the footer under the page, read as "Supports Markdown. Type / for

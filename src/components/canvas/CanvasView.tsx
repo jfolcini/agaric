@@ -11,11 +11,12 @@ import type React from 'react'
 import { useCallback, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { type CardResolvers, CardView } from '@/components/canvas/CardView'
+import { cardElementId, type CardResolvers, CardView } from '@/components/canvas/CardView'
 import { ConnectDots } from '@/components/canvas/ConnectDots'
 import { ConnectorToolbar } from '@/components/canvas/ConnectorToolbar'
 import { ConnectPreview } from '@/components/canvas/ConnectPreview'
 import { EdgesLayer } from '@/components/canvas/EdgesLayer'
+import { tabToCard } from '@/components/canvas/engine/reading-order'
 import { CanvasStore } from '@/components/canvas/engine/store'
 import { useCanvasController } from '@/components/canvas/engine/useCanvasController'
 import { inCardEditor, useCanvasGestures } from '@/components/canvas/engine/useCanvasGestures'
@@ -25,6 +26,7 @@ import {
   SelectionToolbar,
   type ToolbarHandle,
 } from '@/components/canvas/SelectionToolbar'
+import { useCanvasAnnouncer } from '@/components/canvas/useCanvasAnnouncer'
 import { useCanvasData } from '@/components/canvas/useCanvasData'
 import { type OpenEditorRef, useCardEditor } from '@/components/canvas/useCardEditor'
 import { EmptyState } from '@/components/common/EmptyState'
@@ -69,14 +71,28 @@ interface CanvasSurfaceProps extends CanvasViewProps {
   store: CanvasStore
 }
 
+/** The card selected alone, or null. */
+function useOnlySelected(store: CanvasStore): string | null {
+  const subscribe = useCallback(
+    (notify: () => void) => store.subscribe('selection', notify),
+    [store],
+  )
+  return useSyncExternalStore(subscribe, () =>
+    store.selection.size === 1 ? (store.selection.values().next().value ?? null) : null,
+  )
+}
+
 function CanvasSurface({ store, pageId, pageTitle, editorRef }: CanvasSurfaceProps) {
   const { t } = useTranslation()
   const controller = useCanvasController(store)
   const cardEditor = useCardEditor(store, controller, editorRef)
-  const gestures = useCanvasGestures(store, pageId, controller.viewportRef, cardEditor)
+  const resolve = useCardResolvers()
+  const announcer = useCanvasAnnouncer(store, resolve)
+  const gestures = useCanvasGestures(store, pageId, controller.viewportRef, cardEditor, announcer)
   const subscribe = useCallback((notify: () => void) => store.subscribe('order', notify), [store])
   const order = useSyncExternalStore(subscribe, () => store.order)
-  const resolve = useCardResolvers()
+  const active = useOnlySelected(store)
+  const label = t('canvas.label', { title: pageTitle })
   const touch = useIsTouch()
   const toolbarRef = useRef<ToolbarHandle>(null)
   return (
@@ -86,9 +102,11 @@ function CanvasSurface({ store, pageId, pageTitle, editorRef }: CanvasSurfacePro
         ref={controller.viewportRef}
         role="application"
         aria-roledescription={t('canvas.roleDescription')}
-        aria-label={t('canvas.label', { title: pageTitle })}
+        aria-label={label}
         // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- the same widget: its keys act only while it has focus
         tabIndex={0}
+        // The focus stays here, where the keys are heard; a screen reader follows the card.
+        aria-activedescendant={active === null ? undefined : cardElementId(active)}
         // `overflow-clip`, not `hidden`: a hidden box can still be scrolled by `focus()` or
         // `scrollIntoView`, which would move the world behind the camera's back. `peer`: the
         // toolbar hides while it moves (`SelectionToolbar`).
@@ -117,6 +135,14 @@ function CanvasSurface({ store, pageId, pageTitle, editorRef }: CanvasSurfacePro
           if (opensMenu(e) && (toolbarRef.current || store.selectedEdge !== null)) {
             e.preventDefault()
             toolbarRef.current?.openMenu()
+          } else if (
+            tabToCard(e, store, (id) => {
+              announcer.select([id])
+              controller.reveal(id)
+            })
+          ) {
+            e.preventDefault()
+            e.stopPropagation()
           } else if (!gestures.onKeyDown(e)) controller.onKeyDown(e)
         }}
         onKeyUp={(e) => {
@@ -136,17 +162,20 @@ function CanvasSurface({ store, pageId, pageTitle, editorRef }: CanvasSurfacePro
           <EdgesLayer store={store} />
           <EditorSurfaceContext.Provider value={cardEditor.surface}>
             {cardEditor.host}
-            {controller.visible.map((id) => (
-              <CardView
-                key={id}
-                store={store}
-                id={id}
-                resolve={resolve}
-                far={controller.far}
-                measure={controller.measure}
-                editor={id === cardEditor.editingId ? cardEditor.rovingEditor : null}
-              />
-            ))}
+            {/* The cards, as a screen reader takes them: picked, one or many, in a tree. */}
+            <div role="tree" aria-multiselectable="true" aria-label={label}>
+              {controller.visible.map((id) => (
+                <CardView
+                  key={id}
+                  store={store}
+                  id={id}
+                  resolve={resolve}
+                  far={controller.far}
+                  measure={controller.measure}
+                  editor={id === cardEditor.editingId ? cardEditor.rovingEditor : null}
+                />
+              ))}
+            </div>
           </EditorSurfaceContext.Provider>
           {/* Zoomed far out a card shows only its title: its drawn box is not the one a resize
               sets. */}

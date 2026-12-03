@@ -8,7 +8,8 @@
  * pixels of a connector selects that connector instead, which Delete removes; cards and a connector
  * are never selected together, so a modified click selects either kind alone. A pointer move writes
  * to the `CanvasStore` and to the marquee's style only, so a drag frame renders the cards it moves
- * and nothing else; the write goes out when the gesture ends (`commit.ts`).
+ * and nothing else; the write goes out when the gesture ends (`commit.ts`). A screen reader hears a
+ * change of the selection, and a gesture once it is saved (`useCanvasAnnouncer`).
  *
  * A press inside the open card editor is the editor's, as its keys are (`CanvasView`), and one on
  * its card around the text leaves it open. A finger does none of this: until the tablet gestures
@@ -50,6 +51,7 @@ import {
   useConnectSession,
   worldAt,
 } from '@/components/canvas/engine/useConnectSession'
+import type { CanvasAnnouncer } from '@/components/canvas/useCanvasAnnouncer'
 import type { NewCard, NewConnectedCard } from '@/components/canvas/useNewCard'
 import { pressesFocusedControl } from '@/hooks/useListKeyboardNavigation'
 import { matchesShortcutBinding } from '@/lib/keyboard-config'
@@ -134,6 +136,7 @@ export function useCanvasGestures(
   pageId: string,
   viewportRef: React.RefObject<HTMLDivElement | null>,
   editing: CardEditing,
+  announcer: CanvasAnnouncer,
 ): CanvasGestures {
   const { t } = useTranslation()
   const pageStore = usePageBlockStoreApi()
@@ -222,17 +225,27 @@ export function useCanvasGestures(
     viewportRef.current?.removeAttribute('data-dragging')
     if (ending.kind === 'marquee') {
       if (marqueeRef.current) marqueeRef.current.hidden = true
-      if (!commit) store.select(ending.before)
-    } else if (ending.kind === 'connect') connect.end(ending.connect, commit)
-    else if (!commit) cancelGesture(store, ending.gesture)
+      if (commit) announcer.since({ cards: ending.before, edge: null })
+      else store.select(ending.before)
+    } else if (ending.kind === 'connect') {
+      // A drop onto a card the source already runs to selects that connector.
+      const prior = announcer.selected()
+      connect.end(ending.connect, commit)
+      announcer.since(prior)
+    } else if (!commit) cancelGesture(store, ending.gesture)
     else {
       const resizing = ending.kind === 'resize' || ending.kind === 'keyResize'
+      const [first = ''] = ending.gesture.snapshot.keys()
+      const count = ending.gesture.snapshot.size
       void commitGesture(
         store,
         pageId,
         ending.gesture,
         resizing ? 'canvas.resizeFailed' : 'canvas.moveFailed',
-      )
+      ).then((saved) => {
+        if (saved && resizing) announcer.resized(first)
+        else if (saved) announcer.moved(count)
+      })
     }
   }
 
@@ -246,13 +259,13 @@ export function useCanvasGestures(
 
   const click = ({ cardId, additive, endsEdit, x, y }: Press): void => {
     if (cardId !== null) {
-      store.select(additive ? toggled(store.selection, cardId) : [cardId])
+      announcer.select(additive ? toggled(store.selection, cardId) : [cardId])
       return
     }
     if (endsEdit) return
     const edge = connectorAt(x, y)
-    if (edge !== null) store.selectEdge(edge)
-    else if (!additive) store.select([])
+    if (edge !== null) announcer.selectEdge(edge)
+    else if (!additive) announcer.select([])
   }
 
   const nudge = (e: React.KeyboardEvent, [dx, dy]: readonly [number, number]): void => {
@@ -284,13 +297,15 @@ export function useCanvasGestures(
     store.place([resized(card, handle, dx * SNAP, dy * SNAP, store.textHeight(card.id))])
   }
 
-  const removeEdge = ({ source, target }: EdgeEnds): void => {
-    const card = store.cards.get(source)
-    const gesture = card ? beginGesture(store, [source]) : null
+  const removeEdge = (edge: EdgeEnds): void => {
+    const card = store.cards.get(edge.source)
+    const gesture = card ? beginGesture(store, [edge.source]) : null
     if (!card || gesture === null) return
     store.select([])
-    store.place([disconnected(card, target)])
-    void commitGesture(store, pageId, gesture, 'canvas.disconnectFailed')
+    store.place([disconnected(card, edge.target)])
+    void commitGesture(store, pageId, gesture, 'canvas.disconnectFailed').then((saved) => {
+      if (saved) announcer.connectorDeleted(edge)
+    })
   }
 
   const removeSelected = (): void => {
@@ -306,6 +321,7 @@ export function useCanvasGestures(
       .then(({ failed, affectedPageIds }) => {
         // A page nested under a deleted card went with it: the `[[` picker hears of it only here.
         notifyPagesRemoved([], spaceId, affectedPageIds)
+        if (failed.length < ids.length) announcer.deleted(ids.length - failed.length)
         if (failed.length === 0) return
         notify.error(
           t('blockTree.deleteFailedMessage', {
@@ -333,12 +349,12 @@ export function useCanvasGestures(
   const ownsKey = (e: React.KeyboardEvent): boolean => {
     if (matchesShortcutBinding(e, 'canvasClearSelection')) {
       if (session.current !== null) end(false)
-      else if (store.selection.size > 0 || store.selectedEdge !== null) store.select([])
+      else if (store.selection.size > 0 || store.selectedEdge !== null) announcer.select([])
       else return false
       return true
     }
     if (matchesShortcutBinding(e, 'canvasSelectAll')) {
-      store.select(store.order)
+      announcer.select(store.order)
       return true
     }
     if (session.current === null && matchesShortcutBinding(e, 'canvasDelete')) {

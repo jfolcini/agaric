@@ -134,14 +134,16 @@ export async function sendGesture(
 
 /**
  * End `gesture`, sending what it changed as one write and recording it as one undo step; a
- * refused write toasts `failed`.
+ * refused write toasts `failed`. Resolves whether a change was saved.
  */
 export async function commitGesture(
   store: CanvasStore,
   pageId: string,
   gesture: Gesture,
   failed: GestureFailed,
-): Promise<void> {
+): Promise<boolean> {
   const refs = await sendGesture(store, gesture, failed)
-  if (refs !== null) useUndoStore.getState().onNewAction(pageId, refs, undefined, { merge: false })
+  if (refs === null || refs.length === 0) return false
+  useUndoStore.getState().onNewAction(pageId, refs, undefined, { merge: false })
+  return true
 }

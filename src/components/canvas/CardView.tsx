@@ -9,8 +9,9 @@
  * Its edge and its selection ring keep one width on screen whatever the zoom (`--canvas-zoom`,
  * from the controller). A colour tints its surface with the accent, less in a dark theme, so its
  * text stays readable, and draws its edge in the accent towards the text colour: both pinned in
- * every theme by `theme-contrast.test.ts`, which mirrors the shares. Its description says its
- * shape, colour and how many connectors it has.
+ * every theme by `theme-contrast.test.ts`, which mirrors the shares. To a screen reader it is an
+ * item of the canvas's tree, named by its first line and selected or not; its description says
+ * its shape, colour and how many connectors it has.
  */
 
 import type React from 'react'
@@ -26,6 +27,7 @@ import type { BlockLevelNode, InlineNode } from '@/editor/types'
 import type { RovingEditorHandle } from '@/editor/use-roving-editor'
 import { untitledOr } from '@/lib/block-title'
 import type { CanvasColor, CanvasShape } from '@/lib/canvas-props'
+import { i18n } from '@/lib/i18n'
 import { getPageDisplayName } from '@/lib/page-display'
 import { cn } from '@/lib/utils'
 import { usePageBlockStore } from '@/stores/page-blocks'
@@ -98,10 +100,20 @@ function blockText(node: BlockLevelNode | undefined, resolve: CardResolvers): st
   }
 }
 
-/** A card's first line as plain text, its links read as the chips read them; Untitled if blank. */
+/** A card's first line as plain text, its links read as the chips read them. */
 function firstLine(content: string, resolve: CardResolvers): string {
-  return untitledOr(blockText(parse(content.split('\n', 1)[0] ?? '').content?.[0], resolve))
+  return blockText(parse(content.split('\n', 1)[0] ?? '').content?.[0], resolve)
 }
+
+/** What a screen reader calls a card with first line `line`: it, or "Empty card" if it is blank. */
+const nameOf = (line: string): string => (line.trim() === '' ? i18n.t('canvas.emptyCard') : line)
+
+/** What a screen reader calls a card. */
+export const cardName = (content: string, resolve: CardResolvers): string =>
+  nameOf(firstLine(content, resolve))
+
+/** The element id of card `id`, which the viewport points at while the card alone is selected. */
+export const cardElementId = (id: string): string => `canvas-card-${id}`
 
 // A click selects a card; a double-click or a key opens its editor (`useCanvasGestures`).
 const noFocus = (): void => {}
@@ -163,12 +175,11 @@ function CardViewInner({
   const description = useDescription(card?.shape, card?.color, connections)
   const content = usePageBlockStore((s) => s.blocksById.get(id)?.content ?? '')
   // The resolvers are stable and read a cache: its version is what says a name changed.
-  // `StaticBlock` follows it itself, so only the title listens.
-  const resolveVersion = useResolveStore((s) => (far ? s.version : 0))
-  const title = useMemo(
-    () => (far ? firstLine(content, resolve) : ''),
+  const resolveVersion = useResolveStore((s) => s.version)
+  const line = useMemo(
+    () => firstLine(content, resolve),
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- resolveVersion is the trigger: `resolve` reads a cache that changes under it
-    [far, content, resolve, resolveVersion],
+    [content, resolve, resolveVersion],
   )
   if (!card) return null
   const shape = card.shape ?? 'rectangle'
@@ -195,6 +206,11 @@ function CardViewInner({
           ...(shape === 'diamond' ? {} : EDGE),
           ...(card.color === undefined ? {} : tint(card.color)),
         }}
+        // An item of the canvas's tree, which the viewport points at, keeping the focus and the keys.
+        role="treeitem"
+        id={cardElementId(id)}
+        aria-label={nameOf(line)}
+        aria-selected={selected}
         // #1349: an sr-only span, not `aria-description`, which screen readers take unevenly.
         aria-describedby={descriptionId}
         data-testid="canvas-card"
@@ -251,7 +267,7 @@ function CardViewInner({
               className="line-clamp-3 text-[length:min(calc(0.875rem/var(--canvas-zoom,1)),2.25rem)] leading-tight font-medium break-words"
               data-testid="canvas-card-title"
             >
-              {title}
+              {untitledOr(line)}
             </p>
           ) : (
             <StaticBlock
