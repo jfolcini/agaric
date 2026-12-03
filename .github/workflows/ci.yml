@@ -19,7 +19,9 @@ on:
 # A newer push cancels the superseded run of the same ref, `main` included:
 # only the newest head is interesting. On `main` that is safe because every
 # run there takes the full set (`_validate.yml`'s `detect-changes`), so the
-# newest run covers every commit before it.
+# newest run covers every commit before it. `debounce` holds a `main` run for
+# 15 minutes before anything heavy starts, so a merge that lands inside that
+# window cancels it for free.
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
@@ -44,6 +46,25 @@ env:
 
 jobs:
   # ---------------------------------------------------------------------------
+  # Wait out the next merge. On a push to `main`, the `ci-main-debounce`
+  # environment's wait timer (15 minutes, Settings → Environments) holds this
+  # job, and every heavy job waits on it, so a newer merge cancels the run
+  # (`concurrency` above) before it spends a runner on work the newer run
+  # repeats: three in four `main` runs used to be cancelled mid-flight. Without
+  # the environment's protection rules the job just runs. On a PR it is
+  # skipped, and the jobs after it keep running through their `if:`.
+  # ---------------------------------------------------------------------------
+  debounce:
+    # `refs/heads/main` is only ever a push here: PR runs carry `refs/pull/N/merge`.
+    if: github.ref == 'refs/heads/main'
+    environment: ci-main-debounce
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    permissions: {}
+    steps:
+      - run: echo "No newer merge in the wait; starting the full set."
+
+  # ---------------------------------------------------------------------------
   # Lint, format, audit, type-check, test — the same checks `prek run
   # --all-files` runs locally, plus the full test/E2E/bundle smoke suites.
   # Source of truth: prek.toml.
@@ -52,6 +73,9 @@ jobs:
   # docs-only PRs still benefit from.
   # ---------------------------------------------------------------------------
   validate:
+    needs: debounce
+    # Runs after a skipped `debounce` (a PR) too; a cancelled one is a newer merge.
+    if: ${{ !failure() && !cancelled() }}
     # `actions: write` is for _validate.yml's stop-after-* jobs alone; its
     # other jobs keep its own read-only `permissions:`.
     permissions:
@@ -91,7 +115,9 @@ jobs:
   # ---------------------------------------------------------------------------
   build:
     needs: validate
-    if: needs.validate.outputs.desktop == 'true'
+    # `needs.validate.result`, not the implicit `success()`: that one also reads
+    # `debounce`, which a PR skips.
+    if: ${{ !cancelled() && needs.validate.result == 'success' && needs.validate.outputs.desktop == 'true' }}
     # PEND-41 R1 — observed Linux wall-clock 24.3 min (run 25966040732,
     # 2026-05-16, n=1). +50% headroom + round up → 50.
     timeout-minutes: 50
@@ -244,7 +270,8 @@ jobs:
   # ---------------------------------------------------------------------------
   android-build:
     needs: validate
-    if: needs.validate.outputs.android == 'true'
+    # As `build`: the implicit `success()` would read the skipped `debounce`.
+    if: ${{ !cancelled() && needs.validate.result == 'success' && needs.validate.outputs.android == 'true' }}
     runs-on: ubuntu-24.04
     # PEND-41 R1 — observed wall-clock 27.8 min (run 25966040732, 2026-05-16,
     # n=1). +50% headroom + round up → 45 min.
@@ -562,6 +589,7 @@ jobs:
   # the probe.
   # ---------------------------------------------------------------------------
   e2e-tauri-apt-cache:
+    needs: debounce
     # `refs/heads/main` is only ever a push here: PR runs carry `refs/pull/N/merge`.
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
@@ -585,13 +613,15 @@ jobs:
   # this keeps each family's newest `refs/heads/main` entry and deletes the
   # rest, including any PR-scoped copy: every Rust family is main-only
   # (`save-if`), so a PR copy is readable by nobody else. Runs on every main
-  # push, docs-only ones included, because `_validate.yml` does not export
+  # run that is not cancelled, docs-only ones included, because `_validate.yml` does not export
   # which Rust lanes ran; a run with nothing to prune takes seconds.
   # ---------------------------------------------------------------------------
   cache-prune:
     needs: [validate, build, android-build]
     # `refs/heads/main` is only ever a push here: PR runs carry `refs/pull/N/merge`.
-    if: always() && github.ref == 'refs/heads/main'
+    # Not `always()`: a run a newer merge cancels in `debounce` must not start
+    # a runner, and the newer run prunes.
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
