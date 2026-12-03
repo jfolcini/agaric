@@ -8,11 +8,16 @@
 import { invoke } from '@tauri-apps/api/core'
 import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { axe } from '@/__tests__/helpers/axe'
 import { deferred } from '@/__tests__/helpers/invoke'
-import { SCOPE, seedCanvas, seedPlainPage } from '@/components/canvas/__tests__/canvas-fixtures'
+import {
+  SCOPE,
+  seedCanvas,
+  seedPlainPage,
+  sizeCanvasViewport,
+} from '@/components/canvas/__tests__/canvas-fixtures'
 import type { EditModeSwitchProps } from '@/components/pages/EditModeSwitch'
 import { PageEditor } from '@/components/pages/PageEditor'
 import { t } from '@/lib/i18n'
@@ -60,7 +65,10 @@ const radio = (name: string) => screen.getByRole('radio', { name })
 const canvas = () => screen.queryByRole('application')
 const cardTexts = () => screen.queryAllByTestId('canvas-card').map((el) => el.textContent)
 
+let restoreViewport = (): void => {}
+
 beforeEach(() => {
+  restoreViewport = sizeCanvasViewport()
   autoCreate = []
   removePreference(PREFERENCES.editMode)
   seedBlocks()
@@ -68,6 +76,8 @@ beforeEach(() => {
   useBlockStore.setState({ focusedBlockId: null })
   vi.mocked(invoke).mockImplementation(async (cmd, args) => dispatch(cmd, args))
 })
+
+afterEach(() => restoreViewport())
 
 describe('PageEditor on a canvas page (#7214)', () => {
   it('opens as a canvas, full width, with nothing below it, and passes axe', async () => {

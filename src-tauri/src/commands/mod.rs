@@ -45,6 +45,7 @@ pub mod attachments;
 pub mod block_cleanup;
 pub mod blocks;
 pub mod bug_report;
+pub mod canvas;
 pub mod compaction;
 pub mod daily_snapshot;
 pub mod downloads;
@@ -125,6 +126,7 @@ pub use bug_report::{
     BugReport, LogFileEntry, RetryQueueSummary, collect_bug_report_metadata,
     collect_bug_report_metadata_inner, read_logs_for_report, read_logs_for_report_inner,
 };
+pub use canvas::{CanvasWrite, CanvasWriteOps, set_canvas_properties, set_canvas_properties_inner};
 pub use compaction::{
     CompactionResult, CompactionStatus, PageLink, RestoreToOpResult, compact_op_log_cmd,
     compact_op_log_cmd_inner, get_compaction_status, get_compaction_status_inner,

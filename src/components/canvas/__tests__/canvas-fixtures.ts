@@ -1,8 +1,34 @@
 /** Canvas pages in the mock backend, for the canvas suites (#7214). */
 
+import { vi } from 'vitest'
+
 import type { BlockRow } from '@/lib/bindings'
 import { dispatch } from '@/lib/tauri-mock/handlers'
 import { SEED_IDS } from '@/lib/tauri-mock/seed'
+
+/**
+ * Give the canvas viewport 1,000 × 600 px; every other element keeps the test DOM's zero size.
+ * The test DOM has no layout, and a camera that sees nothing mounts no card. Returns the restore.
+ */
+export function sizeCanvasViewport(): () => void {
+  const size = (el: HTMLElement, px: number) =>
+    el.dataset['testid'] === 'canvas-viewport' ? px : 0
+  const spies = [
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return size(this, 1000)
+    }),
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return size(this, 600)
+    }),
+  ]
+  return () => {
+    for (const spy of spies) spy.mockRestore()
+  }
+}
 
 export const SCOPE = { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL } as const
 
