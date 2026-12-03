@@ -434,7 +434,12 @@ export const pages: Record<string, string> = {
   // color off. "More actions" names the button that opens a menu with "Edit text" (opens the
   // card's text for editing), "Open in Blocks view" (shows the page as its list of blocks, the
   // view its Canvas | Blocks | Page switch calls Blocks, at this card's block) and "Delete", whose
-  // hint line says what else it takes to the Trash.
+  // hint line says what else it takes to the Trash. "Connect to…" opens, in the menu's place, a
+  // search ("Search cards", "No cards found") of the page's other cards, joining this card to the
+  // one chosen with a connector; "Connected" marks a card this card already has a connector to.
+  // "Connections" lists this card's connectors, each named by the card at its other end: "To
+  // {{name}}" runs from this card to {{name}}, "From {{name}}" from {{name}} to this card; "No
+  // connections" when it has none.
   // Then two error toasts: the shape or color the user picked went back because it could not be
   // saved, {{reason}} the error's own sentence; and more cards were selected than one change of
   // shape or color can take, {{max}} a number. Last, a card's screen-reader description: its
