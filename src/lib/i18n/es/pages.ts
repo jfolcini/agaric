@@ -226,6 +226,8 @@ export const pages: Record<string, string> = {
   'canvas.createFailed': 'No se ha añadido la tarjeta: {{reason}}',
   'canvas.turnOnFailed': 'La página no se ha convertido en lienzo: {{reason}}',
   'canvas.turnOffFailed': 'La página sigue siendo un lienzo: {{reason}}',
+  'canvas.turnedOn': 'La página ahora es un lienzo',
+  'canvas.turnedOff': 'La página ya no es un lienzo',
   'canvas.moveTooMany':
     'Demasiadas tarjetas para moverlas a la vez: selecciona {{max}} como máximo.',
   'canvas.toolbarLabel': 'Estilo de la tarjeta',

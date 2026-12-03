@@ -403,7 +403,8 @@ export const pages: Record<string, string> = {
   // actions" menu item on phones. The rest are error toasts: the cards the user moved, resized,
   // connected or added were not saved, {{reason}} the error's own sentence; the page was not made a
   // canvas, or not turned back from one; and a move that was not started because more than {{max}}
-  // cards (a number) were selected.
+  // cards (a number) were selected. "Page is now a canvas" and "Page is no longer a canvas" are
+  // screen-reader announcements once the page has been turned into a canvas, or back.
   'pageMode.canvas': 'Canvas',
   'pageMode.viewAsCanvas': 'View as canvas',
   'canvas.label': 'Cards of {{title}}',
@@ -420,6 +421,8 @@ export const pages: Record<string, string> = {
   'canvas.createFailed': 'The card was not added: {{reason}}',
   'canvas.turnOnFailed': 'The page was not made a canvas: {{reason}}',
   'canvas.turnOffFailed': 'The page is still a canvas: {{reason}}',
+  'canvas.turnedOn': 'Page is now a canvas',
+  'canvas.turnedOff': 'Page is no longer a canvas',
   'canvas.moveTooMany': 'Too many cards to move at once: select {{max}} or fewer.',
 
   // Translators: Canvas page toolbar, which floats over the selected cards. "Card style" is the

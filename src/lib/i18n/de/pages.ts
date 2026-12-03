@@ -227,6 +227,8 @@ export const pages: Record<string, string> = {
   'canvas.createFailed': 'Die Karte wurde nicht hinzugefügt: {{reason}}',
   'canvas.turnOnFailed': 'Die Seite wurde nicht zur Leinwand: {{reason}}',
   'canvas.turnOffFailed': 'Die Seite ist weiterhin eine Leinwand: {{reason}}',
+  'canvas.turnedOn': 'Die Seite ist jetzt eine Leinwand',
+  'canvas.turnedOff': 'Die Seite ist keine Leinwand mehr',
   'canvas.moveTooMany':
     'Zu viele Karten, um sie auf einmal zu verschieben: Wähle höchstens {{max}} aus.',
   'canvas.toolbarLabel': 'Kartenstil',

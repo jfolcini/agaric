@@ -25,8 +25,10 @@ import {
 } from '@/components/canvas/__tests__/canvas-fixtures'
 import { PageEditor } from '@/components/pages/PageEditor'
 import { useIsTouch } from '@/hooks/useIsTouch'
-import type { PropertyRow } from '@/lib/bindings'
+import { announce } from '@/lib/announcer'
+import type { CanvasWrite, PropertyRow } from '@/lib/bindings'
 import { t } from '@/lib/i18n'
+import { MAX_BATCH_BLOCK_IDS } from '@/lib/ipc-helpers'
 import { PREFERENCES, removePreference, writePreference } from '@/lib/preferences'
 import { dispatch } from '@/lib/tauri-mock/handlers'
 import { SEED_IDS, seedBlocks } from '@/lib/tauri-mock/seed'
@@ -35,6 +37,7 @@ import { useSpaceStore } from '@/stores/space'
 import { useUndoStore } from '@/stores/undo'
 
 vi.mock('@/hooks/useIsTouch', () => ({ useIsTouch: vi.fn(() => false) }))
+vi.mock('@/lib/announcer', () => ({ announce: vi.fn() }))
 vi.mock('@/components/editor/BlockTree', async () => {
   const { useEffect } = await import('react')
   const { usePageBlockStore, usePageBlockStoreApi } = await import('@/stores/page-blocks')
@@ -88,6 +91,7 @@ beforeEach(() => {
   useSpaceStore.setState({ currentSpaceId: SCOPE.space_id })
   useBlockStore.setState({ focusedBlockId: null })
   useUndoStore.setState({ pages: new Map() })
+  vi.mocked(announce).mockClear()
   vi.mocked(invoke).mockImplementation(async (cmd, args) => dispatch(cmd, args))
 })
 
@@ -122,6 +126,7 @@ describe('the Canvas row of the page header menu (#7214)', () => {
       '[660,50,240,120]',
     ])
     expect(undoStack(pageId)).toHaveLength(1)
+    expect(announce).toHaveBeenCalledWith(t('canvas.turnedOn'))
 
     await act(async () => {
       await useUndoStore.getState().undo(pageId)
@@ -153,11 +158,38 @@ describe('the Canvas row of the page header menu (#7214)', () => {
     expect(storedMarker(pageId)).toBeNull()
     expect(ids.map(storedRect)).toEqual(['[0,300,240,120]', '[280,0,240,120]'])
     expect(undoStack(pageId)).toHaveLength(1)
+    expect(announce).toHaveBeenCalledWith(t('canvas.turnedOff'))
 
     await act(async () => {
       await useUndoStore.getState().undo(pageId)
     })
     expect(storedMarker(pageId)).toBe('true')
+  })
+
+  it('past one call’s cap, places what one call holds and leaves the rest unplaced', async () => {
+    const user = userEvent.setup()
+    const pageId = seedPlainPage('Long')
+    const ids = Array.from({ length: MAX_BATCH_BLOCK_IDS + 1 }, (_, i) =>
+      seedBlock(pageId, `B${i}`),
+    )
+    const sent: CanvasWrite[][] = []
+    withBackend((cmd, args) => {
+      if (cmd === 'set_canvas_properties') sent.push((args as { writes: CanvasWrite[] }).writes)
+    })
+    render(<PageEditor pageId={pageId} title="Long" />)
+    await waitFor(() => expect(outline()).toHaveAttribute('data-count', String(ids.length)))
+
+    await user.click(canvasRow(await openPageActions(user)) as HTMLElement)
+
+    expect(await screen.findByRole('application')).toBeInTheDocument()
+    expect(sent).toHaveLength(1)
+    const [writes = []] = sent
+    expect(writes[0]).toEqual({ blockId: pageId, key: 'canvas', value: 'true' })
+    const rects = writes.slice(1)
+    expect(rects).toHaveLength(MAX_BATCH_BLOCK_IDS - 1)
+    expect(rects.every((write) => write.key === 'canvas_rect')).toBe(true)
+    expect(storedMarker(pageId)).toBe('true')
+    expect(ids.filter((id) => storedRect(id) !== null)).toHaveLength(MAX_BATCH_BLOCK_IDS - 1)
   })
 
   it('a refused write says why and changes nothing', async () => {
@@ -183,6 +215,7 @@ describe('the Canvas row of the page header menu (#7214)', () => {
     expect(storedMarker(pageId)).toBeNull()
     expect(storedRect(block)).toBeNull()
     expect(undoStack(pageId)).toHaveLength(0)
+    expect(announce).not.toHaveBeenCalledWith(t('canvas.turnedOn'))
     expect(canvasRow(await openPageActions(user))).toHaveAttribute('aria-checked', 'false')
   })
 
@@ -227,6 +260,17 @@ describe('Ctrl+E on a canvas page (#7214)', () => {
       window.dispatchEvent(new CustomEvent('agaric:togglePageMode'))
     })
     expect(await screen.findByTestId('block-tree')).toBeInTheDocument()
+  })
+
+  it('goes to Page where Page is the device’s mode', async () => {
+    writePreference(PREFERENCES.editMode, 'page')
+    const { pageId } = seedCanvas([['Alpha'], ['Beta']])
+    render(<PageEditor pageId={pageId} title="Board" />)
+    await screen.findByRole('application')
+
+    fireEvent.keyDown(document, { key: 'e', ctrlKey: true })
+    await waitFor(() => expect(canvas()).not.toBeInTheDocument())
+    expect(radio(t('pageMode.page'))).toHaveAttribute('aria-checked', 'true')
   })
 
   it('on a page that is no canvas, still switches Blocks and Page', async () => {
