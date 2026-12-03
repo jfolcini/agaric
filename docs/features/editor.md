@@ -384,6 +384,8 @@ Every card stays a block, so search, tags, links, backlinks, the agenda, history
   The toolbar over the selection sets its shape (rectangle, ellipse or diamond) and colour.
   Each move, resize or restyle is one undo step.
 - **Connectors**: dragging one of a card's side dots onto another card joins them with a curved arrow, at most one in each direction between two cards.
+  A click on a side dot, or `Alt` and an arrow key with one card selected, adds a card on that side, open for typing, joined from it and with its shape, colour and size; dragging a dot onto empty canvas adds one there.
+  A click selects a connector, and its toolbar sets its line, ends and colour, or deletes it.
   A connector whose card is deleted disappears, and comes back if the card is restored.
 - **Touch**: on a touch screen a finger pans and zooms the canvas; editing it needs a mouse or a keyboard for now.
 - **Elsewhere**: a nested block is not drawn on the canvas, and the outline, the Markdown export and the mirror show the cards as a plain outline, without their layout.
