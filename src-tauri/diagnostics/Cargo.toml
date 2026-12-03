@@ -25,47 +25,8 @@ rust-version = "1.100.0"
 license = "GPL-3.0-or-later"
 publish = false
 
-# Mirror the app crate's lint posture so clippy/rustc behave identically
-# under CI (the app crate declares these as package-level tables, not
-# `[workspace.lints]`, so we replicate them here rather than inherit).
-[lints.rust]
-unsafe_code = "deny"
-
-[lints.clippy]
-# A mid-character index panics, and release builds abort on panic (AGENTS.md
-# pattern 8); a `debug_assert!` body is compiled out of release (pattern 5).
-string_slice = "deny"
-debug_assert_with_mut_call = "deny"
-too_many_lines = "warn"                     # AGENTS.md item 6; threshold in the workspace clippy.toml (#4639)
-cast_possible_truncation = "warn"
-cast_sign_loss = "warn"
-cast_possible_wrap = "warn"
-fallible_impl_from = "deny"
-needless_pass_by_value = "warn"
-redundant_closure_for_method_calls = "warn"
-manual_let_else = "warn"
-large_futures = "warn"
-default_trait_access = "warn"
-cloned_instead_of_copied = "warn"
-flat_map_option = "warn"
-
-uninlined_format_args = "warn"
-semicolon_if_nothing_returned = "warn"
-map_unwrap_or = "warn"
-cast_lossless = "warn"
-manual_string_new = "warn"
-single_match_else = "warn"
-needless_raw_string_hashes = "warn"
-range_plus_one = "warn"
-manual_assert = "warn"
-unnested_or_patterns = "warn"
-stable_sort_primitive = "warn"
-single_char_pattern = "warn"
-implicit_clone = "warn"
-bool_to_int_with_if = "warn"
-ignored_unit_patterns = "warn"
-explicit_iter_loop = "warn"
-if_not_else = "warn"
+[lints]
+workspace = true
 
 [features]
 # #6529 — the `bridge` bin serves `agaric_lib::headless`, which exists only

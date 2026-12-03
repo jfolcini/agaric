@@ -160,9 +160,7 @@ tracing-subscriber = { version = "0.3.23", features = ["env-filter", "json"] }
 # which all pin the same 1.11.0.
 proptest = "1.11.0"
 
-# Mirror the app crate's lint posture so clippy/rustc behave identically under
-# CI (same pattern as the `agaric-core` / `agaric-store` / `agaric-engine`
-# members).
+# A subset of `[workspace.lints]` (../Cargo.toml), so its own table.
 [lints.rust]
 unsafe_code = "deny"
 
