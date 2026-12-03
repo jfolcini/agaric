@@ -92,10 +92,11 @@ jobs:
   #
   # Path-gated on `validate.outputs.desktop == 'true'` (the classifier is
   # `scripts/classify-changes.sh`, run by `_validate.yml` and riding out as a
-  # `workflow_call` output) — only diffs touching desktop bundle-relevant
-  # paths (`src-tauri/**` minus test-only Rust files, bundling scripts, JS
-  # manifests, this workflow) pay the ~24 min runner slot. Frontend-only,
-  # docs-only and Rust-tests-only PRs skip it entirely.
+  # `workflow_call` output). On a PR only dependency and bundle paths pay the
+  # ~24 min runner slot: the Cargo and npm manifests and lockfiles, the Tauri
+  # config, capabilities, icons and build script, the bundling scripts, this
+  # workflow and its composites. Ordinary Rust source is the suites' job; a
+  # `main` run builds every time.
   #
   # If a Tauri / wry / cargo-tauri bump breaks a non-Linux target, the
   # tag-push release will surface it — the solo maintainer tagging the
@@ -260,11 +261,10 @@ jobs:
 
   # ---------------------------------------------------------------------------
   # Android APK build. Path-gated on `validate.outputs.android` alone:
-  # the ~28-min slot is paid only by a PR that actually touches Android
-  # paths (scaffold/override/conf files, the cross-compile dependency graph,
-  # the multicast shim, the patch script, or this workflow), and those are
-  # exactly the PRs whose Android breakage should be caught before merge
-  # rather than after. Not a required check, so it never blocks a merge.
+  # on a PR the ~28-min slot is paid only for the dependency graph, the
+  # generated Android project and its conf, capabilities, the Rust files that
+  # compile only for Android, the patch script, or this workflow; a `main` run
+  # builds every time. Not a required check, so it never blocks a merge.
   # `release.yml` builds the signed Android artifact at tag time
   # independently, covering everything this gate skips.
   # ---------------------------------------------------------------------------
