@@ -69,8 +69,8 @@ function CanvasSurface({ store, pageTitle }: { store: CanvasStore; pageTitle: st
           className="absolute top-0 left-0 origin-top-left"
           data-testid="canvas-world"
         >
-          {order.map((id) => (
-            <CardView key={id} store={store} id={id} resolve={resolve} />
+          {controller.visible.map((id) => (
+            <CardView key={id} store={store} id={id} resolve={resolve} far={controller.far} />
           ))}
         </div>
       </div>

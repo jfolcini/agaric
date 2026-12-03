@@ -97,3 +97,115 @@ describe('CanvasStore.bounds', () => {
     expect(store.bounds()).toEqual({ x: -100, y: -40, w: 640, h: 180 })
   })
 })
+
+describe('CanvasStore.cardsIn', () => {
+  const sorted = (ids: string[]) => ids.toSorted()
+
+  it('finds exactly the cards that intersect the rect, wherever they sit on the grid', () => {
+    const store = new CanvasStore()
+    store.reconcile([
+      // Spans four grid cells around (1024, 1024).
+      { id: 'SPAN', x: 1000, y: 1000, w: 100, h: 100 },
+      // Left of and above the origin.
+      { id: 'NEG', x: -1500, y: -200, w: 240, h: 120 },
+      // In the same cell as NEG's corner, but clear of the rects below.
+      { id: 'NEAR_NEG', x: -1100, y: -900, w: 50, h: 50 },
+      { id: 'FAR', x: 9000, y: 9000, w: 240, h: 120 },
+    ])
+
+    // Only the part of SPAN past the cell boundary.
+    expect(store.cardsIn({ x: 1050, y: 1050, w: 10, h: 10 })).toEqual(['SPAN'])
+    expect(store.cardsIn({ x: 1010, y: 1010, w: 5, h: 5 })).toEqual(['SPAN'])
+    expect(store.cardsIn({ x: -1400, y: -150, w: 10, h: 10 })).toEqual(['NEG'])
+    // A rect touching a card's edge does not intersect it.
+    expect(store.cardsIn({ x: -1260, y: -200, w: 10, h: 10 })).toEqual([])
+    expect(sorted(store.cardsIn({ x: -2000, y: -1000, w: 3200, h: 2200 }))).toEqual([
+      'NEAR_NEG',
+      'NEG',
+      'SPAN',
+    ])
+    expect(store.cardsIn({ x: 5000, y: 5000, w: 100, h: 100 })).toEqual([])
+  })
+
+  it('follows a card that moves and forgets one that goes', () => {
+    const store = new CanvasStore()
+    store.reconcile([rec('A'), rec('B', 3000)])
+
+    store.reconcile([rec('A', 5000, 5000)])
+
+    expect(store.cardsIn({ x: 0, y: 0, w: 100, h: 100 })).toEqual([])
+    expect(store.cardsIn({ x: 3000, y: 0, w: 100, h: 100 })).toEqual([])
+    expect(store.cardsIn({ x: 5100, y: 5050, w: 10, h: 10 })).toEqual(['A'])
+  })
+})
+
+describe('CanvasStore visible set', () => {
+  /** A 1,000 × 600 viewport, so the visible set spans 2,000 × 1,200 world px at 100 %. */
+  const show = (store: CanvasStore, x: number, y: number, k = 1) =>
+    store.setCamera({ x, y, k }, 1000, 600)
+
+  it('is the viewport and half a viewport each way, in paint order', () => {
+    const store = new CanvasStore()
+    store.reconcile([
+      rec('RIGHT_EDGE', 1490, 0),
+      rec('ORIGIN'),
+      rec('PAST_RIGHT', 1500, 0),
+      rec('ABOVE', 0, -410),
+    ])
+    expect(store.visible).toEqual([])
+
+    show(store, 0, 0)
+
+    expect(store.visible).toEqual(['RIGHT_EDGE', 'ORIGIN', 'ABOVE'])
+  })
+
+  it('tells its listeners only when the set of ids changes', () => {
+    const store = new CanvasStore()
+    store.reconcile([rec('A'), rec('B', 2000)])
+    show(store, 0, 0)
+    const spies = listen(store, ['visible'])
+    const shown = store.visible
+
+    // A pan that brings no card in or out.
+    show(store, -10, -5)
+    expect(spies['visible']).toHaveBeenCalledTimes(0)
+    expect(store.visible).toBe(shown)
+
+    // B comes into the margin.
+    show(store, -600, 0)
+    expect(spies['visible']).toHaveBeenCalledTimes(1)
+    expect(store.visible).toEqual(['A', 'B'])
+
+    // A card that moves within the view; then one that arrives in it.
+    store.reconcile([rec('A', 10), rec('B', 2000)])
+    expect(spies['visible']).toHaveBeenCalledTimes(1)
+    store.reconcile([rec('A', 10), rec('B', 2000), rec('C', 300)])
+    expect(spies['visible']).toHaveBeenCalledTimes(2)
+    expect(store.visible).toEqual(['A', 'B', 'C'])
+
+    // Zooming out to 10 % takes in a card 9,000 px away.
+    store.reconcile([rec('A', 10), rec('B', 2000), rec('C', 300), rec('D', 9000)])
+    expect(spies['visible']).toHaveBeenCalledTimes(2)
+    show(store, 0, 0, 0.1)
+    expect(spies['visible']).toHaveBeenCalledTimes(3)
+    expect(store.visible).toEqual(['A', 'B', 'C', 'D'])
+  })
+})
+
+describe('CanvasStore far tier', () => {
+  it('enters below FAR_ZOOM and leaves only above NEAR_ZOOM', () => {
+    const store = new CanvasStore()
+    const spies = listen(store, ['far'])
+    const zoomTo = (k: number) => store.setCamera({ x: 0, y: 0, k }, 1000, 600)
+
+    zoomTo(0.44)
+    expect(store.far).toBe(true)
+    zoomTo(0.47)
+    expect(store.far).toBe(true)
+    zoomTo(0.51)
+    expect(store.far).toBe(false)
+    zoomTo(0.46)
+    expect(store.far).toBe(false)
+    expect(spies['far']).toHaveBeenCalledTimes(2)
+  })
+})

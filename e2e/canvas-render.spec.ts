@@ -23,6 +23,8 @@ import {
 const SCOPE = { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL }
 const BOARD = 'Canvas board'
 const EMPTY = 'Empty canvas board'
+const TIERED = 'Tiered canvas board'
+const WIDE = 'Wide canvas board'
 /** In sibling order: two placed far apart, then one with no rect. */
 const CARD_TEXTS = ['Alpha card', 'Beta card', 'Gamma card']
 const NESTED = 'Nested under alpha'
@@ -82,22 +84,20 @@ async function box(el: Locator): Promise<{ x: number; y: number; width: number; 
   return b
 }
 
-/** How many of the cards lie wholly inside the canvas viewport. */
+/** How many of the drawn cards lie wholly inside the canvas viewport. */
 async function cardsInView(page: Page): Promise<number> {
   const view = await box(viewport(page))
-  let inside = 0
-  for (const content of CARD_TEXTS) {
-    const c = await box(card(page, content))
-    if (
+  // One read of every card: a card culled between two reads would leave a locator waiting.
+  const drawn = await cards(page).evaluateAll((els) =>
+    els.map((el) => el.getBoundingClientRect().toJSON() as DOMRect),
+  )
+  return drawn.filter(
+    (c) =>
       c.x >= view.x &&
       c.y >= view.y &&
       c.x + c.width <= view.x + view.width &&
-      c.y + c.height <= view.y + view.height
-    ) {
-      inside += 1
-    }
-  }
-  return inside
+      c.y + c.height <= view.y + view.height,
+  ).length
 }
 
 test.describe('Canvas page (#7214) @canvas @pages', () => {
@@ -120,24 +120,26 @@ test.describe('Canvas page (#7214) @canvas @pages', () => {
     // The board opens fitted.
     await expect.poll(() => cardsInView(page)).toBe(3)
 
-    // At 100 % a card sits where its rect says, and the unplaced one right of them all.
-    await page.getByTestId('canvas-zoom-actual').click()
+    // A card sits where its rect says, at the camera's scale (Alpha is 240 px wide), and the
+    // unplaced one right of them all. At 100 % they are too far apart to be drawn together.
     await expect
       .poll(async () => {
         const alpha = await box(card(page, 'Alpha card'))
         const beta = await box(card(page, 'Beta card'))
         const gamma = await box(card(page, 'Gamma card'))
+        const k = alpha.width / 240
         return {
-          dx: Math.round(beta.x - alpha.x),
-          dy: Math.round(beta.y - alpha.y),
-          width: Math.round(alpha.width),
+          dx: Math.round((beta.x - alpha.x) / k),
+          dy: Math.round((beta.y - alpha.y) / k),
           gammaRightOfBeta: gamma.x >= beta.x + beta.width,
-          gammaTop: Math.round(gamma.y - alpha.y),
+          gammaTop: Math.round((gamma.y - alpha.y) / k),
         }
       })
-      .toEqual({ dx: 2000, dy: 1400, width: 240, gammaRightOfBeta: true, gammaTop: 0 })
+      .toEqual({ dx: 2000, dy: 1400, gammaRightOfBeta: true, gammaTop: 0 })
+
     // 100% keeps the board's middle in the middle: the cards, 2,000 px apart, are all outside.
-    expect(await cardsInView(page)).toBe(0)
+    await page.getByTestId('canvas-zoom-actual').click()
+    await expect.poll(() => cardsInView(page)).toBe(0)
 
     await page.getByTestId('canvas-zoom-reset').click()
     await expect.poll(() => cardsInView(page)).toBe(3)
@@ -176,7 +178,7 @@ test.describe('Canvas page (#7214) @canvas @pages', () => {
 
     const panned = await box(alpha)
     await page.keyboard.down('Control')
-    await page.mouse.wheel(0, -200)
+    await page.mouse.wheel(0, -20)
     await page.keyboard.up('Control')
     await expect.poll(async () => (await box(alpha)).width).toBeGreaterThan(panned.width)
   })
@@ -224,6 +226,77 @@ test.describe('Canvas page (#7214) @canvas @pages', () => {
     await reopenPage(page, BOARD)
     await expect(viewport(page)).toBeVisible()
     await expect(cards(page)).toHaveText(CARD_TEXTS)
+  })
+
+  test('zoomed far out, a card shows only its first line, and its content returns zoomed in', async ({
+    page,
+  }) => {
+    const pageId = await seedCanvasPage(page, TIERED)
+    const alpha = await seedBlock(page, pageId, 'Alpha card\n**Bold detail**')
+    const beta = await seedBlock(page, pageId, 'Beta card')
+    for (const [id, rect] of [
+      [alpha, '[0,0,240,120]'],
+      [beta, '[400,0,240,120]'],
+    ] as const) {
+      await ipc(page, 'set_property', { blockId: id, key: 'canvas_rect', value: text(rect) })
+    }
+    await openPage(page, TIERED)
+    const first = card(page, 'Alpha card')
+    const detail = first.locator('strong')
+    /** The camera's zoom, read from the drawn width of a 240 px card. */
+    const zoom = async () => Math.round(((await box(first)).width / 240) * 100) / 100
+
+    await viewport(page).focus()
+    await page.keyboard.press('0')
+    await expect.poll(zoom).toBe(1)
+    await expect(detail).toHaveText('Bold detail')
+
+    // Each step is ×1.3: four steps out land at 35 %, under the far tier's 45 %.
+    for (let i = 0; i < 4; i++) await page.keyboard.press('-')
+    await expect.poll(zoom).toBe(0.35)
+    await expect(first).toHaveText('Alpha card')
+    await expect(detail).toHaveCount(0)
+
+    // One step in, 46 %, stays titles-only: the tier leaves only past 50 %.
+    await page.keyboard.press('+')
+    await expect.poll(zoom).toBe(0.46)
+    await expect(first).toHaveText('Alpha card')
+    await expect(detail).toHaveCount(0)
+    // The title is enlarged against the zoom: 14 px on screen.
+    const onScreenFontPx = async () =>
+      Math.round(
+        parseFloat(
+          await first
+            .getByTestId('canvas-card-title')
+            .evaluate((el) => getComputedStyle(el).fontSize),
+        ) * 0.4551,
+      )
+    await expect.poll(onScreenFontPx).toBe(14)
+
+    await page.keyboard.press('+')
+    await expect.poll(zoom).toBe(0.59)
+    await expect(detail).toHaveText('Bold detail')
+  })
+
+  test('a card far outside the viewport is not drawn, and Fit draws it again', async ({ page }) => {
+    const pageId = await seedCanvasPage(page, WIDE)
+    // The board's middle is the middle card's, so 100 % centres on it.
+    for (const [content, rect] of [
+      ['Left card', '[-6000,0,240,120]'],
+      ['Middle card', '[0,0,240,120]'],
+      ['Right card', '[6000,0,240,120]'],
+    ] as const) {
+      const id = await seedBlock(page, pageId, content)
+      await ipc(page, 'set_property', { blockId: id, key: 'canvas_rect', value: text(rect) })
+    }
+    await openPage(page, WIDE)
+    await expect(cards(page)).toHaveText(['Left card', 'Middle card', 'Right card'])
+
+    await page.getByTestId('canvas-zoom-actual').click()
+    await expect(cards(page)).toHaveText(['Middle card'])
+
+    await page.getByTestId('canvas-zoom-reset').click()
+    await expect(cards(page)).toHaveText(['Left card', 'Middle card', 'Right card'])
   })
 
   test('the populated canvas passes axe', async ({ page }) => {

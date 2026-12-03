@@ -1,6 +1,8 @@
 /**
  * useCanvasController — a canvas view's camera (#7214): d3-zoom on the viewport, the transform
  * written straight to the world element's style, so a pan or zoom frame renders nothing in React.
+ * Once a frame at most it hands the camera to the store, whose visible set and tier move React
+ * only when they change.
  *
  * The wheel pans; Ctrl + wheel, which is also a trackpad pinch, zooms at the pointer; a middle
  * drag, a drag with Space held, or a finger pans, and two fingers pinch. The keys act while the
@@ -34,6 +36,10 @@ export interface CanvasController {
   worldRef: React.RefObject<HTMLDivElement | null>
   /** The on-screen cluster's view of the camera; its state moves once per gesture, not per frame. */
   zoomControls: ZoomControlsTarget
+  /** The ids of the cards to mount, in paint order. */
+  visible: readonly string[]
+  /** Whether cards are drawn titles-only. */
+  far: boolean
   onKeyDown: (e: React.KeyboardEvent) => void
   onKeyUp: (e: React.KeyboardEvent) => void
   onBlur: () => void
@@ -52,12 +58,28 @@ export function useCanvasController(store: CanvasStore): CanvasController {
   const camera = useRef<Camera | null>(null)
   const spaceHeld = useRef(false)
   const [scale, setScale] = useState({ k: 1, min: MIN_ZOOM })
+  const [visible, setVisible] = useState(store.visible)
+  const [far, setFar] = useState(store.far)
 
   useLayoutEffect(() => {
     const viewport = viewportRef.current
     const world = worldRef.current
     if (!viewport || !world) return
     const selection = select(viewport)
+    // Subscribed here, before the opening fit below, so the first paint already holds its cards.
+    const unwatch = [
+      store.subscribe('visible', () => setVisible(store.visible)),
+      store.subscribe('far', () => setFar(store.far)),
+    ]
+    let frame = 0
+    const cull = (): void => {
+      cancelAnimationFrame(frame)
+      frame = 0
+      const t = zoomTransform(viewport)
+      store.setCamera(t, viewport.clientWidth, viewport.clientHeight)
+      // Only titles read it: writing it while near would restyle every card's content per frame.
+      if (store.far) world.style.setProperty('--canvas-zoom', String(t.k))
+    }
 
     const behavior: ZoomBehavior<HTMLDivElement, unknown> = zoom<HTMLDivElement, unknown>()
       .filter((e: Event) => {
@@ -71,6 +93,7 @@ export function useCanvasController(store: CanvasStore): CanvasController {
         world.style.transform = `translate(${t.x}px, ${t.y}px) scale(${t.k})`
         viewport.style.backgroundPosition = `${t.x}px ${t.y}px`
         viewport.style.backgroundSize = `${DOT_PITCH * t.k}px ${DOT_PITCH * t.k}px`
+        if (frame === 0) frame = requestAnimationFrame(cull)
       })
       .on('end', () => syncScale())
     // A double-click is not a zoom here: later it adds a card.
@@ -122,6 +145,9 @@ export function useCanvasController(store: CanvasStore): CanvasController {
     // The board opens fitted, with no animation to sit through.
     const opening = refreshExtent()
     if (opening) behavior.transform(selection, opening)
+    cull()
+    const resizes = new ResizeObserver(cull)
+    resizes.observe(viewport)
 
     // d3-zoom takes the wheel only with Ctrl held; without it the wheel pans.
     const onWheel = (e: WheelEvent): void => {
@@ -135,6 +161,9 @@ export function useCanvasController(store: CanvasStore): CanvasController {
     return () => {
       viewport.removeEventListener('wheel', onWheel)
       unsubscribe()
+      for (const off of unwatch) off()
+      resizes.disconnect()
+      cancelAnimationFrame(frame)
       selection.interrupt().on('.zoom', null)
       camera.current = null
     }
@@ -169,6 +198,8 @@ export function useCanvasController(store: CanvasStore): CanvasController {
       zoomTo: (k) => camera.current?.zoomTo(k),
       resetZoom: () => camera.current?.fit(),
     },
+    visible,
+    far,
     onKeyDown,
     onKeyUp: (e) => {
       if (e.key === ' ') holdSpace(false)

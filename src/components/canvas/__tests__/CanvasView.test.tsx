@@ -2,6 +2,7 @@
  * CanvasView (#7214): a canvas page's top-level blocks as static cards at their stored places,
  * with the empty state, the loading skeleton and the truncation notice. Over the mock backend.
  * The camera (pan, zoom, fit) needs layout the test DOM has none of: `e2e/canvas-render.spec.ts`.
+ * The fixtures give the viewport a size, so the board opens fitted with its cards mounted.
  */
 
 import { invoke } from '@tauri-apps/api/core'
@@ -83,7 +84,8 @@ describe('CanvasView', () => {
     expect(screen.queryByRole('heading', { name: t('canvas.empty') })).not.toBeInTheDocument()
     // Each camera button names the key that does the same while the canvas has focus.
     expect(screen.getByRole('button', { name: `${t('graph.zoomReset')} (1)` })).toBeEnabled()
-    expect(screen.getByRole('button', { name: `${t('canvas.zoomActual')} (0)` })).toBeDisabled()
+    // The board opens fitted, at a zoom other than 100 %.
+    expect(screen.getByRole('button', { name: `${t('canvas.zoomActual')} (0)` })).toBeEnabled()
     expect(await axe(container)).toHaveNoViolations()
   })
 

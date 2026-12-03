@@ -4,13 +4,39 @@
  * A plain class made per mounted view and dropped with it: it persists nothing and can always
  * be rebuilt with `sceneFrom`. Not a Zustand store, whose one listener set would wake every card.
  *
- * Listener keys: a card's id; `order`, the ids or their order changed; `scene`, anything did.
+ * It also holds what the camera shows: the visible set, the cards worth mounting, found through a
+ * grid index over the card rects; and the tier, whether cards are drawn titles-only.
+ *
+ * Listener keys: a card's id; `order`, the ids or their order changed; `scene`, anything did;
+ * `visible`, the set of visible ids did; `far`, the tier flipped.
  */
 
 import type { SceneCard } from '@/components/canvas/engine/scene'
 import type { CanvasRect } from '@/lib/canvas-props'
 
 type Listener = () => void
+
+/** Below this zoom cards show only their first line. */
+const FAR_ZOOM = 0.45
+/** Above this zoom they show everything again: the gap keeps a zoom near the line from flickering. */
+const NEAR_ZOOM = 0.5
+/** The grid index's cell, in world pixels. */
+const CELL = 1024
+
+const intersects = (a: CanvasRect, b: CanvasRect): boolean =>
+  a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y
+
+const sameIds = (a: readonly string[], b: readonly string[]): boolean =>
+  a.length === b.length && a.every((id, i) => id === b[i])
+
+/** Each grid cell `r` touches, as its key. */
+function* cellsOf(r: CanvasRect): Generator<string> {
+  for (let cx = Math.floor(r.x / CELL); cx <= Math.floor((r.x + r.w) / CELL); cx++) {
+    for (let cy = Math.floor(r.y / CELL); cy <= Math.floor((r.y + r.h) / CELL); cy++) {
+      yield `${cx},${cy}`
+    }
+  }
+}
 
 const sameRect = (a: CanvasRect, b: CanvasRect): boolean =>
   a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h
@@ -19,6 +45,14 @@ export class CanvasStore {
   cards = new Map<string, SceneCard>()
   /** Card ids in sibling order, which is paint order; replaced, never mutated. */
   order: readonly string[] = []
+  /** The ids of the cards near enough the camera to mount, in paint order; replaced, never mutated. */
+  visible: readonly string[] = []
+  /** Whether the camera is zoomed out far enough to draw titles only. */
+  far = false
+  /** The world rect the visible set covers, or null before the camera is first set. */
+  private view: CanvasRect | null = null
+  private grid = new Map<string, Set<string>>()
+  private cellKeys = new Map<string, string[]>()
   private listeners = new Map<string, Set<Listener>>()
   private pending = new Set<string>()
   private batching = 0
@@ -58,12 +92,14 @@ export class CanvasStore {
         const held = this.cards.get(card.id)
         if (held && sameRect(held, card)) continue
         this.cards.set(card.id, card)
+        this.index(card.id)
         this.emit(card.id)
         this.emit('scene')
       }
       for (const id of this.cards.keys()) {
         if (ids.has(id)) continue
         this.cards.delete(id)
+        this.index(id)
         this.emit(id)
         this.emit('scene')
       }
@@ -72,7 +108,66 @@ export class CanvasStore {
         this.emit('order')
         this.emit('scene')
       }
+      this.refreshVisible()
     })
+  }
+
+  /**
+   * Show what the camera sees: transform `t` (world to screen) over a `width` × `height`
+   * viewport. The visible set takes in half a viewport more each way, so a pan mounts cards
+   * before they reach the edge.
+   */
+  setCamera(t: { x: number; y: number; k: number }, width: number, height: number): void {
+    this.view = {
+      x: (-t.x - width / 2) / t.k,
+      y: (-t.y - height / 2) / t.k,
+      w: (2 * width) / t.k,
+      h: (2 * height) / t.k,
+    }
+    this.batch(() => {
+      this.refreshVisible()
+      const far = t.k < (this.far ? NEAR_ZOOM : FAR_ZOOM)
+      if (far === this.far) return
+      this.far = far
+      this.emit('far')
+    })
+  }
+
+  /** The ids of the cards that intersect `r`. */
+  cardsIn(r: CanvasRect): string[] {
+    const out = new Set<string>()
+    for (const key of cellsOf(r)) {
+      for (const id of this.grid.get(key) ?? []) {
+        const card = this.cards.get(id)
+        if (card && intersects(card, r)) out.add(id)
+      }
+    }
+    return [...out]
+  }
+
+  /** File card `id` under the cells its rect touches now, or under none once it is gone. */
+  private index(id: string): void {
+    for (const key of this.cellKeys.get(id) ?? []) this.grid.get(key)?.delete(id)
+    const card = this.cards.get(id)
+    if (!card) {
+      this.cellKeys.delete(id)
+      return
+    }
+    const keys = [...cellsOf(card)]
+    for (const key of keys) {
+      let ids = this.grid.get(key)
+      if (!ids) this.grid.set(key, (ids = new Set()))
+      ids.add(id)
+    }
+    this.cellKeys.set(id, keys)
+  }
+
+  private refreshVisible(): void {
+    const inView = new Set(this.view ? this.cardsIn(this.view) : [])
+    const next = this.order.filter((id) => inView.has(id))
+    if (sameIds(next, this.visible)) return
+    this.visible = next
+    this.emit('visible')
   }
 
   /** The box around every card, or null with none. */
