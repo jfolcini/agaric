@@ -43,10 +43,11 @@ name: Validate (prek-equivalent)
 #                        `e2e-tauri/`. Skips the specs `REAL_BACKEND_SPECS`
 #                        lists but for their `@mock-only` tests.
 #   - bridge-build / bridge-specs — the `bridge` bin, then the listed specs
-#                        on the real commands, sharded 3 ways (or the changed
-#                        specs alone, as above); gated on the classifier's
-#                        `bridge` (a Rust change, the whole Playwright lane,
-#                        or a changed spec the list names).
+#                        on the real commands, sharded 3 ways by measured
+#                        time (or the changed specs alone, as above); gated
+#                        on the classifier's `bridge` (a Rust change, the
+#                        whole Playwright lane, or a changed spec the list
+#                        names).
 #   - cargo-tests     — backend `cargo nextest` + llvm-cov instrumentation,
 #                        one job; gated on the classifier's
 #                        `rust_tests`: a backend change outside the paths
@@ -78,7 +79,7 @@ name: Validate (prek-equivalent)
 
 # NO `schedule:` HERE — ON PURPOSE. A scheduled whole-tree re-validation of `main`
 # is genuinely wanted, but this is not the workflow that should carry it:
-#   * `scheduled-deep-checks.yml` already runs it nightly, and runs MORE. Its
+#   * `scheduled-deep-checks.yml` already runs it weekly, and runs MORE. Its
 #     `full-suite` legs are a strict superset of a scheduled run of this file —
 #     the FULL prek suite in BOTH stages with NO category SKIPs, plus full
 #     vitest + full playwright (sharded like here) + full nextest + doc-tests, and it
@@ -1567,7 +1568,11 @@ jobs:
             # shellcheck disable=SC2086
             npx playwright test --pass-with-no-tests $SPECS
           else
-            npx playwright test --shard "$SHARD/3"
+            # Dealt by each listed file's measured bridge time, as the mock
+            # lane deals its own (scripts/playwright-shard.mjs).
+            files=$(node scripts/playwright-shard.mjs --bridge "$SHARD/3")
+            # shellcheck disable=SC2086
+            npx playwright test $files
           fi
 
       - name: Upload Playwright report (on failure)
