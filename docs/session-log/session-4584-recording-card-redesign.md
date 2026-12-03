@@ -1,4 +1,4 @@
-# Session 4581 — a recording's player, summary and transcript as one card
+# Session 4584 — a recording's player, summary and transcript as one card
 
 A design pass over how a meeting recording reads (audio plus `<name>.summary.md` and `<name>.transcript.md` on one block), then a fix for same-page anchor links in summaries.
 
