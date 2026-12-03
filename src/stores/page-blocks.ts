@@ -32,6 +32,7 @@ import { buildBlocksById, reuseUnchangedBlocks } from '@/stores/page-blocks-map'
 import { createReducers } from '@/stores/page-blocks-reducers'
 import type { PageBlockState } from '@/stores/page-blocks-types'
 import { useRecentPagesStore } from '@/stores/recent-pages'
+import { useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
 import { useTabsStore } from '@/stores/tabs'
 import { useUndoStore } from '@/stores/undo'
@@ -126,8 +127,10 @@ export async function clearTaskStates(
  * (`not_found`): a stale tab or recents reference was followed. Show a soft
  * notice and heal: drop it from recents and from every tab (`removePages`;
  * popping only the active tab would land on another tab holding the same
- * page, #5753). Keyed on the structured code, so another validation error
- * never reroutes here (#2810). Returns whether `err` was such a reference.
+ * page, #5753), and mark it gone in the resolve store, so a chip to it
+ * renders broken and a side pane showing it closes. Keyed on the structured
+ * code, so another validation error never reroutes here (#2810). Returns
+ * whether `err` was such a reference.
  */
 function healStalePageReference(err: unknown, spaceId: string, pageId: string): boolean {
   const trashed = isNotFound(err)
@@ -144,6 +147,8 @@ function healStalePageReference(err: unknown, spaceId: string, pageId: string): 
   else notify.info(i18n.t('error.pageNotInCurrentSpace'), { id: 'page-not-in-space' })
   useRecentPagesStore.getState().removeRecentPage(pageId)
   useTabsStore.getState().removePages([pageId])
+  if (trashed) useResolveStore.getState().markDeleted(spaceId, [pageId])
+  else useResolveStore.getState().markMovedOut(spaceId, [pageId])
   return true
 }
 

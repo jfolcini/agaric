@@ -1,8 +1,9 @@
 /**
  * SelectionToolbar — the selected cards' shape and colour, and a `⋯` menu of what else is done to
- * them (#7214). It floats over the canvas in screen space, above the selection's box and clear of
- * its connect dots, placed by direct style writes as the store changes, so a pan renders nothing.
- * It is invisible while a drag pans the canvas, a zoom animates or a card is dragged (the
+ * them (#7214), and the floating box it shares with a selected connector's (`ConnectorToolbar`).
+ * It floats over the canvas in screen space, above the box of the cards it is for and clear of
+ * their connect dots, placed by direct style writes as the store changes, so a pan renders
+ * nothing. It is invisible while a drag pans the canvas, a zoom animates or a card is dragged (the
  * viewport's `data-moving` and `data-dragging`); a wheel pan only carries it along. It is absent
  * while a card's text is edited. A restyle of several cards is one write and one undo step
  * (`commit.ts`).
@@ -16,6 +17,7 @@
  */
 
 import { zoomTransform } from 'd3-zoom'
+import { type TFunction } from 'i18next'
 import { Circle, Diamond, Ellipsis, Square } from 'lucide-react'
 import type React from 'react'
 import {
@@ -45,6 +47,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { parseColor, parseShape } from '@/lib/canvas-props'
 import { writeText } from '@/lib/clipboard'
 import { getShortcutKeys, matchesShortcutBinding } from '@/lib/keyboard-config'
+import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { TAG_COLOR_PRESETS } from '@/lib/tag-colors'
 import { cn } from '@/lib/utils'
@@ -101,19 +104,20 @@ function selectionKey(store: CanvasStore): string {
 const clamp = (v: number, lo: number, hi: number): number => Math.max(lo, Math.min(v, hi))
 
 /**
- * Keep the toolbar above the selection, or below it with no room above, clear of its dots, and
- * inside the viewport.
+ * Keep the toolbar above the box of the cards `around` names, or below it with no room above,
+ * clear of their dots, and inside the viewport.
  */
 function usePlacement(
   store: CanvasStore,
   viewportRef: React.RefObject<HTMLDivElement | null>,
+  around: (store: CanvasStore) => Iterable<string>,
 ): React.RefObject<HTMLDivElement | null> {
   const ref = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     const place = () => {
       const el = ref.current
       const viewport = viewportRef.current
-      const box = store.bounds(store.selection)
+      const box = store.bounds(around(store))
       if (!el || !viewport || !box) return
       const t = zoomTransform(viewport)
       const [w, h] = [el.offsetWidth, el.offsetHeight]
@@ -126,8 +130,40 @@ function usePlacement(
     place()
     const off = ['selection', 'scene', 'camera'].map((key) => store.subscribe(key, place))
     return () => off.forEach((unsubscribe) => unsubscribe())
-  }, [store, viewportRef])
+  }, [store, viewportRef, around])
   return ref
+}
+
+/** The accents a card or a connector takes, as `ColorSwatchPicker` swatches. */
+export const accentSwatches = (t: TFunction) =>
+  TAG_COLOR_PRESETS.map(({ name }) => ({
+    value: name,
+    label: t(`tagList.color.${name}`),
+    color: `var(--accent-${name})`,
+  }))
+
+/** One choice of a toggle group, named in a tooltip as well as to a screen reader. */
+export function Choice({
+  value,
+  label,
+  children,
+}: {
+  value: string
+  label: string
+  children: React.ReactNode
+}): React.ReactElement {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        {/* The `sm` height by hand: `size="sm"` finds an item by its `data-slot`, which the
+            tooltip's trigger takes over. */}
+        <ToggleGroupItem value={value} aria-label={label} className="px-2 py-0.5">
+          {children}
+        </ToggleGroupItem>
+      </TooltipTrigger>
+      <TooltipContent>{label}</TooltipContent>
+    </Tooltip>
+  )
 }
 
 function useRestyle(store: CanvasStore, pageId: string): (style: CardStyle) => void {
@@ -153,6 +189,59 @@ export function SelectionToolbar(props: SelectionToolbarProps): React.ReactEleme
   return selected ? <Toolbar {...props} /> : null
 }
 
+interface FrameProps extends Pick<SelectionToolbarProps, 'store' | 'viewportRef'> {
+  label: string
+  /** The cards the toolbar stands over; a stable function, as the placement effect keys on it. */
+  around: (store: CanvasStore) => Iterable<string>
+  /** Open the `⋯` menu, for a toolbar that has one. */
+  openMenu?: () => void
+  /** Whether the menu is open, and so takes Escape itself. */
+  menuOpen?: boolean
+  children: React.ReactNode
+}
+
+/** The floating box both toolbars share, and what its keys and a press on it do. */
+export function Frame({
+  store,
+  viewportRef,
+  label,
+  around,
+  openMenu,
+  menuOpen = false,
+  children,
+}: FrameProps): React.ReactElement {
+  const placeRef = usePlacement(store, viewportRef, around)
+  return (
+    <div
+      ref={placeRef}
+      role="toolbar"
+      // Its controls take the focus; the toolbar only hears their keys.
+      tabIndex={-1}
+      aria-label={label}
+      // Under the page's own popovers, which `bubbleMenuClass`'s `z-50` would cover.
+      className={cn(
+        bubbleMenuClass,
+        'absolute top-0 left-0 z-10 max-w-[calc(100%-1rem)] flex-wrap gap-1.5 p-1 text-popover-foreground peer-data-dragging:invisible peer-data-moving:invisible',
+      )}
+      data-testid="canvas-toolbar"
+      onPointerDown={(e) => {
+        // A finger's press keeps its default, which a scroll or the tooltip's long press needs.
+        if (e.pointerType !== 'touch') e.preventDefault()
+      }}
+      onKeyDown={(e) => {
+        if (openMenu && opensMenu(e)) openMenu()
+        else if (e.key === 'Escape' && !menuOpen) viewportRef.current?.focus()
+        else return
+        e.preventDefault()
+      }}
+    >
+      {children}
+    </div>
+  )
+}
+
+const selectedCards = (store: CanvasStore): Iterable<string> => store.selection
+
 function Toolbar({
   store,
   pageId,
@@ -174,31 +263,15 @@ function Toolbar({
   const [shape = '', color = '', only = ''] = useSyncExternalStore(subscribe, () =>
     selectionKey(store),
   ).split('|')
-  const placeRef = usePlacement(store, viewportRef)
   const restyle = useRestyle(store, pageId)
   return (
-    <div
-      ref={placeRef}
-      role="toolbar"
-      // Its controls take the focus; the toolbar only hears their keys.
-      tabIndex={-1}
-      aria-label={t('canvas.toolbarLabel')}
-      // Under the page's own popovers, which `bubbleMenuClass`'s `z-50` would cover.
-      className={cn(
-        bubbleMenuClass,
-        'absolute top-0 left-0 z-10 max-w-[calc(100%-1rem)] flex-wrap gap-1.5 p-1 text-popover-foreground peer-data-dragging:invisible peer-data-moving:invisible',
-      )}
-      data-testid="canvas-toolbar"
-      onPointerDown={(e) => {
-        // A finger's press keeps its default, which a scroll or the tooltip's long press needs.
-        if (e.pointerType !== 'touch') e.preventDefault()
-      }}
-      onKeyDown={(e) => {
-        if (opensMenu(e)) setOpen(true)
-        else if (e.key === 'Escape' && !open) viewportRef.current?.focus()
-        else return
-        e.preventDefault()
-      }}
+    <Frame
+      store={store}
+      viewportRef={viewportRef}
+      label={t('canvas.toolbarLabel')}
+      around={selectedCards}
+      openMenu={() => setOpen(true)}
+      menuOpen={open}
     >
       <ToggleGroup
         type="single"
@@ -209,30 +282,15 @@ function Toolbar({
         }}
       >
         {SHAPES.map(([value, Icon]) => (
-          <Tooltip key={value}>
-            <TooltipTrigger asChild>
-              <ToggleGroupItem
-                value={value}
-                aria-label={t(`canvas.shape.${value}`)}
-                // The `sm` height by hand: `size="sm"` finds an item by its `data-slot`, which the
-                // tooltip's trigger takes over.
-                className="px-2 py-0.5"
-              >
-                <Icon aria-hidden className="size-4" />
-              </ToggleGroupItem>
-            </TooltipTrigger>
-            <TooltipContent>{t(`canvas.shape.${value}`)}</TooltipContent>
-          </Tooltip>
+          <Choice key={value} value={value} label={t(`canvas.shape.${value}`)}>
+            <Icon aria-hidden className="size-4" />
+          </Choice>
         ))}
       </ToggleGroup>
       <Separator orientation="vertical" className="data-[orientation=vertical]:h-5" />
       <ColorSwatchPicker
         aria-label={t('canvas.colorLabel')}
-        swatches={TAG_COLOR_PRESETS.map(({ name }) => ({
-          value: name,
-          label: t(`tagList.color.${name}`),
-          color: `var(--accent-${name})`,
-        }))}
+        swatches={accentSwatches(t)}
         value={color === 'none' ? undefined : color}
         onValueChange={(next) => restyle({ color: parseColor(next) })}
         onClear={() => restyle({ color: null })}
@@ -260,7 +318,7 @@ function Toolbar({
           removeSelected={removeSelected}
         />
       </Popover>
-    </div>
+    </Frame>
   )
 }
 
@@ -297,7 +355,10 @@ function CardMenu({
   const copyLink = (id: string) => {
     writeText(`((${id}))`)
       .then(() => notify.success(t('palette.copyLinkSuccess')))
-      .catch(() => notify.error(t('palette.copyFailed')))
+      .catch((err: unknown) => {
+        logger.warn('CanvasView', 'Failed to copy the card’s link', { id }, err)
+        notify.error(t('palette.copyFailed'))
+      })
   }
   return (
     <MenuPopoverContent

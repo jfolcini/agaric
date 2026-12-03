@@ -116,7 +116,7 @@ Precedents: `src-tauri/src/repair.rs` (driving `src-tauri/agaric-engine/src/repa
 
 ## Markdown export and import
 
-`src-tauri/src/commands/pages/markdown.rs` renders; `src-tauri/agaric-engine/src/import.rs` parses.
+`src-tauri/src/commands/pages/markdown.rs` renders; `src-tauri/agaric-engine/src/import/` parses.
 
 - Every export transformation gets a round-trip test: export, re-import, compare.
 - Every serializer escape has a parser unescape, matched on the trimmed line.

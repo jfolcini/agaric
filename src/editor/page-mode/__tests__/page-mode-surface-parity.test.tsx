@@ -99,6 +99,7 @@ const MENU_NOT_IN_PAGE_MODE: Partial<Record<BlockMenuActionId, string>> = {
  */
 const ROW_ACTION: Record<BlockMenuActionId, keyof BlockActions | null> = {
   openInNewTab: 'onOpenLinkInNewTab',
+  openInSidePane: 'onOpenLinkInNewTab',
   openLink: null,
   copyUrl: null,
   copyBlockRef: null,

@@ -9,17 +9,25 @@
  * is drawn at least its rect's height and grows with its text, so the height its text needs,
  * measured on screen, counts, in its shape (`fitHeight`).
  *
- * And it holds what the user is doing: the selection, and whether a gesture or its write is still
- * under way, during which a read of the cards' properties would put them back where they were.
+ * And it holds what the user is doing: the selection, either cards or one connector, never both,
+ * and whether a gesture or its write is still under way, during which a read of the cards'
+ * properties would put them back where they were.
  *
  * Listener keys: a card's id, its record, its text's height or whether it is selected changed;
- * `order`, the ids or their order changed; `scene`, anything did; `selection`, the selection did;
- * `edges`, the connectors drawn may have; `visible`, the set of visible ids did; `far`, the tier
- * flipped; `camera`, the camera moved; `idle`, the last gesture or write under way ended.
+ * `order`, the ids or their order changed; `scene`, anything did; `selection`, the selection, of
+ * cards or of a connector, did; `edges`, the connectors drawn may have; `visible`, the set of
+ * visible ids did; `far`, the tier flipped; `camera`, the camera moved; `idle`, the last gesture
+ * or write under way ended.
  */
 
-import { fitHeight } from '@/components/canvas/engine/geometry'
-import { drawnEdges, type SceneCard, sameEdges, sameStyle } from '@/components/canvas/engine/scene'
+import { connectorDistance, fitHeight, type Point } from '@/components/canvas/engine/geometry'
+import {
+  drawnEdges,
+  type SceneCard,
+  type SceneEdge,
+  sameEdges,
+  sameStyle,
+} from '@/components/canvas/engine/scene'
 import type { CanvasRect } from '@/lib/canvas-props'
 
 type Listener = () => void
@@ -46,6 +54,9 @@ function* cellsOf(r: CanvasRect): Generator<string> {
   }
 }
 
+/** A connector, by the cards it runs from and to. */
+export type EdgeEnds = Pick<SceneEdge, 'source' | 'target'>
+
 export const sameRect = (a: CanvasRect, b: CanvasRect): boolean =>
   a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h
 
@@ -59,6 +70,8 @@ export class CanvasStore {
   far = false
   /** The selected cards' ids; replaced, never mutated. */
   selection: ReadonlySet<string> = new Set()
+  /** The selected connector, or null; never selected beside a card. */
+  selectedEdge: EdgeEnds | null = null
   /** How many writes of the cards' properties were sent: a read sent before one may not hold it. */
   writeSeq = 0
   /** The gestures open and the writes not yet answered. */
@@ -129,6 +142,7 @@ export class CanvasStore {
         this.selection = new Set([...this.selection].filter((id) => ids.has(id)))
         this.emit('selection')
       }
+      this.dropUndrawnEdge()
       if (scene.length !== this.order.length || scene.some((c, i) => c.id !== this.order[i])) {
         this.order = scene.map((c) => c.id)
         this.emit('order')
@@ -150,11 +164,12 @@ export class CanvasStore {
         this.emit(card.id)
         this.emit('scene')
       }
+      this.dropUndrawnEdge()
       this.refreshVisible()
     })
   }
 
-  /** Select exactly those of `ids` that are cards. */
+  /** Select exactly those of `ids` that are cards, and no connector. */
   select(ids: Iterable<string>): void {
     const next = new Set<string>()
     for (const id of ids) if (this.cards.has(id)) next.add(id)
@@ -163,9 +178,50 @@ export class CanvasStore {
       for (const id of prior) if (!next.has(id)) this.emit(id)
       for (const id of next) if (!prior.has(id)) this.emit(id)
       this.selection = next
+      this.selectedEdge = null
       this.emit('selection')
       this.refreshVisible()
     })
+  }
+
+  /** Select connector `edge` alone, if it is drawn. */
+  selectEdge(edge: EdgeEnds): void {
+    if (!this.draws(edge)) return
+    this.batch(() => {
+      this.select([])
+      this.selectedEdge = edge
+    })
+  }
+
+  /** Whether connector `edge` is drawn: it runs between two cards of the scene. */
+  private draws({ source, target }: EdgeEnds): boolean {
+    return (
+      source !== target &&
+      this.cards.has(target) &&
+      this.cards.get(source)?.edges?.has(target) === true
+    )
+  }
+
+  /** Let go of the selected connector once it is no longer drawn. */
+  private dropUndrawnEdge(): void {
+    if (this.selectedEdge === null || this.draws(this.selectedEdge)) return
+    this.selectedEdge = null
+    this.emit('selection')
+  }
+
+  /** The connector drawn nearest world point `p`, if one lies within `reach` of it. */
+  edgeAt(p: Point, reach: number): EdgeEnds | null {
+    let nearest: EdgeEnds | null = null
+    let best = reach
+    for (const { source, target, edge } of drawnEdges(this.cards, this.order)) {
+      const [a, b] = [this.drawnRect(source), this.drawnRect(target)]
+      if (!a || !b) continue
+      const d = connectorDistance(a, b, edge.ends, p)
+      if (d > best) continue
+      best = d
+      nearest = { source, target }
+    }
+    return nearest
   }
 
   /** Whether a gesture is open or a write unanswered. */

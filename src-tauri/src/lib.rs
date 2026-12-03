@@ -294,7 +294,7 @@ macro_rules! agaric_commands {
             $crate::commands::notifier::get_reminder_settings,
             $crate::commands::notifier::set_reminder_settings,
             // The Markdown mirror (#5363)
-            $crate::commands::mirror::pick_mirror_folder::<tauri::Wry>,
+            $crate::commands::mirror::pick_mirror_folder,
             $crate::commands::mirror::set_mirror_folder,
             $crate::commands::mirror::set_mirror_read_back,
             $crate::commands::mirror::set_mirror_copy_files,
@@ -1208,6 +1208,48 @@ fn init_logging<R: tauri::Runtime>(app: &tauri::App<R>, app_data_dir: &std::path
     );
 }
 
+/// The first seven characters of the commit a CI build was made from (CI sets
+/// `GITHUB_SHA` at build time), or `local` for a build made elsewhere.
+fn short_commit(sha: Option<&'static str>) -> &'static str {
+    sha.map_or("local", |sha| sha.get(..7).unwrap_or(sha))
+}
+
+/// The commit this binary was built from, logged beside its version.
+fn build_commit() -> &'static str {
+    short_commit(option_env!("GITHUB_SHA"))
+}
+
+/// How long until the next UTC day starts, when the daily log file rolls over.
+fn until_next_utc_day(now: chrono::DateTime<chrono::Utc>) -> std::time::Duration {
+    let tomorrow = now
+        .date_naive()
+        .succ_opt()
+        .unwrap_or(chrono::NaiveDate::MAX);
+    (tomorrow.and_time(chrono::NaiveTime::MIN).and_utc() - now)
+        .to_std()
+        .unwrap_or_default()
+}
+
+/// Logs the version and commit again once each UTC day starts, so a log file
+/// the app rolled into while running names its build as the boot line does.
+/// Checked at least hourly, as a suspended machine's timers fall behind.
+async fn log_build_each_day() {
+    let mut logged = chrono::Utc::now().date_naive();
+    loop {
+        let wait = until_next_utc_day(chrono::Utc::now()).min(std::time::Duration::from_secs(3600));
+        tokio::time::sleep(wait).await;
+        let today = chrono::Utc::now().date_naive();
+        if today != logged {
+            logged = today;
+            tracing::info!(
+                version = env!("CARGO_PKG_VERSION"),
+                commit = build_commit(),
+                "log day started"
+            );
+        }
+    }
+}
+
 /// Boot-phase 3 — swap in a daily snapshot whose restore is pending (#6744),
 /// open the read/write SQLite pools and resolve the persistent device UUID +
 /// sync TLS certificate.
@@ -1233,11 +1275,13 @@ fn init_persistence(
 
     tracing::info!(
         version = env!("CARGO_PKG_VERSION"),
+        commit = build_commit(),
         platform = std::env::consts::OS,
         arch = std::env::consts::ARCH,
         device_id = %device_id,
         "app started"
     );
+    tauri::async_runtime::spawn(log_build_each_day());
 
     // The self-signed TLS certificate this used to load is gone with the transport that
     // needed it (#3464). Nothing reads it any more: the QUIC handshake authenticates the
@@ -4260,6 +4304,35 @@ mod boot_path_tests {
                 "the details carry {part:?}: {details}"
             );
         }
+    }
+}
+
+#[cfg(test)]
+mod build_identity_tests {
+    use std::time::Duration;
+
+    use chrono::TimeZone;
+
+    use super::{short_commit, until_next_utc_day};
+
+    #[test]
+    fn a_ci_sha_is_cut_to_seven_characters_and_a_local_build_says_so() {
+        assert_eq!(
+            short_commit(Some("80cabd336a1b2c3d4e5f60718293a4b5c6d7e8f9")),
+            "80cabd3"
+        );
+        assert_eq!(short_commit(Some("80cab")), "80cab");
+        assert_eq!(short_commit(None), "local");
+    }
+
+    #[test]
+    fn the_next_utc_day_is_counted_from_now() {
+        let late = chrono::Utc
+            .with_ymd_and_hms(2026, 12, 3, 23, 59, 30)
+            .unwrap();
+        assert_eq!(until_next_utc_day(late), Duration::from_secs(30));
+        let midnight = chrono::Utc.with_ymd_and_hms(2026, 12, 3, 0, 0, 0).unwrap();
+        assert_eq!(until_next_utc_day(midnight), Duration::from_secs(86_400));
     }
 }
 

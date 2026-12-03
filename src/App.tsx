@@ -22,6 +22,7 @@ import { ViewToolbarSlot } from '@/components/FormattingToolbar/view-toolbar'
 import { GlobalDateControls, JournalControls } from '@/components/JournalPage'
 import { AppSidebar, syncDotClass } from '@/components/layout/AppSidebar'
 import { QuickAccessBar } from '@/components/layout/QuickAccessBar'
+import { SidePane } from '@/components/layout/SidePane'
 import { SpaceTopStripe } from '@/components/layout/SpaceTopStripe'
 import { TabBar } from '@/components/layout/TabBar'
 import {
@@ -857,6 +858,7 @@ function App() {
             </ScrollArea>
           </ViewHeaderOutletProvider>
         </SidebarInset>
+        <SidePane onClosed={() => mainContentRef.current?.focus({ preventScroll: true })} />
       </SidebarProvider>
       {/* Find, palette and search sheet — mounted at App level so they
           float above every view without each view having to participate. */}

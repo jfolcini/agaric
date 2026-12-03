@@ -25,7 +25,7 @@ BACKOFF_SECONDS=(5 15)
 
 # The advisory scan also fails on a `.nsprc` waiver that matches nothing, so a
 # waiver goes the first run after its advisory is withdrawn or fixed; the
-# nightly deep checks run this on main even when no dependency changed.
+# weekly deep checks run this on main even when no dependency changed.
 audit_strict() {
   local report
   report=$(npx better-npm-audit audit --json) || return

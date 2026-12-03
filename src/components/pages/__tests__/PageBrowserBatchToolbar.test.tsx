@@ -38,6 +38,7 @@ import {
 } from '@/__tests__/helpers/invoke'
 import { useBlockResolve } from '@/components/block-tree/use-block-resolve'
 import { PageBrowserBatchToolbar } from '@/components/pages/PageBrowserBatchToolbar'
+import { SidePaneProvider, useSidePane } from '@/hooks/useSidePane'
 import {
   _resetGraphStructureEventsForTest,
   getGraphStructureKey,
@@ -749,6 +750,38 @@ describe('batch trash — name-cache fan-out (#4008 review note 3)', () => {
             ({ kind: 'removed', entity: 'page', id, spaceId: 'SPACE_TEST' }) satisfies NameChange,
         ),
       )
+    } finally {
+      unsubscribe()
+    }
+  })
+
+  // Past the cap the bus names no page, so the pane goes by the resolve store (#6550).
+  it(`closes a side pane on one of more than ${NAME_CACHE_FANOUT_MAX_IDS} trashed pages`, async () => {
+    const ids = Array.from({ length: NAME_CACHE_FANOUT_MAX_IDS + 1 }, (_, i) => `BULK_${i}`)
+    useResolveStore.getState().set('BULK_3', 'Bulk three', false)
+    function PanePage(): React.ReactElement {
+      const pane = useSidePane()
+      return (
+        <button type="button" onClick={() => pane?.open('BULK_3')}>
+          {`pane: ${pane?.pageId ?? 'closed'}`}
+        </button>
+      )
+    }
+    render(
+      <SidePaneProvider>
+        <PanePage />
+      </SidePaneProvider>,
+    )
+    await userEvent.setup().click(screen.getByRole('button', { name: 'pane: closed' }))
+    expect(screen.getByRole('button', { name: 'pane: BULK_3' })).toBeInTheDocument()
+    const { changes, unsubscribe } = recordChanges()
+    try {
+      await confirmTrash(ids)
+
+      await waitFor(() => {
+        expect(screen.getByRole('button', { name: 'pane: closed' })).toBeInTheDocument()
+      })
+      expect(changes).toEqual([])
     } finally {
       unsubscribe()
     }

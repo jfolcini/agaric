@@ -42,6 +42,7 @@ import { useViewChangeAnnouncer } from '@/hooks/useViewChangeAnnouncer'
 import { announce } from '@/lib/announcer'
 import { writeText as clipboardWriteText } from '@/lib/clipboard'
 import { t } from '@/lib/i18n'
+import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { OPEN_NEW_PAGE_DIALOG_EVENT, TOGGLE_SIDEBAR_EVENT } from '@/lib/overlay-events'
 import { __resetPlatformCacheForTests } from '@/lib/platform'
@@ -498,9 +499,11 @@ describe('CommandPalette — action menu (Phase 5)', () => {
     })
   })
 
-  it('shows a copy error when the clipboard wrapper rejects', async () => {
+  it('shows a copy error when the clipboard wrapper rejects, and logs why', async () => {
+    const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {})
     seedRecents()
-    mockedWriteText.mockRejectedValueOnce(new Error('clipboard unavailable'))
+    const unavailable = new Error('clipboard unavailable')
+    mockedWriteText.mockRejectedValueOnce(unavailable)
     render(<CommandPalette />)
     openPalette()
     const recentRow = await screen.findByTestId('palette-recent-PAGE_R')
@@ -512,6 +515,13 @@ describe('CommandPalette — action menu (Phase 5)', () => {
       expect(mockedNotify.error).toHaveBeenCalledWith(t('palette.copyFailed'))
     })
     expect(mockedNotify.success).not.toHaveBeenCalled()
+    expect(warn).toHaveBeenCalledWith(
+      'CommandPalette',
+      'clipboard write failed',
+      { value: '[[PAGE_R]]' },
+      unavailable,
+    )
+    warn.mockRestore()
   })
 
   it('selecting "Remove from recents" deletes the entry (Phase 5 expansion)', async () => {

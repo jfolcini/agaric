@@ -34,7 +34,10 @@ import { makeBlock } from '@/__tests__/fixtures'
 import { stubInvoke } from '@/__tests__/helpers/invoke'
 import type { BlockActions } from '@/components/block-tree/use-block-actions'
 import { BlockContextMenu, type BlockContextMenuProps } from '@/components/editor/BlockContextMenu'
+import { useOpenLinkInNewTab } from '@/hooks/useOpenInBackgroundTab'
+import { SidePaneProvider, useSidePane } from '@/hooks/useSidePane'
 import { registerActiveDraftFlush } from '@/lib/active-draft-flush'
+import type { NavigateToPageFn } from '@/lib/block-events'
 import { writeText } from '@/lib/clipboard'
 import { t } from '@/lib/i18n'
 import { resetAllShortcuts, setCustomShortcut } from '@/lib/keyboard-config'
@@ -43,6 +46,7 @@ import { openUrl } from '@/lib/open-url'
 import { __resetPlatformCacheForTests, isMac } from '@/lib/platform'
 import { useBlockStore } from '@/stores/blocks'
 import { createPageBlockStore, PageBlockContext } from '@/stores/page-blocks'
+import { useTabsStore } from '@/stores/tabs'
 
 vi.mock('@floating-ui/dom', () => ({
   // Base impl resolves anchor coords AND runs any size() middleware's `apply`
@@ -1082,6 +1086,36 @@ describe('BlockContextMenu', () => {
 
       expect(screen.queryByText(t('contextMenu.openLink'))).not.toBeInTheDocument()
       expect(mockedOpenUrl).not.toHaveBeenCalled()
+    },
+  )
+
+  it.each([
+    ['its row in blocks', 'li', 'data-block-id'],
+    ['its node in page mode', 'div', 'data-page-block-id'],
+  ])(
+    '"Open link" on a same-page `#slug` link scrolls to its heading from %s, not through openUrl',
+    (_where, tag, idAttribute) => {
+      const scope = document.createElement('div')
+      scope.setAttribute('data-anchor-scope', '')
+      const block = document.createElement(tag)
+      block.setAttribute(idAttribute, 'BLOCK_01')
+      const heading = document.createElement('h2')
+      heading.textContent = 'Action items'
+      scope.append(block, heading)
+      document.body.append(scope)
+      const scrollIntoView = vi.spyOn(Element.prototype, 'scrollIntoView')
+      try {
+        const { props } = renderMenu({ linkUrl: '#action-items' })
+
+        fireEvent.click(screen.getByText(t('contextMenu.openLink')))
+
+        expect(scrollIntoView.mock.contexts).toEqual([heading])
+        expect(mockedOpenUrl).not.toHaveBeenCalled()
+        expect(props.onClose).toHaveBeenCalled()
+      } finally {
+        scrollIntoView.mockRestore()
+        scope.remove()
+      }
     },
   )
 
@@ -2506,5 +2540,110 @@ describe('BlockContextMenu opening focus', () => {
     fireEvent.pointerDown(document.body)
     renderMenu()
     expect(screen.getByRole('menu')).toHaveClass('outline-hidden')
+  })
+})
+
+// #6550 — on a link chip, beside "Open in new tab", wherever there is a side pane.
+describe('BlockContextMenu "Open in side pane"', () => {
+  const desktopWidth = window.innerWidth
+  beforeEach(() => {
+    useTabsStore.setState({
+      tabs: [{ id: '0', pageStack: [{ pageId: 'CUR', title: 'Current' }], label: 'Current' }],
+      activeTabIndex: 0,
+      tabsBySpace: {},
+      activeTabIndexBySpace: {},
+    })
+  })
+  afterEach(() => {
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: desktopWidth })
+  })
+
+  /** Stands in for `useBlockNavigateToLink`: a page link's id is its page's. */
+  function navigate(linkId: string, openPage: NavigateToPageFn): Promise<void> {
+    openPage(linkId, 'Target page')
+    return Promise.resolve()
+  }
+
+  const onClose = vi.fn()
+
+  /** The menu as the block tree mounts it: its link opener is the real one. */
+  function MenuWithLinkOpener({ pageLinkId }: { pageLinkId?: string }): React.ReactElement {
+    const onOpenLinkInNewTab = useOpenLinkInNewTab(navigate)
+    return (
+      <>
+        <BlockContextMenu
+          blockId="BLOCK_01"
+          position={{ x: 100, y: 200 }}
+          onClose={onClose}
+          pageLinkId={pageLinkId}
+          actions={{ onOpenLinkInNewTab }}
+        />
+        <output data-testid="pane-page">{useSidePane()?.pageId ?? 'closed'}</output>
+      </>
+    )
+  }
+
+  function renderBesideAPane(pageLinkId?: string) {
+    return render(
+      <SidePaneProvider>
+        <MenuWithLinkOpener {...(pageLinkId === undefined ? {} : { pageLinkId })} />
+      </SidePaneProvider>,
+    )
+  }
+
+  const paneRow = () => screen.queryByRole('menuitem', { name: t('sidePane.openIn') })
+  const tabRow = () => screen.queryByRole('menuitem', { name: t('tabs.openInNewTab') })
+
+  it('opens the chip’s page in the pane from the keyboard, not in a tab, and closes the menu', async () => {
+    const user = userEvent.setup()
+    renderBesideAPane('TARGET_01')
+    expect(tabRow()).toHaveFocus()
+    expect(screen.getByTestId('pane-page')).toHaveTextContent('closed')
+
+    await user.keyboard('{ArrowDown}')
+    expect(paneRow()).toHaveFocus()
+    await user.keyboard('{Enter}')
+
+    expect(screen.getByTestId('pane-page')).toHaveTextContent('TARGET_01')
+    expect(useTabsStore.getState().tabs).toHaveLength(1)
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  it('has no a11y violations with the row shown', async () => {
+    renderBesideAPane('TARGET_01')
+    expect(paneRow()).toBeInTheDocument()
+    expect(await axe(screen.getByRole('menu'))).toHaveNoViolations()
+  })
+
+  it.each([
+    ['outside a pane provider', () => render(<MenuWithLinkOpener pageLinkId="TARGET_01" />)],
+    [
+      'in a phone layout',
+      () => {
+        Object.defineProperty(window, 'innerWidth', { configurable: true, value: 390 })
+        renderBesideAPane('TARGET_01')
+      },
+    ],
+  ])('offers the tab alone where there is no pane (%s)', (_case, renderIt) => {
+    renderIt()
+
+    expect(tabRow()).toBeInTheDocument()
+    expect(paneRow()).not.toBeInTheDocument()
+  })
+
+  it('has no row when the menu opened off a chip', () => {
+    renderBesideAPane()
+
+    expect(screen.getByRole('menu')).toBeInTheDocument()
+    expect(paneRow()).not.toBeInTheDocument()
+  })
+
+  it('has no row where nothing can open a link', () => {
+    renderMenu({ pageLinkId: 'TARGET_01', onOpenLinkInNewTab: undefined }, (menu) => (
+      <SidePaneProvider>{menu}</SidePaneProvider>
+    ))
+
+    expect(screen.getByRole('menu')).toBeInTheDocument()
+    expect(paneRow()).not.toBeInTheDocument()
   })
 })

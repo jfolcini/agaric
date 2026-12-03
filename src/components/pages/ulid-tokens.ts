@@ -36,7 +36,7 @@ const BRACKET_TOKEN_RE = new RegExp(
   String.raw`\[\[(${ULID})(?:\\?\|[^\]\n]*)?\]\]|#\[(${ULID})\]|\(\((${ULID})\)\)`,
   'g',
 )
-/** A property line (`split_property_line` in `import.rs`) whose value is one ULID. */
+/** A property line (`split_property_line` in `import/properties.rs`) whose value is one ULID. */
 const PROPERTY_TOKEN_RE = new RegExp(
   String.raw`^([ \t]*[A-Za-z0-9_-]{1,64}::[ \t]+)(${ULID})[ \t]*$`,
   'gm',

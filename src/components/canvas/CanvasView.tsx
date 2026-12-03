@@ -1,17 +1,19 @@
 /**
  * CanvasView — a page drawn as a canvas (#7214): its top-level blocks as cards on a surface that
  * pans and zooms, where they are selected, moved, resized, connected, styled (`SelectionToolbar`),
- * deleted and their text edited. It replaces the page's `BlockTree`, as page mode does, and owns
- * the one roving editor that moves between its cards (`useCardEditor`).
+ * deleted and their text edited, and their connectors selected, styled (`ConnectorToolbar`) and
+ * deleted. It replaces the page's `BlockTree`, as page mode does, and owns the one roving editor
+ * that moves between its cards (`useCardEditor`).
  */
 
-import { StickyNote } from 'lucide-react'
+import { SquarePlus, StickyNote } from 'lucide-react'
 import type React from 'react'
 import { useCallback, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { type CardResolvers, CardView } from '@/components/canvas/CardView'
 import { ConnectDots } from '@/components/canvas/ConnectDots'
+import { ConnectorToolbar } from '@/components/canvas/ConnectorToolbar'
 import { ConnectPreview } from '@/components/canvas/ConnectPreview'
 import { EdgesLayer } from '@/components/canvas/EdgesLayer'
 import { CanvasStore } from '@/components/canvas/engine/store'
@@ -29,9 +31,12 @@ import { EmptyState } from '@/components/common/EmptyState'
 import { EditorSurfaceContext } from '@/components/editor/editor-surface-context'
 import { LoadingSkeleton } from '@/components/rendering/LoadingSkeleton'
 import { ZoomControls } from '@/components/rendering/ZoomControls'
+import { Button } from '@/components/ui/button'
+import { IconButton } from '@/components/ui/icon-button'
+import { useIsTouch } from '@/hooks/useIsTouch'
 import { useRichContentCallbacks } from '@/hooks/useRichContentCallbacks'
 import { unresolvedBlockLabel, unresolvedTagLabel } from '@/lib/block-title'
-import { isEditableTarget } from '@/lib/keyboard-config'
+import { getShortcutKeys, isEditableTarget } from '@/lib/keyboard-config'
 import { cn } from '@/lib/utils'
 import { usePageBlockStore } from '@/stores/page-blocks'
 
@@ -72,6 +77,7 @@ function CanvasSurface({ store, pageId, pageTitle, editorRef }: CanvasSurfacePro
   const subscribe = useCallback((notify: () => void) => store.subscribe('order', notify), [store])
   const order = useSyncExternalStore(subscribe, () => store.order)
   const resolve = useCardResolvers()
+  const touch = useIsTouch()
   const toolbarRef = useRef<ToolbarHandle>(null)
   return (
     <div className="relative min-h-80 flex-1">
@@ -107,9 +113,10 @@ function CanvasSurface({ store, pageId, pageTitle, editorRef }: CanvasSurfacePro
           if (!e.currentTarget.contains(e.target as Node) || isEditableTarget(e.target)) return
           // So is one pressed on a control of the open editor: an image's resize handle.
           if (inCardEditor(e.target)) return
-          if (opensMenu(e) && toolbarRef.current) {
+          // A connector has no menu, but the key still must not open the webview's own.
+          if (opensMenu(e) && (toolbarRef.current || store.selectedEdge !== null)) {
             e.preventDefault()
-            toolbarRef.current.openMenu()
+            toolbarRef.current?.openMenu()
           } else if (!gestures.onKeyDown(e)) controller.onKeyDown(e)
         }}
         onKeyUp={(e) => {
@@ -170,25 +177,53 @@ function CanvasSurface({ store, pageId, pageTitle, editorRef }: CanvasSurfacePro
           removeSelected={gestures.removeSelected}
         />
       )}
+      <ConnectorToolbar
+        store={store}
+        pageId={pageId}
+        viewportRef={controller.viewportRef}
+        removeSelected={gestures.removeSelected}
+      />
       {order.length === 0 && (
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
           <EmptyState
             icon={StickyNote}
             message={t('canvas.empty')}
-            description={t('canvas.emptyHint')}
+            description={t(touch ? 'canvas.emptyHintTouch' : 'canvas.emptyHint')}
+            action={
+              // Touch is view-only, so it adds no card.
+              <Button
+                type="button"
+                variant="outline"
+                className="pointer-events-auto mt-4 coarse:hidden"
+                onClick={() => cardEditor.create()}
+              >
+                {t('canvas.addCard')}
+              </Button>
+            }
           />
         </div>
       )}
-      <ZoomControls
-        zoomPan={controller.zoomControls}
-        resetLabel={t('graph.zoomReset')}
-        resetShortcut="canvasFit"
-        actualSize
-        actualSizeLabel={t('canvas.zoomActual')}
-        actualSizeShortcut="canvasActualSize"
-        testIdPrefix="canvas"
-        className="absolute right-3 bottom-3"
-      />
+      <div className="absolute right-3 bottom-3 flex flex-col gap-1 coarse:gap-2">
+        <IconButton
+          variant="outline"
+          className="coarse:hidden"
+          onClick={() => cardEditor.create()}
+          tooltip={t('canvas.addCard')}
+          ariaLabel={t('canvas.addCard')}
+          shortcut={getShortcutKeys('canvasNewCard')}
+        >
+          <SquarePlus />
+        </IconButton>
+        <ZoomControls
+          zoomPan={controller.zoomControls}
+          resetLabel={t('graph.zoomReset')}
+          resetShortcut="canvasFit"
+          actualSize
+          actualSizeLabel={t('canvas.zoomActual')}
+          actualSizeShortcut="canvasActualSize"
+          testIdPrefix="canvas"
+        />
+      </div>
     </div>
   )
 }

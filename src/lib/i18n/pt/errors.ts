@@ -25,6 +25,7 @@ export const errors: Record<string, string> = {
     'O banco de dados está danificado, então algumas ações falham. Exporte suas notas (Configurações › Dados) antes de alterar qualquer outra coisa.',
   'errorBoundary.dataSafe': 'Seus dados estão seguros — Tentar novamente recarrega este painel.',
   'errorBoundary.section.pageEditor': 'Editor de páginas',
+  'errorBoundary.section.sidePane': 'Painel lateral',
   'errorBoundary.section.tabBar': 'Barra de abas',
   'errorBoundary.section.quickAccess': 'Acesso rápido',
   'errorBoundary.section.findInPage': 'Localizar na página',

@@ -310,6 +310,19 @@ Dragged into the editor, a bookmark or a recent page links its page there (see [
 A touch phone shows no tabs, so there none of these applies.
 On desktop, `Alt+Enter` follows the link at the cursor ([keyboard.md](keyboard.md)).
 
+## Side pane
+
+A `Shift+click` on a page link or block reference, in a block or in page mode, opens its page in a **side pane** beside the current view, which stays editable.
+The block menu of a page link offers the same as *Open in side pane*, right after *Open in new tab*, so the keyboard reaches it too.
+The pane holds one page: opening another replaces it.
+Its text cannot be edited, but a task's checkbox there works, since it changes no text: ticking it steps the task, and the view moves with it.
+Its page links and block references are inert; a tag chip opens its tag in the view, and a web link opens in the browser.
+Its close button or Escape inside it closes it; dragging its left edge, or `←` / `→` on that edge, resizes it, except on a touch screen, where it keeps its width.
+It closes when the space is switched, and coming back does not reopen it; it closes when its page is trashed or moved to another space, and it is not kept across a restart.
+A phone layout has no side pane, and there the menu row is absent; with a mouse, `Shift+click` on a link opens its page in a tab behind instead.
+
+Code: `src/hooks/useSidePane.tsx`, `src/components/layout/SidePane.tsx`, `src/components/pages/PageReader.tsx`
+
 ## Recent pages strip
 
 Below the top bar on desktop, a horizontal strip of the recently-opened pages in the active space.

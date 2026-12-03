@@ -215,11 +215,14 @@ export const pages: Record<string, string> = {
   'canvas.roleDescription': 'Leinwand',
   'canvas.empty': 'Noch keine Karten',
   'canvas.zoomActual': 'Auf 100\u00A0% zoomen',
-  'canvas.emptyHint':
+  'canvas.emptyHint': 'Doppelklicke irgendwo, um eine Karte hinzuzufügen.',
+  'canvas.emptyHintTouch':
     'Jeder Block der obersten Ebene dieser Seite ist eine Karte. Füge in der Ansicht "Blöcke" einen hinzu.',
+  'canvas.addCard': 'Karte hinzufügen',
   'canvas.moveFailed': 'Die Karten wurden nicht verschoben: {{reason}}',
   'canvas.resizeFailed': 'Die Größe der Karte wurde nicht geändert: {{reason}}',
   'canvas.connectFailed': 'Die Karten wurden nicht verbunden: {{reason}}',
+  'canvas.createFailed': 'Die Karte wurde nicht hinzugefügt: {{reason}}',
   'canvas.moveTooMany':
     'Zu viele Karten, um sie auf einmal zu verschieben: Wähle höchstens {{max}} aus.',
   'canvas.toolbarLabel': 'Kartenstil',
@@ -239,6 +242,20 @@ export const pages: Record<string, string> = {
   'canvas.colorNone': 'keine Farbe',
   'canvas.cardDescription_one': '{{shape}}, {{color}}, {{count}} Verbindung',
   'canvas.cardDescription_other': '{{shape}}, {{color}}, {{count}} Verbindungen',
+
+  'canvas.connectorToolbarLabel': 'Verbindungsstil',
+  'canvas.lineLabel': 'Linie',
+  'canvas.line.solid': 'Durchgezogen',
+  'canvas.line.dashed': 'Gestrichelt',
+  'canvas.line.dotted': 'Gepunktet',
+  'canvas.endsLabel': 'Pfeilspitzen',
+  'canvas.ends.none': 'Keine Pfeile',
+  'canvas.ends.end': 'Pfeil am Ende',
+  'canvas.ends.both': 'Pfeile an beiden Enden',
+  'canvas.connectorColorLabel': 'Farbe der Verbindung',
+  'canvas.deleteConnector': 'Verbindung löschen',
+  'canvas.connectorStyleFailed': 'Der Stil der Verbindung wurde nicht geändert: {{reason}}',
+  'canvas.disconnectFailed': 'Die Verbindung wurde nicht gelöscht: {{reason}}',
   'pageMode.todoToggleTip': 'TODO setzen oder entfernen',
   'pageMode.saveFailed':
     'Einige Änderungen an dieser Seite konnten noch nicht gespeichert werden; sie werden bei deiner nächsten Bearbeitung erneut versucht.',

@@ -43,7 +43,7 @@ The table is the summary. [The feature matrix](COMPARISON-OBSIDIAN-MATRIX.md) ha
 | Search | Operators (`file:`, `path:`, `tag:`, `task:`, `[property:value]`), regex, `OR`, negation, embedded queries | Full-text search with typed filters (`tag:`, `state:`, `due:`, `prop:`), regex, find and replace in a page and across pages, query blocks |
 | Canvas | Core, saved as JSON Canvas | None |
 | Graph | Global and local, with colour groups | Global and local |
-| Windows | Tabs, stacked tabs, pop-out windows, saved workspaces | Tabs, back and forward. One page on screen at a time |
+| Windows | Tabs, stacked tabs, pop-out windows, saved workspaces | Tabs, back and forward. On desktop a second page can sit beside the first in a side pane, read-only |
 | Contexts | Separate vaults | Spaces inside one database, each with its own journal, pages, tags and property definitions |
 | PDF | A viewer, and export of a note to PDF. Annotation is on the roadmap, not shipped | A viewer with highlights and pinned comments, each saved as a block. *Print…* hands a page to the system's print dialog; no export to PDF of its own |
 | Voice | An audio recorder; voice capture on iOS | `/voice` records a voice note; the system voice reads a block or page aloud on macOS, Windows and Android. No transcription |
@@ -103,7 +103,7 @@ An export from Agaric is Markdown that Obsidian reads: wikilinks, `^id` block li
 - **Your plugins do not come with you.** Dataview and Templater blocks arrive as code, and there is no Canvas, Excalidraw, or community theme. Tasks-plugin dates, priorities and recurrence are the exception: Agaric reads them as its own.
 - **No folders.** A note in `Projects/Plan.md` becomes the page `Projects/Plan`; spaces, not folders, separate work from personal.
 - **A date and time arrives as text** under a key the space has not declared Date & time (#6758). Lists are kept: `authors: [a, b]` stays two values.
-- **One page at a time.** Tabs, but no split, no pop-out window, no saved workspace (#6550).
+- **One page to edit at a time.** On desktop a second page opens beside it in a read-only side pane, but there is no other split, no pop-out window, no saved workspace (#6550).
 - **Editor habits.** No Vim keys, no multiple cursors, and a `%%comment%%` shows as a comment callout, or as text inside a sentence (#6751).
 - **A tag name holds no spaces.**
 - **Sync means pairing on the same Wi-Fi, and the phone's app open** (#6740). Away from that network it goes through an opt-in relay a third party runs (#6519). Android only, installed from a file (#79). No iPhone or iPad (#6739).

@@ -214,11 +214,14 @@ export const pages: Record<string, string> = {
   'canvas.roleDescription': 'canevas',
   'canvas.empty': 'Aucune carte pour l’instant',
   'canvas.zoomActual': 'Zoom à 100\u00A0%',
-  'canvas.emptyHint':
+  'canvas.emptyHint': 'Double-cliquez n’importe où pour ajouter une carte.',
+  'canvas.emptyHintTouch':
     'Chaque bloc de premier niveau de cette page est une carte. Ajoutez-en un dans la vue Blocs.',
+  'canvas.addCard': 'Ajouter une carte',
   'canvas.moveFailed': 'Les cartes n’ont pas été déplacées\u00A0: {{reason}}',
   'canvas.resizeFailed': 'La carte n’a pas été redimensionnée\u00A0: {{reason}}',
   'canvas.connectFailed': 'Les cartes n’ont pas été reliées\u00A0: {{reason}}',
+  'canvas.createFailed': 'La carte n’a pas été ajoutée\u00A0: {{reason}}',
   'canvas.moveTooMany':
     'Trop de cartes à déplacer en une fois\u00A0: sélectionnez-en {{max}} au maximum.',
   'canvas.toolbarLabel': 'Style de la carte',
@@ -238,6 +241,20 @@ export const pages: Record<string, string> = {
   'canvas.colorNone': 'aucune couleur',
   'canvas.cardDescription_one': '{{shape}}, {{color}}, {{count}}\u00A0connexion',
   'canvas.cardDescription_other': '{{shape}}, {{color}}, {{count}}\u00A0connexions',
+
+  'canvas.connectorToolbarLabel': 'Style du connecteur',
+  'canvas.lineLabel': 'Trait',
+  'canvas.line.solid': 'Plein',
+  'canvas.line.dashed': 'Tirets',
+  'canvas.line.dotted': 'Pointillés',
+  'canvas.endsLabel': 'Pointes de flèche',
+  'canvas.ends.none': 'Aucune flèche',
+  'canvas.ends.end': 'Flèche à l’arrivée',
+  'canvas.ends.both': 'Flèches aux deux bouts',
+  'canvas.connectorColorLabel': 'Couleur du connecteur',
+  'canvas.deleteConnector': 'Supprimer le connecteur',
+  'canvas.connectorStyleFailed': 'Le style du connecteur n’a pas été modifié\u00A0: {{reason}}',
+  'canvas.disconnectFailed': 'Le connecteur n’a pas été supprimé\u00A0: {{reason}}',
   'pageMode.todoToggleTip': 'Ajouter ou retirer TODO',
   'pageMode.saveFailed':
     'Certaines modifications de cette page n’ont pas encore pu être enregistrées\u00A0; elles seront retentées lors de votre prochaine modification.',

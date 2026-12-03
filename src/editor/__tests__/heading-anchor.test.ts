@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createStore } from 'zustand/vanilla'
 
 import { anchorSlug, headingSlug, scrollToAnchor } from '@/editor/heading-anchor'
+import { logger } from '@/lib/logger'
 import { __resetBlockCommandBus, registerBlockCommandTarget } from '@/stores/block-command-bus'
 import type { PageBlockState } from '@/stores/page-blocks-types'
 
@@ -83,10 +84,48 @@ describe('scrollToAnchor', () => {
     ])
   })
 
-  it('scrolls nowhere when no heading has the slug', () => {
+  it('scrolls to the first of two preview headings with the slug', () => {
+    document.body.innerHTML = `
+      <div data-anchor-scope>
+        <a id="link">Action items</a>
+        <h2>Action items</h2>
+        <h3>Action items</h3>
+      </div>`
+
+    expect(scrollToAnchor('action-items', document.getElementById('link') as Element)).toBe(true)
+
+    expect(scrollIntoView.mock.contexts).toEqual([document.querySelector('h2')])
+  })
+
+  it('scrolls to the first of two page heading blocks with the slug', () => {
+    document.body.innerHTML = `
+      <ul>
+        <li data-block-id="AGENDA"><a id="link">Action items</a></li>
+        <li data-block-id="FIRST">Action items</li>
+        <li data-block-id="SECOND">Action items</li>
+      </ul>`
+    const blocks = [
+      { id: 'AGENDA', content: '[Action items](#action-items)' },
+      { id: 'FIRST', content: '## Action items' },
+      { id: 'SECOND', content: '### Action items' },
+    ]
+    const store = createStore<PageBlockState>(() => ({ blocks }) as unknown as PageBlockState)
+    registerBlockCommandTarget(store, {})
+
+    expect(scrollToAnchor('action-items', document.getElementById('link') as Element)).toBe(true)
+
+    expect(scrollIntoView.mock.contexts).toEqual([document.querySelector('[data-block-id=FIRST]')])
+  })
+
+  it('scrolls nowhere, and says so in the log, when no heading has the slug', () => {
+    const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {})
     document.body.innerHTML = `<div data-anchor-scope><a id="link">x</a><h2>Agenda</h2></div>`
 
     expect(scrollToAnchor('action-items', document.getElementById('link') as Element)).toBe(false)
     expect(scrollIntoView).not.toHaveBeenCalled()
+    expect(warn).toHaveBeenCalledWith('heading-anchor', 'no heading has the slug', {
+      slug: 'action-items',
+    })
+    warn.mockRestore()
   })
 })

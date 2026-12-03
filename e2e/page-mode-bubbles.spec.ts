@@ -9,6 +9,7 @@ import type { Locator, Page } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
+  activeMenu,
   activePopover,
   expect,
   focusBlockById,
@@ -136,6 +137,46 @@ test.describe('page mode bubble menus @editor @pages', () => {
     await reopen(page, 'Bubble link')
     await expect(block(page, ids[0])).toHaveText('see example here')
     await expect(block(page, ids[0]).locator('a')).toHaveCount(0)
+  })
+
+  test('a same-page link scrolls to its heading from the bubble, Ctrl+click and the block menu', async ({
+    page,
+  }) => {
+    const points = Array.from({ length: 40 }, (_, i) => `Discussion point ${i + 1}`)
+    const { ids } = await seedPage(page, 'Anchor jump', [
+      '[Action items](#action-items)',
+      ...points,
+      '## Action items',
+    ])
+    await openInPageMode(page, 'Anchor jump', 42)
+    const link = block(page, ids[0]).locator('a')
+    const heading = block(page, ids.at(-1)).locator('h2')
+    const fromTop = async () => {
+      await page
+        .locator('[data-slot="main-content"] [data-slot="scroll-area-viewport"]')
+        .evaluate((viewport) => {
+          viewport.scrollTop = 0
+        })
+      await expect(link).toBeInViewport()
+      await expect(heading).not.toBeInViewport()
+    }
+    await installIpcRecorder(page)
+
+    await link.click()
+    await fromTop()
+    await bubble(page, 'page-link-bubble').getByRole('button', { name: 'Open link' }).click()
+    await expect(heading).toBeInViewport()
+
+    await fromTop()
+    await link.click({ modifiers: ['Control'] })
+    await expect(heading).toBeInViewport()
+
+    await fromTop()
+    await link.click({ button: 'right' })
+    await activeMenu(page).getByRole('menuitem', { name: 'Open link' }).click()
+    await expect(heading).toBeInViewport()
+
+    expect(await getInvokeCalls(page, 'plugin:opener|open_url')).toEqual([])
   })
 
   test('the table bubble adds a row that is still there after leaving the page', async ({

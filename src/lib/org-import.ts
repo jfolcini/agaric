@@ -57,7 +57,7 @@ const HEADLINE_TAGS_RE = /(?:^|[ \t]+):([\p{L}\p{N}\p{M}_@#%:]+):$/u
 /** A comment, or a line {@link orgToMarkdown} reads up front. */
 const DROPPED_LINE_RE = /^#(?:\s|$)|^#\+(?:(?:SEQ_|TYP_)?TODO|FILETAGS):/i
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-/** The keywords the importer reads itself: `TASK_KEYWORDS` in agaric-engine's `import.rs`. */
+/** The keywords the importer reads itself: `TASK_KEYWORDS` in agaric-engine's `import/task_syntax.rs`. */
 const IMPORTER_KEYWORDS: ReadonlySet<string> = new Set([
   'TODO',
   'LATER',

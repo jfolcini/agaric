@@ -8209,3 +8209,42 @@ async fn property_definitions_0134_allow_datetime_preserves_rows_and_admits_date
         .await
         .expect_err("multiple is still 0 or 1");
 }
+
+/// #4335 — 0135 indexes the attachment ops an upgrading vault already holds:
+/// the lookup a page-scoped query makes for the `delete_attachment` and
+/// `rename_attachment` rows it cannot find by `block_id` goes through the new
+/// index and finds the existing ones.
+#[tokio::test]
+async fn op_log_0135_attachment_ops_index_finds_existing_attachment_rows_4335() {
+    let (pool, _dir) = unmigrated_pool().await;
+    apply_migrations_through(&pool, 0, 134).await;
+    for (seq, op_type, block_id) in [
+        (1_i64, "add_attachment", Some("BLK_A")),
+        (2, "rename_attachment", None),
+        (3, "edit_block", Some("BLK_A")),
+        (4, "delete_attachment", None),
+    ] {
+        sqlx::query(
+            "INSERT INTO op_log (device_id, seq, hash, op_type, payload, created_at, block_id) \
+             VALUES ('dev', ?, 'h', ?, '{}', ?, ?)",
+        )
+        .bind(seq)
+        .bind(op_type)
+        .bind(1_000 + seq)
+        .bind(block_id)
+        .execute(&pool)
+        .await
+        .expect("seed op");
+    }
+
+    apply_migrations_through(&pool, 134, 135).await;
+
+    let indexed: Vec<i64> = sqlx::query_scalar(
+        "SELECT seq FROM op_log INDEXED BY idx_op_log_attachment_ops \
+         WHERE op_type IN ('delete_attachment', 'rename_attachment') ORDER BY seq",
+    )
+    .fetch_all(&pool)
+    .await
+    .expect("the attachment-op lookup can use the index");
+    assert_eq!(indexed, [2, 4]);
+}

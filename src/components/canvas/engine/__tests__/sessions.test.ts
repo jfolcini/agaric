@@ -1,6 +1,7 @@
 /**
  * The canvas's gesture reducers (#7214): where a drag or a nudge puts cards, how a handle resizes
- * one, what a marquee spans, what a connect drop adds, what a toolbar's style does to a card.
+ * one, what a marquee spans, what a connect drop adds, what a toolbar's style does to a card and
+ * to a connector, and what deleting a connector leaves.
  */
 
 import fc from 'fast-check'
@@ -9,7 +10,9 @@ import { describe, expect, it } from 'vitest'
 import { fitHeight } from '@/components/canvas/engine/geometry'
 import {
   connected,
+  disconnected,
   dragged,
+  edgeRestyled,
   type Handle,
   HANDLES,
   MIN_CARD,
@@ -244,5 +247,56 @@ describe('restyled', () => {
     })
     // A new record: the one the gesture snapshotted stays as it was.
     expect(card.shape).toBe('ellipse')
+  })
+})
+
+describe('edgeRestyled', () => {
+  const source = {
+    ...rec('A', 0, 0),
+    edges: new Map([
+      ['B', '{"wobble":3,"ends":"both"}'],
+      ['C', '{}'],
+    ]),
+  }
+
+  it('restyles the one connector, keeping its unknown members and the card’s other connectors', () => {
+    const next = edgeRestyled(source, 'B', { line: 'dashed', ends: null })
+
+    expect(next).toEqual({
+      ...rec('A', 0, 0),
+      edges: new Map([
+        ['B', '{"wobble":3,"line":"dashed"}'],
+        ['C', '{}'],
+      ]),
+    })
+    expect(source.edges.get('B')).toBe('{"wobble":3,"ends":"both"}')
+  })
+
+  it('leaves a card with no connector to the target as it was', () => {
+    expect(edgeRestyled(source, 'Z', { line: 'dotted' })).toBe(source)
+  })
+})
+
+describe('disconnected', () => {
+  it('drops the connector to the target and keeps the others', () => {
+    const source = {
+      ...rec('A', 0, 0),
+      edges: new Map([
+        ['B', '{}'],
+        ['C', '{"line":"dotted"}'],
+      ]),
+    }
+
+    expect(disconnected(source, 'B')).toEqual({
+      ...rec('A', 0, 0),
+      edges: new Map([['C', '{"line":"dotted"}']]),
+    })
+    expect(source.edges.size).toBe(2)
+  })
+
+  it('leaves no connectors at all once the last one goes, and a card without it as it was', () => {
+    const source = { ...rec('A', 0, 0), edges: new Map([['B', '{}']]) }
+    expect(disconnected(source, 'B')).toEqual(rec('A', 0, 0))
+    expect(disconnected(source, 'Z')).toBe(source)
   })
 })

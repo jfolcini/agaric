@@ -440,6 +440,33 @@ describe('CanvasView card editor: keys and presses in the editor', () => {
     expect(storedBlocks(pageId)).toEqual(['Alpha', 'Beta'])
   })
 
+  it.each([
+    ['- x', '\\- x'],
+    ['1. x', '1\\. x'],
+    ['[ ] x', '\\[ \\] x'],
+  ])('a typed %j at the start stays text of the card', async (typed, stored) => {
+    const { pageId, alpha } = await openBoard()
+    const editor = await editWithKey(alpha)
+    act(() => void editor.commands.clearContent())
+
+    // Through the input rules, one character at a time, as typing goes.
+    act(() => {
+      for (const ch of typed) {
+        const { from } = editor.state.selection
+        const handled = editor.view.someProp('handleTextInput', (f) =>
+          f(editor.view, from, from, ch, () => editor.state.tr.insertText(ch, from)),
+        )
+        if (!handled) editor.commands.insertContent(ch)
+      }
+    })
+    expect(editor.getText()).toBe(typed)
+    press(editor, { key: 'Escape' })
+    await landed()
+
+    expect(storedBlocks(pageId)).toEqual([stored, 'Beta'])
+    expect(dispatch('get_block', { blockId: alpha })).toMatchObject({ todo_state: null })
+  })
+
   it('the keymap follows the editor to the next card', async () => {
     const { pageId, alpha, beta } = await openBoard()
     const first = await editWithKey(alpha)

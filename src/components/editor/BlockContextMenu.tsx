@@ -28,6 +28,7 @@ import {
   MoveDown,
   MoveUp,
   MoveVertical,
+  PanelRight,
   Replace,
   Settings2,
   Signal,
@@ -50,9 +51,11 @@ import { useReadAloudRow } from '@/components/editor/block-context-menu/read-alo
 import type { BlockContextMenuProps, MenuItem } from '@/components/editor/block-context-menu/types'
 import { CALLOUT_CONFIG, CALLOUT_TYPES } from '@/components/RichContentRenderer/context'
 import { MenuSheet } from '@/components/ui/menu-sheet'
+import { anchorSlug, scrollToAnchor } from '@/editor/heading-anchor'
 import { useKeyboardHints } from '@/hooks/useKeyboardHints'
 import { useListKeyboardNavigation } from '@/hooks/useListKeyboardNavigation'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
+import { useOpenInSidePane } from '@/hooks/useSidePane'
 import { flushActiveDraft } from '@/lib/active-draft-flush'
 import { unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
@@ -115,6 +118,8 @@ interface MenuGroupContext {
   priority: (string | null) | undefined
   linkUrl: string | undefined
   pageLinkId: string | undefined
+  /** Whether there is a side pane to open a page link in (`useOpenInSidePane`). */
+  hasSidePane: boolean
   pageRefId: string | undefined
   /**
    * The containing page's flat block list — the serialization source for the
@@ -397,9 +402,12 @@ function buildHistoryGroup(ctx: MenuGroupContext): MenuItem[] {
   ]
 }
 
-/** Link group: Open in new tab / Open link / Copy URL / Copy block ref / Copy page ref. */
+/**
+ * Link group: Open in new tab / Open in side pane / Open link / Copy URL / Copy block ref /
+ * Copy page ref.
+ */
 function buildLinkGroup(ctx: MenuGroupContext): MenuItem[] {
-  const { t, blockId, onClose, linkUrl, pageLinkId, pageRefId } = ctx
+  const { t, blockId, onClose, linkUrl, pageLinkId, hasSidePane, pageRefId } = ctx
   const { onOpenLinkInNewTab } = ctx.actions
 
   const openInNewTabItem: MenuItem | null =
@@ -410,6 +418,19 @@ function buildLinkGroup(ctx: MenuGroupContext): MenuItem[] {
           icon: <ExternalLink />,
           action: () => {
             onOpenLinkInNewTab(pageLinkId)
+            onClose()
+          },
+        }
+      : null
+
+  const openInSidePaneItem: MenuItem | null =
+    pageLinkId && onOpenLinkInNewTab && hasSidePane
+      ? {
+          id: 'openInSidePane',
+          label: t('sidePane.openIn'),
+          icon: <PanelRight />,
+          action: () => {
+            onOpenLinkInNewTab(pageLinkId, 'side-pane')
             onClose()
           },
         }
@@ -431,6 +452,17 @@ function buildLinkGroup(ctx: MenuGroupContext): MenuItem[] {
           label: t('contextMenu.openLink'),
           icon: <ExternalLink />,
           action: () => {
+            const slug = anchorSlug(linkUrl)
+            if (slug !== null) {
+              // The heading is looked for from the block's row, or its node in page mode.
+              const id = CSS.escape(blockId)
+              const from = document.querySelector(
+                `li[data-block-id="${id}"], [data-page-block-id="${id}"]`,
+              )
+              if (from) scrollToAnchor(slug, from)
+              onClose()
+              return
+            }
             void (async () => {
               // openUrl never rejects — it returns false when neither the Tauri
               // shell nor window.open could open a tab (including when the url
@@ -505,7 +537,14 @@ function buildLinkGroup(ctx: MenuGroupContext): MenuItem[] {
       }
     : null
 
-  return [openInNewTabItem, openLinkItem, copyUrlItem, copyBlockRefItem, copyPageRefItem]
+  return [
+    openInNewTabItem,
+    openInSidePaneItem,
+    openLinkItem,
+    copyUrlItem,
+    copyBlockRefItem,
+    copyPageRefItem,
+  ]
     .filter((item): item is MenuItem => item !== null)
     .concat(buildContentCopyItems(ctx))
 }
@@ -758,6 +797,7 @@ export function BlockContextMenu({
   // The sheet brings its own dismissal and placement: the outside-press and
   // Escape listeners and floating-ui below are the dropdown's.
   const phoneLayout = usePhoneLayout()
+  const hasSidePane = useOpenInSidePane() !== undefined
 
   // A2 (#1020) — the per-block action callbacks arrive as a single cohesive
   // `actions` bag. Each entry is optional; a missing key gates its menu item
@@ -1030,6 +1070,7 @@ export function BlockContextMenu({
     priority,
     linkUrl,
     pageLinkId,
+    hasSidePane,
     pageRefId,
     blocks,
     activeBlockType,

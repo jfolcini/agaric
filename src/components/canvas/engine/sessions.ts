@@ -1,11 +1,18 @@
 /**
  * sessions — what a canvas gesture makes of the cards it began with (#7214), as pure functions:
  * a drag and a nudge move them, a handle resizes one, a marquee picks them, a modified click
- * toggles one, a connect drop joins two, a toolbar restyles them.
+ * toggles one, a connect drop joins two, a toolbar restyles them or a connector, and a delete
+ * drops a connector.
  */
 
 import type { SceneCard } from '@/components/canvas/engine/scene'
-import { type CanvasColor, type CanvasRect, type CanvasShape, formatEdge } from '@/lib/canvas-props'
+import {
+  type CanvasColor,
+  type CanvasRect,
+  type CanvasShape,
+  type EdgeChanges,
+  formatEdge,
+} from '@/lib/canvas-props'
 
 /** The grid a dragged card lands on, in world pixels. */
 export const SNAP = 10
@@ -134,5 +141,22 @@ export function restyled(card: SceneCard, { shape, color }: CardStyle): SceneCar
   else if (shape !== undefined) next.shape = shape
   if (color === null) delete next.color
   else if (color !== undefined) next.color = color
+  return next
+}
+
+/** Card `source` with its connector to card `target` restyled by `changes` (`formatEdge`). */
+export function edgeRestyled(source: SceneCard, target: string, changes: EdgeChanges): SceneCard {
+  const prior = source.edges?.get(target)
+  if (prior === undefined) return source
+  return { ...source, edges: new Map(source.edges).set(target, formatEdge(changes, prior)) }
+}
+
+/** Card `source` without its connector to card `target`. */
+export function disconnected(source: SceneCard, target: string): SceneCard {
+  if (source.edges?.has(target) !== true) return source
+  const edges = new Map(source.edges)
+  edges.delete(target)
+  const next: SceneCard = { ...source, edges }
+  if (edges.size === 0) delete next.edges
   return next
 }

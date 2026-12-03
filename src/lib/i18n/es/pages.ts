@@ -214,11 +214,14 @@ export const pages: Record<string, string> = {
   'canvas.roleDescription': 'lienzo',
   'canvas.empty': 'Aún no hay tarjetas',
   'canvas.zoomActual': 'Zoom al 100%',
-  'canvas.emptyHint':
+  'canvas.emptyHint': 'Haz doble clic en cualquier lugar para añadir una tarjeta.',
+  'canvas.emptyHintTouch':
     'Cada bloque de primer nivel de esta página es una tarjeta. Añade uno en la vista Bloques.',
+  'canvas.addCard': 'Añadir tarjeta',
   'canvas.moveFailed': 'No se han movido las tarjetas: {{reason}}',
   'canvas.resizeFailed': 'No se ha cambiado el tamaño de la tarjeta: {{reason}}',
   'canvas.connectFailed': 'No se han conectado las tarjetas: {{reason}}',
+  'canvas.createFailed': 'No se ha añadido la tarjeta: {{reason}}',
   'canvas.moveTooMany':
     'Demasiadas tarjetas para moverlas a la vez: selecciona {{max}} como máximo.',
   'canvas.toolbarLabel': 'Estilo de la tarjeta',
@@ -238,6 +241,20 @@ export const pages: Record<string, string> = {
   'canvas.colorNone': 'sin color',
   'canvas.cardDescription_one': '{{shape}}, {{color}}, {{count}} conexión',
   'canvas.cardDescription_other': '{{shape}}, {{color}}, {{count}} conexiones',
+
+  'canvas.connectorToolbarLabel': 'Estilo del conector',
+  'canvas.lineLabel': 'Línea',
+  'canvas.line.solid': 'Continua',
+  'canvas.line.dashed': 'Discontinua',
+  'canvas.line.dotted': 'Punteada',
+  'canvas.endsLabel': 'Puntas de flecha',
+  'canvas.ends.none': 'Sin flechas',
+  'canvas.ends.end': 'Flecha al final',
+  'canvas.ends.both': 'Flechas en ambos extremos',
+  'canvas.connectorColorLabel': 'Color del conector',
+  'canvas.deleteConnector': 'Eliminar conector',
+  'canvas.connectorStyleFailed': 'No se ha cambiado el estilo del conector: {{reason}}',
+  'canvas.disconnectFailed': 'No se ha eliminado el conector: {{reason}}',
   'pageMode.todoToggleTip': 'Poner o quitar TODO',
   'pageMode.saveFailed':
     'Algunos cambios de esta página aún no se han podido guardar; se volverá a intentar con tu próxima edición.',
