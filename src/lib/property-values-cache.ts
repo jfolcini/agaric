@@ -9,7 +9,7 @@
  * module-level cache (Map / in-flight dedup / subscriber set / epoch
  * race-guard) is gone — TanStack Query's module-level `queryClient`
  * singleton now provides cache-hit reuse and in-flight de-duplication for
- * free. This module keeps the historical public export names.
+ * free.
  *
  * Invalidation follows the `block:properties-changed` convention, fanned out
  * through the single module-level dispatcher (`property-change-dispatch.ts`).
@@ -77,27 +77,6 @@ export function propertyValuesQueryOptions(key: string, spaceId: string | null) 
   return queryOptions({
     queryKey: propertyValuesQueryKey(key, spaceId),
     queryFn: spaceId === null || key === '' ? skipToken : () => propertyValuesQueryFn(key, spaceId),
-  })
-}
-
-/**
- * Trigger (or join) a single in-flight `commands.listPropertyValues(key, scope)`
- * fetch. Returns a promise that resolves to the cached array. A cache hit
- * resolves synchronously; two concurrent calls share one in-flight promise, so
- * they fire ONE IPC. After resolution the entry is cached until
- * `invalidatePropertyValuesCache()` (manually or via the materializer event)
- * marks it stale. No active space resolves to `[]` without an IPC.
- */
-export function fetchPropertyValuesOnce(key: string, spaceId: string | null): Promise<string[]> {
-  if (spaceId === null) return Promise.resolve([])
-  // `query` (not `ensureQueryData`): both give cache-hit reuse and
-  // in-flight de-duplication, but `query` gates on `isStaleByTime`, which
-  // returns true for an invalidated query — so a per-key `invalidateQueries` is
-  // honoured by the next plain-TS fetch (a refetch), matching the old cache's
-  // invalidate→refetch contract. `ensureQueryData` would return the stale array.
-  return queryClient.query({
-    queryKey: propertyValuesQueryKey(key, spaceId),
-    queryFn: () => propertyValuesQueryFn(key, spaceId),
   })
 }
 
