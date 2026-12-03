@@ -7,8 +7,9 @@
  * registers an `OnBackPressedCallback`. By default it routes back
  * presses through WebView history (`canGoBack()` — always false here,
  * the SPA never pushes history, see `url-state.ts`), so the FIRST press
- * reaches `MainActivity.onBackPressed`, which sends the app to the
- * background. BUT: as soon as JS registers a plugin listener
+ * falls through to the activity's default `onBackPressed()`, which sends a
+ * launcher root to the background (Android 11 finishes it). BUT: as soon as
+ * JS registers a plugin listener
  * for the `back-button` event (`addPluginListener('app', 'back-button')`
  * → `plugin:app|register_listener`, allowed by `core:app:default` ⊂
  * `core:default` in `src-tauri/capabilities/default.json`), the Kotlin
@@ -77,8 +78,7 @@ export function useAndroidBackButton(): void {
 
     addPluginListener('app', 'back-button', () => {
       if (runBackChain()) return
-      // True root. `MainActivity` binds the bridge in the webview whose Back
-      // presses arrive here; `?.` is for a webview that is not its own.
+      // True root.
       window.AgaricBackBridge?.moveTaskToBack()
     })
       .then((l) => {

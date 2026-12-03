@@ -111,8 +111,7 @@ import java.util.concurrent.atomic.AtomicReference
  * `src/hooks/useAndroidBackButton.ts` has registered its listener. With
  * nothing left to go back to, the web layer calls
  * `AgaricBackBridge.moveTaskToBack()`, and the app leaves the screen with its
- * process still running; that file says why it does not exit. [onBackPressed]
- * does the same for a Back that arrives before the listener is registered.
+ * process still running; that file says why it does not exit.
  */
 class MainActivity : TauriActivity() {
   companion object {
@@ -154,22 +153,6 @@ class MainActivity : TauriActivity() {
   override fun onNewIntent(intent: Intent) {
     super.onNewIntent(intent)
     keepSharedText(intent)
-  }
-
-  /**
-   * `AppPlugin`'s dispatcher callback sends Back to the web layer. Up to
-   * Android 15 the Back key lands here first, and `super` passes it on to
-   * that callback. With no listener registered yet, the callback disables
-   * itself and calls this: Android 11's default finishes the activity, which
-   * ends the process, so the task goes to the background instead.
-   */
-  @Suppress("OVERRIDE_DEPRECATION", "DEPRECATION")
-  override fun onBackPressed() {
-    if (onBackPressedDispatcher.hasEnabledCallbacks()) {
-      super.onBackPressed()
-    } else {
-      moveTaskToBack(true)
-    }
   }
 
   private fun keepSharedText(intent: Intent?) {
