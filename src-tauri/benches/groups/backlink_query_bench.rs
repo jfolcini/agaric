@@ -569,9 +569,11 @@ fn bench_list_property_keys(c: &mut Criterion) {
         let dir = TempDir::new().unwrap();
         let pool = rt.block_on(fresh_pool(&dir, &format!("props_{count}")));
         rt.block_on(seed_blocks_with_properties(&pool, count));
+        rt.block_on(put_every_block_in_bench_space(&pool));
 
         group.bench_with_input(BenchmarkId::from_parameter(count), &count, |b, _| {
-            b.to_async(&rt).iter(|| list_property_keys(&pool));
+            b.to_async(&rt)
+                .iter(|| list_property_keys(&pool, BENCH_SPACE_ID));
         });
     }
     group.finish();

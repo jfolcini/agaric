@@ -877,7 +877,7 @@ pub(super) async fn resolve_root_pages_cte(
 // Public: list_property_keys
 // ---------------------------------------------------------------------------
 
-/// List all distinct property keys currently in use across all blocks.
+/// List the distinct property keys in use on the live blocks of `space_id`.
 ///
 /// The cap (`PROPERTY_KEY_CAP`) is practical insurance against a runaway
 /// schema: real workloads carry on the order of tens of distinct property
@@ -890,7 +890,10 @@ pub(super) async fn resolve_root_pages_cte(
 /// exceeds the cap surfaces in logs instead of silently dropping keys.
 const PROPERTY_KEY_CAP: usize = 1000;
 
-pub async fn list_property_keys(pool: &SqlitePool) -> Result<Vec<String>, AppError> {
+pub async fn list_property_keys(
+    pool: &SqlitePool,
+    space_id: &str,
+) -> Result<Vec<String>, AppError> {
     // #1424: order the `::` property-key picker by usage frequency
     // (most-used first) so the highest-signal keys surface at the top,
     // mirroring how the tag picker ranks by usage. `key ASC` is a stable
@@ -898,8 +901,12 @@ pub async fn list_property_keys(pool: &SqlitePool) -> Result<Vec<String>, AppErr
     // #7214: a canvas's connector keys, one per edge, are the app's, and
     // thousands of them would push the user's keys past the cap.
     let mut rows = sqlx::query_scalar!(
-        "SELECT key FROM block_properties WHERE key NOT GLOB 'canvas_edge_*' \
-         GROUP BY key ORDER BY COUNT(*) DESC, key ASC LIMIT 1001",
+        "SELECT bp.key FROM block_properties bp \
+         JOIN blocks b ON b.id = bp.block_id \
+         WHERE b.space_id = ?1 AND b.deleted_at IS NULL \
+           AND bp.key NOT GLOB 'canvas_edge_*' \
+         GROUP BY bp.key ORDER BY COUNT(*) DESC, bp.key ASC LIMIT 1001",
+        space_id,
     )
     .fetch_all(pool)
     .await?;
@@ -914,9 +921,9 @@ pub async fn list_property_keys(pool: &SqlitePool) -> Result<Vec<String>, AppErr
     Ok(rows)
 }
 
-/// List the distinct text values currently in use for a single property
-/// `key`, usage-ranked (most-used first) with `value ASC` as a stable
-/// tiebreaker.
+/// List the distinct text values in use for a single property `key` on the
+/// live blocks of `space_id`, usage-ranked (most-used first) with `value ASC`
+/// as a stable tiebreaker.
 ///
 /// #1425: powers the property-VALUE autocomplete — the value side of a
 /// `prop:key=value` editor — mirroring the usage-ranked ordering shipped
@@ -931,7 +938,11 @@ pub async fn list_property_keys(pool: &SqlitePool) -> Result<Vec<String>, AppErr
 /// typeahead render budget. We over-fetch by one row and `warn!` when
 /// the result is actually truncated so a runaway cardinality surfaces in
 /// logs rather than silently dropping values.
-pub async fn list_property_values(pool: &SqlitePool, key: &str) -> Result<Vec<String>, AppError> {
+pub async fn list_property_values(
+    pool: &SqlitePool,
+    key: &str,
+    space_id: &str,
+) -> Result<Vec<String>, AppError> {
     // Distinct `value_text` for the given key, ranked by usage (most-used
     // first) with the value ASC as a deterministic tiebreaker for
     // equal-count values. `value_text IS NOT NULL` filters out rows whose
@@ -943,20 +954,24 @@ pub async fn list_property_values(pool: &SqlitePool, key: &str) -> Result<Vec<St
     // `json_each` column.
     let mut values = sqlx::query_scalar!(
         r#"SELECT v AS "v!: String" FROM (
-             SELECT value_text AS v FROM block_properties
-              WHERE key = ?1 AND value_text IS NOT NULL
+             SELECT bp.value_text AS v FROM block_properties bp
+               JOIN blocks b ON b.id = bp.block_id
+              WHERE bp.key = ?1 AND bp.value_text IS NOT NULL
+                AND b.space_id = ?2 AND b.deleted_at IS NULL
              UNION ALL
              SELECT v FROM (
                SELECT DISTINCT bp.block_id, CAST(li.value AS TEXT) AS v FROM block_properties bp
                  JOIN blocks b ON b.id = bp.block_id
                  LEFT JOIN property_definitions d ON d.space_id = b.space_id AND d.key = bp.key
                  JOIN json_each(bp.value_list) li
-                WHERE bp.key = ?1 AND (d.value_type IS NULL OR d.value_type IN ('text', 'select', 'url'))
+                WHERE bp.key = ?1 AND b.space_id = ?2 AND b.deleted_at IS NULL
+                  AND (d.value_type IS NULL OR d.value_type IN ('text', 'select', 'url'))
                   AND li.type = 'text'
              )
            )
            GROUP BY v ORDER BY COUNT(*) DESC, v ASC LIMIT 1001"#,
         key,
+        space_id,
     )
     .fetch_all(pool)
     .await?;
@@ -1085,6 +1100,42 @@ mod tests {
             .unwrap();
     }
 
+    /// Register `id` as a space and move the blocks `members` into it.
+    async fn insert_space(pool: &SqlitePool, id: &str, members: &[&str]) {
+        insert_block(pool, id, "page", id).await;
+        sqlx::query("INSERT INTO spaces (id) VALUES (?)")
+            .bind(id)
+            .execute(pool)
+            .await
+            .unwrap();
+        for member in members {
+            sqlx::query("UPDATE blocks SET space_id = ? WHERE id = ?")
+                .bind(id)
+                .bind(member)
+                .execute(pool)
+                .await
+                .unwrap();
+        }
+    }
+
+    async fn trash(pool: &SqlitePool, block_id: &str) {
+        sqlx::query("UPDATE blocks SET deleted_at = 1 WHERE id = ?")
+            .bind(block_id)
+            .execute(pool)
+            .await
+            .unwrap();
+    }
+
+    async fn insert_property_list(pool: &SqlitePool, block_id: &str, key: &str, list: &str) {
+        sqlx::query("INSERT INTO block_properties (block_id, key, value_list) VALUES (?, ?, ?)")
+            .bind(block_id)
+            .bind(key)
+            .bind(list)
+            .execute(pool)
+            .await
+            .unwrap();
+    }
+
     /// #1424: the `::` property-key picker must surface the most-used key
     /// first and fall back to `key ASC` as a stable tiebreaker for keys
     /// with equal usage counts.
@@ -1096,6 +1147,7 @@ mod tests {
         insert_block(&pool, "B1", "content", "one").await;
         insert_block(&pool, "B2", "content", "two").await;
         insert_block(&pool, "B3", "content", "three").await;
+        insert_space(&pool, "SPACE", &["B1", "B2", "B3"]).await;
 
         // `status` used 3x (most), `zeta` and `alpha` used 1x each (tie).
         insert_property(&pool, "B1", "status").await;
@@ -1104,7 +1156,7 @@ mod tests {
         insert_property(&pool, "B1", "zeta").await;
         insert_property(&pool, "B2", "alpha").await;
 
-        let keys = list_property_keys(&pool).await.unwrap();
+        let keys = list_property_keys(&pool, "SPACE").await.unwrap();
 
         // Most-used first; ties broken by key ASC (alpha before zeta).
         assert_eq!(
@@ -1125,6 +1177,7 @@ mod tests {
         let (pool, _dir) = test_pool().await;
         insert_block(&pool, "B1", "content", "card").await;
         insert_block(&pool, "B2", "content", "plain").await;
+        insert_space(&pool, "SPACE", &["B1", "B2"]).await;
         sqlx::query(
             "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 1200) \
              INSERT INTO block_properties (block_id, key, value_text) \
@@ -1137,7 +1190,7 @@ mod tests {
             insert_property(&pool, "B2", key).await;
         }
 
-        let keys = list_property_keys(&pool).await.unwrap();
+        let keys = list_property_keys(&pool, "SPACE").await.unwrap();
 
         assert_eq!(keys, ["alpha", "status", "zeta"]);
     }
@@ -1146,8 +1199,43 @@ mod tests {
     #[tokio::test]
     async fn list_property_keys_empty() {
         let (pool, _dir) = test_pool().await;
-        let keys = list_property_keys(&pool).await.unwrap();
+        let keys = list_property_keys(&pool, "SPACE").await.unwrap();
         assert!(keys.is_empty(), "no properties means no keys");
+    }
+
+    /// The `::` picker offers what the asked space's live blocks hold: a key
+    /// only another space or a trashed block holds is left out, and a key
+    /// they share counts its live holders in the space alone.
+    #[tokio::test]
+    async fn list_property_keys_counts_only_live_blocks_of_the_space() {
+        let (pool, _dir) = test_pool().await;
+        for id in ["LIVE", "AWAY", "TRASHED"] {
+            insert_block(&pool, id, "content", id).await;
+        }
+        insert_space(&pool, "SPACE", &["LIVE", "TRASHED"]).await;
+        insert_space(&pool, "OTHER", &["AWAY"]).await;
+        trash(&pool, "TRASHED").await;
+        for (id, key) in [
+            ("LIVE", "here"),
+            ("LIVE", "shared"),
+            ("AWAY", "away"),
+            ("AWAY", "shared"),
+            ("TRASHED", "trashed"),
+            ("TRASHED", "shared"),
+        ] {
+            insert_property(&pool, id, key).await;
+        }
+
+        assert_eq!(
+            list_property_keys(&pool, "SPACE").await.unwrap(),
+            vec!["here", "shared"],
+            "SPACE's one live block holds `here` and `shared` once each"
+        );
+        assert_eq!(
+            list_property_keys(&pool, "OTHER").await.unwrap(),
+            vec!["away", "shared"],
+            "OTHER holds its own block's keys"
+        );
     }
 
     async fn insert_property_value(pool: &SqlitePool, block_id: &str, key: &str, value: &str) {
@@ -1179,8 +1267,11 @@ mod tests {
         // PK is (block_id, key), so put it on a distinct key-free block.
         insert_block(&pool, "B5", "content", "B5").await;
         insert_property_value(&pool, "B5", "status", "blocked").await;
+        insert_space(&pool, "SPACE", &["B1", "B2", "B3", "B4", "B5"]).await;
 
-        let values = list_property_values(&pool, "status").await.unwrap();
+        let values = list_property_values(&pool, "status", "SPACE")
+            .await
+            .unwrap();
         assert_eq!(
             values,
             vec![
@@ -1203,14 +1294,19 @@ mod tests {
         // two distinct keys on two blocks.
         insert_property_value(&pool, "B1", "status", "done").await;
         insert_property_value(&pool, "B2", "category", "work").await;
+        insert_space(&pool, "SPACE", &["B1", "B2"]).await;
 
-        let status_values = list_property_values(&pool, "status").await.unwrap();
+        let status_values = list_property_values(&pool, "status", "SPACE")
+            .await
+            .unwrap();
         assert_eq!(
             status_values,
             vec!["done".to_string()],
             "only `status` values returned, not `category`"
         );
-        let category_values = list_property_values(&pool, "category").await.unwrap();
+        let category_values = list_property_values(&pool, "category", "SPACE")
+            .await
+            .unwrap();
         assert_eq!(category_values, vec!["work".to_string()]);
     }
 
@@ -1221,11 +1317,12 @@ mod tests {
     #[tokio::test]
     async fn list_property_values_offers_text_list_items_6741() {
         let (pool, _dir) = test_pool().await;
-        insert_block(&pool, "SPACE", "page", "space").await;
-        sqlx::query("INSERT INTO spaces (id) VALUES ('SPACE')")
-            .execute(&pool)
-            .await
-            .unwrap();
+        for id in ["B1", "B2", "B3", "B4", "B5"] {
+            insert_block(&pool, id, "content", id).await;
+        }
+        insert_space(&pool, "SPACE", &["B1", "B2", "B3", "B4"]).await;
+        // OTHER defines nothing, so no definition holds B5's list.
+        insert_space(&pool, "OTHER", &["B5"]).await;
         for (key, value_type) in [("authors", "text"), ("related", "ref")] {
             sqlx::query(
                 "INSERT INTO property_definitions (space_id, key, value_type, created_at, multiple) \
@@ -1237,41 +1334,80 @@ mod tests {
             .await
             .unwrap();
         }
-        for id in ["B1", "B2", "B3", "B4", "B5"] {
-            insert_block(&pool, id, "content", id).await;
-        }
-        // B5 is in no space, so no definition holds its list.
-        sqlx::query("UPDATE blocks SET space_id = 'SPACE' WHERE id NOT IN ('SPACE', 'B5')")
-            .execute(&pool)
-            .await
-            .unwrap();
         for (id, key, list) in [
             ("B1", "authors", r#"["Ann","Bob","Bob"]"#),
             ("B2", "authors", r#"["Ann"]"#),
             ("B5", "authors", r#"["Zed"]"#),
             ("B1", "related", r#"["B2"]"#),
         ] {
-            sqlx::query(
-                "INSERT INTO block_properties (block_id, key, value_list) VALUES (?, ?, ?)",
-            )
-            .bind(id)
-            .bind(key)
-            .bind(list)
-            .execute(&pool)
-            .await
-            .unwrap();
+            insert_property_list(&pool, id, key, list).await;
         }
         insert_property_value(&pool, "B3", "authors", "Ada").await;
         insert_property_value(&pool, "B4", "authors", "Ann").await;
 
-        let authors = list_property_values(&pool, "authors").await.unwrap();
+        let authors = list_property_values(&pool, "authors", "SPACE")
+            .await
+            .unwrap();
         assert_eq!(
             authors,
-            vec!["Ann", "Ada", "Bob", "Zed"],
+            vec!["Ann", "Ada", "Bob"],
             "Ann is used three times, and Bob once though B1 repeats it"
         );
-        let related = list_property_values(&pool, "related").await.unwrap();
+        let undefined = list_property_values(&pool, "authors", "OTHER")
+            .await
+            .unwrap();
+        assert_eq!(
+            undefined,
+            vec!["Zed"],
+            "a list under a key its space does not define"
+        );
+        let related = list_property_values(&pool, "related", "SPACE")
+            .await
+            .unwrap();
         assert!(related.is_empty(), "a ref list offers no ids: {related:?}");
+    }
+
+    /// The value picker reads the asked space's live blocks only, on the text
+    /// channel and from a list alike.
+    #[tokio::test]
+    async fn list_property_values_counts_only_live_blocks_of_the_space() {
+        let (pool, _dir) = test_pool().await;
+        for id in ["LIVE", "AWAY", "TRASHED"] {
+            insert_block(&pool, id, "content", id).await;
+        }
+        insert_space(&pool, "SPACE", &["LIVE", "TRASHED"]).await;
+        insert_space(&pool, "OTHER", &["AWAY"]).await;
+        trash(&pool, "TRASHED").await;
+        for (id, status, authors) in [
+            ("LIVE", "open", r#"["Ann"]"#),
+            ("AWAY", "away", r#"["Bob"]"#),
+            ("TRASHED", "gone", r#"["Cy"]"#),
+        ] {
+            insert_property_value(&pool, id, "status", status).await;
+            insert_property_list(&pool, id, "authors", authors).await;
+        }
+
+        let values = |key, space| list_property_values(&pool, key, space);
+        assert_eq!(
+            values("status", "SPACE").await.unwrap(),
+            vec!["open"],
+            "text channel: SPACE's one live block"
+        );
+        assert_eq!(
+            values("authors", "SPACE").await.unwrap(),
+            vec!["Ann"],
+            "list items: SPACE's one live block"
+        );
+        assert_eq!(
+            values("status", "OTHER").await.unwrap(),
+            vec!["away"],
+            "text channel: OTHER's own block"
+        );
+        assert_eq!(
+            values("authors", "OTHER").await.unwrap(),
+            vec!["Bob"],
+            "list items: OTHER's own block"
+        );
     }
 
     /// #1425: a key with no recorded values (or an unknown key) yields an
@@ -1279,7 +1415,9 @@ mod tests {
     #[tokio::test]
     async fn list_property_values_empty() {
         let (pool, _dir) = test_pool().await;
-        let values = list_property_values(&pool, "nonexistent").await.unwrap();
+        let values = list_property_values(&pool, "nonexistent", "SPACE")
+            .await
+            .unwrap();
         assert!(values.is_empty(), "unknown key means no values");
     }
 }

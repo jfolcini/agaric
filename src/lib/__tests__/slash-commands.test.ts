@@ -52,7 +52,7 @@ describe('searchPropertyKeys', () => {
   it('fires one IPC across many keystrokes (cached helper, not direct listPropertyKeys)', async () => {
     // Simulate the user typing "p", "pr", "pri", "prio", "prior".
     const queries = ['p', 'pr', 'pri', 'prio', 'prior']
-    const all = await Promise.all(queries.map((q) => searchPropertyKeys(q)))
+    const all = await Promise.all(queries.map((q) => searchPropertyKeys(q, 'SPACE_A')))
 
     expect(listPropertyKeysInvocationCount()).toBe(1)
     // Each query must be filtered against the same cached key list.
@@ -62,19 +62,19 @@ describe('searchPropertyKeys', () => {
   })
 
   it('returns matching keys filtered by the query', async () => {
-    const results = await searchPropertyKeys('eff')
+    const results = await searchPropertyKeys('eff', 'SPACE_A')
     expect(results).toEqual([{ id: 'effort', label: 'effort' }])
   })
 
   it('returns every cached key when the query is empty', async () => {
-    const results = await searchPropertyKeys('')
+    const results = await searchPropertyKeys('', 'SPACE_A')
     expect(results).toHaveLength(4)
   })
 
   it('serial keystrokes after the first reuse the cached array — still one IPC', async () => {
-    await searchPropertyKeys('p')
-    await searchPropertyKeys('pr')
-    await searchPropertyKeys('pri')
+    await searchPropertyKeys('p', 'SPACE_A')
+    await searchPropertyKeys('pr', 'SPACE_A')
+    await searchPropertyKeys('pri', 'SPACE_A')
     expect(listPropertyKeysInvocationCount()).toBe(1)
   })
 
@@ -84,7 +84,7 @@ describe('searchPropertyKeys', () => {
         list_property_keys: () => Promise.reject(new Error('IPC failure')),
       }),
     )
-    const results = await searchPropertyKeys('x')
+    const results = await searchPropertyKeys('x', 'SPACE_A')
     expect(results).toEqual([])
   })
 })

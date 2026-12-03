@@ -9,6 +9,7 @@ import { axe } from 'vitest-axe'
 import { mockInvokeCommands, type TypedInvokeHandlers } from '@/__tests__/helpers/invoke'
 import { PropertyValuePicker } from '@/components/properties/PropertyValuePicker'
 import { _resetPropertyKeysCacheForTest } from '@/hooks/usePropertyKeysCache'
+import { useSpaceStore } from '@/stores/space'
 
 const mockedInvoke = vi.mocked(invoke)
 
@@ -21,6 +22,7 @@ beforeEach(() => {
   // Cache is module-level, so flush between tests so each
   // case observes its own `invoke('list_property_keys')` fetch.
   _resetPropertyKeysCacheForTest()
+  useSpaceStore.setState({ currentSpaceId: 'SPACE_TEST' })
 })
 
 describe('PropertyValuePicker', () => {
@@ -120,7 +122,9 @@ describe('PropertyValuePicker', () => {
     renderPicker()
 
     await waitFor(() => {
-      expect(mockedInvoke).toHaveBeenCalledWith('list_property_keys')
+      expect(mockedInvoke).toHaveBeenCalledWith('list_property_keys', {
+        scope: { kind: 'active', space_id: 'SPACE_TEST' },
+      })
     })
 
     // The select should only contain the placeholder option, no property keys

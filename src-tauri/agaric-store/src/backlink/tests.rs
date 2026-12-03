@@ -2159,11 +2159,27 @@ async fn deleted_backlinks_excluded() {
 // list_property_keys
 // ======================================================================
 
+/// Make `space_id` a space holding every block seeded so far.
+async fn put_every_block_in_space(pool: &SqlitePool, space_id: &str) {
+    insert_block(pool, space_id, "page", "A space").await;
+    sqlx::query("INSERT INTO spaces (id) VALUES (?)")
+        .bind(space_id)
+        .execute(pool)
+        .await
+        .unwrap();
+    sqlx::query("UPDATE blocks SET space_id = ?1 WHERE id <> ?1")
+        .bind(space_id)
+        .execute(pool)
+        .await
+        .unwrap();
+}
+
 #[tokio::test]
 async fn list_property_keys_returns_distinct_by_usage_then_key() {
     let (pool, _dir) = test_pool().await;
     insert_block(&pool, "BLK_A", "content", "a").await;
     insert_block(&pool, "BLK_B", "content", "b").await;
+    put_every_block_in_space(&pool, "SPACE").await;
     insert_property(&pool, "BLK_A", "status", Some("active"), None, None).await;
     insert_property(&pool, "BLK_A", "effort", None, Some(1.0), None).await;
     insert_property(&pool, "BLK_B", "status", Some("done"), None, None).await;
@@ -2172,7 +2188,7 @@ async fn list_property_keys_returns_distinct_by_usage_then_key() {
     // #1424: the `::` picker orders by usage frequency, most-used first,
     // with `key ASC` as a stable tiebreaker. `status` is used twice;
     // `due` and `effort` are used once each and tie-break alphabetically.
-    let keys = list_property_keys(&pool).await.unwrap();
+    let keys = list_property_keys(&pool, "SPACE").await.unwrap();
     assert_eq!(
         keys,
         vec!["status", "due", "effort"],
@@ -2183,7 +2199,7 @@ async fn list_property_keys_returns_distinct_by_usage_then_key() {
 #[tokio::test]
 async fn list_property_keys_empty_when_no_properties() {
     let (pool, _dir) = test_pool().await;
-    let keys = list_property_keys(&pool).await.unwrap();
+    let keys = list_property_keys(&pool, "SPACE").await.unwrap();
     assert!(keys.is_empty(), "no properties should yield empty list");
 }
 
@@ -2196,11 +2212,12 @@ async fn list_property_keys_empty_when_no_properties() {
 async fn list_property_keys_caps_at_1000() {
     let (pool, _dir) = test_pool().await;
     insert_block(&pool, "BLK_CAP", "content", "many props").await;
+    put_every_block_in_space(&pool, "SPACE").await;
     for i in 0..1001 {
         let key = format!("prop_{i:05}");
         insert_property(&pool, "BLK_CAP", &key, Some("v"), None, None).await;
     }
-    let keys = list_property_keys(&pool).await.unwrap();
+    let keys = list_property_keys(&pool, "SPACE").await.unwrap();
     assert_eq!(
         keys.len(),
         1000,

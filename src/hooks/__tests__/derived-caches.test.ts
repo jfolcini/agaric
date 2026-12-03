@@ -60,7 +60,7 @@ const CACHES: Array<[string, Probe]> = [
   ['the graph-structure counter', counter(getRecordedGraphStructureChanges)],
   ['the block-property counter', counter(getBlockPropertyInvalidationKey)],
   ['the property key list', query(propertyKeysQueryKey('SPACE'))],
-  ['the property value list', query(propertyValuesQueryKey('status'))],
+  ['the property value list', query(propertyValuesQueryKey('status', 'SPACE'))],
   ["the open page's properties", query(pagePropertiesQueryKey('PAGE'))],
   ['the page and tag name caches', nameCaches],
   ['the attachment lists', counter(getAttachmentInvalidationKey)],

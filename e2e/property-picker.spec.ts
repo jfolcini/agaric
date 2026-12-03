@@ -1,6 +1,17 @@
 import type { Page } from '@playwright/test'
 
-import { expect, focusBlock, openPage, reopenPage, test, waitForBoot } from './helpers'
+import { SEED_IDS } from '../src/lib/tauri-mock/seed'
+import {
+  expect,
+  focusBlock,
+  ipc,
+  openPage,
+  openSearchView,
+  reopenPage,
+  settleBackend,
+  test,
+  waitForBoot,
+} from './helpers'
 
 /**
  * E2E tests for the :: property picker.
@@ -43,6 +54,52 @@ async function storedProperties(page: Page, blockId: string): Promise<Record<str
     blockId,
   )
   return Object.fromEntries(rows.map((row) => [row.key, row.value_text]))
+}
+
+const PERSONAL = { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL } as const
+const WORK = { kind: 'active', space_id: SEED_IDS.SPACE_WORK } as const
+
+/** Create a content block under `parentId` holding each of `props` as text; returns its id. */
+async function blockWith(
+  page: Page,
+  parentId: string,
+  scope: typeof PERSONAL | typeof WORK,
+  props: Record<string, string>,
+): Promise<string> {
+  const { id } = await ipc<{ id: string }>(page, 'create_block', {
+    blockType: 'content',
+    content: 'holder',
+    parentId,
+    index: null,
+    scope,
+  })
+  for (const [key, value] of Object.entries(props)) {
+    await ipc(page, 'set_property', { blockId: id, key, value: { value_text: value } })
+  }
+  return id
+}
+
+/**
+ * Three holders of `zzmood`, each with a key of its own: a live block of the
+ * active space (Personal), a block of that space the user deleted, and a block
+ * of the Work space.
+ */
+async function seedThreeHolders(page: Page): Promise<void> {
+  await blockWith(page, SEED_IDS.PAGE_PROJECTS, PERSONAL, { zzhere: 'x', zzmood: 'calm' })
+  const gone = await blockWith(page, SEED_IDS.PAGE_PROJECTS, PERSONAL, {
+    zzgone: 'x',
+    zzmood: 'grim',
+  })
+  await ipc(page, 'delete_block', { blockId: gone })
+  const { id: away } = await ipc<{ id: string }>(page, 'create_block', {
+    blockType: 'page',
+    content: 'Away',
+    parentId: null,
+    index: null,
+    scope: WORK,
+  })
+  await blockWith(page, away, WORK, { zzaway: 'x', zzmood: 'far' })
+  await settleBackend(page)
 }
 
 /** Type :: to open the property picker and wait for the popup. */
@@ -246,5 +303,49 @@ test.describe('Property picker — :: trigger @editor', () => {
     await expect(page.locator('[data-testid="property-chip"]', { hasText: 'context' })).toHaveCount(
       0,
     )
+  })
+})
+
+// ===========================================================================
+// Both pickers read the live blocks of the active space
+// ===========================================================================
+
+test.describe('Property pickers — the active space only @editor @search @spaces', () => {
+  for (const mode of ['Blocks', 'Page'] as const) {
+    test(`the :: picker leaves out a deleted block’s key and another space’s, in ${mode}`, async ({
+      page,
+    }) => {
+      await waitForBoot(page)
+      await seedThreeHolders(page)
+      await openPage(page, 'Getting Started')
+      if (mode === 'Blocks') {
+        await focusBlock(page)
+      } else {
+        await page
+          .getByRole('radiogroup', { name: 'Editing mode' })
+          .getByRole('radio', { name: 'Page' })
+          .click()
+        await page.locator('[data-testid="page-mode-editor"] [data-page-block]').first().click()
+      }
+      await openPropertyPicker(page)
+      await page.keyboard.type('zz', { delay: 30 })
+
+      await expect(
+        page.locator('[data-testid="suggestion-list"] [data-testid="suggestion-item"]'),
+      ).toHaveText(['zzhere', 'zzmood'])
+    })
+  }
+
+  test('the search value autocomplete leaves out a deleted block’s value and another space’s', async ({
+    page,
+  }) => {
+    const input = await openSearchView(page)
+    await seedThreeHolders(page)
+    await input.click()
+    await input.fill('prop:zzmood=')
+
+    await expect(
+      page.getByTestId('autocomplete-popover').locator('[data-testid^="autocomplete-item-"]'),
+    ).toHaveText(['calm'])
   })
 })

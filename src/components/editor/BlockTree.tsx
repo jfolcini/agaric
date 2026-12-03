@@ -679,7 +679,8 @@ export function BlockTree({
     onSlashCommand: dispatch.thunks.slashCommand,
     onCheckbox: dispatch.thunks.checkbox,
     onListStyle: dispatch.thunks.listStyle,
-    searchPropertyKeys,
+    searchPropertyKeys: (query: string) =>
+      searchPropertyKeys(query, useSpaceStore.getState().currentSpaceId),
     onPropertySelect: dispatch.thunks.propertySelect,
     placeholder: editorPlaceholder,
     footnotes: () => pageFootnotes(pageStore.getState().blocks),

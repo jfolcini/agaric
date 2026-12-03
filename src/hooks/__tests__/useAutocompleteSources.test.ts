@@ -337,7 +337,10 @@ describe('useAutocompleteSources', () => {
       await Promise.resolve()
       await Promise.resolve()
     })
-    expect(mockedListPropertyValues).toHaveBeenCalledWith('status')
+    expect(mockedListPropertyValues).toHaveBeenCalledWith('status', {
+      kind: 'active',
+      space_id: 'S1',
+    })
     // Backend order is preserved (usage-ranked).
     expect(result.current.items.map((i) => i.value)).toEqual(['done', 'todo', 'blocked'])
     expect(result.current.loading).toBe(false)
