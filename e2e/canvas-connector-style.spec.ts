@@ -18,6 +18,9 @@ import {
  * does not change; Delete removes it as one undo step. A press on a card's side dot over the
  * connector is still the dot's. Each test reads the stored value back after leaving the page and
  * returning.
+ *
+ * Slice 10 — a double-click on a connector opens its label field; Enter writes the label into the
+ * same value, shown as a chip at the connector's midpoint.
  */
 
 const SCOPE = { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL }
@@ -113,8 +116,8 @@ async function centre(el: Locator): Promise<{ x: number; y: number }> {
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
 }
 
-/** Click 3 px below the middle of the one connector drawn, which runs across. */
-async function clickConnector(page: Page): Promise<void> {
+/** 3 px below the middle of the one connector drawn, which runs across. */
+async function nearConnector(page: Page): Promise<{ x: number; y: number }> {
   // The path's own geometry: Playwright's box of an SVG shape pads it for a stroke's miter.
   const { x, y } = await edges(page)
     .locator('[data-part="line"]')
@@ -122,7 +125,12 @@ async function clickConnector(page: Page): Promise<void> {
       const r = el.getBoundingClientRect()
       return { x: r.x + r.width / 2, y: r.y + r.height / 2 }
     })
-  await page.mouse.click(x, y + 3)
+  return { x, y: y + 3 }
+}
+
+async function clickConnector(page: Page): Promise<void> {
+  const { x, y } = await nearConnector(page)
+  await page.mouse.click(x, y)
 }
 
 async function openBoard(page: Page): Promise<void> {
@@ -270,5 +278,35 @@ test.describe('Canvas connectors: select and style (#7214) @canvas @pages', () =
     await expect(toolbar(page)).toBeVisible()
 
     expect(await axeViolations(page, '[data-testid="canvas-view"]')).toEqual([])
+  })
+})
+
+test.describe('Canvas connectors: labels (#7214) @canvas @pages', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await waitForBoot(page)
+  })
+
+  test('a connector double-clicked and labelled “causes” shows the label after leaving the page and returning', async ({
+    page,
+  }) => {
+    const { alpha, beta } = await seedBoard(page, '{"line":"dashed"}')
+    await openBoard(page)
+
+    const { x, y } = await nearConnector(page)
+    await page.mouse.dblclick(x, y)
+    const field = page.getByRole('textbox', { name: 'Connector label' })
+    await expect(field).toBeFocused()
+    await field.fill('causes')
+    await page.keyboard.press('Enter')
+    await expect(viewport(page)).toBeFocused()
+    await expect
+      .poll(() => storedEdges(page, alpha))
+      .toEqual({ [`canvas_edge_${beta}`]: '{"line":"dashed","label":"causes"}' })
+    await expect(cards(page)).toHaveCount(3)
+
+    await reopenPage(page, BOARD)
+    await expect(edges(page)).toHaveCount(1)
+    await expect(page.getByTestId('canvas-edge-label')).toHaveText('causes')
   })
 })

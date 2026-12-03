@@ -198,6 +198,11 @@ export function connectorPaths(
   }
 }
 
+/** The middle of the connector from box `a` to box `b`, where its label sits. */
+export function connectorMidpoint(a: CanvasRect, b: CanvasRect, ends: CanvasEdge['ends']): Point {
+  return cubicAt(connector(a, b, ends).curve, 0.5)
+}
+
 /** How far a mouse press may land from a connector, in screen pixels, and still be on it. */
 export const CONNECTOR_REACH = 6
 

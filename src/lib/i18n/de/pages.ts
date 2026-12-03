@@ -260,8 +260,12 @@ export const pages: Record<string, string> = {
   'canvas.ends.end': 'Pfeil am Ende',
   'canvas.ends.both': 'Pfeile an beiden Enden',
   'canvas.connectorColorLabel': 'Farbe der Verbindung',
+  'canvas.labelConnector': 'Beschriftung',
+  'canvas.connectorLabelField': 'Beschriftung der Verbindung',
   'canvas.deleteConnector': 'Verbindung löschen',
   'canvas.connectorStyleFailed': 'Der Stil der Verbindung wurde nicht geändert: {{reason}}',
+  'canvas.connectorLabelFailed':
+    'Die Beschriftung der Verbindung wurde nicht gespeichert: {{reason}}',
   'canvas.disconnectFailed': 'Die Verbindung wurde nicht gelöscht: {{reason}}',
   'canvas.emptyCard': 'Leere Karte',
   'canvas.cardSelected': '{{name}} ausgewählt',

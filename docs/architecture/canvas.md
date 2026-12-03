@@ -108,6 +108,8 @@ The toolbars sit beside the viewport, outside the tab order of the cards; Alt+F1
 - Dragging one of a card's four side dots (`ConnectDots`) onto another card stores a default connector on the source, as one write and one undo step. At most one connector runs in each direction between two cards.
 - Each end floats to the midpoint of the side facing the other card, and the line is a cubic Bézier along the sides' normals (`connectorPaths`).
 - `EdgesLayer` draws a connector's stored style: `line` as a dash pattern, `ends` as arrowheads at the target, both ends or none, and `color` as an accent token. An arrowhead is a filled path, not an SVG `<marker>`, because WebKit lacks `context-stroke`.
+- A label is a chip at the curve's midpoint (`EdgeLabels`), in the world above the cards. A press on it acts on its connector. The chips hide in the far tier, while an open label field stays at least 100 % on screen.
+- The toolbar and the label field save through one function, `restyleEdge` in `ConnectorToolbar.tsx`: one call and one undo step. An unchanged label writes nothing, by `commitGesture`'s empty-write rule. A field whose connector is deleted elsewhere closes.
 
 ## Touch
 
