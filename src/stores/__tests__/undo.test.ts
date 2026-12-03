@@ -2014,6 +2014,93 @@ describe('useUndoStore', () => {
   // The `[index, index + 1]` probe window and its `redoPageOp` rollback are
   // gone with it: there is nothing left to probe.
   // ---------------------------------------------------------------------------
+  describe('discard (#7214)', () => {
+    const ref = (seq: number) => ({ device_id: 'dev1', seq })
+    const page = () => useUndoStore.getState().pages.get('page1')
+
+    /** An earlier action, then a card's create and one edit of it, as the canvas records them. */
+    function recordCardOverAction() {
+      useUndoStore.getState().onNewAction('page1', [ref(1)])
+      const before = page()?.undoStack[0]
+      useUndoStore.getState().onNewAction('page1', [ref(5)], 'edit:C', { merge: false })
+      return before
+    }
+
+    it('reverts the entry of its key in one call, newest first, quietly and with nothing to redo', async () => {
+      const before = recordCardOverAction()
+      useUndoStore.getState().onNewAction('page1', [ref(6)], 'edit:C')
+      mockedUndoOps.mockResolvedValueOnce(ok(makeGroup(6, 2)))
+
+      expect(await useUndoStore.getState().discard('page1', 'edit:C', [ref(5)])).toBe(true)
+
+      expect(mockedUndoOps).toHaveBeenCalledWith([ref(6), ref(5)])
+      expect(page()?.undoStack).toEqual([before])
+      expect(page()?.redoStack).toEqual([])
+      expect(page()?.redoGroupSizes).toEqual([])
+      expect(page()?.undoDepth).toBe(2)
+      expect(useUndoStore.getState().canRedo('page1')).toBe(false)
+      expect(mockedToastDefault).not.toHaveBeenCalled()
+      expect(mockedToastWarning).not.toHaveBeenCalled()
+    })
+
+    it('reverts a create alone by its one ref', async () => {
+      const before = recordCardOverAction()
+      mockedUndoOp.mockResolvedValueOnce(ok(makeUndoResult({ deviceId: 'dev1', seq: 5 })))
+
+      expect(await useUndoStore.getState().discard('page1', 'edit:C', [ref(5)])).toBe(true)
+
+      expect(mockedUndoOp).toHaveBeenCalledWith(ref(5))
+      expect(page()?.undoStack).toEqual([before])
+      expect(page()?.undoDepth).toBe(1)
+    })
+
+    it('with no entry of its key on top, reverts the refs it was given and leaves the stacks', async () => {
+      useUndoStore.getState().onNewAction('page1', [ref(1)])
+      mockedUndoPageGroup.mockResolvedValueOnce(ok([makeUndoResult({ deviceId: 'dev1', seq: 0 })]))
+      useUndoStore.getState().onNewAction('page1')
+      await useUndoStore.getState().undo('page1')
+      const { undoStack, redoStack, redoGroupSizes } = page() ?? {}
+      mockedUndoOp.mockResolvedValueOnce(ok(makeUndoResult({ deviceId: 'dev1', seq: 5 })))
+
+      expect(await useUndoStore.getState().discard('page1', 'edit:C', [ref(5)])).toBe(true)
+
+      expect(mockedUndoOp).toHaveBeenCalledWith(ref(5))
+      expect(page()?.undoStack).toEqual(undoStack)
+      expect(page()?.redoStack).toEqual(redoStack)
+      expect(page()?.redoGroupSizes).toEqual(redoGroupSizes)
+      expect(page()?.undoDepth).toBe(2)
+    })
+
+    it('counts a save of its key that answers afterwards, and opens no entry for it', async () => {
+      const before = recordCardOverAction()
+      mockedUndoOp.mockResolvedValueOnce(ok(makeUndoResult({ deviceId: 'dev1', seq: 5 })))
+      await useUndoStore.getState().discard('page1', 'edit:C', [ref(5)])
+
+      useUndoStore.getState().onNewAction('page1', [ref(6)], 'edit:C')
+      expect(page()?.undoStack).toEqual([before])
+      expect(page()?.undoDepth).toBe(2)
+
+      useUndoStore.getState().onNewAction('page1', [ref(7)], 'edit:D', { merge: false })
+      expect(page()?.undoStack.map((entry) => entry.refs)).toEqual([[ref(7)], [ref(1)]])
+      expect(page()?.undoDepth).toBe(0)
+    })
+
+    it('a refused revert resolves false and keeps the entry', async () => {
+      recordCardOverAction()
+      const stack = page()?.undoStack
+      mockedUndoOp.mockResolvedValueOnce({
+        status: 'error',
+        error: { kind: 'database', message: 'x' },
+      })
+
+      expect(await useUndoStore.getState().discard('page1', 'edit:C', [ref(5)])).toBe(false)
+
+      expect(page()?.undoStack).toEqual(stack)
+      expect(page()?.undoDepth).toBe(0)
+      expect(mockedToastWarning).not.toHaveBeenCalled()
+    })
+  })
+
   describe('undoDeleteOf (#2901, finding 42; #4328)', () => {
     const DELETE_REF = { device_id: 'dev-1', seq: 5 }
     // `undoDeleteOf` does not reach into `@/stores/page-blocks` itself (that

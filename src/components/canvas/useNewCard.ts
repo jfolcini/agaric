@@ -2,10 +2,11 @@
  * useNewCard — a canvas's new cards (#7214): a double-click on empty canvas, *Add card* or `N`
  * adds a card of the default size, centred where it was asked for, and opens the editor in it.
  *
- * A card still blank when its edit ends is removed, out of history: the generic cleanups keep a
- * block that has a property row, and an undo entry for its create would make the next Ctrl+Z
- * revert a card that is gone. So the create's undo entry waits for the card's first text, and
- * opens the entry that text's edits join, so one Ctrl+Z takes the card and its text away.
+ * The create opens an undo entry that the card's edits join, so one Ctrl+Z takes the card and its
+ * text away. A card still blank when its edit ends is taken back out of history: that entry is
+ * reverted with no toast and no redo (`useUndoStore.discard`), so no Ctrl+Z or Ctrl+Y brings it
+ * back. The first Ctrl+Z of a later visit can still pick the reverted create, as positional undo
+ * picks any reverted op.
  */
 
 import type React from 'react'
@@ -27,6 +28,7 @@ import { t } from '@/lib/i18n'
 import { notify } from '@/lib/notify'
 import { useBlockStore } from '@/stores/blocks'
 import { type PageBlockState, usePageBlockStoreApi } from '@/stores/page-blocks'
+import { cloneBlocksByIdWithout } from '@/stores/page-blocks-map'
 import { useUndoStore } from '@/stores/undo'
 
 const isBlank = (text: string | null | undefined): boolean => (text ?? '').trim() === ''
@@ -95,7 +97,14 @@ export function useNewCard(
   const pageStore = usePageBlockStoreApi()
   /** Ends the edit of the card made last while it is open; the view going ends it too. */
   const ending = useRef<(() => void) | null>(null)
-  useEffect(() => () => ending.current?.(), [])
+  const gone = useRef(false)
+  useEffect(() => {
+    gone.current = false
+    return () => {
+      gone.current = true
+      ending.current?.()
+    }
+  }, [])
 
   /** Card `id`'s text: the open editor's while it is on the card, which saves it only on leaving. */
   const textOf = (id: string): string | null =>
@@ -103,23 +112,37 @@ export function useNewCard(
       ? editorRef.current.getMarkdown()
       : (pageStore.getState().blocksById.get(id)?.content ?? null)
 
-  /** Hold the create's `refs` until card `id` is given text, and remove it if it never is. */
+  /** Take card `id`, made by `refs`, back out of history, and off the page. */
+  const discard = async (id: string, pageId: string, refs: OpRef[]): Promise<void> => {
+    if (!(await useUndoStore.getState().discard(pageId, `edit:${id}`, refs))) return
+    pageStore.setState((state) =>
+      state.blocksById.has(id)
+        ? {
+            blocks: state.blocks.filter((block) => block.id !== id),
+            blocksById: cloneBlocksByIdWithout(state.blocksById, [id]),
+          }
+        : {},
+    )
+  }
+
+  /** Discard card `id` if it is still blank when its edit ends. */
   const watch = (id: string, pageId: string, refs: OpRef[]): void => {
-    let recorded = false
-    const stopWatching = pageStore.subscribe((state) => {
-      if (isBlank(state.blocksById.get(id)?.content)) return
-      stopWatching()
-      recorded = true
-      // Before that edit's own entry: `edit` keys a block's typing `edit:<id>`, which joins this.
-      useUndoStore.getState().onNewAction(pageId, refs, `edit:${id}`, { merge: false })
-    })
     const end = (): void => {
       stopEnding()
       ending.current = null
-      // Text the editor still holds is saved on its way out, and recorded then.
       if (!isBlank(textOf(id))) return
-      stopWatching()
-      void pageStore.getState().remove(id, { undoable: recorded })
+      // A save the editor still owes the card is sent right after it writes the store: discarded
+      // first, the card would be gone under that save.
+      const saved = (): boolean => isBlank(pageStore.getState().blocksById.get(id)?.content)
+      if (saved()) {
+        void discard(id, pageId, refs)
+        return
+      }
+      const stopWaiting = pageStore.subscribe(() => {
+        if (!saved()) return
+        stopWaiting()
+        queueMicrotask(() => void discard(id, pageId, refs))
+      })
     }
     const stopEnding = useBlockStore.subscribe((state) => {
       if (state.focusedBlockId !== id) end()
@@ -141,6 +164,13 @@ export function useNewCard(
     }
     const refs = await createCard(store, pageStore, pageId, card)
     if (refs === null) return
+    // The view went while the create was on its way: nobody is there to edit the card.
+    if (gone.current) {
+      void discard(card.id, pageId, refs)
+      return
+    }
+    // The key `edit` gives the card's typing, so that joins this entry however late it is saved.
+    useUndoStore.getState().onNewAction(pageId, refs, `edit:${card.id}`, { merge: false })
     begin(card.id)
     watch(card.id, pageId, refs)
   }

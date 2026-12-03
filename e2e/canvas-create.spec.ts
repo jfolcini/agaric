@@ -6,6 +6,7 @@ import {
   expect,
   ipc,
   openPage,
+  outlastUndoGroup,
   reopenPage,
   settleBackend,
   test,
@@ -15,7 +16,8 @@ import {
 /**
  * #7214 slice 3b — a card is added on the canvas by a double-click on empty canvas, the *Add card*
  * button or `N`, and opens for editing. A card left blank when its edit ends is removed, and the
- * next Ctrl+Z is the action before it; text typed in it stays, a typed list marker included. The
+ * next Ctrl+Z is the action before it, on a fresh visit too; text typed in it stays, a typed list
+ * marker included. The
  * card is a block the real backend stores, with its `canvas_rect`: each test reads it back after
  * leaving the page and returning.
  */
@@ -78,14 +80,28 @@ async function editing(page: Page): Promise<void> {
   await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 20)))
 }
 
-/** The text the backend holds for each block of the page, in sibling order. */
-async function storedBlocks(page: Page, pageId: string): Promise<Array<string | null>> {
-  const { blocks } = await ipc<{ blocks: Array<{ content: string | null }> }>(
+/** The blocks the backend holds for the page, in sibling order. */
+async function storedRows(
+  page: Page,
+  pageId: string,
+): Promise<Array<{ id: string; content: string | null }>> {
+  const { blocks } = await ipc<{ blocks: Array<{ id: string; content: string | null }> }>(
     page,
     'load_page_subtree',
     { rootBlockId: pageId, scope: SCOPE },
   )
-  return blocks.map((block) => block.content)
+  return blocks
+}
+
+/** The text the backend holds for each block of the page, in sibling order. */
+const storedBlocks = async (page: Page, pageId: string): Promise<Array<string | null>> =>
+  (await storedRows(page, pageId)).map((block) => block.content)
+
+/** Select Alpha and move it one step right: the action before a card is made. */
+async function nudgeAlpha(page: Page): Promise<void> {
+  await card(page, 'Alpha card').click()
+  await page.keyboard.press('ArrowRight')
+  await expect.poll(() => place(card(page, 'Alpha card'))).toEqual([10, 0])
 }
 
 /** Where the canvas draws a card, in world pixels. */
@@ -155,9 +171,7 @@ test.describe('Canvas cards: create (#7214) @canvas @pages', () => {
     const pageId = await seedBoard(page)
     await openPage(page, BOARD)
     await expect(cards(page)).toHaveCount(2)
-    await card(page, 'Alpha card').click()
-    await page.keyboard.press('ArrowRight')
-    await expect.poll(() => place(card(page, 'Alpha card'))).toEqual([10, 0])
+    await nudgeAlpha(page)
 
     const spot = await belowAlpha(page, 250)
     await page.mouse.dblclick(spot.x, spot.y)
@@ -175,6 +189,95 @@ test.describe('Canvas cards: create (#7214) @canvas @pages', () => {
     await reopenPage(page, BOARD)
     await expect(cards(page)).toHaveCount(2)
     await expect.poll(() => place(card(page, 'Alpha card'))).toEqual([0, 0])
+  })
+
+  test('a card left blank on a fresh visit goes, and Ctrl+Z undoes the write before it', async ({
+    page,
+  }) => {
+    const pageId = await seedBoard(page)
+    await outlastUndoGroup()
+    // A write of an earlier visit: this one has no undo entry for it.
+    const beta = (await storedRows(page, pageId))[1]?.id
+    await ipc(page, 'set_property', {
+      blockId: beta,
+      key: 'canvas_rect',
+      value: { value_text: '[400,200,240,120]' },
+    })
+    await settleBackend(page)
+    await openPage(page, BOARD)
+    await expect(cards(page)).toHaveCount(2)
+    await expect.poll(() => place(card(page, 'Beta card'))).toEqual([400, 200])
+
+    await viewport(page).press('n')
+    await editing(page)
+    await expect(cards(page)).toHaveCount(3)
+    await page.keyboard.press('Escape')
+    await expect(cards(page)).toHaveCount(2)
+    await expect(viewport(page)).toBeFocused()
+    await page.keyboard.press('Control+z')
+
+    await expect.poll(() => place(card(page, 'Beta card'))).toEqual([400, 0])
+    await expect(cards(page)).toHaveCount(2)
+    await reopenPage(page, BOARD)
+    await expect(cards(page)).toHaveCount(2)
+    await expect.poll(() => storedBlocks(page, pageId)).toEqual(['Alpha card', 'Beta card'])
+  })
+
+  test('a card left blank after leaving the page and returning goes, and Ctrl+Z undoes the nudge before it', async ({
+    page,
+  }) => {
+    const pageId = await seedBoard(page)
+    await outlastUndoGroup()
+    await openPage(page, BOARD)
+    await expect(cards(page)).toHaveCount(2)
+    await nudgeAlpha(page)
+    await outlastUndoGroup()
+    // Leaving clears the page's undo stack: the nudge is reached by the op log alone.
+    await reopenPage(page, BOARD)
+    await expect.poll(() => place(card(page, 'Alpha card'))).toEqual([10, 0])
+
+    await viewport(page).press('n')
+    await editing(page)
+    await page.keyboard.press('Escape')
+    await expect(cards(page)).toHaveCount(2)
+    await expect(viewport(page)).toBeFocused()
+    await page.keyboard.press('Control+z')
+
+    await expect.poll(() => place(card(page, 'Alpha card'))).toEqual([0, 0])
+    await expect(cards(page)).toHaveCount(2)
+    await reopenPage(page, BOARD)
+    await expect(cards(page)).toHaveCount(2)
+    await expect.poll(() => place(card(page, 'Alpha card'))).toEqual([0, 0])
+    await expect.poll(() => storedBlocks(page, pageId)).toEqual(['Alpha card', 'Beta card'])
+  })
+
+  test('a card whose saved text is erased goes, and Ctrl+Z undoes the action before it', async ({
+    page,
+  }) => {
+    const pageId = await seedBoard(page)
+    await openPage(page, BOARD)
+    await expect(cards(page)).toHaveCount(2)
+    await nudgeAlpha(page)
+
+    const spot = await belowAlpha(page, 250)
+    await page.mouse.dblclick(spot.x, spot.y)
+    await editing(page)
+    await page.keyboard.type('Hel')
+    await expect.poll(() => storedBlocks(page, pageId)).toEqual(['Alpha card', 'Beta card', 'Hel'])
+    for (let i = 0; i < 3; i++) await page.keyboard.press('Backspace')
+    await page.keyboard.press('Escape')
+    await expect(cards(page)).toHaveCount(2)
+    await expect.poll(() => storedBlocks(page, pageId)).toEqual(['Alpha card', 'Beta card'])
+
+    await expect(viewport(page)).toBeFocused()
+    await page.keyboard.press('Control+z')
+    await expect.poll(() => place(card(page, 'Alpha card'))).toEqual([0, 0])
+    await expect(page.getByText('Undid property change')).toBeVisible()
+    await expect(page.getByText('Undid delete')).toHaveCount(0)
+    await expect(cards(page)).toHaveCount(2)
+    await reopenPage(page, BOARD)
+    await expect(cards(page)).toHaveCount(2)
+    await expect.poll(() => storedBlocks(page, pageId)).toEqual(['Alpha card', 'Beta card'])
   })
 
   test('one Ctrl+Z takes a new card and its text away', async ({ page }) => {

@@ -26,6 +26,7 @@ import { LoadingSkeleton } from '@/components/rendering/LoadingSkeleton'
 import { ZoomControls } from '@/components/rendering/ZoomControls'
 import { Button } from '@/components/ui/button'
 import { IconButton } from '@/components/ui/icon-button'
+import { useIsTouch } from '@/hooks/useIsTouch'
 import { useRichContentCallbacks } from '@/hooks/useRichContentCallbacks'
 import { unresolvedBlockLabel, unresolvedTagLabel } from '@/lib/block-title'
 import { getShortcutKeys, isEditableTarget } from '@/lib/keyboard-config'
@@ -69,6 +70,7 @@ function CanvasSurface({ store, pageId, pageTitle, editorRef }: CanvasSurfacePro
   const subscribe = useCallback((notify: () => void) => store.subscribe('order', notify), [store])
   const order = useSyncExternalStore(subscribe, () => store.order)
   const resolve = useCardResolvers()
+  const touch = useIsTouch()
   return (
     <div className="relative min-h-80 flex-1">
       {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- the canvas is an application widget: it takes the zoom and pan keys itself */}
@@ -157,7 +159,7 @@ function CanvasSurface({ store, pageId, pageTitle, editorRef }: CanvasSurfacePro
           <EmptyState
             icon={StickyNote}
             message={t('canvas.empty')}
-            description={t('canvas.emptyHint')}
+            description={t(touch ? 'canvas.emptyHintTouch' : 'canvas.emptyHint')}
             action={
               // Touch is view-only, so it adds no card.
               <Button
@@ -180,7 +182,6 @@ function CanvasSurface({ store, pageId, pageTitle, editorRef }: CanvasSurfacePro
           tooltip={t('canvas.addCard')}
           ariaLabel={t('canvas.addCard')}
           shortcut={getShortcutKeys('canvasNewCard')}
-          data-testid="canvas-add-card"
         >
           <SquarePlus />
         </IconButton>

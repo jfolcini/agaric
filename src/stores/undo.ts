@@ -129,6 +129,16 @@ interface UndoStore {
     opts?: { merge?: boolean },
   ) => void
 
+  /**
+   * Take back an action the user abandoned (a canvas card left blank, #7214) out of history:
+   * revert the top entry keyed `coalesceKey`, or `refs` when that entry is not on top (the
+   * stack was reset under it). No toast and no redo, so neither Ctrl+Z nor Ctrl+Y brings the
+   * action back; `undoDepth` counts the reverted ops, so a positional Ctrl+Z skips them. A
+   * same-key action answering afterwards (a save already in flight) is counted the same way
+   * instead of opening an entry. Resolves whether the revert went through.
+   */
+  discard: (pageId: string, coalesceKey: string, refs: readonly OpRef[]) => Promise<boolean>
+
   /** Clear undo state for a page (called on navigation away). */
   clearPage: (pageId: string) => void
 
@@ -287,6 +297,9 @@ function notifySwipeUndoFailed(reason: string | null = null): void {
  * not against new edits, so an edit can still land mid-flight.
  */
 const undoInProgressEntry = new Map<string, UndoStackEntry>()
+
+/** Each page's last `discard`ed key, until an action of another key. */
+const discardedKeys = new Map<string, string>()
 
 export const useUndoStore = create<UndoStore>((set, get) => {
   /**
@@ -675,9 +688,55 @@ export const useUndoStore = create<UndoStore>((set, get) => {
       return pageState != null && pageState.redoStack.length > 0
     },
 
+    discard: (pageId, coalesceKey, refs) =>
+      enqueuePageHistory(pageId, async () => {
+        const top = get().pages.get(pageId)?.undoStack[0]
+        const entry = top?.coalesceKey === coalesceKey && top.refs !== null ? top : null
+        // Newest first, the backend's revert order.
+        const newestFirst = (entry?.refs ?? refs).toReversed()
+        discardedKeys.set(pageId, coalesceKey)
+        if (entry) undoInProgressEntry.set(pageId, entry)
+        try {
+          const results =
+            newestFirst.length === 1
+              ? [unwrap(await commands.undoOp(newestFirst[0] as OpRef))]
+              : unwrap(await commands.undoOps(newestFirst))
+          set((state) => ({
+            pages: setPageState(state.pages, pageId, (current) =>
+              current
+                ? {
+                    ...current,
+                    undoStack: entry ? withoutEntry(current.undoStack, entry) : current.undoStack,
+                    undoDepth:
+                      current.undoDepth +
+                      results.filter((result) => !isOtherPagesHalf(result, pageId)).length,
+                  }
+                : current,
+            ),
+          }))
+          return results[0] ?? null
+        } catch (err) {
+          logger.warn('UndoStore', 'discard failed', { pageId, coalesceKey }, err)
+          return null
+        } finally {
+          if (entry) undoInProgressEntry.delete(pageId)
+        }
+      }).then((result) => result !== null),
+
     onNewAction: (pageId, opRefs, coalesceKey, { merge = true } = {}) => {
       // `op_refs: []` is an idempotent no-op: nothing to undo, redo stays valid.
       if (opRefs !== undefined && opRefs.length === 0) return
+      if (coalesceKey !== undefined && discardedKeys.get(pageId) === coalesceKey) {
+        set((state) => ({
+          pages: setPageState(state.pages, pageId, (current) =>
+            current
+              ? { ...current, undoDepth: current.undoDepth + (opRefs?.length ?? 0) }
+              : current,
+          ),
+        }))
+        return
+      }
+      discardedKeys.delete(pageId)
 
       const now = Date.now()
       set((state) => ({

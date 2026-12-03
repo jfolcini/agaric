@@ -1,13 +1,14 @@
 /**
  * CanvasView's new cards (#7214): a double-click on empty canvas, the *Add card* button and `N`
- * each add one card and open the editor in it. A card left blank when its edit ends is removed
- * and leaves no undo entry; one given text is one undo entry with the text it was given. Over the
+ * each add one card and open the editor in it. A card left blank when its edit ends is taken back
+ * out of history, so the next undo is the action before it; one given text is one undo entry with
+ * the text it was given. Over the
  * mock backend with the real editor; the fixtures size the viewport, so the board opens at 100 %
  * and a screen pixel is a world pixel. `e2e/canvas-create.spec.ts` runs the same on the real
  * backend.
  */
 
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import type { Editor } from '@tiptap/core'
 import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -16,6 +17,7 @@ import { axe } from '@/__tests__/helpers/axe'
 import {
   SCOPE,
   seedCanvas,
+  setText,
   sizeCanvasViewport,
   storedRect,
   withBackend,
@@ -28,7 +30,7 @@ import { t } from '@/lib/i18n'
 import { dispatch } from '@/lib/tauri-mock/handlers'
 import { seedBlocks } from '@/lib/tauri-mock/seed'
 import { useBlockStore } from '@/stores/blocks'
-import { PageBlockStoreProvider } from '@/stores/page-blocks'
+import { getPageStore, PageBlockStoreProvider } from '@/stores/page-blocks'
 import { useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
 import { useUndoStore } from '@/stores/undo'
@@ -90,6 +92,37 @@ const addCardButton = () => screen.getByRole('button', { name: t('canvas.addCard
 
 const press = (editor: Editor, key: string): boolean => fireEvent.keyDown(editor.view.dom, { key })
 
+/** Move Alpha one step right, the action before a card is made; resolves its undo entry. */
+async function nudgeAlpha(pageId: string) {
+  fireEvent.pointerDown(cardEls()[0] as HTMLElement, {
+    pointerId: 1,
+    pointerType: 'mouse',
+    button: 0,
+    buttons: 1,
+  })
+  fireEvent.pointerUp(viewport(), { pointerId: 1, pointerType: 'mouse', button: 0 })
+  fireEvent.keyDown(viewport(), { key: 'ArrowRight' })
+  fireEvent.keyUp(viewport(), { key: 'ArrowRight' })
+  await waitFor(() => expect(undoStack(pageId)).toHaveLength(1))
+  return undoStack(pageId)[0]
+}
+
+/**
+ * Stamp what follows a second later, out of the undo group of what came before: the positional
+ * undo groups ops by their stamps, and the fixtures' seed is stamped all at once.
+ */
+function aSecondLater(): void {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(Date.now() + 1000)
+}
+
+/** Undo on `pageId` as Ctrl+Z does, once every answer so far has landed. */
+const undo = (pageId: string) =>
+  act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    await useUndoStore.getState().undo(pageId)
+  })
+
 let restoreViewport = (): void => {}
 
 beforeEach(() => {
@@ -104,7 +137,10 @@ beforeEach(() => {
   withBackend()
 })
 
-afterEach(() => restoreViewport())
+afterEach(() => {
+  restoreViewport()
+  vi.useRealTimers()
+})
 
 describe('CanvasView new cards: making one', () => {
   it.each([
@@ -117,7 +153,7 @@ describe('CanvasView new cards: making one', () => {
     // Centred in the view: world (320, 60) less half a card.
     ['the Add card button', () => fireEvent.click(addCardButton()), '[200,0,240,120]'],
     ['N on the canvas', () => fireEvent.keyDown(viewport(), { key: 'n' }), '[200,0,240,120]'],
-  ])('%s adds one card, open for editing, and nothing undoable yet', async (_how, make, rect) => {
+  ])('%s adds one card, open for editing, its create one undo entry', async (_how, make, rect) => {
     const { pageId, alpha, beta } = await openBoard()
 
     act(() => void make())
@@ -132,7 +168,7 @@ describe('CanvasView new cards: making one', () => {
       [beta, 'Beta'],
       [id, ''],
     ])
-    expect(undoStack(pageId)).toHaveLength(0)
+    expect(undoStack(pageId).map((entry) => entry.coalesceKey)).toEqual([`edit:${id}`])
   })
 
   it('a double-click on a card still edits that card and adds none', async () => {
@@ -163,6 +199,52 @@ describe('CanvasView new cards: making one', () => {
     expect(useBlockStore.getState().focusedBlockId).toBeNull()
   })
 
+  it('a refused create holds back neither the next create nor a later read of the page', async () => {
+    const { pageId, alpha, beta } = await openBoard()
+    withBackend((cmd) =>
+      cmd === 'create_blocks_batch'
+        ? Promise.reject({ kind: 'database', message: 'disk full' })
+        : undefined,
+    )
+    fireEvent.click(addCardButton())
+    await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(1))
+    withBackend()
+
+    fireEvent.click(addCardButton())
+    const { id } = await newCardEditor([alpha, beta])
+    expect(cardIds()).toEqual([alpha, beta, id])
+    expect(storedRect(id)).toBe('[200,0,240,120]')
+    press(getActiveEditor() as Editor, 'Escape')
+    await landed()
+
+    // Moved by another writer: the page's next read draws it there.
+    setText(beta, 'canvas_rect', '[400,300,240,120]')
+    act(() => void getPageStore(pageId)?.getState().load())
+    await waitFor(() => expect((cardEls()[1] as HTMLElement).style.transform).toContain('300px'))
+  })
+
+  it('a create answered after the view went leaves no card and no focus', async () => {
+    const { pageId } = await openBoard()
+    let answer = (): void => {}
+    withBackend(async (cmd) => {
+      if (cmd === 'create_blocks_batch') await new Promise<void>((resolve) => (answer = resolve))
+      return undefined
+    })
+
+    fireEvent.click(addCardButton())
+    await waitFor(() => expect(storedBlocks(pageId)).toHaveLength(2))
+    cleanup()
+    useUndoStore.getState().clearPage(pageId)
+    await act(async () => {
+      answer()
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+
+    await waitFor(() => expect(storedBlocks(pageId)).toHaveLength(2))
+    expect(useBlockStore.getState().focusedBlockId).toBeNull()
+    expect(undoStack(pageId)).toEqual([])
+  })
+
   it('the empty state offers Add card, and passes axe', async () => {
     const { pageId } = seedCanvas([])
     const { container } = render(
@@ -186,28 +268,100 @@ describe('CanvasView new cards: making one', () => {
 describe('CanvasView new cards: ending the edit', () => {
   it('a card left blank is removed by Escape, and the next undo is the action before it', async () => {
     const { pageId, alpha, beta } = await openBoard()
-    // A nudge of Alpha: the action before.
-    fireEvent.pointerDown(cardEls()[0] as HTMLElement, {
-      pointerId: 1,
-      pointerType: 'mouse',
-      button: 0,
-      buttons: 1,
-    })
-    fireEvent.pointerUp(viewport(), { pointerId: 1, pointerType: 'mouse', button: 0 })
-    fireEvent.keyDown(viewport(), { key: 'ArrowRight' })
-    fireEvent.keyUp(viewport(), { key: 'ArrowRight' })
-    await waitFor(() => expect(undoStack(pageId)).toHaveLength(1))
-    const nudge = undoStack(pageId)[0]
+    const nudge = await nudgeAlpha(pageId)
 
     fireEvent.keyDown(viewport(), { key: 'n' })
     const { editor } = await newCardEditor([alpha, beta])
     press(editor, 'Escape')
-    await landed()
+    await waitFor(() => expect(cardIds()).toEqual([alpha, beta]))
 
-    expect(cardIds()).toEqual([alpha, beta])
     expect(storedBlocks(pageId).map((b) => b.id)).toEqual([alpha, beta])
     expect(undoStack(pageId)).toEqual([nudge])
+    await undo(pageId)
+    expect(storedRect(alpha)).toBe('[0,0,240,120]')
+    // Redo has the nudge alone: the card is not one of its steps.
+    await act(async () => {
+      await useUndoStore.getState().redo(pageId)
+      await useUndoStore.getState().redo(pageId)
+    })
+    expect(storedRect(alpha)).toBe('[10,0,240,120]')
+    expect(storedBlocks(pageId).map((b) => b.id)).toEqual([alpha, beta])
   })
+
+  it('a card left blank on a page with nothing to undo: the next undo is the write before it', async () => {
+    const { pageId, alpha, beta } = await openBoard()
+    // A write of an earlier visit, which this one has no undo entry for.
+    aSecondLater()
+    setText(beta, 'canvas_rect', '[400,200,240,120]')
+    aSecondLater()
+
+    fireEvent.keyDown(viewport(), { key: 'n' })
+    const { editor } = await newCardEditor([alpha, beta])
+    press(editor, 'Escape')
+    await waitFor(() => expect(cardIds()).toEqual([alpha, beta]))
+    expect(undoStack(pageId)).toEqual([])
+    await undo(pageId)
+
+    expect(storedRect(beta)).toBe('[400,0,240,120]')
+    expect(storedBlocks(pageId).map((b) => b.id)).toEqual([alpha, beta])
+  })
+
+  it('a card left blank after the page was left and reopened: the next undo is the action before', async () => {
+    const { pageId, alpha, beta } = await openBoard()
+    aSecondLater()
+    await nudgeAlpha(pageId)
+    // Leaving the page clears its undo stack; the nudge is reached positionally.
+    useUndoStore.getState().clearPage(pageId)
+    aSecondLater()
+
+    fireEvent.keyDown(viewport(), { key: 'n' })
+    const { editor } = await newCardEditor([alpha, beta])
+    press(editor, 'Escape')
+    await waitFor(() => expect(cardIds()).toEqual([alpha, beta]))
+    await undo(pageId)
+
+    expect(storedRect(alpha)).toBe('[0,0,240,120]')
+    expect(storedBlocks(pageId).map((b) => b.id)).toEqual([alpha, beta])
+  })
+
+  it.each([
+    ['answered at once', 0],
+    ['answered after the card went', 300],
+  ])(
+    'a card whose saved text was erased goes, its erase %s, and the next undo is the action before',
+    async (_when, delay) => {
+      const { pageId, alpha, beta } = await openBoard()
+      const nudge = await nudgeAlpha(pageId)
+      // Written at once, as the backend writes in the order asked; answered `delay` later.
+      withBackend(async (cmd, args) => {
+        if (cmd !== 'edit_block' || (args as { toText: string }).toText !== '') return undefined
+        const written = dispatch(cmd, args)
+        await new Promise((resolve) => setTimeout(resolve, delay))
+        return written
+      })
+
+      fireEvent.keyDown(viewport(), { key: 'n' })
+      const { id, editor } = await newCardEditor([alpha, beta])
+      act(() => void editor.commands.insertContent('Hel'))
+      await waitFor(() => expect(storedBlocks(pageId).at(-1)?.content).toBe('Hel'), {
+        timeout: 2000,
+      })
+      act(() => void editor.commands.clearContent(true))
+      press(editor, 'Escape')
+      await waitFor(() => expect(cardIds()).toEqual([alpha, beta]))
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, delay + 50))
+      })
+
+      expect(storedBlocks(pageId).map((b) => b.id)).toEqual([alpha, beta])
+      expect(undoStack(pageId)).toEqual([nudge])
+      await undo(pageId)
+      expect(storedRect(alpha)).toBe('[0,0,240,120]')
+      expect(storedBlocks(pageId).map((b) => b.id)).not.toContain(id)
+      expect(toast.warning).not.toHaveBeenCalled()
+      expect(toast.error).not.toHaveBeenCalled()
+    },
+  )
 
   it('a card given text keeps it after Escape, as one undo entry that takes the card away', async () => {
     const { pageId, alpha, beta } = await openBoard()
@@ -247,6 +401,28 @@ describe('CanvasView new cards: ending the edit', () => {
     expect(storedBlocks(pageId).map((b) => b.content)).toEqual(stored)
     expect(cardEls()).toHaveLength(stored.length)
     expect(undoStack(pageId)).toHaveLength(entries)
+  })
+
+  it('a card whose saved text was erased goes when another card opens, after that erase is saved', async () => {
+    const { pageId, alpha, beta } = await openBoard()
+    const nudge = await nudgeAlpha(pageId)
+    fireEvent.keyDown(viewport(), { key: 'n' })
+    const { editor } = await newCardEditor([alpha, beta])
+    act(() => void editor.commands.insertContent('Hel'))
+    await waitFor(() => expect(storedBlocks(pageId).at(-1)?.content).toBe('Hel'), {
+      timeout: 2000,
+    })
+    // Erased in the editor alone: saved only as the other card takes it.
+    act(() => void editor.commands.clearContent(true))
+
+    fireEvent.doubleClick(cardEls()[1] as HTMLElement)
+    await waitFor(() => expect(editingIds()).toEqual([beta]))
+    await waitFor(() => expect(cardIds()).toEqual([alpha, beta]))
+    await landed()
+
+    expect(storedBlocks(pageId).map((b) => b.id)).toEqual([alpha, beta])
+    expect(undoStack(pageId)).toEqual([nudge])
+    expect(toast.error).not.toHaveBeenCalled()
   })
 
   it('text saved slower than the undo window still joins the create’s one entry', async () => {

@@ -213,6 +213,8 @@ export const pages: Record<string, string> = {
   'canvas.empty': 'Ainda não há cartões',
   'canvas.zoomActual': 'Zoom em 100%',
   'canvas.emptyHint': 'Clique duas vezes em qualquer lugar para adicionar um cartão.',
+  'canvas.emptyHintTouch':
+    'Cada bloco de nível superior desta página é um cartão. Adicione um na visualização Blocos.',
   'canvas.addCard': 'Adicionar cartão',
   'canvas.moveFailed': 'Os cartões não foram movidos: {{reason}}',
   'canvas.resizeFailed': 'O cartão não foi redimensionado: {{reason}}',

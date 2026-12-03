@@ -215,6 +215,8 @@ export const pages: Record<string, string> = {
   'canvas.empty': 'Aucune carte pour l’instant',
   'canvas.zoomActual': 'Zoom à 100\u00A0%',
   'canvas.emptyHint': 'Double-cliquez n’importe où pour ajouter une carte.',
+  'canvas.emptyHintTouch':
+    'Chaque bloc de premier niveau de cette page est une carte. Ajoutez-en un dans la vue Blocs.',
   'canvas.addCard': 'Ajouter une carte',
   'canvas.moveFailed': 'Les cartes n’ont pas été déplacées\u00A0: {{reason}}',
   'canvas.resizeFailed': 'La carte n’a pas été redimensionnée\u00A0: {{reason}}',
