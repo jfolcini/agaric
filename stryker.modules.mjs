@@ -393,8 +393,8 @@ export const MODULES = {
   // Paste, find-and-replace, the raw-markdown reveal and page mode's Enter and
   // Backspace: a survivor is pasted or replaced text lost or put in the wrong
   // place, a mark's source shown or kept wrong, or a block split or joined
-  // wrong. `page-mode.property.test.ts` is left out, as each mutant would run
-  // all of it.
+  // wrong. The property tests are left out: each mutant would run all of them,
+  // and they kill nothing the example tests miss.
   'page-paste': {
     setup: true,
     src: 'src/editor/page-mode/page-paste.ts',
@@ -408,6 +408,8 @@ export const MODULES = {
     tests: [
       'src/editor/extensions/__tests__/html-paste.test.ts',
       'src/editor/extensions/__tests__/html-paste-insert.test.ts',
+      'src/editor/extensions/__tests__/html-paste-import-failure.test.ts',
+      'src/editor/__tests__/html-to-blocks.test.ts',
     ],
   },
   'in-page-find-replace': {
@@ -421,7 +423,7 @@ export const MODULES = {
     src: 'src/editor/extensions/markdown-reveal.ts',
     tests: [
       'src/editor/extensions/__tests__/markdown-reveal.test.ts',
-      'src/editor/extensions/__tests__/markdown-reveal.property.test.ts',
+      'src/editor/page-mode/__tests__/page-mode-reveal.test.ts',
     ],
   },
   'page-keys': {
@@ -430,6 +432,7 @@ export const MODULES = {
       'src/editor/page-mode/__tests__/page-keys.test.ts',
       'src/editor/page-mode/__tests__/page-collapse.test.ts',
       'src/editor/page-mode/__tests__/page-block-actions.test.ts',
+      'src/editor/page-mode/__tests__/page-block-ids.test.ts',
     ],
   },
 }

@@ -5,8 +5,9 @@
  */
 
 import { fireEvent } from '@testing-library/react'
-import type { Editor } from '@tiptap/core'
-import { afterEach, describe, expect, it } from 'vitest'
+import { type Editor, Editor as TiptapEditor } from '@tiptap/core'
+import { NodeSelection } from '@tiptap/pm/state'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import {
   blockId,
@@ -17,13 +18,30 @@ import {
   press,
   type Row,
   rowsOf,
+  type,
 } from '@/editor/page-mode/__tests__/page-mode-fixtures'
 import { listSource, mountNodeViews } from '@/editor/page-mode/__tests__/page-node-view-fixtures'
+import { toggleFold } from '@/editor/page-mode/page-collapse'
+import { pageDocContent, REMOTE_PATCH, startOf } from '@/editor/page-mode/page-document'
+import {
+  indentBlocks,
+  outdentBlocks,
+  pickerOpen,
+  splitPageBlock,
+  SURFACE,
+  treeRows,
+} from '@/editor/page-mode/page-keys'
 import { PageLists } from '@/editor/page-mode/page-lists'
+import { pageModeExtensions } from '@/editor/page-mode/page-mode-extensions'
+import { announce } from '@/lib/announcer'
 import type { PropertyRow } from '@/lib/bindings'
+import { t } from '@/lib/i18n'
 import { LIST_STYLE_KEY } from '@/lib/list-style'
+import { notify } from '@/lib/notify'
 import { PREFERENCES, removePreference, writePreference } from '@/lib/preferences'
 import { MAX_BLOCK_DEPTH } from '@/lib/tree-utils'
+
+vi.mock('@/lib/announcer', () => ({ announce: vi.fn() }))
 
 const A = blockId(1)
 const B = blockId(2)
@@ -38,6 +56,7 @@ afterEach(() => {
   editor?.destroy()
   editor = null
   removePreference(PREFERENCES.tabIndentsBlocks)
+  vi.mocked(announce).mockClear()
 })
 
 function build(rows: Row[]): Editor {
@@ -422,5 +441,452 @@ describe('a caret the DOM moved since ProseMirror last read it', () => {
     fireEvent.keyDown(ed.view.dom, { key: 'Process', keyCode: 229 })
 
     expect(ed.state.selection.from).toBe(posIn(ed, 0, 3))
+  })
+})
+
+/** `rows` with the page's first block, `A`, collapsed and the caret out of what it hides. */
+function collapsedFirst(rows: Row[]): Editor {
+  const ed = build(rows)
+  caret(ed, 0, 0)
+  toggleFold(A)(ed.state, ed.view.dispatch)
+  return ed
+}
+
+const UNDER_A: Row[] = [
+  [A, 0, 'ab'],
+  [B, 1, 'b'],
+  [C, 0, 'cd'],
+  [D, 1, 'd'],
+]
+
+describe('Enter splitting a block', () => {
+  it('in the middle of a heading makes the rest a heading block of its own', () => {
+    const ed = build([[A, 0, '# heading']])
+    caret(ed, 0, 3)
+
+    press(ed, 'Enter')
+
+    expect(rowsOf(ed.state.doc)).toEqual([
+      [A, 0, '# hea'],
+      [idMinter()(), 0, '# ding'],
+    ])
+  })
+
+  it('asked without a dispatch, as a check, splits nothing', () => {
+    const ed = build([[A, 0, 'ab']])
+    caret(ed, 0, 1)
+
+    expect(splitPageBlock(ed.state)).toBe(true)
+    expect(rowsOf(ed.state.doc)).toEqual([[A, 0, 'ab']])
+  })
+})
+
+describe('Backspace and Delete joining blocks', () => {
+  it('at the page’s ends, Backspace at its first block’s start and Delete at its last one’s end are the browser’s', () => {
+    const rows: Row[] = [
+      [A, 0, 'a'],
+      [B, 0, 'b'],
+    ]
+    const ed = build(rows)
+    caret(ed, 0, 0)
+    expect(press(ed, 'Backspace')).toBe(false)
+    caret(ed, 1, 1)
+    expect(press(ed, 'Delete')).toBe(false)
+
+    expect(rowsOf(ed.state.doc)).toEqual(rows)
+  })
+
+  it('Backspace at the start of a block that opens with a list joins no text: the list goes to the block before', () => {
+    const ed = build([
+      [A, 0, 'a'],
+      [B, 0, '- one'],
+    ])
+    // Into the item's paragraph: block, list, item, paragraph.
+    ed.commands.setTextSelection(startOf(ed.state.doc, 1) + 4)
+
+    expect(press(ed, 'Backspace')).toBe(true)
+
+    expect(rowsOf(ed.state.doc)).toEqual([[A, 0, 'a\n- one']])
+  })
+
+  it('Delete at the end of a block before one that opens with a list joins the item’s text', () => {
+    const ed = build([
+      [A, 0, 'a'],
+      [B, 0, '- one'],
+    ])
+    caret(ed, 0, 1)
+
+    expect(press(ed, 'Delete')).toBe(true)
+
+    expect(rowsOf(ed.state.doc)).toEqual([[A, 0, 'aone']])
+  })
+
+  it('Delete in the middle of a block’s text is the browser’s, a collapsed block’s too', () => {
+    const plain: Row[] = [
+      [A, 0, 'ab'],
+      [B, 0, 'c'],
+    ]
+    const ed = build(plain)
+    caret(ed, 0, 1)
+    expect(press(ed, 'Delete')).toBe(false)
+    expect(rowsOf(ed.state.doc)).toEqual(plain)
+    ed.destroy()
+
+    const folded = collapsedFirst(UNDER_A)
+    caret(folded, 0, 1)
+    expect(press(folded, 'Delete')).toBe(false)
+    expect(rowsOf(folded.state.doc)).toEqual(UNDER_A)
+  })
+
+  it('Delete at the end of a collapsed block’s first paragraph joins its second, not the block after', () => {
+    const ed = collapsedFirst([
+      [A, 0, 'ab\n\nx'],
+      [B, 1, 'b'],
+      [C, 0, 'cd'],
+    ])
+    caret(ed, 0, 2)
+
+    press(ed, 'Delete')
+
+    expect(rowsOf(ed.state.doc)).toEqual([
+      [A, 0, 'abx'],
+      [B, 1, 'b'],
+      [C, 0, 'cd'],
+    ])
+  })
+
+  it('Delete over a selection from a collapsed block’s end deletes the selection, joining nothing past it', () => {
+    const ed = collapsedFirst(UNDER_A)
+    ed.commands.setTextSelection({ from: posIn(ed, 0, 2), to: posIn(ed, 2, 1) })
+
+    expect(press(ed, 'Delete')).toBe(true)
+
+    expect(rowsOf(ed.state.doc)).toEqual([
+      [A, 0, 'ab' + 'd'],
+      [D, 1, 'd'],
+    ])
+  })
+
+  it('after what a collapsed block hides, Backspace over a selection deletes it rather than joining', () => {
+    const ed = collapsedFirst(UNDER_A)
+    ed.commands.setTextSelection({ from: posIn(ed, 2, 0), to: posIn(ed, 2, 1) })
+
+    expect(press(ed, 'Backspace')).toBe(true)
+
+    expect(rowsOf(ed.state.doc)).toEqual([
+      [A, 0, 'ab'],
+      [B, 1, 'b'],
+      [C, 0, 'd'],
+      [D, 1, 'd'],
+    ])
+  })
+
+  it('after what a collapsed block hides, Backspace in the middle of the text is the browser’s', () => {
+    const ed = collapsedFirst(UNDER_A)
+    caret(ed, 2, 1)
+
+    expect(press(ed, 'Backspace')).toBe(false)
+
+    expect(rowsOf(ed.state.doc)).toEqual(UNDER_A)
+  })
+
+  it('after what a collapsed block hides, Backspace at a later paragraph’s start joins it within its block', () => {
+    const ed = collapsedFirst([
+      [A, 0, 'ab'],
+      [B, 1, 'b'],
+      [C, 0, 'c\n\nx'],
+    ])
+    // Past block C's first paragraph, `c`, into its second.
+    ed.commands.setTextSelection(startOf(ed.state.doc, 2) + 1 + 3 + 1)
+
+    press(ed, 'Backspace')
+
+    expect(rowsOf(ed.state.doc)).toEqual([
+      [A, 0, 'ab'],
+      [B, 1, 'b'],
+      [C, 0, 'cx'],
+    ])
+  })
+})
+
+describe('what Tab and Shift+Tab say and do', () => {
+  const said = () => vi.mocked(announce).mock.calls
+
+  it('Tab says the block moved in, or that it could not move', () => {
+    const ed = build([
+      [A, 0, 'a'],
+      [B, 0, 'b'],
+    ])
+    caret(ed, 1, 0)
+    press(ed, 'Tab')
+    caret(ed, 0, 0)
+    press(ed, 'Tab')
+
+    expect(said()).toEqual([[t('announce.blockIndented')], [t('announce.moveFailed')]])
+  })
+
+  it('Shift+Tab says the block moved out, or that it could not move', () => {
+    const ed = build([
+      [A, 0, 'a'],
+      [B, 1, 'b'],
+    ])
+    caret(ed, 1, 0)
+    press(ed, 'Tab', { shiftKey: true })
+    caret(ed, 0, 0)
+    press(ed, 'Tab', { shiftKey: true })
+
+    expect(said()).toEqual([[t('announce.blockDedented')], [t('announce.moveFailed')]])
+  })
+
+  it('asked without a dispatch, as a check, they move nothing and say nothing', () => {
+    const rows: Row[] = [
+      [A, 0, 'a'],
+      [B, 0, 'b'],
+      [C, 1, 'c'],
+    ]
+    const ed = build(rows)
+    caret(ed, 1, 0)
+    expect(indentBlocks(ed.state)).toBe(true)
+    caret(ed, 2, 0)
+    expect(outdentBlocks(ed.state)).toBe(true)
+
+    expect(rowsOf(ed.state.doc)).toEqual(rows)
+    expect(said()).toEqual([])
+  })
+
+  it('Tab past the deepest level says so, and a check without a dispatch does not', () => {
+    const error = vi.spyOn(notify, 'error')
+    try {
+      const rows: Row[] = Array.from({ length: MAX_BLOCK_DEPTH }, (_, depth) => [
+        blockId(depth + 1),
+        depth,
+        `b${depth}`,
+      ])
+      rows.push([blockId(99), MAX_BLOCK_DEPTH - 1, 'last'])
+      const ed = build(rows)
+      caret(ed, MAX_BLOCK_DEPTH, 0)
+
+      press(ed, 'Tab')
+      indentBlocks(ed.state)
+
+      expect(error.mock.calls).toEqual([
+        [t('error.maxNestingReached'), { id: 'max-nesting-reached' }],
+      ])
+    } finally {
+      error.mockRestore()
+    }
+  })
+
+  it('a block that cannot move keeps the chip selected in it', () => {
+    const ed = build([
+      [A, 0, `a #[${F}]`],
+      [B, 0, 'b'],
+    ])
+    ed.view.dispatch(ed.state.tr.setSelection(NodeSelection.create(ed.state.doc, posIn(ed, 0, 2))))
+    const chip = { type: 'node', anchor: posIn(ed, 0, 2) }
+
+    press(ed, 'Tab')
+    expect(ed.state.selection.toJSON()).toEqual(chip)
+    press(ed, 'Tab', { shiftKey: true })
+    expect(ed.state.selection.toJSON()).toEqual(chip)
+  })
+
+  it('Shift+Tab on a block two levels in moves it under its grandparent', () => {
+    const ed = build([
+      [A, 0, 'a'],
+      [B, 1, 'b'],
+      [C, 2, 'c'],
+    ])
+    caret(ed, 2, 0)
+
+    press(ed, 'Tab', { shiftKey: true })
+
+    expect(rowsOf(ed.state.doc)).toEqual([
+      [A, 0, 'a'],
+      [B, 1, 'b'],
+      [C, 1, 'c'],
+    ])
+  })
+
+  it('an undo of Tab leaves alone the depth a peer gave another block since', () => {
+    const ed = build([
+      [A, 0, 'a'],
+      [B, 0, 'b'],
+      [C, 0, 'c'],
+    ])
+    caret(ed, 1, 0)
+    press(ed, 'Tab')
+    ed.view.dispatch(
+      ed.state.tr
+        .setNodeAttribute(startOf(ed.state.doc, 2), 'depth', 1)
+        .setMeta('addToHistory', false)
+        .setMeta(REMOTE_PATCH, true),
+    )
+
+    ed.commands.undo()
+
+    expect(rowsOf(ed.state.doc)).toEqual([
+      [A, 0, 'a'],
+      [B, 0, 'b'],
+      [C, 1, 'c'],
+    ])
+  })
+})
+
+describe('treeRows', () => {
+  it('gives a block with no shallower block above it no parent', () => {
+    const ed = build([
+      [A, 1, 'a'],
+      [B, 0, 'b'],
+    ])
+
+    expect(treeRows(ed.state.doc)).toEqual([
+      { id: A, depth: 1, parent_id: null },
+      { id: B, depth: 0, parent_id: null },
+    ])
+  })
+})
+
+describe('the heading chords, past the selection', () => {
+  const HEADING_2: KeyboardEventInit = { ctrlKey: true, altKey: true }
+
+  it('leave the blocks before the selection as they are', () => {
+    const ed = build([
+      [A, 0, 'a'],
+      [B, 0, 'b'],
+    ])
+    caret(ed, 1, 0)
+
+    press(ed, '2', HEADING_2)
+
+    expect(rowsOf(ed.state.doc)).toEqual([
+      [A, 0, 'a'],
+      [B, 0, '## b'],
+    ])
+  })
+
+  it('over blocks that all open with code change nothing, not even the state', () => {
+    const ed = build([[A, 0, '```\nc\n```']])
+    caret(ed, 0, 0)
+    const before = ed.state
+
+    expect(press(ed, '2', HEADING_2)).toBe(true)
+
+    expect(ed.state).toBe(before)
+  })
+})
+
+describe('with a picker open', () => {
+  it('Enter, Tab and the indent shortcut are the picker’s, and move no block', () => {
+    const ed = build([
+      [A, 0, 'a'],
+      [B, 0, 'b'],
+    ])
+    caret(ed, 1, 1)
+    type(ed, ' [[')
+    expect(pickerOpen(ed.state)).toBe(true)
+
+    expect(press(ed, 'ArrowRight', { ctrlKey: true, shiftKey: true })).toBe(false)
+    press(ed, 'Tab')
+    expect(pickerOpen(ed.state)).toBe(true)
+    press(ed, 'Enter')
+
+    expect(rowsOf(ed.state.doc).map(([id, depth]) => [id, depth])).toEqual([
+      [A, 0],
+      [B, 0],
+    ])
+  })
+})
+
+describe('the Turn into chord', () => {
+  it('opens the slash picker on `/turn` in the caret’s block', () => {
+    const ed = build([
+      [A, 0, 'a'],
+      [B, 0, 'b'],
+    ])
+    caret(ed, 1, 1)
+
+    expect(press(ed, 'L', { ctrlKey: true, shiftKey: true })).toBe(true)
+
+    expect(rowsOf(ed.state.doc)).toEqual([
+      [A, 0, 'a'],
+      [B, 0, '/turn b'],
+    ])
+  })
+})
+
+describe('Alt+Enter at a page link', () => {
+  it('follows it, as a click on it does', () => {
+    const followed: string[] = []
+    const noItems = () => Promise.resolve([])
+    editor = new TiptapEditor({
+      element: document.createElement('div'),
+      extensions: pageModeExtensions({
+        resolveTagName: (id) => id,
+        resolveBlockTitle: (id) => id,
+        resolveBlockStatus: () => 'active',
+        resolveTagStatus: () => 'active',
+        searchTags: noItems,
+        searchPages: noItems,
+        searchBlockRefs: noItems,
+        onCreatePage: () => Promise.resolve(''),
+        onCreateTag: () => Promise.resolve(''),
+        onNavigate: (id) => followed.push(id),
+        onTagClick: () => {},
+        placeholder: '',
+      }),
+      content: pageDocContent([{ id: A, depth: 0, content: `a [[${F}]]` }], idMinter()),
+    })
+    caret(editor, 0, 2)
+
+    expect(press(editor, 'Enter', { altKey: true })).toBe(true)
+
+    expect(followed).toEqual([F])
+  })
+})
+
+describe('Escape', () => {
+  it('leaves the text for the box around it, without scrolling to it', () => {
+    const ed = build([[A, 0, 'a']])
+    const surface = document.createElement('div')
+    surface.setAttribute(SURFACE, '')
+    surface.tabIndex = -1
+    surface.append(ed.options.element as HTMLElement)
+    document.body.append(surface)
+    const focus = vi.spyOn(surface, 'focus')
+    try {
+      ed.view.focus()
+
+      expect(press(ed, 'Escape')).toBe(true)
+
+      expect(document.activeElement).toBe(surface)
+      expect(focus.mock.calls).toEqual([[{ preventScroll: true }]])
+    } finally {
+      surface.remove()
+    }
+  })
+
+  it('with no box around the text, is taken all the same', () => {
+    const ed = build([[A, 0, 'a']])
+
+    expect(press(ed, 'Escape')).toBe(true)
+  })
+
+  it('on a chip in the text leaves the text too', () => {
+    const mounted = mountNodeViews([[A, 0, `b #[${F}]`]])
+    editor = mounted.editor
+    try {
+      mounted.container.setAttribute(SURFACE, '')
+      mounted.container.tabIndex = -1
+      const chip = mounted.container.querySelector<HTMLElement>('[data-testid="tag-ref-chip"]')
+      chip?.focus()
+      expect(document.activeElement).toBe(chip)
+
+      fireEvent.keyDown(chip as HTMLElement, { key: 'Escape' })
+
+      expect(document.activeElement).toBe(mounted.container)
+    } finally {
+      mounted.unmount()
+    }
   })
 })

@@ -89,7 +89,7 @@ const htmlPastePluginKey = new PluginKey('htmlPaste')
  * path). Browsers commonly wrap a copied fragment in
  * `<html><body><!--StartFragment-->…<!--EndFragment--></body></html>`, so the
  * wrapper alone (no inner text) is correctly rejected. Returns `null` when
- * unusable, unavailable (no `DOMParser`), or parsing throws.
+ * unusable or unavailable (no `DOMParser`).
  *
  * #3277 — the single parse point for the whole paste path: `handlePaste`
  * calls this ONCE to both decide usability and obtain the `body` it threads
@@ -101,54 +101,18 @@ const htmlPastePluginKey = new PluginKey('htmlPaste')
  *
  * A `null` return IS `handlePaste`'s "not usable" answer — the handler returns
  * false and the paste falls through to the plain-text path — so the usability
- * assertions belong here and nowhere else (#4008 note 2).
- *
- * DELIBERATELY NOT CARRIED OVER from the `isUsableHtml` boolean gate this
- * replaced (#4012 item 2): that function had a `/<[a-zA-Z][\s\S]*>/` regex
- * fallback for hosts with no `DOMParser`, answering "usable" from the raw
- * string. Here, no `DOMParser` means `null` — "not usable". The behavioural
- * difference is confined to such a host: the old path claimed the paste and
- * then landed the payload via `insertPlainText` (its own `parseHtmlBody`
- * returned null too, so conversion could never run); this one declines the
- * paste, and the browser's default handler runs instead. `DOMParser` is
- * universally available in every environment this app ships to, so the branch
- * is unreachable in production — which is exactly why the regex was dropped
- * rather than reimplemented: #3277 removed the gate's second, redundant parse,
- * and carrying the fallback forward would have re-pinned dead code (the six
- * assertions #4008 retargeted). The guard stays as a cheap total-function
- * contract, not as a supported mode.
+ * assertions belong here and nowhere else (#4008 note 2). A host with no
+ * `DOMParser` gets `null` too, so the browser's default paste runs there
+ * (#4012 item 2); every environment this app ships to has one.
  *
  * @internal Exported for testing.
  */
 export function parseUsableHtmlBody(html: string): ParentNode | null {
   if (typeof DOMParser === 'undefined') return null
-  let body: HTMLElement | null
-  try {
-    body = new DOMParser().parseFromString(html, 'text/html').body
-  } catch (err) {
-    logger.warn('htmlPaste', 'DOMParser failed', undefined, err)
-    return null
-  }
-  if (!body || body.querySelector('*') === null) return null
-  if ((body.textContent ?? '').trim().length === 0) return null
+  const { body } = new DOMParser().parseFromString(html, 'text/html')
+  if (body.querySelector('*') === null) return null
+  if (body.textContent.trim().length === 0) return null
   return body
-}
-
-/**
- * Parse a clipboard HTML string into a `body` ParentNode using the platform
- * `DOMParser`. Returns null when parsing is unavailable or fails. Used only
- * by `convertAndInsert`'s fallback path (no precomputed body was supplied —
- * i.e. a caller other than `handlePaste`, such as a direct test call).
- */
-function parseHtmlBody(html: string): ParentNode | null {
-  if (typeof DOMParser === 'undefined') return null
-  try {
-    const doc = new DOMParser().parseFromString(html, 'text/html')
-    return doc.body
-  } catch (err) {
-    logger.warn('htmlPaste', 'DOMParser failed', undefined, err)
-    return null
-  }
 }
 
 /**
@@ -160,8 +124,9 @@ function parseHtmlBody(html: string): ParentNode | null {
  * The conversion is async (dynamic `import()` + DOM walk), and the single-block
  * roving editor view is unmounted on blur / navigation / Android suspend (#2033),
  * so the view may be DESTROYED by the time this resolves. Dispatching against a
- * destroyed view throws, so we early-return on `view.isDestroyed` before every
- * dispatch (mirroring the picker-plugin `editor.view?.isDestroyed` convention).
+ * destroyed view throws, so we early-return on `view.isDestroyed` after the
+ * `import()` and in the plain-text fallback, which a rejected `import()` reaches
+ * (mirroring the picker-plugin `editor.view?.isDestroyed` convention).
  *
  * `targetBlockId` is the focused block captured SYNCHRONOUSLY at paste time; it
  * is threaded into the `PASTE_BLOCKS` payload so the receiver can no-op when
@@ -171,8 +136,7 @@ function parseHtmlBody(html: string): ParentNode | null {
  * `precomputedBody` — #3277: `handlePaste` already parses `html` once (via
  * `parseUsableHtmlBody`) to decide usability, so it passes that SAME parsed
  * `body` here to avoid a redundant second `DOMParser` pass over the identical
- * string. Omitted (the default), this falls back to parsing `html` itself —
- * every direct test call below relies on that fallback, unchanged.
+ * string. Omitted, this parses `html` itself, as direct test calls rely on.
  *
  * `literal` — the caret sits in a table or a list inside the block, where the
  * block path's splice would cut it in two: what would become blocks goes in as
@@ -187,7 +151,7 @@ export async function convertAndInsert(
   html: string,
   plainText: string,
   targetBlockId: string | null,
-  precomputedBody?: ParentNode | null,
+  precomputedBody?: ParentNode,
   literal = false,
 ): Promise<void> {
   // The view may have been destroyed between claiming the paste and now.
@@ -203,16 +167,12 @@ export async function convertAndInsert(
     // The dynamic import is itself a turn, so re-check after it resolves.
     if (view.isDestroyed) return
 
-    const body = precomputedBody !== undefined ? precomputedBody : parseHtmlBody(html)
-    if (!body) {
-      insertPlainText(view, plainText)
-      return
-    }
-
+    const body = precomputedBody ?? new DOMParser().parseFromString(html, 'text/html').body
     const { inline } = createInlineTurndown()
     const blocks = outline.htmlBodyToOutline(body, inline)
+    const first = blocks[0]
 
-    if (blocks.length === 0) {
+    if (first === undefined) {
       // Usable-looking HTML that yielded no blocks (e.g. only unsupported
       // elements). Fall back to the plain-text payload rather than nothing.
       insertPlainText(view, plainText)
@@ -224,10 +184,8 @@ export async function convertAndInsert(
     // headings always route through the block path so they become their own
     // typed blocks, unless the caret is in a table or a list, where they go in
     // as literal lines.
-    const first = blocks[0]
     const single =
       blocks.length === 1 &&
-      first !== undefined &&
       first.depth === 0 &&
       first.listMarker === undefined &&
       !isStructuralLine(first.content)
@@ -286,8 +244,7 @@ const LIST_LINE_RE = /^[ \t]*(?:[-*+]|\d{1,9}[.)])[ \t]+\S/
 function isBlockPaste(text: string, view?: EditorView): boolean {
   const lines = text.split(/\r?\n/).filter((line) => line.trim() !== '')
   if (lines.length > 1) return true
-  const first = lines[0]
-  if (first === undefined || !LIST_LINE_RE.test(first)) return false
+  if (!lines.some((line) => LIST_LINE_RE.test(line))) return false
   if (view !== undefined && pasteSplice(view).before !== '') return false
   return pastedTaskParagraph(text) === null
 }
@@ -383,7 +340,6 @@ function literalLines(view: EditorView, text: string): Slice {
 
 /** Paste `text` into the block as literal lines, replacing the selection. */
 function insertLiteralLines(view: EditorView, text: string): void {
-  if (view.isDestroyed) return
   view.dispatch(view.state.tr.replaceSelection(literalLines(view, text)))
 }
 
@@ -438,13 +394,10 @@ function isStructuralLine(content: string): boolean {
 
 /** Insert single-line markdown as inline PM content (marks) at the caret. */
 function insertInlineMarkdown(view: EditorView, markdown: string): void {
-  // The view may have been destroyed while the conversion was in flight (#2033);
-  // dispatching against a destroyed view throws.
-  if (view.isDestroyed) return
   const doc = parse(markdown) as DocNode
   const inlineNodes = doc.content?.[0]?.content
   const { schema } = view.state
-  if (!inlineNodes || inlineNodes.length === 0) {
+  if (!inlineNodes) {
     insertPlainText(view, markdown)
     return
   }
@@ -472,8 +425,8 @@ function pasteOneLine(view: EditorView, text: string): boolean {
   const line = text.split(/\r?\n/).find((l) => l.trim() !== '')
   if (line === undefined || pastedTaskParagraph(text) !== null || isValidHttpUrl(line)) return false
   const nodes = parseLine(line)
-  const only = nodes[0]
-  if (nodes.length === 1 && only?.type === 'text' && !only.marks && only.text === line) return false
+  const first = nodes[0]
+  if (first?.type === 'text' && !first.marks && first.text === line) return false
   let fragment: Fragment
   try {
     fragment = Fragment.from(nodes.map((node) => view.state.schema.nodeFromJSON(node)))
@@ -493,8 +446,8 @@ function pasteOneLine(view: EditorView, text: string): boolean {
 /** Insert raw text at the caret (plain-text fallback). */
 function insertPlainText(view: EditorView, text: string): void {
   if (text.length === 0) return
-  // Guard every dispatch path: this is also the catch-path / no-blocks fallback,
-  // which can run after the view was destroyed mid-conversion (#2033).
+  // The catch-path fallback: a rejected `import()` lands here after the view
+  // may have been destroyed mid-conversion (#2033).
   if (view.isDestroyed) return
   view.dispatch(view.state.tr.insertText(text))
 }
@@ -523,7 +476,9 @@ export const HtmlPaste = Extension.create({
             // payload into the fence (guard convention: math.ts, query-hint.ts).
             if ($from.parent.type.spec.code) return false
 
-            const plainText = event.clipboardData?.getData('text/plain') ?? ''
+            const clipboard = event.clipboardData
+            if (!clipboard) return false
+            const plainText = clipboard.getData('text/plain')
             const inside = inTableOrList($from)
             const literal = plain || (inside && isBlockPaste(plainText))
             if (literal && plainText.length > 0) {
@@ -531,7 +486,7 @@ export const HtmlPaste = Extension.create({
               return true
             }
 
-            const html = event.clipboardData?.getData('text/html') ?? ''
+            const html = clipboard.getData('text/html')
             // #3277 — ONE parse decides usability AND supplies the body
             // `convertAndInsert` walks; the old `isUsableHtml` gate parsed
             // the same string again a second time inside the conversion.

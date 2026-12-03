@@ -5,6 +5,7 @@
  */
 
 import type { Editor } from '@tiptap/core'
+import { AllSelection, NodeSelection } from '@tiptap/pm/state'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import {
@@ -12,12 +13,14 @@ import {
   caret,
   idMinter,
   openPage,
+  posIn,
   rowsOf,
 } from '@/editor/page-mode/__tests__/page-mode-fixtures'
 import { listSource } from '@/editor/page-mode/__tests__/page-node-view-fixtures'
 import { PageLists } from '@/editor/page-mode/page-lists'
 import { pastedBlocks } from '@/editor/page-mode/page-paste'
 import { leadingTask } from '@/editor/page-mode/page-tasks'
+import { logger } from '@/lib/logger'
 
 const A = blockId(1)
 const B = blockId(2)
@@ -395,5 +398,264 @@ describe('pasting a list as HTML in page mode (#6727)', () => {
     pasteHtml(ed, '<ul><li>a</li><li>b</li></ul>', 'a\nb')
 
     expect(rowsOf(ed.state.doc)).toEqual([[A, 0, '```\na\nbcode\n```']])
+  })
+})
+
+describe('what pastedBlocks reads as Markdown', () => {
+  it('reads lines of text around an empty line as none, and lines with a mark, an image or tasks as blocks', () => {
+    expect(pastedBlocks('a\n\n\n\nb')).toEqual([])
+    expect(pastedBlocks('**a**\nb')).toHaveLength(1)
+    expect(pastedBlocks('![i](x.png)\nb')).toHaveLength(1)
+    expect(pastedBlocks('- [ ] buy\n- [x] sold').map((b) => b.content[0]?.attrs)).toHaveLength(2)
+  })
+
+  it('reads Windows and old Mac line ends as line ends, a property line kept', () => {
+    const texts = (text: string) =>
+      pastedBlocks(text).map((b) => b.content[0]?.content?.map((node) => node.text ?? node.type))
+    expect(texts('- a\r\n- b')).toEqual([['a'], ['b']])
+    expect(texts('- a\r  key:: v')).toEqual([['a', 'hardBreak', 'key:: v']])
+  })
+
+  it('keeps a task line’s Tasks fields once, and each property line after it', () => {
+    const [block] = pastedBlocks('- [ ] a ⏫ 📅 2026-10-05\n  k:: v\n  j:: w')
+    expect(block?.content[0]?.content?.map((node) => node.text ?? node.type)).toEqual([
+      '[ ] a ⏫ 📅 2026-10-05',
+      'hardBreak',
+      'k:: v',
+      'hardBreak',
+      'j:: w',
+    ])
+  })
+})
+
+describe('where a paste in page mode reads its text as blocks', () => {
+  it('reads one list line where it starts a block, its marker indented, numbered past 9 or spaced', () => {
+    const { editor: ed, lists } = openWithLists([
+      [A, 0, ''],
+      [B, 0, ''],
+      [blockId(3), 0, ''],
+      [blockId(4), 0, ''],
+    ])
+    ;['  - x', '12. x', '-  x', '# Head - x'].forEach((text, i) => {
+      caret(ed, i, 0)
+      paste(ed, text)
+    })
+
+    expect(rowsOf(ed.state.doc).map(([id, , markdown]) => [markdown, lists.styleOf(id)])).toEqual([
+      ['x', 'bullet'],
+      ['x', 'ordered'],
+      [' x', 'bullet'],
+      ['\\# Head - x', 'none'],
+    ])
+  })
+
+  it('leaves one list line and a blank one after text as the text pasted', () => {
+    const ed = open([[A, 0, 'ab']])
+    caret(ed, 0, 1)
+
+    paste(ed, '3. x\n ')
+
+    expect(rowsOf(ed.state.doc)).toEqual([
+      [A, 0, 'a3. x'],
+      [N1, 0, ' b'],
+    ])
+  })
+
+  it('reads lines an old Mac line end splits as blocks', () => {
+    const ed = open([[A, 0, 'beforeafter']])
+    caret(ed, 0, 6)
+
+    paste(ed, '- a\r- b')
+
+    expect(rowsOf(ed.state.doc)).toEqual([
+      [A, 0, 'beforea'],
+      [N1, 0, 'bafter'],
+    ])
+  })
+
+  it('leaves one list line at the start of a block’s second paragraph as the text pasted', () => {
+    const ed = open([[A, 0, 'top\n\nsecond']])
+    ed.commands.setTextSelection(posIn(ed, 0, 'top'.length) + 2)
+
+    paste(ed, '- x')
+
+    expect(rowsOf(ed.state.doc)).toEqual([[A, 0, 'top\n\n\\- xsecond']])
+  })
+
+  it('over the whole page, makes the blocks pasted the page, a new one after the first with its style', () => {
+    const { editor: ed, lists } = openWithLists([
+      [A, 0, 'one'],
+      [B, 0, 'two'],
+    ])
+    ed.view.dispatch(ed.state.tr.setSelection(new AllSelection(ed.state.doc)))
+
+    paste(ed, '- a\n1. b')
+
+    expect(rowsOf(ed.state.doc)).toEqual([
+      [N1, 0, 'a'],
+      [N2, 0, 'b'],
+    ])
+    expect(lists.styleOf(N2)).toBe('ordered')
+  })
+
+  it('over a rule that starts a block, leaves one list line as text, and gives lines’ new blocks their style', () => {
+    const { editor: ed, lists } = openWithLists([
+      [A, 0, '---'],
+      [B, 0, '---'],
+      [blockId(3), 0, 'after'],
+    ])
+    ed.view.dispatch(ed.state.tr.setSelection(NodeSelection.create(ed.state.doc, 1)))
+    paste(ed, '- x')
+    ed.view.dispatch(ed.state.tr.setSelection(NodeSelection.create(ed.state.doc, posIn(ed, 1, -1))))
+    paste(ed, '- a\n1. b')
+
+    expect(rowsOf(ed.state.doc).map(([id, , markdown]) => [markdown, lists.styleOf(id)])).toEqual([
+      ['\\- x', 'none'],
+      ['a', 'none'],
+      ['b', 'ordered'],
+      ['after', 'none'],
+    ])
+  })
+
+  it('keeps a delimiter the Markdown escaped as text, as block mode does, with lists or without', () => {
+    const { editor: listed } = openWithLists([[A, 0, '']])
+    caret(listed, 0, 0)
+    paste(listed, '- \\*\\*x\\*\\*\n1. b')
+    expect(rowsOf(listed.state.doc).map(([, , markdown]) => markdown)).toEqual([
+      '\\*\\*x\\*\\*',
+      'b',
+    ])
+    listed.destroy()
+
+    const ed = open([[A, 0, '']])
+    caret(ed, 0, 0)
+    paste(ed, '\\*\\*x\\*\\*\n\n**b**')
+    expect(rowsOf(ed.state.doc)).toEqual([
+      [A, 0, '\\*\\*x\\*\\*'],
+      [N1, 0, '**b**'],
+    ])
+  })
+
+  it('with no block path, keeps a paste naming a page in the document as its text', () => {
+    const ed = open([[A, 0, 'Hello ']])
+    caret(ed, 0, 6)
+
+    paste(ed, 'see [[Fresh page]]')
+
+    expect(rowsOf(ed.state.doc)).toEqual([[A, 0, 'Hello see \\[\\[Fresh page\\]\\]']])
+  })
+})
+
+describe('HTML pasted in page mode', () => {
+  it('keeps HTML holding no list to ProseMirror’s own paste, at once', () => {
+    const ed = open([
+      [A, 0, ''],
+      [B, 0, 'after'],
+    ])
+    caret(ed, 0, 0)
+
+    pasteHtml(ed, '<p><b>a</b></p><p>b</p>', 'a\nb')
+
+    expect(rowsOf(ed.state.doc)).toEqual([
+      [A, 0, '**a**'],
+      [N1, 0, 'b'],
+      [B, 0, 'after'],
+    ])
+  })
+
+  it('keeps HTML holding no text, an image, to ProseMirror’s own paste', () => {
+    const ed = open([[A, 0, '']])
+    caret(ed, 0, 0)
+
+    pasteHtml(ed, '<img src="x.png" alt="i">', '')
+
+    expect(rowsOf(ed.state.doc)).toEqual([[A, 0, '![i](x.png)']])
+  })
+
+  it('makes each item of a list a block once with no list styles to give', async () => {
+    const ed = open([[A, 0, '']])
+    caret(ed, 0, 0)
+
+    pasteHtml(ed, '<ul><li>a</li><li>b</li></ul>', 'a\nb')
+
+    await vi.waitFor(() =>
+      expect(rowsOf(ed.state.doc)).toEqual([
+        [A, 0, 'a'],
+        [N1, 0, 'b'],
+      ]),
+    )
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(rowsOf(ed.state.doc)).toHaveLength(2)
+  })
+
+  it('leaves one item after text to ProseMirror with nothing to warn of', async () => {
+    const warn = vi.spyOn(logger, 'warn')
+    const ed = open([[A, 0, 'ab']])
+    caret(ed, 0, 1)
+
+    pasteHtml(ed, '<ul><li>x</li></ul>', 'x')
+
+    await vi.waitFor(() => expect(rowsOf(ed.state.doc)).toEqual([[A, 0, 'axb']]))
+    expect(warn).not.toHaveBeenCalled()
+    warn.mockRestore()
+  })
+
+  it('does nothing once the page closed before the list was read', async () => {
+    const warn = vi.spyOn(logger, 'warn')
+    const ed = open([[A, 0, '']])
+    caret(ed, 0, 0)
+    pasteHtml(ed, '<ul><li>a</li><li>b</li></ul>', 'a\nb')
+    ed.destroy()
+    editor = null
+
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(warn).not.toHaveBeenCalled()
+    warn.mockRestore()
+  })
+
+  it('gives no list style once the page closed before the list was read', async () => {
+    const { editor: ed, lists } = openWithLists([[A, 0, '']])
+    caret(ed, 0, 0)
+    pasteHtml(ed, '<ul><li>a</li></ul>', 'a')
+    ed.destroy()
+    editor = null
+
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(lists.styleOf(A)).toBe('none')
+  })
+
+  it('pastes a list as it is when its conversion fails, and logs it', async () => {
+    const failure = new Error('the outline failed')
+    vi.doMock('@/editor/html-to-blocks', () => ({
+      htmlBodyToOutline: () => {
+        throw failure
+      },
+      outlineToDocument: () => '',
+    }))
+    const warn = vi.spyOn(logger, 'warn')
+    try {
+      const ed = open([[A, 0, '']])
+      caret(ed, 0, 0)
+
+      pasteHtml(ed, '<ul><li>a</li><li>b</li></ul>', 'a\nb')
+
+      await vi.waitFor(() => expect(rowsOf(ed.state.doc)).toEqual([[A, 0, '- a\n- b']]))
+      expect(warn).toHaveBeenCalledWith(
+        'pagePaste',
+        'HTML list conversion failed; pasting it as it is',
+        undefined,
+        failure,
+      )
+
+      warn.mockClear()
+      const closing = open([[B, 0, '']])
+      caret(closing, 0, 0)
+      pasteHtml(closing, '<ul><li>a</li></ul>', 'a')
+      closing.destroy()
+      await vi.waitFor(() => expect(warn).toHaveBeenCalledTimes(1))
+    } finally {
+      warn.mockRestore()
+      vi.doUnmock('@/editor/html-to-blocks')
+    }
   })
 })

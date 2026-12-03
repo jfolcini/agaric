@@ -8,7 +8,7 @@
  */
 
 import { render, screen } from '@testing-library/react'
-import { type AnyExtension, Editor } from '@tiptap/core'
+import { type AnyExtension, Editor, Extension } from '@tiptap/core'
 import Bold from '@tiptap/extension-bold'
 import Code from '@tiptap/extension-code'
 import CodeBlock from '@tiptap/extension-code-block'
@@ -691,6 +691,112 @@ describe('MarkdownReveal with the preference on', () => {
     writePreference(PREFERENCES.revealMarkdownSyntax, false)
     ed.commands.setTextSelection(10)
     expect(markers(ed)).toEqual([])
+  })
+
+  it('End asks whether the caret is on the last line, not whether it is at the text’s end', () => {
+    const ed = createEditor('first **bold**')
+    ed.view.endOfTextblock = (dir) => dir === 'down'
+    ed.commands.setTextSelection(3)
+    expect(pressKey(ed, 'End')).toBe(true)
+    expect(ed.state.selection.from).toBe(11)
+  })
+
+  it('leaves Home and typing to the editor on a last line that ends in bold', () => {
+    const ed = createEditor('first **bold**')
+    ed.view.endOfTextblock = () => true
+    ed.commands.setTextSelection(9)
+    expect(pressKey(ed, 'Home')).toBe(false)
+    expect(pressKey(ed, 'x')).toBe(false)
+    expect(ed.state.selection.from).toBe(9)
+  })
+
+  it('an arrow leaves the block for the next one only where the view puts the caret at that edge', () => {
+    // `first` 1..6; the next paragraph's text starts at 8, its `bold` 8..12.
+    const ed = createEditor('first\n\n**bold** end')
+    // A wrapped line: the caret is not at its edge, and the editor moves it along the line.
+    ed.view.endOfTextblock = () => false
+    ed.commands.setTextSelection(6)
+    expect(pressKey(ed, 'ArrowRight')).toBe(false)
+    expect(ed.state.selection.from).toBe(6)
+    ed.view.endOfTextblock = (dir) => dir === 'right'
+    expect(pressKey(ed, 'ArrowRight')).toBe(true)
+    expect(ed.state.selection.from).toBe(8)
+    typeKey(ed, 'x')
+    expect(markdown(ed)).toBe('first\n\nx**bold** end')
+  })
+
+  it('a press of another mouse button holds nothing: the markers follow the caret', () => {
+    const ed = createEditor(BOLD)
+    ed.view.posAtCoords = () => null
+    ed.commands.setTextSelection(2)
+    ed.view.dom.dispatchEvent(new MouseEvent('mousedown', { button: 2, bubbles: true }))
+    ed.commands.setTextSelection(9)
+    expect(markers(ed)).toEqual(['**', '**'])
+  })
+
+  it('a right click at a marker puts the caret on its side, as a left click does', () => {
+    const ed = createEditor(BOLD)
+    ed.commands.setTextSelection(9)
+    ed.view.posAtCoords = ({ left }) => ({ pos: Math.round(left), inside: 0 })
+    layOut(ed, 11, [[10.5, 11.5]])
+    const init = { button: 2, clientX: 11.2, clientY: 0, bubbles: true }
+    ed.view.dom.dispatchEvent(new MouseEvent('mousedown', init))
+    ed.view.dom.dispatchEvent(new MouseEvent('mouseup', init))
+    type(ed, 'x')
+    expect(markdown(ed)).toBe('plain **bold**x end')
+  })
+
+  it('a press off the text beside drawn markers is left to the editor', () => {
+    const ed = createEditor(BOLD)
+    ed.commands.setTextSelection(9)
+    ed.view.posAtCoords = () => null
+    expect(clickAt(ed, 9, 1)).toBe(false)
+    expect(ed.state.selection.from).toBe(9)
+  })
+
+  it('a click at a marker’s centre counts the marker before the caret', () => {
+    const ed = createEditor(BOLD)
+    ed.commands.setTextSelection(9)
+    ed.view.posAtCoords = ({ left }) => ({ pos: Math.round(left), inside: 0 })
+    layOut(ed, 11, [[10.5, 11.5]])
+    expect(clickAt(ed, 11, 11)).toBe(true)
+    type(ed, 'x')
+    expect(markdown(ed)).toBe('plain **bold**x end')
+  })
+
+  // ProseMirror ends a composition when a state with stored marks arrives, which breaks it on Android.
+  it('draws nothing into an open composition when a press ends past a marker', () => {
+    vi.useFakeTimers()
+    const ed = createEditor(BOLD)
+    ed.view.posAtCoords = () => null
+    // `plain **bold**| end`: past the closing marker, so typing carries stored marks.
+    ed.commands.setTextSelection(11)
+    pressKey(ed, 'ArrowRight')
+    ed.view.dom.dispatchEvent(new MouseEvent('mousedown', { button: 0, bubbles: true }))
+    ed.view.dom.dispatchEvent(new Event('compositionstart', { bubbles: true }))
+    document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }))
+    vi.runAllTimers()
+    expect(ed.view.composing).toBe(true)
+  })
+
+  it('a press on an editor before its first edit draws nothing until the press ends', () => {
+    vi.useFakeTimers()
+    const host = document.createElement('div')
+    document.body.append(host)
+    const ed = new Editor({
+      element: host,
+      extensions: [Document, TaskParagraph, Text, Bold, MarkdownReveal],
+      content: parse(BOLD) as unknown as Record<string, unknown>,
+    })
+    editors.push({ editor: ed, host })
+    ed.view.posAtCoords = () => null
+    ed.view.dom.dispatchEvent(new MouseEvent('mousedown', { button: 0, bubbles: true }))
+    ed.commands.setTextSelection(9)
+    ed.view.focus()
+    expect(markers(ed)).toEqual([])
+    document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }))
+    vi.runAllTimers()
+    expect(markers(ed)).toEqual(['**', '**'])
   })
 })
 
@@ -1478,6 +1584,32 @@ describe('MarkdownReveal beside page, tag and block-ref chips (#5974)', () => {
     ed.commands.setTextSelection(2)
     expect(shown(ed)).toBe('[[Plan]]**b**')
   })
+
+  it('reads each chip’s status by its own id', () => {
+    const OTHER = '01ARZ3NDEKTSV4RRFFQ69G5FAX'
+    // Both read `#01ARZ3ND...`: the first is broken, the second not resolved yet.
+    const ed = createEditor(`#[${TAG}] #[${OTHER}]`, [
+      TagRef.configure({
+        resolveName: unresolvedTagLabel,
+        resolveStatus: (id) => (id === TAG ? 'deleted' : 'active'),
+      }),
+    ])
+    ed.commands.setNodeSelection(1)
+    expect(shown(ed)).toBe('#01ARZ3ND... #01ARZ3ND...')
+    ed.commands.setNodeSelection(3)
+    expect(shown(ed)).toBe('#01ARZ3ND... ##01ARZ3ND...')
+  })
+
+  it('keeps a chip’s drawn syntax as the caret moves to the chip’s other side', () => {
+    const ed = chipEditor()
+    ed.commands.setTextSelection(5)
+    const before = [...ed.view.dom.querySelectorAll('.md-reveal-chip-marker')]
+    ed.commands.setTextSelection(6)
+    const after = [...ed.view.dom.querySelectorAll('.md-reveal-chip-marker')]
+    expect(after.map((el) => el.textContent)).toEqual(['[[', ']]'])
+    expect(after[0]).toBe(before[0])
+    expect(after[1]).toBe(before[1])
+  })
 })
 
 describe('MarkdownReveal for quotes, callouts, code blocks and math (#5691)', () => {
@@ -1706,6 +1838,22 @@ describe('MarkdownReveal for quotes, callouts, code blocks and math (#5691)', ()
     expect(syntax(ed)).toEqual([])
   })
 
+  it('draws a callout’s type left to right whatever the block’s direction, and a mark’s marker in it', () => {
+    const ed = createEditor(`${QUOTES}\n\n**bold**`, constructs)
+    ed.commands.setTextSelection(at(ed, 'first') + 1)
+    expect(drawn(ed, '> [!NOTE] ').getAttribute('dir')).toBe('ltr')
+    ed.commands.setTextSelection(at(ed, 'bold') + 1)
+    expect(ed.view.dom.querySelector('.md-reveal-marker')?.hasAttribute('dir')).toBe(false)
+  })
+
+  it('keeps the drawn `>` run as the caret moves along its line', () => {
+    const ed = createEditor(QUOTES, constructs)
+    ed.commands.setTextSelection(at(ed, 'second') + 1)
+    const before = drawn(ed, '> ')
+    ed.commands.setTextSelection(at(ed, 'second') + 2)
+    expect(drawn(ed, '> ')).toBe(before)
+  })
+
   it('draws none with the preference off', () => {
     writePreference(PREFERENCES.revealMarkdownSyntax, false)
     const ed = createEditor(`${QUOTES}\n\n${CODE}`, constructs)
@@ -1713,5 +1861,243 @@ describe('MarkdownReveal for quotes, callouts, code blocks and math (#5691)', ()
     expect(syntax(ed)).toEqual([])
     ed.commands.setTextSelection(at(ed, 'let'))
     expect(syntax(ed)).toEqual([])
+  })
+})
+
+/** Every paragraph runs right to left, as `dir="auto"` resolves Hebrew text; the editor's root stays left to right. */
+const RightToLeftParagraphs = Extension.create({
+  name: 'rightToLeftParagraphs',
+  addGlobalAttributes: () => [
+    {
+      types: ['paragraph'],
+      attributes: { rtl: { default: true, renderHTML: () => ({ style: 'direction: rtl' }) } },
+    },
+  ],
+})
+
+describe('MarkdownReveal in right-to-left text under a left-to-right root, as in page mode (#7040)', () => {
+  const TAG = '01ARZ3NDEKTSV4RRFFQ69G5FAV'
+
+  function rtlEditor(source: string): Editor {
+    const ed = createEditor(source, [
+      RightToLeftParagraphs,
+      TagRef.configure({ resolveName: () => 'work' }),
+    ])
+    // happy-dom lays nothing out: no arrow here is at its line's edge.
+    ed.view.endOfTextblock = () => false
+    return ed
+  }
+
+  // The chip 1..2, `אב` 2..4, the chip 4..5.
+  const CHIPS = `#[${TAG}]אב#[${TAG}]`
+
+  it('steps over a chip one place through the text: ArrowRight back, ArrowLeft on', () => {
+    writePreference(PREFERENCES.revealMarkdownSyntax, false)
+    const ed = rtlEditor(CHIPS)
+    ed.commands.setTextSelection(2)
+    expect(pressKey(ed, 'ArrowRight')).toBe(true)
+    expect(ed.state.selection.from).toBe(1)
+    ed.commands.setTextSelection(4)
+    expect(pressKey(ed, 'ArrowLeft')).toBe(true)
+    expect(ed.state.selection.from).toBe(5)
+  })
+
+  it('leaves an arrow through plain text, over a range, or under a right-to-left root to the editor', () => {
+    writePreference(PREFERENCES.revealMarkdownSyntax, false)
+    const ed = rtlEditor(CHIPS)
+    ed.commands.setTextSelection(3)
+    expect(pressKey(ed, 'ArrowLeft')).toBe(false)
+    expect(pressKey(ed, 'ArrowRight')).toBe(false)
+    ed.commands.setTextSelection({ from: 2, to: 3 })
+    expect(pressKey(ed, 'ArrowRight')).toBe(false)
+    // ProseMirror reads the root's direction, which now is the text's: it steps the right way.
+    ed.view.dom.style.direction = 'rtl'
+    ed.commands.setTextSelection(2)
+    expect(pressKey(ed, 'ArrowRight')).toBe(false)
+    expect(ed.state.selection.from).toBe(2)
+  })
+
+  it('steps past a marker drawn at the caret by one whole character, an emoji with its skin tone', () => {
+    writePreference(PREFERENCES.revealMarkdownSyntax, true)
+    // `**א**👍🏽ב`: `א` 1..2, the emoji 2..6, `ב` 6..7. Over the closing marker, then on.
+    const on = rtlEditor('**א**👍🏽ב')
+    on.commands.setTextSelection(2)
+    expect(pressKey(on, 'ArrowLeft')).toBe(true)
+    expect(on.state.selection.from).toBe(2)
+    expect(pressKey(on, 'ArrowLeft')).toBe(true)
+    expect(on.state.selection.from).toBe(6)
+    // `אב👍🏽**ג**`: the emoji 3..7, `ג` 7..8. Left of the opening marker, back over the emoji.
+    const back = rtlEditor('אב👍🏽**ג**')
+    back.commands.setTextSelection(7)
+    expect(pressKey(back, 'ArrowRight')).toBe(true)
+    expect(back.state.selection.from).toBe(3)
+  })
+
+  it('stays at the block’s edge past a marker drawn there, where no character is left to step over', () => {
+    writePreference(PREFERENCES.revealMarkdownSyntax, true)
+    // `אב **גד**`: the bold 4..6 ends the block.
+    const end = rtlEditor('אב **גד**')
+    end.commands.setTextSelection(6)
+    expect(pressKey(end, 'ArrowLeft')).toBe(true)
+    expect(pressKey(end, 'ArrowLeft')).toBe(false)
+    expect(end.state.selection.from).toBe(6)
+    // `**גד** אב`: the bold 1..3 starts it.
+    const start = rtlEditor('**גד** אב')
+    start.commands.setTextSelection(1)
+    expect(pressKey(start, 'ArrowRight')).toBe(true)
+    expect(pressKey(start, 'ArrowRight')).toBe(false)
+    expect(start.state.selection.from).toBe(1)
+  })
+
+  it.each([
+    [5.8, 'אב **גד**x ה'],
+    [6, 'אב **גד**x ה'],
+    [6.2, 'אב **גדx** ה'],
+  ])(
+    'a click at x %d, left of a marker’s centre, on it or right of it, types %j',
+    (clientX, typed) => {
+      writePreference(PREFERENCES.revealMarkdownSyntax, true)
+      // `אב **גד** ה`: the bold 4..6, its closing marker drawn over 5.5..6.5, left of the bold.
+      const ed = rtlEditor('אב **גד** ה')
+      ed.commands.setTextSelection(5)
+      ed.view.posAtCoords = ({ left }) => ({ pos: Math.round(left), inside: 0 })
+      layOut(ed, 6, [[5.5, 6.5]])
+      expect(clickAt(ed, 6, clientX)).toBe(true)
+      type(ed, 'x')
+      expect(markdown(ed)).toBe(typed)
+    },
+  )
+
+  it('the same click left of a marker’s centre counts it after the caret in left-to-right text', () => {
+    writePreference(PREFERENCES.revealMarkdownSyntax, true)
+    const eds = [rtlEditor('אב **גד** ה'), createEditor('ab **cd** e')]
+    for (const ed of eds) {
+      // Nothing is drawn while the editor is unfocused.
+      ed.view.focus()
+      ed.commands.setTextSelection(5)
+      ed.view.posAtCoords = ({ left }) => ({ pos: Math.round(left), inside: 0 })
+      layOut(ed, 6, [[5.5, 6.5]])
+      expect(clickAt(ed, 6, 5.8)).toBe(true)
+      type(ed, 'x')
+    }
+    expect(eds.map(markdown)).toEqual(['אב **גד**x ה', 'ab **cdx** e'])
+  })
+})
+
+describe('MarkdownReveal and a double click (#6694)', () => {
+  beforeEach(() => {
+    writePreference(PREFERENCES.revealMarkdownSyntax, true)
+    vi.useFakeTimers()
+  })
+
+  /** Lay the text out on one line, position `i` at x `i`: happy-dom lays nothing out. */
+  function layOutLine(ed: Editor): void {
+    ed.view.posAtCoords = ({ left }) => ({ pos: Math.round(left), inside: 0 })
+    ed.view.coordsAtPos = (pos) => ({ left: pos, right: pos, top: 0, bottom: 10 })
+  }
+
+  /** A press at `clientX`, the `detail`th of a run of clicks; true when the editor takes it from the browser. */
+  function press(ed: Editor, clientX: number, detail: number): boolean {
+    const init = { button: 0, detail, clientX, clientY: 0, bubbles: true, cancelable: true }
+    const event = new MouseEvent('mousedown', init)
+    ed.view.dom.dispatchEvent(event)
+    return event.defaultPrevented
+  }
+
+  /** The press's release, and the markers drawn after it. */
+  function release(): void {
+    document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }))
+    vi.runAllTimers()
+  }
+
+  /** A new run of clicks at `clientX`: the first puts the caret at `caret`, as the editor does, then the second press. */
+  function doubleClick(ed: Editor, clientX: number, caret: number): boolean {
+    vi.advanceTimersByTime(1000)
+    press(ed, clientX, 1)
+    ed.commands.setTextSelection(caret)
+    release()
+    return press(ed, clientX, 2)
+  }
+
+  const range = (ed: Editor): [number, number] => [ed.state.selection.from, ed.state.selection.to]
+
+  it('selects the word the first click was on, once the markers that click drew moved it', () => {
+    // `a *it* **bold** z`: `it` 3..5, `bold` 6..10.
+    const ed = createEditor('a *it* **bold** z')
+    layOutLine(ed)
+    ed.commands.setTextSelection(4)
+    expect(markers(ed)).toEqual(['*', '*'])
+    // At `b`'s left edge, into the bold: the italic's markers give way to the bold's.
+    expect(doubleClick(ed, 6, 6)).toBe(true)
+    expect(range(ed)).toEqual([6, 10])
+  })
+
+  it('counts a chip as one character of the text it finds the word in', () => {
+    const TAG = '01ARZ3NDEKTSV4RRFFQ69G5FAV'
+    // `a `, the tag chip 3..4, ` word` with `word` 5..9.
+    const ed = createEditor(`a #[${TAG}] word`, [TagRef.configure({ resolveName: () => 'work' })])
+    layOutLine(ed)
+    // Beside the chip, its `#` is drawn; the first click on `o` takes it away.
+    ed.commands.setTextSelection(3)
+    expect(doubleClick(ed, 6, 6)).toBe(true)
+    expect(range(ed)).toEqual([5, 9])
+  })
+
+  it('leaves the double click to the browser where the first drew nothing new, and the triple click to the editor', () => {
+    const ed = createEditor(BOLD)
+    layOutLine(ed)
+    ed.commands.setTextSelection(9)
+    expect(doubleClick(ed, 9, 9)).toBe(false)
+    expect(range(ed)).toEqual([9, 9])
+    release()
+    expect(press(ed, 9, 3)).toBe(true)
+    expect(range(ed)).toEqual([1, 15])
+  })
+
+  it.each([
+    ['on a space', 6.6],
+    ['past the line’s end', 15.4],
+    ['before the line’s start', 0.6],
+  ])(
+    'selects nothing for a first click %s, and the triple click still selects the line',
+    (_, x) => {
+      const ed = createEditor(BOLD)
+      layOutLine(ed)
+      // From plain text into the bold, which draws its markers.
+      ed.commands.setTextSelection(2)
+      expect(doubleClick(ed, x, 9)).toBe(false)
+      expect(range(ed)).toEqual([9, 9])
+      release()
+      expect(press(ed, x, 3)).toBe(true)
+      expect(range(ed)).toEqual([1, 15])
+    },
+  )
+
+  it('selects nothing with no first click, or once the editor holds another document', () => {
+    const ed = createEditor(BOLD)
+    layOutLine(ed)
+    expect(press(ed, 8, 2)).toBe(false)
+    release()
+    expect(range(ed)).toEqual([1, 1])
+    // A first click off the text, then into the bold.
+    vi.advanceTimersByTime(1000)
+    ed.view.posAtCoords = () => null
+    press(ed, 8, 1)
+    ed.commands.setTextSelection(9)
+    release()
+    layOutLine(ed)
+    expect(press(ed, 8, 2)).toBe(false)
+    release()
+    expect(range(ed)).toEqual([9, 9])
+
+    ed.commands.setTextSelection(2)
+    vi.advanceTimersByTime(1000)
+    press(ed, 8, 1)
+    // The roving editor takes another block's document, with the caret in its bold.
+    ed.commands.setContent(parse('other **words** here') as unknown as Record<string, unknown>)
+    ed.commands.setTextSelection(10)
+    release()
+    expect(press(ed, 8, 2)).toBe(false)
+    expect(range(ed)).toEqual([10, 10])
   })
 })

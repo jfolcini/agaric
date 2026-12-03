@@ -34,6 +34,7 @@ import type { MockInstance } from 'vitest'
 import { convertAndInsert, HtmlPaste } from '@/editor/extensions/html-paste'
 import { TaskParagraph } from '@/editor/extensions/task-paragraph'
 import type { DocNode, ParagraphNode } from '@/editor/types'
+import { logger } from '@/lib/logger'
 
 const lowlight = createLowlight(common)
 
@@ -258,5 +259,32 @@ describe('handlePaste — single DOM parse per usable paste (#3277)', () => {
 
     expect(handled).toBe(false)
     expect(countParsesOf(parseSpy, html)).toBe(1)
+  })
+})
+
+describe('convertAndInsert — HTML that yields no inline run', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('pastes the plain text when the HTML holds no block it reads', async () => {
+    editor = build(paragraphDoc('hello '))
+    editor.commands.setTextSelection(7)
+
+    await convertAndInsert(editor.view, '<style>p { color: red }</style>', 'plain words', null)
+
+    expect(editor.state.doc.childCount).toBe(1)
+    expect(editor.state.doc.child(0).textContent).toBe('hello plain words')
+  })
+
+  it('pastes a lone rule as its markdown, without a warning', async () => {
+    const warn = vi.spyOn(logger, 'warn')
+    editor = build(paragraphDoc('hello '))
+    editor.commands.setTextSelection(7)
+
+    await convertAndInsert(editor.view, '<hr>', 'rule', null)
+
+    expect(editor.state.doc.child(0).textContent).toBe('hello ---')
+    expect(warn).not.toHaveBeenCalled()
   })
 })

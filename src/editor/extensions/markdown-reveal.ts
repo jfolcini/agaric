@@ -262,14 +262,15 @@ function arriveFromAfter(view: EditorView): boolean {
   return true
 }
 
-/** Put the caret at `$pos` outside every revealed run that starts (`'from'`) or ends (`'to'`) there. */
-function landOutsideRuns($pos: ResolvedPos, edge: 'from' | 'to', view: EditorView): boolean {
+/**
+ * Put the caret at `$pos`, a textblock's edge, outside every revealed run
+ * there: each one starts or ends at that edge.
+ */
+function landOutsideRuns($pos: ResolvedPos, view: EditorView): boolean {
   const { state } = view
   const typed = $pos.marks()
   let next = typed
-  for (const run of revealedRunsAt(state, $pos)) {
-    if (run[edge] === $pos.pos) next = run.mark.removeFromSet(next)
-  }
+  for (const run of revealedRunsAt(state, $pos)) next = run.mark.removeFromSet(next)
   if (Mark.sameSet(next, typed)) return false
   const caret = TextSelection.create(state.doc, $pos.pos)
   view.dispatch(state.tr.setSelection(caret).setStoredMarks(next).scrollIntoView())
@@ -283,7 +284,7 @@ function landOutsideRuns($pos: ResolvedPos, edge: 'from' | 'to', view: EditorVie
 function endPastClosingMarkers(view: EditorView): boolean {
   const { selection } = view.state
   if (!selection.empty || !isMarkdownRevealEnabled() || !view.endOfTextblock('down')) return false
-  return landOutsideRuns(view.state.doc.resolve(selection.$from.end()), 'to', view)
+  return landOutsideRuns(view.state.doc.resolve(selection.$from.end()), view)
 }
 
 /**
@@ -302,10 +303,10 @@ function enterTextblockOutsideMarkers(
   const { $head } = selection
   const into = Selection.findFrom(doc.resolve(dir > 0 ? $head.after() : $head.before()), dir)
   // A rule or a chip on the way is the next place: the editor selects it.
-  if (!into?.empty || !into.$head.parent.inlineContent) return false
+  if (!into?.empty) return false
   // The native arrow goes to the next block shown; landing in a hidden one would open it.
   if (isHiddenAt(view.state, into.head)) return false
-  return landOutsideRuns(into.$head, dir > 0 ? 'from' : 'to', view)
+  return landOutsideRuns(into.$head, view)
 }
 
 /**

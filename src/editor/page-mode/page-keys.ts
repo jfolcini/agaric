@@ -27,7 +27,6 @@ import {
   TextSelection,
   type Transaction,
 } from '@tiptap/pm/state'
-import { canSplit } from '@tiptap/pm/transform'
 import type { EditorView } from '@tiptap/pm/view'
 
 import { atTagPickerPluginKey, hashTagPickerPluginKey } from '@/editor/extensions/at-tag-picker'
@@ -47,7 +46,6 @@ import {
   depthOf,
   firstTokenPos,
   insideListOrTable,
-  PAGE_BLOCK,
   restoreSelection,
   selectionEnds,
   startOf,
@@ -89,7 +87,7 @@ export function pickerOpen(state: EditorState): boolean {
 
 /** Whether `$pos` sits in one of its block's own textblocks, not one inside a list or table. */
 export function inOwnTextblock($pos: ResolvedPos): boolean {
-  return $pos.depth === 2 && $pos.parent.isTextblock && $pos.node(1).type.name === PAGE_BLOCK
+  return $pos.depth === 2 && $pos.parent.isTextblock
 }
 
 /** Enter: split the block at the cursor; past a heading's end the new block is a paragraph. */
@@ -104,7 +102,6 @@ export const splitPageBlock: Command = (state, dispatch) => {
     { type: $from.node(1).type, attrs: { blockId: null, depth: depthOf($from.node(1)) } },
     atEnd ? { type: paragraph } : null,
   ]
-  if (!canSplit(tr.doc, $from.pos, 2, typesAfter)) return false
   dispatch?.(tr.split($from.pos, 2, typesAfter).scrollIntoView())
   return true
 }
@@ -213,8 +210,8 @@ export const outdentIds =
       const rows = treeRows(tr.doc)
       const parentId = rows.find((row) => row.id === id)?.parent_id ?? null
       if (parentId === null) continue
-      const grandparent = rows.find((row) => row.id === parentId)?.parent_id ?? null
-      applyRows(tr, computeDedentedBlocks(rows, id, parentId, grandparent))
+      // `applyRows` reads the rows' order and depths, never their parents.
+      applyRows(tr, computeDedentedBlocks(rows, id, parentId, null))
       moved = true
     }
     if (dispatch) {
@@ -231,7 +228,7 @@ export const outdentBlocks = outdentIds((state) => selectedRoots(state, treeRows
 function shownAbove(state: EditorState, index: number): number {
   const hidden = hiddenBlocks(state)
   let above = index - 1
-  while (above > 0 && hidden.has(blockIdOf(state.doc.child(above)) as string)) above -= 1
+  while (hidden.has(blockIdOf(state.doc.child(above)) as string)) above -= 1
   return above
 }
 
@@ -280,7 +277,6 @@ const joinForward: Command = (state, dispatch, view) => {
   const atEnd = $from.parentOffset === $from.parent.content.size
   if (!atEnd || $from.index(1) !== $from.node(1).childCount - 1) return false
   const index = $from.index(0)
-  if (index === state.doc.childCount - 1) return false
   const hides = isCollapsed(state, blockIdOf($from.node(1)) as string)
   const next = hides ? subtreeEnd(state.doc, index) : index + 1
   if (next === index + 1) return joinTextblockForward(state, dispatch, view)
@@ -304,8 +300,8 @@ function headingBlocks(level: number): Command {
     const last = state.doc.resolve(state.selection.to).index(0)
     const tr = state.tr
     state.doc.forEach((block, pos, index) => {
-      const opening = block.firstChild
-      if (index < first || index > last || opening === null) return
+      const opening = block.child(0)
+      if (index < first || index > last) return
       if (opening.type.name === 'paragraph' || opening.type === heading) {
         tr.setNodeMarkup(pos + 1, heading, { level })
       }
@@ -375,20 +371,17 @@ export const PageKeys = Extension.create<PageKeysOptions>({
             if (pickerOpen(view.state)) return false
             // Block mode's chord for Turn into: the slash picker on `/turn`, in the caret's block.
             if (matchesShortcutBinding(event, 'turnIntoBlock')) {
-              event.preventDefault()
               openSlashPicker(editor, 'turn')
               return true
             }
             const level = headingChordLevel(event)
             if (level !== null) {
-              event.preventDefault()
               return headingBlocks(level)(view.state, view.dispatch)
             }
             const link = matchesShortcutBinding(event, 'followLink')
               ? linkAtCaret(view.state)
               : null
             if (link !== null) {
-              event.preventDefault()
               options.onNavigate?.(link)
               return true
             }
