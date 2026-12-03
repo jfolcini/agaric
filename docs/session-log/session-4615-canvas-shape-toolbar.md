@@ -1,4 +1,4 @@
-# Session 4613 — shape and colour toolbar on the canvas
+# Session 4615 — shape and colour toolbar on the canvas
 
 Slice 6 of the canvas plan (#7214), on slices 2b (#7234), 3a (#7238), 5 (#7235) and 7 (#7237).
 
