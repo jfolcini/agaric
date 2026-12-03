@@ -584,6 +584,54 @@ describe('useUnlinkedReferences', () => {
     expect(result.current.queryKey).toEqual([...result.current.queryKeyPrefix, 20])
   })
 
+  // The panel stays mounted from page to page, and an edit made on PAGE2
+  // invalidates only PAGE2's prefix: returning to PAGE1 must read again, not
+  // serve the entry cached before the edit.
+  it('returning to a cached page reads its mentions again', async () => {
+    let page1Blocks = [{ id: 'B1', content: 'old mention' }]
+    mockedInvoke.mockImplementation(
+      mockInvokeCommands({
+        list_unlinked_references: (args) => {
+          const groups =
+            args['pageId'] === 'PAGE1' ? [makeGroup('P1', 'Page One', page1Blocks)] : []
+          return {
+            groups,
+            next_cursor: null,
+            has_more: false,
+            total_count: groups.length,
+            filtered_count: groups.length,
+            truncated: false,
+          }
+        },
+      }),
+    )
+    const blockIds = () => result.current.groups.flatMap((g) => g.blocks.map((b) => b.id))
+
+    const { result, rerender } = renderHook(
+      ({ pageId }) => useUnlinkedReferences(baseParams({ pageId })),
+      { initialProps: { pageId: 'PAGE1' } },
+    )
+    await waitFor(() => {
+      expect(blockIds()).toEqual(['B1'])
+    })
+
+    rerender({ pageId: 'PAGE2' })
+    await waitFor(() => {
+      expect(result.current.loading).toBe(false)
+    })
+    expect(result.current.groups).toEqual([])
+
+    page1Blocks = [
+      { id: 'B1', content: 'old mention' },
+      { id: 'B2', content: 'new mention typed on PAGE2' },
+    ]
+    rerender({ pageId: 'PAGE1' })
+
+    await waitFor(() => {
+      expect(blockIds()).toEqual(['B1', 'B2'])
+    })
+  })
+
   // #3316 item 2 (b) — `pageId` is part of the query key, so a session that
   // visits N pages leaves N observer-less cache entries; each must be collectable.
   it('#3316 item 2: per-pageId entries have a finite gcTime', async () => {

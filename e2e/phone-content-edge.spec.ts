@@ -1,9 +1,11 @@
 import { devices, type Locator, type Page } from '@playwright/test'
 
+import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   activeSheet,
   expect,
   focusBlock,
+  ipc,
   navigateMobile,
   openPageMobile,
   openSettingsTab,
@@ -178,6 +180,39 @@ test.describe('One left edge on a phone (#5929) @mobile @journal @pages @setting
       .locator('.task-checkbox')
       .evaluate((el) => Math.round(el.getBoundingClientRect().left))
     expect(checkboxLeft).toBe(GUTTER)
+  })
+
+  test("a top-level parent's chevron, which ends its row, sits inside its editing frame", async ({
+    page,
+  }) => {
+    await ipc(page, 'create_block', {
+      blockType: 'content',
+      content: 'A child, so its parent has a chevron',
+      parentId: SEED_IDS.BLOCK_DAILY_1,
+      index: null,
+      scope: { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL },
+      blockId: null,
+    })
+    await navigateMobile(page, 'Pages')
+    await navigateMobile(page, 'Journal')
+    const row = page.locator(
+      `[data-testid="sortable-block"][data-block-id="${SEED_IDS.BLOCK_DAILY_1}"]`,
+    )
+    await expect(row.getByTestId('collapse-toggle')).toBeVisible()
+    await focusBlock(page, 0)
+    const frame = row.getByTestId('block-frame')
+    await expect(frame).toHaveClass(/block-editing/)
+    const [outer, chevron] = await Promise.all(
+      [frame, row.getByTestId('collapse-toggle')].map((loc) =>
+        loc.evaluate((el) => {
+          const r = el.getBoundingClientRect()
+          return { left: r.left, right: r.right }
+        }),
+      ),
+    )
+    expect(chevron?.right, 'the chevron ends inside the frame').toBeLessThanOrEqual(
+      outer?.right ?? 0,
+    )
   })
 
   test('a page: the title and block text share the gutter', async ({ page }) => {

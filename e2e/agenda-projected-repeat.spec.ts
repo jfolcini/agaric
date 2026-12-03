@@ -274,6 +274,33 @@ test.describe('Repeating tasks (#5366, #5734, #5735, #5736) @journal', () => {
     },
   )
 
+  test(
+    'a Due panel projects again after a reschedule made while the journal was away',
+    { tag: '@real-only' },
+    async ({ page }) => {
+      const days = localDays(1, 7)
+      const {
+        ids: [weeklyId = ''],
+      } = await seedTasks(page, 'Away page', [
+        { task: 'weekly errand', due: localDay(1), repeat: '+1w' },
+        { task: 'daily marker', due: localDay(0), repeat: 'daily' },
+      ])
+      await stepJournalOver(page, days)
+      const entries = projectedEntries(page, localDay(7))
+      // The daily task, projected every day, says the day's panel has answered.
+      await expect(entries.filter({ hasText: 'daily marker' })).toBeVisible()
+      await expect(entries.filter({ hasText: 'weekly errand' })).toHaveCount(0)
+
+      // Rescheduled to today, it next occurs a week out: on the day just shown.
+      await navigateToView(page, 'Pages')
+      await ipc(page, 'set_due_date', { blockId: weeklyId, date: localDay(0) })
+      await settleBackend(page)
+
+      await stepJournalOver(page, days)
+      await expect(entries.filter({ hasText: 'weekly errand' })).toBeVisible()
+    },
+  )
+
   test('/repeat .+ counts from today and ++ steps past stale dates, weekly and monthly', async ({
     page,
   }) => {

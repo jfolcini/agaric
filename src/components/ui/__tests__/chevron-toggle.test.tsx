@@ -131,6 +131,26 @@ describe('ChevronToggle', () => {
     expect(svg.getAttribute('class') ?? '').toContain('animate-spin')
   })
 
+  it('marks the glyph shown after a toggle to turn into place, and not the first one', () => {
+    const { container, rerender } = render(<ChevronToggle isExpanded={false} solidWhenCollapsed />)
+    const glyph = () => container.querySelector('svg') as SVGElement
+    expect(glyph()).not.toHaveAttribute('data-turned')
+
+    rerender(<ChevronToggle isExpanded solidWhenCollapsed />)
+    expect(glyph()).not.toHaveAttribute('data-solid')
+    expect(glyph()).toHaveAttribute('data-turned', 'true')
+
+    rerender(<ChevronToggle isExpanded={false} solidWhenCollapsed />)
+    expect(glyph()).toHaveAttribute('data-solid', 'true')
+    expect(glyph()).toHaveAttribute('data-turned', 'true')
+  })
+
+  it('leaves the turn to the transition where one glyph only rotates', () => {
+    const { container, rerender } = render(<ChevronToggle isExpanded={false} />)
+    rerender(<ChevronToggle isExpanded />)
+    expect(container.querySelector('svg')).not.toHaveAttribute('data-turned')
+  })
+
   it('has no a11y violations with the solid collapsed caret', async () => {
     const { container } = render(
       <button type="button" aria-label="Toggle">

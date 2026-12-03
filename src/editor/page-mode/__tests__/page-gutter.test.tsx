@@ -102,11 +102,14 @@ function drawing(svg: Element | null | undefined) {
   }
 }
 
-/** Block mode's chevron, collapsed or not. */
-function blockChevron(collapsed: boolean): Element | null {
-  return render(
-    <BlockCollapseControl blockId={A} isCollapsed={collapsed} isTouch={false} />,
-  ).container.querySelector('[data-testid="collapse-toggle"]')
+/** Block mode's chevron, collapsed or not, drawn fresh or just toggled into that state. */
+function blockChevron(collapsed: boolean, toggled = false): Element | null {
+  const control = (isCollapsed: boolean) => (
+    <BlockCollapseControl blockId={A} isCollapsed={isCollapsed} isTouch={false} />
+  )
+  const { container, rerender } = render(control(toggled ? !collapsed : collapsed))
+  if (toggled) rerender(control(collapsed))
+  return container.querySelector('[data-testid="collapse-toggle"]')
 }
 
 const TREE: Row[] = [
@@ -170,7 +173,7 @@ describe('the chevron', () => {
 
     for (const collapsed of [false, true]) {
       const pageChevron = chevron(container, A)
-      const expected = blockChevron(collapsed)
+      const expected = blockChevron(collapsed, collapsed)
       expect(classes(pageChevron)).toEqual(classes(expected))
       expect(pageChevron?.getAttribute('type')).toBe(expected?.getAttribute('type'))
       expect(drawing(pageChevron?.querySelector('svg'))).toEqual(

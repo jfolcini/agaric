@@ -72,7 +72,7 @@ App
 | **Tags** | Tag CRUD + colour picker. | Sidebar, Pages header |
 | **Query** | Advanced-query builder (`AdvancedQuery/AdvancedQueryView.tsx`); navigate to saved/ad-hoc queries. | Pages header |
 | **Settings** | Tabbed (incl. a **Spaces** tab, which the SpaceSwitcher's *Manage spaces…* opens, a **Properties** tab for property-definition CRUD, an **App health** tab with the integrity check plus materializer metrics — queue depths, op counts — that poll periodically, and a **Data** tab whose *Open edit history* row opens History); deep-linkable via the `?settings=<tab>` query string parsed inside `SettingsView` (no real router). | Sidebar footer |
-| **Trash** | Soft-deleted blocks; batch restore / purge; original-location breadcrumb. Its sidebar item's count badge polls periodically and recounts on each view change and each restore or purge. | Sidebar |
+| **Trash** | Soft-deleted blocks; batch restore / purge; original-location breadcrumb. Its sidebar item's count badge recounts after each delete, restore or purge, wherever it happens. | Sidebar |
 | **History** | Global op log; multi-select revert; diff toggle. | Settings › Data |
 | **Templates** | Template-tagged pages with first-block preview. | Sidebar |
 | **Graph** | Force-directed page-relationship graph. Web Worker; reduced-motion friendly. | Sidebar |

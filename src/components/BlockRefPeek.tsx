@@ -31,8 +31,10 @@
  * the title, then the page's first {@link PAGE_PEEK_BLOCKS} top-level blocks
  * from `listBlocks`.
  *
- * Cached in the read-path TanStack client keyed on `(space, refId)` with a
- * short `staleTime`. Deliberately NOT the resolve store: that store is
+ * Cached in the read-path TanStack client keyed on `(space, kind, refId)`, and
+ * dropped by every change in the `structure` domain (`src/hooks/derived-caches.ts`),
+ * which an edit, move, delete or restore of the target and a new reference to
+ * it each carry. Deliberately NOT the resolve store: that store is
  * seeded by every normalising writer in the app and churning its `version`
  * from a hover would re-render every chip on the page.
  */
@@ -48,6 +50,7 @@ import { renderRichContent } from '@/components/RichContentRenderer'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
 import { Spinner } from '@/components/ui/spinner'
+import { BLOCK_REF_PEEK_QUERY_ROOT } from '@/hooks/derived-caches'
 import { type PeekKind, useBlockRefPeek } from '@/hooks/useBlockRefPeek'
 import { useIsTouch } from '@/hooks/useIsTouch'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
@@ -65,9 +68,6 @@ import { requireActiveScope } from '@/lib/space-scope'
 import { cn } from '@/lib/utils'
 import { useSpaceStore } from '@/stores/space'
 
-/** Long enough that a re-hover is instant, short enough that an edit shows. */
-const PEEK_STALE_MS = 30_000
-const PEEK_GC_MS = 5 * 60_000
 /** A glimpse of the page, not the page: the reader opens it for the rest. */
 const PAGE_PEEK_BLOCKS = 5
 
@@ -229,12 +229,10 @@ export function BlockRefPeek({ container }: BlockRefPeekProps): React.ReactEleme
 
   const { data } = useQuery(
     {
-      queryKey: ['blockRefPeek', spaceId, kind, refId],
+      queryKey: [BLOCK_REF_PEEK_QUERY_ROOT, spaceId, kind, refId],
       // Both are non-null whenever `enabled` is true.
       queryFn: () => fetchPeekTarget(refId as string, kind, spaceId as string),
       enabled: refId !== null && spaceId !== null,
-      staleTime: PEEK_STALE_MS,
-      gcTime: PEEK_GC_MS,
     },
     queryClient,
   )

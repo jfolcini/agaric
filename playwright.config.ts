@@ -119,6 +119,7 @@ const REAL_BACKEND_SPECS = [
   'outgoing-links.spec.ts',
   'page-alias-add.spec.ts',
   'page-kebab.spec.ts',
+  'page-link-prefetch.spec.ts',
   'page-mode-batch-writes.spec.ts',
   'page-mode-block-menu.spec.ts',
   'page-mode-durability.spec.ts',

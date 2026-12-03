@@ -16,8 +16,10 @@ import { axe } from 'vitest-axe'
 import { seedBookmarks } from '@/__tests__/helpers/bookmarks'
 import { AppSidebar, type AppSidebarProps } from '@/components/layout/AppSidebar'
 import { SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar'
+import { invalidateDomains } from '@/hooks/derived-caches'
 import { t } from '@/lib/i18n'
 import { SETTINGS_NAV_ITEM, SIDEBAR_NAV_ITEMS } from '@/lib/nav-items'
+import { queryClient } from '@/lib/query-client'
 import { useJournalStore } from '@/stores/journal'
 import { useNavigationStore } from '@/stores/navigation'
 import { useRecentPagesStore } from '@/stores/recent-pages'
@@ -287,6 +289,7 @@ describe('AppSidebar', () => {
       expect(screen.getByRole('button', { name: t('sidebar.trash') })).toBeInTheDocument()
       expect(document.querySelector('[data-sidebar="menu-badge"]')).toBeNull()
       unmount()
+      queryClient.clear()
 
       mockTrashCount(() => {
         throw new Error('boom')
@@ -299,22 +302,18 @@ describe('AppSidebar', () => {
       expect(document.querySelector('[data-sidebar="menu-badge"]')).toBeNull()
     })
 
-    // The sidebar stays mounted, so the count must not wait for its poll to
-    // catch up after the user trashed or restored something elsewhere.
-    it('recounts the trash when the view changes', async () => {
+    // The sidebar stays mounted, so a delete, restore or purge made anywhere
+    // recounts it.
+    it('recounts the trash on a structure change', async () => {
       let count = 1
       mockTrashCount(() => count)
-      const { rerender, props } = renderSidebar({ currentView: 'trash' })
+      renderSidebar()
       expect(
         await screen.findByRole('button', { name: t('sidebar.trashWithCount', { count: 1 }) }),
       ).toBeInTheDocument()
 
       count = 2
-      rerender(
-        <SidebarProvider>
-          <AppSidebar {...props} currentView="pages" />
-        </SidebarProvider>,
-      )
+      act(() => invalidateDomains(['structure']))
       expect(
         await screen.findByRole('button', { name: t('sidebar.trashWithCount', { count: 2 }) }),
       ).toBeInTheDocument()
