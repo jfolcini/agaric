@@ -6615,6 +6615,126 @@ mod block_history_plan_6522 {
 }
 
 // ====================================================================
+// #4335 — per-page History seeks both arms of its OR
+// ====================================================================
+
+mod page_history_plan_4335 {
+    use super::test_pool;
+
+    /// `list_single_page_history`'s production SQL in two pieces, both pinned
+    /// to `history.rs` below. The select list between them is left out: it
+    /// does not decide the plan.
+    const PAGE_BLOCKS_CTE: &str = "WITH RECURSIVE page_blocks(id, depth) AS ( \
+             SELECT id, 0 FROM blocks WHERE id = ?1 \
+             UNION ALL \
+             SELECT b.id, pb.depth + 1 FROM blocks b JOIN page_blocks pb ON b.parent_id = pb.id \
+             WHERE pb.depth < 100 \
+         )";
+    const PAGE_HISTORY_FROM: &str = "FROM op_log ol \
+         WHERE ( \
+             ol.block_id IN (SELECT id FROM page_blocks) \
+             OR ( \
+                 ol.op_type IN ('delete_attachment', 'rename_attachment') \
+                 AND ( \
+                     EXISTS ( \
+                         SELECT 1 FROM attachments a \
+                         WHERE a.id = json_extract(ol.payload, '$.attachment_id') \
+                         AND a.block_id IN (SELECT id FROM page_blocks) \
+                     ) \
+                     OR ( \
+                         ol.op_type = 'delete_attachment' \
+                         AND EXISTS ( \
+                             SELECT 1 FROM op_log src_add \
+                             WHERE src_add.op_type = 'add_attachment' \
+                             AND src_add.attachment_id = json_extract(ol.payload, '$.attachment_id') \
+                             AND src_add.block_id IN (SELECT id FROM page_blocks) \
+                         ) \
+                     ) \
+                 ) \
+             ) \
+         ) \
+           AND (?2 IS NULL OR ol.op_type = ?2) \
+           AND (?3 IS NULL OR ( \
+                ol.created_at < ?4 \
+                OR (ol.created_at = ?4 AND ol.seq < ?5) \
+                OR (ol.created_at = ?4 AND ol.seq = ?5 AND ol.device_id < ?7))) \
+         ORDER BY ol.created_at DESC, ol.seq DESC, ol.device_id DESC \
+         LIMIT ?6";
+
+    /// Migration 0135: the block arm seeks `idx_op_log_block_created` and the
+    /// attachment arm `idx_op_log_attachment_ops`, so no step reads the whole
+    /// log, with planner statistics and without.
+    #[tokio::test]
+    async fn page_history_plan_seeks_the_attachment_ops_index_4335() {
+        let squash = |s: &str| -> String {
+            s.chars()
+                .filter(|c| !c.is_whitespace() && *c != '\\' && *c != '"')
+                .collect()
+        };
+        let source = squash(include_str!("history.rs"));
+        for piece in [PAGE_BLOCKS_CTE, PAGE_HISTORY_FROM] {
+            assert!(
+                source.contains(&squash(piece)),
+                "the SQL pinned here is not list_single_page_history's; copy it over \
+                 and re-check the plan assertions"
+            );
+        }
+
+        let (pool, _dir) = test_pool().await;
+        // One connection: SQLite reloads `sqlite_stat1` only on the connection
+        // that ran ANALYZE.
+        let mut conn = pool.acquire().await.unwrap();
+        for analyzed in [false, true] {
+            if analyzed {
+                sqlx::query(
+                    "WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM n WHERE i < 19999) \
+                     INSERT INTO op_log (device_id, seq, hash, op_type, payload, created_at, block_id) \
+                     SELECT 'dev-' || (i % 3), i + 1, 'h', \
+                            CASE WHEN i % 200 = 0 THEN 'delete_attachment' ELSE 'edit_block' END, \
+                            '{}', 1000 + i / 2, \
+                            CASE WHEN i % 200 = 0 THEN NULL ELSE 'B' || (i % 500) END \
+                     FROM n",
+                )
+                .execute(&mut *conn)
+                .await
+                .unwrap();
+                sqlx::query("ANALYZE").execute(&mut *conn).await.unwrap();
+            }
+            let lines: Vec<String> =
+                sqlx::query_as::<_, (i64, i64, i64, String)>(sqlx::AssertSqlSafe(format!(
+                    "EXPLAIN QUERY PLAN {PAGE_BLOCKS_CTE} SELECT ol.seq {PAGE_HISTORY_FROM}"
+                )))
+                .bind("P1")
+                .bind(None::<&str>)
+                .bind(None::<i64>)
+                .bind(0_i64)
+                .bind(0_i64)
+                .bind(51_i64)
+                .bind("")
+                .fetch_all(&mut *conn)
+                .await
+                .unwrap()
+                .into_iter()
+                .map(|(_, _, _, detail)| detail)
+                .collect();
+            for seek in [
+                "SEARCH ol USING INDEX idx_op_log_block_created (block_id=?)",
+                "SEARCH ol USING INDEX idx_op_log_attachment_ops (op_type=?)",
+            ] {
+                assert!(
+                    lines.iter().any(|l| l == seek),
+                    "analyzed={analyzed}: expected `{seek}` in {lines:#?}"
+                );
+            }
+            assert!(
+                !lines.iter().any(|l| l.starts_with("SCAN ol")),
+                "analyzed={analyzed}: the log is scanned in {lines:#?}"
+            );
+        }
+    }
+}
+
+// ====================================================================
 // Proptest tests
 // ====================================================================
 

@@ -72,7 +72,7 @@
       {
         "name": "agent?: String",
         "ordinal": 6,
-        "type_info": "Integer",
+        "type_info": "Null",
         "origin": "Expression"
       }
     ],

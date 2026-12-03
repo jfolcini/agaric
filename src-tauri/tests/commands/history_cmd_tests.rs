@@ -1220,3 +1220,130 @@ async fn compute_block_vs_current_diff_tie_breaks_on_device_id_3281() {
          deterministically on device_id DESC. spans: {spans:?}"
     );
 }
+
+// ======================================================================
+// #4335 — positional undo's group enumeration seeks both arms of its OR
+// ======================================================================
+
+/// `enumerate_undo_group_in_tx`'s production SQL, pinned to `history.rs`
+/// below. Whole, because the window's `ORDER BY` decides how `ordered_ops`
+/// reads `op_log`: without an index on the attachment arm it walked
+/// `idx_op_log_created` over every row.
+const UNDO_GROUP_SQL: &str = r#"WITH RECURSIVE page_blocks(id, depth) AS (
+             SELECT id, 0 FROM blocks WHERE id = ?1
+             UNION ALL
+             SELECT b.id, pb.depth + 1 FROM blocks b JOIN page_blocks pb ON b.parent_id = pb.id
+             WHERE pb.depth < 100
+         ),
+         ordered_ops AS (
+             SELECT
+                 ROW_NUMBER() OVER (ORDER BY ol.created_at DESC, ol.seq DESC, ol.device_id DESC) AS rn,
+                 ol.device_id, ol.seq, ol.created_at
+             FROM op_log ol
+             WHERE (
+                 ol.block_id IN (SELECT id FROM page_blocks)
+                 OR (
+                     ol.op_type IN ('delete_attachment', 'rename_attachment')
+                     AND (
+                         EXISTS (
+                             SELECT 1 FROM attachments a
+                             WHERE a.id = json_extract(ol.payload, '$.attachment_id')
+                             AND a.block_id IN (SELECT id FROM page_blocks)
+                         )
+                         OR (
+                             ol.op_type = 'delete_attachment'
+                             AND EXISTS (
+                                 SELECT 1 FROM op_log src_add
+                                 WHERE src_add.op_type = 'add_attachment'
+                                 AND src_add.attachment_id = json_extract(ol.payload, '$.attachment_id')
+                                 AND src_add.block_id IN (SELECT id FROM page_blocks)
+                             )
+                         )
+                     )
+                 )
+             )
+               AND ol.is_undo = 0
+               AND ol.is_replicated = 0
+               AND (ol.origin = 'user' OR ol.origin LIKE 'agent:%')
+               AND NOT (ol.block_id = ?1 AND (ol.op_type = 'create_block' OR (
+                   ol.op_type = 'set_property' AND json_extract(ol.payload, '$.key') = 'space'
+                   AND NOT EXISTS (SELECT 1 FROM op_log prior WHERE prior.block_id = ?1
+                       AND prior.op_type = 'set_property'
+                       AND json_extract(prior.payload, '$.key') = 'space'
+                       AND (prior.created_at, prior.seq, prior.device_id)
+                           < (ol.created_at, ol.seq, ol.device_id)))))
+         ),
+         walk(rn, device_id, seq, created_at, count_so_far) AS (
+             SELECT rn, device_id, seq, created_at, 1
+             FROM ordered_ops
+             WHERE rn = ?2
+             UNION ALL
+             SELECT o.rn, o.device_id, o.seq, o.created_at, w.count_so_far + 1
+             FROM walk w
+             JOIN ordered_ops o ON o.rn = w.rn + 1
+             WHERE o.device_id = w.device_id
+               AND (w.created_at - o.created_at) <= ?3
+               AND w.count_so_far < 1000
+         )
+         SELECT device_id AS "device_id!: String", seq AS "seq!: i64"
+         FROM walk
+         ORDER BY count_so_far"#;
+
+/// Migration 0135: the block arm seeks `idx_op_log_block_created` and the
+/// attachment arm `idx_op_log_attachment_ops`, so the enumeration, which runs
+/// under the write lock, no longer reads the whole log.
+#[tokio::test]
+async fn undo_group_plan_seeks_the_attachment_ops_index_4335() {
+    assert!(
+        include_str!("../../src/commands/history.rs").contains(UNDO_GROUP_SQL),
+        "the SQL pinned here is not enumerate_undo_group_in_tx's; copy it over and \
+         re-check the plan assertions"
+    );
+
+    let (pool, _dir) = test_pool().await;
+    // One connection: SQLite reloads `sqlite_stat1` only on the connection
+    // that ran ANALYZE, which `PRAGMA optimize` does on a live vault.
+    let mut conn = pool.acquire().await.unwrap();
+    for analyzed in [false, true] {
+        if analyzed {
+            sqlx::query(
+                "WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM n WHERE i < 19999) \
+                 INSERT INTO op_log (device_id, seq, hash, op_type, payload, created_at, block_id) \
+                 SELECT 'dev-' || (i % 3), i + 1, 'h', \
+                        CASE WHEN i % 200 = 0 THEN 'delete_attachment' ELSE 'edit_block' END, \
+                        '{}', 1000 + i / 2, \
+                        CASE WHEN i % 200 = 0 THEN NULL ELSE 'B' || (i % 500) END \
+                 FROM n",
+            )
+            .execute(&mut *conn)
+            .await
+            .unwrap();
+            sqlx::query("ANALYZE").execute(&mut *conn).await.unwrap();
+        }
+        let lines: Vec<String> = sqlx::query_as::<_, (i64, i64, i64, String)>(sqlx::AssertSqlSafe(
+            format!("EXPLAIN QUERY PLAN {UNDO_GROUP_SQL}"),
+        ))
+        .bind("P1")
+        .bind(1_i64)
+        .bind(0_i64)
+        .fetch_all(&mut *conn)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|(_, _, _, detail)| detail)
+        .collect();
+        for seek in [
+            "SEARCH ol USING INDEX idx_op_log_block_created (block_id=?)",
+            "SEARCH ol USING INDEX idx_op_log_attachment_ops (op_type=?)",
+        ] {
+            assert!(
+                lines.iter().any(|l| l == seek),
+                "analyzed={analyzed}: expected `{seek}` in {lines:#?}"
+            );
+        }
+        assert!(
+            !lines.iter().any(|l| l.starts_with("SCAN ol")),
+            "analyzed={analyzed}: the log is scanned in {lines:#?}"
+        );
+    }
+}
