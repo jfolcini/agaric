@@ -52,7 +52,7 @@
 #             Skipped for unrelated pushes — the release build is the
 #             slowest non-test step and most pushes don't touch MCP.
 #
-#   Phase G — warn-only `cargo audit` + `npm audit signatures`.
+#   Phase G — warn-only `npm audit signatures`.
 #
 # Skipped entirely: a push whose added commits are all merges of origin/main
 # (a catch-up or conflict-fix merge) has no change of its own to verify, and
@@ -267,9 +267,9 @@ RS_SCRIPT_RE='^scripts/(setup-dev-db|test-related-rust)\.sh$'
 # tests never execute. Mirrors
 # `classify-changes.sh`'s `frontend_re`; add to both when a script gains a test.
 #
-# check-migrations-immutable.sh, check-session-log-numbering.sh and
-# cargo-audit-guard.sh used to be covered by self-test hooks outside every
-# skip list; #4556 Phase 2 deleted those, so they get shellcheck alone here.
+# check-migrations-immutable.sh and check-session-log-numbering.sh used to
+# be covered by self-test hooks outside every skip list; #4556 Phase 2
+# deleted those, so they get shellcheck alone here.
 HOOK_OWNER_RS_RE='^scripts/check-unsafe-allowlist\.sh$'
 HOOK_OWNER_TS_RE='^scripts/check-(axe-presence|test-file-naming)\.sh$|^scripts/axe-presence-baseline\.txt$|^scripts/check-(bare-icon-buttons|import-cycles|store-layering|migrations-strict|mutants-scope|mutation-reports|stryker-modules)\.mjs$|^scripts/lib/js-scanner\.mjs$|^scripts/classify-changes\.sh$'
 
@@ -2862,19 +2862,10 @@ if [ "$HAS_MCP" = "1" ]; then
   echo "  ✓ externalBin (release + --version + artifact for $HOST_TRIPLE)"
 fi
 
-# ── Phase G: warn-only audits (do not block push) ──────────────────
+# ── Phase G: warn-only npm audit signatures (do not block push) ────
 
 echo ""
-echo "→ Phase G: warn-only audits (informational)"
-
-audit_log="$(mktemp -t pre-push-audit.XXXXXX)"
-if (cd src-tauri && cargo audit --no-fetch) >"$audit_log" 2>&1; then
-  echo "  ✓ cargo audit (no findings)"
-else
-  echo "  ⚠ cargo audit had findings (warn-only); review and triage into deny.toml if accepted"
-  tail -20 "$audit_log" | sed 's/^/      /'
-fi
-rm -f "$audit_log"
+echo "→ Phase G: warn-only npm audit signatures (informational)"
 
 npm_sig_log="$(mktemp -t pre-push-npm-sig.XXXXXX)"
 if npm audit signatures >"$npm_sig_log" 2>&1; then

@@ -3115,12 +3115,12 @@ jobs:
         uses: ./.github/actions/install-sqruff
 
       - name: Install cargo plugins via prebuilt binaries
-        # cargo-deny/cargo-machete/cargo-audit are invoked by prek Rust hooks.
+        # cargo-deny/cargo-machete are invoked by prek Rust hooks.
         # No cargo-nextest: no prek hook runs it.
         uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
         with:
           # Versions: pins.txt, read by the "Read pins.txt" step.
-          tool: cargo-deny@${{ steps.pins.outputs.cargo_deny }},cargo-machete@${{ steps.pins.outputs.cargo_machete }},cargo-audit@${{ steps.pins.outputs.cargo_audit }}
+          tool: cargo-deny@${{ steps.pins.outputs.cargo_deny }},cargo-machete@${{ steps.pins.outputs.cargo_machete }}
 
       - name: Install sqlx-cli (custom features, cargo fallback)
         # Same as the lint job: sqlx-cli's feature set isn't in taiki-e's binary

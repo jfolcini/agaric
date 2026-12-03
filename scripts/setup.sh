@@ -69,7 +69,7 @@ retry() {
 # The "is the active node good enough?" test reads `engines.node` from
 # package.json rather than comparing majors against .nvmrc. A major-only test
 # is wrong in BOTH directions now that the range is derived from the dependency
-# tree (`^24.22.1 || >=26.12.1`, @wdio setting each line's floor): it would
+# tree (`^22.23.4 || ^24.22.1 || >=26.12.1`, @wdio setting each line's floor): it would
 # skip provisioning on 24.0–24.22.0 — same major as .nvmrc, but rejected by
 # engine-strict, so `npm ci` fails immediately after the script says the node
 # is fine — and it would provision needlessly over a perfectly supported

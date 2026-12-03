@@ -11,9 +11,9 @@
 
 import { Editor, type JSONContent } from '@tiptap/core'
 import Document from '@tiptap/extension-document'
-import History from '@tiptap/extension-history'
 import Paragraph from '@tiptap/extension-paragraph'
 import Text from '@tiptap/extension-text'
+import { UndoRedo } from '@tiptap/extensions'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { Image, isValidImageSrc } from '@/editor/extensions/image'
@@ -30,7 +30,7 @@ const ImageNoView = Image.extend({ addNodeView: () => null })
 /** Mount a minimal editor with the image node + its input rule. */
 function makeEditor(): Editor {
   return new Editor({
-    extensions: [Document, Paragraph, Text, History, ImageNoView],
+    extensions: [Document, Paragraph, Text, UndoRedo, ImageNoView],
     content: '<p></p>',
   })
 }

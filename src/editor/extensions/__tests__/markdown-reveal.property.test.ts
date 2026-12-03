@@ -17,10 +17,10 @@ import Bold from '@tiptap/extension-bold'
 import Code from '@tiptap/extension-code'
 import Document from '@tiptap/extension-document'
 import Heading from '@tiptap/extension-heading'
-import History from '@tiptap/extension-history'
 import Italic from '@tiptap/extension-italic'
 import Strike from '@tiptap/extension-strike'
 import Text from '@tiptap/extension-text'
+import { UndoRedo } from '@tiptap/extensions'
 import { closeHistory, undoDepth } from '@tiptap/pm/history'
 import { TextSelection } from '@tiptap/pm/state'
 import fc from 'fast-check'
@@ -135,7 +135,7 @@ function createEditor(level: number, segments: Segment[], reveal: boolean): Edit
       Strike,
       Heading,
       ExternalLink,
-      History,
+      UndoRedo,
       ...(reveal ? [MarkdownReveal] : []),
     ],
     content: {

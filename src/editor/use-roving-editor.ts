@@ -14,23 +14,13 @@ import Document from '@tiptap/extension-document'
 import HardBreak from '@tiptap/extension-hard-break'
 import Heading from '@tiptap/extension-heading'
 import Highlight from '@tiptap/extension-highlight'
-import History from '@tiptap/extension-history'
 import HorizontalRule from '@tiptap/extension-horizontal-rule'
 import Italic from '@tiptap/extension-italic'
-// BulletList is sourced from `@tiptap/extension-list` (the standalone
-// `@tiptap/extension-bullet-list` is just a re-export shim and is not a direct
-// dependency here, whereas `extension-list` is already installed — it is what
-// `@tiptap/extension-ordered-list` itself re-exports). Mirrors OrderedList.
-import { BulletList } from '@tiptap/extension-list'
-import ListItem from '@tiptap/extension-list-item'
-import OrderedList from '@tiptap/extension-ordered-list'
-import Placeholder from '@tiptap/extension-placeholder'
+import { BulletList, ListItem, OrderedList } from '@tiptap/extension-list'
 import Strike from '@tiptap/extension-strike'
-import { Table } from '@tiptap/extension-table'
-import { TableCell } from '@tiptap/extension-table-cell'
-import { TableHeader } from '@tiptap/extension-table-header'
-import { TableRow } from '@tiptap/extension-table-row'
+import { Table, TableCell, TableHeader, TableRow } from '@tiptap/extension-table'
 import Text from '@tiptap/extension-text'
+import { Placeholder, UndoRedo } from '@tiptap/extensions'
 import { DOMSerializer, type Node as PMNode } from '@tiptap/pm/model'
 import { Selection } from '@tiptap/pm/state'
 import { type Editor, Extension, ReactNodeViewRenderer, useEditor } from '@tiptap/react'
@@ -687,7 +677,7 @@ export function contentExtensions(o: ContentExtensionOptions) {
     CodeBlockWithShortcut.configure({ lowlight, HTMLAttributes: { dir: 'ltr' } }),
     HeadingWithoutDefaultShortcuts.configure({ levels: [1, 2, 3, 4, 5, 6] }),
     HardBreak,
-    History,
+    UndoRedo,
     KeyEndsFocusReset,
   ]
   const inline: Extensions = [

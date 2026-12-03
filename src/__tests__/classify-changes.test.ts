@@ -437,7 +437,6 @@ describe('classify-changes.sh', () => {
     'src-tauri/table-ownership-baseline.txt',
     'src-tauri/unsafe-allowlist.txt',
     'src-tauri/.env.example',
-    'src-tauri/.cargo/audit.toml',
     'src-tauri/.cargo/mutants.toml',
     'scripts/check-unsafe-allowlist.sh',
     'scripts/clippy-sqlx-check.sh',
