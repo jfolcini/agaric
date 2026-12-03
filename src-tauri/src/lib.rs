@@ -23,6 +23,8 @@
 mod android_jni;
 #[cfg(target_os = "linux")]
 pub mod appimage_integration;
+#[cfg(target_os = "linux")]
+mod snap_single_instance;
 // #3334 — the ONE seam that resolves the app-data directory ("the vault"),
 // honouring `AGARIC_DATA_DIR` and refusing to fall back to the real vault under
 // `AGARIC_E2E_SANDBOX`. Nothing else may call `app.path().app_data_dir()`.
@@ -187,19 +189,15 @@ macro_rules! agaric_commands {
             $crate::commands::properties::get_batch_properties,
             $crate::commands::history::list_page_history,
             $crate::commands::history::revert_ops,
-            $crate::commands::history::undo_page_op,
             // #2468: ref-addressed interactive undo — the frontend submits
             // the exact OpRef(s) captured at action time instead of a
-            // positional undo_depth, killing the offset-shift race (#2446).
-            // undo_page_op / undo_page_group stay registered during the FE
-            // migration.
+            // positional depth, killing the offset-shift race (#2446).
             $crate::commands::history::undo_op,
             $crate::commands::history::undo_ops,
             $crate::commands::history::redo_page_op,
             // #2190: batched group-undo — reverts an entire
             // consecutive same-device, within-window undo group in one
-            // IMMEDIATE tx, replacing the FE's find_undo_group +
-            // N × undo_page_op IPC loop (one CTE walk / writer lock per op).
+            // IMMEDIATE tx; the frontend's fallback when it holds no ref.
             $crate::commands::history::undo_page_group,
             $crate::commands::history::compute_edit_diff,
             $crate::commands::history::compute_block_vs_current_diff,
@@ -2762,8 +2760,9 @@ fn fatal_dialog_suppressed(title: &str) -> bool {
     headless
 }
 
-/// The boot-fatal dialog of a failed Tauri build (`.build(...)`) in [`run`]:
-/// the error and an OK button. Best-effort: it ignores the dialog result.
+/// The boot-fatal dialog of a failed Tauri build (`.build(...)`) in [`run`] and
+/// of a snap launch that could not start ([`snap_single_instance`]): the error
+/// and an OK button. Best-effort: it ignores the dialog result.
 fn show_fatal_error_dialog(title: &str, body: &str) {
     if fatal_dialog_suppressed(title) {
         return;
@@ -2971,14 +2970,37 @@ fn install_panic_hook() {
     }));
 }
 
+/// A second launch's hand-off, from `tauri-plugin-single-instance` or, in a
+/// snap, [`snap_single_instance`]: bring the window forward and route an
+/// `agaric://` argument. Either may call off the main thread, and
+/// `handle_cli_arguments` emits, so the work runs on the main thread
+/// (`crate::main_thread`).
+#[cfg(desktop)]
+fn focus_and_forward_launch(app: &tauri::AppHandle, args: Vec<String>) {
+    use tauri::Manager;
+    use tauri_plugin_deep_link::DeepLinkExt;
+    let handle = app.clone();
+    main_thread::run(app, move || {
+        if let Some(window) = handle.get_webview_window("main") {
+            if let Err(e) = window.show() {
+                tracing::warn!(error = %e, "second launch: could not show the window");
+            }
+            if let Err(e) = window.set_focus() {
+                tracing::warn!(error = %e, "second launch: could not focus the window");
+            }
+        }
+        // The deep-link plugin keeps a lone argument in one of
+        // `tauri.conf.json`'s schemes (`agaric`) and ignores anything else.
+        handle.deep_link().handle_cli_arguments(args.into_iter());
+    });
+}
+
 /// [`run`]'s plugin registration, in the order upstream requires:
 /// `tauri-plugin-single-instance` first, then the cross-platform set, then the
 /// desktop-only plugins.
-fn build_tauri_builder() -> tauri::Builder<tauri::Wry> {
-    // `mut` is only consumed by the `#[cfg(desktop)]` / `#[cfg(not(mobile))]`
-    // plugin registrations below. On Android/iOS the binding is never
-    // reassigned, so allow the warning there without relaxing it globally.
-    #[cfg_attr(mobile, allow(unused_mut))]
+// Only the `#[cfg(desktop)]` registration reads the flag.
+#[cfg_attr(mobile, allow(unused_variables))]
+fn build_tauri_builder(single_instance_plugin: bool) -> tauri::Builder<tauri::Wry> {
     let mut tauri_builder = tauri::Builder::default();
 
     // Tauri-plugin-single-instance MUST be the first plugin
@@ -2990,32 +3012,18 @@ fn build_tauri_builder() -> tauri::Builder<tauri::Wry> {
     // SQLite pools racing on the same `notes.db` (see AGENTS.md
     // "Database").  Desktop-only — Android/iOS enforce single-instance
     // via the OS task model, so the plugin is gated behind `#[cfg(desktop)]`
-    // (matching upstream's `desktop_only_plugin` posture).
+    // (matching upstream's `desktop_only_plugin` posture). A snap leaves it
+    // out (`single_instance_plugin` is false) for `snap_single_instance`.
     //
     // On Linux + Windows, OS deep-link activations spawn a
     // **new** Agaric process with the URL as a CLI argument; the
     // single-instance handler is the only place we can intercept those
-    // args and forward them to the still-running primary instance.  We
-    // call `DeepLinkExt::deep_link().handle_cli_arguments(...)` which
-    // re-parses the args and emits the `deep-link://new-url` event into
-    // the primary instance's bus (where our `deeplink::register_deeplink_handlers`
-    // listener picks it up and routes to the typed events).
+    // args and forward them to the still-running primary instance.
     #[cfg(desktop)]
-    {
+    if single_instance_plugin {
         tauri_builder =
             tauri_builder.plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
-                use tauri::Manager;
-                use tauri_plugin_deep_link::DeepLinkExt;
-                if let Some(window) = app.get_webview_window("main") {
-                    let _ = window.show();
-                    let _ = window.set_focus();
-                }
-                // Forward the second instance's argv to the
-                // deep-link plugin running inside the primary instance.
-                // The plugin filters args by the configured schemes
-                // (`agaric` only, per `tauri.conf.json`) so non-deep-link
-                // CLI args are silently ignored.
-                app.deep_link().handle_cli_arguments(args.into_iter());
+                focus_and_forward_launch(app, args);
             }));
     }
 
@@ -3477,6 +3485,15 @@ pub fn run() {
     use db::WritePool;
     use tauri_specta::Builder;
 
+    // #7203 — in a snap, before anything opens a window, the database or a
+    // socket: become the one instance or hand this launch to it and exit.
+    #[cfg(target_os = "linux")]
+    let snap_instance = snap_single_instance::claim_or_hand_off();
+    #[cfg(target_os = "linux")]
+    let single_instance_plugin = snap_instance.is_none();
+    #[cfg(not(target_os = "linux"))]
+    let single_instance_plugin = true;
+
     #[cfg(target_os = "linux")]
     disable_webkit_dmabuf_if_unset();
 
@@ -3490,8 +3507,25 @@ pub fn run() {
     // top of this file. Edit that macro to add or remove a command.
     let builder = Builder::<tauri::Wry>::new().commands(agaric_commands!());
 
-    build_tauri_builder()
-        .setup(setup_app)
+    build_tauri_builder(single_instance_plugin)
+        .setup(move |app| {
+            #[cfg(target_os = "linux")]
+            let snap_listener = snap_instance.map(|(lock, listener)| {
+                snap_single_instance::hold_until_exit(app.handle(), lock);
+                listener
+            });
+            setup_app(app)?;
+            // After `setup_app`, so the hand-off thread logs to the log file.
+            // A launch that arrives sooner waits in the socket's backlog.
+            #[cfg(target_os = "linux")]
+            if let Some(listener) = snap_listener {
+                let handle = app.handle().clone();
+                snap_single_instance::serve(listener, move |handoff| {
+                    focus_and_forward_launch(&handle, handoff.args);
+                });
+            }
+            Ok(())
+        })
         .invoke_handler(build_invoke_handler(&builder))
         .build(tauri::generate_context!())
         .unwrap_or_else(|e| {

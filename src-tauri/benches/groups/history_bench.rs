@@ -15,7 +15,7 @@
 //!   1. `list_page_history_inner` — page-scoped history pagination
 //!   2. `revert_ops_inner` — batch revert of 50 ops (200 ms budget gated
 //!      in `interactive_slo.rs::bench_revert_ops_50op_at_100k`)
-//!   3. `undo_page_op_inner` — single page undo (depth 0)
+//!   3. `undo_page_group_inner` — page undo at depth 0 (a group of one)
 //!   4. `redo_page_op_inner` — single page redo (after one undo)
 //!
 //! Each is swept over `[1_000, 10_000, 100_000]` total ops on a single
@@ -32,7 +32,8 @@
 use criterion::{BenchmarkId, Criterion, criterion_group};
 
 use agaric_lib::commands::{
-    list_page_history_inner, redo_page_op_inner, revert_ops_inner, undo_page_op_inner,
+    list_page_history_inner, redo_page_op_inner, revert_ops_inner, undo_op_inner,
+    undo_page_group_inner,
 };
 use agaric_lib::db::init_pool;
 use agaric_lib::materializer::Materializer;
@@ -306,14 +307,15 @@ fn bench_revert_ops_50op(c: &mut Criterion) {
 }
 
 // ===========================================================================
-// Bench 3: undo_page_op_inner — single undo at depth 0
+// Bench 3: undo_page_group_inner — page undo at depth 0
 // ===========================================================================
 
-/// `undo_page_op_inner` at `undo_depth=0` (most recent op). Sweeps
-/// [1K, 10K, 100K] ops on a single page. Measures the recursive-CTE
-/// `page_blocks` lookup + reverse-compute + transactional apply path.
-fn bench_undo_page_op(c: &mut Criterion) {
-    let mut group = c.benchmark_group("undo_page_op");
+/// `undo_page_group_inner` at `depth = 0`, window 0: the seeded ops are 1 ms
+/// apart, so the group is the most recent op alone. Sweeps [1K, 10K, 100K]
+/// ops on a single page. Measures the recursive-CTE `page_blocks` lookup +
+/// group enumeration + reverse-compute + transactional apply path.
+fn bench_undo_page_group(c: &mut Criterion) {
+    let mut group = c.benchmark_group("undo_page_group");
 
     for &total_ops in &SWEEP_SIZES {
         let rt = Runtime::new().unwrap();
@@ -332,7 +334,7 @@ fn bench_undo_page_op(c: &mut Criterion) {
                     let materializer_ref = &materializer;
                     let page_id = page_id.clone();
                     async move {
-                        undo_page_op_inner(&pool, BENCH_DEVICE, materializer_ref, page_id, 0)
+                        undo_page_group_inner(&pool, BENCH_DEVICE, materializer_ref, page_id, 0, 0)
                             .await
                             .unwrap()
                     }
@@ -351,11 +353,10 @@ fn bench_undo_page_op(c: &mut Criterion) {
 
 /// `redo_page_op_inner`. Sweeps [1K, 10K, 100K] ops on a single page.
 ///
-/// Each iteration undoes-then-redoes so there's always something to redo.
-/// The undo cost is captured in `bench_undo_page_op` separately; this
-/// bench's per-iteration cost is roughly `undo + redo`. Reads of the
-/// op-log dominate at scale so the dual-call shape doesn't distort the
-/// shape of the curve.
+/// Each iteration undoes the newest op by ref, then redoes it, so there's
+/// always something to redo; the per-iteration cost is `undo_op + redo`.
+/// Reads of the op-log dominate at scale so the dual-call shape doesn't
+/// distort the shape of the curve.
 fn bench_redo_page_op(c: &mut Criterion) {
     let mut group = c.benchmark_group("redo_page_op");
 
@@ -364,8 +365,14 @@ fn bench_redo_page_op(c: &mut Criterion) {
         let dir = TempDir::new().unwrap();
         let pool = rt.block_on(fresh_pool(&dir, &format!("hist_redo_{total_ops}")));
         let materializer = rt.block_on(async { Materializer::new(pool.clone()) });
-        let (page_id, _block_id, _last_seq) =
+        let (_page_id, _block_id, last_seq) =
             rt.block_on(seed_single_page_history(&pool, total_ops));
+        // Undone by ref, not positionally: a positional group would also take
+        // the previous iteration's redo when both land in the same millisecond.
+        let newest = std::sync::Mutex::new(OpRef {
+            device_id: BENCH_DEVICE.to_owned(),
+            seq: last_seq,
+        });
 
         group.bench_with_input(
             BenchmarkId::from_parameter(total_ops),
@@ -374,16 +381,16 @@ fn bench_redo_page_op(c: &mut Criterion) {
                 b.to_async(&rt).iter(|| {
                     let pool = pool.clone();
                     let materializer_ref = &materializer;
-                    let page_id = page_id.clone();
+                    let newest = &newest;
                     async move {
-                        // Undo most recent op so there's something to redo.
+                        let target = newest.lock().unwrap().clone();
                         let undo_result =
-                            undo_page_op_inner(&pool, BENCH_DEVICE, materializer_ref, page_id, 0)
+                            undo_op_inner(&pool, BENCH_DEVICE, materializer_ref, target)
                                 .await
                                 .unwrap();
 
                         // Redo by reversing the undo op.
-                        redo_page_op_inner(
+                        let redo_result = redo_page_op_inner(
                             &pool,
                             BENCH_DEVICE,
                             materializer_ref,
@@ -391,7 +398,9 @@ fn bench_redo_page_op(c: &mut Criterion) {
                             undo_result.new_op_ref.seq,
                         )
                         .await
-                        .unwrap()
+                        .unwrap();
+                        *newest.lock().unwrap() = redo_result.new_op_ref.clone();
+                        redo_result
                     }
                 });
             },
@@ -528,7 +537,7 @@ criterion_group!(
     benches,
     bench_list_page_history,
     bench_revert_ops_50op,
-    bench_undo_page_op,
+    bench_undo_page_group,
     bench_redo_page_op,
     bench_list_global_history,
 );

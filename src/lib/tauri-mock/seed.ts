@@ -169,11 +169,11 @@ export interface MockOpLogEntry {
    * `op_log.is_undo` (migration 0090) — provenance, NOT a naming convention.
    *
    * #4868: this used to be encoded in `op_type` as an `undo_` / `redo_` /
-   * `revert_` prefix, which `undo_page_op_inner`'s own doc comment forbids:
+   * `revert_` prefix, which the backend's undo queries forbid:
    * a reverse op "uses a plain `op_type` (e.g. `edit_block`), NOT an
    * `undo_`/`redo_` prefix, so the filter must key on the `is_undo` flag".
    * A redo op is forward-equivalent and keeps `is_undo = 0`
-   * (`src-tauri/src/commands/history.rs:2401`), so it stays undoable — which the prefix
+   * (`src-tauri/src/commands/history.rs`), so it stays undoable — which the prefix
    * filter got backwards.
    */
   is_undo: boolean
@@ -291,7 +291,7 @@ function refill<K, V>(live: Map<K, V>, saved: Map<K, V>): void {
  * `edit_block` (rather than `create_block`) is deliberate, and so is
  * `from_text === to_text === the page's current title`: the reverse of an
  * `edit_block` op is `content = from_text` (`src/lib/tauri-mock/revert.ts:105`,
- * `historyHandlers.undo_page_op`), so if a spec ever undoes or reverts deep
+ * `applyUndoForTarget`), so if a spec ever undoes or reverts deep
  * enough to reach a seeded row the effect is a content no-op, not a
  * cascading cohort delete (which `create_block`'s reverse would be).
  */

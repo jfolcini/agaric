@@ -123,9 +123,9 @@ describe('tauri-mock error-shape conformance (#2463)', () => {
       { name: 'export_page_markdown', cmd: 'export_page_markdown', args: { pageId: ABSENT_ULID } },
       { name: 'get_page_buffer', cmd: 'get_page_buffer', args: { pageId: ABSENT_ULID } },
       {
-        name: 'undo_page_op (no history to undo)',
-        cmd: 'undo_page_op',
-        args: { pageId: PAGE, undoDepth: 0 },
+        name: 'undo_op (unknown op ref)',
+        cmd: 'undo_op',
+        args: { opRef: { device_id: 'dev-1', seq: 999 } },
       },
       {
         name: 'redo_page_op (unknown undo ref)',

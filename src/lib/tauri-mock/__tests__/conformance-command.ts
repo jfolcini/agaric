@@ -94,16 +94,11 @@ const RETURN_SHAPE: Readonly<Record<string, ReturnShape>> = {
     lists: ['affected_page_ids'],
   },
   purge_block: { idKey: 'block_id', attrs: ['purged_count'], lists: [] },
-  // #5057 — `UndoResult` carries two `OpRef`s, and the two runners' device ids
-  // differ, so the shape names only the two op_type fields.
-  undo_page_op: {
-    idKey: HEADED_ID_KEY,
-    attrs: ['reversed_op_type', 'new_op_type', 'is_redo'],
-    lists: [],
-  },
   // #5057 — the undo family all answer `UndoResult`, singly or in a list, so
-  // they share one shape. On a redo, `reversed_op_type` names the UNDO ROW it
-  // was handed rather than the op it re-applies.
+  // they share one shape. `UndoResult` carries two `OpRef`s and the two
+  // runners' device ids differ, so the shape names only the two op_type
+  // fields. On a redo, `reversed_op_type` names the UNDO ROW it was handed
+  // rather than the op it re-applies.
   undo_op: {
     idKey: HEADED_ID_KEY,
     attrs: ['reversed_op_type', 'new_op_type', 'is_redo'],

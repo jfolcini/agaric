@@ -373,13 +373,10 @@ export const commands = {
 	listPageHistory: (pageId: string, opTypeFilter: string | null, scope: SpaceScope, cursor: string | null, limit: number | null, options?: InvokeOptions) => typedError<PageResponse<HistoryEntry>, AppError>(__TAURI_INVOKE("list_page_history", { pageId, opTypeFilter, scope, cursor, limit }, options)),
 	/**  Tauri command: batch revert ops. Delegates to [`revert_ops_inner`]. */
 	revertOps: (ops: OpRef[], options?: InvokeOptions) => typedError<UndoResult[], AppError>(__TAURI_INVOKE("revert_ops", { ops }, options)),
-	/**  Tauri command: undo page op. Delegates to [`undo_page_op_inner`]. */
-	undoPageOp: (pageId: string, undoDepth: number, options?: InvokeOptions) => typedError<UndoResult, AppError>(__TAURI_INVOKE("undo_page_op", { pageId, undoDepth }, options)),
 	/**
 	 *  Tauri command: ref-addressed single undo (#2468). Delegates to
-	 *  [`undo_op_inner`]. The `undo_page_op` successor: the frontend passes the
-	 *  exact `OpRef` it captured when the action was performed, killing the
-	 *  positional-offset race (#2446). Same `UndoResult` contract.
+	 *  [`undo_op_inner`]. The frontend passes the exact `OpRef` it captured when
+	 *  the action was performed, killing the positional-offset race (#2446).
 	 */
 	undoOp: (opRef: OpRef, options?: InvokeOptions) => typedError<UndoResult, AppError>(__TAURI_INVOKE("undo_op", { opRef }, options)),
 	/**
@@ -393,8 +390,7 @@ export const commands = {
 	/**
 	 *  Tauri command: undo an entire consecutive same-device, within-window undo
 	 *  group in a single IMMEDIATE transaction. Delegates to
-	 *  [`undo_page_group_inner`]. #2190 — replaces the FE's `find_undo_group` +
-	 *  N × `undo_page_op` IPC loop with one command.
+	 *  [`undo_page_group_inner`] (#2190).
 	 */
 	undoPageGroup: (pageId: string, depth: number, windowMs: number, options?: InvokeOptions) => typedError<UndoResult[], AppError>(__TAURI_INVOKE("undo_page_group", { pageId, depth, windowMs }, options)),
 	/**
