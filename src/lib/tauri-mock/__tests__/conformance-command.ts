@@ -217,6 +217,8 @@ const RETURN_SHAPE: Readonly<Record<string, ReturnShape>> = {
   create_tag_page: { idKey: 'id', attrs: ['block_type', 'content'], lists: [] },
   create_tag_page_titled: { idKey: 'id', attrs: ['block_type', 'content'], lists: [] },
   edit_blocks_batch: { idKey: HEADED_ID_KEY, attrs: [], lists: ['skipped'] },
+  // #7214 — answers `()`; the snapshot pins what it wrote.
+  set_canvas_properties: { idKey: HEADED_ID_KEY, attrs: [], lists: [] },
   // #6054 — the four the differential fuzz drives as commands, so it compares
   // what each returns or refuses, not only the state it leaves.
   move_block: { idKey: 'block_id', attrs: ['new_parent_id', 'new_position'], lists: [] },
