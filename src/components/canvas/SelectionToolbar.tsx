@@ -45,6 +45,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { parseColor, parseShape } from '@/lib/canvas-props'
 import { writeText } from '@/lib/clipboard'
 import { getShortcutKeys, matchesShortcutBinding } from '@/lib/keyboard-config'
+import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { TAG_COLOR_PRESETS } from '@/lib/tag-colors'
 import { cn } from '@/lib/utils'
@@ -297,7 +298,10 @@ function CardMenu({
   const copyLink = (id: string) => {
     writeText(`((${id}))`)
       .then(() => notify.success(t('palette.copyLinkSuccess')))
-      .catch(() => notify.error(t('palette.copyFailed')))
+      .catch((err: unknown) => {
+        logger.warn('CanvasView', 'Failed to copy the card’s link', { id }, err)
+        notify.error(t('palette.copyFailed'))
+      })
   }
   return (
     <MenuPopoverContent

@@ -219,6 +219,28 @@ describe('CanvasView', () => {
       expect.anything(),
     )
   })
+
+  it('a read that answers after a failed first one puts the unplaced cards beside the placed', async () => {
+    vi.spyOn(logger, 'warn').mockImplementation(() => {})
+    const { pageId } = seedCanvas([['Alpha', '[10,20,300,150]'], ['Beta']])
+    let failed = false
+    answerWith((cmd) => {
+      if (cmd !== 'get_batch_properties' || failed) return undefined
+      failed = true
+      return Promise.reject(new Error('disk busy'))
+    })
+    renderCanvas(pageId)
+    await waitFor(() => expect(drawn()).toHaveLength(2))
+
+    await act(async () => getPageStore(pageId)?.getState().load())
+
+    await waitFor(() =>
+      expect(drawn()).toEqual([
+        ['Alpha', 'translate(10px, 20px)', '300px', '150px'],
+        ['Beta', 'translate(350px, 20px)', '240px', '120px'],
+      ]),
+    )
+  })
 })
 
 describe('CanvasView zoomed far out', () => {

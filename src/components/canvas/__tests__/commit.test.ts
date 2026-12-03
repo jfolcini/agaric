@@ -155,7 +155,7 @@ describe('beginGesture', () => {
     expect(toast.error).toHaveBeenCalledTimes(1)
     expect(toast.error).toHaveBeenCalledWith(
       t('canvas.moveTooMany', { max: MAX_BATCH_BLOCK_IDS }),
-      { id: 'canvas-move-too-many' },
+      { id: 'canvas-too-many' },
     )
     expect(store.busy).toBe(false)
 
