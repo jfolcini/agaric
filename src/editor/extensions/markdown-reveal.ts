@@ -127,8 +127,8 @@ function markerDom(text: string, kind = 'marker'): HTMLElement {
 }
 
 /** The label a chip shows: its `renderHTML`'s text, which its node view mirrors. */
-function chipLabel(chip: PMNode): string {
-  return DOMSerializer.fromSchema(chip.type.schema).serializeNode(chip).textContent ?? ''
+function chipLabel(chip: PMNode): string | null {
+  return DOMSerializer.fromSchema(chip.type.schema).serializeNode(chip).textContent
 }
 
 type ChipStatus = (chip: PMNode) => 'active' | 'deleted' | undefined
@@ -169,16 +169,15 @@ function revealDecorations(state: EditorState, statusOf: ChipStatus): Decoration
     ...chips,
     ...constructs,
     ...blocks,
-    ...revealedMarkers(state).map((m) => {
-      const name = m.kind === 'heading' ? 'heading' : m.run.mark.type.name
-      return Decoration.widget(m.pos, () => markerDom(m.text), {
+    ...revealedMarkers(state).map((m) =>
+      Decoration.widget(m.pos, () => markerDom(m.text), {
         side: m.side,
         marks: m.marks,
         // PM redraws a widget only when its key changes, so the key carries
         // everything the DOM or its placement depends on.
-        key: `md-reveal:${m.role}:${name}:${m.text}:${m.side}:${JSON.stringify(m.marks)}`,
-      })
-    }),
+        key: `md-reveal:${m.role}:${m.text}:${m.side}:${JSON.stringify(m.marks)}`,
+      }),
+    ),
   ])
 }
 
@@ -190,7 +189,7 @@ function setHeadingLevel(view: EditorView, marker: HeadingMarker, level: number)
     level === 0
       ? state.tr.setNodeMarkup(headingPos, state.schema.nodes['paragraph'])
       : state.tr.setNodeMarkup(headingPos, undefined, {
-          ...state.doc.nodeAt(headingPos)?.attrs,
+          ...state.doc.resolve(marker.pos).parent.attrs,
           level,
         })
   if (level > 0 && isOutsideHeadingMarker(state.selection)) {
@@ -253,9 +252,10 @@ function arriveFromAfter(view: EditorView): boolean {
   const $target = doc.resolve(selection.from - 1)
   const typed = $target.marks()
   let next = typed
+  // Typing there leaves a run that ends there and carries one that starts there,
+  // as it already carries a run going on through it.
   for (const run of revealedRunsAt(state, $target)) {
-    if (run.to === $target.pos) next = run.mark.removeFromSet(next)
-    else if (run.from === $target.pos) next = run.mark.addToSet(next)
+    next = run.to === $target.pos ? run.mark.removeFromSet(next) : run.mark.addToSet(next)
   }
   if (Mark.sameSet(next, typed)) return false
   view.dispatch(state.tr.setSelection(TextSelection.create(doc, $target.pos)).setStoredMarks(next))
@@ -301,7 +301,7 @@ function enterTextblockOutsideMarkers(
   if (!selection.empty || !isMarkdownRevealEnabled()) return false
   if (!view.endOfTextblock(side)) return false
   const { $head } = selection
-  const into = Selection.findFrom(doc.resolve(dir > 0 ? $head.after() : $head.before()), dir)
+  const into = Selection.findFrom(doc.resolve(dir === 1 ? $head.after() : $head.before()), dir)
   // A rule or a chip on the way is the next place: the editor selects it.
   if (!into?.empty) return false
   // The native arrow goes to the next block shown; landing in a hidden one would open it.
@@ -319,22 +319,27 @@ function stepInRtlText(view: EditorView, dir: 1 | -1): boolean {
   const { selection, doc } = view.state
   if (!selection.empty || getComputedStyle(view.dom).direction === 'rtl') return false
   const { $head } = selection
-  const node = dir > 0 ? $head.nodeAfter : $head.nodeBefore
-  const widgetHere = markdownRevealPluginKey.getState(view.state)?.find($head.pos, $head.pos)
-  if ((node === null || node.isText) && !widgetHere?.length) return false
-  const target = $head.pos + dir * (node?.isText === false ? node.nodeSize : graphemeAt(node, dir))
-  if (target < $head.start() || target > $head.end()) return false
-  view.dispatch(view.state.tr.setSelection(TextSelection.create(doc, target)).scrollIntoView())
+  const node = dir === 1 ? $head.nodeAfter : $head.nodeBefore
+  // The block's edge: nothing is left to step over.
+  if (node === null) return false
+  let size = node.nodeSize
+  if (node.isText) {
+    // Through text the editor steps itself, but not past a widget drawn at the caret.
+    if (drawnIn(view.state).find($head.pos, $head.pos).length === 0) return false
+    size = graphemeAt(node.textContent, dir)
+  }
+  const caret = TextSelection.create(doc, $head.pos + dir * size)
+  view.dispatch(view.state.tr.setSelection(caret).scrollIntoView())
   return true
 }
 
 /**
- * The code units of the character a step in `dir` crosses: an emoji, or a
- * letter with its marks, is crossed whole, never split.
+ * The code units of the character of `text` a step in `dir` crosses: an
+ * emoji, or a letter with its marks, is crossed whole, never split.
  */
-function graphemeAt(text: PMNode | null, dir: 1 | -1): number {
-  const segments = [...new Intl.Segmenter().segment(text?.text ?? '')]
-  return (dir > 0 ? segments[0] : segments.at(-1))?.segment.length ?? 1
+function graphemeAt(text: string, dir: 1 | -1): number {
+  const sizes = [...new Intl.Segmenter().segment(text)].map(({ segment }) => segment.length)
+  return (dir === 1 ? sizes[0] : sizes.at(-1)) ?? 1
 }
 
 /** Where a click at a position with markers puts the caret. */
@@ -384,17 +389,17 @@ function stopForClick(view: EditorView, event: MouseEvent): ClickedStop | null {
   return { pos: hit.pos, marks, outsideHeading }
 }
 
-/** What is drawn, and where. */
-function drawnAt(state: EditorState): string {
-  const drawn = markdownRevealPluginKey.getState(state)?.find() ?? []
-  return drawn.map((d) => `${d.from}:${d.to}:${d.spec.key}`).join()
+/** The decorations the plugin draws for `state`. */
+function drawnIn(state: EditorState): DecorationSet {
+  return markdownRevealPluginKey.getState(state) ?? DecorationSet.empty
 }
 
-/** The position of the character under the pointer. */
-function charUnderPointer(view: EditorView, event: MouseEvent): number | null {
-  const hit = view.posAtCoords({ left: event.clientX, top: event.clientY })
-  if (!hit) return null
-  return view.coordsAtPos(hit.pos).left > event.clientX ? hit.pos - 1 : hit.pos
+/** What is drawn, and where. */
+function drawnAt(state: EditorState): string {
+  return drawnIn(state)
+    .find()
+    .map((d) => `${d.from}:${d.to}:${d.spec.key}`)
+    .join()
 }
 
 /** The word holding the character at `pos`, as the platform breaks words; none on a space, punctuation or a chip. */
@@ -419,7 +424,22 @@ interface FirstPress {
   drawn: string
 }
 
-const DELETE_SIDE: Partial<Record<string, 'before' | 'after'>> = {
+/** The press at the pointer, none off the editor's text. */
+function pressAt(view: EditorView, event: MouseEvent): FirstPress | null {
+  const hit = view.posAtCoords({ left: event.clientX, top: event.clientY })
+  if (!hit) return null
+  const char = view.coordsAtPos(hit.pos).left > event.clientX ? hit.pos - 1 : hit.pos
+  return { char, doc: view.state.doc, drawn: drawnAt(view.state) }
+}
+
+/** The side of the caret a delete key deletes. */
+const DELETE_KEY_SIDE: Partial<Record<string, 'before' | 'after'>> = {
+  Backspace: 'before',
+  Delete: 'after',
+}
+
+/** The side of the caret a delete input deletes. */
+const DELETE_INPUT_SIDE: Partial<Record<string, 'before' | 'after'>> = {
   deleteContentBackward: 'before',
   deleteContentForward: 'after',
 }
@@ -433,14 +453,15 @@ const DELETE_SIDE: Partial<Record<string, 'before' | 'after'>> = {
 const PRESS_ENDS = ['mouseup', 'dragstart', 'contextmenu'] as const
 
 function createMarkdownRevealPlugin(statusOf: ChipStatus): Plugin<DecorationSet> {
-  let pluginView: EditorView | null = null
+  // Set by `view()`, which TipTap runs as it adds the plugin to the state, before any
+  // transaction reaches `apply` or any listener runs.
+  let pluginView: EditorView
+  let editing: boolean
   let clicked: ClickedStop | null = null
   let firstPress: FirstPress | null = null
-  let editing = false
   let primaryButtonDown = false
   const redraw = (): void => {
-    if (pluginView && !pluginView.isDestroyed && !pluginView.composing)
-      pluginView.dispatch(pluginView.state.tr)
+    if (!pluginView.isDestroyed && !pluginView.composing) pluginView.dispatch(pluginView.state.tr)
   }
   const setEditing = (next: boolean, afterUpdate = false): void => {
     if (next === editing) return
@@ -456,8 +477,7 @@ function createMarkdownRevealPlugin(statusOf: ChipStatus): Plugin<DecorationSet>
   }
   // Focus in an overlay (`data-editor-portal`, the link popover's URL field) leaves the edit as it was.
   const onFocusIn = ({ target }: Event): void => {
-    if (!pluginView || !(target instanceof Element) || target.closest(EDITOR_PORTAL_SELECTOR))
-      return
+    if (!(target instanceof Element) || target.closest(EDITOR_PORTAL_SELECTOR)) return
     setEditing(pluginView.dom.contains(target))
   }
   // Focus left for nowhere: the body (Escape, a click on the page's background) or another window.
@@ -473,7 +493,7 @@ function createMarkdownRevealPlugin(statusOf: ChipStatus): Plugin<DecorationSet>
     state: {
       init: () => DecorationSet.empty,
       apply: (tr, previous, _old, state) => {
-        if (pluginView?.composing || primaryButtonDown) return previous.map(tr.mapping, tr.doc)
+        if (pluginView.composing || primaryButtonDown) return previous.map(tr.mapping, tr.doc)
         return editing ? revealDecorations(state, statusOf) : DecorationSet.empty
       },
     },
@@ -493,11 +513,11 @@ function createMarkdownRevealPlugin(statusOf: ChipStatus): Plugin<DecorationSet>
       }
     },
     props: {
-      decorations: (state) => markdownRevealPluginKey.getState(state),
+      decorations: drawnIn,
       handleKeyDown(view, event) {
         if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return false
-        if (event.key === 'Backspace') return deleteMarkerBeside(view, 'before')
-        if (event.key === 'Delete') return deleteMarkerBeside(view, 'after')
+        const deletes = DELETE_KEY_SIDE[event.key]
+        if (deletes) return deleteMarkerBeside(view, deletes)
         if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
           const side = event.key === 'ArrowLeft' ? 'left' : 'right'
           const rtl = isRtlAt(view, view.state.selection.head)
@@ -521,35 +541,33 @@ function createMarkdownRevealPlugin(statusOf: ChipStatus): Plugin<DecorationSet>
         if (marker.level < DEEPEST_HEADING) setHeadingLevel(view, marker, marker.level + 1)
         return true
       },
+      // ProseMirror counts an event these prevent as handled, and leaves it alone.
       handleDOMEvents: {
         // Android keyboards send Backspace as an input event, not a usable keydown.
         beforeinput(view, event) {
-          const side = DELETE_SIDE[event.inputType]
-          if (!side || !deleteMarkerBeside(view, side)) return false
-          event.preventDefault()
-          return true
+          const side = DELETE_INPUT_SIDE[event.inputType]
+          if (side && deleteMarkerBeside(view, side)) event.preventDefault()
         },
         // Judge the click against the markers the user saw, before the caret moves.
         mousedown(view, event) {
           clicked = stopForClick(view, event)
-          if (event.button !== 0) return false
+          if (event.button !== 0) return
           primaryButtonDown = true
-          const { doc } = view.state
+          // Any other press may be a double click's first: its second comes right after it.
           if (event.detail !== 2) {
-            const char = event.detail === 1 ? charUnderPointer(view, event) : null
-            firstPress = char === null ? null : { char, doc, drawn: drawnAt(view.state) }
-            return false
+            firstPress = pressAt(view, event)
+            return
           }
           // The markers the first click drew moved the text, so the second press is on
           // something else (often a marker, where the browser selects nothing): select
           // the word the first press was on. Not after the roving editor took another
           // block's document, where that press's position means nothing.
-          if (firstPress?.doc !== doc || firstPress.drawn === drawnAt(view.state)) return false
+          const { doc } = view.state
+          if (firstPress?.doc !== doc || firstPress.drawn === drawnAt(view.state)) return
           const word = wordAt(doc, firstPress.char)
-          if (!word) return false
+          if (!word) return
           view.dispatch(view.state.tr.setSelection(word))
           event.preventDefault()
-          return true
         },
         compositionend(view) {
           // The composition's own transactions left the markers frozen; once

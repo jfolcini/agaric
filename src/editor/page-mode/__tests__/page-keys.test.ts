@@ -56,6 +56,7 @@ afterEach(() => {
   editor?.destroy()
   editor = null
   removePreference(PREFERENCES.tabIndentsBlocks)
+  removePreference(PREFERENCES.revealMarkdownSyntax)
   vi.mocked(announce).mockClear()
 })
 
@@ -509,6 +510,28 @@ describe('Backspace and Delete joining blocks', () => {
     expect(rowsOf(ed.state.doc)).toEqual([[A, 0, 'a\n- one']])
   })
 
+  it('an undo of Backspace’s join leaves alone the text a peer wrote in the joined block since', () => {
+    const ed = build([
+      [A, 0, 'a'],
+      [B, 0, 'b'],
+    ])
+    caret(ed, 1, 0)
+    press(ed, 'Backspace')
+    ed.view.dispatch(
+      ed.state.tr
+        .insertText('x', posIn(ed, 0, 2))
+        .setMeta('addToHistory', false)
+        .setMeta(REMOTE_PATCH, true),
+    )
+
+    ed.commands.undo()
+
+    expect(rowsOf(ed.state.doc)).toEqual([
+      [A, 0, 'a'],
+      [B, 0, 'bx'],
+    ])
+  })
+
   it('Delete at the end of a block before one that opens with a list joins the item’s text', () => {
     const ed = build([
       [A, 0, 'a'],
@@ -555,6 +578,22 @@ describe('Backspace and Delete joining blocks', () => {
     ])
   })
 
+  it('Delete at the end of a collapsed block before a block that opens with a list takes the list to it, as Backspace there does', () => {
+    const ed = collapsedFirst([
+      [A, 0, 'ab'],
+      [B, 1, 'b'],
+      [C, 0, '- c'],
+    ])
+    caret(ed, 0, 2)
+
+    expect(press(ed, 'Delete')).toBe(true)
+
+    expect(rowsOf(ed.state.doc)).toEqual([
+      [A, 0, 'ab\n- c'],
+      [B, 1, 'b'],
+    ])
+  })
+
   it('Delete over a selection from a collapsed block’s end deletes the selection, joining nothing past it', () => {
     const ed = collapsedFirst(UNDER_A)
     ed.commands.setTextSelection({ from: posIn(ed, 0, 2), to: posIn(ed, 2, 1) })
@@ -588,6 +627,46 @@ describe('Backspace and Delete joining blocks', () => {
     expect(press(ed, 'Backspace')).toBe(false)
 
     expect(rowsOf(ed.state.doc)).toEqual(UNDER_A)
+  })
+
+  it('after what a collapsed block hides, Backspace at the start of a block that opens with a list takes the list to the collapsed block', () => {
+    const ed = collapsedFirst([
+      [A, 0, 'ab'],
+      [B, 1, 'b'],
+      [C, 0, '- c'],
+      [D, 1, 'd'],
+    ])
+    // Into the item's paragraph: block, list, item, paragraph.
+    ed.commands.setTextSelection(startOf(ed.state.doc, 2) + 4)
+
+    expect(press(ed, 'Backspace')).toBe(true)
+
+    expect(rowsOf(ed.state.doc)).toEqual([
+      [A, 0, 'ab\n- c'],
+      [B, 1, 'b'],
+      [D, 1, 'd'],
+    ])
+    // At the item's start, in the collapsed block: past `ab`'s paragraph, into the list's.
+    expect(ed.state.selection.from).toBe(posIn(ed, 0, 2) + 1 + 3)
+  })
+
+  it('after what a collapsed block hides, Backspace at the start of a block that opens with a heading joins its text to the collapsed block', () => {
+    // Shown, the heading's `#` takes the Backspace first (`MarkdownReveal`).
+    writePreference(PREFERENCES.revealMarkdownSyntax, false)
+    const ed = collapsedFirst([
+      [A, 0, 'ab'],
+      [B, 1, 'b'],
+      [C, 0, '# c'],
+    ])
+    caret(ed, 2, 0)
+
+    expect(press(ed, 'Backspace')).toBe(true)
+
+    expect(rowsOf(ed.state.doc)).toEqual([
+      [A, 0, 'abc'],
+      [B, 1, 'b'],
+    ])
+    expect(ed.state.selection.from).toBe(posIn(ed, 0, 2))
   })
 
   it('after what a collapsed block hides, Backspace at a later paragraph’s start joins it within its block', () => {
