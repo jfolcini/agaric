@@ -187,19 +187,15 @@ macro_rules! agaric_commands {
             $crate::commands::properties::get_batch_properties,
             $crate::commands::history::list_page_history,
             $crate::commands::history::revert_ops,
-            $crate::commands::history::undo_page_op,
             // #2468: ref-addressed interactive undo — the frontend submits
             // the exact OpRef(s) captured at action time instead of a
-            // positional undo_depth, killing the offset-shift race (#2446).
-            // undo_page_op / undo_page_group stay registered during the FE
-            // migration.
+            // positional depth, killing the offset-shift race (#2446).
             $crate::commands::history::undo_op,
             $crate::commands::history::undo_ops,
             $crate::commands::history::redo_page_op,
             // #2190: batched group-undo — reverts an entire
             // consecutive same-device, within-window undo group in one
-            // IMMEDIATE tx, replacing the FE's find_undo_group +
-            // N × undo_page_op IPC loop (one CTE walk / writer lock per op).
+            // IMMEDIATE tx; the frontend's fallback when it holds no ref.
             $crate::commands::history::undo_page_group,
             $crate::commands::history::compute_edit_diff,
             $crate::commands::history::compute_block_vs_current_diff,

@@ -1897,24 +1897,20 @@ export function blockLastEditedAt(blockId: string): string | null {
 /**
  * Sort op-log ENTRIES newest-first, mirroring the backend's own ordering —
  * `ORDER BY ol.created_at DESC, ol.seq DESC, ol.device_id DESC` in BOTH
- * `list_page_history` (`agaric-store/src/pagination/history.rs:180,222`) and
- * `undo_page_op_inner`'s target-selection query
- * (`src-tauri/src/commands/history.rs:1574`).
+ * `list_page_history` (`agaric-store/src/pagination/history.rs`) and
+ * `enumerate_undo_group_in_tx`'s target-selection query
+ * (`src-tauri/src/commands/history.rs`).
  *
  * No handler may treat `opLog`'s in-memory ARRAY order (push/insertion order)
- * as already chronological. `findUndoGroupSize` never did — it already sorts
- * this way — but `list_page_history` (`[...opLog].toReversed()`) and
- * `undo_page_op` (`undoableOps.length - 1 - undoDepth`) both used to, and
- * `addBulkPages` (`__tests__/mock-store-helpers.ts`) proves the
- * assumption false: it writes its bulk pages' `op_log` rows in DESCENDING
- * `created_at` order (page 001 at `now` pushed FIRST, 005 at `now-4h` pushed
- * LAST, so the array itself is newest-to-oldest for that block of pushes).
- * Sorting explicitly — the way `findUndoGroupSize` and the backend's own
- * `ORDER BY` both already do — closes the whole class rather
- * than pinning it to today's particular seed shape; a future seed, a
- * multi-device merge, or a batch of `pushOpAt` calls in non-chronological
- * order would silently reopen the same bug in `list_page_history`/
- * `undo_page_op` if either kept trusting array order.
+ * as already chronological. `addBulkPages` (`__tests__/mock-store-helpers.ts`)
+ * proves the assumption false: it writes its bulk pages' `op_log` rows in
+ * DESCENDING `created_at` order (page 001 at `now` pushed FIRST, 005 at
+ * `now-4h` pushed LAST, so the array itself is newest-to-oldest for that block
+ * of pushes). Sorting explicitly — the way the backend's own `ORDER BY` does —
+ * closes the whole class rather than pinning it to today's particular seed
+ * shape; a future seed, a multi-device merge, or a batch of `pushOpAt` calls
+ * in non-chronological order would silently reopen the same bug in
+ * `list_page_history` / `undo_page_group` if either kept trusting array order.
  *
  * `seq` is the mock's per-push monotonic counter, standing in for the
  * backend's `seq` column; `device_id DESC` is a no-op tiebreak in the mock
@@ -2272,9 +2268,7 @@ export type TypedHandlers = {
 // mutating command returned (`WithOps.op_refs`) instead of a positional depth.
 // These helpers resolve + validate a ref against the in-memory `opLog`
 // (mirroring `undo_op_inner`'s reject rules) and delegate the actual state
-// reversal to the mock op-log's existing reversal core (`applyRevertForOp`,
-// which covers the property/tag op types the positional `undo_page_op` core
-// never needed).
+// reversal to the mock op-log's existing reversal core (`applyRevertForOp`).
 
 /** The device id `pushOp` stamps on every locally-appended op. */
 export const MOCK_LOCAL_DEVICE = 'mock-device'
@@ -2330,8 +2324,8 @@ export function payloadBlockId(payload: Record<string, unknown>): unknown {
 
 /**
  * Reverse op_type stamped on the appended reverse op. Mirrors the per-type
- * mapping in `undo_page_op` (block-row ops), extended to the property/tag ops
- * the #2468 migration makes undoable by ref.
+ * mapping for the block-row ops, extended to the property/tag ops the #2468
+ * migration makes undoable by ref.
  *
  * #5057 — takes the OP, not just its type, because `set_property` is the one
  * case the type alone cannot decide: `reverse_set_property` answers
