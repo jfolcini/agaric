@@ -441,6 +441,27 @@ export const pages: Record<string, string> = {
   'canvas.cardDescription_one': '{{shape}}, {{color}}, {{count}} connection',
   'canvas.cardDescription_other': '{{shape}}, {{color}}, {{count}} connections',
 
+  // Translators: Canvas page toolbar for a selected connector (a line drawn from one card to
+  // another). "Connector style" is the toolbar's screen-reader name. "Line" names the choice of
+  // Solid, Dashed or Dotted; "Arrowheads" the choice of no arrows, an arrow at the end the line
+  // points to, or arrows at both ends; "Connector color" its colors (the color names and "No color"
+  // are shared with the card toolbar). "Delete connector" removes the line, not the cards. Then
+  // two error toasts: the look the user picked, or the connector they deleted, came back because
+  // the change could not be saved; {{reason}} is the error's own sentence.
+  'canvas.connectorToolbarLabel': 'Connector style',
+  'canvas.lineLabel': 'Line',
+  'canvas.line.solid': 'Solid',
+  'canvas.line.dashed': 'Dashed',
+  'canvas.line.dotted': 'Dotted',
+  'canvas.endsLabel': 'Arrowheads',
+  'canvas.ends.none': 'No arrows',
+  'canvas.ends.end': 'Arrow at the end',
+  'canvas.ends.both': 'Arrows at both ends',
+  'canvas.connectorColorLabel': 'Connector color',
+  'canvas.deleteConnector': 'Delete connector',
+  'canvas.connectorStyleFailed': 'The connector was not restyled: {{reason}}',
+  'canvas.disconnectFailed': 'The connector was not deleted: {{reason}}',
+
   // Translators: Page mode: tooltip of the task button in the toolbar (TODO is the task marker); an
   // error toast; the placeholder of an empty page ([[, @ and (( are characters the user types, keep
   // them); and the two links in the footer under the page, read as "Supports Markdown. Type / for

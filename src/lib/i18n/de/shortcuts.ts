@@ -143,7 +143,7 @@ export const shortcuts: Record<string, string> = {
   'keyboard.category.canvas': 'Leinwand',
   'keyboard.condition.canvasFocused': 'Wenn die Leinwand fokussiert ist',
   'keyboard.canvasSelectAll': 'Alle Karten auswählen',
-  'keyboard.canvasDelete': 'Ausgewählte Karten löschen',
+  'keyboard.canvasDelete': 'Ausgewählte Karten oder Verbindung löschen',
   'keyboard.canvasEditCard': 'Ausgewählte Karte bearbeiten',
   'keyboard.canvasNewCard': 'Karte hinzufügen',
   'keyboard.canvasFinishEditing': 'Bearbeiten der Karte beenden',

@@ -496,3 +496,98 @@ describe('CanvasStore.hold', () => {
     expect(spies['idle']).toHaveBeenCalledTimes(1)
   })
 })
+
+describe('CanvasStore connector selection', () => {
+  /** Alpha at (0, 0) running to Beta at (400, 0), and Gamma at (0, 300). */
+  function linked(): CanvasStore {
+    const store = new CanvasStore()
+    store.reconcile([
+      { ...rec('A'), edges: new Map([['B', '{}']]) },
+      rec('B', 400),
+      rec('C', 0, 300),
+    ])
+    return store
+  }
+
+  it('selects a drawn connector alone, and selecting cards takes it off', () => {
+    const store = linked()
+    store.select(['A', 'C'])
+    const spies = listen(store, ['A', 'C', 'selection'])
+
+    store.selectEdge({ source: 'A', target: 'B' })
+
+    expect(store.selectedEdge).toEqual({ source: 'A', target: 'B' })
+    expect([...store.selection]).toEqual([])
+    expect(spies['A']).toHaveBeenCalledTimes(1)
+    expect(spies['C']).toHaveBeenCalledTimes(1)
+    expect(spies['selection']).toHaveBeenCalledTimes(1)
+
+    store.select(['B'])
+    expect(store.selectedEdge).toBeNull()
+    expect([...store.selection]).toEqual(['B'])
+  })
+
+  it('selects no connector that is not drawn', () => {
+    const store = linked()
+    store.selectEdge({ source: 'A', target: 'C' })
+    store.selectEdge({ source: 'B', target: 'A' })
+    expect(store.selectedEdge).toBeNull()
+  })
+
+  it('lets go of the connector once it is no longer drawn', () => {
+    const store = linked()
+    store.selectEdge({ source: 'A', target: 'B' })
+    const spies = listen(store, ['selection'])
+
+    // Its source drops it.
+    store.place([rec('A')])
+    expect(store.selectedEdge).toBeNull()
+    expect(spies['selection']).toHaveBeenCalledTimes(1)
+
+    // Its target leaves the canvas.
+    const again = linked()
+    again.selectEdge({ source: 'A', target: 'B' })
+    again.reconcile([{ ...rec('A'), edges: new Map([['B', '{}']]) }, rec('C', 0, 300)])
+    expect(again.selectedEdge).toBeNull()
+  })
+
+  it('keeps the connector selected while its source moves or restyles it', () => {
+    const store = linked()
+    store.selectEdge({ source: 'A', target: 'B' })
+    store.place([{ ...rec('A', 0, 40), edges: new Map([['B', '{"line":"dashed"}']]) }])
+    expect(store.selectedEdge).toEqual({ source: 'A', target: 'B' })
+  })
+})
+
+describe('CanvasStore.edgeAt', () => {
+  it('finds the connector drawn within the reach of a point, the nearest of several', () => {
+    const store = new CanvasStore()
+    // Alpha → Beta runs along y = 60, Gamma → Delta along y = 200.
+    store.reconcile([
+      { ...rec('A'), edges: new Map([['B', '{}']]) },
+      rec('B', 400),
+      { ...rec('C', 0, 140), edges: new Map([['D', '{}']]) },
+      rec('D', 400, 140),
+    ])
+
+    expect(store.edgeAt({ x: 320, y: 65 }, 6)).toEqual({ source: 'A', target: 'B' })
+    expect(store.edgeAt({ x: 320, y: 67 }, 6)).toBeNull()
+    expect(store.edgeAt({ x: 320, y: 67 }, 8)).toEqual({ source: 'A', target: 'B' })
+    // Both within reach: the nearer one, whichever is painted first.
+    expect(store.edgeAt({ x: 320, y: 70 }, 500)).toEqual({ source: 'A', target: 'B' })
+    expect(store.edgeAt({ x: 320, y: 190 }, 500)).toEqual({ source: 'C', target: 'D' })
+  })
+
+  it('measures to a card as drawn, as tall as its text', () => {
+    const store = new CanvasStore()
+    store.reconcile([{ ...rec('A'), edges: new Map([['B', '{}']]) }, rec('B', 400)])
+    // Both texts need 200 px: the connector runs at y = 100, between the cards' drawn middles.
+    store.setMeasuredHeights([
+      ['A', 200],
+      ['B', 200],
+    ])
+
+    expect(store.edgeAt({ x: 320, y: 100 }, 6)).toEqual({ source: 'A', target: 'B' })
+    expect(store.edgeAt({ x: 320, y: 60 }, 6)).toBeNull()
+  })
+})

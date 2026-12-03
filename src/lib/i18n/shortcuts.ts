@@ -224,7 +224,7 @@ export const shortcuts: Record<string, string> = {
   'keyboard.category.canvas': 'Canvas',
   'keyboard.condition.canvasFocused': 'When the canvas has focus',
   'keyboard.canvasSelectAll': 'Select all cards',
-  'keyboard.canvasDelete': 'Delete the selected cards',
+  'keyboard.canvasDelete': 'Delete the selected cards or connector',
   'keyboard.canvasEditCard': 'Edit the selected card',
   'keyboard.canvasNewCard': 'Add a card',
   'keyboard.canvasFinishEditing': 'Finish editing the card',

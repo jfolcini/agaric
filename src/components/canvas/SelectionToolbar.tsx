@@ -1,7 +1,9 @@
 /**
  * SelectionToolbar — the selected cards' shape and colour, and a `⋯` menu of what else is done to
- * them (#7214). It floats over the canvas in screen space, above the selection's box and clear of
- * its connect dots, placed by direct style writes as the store changes, so a pan renders nothing.
+ * them (#7214); for a selected connector, its look and Delete instead (`ConnectorToolbar`). It
+ * floats over the canvas in screen space, above the selection's box and clear of its connect dots,
+ * or beside a connector's middle, placed by direct style writes as the store changes, so a pan
+ * renders nothing.
  * It is invisible while a drag pans the canvas, a zoom animates or a card is dragged (the
  * viewport's `data-moving` and `data-dragging`); a wheel pan only carries it along. It is absent
  * while a card's text is edited. A restyle of several cards is one write and one undo step
@@ -31,6 +33,12 @@ import { useTranslation } from 'react-i18next'
 
 import { beginGesture, commitGesture } from '@/components/canvas/commit'
 import { REACH } from '@/components/canvas/ConnectDots'
+import {
+  accentSwatches,
+  besideConnector,
+  ConnectorTools,
+  type ToolbarView,
+} from '@/components/canvas/ConnectorToolbar'
 import { type CardStyle, restyled } from '@/components/canvas/engine/sessions'
 import type { CanvasStore } from '@/components/canvas/engine/store'
 import { bubbleMenuClass } from '@/components/FormattingToolbar/toolbar-config'
@@ -47,7 +55,6 @@ import { writeText } from '@/lib/clipboard'
 import { getShortcutKeys, matchesShortcutBinding } from '@/lib/keyboard-config'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
-import { TAG_COLOR_PRESETS } from '@/lib/tag-colors'
 import { cn } from '@/lib/utils'
 
 /** Whether `e` opens the menu: Shift+F10, or the Menu key as the outline's block menu takes it. */
@@ -65,7 +72,7 @@ export interface SelectionToolbarProps {
   viewportRef: React.RefObject<HTMLDivElement | null>
   /** Open the editor in card `id`. */
   editText: (id: string) => void
-  /** Send the selected cards to the Trash. */
+  /** Send the selected cards to the Trash, or delete the selected connector. */
   removeSelected: () => void
   ref?: React.Ref<ToolbarHandle>
 }
@@ -101,33 +108,45 @@ function selectionKey(store: CanvasStore): string {
 
 const clamp = (v: number, lo: number, hi: number): number => Math.max(lo, Math.min(v, hi))
 
-/**
- * Keep the toolbar above the selection, or below it with no room above, clear of its dots, and
- * inside the viewport.
- */
+/** Where the toolbar's top left goes, before it is kept inside the viewport, or null to stay. */
+type Anchor = (store: CanvasStore, view: ToolbarView) => { x: number; y: number } | null
+
+/** Above the selected cards, or below them with no room above, clear of their dots. */
+const aboveCards: Anchor = (store, { t, h }) => {
+  const box = store.bounds(store.selection)
+  if (!box) return null
+  const top = t.y + t.k * box.y - h - CLEARANCE
+  return { x: t.x + t.k * box.x, y: top >= GAP ? top : t.y + t.k * (box.y + box.h) + CLEARANCE }
+}
+
+/** Keep the toolbar where `anchor` puts it, inside the viewport. */
 function usePlacement(
   store: CanvasStore,
   viewportRef: React.RefObject<HTMLDivElement | null>,
+  anchor: Anchor,
 ): React.RefObject<HTMLDivElement | null> {
   const ref = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     const place = () => {
       const el = ref.current
       const viewport = viewportRef.current
-      const box = store.bounds(store.selection)
-      if (!el || !viewport || !box) return
-      const t = zoomTransform(viewport)
-      const [w, h] = [el.offsetWidth, el.offsetHeight]
-      const [vw, vh] = [viewport.clientWidth, viewport.clientHeight]
-      const top = t.y + t.k * box.y - h - CLEARANCE
-      const y = top >= GAP ? top : t.y + t.k * (box.y + box.h) + CLEARANCE
-      const x = clamp(t.x + t.k * box.x, GAP, vw - w - GAP)
-      el.style.transform = `translate(${x}px, ${clamp(y, GAP, vh - h - GAP)}px)`
+      if (!el || !viewport) return
+      const view = {
+        t: zoomTransform(viewport),
+        w: el.offsetWidth,
+        h: el.offsetHeight,
+        vw: viewport.clientWidth,
+      }
+      const at = anchor(store, view)
+      if (!at) return
+      const x = clamp(at.x, GAP, view.vw - view.w - GAP)
+      const y = clamp(at.y, GAP, viewport.clientHeight - view.h - GAP)
+      el.style.transform = `translate(${x}px, ${y}px)`
     }
     place()
     const off = ['selection', 'scene', 'camera'].map((key) => store.subscribe(key, place))
     return () => off.forEach((unsubscribe) => unsubscribe())
-  }, [store, viewportRef])
+  }, [store, viewportRef, anchor])
   return ref
 }
 
@@ -143,15 +162,92 @@ function useRestyle(store: CanvasStore, pageId: string): (style: CardStyle) => v
   )
 }
 
-/** Shown while a card is selected; its menu's state goes with it. */
+/** Shown while a card or a connector is selected; its menu's state goes with it. */
 export function SelectionToolbar(props: SelectionToolbarProps): React.ReactElement | null {
   const { store } = props
   const subscribe = useCallback(
     (onChange: () => void) => store.subscribe('selection', onChange),
     [store],
   )
-  const selected = useSyncExternalStore(subscribe, () => store.selection.size > 0)
-  return selected ? <Toolbar {...props} /> : null
+  const selected = useSyncExternalStore(subscribe, () =>
+    store.selectedEdge !== null ? 'connector' : store.selection.size > 0 ? 'cards' : null,
+  )
+  if (selected === 'connector') return <ConnectorToolbar {...props} />
+  return selected === 'cards' ? <Toolbar {...props} /> : null
+}
+
+interface FrameProps extends Pick<SelectionToolbarProps, 'store' | 'viewportRef'> {
+  label: string
+  anchor: Anchor
+  /** Open the `⋯` menu, for a toolbar that has one. */
+  openMenu?: () => void
+  /** Whether the menu is open, and so takes Escape itself. */
+  menuOpen?: boolean
+  children: React.ReactNode
+}
+
+/** The floating box both toolbars share, and what its keys and a press on it do. */
+function Frame({
+  store,
+  viewportRef,
+  label,
+  anchor,
+  openMenu,
+  menuOpen = false,
+  children,
+}: FrameProps) {
+  const placeRef = usePlacement(store, viewportRef, anchor)
+  return (
+    <div
+      ref={placeRef}
+      role="toolbar"
+      // Its controls take the focus; the toolbar only hears their keys.
+      tabIndex={-1}
+      aria-label={label}
+      // Under the page's own popovers, which `bubbleMenuClass`'s `z-50` would cover.
+      className={cn(
+        bubbleMenuClass,
+        'absolute top-0 left-0 z-10 max-w-[calc(100%-1rem)] flex-wrap gap-1.5 p-1 text-popover-foreground peer-data-dragging:invisible peer-data-moving:invisible',
+      )}
+      data-testid="canvas-toolbar"
+      onPointerDown={(e) => {
+        // A finger's press keeps its default, which a scroll or the tooltip's long press needs.
+        if (e.pointerType !== 'touch') e.preventDefault()
+      }}
+      onKeyDown={(e) => {
+        if (openMenu && opensMenu(e)) openMenu()
+        else if (e.key === 'Escape' && !menuOpen) viewportRef.current?.focus()
+        else return
+        e.preventDefault()
+      }}
+    >
+      {children}
+    </div>
+  )
+}
+
+function ConnectorToolbar({
+  store,
+  pageId,
+  viewportRef,
+  removeSelected,
+}: SelectionToolbarProps): React.ReactElement {
+  const { t } = useTranslation()
+  return (
+    <Frame
+      store={store}
+      viewportRef={viewportRef}
+      label={t('canvas.connectorToolbarLabel')}
+      anchor={besideConnector}
+    >
+      <ConnectorTools
+        store={store}
+        pageId={pageId}
+        viewportRef={viewportRef}
+        removeSelected={removeSelected}
+      />
+    </Frame>
+  )
 }
 
 function Toolbar({
@@ -175,31 +271,15 @@ function Toolbar({
   const [shape = '', color = '', only = ''] = useSyncExternalStore(subscribe, () =>
     selectionKey(store),
   ).split('|')
-  const placeRef = usePlacement(store, viewportRef)
   const restyle = useRestyle(store, pageId)
   return (
-    <div
-      ref={placeRef}
-      role="toolbar"
-      // Its controls take the focus; the toolbar only hears their keys.
-      tabIndex={-1}
-      aria-label={t('canvas.toolbarLabel')}
-      // Under the page's own popovers, which `bubbleMenuClass`'s `z-50` would cover.
-      className={cn(
-        bubbleMenuClass,
-        'absolute top-0 left-0 z-10 max-w-[calc(100%-1rem)] flex-wrap gap-1.5 p-1 text-popover-foreground peer-data-dragging:invisible peer-data-moving:invisible',
-      )}
-      data-testid="canvas-toolbar"
-      onPointerDown={(e) => {
-        // A finger's press keeps its default, which a scroll or the tooltip's long press needs.
-        if (e.pointerType !== 'touch') e.preventDefault()
-      }}
-      onKeyDown={(e) => {
-        if (opensMenu(e)) setOpen(true)
-        else if (e.key === 'Escape' && !open) viewportRef.current?.focus()
-        else return
-        e.preventDefault()
-      }}
+    <Frame
+      store={store}
+      viewportRef={viewportRef}
+      label={t('canvas.toolbarLabel')}
+      anchor={aboveCards}
+      openMenu={() => setOpen(true)}
+      menuOpen={open}
     >
       <ToggleGroup
         type="single"
@@ -229,11 +309,7 @@ function Toolbar({
       <Separator orientation="vertical" className="data-[orientation=vertical]:h-5" />
       <ColorSwatchPicker
         aria-label={t('canvas.colorLabel')}
-        swatches={TAG_COLOR_PRESETS.map(({ name }) => ({
-          value: name,
-          label: t(`tagList.color.${name}`),
-          color: `var(--accent-${name})`,
-        }))}
+        swatches={accentSwatches(t)}
         value={color === 'none' ? undefined : color}
         onValueChange={(next) => restyle({ color: parseColor(next) })}
         onClear={() => restyle({ color: null })}
@@ -261,7 +337,7 @@ function Toolbar({
           removeSelected={removeSelected}
         />
       </Popover>
-    </div>
+    </Frame>
   )
 }
 
