@@ -279,7 +279,7 @@ pub fn start_monitor() {}
 
 #[cfg(target_os = "android")]
 fn start_monitor_inner() -> Result<(), String> {
-    use jni::objects::{JObject, JValue};
+    use jni::objects::{JClass, JObject, JValue};
     use jni::vm::JavaVM;
     use jni::{jni_sig, jni_str};
 
@@ -296,8 +296,29 @@ fn start_monitor_inner() -> Result<(), String> {
         // SAFETY: as above; jni 0.22 anchors the local reference's lifetime to
         // the `Env` handed to this callback.
         let context = unsafe { JObject::from_raw(env, context_ptr.cast()) };
+        // On a thread Rust attached, `FindClass` searches only the system
+        // class loader, which cannot see the app's own classes, so the class
+        // is loaded through the Application's loader.
+        let loader = env
+            .call_method(
+                &context,
+                jni_str!("getClassLoader"),
+                jni_sig!("()Ljava/lang/ClassLoader;"),
+                &[],
+            )?
+            .l()?;
+        let class_name = env.new_string("com.agaric.app.NetworkBlockMonitor")?;
+        let class = env
+            .call_method(
+                &loader,
+                jni_str!("loadClass"),
+                jni_sig!("(Ljava/lang/String;)Ljava/lang/Class;"),
+                &[JValue::Object(&class_name)],
+            )?
+            .l()?;
+        let class = env.cast_local::<JClass>(class)?;
         env.call_static_method(
-            jni_str!("com/agaric/app/NetworkBlockMonitor"),
+            &class,
             jni_str!("start"),
             jni_sig!("(Landroid/content/Context;)V"),
             &[JValue::Object(&context)],

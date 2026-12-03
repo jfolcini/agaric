@@ -5,6 +5,7 @@
 # project-specific overrides:
 #
 #   - minSdk: 24 -> 30          (Android 11, Sep 2020 — our platform baseline)
+#   - targetSdk: -> 36          (fails closed; why at the sed below)
 #   - jvmTarget: "1.8" -> "17"  (Java 17 LTS, matches JAVA_HOME in CI)
 #   - compileOptions.sourceCompatibility / targetCompatibility = VERSION_17
 #   - distributionSha256Sum in the Gradle wrapper properties, so the wrapper
@@ -70,9 +71,20 @@ if ! grep -q 'sourceCompatibility = JavaVersion.VERSION_17' "$FILE"; then
   mv "$FILE.new" "$FILE"
 fi
 
+# targetSdk -> 36. tauri-cli 2.12's template targets 37, and Android 17 blocks
+# LAN traffic for an app that targets it unless the app holds
+# ACCESS_LOCAL_NETWORK, which sync does not request. Fails closed, unlike the
+# patterns above: a template that reshapes this line must not ship another
+# target unnoticed.
+sed -i.bak -E 's/^(\s*targetSdk = )[0-9]+$/\136/' "$FILE"
+if ! grep -qE '^\s*targetSdk = 36$' "$FILE"; then
+  echo "error: no 'targetSdk = 36' line in $FILE after patching; re-derive the pattern" >&2
+  exit 1
+fi
+
 rm -f "$FILE.bak"
 
-echo "patched $FILE — minSdk=30, jvmTarget=17, Java 17 compileOptions"
+echo "patched $FILE — minSdk=30, targetSdk=36, jvmTarget=17, Java 17 compileOptions"
 
 # ── Gradle wrapper checksum ───────────────────────────────────────────
 # The wrapper downloads Gradle at build time; distributionSha256Sum makes it
