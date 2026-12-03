@@ -572,7 +572,7 @@ describe('CanvasView move of more cards than one write carries', () => {
     expect(toast.error).toHaveBeenCalledTimes(2)
     expect(toast.error).toHaveBeenLastCalledWith(
       t('canvas.moveTooMany', { max: MAX_BATCH_BLOCK_IDS }),
-      { id: 'canvas-move-too-many' },
+      { id: 'canvas-too-many' },
     )
     await landed()
     expect(storedRect(first)).toBeNull()

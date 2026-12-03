@@ -47,7 +47,7 @@ export function beginGesture(
   if (snapshot.size > MAX_BATCH_BLOCK_IDS) {
     // One toast however long an arrow key is held.
     notify.error(t(tooMany, { max: MAX_BATCH_BLOCK_IDS }), {
-      id: 'canvas-move-too-many',
+      id: 'canvas-too-many',
     })
     return null
   }
