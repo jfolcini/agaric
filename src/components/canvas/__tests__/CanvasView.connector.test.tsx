@@ -2,8 +2,10 @@
  * CanvasView's connector selection and styling (#7214): a click within 6 screen pixels of a
  * connector selects it alone, a dot over it stays a dot, its toolbar restyles it as one write and
  * one undo step keeping what it does not know, Delete removes it, Esc lets go of it, and a drop
- * onto a card the source already runs to selects that connector. Over the mock backend; the
- * fixtures size the viewport, so a board that fits opens at 100 %.
+ * onto a card the source already runs to selects that connector. Its label field, opened by a
+ * double-click or the toolbar's Label, writes a trimmed label the same way, a blank one removing
+ * it; its chip sits at the connector's midpoint and hides zoomed far out. Over the mock backend;
+ * the fixtures size the viewport, so a board that fits opens at 100 %.
  * `e2e/canvas-connector-style.spec.ts` runs the same on the real backend.
  */
 
@@ -520,5 +522,199 @@ describe('CanvasView connector delete', () => {
     expect(toast.error).toHaveBeenCalledWith(t('canvas.disconnectFailed', { reason: 'disk full' }))
     expect(storedEdges(alpha)).toEqual({ [`canvas_edge_${beta}`]: '{}' })
     expect(undoStack(pageId)).toHaveLength(0)
+  })
+})
+
+describe('CanvasView connector labels', () => {
+  const field = () => screen.getByRole('textbox', { name: t('canvas.connectorLabelField') })
+  const queryField = () => screen.queryByRole('textbox', { name: t('canvas.connectorLabelField') })
+  const chips = () => screen.queryAllByTestId('canvas-edge-label')
+  const labelButton = () =>
+    within(toolbar()).getByRole('button', { name: t('canvas.labelConnector') })
+
+  /** Double-click the connector from Alpha to Beta, 3 px off its line, as a mouse does. */
+  function doubleClickConnector(): void {
+    clickCanvas(320, 60, 3)
+    clickCanvas(320, 60, 3)
+    fireEvent.doubleClick(viewport(), onScreen(320, 60, 0, 3))
+  }
+
+  it('a double-click on a connector opens its label field and adds no card; Enter writes the trimmed label as one undo step', async () => {
+    const { pageId, alpha, beta } = await openBoard('{"line":"dashed"}')
+    doubleClickConnector()
+
+    expect(field()).toHaveFocus()
+    expect(field()).toHaveAttribute('maxlength', '200')
+    fireEvent.change(field(), { target: { value: '  causes  ' } })
+    fireEvent.keyDown(field(), { key: 'Enter' })
+
+    expect(queryField()).toBeNull()
+    expect(viewport()).toHaveFocus()
+    await waitFor(() =>
+      expect(storedEdges(alpha)).toEqual({
+        [`canvas_edge_${beta}`]: '{"line":"dashed","label":"causes"}',
+      }),
+    )
+    expect(canvasWrites()).toHaveLength(1)
+    expect(undoStack(pageId)).toHaveLength(1)
+    expect(screen.queryAllByTestId('canvas-card')).toHaveLength(3)
+    expect(
+      vi.mocked(invoke).mock.calls.filter(([cmd]) => cmd === 'create_blocks_batch'),
+    ).toHaveLength(0)
+    expect(chips().map((c) => c.textContent)).toEqual(['causes'])
+    // One line: a cut label shows in full on hover.
+    expect(chips()[0]).toHaveAttribute('data-slot', 'truncated-text')
+
+    await undo(pageId)
+    expect(storedEdges(alpha)).toEqual({ [`canvas_edge_${beta}`]: '{"line":"dashed"}' })
+    await waitFor(() => expect(chips()).toHaveLength(0))
+  })
+
+  it('draws the label at the connector’s midpoint, and follows a card that moves', async () => {
+    const { alpha, beta } = await openBoard('{"label":"causes"}')
+    const [chip] = chips()
+    // Alpha's right side is at (240, 60) and the line ends at the arrowhead's base, 12 px before
+    // Beta's left side at (400, 60): the curve is straight and its middle is halfway.
+    expect(chip?.parentElement?.style.transform).toBe('translate(314px, 60px)')
+
+    clickCard('Beta')
+    fireEvent.keyDown(viewport(), { key: 'ArrowRight', shiftKey: true })
+    fireEvent.keyUp(viewport(), { key: 'ArrowRight' })
+
+    expect(chip?.parentElement?.style.transform).toBe('translate(339px, 60px)')
+    await waitFor(() =>
+      expect(storedEdges(alpha)).toEqual({ [`canvas_edge_${beta}`]: '{"label":"causes"}' }),
+    )
+  })
+
+  it('the toolbar’s Label opens the same field holding the label, and an empty label removes it', async () => {
+    const { pageId, alpha, beta } = await openBoard('{"line":"dashed","label":"causes"}')
+    selectConnector()
+
+    fireEvent.click(labelButton())
+
+    expect(field()).toHaveFocus()
+    expect(field()).toHaveValue('causes')
+    // The toolbar steps aside while the field is open.
+    expect(screen.queryByRole('toolbar')).toBeNull()
+    fireEvent.change(field(), { target: { value: '   ' } })
+    fireEvent.keyDown(field(), { key: 'Enter' })
+
+    await waitFor(() =>
+      expect(storedEdges(alpha)).toEqual({ [`canvas_edge_${beta}`]: '{"line":"dashed"}' }),
+    )
+    expect(chips()).toHaveLength(0)
+    expect(undoStack(pageId)).toHaveLength(1)
+    expect(toolbar()).toBeInTheDocument()
+    expect(viewport()).toHaveFocus()
+  })
+
+  it('a blur writes the label; Esc closes the field writing nothing, as does Enter on an unchanged label', async () => {
+    const { alpha, beta } = await openBoard('{"label":"causes"}')
+    const key = `canvas_edge_${beta}`
+
+    doubleClickConnector()
+    fireEvent.change(field(), { target: { value: 'prevents' } })
+    fireEvent.keyDown(field(), { key: 'Escape' })
+    expect(queryField()).toBeNull()
+    expect(viewport()).toHaveFocus()
+
+    doubleClickConnector()
+    fireEvent.keyDown(field(), { key: 'Enter' })
+    await landed()
+    expect(canvasWrites()).toHaveLength(0)
+    expect(storedEdges(alpha)).toEqual({ [key]: '{"label":"causes"}' })
+
+    doubleClickConnector()
+    fireEvent.change(field(), { target: { value: 'leads to' } })
+    act(() => field().blur())
+    expect(queryField()).toBeNull()
+    await waitFor(() => expect(storedEdges(alpha)).toEqual({ [key]: '{"label":"leads to"}' }))
+    expect(canvasWrites()).toHaveLength(1)
+  })
+
+  it.each(['Delete', 'Backspace', 'n'])(
+    '%s typed in the open field neither deletes the connector nor adds a card',
+    async (key) => {
+      const { alpha, beta } = await openBoard()
+      doubleClickConnector()
+
+      fireEvent.keyDown(field(), { key })
+      await landed()
+
+      expect(screen.queryAllByTestId('canvas-edge')).toHaveLength(1)
+      expect(screen.queryAllByTestId('canvas-card')).toHaveLength(3)
+      expect(field()).toBeInTheDocument()
+      expect(canvasWrites()).toHaveLength(0)
+      expect(storedEdges(alpha)).toEqual({ [`canvas_edge_${beta}`]: '{}' })
+    },
+  )
+
+  it('a click on a label selects its connector, and a double-click on it opens the field', async () => {
+    const { alpha, beta } = await openBoard('{"label":"causes"}')
+    const [chip] = chips()
+    if (!chip) throw new Error('no label')
+
+    // Far from the line in the world: the label, not the reach, finds the connector.
+    fireEvent.pointerDown(chip, { ...MOUSE, buttons: 1, ...onScreen(320, 60, 0, 40) })
+    fireEvent.pointerUp(viewport(), { ...MOUSE, buttons: 0 })
+    expect(selectedEdges()).toEqual([`${alpha}>${beta}`])
+
+    fireEvent.doubleClick(chip)
+    expect(field()).toHaveValue('causes')
+  })
+
+  it('a refused write puts the label back and says why', async () => {
+    const { pageId, alpha, beta } = await openBoard('{"label":"causes"}')
+    withBackend((cmd) =>
+      cmd === 'set_canvas_properties'
+        ? Promise.reject({ kind: 'database', message: 'disk full' })
+        : undefined,
+    )
+    doubleClickConnector()
+    fireEvent.change(field(), { target: { value: 'prevents' } })
+    fireEvent.keyDown(field(), { key: 'Enter' })
+    expect(chips().map((c) => c.textContent)).toEqual(['prevents'])
+
+    await waitFor(() => expect(chips().map((c) => c.textContent)).toEqual(['causes']))
+    expect(toast.error).toHaveBeenCalledTimes(1)
+    expect(toast.error).toHaveBeenCalledWith(
+      t('canvas.connectorLabelFailed', { reason: 'disk full' }),
+    )
+    expect(storedEdges(alpha)).toEqual({ [`canvas_edge_${beta}`]: '{"label":"causes"}' })
+    expect(undoStack(pageId)).toHaveLength(0)
+  })
+
+  it('zoomed far out the labels hide, and the field the toolbar opens still shows', async () => {
+    // Cards 5,000 px apart: the board fits at about 17 %, the far tier.
+    await openBoard('{"label":"causes"}', [
+      ['Alpha', '[0,0,240,120]'],
+      ['Beta', '[400,0,240,120]'],
+      ['Far', '[5000,0,240,120]'],
+    ])
+    expect(screen.queryAllByTestId('canvas-card-title')).toHaveLength(3)
+    expect(chips()).toHaveLength(0)
+
+    clickCanvas(320, 60, 1)
+    fireEvent.click(labelButton())
+    expect(field()).toHaveValue('causes')
+  })
+
+  it('a double tap on a connector opens no field: touch is view-only', async () => {
+    await openBoard()
+    const touch = { pointerId: 2, pointerType: 'touch', button: 0 }
+    fireEvent.pointerDown(viewport(), { ...touch, ...onScreen(320, 60, 0, 3) })
+    fireEvent.pointerUp(viewport(), touch)
+    fireEvent.doubleClick(viewport(), onScreen(320, 60, 0, 3))
+
+    expect(queryField()).toBeNull()
+  })
+
+  it('passes axe with the label field open', async () => {
+    const { container } = await openBoard('{"label":"causes"}')
+    selectConnector()
+    fireEvent.click(labelButton())
+    expect(field()).toBeInTheDocument()
+    expect(await axe(container)).toHaveNoViolations()
   })
 })

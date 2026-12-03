@@ -99,6 +99,7 @@ type GestureFailed =
   | 'canvas.connectFailed'
   | 'canvas.styleFailed'
   | 'canvas.connectorStyleFailed'
+  | 'canvas.connectorLabelFailed'
   | 'canvas.disconnectFailed'
 
 /**

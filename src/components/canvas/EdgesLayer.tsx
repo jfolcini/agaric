@@ -28,7 +28,7 @@ export const DASHES: Readonly<Record<NonNullable<CanvasEdge['line']>, string>> =
  * The connectors to draw, as one array until a card's connectors or the set of cards change: a
  * card that only moves keeps it, and the layer does not render.
  */
-function useDrawnEdges(store: CanvasStore): readonly SceneEdge[] {
+export function useDrawnEdges(store: CanvasStore): readonly SceneEdge[] {
   const subscribe = useCallback((notify: () => void) => store.subscribe('scene', notify), [store])
   const [read] = useState(() => {
     let order: readonly string[] | null = null

@@ -5,10 +5,11 @@
  * one for editing, by a double-click or a key, and add one, by a double-click on empty canvas or a
  * key, or connected from another, by a click on its dot, a drag from its dot onto empty canvas, or
  * Alt and an arrow key (`useNewCard`). A click on empty canvas within `CONNECTOR_REACH` screen
- * pixels of a connector selects that connector instead, which Delete removes; cards and a connector
- * are never selected together, so a modified click selects either kind alone. A pointer move writes
- * to the `CanvasStore` and to the marquee's style only, so a drag frame renders the cards it moves
- * and nothing else; the write goes out when the gesture ends (`commit.ts`). A screen reader hears a
+ * pixels of a connector, or on its label, selects that connector instead: Delete removes it, and a
+ * double-click opens its label field (`EdgeLabels`). Cards and a connector are never selected
+ * together, so a modified click selects either kind alone. A pointer move writes to the
+ * `CanvasStore` and to the marquee's style only, so a drag frame renders the cards it moves and
+ * nothing else; the write goes out when the gesture ends (`commit.ts`). A screen reader hears a
  * change of the selection, and a gesture once it is saved (`useCanvasAnnouncer`).
  *
  * A press inside the open card editor is the editor's, as its keys are (`CanvasView`), and one on
@@ -71,6 +72,8 @@ interface Press {
   handle: Handle | null
   /** The connect dot under it. */
   dot: DotPress | null
+  /** The connector whose label is under it. */
+  label: EdgeEnds | null
   /** Shift, Ctrl or Cmd was held: the press adds to the selection. */
   additive: boolean
   /** A card's text was being edited: the press ends that, and on empty canvas does no more. */
@@ -93,6 +96,13 @@ export interface CardEditing {
   caretToEnd: () => void
   create: NewCard
   createConnected: NewConnectedCard
+}
+
+/** The connector whose label `target` is in, as `EdgeLabels` marks it, or null. */
+function labelUnder(target: Element): EdgeEnds | null {
+  const chip = target.closest<HTMLElement>('[data-edge-label]')
+  const [source, to] = [chip?.dataset['edgeSource'], chip?.dataset['edgeTarget']]
+  return source === undefined || to === undefined ? null : { source, target: to }
 }
 
 /** Whether `target` is in the open editor, as `CardView` marks it inside its card. */
@@ -137,6 +147,8 @@ export function useCanvasGestures(
   viewportRef: React.RefObject<HTMLDivElement | null>,
   editing: CardEditing,
   announcer: CanvasAnnouncer,
+  /** Open connector `edge`'s label field. */
+  editLabel: (edge: EdgeEnds) => void,
 ): CanvasGestures {
   const { t } = useTranslation()
   const pageStore = usePageBlockStoreApi()
@@ -257,13 +269,13 @@ export function useCanvasGestures(
     return store.edgeAt(worldAt(viewport, clientX, clientY), reach)
   }
 
-  const click = ({ cardId, additive, endsEdit, x, y }: Press): void => {
+  const click = ({ cardId, additive, endsEdit, label, x, y }: Press): void => {
     if (cardId !== null) {
       announcer.select(additive ? toggled(store.selection, cardId) : [cardId])
       return
     }
     if (endsEdit) return
-    const edge = connectorAt(x, y)
+    const edge = label ?? connectorAt(x, y)
     if (edge !== null) announcer.selectEdge(edge)
     else if (!additive) announcer.select([])
   }
@@ -414,6 +426,7 @@ export function useCanvasGestures(
         cardId,
         handle,
         dot: dotUnder(target),
+        label: labelUnder(target),
         additive: e.shiftKey || e.ctrlKey || e.metaKey,
         endsEdit: editing.editingId !== null,
       }
@@ -457,13 +470,18 @@ export function useCanvasGestures(
       // Touch is view-only, and its double tap arrives as a double-click.
       if (lastPressWasTouch.current || !e.currentTarget.contains(e.target as Node)) return
       const target = e.target as Element
-      // Empty canvas is the viewport itself: a card, a handle or a dot lies over it.
+      // Empty canvas is the viewport itself: a card, a handle, a dot or a label lies over it.
       const viewport = viewportRef.current
+      const label = labelUnder(target)
+      if (label !== null) {
+        editLabel(label)
+        return
+      }
       if (viewport !== null && target === viewport) {
         // On a connector it is the connector's, which its first click selected.
-        if (connectorAt(e.clientX, e.clientY) === null) {
-          editing.create(worldAt(viewport, e.clientX, e.clientY))
-        }
+        const edge = connectorAt(e.clientX, e.clientY)
+        if (edge !== null) editLabel(edge)
+        else editing.create(worldAt(viewport, e.clientX, e.clientY))
         return
       }
       const id = target.closest<HTMLElement>('[data-card-id]')?.dataset['cardId']

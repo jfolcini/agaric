@@ -259,8 +259,12 @@ export const pages: Record<string, string> = {
   'canvas.ends.end': 'Flèche à l’arrivée',
   'canvas.ends.both': 'Flèches aux deux bouts',
   'canvas.connectorColorLabel': 'Couleur du connecteur',
+  'canvas.labelConnector': 'Libellé',
+  'canvas.connectorLabelField': 'Libellé du connecteur',
   'canvas.deleteConnector': 'Supprimer le connecteur',
   'canvas.connectorStyleFailed': 'Le style du connecteur n’a pas été modifié\u00A0: {{reason}}',
+  'canvas.connectorLabelFailed':
+    'Le libellé du connecteur n’a pas été enregistré\u00A0: {{reason}}',
   'canvas.disconnectFailed': 'Le connecteur n’a pas été supprimé\u00A0: {{reason}}',
   'canvas.emptyCard': 'Carte vide',
   'canvas.cardSelected': 'Carte sélectionnée\u00A0: {{name}}',

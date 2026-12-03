@@ -458,9 +458,11 @@ export const pages: Record<string, string> = {
   // another). "Connector style" is the toolbar's screen-reader name. "Line" names the choice of
   // Solid, Dashed or Dotted; "Arrowheads" the choice of no arrows, an arrow at the end the line
   // points to, or arrows at both ends; "Connector color" its colors (the color names and "No color"
-  // are shared with the card toolbar). "Delete connector" removes the line, not the cards. Then
-  // two error toasts: the look the user picked, or the connector they deleted, came back because
-  // the change could not be saved; {{reason}} is the error's own sentence.
+  // are shared with the card toolbar). "Label" is a button that opens a text field, named
+  // "Connector label", for a short caption shown on the line. "Delete connector" removes the line,
+  // not the cards. Then three error toasts: the look the user picked, the label they typed, or the
+  // connector they deleted, came back because the change could not be saved; {{reason}} is the
+  // error's own sentence.
   'canvas.connectorToolbarLabel': 'Connector style',
   'canvas.lineLabel': 'Line',
   'canvas.line.solid': 'Solid',
@@ -471,8 +473,11 @@ export const pages: Record<string, string> = {
   'canvas.ends.end': 'Arrow at the end',
   'canvas.ends.both': 'Arrows at both ends',
   'canvas.connectorColorLabel': 'Connector color',
+  'canvas.labelConnector': 'Label',
+  'canvas.connectorLabelField': 'Connector label',
   'canvas.deleteConnector': 'Delete connector',
   'canvas.connectorStyleFailed': 'The connector was not restyled: {{reason}}',
+  'canvas.connectorLabelFailed': 'The connector label was not saved: {{reason}}',
   'canvas.disconnectFailed': 'The connector was not deleted: {{reason}}',
 
   // Translators: Canvas page, for a screen reader. "Empty card" names a card with no text (a

@@ -1,9 +1,9 @@
 /**
  * CanvasView — a page drawn as a canvas (#7214): its top-level blocks as cards on a surface that
  * pans and zooms, where they are selected, moved, resized, connected, styled (`SelectionToolbar`),
- * deleted and their text edited, and their connectors selected, styled (`ConnectorToolbar`) and
- * deleted. It replaces the page's `BlockTree`, as page mode does, and owns the one roving editor
- * that moves between its cards (`useCardEditor`).
+ * deleted and their text edited, and their connectors selected, styled (`ConnectorToolbar`),
+ * labelled (`EdgeLabels`) and deleted. It replaces the page's `BlockTree`, as page mode does, and
+ * owns the one roving editor that moves between its cards (`useCardEditor`).
  */
 
 import { SquarePlus, StickyNote } from 'lucide-react'
@@ -15,9 +15,10 @@ import { cardElementId, type CardResolvers, CardView } from '@/components/canvas
 import { ConnectDots } from '@/components/canvas/ConnectDots'
 import { ConnectorToolbar } from '@/components/canvas/ConnectorToolbar'
 import { ConnectPreview } from '@/components/canvas/ConnectPreview'
+import { EdgeLabels } from '@/components/canvas/EdgeLabel'
 import { EdgesLayer } from '@/components/canvas/EdgesLayer'
 import { tabToCard } from '@/components/canvas/engine/reading-order'
-import { CanvasStore } from '@/components/canvas/engine/store'
+import { CanvasStore, type EdgeEnds } from '@/components/canvas/engine/store'
 import { useCanvasController } from '@/components/canvas/engine/useCanvasController'
 import { inCardEditor, useCanvasGestures } from '@/components/canvas/engine/useCanvasGestures'
 import { ResizeHandles } from '@/components/canvas/ResizeHandles'
@@ -89,7 +90,15 @@ function CanvasSurface({ store, pageId, pageTitle, editorRef }: CanvasSurfacePro
   const cardEditor = useCardEditor(store, controller, editorRef)
   const resolve = useCardResolvers()
   const announcer = useCanvasAnnouncer(store, resolve)
-  const gestures = useCanvasGestures(store, pageId, controller.viewportRef, cardEditor, announcer)
+  const [labelling, setLabelling] = useState<EdgeEnds | null>(null)
+  const gestures = useCanvasGestures(
+    store,
+    pageId,
+    controller.viewportRef,
+    cardEditor,
+    announcer,
+    setLabelling,
+  )
   const subscribe = useCallback((notify: () => void) => store.subscribe('order', notify), [store])
   const order = useSyncExternalStore(subscribe, () => store.order)
   const active = useOnlySelected(store)
@@ -193,6 +202,14 @@ function CanvasSurface({ store, pageId, pageTitle, editorRef }: CanvasSurfacePro
               viewportRef={controller.viewportRef}
             />
           )}
+          <EdgeLabels
+            store={store}
+            pageId={pageId}
+            far={controller.far}
+            editing={labelling}
+            onClose={() => setLabelling(null)}
+            viewportRef={controller.viewportRef}
+          />
           <ConnectPreview ref={gestures.connectPreviewRef} />
         </div>
         <div
@@ -212,12 +229,15 @@ function CanvasSurface({ store, pageId, pageTitle, editorRef }: CanvasSurfacePro
           removeSelected={gestures.removeSelected}
         />
       )}
-      <ConnectorToolbar
-        store={store}
-        pageId={pageId}
-        viewportRef={controller.viewportRef}
-        removeSelected={gestures.removeSelected}
-      />
+      {labelling === null && (
+        <ConnectorToolbar
+          store={store}
+          pageId={pageId}
+          viewportRef={controller.viewportRef}
+          removeSelected={gestures.removeSelected}
+          editLabel={() => setLabelling(store.selectedEdge)}
+        />
+      )}
       {order.length === 0 && (
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
           <EmptyState

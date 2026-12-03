@@ -1,12 +1,13 @@
 /**
- * ConnectorToolbar — the selected connector's line, arrowheads and colour, and its Delete (#7214),
- * in the floating box the card toolbar uses (`SelectionToolbar`'s `Frame`), over the connector's
- * two cards as over a selection of them, so it covers neither card. A pick is one write to the
- * connector's key on its source card and one undo step (`commit.ts`), keeping every member of the
- * stored value it does not change (`formatEdge`).
+ * ConnectorToolbar — the selected connector's line, arrowheads and colour, its Label, which opens
+ * its label field (`EdgeLabels`), and its Delete (#7214), in the floating box the card toolbar
+ * uses (`SelectionToolbar`'s `Frame`), over the connector's two cards as over a selection of
+ * them, so it covers neither card. A pick is one write to the connector's key on its source card
+ * and one undo step (`commit.ts`), keeping every member of the stored value it does not change
+ * (`formatEdge`).
  */
 
-import { Minus, MoveHorizontal, MoveRight, Trash2 } from 'lucide-react'
+import { Minus, MoveHorizontal, MoveRight, Trash2, Type } from 'lucide-react'
 import type React from 'react'
 import { useCallback, useSyncExternalStore } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -14,7 +15,7 @@ import { useTranslation } from 'react-i18next'
 import { beginGesture, commitGesture } from '@/components/canvas/commit'
 import { DASHES } from '@/components/canvas/EdgesLayer'
 import { edgeRestyled } from '@/components/canvas/engine/sessions'
-import type { CanvasStore } from '@/components/canvas/engine/store'
+import type { CanvasStore, EdgeEnds } from '@/components/canvas/engine/store'
 import { accentSwatches, Choice, Frame } from '@/components/canvas/SelectionToolbar'
 import { ColorSwatchPicker } from '@/components/ui/color-swatch-picker'
 import { IconButton } from '@/components/ui/icon-button'
@@ -61,15 +62,26 @@ function useSelectedValue(store: CanvasStore): string {
   })
 }
 
+/** Write `changes` to connector `edge`'s value, as one undo step; a refused write toasts `failed`. */
+export function restyleEdge(
+  store: CanvasStore,
+  pageId: string,
+  edge: EdgeEnds,
+  changes: EdgeChanges,
+  failed: 'canvas.connectorStyleFailed' | 'canvas.connectorLabelFailed',
+): void {
+  const source = store.cards.get(edge.source)
+  const gesture = source ? beginGesture(store, [source.id]) : null
+  if (!source || gesture === null) return
+  store.place([edgeRestyled(source, edge.target, changes)])
+  void commitGesture(store, pageId, gesture, failed)
+}
+
 function useRestyleEdge(store: CanvasStore, pageId: string): (changes: EdgeChanges) => void {
   return useCallback(
     (changes) => {
       const edge = store.selectedEdge
-      const source = edge ? store.cards.get(edge.source) : undefined
-      const gesture = source ? beginGesture(store, [source.id]) : null
-      if (!edge || !source || gesture === null) return
-      store.place([edgeRestyled(source, edge.target, changes)])
-      void commitGesture(store, pageId, gesture, 'canvas.connectorStyleFailed')
+      if (edge) restyleEdge(store, pageId, edge, changes, 'canvas.connectorStyleFailed')
     },
     [store, pageId],
   )
@@ -81,6 +93,8 @@ export interface ConnectorToolbarProps {
   viewportRef: React.RefObject<HTMLDivElement | null>
   /** Delete the selected connector. */
   removeSelected: () => void
+  /** Open the selected connector's label field. */
+  editLabel: () => void
 }
 
 /** The selected connector's two cards, or none. */
@@ -103,6 +117,7 @@ function Toolbar({
   pageId,
   viewportRef,
   removeSelected,
+  editLabel,
 }: ConnectorToolbarProps): React.ReactElement {
   const { t } = useTranslation()
   const edge = parseEdge(useSelectedValue(store)) ?? {}
@@ -156,6 +171,15 @@ function Toolbar({
         tooltips
       />
       <Separator orientation="vertical" className="data-[orientation=vertical]:h-5" />
+      <IconButton
+        variant="ghost"
+        size="icon-sm"
+        ariaLabel={t('canvas.labelConnector')}
+        tooltip={t('canvas.labelConnector')}
+        onClick={editLabel}
+      >
+        <Type aria-hidden />
+      </IconButton>
       <IconButton
         variant="ghost"
         size="icon-sm"
