@@ -24,6 +24,10 @@ import { t } from '@/lib/i18n'
 
 const mockOpenUrl = vi.fn()
 vi.mock('@/lib/open-url', () => ({ openUrl: (url: string) => mockOpenUrl(url) }))
+const mockOpenAttachmentLink = vi.fn()
+vi.mock('@/lib/attachment-utils', () => ({
+  openAttachmentLink: (id: string) => mockOpenAttachmentLink(id),
+}))
 const mockWriteText = vi.fn()
 vi.mock('@/lib/clipboard', () => ({ writeText: (text: string) => mockWriteText(text) }))
 
@@ -34,6 +38,7 @@ afterEach(() => {
   editor.destroy()
   host.remove()
   mockOpenUrl.mockReset()
+  mockOpenAttachmentLink.mockReset()
   mockWriteText.mockReset()
 })
 
@@ -94,6 +99,9 @@ const LINK = [
     text('example', [{ type: 'link', attrs: { href: 'https://example.com' } }]),
     text(' here'),
   ),
+]
+const ATTACHMENT = [
+  para(text('report.pdf', [{ type: 'link', attrs: { href: 'attachment:ATT_01' } }])),
 ]
 const ANCHOR = [
   para(text('Action items', [{ type: 'link', attrs: { href: '#action-items' } }])),
@@ -192,6 +200,14 @@ describe('the link bubble', () => {
     } finally {
       scrollIntoView.mockRestore()
     }
+  })
+
+  it('downloads the attachment an `attachment:` link names, and leaves the system opener alone', () => {
+    mockOpenAttachmentLink.mockResolvedValue(undefined)
+    setup(ATTACHMENT, 'report.pdf')
+    press(t('contextMenu.openLink'))
+    expect(mockOpenAttachmentLink).toHaveBeenCalledWith('ATT_01')
+    expect(mockOpenUrl).not.toHaveBeenCalled()
   })
 
   it('removes the whole link from a caret inside it', () => {

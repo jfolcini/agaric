@@ -49,7 +49,7 @@ A definition can **hold several values**: tick *Holds several values* when you c
 Its type is the type of each item, so a select that holds several values is a multi-select and a ref that holds several values is a list of pages; Settings shows it as e.g. *select · several values*.
 Every type but boolean can hold several values, and a built-in key never does.
 A key that holds several values takes only a list, and a key of one value takes no list.
-A key with no definition takes any value, a list of text or numbers too, as an imported YAML list writes one; a key the app keeps for itself takes no list, but for a tag's `tag_properties` ([tags-and-links.md](tags-and-links.md#properties-for-tagged-blocks)).
+A key with no definition takes any value, a list of text or numbers too, as an imported YAML list writes one; a key the app keeps for itself takes no list, but for a tag's `tag_properties` ([tags-and-links.md](tags-and-links.md#tags)).
 
 - **Editing.**
   The property drawer and the page's Properties table show each item as a chip with a remove button, and an add control of the item type: a text box (Enter adds), a number, a date, the select's options not yet in the list, or the page picker.

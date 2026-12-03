@@ -37,6 +37,7 @@ import { BlockContextMenu, type BlockContextMenuProps } from '@/components/edito
 import { useOpenLinkInNewTab } from '@/hooks/useOpenInBackgroundTab'
 import { SidePaneProvider, useSidePane } from '@/hooks/useSidePane'
 import { registerActiveDraftFlush } from '@/lib/active-draft-flush'
+import { openAttachmentLink } from '@/lib/attachment-utils'
 import type { NavigateToPageFn } from '@/lib/block-events'
 import { writeText } from '@/lib/clipboard'
 import { t } from '@/lib/i18n'
@@ -93,6 +94,12 @@ vi.mock('@/lib/open-url', () => ({
   openUrl: vi.fn().mockResolvedValue(true),
 }))
 const mockedOpenUrl = vi.mocked(openUrl)
+
+vi.mock('@/lib/attachment-utils', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/attachment-utils')>()),
+  openAttachmentLink: vi.fn().mockResolvedValue(undefined),
+}))
+const mockedOpenAttachmentLink = vi.mocked(openAttachmentLink)
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -1118,6 +1125,16 @@ describe('BlockContextMenu', () => {
       }
     },
   )
+
+  it('"Open link" on an `attachment:` link downloads the attachment, not through openUrl', () => {
+    const { props } = renderMenu({ linkUrl: 'attachment:ATT_01' })
+
+    fireEvent.click(screen.getByText(t('contextMenu.openLink')))
+
+    expect(mockedOpenAttachmentLink).toHaveBeenCalledWith('ATT_01')
+    expect(mockedOpenUrl).not.toHaveBeenCalled()
+    expect(props.onClose).toHaveBeenCalled()
+  })
 
   it('renders and opens "Open link" for an allowed https linkUrl', async () => {
     const { props } = renderMenu({ linkUrl: 'https://example.com/page' })
