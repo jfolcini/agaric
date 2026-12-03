@@ -226,6 +226,8 @@ export const pages: Record<string, string> = {
   'canvas.createFailed': 'La carte n’a pas été ajoutée\u00A0: {{reason}}',
   'canvas.turnOnFailed': 'La page n’a pas été transformée en canevas\u00A0: {{reason}}',
   'canvas.turnOffFailed': 'La page reste un canevas\u00A0: {{reason}}',
+  'canvas.turnedOn': 'La page est maintenant un canevas',
+  'canvas.turnedOff': 'La page n’est plus un canevas',
   'canvas.moveTooMany':
     'Trop de cartes à déplacer en une fois\u00A0: sélectionnez-en {{max}} au maximum.',
   'canvas.toolbarLabel': 'Style de la carte',

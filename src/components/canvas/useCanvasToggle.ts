@@ -13,6 +13,7 @@ import { readProperties } from '@/components/canvas/useCanvasData'
 import type { PageModeState } from '@/editor/page-mode/use-page-mode'
 import { usePageProperties } from '@/hooks/usePageProperties'
 import { setStoredFlag } from '@/hooks/usePageTemplateMeta'
+import { announce } from '@/lib/announcer'
 import { unwrap } from '@/lib/app-error'
 import { type BlockRow, type CanvasWrite, commands } from '@/lib/bindings'
 import { CANVAS_MARKER_KEY, CANVAS_RECT_KEY, formatRect, isCanvasPage } from '@/lib/canvas-props'
@@ -49,6 +50,7 @@ async function setCanvas(pageId: string, on: boolean, blocks: readonly BlockRow[
     const { op_refs } = unwrap(await commands.setCanvasProperties(writes))
     useUndoStore.getState().onNewAction(pageId, op_refs, undefined, { merge: false })
     setStoredFlag(pageId, CANVAS_MARKER_KEY, on)
+    announce(t(on ? 'canvas.turnedOn' : 'canvas.turnedOff'))
   } catch (err) {
     notify.error(
       t(on ? 'canvas.turnOnFailed' : 'canvas.turnOffFailed', {

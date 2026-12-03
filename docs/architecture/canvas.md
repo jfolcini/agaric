@@ -39,7 +39,7 @@ The page header menu's checkable *Canvas* row (`useCanvasToggle`) is offered on 
 - A page with the marker opens as a canvas on every device. Blocks or Page in the header's Canvas | Blocks | Page switch shows the outline for that visit and writes nothing.
 - `togglePageMode` (Ctrl+E) and the palette's command go between the canvas and the outline in the page's editing mode (`useEditModeShortcut`). On a phone the switch is the *Page actions* menu: on the canvas, its editing-mode row names the outline; on the outline, a *View as canvas* row sits beside it.
 - Leaving the canvas goes through `afterFlush`, so an open card editor commits first.
-- `CanvasSlot` loads the canvas with `React.lazy`, so a page that is no canvas never fetches the engine.
+- `CanvasSlot` loads `CanvasView` with `React.lazy`, so a page that is no canvas never fetches the view, d3 or the gesture code. `useCanvasToggle` needs `sceneFrom` and `useCanvasData`'s `readProperties` to lay out the cards, so those are in `PageEditor`'s bundle.
 - Opening a canvas never writes. The first-block auto-create of an empty page waits until the marker is read.
 - On a canvas the page drops its reading width, and nothing renders below the board: the linked references show in the outline only.
 

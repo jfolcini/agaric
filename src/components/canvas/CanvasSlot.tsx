@@ -1,6 +1,6 @@
 /**
- * CanvasSlot — where `PageEditor` shows a canvas page (#7214): the canvas, loaded on first use so
- * its engine stays out of the bundle of a page that is not one.
+ * CanvasSlot — where `PageEditor` shows a canvas page (#7214): the canvas view, loaded on first
+ * use so it and d3 stay out of the bundle of a page that is not one.
  */
 
 import type React from 'react'

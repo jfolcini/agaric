@@ -147,19 +147,20 @@ export function useCardEditor(
   useEffect(() => {
     if (openEditorRef === undefined || editingId === null) return
     openEditorRef.current = {
-      // The blur's save is in the page store at once, and a load waits for its write
-      // (`trackPageFlush`). A press that already took the focus has saved the same way.
-      flush: () => {
+      // The blur saves, as a press that already took the focus has. A load that read before the
+      // save landed would show the old text, and page mode opens on that load.
+      flush: async () => {
         const open = handle.current.editor
         if (open?.isFocused === true) open.view.dom.blur()
-        return Promise.resolve(true)
+        await pageStore.getState().whenEditsSettle(editingId)
+        return true
       },
       cursor: () => null,
     }
     return () => {
       openEditorRef.current = null
     }
-  }, [openEditorRef, editingId])
+  }, [openEditorRef, editingId, pageStore])
 
   const begin = (id: string, click?: CardClick | null): void => {
     const block = pageStore.getState().blocksById.get(id)

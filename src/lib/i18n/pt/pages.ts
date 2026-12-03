@@ -224,6 +224,8 @@ export const pages: Record<string, string> = {
   'canvas.createFailed': 'O cartão não foi adicionado: {{reason}}',
   'canvas.turnOnFailed': 'A página não foi transformada em quadro branco: {{reason}}',
   'canvas.turnOffFailed': 'A página continua sendo um quadro branco: {{reason}}',
+  'canvas.turnedOn': 'A página agora é um quadro branco',
+  'canvas.turnedOff': 'A página não é mais um quadro branco',
   'canvas.moveTooMany': 'Cartões demais para mover de uma vez: selecione no máximo {{max}}.',
   'canvas.toolbarLabel': 'Estilo do cartão',
   'canvas.shapeLabel': 'Forma do cartão',

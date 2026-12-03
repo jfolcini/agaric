@@ -562,26 +562,35 @@ test.describe('Canvas cards: edit text (#7214) @canvas @pages @editor', () => {
     expect(await world.evaluate((el) => el.style.transform)).toBe(camera)
   })
 
-  test('switching to Blocks from an open card editor saves what was just typed', async ({
-    page,
-  }) => {
-    // The page mode shortcut switches a page set to open in page mode to Blocks.
-    await page.addInitScript(() => localStorage.setItem('agaric-edit-mode', 'page'))
-    await waitForBoot(page)
-    const { pageId } = await seedBoard(page)
-    await openPage(page, BOARD)
-    await expect(cards(page)).toHaveCount(2)
+  // Ctrl+E from the canvas goes to the outline in the device's editing mode, after the card's save
+  // has landed: page mode reads the page once, as it opens.
+  for (const [mode, view, outline] of [
+    ['page', 'Page', '[data-testid="page-mode-editor"]'],
+    ['blocks', 'Blocks', '.page-editor [data-testid="block-static"]'],
+  ] as const) {
+    test(`Ctrl+E from an open card editor with ${view} as the editing mode goes to ${view}, showing what was just typed`, async ({
+      page,
+    }) => {
+      await page.addInitScript((m) => localStorage.setItem('agaric-edit-mode', m), mode)
+      await waitForBoot(page)
+      const { pageId } = await seedBoard(page)
+      await openPage(page, BOARD)
+      await expect(cards(page)).toHaveCount(2)
 
-    await card(page, 'Alpha card').click()
-    await page.keyboard.press('Enter')
-    await editing(page)
-    await page.keyboard.type(' typed')
-    await page.keyboard.press('Control+e')
+      await card(page, 'Alpha card').click()
+      await page.keyboard.press('Enter')
+      await editing(page)
+      await page.keyboard.type(' typed')
+      await page.keyboard.press('Control+e')
 
-    await expect(page.getByTestId('canvas-view')).toHaveCount(0)
-    await expect(page.getByText('Alpha card typed', { exact: true })).toBeVisible()
-    await expect.poll(() => storedBlocks(page, pageId)).toEqual(['Alpha card typed', 'Beta card'])
-  })
+      await expect(page.getByTestId('canvas-view')).toHaveCount(0)
+      await expect(
+        page.getByRole('radiogroup', { name: 'Editing mode' }).getByRole('radio', { name: view }),
+      ).toBeChecked()
+      await expect(page.locator(outline).first()).toContainText('Alpha card typed')
+      await expect.poll(() => storedBlocks(page, pageId)).toEqual(['Alpha card typed', 'Beta card'])
+    })
+  }
 
   test('the page mode shortcut on a page too long for page mode shows the outline with what was just typed', async ({
     page,
