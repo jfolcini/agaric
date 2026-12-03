@@ -430,7 +430,10 @@ export function useCanvasGestures(
       // Empty canvas is the viewport itself: a card, a handle or a dot lies over it.
       const viewport = viewportRef.current
       if (viewport !== null && target === viewport) {
-        editing.create(worldAt(viewport, e.clientX, e.clientY))
+        // On a connector it is the connector's, which its first click selected.
+        if (connectorAt(e.clientX, e.clientY) === null) {
+          editing.create(worldAt(viewport, e.clientX, e.clientY))
+        }
         return
       }
       const id = target.closest<HTMLElement>('[data-card-id]')?.dataset['cardId']
