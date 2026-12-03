@@ -46,6 +46,15 @@ The repeat-rule mode semantics (`+` vs `.+` vs `++`) are explained in [journal-a
 
 In page mode the same menu, and the `::` and `{{` pickers, act on the block the cursor is in, less `duplicate` and `template` (see [editor.md](editor.md) → *Page mode*).
 
+## Emoji picker
+
+The emoji picker browses the full emoji dataset.
+Open it with the `/emoji` slash command or the formatting toolbar's *Emoji* button (under *More*, see [editor.md](editor.md)).
+Picking an emoji inserts its native Unicode character at the caret.
+It complements the inline `:` picker above, which completes a typed shortcode.
+
+Code: `src/components/EmojiPicker/`
+
 ## How to add a slash command
 
 The command catalog (visibility + category metadata) lives in `src/lib/slash-commands.ts`; the `useBlockSlashCommands` hook (`src/components/block-tree/use-block-slash-commands.ts`) just re-exports those arrays and `searchSlashCommands`, then drives dispatch. To add a command:

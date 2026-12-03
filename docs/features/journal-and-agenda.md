@@ -89,6 +89,11 @@ The projection respects all three end-conditions:
 
 Projected entries deduplicate against the cached projection — the agenda you see is the same whether the cache is warm or cold.
 
+## Date chips
+
+A due or a scheduled date is one chip with its own glyph wherever it shows: on a block, in a task row, and in the Weekly view's day headers, where a day's count of due or scheduled entries is that date's chip.
+The due date's glyph is a flag and the scheduled date's a calendar with a clock (see [properties.md](properties.md#inline-display)).
+
 ## Inline date editing
 
 Date chips on a task row (due, scheduled), in the Agenda and the Due Panel, are clickable. Click opens an inline date editor with a text input that accepts natural-language strings (`today`, `tomorrow`, `+3d`, `next monday`, `Apr 15`) plus a calendar widget. Press Enter to apply, Escape to cancel.

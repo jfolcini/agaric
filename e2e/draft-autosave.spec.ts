@@ -3,7 +3,7 @@
  *
  * Before this spec `useDraftAutosave` (src/hooks/useDraftAutosave.ts) —
  * "saves in-progress editor content on blur and restores it at boot if
- * the app crashed mid-edit" (docs/FEATURE-MAP.md) — had zero e2e
+ * the app crashed mid-edit" (docs/features/editor.md) — had zero e2e
  * coverage; a repo-wide grep of `e2e/*.spec.ts` for
  * `draft|save_draft|list_drafts` matched only an unrelated comment in
  * image-node.spec.ts.

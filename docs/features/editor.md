@@ -39,14 +39,15 @@ Markdown shortcuts trigger as you type (`#`, `##`, ``` ` ```, `**bold**`, `_ital
 
 ## Markdown syntax around the cursor
 
-Settings › Editor › *Show Markdown syntax around the cursor* (on by default, as Obsidian's Live Preview; turned off per device) draws the syntax of the formatting a plain caret is in or touches, in blocks and in page mode alike: the markers of bold, italic, code, strikethrough and highlight, a heading's `#` run, and an external link's `[` and `](url)`; underline, stored as `<u>` HTML, shows none. The syntax is drawn for you to read and is never in the text, the clipboard or the saved block; a bare URL (which is stored as it reads) shows none, a range selection (a drag, `Shift` with the arrows, a double click, select all) shows none, so the text being selected holds still, and nothing is drawn while the editor does not have focus (focus in its link popover still counts). While the mouse button is down nothing new is drawn, so a click's syntax appears when the button is released.
+Settings › Editor › *Show Markdown syntax around the cursor* (on by default, as Obsidian's Live Preview; turned off per device) draws the syntax of the formatting a plain caret is in or touches, in blocks and in page mode alike: the markers of bold, italic, code, strikethrough and highlight (`**`, `*`, a backtick, `~~`, `==`), a heading's `#` run, and an external link's `[` and `](url)`; underline, stored as `<u>` HTML, shows none.
+The syntax is drawn for you to read and is never in the text, the clipboard or the saved block; a bare URL (which is stored as it reads) shows none, a range selection (a drag, `Shift` with the arrows, a double click, select all) shows none, so the text being selected holds still, and nothing is drawn while the editor does not have focus (focus in its link popover still counts). While the mouse button is down nothing new is drawn, so a click's syntax appears when the button is released.
 
 - **A page, tag or block-ref chip shows its syntax beside it** while the caret is right before or after it, or it is selected: `[[` and `]]` around a page link, `#` before a tag, `((` and `))` around a block reference. It is read-only and not a marker: the chip stays one atom with its id, Backspace and Delete take it whole as they do with the setting off, and the arrows step over it. The syntax is no part of the selection, the text, the clipboard or the history, and a range selection shows none.
 - **A quote, a callout, a code block and math show their syntax the same way, to read only**, in blocks and in page mode: the line the cursor is on in a quote starts with its `>` (`> >` in a quote in a quote, and `> [!NOTE]`, with its `-` or `+` fold marker, on a callout's first line), a code block shows its fences and language on lines of their own above and below the code, math shows its `$` beside the cursor, or its `$$` above and below a selected display equation, whose LaTeX its own source field edits, and a footnote reference shows its `[^` and `]` beside the cursor. The editor's own keys act on them as with the setting off (Backspace at the start of a quote line takes it out of the quote), the caret stays where it was as the syntax appears and goes, and what you type inside is saved as the block's Markdown.
 
 - **A marker is one unit.** Backspace right after it, or Delete right before it, removes the formatting from the whole range, lowers the heading one level (a level 1 becomes a paragraph) or unlinks the text, as one undo step; at the start of a block this is not a join with the block above, and in a list block it comes before the list's own Backspace. `#` typed left of a heading's run raises the level.
 - **The arrows and a click cross a marker without moving in the text**, so there is one caret stop at each edge of a formatted range: left of a closing marker typing stays formatted, right of it typing is plain. At the end of a block, ArrowRight steps past the closing marker first and the next one leaves the block (in page mode, into the next block, left of the markers at its start; ArrowLeft into the block above lands right of the markers at its end). End on a block's last line lands past every closing marker there, so typing after it is plain; Home stays right of a heading's `#` run, at the start of its text.
-- A link's URL is edited in the link popover (`Ctrl+K`), not in its `](url)`.
+- A link's URL is edited in the link popover (`Ctrl+K`, or the selection bubble's link button), not in its `](url)`.
 - While an IME composes, the markers stay where they are until it ends.
 
 ## External links
@@ -57,6 +58,7 @@ Settings › Editor › *Show Markdown syntax around the cursor* (on by default,
 - **Remove a link**: open the popover → *Remove*.
 - **Hover preview** (desktop): hovering a link shows a tooltip with the page's title and favicon (cached locally; first hover triggers a fetch).
 - **Long-press copy** (mobile): long-press a link to bring up *Copy URL*.
+- **A link to a heading on the page**: a `[label](#heading-slug)` link in a block, a summary or a Markdown preview scrolls to that heading on the page instead of leaving the app.
 
 ## Block operations
 
@@ -68,11 +70,12 @@ Settings › Editor › *Show Markdown syntax around the cursor* (on by default,
 | Leave the block | `Escape` keeps what you typed and selects the block, so the block-selection keys act on it, moving nothing on the page; a second `Escape` clears the selection, and `Ctrl+Z` undoes the edit like any other. An empty block is not selected: leaving tidies it away, as a click elsewhere does |
 | Continue a list | `Enter` on a bullet / numbered block creates the next block with the same list style; `Enter` on an *empty* styled block leaves the list instead |
 | Line break inside a block | `Shift+Enter`, or the toolbar's *New line* button, in its More with a fine pointer (virtual keyboards have no Shift+Enter). A single line break is a line of the same block, stored as one newline and shown as a break; a blank line separates blocks |
-| Merge into previous | `Backspace` at start of block. On a bullet / numbered block the first `Backspace` clears the list style; the second merges (or, on an empty block, deletes it) |
+| Merge into previous | `Backspace` at start of block. On a bullet / numbered block the first `Backspace` clears the list style; the second merges (or, on an empty block, deletes it). A split or a merge saves as one step, so one `Ctrl+Z` takes it back |
 | Indent / dedent | `Tab` / `Shift+Tab`, or `Ctrl+Shift+→` / `Ctrl+Shift+←`; on touch, the toolbar's *Indent* and *Outdent* buttons (a phone's keyboard has no Tab), in blocks and in page mode |
 | Move block up / down | `Ctrl+Shift+↑` / `Ctrl+Shift+↓` |
 | Go to the block above / below | `↑` on a block's first visual line, `↓` on its last, one press a block, the caret keeping its horizontal position on the neighbour's last / first line; `←` at a block's start / `→` at its end, and in a right-to-left paragraph `→` at its start (on the right) / `←` at its end |
 | Select blocks from the text | `Shift+↑` / `Shift+↓` once the text selection reaches the block's start / end: the block and the one above / below are selected, and further presses select blocks |
+| Move the selection cursor | `Ctrl+↑` / `Ctrl+↓` move a cursor over the blocks without selecting (with nothing selected, they put it on the last / first block); `Ctrl+Space` adds or removes the block under it, and `Enter` or `F2` edits it |
 | Collapse / expand children, or a heading's section | `Ctrl+.` (or click the chevron) |
 | Open Property Drawer | `Ctrl+Shift+P` |
 | Set priority directly | `Ctrl+Shift+1` / `Ctrl+Shift+2` / `Ctrl+Shift+3` (P1 / P2 / P3) |
@@ -90,7 +93,11 @@ Settings › Editor › *Show Markdown syntax around the cursor* (on by default,
 
 ## Drag and drop
 
-A block's text, or a task's checkbox, starts the left edge the page title does; the drag handle and a parent's collapse chevron hang in the gutter left of it, the chevron just before the text, and a faint guide runs down each nesting level beneath it. On touch there is no handle: hold anywhere on a block for 400 ms (it lifts), then drag it; let go without moving and its menu opens instead. On a phone a top-level parent's chevron sits at the right end of its row, in blocks and in page mode, as the margin left of the text is too narrow for a 44 px target. A phone indents each level a little less than a desktop. A heading has a chevron too when it has something to fold: its fold hides its children, then the blocks after it at its depth up to the next heading of the same or a higher level, never past its parent's end, so a folded H1 hides its H2 sections, and unfolding it shows each fold inside as it was. A folded heading drags with its section, which one `Ctrl+Z` puts back (an unfolded one moves alone), and `Ctrl+Shift+↑` / `Ctrl+Shift+↓`, indent and outdent move it with its section too, stepping any block past a folded section as one. A selection that holds a folded heading takes its section with it for delete, copy, cut, move, indent and outdent, though selecting a range picks only the rows you see. A block moved, indented or dropped into a folded section unfolds it, and so does `Enter` at the heading's end, where the new block is the section's first line; find and a link to a block in a folded section open it. The drop indicator shows the projected nesting depth — horizontal offset during drag determines whether you're moving the block as a sibling, a child, or to an outer level. Offscreen blocks become zero-height placeholders to preserve scroll position. Auto-scroll engages when dragging near the top or bottom of the viewport.
+A block's text, or a task's checkbox, starts the left edge the page title does, and so do *Add block* and the references heading; the drag handle and a parent's collapse chevron hang in the gutter left of it, the chevron just before the text, and a faint guide runs down each nesting level beneath it.
+On touch there is no handle: hold anywhere on a block for 400 ms (it lifts), then drag it; let go without moving and its menu opens instead. On a phone a top-level parent's chevron sits at the right end of its row, in blocks and in page mode, as the margin left of the text is too narrow for a 44 px target. A phone indents each level a little less than a desktop.
+A heading has a chevron too when it has something to fold, in blocks and in page mode: its fold hides its children, then the blocks after it at its depth up to the next heading of the same or a higher level, never past its parent's end, so a folded H1 hides its H2 sections, and unfolding it shows each fold inside as it was.
+A folded heading drags with its section, which one `Ctrl+Z` puts back (an unfolded one moves alone), and `Ctrl+Shift+↑` / `Ctrl+Shift+↓`, indent and outdent move it with its section too, each put back by one `Ctrl+Z` as well, stepping any block past a folded section as one.
+A selection that holds a folded heading takes its section with it for delete, copy, cut, move, indent and outdent, though selecting a range picks only the rows you see. A block moved, indented or dropped into a folded section unfolds it, and so does `Enter` at the heading's end, where the new block is the section's first line; find and a link to a block in a folded section open it. The drop indicator shows the projected nesting depth — horizontal offset during drag determines whether you're moving the block as a sibling, a child, or to an outer level. Offscreen blocks become zero-height placeholders to preserve scroll position. Auto-scroll engages when dragging near the top or bottom of the viewport.
 
 You cannot drop a block into its own subtree.
 
@@ -155,23 +162,99 @@ The page reads as a document in a frame, as GitLab's rich text editor shows one:
 
 ## File attachments
 
-- **Drag-and-drop** files into the editor.
+- **Drag-and-drop** files into the editor to upload them.
+  An upload shows a progress toast, and a rejected file a rejection toast.
 - **Paste** images directly into a block.
-- **Click** an image in the editor to open the **ImageLightbox** (full-screen viewer with keyboard navigation).
-- **Drag the corner handle** of an image to resize.
+- **Click** an image in the editor to open the **ImageLightbox** (full-screen viewer with zoom, pan and keyboard navigation).
+- **Any inline image folds** to a labelled chip, and stays folded across surfaces and reloads (#4711).
+- **Drag the corner handle** of an image to resize it in the editor, or, with the handle focused, use the arrow keys; `Home` or a double-click on the handle restores the natural size.
+  The width is stored as Obsidian's alt suffix, `![alt|300](url)`, so it syncs and images from an imported vault render at their size (#4712).
 - **Select** an image in the text (click it, or arrow onto it), in blocks and in page mode, for its bubble: *Edit alt text* writes the alt into the image's Markdown, keeping its `|width` (`![alt|300](src)`, as typed in *Edit as Markdown*), *Open image … in full screen* opens it in the ImageLightbox (not offered for a web image the external-image setting withholds), and *Remove image* deletes it.
 - **PDF attachments** open in the **PdfViewerDialog**, whose *Highlight* and *Comment* annotate the PDF and *Save* stores the annotated copy in its place: the block's links to the PDF move to the copy, and the original is deleted once they have. A link to it copied into another block still names the original.
-- **A PDF highlight or comment becomes a block.** *Save* adds a child of the block that owns the PDF for each new highlight and each new pinned comment: its text is the highlighted passage or the comment, and its source chip (`report.pdf · p. 12`) opens the reader on that page. It is a normal block, so search finds it and it can be tagged, linked or made a task; deleting it leaves the PDF alone, and Undo right after the save takes it back. Each later *Save* moves every such block, in whatever page or space it now is, to the newer copy before the original is deleted.
+- **A PDF highlight or comment becomes a block** (#1452, #6629).
+  *Save* adds a child of the block that owns the PDF for each new highlight and each new pinned comment: its text is the highlighted passage or the comment, and its source chip (`report.pdf · p. 12`) opens the reader on that page.
+  It is a normal block, so search finds it and it can be tagged, linked or made a task; deleting it leaves the PDF alone, and Undo right after the save takes it back.
+  Each later *Save* moves every such block, in whatever page or space it now is, to the newer copy before the original is deleted.
 - **A link to an attachment** in a block's text, `[label](attachment:<id>)` as an import writes a linked file or an embedded one that is not an image, shows with a paperclip; clicking it (Ctrl/Cmd+Click while editing) downloads the file.
-- **Audio attachments** play inline. `/voice` records a voice note from the microphone and attaches it to the block; recording stops on its own just before the 50 MB attachment limit.
-- **`/meeting`** opens the *New meeting* dialog: a title (*Meeting* when blank), a date (the journal day the block is on, else today), a template of the space, and the recording's audio, transcript and summary, each optional, the summary written as page content or attached as a `.summary.md`. It makes the page `<title> <YYYY-MM-DD>`, tagged `#meeting` with the `meeting_date` property, puts the files on its recording block and links the page at the end of the block the command ran in, in one transaction, so the toast's Undo takes the whole meeting back. It is not offered in page mode. *New meeting* in the command palette opens the same dialog, dated today, and links the meeting from that day's journal. The dialog opens on the template the last meeting in the space was made from on this device. A template's block reading `<% recording %>` becomes the meeting's recording block; `/template` leaves that block out and keeps its children.
-- **A recording** is a block's audio with its `<name>.transcript.md` and `<name>.summary.md` attachments (suffixes in any case). The block shows the player first, then the summary open, then the transcript closed, then its other attachments. A block with one audio pairs any transcript and summary with it; a block with several pairs them by name (`rec.ogg` with `rec.transcript.md`); a block with no audio shows them as plain Markdown previews. An audio the webview cannot play shows as its file chip, so it can still be downloaded.
-- **A transcript seeks its recording.** A paragraph (paragraphs are separated by a blank line) that starts with `[h:mm:ss]` or `[mm:ss]` and a space, such as `[00:12] **Bob:** Hi.`, is a segment: hours are one or more digits, minutes and seconds two digits below 60. Its timestamp is a button that moves the player there, and while the transcript is open the segment under the playhead is marked. Any other paragraph, and any other bracket, is plain Markdown; a transcript with no timestamps reads as plain Markdown, with no seek buttons.
-- Files render with type-specific icons (PDF, Word, Excel, image, generic).
+- **Audio attachments** play inline.
+  `/voice` records a voice note from the microphone and attaches it to the block; recording stops on its own just before the 50 MB attachment limit.
+  It records through `MediaRecorder` where that records WebM or MP4, and elsewhere, as on WebKitGTK, as Ogg Opus from an `AudioWorklet`, WebCodecs `AudioEncoder` and an in-repo Ogg writer.
+  `/voice` is not offered where neither works (#5364, #5730).
+- **`/meeting`** opens the *New meeting* dialog: a title (*Meeting* when blank), a date (the journal day the block is on, else today), a template of the space, and the recording's audio, transcript and summary, each optional, the summary written as page content or attached as a `.summary.md`.
+  It makes the page `<title> <YYYY-MM-DD>`, tagged `#meeting` with the `meeting_date` property, puts the files on its recording block and links the page at the end of the block the command ran in, in one transaction, so the toast's Undo takes the whole meeting back.
+  It is not offered in page mode.
+  *New meeting* in the command palette opens the same dialog, dated today, and links the meeting from that day's journal.
+  The dialog opens on the template the last meeting in the space was made from on this device (#5364).
+  A template's block reading `<% recording %>` becomes the meeting's recording block; `/template` leaves that block out and keeps its children.
+- **A recording** is a block's audio with its `<name>.transcript.md` and `<name>.summary.md` attachments (suffixes in any case).
+  The block shows the player first, then the summary open, then the transcript closed, then its other attachments (#5410).
+  It draws them as one card: the app's own player (play, seek bar, time, speed, download), then the summary and the transcript, each section folding and downloading from its header.
+  A block with one audio pairs any transcript and summary with it; a block with several pairs them by name (`rec.ogg` with `rec.transcript.md`); a block with no audio shows them as plain Markdown previews.
+  An audio the webview cannot play shows as its file chip, so it can still be downloaded.
+- **A transcript seeks its recording.** The transcript names a speaker where the speaker changes. A paragraph (paragraphs are separated by a blank line) that starts with `[h:mm:ss]` or `[mm:ss]` and a space, such as `[00:12] **Bob:** Hi.`, is a segment: hours are one or more digits, minutes and seconds two digits below 60. Its timestamp is a button that moves the player there, and while the transcript is open the segment under the playhead is marked. Any other paragraph, and any other bracket, is plain Markdown; a transcript with no timestamps reads as plain Markdown, with no seek buttons.
+- Files render with type-specific icons chosen by MIME type (PDF, Word, Excel, image, generic).
+
+Code: `src/components/attachments/`, `src/components/rendering/`
 
 ## Drafts (autosave)
 
 Edits to the focused block save locally on every interaction — both on blur and on a debounced timer while typing. If the app crashes or you close it mid-edit, the draft restores on next open. Drafts that never resolved against a real block are swept periodically.
+
+Code: `src/hooks/useDraftAutosave.ts`, `src-tauri/src/commands/drafts.rs`
+
+## Read aloud
+
+On macOS, Windows and Android the OS voice reads a block with its descendants, from the block menu; on a block selection it reads the selected blocks.
+*Read page aloud* in the command palette reads the open page from its title.
+*Read selection aloud* in the block menu reads the text selected in the block being edited.
+It speaks what the block shows: links and tags by their titles, code, formulas and diagrams named, and properties skipped.
+The block being spoken is highlighted.
+A toast offers Stop, and closing the toast stops too; *Stop reading aloud* in the palette, navigating away or closing the page also ends it.
+Voice and rate are the OS's; on macOS and Windows, with no voice installed, a toast points to the OS speech settings.
+Android speaks through `TextToSpeech` (`SpeechPlugin.kt`) and hides *Read aloud* until its engine starts with an installed voice.
+*Read aloud* is hidden on Linux, which has no engine (#5745).
+
+Code: `src/lib/speech/`, `src/hooks/useReadAloud.ts`, `src-tauri/src/commands/speech.rs`
+
+## Saving and loading
+
+### Typing commits while you type
+
+Typing commits to the op log on a short idle debounce, not only when you leave the block, so two devices editing the same block interleave through the `LoroText` character CRDT instead of one blur overwriting the other (#2600).
+A per-block undo coalesce key keeps those commits a single `Ctrl+Z`.
+A commit, on idle or on blur, from an editor that has not shown a peer's edit to the block keeps that edit unless the two changed the same text, and so does page mode's save of a block: `edit_block` takes the text the editor started from and replays its change on the current text (#6533).
+
+Code: `src/hooks/useDebouncedContentCommit.ts`, `src-tauri/agaric-engine/src/edit_rebase.rs`
+
+### Instant block edits
+
+Structural block edits (create, remove, reorder, indent and dedent, move) apply instantly and confirm or roll back on the IPC result (#2849).
+New blocks carry a client-generated ULID, so focus and selection never relocate to a server-assigned id.
+
+Code: `src/lib/block-id.ts`, `src/stores/page-blocks-reducers.ts`, `src/stores/page-blocks-move.ts`
+
+### Empty blocks tidy away
+
+A block left blank and carrying nothing (no children, no task state or dates, no properties, tags or attachments, and unreferenced) is removed when you leave it, and never the last block of a page.
+Blocks already stored that way are soft-deleted into Trash by a cursor-gated boot sweep, so they are recoverable (#4729).
+Neither delete takes a slot on the undo stack: `Ctrl+Z` stays yours.
+
+Code: `src/stores/empty-block-cleanup.ts`, `src-tauri/agaric-engine/src/empty_blocks.rs`
+
+### Page-open prefetch
+
+Hovering or focusing a page link, or a Pages-list row scrolling into reach, warms that page's block subtree before the click lands, hiding the load round-trip (#2850).
+It is a one-shot speculative handoff with a short TTL, not a persistent cache, that `load()` consumes while running every existing guard unchanged.
+
+Code: `src/lib/prefetch-page-subtree.ts`, `src/hooks/usePagePrefetchIntent.ts`
+
+## Wide diagrams and math
+
+Mermaid diagrams and display math scroll rather than shrink past legibility.
+Diagrams take their colours from the theme tokens.
+Both open in a zoomable full-screen viewer with *Copy source*, and diagrams also with *Download SVG* (#5638).
+
+Code: `src/components/rendering/`
 
 ## Code blocks
 
@@ -186,6 +269,10 @@ Fence a code block as `mermaid` and the editor renders the diagram inline. Edit-
 ## Inline references and queries
 
 See [pickers-and-slash.md](pickers-and-slash.md) for the trigger characters and [tags-and-links.md](tags-and-links.md) for the resolution model and inline query blocks.
+
+An inline query block is written in the search box's syntax, `{{query tag:#work state:TODO}}`, and runs every token and free text the search box runs, `OR` between filters and parentheses included ([tags-and-links.md](tags-and-links.md#inline-query-blocks)).
+The block keeps the query as typed, which is also what the query builder's *Advanced* tab saves for a filter the syntax can say.
+Shown as a table, its columns are picked and ordered, and the choice is kept in the block; its property and task-state cells are edited in place.
 
 ## Pitfalls to know
 

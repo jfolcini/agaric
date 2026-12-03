@@ -89,6 +89,8 @@ The buffer uses the block editor's bindings from the catalog, your rebinds inclu
 
 ## Global navigation
 
+The global shortcuts follow Obsidian's: `Ctrl+O` quick switcher, `Ctrl+P` commands, `Ctrl+E` page mode, `Ctrl+1`–`Ctrl+9` tabs, `Ctrl+Shift+T` reopens a closed tab, `Ctrl+Alt+←` / `Ctrl+Alt+→` back / forward.
+
 | Shortcut | Action |
 | --- | --- |
 | `Ctrl+F` | Find within the current page (in-page find bar) |
