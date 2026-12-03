@@ -18,12 +18,19 @@ export const sync: Record<string, string> = {
   'pairing.unpairFailed': 'No se ha podido desemparejar el dispositivo: {{message}}',
   'pairing.awaitingPeerMessage': 'Esperando al otro dispositivo…',
   'pairing.waitingDescription':
-    'Este dispositivo ha preparado su parte del protocolo de emparejamiento. Se confirmará automáticamente cuando se conecte el otro dispositivo.',
+    'Mantén Agaric abierto en los dos dispositivos hasta que se conecten.',
+  'pairing.noAnswerHint':
+    'El otro dispositivo sigue sin responder. Puede que una VPN o un cortafuegos en cualquiera de los dos dispositivos esté bloqueando la conexión. Prueba al revés: cancela, vuelve a abrir el emparejamiento en este dispositivo e introduce en el otro el código que muestre.',
+  'pairing.noAnswerTrying': 'Intentando conectar con {{address}}.',
+  'pairing.noAnswerFirewallPort':
+    'Si ese dispositivo tiene un cortafuegos, permite el puerto UDP {{port}} desde tu red local.',
   'pairing.pairSuccessMessage': 'Dispositivo emparejado correctamente',
   'pairing.proofRejectedError':
     'La frase de contraseña no coincide. Revísala e inténtalo de nuevo.',
+  'pairing.hostStoppedPairingError':
+    'El otro dispositivo ya no acepta el emparejamiento: su código ha caducado o se ha cerrado su pantalla de emparejamiento. Vuelve a abrir el emparejamiento en él y usa el código nuevo.',
   'pairing.waitTimedOut':
-    'No hay respuesta del otro dispositivo. O bien el código de emparejamiento ha caducado, o bien los dos dispositivos no se han podido encontrar en esta red — algunas redes wifi de invitados y corporativas bloquean la detección que necesita el emparejamiento. Si el código ha caducado, vuelve a abrir el emparejamiento en el otro dispositivo para obtener uno nuevo.',
+    'No hay respuesta del otro dispositivo. Puede que el código haya caducado, o que una VPN, un cortafuegos o una red de invitados esté bloqueando la conexión. Vuelve a intentarlo al revés: muestra el código en este dispositivo e introdúcelo en el otro.',
   'pairing.osNetworkBlocked':
     'Este dispositivo ha pausado el acceso a la red de la aplicación. Mantén la pantalla encendida y esta aplicación abierta durante el emparejamiento.',
   'pairing.qrScannedMessage': 'Código QR escaneado — verifica y toca Emparejar',

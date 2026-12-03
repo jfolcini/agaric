@@ -56,6 +56,8 @@ function toPeerProgress(update: SyncProgressUpdate): PeerSyncProgress | null {
 interface SyncStore {
   state: SyncState
   error: string | null
+  /** The device whose `sync:error` set `error`; `null` when none was named. */
+  errorPeerId: string | null
   /** The peer the `waiting` state waits for; `null` in every other state. */
   waitingFor: string | null
   peers: PeerInfo[]
@@ -71,7 +73,7 @@ interface SyncStore {
    */
   exportRefusedSpaces: string[]
 
-  setState: (state: SyncState, error?: string | null) => void
+  setState: (state: SyncState, error?: string | null, errorPeerId?: string | null) => void
   setWaiting: (peerId: string) => void
   setExportRefusedSpaces: (spaceIds: string[]) => void
   setPeers: (peers: PeerInfo[]) => void
@@ -85,6 +87,7 @@ interface SyncStore {
 const INITIAL_STATE = {
   state: 'idle' as SyncState,
   error: null as string | null,
+  errorPeerId: null as string | null,
   waitingFor: null as string | null,
   peers: [] as PeerInfo[],
   lastSyncedAt: null as string | null,
@@ -97,12 +100,12 @@ const INITIAL_STATE = {
 export const useSyncStore = create<SyncStore>((set) => ({
   ...INITIAL_STATE,
 
-  setState: (state: SyncState, error?: string | null) => {
-    set({ state, error: error ?? null, waitingFor: null })
+  setState: (state: SyncState, error?: string | null, errorPeerId?: string | null) => {
+    set({ state, error: error ?? null, errorPeerId: errorPeerId ?? null, waitingFor: null })
   },
 
   setWaiting: (peerId: string) => {
-    set({ state: 'waiting', error: null, waitingFor: peerId })
+    set({ state: 'waiting', error: null, errorPeerId: null, waitingFor: peerId })
   },
 
   setExportRefusedSpaces: (spaceIds: string[]) => {

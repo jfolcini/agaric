@@ -18,11 +18,18 @@ export const sync: Record<string, string> = {
   'pairing.unpairFailed': 'Impossible de dissocier l’appareil\u00A0: {{message}}',
   'pairing.awaitingPeerMessage': 'En attente de l’autre appareil…',
   'pairing.waitingDescription':
-    'Cet appareil a préparé sa part de l’association. La confirmation se fera automatiquement dès que l’autre appareil se connectera.',
+    'Gardez Agaric ouvert sur les deux appareils jusqu’à ce qu’ils se connectent.',
+  'pairing.noAnswerHint':
+    'Toujours aucune réponse de l’autre appareil. Un VPN ou un pare-feu sur l’un des deux appareils bloque peut-être la connexion. Essayez dans l’autre sens\u00A0: annulez, rouvrez l’association sur cet appareil et saisissez sur l’autre le code qu’il affiche.',
+  'pairing.noAnswerTrying': 'Tentative de connexion à {{address}}.',
+  'pairing.noAnswerFirewallPort':
+    'Si l’autre appareil a un pare-feu, autorisez-y le port UDP {{port}} depuis votre réseau local.',
   'pairing.pairSuccessMessage': 'Appareil associé avec succès',
   'pairing.proofRejectedError': 'La phrase secrète ne correspond pas. Vérifiez-la et réessayez.',
+  'pairing.hostStoppedPairingError':
+    'L’autre appareil n’est plus en cours d’association\u00A0: son code a expiré ou son écran d’association a été fermé. Rouvrez l’association sur l’autre appareil et utilisez le nouveau code.',
   'pairing.waitTimedOut':
-    'Aucune réponse de l’autre appareil. Soit le code d’association a expiré, soit les deux appareils n’ont pas pu se trouver sur ce réseau — certains réseaux Wi-Fi invités ou d’entreprise bloquent la détection dont l’association a besoin. Si le code a expiré, rouvrez l’association sur l’autre appareil pour en obtenir un nouveau.',
+    'Aucune réponse de l’autre appareil. Le code a peut-être expiré, ou un VPN, un pare-feu ou un réseau invité bloque la connexion. Réessayez dans l’autre sens\u00A0: affichez le code sur cet appareil et saisissez-le sur l’autre.',
   'pairing.osNetworkBlocked':
     'Cet appareil a suspendu l’accès réseau de l’application. Gardez l’écran allumé et cette application ouverte pendant l’association.',
   'pairing.qrScannedMessage': 'Code QR scanné — vérifiez et appuyez sur Associer',

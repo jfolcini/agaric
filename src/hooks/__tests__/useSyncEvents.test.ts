@@ -1162,7 +1162,7 @@ describe('useSyncEvents', () => {
         },
       })
 
-      expect(mockSetState).toHaveBeenCalledWith('error', 'Connection timed out')
+      expect(mockSetState).toHaveBeenCalledWith('error', 'Connection timed out', 'device-42')
 
       unmount()
     })
@@ -1209,7 +1209,7 @@ describe('useSyncEvents', () => {
         },
       })
 
-      expect(mockSetState).toHaveBeenCalledWith('error', 'Connection timed out')
+      expect(mockSetState).toHaveBeenCalledWith('error', 'Connection timed out', 'device-42')
       expect(mockedToastError).not.toHaveBeenCalled()
       expect(mockedAnnounce).not.toHaveBeenCalled()
 
@@ -1308,7 +1308,7 @@ describe('useSyncEvents', () => {
         getListenerCallback('sync:error')(mismatch(older))
 
         const sentence = t(key, { peer: 'Pixel 8' })
-        expect(mockSetState).toHaveBeenCalledExactlyOnceWith('error', sentence)
+        expect(mockSetState).toHaveBeenCalledExactlyOnceWith('error', sentence, 'device-42')
         expect(mockedToastError).toHaveBeenCalledWith(
           t('sync.failed', { message: sentence }),
           expect.objectContaining({ id: 'sync-error' }),
@@ -1328,7 +1328,7 @@ describe('useSyncEvents', () => {
 
           getListenerCallback('sync:error')(mismatch(older))
 
-          expect(mockSetState).toHaveBeenCalledExactlyOnceWith('error', t(key))
+          expect(mockSetState).toHaveBeenCalledExactlyOnceWith('error', t(key), 'device-42')
           unmount()
         },
       )
@@ -1380,7 +1380,7 @@ describe('useSyncEvents', () => {
         getListenerCallback('sync:error')(unanswered)
 
         const sentence = t('sync.handshakeUnanswered', { peer: 'Pixel 8' })
-        expect(mockSetState).toHaveBeenCalledExactlyOnceWith('error', sentence)
+        expect(mockSetState).toHaveBeenCalledExactlyOnceWith('error', sentence, 'device-42')
         expect(mockedToastError).toHaveBeenCalledWith(
           t('sync.failed', { message: sentence }),
           expect.objectContaining({ id: 'sync-error' }),
@@ -1398,6 +1398,7 @@ describe('useSyncEvents', () => {
         expect(mockSetState).toHaveBeenCalledExactlyOnceWith(
           'error',
           t('sync.handshakeUnansweredUnnamed'),
+          'device-42',
         )
         unmount()
       })
@@ -1426,7 +1427,7 @@ describe('useSyncEvents', () => {
 
         const sentence = t('sync.ownHistoryFork', { peer: 'Pixel 8' })
         expect(sentence).toContain('Pixel 8')
-        expect(mockSetState).toHaveBeenCalledExactlyOnceWith('error', sentence)
+        expect(mockSetState).toHaveBeenCalledExactlyOnceWith('error', sentence, 'device-42')
         expect(mockedToastError).toHaveBeenCalledWith(
           t('sync.failed', { message: sentence }),
           expect.objectContaining({ id: 'sync-error' }),
@@ -1444,6 +1445,7 @@ describe('useSyncEvents', () => {
         expect(mockSetState).toHaveBeenCalledExactlyOnceWith(
           'error',
           t('sync.ownHistoryForkUnnamed'),
+          'device-42',
         )
         unmount()
       })
@@ -1471,7 +1473,7 @@ describe('useSyncEvents', () => {
 
         const sentence = t('sync.peerHistoryFork', { peer: 'Pixel 8' })
         expect(sentence).toContain('Export the notes from Pixel 8')
-        expect(mockSetState).toHaveBeenCalledExactlyOnceWith('error', sentence)
+        expect(mockSetState).toHaveBeenCalledExactlyOnceWith('error', sentence, 'device-42')
         expect(mockedToastError).toHaveBeenCalledWith(
           t('sync.failed', { message: sentence }),
           expect.objectContaining({ id: 'sync-error' }),
@@ -1488,7 +1490,7 @@ describe('useSyncEvents', () => {
 
         const sentence = t('sync.peerHistoryForkUnnamed')
         expect(sentence).toContain('Export the notes from the other device')
-        expect(mockSetState).toHaveBeenCalledExactlyOnceWith('error', sentence)
+        expect(mockSetState).toHaveBeenCalledExactlyOnceWith('error', sentence, 'device-42')
         unmount()
       })
     })
@@ -1527,7 +1529,7 @@ describe('useSyncEvents', () => {
 
         const { message } = away().payload
         expect(mockSetWaiting).not.toHaveBeenCalled()
-        expect(mockSetState).toHaveBeenCalledExactlyOnceWith('error', message)
+        expect(mockSetState).toHaveBeenCalledExactlyOnceWith('error', message, 'device-42')
         expect(mockedToastError).toHaveBeenCalledWith(
           t('sync.failed', { message }),
           expect.objectContaining({ id: 'sync-error' }),
@@ -1555,7 +1557,7 @@ describe('useSyncEvents', () => {
         getListenerCallback('sync:error')(ended('cancelled'))
 
         expect(mockSetState).toHaveBeenCalledWith('idle')
-        expect(mockSetState).not.toHaveBeenCalledWith('error', expect.anything())
+        expect(mockSetState).not.toHaveBeenCalledWith('error', expect.anything(), expect.anything())
         expect(mockedToastError).not.toHaveBeenCalled()
         expect(mockedAnnounce).not.toHaveBeenCalled()
         unmount()
@@ -1568,7 +1570,7 @@ describe('useSyncEvents', () => {
         getListenerCallback('sync:error')(ended())
 
         const { message } = ended().payload
-        expect(mockSetState).toHaveBeenCalledWith('error', message)
+        expect(mockSetState).toHaveBeenCalledWith('error', message, 'device-42')
         expect(mockedToastError).toHaveBeenCalledWith(
           `Sync failed: ${message}`,
           expect.objectContaining({ id: 'sync-error' }),
@@ -1613,7 +1615,7 @@ describe('useSyncEvents', () => {
           payload: { type: 'error', message, remote_device_id: 'device-42' },
         })
 
-        expect(mockSetState).toHaveBeenCalledWith('error', message)
+        expect(mockSetState).toHaveBeenCalledWith('error', message, 'device-42')
         expect(mockedToastError).not.toHaveBeenCalled()
         expect(mockedAnnounce).not.toHaveBeenCalledWith('Sync failed')
 

@@ -46,6 +46,18 @@ describe('useSyncStore', () => {
       expect(useSyncStore.getState().error).toBeNull()
     })
 
+    it('records the device that raised an error, and every other state forgets it', () => {
+      const { setState, setWaiting } = useSyncStore.getState()
+      setState('error', 'peer not paired with this device', 'PEER1')
+      expect(useSyncStore.getState().errorPeerId).toBe('PEER1')
+      setState('idle')
+      expect(useSyncStore.getState().errorPeerId).toBeNull()
+
+      setState('error', 'peer not paired with this device', 'PEER1')
+      setWaiting('PEER2')
+      expect(useSyncStore.getState().errorPeerId).toBeNull()
+    })
+
     it('accepts all valid sync states', () => {
       // #1076: `discovering` / `pairing` removed — they had no writer.
       const states = ['idle', 'syncing', 'error', 'offline'] as const

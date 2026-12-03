@@ -74,7 +74,7 @@ import { pairingMutations } from '@/lib/pairing-mutations'
 // matcher below referring to the BINDING: a re-inlined literal would satisfy
 // the cross-language guard's value comparison while the matcher itself drifted,
 // so the guard checks for the reference too.
-import { PAIRING_PROOF_REQUIRED_MESSAGE } from '@/lib/pairing-rejections'
+import { PAIRING_PROOF_REQUIRED_MESSAGE, PEER_NOT_PAIRED_MESSAGE } from '@/lib/pairing-rejections'
 import { useSyncStore } from '@/stores/sync'
 
 interface PairingDialogProps {
@@ -91,6 +91,39 @@ const PAIRING_TIMEOUT_SECONDS = 300 // 5 minutes
 // `blocks:changed`/sync events, so this is a plain interval poll, matching
 // the existing `usePollingQuery` convention used elsewhere in the app.
 const PAIRING_PEER_POLL_INTERVAL_MS = 2000
+
+// Twice the backend's dial budget (`CONNECT_TIMEOUT`): a dial that can get
+// through has done so by then, so the joiner says what to try instead.
+const NO_ANSWER_HINT_AFTER_SECONDS = 20
+
+/** Whether a joiner's wait, `waitCountdown` seconds short of its TTL, has outlasted the dial. */
+function outlastedDial(waitCountdown: number | null): boolean {
+  return (
+    waitCountdown !== null &&
+    waitCountdown <= PAIRING_TIMEOUT_SECONDS - NO_ANSWER_HINT_AFTER_SECONDS
+  )
+}
+
+// #3469 — each known peer's pinned endpoint when a pairing window opened; `null`
+// is a row this device holds but has not pinned (a half-finished earlier attempt).
+type PeerPins = Map<string, string | null>
+
+function pinsOf(peers: PeerRef[]): PeerPins {
+  return new Map(peers.map((p) => [p.peer_id, p.endpoint_id]))
+}
+
+interface DialTarget {
+  address: string
+  port: number
+}
+
+/** A scanned QR's `SocketAddr` (`192.168.1.20:5000`, `[fe80::1]:5000`), or `null`. */
+function parseDialTarget(addr: string | undefined): DialTarget | null {
+  const m = addr === undefined ? null : /^(?:\[([^\]]+)\]|([^\s:[\]]+)):(\d{1,5})$/.exec(addr)
+  const address = m?.[1] ?? m?.[2]
+  const port = Number(m?.[3])
+  return address !== undefined && port >= 1 && port <= 65_535 ? { address, port } : null
+}
 
 // #3463 — a single union value (rather than e.g. `isHost: boolean` +
 // `isJoiner: boolean`) so "both roles at once" — the bug this fix
@@ -157,6 +190,8 @@ export function PairingDialog({
   // exposed to the frontend; see the constant's comment).
   const [joinerPhase, setJoinerPhase] = useState<JoinerPhase>('entry')
   const [waitCountdown, setWaitCountdown] = useState<number | null>(null)
+  // What the joiner's wait is dialling, read off the scanned QR when it begins.
+  const [dialTarget, setDialTarget] = useState<DialTarget | null>(null)
 
   const { t } = useTranslation()
 
@@ -211,10 +246,10 @@ export function PairingDialog({
   // able to admit an unpaired device. The ref now tracks "is anything armed
   // on the backend", which is the question the gate is really asking.
   const backendArmedRef = useRef(false)
-  // #3469 — snapshot of known peer ids taken the instant waiting begins, so
-  // the poll below can detect a genuinely NEW peer (the TOFU-pin signal)
-  // rather than false-triggering on peers that were already paired before
-  // this attempt.
+  // #3469 — snapshot of known peers and their pins taken the instant waiting
+  // begins, so the poll below can detect a genuinely NEW pin (the TOFU-pin
+  // signal) rather than false-triggering on peers that were already paired
+  // before this attempt.
   //
   // `null` means the baseline is UNKNOWN — the authoritative read failed.
   // It must never be conflated with "no peers known": with an empty
@@ -224,7 +259,7 @@ export function PairingDialog({
   // attempt — the exact false success #3469 exists to remove. The success
   // effect therefore fails CLOSED on `null` and adopts the first poll as
   // the baseline instead.
-  const knownPeerIdsRef = useRef<Set<string> | null>(new Set())
+  const baselinePinsRef = useRef<PeerPins | null>(new Map())
   // #3469 (review) — monotonic id of the current wait, bumped the instant a
   // wait begins. Scopes poll results to the attempt they are judged against;
   // see `PolledPeerRefs` for why the baseline alone is not enough.
@@ -278,6 +313,8 @@ export function PairingDialog({
   // five-minute timeout depending on the race. The two origins are
   // indistinguishable here by design — one matcher, one code path.
   const syncError = useSyncStore((s) => s.error)
+  // The device that sent it, which scopes a host's not-paired refusal (#3504).
+  const syncErrorPeerId = useSyncStore((s) => s.errorPeerId)
 
   // Host-only: mint a passphrase + QR code via the shared useIpcCommand
   // hook. The error template literal mirrors the existing inline format so
@@ -345,7 +382,7 @@ export function PairingDialog({
     // (see the ref's comment). `loading` gates the poll for the same window
     // — this is the belt to that braces, for the case where two `initHost`
     // runs overlap and the first one's `setLoading(false)` reopens it.
-    knownPeerIdsRef.current = null
+    baselinePinsRef.current = null
     // #3628 — record the arm HERE, before `start_pairing` is dispatched,
     // never in its `onSuccess`. Arming on resolution left a window between
     // the dispatch and the reply in which a close saw `backendArmedRef`
@@ -370,7 +407,7 @@ export function PairingDialog({
     // read failed) becomes an explicitly UNKNOWN baseline rather than an
     // empty one, so the success effect fails closed instead of reporting
     // every already-paired device as a fresh pair.
-    knownPeerIdsRef.current = peerList ? new Set(peerList.map((p) => p.peer_id)) : null
+    baselinePinsRef.current = peerList ? pinsOf(peerList) : null
     // Open the wait id only once the baseline is in place — a poll that
     // started before this point is stamped with the previous id and is
     // discarded rather than judged against a baseline it predates.
@@ -567,11 +604,12 @@ export function PairingDialog({
     enabled: awaitingPairResult,
   })
 
-  // Success: a peer id appears that was not present in the snapshot taken
-  // when the window was armed. This is the ONLY path allowed to claim the
-  // pairing succeeded — it is the first moment this device actually knows
-  // the passphrase matched (a device pins its counterpart only after its
-  // own proof comparison passes).
+  // Success: a pin appears that was not in the snapshot taken when the
+  // window was armed — a peer id absent from it, or (a re-pair) a row it held
+  // unpinned that now has its endpoint. This is the ONLY path allowed to
+  // claim the pairing succeeded — it is the first moment this device
+  // actually knows the passphrase matched (a device pins its counterpart
+  // only after its own proof comparison passes).
   //
   // #3615 — runs for BOTH roles (see `awaitingPairResult`). The joiner
   // snapshots its baseline when `confirm_pairing` resolves; the host
@@ -584,7 +622,7 @@ export function PairingDialog({
     // also keeps it out of the baseline-adoption path below.
     if (polled.session !== waitSessionRef.current) return
     const polledPeers = polled.peers
-    const known = knownPeerIdsRef.current
+    const known = baselinePinsRef.current
     if (known === null) {
       // Baseline unknown (the confirm-time read failed). Fail closed:
       // adopt this first successful poll as the baseline so only peers
@@ -592,11 +630,13 @@ export function PairingDialog({
       // landing before this poll is missed and the wait falls through to
       // the TTL — strictly better than claiming success for a peer that
       // predates the attempt.
-      knownPeerIdsRef.current = new Set(polledPeers.map((p) => p.peer_id))
+      baselinePinsRef.current = pinsOf(polledPeers)
       return
     }
-    const newPeer = polledPeers.find((p) => !known.has(p.peer_id))
-    if (!newPeer) return
+    const newPin = polledPeers.find(
+      (p) => !known.has(p.peer_id) || (known.get(p.peer_id) === null && p.endpoint_id !== null),
+    )
+    if (!newPin) return
     // #3493 — the pairing COMPLETED: the peer is pinned, so this device's
     // pending-pairing marker has done its job and is no longer ours to
     // tear down. Disarm the ref before `onOpenChange(false)` below, or the
@@ -631,24 +671,27 @@ export function PairingDialog({
   // effect can see it, and the ref was dead code. By the time `joinerPhase`
   // is 'waiting', a non-null `syncError` can only be a fresh rejection.
   //
-  // #3504 asked for this to widen to "any terminal rejection", on the reasoning
-  // that a joiner whose window outlives its host's gets `PEER_NOT_PAIRED_MESSAGE`
-  // back and cannot resolve. It deliberately does NOT widen: during a pairing
-  // window the daemon dials every discovered *unpaired* peer, so that message is
-  // the ordinary reply from every third device on the LAN — and pairing a third
-  // device into an existing pair would then report a failure while the real host
-  // was still answering correctly. See `isPairingWindowRejection` for the full
-  // asymmetry; the noise half of #3504 is handled there instead.
+  // #3504 — `PEER_NOT_PAIRED_MESSAGE` (a host whose window lapsed) ends the
+  // wait only when it comes from the host this device scanned: during a
+  // pairing window the daemon dials every discovered *unpaired* peer, so from
+  // any other device it is the ordinary reply, and matching it unscoped would
+  // fail pairing a third device into an existing pair. A typed code names no
+  // host, so it never matches. See `isPairingWindowRejection`.
   useEffect(() => {
     if (joinerPhase !== 'waiting' || !syncError) return
-    if (!syncError.includes(PAIRING_PROOF_REQUIRED_MESSAGE)) return
-    // oxlint-disable-next-line react/set-state-in-effect -- returns the joiner to entry when the sync store reports the responder rejected the proof; the phase tracks an external error, not render; see #4407
+    const proofRejected = syncError.includes(PAIRING_PROOF_REQUIRED_MESSAGE)
+    const hostStoppedPairing =
+      syncError.includes(PEER_NOT_PAIRED_MESSAGE) &&
+      syncErrorPeerId === scannedPeerRef.current?.device_id
+    if (!proofRejected && !hostStoppedPairing) return
     setJoinerPhase('entry')
     setWaitCountdown(null)
     setWords(['', '', '', ''])
-    setError(t('pairing.proofRejectedError'))
-    announce(t('announce.pairingProofRejected'))
-  }, [syncError, joinerPhase, t])
+    // The words are gone, so the scan they came from goes too (see the open effect).
+    scannedPeerRef.current = null
+    setError(t(proofRejected ? 'pairing.proofRejectedError' : 'pairing.hostStoppedPairingError'))
+    if (proofRejected) announce(t('announce.pairingProofRejected'))
+  }, [syncError, syncErrorPeerId, joinerPhase, t])
 
   // Bound the wait by the same pending-pairing TTL the host countdown uses
   // (`PAIRING_TIMEOUT_SECONDS`) — 1s tick, mirroring the host countdown
@@ -681,6 +724,7 @@ export function PairingDialog({
     // oxlint-disable-next-line react/set-state-in-effect -- returns the joiner to entry once the interval-driven wait countdown reaches zero; the phase tracks a timer, not a render-time value; see #4407
     setJoinerPhase('entry')
     setWords(['', '', '', ''])
+    scannedPeerRef.current = null
     setError(t('pairing.waitTimedOut'))
     announce(t('announce.pairingWaitTimedOut'))
   }, [joinerPhase, waitCountdown, t])
@@ -780,9 +824,9 @@ export function PairingDialog({
       // comment) rather than a wrong one.
       try {
         const snapshot = unwrap(await commands.listPeerRefs())
-        knownPeerIdsRef.current = new Set(snapshot.map((p) => p.peer_id))
+        baselinePinsRef.current = pinsOf(snapshot)
       } catch {
-        knownPeerIdsRef.current = null
+        baselinePinsRef.current = null
       }
     },
     module: 'PairingDialog',
@@ -801,6 +845,7 @@ export function PairingDialog({
       // advances exactly once per wait that actually starts.
       waitSessionRef.current += 1
       setWaitCountdown(PAIRING_TIMEOUT_SECONDS)
+      setDialTarget(parseDialTarget(scannedPeerRef.current?.addrs[0]))
       setJoinerPhase('waiting')
       announce(t('announce.pairingWaiting'))
     },
@@ -1264,11 +1309,29 @@ export function PairingDialog({
                         />
                       </>
                     ) : (
-                      <PairingWaitingState
-                        waitCountdownDisplay={waitCountdownDisplay}
-                        waitCountdown={waitCountdown}
-                        onCancel={() => void handleCancel()}
-                      />
+                      <>
+                        <PairingWaitingState
+                          waitCountdownDisplay={waitCountdownDisplay}
+                          waitCountdown={waitCountdown}
+                          // Silence is all a dropped dial leaves to observe, so past
+                          // two dial budgets the wait says what to try. Derived from
+                          // the countdown, so a new wait starts without it.
+                          noAnswerHint={
+                            outlastedDial(waitCountdown) && (
+                              <span data-testid="pairing-no-answer-hint">
+                                {t('pairing.noAnswerHint')}
+                                {dialTarget && (
+                                  <span className="mt-2 block">
+                                    {t('pairing.noAnswerTrying', { address: dialTarget.address })}{' '}
+                                    {t('pairing.noAnswerFirewallPort', { port: dialTarget.port })}
+                                  </span>
+                                )}
+                              </span>
+                            )
+                          }
+                          onCancel={() => void handleCancel()}
+                        />
+                      </>
                     ))}
 
                   {/* Paired Devices */}

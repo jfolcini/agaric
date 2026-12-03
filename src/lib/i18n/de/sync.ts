@@ -17,13 +17,19 @@ export const sync: Record<string, string> = {
   'pairing.pairFailed': 'Kopplung fehlgeschlagen: {{message}}',
   'pairing.unpairFailed': 'Das Gerät konnte nicht entkoppelt werden: {{message}}',
   'pairing.awaitingPeerMessage': 'Warte auf das andere Gerät…',
-  'pairing.waitingDescription':
-    'Dieses Gerät hat seine Seite des Kopplungs-Handshakes vorbereitet. Es bestätigt die Kopplung automatisch, sobald sich das andere Gerät verbindet.',
+  'pairing.waitingDescription': 'Lass Agaric auf beiden Geräten geöffnet, bis sie sich verbinden.',
+  'pairing.noAnswerHint':
+    'Noch immer keine Antwort vom anderen Gerät. Ein VPN oder eine Firewall auf einem der beiden Geräte blockiert möglicherweise die Verbindung. Versuche es andersherum: Brich ab, öffne die Kopplung auf diesem Gerät erneut und gib den angezeigten Code auf dem anderen ein.',
+  'pairing.noAnswerTrying': 'Verbindungsversuch mit {{address}}.',
+  'pairing.noAnswerFirewallPort':
+    'Falls das andere Gerät eine Firewall hat, erlaube dort UDP-Port {{port}} aus deinem lokalen Netzwerk.',
   'pairing.pairSuccessMessage': 'Gerät erfolgreich gekoppelt',
   'pairing.proofRejectedError':
     'Die Passphrase stimmte nicht überein. Prüfe sie und versuche es erneut.',
+  'pairing.hostStoppedPairingError':
+    'Das andere Gerät koppelt nicht mehr: Sein Code ist abgelaufen oder sein Kopplungsbildschirm wurde geschlossen. Öffne dort die Kopplung erneut und verwende den neuen Code.',
   'pairing.waitTimedOut':
-    'Keine Antwort vom anderen Gerät. Entweder ist der Kopplungscode abgelaufen, oder die beiden Geräte konnten sich in diesem Netzwerk nicht finden – manche Gast- und Firmen-WLANs blockieren die Erkennung, die für die Kopplung nötig ist. Falls der Code abgelaufen ist, öffne die Kopplung auf dem anderen Gerät erneut, um einen neuen zu erhalten.',
+    'Keine Antwort vom anderen Gerät. Der Code ist vielleicht abgelaufen, oder ein VPN, eine Firewall oder ein Gastnetzwerk blockiert die Verbindung. Versuche es andersherum: Zeige den Code auf diesem Gerät an und gib ihn auf dem anderen ein.',
   'pairing.osNetworkBlocked':
     'Dieses Gerät hat den Netzwerkzugriff der App pausiert. Lass den Bildschirm an und diese App geöffnet, während du koppelst.',
   'pairing.qrScannedMessage': 'QR-Code gescannt – prüfe und tippe auf Koppeln',
