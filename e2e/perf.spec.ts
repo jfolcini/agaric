@@ -37,6 +37,10 @@
  * with "Show Markdown syntax around the cursor" on and off, and typing one character as the
  * reference for what laying the block out again costs.
  *
+ * `perf: a canvas of 1,000 cards (#7214)` is opt-in too: it times opening a canvas page to its first
+ * card, and the frames of a pan at 100 %, a zoom out to 10 % and back, and a pan with every card
+ * drawn, as median [min–max] over `AGARIC_PERF_REPEATS` boots.
+ *
  * `perf: boot JS executed share (#5441)` is opt-in too: it loads the app cold and prints how
  * many JS files and bytes load by the first block and by first block + 2 s, and what share of
  * them V8 ran. So is `perf: boot main-thread profile (#5440)`: script, style and layout time
@@ -1288,10 +1292,10 @@ const LIST_VIEWS: ListView[] = [
   {
     name: 'Pages',
     rows: '[id^="page-row-"]',
-    // set_title, count_trash, list_pages_with_metadata, and query_by_property
-    // for the space's saved views. Visible rows prefetch their subtree only on
-    // touch (#5446), and this viewport is a mouse one.
-    ipcOnOpen: 4,
+    // set_title, list_pages_with_metadata, and query_by_property for the
+    // space's saved views. Visible rows prefetch their subtree only on touch
+    // (#5446), and this viewport is a mouse one.
+    ipcOnOpen: 3,
     seed: (page) =>
       invokeEach(
         page,
@@ -1307,9 +1311,8 @@ const LIST_VIEWS: ListView[] = [
   {
     name: 'Tags',
     rows: '[data-testid^="tag-item-"]',
-    // set_title, count_trash (the sidebar's Trash badge recounts on a view
-    // change), list_all_tags_in_space
-    ipcOnOpen: 3,
+    // set_title, list_all_tags_in_space
+    ipcOnOpen: 2,
     seed: (page) =>
       invokeEach(
         page,
@@ -1328,8 +1331,8 @@ const LIST_VIEWS: ListView[] = [
   {
     name: 'Search',
     rows: '[data-testid^="search-result-row-"]',
-    // set_title, count_trash, search_blocks, resolve_page_by_alias, batch_resolve
-    ipcOnOpen: 5,
+    // set_title, search_blocks, resolve_page_by_alias, batch_resolve
+    ipcOnOpen: 4,
     // Every block of the big page holds `**bold**`.
     seed: (page) => seedBigPage(page, []),
     open: async (page) => {
@@ -1410,7 +1413,6 @@ for (const view of LIST_VIEWS) {
 const PAGE_OPEN_IPC = [
   'batch_resolve',
   'count_backlinks_in_page',
-  'count_trash',
   'count_unlinked_references',
   'get_batch_properties',
   'get_block',
@@ -1429,10 +1431,9 @@ const PAGE_OPEN_IPC = [
   'record_page_open',
 ]
 /**
- * The open set plus the chip's target lookup, minus the tag list, the property
- * definitions and the trash count: the header stays mounted and loads the tags
- * once per space, the definitions are the space's shared query, already cached,
- * and the sidebar recounts the trash only when the view changes.
+ * The open set plus the chip's target lookup, minus the tag list and the
+ * property definitions: the header stays mounted and loads the tags once per
+ * space, and the definitions are the space's shared query, already cached.
  */
 const LINK_CLICK_IPC = [
   'batch_resolve',
@@ -1956,6 +1957,230 @@ test('perf: opening a two-hour transcript (#5364) @attachments', async ({ page }
   )
   console.log(
     `\nopening a two-hour transcript (CPU ×${CPU}, ${MODE_REPEATS} repeats: median [min–max])`,
+  )
+  console.table(table)
+  expect(samples).toHaveLength(MODE_REPEATS)
+})
+
+// ===========================================================================
+// #7214 — a canvas of 1,000 cards
+// ===========================================================================
+
+const CANVAS_CARDS = 1000
+const CANVAS_TITLE = 'Perf canvas'
+const CANVAS_CARD = '[data-testid="canvas-card"]'
+
+/**
+ * A canvas page of `CANVAS_CARDS` cards on a grid, 40 to a row, 280 × 160 px apart: a sentence
+ * with a bold run, a code span and a link to Getting Started, and every fifth card a second line.
+ */
+async function seedCanvasPage(page: Page): Promise<void> {
+  await page.evaluate(
+    async ({ count, title, target, spaceId }) => {
+      const internals = (window as unknown as Record<string, unknown>)['__TAURI_INTERNALS__'] as {
+        invoke: (cmd: string, args: unknown) => Promise<unknown>
+      }
+      const invoke = (cmd: string, args: Record<string, unknown>) => internals.invoke(cmd, args)
+      const words = 'lorem ipsum dolor sit amet project meeting idea review draft notes'.split(' ')
+      const sentence = (n: number) =>
+        Array.from({ length: 6 + (n % 8) }, (_, k) => words[(n + k * 7) % words.length]).join(' ')
+      const text = (value: string) => ({
+        value_text: value,
+        value_num: null,
+        value_date: null,
+        value_ref: null,
+        value_bool: null,
+      })
+      const pageId = (await invoke('create_page_in_space', {
+        parentId: null,
+        content: title,
+        spaceId,
+      })) as string
+      await invoke('set_property', { blockId: pageId, key: 'canvas', value: text('true') })
+      const { blocks } = (await invoke('create_blocks_batch', {
+        specs: Array.from({ length: count }, (_, i) => ({
+          blockType: 'content',
+          content: `${sentence(i)} **bold** \`code\` [[${target}]]${i % 5 === 0 ? `\n${sentence(i + 3)}` : ''}`,
+          parentId: pageId,
+          position: null,
+        })),
+      })) as { blocks: Array<{ id: string }> }
+      await Promise.all(
+        blocks.map(({ id }, i) =>
+          invoke('set_property', {
+            blockId: id,
+            key: 'canvas_rect',
+            value: text(`[${(i % 40) * 280},${Math.floor(i / 40) * 160},240,120]`),
+          }),
+        ),
+      )
+    },
+    {
+      count: CANVAS_CARDS,
+      title: CANVAS_TITLE,
+      target: SEED_IDS.PAGE_GETTING_STARTED,
+      spaceId: SEED_IDS.SPACE_PERSONAL,
+    },
+  )
+}
+
+interface FrameStats {
+  frames: number
+  fps: number
+  p50: number
+  p95: number
+  max: number
+  /** React commits during the run. */
+  commits: number
+}
+
+/**
+ * Drive the canvas camera for `ms`, one wheel event per animation frame, and time the frames.
+ * Each follows a path in time, whatever the frame rate: `pan` scrolls 3,000 × 1,200 screen px;
+ * `sway` scrolls a sixth of the viewport's width left and right and back; `zoom` goes
+ * 100 % → 10 % → 100 % on a log scale.
+ */
+async function cameraFrames(
+  page: Page,
+  mode: 'pan' | 'sway' | 'zoom',
+  ms = 3000,
+): Promise<FrameStats> {
+  return page.evaluate(
+    ({ mode: kind, ms: duration }) =>
+      new Promise<FrameStats>((resolve) => {
+        const viewport = document.querySelector('[data-testid="canvas-viewport"]') as HTMLElement
+        const world = document.querySelector('[data-testid="canvas-world"]') as HTMLElement
+        const r = viewport.getBoundingClientRect()
+        const at = { clientX: r.x + r.width / 2, clientY: r.y + r.height / 2 }
+        const zoomNow = () => Number(/scale\(([^)]+)\)/.exec(world.style.transform)?.[1] ?? 1)
+        const commits0 = window.__perf__?.commits ?? 0
+        const scrolled = { x: 0, y: 0 }
+        const deltas: number[] = []
+        let start = -1
+        let last = 0
+        const tick = (now: number): void => {
+          if (start < 0) start = now
+          else deltas.push(now - last)
+          last = now
+          const p = (now - start) / duration
+          if (p >= 1) {
+            const sorted = deltas.toSorted((a, b) => a - b)
+            const q = (x: number) =>
+              sorted[Math.min(sorted.length - 1, Math.floor(x * sorted.length))] ?? 0
+            const total = deltas.reduce((a, b) => a + b, 0)
+            const round = (v: number) => Math.round(v * 10) / 10
+            resolve({
+              frames: deltas.length,
+              fps: round((deltas.length / total) * 1000),
+              p50: round(q(0.5)),
+              p95: round(q(0.95)),
+              max: round(sorted.at(-1) ?? 0),
+              commits: (window.__perf__?.commits ?? 0) - commits0,
+            })
+            return
+          }
+          let init: WheelEventInit
+          if (kind === 'zoom') {
+            const tri = p < 0.5 ? p * 2 : 2 - p * 2
+            const target = Math.exp(Math.log(0.1) * tri)
+            // d3-zoom scales by 2^(-deltaY × 0.002 × 10) for a Ctrl + wheel event in pixels.
+            init = { deltaY: -Math.log2(target / zoomNow()) / 0.02, ctrlKey: true }
+          } else {
+            const to =
+              kind === 'pan'
+                ? { x: 3000 * p, y: 1200 * p }
+                : { x: (Math.sin(p * Math.PI * 2) * r.width) / 6, y: 0 }
+            init = { deltaX: to.x - scrolled.x, deltaY: to.y - scrolled.y }
+            Object.assign(scrolled, to)
+          }
+          viewport.dispatchEvent(
+            new WheelEvent('wheel', { bubbles: true, cancelable: true, ...at, ...init }),
+          )
+          requestAnimationFrame(tick)
+        }
+        requestAnimationFrame(tick)
+      }),
+    { mode, ms },
+  )
+}
+
+test('perf: a canvas of 1,000 cards (#7214) @canvas @pages', async ({ page }) => {
+  test.skip(!process.env['AGARIC_PERF'], 'opt-in: AGARIC_PERF=1')
+  test.setTimeout(15 * 60_000)
+
+  await page.addInitScript(installProbes)
+  // Camera moves jump, so the frames timed are the gesture's, not an easing's.
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  const cdp = await page.context().newCDPSession(page)
+  if (CPU > 1) await cdp.send('Emulation.setCPUThrottlingRate', { rate: CPU })
+  const viewport = page.getByTestId('canvas-viewport')
+  const drawn = page.locator(CANVAS_CARD)
+  const samples: Array<{
+    openMs: number
+    drawnAtFit: number
+    drawnAt100: number
+    pan: FrameStats
+    zoom: FrameStats
+    overviewPan: FrameStats
+  }> = []
+
+  for (let repeat = 0; repeat < MODE_REPEATS; repeat += 1) {
+    await waitForBoot(page)
+    await seedCanvasPage(page)
+    // The palette's Enter to the first card in the DOM, which the camera's cull has already
+    // trimmed: the cards arrive in the commit that is first painted.
+    const openMs = await timeToReady(page, CANVAS_CARD, () => openViaPalette(page, CANVAS_TITLE))
+    await expect(drawn.first()).toBeVisible()
+    const drawnAtFit = await drawn.count()
+
+    await viewport.focus()
+    await page.keyboard.press('0')
+    await expect.poll(() => drawn.count()).toBeLessThan(drawnAtFit)
+    const drawnAt100 = await drawn.count()
+    const pan = await cameraFrames(page, 'pan')
+    await page.keyboard.press('0')
+    const zoom = await cameraFrames(page, 'zoom')
+    // Every card on screen, titles only.
+    await page.keyboard.press('1')
+    await expect.poll(() => drawn.count()).toBe(CANVAS_CARDS)
+    const overviewPan = await cameraFrames(page, 'sway')
+    samples.push({ openMs, drawnAtFit, drawnAt100, pan, zoom, overviewPan })
+  }
+
+  const table = {
+    [`${CANVAS_CARDS} cards`]: {
+      'open → first card, ms': band(samples.map((s) => s.openMs)),
+      'cards drawn at 100 %': band(samples.map((s) => s.drawnAt100)),
+    },
+    ...Object.fromEntries(
+      (
+        [
+          ['pan at 100 %', 'pan'],
+          ['zoom 100 → 10 → 100 %', 'zoom'],
+          ['pan at fit (all drawn)', 'overviewPan'],
+        ] as const
+      ).map(([label, key]) => [
+        label,
+        {
+          fps: band(samples.map((s) => s[key].fps)),
+          'p50 frame, ms': band(samples.map((s) => s[key].p50)),
+          'p95 frame, ms': band(samples.map((s) => s[key].p95)),
+          'worst frame, ms': band(samples.map((s) => s[key].max)),
+          commits: band(samples.map((s) => s[key].commits)),
+        },
+      ]),
+    ),
+  }
+  await saveOutput(
+    'perf-canvas.json',
+    JSON.stringify(
+      { cpuThrottle: CPU, cards: CANVAS_CARDS, repeats: MODE_REPEATS, samples },
+      null,
+      2,
+    ),
+  )
+  console.log(
+    `\na canvas of ${CANVAS_CARDS} cards (CPU ×${CPU}, ${MODE_REPEATS} repeats: median [min–max])`,
   )
   console.table(table)
   expect(samples).toHaveLength(MODE_REPEATS)

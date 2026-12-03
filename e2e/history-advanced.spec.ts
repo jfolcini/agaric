@@ -29,12 +29,6 @@ test.describe.configure({ mode: 'serial' })
  * extends coverage to 'Restore to here', the word-level diff toggle, the
  * op-type filter, and the op-log compaction card.
  *
- *  - Compaction is modelled on both halves now (`handlers/history.ts`):
- *    `eligible_ops` counts the ops past the retention window and
- *    `compact_op_log_cmd` removes exactly those. Both were hardcoded to 0
- *    until #5057, which is why the test below used to assert only that the
- *    IPC fired. It asserts the purge itself instead.
- *
  *  - There is no separate "user vs agent" or "date range" filter control in
  *    `HistoryFilterBar` today (only the op-type Select) — a per-row
  *    `is_replicated` badge exists, but it is not wired to a filter. Nothing
@@ -102,10 +96,9 @@ test.describe('HistoryView — restore to here @pages', () => {
     expect(calls[0]?.['targetSeq']).toBe(expectedSeq)
     expect(typeof calls[0]?.['targetDeviceId']).toBe('string')
 
-    // Zero is the REAL count here, not a stub's: #5057 made the mock revert
-    // for real, and this restores to the NEWEST entry, so the sweep finds no
-    // op newer than its target and reverts nothing. The rollback path itself
-    // is pinned by `restore_page_to_op.json`, which targets an older op.
+    // This restores to the NEWEST entry, so the sweep finds no op newer than
+    // its target and reverts nothing. The rollback path itself is pinned by
+    // `restore_page_to_op.json`, which targets an older op.
     await expect(page.getByText('0 operations reverted successfully')).toBeVisible()
   })
 })
@@ -231,53 +224,37 @@ test.describe('HistoryView — op log compaction @pages', () => {
     await installIpcRecorder(page)
   })
 
-  // `@mock-only`: it compacts ops older than 90 days, which only the mock's
-  // seed holds; a command stamps every op with now.
-  test(
-    'compaction card shows live total ops and Compact now fires compact_op_log_cmd',
-    { tag: '@mock-only' },
-    async ({ page }) => {
-      // Generate at least one op so `total_ops` (real/stateful in the mock)
-      // is non-zero.
-      await openPage(page, 'Getting Started')
-      await page.getByRole('button', { name: 'Add block' }).click()
-      await expect(page.locator('[data-testid="sortable-block"]').last()).toBeVisible()
+  // On the bridge every op was written by a command, now, so none is past the
+  // 90-day window: Compact now removes nothing, and the ops stay.
+  test('compaction card shows live total ops and Compact now keeps fresh ops', async ({ page }) => {
+    await openPage(page, 'Getting Started')
+    await page.getByRole('button', { name: 'Add block' }).click()
+    await expect(page.locator('[data-testid="sortable-block"]').last()).toBeVisible()
 
-      await navigateToView(page, 'History')
+    await navigateToView(page, 'History')
 
-      // The card opens collapsed, whatever its status reports (#6535): History
-      // leads with the operations, not with a destructive button.
-      const toggle = page.getByRole('button', { name: 'Remove old history' })
-      await expect(toggle).toHaveAttribute('aria-expanded', 'false')
-      await expect(page.getByRole('button', { name: 'Compact now' })).toBeHidden()
-      await toggle.click()
-      const totalOps = page.getByTestId('compaction-total-ops')
-      await expect(totalOps).toBeVisible()
-      await expect(totalOps).not.toHaveText('0')
+    // The card opens collapsed, whatever its status reports (#6535): History
+    // leads with the operations, not with a destructive button.
+    const toggle = page.getByRole('button', { name: 'Remove old history' })
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    await expect(page.getByRole('button', { name: 'Compact now' })).toBeHidden()
+    await toggle.click()
+    const totalOps = page.getByTestId('compaction-total-ops')
+    await expect(totalOps).toBeVisible()
+    await expect(totalOps).not.toHaveText('0')
+    await expect(page.getByTestId('compaction-eligible-ops')).toHaveText('0')
+    const totalBefore = await totalOps.textContent()
 
-      const totalBefore = await totalOps.textContent()
-      const eligible = await page.getByTestId('compaction-eligible-ops').textContent()
+    await clearInvokeCalls(page)
+    await page.getByRole('button', { name: 'Compact now' }).click()
+    await expect(activeAlertDialog(page)).toBeVisible()
+    await expect(page.getByText('Compact op log?')).toBeVisible()
 
-      await clearInvokeCalls(page)
-      await page.getByRole('button', { name: 'Compact now' }).click()
-      await expect(activeAlertDialog(page)).toBeVisible()
-      await expect(page.getByText('Compact op log?')).toBeVisible()
+    await page.getByRole('button', { name: 'Compact', exact: true }).click()
+    await expect(activeAlertDialog(page)).not.toBeVisible()
 
-      await page.getByRole('button', { name: 'Compact', exact: true }).click()
-      await expect(activeAlertDialog(page)).not.toBeVisible()
-
-      expect(await getInvokeCalls(page, 'compact_op_log_cmd')).toHaveLength(1)
-
-      // The card compacts with the window its own status reported, so the purge
-      // removes precisely the ops it had just counted as eligible — asserted as
-      // that identity rather than as the literal 6 the seed produces, because
-      // `offsetIso(-90)` steps back 90 CALENDAR days while the cutoff subtracts
-      // 90 exact ones: across a spring-forward the stamps land an hour inside
-      // the window and none of them are eligible. `not '0'` keeps a run in that
-      // window honest instead of silently vacuous; CI is UTC, where it is 6.
-      expect(eligible).not.toBe('0')
-      await expect(page.getByText(`Compacted ${eligible} operations`)).toBeVisible()
-      await expect(totalOps).toHaveText(String(Number(totalBefore) - Number(eligible)))
-    },
-  )
+    expect(await getInvokeCalls(page, 'compact_op_log_cmd')).toHaveLength(1)
+    await expect(page.getByText('Compacted 0 operations')).toBeVisible()
+    await expect(totalOps).toHaveText(totalBefore ?? '')
+  })
 })

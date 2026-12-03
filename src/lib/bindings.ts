@@ -373,13 +373,10 @@ export const commands = {
 	listPageHistory: (pageId: string, opTypeFilter: string | null, scope: SpaceScope, cursor: string | null, limit: number | null, options?: InvokeOptions) => typedError<PageResponse<HistoryEntry>, AppError>(__TAURI_INVOKE("list_page_history", { pageId, opTypeFilter, scope, cursor, limit }, options)),
 	/**  Tauri command: batch revert ops. Delegates to [`revert_ops_inner`]. */
 	revertOps: (ops: OpRef[], options?: InvokeOptions) => typedError<UndoResult[], AppError>(__TAURI_INVOKE("revert_ops", { ops }, options)),
-	/**  Tauri command: undo page op. Delegates to [`undo_page_op_inner`]. */
-	undoPageOp: (pageId: string, undoDepth: number, options?: InvokeOptions) => typedError<UndoResult, AppError>(__TAURI_INVOKE("undo_page_op", { pageId, undoDepth }, options)),
 	/**
 	 *  Tauri command: ref-addressed single undo (#2468). Delegates to
-	 *  [`undo_op_inner`]. The `undo_page_op` successor: the frontend passes the
-	 *  exact `OpRef` it captured when the action was performed, killing the
-	 *  positional-offset race (#2446). Same `UndoResult` contract.
+	 *  [`undo_op_inner`]. The frontend passes the exact `OpRef` it captured when
+	 *  the action was performed, killing the positional-offset race (#2446).
 	 */
 	undoOp: (opRef: OpRef, options?: InvokeOptions) => typedError<UndoResult, AppError>(__TAURI_INVOKE("undo_op", { opRef }, options)),
 	/**
@@ -393,8 +390,7 @@ export const commands = {
 	/**
 	 *  Tauri command: undo an entire consecutive same-device, within-window undo
 	 *  group in a single IMMEDIATE transaction. Delegates to
-	 *  [`undo_page_group_inner`]. #2190 — replaces the FE's `find_undo_group` +
-	 *  N × `undo_page_op` IPC loop with one command.
+	 *  [`undo_page_group_inner`] (#2190).
 	 */
 	undoPageGroup: (pageId: string, depth: number, windowMs: number, options?: InvokeOptions) => typedError<UndoResult[], AppError>(__TAURI_INVOKE("undo_page_group", { pageId, depth, windowMs }, options)),
 	/**
@@ -554,6 +550,11 @@ export const commands = {
 	 *  the ops it appended for the toast's Undo.
 	 */
 	setPropertyOnTaggedBlocks: (write: TaggedBlocksWrite, acknowledged: TaggedWriteCounts, options?: InvokeOptions) => typedError<WithOps<TaggedWriteCounts>, AppError>(__TAURI_INVOKE("set_property_on_tagged_blocks", { write, acknowledged }, options)),
+	/**
+	 *  Tauri command: [`set_canvas_properties_inner`], with the refs of the ops it
+	 *  appended for the undo stack.
+	 */
+	setCanvasProperties: (writes: CanvasWrite[], options?: InvokeOptions) => typedError<CanvasWriteOps, AppError>(__TAURI_INVOKE("set_canvas_properties", { writes }, options)),
 	/**  Tauri command: list all sync peers. Delegates to [`list_peer_refs_inner`]. */
 	listPeerRefs: (options?: InvokeOptions) => typedError<PeerRef[], AppError>(__TAURI_INVOKE("list_peer_refs", undefined, options)),
 	/**  Tauri command: delete (unpair) a sync peer. Delegates to [`delete_peer_ref_inner`]. */
@@ -1930,6 +1931,25 @@ export type BugReport = {
 
 export type BulkTrashResponse = {
 	affected_count: number,
+};
+
+/**
+ *  One write of [`set_canvas_properties`]: `value` as the key's text, or
+ *  `None` to remove the key.
+ */
+export type CanvasWrite = {
+	blockId: BlockId,
+	key: string,
+	value: string | null,
+};
+
+/**
+ *  Reply of [`set_canvas_properties`]: the [`WithOps`] wire shape with no
+ *  payload. `WithOps<()>` would bind as `{ op_refs } & null`, which is `never`.
+ */
+export type CanvasWriteOps = {
+	/**  The op-log refs appended, in append order; empty when nothing was. */
+	op_refs: OpRef[],
 };
 
 /**

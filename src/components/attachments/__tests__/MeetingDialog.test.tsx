@@ -1,7 +1,9 @@
 /**
- * MeetingDialog (#5364): the `/meeting` dialog against the tauri mock, whose
- * `add_meeting` twin is pinned to the backend by `meeting_add.json`. Every
- * assertion re-queries the mock's state, never the call shape.
+ * MeetingDialog (#5364): the `/meeting` dialog against the tauri mock. The mock
+ * leaves `add_meeting` and `revert_ops` to the real backend (#6529), where
+ * `meeting_add.json` and `e2e/meeting-attachments.spec.ts` pin the meeting, so
+ * here a fake answers both and the cases assert what the dialog sends and how
+ * it takes the answer.
  */
 
 import { type InvokeArgs, invoke } from '@tauri-apps/api/core'
@@ -13,17 +15,45 @@ import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } fr
 
 import { axe } from '@/__tests__/helpers/axe'
 import { MeetingDialog } from '@/components/attachments/MeetingDialog'
+import type { AddMeetingInput, MeetingResult, OpRef, WithOps } from '@/lib/bindings'
 import { t } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 import { PREFERENCES, writePreference } from '@/lib/preferences'
 import { dispatch } from '@/lib/tauri-mock/handlers'
-import { blocks, blockTags, properties, SEED_IDS, seedBlocks } from '@/lib/tauri-mock/seed'
+import { blocks, SEED_IDS, seedBlocks } from '@/lib/tauri-mock/seed'
 import { useSpaceStore } from '@/stores/space'
 
 const mockUsePhoneLayout = vi.hoisted(() => vi.fn(() => false))
 vi.mock('@/hooks/usePhoneLayout', () => ({ usePhoneLayout: mockUsePhoneLayout }))
 
 const mockedInvoke = vi.mocked(invoke)
+
+const MEETING: WithOps<MeetingResult> = {
+  page_id: '00000000000000000MEETPAGE1',
+  recording_block_id: '0000000000000000MEETREC001',
+  link_block_id: '00000000000000000MEETL1NK1',
+  attachments: [],
+  op_refs: [
+    { device_id: 'DEV', seq: 7 },
+    { device_id: 'DEV', seq: 8 },
+  ],
+}
+
+let sent: AddMeetingInput[] = []
+let reverted: OpRef[][] = []
+
+/** `dispatch`, with a fake for the two commands the mock leaves to the real backend. */
+async function answer(cmd: string, args?: InvokeArgs): Promise<unknown> {
+  if (cmd === 'add_meeting') {
+    sent.push((args as { input: AddMeetingInput }).input)
+    return MEETING
+  }
+  if (cmd === 'revert_ops') {
+    reverted.push((args as { ops: OpRef[] }).ops)
+    return []
+  }
+  return dispatch(cmd, args)
+}
 
 /** The dialog the way BlockTree drives it: `onClose` clears the block id. */
 function Harness({
@@ -53,11 +83,6 @@ function pageTitled(title: string): Record<string, unknown> | undefined {
   return [...blocks.values()].find(
     (b) => b['block_type'] === 'page' && b['content'] === title && b['deleted_at'] == null,
   )
-}
-
-function attachedNames(blockId: string): string[] {
-  const rows = dispatch('list_attachments', { blockId }) as Array<Record<string, unknown>>
-  return rows.map((row) => row['filename'] as string).toSorted()
 }
 
 /** A content block on a fresh journal day far from today. */
@@ -90,7 +115,9 @@ beforeEach(() => {
   localStorage.clear()
   seedBlocks()
   useSpaceStore.setState({ currentSpaceId: SEED_IDS.SPACE_PERSONAL })
-  mockedInvoke.mockImplementation(async (cmd: string, args?: InvokeArgs) => dispatch(cmd, args))
+  sent = []
+  reverted = []
+  mockedInvoke.mockImplementation(answer)
 })
 
 afterEach(() => {
@@ -139,7 +166,7 @@ describe('MeetingDialog', () => {
     await waitFor(async () => expect((await dateInput()).value).toBe('2031-05-01'))
   })
 
-  it('makes the page from the template, attaches the files and links it from the block', async () => {
+  it('sends the title, day, template, files and summary, linked from the block', async () => {
     const user = userEvent.setup()
     const blockId = blockOnDay('2031-03-14')
     const onClose = vi.fn()
@@ -170,24 +197,23 @@ describe('MeetingDialog', () => {
     await user.click(screen.getByRole('button', { name: t('meeting.create') }))
 
     await waitFor(() => expect(onClose).toHaveBeenCalledOnce())
-    expect(onCreated).toHaveBeenCalledOnce()
-    const page = pageTitled('Sync 2031-03-14')
-    expect(page).toBeDefined()
-    const pageId = page?.['id'] as string
-    expect(properties.get(pageId)?.get('meeting_date')?.['value_date']).toBe('2031-03-14')
-    const tagNames = [...(blockTags.get(pageId) ?? [])].map((id) => blocks.get(id)?.['content'])
-    expect(tagNames).toEqual(['meeting'])
-    expect(blocks.get(blockId)?.['content']).toBe(`Standup [[${pageId}]]`)
-    const children = [...blocks.values()].filter(
-      (b) => b['parent_id'] === pageId && b['deleted_at'] == null,
-    )
-    expect(children.map((b) => b['content'])).toContain('## Action items for Sync 2031-03-14')
-    const recording = children.find((b) => attachedNames(b['id'] as string).length > 0)
-    expect(attachedNames(recording?.['id'] as string)).toEqual(['call.ogg', 'notes.transcript.md'])
-    expect(children.map((b) => b['content'])).toContain('Shipped.')
+    expect(sent).toEqual([
+      {
+        space_id: SEED_IDS.SPACE_PERSONAL,
+        title: 'Sync',
+        date: '2031-03-14',
+        template_id: SEED_IDS.PAGE_TMPL_MEETING,
+        link_block_id: blockId,
+        audio: { filename: 'call.ogg', bytes: 'AQI=' },
+        transcript: { filename: 'notes.md', bytes: 'WzA=' },
+        summary_text: 'Shipped.',
+        summary_file: null,
+      },
+    ])
+    expect(onCreated).toHaveBeenCalledExactlyOnceWith(MEETING)
   })
 
-  it('attaches the summary as a file when asked to', async () => {
+  it('sends the summary as a file when asked to', async () => {
     const user = userEvent.setup()
     const blockId = blockOnDay('2031-03-14')
     const onClose = vi.fn()
@@ -199,14 +225,15 @@ describe('MeetingDialog', () => {
     await user.click(screen.getByRole('button', { name: t('meeting.create') }))
 
     await waitFor(() => expect(onClose).toHaveBeenCalledOnce())
-    const pageId = pageTitled('Meeting 2031-03-14')?.['id'] as string
-    const recording = [...blocks.values()].find(
-      (b) => b['parent_id'] === pageId && b['deleted_at'] == null,
-    )
-    expect(attachedNames(recording?.['id'] as string)).toEqual(['recap.summary.md'])
+    expect(sent).toEqual([
+      expect.objectContaining({
+        summary_text: null,
+        summary_file: { filename: 'recap.txt', bytes: 'Uw==' },
+      }),
+    ])
   })
 
-  it('offers an Undo that takes the whole meeting back', async () => {
+  it('offers an Undo that reverts every op the meeting appended', async () => {
     const user = userEvent.setup()
     const blockId = blockOnDay('2031-03-14')
     const onClose = vi.fn()
@@ -214,14 +241,12 @@ describe('MeetingDialog', () => {
     await waitFor(async () => expect((await dateInput()).value).toBe('2031-03-14'))
     await user.click(screen.getByRole('button', { name: t('meeting.create') }))
     await waitFor(() => expect(onClose).toHaveBeenCalledOnce())
-    expect(pageTitled('Meeting 2031-03-14')).toBeDefined()
 
     const [, options] = vi.mocked(toast.success).mock.calls[0] ?? []
     const action = (options as { action?: { onClick: () => void } } | undefined)?.action
     action?.onClick()
 
-    await waitFor(() => expect(pageTitled('Meeting 2031-03-14')).toBeUndefined())
-    expect(blocks.get(blockId)?.['content']).toBe('Standup')
+    await waitFor(() => expect(reverted).toEqual([MEETING.op_refs]))
   })
 
   it('Cancel closes the dialog and makes nothing', async () => {
@@ -234,28 +259,26 @@ describe('MeetingDialog', () => {
     await user.click(screen.getByRole('button', { name: t('action.cancel') }))
 
     expect(onClose).toHaveBeenCalledOnce()
-    expect(pageTitled('Meeting 2031-03-14')).toBeUndefined()
-    expect(blocks.get(blockId)?.['content']).toBe('Standup')
+    expect(sent).toEqual([])
   })
 
   it('keeps the dialog open and says why when the meeting is refused', async () => {
     const user = userEvent.setup()
-    const blockId = blockOnDay('2031-03-14')
-    dispatch('create_page_in_space', {
-      parentId: null,
-      content: 'Meeting 2031-03-14',
-      spaceId: SEED_IDS.SPACE_PERSONAL,
-    })
+    const reason = "a page named 'Meeting 2031-03-14' already exists in the space"
+    mockedInvoke.mockImplementation((cmd: string, args?: InvokeArgs) =>
+      cmd === 'add_meeting'
+        ? Promise.reject({ kind: 'validation', message: `Validation error: ${reason}` })
+        : answer(cmd, args),
+    )
     const onClose = vi.fn()
-    render(<Harness blockId={blockId} onClose={onClose} />)
+    render(<Harness blockId={blockOnDay('2031-03-14')} onClose={onClose} />)
     await waitFor(async () => expect((await dateInput()).value).toBe('2031-03-14'))
 
     await user.click(screen.getByRole('button', { name: t('meeting.create') }))
 
-    await waitFor(() => expect(vi.mocked(toast.error)).toHaveBeenCalledOnce())
+    await waitFor(() => expect(vi.mocked(toast.error)).toHaveBeenCalledExactlyOnceWith(reason))
     expect(onClose).not.toHaveBeenCalled()
     expect(screen.getByRole('button', { name: t('meeting.create') })).toBeEnabled()
-    expect(blocks.get(blockId)?.['content']).toBe('Standup')
   })
 
   it('reports a failed call and keeps the dialog open', async () => {
@@ -327,7 +350,7 @@ describe('MeetingDialog — the palette’s New meeting and the remembered templ
     await waitFor(() => expect(select.value).toBe(SEED_IDS.PAGE_TMPL_MEETING))
   })
 
-  it('makes the meeting with no template when the remembered one is no longer a template', async () => {
+  it('sends no template when the remembered one is no longer a template', async () => {
     const user = userEvent.setup()
     writePreference(PREFERENCES.meetingTemplate, SEED_IDS.BLOCK_GS_1, SEED_IDS.SPACE_PERSONAL)
     const onClose = vi.fn()
@@ -337,14 +360,10 @@ describe('MeetingDialog — the palette’s New meeting and the remembered templ
     await user.click(screen.getByRole('button', { name: t('meeting.create') }))
 
     await waitFor(() => expect(onClose).toHaveBeenCalledOnce())
-    const pageId = pageTitled('Meeting 2031-03-14')?.['id']
-    const children = [...blocks.values()].filter(
-      (b) => b['parent_id'] === pageId && b['deleted_at'] == null,
-    )
-    expect(children).toHaveLength(1)
+    expect(sent).toEqual([expect.objectContaining({ template_id: null })])
   })
 
-  it('links a meeting with no block from its day’s journal', async () => {
+  it('sends a meeting with no block unlinked, for its day’s journal to link', async () => {
     const user = userEvent.setup()
     const onClose = vi.fn()
     const onCreated = vi.fn()
@@ -354,13 +373,8 @@ describe('MeetingDialog — the palette’s New meeting and the remembered templ
     await user.click(screen.getByRole('button', { name: t('meeting.create') }))
 
     await waitFor(() => expect(onClose).toHaveBeenCalledOnce())
-    const pageId = pageTitled('Meeting 2031-04-01')?.['id'] as string
-    expect(onCreated).toHaveBeenCalledWith(expect.objectContaining({ page_id: pageId }))
-    const day = pageTitled('2031-04-01')?.['id']
-    const links = [...blocks.values()].filter(
-      (b) => b['parent_id'] === day && b['deleted_at'] == null,
-    )
-    expect(links.map((b) => b['content'])).toEqual([`[[${pageId}]]`])
+    expect(sent).toEqual([expect.objectContaining({ date: '2031-04-01', link_block_id: null })])
+    expect(onCreated).toHaveBeenCalledExactlyOnceWith(MEETING)
   })
 })
 
@@ -457,15 +471,16 @@ describe('MeetingDialog — mutation triage (#5364)', () => {
     await user.click(screen.getByRole('button', { name: t('meeting.create') }))
     await created(onClose)
 
-    const pageId = pageTitled('Sync 2031-03-14')?.['id']
-    const children = [...blocks.values()].filter(
-      (b) => b['parent_id'] === pageId && b['deleted_at'] == null,
-    )
-    expect(children.map((b) => b['content'])).not.toContain('Written.')
-    expect(attachedNames(children[0]?.['id'] as string)).toEqual(['recap.summary.md'])
+    expect(sent).toEqual([
+      expect.objectContaining({
+        title: 'Sync',
+        summary_text: null,
+        summary_file: { filename: 'recap.txt', bytes: 'Uw==' },
+      }),
+    ])
   })
 
-  it('makes no summary of whitespace, and keeps its summary mode when the active one is pressed', async () => {
+  it('sends no summary of whitespace, and keeps its summary mode when the active one is pressed', async () => {
     const user = userEvent.setup()
     const onClose = vi.fn()
     render(<Harness blockId={blockOnDay('2031-03-14')} onClose={onClose} />)
@@ -477,11 +492,7 @@ describe('MeetingDialog — mutation triage (#5364)', () => {
     await user.click(screen.getByRole('button', { name: t('meeting.create') }))
     await created(onClose)
 
-    const pageId = pageTitled('Meeting 2031-03-14')?.['id']
-    const children = [...blocks.values()].filter(
-      (b) => b['parent_id'] === pageId && b['deleted_at'] == null,
-    )
-    expect(children).toHaveLength(1)
+    expect(sent).toEqual([expect.objectContaining({ summary_text: null, summary_file: null })])
   })
 
   it('shows it is saving and cannot be sent again or closed until the meeting is made', async () => {
@@ -492,7 +503,7 @@ describe('MeetingDialog — mutation triage (#5364)', () => {
     })
     mockedInvoke.mockImplementation(async (cmd: string, args?: InvokeArgs) => {
       if (cmd === 'add_meeting') await held
-      return dispatch(cmd, args)
+      return answer(cmd, args)
     })
     const onClose = vi.fn()
     render(<Harness blockId={blockOnDay('2031-03-14')} onClose={onClose} />)
@@ -519,7 +530,7 @@ describe('MeetingDialog — mutation triage (#5364)', () => {
     await user.keyboard('{Escape}')
 
     expect(onClose).toHaveBeenCalledOnce()
-    expect(pageTitled('Meeting 2031-03-14')).toBeUndefined()
+    expect(sent).toEqual([])
   })
 
   it('names the meeting it made in the toast, the default title included', async () => {
@@ -558,7 +569,7 @@ describe('MeetingDialog — mutation triage (#5364)', () => {
 
     undo?.onClick()
     await waitFor(() => expect(onCreated).toHaveBeenCalledTimes(2))
-    expect(pageTitled('Meeting 2031-03-14')).toBeUndefined()
+    expect(onCreated).toHaveBeenLastCalledWith(MEETING)
 
     mockedInvoke.mockImplementation(async (cmd: string, args?: InvokeArgs) => {
       if (cmd === 'revert_ops') throw new Error('backend down')
@@ -769,12 +780,9 @@ describe('MeetingDialog — mutation triage (#6435)', () => {
     await user.click(screen.getByRole('button', { name: t('meeting.create') }))
 
     await waitFor(() => expect(onClose).toHaveBeenCalledOnce())
-    const pageId = pageTitled('Meeting 2031-03-14')?.['id']
-    const children = [...blocks.values()].filter(
-      (b) => b['parent_id'] === pageId && b['deleted_at'] == null,
-    )
-    expect(children.map((b) => b['content'])).toContain('Written.')
-    expect(children.flatMap((b) => attachedNames(b['id'] as string))).toEqual([])
+    expect(sent).toEqual([
+      expect.objectContaining({ summary_text: 'Written.', summary_file: null }),
+    ])
   })
 
   it('logs a refused meeting with the block it was for', async () => {

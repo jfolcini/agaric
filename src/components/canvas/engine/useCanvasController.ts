@@ -1,0 +1,238 @@
+/**
+ * useCanvasController — a canvas view's camera (#7214): d3-zoom on the viewport, the transform
+ * written straight to the world element's style, so a pan or zoom frame renders nothing in React.
+ * Once a frame at most it hands the camera to the store, whose visible set and tier move React
+ * only when they change.
+ *
+ * The wheel pans; Ctrl + wheel, which is also a trackpad pinch, zooms at the pointer; a middle
+ * drag, a drag with Space held, or a finger pans, and two fingers pinch. The keys act while the
+ * viewport has focus.
+ */
+
+import { select } from 'd3-selection'
+import { zoom, type ZoomBehavior, zoomIdentity, type ZoomTransform, zoomTransform } from 'd3-zoom'
+import type React from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
+
+import type { CanvasStore } from '@/components/canvas/engine/store'
+import type { ZoomControlsTarget } from '@/components/rendering/ZoomControls'
+import {
+  fitTransform,
+  reducedMotionDuration,
+  ZOOM_BUTTON_DURATION_MS,
+  ZOOM_FIT_DURATION_MS,
+  ZOOM_STEP,
+} from '@/lib/graph-sim-helpers'
+import { matchesShortcutBinding } from '@/lib/keyboard-config'
+
+const MAX_ZOOM = 4
+/** How far out the zoom goes when the whole board already fits at a larger scale. */
+const MIN_ZOOM = 0.1
+/** World pixels between the background's dots. */
+const DOT_PITCH = 20
+
+export interface CanvasController {
+  viewportRef: React.RefObject<HTMLDivElement | null>
+  worldRef: React.RefObject<HTMLDivElement | null>
+  /** The on-screen cluster's view of the camera; its state moves once per gesture, not per frame. */
+  zoomControls: ZoomControlsTarget
+  /** The ids of the cards to mount, in paint order. */
+  visible: readonly string[]
+  /** Whether cards are drawn titles-only. */
+  far: boolean
+  /** A card's ref: reports its drawn height to the store while it is mounted. */
+  measure: React.RefCallback<HTMLElement>
+  onKeyDown: (e: React.KeyboardEvent) => void
+  onKeyUp: (e: React.KeyboardEvent) => void
+  onBlur: () => void
+}
+
+interface Camera {
+  /** Step the zoom in (`1`) or out (`-1`). */
+  step: (direction: 1 | -1) => void
+  zoomTo: (k: number) => void
+  fit: () => void
+}
+
+export function useCanvasController(store: CanvasStore): CanvasController {
+  const viewportRef = useRef<HTMLDivElement>(null)
+  const worldRef = useRef<HTMLDivElement>(null)
+  const camera = useRef<Camera | null>(null)
+  const spaceHeld = useRef(false)
+  const [scale, setScale] = useState({ k: 1, min: MIN_ZOOM })
+  const [visible, setVisible] = useState(store.visible)
+  const [far, setFar] = useState(store.far)
+  // One observer for every card.
+  const [measure] = useState(() => {
+    const heights = new ResizeObserver((entries) =>
+      store.setMeasuredHeights(
+        entries.map(({ target }) => {
+          const card = target as HTMLElement
+          return [card.dataset['cardId'] ?? '', card.offsetHeight] as const
+        }),
+      ),
+    )
+    return (card: HTMLElement | null) => {
+      // React passes null only to a ref that returns no cleanup; the type still allows it.
+      if (card === null) return undefined
+      heights.observe(card)
+      return () => heights.unobserve(card)
+    }
+  })
+
+  useLayoutEffect(() => {
+    const viewport = viewportRef.current
+    const world = worldRef.current
+    if (!viewport || !world) return
+    const selection = select(viewport)
+    // Subscribed here, before the opening fit below, so the first paint already holds its cards.
+    const unwatch = [
+      store.subscribe('visible', () => setVisible(store.visible)),
+      store.subscribe('far', () => setFar(store.far)),
+    ]
+    let frame = 0
+    const cull = (): void => {
+      cancelAnimationFrame(frame)
+      frame = 0
+      const t = zoomTransform(viewport)
+      store.setCamera(t, viewport.clientWidth, viewport.clientHeight)
+      // Only titles read it: writing it while near would restyle every card's content per frame.
+      if (store.far) world.style.setProperty('--canvas-zoom', String(t.k))
+    }
+
+    const behavior: ZoomBehavior<HTMLDivElement, unknown> = zoom<HTMLDivElement, unknown>()
+      .filter((e: Event) => {
+        if (e.type === 'wheel') return (e as WheelEvent).ctrlKey
+        // Touch is view-only: a finger pans wherever it lands, a card included.
+        if (e.type.startsWith('touch')) return true
+        const { button } = e as MouseEvent
+        return button === 1 || (button === 0 && spaceHeld.current)
+      })
+      .on('zoom', ({ transform: t }: { transform: ZoomTransform }) => {
+        world.style.transform = `translate(${t.x}px, ${t.y}px) scale(${t.k})`
+        viewport.style.backgroundPosition = `${t.x}px ${t.y}px`
+        viewport.style.backgroundSize = `${DOT_PITCH * t.k}px ${DOT_PITCH * t.k}px`
+        // Synchronous, so the cards a zoom out brings in are drawn in the frame it lands in.
+        if (frame === 0) frame = requestAnimationFrame(() => flushSync(cull))
+      })
+      .on('end', () => syncScale())
+    // A double-click is not a zoom here: later it adds a card.
+    selection.call(behavior).on('dblclick.zoom', null)
+
+    function syncScale(): void {
+      const k = zoomTransform(viewport as HTMLDivElement).k
+      const min = behavior.scaleExtent()[0]
+      setScale((held) => (held.k === k && held.min === min ? held : { k, min }))
+    }
+
+    /** The camera that shows every card, or null with no card or no room to show one in. */
+    function overview(): ZoomTransform | null {
+      const bounds = store.bounds()
+      const { clientWidth, clientHeight } = viewport as HTMLDivElement
+      if (bounds === null || clientWidth === 0 || clientHeight === 0) return null
+      const fit = fitTransform(
+        [
+          { x: bounds.x, y: bounds.y },
+          { x: bounds.x + bounds.w, y: bounds.y + bounds.h },
+        ],
+        clientWidth,
+        clientHeight,
+      )
+      // A board smaller than the viewport is shown at 100 %, centred, never enlarged.
+      return fit.k <= 1
+        ? fit
+        : zoomIdentity.translate(
+            clientWidth / 2 - (bounds.x + bounds.w / 2),
+            clientHeight / 2 - (bounds.y + bounds.h / 2),
+          )
+    }
+
+    /** The zoom reaches out to the whole board, however large it has grown. */
+    function refreshExtent(): ZoomTransform | null {
+      const fit = overview()
+      behavior.scaleExtent([Math.min(MIN_ZOOM, fit?.k ?? MIN_ZOOM), MAX_ZOOM])
+      syncScale()
+      return fit
+    }
+
+    const moving = (ms: number) => selection.transition().duration(reducedMotionDuration(ms))
+    camera.current = {
+      step: (direction) =>
+        behavior.scaleBy(
+          moving(ZOOM_BUTTON_DURATION_MS),
+          direction > 0 ? ZOOM_STEP : 1 / ZOOM_STEP,
+        ),
+      zoomTo: (k) => behavior.scaleTo(moving(ZOOM_BUTTON_DURATION_MS), k),
+      fit: () => {
+        const fit = refreshExtent()
+        if (fit) behavior.transform(moving(ZOOM_FIT_DURATION_MS), fit)
+      },
+    }
+
+    // The board opens fitted, with no animation to sit through.
+    const opening = refreshExtent()
+    if (opening) behavior.transform(selection, opening)
+    cull()
+    const resizes = new ResizeObserver(cull)
+    resizes.observe(viewport)
+
+    // d3-zoom takes the wheel only with Ctrl held; without it the wheel pans.
+    const onWheel = (e: WheelEvent): void => {
+      if (e.ctrlKey) return
+      e.preventDefault()
+      const { k } = zoomTransform(viewport)
+      behavior.translateBy(selection, -e.deltaX / k, -e.deltaY / k)
+    }
+    viewport.addEventListener('wheel', onWheel, { passive: false })
+    const unsubscribe = store.subscribe('scene', refreshExtent)
+    return () => {
+      viewport.removeEventListener('wheel', onWheel)
+      unsubscribe()
+      for (const off of unwatch) off()
+      resizes.disconnect()
+      cancelAnimationFrame(frame)
+      selection.interrupt().on('.zoom', null)
+      camera.current = null
+    }
+  }, [store])
+
+  const holdSpace = (held: boolean): void => {
+    spaceHeld.current = held
+    viewportRef.current?.toggleAttribute('data-pan', held)
+  }
+
+  const onKeyDown = (e: React.KeyboardEvent): void => {
+    if (e.key === ' ') holdSpace(true)
+    else if (matchesShortcutBinding(e, 'graphZoomIn')) camera.current?.step(1)
+    else if (matchesShortcutBinding(e, 'graphZoomOut')) camera.current?.step(-1)
+    else if (matchesShortcutBinding(e, 'canvasActualSize')) camera.current?.zoomTo(1)
+    else if (matchesShortcutBinding(e, 'canvasFit')) camera.current?.fit()
+    else return
+    e.preventDefault()
+  }
+
+  return {
+    viewportRef,
+    worldRef,
+    zoomControls: {
+      zoom: scale.k,
+      // Fit is always on offer: a pan leaves the fitted view without changing the scale.
+      zoomed: true,
+      canZoomIn: scale.k < MAX_ZOOM,
+      canZoomOut: scale.k > scale.min,
+      // `ZoomControls` steps a `useZoomPan` scale by a quarter; here only the direction counts.
+      zoomBy: (delta) => camera.current?.step(delta > 0 ? 1 : -1),
+      zoomTo: (k) => camera.current?.zoomTo(k),
+      resetZoom: () => camera.current?.fit(),
+    },
+    visible,
+    far,
+    measure,
+    onKeyDown,
+    onKeyUp: (e) => {
+      if (e.key === ' ') holdSpace(false)
+    },
+    onBlur: () => holdSpace(false),
+  }
+}

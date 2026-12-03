@@ -140,6 +140,8 @@ export class PageGutter {
       this.element = null
       return
     }
+    // An existing chevron is redrawn only when its block folds or unfolds.
+    const turned = this.element !== null
     if (this.element === null) {
       this.element = document.createElement('div')
       this.element.className = 'page-block-gutter'
@@ -154,7 +156,7 @@ export class PageGutter {
       this.element.append(chevron)
       this.block.prepend(this.element)
     }
-    drawChevron(this.element.firstElementChild as HTMLButtonElement, fold === 'collapsed')
+    drawChevron(this.element.firstElementChild as HTMLButtonElement, fold === 'collapsed', turned)
   }
 }
 
@@ -299,7 +301,8 @@ export class PageGrip {
   }
 }
 
-function drawChevron(chevron: HTMLButtonElement, collapsed: boolean): void {
+/** `turned`: the block has just folded or unfolded, so the glyph turns into place (`index.css`). */
+function drawChevron(chevron: HTMLButtonElement, collapsed: boolean, turned: boolean): void {
   chevron.className = cn(
     COLLAPSE_TOGGLE_BASE,
     collapsed ? 'text-foreground' : COLLAPSE_TOGGLE_HIDDEN_AT_REST,
@@ -311,7 +314,7 @@ function drawChevron(chevron: HTMLButtonElement, collapsed: boolean): void {
   )
   chevron.setAttribute('aria-expanded', String(!collapsed))
   const size = chevronToggleVariants({ size: 'lg' })
-  const slot = { 'data-slot': 'chevron-toggle' }
+  const slot = { 'data-slot': 'chevron-toggle', ...(turned ? { 'data-turned': 'true' } : {}) }
   chevron.replaceChildren(
     collapsed
       ? icon(CARET_GLYPH, cn(size, 'fill-current scale-[0.8]'), { ...slot, 'data-solid': 'true' })

@@ -1095,16 +1095,16 @@ describe('set_property and delete_property on the space key', () => {
       op_refs: [],
     })
 
-    invoke('revert_ops', { ops: cleared.op_refs })
+    invoke('undo_ops', { ops: cleared.op_refs })
     expect(pagesIn(work)).toEqual([page])
   })
 })
 
 // ---------------------------------------------------------------------------
-// undo_page_op
+// undo_page_group
 // ---------------------------------------------------------------------------
 
-describe('undo_page_op', () => {
+describe('undo_page_group', () => {
   it('returns UndoResult shape', () => {
     // Create an op first so there's something to undo
     invoke('create_block', {
@@ -1113,10 +1113,13 @@ describe('undo_page_op', () => {
       parentId: SEED_IDS.PAGE_GETTING_STARTED,
     })
 
-    const result = invoke('undo_page_op', {
+    const group = invoke('undo_page_group', {
       pageId: SEED_IDS.PAGE_GETTING_STARTED,
-      undoDepth: 0,
-    }) as Record<string, unknown>
+      depth: 0,
+      windowMs: 0,
+    }) as Array<Record<string, unknown>>
+    expect(group).toHaveLength(1)
+    const result = group[0] as Record<string, unknown>
     expect(result).toHaveProperty('reversed_op')
     expect(result).toHaveProperty('new_op_ref')
     expect(result).toHaveProperty('new_op_type')
@@ -1136,13 +1139,16 @@ describe('redo_page_op', () => {
       content: 'redo-target',
       parentId: SEED_IDS.PAGE_GETTING_STARTED,
     })
-    const undoResult = invoke('undo_page_op', {
+    const [undoResult] = invoke('undo_page_group', {
       pageId: SEED_IDS.PAGE_GETTING_STARTED,
-      undoDepth: 0,
-    }) as {
-      reversed_op: { device_id: string; seq: number }
-      new_op_ref: { device_id: string; seq: number }
-    }
+      depth: 0,
+      windowMs: 0,
+    }) as [
+      {
+        reversed_op: { device_id: string; seq: number }
+        new_op_ref: { device_id: string; seq: number }
+      },
+    ]
 
     // Redo targets the undo's `new_op_ref` (the appended reverse op) — the
     // same contract as the real backend's `redo_page_op` (#659).
@@ -1162,10 +1168,11 @@ describe('redo_page_op', () => {
       content: 'redo-forward-reject',
       parentId: SEED_IDS.PAGE_GETTING_STARTED,
     })
-    const undoResult = invoke('undo_page_op', {
+    const [undoResult] = invoke('undo_page_group', {
       pageId: SEED_IDS.PAGE_GETTING_STARTED,
-      undoDepth: 0,
-    }) as { reversed_op: { device_id: string; seq: number } }
+      depth: 0,
+      windowMs: 0,
+    }) as [{ reversed_op: { device_id: string; seq: number } }]
 
     expect(() =>
       invoke('redo_page_op', {
@@ -1189,15 +1196,18 @@ describe('set_todo_state_batch undo', () => {
     const states = () =>
       [held, none].map((id) => (invoke('get_block', { blockId: id }) as BlockRow).todo_state)
 
-    const undone = invoke('revert_ops', { ops: refs }) as UndoResult[]
+    const undone = invoke('undo_ops', { ops: refs }) as UndoResult[]
     expect(states()).toEqual(['TODO', null])
     // As `reverse_set_property`: a set back to a held value, a delete where there was none.
     expect(undone.map((r) => r.new_op_type)).toEqual(['delete_property', 'set_property'])
 
-    const redone = invoke('revert_ops', { ops: undone.map((r) => r.new_op_ref) }) as UndoResult[]
+    const redone = undone.map(
+      ({ new_op_ref: ref }) =>
+        invoke('redo_page_op', { undoDeviceId: ref.device_id, undoSeq: ref.seq }) as UndoResult,
+    )
     expect(states()).toEqual(['DOING', 'DOING'])
 
-    invoke('revert_ops', { ops: redone.map((r) => r.new_op_ref) })
+    invoke('undo_ops', { ops: redone.map((r) => r.new_op_ref) })
     expect(states()).toEqual(['TODO', null])
   })
 })
@@ -1782,93 +1792,6 @@ describe('list_property_values', () => {
 })
 
 // ---------------------------------------------------------------------------
-// revert_ops
-// ---------------------------------------------------------------------------
-
-describe('revert_ops', () => {
-  it('reverts a create_block op → block becomes soft-deleted', () => {
-    const created = invoke('create_block', {
-      blockType: 'content',
-      content: 'to-revert',
-      parentId: SEED_IDS.PAGE_GETTING_STARTED,
-    }) as Record<string, unknown>
-
-    // Get the op log entry for this create
-    const history = invoke('list_page_history', {}) as { items: Array<Record<string, unknown>> }
-    const createOp = history.items.find((o) => {
-      const p = JSON.parse(o['payload'] as string) as Record<string, unknown>
-      return o['op_type'] === 'create_block' && p['block_id'] === created['id']
-    })
-    expect(createOp).toBeDefined()
-
-    const results = invoke('revert_ops', {
-      ops: [{ device_id: createOp?.['device_id'], seq: createOp?.['seq'] }],
-    }) as Array<Record<string, unknown>>
-    expect(results).toHaveLength(1)
-
-    const block = getRow(created['id'] as string)
-    expect(block['deleted_at']).not.toBeNull()
-  })
-
-  it('reverts a delete_block op → block becomes restored', () => {
-    invoke('delete_block', { blockId: SEED_IDS.BLOCK_GS_3 })
-    const deleted = getRow(SEED_IDS.BLOCK_GS_3)
-    expect(deleted['deleted_at']).not.toBeNull()
-
-    const history = invoke('list_page_history', {}) as { items: Array<Record<string, unknown>> }
-    const deleteOp = history.items.find((o) => {
-      const p = JSON.parse(o['payload'] as string) as Record<string, unknown>
-      return o['op_type'] === 'delete_block' && p['block_id'] === SEED_IDS.BLOCK_GS_3
-    })
-    expect(deleteOp).toBeDefined()
-
-    invoke('revert_ops', {
-      ops: [{ device_id: deleteOp?.['device_id'], seq: deleteOp?.['seq'] }],
-    })
-
-    const restored = invoke('get_block', { blockId: SEED_IDS.BLOCK_GS_3 }) as Record<
-      string,
-      unknown
-    >
-    expect(restored['deleted_at']).toBeNull()
-  })
-
-  it('reverts an edit_block op → content reverts to previous value', () => {
-    const original = invoke('get_block', { blockId: SEED_IDS.BLOCK_GS_4 }) as Record<
-      string,
-      unknown
-    >
-    const originalContent = original['content']
-
-    invoke('edit_block', { blockId: SEED_IDS.BLOCK_GS_4, toText: 'changed content' })
-
-    const history = invoke('list_page_history', {}) as { items: Array<Record<string, unknown>> }
-    const editOp = history.items.find((o) => {
-      const p = JSON.parse(o['payload'] as string) as Record<string, unknown>
-      return o['op_type'] === 'edit_block' && p['block_id'] === SEED_IDS.BLOCK_GS_4
-    })
-    expect(editOp).toBeDefined()
-
-    invoke('revert_ops', {
-      ops: [{ device_id: editOp?.['device_id'], seq: editOp?.['seq'] }],
-    })
-
-    const reverted = invoke('get_block', { blockId: SEED_IDS.BLOCK_GS_4 }) as Record<
-      string,
-      unknown
-    >
-    expect(reverted['content']).toBe(originalContent)
-  })
-
-  it('returns empty array when no matching ops found', () => {
-    const results = invoke('revert_ops', {
-      ops: [{ device_id: 'nonexistent', seq: 99999 }],
-    }) as Array<Record<string, unknown>>
-    expect(results).toHaveLength(0)
-  })
-})
-
-// ---------------------------------------------------------------------------
 // list_trash (paginated soft-deleted blocks)
 // ---------------------------------------------------------------------------
 
@@ -1920,38 +1843,45 @@ describe('list_trash', () => {
 })
 
 // ---------------------------------------------------------------------------
-// undo_page_op edge cases
+// undo_page_group edge cases
 // ---------------------------------------------------------------------------
 
-describe('undo_page_op edge cases', () => {
-  it('throws when no undoable ops exist', () => {
+describe('undo_page_group edge cases', () => {
+  it('returns an empty group when no undoable ops exist', () => {
     // An EMPTY op log is the precondition under test, and it has to be
     // established rather than assumed: the seed now gives every canonical
     // page one real `op_log` edit (`stampPageLastEdited`, `seed.ts`) so that
     // `MAX(op_log.created_at)` — the only `last_modified_at` source the
     // engine has — is a real column value rather than a mock-only stamp
-    // (#3884 / #3898). #2463: message mirrors `undo_page_op_inner`'s
-    // `NotFound` text (`src-tauri/src/commands/history.rs`).
+    // (#3884 / #3898). `undo_page_group_inner` answers an empty group, not an
+    // error, when nothing is undoable.
     opLog.length = 0
-    expect(() =>
-      invoke('undo_page_op', { pageId: SEED_IDS.PAGE_GETTING_STARTED, undoDepth: 0 }),
-    ).toThrow('no op found at undo_depth')
+    expect(
+      invoke('undo_page_group', {
+        pageId: SEED_IDS.PAGE_GETTING_STARTED,
+        depth: 0,
+        windowMs: 0,
+      }),
+    ).toEqual([])
   })
 
-  it('throws when undoDepth exceeds available ops', () => {
+  it('returns an empty group when depth exceeds available ops', () => {
     // Drop the seeded page-edit ops (see above) so the `create_block` below
-    // genuinely IS the only op and `undoDepth: 1` genuinely overruns.
+    // genuinely IS the only op and `depth: 1` genuinely overruns.
     opLog.length = 0
     invoke('create_block', {
       blockType: 'content',
       content: 'only-op',
       parentId: SEED_IDS.PAGE_GETTING_STARTED,
     })
-    // undoDepth=0 should work (there's 1 op), but undoDepth=1 should fail.
-    // #2463: message now mirrors `undo_page_op_inner`'s `NotFound` text.
-    expect(() =>
-      invoke('undo_page_op', { pageId: SEED_IDS.PAGE_GETTING_STARTED, undoDepth: 1 }),
-    ).toThrow('no op found at undo_depth')
+    // depth=0 reverts the one op, but depth=1 overruns and reverts nothing.
+    expect(
+      invoke('undo_page_group', {
+        pageId: SEED_IDS.PAGE_GETTING_STARTED,
+        depth: 1,
+        windowMs: 0,
+      }),
+    ).toEqual([])
   })
 
   it('undo of edit_block restores previous content', () => {
@@ -1959,7 +1889,11 @@ describe('undo_page_op edge cases', () => {
     const edited = invoke('get_block', { blockId: SEED_IDS.BLOCK_GS_5 }) as Record<string, unknown>
     expect(edited['content']).toBe('Edited for undo test')
 
-    invoke('undo_page_op', { pageId: SEED_IDS.PAGE_GETTING_STARTED, undoDepth: 0 })
+    invoke('undo_page_group', {
+      pageId: SEED_IDS.PAGE_GETTING_STARTED,
+      depth: 0,
+      windowMs: 0,
+    })
     const undone = invoke('get_block', { blockId: SEED_IDS.BLOCK_GS_5 }) as Record<string, unknown>
     expect(undone['content']).toBe(
       '**Use the search panel** to find anything across all your pages.',
@@ -1989,10 +1923,11 @@ describe('redo_page_op edge cases', () => {
     const createdId = created['id'] as string
 
     // Undo the create → block becomes deleted
-    const undoResult = invoke('undo_page_op', {
+    const [undoResult] = invoke('undo_page_group', {
       pageId: SEED_IDS.PAGE_GETTING_STARTED,
-      undoDepth: 0,
-    }) as { new_op_ref: { device_id: string; seq: number } }
+      depth: 0,
+      windowMs: 0,
+    }) as [{ new_op_ref: { device_id: string; seq: number } }]
 
     const afterUndo = getRow(createdId)
     expect(afterUndo['deleted_at']).not.toBeNull()
@@ -2764,41 +2699,6 @@ describe('count_unlinked_references', () => {
       filtered_count: listed.filtered_count,
       truncated: false,
     })
-  })
-})
-
-// ---------------------------------------------------------------------------
-// compute_edit_diff
-// ---------------------------------------------------------------------------
-
-describe('compute_edit_diff', () => {
-  it('returns diff spans for an edit_block op', () => {
-    invoke('edit_block', { blockId: SEED_IDS.BLOCK_GS_5, toText: 'New content here' })
-    const history = invoke('list_page_history', {}) as { items: Array<Record<string, unknown>> }
-    const editOp = history.items.find((o) => o['op_type'] === 'edit_block')
-    expect(editOp).toBeDefined()
-
-    const spans = invoke('compute_edit_diff', {
-      deviceId: editOp?.['device_id'],
-      seq: editOp?.['seq'],
-    }) as Array<Record<string, unknown>>
-    expect(spans.length).toBeGreaterThanOrEqual(1)
-  })
-
-  it('returns null for non-edit ops', () => {
-    invoke('create_block', {
-      blockType: 'content',
-      content: 'diff-test',
-      parentId: SEED_IDS.PAGE_GETTING_STARTED,
-    })
-    const history = invoke('list_page_history', {}) as { items: Array<Record<string, unknown>> }
-    const createOp = history.items.find((o) => o['op_type'] === 'create_block')
-
-    const result = invoke('compute_edit_diff', {
-      deviceId: createOp?.['device_id'],
-      seq: createOp?.['seq'],
-    })
-    expect(result).toBeNull()
   })
 })
 

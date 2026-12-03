@@ -2,7 +2,8 @@
  * Headings follow the font-size setting (#6558): they are sized in multiples
  * of `--agaric-font-size`, so at Large on a phone a heading still outranks body
  * text, and at Medium on a desktop the sizes stay 24 / 20 / 18 / 16 / 14 / 12.
- * The static render, the roving editor and page mode share the sizes.
+ * The static render, the roving editor and page mode share the sizes, and the
+ * rule under h1 and h2.
  */
 
 import type { Locator, Page } from '@playwright/test'
@@ -44,6 +45,11 @@ async function open(page: Page, title: string): Promise<void> {
 
 function px(element: Locator): Promise<number> {
   return element.evaluate((el) => Number.parseFloat(getComputedStyle(el).fontSize))
+}
+
+/** The width of the rule under `element`, in px. */
+function rule(element: Locator): Promise<number> {
+  return element.evaluate((el) => Number.parseFloat(getComputedStyle(el).borderBottomWidth))
 }
 
 /** Body text's size followed by h1…h6's, in px. */
@@ -120,6 +126,29 @@ test.describe('headings scale with the font-size setting @editor @pages', () => 
       expect(await px(page.locator('[data-testid="block-editor"] .ProseMirror h1'))).toBe(24)
 
       expect(await sizes(await toPageMode(page))).toEqual(expected)
+    })
+
+    test('a rule runs under h1 and h2, and no lower level, in every mode', async ({ page }) => {
+      const ids = await seed(page, 'Heading rules')
+      await open(page, 'Heading rules')
+      const ruled = [1, 1, 0, 0, 0, 0]
+      const staticRules: number[] = []
+      for (const level of LEVELS) {
+        const block = page.locator(`[data-testid="block-static"][data-block-id="${ids[level]}"]`)
+        staticRules.push(await rule(block.locator(`h${level}`)))
+      }
+      expect(staticRules, 'block mode').toEqual(ruled)
+
+      await focusBlockById(page, ids[2] as string)
+      expect(
+        await rule(page.locator('[data-testid="block-editor"] .ProseMirror h2')),
+        'editor',
+      ).toBe(1)
+
+      const editor = await toPageMode(page)
+      const pageRules: number[] = []
+      for (const level of LEVELS) pageRules.push(await rule(editor.locator(`h${level}`)))
+      expect(pageRules, 'page mode').toEqual(ruled)
     })
   })
 })

@@ -44,6 +44,7 @@ import { useTranslation } from 'react-i18next'
 
 import { EmptyState } from '@/components/common/EmptyState'
 import { ConfirmDialog } from '@/components/dialogs/ConfirmDialog'
+import { LoadingSkeleton } from '@/components/rendering/LoadingSkeleton'
 import { AdoptFolderDialog, AdoptFolderRow } from '@/components/settings/AdoptFolder'
 import { ImportMergeDialog } from '@/components/settings/ImportMergeDialog'
 import { useAdoptFolder } from '@/components/settings/useAdoptFolder'
@@ -93,6 +94,7 @@ export function MirrorSection(): React.ReactElement | null {
   // its button moved there, else back to what opened the question.
   const focusAfterQuestion = useRef<HTMLElement | null>(null)
   const [status, setStatus] = useState<MirrorStatus | null>(null)
+  const [loadFailed, setLoadFailed] = useState(false)
   const adopt = useAdoptFolder(setStatus)
   const [pending, setPending] = useState<Action | null>(null)
   const [askToReadPending, setAskToReadPending] = useState(false)
@@ -117,6 +119,7 @@ export function MirrorSection(): React.ReactElement | null {
       .then(setStatus)
       .catch((err: unknown) => {
         logger.warn(MODULE, 'failed to load the mirror status; hiding the card', undefined, err)
+        setLoadFailed(true)
       })
   }, [])
 
@@ -228,14 +231,24 @@ export function MirrorSection(): React.ReactElement | null {
     }
   }
 
-  if (status === null) return null
-
   const header = (
     <CardHeader>
       <CardTitle data-testid="mirror-panel-title">{t('data.mirrorTitle')}</CardTitle>
       <CardDescription>{t('data.mirrorDesc')}</CardDescription>
     </CardHeader>
   )
+
+  // The card holds its place while the status loads, so the cards below it do not jump.
+  if (status === null) {
+    return loadFailed ? null : (
+      <Card>
+        {header}
+        <CardContent>
+          <LoadingSkeleton count={3} height="h-10" />
+        </CardContent>
+      </Card>
+    )
+  }
 
   if (!status.supported) {
     return (

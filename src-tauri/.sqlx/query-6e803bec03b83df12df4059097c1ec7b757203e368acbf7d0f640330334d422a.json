@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT key FROM block_properties GROUP BY key ORDER BY COUNT(*) DESC, key ASC LIMIT 1001",
+  "query": "SELECT key FROM block_properties WHERE key NOT GLOB 'canvas_edge_*' GROUP BY key ORDER BY COUNT(*) DESC, key ASC LIMIT 1001",
   "describe": {
     "columns": [
       {
@@ -22,5 +22,5 @@
       false
     ]
   },
-  "hash": "9259ca1f0bc0840e0409a4275f5999526aebf4de4285900a273a82758426a2e9"
+  "hash": "6e803bec03b83df12df4059097c1ec7b757203e368acbf7d0f640330334d422a"
 }

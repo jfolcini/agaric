@@ -20,7 +20,10 @@ import { join } from 'node:path'
 
 import { beforeEach, describe, expect, it } from 'vitest'
 
-import { checkDeclaration } from '@/lib/tauri-mock/__tests__/conformance-command'
+import {
+  checkDeclaration,
+  COMMANDS_BACKEND_ONLY,
+} from '@/lib/tauri-mock/__tests__/conformance-command'
 import {
   assertUniqueStepNames,
   QUERY_COMMANDS_BACKEND_ONLY,
@@ -144,13 +147,29 @@ const QUERY_DRIFT_SKIP = new Set<string>([
   'markdown_documents',
 ])
 
+/**
+ * Fixtures with a {@link COMMANDS_BACKEND_ONLY} op that WRITES on the backend
+ * (#6529). The mock leg skips that op, so their end state is the backend's
+ * alone: the snapshot and query legs skip them. The command leg still compares
+ * every other op's record, each of which comes before such a write. A fixture
+ * whose other ops the mock models keeps such a write in a fixture of its own
+ * (`tag_page_revert`, `revert_ops_by_ref`), so its end state stays compared.
+ */
+const BACKEND_ONLY_WRITE = new Set<string>([
+  'meeting_add',
+  'restore_page_to_op',
+  'revert_ops_by_ref',
+  'tag_page_revert',
+  'undo_todo_state_batch',
+])
+
 describe('tauri-mock ⇄ backend conformance (#763)', () => {
   beforeEach(() => {
     clearMock()
   })
 
   for (const { fixture } of fixtures) {
-    const run = DRIFT_SKIP.has(fixture.name) ? it.skip : it
+    const run = DRIFT_SKIP.has(fixture.name) || BACKEND_ONLY_WRITE.has(fixture.name) ? it.skip : it
     run(`fixture '${fixture.name}' — mock reproduces the backend-authored snapshot`, () => {
       expect(
         fixture.expected,
@@ -169,8 +188,13 @@ describe('tauri-mock ⇄ backend conformance (#763)', () => {
     const steps = (fixture.queries ?? []).filter((s) => !(s.command in QUERY_COMMANDS_BACKEND_ONLY))
     if (steps.length === 0) continue
     // A snapshot divergence invalidates the state the reads run over, so the
-    // query leg skips for EITHER set.
-    const run = DRIFT_SKIP.has(fixture.name) || QUERY_DRIFT_SKIP.has(fixture.name) ? it.skip : it
+    // query leg skips for any of the sets.
+    const run =
+      DRIFT_SKIP.has(fixture.name) ||
+      QUERY_DRIFT_SKIP.has(fixture.name) ||
+      BACKEND_ONLY_WRITE.has(fixture.name)
+        ? it.skip
+        : it
     run(
       `fixture '${fixture.name}' — mock reproduces the backend-authored query results`,
       async () => {
@@ -196,7 +220,11 @@ describe('tauri-mock ⇄ backend conformance (#763)', () => {
   // backend-authored `expected_ops`. Rides the SAME stamped replay as the
   // query leg, so a space-scoped refusal in the mock can fire.
   for (const { fixture } of fixtures) {
-    if (!fixture.ops.some((op) => op.via === 'command')) continue
+    const backendOnly = new Set(
+      fixture.ops.filter((op) => op.command in COMMANDS_BACKEND_ONLY).map((op) => op.name),
+    )
+    const compared = fixture.ops.filter((op) => op.via === 'command' && !backendOnly.has(op.name))
+    if (compared.length === 0) continue
     const run = DRIFT_SKIP.has(fixture.name) ? it.skip : it
     run(`fixture '${fixture.name}' — mock reproduces the backend-authored command results`, () => {
       expect(
@@ -205,7 +233,9 @@ describe('tauri-mock ⇄ backend conformance (#763)', () => {
           `author it with CONFORMANCE_UPDATE=1 on the Rust side`,
       ).toBeDefined()
 
-      expect(replayFixtureInSpace(fixture)).toEqual(fixture.expected_ops)
+      expect(replayFixtureInSpace(fixture)).toEqual(
+        fixture.expected_ops?.filter((record) => !backendOnly.has(record.name)),
+      )
     })
   }
 })

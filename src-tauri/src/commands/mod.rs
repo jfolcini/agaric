@@ -45,6 +45,7 @@ pub mod attachments;
 pub mod block_cleanup;
 pub mod blocks;
 pub mod bug_report;
+pub mod canvas;
 pub mod compaction;
 pub mod daily_snapshot;
 pub mod downloads;
@@ -125,6 +126,7 @@ pub use bug_report::{
     BugReport, LogFileEntry, RetryQueueSummary, collect_bug_report_metadata,
     collect_bug_report_metadata_inner, read_logs_for_report, read_logs_for_report_inner,
 };
+pub use canvas::{CanvasWrite, CanvasWriteOps, set_canvas_properties, set_canvas_properties_inner};
 pub use compaction::{
     CompactionResult, CompactionStatus, PageLink, RestoreToOpResult, compact_op_log_cmd,
     compact_op_log_cmd_inner, get_compaction_status, get_compaction_status_inner,
@@ -140,7 +142,7 @@ pub use history::{
     compute_edit_diff, compute_edit_diff_inner, list_page_history, list_page_history_inner,
     redo_page_op, redo_page_op_inner, restore_page_to_op, restore_page_to_op_inner, revert_ops,
     revert_ops_inner, undo_op, undo_op_inner, undo_ops, undo_ops_inner, undo_page_group,
-    undo_page_group_inner, undo_page_op, undo_page_op_inner,
+    undo_page_group_inner,
 };
 pub use journal::{
     capture_to_journal_inner, get_journal_page_by_date, get_journal_page_by_date_inner,

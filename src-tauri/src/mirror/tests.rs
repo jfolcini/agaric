@@ -2,6 +2,7 @@
 //! what each tick writes, what it leaves alone, and what the folder commands
 //! refuse.
 
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::SystemTime;
 
 use tauri::Manager;
@@ -670,6 +671,80 @@ async fn a_file_that_cannot_be_written_records_no_shadow() {
     let failed = fx.status().await.failed;
     assert_eq!(failed.len(), 1, "{failed:?}");
     assert_eq!(failed[0].page_id, page);
+}
+
+/// Count each page the mirror renders from now on.
+fn count_renders(fx: &mut Fx) -> Arc<AtomicUsize> {
+    let renders = Arc::new(AtomicUsize::new(0));
+    let bump = Arc::clone(&renders);
+    fx.mirror.races.after_read = Some(Box::new(move |_| {
+        bump.fetch_add(1, Ordering::SeqCst);
+    }));
+    renders
+}
+
+/// Of the next `ticks`, the one each render happened on, counting from 1.
+async fn render_ticks(fx: &mut Fx, renders: &AtomicUsize, ticks: usize) -> Vec<usize> {
+    let mut rendered = Vec::new();
+    for tick in 1..=ticks {
+        let before = renders.load(Ordering::SeqCst);
+        fx.tick().await;
+        let after = renders.load(Ordering::SeqCst);
+        rendered.extend(std::iter::repeat_n(tick, after - before));
+    }
+    rendered
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_page_that_keeps_failing_to_be_written_is_tried_less_often_until_it_is_written() {
+    let mut fx = Fx::new().await;
+    let (page, blocks) = fx.page("Alpha", &["hello"]).await;
+    fx.tick().await;
+    let blocker = fx.root.join("TestSpace/.Alpha.md.agaric-tmp");
+    std::fs::create_dir_all(blocker.join("x")).unwrap();
+    fx.edit(&blocks[0], "changed").await;
+    fx.tick().await;
+    assert_eq!(fx.status().await.failed.len(), 1, "the write failed");
+    let renders = count_renders(&mut fx);
+
+    assert_eq!(
+        render_ticks(&mut fx, &renders, 61).await,
+        [1, 3, 7, 15, 31, 61],
+        "doubling, then at most RETRY_CAP_TICKS apart"
+    );
+
+    std::fs::remove_dir_all(&blocker).unwrap();
+    fx.edit(&blocks[0], "fixed").await;
+    fx.tick().await;
+    assert!(fx.read(ALPHA).is_some_and(|file| file.contains("fixed")));
+    assert_eq!(fx.status().await.failed, Vec::<MirrorFailure>::new());
+
+    std::fs::create_dir_all(blocker.join("x")).unwrap();
+    fx.edit(&blocks[0], "again").await;
+    fx.tick().await;
+    let failed = fx.status().await.failed;
+    assert_eq!(failed.len(), 1, "{failed:?}");
+    assert_eq!(failed[0].page_id, page);
+    assert_eq!(
+        render_ticks(&mut fx, &renders, 2).await,
+        [1],
+        "a new failure is tried again on the next tick"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_diverged_file_is_read_less_often_while_it_stays_diverged() {
+    let mut fx = Fx::new().await;
+    let (page, _) = fx.page("Alpha", &["hello"]).await;
+    fx.tick().await;
+    std::fs::write(fx.root.join(ALPHA), "edited outside\n").unwrap();
+    fx.tick().await;
+    assert_eq!(fx.status().await.diverged, diverged(&page, ALPHA));
+    let renders = count_renders(&mut fx);
+
+    assert_eq!(render_ticks(&mut fx, &renders, 15).await, [1, 3, 7, 15]);
+    assert_eq!(fx.status().await.diverged, diverged(&page, ALPHA));
+    assert_eq!(fx.read(ALPHA).as_deref(), Some("edited outside\n"));
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

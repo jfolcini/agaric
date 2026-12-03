@@ -18,6 +18,7 @@ import type {
   UnfitValueReplacement,
 } from '@/lib/bindings'
 import { EVENT_PROPERTY_CHANGED } from '@/lib/block-event-names'
+import { CANVAS_EDGE_KEY_PREFIX } from '@/lib/block-utils'
 import {
   BUILTIN_PROPERTY_DEFS,
   REPEAT_RULE_BOUNDS,
@@ -80,6 +81,7 @@ import {
 import { shiftDate } from '@/lib/tauri-mock/recurrence'
 import { setPageGroupSpace, valueFieldsOf } from '@/lib/tauri-mock/revert'
 import {
+  allOrNothing,
   appSettings,
   blocks,
   type MockOpLogEntry,
@@ -920,11 +922,12 @@ export const propertiesHandlers = {
 
   // #1424 — `GROUP BY key ORDER BY COUNT(*) DESC, key ASC` over every
   // `block_properties` row, deleted holders included (the backend does not
-  // join `blocks`).
+  // join `blocks`), less a canvas's connector keys (#7214).
   list_property_keys: () => {
     const counts = new Map<string, number>()
     for (const blockProps of properties.values()) {
       for (const key of blockProps.keys()) {
+        if (key.startsWith(CANVAS_EDGE_KEY_PREFIX)) continue
         counts.set(key, (counts.get(key) ?? 0) + 1)
       }
     }
@@ -1480,6 +1483,44 @@ export const propertiesHandlers = {
     return { ...counts, op_refs: opRefs }
   },
 
+  // #7214 — mirror of `set_canvas_properties_inner`: the marker on a page,
+  // every other canvas key on a content block, as text; `null` removes a key
+  // the block holds. A gone or trashed block is skipped, and one refused write
+  // fails the whole call.
+  set_canvas_properties: allOrNothing((args) => {
+    const writes = ((args as Record<string, unknown>)['writes'] ?? []) as Array<{
+      blockId: string
+      key: string
+      value: string | null
+    }>
+    if (writes.length === 0) throw validationRejection('writes list cannot be empty')
+    const opRefs: Array<{ device_id: string; seq: number }> = []
+    for (const { blockId, key, value } of writes) {
+      const kind =
+        key === 'canvas'
+          ? 'page'
+          : ['canvas_rect', 'canvas_shape', 'canvas_color'].includes(key) ||
+              key.startsWith(CANVAS_EDGE_KEY_PREFIX)
+            ? 'content'
+            : null
+      if (kind === null) throw validationRejection(`'${key}' is not a canvas property key`)
+      const b = blocks.get(blockId)
+      if (!b || b['deleted_at'] != null) continue
+      if (b['block_type'] !== kind) {
+        throw validationRejection(
+          `'${key}' can only be set on a ${kind} block; block '${blockId}' is a '${String(b['block_type'])}' block`,
+        )
+      }
+      if (value !== null) {
+        const op = writePropertyRow(blockId, key, { value_text: value })
+        opRefs.push({ device_id: op.device_id, seq: op.seq })
+      } else if (properties.get(blockId)?.has(key)) {
+        opRefs.push(deletePropertyRow(blockId, key))
+      }
+    }
+    return { op_refs: opRefs }
+  }),
+
   // ---------------------------------------------------------------------------
   // Peer name update
   // ---------------------------------------------------------------------------
@@ -1582,6 +1623,7 @@ export const propertiesHandlers = {
   | 'list_suggested_properties'
   | 'preview_set_property_on_tagged_blocks'
   | 'set_property_on_tagged_blocks'
+  | 'set_canvas_properties'
   | 'list_projected_agenda'
   | 'notify_task'
   | 'get_reminder_settings'

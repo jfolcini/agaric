@@ -35,11 +35,6 @@
     "reason": "Pre-existing at the #4184 partially-rooted-citation widening; not yet fixed."
   },
   {
-    "file": "src/lib/tauri-mock/__tests__/bulk-pages-history-order.test.ts",
-    "ref": "agaric-store/src/pagination/history.rs:180,222",
-    "reason": "Pre-existing at the #4184 partially-rooted-citation widening; not yet fixed."
-  },
-  {
     "file": "src/lib/tauri-mock/__tests__/links-fts-strip.test.ts",
     "ref": "agaric-store/src/backlink/grouped.rs:598-645",
     "reason": "Pre-existing at the #4184 partially-rooted-citation widening; not yet fixed."
@@ -62,11 +57,6 @@
   {
     "file": "src/lib/tauri-mock/handlers/links.ts",
     "ref": "agaric-store/src/backlink/grouped.rs:682-697",
-    "reason": "Pre-existing at the #4184 partially-rooted-citation widening; not yet fixed."
-  },
-  {
-    "file": "src/lib/tauri-mock/handlers/shared.ts",
-    "ref": "agaric-store/src/pagination/history.rs:180,222",
     "reason": "Pre-existing at the #4184 partially-rooted-citation widening; not yet fixed."
   }
 ]

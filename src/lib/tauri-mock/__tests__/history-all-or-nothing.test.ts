@@ -2,8 +2,8 @@
  * #6051 — a batch of reverses runs in one backend transaction, so one refused
  * part-way (a revive onto a name a live page holds) leaves every row and op the
  * earlier ones touched as it was. The fixture `undo_revives_no_taken_name` pins
- * `revert_ops` and `undo_ops`; this pins all four handlers, every store a
- * reverse writes, and that the refused batch hands its op sequence numbers back.
+ * `undo_ops`; this pins both batch handlers, every store a reverse writes, and
+ * that the refused batch hands its op sequence numbers back.
  */
 
 import { beforeEach, describe, expect, it } from 'vitest'
@@ -28,7 +28,6 @@ interface Ref {
 interface Refs {
   rename: Ref
   edit: Ref
-  target: Ref
   all: Ref[]
 }
 
@@ -55,8 +54,6 @@ function seedPage(id: string, title: string, parent: string | null, type = 'page
 function seedTwoOps(extra: () => void = () => {}): Refs {
   seedPage(PAGE, 'A', null)
   seedPage(CHILD, 'one', PAGE, 'content')
-  dispatch('edit_block', { blockId: CHILD, toText: 'one' })
-  const target = refOf(opLog.length - 1)
   dispatch('edit_block', { blockId: PAGE, toText: 'B' })
   const rename = refOf(opLog.length - 1)
   extra()
@@ -66,7 +63,7 @@ function seedTwoOps(extra: () => void = () => {}): Refs {
   const all = opLog
     .filter((op) => op.seq >= rename.seq)
     .map(({ device_id, seq }) => ({ device_id, seq }))
-  return { rename, edit, target, all }
+  return { rename, edit, all }
 }
 
 const content = (id: string): unknown => blocks.get(id)?.['content']
@@ -93,20 +90,10 @@ describe('tauri-mock history handlers are all-or-nothing (#6051)', () => {
 
   // Newest-first, the child's edit is undone before the rename is refused.
   const handlers: Array<[string, (refs: Refs) => unknown]> = [
-    ['revert_ops', ({ rename, edit }) => dispatch('revert_ops', { ops: [rename, edit] })],
     ['undo_ops', ({ rename, edit }) => dispatch('undo_ops', { ops: [rename, edit] })],
     [
       'undo_page_group',
       () => dispatch('undo_page_group', { pageId: PAGE, depth: 0, windowMs: 60_000 }),
-    ],
-    [
-      'restore_page_to_op',
-      ({ target }) =>
-        dispatch('restore_page_to_op', {
-          pageId: '__all__',
-          targetDeviceId: target.device_id,
-          targetSeq: target.seq,
-        }),
     ],
   ]
 
@@ -170,7 +157,7 @@ describe('tauri-mock history handlers are all-or-nothing (#6051)', () => {
 
     let thrown: unknown = null
     try {
-      dispatch('revert_ops', { ops: refs.all })
+      dispatch('undo_ops', { ops: refs.all })
     } catch (err) {
       thrown = err
     }
@@ -198,7 +185,7 @@ describe('tauri-mock history handlers are all-or-nothing (#6051)', () => {
 
     let thrown: unknown = null
     try {
-      dispatch('revert_ops', { ops: refs.all })
+      dispatch('undo_ops', { ops: refs.all })
     } catch (err) {
       thrown = err
     }
@@ -223,7 +210,7 @@ describe('tauri-mock history handlers are all-or-nothing (#6051)', () => {
 
     let thrown: unknown = null
     try {
-      dispatch('revert_ops', { ops: refs.all })
+      dispatch('undo_ops', { ops: refs.all })
     } catch (err) {
       thrown = err
     }

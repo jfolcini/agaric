@@ -46,6 +46,7 @@ export type { PropertyChangedPayload }
 export const DEBOUNCE_MS = 150
 
 let invalidationKey = 0
+let recordedChanges = 0
 const subscribers = new Set<() => void>()
 let debounceTimer: ReturnType<typeof setTimeout> | null = null
 let targetRegistered = false
@@ -62,6 +63,15 @@ function notify(): void {
  */
 export function getBlockPropertyInvalidationKey(): number {
   return invalidationKey
+}
+
+/**
+ * Count of `recordBlockPropertyChange` calls so far. Unlike the key it moves
+ * synchronously, for a reader that must not serve a pre-change snapshot inside
+ * the debounce window (`src/lib/prefetch-page-subtree.ts`).
+ */
+export function getRecordedBlockPropertyChanges(): number {
+  return recordedChanges
 }
 
 /**
@@ -82,6 +92,7 @@ export function subscribeToBlockPropertyEvents(cb: () => void): () => void {
  * that drive the counter directly.
  */
 export function recordBlockPropertyChange(): void {
+  recordedChanges += 1
   if (debounceTimer) clearTimeout(debounceTimer)
   debounceTimer = setTimeout(() => {
     debounceTimer = null
@@ -117,13 +128,14 @@ export function ensureBlockPropertyEventsListener(onError?: (err: unknown) => vo
 }
 
 /**
- * Test-only reset. Clears the counter, any pending debounce timer, the
+ * Test-only reset. Clears both counters, any pending debounce timer, the
  * subscriber set, the fan-out target registration, and the shared dispatcher so
  * each test starts from a clean slate. Imported directly by tests; not part of
  * the public surface.
  */
 export function _resetBlockPropertyEventsForTest(): void {
   invalidationKey = 0
+  recordedChanges = 0
   if (debounceTimer) {
     clearTimeout(debounceTimer)
     debounceTimer = null

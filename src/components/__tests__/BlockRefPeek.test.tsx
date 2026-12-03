@@ -15,6 +15,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { axe } from '@/__tests__/helpers/axe'
 import { mockInvokeCommands, type TypedInvokeHandler } from '@/__tests__/helpers/invoke'
+import { invalidateDomains } from '@/hooks/derived-caches'
 import type { BlockRow, PageResponse } from '@/lib/bindings'
 import { normalizeBlockRefTitle } from '@/lib/block-title'
 import { logger } from '@/lib/logger'
@@ -366,6 +367,23 @@ describe('BlockRefPeek', () => {
 
     const peek = await hoverOpen(user, TARGET)
     expect(within(peek).getByText(/is in the Trash/)).toBeInTheDocument()
+  })
+
+  it('a re-hover after a structure change reads the target again', async () => {
+    const user = userEvent.setup()
+    render(<Chips ids={[TARGET]} />)
+    const first = await hoverOpen(user, TARGET)
+    expect(within(first).getByText('3 references')).toBeInTheDocument()
+    await user.unhover(chipFor(TARGET))
+    await waitFor(() => {
+      expect(screen.queryByTestId('ref-peek')).not.toBeInTheDocument()
+    })
+
+    stubBackend({ refCount: 4 })
+    act(() => invalidateDomains(['structure']))
+
+    const second = await hoverOpen(user, TARGET)
+    expect(await within(second).findByText('4 references')).toBeInTheDocument()
   })
 
   it('shows the space-switch line for a target outside the active space', async () => {

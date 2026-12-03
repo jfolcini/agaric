@@ -296,6 +296,54 @@ describe('useBacklinkGroups', () => {
     })
   })
 
+  // The panel stays mounted from page to page, and a link to PAGE1 typed on
+  // PAGE2 invalidates only PAGE2's prefix: returning to PAGE1 must read again,
+  // not serve the entry cached before the link existed.
+  it('returning to a cached target reads its backlinks again', async () => {
+    let page1Blocks = [{ id: 'B1', content: 'old link' }]
+    mockedInvoke.mockImplementation(
+      mockInvokeCommands({
+        list_backlinks_grouped: (args) => {
+          const groups =
+            args['blockId'] === 'PAGE1' ? [makeGroup('P1', 'Page One', page1Blocks)] : []
+          return {
+            groups,
+            next_cursor: null,
+            has_more: false,
+            total_count: groups.length,
+            filtered_count: groups.length,
+            truncated: false,
+          }
+        },
+      }),
+    )
+    const blockIds = () => result.current.groups.flatMap((g) => g.blocks.map((b) => b.id))
+
+    const { result, rerender } = renderHook(
+      ({ targetId }) => useBacklinkGroups(baseParams({ targetId })),
+      { initialProps: { targetId: 'PAGE1' } },
+    )
+    await waitFor(() => {
+      expect(blockIds()).toEqual(['B1'])
+    })
+
+    rerender({ targetId: 'PAGE2' })
+    await waitFor(() => {
+      expect(result.current.loading).toBe(false)
+    })
+    expect(result.current.groups).toEqual([])
+
+    page1Blocks = [
+      { id: 'B1', content: 'old link' },
+      { id: 'B2', content: 'new link typed on PAGE2' },
+    ]
+    rerender({ targetId: 'PAGE1' })
+
+    await waitFor(() => {
+      expect(blockIds()).toEqual(['B1', 'B2'])
+    })
+  })
+
   // #3316 item 1 — the hook read `total_count` only and dropped the backend's
   // `filtered_count`, so `LinkedReferences` had nothing to pass but
   // `filteredCount={totalCount}` and the "Showing N of M backlinks" line could

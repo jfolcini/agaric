@@ -116,7 +116,6 @@ mod tests {
         "space_id",
         "state",
         "target_seq",
-        "undo_depth",
         "undo_seq",
         "window_ms",
     ];

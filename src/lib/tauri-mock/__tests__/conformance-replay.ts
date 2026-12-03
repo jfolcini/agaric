@@ -21,6 +21,7 @@ import type { McpAgent } from '@/lib/bindings'
 import {
   type CommandOpStep,
   type CommandRecord,
+  COMMANDS_BACKEND_ONLY,
   labelCreatedIds,
   runCommandOp,
 } from '@/lib/tauri-mock/__tests__/conformance-command'
@@ -416,9 +417,8 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
   return value != null && typeof value === 'object' && !Array.isArray(value)
 }
 
-/** The one-object args that name blocks: `add_meeting`'s `input`, the tagged write's `write`. */
+/** The one-object arg that names blocks: the tagged write's `write`. */
 function expandObjectArgs(out: Record<string, unknown>, createdIds: readonly string[]): void {
-  if (isPlainObject(out['input'])) out['input'] = expandMeetingInput(out['input'], createdIds)
   if (isPlainObject(out['write'])) out['write'] = expandTaggedWrite(out['write'], createdIds)
 }
 
@@ -429,22 +429,6 @@ function expandTaggedWrite(
 ): Record<string, unknown> {
   const tagId = write['tag_id']
   return typeof tagId === 'string' ? { ...write, tag_id: resolveOpArgId(tagId, createdIds) } : write
-}
-
-/**
- * #5364 — `add_meeting` takes one `input` object: its space and its two block
- * ids are labels, as the scalar keys are.
- */
-function expandMeetingInput(
-  input: Record<string, unknown>,
-  createdIds: readonly string[],
-): Record<string, unknown> {
-  const copy = { ...input }
-  for (const key of ['space_id', 'template_id', 'link_block_id']) {
-    if (copy[key] === '$SPACE') copy[key] = CONFORMANCE_SPACE_ID
-    else if (typeof copy[key] === 'string') copy[key] = resolveOpArgId(copy[key], createdIds)
-  }
-  return copy
 }
 
 /**
@@ -534,12 +518,15 @@ export function expandOpArgs(
       return copy
     })
   }
-  // `edit_blocks_batch` names its blocks inside a list of edits.
-  if (Array.isArray(out['edits'])) {
-    out['edits'] = out['edits'].map((edit: Record<string, unknown>) => ({
-      ...edit,
-      blockId: resolveOpArgId(edit['blockId'] as string, createdIds),
-    }))
+  // `edit_blocks_batch` and `set_canvas_properties` name their blocks inside
+  // a list of edits or writes.
+  for (const list of ['edits', 'writes']) {
+    if (Array.isArray(out[list])) {
+      out[list] = out[list].map((entry: Record<string, unknown>) => ({
+        ...entry,
+        blockId: resolveOpArgId(entry['blockId'] as string, createdIds),
+      }))
+    }
   }
   for (const key of ['blockIds', 'spaceIds']) {
     if (Array.isArray(out[key])) {
@@ -599,13 +586,15 @@ export function canonicalOrder(fixture: Fixture): string[] {
 /**
  * Replay `fixture.ops` against the loaded mock. A `via: "command"` op (#4670)
  * is recorded — raw ids, relabelled by the caller — and its declared refusal
- * is caught there rather than crashing the replay; every other op dispatches
- * as before. Mirror of the op loop in the Rust `replay_fixture`.
+ * is caught there rather than crashing the replay; a
+ * {@link COMMANDS_BACKEND_ONLY} op is skipped; every other op dispatches as
+ * before. Mirror of the op loop in the Rust `replay_fixture`.
  */
 function replayOps(fixture: Fixture): CommandRecord[] {
   const records: CommandRecord[] = []
   const names = new Set<string>()
   for (const op of fixture.ops) {
+    if (op.command in COMMANDS_BACKEND_ONLY) continue
     const createdIds = createdBlockIdsInOpOrder()
     const args = expandOpArgs(op.args, createdIds)
     if (op.via == null) {

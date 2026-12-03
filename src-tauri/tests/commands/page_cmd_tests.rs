@@ -19511,11 +19511,12 @@ async fn duplicate_then_move_copy_out_undoes_to_its_slot() {
         "fixture: the copy holds y′ then z′"
     );
 
-    move_block_inner(&pool, DEV, &mat, z2, Some(page.clone()), 0)
+    move_block_inner(&pool, DEV, &mat, z2.clone(), Some(page.clone()), 0)
         .await
         .unwrap();
     settle(&mat).await;
-    undo_page_op_inner(&pool, DEV, &mat, page.into_string(), 0)
+    let move_ref = newest_op_ref(&pool, "move_block", z2.as_str()).await;
+    undo_op_inner(&pool, DEV, &mat, move_ref)
         .await
         .expect("a move of a duplicated child must undo (#5155)");
     settle(&mat).await;

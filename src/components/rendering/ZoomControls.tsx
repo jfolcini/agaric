@@ -1,8 +1,8 @@
 /**
  * ZoomControls — the on-screen zoom cluster for a `useZoomPan` surface
- * (#1104, #5638). Each button's accessible name and tooltip carry its keyboard
- * binding; the surfaces share the graph's `+/-/0` bindings, so they reuse the
- * `graphZoom*` shortcut ids.
+ * (#1104, #5638) and the canvas (#7214). Each button's accessible name and
+ * tooltip carry its keyboard binding; the surfaces share the graph's `+/-/0`
+ * bindings, so they reuse the `graphZoom*` shortcut ids.
  */
 
 import { Maximize2, Minus, Plus, Scan } from 'lucide-react'
@@ -18,12 +18,27 @@ function withShortcut(label: string, shortcutId: string): string {
   return keys ? `${label} (${keys})` : label
 }
 
+/** What the cluster reads and drives of a zoom surface. */
+export type ZoomControlsTarget = Pick<
+  ReturnType<typeof useZoomPan>,
+  'zoom' | 'zoomed' | 'canZoomIn' | 'zoomBy' | 'zoomTo' | 'resetZoom'
+> & {
+  /** Where the fitted view is not the furthest out: whether there is further out to go. */
+  canZoomOut?: boolean | undefined
+}
+
 export interface ZoomControlsProps {
-  zoomPan: ReturnType<typeof useZoomPan>
+  zoomPan: ZoomControlsTarget
   /** Label of the button that returns to the fitted view. */
   resetLabel: string
+  /** The fitted view's shortcut id, where the surface gives `0` to 100% instead. */
+  resetShortcut?: string | undefined
   /** Adds a 100% button, for a surface whose zoom 1 is the content's natural size. */
   actualSize?: boolean | undefined
+  /** The 100% button's label, where its shortcut would follow the default's own parentheses. */
+  actualSizeLabel?: string | undefined
+  /** The 100% button's shortcut id, where the surface has one. */
+  actualSizeShortcut?: string | undefined
   testIdPrefix: string
   className?: string | undefined
 }
@@ -31,12 +46,16 @@ export interface ZoomControlsProps {
 export function ZoomControls({
   zoomPan,
   resetLabel,
+  resetShortcut = 'graphZoomReset',
   actualSize = false,
+  actualSizeLabel,
+  actualSizeShortcut,
   testIdPrefix,
   className,
 }: ZoomControlsProps): React.ReactElement {
   const { t } = useTranslation()
-  const { zoom, zoomed, canZoomIn, zoomBy, zoomTo, resetZoom } = zoomPan
+  const actualLabel = actualSizeLabel ?? t('diagramViewer.actualSize')
+  const { zoom, zoomed, canZoomIn, canZoomOut = zoomed, zoomBy, zoomTo, resetZoom } = zoomPan
   const step = (e: React.MouseEvent, action: () => void) => {
     e.stopPropagation()
     action()
@@ -56,7 +75,7 @@ export function ZoomControls({
       </IconButton>
       <IconButton
         variant="outline"
-        disabled={!zoomed}
+        disabled={!canZoomOut}
         onClick={(e) => step(e, () => zoomBy(-0.25))}
         tooltip={t('lightbox.zoomOut')}
         ariaLabel={withShortcut(t('lightbox.zoomOut'), 'graphZoomOut')}
@@ -70,8 +89,8 @@ export function ZoomControls({
         disabled={!zoomed}
         onClick={(e) => step(e, resetZoom)}
         tooltip={resetLabel}
-        ariaLabel={withShortcut(resetLabel, 'graphZoomReset')}
-        shortcut={getShortcutKeys('graphZoomReset')}
+        ariaLabel={withShortcut(resetLabel, resetShortcut)}
+        shortcut={getShortcutKeys(resetShortcut)}
         data-testid={`${testIdPrefix}-zoom-reset`}
       >
         <Maximize2 />
@@ -81,8 +100,11 @@ export function ZoomControls({
           variant="outline"
           disabled={zoom === 1}
           onClick={(e) => step(e, () => zoomTo(1))}
-          tooltip={t('diagramViewer.actualSize')}
-          ariaLabel={t('diagramViewer.actualSize')}
+          tooltip={actualLabel}
+          ariaLabel={
+            actualSizeShortcut ? withShortcut(actualLabel, actualSizeShortcut) : actualLabel
+          }
+          {...(actualSizeShortcut ? { shortcut: getShortcutKeys(actualSizeShortcut) } : {})}
           data-testid={`${testIdPrefix}-zoom-actual`}
         >
           <Scan />

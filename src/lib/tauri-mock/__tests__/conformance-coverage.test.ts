@@ -1070,10 +1070,14 @@ function loadSkipSet(name: string): Set<string> {
 }
 
 /** Every fixture whose QUERY leg is unasserted on the mock — the union of the
- *  whole-fixture and query-leg-only skip sets, matching the `run` predicate the
- *  query leg of `conformance.test.ts` actually uses. */
+ *  whole-fixture, query-leg-only and backend-only-write skip sets, matching the
+ *  `run` predicate the query leg of `conformance.test.ts` actually uses. */
 function loadDriftSkip(): Set<string> {
-  return new Set([...loadSkipSet('DRIFT_SKIP'), ...loadSkipSet('QUERY_DRIFT_SKIP')])
+  return new Set([
+    ...loadSkipSet('DRIFT_SKIP'),
+    ...loadSkipSet('QUERY_DRIFT_SKIP'),
+    ...loadSkipSet('BACKEND_ONLY_WRITE'),
+  ])
 }
 
 // ---------------------------------------------------------------------------
@@ -2800,7 +2804,7 @@ describe('#3083 conformance-coverage ratchet', () => {
     const staleSkip = [...skipped].filter((name) => !fixtures.some((fx) => fx.name === name))
     expect(
       staleSkip,
-      `DRIFT_SKIP / QUERY_DRIFT_SKIP name fixtures that no longer exist ${JSON.stringify(staleSkip)}. ` +
+      `DRIFT_SKIP / QUERY_DRIFT_SKIP / BACKEND_ONLY_WRITE name fixtures that no longer exist ${JSON.stringify(staleSkip)}. ` +
         `Remove the stale entries from conformance.test.ts.`,
     ).toEqual([])
 

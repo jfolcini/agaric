@@ -12,6 +12,7 @@
  * lets the user jump to any date. Days with content are highlighted.
  */
 
+import { addMonths } from 'date-fns'
 import type React from 'react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -33,8 +34,10 @@ import { useJournalDateFormat } from '@/hooks/useJournalDateFormat'
 import { useRegisterPrimaryFocus } from '@/hooks/usePrimaryFocus'
 import { useScrollToFocus } from '@/hooks/useScrollToFocus'
 import type { NavigateToPageFn } from '@/lib/block-events'
+import { fetchPageMap } from '@/lib/calendar-page-dates-cache'
 import type { DayEntry } from '@/lib/date-utils'
 import { formatDate, formatJournalTitle, getCalendarMonthRange } from '@/lib/date-utils'
+import { logger } from '@/lib/logger'
 import { cn } from '@/lib/utils'
 import { useJournalStore } from '@/stores/journal'
 import { useSpaceStore } from '@/stores/space'
@@ -81,6 +84,17 @@ export function JournalPage({
   const calendarRange = useMemo(() => getCalendarMonthRange(currentDate), [currentDate])
   const { pageMap, loading, fetchedThisMount, addPage } = useCalendarPageDates(calendarRange)
   const currentSpaceId = useSpaceStore((s) => s.currentSpaceId)
+  // The neighbouring months load in the background, so stepping into one shows
+  // it at once instead of the loading skeleton.
+  useEffect(() => {
+    if (loading || currentSpaceId == null || mode === 'agenda' || mode === 'stream') return
+    for (const step of [-1, 1]) {
+      const { startDate, endDate } = getCalendarMonthRange(addMonths(currentDate, step))
+      fetchPageMap(currentSpaceId, startDate, endDate).catch((err: unknown) => {
+        logger.warn('JournalPage', 'neighbouring month prefetch failed', { startDate }, err)
+      })
+    }
+  }, [loading, mode, currentDate, currentSpaceId])
   // #1448 — DISPLAY-ONLY journal title format. The lookup/identity key stays
   // the ISO `dateStr` (see makeDayEntry); only the rendered `displayDate` honors
   // this preference.

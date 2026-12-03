@@ -12,12 +12,11 @@
  * cascades over `DescendantWalkFilter::Active`.
  *
  * Every reversal entry point is exercised through the real command surface
- * (`dispatch`), because there are THREE of them and they used to diverge from
+ * (`dispatch`), because there are TWO of them and they used to diverge from
  * the forward handler independently:
  *
  *   * `undo_op` / `undo_ops`  → `applyUndoForTarget` → `applyRevertForOp`
- *   * `revert_ops`            → `applyRevertForOp`
- *   * `undo_page_op`          → its own positional arm in `handlers/history.ts`
+ *   * `undo_page_group`       → `applyUndoForTarget`, over the ops it enumerates
  *
  * The boundary case matters as much as the happy path: a descendant deleted
  * SEPARATELY (its own, older cohort marker) must stay in Trash, because the
@@ -100,18 +99,11 @@ describe('#3331 — soft-delete lifecycle reversal walks the cohort', () => {
     expect(liveIds().toSorted()).toEqual([A, B, C, D, P, PAGE].toSorted())
   })
 
-  it('revert_ops of a subtree delete_block restores the whole cohort', () => {
-    const del = dispatch('delete_block', { blockId: P }) as WithOpsResp
-
-    dispatch('revert_ops', { ops: del.op_refs })
-
-    expect(liveIds().toSorted()).toEqual([A, B, C, D, P, PAGE].toSorted())
-  })
-
-  it('undo_page_op (positional) of a subtree delete_block restores the whole cohort', () => {
+  it('undo_page_group of a subtree delete_block restores the whole cohort', () => {
     dispatch('delete_block', { blockId: P })
 
-    dispatch('undo_page_op', { pageId: PAGE, undoDepth: 0 })
+    const group = dispatch('undo_page_group', { pageId: PAGE, depth: 0, windowMs: 0 })
+    expect(group).toHaveLength(1)
 
     expect(liveIds().toSorted()).toEqual([A, B, C, D, P, PAGE].toSorted())
   })

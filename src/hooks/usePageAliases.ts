@@ -62,6 +62,13 @@ export interface UsePageAliasesReturn {
  */
 export function usePageAliases(pageId: string, t: (key: string) => string): UsePageAliasesReturn {
   const [aliases, setAliases] = useState<string[]>([])
+  // Navigating keeps this hook mounted: drop the page left's aliases in the
+  // render that changes the page, so the new header never paints them.
+  const [aliasesPageId, setAliasesPageId] = useState(pageId)
+  if (aliasesPageId !== pageId) {
+    setAliasesPageId(pageId)
+    setAliases([])
+  }
   const [editingAliases, setEditingAliases] = useState(false)
   const [aliasInput, setAliasInput] = useState('')
   const [reloadKey, setReloadKey] = useState(0)
@@ -78,14 +85,21 @@ export function usePageAliases(pageId: string, t: (key: string) => string): UseP
   // a few rows may still return `null` until they're rewritten).
   useEffect(() => {
     if (!pageId) return
+    // A late answer for a page already left must not land on the next one.
+    let cancelled = false
     commands
       .getPageAliases(pageId)
       .then(unwrap)
-      .then((result) => setAliases(Array.isArray(result) ? result : []))
+      .then((result) => {
+        if (!cancelled) setAliases(Array.isArray(result) ? result : [])
+      })
       .catch((err: unknown) => {
         logger.error('PageHeader', 'Failed to load page aliases', { pageId }, err)
         notify.error(t('pageHeader.loadAliasesFailed'))
       })
+    return () => {
+      cancelled = true
+    }
   }, [pageId, t, reloadKey])
 
   const startEditing = useCallback(() => setEditingAliases(true), [])

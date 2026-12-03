@@ -446,14 +446,7 @@ export function DuePanel({
           loading={anyLoading && allItems.length === 0}
           items={allItems}
           skeleton={
-            <div
-              className="due-panel-loading flex items-center gap-2 px-2 py-2"
-              aria-busy="true"
-              // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- <output> takes phrasing content only, and this wraps <LoadingSkeleton>'s block rows
-              role="status"
-            >
-              <LoadingSkeleton count={3} height="h-10" />
-            </div>
+            <LoadingSkeleton count={3} height="h-10" className="due-panel-loading px-2 py-2" />
           }
           empty={null}
         >

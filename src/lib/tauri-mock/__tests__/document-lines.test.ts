@@ -224,7 +224,7 @@ describe('the mock in the Document dialect (#5691)', () => {
 
     expect(blocks.get(id('A'))).toMatchObject({ todo_state: 'DONE', priority: '3' })
     expect(properties.get(id('A'))?.has('completed_at')).toBe(true)
-    dispatch('revert_ops', { ops })
+    dispatch('undo_ops', { ops })
     expect(blocks.get(id('A'))).toMatchObject({ todo_state: 'TODO', priority: '2' })
     expect(properties.get(id('A'))?.has('completed_at')).toBe(false)
     expect(properties.get(id('A'))?.get('listStyle')?.['value_text']).toBe('bullet')

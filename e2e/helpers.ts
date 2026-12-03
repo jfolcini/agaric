@@ -1344,7 +1344,7 @@ export async function closePageProperties(page: Page): Promise<void> {
  * Navigate away and back to force `BlockTree` to re-fetch from the mock backend.
  *
  * Used in undo/redo flows. Block-level undo (`useUndoShortcuts`) calls
- * `undoPageOp` against the mock, which mutates the mock's in-memory state,
+ * `undoOp` / `undoPageGroup` against the mock, which mutates the mock's in-memory state,
  * but the frontend's `BlockTree` doesn't auto-refresh on undo. Navigating to
  * Tags and back triggers a full re-render with the post-undo state.
  */

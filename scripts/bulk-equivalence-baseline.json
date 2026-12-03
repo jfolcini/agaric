@@ -315,6 +315,14 @@
     "reason": "N-key id resolution fan-out; appends no op_log rows and mutates nothing"
   },
   {
+    "fn": "src-tauri/src/commands/canvas.rs::set_canvas_properties_inner",
+    "kind": "mutating",
+    "status": "covered",
+    "test": "set_canvas_properties_matches_a_set_and_delete_property_fold",
+    "reason": "Loops set_property_value_in_tx and delete_property_in_tx in one tx; the single delete_property path is delete_property_core's own copy, so the fold is compared, not assumed. What the batch adds is deliberate: a missing or trashed block is skipped where set_property refuses it, and a key on the wrong block kind fails the batch",
+    "pin": "NOT bulk-named (no batch/bulk/by_ids segment), but it is the bulk twin of set_property / delete_property for the canvas keys (#7214). Pinned by exact key so deleting it fails the guard as a stale entry"
+  },
+  {
     "fn": "src-tauri/src/commands/properties.rs::get_batch_properties",
     "kind": "read-only",
     "status": "wrapper",
