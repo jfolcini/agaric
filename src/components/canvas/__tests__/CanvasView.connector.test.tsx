@@ -217,6 +217,21 @@ describe('CanvasView connector selection', () => {
     expect(selectedEdges()).toEqual([`${alpha}>${beta}`])
   })
 
+  it('a double-click on a connector adds no card, and one just out of its reach does', async () => {
+    await openBoard()
+    const creates = () =>
+      vi.mocked(invoke).mock.calls.filter(([cmd]) => cmd === 'create_blocks_batch')
+
+    fireEvent.doubleClick(viewport(), onScreen(320, 60, 0, 5))
+    await landed()
+    expect(creates()).toHaveLength(0)
+    expect(screen.queryAllByTestId('canvas-card')).toHaveLength(3)
+
+    fireEvent.doubleClick(viewport(), onScreen(320, 60, 0, 8))
+    await waitFor(() => expect(screen.queryAllByTestId('canvas-card')).toHaveLength(4))
+    expect(creates()).toHaveLength(1)
+  })
+
   it('a Shift- or Ctrl-click never mixes a connector with cards: each kind replaces the other', async () => {
     const { alpha, beta } = await openBoard()
     clickCard('Alpha')
