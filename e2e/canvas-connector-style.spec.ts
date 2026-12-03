@@ -240,6 +240,27 @@ test.describe('Canvas connectors: select and style (#7214) @canvas @pages', () =
     })
   })
 
+  test('with a connector selected, a click on either card’s title selects that card and writes nothing', async ({
+    page,
+  }) => {
+    const { alpha, beta } = await seedBoard(page)
+    await openBoard(page)
+    const written = await propertyWrites(page, alpha)
+
+    for (const name of ['Beta card', 'Alpha card']) {
+      await clickConnector(page)
+      await expect(toolbar(page)).toBeVisible()
+      // Where the pointer lands, not Playwright's check that nothing covers the title.
+      const title = await centre(card(page, name).getByText(name, { exact: true }))
+      await page.mouse.click(title.x, title.y)
+      await expect(card(page, name)).toHaveAttribute('data-selected', '')
+      await expect(selectedEdges(page)).toHaveCount(0)
+    }
+
+    expect(await storedEdges(page, alpha)).toEqual({ [`canvas_edge_${beta}`]: '{}' })
+    expect(await propertyWrites(page, alpha)).toBe(written)
+  })
+
   test('the canvas with a connector selected and its toolbar shown passes axe', async ({
     page,
   }) => {

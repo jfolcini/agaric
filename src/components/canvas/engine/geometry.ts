@@ -212,16 +212,3 @@ export function connectorDistance(
   const heads = tips.map(({ tip, dir }) => segmentDistance(p, along(tip, dir, -ARROW_LENGTH), tip))
   return Math.min(distanceToCubic(c, p), ...heads)
 }
-
-/**
- * The middle of the connector from box `a` to box `b`, and the direction it runs there, not of
- * unit length. Measured between the sides it joins, so its arrowheads do not move it.
- */
-export function connectorMidpoint(a: CanvasRect, b: CanvasRect): { at: Point; along: Point } {
-  const [sa, sb] = facingSides(a, b)
-  const c = cubic(sidePoint(a, sa), sa, sidePoint(b, sb), sb)
-  return {
-    at: cubicAt(c, 0.5),
-    along: { x: c.to.x + c.c2.x - c.c1.x - c.from.x, y: c.to.y + c.c2.y - c.c1.y - c.from.y },
-  }
-}

@@ -1,14 +1,11 @@
 /**
  * ConnectorToolbar — the selected connector's line, arrowheads and colour, and its Delete (#7214),
- * the controls the canvas's floating toolbar (`SelectionToolbar`) holds while a connector is
- * selected. A pick is one write to the connector's key on its source card and one undo step
- * (`commit.ts`), keeping every member of the stored value it does not change (`formatEdge`).
- *
- * The toolbar stands beside the connector's middle, off the line on the side it does not run, so
- * the middle stays in view.
+ * in the floating box the card toolbar uses (`SelectionToolbar`'s `Frame`), over the connector's
+ * two cards as over a selection of them, so it covers neither card. A pick is one write to the
+ * connector's key on its source card and one undo step (`commit.ts`), keeping every member of the
+ * stored value it does not change (`formatEdge`).
  */
 
-import type { TFunction } from 'i18next'
 import { Minus, MoveHorizontal, MoveRight, Trash2 } from 'lucide-react'
 import type React from 'react'
 import { useCallback, useSyncExternalStore } from 'react'
@@ -16,57 +13,15 @@ import { useTranslation } from 'react-i18next'
 
 import { beginGesture, commitGesture } from '@/components/canvas/commit'
 import { DASHES } from '@/components/canvas/EdgesLayer'
-import { connectorMidpoint } from '@/components/canvas/engine/geometry'
 import { edgeRestyled } from '@/components/canvas/engine/sessions'
 import type { CanvasStore } from '@/components/canvas/engine/store'
+import { accentSwatches, Choice, Frame } from '@/components/canvas/SelectionToolbar'
 import { ColorSwatchPicker } from '@/components/ui/color-swatch-picker'
 import { IconButton } from '@/components/ui/icon-button'
 import { Separator } from '@/components/ui/separator'
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { ToggleGroup } from '@/components/ui/toggle-group'
 import { type EdgeChanges, parseColor, parseEdge } from '@/lib/canvas-props'
 import { getShortcutKeys } from '@/lib/keyboard-config'
-import { TAG_COLOR_PRESETS } from '@/lib/tag-colors'
-
-/** The accents a card or a connector takes, as `ColorSwatchPicker` swatches. */
-export const accentSwatches = (t: TFunction) =>
-  TAG_COLOR_PRESETS.map(({ name }) => ({
-    value: name,
-    label: t(`tagList.color.${name}`),
-    color: `var(--accent-${name})`,
-  }))
-
-/** The toolbar's size and the camera, in the viewport's pixels. */
-export interface ToolbarView {
-  t: { x: number; y: number; k: number }
-  w: number
-  h: number
-  vw: number
-}
-
-/** How far the toolbar stands off the connector's middle, in screen pixels. */
-const CLEARANCE = 24
-
-/**
- * Where the toolbar's top left goes for the selected connector: above its middle where it runs
- * across, beside it where it runs up or down, each on the other side with no room.
- */
-export function besideConnector(
-  store: CanvasStore,
-  { t, w, h, vw }: ToolbarView,
-): { x: number; y: number } | null {
-  const edge = store.selectedEdge
-  const [a, b] = edge ? [store.drawnRect(edge.source), store.drawnRect(edge.target)] : []
-  if (!a || !b) return null
-  const { at, along } = connectorMidpoint(a, b)
-  const [mx, my] = [t.x + t.k * at.x, t.y + t.k * at.y]
-  if (Math.abs(along.x) >= Math.abs(along.y)) {
-    const above = my - h - CLEARANCE
-    return { x: mx - w / 2, y: above >= 0 ? above : my + CLEARANCE }
-  }
-  const right = mx + CLEARANCE
-  return { x: right + w <= vw ? right : mx - CLEARANCE - w, y: my - h / 2 }
-}
 
 const LINES = ['solid', 'dashed', 'dotted'] as const
 const ENDS = [
@@ -120,30 +75,7 @@ function useRestyleEdge(store: CanvasStore, pageId: string): (changes: EdgeChang
   )
 }
 
-/** One choice of a toggle group, named in a tooltip as well as to a screen reader. */
-function Choice({
-  value,
-  label,
-  children,
-}: {
-  value: string
-  label: string
-  children: React.ReactNode
-}) {
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        {/* The `sm` height by hand, as the card toolbar's shapes take it. */}
-        <ToggleGroupItem value={value} aria-label={label} className="px-2 py-0.5">
-          {children}
-        </ToggleGroupItem>
-      </TooltipTrigger>
-      <TooltipContent>{label}</TooltipContent>
-    </Tooltip>
-  )
-}
-
-export interface ConnectorToolsProps {
+export interface ConnectorToolbarProps {
   store: CanvasStore
   pageId: string
   viewportRef: React.RefObject<HTMLDivElement | null>
@@ -151,17 +83,37 @@ export interface ConnectorToolsProps {
   removeSelected: () => void
 }
 
-export function ConnectorTools({
+/** The selected connector's two cards, or none. */
+const edgeCards = (store: CanvasStore): Iterable<string> =>
+  store.selectedEdge ? [store.selectedEdge.source, store.selectedEdge.target] : []
+
+/** Shown while a connector is selected. */
+export function ConnectorToolbar(props: ConnectorToolbarProps): React.ReactElement | null {
+  const { store } = props
+  const subscribe = useCallback(
+    (onChange: () => void) => store.subscribe('selection', onChange),
+    [store],
+  )
+  const selected = useSyncExternalStore(subscribe, () => store.selectedEdge !== null)
+  return selected ? <Toolbar {...props} /> : null
+}
+
+function Toolbar({
   store,
   pageId,
   viewportRef,
   removeSelected,
-}: ConnectorToolsProps): React.ReactElement {
+}: ConnectorToolbarProps): React.ReactElement {
   const { t } = useTranslation()
   const edge = parseEdge(useSelectedValue(store)) ?? {}
   const restyle = useRestyleEdge(store, pageId)
   return (
-    <>
+    <Frame
+      store={store}
+      viewportRef={viewportRef}
+      label={t('canvas.connectorToolbarLabel')}
+      around={edgeCards}
+    >
       <ToggleGroup
         type="single"
         aria-label={t('canvas.lineLabel')}
@@ -218,6 +170,6 @@ export function ConnectorTools({
       >
         <Trash2 aria-hidden />
       </IconButton>
-    </>
+    </Frame>
   )
 }

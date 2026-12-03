@@ -1,10 +1,9 @@
 /**
  * SelectionToolbar — the selected cards' shape and colour, and a `⋯` menu of what else is done to
- * them (#7214); for a selected connector, its look and Delete instead (`ConnectorToolbar`). It
- * floats over the canvas in screen space, above the selection's box and clear of its connect dots,
- * or beside a connector's middle, placed by direct style writes as the store changes, so a pan
- * renders nothing.
- * It is invisible while a drag pans the canvas, a zoom animates or a card is dragged (the
+ * them (#7214), and the floating box it shares with a selected connector's (`ConnectorToolbar`).
+ * It floats over the canvas in screen space, above the box of the cards it is for and clear of
+ * their connect dots, placed by direct style writes as the store changes, so a pan renders
+ * nothing. It is invisible while a drag pans the canvas, a zoom animates or a card is dragged (the
  * viewport's `data-moving` and `data-dragging`); a wheel pan only carries it along. It is absent
  * while a card's text is edited. A restyle of several cards is one write and one undo step
  * (`commit.ts`).
@@ -18,6 +17,7 @@
  */
 
 import { zoomTransform } from 'd3-zoom'
+import { type TFunction } from 'i18next'
 import { Circle, Diamond, Ellipsis, Square } from 'lucide-react'
 import type React from 'react'
 import {
@@ -33,12 +33,6 @@ import { useTranslation } from 'react-i18next'
 
 import { beginGesture, commitGesture } from '@/components/canvas/commit'
 import { REACH } from '@/components/canvas/ConnectDots'
-import {
-  accentSwatches,
-  besideConnector,
-  ConnectorTools,
-  type ToolbarView,
-} from '@/components/canvas/ConnectorToolbar'
 import { type CardStyle, restyled } from '@/components/canvas/engine/sessions'
 import type { CanvasStore } from '@/components/canvas/engine/store'
 import { bubbleMenuClass } from '@/components/FormattingToolbar/toolbar-config'
@@ -55,6 +49,7 @@ import { writeText } from '@/lib/clipboard'
 import { getShortcutKeys, matchesShortcutBinding } from '@/lib/keyboard-config'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
+import { TAG_COLOR_PRESETS } from '@/lib/tag-colors'
 import { cn } from '@/lib/utils'
 
 /** Whether `e` opens the menu: Shift+F10, or the Menu key as the outline's block menu takes it. */
@@ -72,7 +67,7 @@ export interface SelectionToolbarProps {
   viewportRef: React.RefObject<HTMLDivElement | null>
   /** Open the editor in card `id`. */
   editText: (id: string) => void
-  /** Send the selected cards to the Trash, or delete the selected connector. */
+  /** Send the selected cards to the Trash. */
   removeSelected: () => void
   ref?: React.Ref<ToolbarHandle>
 }
@@ -108,46 +103,67 @@ function selectionKey(store: CanvasStore): string {
 
 const clamp = (v: number, lo: number, hi: number): number => Math.max(lo, Math.min(v, hi))
 
-/** Where the toolbar's top left goes, before it is kept inside the viewport, or null to stay. */
-type Anchor = (store: CanvasStore, view: ToolbarView) => { x: number; y: number } | null
-
-/** Above the selected cards, or below them with no room above, clear of their dots. */
-const aboveCards: Anchor = (store, { t, h }) => {
-  const box = store.bounds(store.selection)
-  if (!box) return null
-  const top = t.y + t.k * box.y - h - CLEARANCE
-  return { x: t.x + t.k * box.x, y: top >= GAP ? top : t.y + t.k * (box.y + box.h) + CLEARANCE }
-}
-
-/** Keep the toolbar where `anchor` puts it, inside the viewport. */
+/**
+ * Keep the toolbar above the box of the cards `around` names, or below it with no room above,
+ * clear of their dots, and inside the viewport.
+ */
 function usePlacement(
   store: CanvasStore,
   viewportRef: React.RefObject<HTMLDivElement | null>,
-  anchor: Anchor,
+  around: (store: CanvasStore) => Iterable<string>,
 ): React.RefObject<HTMLDivElement | null> {
   const ref = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     const place = () => {
       const el = ref.current
       const viewport = viewportRef.current
-      if (!el || !viewport) return
-      const view = {
-        t: zoomTransform(viewport),
-        w: el.offsetWidth,
-        h: el.offsetHeight,
-        vw: viewport.clientWidth,
-      }
-      const at = anchor(store, view)
-      if (!at) return
-      const x = clamp(at.x, GAP, view.vw - view.w - GAP)
-      const y = clamp(at.y, GAP, viewport.clientHeight - view.h - GAP)
-      el.style.transform = `translate(${x}px, ${y}px)`
+      const box = store.bounds(around(store))
+      if (!el || !viewport || !box) return
+      const t = zoomTransform(viewport)
+      const [w, h] = [el.offsetWidth, el.offsetHeight]
+      const [vw, vh] = [viewport.clientWidth, viewport.clientHeight]
+      const top = t.y + t.k * box.y - h - CLEARANCE
+      const y = top >= GAP ? top : t.y + t.k * (box.y + box.h) + CLEARANCE
+      const x = clamp(t.x + t.k * box.x, GAP, vw - w - GAP)
+      el.style.transform = `translate(${x}px, ${clamp(y, GAP, vh - h - GAP)}px)`
     }
     place()
     const off = ['selection', 'scene', 'camera'].map((key) => store.subscribe(key, place))
     return () => off.forEach((unsubscribe) => unsubscribe())
-  }, [store, viewportRef, anchor])
+  }, [store, viewportRef, around])
   return ref
+}
+
+/** The accents a card or a connector takes, as `ColorSwatchPicker` swatches. */
+export const accentSwatches = (t: TFunction) =>
+  TAG_COLOR_PRESETS.map(({ name }) => ({
+    value: name,
+    label: t(`tagList.color.${name}`),
+    color: `var(--accent-${name})`,
+  }))
+
+/** One choice of a toggle group, named in a tooltip as well as to a screen reader. */
+export function Choice({
+  value,
+  label,
+  children,
+}: {
+  value: string
+  label: string
+  children: React.ReactNode
+}): React.ReactElement {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        {/* The `sm` height by hand: `size="sm"` finds an item by its `data-slot`, which the
+            tooltip's trigger takes over. */}
+        <ToggleGroupItem value={value} aria-label={label} className="px-2 py-0.5">
+          {children}
+        </ToggleGroupItem>
+      </TooltipTrigger>
+      <TooltipContent>{label}</TooltipContent>
+    </Tooltip>
+  )
 }
 
 function useRestyle(store: CanvasStore, pageId: string): (style: CardStyle) => void {
@@ -162,23 +178,21 @@ function useRestyle(store: CanvasStore, pageId: string): (style: CardStyle) => v
   )
 }
 
-/** Shown while a card or a connector is selected; its menu's state goes with it. */
+/** Shown while a card is selected; its menu's state goes with it. */
 export function SelectionToolbar(props: SelectionToolbarProps): React.ReactElement | null {
   const { store } = props
   const subscribe = useCallback(
     (onChange: () => void) => store.subscribe('selection', onChange),
     [store],
   )
-  const selected = useSyncExternalStore(subscribe, () =>
-    store.selectedEdge !== null ? 'connector' : store.selection.size > 0 ? 'cards' : null,
-  )
-  if (selected === 'connector') return <ConnectorToolbar {...props} />
-  return selected === 'cards' ? <Toolbar {...props} /> : null
+  const selected = useSyncExternalStore(subscribe, () => store.selection.size > 0)
+  return selected ? <Toolbar {...props} /> : null
 }
 
 interface FrameProps extends Pick<SelectionToolbarProps, 'store' | 'viewportRef'> {
   label: string
-  anchor: Anchor
+  /** The cards the toolbar stands over; a stable function, as the placement effect keys on it. */
+  around: (store: CanvasStore) => Iterable<string>
   /** Open the `⋯` menu, for a toolbar that has one. */
   openMenu?: () => void
   /** Whether the menu is open, and so takes Escape itself. */
@@ -187,16 +201,16 @@ interface FrameProps extends Pick<SelectionToolbarProps, 'store' | 'viewportRef'
 }
 
 /** The floating box both toolbars share, and what its keys and a press on it do. */
-function Frame({
+export function Frame({
   store,
   viewportRef,
   label,
-  anchor,
+  around,
   openMenu,
   menuOpen = false,
   children,
-}: FrameProps) {
-  const placeRef = usePlacement(store, viewportRef, anchor)
+}: FrameProps): React.ReactElement {
+  const placeRef = usePlacement(store, viewportRef, around)
   return (
     <div
       ref={placeRef}
@@ -226,29 +240,7 @@ function Frame({
   )
 }
 
-function ConnectorToolbar({
-  store,
-  pageId,
-  viewportRef,
-  removeSelected,
-}: SelectionToolbarProps): React.ReactElement {
-  const { t } = useTranslation()
-  return (
-    <Frame
-      store={store}
-      viewportRef={viewportRef}
-      label={t('canvas.connectorToolbarLabel')}
-      anchor={besideConnector}
-    >
-      <ConnectorTools
-        store={store}
-        pageId={pageId}
-        viewportRef={viewportRef}
-        removeSelected={removeSelected}
-      />
-    </Frame>
-  )
-}
+const selectedCards = (store: CanvasStore): Iterable<string> => store.selection
 
 function Toolbar({
   store,
@@ -277,7 +269,7 @@ function Toolbar({
       store={store}
       viewportRef={viewportRef}
       label={t('canvas.toolbarLabel')}
-      anchor={aboveCards}
+      around={selectedCards}
       openMenu={() => setOpen(true)}
       menuOpen={open}
     >
@@ -290,20 +282,9 @@ function Toolbar({
         }}
       >
         {SHAPES.map(([value, Icon]) => (
-          <Tooltip key={value}>
-            <TooltipTrigger asChild>
-              <ToggleGroupItem
-                value={value}
-                aria-label={t(`canvas.shape.${value}`)}
-                // The `sm` height by hand: `size="sm"` finds an item by its `data-slot`, which the
-                // tooltip's trigger takes over.
-                className="px-2 py-0.5"
-              >
-                <Icon aria-hidden className="size-4" />
-              </ToggleGroupItem>
-            </TooltipTrigger>
-            <TooltipContent>{t(`canvas.shape.${value}`)}</TooltipContent>
-          </Tooltip>
+          <Choice key={value} value={value} label={t(`canvas.shape.${value}`)}>
+            <Icon aria-hidden className="size-4" />
+          </Choice>
         ))}
       </ToggleGroup>
       <Separator orientation="vertical" className="data-[orientation=vertical]:h-5" />
