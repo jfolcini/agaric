@@ -270,7 +270,8 @@ test.describe('Canvas cards: shape and colour toolbar (#7214) @canvas @pages', (
     // The text needs more than the rect's 40: the resize stops at the height the ellipse needs.
     await card(page, LONG).click()
     await page.keyboard.press('Alt+Shift+ArrowUp')
-    await expect.poll(() => stored(page, ellipse, 'canvas_rect')).toMatch(/^\[0,0,240,\d+\]$/)
+    await expect.poll(() => stored(page, ellipse, 'canvas_rect')).not.toBe('[0,0,240,40]')
+    expect(await stored(page, ellipse, 'canvas_rect')).toMatch(/^\[0,0,240,\d+\]$/)
 
     await reopenPage(page, BOARD)
     await expect(cards(page)).toHaveCount(2)

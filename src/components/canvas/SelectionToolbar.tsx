@@ -20,6 +20,7 @@ import { Circle, Diamond, Ellipsis, Square } from 'lucide-react'
 import type React from 'react'
 import {
   useCallback,
+  useId,
   useImperativeHandle,
   useLayoutEffect,
   useRef,
@@ -285,6 +286,7 @@ function CardMenu({
 }: CardMenuProps): React.ReactElement {
   const { t } = useTranslation()
   const focusMoved = useRef(false)
+  const deleteHintId = useId()
   const choose =
     (run: () => void, movesFocus = false) =>
     () => {
@@ -327,15 +329,14 @@ function CardMenu({
           </>
         )}
         <li>
-          {/* Its blocks' children go with it, which a canvas never shows. */}
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <PopoverMenuItem onClick={choose(removeSelected)}>
-                {t('action.delete')}
-              </PopoverMenuItem>
-            </TooltipTrigger>
-            <TooltipContent side="right">{t('canvas.deleteHint')}</TooltipContent>
-          </Tooltip>
+          {/* Its blocks' children go with it, which a canvas never shows. A visible line rather
+              than a tooltip: a tooltip opened by focus would take the menu's first Escape. */}
+          <PopoverMenuItem onClick={choose(removeSelected)} aria-describedby={deleteHintId}>
+            {t('action.delete')}
+          </PopoverMenuItem>
+          <p id={deleteHintId} className="m-0 px-2 pb-1 text-xs text-muted-foreground">
+            {t('canvas.deleteHint')}
+          </p>
         </li>
       </ul>
     </MenuPopoverContent>

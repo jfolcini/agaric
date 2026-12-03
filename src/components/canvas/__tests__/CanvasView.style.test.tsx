@@ -374,11 +374,8 @@ describe('CanvasView selection toolbar: menu', () => {
     select(alpha)
     fireEvent.keyDown(viewport(), { key: 'F10', shiftKey: true })
 
-    // Its tooltip says what else goes to the Trash.
-    act(() => menuRow(t('action.delete')).focus())
-    expect(
-      await screen.findAllByRole('tooltip', { name: t('canvas.deleteHint') }),
-    ).not.toHaveLength(0)
+    // Its hint says what else goes to the Trash.
+    expect(menuRow(t('action.delete'))).toHaveAccessibleDescription(t('canvas.deleteHint'))
     fireEvent.click(menuRow(t('action.delete')))
 
     await waitFor(() =>
