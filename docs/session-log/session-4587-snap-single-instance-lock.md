@@ -1,4 +1,4 @@
-# Session 4579 — Single instance in the snap without the dbus slot
+# Session 4587 — Single instance in the snap without the dbus slot
 
 Set out to close #7203. The Snap Store held every upload for manual review because `packaging/snap/snapcraft.yaml` declared a `dbus` slot for `tauri-plugin-single-instance`'s session-bus name, and the forum request to grant it needs publisher vetting the maintainer does not qualify for. Without the name the plugin (2.5.5, `platform_impl/linux.rs`) logs "launching normally" and a second launch opens a second process on the same database.
 
