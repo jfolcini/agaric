@@ -18,8 +18,8 @@
  */
 
 import { Extension, type JSONContent, Node } from '@tiptap/core'
-import History from '@tiptap/extension-history'
 import Text from '@tiptap/extension-text'
+import { UndoRedo } from '@tiptap/extensions'
 import type { NodeType, Node as PMNode, Schema } from '@tiptap/pm/model'
 import { Fragment, Slice } from '@tiptap/pm/model'
 import { type Command, Plugin, TextSelection, type Transaction } from '@tiptap/pm/state'
@@ -320,7 +320,7 @@ export function sourceBufferExtensions(pageIds: ReadonlyArray<string | null>) {
     SourceDocument,
     SourceLine,
     Text,
-    History,
+    UndoRedo,
     SourceBufferBehaviour.configure({ pageIds: new Set(pageIds) }),
     SourceBufferKeys,
     SourceBufferUlids,

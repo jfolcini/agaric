@@ -10,8 +10,8 @@
 
 import { Editor } from '@tiptap/core'
 import Document from '@tiptap/extension-document'
-import History from '@tiptap/extension-history'
 import Text from '@tiptap/extension-text'
+import { UndoRedo } from '@tiptap/extensions'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { TaskParagraph } from '@/editor/extensions/task-paragraph'
@@ -35,7 +35,7 @@ describe('TaskParagraph schema attribute (#1481)', () => {
   function build(): Editor {
     return new Editor({
       element: document.createElement('div'),
-      extensions: [Document, TaskParagraph, Text, History, TaskPaste],
+      extensions: [Document, TaskParagraph, Text, UndoRedo, TaskPaste],
       content: { type: 'doc', content: [{ type: 'paragraph' }] },
     })
   }
@@ -166,7 +166,7 @@ describe('TaskPaste handlePaste (#1481)', () => {
   function build(): Editor {
     return new Editor({
       element: document.createElement('div'),
-      extensions: [Document, TaskParagraph, Text, History, TaskPaste],
+      extensions: [Document, TaskParagraph, Text, UndoRedo, TaskPaste],
       content: { type: 'doc', content: [{ type: 'paragraph' }] },
     })
   }

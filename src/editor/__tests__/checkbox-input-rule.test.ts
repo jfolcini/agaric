@@ -1,11 +1,10 @@
 import { Editor } from '@tiptap/core'
 import CodeBlock from '@tiptap/extension-code-block'
 import Document from '@tiptap/extension-document'
-import History from '@tiptap/extension-history'
-import { BulletList } from '@tiptap/extension-list'
-import ListItem from '@tiptap/extension-list-item'
+import { BulletList, ListItem } from '@tiptap/extension-list'
 import Paragraph from '@tiptap/extension-paragraph'
 import Text from '@tiptap/extension-text'
+import { UndoRedo } from '@tiptap/extensions'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { CheckboxInputRule } from '@/editor/extensions/checkbox-input-rule'
@@ -143,7 +142,7 @@ describe('CheckboxInputRule real-editor integration', () => {
   })
 
   /**
-   * Build a minimal editor with the rule wired up. Includes History so
+   * Build a minimal editor with the rule wired up. Includes UndoRedo so
    * we can drive Ctrl+Z (`editor.commands.undo()`) tests, and CodeBlock
    * so we can verify the rule does NOT fire inside code blocks.
    */
@@ -154,7 +153,7 @@ describe('CheckboxInputRule real-editor integration', () => {
         Document,
         Paragraph,
         Text,
-        History,
+        UndoRedo,
         CodeBlock,
         CheckboxInputRule.configure({ onCheckbox }),
       ],
@@ -252,7 +251,13 @@ describe('CheckboxInputRule real-editor integration', () => {
     const onCheckbox = vi.fn()
     editor = new Editor({
       element: document.createElement('div'),
-      extensions: [Document, Paragraph, Text, History, CheckboxInputRule.configure({ onCheckbox })],
+      extensions: [
+        Document,
+        Paragraph,
+        Text,
+        UndoRedo,
+        CheckboxInputRule.configure({ onCheckbox }),
+      ],
       content: {
         type: 'doc',
         content: [
@@ -304,7 +309,7 @@ describe('CheckboxInputRule real-editor integration', () => {
         Document,
         Paragraph,
         Text,
-        History,
+        UndoRedo,
         CodeBlock,
         CheckboxInputRule.configure({ onCheckbox }),
       ],
@@ -422,7 +427,7 @@ describe('CheckboxInputRule — typed path under BulletList shadowing (#1494)', 
         Document,
         Paragraph,
         Text,
-        History,
+        UndoRedo,
         BulletList,
         ListItem,
         CheckboxInputRule.configure({ onCheckbox }),

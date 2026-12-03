@@ -3,7 +3,7 @@ import { expect, focusBlock, openPage, test, waitForBoot } from './helpers'
 /**
  * E2E regression for #1513 — nested lists silently dropped on blur.
  *
- * The editor's `ListItem` (from `@tiptap/extension-list-item`) keeps the
+ * The editor's `ListItem` (from `@tiptap/extension-list`) keeps the
  * default content `paragraph block*` and binds `Tab` → `sinkListItem`, so a
  * list item can legally contain a NESTED list. Before the fix, the flat
  * markdown serializer treated the nested list as an unknown inline node,

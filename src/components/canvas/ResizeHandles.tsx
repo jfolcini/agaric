@@ -49,7 +49,9 @@ export function ResizeHandles({ store, zoom }: ResizeHandlesProps): React.ReactE
   const card = useSyncExternalStore(subscribe, () =>
     id === null ? undefined : store.cards.get(id),
   )
-  const textHeight = useSyncExternalStore(subscribe, () => (id === null ? 0 : store.textHeight(id)))
+  const height = useSyncExternalStore(subscribe, () =>
+    id === null ? 0 : (store.drawnRect(id)?.h ?? 0),
+  )
   if (!card) return null
   return (
     <div
@@ -59,7 +61,7 @@ export function ResizeHandles({ store, zoom }: ResizeHandlesProps): React.ReactE
       style={{
         transform: `translate(${card.x}px, ${card.y}px)`,
         width: card.w,
-        height: Math.max(card.h, textHeight),
+        height,
       }}
       data-testid="canvas-handles"
     >

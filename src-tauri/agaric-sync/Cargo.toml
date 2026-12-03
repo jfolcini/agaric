@@ -153,11 +153,6 @@ agaric-store = { path = "../agaric-store", version = "0.1.0", features = ["test-
 # reach the engine's test seams (`test-util`).
 agaric-engine = { path = "../agaric-engine", version = "0.1.0", features = ["test-util"] }
 tracing-subscriber = { version = "0.3.23", features = ["env-filter", "json"] }
-# `snapshot::types`' tests pin the serialized shape of every snapshot row type
-# with `insta` snapshot assertions (#3460 — on-disk/on-wire format must not
-# drift silently across a transport migration). Version/features mirror
-# `agaric-store`'s dev-dependency.
-insta = { version = "1.47.0", features = ["yaml", "redactions"] }
 # `sync_protocol`'s pure decision functions — the two version-vector
 # comparisons, the wire-batch partition, the persisted-bookmark codec — are
 # property-tested against an independently-computed model (#4498). Version

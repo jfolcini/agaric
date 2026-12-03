@@ -937,7 +937,7 @@ stages = ["manual"]
 #       realpathSync(import.meta.filename) === realpathSync(process.argv[1])
 # (`fs.realpathSync` equally accepted). NOT `import.meta.main`: its old
 # version-floor rationale is now moot (engines.node is the derived
-# `^24.22.1 || >=26.12.1`, and both line floors are above its
+# `^22.23.4 || ^24.22.1 || >=26.12.1`, and every line floor is above its
 # "Added in: v24.2.0, v22.18.0"), but it remains banned because it compares
 # the specifier AS SPELLED and so misjudges a script reached through a
 # symlink (#3373). The guard scans scripts/ INCLUDING ITSELF, with no
@@ -1298,22 +1298,18 @@ pass_filenames = false
 files = "(^package\\.json$|^package-lock\\.json$)"
 stages = ["pre-push"]
 
-# JS: license-checker-rseidelsohn (license compliance). The repo is
-# GPL-3.0-or-later, so every accepted license below must be one-way-
-# compatible with GPL-3 (permissive or weak-copyleft compatible). The
-# Rust side enforces the equivalent allowlist in `src-tauri/deny.toml`
-# `[licenses].allow`; see the comment block there for the full
-# compatibility rationale.
+# JS: production-dependency license compliance. The allowlist and its
+# GPL-3 compatibility rationale live in `scripts/check-npm-licenses.mjs`.
 # WHY: a dependency arriving under a disallowed license — standard toolchain lane
 [[repos]]
 repo = "local"
 [[repos.hooks]]
 id = "license-checker"
 name = "license check"
-entry = "npx license-checker-rseidelsohn --onlyAllow 'MIT;ISC;Apache-2.0;BSD-3-Clause;BSD-2-Clause;MPL-2.0;MIT-0;CC0-1.0;Python-2.0;BlueOak-1.0.0;CC-BY-3.0;CC-BY-4.0;0BSD;Unlicense;OFL-1.1' --excludePrivatePackages --production"
+entry = "node scripts/check-npm-licenses.mjs"
 language = "system"
 pass_filenames = false
-files = "(^package\\.json$|^package-lock\\.json$)"
+files = "(^package\\.json$|^package-lock\\.json$|^scripts/check-npm-licenses\\.mjs$)"
 stages = ["manual"]
 
 # JS: knip (dead export detection — also covers unused-dep detection, so
@@ -1732,28 +1728,21 @@ pass_filenames = false
 files = "^src-tauri/Cargo\\.(toml|lock)$"
 stages = ["pre-commit"]
 
-# Cargo-audit accept-list sync (#11). `cargo audit` (run as a
-# warn-only step in `_validate.yml`) does NOT consult `deny.toml`, so
-# every advisory already triaged in `deny.toml`'s `[advisories].ignore`
-# re-surfaces in the CI log. The sync script projects those entries
-# into `src-tauri/.cargo/audit.toml` (where cargo-audit actually
-# reads from). This hook re-runs the script on every change to
-# `deny.toml` or `audit.toml` and fails if the working copy of
-# audit.toml is out of sync — telling the author to run
-# `node scripts/sync-audit-from-deny.mjs`. `deny.toml` stays the
-# single source of truth; `audit.toml` is generated. The same script
-# and check cover the `osv-scanner.toml` files Scorecard reads (#5207),
-# generated from `deny.toml` and `.nsprc`.
-# WHY: audit.toml drifting from deny.toml silently narrows what is actually audited — config-pair drift
+# OSV waiver sync (#5207). OpenSSF Scorecard's Vulnerabilities check runs
+# osv-scanner, which reads neither `deny.toml` nor `.nsprc` but an
+# `osv-scanner.toml` next to each lockfile. `scripts/sync-audit-from-deny.mjs`
+# generates those from the two waiver files; this hook fails when one has
+# drifted, naming the command that re-syncs it.
+# WHY: an osv-scanner.toml drifting from deny.toml / .nsprc makes Scorecard report waived advisories — config-pair drift — #5207
 [[repos]]
 repo = "local"
 [[repos.hooks]]
-id = "audit-toml-in-sync"
-name = "audit.toml and osv-scanner.toml in sync with deny.toml and .nsprc"
+id = "osv-scanner-toml-in-sync"
+name = "osv-scanner.toml in sync with deny.toml and .nsprc"
 entry = "node scripts/sync-audit-from-deny.mjs --check"
 language = "system"
 pass_filenames = false
-files = "^(\\.nsprc|osv-scanner\\.toml|src-tauri/(deny\\.toml|\\.cargo/audit\\.toml|osv-scanner\\.toml|fuzz/osv-scanner\\.toml))$"
+files = "^(\\.nsprc|osv-scanner\\.toml|src-tauri/(deny\\.toml|osv-scanner\\.toml|fuzz/osv-scanner\\.toml))$"
 stages = ["manual"]
 
 # Rust: unsafe-code allowlist. Workspace lint is

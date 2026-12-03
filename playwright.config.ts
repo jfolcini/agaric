@@ -58,6 +58,7 @@ const REAL_BACKEND_SPECS = [
   'canvas-edit.spec.ts',
   'canvas-move.spec.ts',
   'canvas-resize.spec.ts',
+  'canvas-style.spec.ts',
   'capture-deep-link.spec.ts',
   'checkbox-typing.spec.ts',
   'date-chip-editing.spec.ts',

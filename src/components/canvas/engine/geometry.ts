@@ -1,12 +1,35 @@
 /**
- * geometry — where a canvas connector runs (#7214), as pure functions. Each end floats: it leaves
+ * geometry — a card's shape and where a canvas connector runs (#7214), as pure functions.
+ *
+ * A card's text sits in the box inscribed in its shape, as wide and as tall as the share
+ * `INSCRIBED` gives it of the card's, so a card grows taller than its text to hold it.
+ *
+ * Each end of a connector floats: it leaves
  * or enters its card at the midpoint of the side facing the other card, which every card shape
  * touches, so no outline is intersected. The line is a cubic Bézier along the two sides' normals.
  * An arrowhead is a filled path of its own, not an SVG `<marker>`: WebKit lacks `context-stroke`,
  * so a marker would need one definition per colour.
  */
 
-import type { CanvasEdge, CanvasRect } from '@/lib/canvas-props'
+import type { CanvasEdge, CanvasRect, CanvasShape } from '@/lib/canvas-props'
+
+/**
+ * The share of a card's width and of its height its shape's inscribed box takes: the rectangle's
+ * whole box, which its padding insets, and the largest box inside an ellipse and a diamond.
+ */
+export const INSCRIBED: Readonly<Record<CanvasShape | 'rectangle', number>> = {
+  rectangle: 1,
+  ellipse: Math.SQRT1_2,
+  diamond: 0.5,
+}
+
+/**
+ * The height a card of `shape`, a rectangle if none, needs to hold `textHeight` of text, up to a
+ * whole pixel: a resize stores it, and a stored rect holds whole numbers (`parseRect`).
+ */
+export function fitHeight(shape: CanvasShape | undefined, textHeight: number): number {
+  return Math.ceil(textHeight / INSCRIBED[shape ?? 'rectangle'])
+}
 
 export type Side = 'top' | 'right' | 'bottom' | 'left'
 

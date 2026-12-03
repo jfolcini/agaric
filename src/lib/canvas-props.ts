@@ -1,7 +1,8 @@
 /**
- * The canvas properties a view reads (#7214): the page's marker, a card's place and its
+ * The canvas properties a view reads (#7214): the page's marker, a card's place, shape, colour and
  * connectors. A reader never throws: inbound sync skips validation, so a value that does not
- * parse reads as absent. The keys are internal (`block-utils.ts`).
+ * parse reads as absent, which for a shape is a rectangle and for a colour none. A writer deletes
+ * a key to go back to its default. The keys are internal (`block-utils.ts`).
  */
 
 import { ULID_RE } from '@/editor/markdown-common'
@@ -11,6 +12,8 @@ import { TAG_COLOR_PRESETS } from '@/lib/tag-colors'
 
 const CANVAS_MARKER_KEY = 'canvas'
 export const CANVAS_RECT_KEY = 'canvas_rect'
+export const CANVAS_SHAPE_KEY = 'canvas_shape'
+export const CANVAS_COLOR_KEY = 'canvas_color'
 
 /** A card's place in world pixels; `h` is the user's minimum height. */
 export interface CanvasRect {
@@ -56,8 +59,23 @@ export function edgeTarget(key: string): string | null {
   return ULID_RE.test(target) ? target : null
 }
 
+/** A card's shape other than the default rectangle. */
+export type CanvasShape = 'ellipse' | 'diamond'
+
+/** A `canvas_shape` value's shape, or null, a rectangle, for one absent or unknown. */
+export function parseShape(value: string | null | undefined): CanvasShape | null {
+  return value === 'ellipse' || value === 'diamond' ? value : null
+}
+
 /** An accent token, as `--accent-<name>` names it. */
 export type CanvasColor = (typeof TAG_COLOR_PRESETS)[number]['name']
+
+const isColor = (v: unknown): v is CanvasColor => TAG_COLOR_PRESETS.some((p) => p.name === v)
+
+/** A `canvas_color` value's accent, or null, no colour, for one absent or unknown. */
+export function parseColor(value: string | null | undefined): CanvasColor | null {
+  return isColor(value) ? value : null
+}
 
 /** A connector's look. Each member is absent at its default: solid, an arrow at the target. */
 export interface CanvasEdge {
@@ -70,7 +88,7 @@ export interface CanvasEdge {
 const EDGE_MEMBERS: { readonly [K in keyof Required<CanvasEdge>]: (v: unknown) => boolean } = {
   line: (v) => v === 'dashed' || v === 'dotted',
   ends: (v) => v === 'none' || v === 'both',
-  color: (v) => TAG_COLOR_PRESETS.some((p) => p.name === v),
+  color: isColor,
   // Characters, not UTF-16 units, so an emoji counts as one.
   label: (v) => typeof v === 'string' && v.trim() !== '' && Array.from(v).length <= 200,
 }

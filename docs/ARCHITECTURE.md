@@ -61,10 +61,10 @@ The Rust side is a Cargo workspace rooted at `src-tauri/`. Its members (see `[wo
 
 | Crate | Owns |
 | --- | --- |
-| `.` — the app crate `agaric` (lib target `agaric_lib`) | Tauri commands, materializer, MCP server, deep links, spaces, recovery, the `agaric-mcp` sidecar binary |
+| `.` — the app crate `agaric` (lib target `agaric_lib`) | Tauri commands, MCP server, deep links, spaces, recovery, the `agaric-mcp` sidecar binary; re-exports `agaric_engine::materializer` as `materializer` |
 | `agaric-core` | Leaf primitives with no DB dependency — ULIDs, time, errors, text/tag normalisation, diffing |
 | `agaric-store` | SQLite access — op log (incl. the `op_log/bypass.rs` `prune` deletion carve-out), caches, FTS, filters, queries, pagination |
-| `agaric-engine` | Loro CRDT engine, op apply, merge, drafts, import, recurrence |
+| `agaric-engine` | Loro CRDT engine, op apply, the materializer (`agaric-engine/src/materializer/`), merge, drafts, import, recurrence |
 | `agaric-sync` | Peer discovery (mDNS), pairing, the iroh QUIC transport, sync protocol + daemon — **plus op-log compaction** (`src-tauri/agaric-sync/src/snapshot/`) |
 | `agaric-observability` | Tracing / OTLP / metrics plumbing |
 | `diagnostics` | Read-only DB inspection binaries, kept out of the app crate so `tauri-bundler` doesn't scan them |

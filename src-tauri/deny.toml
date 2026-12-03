@@ -1,8 +1,8 @@
 # cargo-deny configuration for Agaric
 # Docs: https://embarkstudios.github.io/cargo-deny/
 
-# No `targets`: the graph is the whole Cargo.lock, the view `cargo audit`, OSV
-# and Scorecard take, so one waiver list fits every scanner.
+# No `targets`: the graph is the whole Cargo.lock, the view OSV and Scorecard
+# take, so one waiver list fits every scanner.
 [graph]
 all-features = false
 no-default-features = false
@@ -15,13 +15,15 @@ feature-depth = 1
 # A waiver that matches nothing fails the check, so it goes the first run after
 # its advisory is withdrawn or its crate is patched or dropped. The nightly deep
 # checks run this on main, so that happens even when no dependency changed.
-# `.cargo/audit.toml` and the `osv-scanner.toml` files are generated from this
-# list: run `node scripts/sync-audit-from-deny.mjs` after editing it. Each
-# reason becomes a release's VEX impact statement (scripts/generate-vex.mjs).
+# The `osv-scanner.toml` files are generated from this list: run
+# `node scripts/sync-audit-from-deny.mjs` after editing it. Each reason
+# becomes a release's VEX impact statement (scripts/generate-vex.mjs).
 [advisories]
 unused-ignored-advisory = "deny"
-# Transitive unsound crates too: OSV and Scorecard report them.
+# Transitive unsound and unmaintained crates too: OSV and Scorecard report
+# them. cargo-deny 0.22 no longer defaults `unmaintained` to the whole graph.
 unsound = "all"
+unmaintained = "all"
 ignore = [
     # Tauri transitive unmaintained crates
     { id = "RUSTSEC-2024-0370", reason = "Tauri transitive dep: proc-macro-error" },
@@ -65,9 +67,6 @@ ignore = [
     # use it directly, and specta (exact-pinned rc), rmcp and schemars pull it
     # in too, so moving our own code to jiff would not remove it.
     { id = "RUSTSEC-2026-0543", reason = "chrono is unmaintained (no vulnerability); also required by specta, rmcp and schemars, so dropping it is blocked on them even if Agaric's own code moved to jiff" },
-    # Fixed upstream, but the fix is younger than the 7-day release-age gate
-    # (.github/dependabot.yml cooldown); take it once it clears.
-    { id = "RUSTSEC-2026-0592", reason = "url Url::origin() recursion on nested blob: URLs; neither Agaric, Tauri nor wry calls Url::origin(); the fix, url 2.5.9, clears the 7-day release-age gate on 2026-11-27" },
 ]
 
 # ── Licenses ────────────────────────────────────────────────────────────────
