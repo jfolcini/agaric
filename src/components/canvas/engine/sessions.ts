@@ -44,8 +44,8 @@ function span(
 
 /**
  * Card `origin` after the pointer dragged its `handle` by (`dx`, `dy`): the edges the handle names
- * land on the grid, and the opposite ones hold. It stays at least `MIN_CARD`, and at least
- * `textHeight` tall, the height its text needs.
+ * land on the grid, and the opposite ones hold. It stays at least `MIN_CARD`; a handle that moves
+ * the top or bottom edge also keeps it at least `textHeight` tall, the height its text needs.
  */
 export function resized(
   origin: SceneCard,
@@ -54,8 +54,10 @@ export function resized(
   dy: number,
   textHeight: number,
 ): SceneCard {
-  // In whole pixels, so a part line is never cut; the card is drawn as tall as its text.
-  const minH = Math.max(MIN_CARD.h, Math.ceil(textHeight))
+  const vertical = handle.includes('n') ? 'start' : handle.includes('s') ? 'end' : null
+  // A width-only resize keeps the user's height: a card is drawn as tall as its text anyway, and
+  // storing that height would keep the card tall once widened back.
+  const minH = vertical === null ? MIN_CARD.h : Math.max(MIN_CARD.h, textHeight)
   const [x0, x1] = span(
     origin.x,
     origin.x + origin.w,
@@ -63,13 +65,8 @@ export function resized(
     dx,
     MIN_CARD.w,
   )
-  const [y0, y1] = span(
-    origin.y,
-    origin.y + Math.max(origin.h, minH),
-    handle.includes('n') ? 'start' : handle.includes('s') ? 'end' : null,
-    dy,
-    minH,
-  )
+  // Dragged from the edge as drawn, which is lower than the rect's where the text outgrew it.
+  const [y0, y1] = span(origin.y, origin.y + Math.max(origin.h, minH), vertical, dy, minH)
   return { ...origin, x: x0, y: y0, w: x1 - x0, h: y1 - y0 }
 }
 

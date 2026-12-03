@@ -32,7 +32,7 @@ export interface CardViewProps {
   resolve: CardResolvers
   /** Draw the first line only. */
   far: boolean
-  /** The ref of the card's text box: measures the height the text needs while it shows all of it. */
+  /** The ref of the card's text box: measures the height the text needs while it shows it all. */
   measure: React.RefCallback<HTMLElement>
 }
 

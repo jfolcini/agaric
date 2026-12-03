@@ -73,7 +73,7 @@ export async function commitGesture(
   store: CanvasStore,
   pageId: string,
   gesture: Gesture,
-  failed: 'canvas.moveFailed' | 'canvas.resizeFailed' = 'canvas.moveFailed',
+  failed: 'canvas.moveFailed' | 'canvas.resizeFailed',
 ): Promise<void> {
   const writes = writesSince(gesture.snapshot, store.cards)
   if (writes.length === 0) {

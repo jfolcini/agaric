@@ -230,7 +230,7 @@ test.describe('Canvas cards: resize (#7214) @canvas @pages', () => {
     const need = await el.evaluate((node) => {
       const cardEl = node as HTMLElement
       const textBox = cardEl.firstElementChild as HTMLElement
-      return Math.ceil(textBox.offsetHeight + cardEl.offsetHeight - cardEl.clientHeight)
+      return textBox.offsetHeight + cardEl.offsetHeight - cardEl.clientHeight
     })
     // Several lines: taller than the minimum, so the text is what stops the drag.
     expect(need).toBeGreaterThan(MIN_H)
@@ -242,6 +242,52 @@ test.describe('Canvas cards: resize (#7214) @canvas @pages', () => {
 
     await reopenPage(page, BOARD)
     await expect.poll(() => box(card(page, 'Tall card'))).toEqual([0, 300 - need, 240, need])
+  })
+
+  test('a card narrowed until its text outgrows it keeps its height, its handles on the drawn edge, and widened back is as it was', async ({
+    page,
+  }) => {
+    const text = 'Narrow card holding a sentence long enough to wrap'
+    const [narrow = ''] = await seedBoard(page, [[text, '[0,0,240,100]']])
+    await openPage(page, BOARD)
+    await expect(cards(page)).toHaveCount(1)
+    const el = card(page, 'Narrow card')
+    await el.click()
+    const drawnHeight = () => el.evaluate((node) => (node as HTMLElement).offsetHeight)
+    await expect.poll(drawnHeight).toBe(100)
+
+    // Eight steps narrower: the text wraps onto more lines and the card is drawn taller than its
+    // rect, which keeps the height the user gave it.
+    await page.keyboard.down('Alt')
+    await page.keyboard.down('Shift')
+    for (let i = 0; i < 8; i++) await page.keyboard.down('ArrowLeft')
+    await page.keyboard.up('ArrowLeft')
+    await expect.poll(() => storedRect(page, narrow)).toBe('[0,0,160,100]')
+    await expect.poll(drawnHeight).toBeGreaterThan(100)
+    // The bottom handle sits on the bottom edge as drawn, not the rect's.
+    const centreY = async (target: Locator) => {
+      const b = await target.boundingBox()
+      if (b === null) throw new Error('no layout box')
+      return Math.round(b.y + b.height / 2)
+    }
+    const bottom = async () => {
+      const b = await el.boundingBox()
+      if (b === null) throw new Error('no layout box')
+      return Math.round(b.y + b.height)
+    }
+    // The handles follow the measured height, which lands a frame after the layout.
+    const drawnBottom = await bottom()
+    await expect.poll(() => centreY(handle(page, 's'))).toBe(drawnBottom)
+
+    for (let i = 0; i < 8; i++) await page.keyboard.down('ArrowRight')
+    await page.keyboard.up('ArrowRight')
+    await page.keyboard.up('Shift')
+    await page.keyboard.up('Alt')
+    await expect.poll(() => storedRect(page, narrow)).toBe('[0,0,240,100]')
+    await expect.poll(drawnHeight).toBe(100)
+
+    await reopenPage(page, BOARD)
+    await expect.poll(() => box(card(page, 'Narrow card'))).toEqual([0, 0, 240, 100])
   })
 
   test('the handles keep their screen size at any zoom, and step aside while the camera moves and zoomed far out', async ({

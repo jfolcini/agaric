@@ -141,8 +141,6 @@ describe('resized', () => {
   it('never leaves the card shorter than its text needs, holding the opposite edge', () => {
     expect(box(resized(card, 's', 0, -500, 75))).toEqual([100, 100, 240, 75])
     expect(box(resized(card, 'n', 0, 500, 75))).toEqual([100, 145, 240, 75])
-    // A height between pixels rounds up, so no part of a line is cut.
-    expect(box(resized(card, 'se', -500, -500, 74.4))).toEqual([100, 100, MIN_CARD.w, 75])
     // Text shorter than the minimum: the minimum counts.
     expect(box(resized(card, 's', 0, -500, 30))).toEqual([100, 100, 240, MIN_CARD.h])
   })
@@ -151,8 +149,22 @@ describe('resized', () => {
     // Drawn 200 tall, its bottom at 300, though its rect is 120 tall.
     expect(box(resized(card, 's', 0, 20, 200))).toEqual([100, 100, 240, 220])
     expect(box(resized(card, 'n', 0, -20, 200))).toEqual([100, 80, 240, 220])
-    // A width-only resize stores the height it is drawn at.
-    expect(box(resized(card, 'e', 20, 0, 200))).toEqual([100, 100, 260, 200])
+    // A width-only resize keeps the rect's height: the card still grows to its text when drawn.
+    expect(box(resized(card, 'e', 20, 0, 200))).toEqual([100, 100, 260, 120])
+  })
+
+  it('a card narrowed until its text outgrows it, then widened back, keeps the height it had', () => {
+    const short = { id: 'A', x: 0, y: 300, w: 240, h: 60 }
+
+    // Narrowed, its text wraps onto more lines and needs 122: the card is drawn that tall.
+    const narrowed = resized(short, 'e', -120, 0, 122)
+    expect(box(narrowed)).toEqual([0, 300, 120, 60])
+    // Widened back, its text needs 40 again.
+    expect(box(resized(narrowed, 'e', 120, 0, 40))).toEqual([0, 300, 240, 60])
+    // The same from the left edge.
+    expect(box(resized(resized(short, 'w', 120, 0, 122), 'w', -120, 0, 40))).toEqual([
+      0, 300, 240, 60,
+    ])
   })
 
   it('leaves the record it was given as it was', () => {

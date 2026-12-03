@@ -42,7 +42,7 @@ export interface CanvasController {
   visible: readonly string[]
   /** Whether cards are drawn titles-only. */
   far: boolean
-  /** A card's text box's ref: reports the height the text needs to the store while it is mounted. */
+  /** A card's text box's ref: reports the height the text needs to the store while mounted. */
   measure: React.RefCallback<HTMLElement>
   onKeyDown: (e: React.KeyboardEvent) => void
   onKeyUp: (e: React.KeyboardEvent) => void
