@@ -1,0 +1,94 @@
+/**
+ * commit — how a canvas gesture reaches the backend (#7214). A gesture snapshots the records it
+ * may change and moves them in the `CanvasStore` alone; when it ends, what differs from the
+ * snapshot goes out as one `set_canvas_properties` call, so one gesture is one transaction and
+ * one undo step. A cancelled gesture puts the snapshot back and sends nothing; a refused write
+ * puts back the cards that still hold what it sent.
+ */
+
+import type { SceneCard } from '@/components/canvas/engine/scene'
+import { type CanvasStore, sameRect } from '@/components/canvas/engine/store'
+import { unwrap } from '@/lib/app-error'
+import { type CanvasWrite, commands } from '@/lib/bindings'
+import { CANVAS_RECT_KEY, formatRect } from '@/lib/canvas-props'
+import { formatErrorForDisplay } from '@/lib/error-display'
+import { t } from '@/lib/i18n'
+import { MAX_BATCH_BLOCK_IDS } from '@/lib/ipc-helpers'
+import { notify } from '@/lib/notify'
+import { useUndoStore } from '@/stores/undo'
+
+export interface Gesture {
+  /** The records the gesture may change, as they were when it began. */
+  snapshot: ReadonlyMap<string, SceneCard>
+  /** Ends the store's hold on reads of the cards' properties. */
+  release: () => void
+}
+
+/**
+ * Begin a gesture on the cards `ids`, or refuse it with a message: one write carries at most
+ * `MAX_BATCH_BLOCK_IDS` cards, and refusing here means no card moves only to snap back.
+ */
+export function beginGesture(store: CanvasStore, ids: Iterable<string>): Gesture | null {
+  const snapshot = new Map<string, SceneCard>()
+  for (const id of ids) {
+    const card = store.cards.get(id)
+    if (card) snapshot.set(id, card)
+  }
+  if (snapshot.size > MAX_BATCH_BLOCK_IDS) {
+    // One toast however long an arrow key is held.
+    notify.error(t('canvas.moveTooMany', { max: MAX_BATCH_BLOCK_IDS }), {
+      id: 'canvas-move-too-many',
+    })
+    return null
+  }
+  return { snapshot, release: store.hold() }
+}
+
+/** The writes that take the backend from `snapshot` to `cards`. */
+export function writesSince(
+  snapshot: ReadonlyMap<string, SceneCard>,
+  cards: ReadonlyMap<string, SceneCard>,
+): CanvasWrite[] {
+  const writes: CanvasWrite[] = []
+  for (const [id, was] of snapshot) {
+    const now = cards.get(id)
+    if (now && !sameRect(now, was)) {
+      writes.push({ blockId: id, key: CANVAS_RECT_KEY, value: formatRect(now) })
+    }
+  }
+  return writes
+}
+
+/** End `gesture` with the cards back where it found them, and nothing sent. */
+export function cancelGesture(store: CanvasStore, gesture: Gesture): void {
+  store.place(gesture.snapshot.values())
+  gesture.release()
+}
+
+/** End `gesture`, sending what it changed as one write and recording it as one undo step. */
+export async function commitGesture(
+  store: CanvasStore,
+  pageId: string,
+  gesture: Gesture,
+): Promise<void> {
+  const writes = writesSince(gesture.snapshot, store.cards)
+  if (writes.length === 0) {
+    gesture.release()
+    return
+  }
+  const sent = new Map(writes.map(({ blockId }) => [blockId, store.cards.get(blockId)]))
+  store.writeSeq++
+  try {
+    const { op_refs } = unwrap(await commands.setCanvasProperties(writes))
+    useUndoStore.getState().onNewAction(pageId, op_refs, undefined, { merge: false })
+  } catch (err) {
+    // Only a card still holding the record this write sent goes back: one moved again since
+    // holds a newer one, and keeps it.
+    store.place(
+      [...gesture.snapshot.values()].filter(({ id }) => store.cards.get(id) === sent.get(id)),
+    )
+    notify.error(t('canvas.moveFailed', { reason: formatErrorForDisplay(err) }))
+  } finally {
+    gesture.release()
+  }
+}

@@ -5,6 +5,10 @@
  *
  * The cards' properties are read on mount, after each load of the page store, when the set of
  * cards changes, and on a property change to one of the page's blocks. Reading them never writes.
+ *
+ * A read can answer with the cards as they were before a move. So none is sent while a gesture or
+ * its write is under way (`store.busy`), and an answer one of them overtook is dropped for a new
+ * read; between reads a card stays where the store has it.
  */
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -48,13 +52,20 @@ export function useCanvasData(pageId: string, store: CanvasStore): boolean {
   const props = useRef<PropsById | null>(null)
   const grid = useRef<UnplacedGrid | null>(null)
   const [ready, setReady] = useState(false)
+  const [rereads, setRereads] = useState(0)
 
-  const rebuild = useCallback(() => {
-    if (props.current === null) return
-    const scene = sceneFrom(pageId, pageStore.getState().blocks, props.current, grid.current)
-    grid.current = scene.grid
-    store.reconcile(scene.cards)
-  }, [pageId, pageStore, store])
+  const rebuild = useCallback(
+    (fresh: boolean) => {
+      if (props.current === null) return
+      const scene = sceneFrom(pageId, pageStore.getState().blocks, props.current, grid.current)
+      grid.current = scene.grid
+      // Between reads the store is ahead of the last one by every card moved since.
+      store.reconcile(
+        fresh ? scene.cards : scene.cards.map((card) => store.cards.get(card.id) ?? card),
+      )
+    },
+    [pageId, pageStore, store],
+  )
 
   // Nothing else loads the store where the page opens as a canvas.
   useEffect(() => {
@@ -64,26 +75,33 @@ export function useCanvasData(pageId: string, store: CanvasStore): boolean {
 
   useEffect(() => {
     if (firstLoad) return
+    const reread = (): void => setRereads((n) => n + 1)
+    // A read sent mid-gesture or mid-write could answer with the cards as they were before it.
+    if (store.busy) return store.subscribe('idle', reread)
     let superseded = false
+    const sentAt = store.writeSeq
     // The store holds its cards before `ready` shows the surface that fits the camera to them.
-    const settle = (rows: PropsById): void => {
+    // `rows` is null for a read that failed: the cards stay where they are, or wait unplaced,
+    // never a blank canvas.
+    const settle = (rows: PropsById | null): void => {
       if (superseded) return
-      props.current = rows
-      rebuild()
+      // An answer a gesture or a write overtook would put the cards back where they were.
+      if (rows !== null && (store.busy || store.writeSeq !== sentAt)) return reread()
+      props.current = rows ?? props.current ?? {}
+      rebuild(rows !== null)
       setReady(true)
     }
     readProperties(cardIds === '' ? [] : cardIds.split(',')).then(settle, (err: unknown) => {
       logger.warn('CanvasView', 'Failed to load the cards’ properties', { pageId }, err)
-      // The cards stay where the last read put them, or wait unplaced: never a blank canvas.
-      settle(props.current ?? {})
+      settle(null)
     })
     return () => {
       superseded = true
     }
-  }, [pageId, firstLoad, cardIds, completedLoads, invalidationKey, rebuild])
+  }, [pageId, firstLoad, cardIds, completedLoads, invalidationKey, rereads, rebuild, store])
 
   // A block added, removed or moved in the outline, before its properties are read again.
-  useLayoutEffect(rebuild, [blocks, rebuild])
+  useLayoutEffect(() => rebuild(false), [blocks, rebuild])
 
   return ready
 }

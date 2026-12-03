@@ -204,7 +204,7 @@ export function ImageLightbox({
             zoomPan={zoomPan}
             resetLabel={t('lightbox.zoomReset')}
             testIdPrefix="lightbox"
-            className="absolute bottom-4 left-4 flex flex-col gap-1"
+            className="absolute bottom-4 left-4"
           />
         )}
 

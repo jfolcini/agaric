@@ -118,6 +118,9 @@ fn bench_list_page_links(c: &mut Criterion) {
         let pool = rt.block_on(fresh_pool(&dir, &format!("graph_{n_pages}")));
         rt.block_on(seed_pages_with_links(&pool, n_pages));
         rt.block_on(put_every_block_in_bench_space(&pool));
+        // The seed writes `block_links` directly; the read is `page_link_cache`.
+        rt.block_on(agaric_store::cache::rebuild_page_link_cache(&pool))
+            .unwrap();
 
         group.throughput(Throughput::Elements(n_pages as u64));
         group.bench_with_input(

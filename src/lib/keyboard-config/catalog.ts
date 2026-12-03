@@ -721,9 +721,9 @@ export const DEFAULT_SHORTCUTS: ShortcutBinding[] = [
     description: 'graph.zoomReset',
   },
 
-  // Canvas: the camera keys of a canvas page, heard by its viewport. `+` and `-` are the
-  // `graphZoom*` bindings above; `0` is 100% here, where it fits the graph. Shift + 1 cannot be a
-  // binding (it arrives as `!`), so Fit is `1`.
+  // Canvas: the keys of a canvas page, heard by its viewport, which keeps the ones it acts on from
+  // the document's listeners. `+` and `-` are the `graphZoom*` bindings above; `0` is 100% here,
+  // where it fits the graph. Shift + 1 cannot be a binding (it arrives as `!`), so Fit is `1`.
   {
     id: 'canvasActualSize',
     keys: '0',
@@ -737,6 +737,45 @@ export const DEFAULT_SHORTCUTS: ShortcutBinding[] = [
     category: 'keyboard.category.canvas',
     description: 'graph.zoomReset',
     condition: 'keyboard.condition.canvasFocused',
+  },
+  {
+    id: 'canvasSelectAll',
+    keys: 'Ctrl + A',
+    category: 'keyboard.category.canvas',
+    description: 'keyboard.canvasSelectAll',
+    condition: 'keyboard.condition.canvasFocused',
+  },
+  {
+    // Mid-drag it puts the cards back instead.
+    id: 'canvasClearSelection',
+    keys: 'Escape',
+    category: 'keyboard.category.canvas',
+    description: 'keyboard.clearSelection',
+    condition: 'keyboard.condition.canvasFocused',
+  },
+  {
+    id: 'canvasDelete',
+    keys: 'Delete / Backspace',
+    category: 'keyboard.category.canvas',
+    description: 'keyboard.canvasDelete',
+    condition: 'keyboard.condition.canvasFocused',
+  },
+  // Documentation-only: one row stands for four keys, each with its own direction.
+  {
+    id: 'canvasNudge',
+    keys: 'Arrow keys',
+    category: 'keyboard.category.canvas',
+    description: 'keyboard.canvasNudge',
+    condition: 'keyboard.condition.canvasFocused',
+    rebindable: false,
+  },
+  {
+    id: 'canvasNudgeFar',
+    keys: 'Shift + Arrow keys',
+    category: 'keyboard.category.canvas',
+    description: 'keyboard.canvasNudgeFar',
+    condition: 'keyboard.condition.canvasFocused',
+    rebindable: false,
   },
 
   // Page Editor

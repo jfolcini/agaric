@@ -8,6 +8,7 @@ import { devices, type Locator, type Page } from '@playwright/test'
 
 import {
   expect,
+  expect44,
   focusBlockById,
   navigateToView,
   openPage,
@@ -421,6 +422,13 @@ for (const [label, touch] of [
       await viewer.getByRole('button', { name: /^Zoom in/ }).click()
       await page.keyboard.press('+')
       expect((await surfaceTransform(surface)).z).toBeCloseTo(fitted.z + 0.5, 2)
+
+      // Zoomed past fit, every button is live: on touch each keeps a 44 px tap area of its own.
+      if (touch) {
+        for (const button of ['in', 'out', 'reset', 'actual']) {
+          await expect44(page.getByTestId(`diagram-viewer-zoom-${button}`), `zoom ${button}`)
+        }
+      }
 
       // Pan by arrow key, by drag and by scroll.
       const before = await surfaceTransform(surface)

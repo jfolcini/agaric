@@ -1,0 +1,265 @@
+/**
+ * useCanvasGestures — what the pointer and the keys do to a canvas's cards (#7214): select them,
+ * by a click or a marquee, move them, by a drag or the arrow keys, and delete them. A pointer
+ * move writes to the `CanvasStore` and to the marquee's style only, so a drag frame renders the
+ * cards it moves and nothing else; the write goes out when the gesture ends (`commit.ts`).
+ *
+ * A finger does none of this: until the tablet gestures exist, touch only moves the camera.
+ */
+
+import { zoomTransform } from 'd3-zoom'
+import type React from 'react'
+import { useRef } from 'react'
+import { useTranslation } from 'react-i18next'
+
+import {
+  beginGesture,
+  cancelGesture,
+  commitGesture,
+  type Gesture,
+} from '@/components/canvas/commit'
+import {
+  DRAG_THRESHOLD,
+  dragged,
+  NUDGE,
+  NUDGE_FAR,
+  rectBetween,
+  shifted,
+  toggled,
+} from '@/components/canvas/engine/sessions'
+import type { CanvasStore } from '@/components/canvas/engine/store'
+import { matchesShortcutBinding } from '@/lib/keyboard-config'
+import { notifyPagesRemoved } from '@/lib/name-change-bus'
+import { notify } from '@/lib/notify'
+import { usePageBlockStoreApi } from '@/stores/page-blocks'
+import { useSpaceStore } from '@/stores/space'
+
+/** A button held down that has not yet travelled far enough to be a drag. */
+interface Press {
+  pointerId: number
+  x: number
+  y: number
+  /** The card under it, or null on empty canvas. */
+  cardId: string | null
+  /** Shift, Ctrl or Cmd was held: the press adds to the selection. */
+  additive: boolean
+}
+
+type Session =
+  | { kind: 'move'; press: Press; gesture: Gesture }
+  | { kind: 'marquee'; press: Press; before: ReadonlySet<string> }
+  | { kind: 'nudge'; gesture: Gesture }
+
+const ARROWS: Readonly<Record<string, readonly [dx: number, dy: number]>> = {
+  ArrowLeft: [-1, 0],
+  ArrowRight: [1, 0],
+  ArrowUp: [0, -1],
+  ArrowDown: [0, 1],
+}
+
+export interface CanvasGestures {
+  marqueeRef: React.RefObject<HTMLDivElement | null>
+  onPointerDown: (e: React.PointerEvent) => void
+  onPointerMove: (e: React.PointerEvent) => void
+  onPointerUp: (e: React.PointerEvent) => void
+  /** Also a lost capture: either way the gesture cannot finish. */
+  onPointerCancel: (e: React.PointerEvent) => void
+  /** Whether the key was one of these gestures', and so not the camera's. */
+  onKeyDown: (e: React.KeyboardEvent) => boolean
+  onKeyUp: (e: React.KeyboardEvent) => void
+  onBlur: () => void
+}
+
+export function useCanvasGestures(
+  store: CanvasStore,
+  pageId: string,
+  viewportRef: React.RefObject<HTMLDivElement | null>,
+): CanvasGestures {
+  const { t } = useTranslation()
+  const pageStore = usePageBlockStoreApi()
+  const marqueeRef = useRef<HTMLDivElement>(null)
+  const press = useRef<Press | null>(null)
+  const session = useRef<Session | null>(null)
+
+  /** The marquee from where `from` went down to where `e` is: drawn, and selecting what it touches. */
+  const sweep = (from: Press, before: ReadonlySet<string>, e: React.PointerEvent): void => {
+    const viewport = viewportRef.current
+    const marquee = marqueeRef.current
+    if (!viewport || !marquee) return
+    const box = viewport.getBoundingClientRect()
+    const local = (x: number, y: number) => ({
+      x: x - box.left - viewport.clientLeft,
+      y: y - box.top - viewport.clientTop,
+    })
+    const [a, b] = [local(from.x, from.y), local(e.clientX, e.clientY)]
+    const drawn = rectBetween(a, b)
+    marquee.hidden = false
+    marquee.style.transform = `translate(${drawn.x}px, ${drawn.y}px)`
+    marquee.style.width = `${drawn.w}px`
+    marquee.style.height = `${drawn.h}px`
+    const camera = zoomTransform(viewport)
+    const world = ({ x, y }: { x: number; y: number }) => {
+      const [wx, wy] = camera.invert([x, y])
+      return { x: wx, y: wy }
+    }
+    const touched = store.cardsIn(rectBetween(world(a), world(b)))
+    store.select(from.additive ? [...before, ...touched] : touched)
+  }
+
+  const drag = (from: Press, gesture: Gesture, e: React.PointerEvent): void => {
+    const viewport = viewportRef.current
+    if (!viewport || from.cardId === null) return
+    const { k } = zoomTransform(viewport)
+    store.place(
+      dragged(gesture.snapshot, from.cardId, (e.clientX - from.x) / k, (e.clientY - from.y) / k),
+    )
+  }
+
+  /** The press has become a drag: of the card under it, or of a marquee on empty canvas. */
+  const begin = (from: Press): void => {
+    if (from.cardId === null) {
+      session.current = { kind: 'marquee', press: from, before: store.selection }
+    } else {
+      // A card dragged from outside the selection becomes the selection.
+      const moving = store.selection.has(from.cardId) ? store.selection : [from.cardId]
+      const gesture = beginGesture(store, moving)
+      if (gesture === null) return
+      store.select(moving)
+      session.current = { kind: 'move', press: from, gesture }
+    }
+    // Captured only now: a captured pointer's click goes to the viewport, not the link under it.
+    viewportRef.current?.setPointerCapture(from.pointerId)
+  }
+
+  const end = (commit: boolean): void => {
+    const ending = session.current
+    if (ending === null) return
+    session.current = null
+    if (ending.kind === 'marquee') {
+      if (marqueeRef.current) marqueeRef.current.hidden = true
+      if (!commit) store.select(ending.before)
+    } else if (commit) void commitGesture(store, pageId, ending.gesture)
+    else cancelGesture(store, ending.gesture)
+  }
+
+  const click = ({ cardId, additive }: Press): void => {
+    if (cardId === null) {
+      if (!additive) store.select([])
+    } else store.select(additive ? toggled(store.selection, cardId) : [cardId])
+  }
+
+  const nudge = (e: React.KeyboardEvent, [dx, dy]: readonly [number, number]): void => {
+    if (session.current === null) {
+      const gesture = beginGesture(store, store.selection)
+      if (gesture === null) return
+      session.current = { kind: 'nudge', gesture }
+    }
+    if (session.current.kind !== 'nudge') return
+    const step = e.shiftKey ? NUDGE_FAR : NUDGE
+    const held = [...session.current.gesture.snapshot.keys()].flatMap(
+      (id) => store.cards.get(id) ?? [],
+    )
+    store.place(shifted(held, dx * step, dy * step))
+  }
+
+  const removeSelected = (): void => {
+    const ids = store.order.filter((id) => store.selection.has(id))
+    const spaceId = useSpaceStore.getState().currentSpaceId
+    void pageStore
+      .getState()
+      .removeMany(ids)
+      .then(({ failed, affectedPageIds }) => {
+        // A page nested under a deleted card went with it: the `[[` picker hears of it only here.
+        notifyPagesRemoved([], spaceId, affectedPageIds)
+        if (failed.length === 0) return
+        notify.error(
+          t('blockTree.deleteFailedMessage', {
+            failCount: failed.length,
+            totalCount: ids.length,
+          }),
+        )
+      })
+  }
+
+  const ownsKey = (e: React.KeyboardEvent): boolean => {
+    if (matchesShortcutBinding(e, 'canvasClearSelection')) {
+      if (session.current !== null) end(false)
+      else if (store.selection.size > 0) store.select([])
+      else return false
+      return true
+    }
+    if (matchesShortcutBinding(e, 'canvasSelectAll')) {
+      store.select(store.order)
+      return true
+    }
+    if (store.selection.size === 0) return false
+    const arrow = e.ctrlKey || e.metaKey || e.altKey ? undefined : ARROWS[e.key]
+    if (arrow) nudge(e, arrow)
+    else if (session.current === null && matchesShortcutBinding(e, 'canvasDelete')) removeSelected()
+    else return false
+    return true
+  }
+
+  return {
+    marqueeRef,
+    onPointerDown: (e) => {
+      // A finger, the middle button and a Space-drag are the camera's.
+      if (e.pointerType === 'touch' || e.button !== 0) return
+      if (viewportRef.current?.hasAttribute('data-pan') === true) return
+      // A press in a dialog a card opened bubbles here through React, though not through the DOM.
+      if (!e.currentTarget.contains(e.target as Node)) return
+      end(true)
+      const card = (e.target as Element).closest<HTMLElement>('[data-card-id]')
+      press.current = {
+        pointerId: e.pointerId,
+        x: e.clientX,
+        y: e.clientY,
+        cardId: card?.dataset['cardId'] ?? null,
+        additive: e.shiftKey || e.ctrlKey || e.metaKey,
+      }
+    },
+    onPointerMove: (e) => {
+      const pressed = press.current
+      if (session.current === null && pressed?.pointerId === e.pointerId) {
+        if (e.buttons === 0) {
+          // The button came up where the viewport did not hear it.
+          press.current = null
+          return
+        }
+        if (Math.hypot(e.clientX - pressed.x, e.clientY - pressed.y) <= DRAG_THRESHOLD) return
+        press.current = null
+        begin(pressed)
+      }
+      const moving = session.current
+      if (moving === null || moving.kind === 'nudge' || moving.press.pointerId !== e.pointerId) {
+        return
+      }
+      if (moving.kind === 'move') drag(moving.press, moving.gesture, e)
+      else sweep(moving.press, moving.before, e)
+    },
+    onPointerUp: (e) => {
+      const pressed = press.current
+      press.current = null
+      if (session.current === null) {
+        if (pressed?.pointerId === e.pointerId) click(pressed)
+      } else if (session.current.kind !== 'nudge') end(true)
+    },
+    onPointerCancel: () => {
+      press.current = null
+      if (session.current !== null && session.current.kind !== 'nudge') end(false)
+    },
+    onKeyDown: (e) => {
+      if (!ownsKey(e)) return false
+      e.preventDefault()
+      // The app's own listeners sit at the document and the window: this key was the canvas's.
+      e.stopPropagation()
+      return true
+    },
+    onKeyUp: (e) => {
+      if (ARROWS[e.key] && session.current?.kind === 'nudge') end(true)
+    },
+    onBlur: () => {
+      if (session.current?.kind === 'nudge') end(true)
+    },
+  }
+}

@@ -395,13 +395,18 @@ export const pages: Record<string, string> = {
   // "canvas" the kind of thing it is (aria-roledescription), read out after the name. "No cards
   // yet" and its hint show on a canvas page with no blocks; "Blocks" in the hint is the switch
   // option, so use the same word. "Zoom to 100%" names the button and the shortcut that show the
-  // cards at their real size; a key follows it in parentheses, so it has none of its own.
+  // cards at their real size; a key follows it in parentheses, so it has none of its own. The last
+  // two are error toasts: the cards the user moved went back because the move could not be saved,
+  // {{reason}} the error's own sentence; and a move that was not started because more than
+  // {{max}} cards (a number) were selected.
   'pageMode.canvas': 'Canvas',
   'canvas.label': 'Cards of {{title}}',
   'canvas.roleDescription': 'canvas',
   'canvas.empty': 'No cards yet',
   'canvas.zoomActual': 'Zoom to 100%',
   'canvas.emptyHint': 'Each top-level block of this page is a card. Add one in the Blocks view.',
+  'canvas.moveFailed': 'The cards were not moved: {{reason}}',
+  'canvas.moveTooMany': 'Too many cards to move at once: select {{max}} or fewer.',
 
   // Translators: Page mode: tooltip of the task button in the toolbar (TODO is the task marker); an
   // error toast; the placeholder of an empty page ([[, @ and (( are characters the user types, keep

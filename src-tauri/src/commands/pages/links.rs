@@ -1,7 +1,7 @@
 //! Page-to-page link (graph view) command handlers (#644 split).
 //!
-//! `list_page_links` and its `*_inner` / read-write-split cores plus the
-//! graph-edge telemetry tripwire. Since #2298 the edge set is capped at
+//! `list_page_links` and its `*_inner` cores plus the graph-edge telemetry
+//! tripwire. Since #2298 the edge set is capped at
 //! [`PAGE_LINKS_EDGE_CAP`] (count-then-cap: the true total still ships in
 //! [`PageLinksResponse::total`]).
 
@@ -11,7 +11,7 @@ use tracing::instrument;
 
 use tauri::State;
 
-use crate::db::{ReadPool, WritePool};
+use crate::db::ReadPool;
 use agaric_core::error::AppError;
 use agaric_store::space::SpaceScope;
 
@@ -50,7 +50,7 @@ pub const PAGE_LINKS_EDGE_CAP: usize = 20_000;
 pub struct PageLinksResponse {
     /// The (possibly capped) edge set — the strongest
     /// [`PAGE_LINKS_EDGE_CAP`] edges by `ref_count` (see the ordering
-    /// note on [`list_page_links_inner_split_with_cap`]).
+    /// note on [`list_page_links_inner_with_cap`]).
     pub edges: Vec<PageLink>,
     /// The true count of edges matching the filters, computed
     /// independently of the cap. `edges.len()` is `min(total, cap)`.
@@ -95,49 +95,25 @@ pub async fn list_page_links_inner(
     scope: &SpaceScope,
     tag_ids: Option<&[String]>,
 ) -> Result<PageLinksResponse, AppError> {
-    // Single-pool entry point (tests, callers without a split pool). The
-    // pool is writable, so it serves as both the read and write side of
-    // the split variant — preserving the lazy-rebuild behaviour.
-    list_page_links_inner_split(pool, pool, scope, tag_ids).await
+    list_page_links_inner_with_cap(pool, scope, tag_ids, PAGE_LINKS_EDGE_CAP).await
 }
 
-/// Read/write split variant of [`list_page_links_inner`] (SQL/C1, #341).
-///
-/// `read_pool` is bound with `PRAGMA query_only=ON` in production, so the
-/// lazy `page_link_cache` rebuild — a DELETE+INSERT — MUST run on
-/// `write_pool`. The previous single-pool form rebuilt on the read pool
-/// and crashed with "attempt to write a readonly database" the first time
-/// an upgrading user opened the graph/backlinks view before any edit
-/// (`page_link_cache` empty, `block_links` populated, no backfill).
-///
-/// All reads (the cache-empty probe, the `block_links` presence probe, and
-/// the final SELECT) go through `read_pool`; only the rebuild touches
-/// `write_pool` via [`agaric_store::cache::rebuild_page_link_cache_split`].
-#[instrument(skip(write_pool, read_pool, tag_ids), err(level = "info"))]
-pub async fn list_page_links_inner_split(
-    write_pool: &SqlitePool,
-    read_pool: &SqlitePool,
-    scope: &SpaceScope,
-    tag_ids: Option<&[String]>,
-) -> Result<PageLinksResponse, AppError> {
-    list_page_links_inner_split_with_cap(write_pool, read_pool, scope, tag_ids, PAGE_LINKS_EDGE_CAP)
-        .await
-}
-
-/// Cap-injectable core of [`list_page_links_inner_split`] (#2298).
+/// Cap-injectable core of [`list_page_links_inner`] (#2298).
 ///
 /// Production always passes [`PAGE_LINKS_EDGE_CAP`]; tests inject a tiny
 /// `cap` so the over-cap / truncation behaviour is exercised without
 /// seeding 20K+ rows.
-#[instrument(skip(write_pool, read_pool, tag_ids), err(level = "info"))]
-pub async fn list_page_links_inner_split_with_cap(
-    write_pool: &SqlitePool,
-    read_pool: &SqlitePool,
+///
+/// It only reads: the materializer keeps `page_link_cache`, and an empty
+/// cache beside a populated `block_links` is a valid state (every link's
+/// source is trashed), not a cache to rebuild.
+#[instrument(skip(pool, tag_ids), err(level = "info"))]
+pub async fn list_page_links_inner_with_cap(
+    pool: &SqlitePool,
     scope: &SpaceScope,
     tag_ids: Option<&[String]>,
     cap: usize,
 ) -> Result<PageLinksResponse, AppError> {
-    let pool = read_pool;
     // Encode the tag set as a JSON array so the SQL
     // can fan it out via `json_each(?2)` (mirrors the
     // `value_text_in_json` shape in `pagination::properties`). The
@@ -147,47 +123,6 @@ pub async fn list_page_links_inner_split_with_cap(
         Some(ids) if !ids.is_empty() => Some(serde_json::to_string(ids)?),
         _ => None,
     };
-
-    // SQL-review §H-2 — lazy-rebuild guard. The production hot path is
-    // the materializer's per-`ReindexBlockLinks` rollup into
-    // `page_link_cache`, so this branch is normally a no-op (the
-    // `EXISTS / NOT EXISTS` short-circuit terminates after the first
-    // matching row in either table). The fallback fires only when
-    // `block_links` has been mutated outside the materializer (test
-    // fixtures that `INSERT OR IGNORE INTO block_links` directly) — in
-    // that case we run a one-shot full rebuild so the read path observes
-    // the same edge set the legacy query did. This keeps the hard
-    // constraint "All existing list_page_links tests must pass without
-    // modification" true while preserving the steady-state perf win.
-    //
-    // #3839: this is a REDUNDANCY, not the backfill. It used to be the
-    // sole mechanism that ever populated the rollup for a vault upgrading
-    // past migration 0065 — and its "table entirely empty" gate is a
-    // proxy for "has this vault ever been backfilled?" that the first row
-    // any incremental maintenance writes disarms permanently, stranding
-    // every pre-existing edge. Migration `0110` now does the upgrade-time
-    // backfill (same roll-up SQL as `rebuild_page_link_cache`), so no
-    // vault depends on this read path running.
-    //
-    // SQL/C1 (#341): the rebuild is a DELETE+INSERT, so it MUST target
-    // `write_pool`. Driving it through the read pool (`query_only=ON`)
-    // is what produced the "attempt to write a readonly database" hard
-    // error for an upgrading user opening the graph before any edit.
-    let cache_empty: bool =
-        sqlx::query_scalar!(r#"SELECT NOT EXISTS (SELECT 1 FROM page_link_cache) AS "v!: i32""#)
-            .fetch_one(pool)
-            .await?
-            == 1;
-    if cache_empty {
-        let block_links_present: bool =
-            sqlx::query_scalar!(r#"SELECT EXISTS (SELECT 1 FROM block_links) AS "v!: i32""#)
-                .fetch_one(pool)
-                .await?
-                == 1;
-        if block_links_present {
-            agaric_store::cache::rebuild_page_link_cache_split(write_pool, read_pool).await?;
-        }
-    }
 
     // SQL-review §H-2: read from the materialised `page_link_cache`
     // (populated by `cache::reindex_page_link_cache_for_block` on every
@@ -284,7 +219,7 @@ pub async fn list_page_links_inner_split_with_cap(
     })
 }
 
-/// The capped edge read behind [`list_page_links_inner_split_with_cap`].
+/// The capped edge read behind [`list_page_links_inner_with_cap`].
 async fn fetch_page_link_edges(
     pool: &SqlitePool,
     scope: &SpaceScope,
@@ -327,7 +262,7 @@ async fn fetch_page_link_edges(
     .await?)
 }
 
-/// The TRUE edge count behind [`list_page_links_inner_split_with_cap`]: the
+/// The TRUE edge count behind [`list_page_links_inner_with_cap`]: the
 /// same `WHERE` predicate as [`fetch_page_link_edges`] without the cap.
 async fn count_page_link_edges(
     pool: &SqlitePool,
@@ -375,14 +310,11 @@ async fn count_page_link_edges(
 #[tauri::command]
 #[specta::specta]
 pub async fn list_page_links(
-    write_pool: State<'_, WritePool>,
-    read_pool: State<'_, ReadPool>,
+    pool: State<'_, ReadPool>,
     scope: SpaceScope,
     tag_ids: Option<Vec<String>>,
 ) -> Result<PageLinksResponse, AppError> {
-    // SQL/C1 (#341): the lazy `page_link_cache` rebuild is a DELETE+INSERT
-    // and must run on the write pool — the read pool is `query_only=ON`.
-    list_page_links_inner_split(&write_pool.0, &read_pool.0, &scope, tag_ids.as_deref())
+    list_page_links_inner(&pool.0, &scope, tag_ids.as_deref())
         .await
         .map_err(sanitize_internal_error)
 }

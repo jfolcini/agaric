@@ -160,19 +160,6 @@ function takesWriteHandle(signature: string): boolean {
  * because of its verb. It is now a mutating candidate carrying an explicit
  * waiver in `NO_FIXTURE_ALLOWLIST`.
  */
-/**
- * #3332 — commands that DO take a Rust write handle yet stay classified
- * read-only, because the only thing they write is a DERIVED cache the
- * conformance snapshot does not model. Each needs an explicit, reasoned entry:
- * the classifier cross-check below fails on any other write-handle-taking
- * command that a read-only verb would otherwise have waved through.
- */
-const READ_ONLY_CACHE_WRITERS: Readonly<Record<string, string>> = {
-  list_page_links:
-    'lazy `page_link_cache` rebuild on the write pool (list_page_links_inner_split); ' +
-    'the cache is derived from block_links and is outside the conformance snapshot scope',
-}
-
 // ---------------------------------------------------------------------------
 // Allowlist — mutating commands NOT (yet) driven by a conformance fixture
 // ---------------------------------------------------------------------------
@@ -2031,9 +2018,9 @@ describe('#3083 conformance-coverage ratchet', () => {
 
   // #3332 — classify by EVIDENCE, not by verb. `READ_ONLY_PREFIXES` is a
   // name heuristic; the backend signature is the fact. `fetch_link_metadata`
-  // (upserts the link-metadata cache) and `list_page_links` (lazily rebuilds
-  // `page_link_cache`) both took a write handle while the verb heuristic
-  // exempted them from the fixture requirement AND from the honesty audit.
+  // (upserts the link-metadata cache) took a write handle while the verb
+  // heuristic exempted it from the fixture requirement AND from the honesty
+  // audit.
   it('the read-only classifier agrees with the Rust command signatures', () => {
     const rustSignatures = extractRustCommandSignatures()
 
@@ -2049,10 +2036,7 @@ describe('#3083 conformance-coverage ratchet', () => {
     ).toEqual([])
 
     const writeTakingButReadOnly = bindingsCommands.filter(
-      (c) =>
-        isReadOnlyCommand(c) &&
-        takesWriteHandle(rustSignatures.get(c) ?? '') &&
-        !(c in READ_ONLY_CACHE_WRITERS),
+      (c) => isReadOnlyCommand(c) && takesWriteHandle(rustSignatures.get(c) ?? ''),
     )
     expect(
       writeTakingButReadOnly,
@@ -2060,22 +2044,9 @@ describe('#3083 conformance-coverage ratchet', () => {
         `Rust write handle (WritePool / WriteCtx): ` +
         `${JSON.stringify(writeTakingButReadOnly)}. A read-only classification ` +
         `exempts a command from BOTH the fixture requirement and the honesty ` +
-        `audit, so the verb must not outrank the signature. FIX by EITHER ` +
+        `audit, so the verb must not outrank the signature. FIX by ` +
         `renaming/reclassifying the command as mutating (then give it a fixture ` +
-        `or a NO_FIXTURE_ALLOWLIST waiver), OR — if the only thing it writes is a ` +
-        `derived cache outside the conformance snapshot scope — adding it to ` +
-        `READ_ONLY_CACHE_WRITERS with that reason.`,
-    ).toEqual([])
-
-    // Shrink-only: an entry whose command stopped taking a write handle is a
-    // stale exemption.
-    const staleCacheWriters = Object.keys(READ_ONLY_CACHE_WRITERS).filter(
-      (c) => !takesWriteHandle(rustSignatures.get(c) ?? ''),
-    )
-    expect(
-      staleCacheWriters,
-      `READ_ONLY_CACHE_WRITERS exempts commands that no longer take a write ` +
-        `handle: ${JSON.stringify(staleCacheWriters)}. Delete the stale entries.`,
+        `or a NO_FIXTURE_ALLOWLIST waiver), or by taking the write handle away.`,
     ).toEqual([])
   })
 

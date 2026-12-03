@@ -1,5 +1,5 @@
 {
-  "description": "#3347 — READ-command differential over the link, property-intersection, full-text and page-listing surfaces: `list_page_links` (the coverage ratchet's long-standing READ_ONLY_CACHE_WRITERS special case), `filtered_blocks_query`, `search_blocks` and `list_pages_with_metadata`. Every queried block is a SEED block so ids are byte-identical on both stacks. The search target arrives via `edit_block` rather than the raw seed insert: the seed bypasses the materializer, so only an op-driven content write populates `fts_blocks` — a fixture that searched for seeded text would compare an empty backend result against a populated mock one and mistake it for a real divergence.",
+  "description": "#3347 — READ-command differential over the link, property-intersection, full-text and page-listing surfaces: `list_page_links`, `filtered_blocks_query`, `search_blocks` and `list_pages_with_metadata`. Every queried block is a SEED block so ids are byte-identical on both stacks. The search target arrives via `edit_block` rather than the raw seed insert: the seed bypasses the materializer, so only an op-driven content write populates `fts_blocks` — a fixture that searched for seeded text would compare an empty backend result against a populated mock one and mistake it for a real divergence.",
   "expected": {
     "block_tags": [],
     "blocks": [

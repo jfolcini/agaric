@@ -1,8 +1,9 @@
 /** Canvas pages in the mock backend, for the canvas suites (#7214). */
 
+import { invoke } from '@tauri-apps/api/core'
 import { vi } from 'vitest'
 
-import type { BlockRow } from '@/lib/bindings'
+import type { BlockRow, PropertyRow } from '@/lib/bindings'
 import { dispatch } from '@/lib/tauri-mock/handlers'
 import { SEED_IDS } from '@/lib/tauri-mock/seed'
 
@@ -31,6 +32,22 @@ export function sizeCanvasViewport(): () => void {
 }
 
 export const SCOPE = { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL } as const
+
+/** The mock backend, with `over` answering first where it returns something. */
+export function withBackend(over: (cmd: string, args: unknown) => unknown = () => undefined): void {
+  vi.mocked(invoke).mockImplementation(
+    async (cmd, args) => (await over(cmd, args)) ?? dispatch(cmd, args),
+  )
+}
+
+/** The `canvas_rect` the mock backend holds for a block, or null with none. */
+export function storedRect(blockId: string): string | null {
+  const rows = dispatch('get_batch_properties', { blockIds: [blockId] }) as Record<
+    string,
+    PropertyRow[]
+  >
+  return rows[blockId]?.find((row) => row.key === 'canvas_rect')?.value_text ?? null
+}
 
 /** Set text property `key` of `blockId`, as `set_property` does. */
 export function setText(blockId: string, key: string, value: string): void {
