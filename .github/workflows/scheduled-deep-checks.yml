@@ -1062,10 +1062,11 @@ jobs:
       # different slice of the surface, and the slices that DID run are still
       # the week's deliverable.
       fail-fast: false
-      # Leaves one PR gate's parallel jobs a runner each beside the other deep
-      # lanes still running; uncapped, the shards held the account's runners
-      # and queued every PR gate behind them.
-      max-parallel: 6
+      # Leaves PR gates their runners beside the other deep lanes still
+      # running; uncapped, the shards held the account's runners and queued
+      # every PR gate behind them, and at six they still held six of the
+      # twenty-job cap for hours.
+      max-parallel: 4
       matrix:
         # #3393 — the shard counts are DERIVED, not guessed. A shard's
         # capacity is floor((MUTANTS_WALL_BUDGET - baseline) / one viable
