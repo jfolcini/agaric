@@ -8,12 +8,14 @@ import { queryClient } from '@/lib/query-client'
 describe('invalidatePropertyCaches', () => {
   it('marks both the key list and every value list stale (#5296)', () => {
     queryClient.setQueryData(propertyKeysQueryKey('SPACE_A'), ['status'])
-    queryClient.setQueryData(propertyValuesQueryKey('status'), ['active'])
+    queryClient.setQueryData(propertyValuesQueryKey('status', 'SPACE_A'), ['active'])
 
     invalidatePropertyCaches()
 
     expect(queryClient.getQueryState(propertyKeysQueryKey('SPACE_A'))?.isInvalidated).toBe(true)
-    expect(queryClient.getQueryState(propertyValuesQueryKey('status'))?.isInvalidated).toBe(true)
+    expect(
+      queryClient.getQueryState(propertyValuesQueryKey('status', 'SPACE_A'))?.isInvalidated,
+    ).toBe(true)
   })
 
   it("marks the space's definitions stale (#6206)", () => {

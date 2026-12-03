@@ -1719,7 +1719,9 @@ describe('LinkedReferences', () => {
 
     // Wait for the IPC to be issued so the catch path runs.
     await waitFor(() => {
-      expect(mockedInvoke).toHaveBeenCalledWith('list_property_keys')
+      expect(mockedInvoke).toHaveBeenCalledWith('list_property_keys', {
+        scope: { kind: 'active', space_id: 'SPACE_TEST' },
+      })
     })
 
     // The cache swallows the error to logger.warn — no `references.loadPropertiesFailed`

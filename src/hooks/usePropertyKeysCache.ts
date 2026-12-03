@@ -14,9 +14,6 @@
  * it needs no `QueryClientProvider` ancestor, and re-exports the public
  * surface (`invalidatePropertyKeysCache`, `_resetPropertyKeysCacheForTest`)
  * so existing callers keep importing from `../hooks/usePropertyKeysCache`.
- *
- * The cache is keyed on `spaceId` even though the underlying IPC is not yet
- * space-scoped, so a future per-space migration is a one-line backend change.
  */
 
 import { useQuery } from '@tanstack/react-query'
@@ -24,9 +21,7 @@ import { useEffect } from 'react'
 
 import {
   ensurePropertyKeysInvalidationListener,
-  propertyKeysQueryFn,
-  propertyKeysQueryKey,
-  PROPERTY_KEYS_GLOBAL_KEY,
+  propertyKeysQueryOptions,
 } from '@/lib/property-keys-cache'
 import { queryClient } from '@/lib/query-client'
 
@@ -47,14 +42,12 @@ const EMPTY: string[] = []
  * starting an IPC fetch on first use per `spaceId`. Subsequent mounts
  * with the same `spaceId` reuse the cached array; different
  * `spaceId`s fetch independently. Returns the stable empty array
- * before the first fetch resolves.
+ * before the first fetch resolves, and while no space is active.
  *
  * `enabled: false` defers the fetch (a consumer whose keys are only needed once
  * the user interacts); keys already cached are still returned.
  */
 export function usePropertyKeysCache(spaceId: string | null, enabled = true): string[] {
-  const spaceKey = spaceId ?? PROPERTY_KEYS_GLOBAL_KEY
-
   // Wire up the event → invalidate listener. Idempotent and process-lifetime.
   useEffect(() => {
     ensurePropertyKeysInvalidationListener()
@@ -62,8 +55,7 @@ export function usePropertyKeysCache(spaceId: string | null, enabled = true): st
 
   const { data } = useQuery(
     {
-      queryKey: propertyKeysQueryKey(spaceKey),
-      queryFn: propertyKeysQueryFn,
+      ...propertyKeysQueryOptions(spaceId),
       staleTime: Number.POSITIVE_INFINITY,
       enabled,
     },

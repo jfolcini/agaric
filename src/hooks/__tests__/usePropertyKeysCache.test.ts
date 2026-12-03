@@ -127,16 +127,16 @@ describe('usePropertyKeysCache', () => {
     expect(listPropertyKeysInvocationCount()).toBe(2)
   })
 
-  it('treats a null spaceId as a distinct cache slot', async () => {
+  it('answers no active space with no keys and no IPC', async () => {
     const { result: rNull } = renderHook(() => usePropertyKeysCache(null))
     const { result: rA } = renderHook(() => usePropertyKeysCache('SPACE_A'))
 
     await waitFor(() => {
-      expect(rNull.current).toEqual(['project', 'effort'])
       expect(rA.current).toEqual(['project', 'effort'])
     })
 
-    expect(listPropertyKeysInvocationCount()).toBe(2)
+    expect(rNull.current).toEqual([])
+    expect(listPropertyKeysInvocationCount()).toBe(1)
   })
 
   // ------------------------------------------------------------------

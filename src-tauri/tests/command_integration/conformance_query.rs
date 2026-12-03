@@ -1533,10 +1533,14 @@ async fn run_step(pool: &SqlitePool, args: &StepArgs<'_>) -> Result<RawResult, A
             let space_id = scope.space_id();
             tag_rows(&list_tags_by_prefix_inner(pool, space_id.as_str(), prefix, limit).await?)
         }
-        "list_property_keys" => bare_scalars(&list_property_keys_inner(pool).await?),
+        "list_property_keys" => {
+            let scope: SpaceScope = arg_req(args, "scope");
+            bare_scalars(&list_property_keys_inner(pool, scope.space_id().as_str()).await?)
+        }
         "list_property_values" => {
             let key: String = arg_req(args, "key");
-            bare_scalars(&list_property_values_inner(pool, &key).await?)
+            let scope: SpaceScope = arg_req(args, "scope");
+            bare_scalars(&list_property_values_inner(pool, &key, scope.space_id().as_str()).await?)
         }
         // ── The property-definition registry (#3830) ──
         //

@@ -920,12 +920,13 @@ export const propertiesHandlers = {
   // Undo / redo
   // ---------------------------------------------------------------------------
 
-  // #1424 — `GROUP BY key ORDER BY COUNT(*) DESC, key ASC` over every
-  // `block_properties` row, deleted holders included (the backend does not
-  // join `blocks`), less a canvas's connector keys (#7214).
-  list_property_keys: () => {
+  // #1424 — `GROUP BY key ORDER BY COUNT(*) DESC, key ASC` over the live
+  // blocks of the scope's space, less a canvas's connector keys (#7214).
+  list_property_keys: (args) => {
+    const spaceId = readActiveSpaceScope('list_property_keys', args as Record<string, unknown>)
     const counts = new Map<string, number>()
-    for (const blockProps of properties.values()) {
+    for (const [blockId, blockProps] of properties) {
+      if (definitionSpaceOf(blockId) !== spaceId) continue
       for (const key of blockProps.keys()) {
         if (key.startsWith(CANVAS_EDGE_KEY_PREFIX)) continue
         counts.set(key, (counts.get(key) ?? 0) + 1)
@@ -936,20 +937,22 @@ export const propertiesHandlers = {
       .map(([key]) => key)
   },
 
-  // #1425 — distinct text values for a key, usage-ranked (most-used
-  // first), `value ASC` tiebreaker. Mirrors the backend
-  // `list_property_values`, surfacing the `value_text` channel and, from a
+  // #1425 — distinct text values for a key on the live blocks of the scope's
+  // space, usage-ranked (most-used first), `value ASC` tiebreaker. Mirrors the
+  // backend `list_property_values`, surfacing the `value_text` channel and, from a
   // list (#6741) whose key the holder's space declares text, select or url, or
   // does not declare, each string item, counted with them, once per block
   // however often the list repeats it; never ref ids, dates or numbers.
   list_property_values: (args) => {
     const a = args as Record<string, unknown>
     const key = a['key'] as string
+    const spaceId = readActiveSpaceScope('list_property_values', a)
     const counts = new Map<string, number>()
     const count = (value: string): void => {
       counts.set(value, (counts.get(value) ?? 0) + 1)
     }
     for (const [blockId, blockProps] of properties) {
+      if (definitionSpaceOf(blockId) !== spaceId) continue
       const prop = blockProps.get(key)
       const value = prop?.['value_text']
       if (typeof value === 'string') count(value)

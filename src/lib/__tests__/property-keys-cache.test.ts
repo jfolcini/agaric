@@ -11,14 +11,16 @@
  *  (c) event invalidation — a `block:properties-changed` with a NEW key
  *      invalidates so the next fetch refetches,
  *  (d) skip-when-no-new-key (#2507) — an event whose changed_keys are all
- *      already-known does NOT invalidate (no refetch),
- *  (e) error → `[]` fallback is returned and cached.
+ *      already in a space's list does NOT invalidate that list (no refetch),
+ *  (e) error → `[]` fallback is returned and cached,
+ *  (f) each space fetches its own keys, and no active space fetches nothing.
  */
 
 import { invoke } from '@tauri-apps/api/core'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
+import type { SpaceScope } from '@/lib/bindings'
 import { INTERNAL_PROPERTY_KEYS } from '@/lib/block-utils'
 import { queryClient } from '@/lib/query-client'
 
@@ -104,6 +106,28 @@ describe('property-keys-cache', () => {
   })
 
   // ------------------------------------------------------------------
+  // (f) The space reaches the backend, and no space never asks it
+  // ------------------------------------------------------------------
+  it("asks the backend for each space's own keys", async () => {
+    const keysBySpace: Record<string, string[]> = {
+      SPACE_A: ['project'],
+      SPACE_B: ['assignee'],
+    }
+    mockedInvoke.mockImplementation(
+      mockInvokeCommands({
+        list_property_keys: ({ scope }) => keysBySpace[(scope as SpaceScope).space_id],
+      }),
+    )
+    expect(await fetchPropertyKeysOnce('SPACE_A')).toEqual(['project'])
+    expect(await fetchPropertyKeysOnce('SPACE_B')).toEqual(['assignee'])
+  })
+
+  it('answers no active space with no keys and no IPC', async () => {
+    expect(await getPropertyKeys(null)).toEqual([])
+    expect(listPropertyKeysInvocationCount()).toBe(0)
+  })
+
+  // ------------------------------------------------------------------
   // (b) In-flight dedupe — two concurrent calls share one IPC
   // ------------------------------------------------------------------
   it('two concurrent fetchPropertyKeysOnce() calls share a single IPC', async () => {
@@ -175,6 +199,30 @@ describe('property-keys-cache', () => {
     const again = await fetchPropertyKeysOnce('SPACE_A')
     expect(again).toBe(cached)
     expect(listPropertyKeysInvocationCount()).toBe(1)
+  })
+
+  it('invalidates the space whose list lacks a changed key, not the space that holds it', () => {
+    ensurePropertyKeysInvalidationListener()
+    queryClient.setQueryData(propertyKeysQueryKey('SPACE_A'), ['project'])
+    queryClient.setQueryData(propertyKeysQueryKey('SPACE_B'), ['project', 'assignee'])
+
+    fireInvalidationEvent(['assignee'])
+
+    expect(queryClient.getQueryState(propertyKeysQueryKey('SPACE_A'))?.isInvalidated).toBe(true)
+    expect(queryClient.getQueryState(propertyKeysQueryKey('SPACE_B'))?.isInvalidated).toBe(false)
+  })
+
+  it('an event without a payload invalidates every space', async () => {
+    ensurePropertyKeysInvalidationListener()
+    await fetchPropertyKeysOnce('SPACE_A')
+    await fetchPropertyKeysOnce('SPACE_B')
+
+    const handler = eventListeners.get(EVENT_PROPERTY_CHANGED)
+    if (!handler) throw new Error(`${EVENT_PROPERTY_CHANGED} listener was never registered`)
+    handler({})
+
+    expect(queryClient.getQueryState(propertyKeysQueryKey('SPACE_A'))?.isInvalidated).toBe(true)
+    expect(queryClient.getQueryState(propertyKeysQueryKey('SPACE_B'))?.isInvalidated).toBe(true)
   })
 
   it('invalidatePropertyKeysCache() invalidates every cached spaceKey so they refetch', async () => {
