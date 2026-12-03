@@ -673,12 +673,11 @@ export function checkMergeProducer({ lines, shardLines, writeDir, push }) {
  *     rewrites the real tracking issue — the #2947 rule the schedule gate
  *     used to enforce.
  *
- *     The env is `LANE_AUTHORITATIVE`: the workflow-wide `CRON_EQUIVALENT`
- *     minus its `lanes == 'all'` clause, because each lane now writes its OWN
- *     issue and a lane subset is therefore complete data about everything
- *     this job touches. Requiring `CRON_EQUIVALENT` here would force the
- *     filer to dry-run on exactly the single-lane re-run the `lanes` input
- *     exists to make cheap.
+ *     The env is `LANE_AUTHORITATIVE`, not the workflow-wide `CRON_EQUIVALENT`
+ *     (the cron alone), because each lane now writes its OWN issue and a lane
+ *     subset is therefore complete data about everything this job touches.
+ *     Requiring `CRON_EQUIVALENT` here would force the filer to dry-run on
+ *     exactly the single-lane re-run the `lanes` input exists to make cheap.
  *
  *     What is NOT relaxed: the `--dry-run` must still be selected from that
  *     name. A bare `--dry-run`, or one keyed off something else, still fails

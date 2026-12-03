@@ -160,18 +160,19 @@ on:
         default: false
       lanes:
         description: >-
-          Which lanes to run: `all`, or a comma-separated subset of
-          clippy-clean, bench-smoke, bench-slo, mutants, mutants-frontend,
-          fuzz, type-aware-lint, android-launch, full-suite, stale-pins. Re-running one lane after a fix
-          costs that lane instead of the whole ~4 h matrix.
+          The lanes to run, comma-separated: the one your change touches, out
+          of clippy-clean, bench-smoke, bench-slo, mutants, mutants-frontend,
+          fuzz, type-aware-lint, android-launch, full-suite, stale-pins. No
+          `all`: every lane at once holds most of the account's runners for
+          hours, and the weekly cron already runs them.
 
-          A subset still WRITES for the two mutation lanes: each owns its own
+          A dispatch still WRITES for the two mutation lanes: each owns its own
           tracking issue, so running one alone is complete data about the
           issue it updates. It is a smoke run for the fuzz and
           scheduled-failure trackers, which span the whole run — those
-          `--dry-run` on any subset (see `CRON_EQUIVALENT`).
-        required: false
-        default: 'all'
+          `--dry-run` on any dispatch (see `CRON_EQUIVALENT`).
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -209,32 +210,18 @@ env:
   # Lane names here are also their job ids, which the reporter's `--scope` needs.
   NIGHTLY_CRON: '17 4 * * 0,2-6'
   NIGHTLY_LANES: full-suite android-launch
-  # #3960 — the runs the three writers (`file-mutation-survivors`,
-  # `file-fuzz-findings`, `report-scheduled-failures`) treat as authoritative:
-  # the cron, and a `workflow_dispatch` on `refs/heads/main` with every input
-  # at its declared default, which tests exactly what the cron tests and so
-  # writes for real. Any other ref (the tracking issues are repo-wide; a
-  # branch's lane health is not the repository's) or a changed input (a
-  # shortened budget can report a still-broken lane as recovered, and a lane
-  # subset reports the lanes it did not run as skipped) is a smoke run: the
-  # writers still perform every read and `--dry-run` the `gh` writes. Every
-  # declared input appears in it, at its declared default. The nightly cron is
-  # a cron too: its subset writes because the scheduled-failure reporter judges
-  # only the nightly lanes on it (`--scope`), and no other writer runs then.
+  # #3960 — the runs the fuzz and scheduled-failure writers
+  # (`file-fuzz-findings`, `report-scheduled-failures`) treat as
+  # authoritative: the cron alone. Their trackers span the whole run, and only
+  # the cron runs every lane (a dispatch cannot ask for `all`), so a dispatch
+  # is a smoke run: the writers still perform every read and `--dry-run` the
+  # `gh` writes. The nightly cron is a cron too: its subset writes because the
+  # scheduled-failure reporter judges only the nightly lanes on it (`--scope`),
+  # and no other writer runs then.
   #
-  # TWO of the three writers read this value directly. `file-mutation-survivors`
-  # derives a narrower `LANE_AUTHORITATIVE` from it: since its tracking issue
-  # was split per lane, `lanes == 'all'` is no longer part of ITS authority,
-  # because a lane subset is complete data about every issue it writes. The
-  # clause is still right for the other two, whose trackers span the whole run.
-  # See that job for the full reasoning.
-  CRON_EQUIVALENT: >-
-    ${{ github.event_name == 'schedule'
-      || (github.ref == 'refs/heads/main'
-          && (github.event.inputs.mutants_timeout || '900') == '900'
-          && (github.event.inputs.fuzz_seconds || '300') == '300'
-          && (github.event.inputs.slo_include_problem || 'false') == 'false'
-          && (github.event.inputs.lanes || 'all') == 'all') }}
+  # `file-mutation-survivors` has its own `LANE_AUTHORITATIVE`: a lane subset
+  # is complete data about every issue it writes. See that job.
+  CRON_EQUIVALENT: ${{ github.event_name == 'schedule' }}
 
 jobs:
   # ---------------------------------------------------------------------------
@@ -273,7 +260,7 @@ jobs:
           # Rides via `env:`, not inline `${{ }}`, per zizmor
           # template-injection: this is attacker-controllable in the sense
           # that anything a dispatch input carries reaches the shell.
-          LANES: ${{ github.event.inputs.lanes || 'all' }}
+          LANES: ${{ github.event.inputs.lanes }}
           SCHEDULE: ${{ github.event.schedule }}
         run: |
           set -euo pipefail
@@ -281,7 +268,8 @@ jobs:
           # A cron run has no `lanes` input; the cron that fired picks them.
           # An unknown cron fails rather than running every lane.
           case "$SCHEDULE" in
-            '' | '17 4 * * 1') ;;
+            '') ;;
+            '17 4 * * 1') LANES=$known ;;
             "$NIGHTLY_CRON") LANES=$NIGHTLY_LANES ;;
             *)
               echo "::error::no lane list for cron '$SCHEDULE'; add it to this step"
@@ -290,30 +278,24 @@ jobs:
           esac
           sel=$(printf '%s' "$LANES" | tr ',' ' ' | tr -s '[:space:]' ' ' \
                 | sed 's/^ //; s/ $//')
-          # Not `sel=all`: `github.event.inputs.lanes || 'all'` already covers
-          # unset and empty, so the only inputs reaching here are
-          # whitespace/comma-only ones — `lanes=' '`, `lanes=','` — and those
-          # are typos. Erroring beats both silent readings: `sel=all` runs the
-          # full ~4 h matrix, and simply falling through selects NOTHING (an
-          # empty list makes the loop below iterate zero times, so the
-          # unknown-lane branch never fires — measured, not assumed).
+          # An empty list (`lanes=' '`, `lanes=','`) is a typo: falling
+          # through would select NOTHING (the loop below iterates zero times,
+          # so the unknown-lane branch never fires — measured, not assumed).
           if [ -z "$sel" ]; then
-            echo "::error::lanes is empty after normalising '$LANES'. Use 'all' or a comma-separated subset of: $known"
+            echo "::error::lanes is empty after normalising '$LANES'. Name the lane your change touches, out of: $known"
             exit 1
           fi
-          if [ "$sel" = all ]; then
-            sel="$known"
-          else
-            for name in $sel; do
-              case " $known " in
-                *" $name "*) ;;
-                *)
-                  echo "::error::unknown lane '$name'. Known lanes: $known. Use 'all' or a comma-separated subset."
-                  exit 1
-                  ;;
-              esac
-            done
-          fi
+          # `all` is not a lane: every lane at once holds most of the account's
+          # runners for hours, starving every PR. The weekly cron runs them all.
+          for name in $sel; do
+            case " $known " in
+              *" $name "*) ;;
+              *)
+                echo "::error::unknown lane '$name'. Dispatch only the lane your change touches, out of: $known"
+                exit 1
+                ;;
+            esac
+          done
           # Output KEYS underscore the lane name: a hyphenated job id in
           # `needs.<id>` is proven here (`needs.mutants-merge.outputs.…`),
           # a hyphenated OUTPUT name is not, and `a.b-c` has a second
@@ -2199,7 +2181,7 @@ jobs:
           RAN_FRONTEND: ${{ needs.select-lanes.outputs.mutants_frontend }}
           # PER-LANE authority, deliberately not `CRON_EQUIVALENT`.
           #
-          # That value folds in `lanes == 'all'` because the fuzz and
+          # That value is the cron alone because the fuzz and
           # scheduled-failure trackers span the WHOLE run: a subset there
           # really is partial data about what they report. Since the split
           # this filer is not — each lane writes its OWN issue and cannot see
@@ -2208,10 +2190,11 @@ jobs:
           # `lanes=mutants-frontend` re-run would reach the filer and then
           # write nothing.
           #
-          # Every OTHER clause of `CRON_EQUIVALENT` is kept — the ref, and the
-          # one declared input that changes what the mutants lane measures.
-          # `fuzz_seconds` and `slo_include_problem` cannot affect either
-          # mutation lane, so they are not part of this lane's authority.
+          # A dispatch writes from `main` only (the tracking issues are
+          # repo-wide; a branch's lane health is not the repository's) and at
+          # the default `mutants_timeout`, the one input that changes what the
+          # mutants lane measures: a shortened budget can report a
+          # still-broken mutant as killed.
           LANE_AUTHORITATIVE: >-
             ${{ github.event_name == 'schedule'
               || (github.ref == 'refs/heads/main'
