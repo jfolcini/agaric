@@ -7553,75 +7553,58 @@ mod loro_engine {
     }
 }
 
+// Probes in alphabetical order, so a new one lands beside its neighbours; each documents itself.
 criterion_group!(
     slo_green,
-    bench_get_block,
-    bench_get_properties,
-    bench_list_blocks,
+    bench_add_tag,
     bench_batch_resolve,
     bench_count_agenda_batch_by_source,
     bench_count_backlinks_batch,
+    bench_count_property_usage,
+    bench_create_block,
+    bench_delete_restore_block,
+    bench_edit_block,
+    bench_enter_split_and_merge,
     bench_export_page_markdown,
-    bench_load_page_subtree,
+    bench_filtered_blocks_query,
+    bench_get_block,
+    bench_get_properties,
     bench_journal_week_open,
+    bench_list_all_tags_in_space_10k,
+    bench_list_all_tags_in_space_1k,
+    bench_list_blocks,
+    bench_list_page_attachments,
+    bench_list_page_links,
     bench_list_pages_with_metadata,
     bench_list_pages_with_metadata_namespace,
-    bench_filtered_blocks_query,
-    bench_list_page_links,
-    bench_revert_ops_50op_at_100k,
-    // Positional undo and page History on an op log spread over many pages; no budget yet.
-    bench_oplog_spread_100k_ops,
-    bench_oplog_spread_300k_ops,
-    bench_create_block,
-    bench_edit_block,
-    bench_set_property,
-    bench_move_block,
-    // The writes whose settle pays a whole-vault rebuild; no budget yet.
-    bench_move_block_cross_page,
-    bench_add_tag,
-    // #5691 — the other save-path commands; no budget yet.
-    bench_delete_restore_block,
-    // #6559 — what Enter and a merge wait for; no budget.
-    bench_enter_split_and_merge,
-    // #5691 — page mode's batch reads at its cap and at twice it; no budget yet.
-    bench_page_mode_reads_at_cap,
-    bench_page_mode_reads_at_twice_cap,
-    // #5410 — MCP `list_attachments` by page; no budget yet.
-    bench_list_page_attachments,
-    bench_preview_space_move,
-    // #5841 S0 — the Settings › Properties usage badges; no budget yet.
-    bench_count_property_usage,
-    // #5841 S3 — the Change type dialog's counts; no budget yet.
-    bench_preview_property_type_change,
-    // #2601 — graduated from the problem tier: the bounded-horizon
-    // materialization makes the warm-cache read an O(window) index scan that
-    // clears its budget with margin at every fixture size.
     bench_list_projected_agenda,
     bench_list_projected_agenda_past_day,
+    bench_load_page_subtree,
+    bench_move_block,
+    bench_move_block_cross_page,
+    bench_oplog_spread_100k_ops,
+    bench_oplog_spread_300k_ops,
+    bench_page_mode_reads_at_cap,
+    bench_page_mode_reads_at_twice_cap,
+    bench_preview_property_type_change,
+    bench_preview_space_move,
     bench_query_by_property_selective_value,
-    // #5366 — the Tags view and the Search panel.
-    bench_list_all_tags_in_space_1k,
-    bench_list_all_tags_in_space_10k,
-    bench_search_blocks_short_query,
-    bench_search_blocks_word_query,
-    bench_search_blocks_short_terms,
-    // #5679 — "Search everything under #tag"; no budget yet.
-    bench_search_blocks_under_tag,
-    // #5712 — what a completed pull's session-end sweep costs; no budget yet.
-    bench_sweep_deferred_purges,
-    // #6242 — the tag mention scan beside the work its sync import already pays; no budget yet.
     bench_reindex_fts_references,
-    // #5402 — the MCP read paths.
-    mcp_reads::bench_mcp_get_page_markdown,
-    mcp_reads::bench_mcp_get_journal,
-    mcp_reads::bench_mcp_resolve,
-    mcp_reads::bench_mcp_query,
-    mcp_reads::bench_mcp_search,
-    // #6527 — the page-heavy vault's page-sensitive probes; no budget yet.
-    page_heavy::bench_page_heavy_vault,
-    // The Loro engine at 10K blocks, and two devices editing one block between syncs.
-    loro_engine::bench_loro_space_paths,
+    bench_revert_ops_50op_at_100k,
+    bench_search_blocks_short_query,
+    bench_search_blocks_short_terms,
+    bench_search_blocks_under_tag,
+    bench_search_blocks_word_query,
+    bench_set_property,
+    bench_sweep_deferred_purges,
     loro_engine::bench_loro_concurrent_edit_merge,
+    loro_engine::bench_loro_space_paths,
+    mcp_reads::bench_mcp_get_journal,
+    mcp_reads::bench_mcp_get_page_markdown,
+    mcp_reads::bench_mcp_query,
+    mcp_reads::bench_mcp_resolve,
+    mcp_reads::bench_mcp_search,
+    page_heavy::bench_page_heavy_vault,
 );
 
 criterion_group!(

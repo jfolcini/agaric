@@ -451,9 +451,12 @@ function hasGreedyAdjacency(node: DocNode | BlockLevelNode | ListItemNode): bool
 
 const ULID = '01HZ00000000000000000BLOCK'
 
-/** Finding shapes whose serialization is already a strict fixpoint. */
+/**
+ * Finding shapes whose serialization is already a strict fixpoint. New seeds go in
+ * issue-number order, each under a comment naming its issue.
+ */
 const FIXPOINT_SEEDS: readonly DocNode[] = [
-  // hardBreak inside a table cell (degrades to a space, table stays intact)
+  // #2412: hardBreak inside a table cell (degrades to a space, table stays intact)
   doc(
     table(
       tableRow(
@@ -463,21 +466,21 @@ const FIXPOINT_SEEDS: readonly DocNode[] = [
       tableRow(tableCell(paragraph(text('c'))), tableCell(paragraph(text('d')))),
     ),
   ),
-  // math_inline immediately followed by digit text (currency-closer seam)
+  // #2413: math_inline immediately followed by digit text (currency-closer seam)
   doc(paragraph(mathInline('x'), text('5 apples'))),
-  // hardBreak inside a heading
+  // #2414: hardBreak inside a heading
   doc(heading(2, text('line one'), hardBreak(), text('line two'))),
-  // hardBreak inside a task paragraph
+  // #2415: hardBreak inside a task paragraph
   doc(task('TODO', text('buy milk'), hardBreak(), text('and eggs'))),
-  // cross-node `$` seam (node-final literal `$` before a marked node)
+  // #2416: cross-node `$` seam (node-final literal `$` before a marked node)
   doc(paragraph(text('Prices: 5$'), bold('or 10$'))),
-  // math_inline latex containing `$` and edge whitespace
+  // #2417: math_inline latex containing `$` and edge whitespace
   doc(paragraph(mathInline('a$b'), text(' and '), mathInline(' x '))),
-  // literal ((ULID)) text alongside a live block_ref
+  // #2418: literal ((ULID)) text alongside a live block_ref
   doc(paragraph(text(`see ((${ULID})) here `), blockRef(ULID))),
-  // adjacent sibling blockquotes (doc merges; the STRING is already stable)
+  // #2419: adjacent sibling blockquotes (doc merges; the STRING is already stable)
   doc(blockquote(paragraph(text('first quote'))), blockquote(paragraph(text('second quote')))),
-  // task paragraph as first child of a listItem (`- - [ ]`)
+  // #2420: task paragraph as first child of a listItem (`- - [ ]`)
   doc(bulletList(listItem(task('TODO', text('buy milk'))), listItem(paragraph(text('plain'))))),
   // #4019: a list followed by a sibling paragraph whose text starts with a
   // SPACE. `- \\` + `\n` + ` a` — the item text is an escaped backslash, so the
@@ -488,7 +491,7 @@ const FIXPOINT_SEEDS: readonly DocNode[] = [
   // (genuinely nested content) are pinned as strings in
   // `markdown-serializer.test.ts`.
   doc(bulletList(listItem(paragraph(text('\\')))), paragraph(text(' a'))),
-  // the two-space twin: the paragraph IS nested content of the item
+  // #4019, the two-space twin: the paragraph IS nested content of the item
   doc(bulletList(listItem(paragraph(text('\\')), paragraph(text('a'))))),
   // #4019, the marker-indent twin (found by fuzzing the same adjacency): a
   // paragraph indented past the parser's 3-space marker tolerance can come back
@@ -506,36 +509,8 @@ const FIXPOINT_SEEDS: readonly DocNode[] = [
   // string edge are equally not-a-word.
   doc(bulletList(listItem(paragraph(text('a')))), paragraph(text('  _ '))),
   doc(bulletList(listItem(paragraph(text('a')), paragraph(text('  _ '))))),
-  // …and its tab twin, from the same sweep.
+  // #4049, its tab twin, from the same sweep.
   doc(bulletList(listItem(paragraph(text('a')))), paragraph(text('  _\t'))),
-  // #4071: a list, a sibling paragraph whose own text is indented a whole nest
-  // level, and a SECOND list. Serializing normalizes the markers to column 0,
-  // which drops the item's content column below the paragraph's indent — so
-  // before the defuse the paragraph was swallowed on reparse, the two lists
-  // fused into one and the second renumbered, on the SECOND pass only. Pinned
-  // for both list kinds: the ordered pair is what renumbers, and the bullet
-  // pair is what proves the fix is about the indent and not about numbering.
-  doc(
-    { type: 'orderedList', content: [listItem(paragraph(text('a')))] },
-    paragraph(text('    - item')),
-    { type: 'orderedList', content: [listItem(paragraph(text('b')))] },
-  ),
-  doc(
-    bulletList(listItem(paragraph(text('a')))),
-    paragraph(text('    > quoted')),
-    bulletList(listItem(paragraph(text('b')))),
-  ),
-  // #4071/#4076, the tab arm of the same defuse: a paragraph whose LEADING
-  // whitespace run holds a tab never comes back verbatim (the importer rewrites
-  // such a run as the columns it occupies), so it must be escaped wherever it
-  // sits — with no list in front of it, on a paragraph's CONTINUATION line, and
-  // as a list item's non-first child. These shapes are only reachable because
-  // `\<tab>` decodes; leaving them unescaped would have traded one
-  // second-pass convergence for another.
-  doc(paragraph(text('\tx'))),
-  doc(paragraph(text('a')), paragraph(text('\tx'))),
-  doc(paragraph(text('a'), hardBreak(), text('\tb'))),
-  doc(bulletList(listItem(paragraph(text('a')), paragraph(text('\tx'))))),
   // #4049, the table-cell arm found by the post-fix sweep: a cell TRIMS its
   // edge whitespace, so `_ ` comes back as `_`; and a hardBreak inside a cell
   // degrades to a space, so `text('_') · hardBreak · text('a')` comes back as
@@ -564,6 +539,34 @@ const FIXPOINT_SEEDS: readonly DocNode[] = [
       ),
     ),
   ),
+  // #4071: a list, a sibling paragraph whose own text is indented a whole nest
+  // level, and a SECOND list. Serializing normalizes the markers to column 0,
+  // which drops the item's content column below the paragraph's indent — so
+  // before the defuse the paragraph was swallowed on reparse, the two lists
+  // fused into one and the second renumbered, on the SECOND pass only. Pinned
+  // for both list kinds: the ordered pair is what renumbers, and the bullet
+  // pair is what proves the fix is about the indent and not about numbering.
+  doc(
+    { type: 'orderedList', content: [listItem(paragraph(text('a')))] },
+    paragraph(text('    - item')),
+    { type: 'orderedList', content: [listItem(paragraph(text('b')))] },
+  ),
+  doc(
+    bulletList(listItem(paragraph(text('a')))),
+    paragraph(text('    > quoted')),
+    bulletList(listItem(paragraph(text('b')))),
+  ),
+  // #4071/#4076, the tab arm of the same defuse: a paragraph whose LEADING
+  // whitespace run holds a tab never comes back verbatim (the importer rewrites
+  // such a run as the columns it occupies), so it must be escaped wherever it
+  // sits — with no list in front of it, on a paragraph's CONTINUATION line, and
+  // as a list item's non-first child. These shapes are only reachable because
+  // `\<tab>` decodes; leaving them unescaped would have traded one
+  // second-pass convergence for another.
+  doc(paragraph(text('\tx'))),
+  doc(paragraph(text('a')), paragraph(text('\tx'))),
+  doc(paragraph(text('a'), hardBreak(), text('\tb'))),
+  doc(bulletList(listItem(paragraph(text('a')), paragraph(text('\tx'))))),
   // #5160 D2: a hardBreak is a bare `\n`, so every line of a paragraph is a
   // line the block parser dispatches, and two sibling paragraphs need a blank
   // line between them. The break at a paragraph's edge, or doubled, keeps the
