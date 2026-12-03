@@ -40,22 +40,6 @@ publish = false
 # pointer when multiple targets exist.
 default-run = "agaric"
 
-# Cargo-machete allowlist —.
-#
-# Each entry must carry a reachability rationale so a future audit can decide
-# whether to keep, remove, or replace. cargo-machete flags these because their
-# `use` statements live inside feature-gated modules or behind conditional
-# compilation, so the static analyzer can't see the call site under the
-# default feature set — but the runtime path is active and the crate ships
-# in the final binary.
-[package.metadata.cargo-machete]
-ignored = [
-    "rand",         # crypto-quality random used outside the sync cluster; also transitive.
-    "rustls",       # pure-Rust TLS stack. Direct dep + transitive via reqwest 0.13, hyper-rustls, tauri-plugin-updater.
-    "sha2",         # SHA-256 hashing used outside the sync cluster; also transitive.
-    "futures-util", # Stream / Sink combinators. Direct dep + transitive via futures, sqlx-core, reqwest, hyper-util, gio, glib.
-]
-
 [lints.rust]
 unsafe_code = "deny"
 # `fuzzing` is set by cargo-fuzz when the src-tauri/fuzz crate compiles this lib
@@ -276,7 +260,7 @@ tracing-opentelemetry = "0.34"
 # (`tokio-tungstenite`, `tokio-rustls`, `rcgen`, `mdns-sd`, `if-addrs`,
 # `qrcode`, `x509-parser`). What remains here is used by app *production* code
 # outside the sync cluster (or is a shared TLS/crypto dep): `rustls`,
-# `futures-util`, `sha2`, `rand`. `rustls` stays because the app installs the
+# `futures-util`, `rand`. `rustls` stays because the app installs the
 # ring `CryptoProvider` at startup, which iroh's QUIC handshake needs. The
 # mTLS-era test deps (`tokio-tungstenite`, `rcgen`, `x509-parser`) went with
 # `src/sync_net/tests.rs` in #3464, `mdns-sd` with the swap to
@@ -284,7 +268,6 @@ tracing-opentelemetry = "0.34"
 # had already been dropped.
 rustls = { version = "0.23", default-features = false, features = ["std", "tls12", "ring"] }
 futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
-sha2 = "0.11"
 rand = "0.10"
 tracing-appender = "0.2.4"
 tauri-plugin-process = "2.3.1"
