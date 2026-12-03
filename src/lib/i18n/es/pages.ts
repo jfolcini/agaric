@@ -221,6 +221,21 @@ export const pages: Record<string, string> = {
   'canvas.connectFailed': 'No se han conectado las tarjetas: {{reason}}',
   'canvas.moveTooMany':
     'Demasiadas tarjetas para moverlas a la vez: selecciona {{max}} como máximo.',
+  'canvas.toolbarLabel': 'Estilo de la tarjeta',
+  'canvas.shapeLabel': 'Forma de la tarjeta',
+  'canvas.shape.rectangle': 'Rectángulo',
+  'canvas.shape.ellipse': 'Elipse',
+  'canvas.shape.diamond': 'Rombo',
+  'canvas.colorLabel': 'Color de la tarjeta',
+  'canvas.clearColor': 'Sin color',
+  'canvas.moreActions': 'Más acciones',
+  'canvas.editText': 'Editar el texto',
+  'canvas.styleFailed': 'No se ha cambiado el estilo de las tarjetas: {{reason}}',
+  'canvas.styleTooMany':
+    'Demasiadas tarjetas para cambiar su estilo a la vez: selecciona {{max}} como máximo.',
+  'canvas.colorNone': 'sin color',
+  'canvas.cardDescription_one': '{{shape}}, {{color}}, {{count}} conexión',
+  'canvas.cardDescription_other': '{{shape}}, {{color}}, {{count}} conexiones',
   'pageMode.todoToggleTip': 'Poner o quitar TODO',
   'pageMode.saveFailed':
     'Algunos cambios de esta página aún no se han podido guardar; se volverá a intentar con tu próxima edición.',

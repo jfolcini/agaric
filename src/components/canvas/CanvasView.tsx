@@ -1,13 +1,13 @@
 /**
  * CanvasView — a page drawn as a canvas (#7214): its top-level blocks as cards on a surface that
- * pans and zooms, where they are selected, moved, resized, connected, deleted and their text
- * edited. It replaces the page's `BlockTree`, as page mode does, and owns the one roving editor
- * that moves between its cards (`useCardEditor`).
+ * pans and zooms, where they are selected, moved, resized, connected, styled (`SelectionToolbar`),
+ * deleted and their text edited. It replaces the page's `BlockTree`, as page mode does, and owns
+ * the one roving editor that moves between its cards (`useCardEditor`).
  */
 
 import { StickyNote } from 'lucide-react'
 import type React from 'react'
-import { useCallback, useMemo, useState, useSyncExternalStore } from 'react'
+import { useCallback, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { type CardResolvers, CardView } from '@/components/canvas/CardView'
@@ -18,6 +18,7 @@ import { CanvasStore } from '@/components/canvas/engine/store'
 import { useCanvasController } from '@/components/canvas/engine/useCanvasController'
 import { inCardEditor, useCanvasGestures } from '@/components/canvas/engine/useCanvasGestures'
 import { ResizeHandles } from '@/components/canvas/ResizeHandles'
+import { SelectionToolbar, type ToolbarHandle } from '@/components/canvas/SelectionToolbar'
 import { useCanvasData } from '@/components/canvas/useCanvasData'
 import { type OpenEditorRef, useCardEditor } from '@/components/canvas/useCardEditor'
 import { EmptyState } from '@/components/common/EmptyState'
@@ -26,7 +27,7 @@ import { LoadingSkeleton } from '@/components/rendering/LoadingSkeleton'
 import { ZoomControls } from '@/components/rendering/ZoomControls'
 import { useRichContentCallbacks } from '@/hooks/useRichContentCallbacks'
 import { unresolvedBlockLabel, unresolvedTagLabel } from '@/lib/block-title'
-import { isEditableTarget } from '@/lib/keyboard-config'
+import { isEditableTarget, matchesShortcutBinding } from '@/lib/keyboard-config'
 import { cn } from '@/lib/utils'
 import { usePageBlockStore } from '@/stores/page-blocks'
 
@@ -67,6 +68,7 @@ function CanvasSurface({ store, pageId, pageTitle, editorRef }: CanvasSurfacePro
   const subscribe = useCallback((notify: () => void) => store.subscribe('order', notify), [store])
   const order = useSyncExternalStore(subscribe, () => store.order)
   const resolve = useCardResolvers()
+  const toolbarRef = useRef<ToolbarHandle>(null)
   return (
     <div className="relative min-h-80 flex-1">
       {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- the canvas is an application widget: it takes the zoom and pan keys itself */}
@@ -78,9 +80,10 @@ function CanvasSurface({ store, pageId, pageTitle, editorRef }: CanvasSurfacePro
         // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- the same widget: its keys act only while it has focus
         tabIndex={0}
         // `overflow-clip`, not `hidden`: a hidden box can still be scrolled by `focus()` or
-        // `scrollIntoView`, which would move the world behind the camera's back.
+        // `scrollIntoView`, which would move the world behind the camera's back. `peer`: the
+        // toolbar hides while it moves (`SelectionToolbar`).
         className={cn(
-          'absolute inset-0 touch-none overflow-clip rounded-lg border border-border bg-background select-none focus-ring-visible data-pan:cursor-grab',
+          'peer absolute inset-0 touch-none overflow-clip rounded-lg border border-border bg-background select-none focus-ring-visible data-pan:cursor-grab',
           // Zoomed far out the dots would run together.
           !controller.far && GRID_DOTS,
         )}
@@ -100,7 +103,10 @@ function CanvasSurface({ store, pageId, pageTitle, editorRef }: CanvasSurfacePro
           if (!e.currentTarget.contains(e.target as Node) || isEditableTarget(e.target)) return
           // So is one pressed on a control of the open editor: an image's resize handle.
           if (inCardEditor(e.target)) return
-          if (!gestures.onKeyDown(e)) controller.onKeyDown(e)
+          if (matchesShortcutBinding(e, 'canvasMenu') && toolbarRef.current) {
+            e.preventDefault()
+            toolbarRef.current.openMenu()
+          } else if (!gestures.onKeyDown(e)) controller.onKeyDown(e)
         }}
         onKeyUp={(e) => {
           gestures.onKeyUp(e)
@@ -150,6 +156,16 @@ function CanvasSurface({ store, pageId, pageTitle, editorRef }: CanvasSurfacePro
           data-testid="canvas-marquee"
         />
       </div>
+      {cardEditor.editingId === null && (
+        <SelectionToolbar
+          ref={toolbarRef}
+          store={store}
+          pageId={pageId}
+          viewportRef={controller.viewportRef}
+          editText={cardEditor.begin}
+          removeSelected={gestures.removeSelected}
+        />
+      )}
       {order.length === 0 && (
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
           <EmptyState

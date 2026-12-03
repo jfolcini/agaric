@@ -116,6 +116,8 @@ export interface CanvasGestures {
   onKeyDown: (e: React.KeyboardEvent) => boolean
   onKeyUp: (e: React.KeyboardEvent) => void
   onBlur: () => void
+  /** Send the selected cards to the Trash, as the Delete key does. */
+  removeSelected: () => void
 }
 
 export function useCanvasGestures(
@@ -200,12 +202,15 @@ export function useCanvasGestures(
     }
     // Captured only now: a captured pointer's click goes to the viewport, not the link under it.
     viewportRef.current?.setPointerCapture(from.pointerId)
+    // Marked while the pointer drags, so what floats over the cards can step aside.
+    viewportRef.current?.toggleAttribute('data-dragging', true)
   }
 
   const end = (commit: boolean): void => {
     const ending = session.current
     if (ending === null) return
     session.current = null
+    viewportRef.current?.removeAttribute('data-dragging')
     if (ending.kind === 'marquee') {
       if (marqueeRef.current) marqueeRef.current.hidden = true
       if (!commit) store.select(ending.before)
@@ -400,5 +405,6 @@ export function useCanvasGestures(
     onBlur: () => {
       if (session.current !== null && !('press' in session.current)) end(true)
     },
+    removeSelected,
   }
 }

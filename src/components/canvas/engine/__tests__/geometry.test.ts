@@ -1,6 +1,6 @@
 /**
- * geometry (#7214): where a connector leaves and enters its cards, the curve between them and the
- * arrowheads drawn at its ends.
+ * geometry (#7214): how tall a card's shape must be to hold its text; where a connector leaves and
+ * enters its cards, the curve between them and the arrowheads drawn at its ends.
  */
 
 import { describe, expect, it } from 'vitest'
@@ -9,6 +9,8 @@ import {
   ARROW_LENGTH,
   connectorPaths,
   facingSides,
+  fitHeight,
+  INSCRIBED,
   sidePoint,
 } from '@/components/canvas/engine/geometry'
 
@@ -17,6 +19,24 @@ const box = (x: number, y: number, w = 240, h = 120) => ({ x, y, w, h })
 /** The points of a path's commands, in order. */
 const points = (d: string): Array<[number, number]> =>
   [...d.matchAll(/(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/g)].map((m) => [Number(m[1]), Number(m[2])])
+
+describe('fitHeight', () => {
+  it('is the text’s height in a rectangle, √2 times it in an ellipse, twice it in a diamond', () => {
+    expect(fitHeight(undefined, 100)).toBe(100)
+    expect(fitHeight('ellipse', 100)).toBeCloseTo(100 * Math.SQRT2, 9)
+    expect(fitHeight('diamond', 100)).toBe(200)
+  })
+
+  it('makes the shape’s inscribed box exactly as tall as the text', () => {
+    for (const shape of [undefined, 'ellipse', 'diamond'] as const) {
+      expect(fitHeight(shape, 57) * INSCRIBED[shape ?? 'rectangle']).toBeCloseTo(57, 9)
+    }
+  })
+
+  it('needs no height for no text', () => {
+    expect(fitHeight('diamond', 0)).toBe(0)
+  })
+})
 
 describe('sidePoint', () => {
   it('is the midpoint of each side', () => {

@@ -222,6 +222,21 @@ export const pages: Record<string, string> = {
   'canvas.connectFailed': 'Die Karten wurden nicht verbunden: {{reason}}',
   'canvas.moveTooMany':
     'Zu viele Karten, um sie auf einmal zu verschieben: Wähle höchstens {{max}} aus.',
+  'canvas.toolbarLabel': 'Kartenstil',
+  'canvas.shapeLabel': 'Kartenform',
+  'canvas.shape.rectangle': 'Rechteck',
+  'canvas.shape.ellipse': 'Oval',
+  'canvas.shape.diamond': 'Raute',
+  'canvas.colorLabel': 'Kartenfarbe',
+  'canvas.clearColor': 'Keine Farbe',
+  'canvas.moreActions': 'Weitere Aktionen',
+  'canvas.editText': 'Text bearbeiten',
+  'canvas.styleFailed': 'Der Stil der Karten wurde nicht geändert: {{reason}}',
+  'canvas.styleTooMany':
+    'Zu viele Karten, um ihren Stil auf einmal zu ändern: Wähle höchstens {{max}} aus.',
+  'canvas.colorNone': 'keine Farbe',
+  'canvas.cardDescription_one': '{{shape}}, {{color}}, {{count}} Verbindung',
+  'canvas.cardDescription_other': '{{shape}}, {{color}}, {{count}} Verbindungen',
   'pageMode.todoToggleTip': 'TODO setzen oder entfernen',
   'pageMode.saveFailed':
     'Einige Änderungen an dieser Seite konnten noch nicht gespeichert werden; sie werden bei deiner nächsten Bearbeitung erneut versucht.',

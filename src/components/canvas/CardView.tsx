@@ -1,15 +1,22 @@
 /**
- * CardView — one card of a canvas (#7214): a top-level block of the page at its place, drawn
- * static, or hosting the canvas's roving editor while its text is edited. It subscribes to its own
- * record and to whether it is selected, so a card that moves or is picked re-renders alone. The
- * card is at least its rect's height and grows to show all its text, as it is typed too. Zoomed
- * far out it shows only its first line as plain text, enlarged against the zoom so it stays
- * legible.
+ * CardView — one card of a canvas (#7214): a top-level block of the page at its place, in its
+ * shape and colour, drawn static, or hosting the canvas's roving editor while its text is edited.
+ * It subscribes to its own record and to whether it is selected, so a card that moves or is picked
+ * re-renders alone. The card is at least its rect's height and grows to show all its text, as it
+ * is typed too; the text sits in the box inscribed in its shape (`INSCRIBED`). Zoomed far out it
+ * shows only its first line as plain text, enlarged against the zoom so it stays legible.
+ *
+ * Its edge and its selection ring keep one width on screen whatever the zoom (`--canvas-zoom`,
+ * from the controller). A colour tints its surface with the accent: little enough in a dark theme
+ * that its text keeps 4.5:1 on every accent in every theme. Its description says its shape,
+ * colour and how many connectors it has.
  */
 
 import type React from 'react'
 import { memo, useCallback, useMemo, useSyncExternalStore } from 'react'
+import { useTranslation } from 'react-i18next'
 
+import { INSCRIBED } from '@/components/canvas/engine/geometry'
 import type { CanvasStore } from '@/components/canvas/engine/store'
 import { EditableBlock } from '@/components/editor/EditableBlock'
 import { StaticBlock } from '@/components/editor/StaticBlock'
@@ -17,7 +24,9 @@ import { parse } from '@/editor/markdown-serializer'
 import type { BlockLevelNode, InlineNode } from '@/editor/types'
 import type { RovingEditorHandle } from '@/editor/use-roving-editor'
 import { untitledOr } from '@/lib/block-title'
+import type { CanvasColor, CanvasShape } from '@/lib/canvas-props'
 import { getPageDisplayName } from '@/lib/page-display'
+import { cn } from '@/lib/utils'
 import { usePageBlockStore } from '@/stores/page-blocks'
 import { useResolveStore } from '@/stores/resolve'
 
@@ -96,6 +105,40 @@ function firstLine(content: string, resolve: CardResolvers): string {
 // A click selects a card; a double-click or a key opens its editor (`useCanvasGestures`).
 const noFocus = (): void => {}
 
+/** A width on screen, whatever the zoom. */
+const ON_SCREEN = 'calc(var(--card-ring)/var(--canvas-zoom,1))'
+
+/** A rectangle's or an ellipse's edge, inside its box, so a neighbour never covers it. */
+const EDGE: React.CSSProperties = {
+  outline: `${ON_SCREEN} solid var(--card-edge)`,
+  outlineOffset: `calc(-1 * ${ON_SCREEN})`,
+}
+
+const tint = (color: CanvasColor): React.CSSProperties =>
+  ({ '--card-tint': `var(--accent-${color})` }) as React.CSSProperties
+
+const SHAPE_CLASSES: Readonly<Record<CanvasShape | 'rectangle', string>> = {
+  rectangle: 'rounded-lg overflow-hidden bg-(--card-surface) shadow-(--shadow-resting)',
+  ellipse:
+    'items-center justify-center rounded-[50%] overflow-hidden bg-(--card-surface) shadow-(--shadow-resting)',
+  // The polygon draws it; its stroke runs half outside the box at the four tips.
+  diamond: 'items-center justify-center overflow-visible',
+}
+
+/** What a card's description says: its shape, colour and connector count. */
+function useDescription(
+  shape: CanvasShape | undefined,
+  color: CanvasColor | undefined,
+  count: number,
+) {
+  const { t } = useTranslation()
+  return t('canvas.cardDescription', {
+    count,
+    shape: t(`canvas.shape.${shape ?? 'rectangle'}`),
+    color: color === undefined ? t('canvas.colorNone') : t(`tagList.color.${color}`),
+  })
+}
+
 function CardViewInner({
   store,
   id,
@@ -107,13 +150,16 @@ function CardViewInner({
   const subscribe = useCallback((notify: () => void) => store.subscribe(id, notify), [store, id])
   const card = useSyncExternalStore(subscribe, () => store.cards.get(id))
   const selected = useSyncExternalStore(subscribe, () => store.selection.has(id))
-  // Far, the title does not fill the card as the text did: the card keeps the height the text
-  // last measured, the box its connectors are drawn to.
-  const subscribeScene = useCallback(
-    (notify: () => void) => (far ? store.subscribe('scene', notify) : () => {}),
-    [store, far],
+  // As tall as its shape must be to hold its text. Far, the title does not fill the card as the
+  // text did: the card keeps the height the text last measured, the box its connectors are drawn
+  // to.
+  const height = useSyncExternalStore(subscribe, () => store.drawnRect(id)?.h ?? 0)
+  const subscribeEdges = useCallback(
+    (notify: () => void) => store.subscribe('edges', notify),
+    [store],
   )
-  const textHeight = useSyncExternalStore(subscribeScene, () => (far ? store.textHeight(id) : 0))
+  const connections = useSyncExternalStore(subscribeEdges, () => store.connections(id))
+  const description = useDescription(card?.shape, card?.color, connections)
   const content = usePageBlockStore((s) => s.blocksById.get(id)?.content ?? '')
   // The resolvers are stable and read a cache: its version is what says a name changed.
   // `StaticBlock` follows it itself, so only the title listens.
@@ -124,24 +170,61 @@ function CardViewInner({
     [far, content, resolve, resolveVersion],
   )
   if (!card) return null
+  const shape = card.shape ?? 'rectangle'
   return (
     <div
-      // The card being edited clips nothing: the editor's bubble menu shows above its text, and
-      // its `scrollIntoView` would scroll a hidden box under the camera.
-      className="absolute top-0 left-0 overflow-hidden rounded-lg border border-border bg-card text-card-foreground shadow-(--shadow-resting) data-editing:z-10 data-editing:overflow-visible data-selected:border-primary data-selected:ring-2 data-selected:ring-primary [&_.block-static]:cursor-default [&_.block-static:hover]:bg-transparent"
+      className={cn(
+        'absolute top-0 left-0 flex flex-col text-card-foreground [&_.block-static]:cursor-default [&_.block-static:hover]:bg-transparent',
+        // The card being edited clips nothing: the editor's bubble menu shows above its text, and
+        // its `scrollIntoView` would scroll a hidden box under the camera.
+        'data-editing:z-10 data-editing:overflow-visible',
+        // The edge has 3:1 on the canvas in every theme; a colour's is the accent towards the
+        // text colour, which keeps 3:1 too.
+        '[--card-surface:var(--card)] [--card-edge:var(--muted-foreground)] [--card-ring:1px]',
+        'data-color:[--card-surface:color-mix(in_oklab,var(--card-tint)_20%,var(--card))] dark:data-color:[--card-surface:color-mix(in_oklab,var(--card-tint)_9%,var(--card))]',
+        'data-color:[--card-edge:color-mix(in_oklab,var(--card-tint)_40%,var(--foreground))]',
+        'data-selected:[--card-edge:var(--primary)] data-selected:[--card-ring:2px]',
+        SHAPE_CLASSES[shape],
+      )}
       style={{
         transform: `translate(${card.x}px, ${card.y}px)`,
         width: card.w,
-        minHeight: Math.max(card.h, textHeight),
+        minHeight: height,
+        ...(shape === 'diamond' ? {} : EDGE),
+        ...(card.color === undefined ? {} : tint(card.color)),
       }}
+      aria-description={description}
       data-testid="canvas-card"
       data-card-id={id}
+      data-shape={shape}
+      data-color={card.color}
       data-selected={selected ? '' : undefined}
       data-editing={editor ? '' : undefined}
     >
+      {shape === 'diamond' && (
+        <svg
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 size-full overflow-visible"
+          viewBox="0 0 100 100"
+          preserveAspectRatio="none"
+        >
+          {/* Its stroke is not stretched with the box, and keeps its width against the zoom. */}
+          <polygon
+            points="50,0 100,50 50,100 0,50"
+            className="fill-(--card-surface) stroke-(--card-edge)"
+            style={{ strokeWidth: ON_SCREEN, vectorEffect: 'non-scaling-stroke' }}
+          />
+        </svg>
+      )}
       {/* The text's own box, not the card's, which is never shorter than its rect: a resize needs
-          the height the text alone takes. Measured only near: a title is shorter than the text. */}
-      <div ref={far ? undefined : measure} className="p-2">
+          the height the text alone takes. Measured only near: a title is shorter than the text.
+          Over the diamond's polygon. */}
+      <div
+        ref={far ? undefined : measure}
+        className="relative p-2"
+        style={{ width: `${INSCRIBED[shape] * 100}%` }}
+        data-testid="canvas-card-text"
+      >
         {editor ? (
           // At any zoom: zooming out to titles leaves the card being edited its text.
           // The viewport is `select-none`, under which WebKit lets no caret into the text.

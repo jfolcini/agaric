@@ -1,6 +1,6 @@
 /**
  * The canvas's gesture reducers (#7214): where a drag or a nudge puts cards, how a handle resizes
- * one, what a marquee spans, what a connect drop adds.
+ * one, what a marquee spans, what a connect drop adds, what a toolbar's style does to a card.
  */
 
 import { describe, expect, it } from 'vitest'
@@ -12,6 +12,7 @@ import {
   MIN_CARD,
   rectBetween,
   resized,
+  restyled,
   shifted,
   snap,
   toggled,
@@ -202,5 +203,21 @@ describe('connected', () => {
     expect(connected(source, 'C')).toBeNull()
     expect(connected(source, null)).toBeNull()
     expect(connected(source, 'A')).toBeNull()
+  })
+})
+
+describe('restyled', () => {
+  it('sets what the style names, takes off what it sets to null, and keeps the rest', () => {
+    const card = { ...rec('A', 10, 20), shape: 'ellipse' as const, color: 'blue' as const }
+
+    expect(restyled(card, { shape: 'diamond' })).toEqual({ ...card, shape: 'diamond' })
+    expect(restyled(card, { color: null })).toEqual({ ...rec('A', 10, 20), shape: 'ellipse' })
+    expect(restyled(card, { shape: null })).toEqual({ ...rec('A', 10, 20), color: 'blue' })
+    expect(restyled(rec('B', 0, 0), { color: 'rose' })).toEqual({
+      ...rec('B', 0, 0),
+      color: 'rose',
+    })
+    // A new record: the one the gesture snapshotted stays as it was.
+    expect(card.shape).toBe('ellipse')
   })
 })

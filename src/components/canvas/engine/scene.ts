@@ -1,7 +1,8 @@
 /**
  * sceneFrom — what a canvas page draws (#7214): a card for each direct child of the page, in
- * sibling order (which is paint order), at its stored `canvas_rect`. A card without a valid rect
- * waits in a grid right of the placed ones until the user moves it; nothing is written for it.
+ * sibling order (which is paint order), at its stored `canvas_rect`, in its `canvas_shape` and
+ * `canvas_color`. A card without a valid rect waits in a grid right of the placed ones until the
+ * user moves it; nothing is written for it.
  *
  * A card carries its connectors as stored, whatever their targets; only those between two cards
  * of the scene are drawn (`drawnEdges`). A target that was deleted, nested or has not synced yet
@@ -10,16 +11,26 @@
 
 import type { PropertyRow } from '@/lib/bindings'
 import {
+  CANVAS_COLOR_KEY,
   CANVAS_RECT_KEY,
+  CANVAS_SHAPE_KEY,
+  type CanvasColor,
   type CanvasEdge,
   type CanvasRect,
+  type CanvasShape,
   edgeTarget,
+  parseColor,
   parseEdge,
   parseRect,
+  parseShape,
 } from '@/lib/canvas-props'
 
 export interface SceneCard extends CanvasRect {
   id: string
+  /** Absent for a rectangle. */
+  shape?: CanvasShape
+  /** Absent for no colour. */
+  color?: CanvasColor
   /** Its connectors' stored values by target id; absent with none. */
   edges?: ReadonlyMap<string, string>
 }
@@ -53,8 +64,11 @@ const UNPLACED_H = 120
 const GAP = 40
 const MIN_COLS = 4
 
+const valueOf = (props: readonly PropertyRow[] | undefined, key: string): string | null =>
+  props?.find((p) => p.key === key)?.value_text ?? null
+
 function rectOf(props: readonly PropertyRow[] | undefined): CanvasRect | null {
-  return parseRect(props?.find((p) => p.key === CANVAS_RECT_KEY)?.value_text)
+  return parseRect(valueOf(props, CANVAS_RECT_KEY))
 }
 
 /** The connectors among `props` whose value reads, or null with none. */
@@ -68,6 +82,10 @@ function edgesOf(props: readonly PropertyRow[] | undefined): Map<string, string>
   }
   return edges.size > 0 ? edges : null
 }
+
+/** Whether two cards are drawn in the same shape and colour. */
+export const sameStyle = (a: SceneCard, b: SceneCard): boolean =>
+  a.shape === b.shape && a.color === b.color
 
 export function sameEdges(
   a: ReadonlyMap<string, string> | undefined,
@@ -137,7 +155,11 @@ export function sceneFrom(
   const slots = new Map(base.slots)
   const cards = top.map(({ id }): SceneCard => {
     const card = placedOrSlotted(id, rects.get(id) ?? null, base, slots)
+    const shape = parseShape(valueOf(propsById[id], CANVAS_SHAPE_KEY))
+    const color = parseColor(valueOf(propsById[id], CANVAS_COLOR_KEY))
     const edges = edgesOf(propsById[id])
+    if (shape) card.shape = shape
+    if (color) card.color = color
     if (edges) card.edges = edges
     return card
   })

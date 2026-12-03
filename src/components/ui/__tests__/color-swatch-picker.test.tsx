@@ -1,7 +1,7 @@
 /**
  * Tests for ColorSwatchPicker: picking a swatch, the picked swatch's state,
  * arrow-key roving that moves focus without picking, the "no colour" swatch,
- * the custom colour (its disclosure, hex field and picker), and axe audits.
+ * the custom colour (its disclosure, hex field and picker) or its absence, and axe audits.
  */
 
 import { fireEvent, render, screen } from '@testing-library/react'
@@ -106,6 +106,31 @@ describe('ColorSwatchPicker', () => {
     renderPicker()
 
     expect(screen.getByRole('button', { name: 'Clear' })).toBeDisabled()
+  })
+
+  it("without onCustomColor offers no custom colour, and `''` checks no swatch but can be cleared", async () => {
+    const user = userEvent.setup()
+    const onClear = vi.fn()
+    render(
+      <ColorSwatchPicker
+        aria-label="Palette"
+        swatches={SWATCHES}
+        value=""
+        onValueChange={vi.fn()}
+        onClear={onClear}
+        clearLabel="Clear"
+      />,
+    )
+
+    expect(screen.queryByRole('button', { name: 'Custom' })).not.toBeInTheDocument()
+    expect(screen.getAllByRole('button')).toHaveLength(1)
+    expect(screen.getAllByRole('radio').map((r) => r.getAttribute('aria-checked'))).toEqual([
+      'false',
+      'false',
+      'false',
+    ])
+    await user.click(screen.getByRole('button', { name: 'Clear' }))
+    expect(onClear).toHaveBeenCalledOnce()
   })
 
   describe('custom colour', () => {
