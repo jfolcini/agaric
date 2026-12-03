@@ -3780,6 +3780,160 @@ async fn apply_remote_purge_writes_tombstone_before_failed_projection_2292() {
 }
 
 // ---------------------------------------------------------------------
+// The rebuilds a pull owes are durable from its projection's commit
+// ---------------------------------------------------------------------
+
+const OWED_TEXT: &str = "kelpforest survey";
+const OWED_DUE: &str = "2026-03-04";
+
+/// B applies A's snapshot of one block reading [`OWED_TEXT`], due on
+/// [`OWED_DUE`], and returns the ids the apply reports as changed.
+async fn apply_a_block_with_text_and_a_due_date(
+    pool: &SqlitePool,
+) -> Vec<agaric_core::ulid::BlockId> {
+    let space = SpaceId::from_trusted(SPACE_A);
+    let registry_a = LoroEngineRegistry::new();
+    {
+        let mut g = registry_a.for_space(&space, "device-A").expect("for_space");
+        let e = g.engine_mut();
+        e.apply_create_block(BLOCK_A, "content", OWED_TEXT, None, 0)
+            .expect("create");
+        e.apply_set_property(BLOCK_A, "due_date", Some(OWED_DUE))
+            .expect("set due_date");
+    }
+    let msg = prepare_outgoing_for_pool(pool, &registry_a, &space, "device-A", None)
+        .await
+        .expect("prepare")
+        .expect("#1257 freshness gate must not refuse a consistent engine");
+    match apply_remote(pool, &LoroEngineRegistry::new(), "device-B", msg)
+        .await
+        .expect("apply_remote")
+    {
+        ApplyOutcome::Imported { changed_blocks, .. } => changed_blocks,
+        other => panic!("expected Imported, got {other:?}"),
+    }
+}
+
+/// The `(block_id, task_kind)` of every `materializer_retry_queue` row.
+async fn retry_rows(pool: &SqlitePool) -> Vec<(String, String)> {
+    sqlx::query_as(
+        "SELECT block_id, task_kind FROM materializer_retry_queue ORDER BY block_id, task_kind",
+    )
+    .fetch_all(pool)
+    .await
+    .expect("read materializer_retry_queue")
+}
+
+/// A kill after a pull's projection commits and before its cache fan-out runs
+/// (`enqueue_inbound_sync_rebuilds` is never called here): the projection
+/// seeded the rebuilds it owes, so the next boot's sweep indexes the block and
+/// writes its agenda row.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_rebuilds_a_pull_owes_survive_a_kill_before_its_fan_out() {
+    let (pool, _dir) = fresh_pool().await;
+    apply_a_block_with_text_and_a_due_date(&pool).await;
+
+    // The next boot: a new materializer, whose sweeper drains the queue.
+    let mat = agaric_engine::materializer::Materializer::new(pool.clone());
+    agaric_engine::materializer::retry_queue::sweep_once(&pool, &pool, &mat)
+        .await
+        .expect("boot sweep");
+    mat.flush_background().await.expect("drain the swept tasks");
+
+    let found: Vec<String> =
+        sqlx::query_scalar("SELECT block_id FROM fts_blocks WHERE fts_blocks MATCH 'kelpforest'")
+            .fetch_all(&pool)
+            .await
+            .expect("search");
+    assert_eq!(found, vec![BLOCK_A.to_owned()], "search finds the block");
+    let agenda: Vec<(String, String)> =
+        sqlx::query_as("SELECT date, source FROM agenda_cache WHERE block_id = ?")
+            .bind(BLOCK_A)
+            .fetch_all(&pool)
+            .await
+            .expect("read agenda_cache");
+    assert_eq!(
+        agenda,
+        vec![(OWED_DUE.to_owned(), "column:due_date".to_owned())],
+        "the agenda holds the block on its due date"
+    );
+    mat.shutdown();
+}
+
+/// The live path: the fan-out that follows the apply runs the seeded
+/// rebuilds, and each success clears its row at once, so nothing is left for
+/// the sweeper to run a second time.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_pulls_fan_out_clears_the_rows_its_projection_seeded() {
+    let (pool, _dir) = fresh_pool().await;
+    let mat = agaric_engine::materializer::Materializer::new(pool.clone());
+    let changed = apply_a_block_with_text_and_a_due_date(&pool).await;
+    let row = |id: &str, kind: &str| (id.to_owned(), kind.to_owned());
+    assert_eq!(
+        retry_rows(&pool).await,
+        vec![
+            row(BLOCK_A, "ReindexBlockLinks"),
+            row(BLOCK_A, "ReindexBlockTagRefs"),
+            row(BLOCK_A, "UpdateFtsBlock"),
+            row("__GLOBAL__", "RebuildAgendaCache"),
+            row("__GLOBAL__", "RebuildPageIds"),
+            row("__GLOBAL__", "RebuildPageLinkCache"),
+            row("__GLOBAL__", "RebuildPagesCache"),
+            row("__GLOBAL__", "RebuildPagesCacheCounts"),
+            row("__GLOBAL__", "RebuildProjectedAgendaCache"),
+            row("__GLOBAL__", "RebuildTagsCache"),
+        ],
+        "the projection seeded the block's link, tag-ref and FTS reindex and \
+         the seven global rebuilds"
+    );
+
+    mat.enqueue_inbound_sync_rebuilds(&changed, &[])
+        .await
+        .expect("fan out");
+    mat.flush_inbound_rebuilds().await.expect("drain");
+
+    assert_eq!(
+        retry_rows(&pool).await,
+        Vec::<(String, String)>::new(),
+        "every rebuild ran and cleared its row"
+    );
+    mat.shutdown();
+}
+
+/// The purge sweep that ends a pull owes the global rebuilds alone (the
+/// purged blocks' own derived rows went with them), and seeds them in the
+/// transaction that purges.
+#[tokio::test]
+async fn the_purge_sweep_seeds_the_global_rebuilds_it_owes() {
+    let (pool, _dir) = fresh_pool().await;
+    let registry_b = import_a_purge_of_p_and_t(&pool).await;
+    sqlx::query("DELETE FROM materializer_retry_queue")
+        .execute(&pool)
+        .await
+        .expect("drop the rows the two imports seeded");
+
+    let swept = sweep_deferred_purges(&pool, &registry_b)
+        .await
+        .expect("sweep");
+    assert_eq!(swept.len(), 3, "the sweep purged P, C and T");
+
+    let global = |kind: &str| ("__GLOBAL__".to_owned(), kind.to_owned());
+    assert_eq!(
+        retry_rows(&pool).await,
+        vec![
+            global("RebuildAgendaCache"),
+            global("RebuildPageIds"),
+            global("RebuildPageLinkCache"),
+            global("RebuildPagesCache"),
+            global("RebuildPagesCacheCounts"),
+            global("RebuildProjectedAgendaCache"),
+            global("RebuildTagsCache"),
+        ],
+        "one row for each debounced global rebuild, and none per block"
+    );
+}
+
+// ---------------------------------------------------------------------
 // #6565 — the export gate mirrors SQL's tombstone before it refuses
 // ---------------------------------------------------------------------
 

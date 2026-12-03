@@ -57,12 +57,11 @@ use agaric_engine::materializer::Materializer;
 /// sets are accumulated (deduped) across the whole walk and
 /// `enqueue_inbound_sync_rebuilds` is fired ONCE at the end. The blocks a
 /// replay takes out of a doc, the crashed slot's tombstone among them, wait in
-/// `sync_deferred_purges` for the next completed pull's sweep (#5712). No other
-/// boot step compensates — `cache_refresh` covers recovered-draft ids only,
-/// and the `lib.rs` FTS rebuild fires only when the index is empty — so
-/// skipping this left remote content invisible to search until an unrelated
-/// full rebuild. A fan-out enqueue failure is non-fatal (logged), matching
-/// the live path's convention: the projections have already committed.
+/// `sync_deferred_purges` for the next completed pull's sweep (#5712). A
+/// fan-out enqueue failure is non-fatal (logged), matching the live path's
+/// convention: the projections have already committed, and each seeded the
+/// rebuilds it owes in its own transaction (`seed_inbound_sync_rebuilds_tx`),
+/// which the retry sweeper runs.
 ///
 /// # Bounded memory (#1574)
 ///
@@ -140,8 +139,8 @@ pub async fn replay_sync_inbox(
             error = %e,
             changed = changed.len(),
             "#2541: failed to enqueue the inbound cache/FTS fan-out after the \
-             sync-inbox replay — derived caches/FTS may be stale until the \
-             next inbound sync or local mutation"
+             sync-inbox replay — derived caches/FTS stay stale until the retry \
+             sweeper runs the rebuilds the projections seeded"
         );
     }
 

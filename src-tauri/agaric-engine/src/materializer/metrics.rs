@@ -165,16 +165,17 @@ pub struct QueueMetrics {
     ///
     /// Correctness bias: this gauge is only ever consulted to SKIP work, so
     /// bounded inaccuracy is safe by construction. A stale-HIGH value costs
-    /// at most one idempotent (0-row) DELETE. It is seeded from a real
-    /// `COUNT(*)` at sweeper boot and thereafter maintained incrementally by
-    /// `note_retry_row_inserted` / `note_retry_rows_deleted`.
+    /// at most one idempotent (0-row) DELETE. Every sweeper tick, boot's
+    /// included, recounts it from a real `COUNT(*)`; between ticks it is
+    /// maintained incrementally by `note_retry_row_inserted` /
+    /// `note_retry_rows_inserted` / `note_retry_rows_deleted`.
     ///
-    /// A stale-LOW value is reachable — `reindex_restored_cohort_links` seeds
-    /// rows with `metrics: None` (`handlers/apply.rs`) — and does NOT self-heal
-    /// through the sweeper, which DELETEs only what it retires: a durable
-    /// success is cleared solely by the gauge-gated `clear_on_success`. Cost is
-    /// one redundant idempotent re-run per minute until the gauge lifts (at the
-    /// latest, the next boot's `COUNT(*)` seed). Never a lost task.
+    /// A stale-LOW value is reachable: `reindex_restored_cohort_links` seeds
+    /// rows with `metrics: None` (`handlers/apply.rs`), and an inbound sync's
+    /// projection seeds rows that only its caller's fan-out counts. A durable
+    /// success is cleared solely by the gauge-gated `clear_on_success`, so
+    /// such a row waits for the tick that recounts the gauge and then sweeps
+    /// it. Cost is that one redundant idempotent re-run. Never a lost task.
     pub pending_retry_rows: AtomicU64,
     /// #2509: count of persistent-enqueue events (calls to
     /// [`super::retry_queue::record_failure`] that landed a row) whose task
@@ -278,7 +279,13 @@ impl QueueMetrics {
     /// #2187: record that a fresh retry-queue row was INSERTed (not an
     /// UPSERT bump of an existing row).
     pub fn note_retry_row_inserted(&self) {
-        self.pending_retry_rows.fetch_add(1, Ordering::Relaxed);
+        self.note_retry_rows_inserted(1);
+    }
+
+    /// [`Self::note_retry_row_inserted`] for `inserted` rows.
+    pub fn note_retry_rows_inserted(&self, inserted: u64) {
+        self.pending_retry_rows
+            .fetch_add(inserted, Ordering::Relaxed);
     }
 
     /// #2187: record that `deleted` retry-queue rows were removed. Floors at

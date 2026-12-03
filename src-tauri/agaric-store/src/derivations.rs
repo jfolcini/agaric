@@ -10,7 +10,9 @@
 //! So each rule carries a [`Derivation::version`]. A completed vault-wide
 //! rebuild of the cache records the version in `app_settings` under
 //! [`Derivation::key`] ([`record`]), and boot rebuilds every cache whose
-//! recorded version is not the code's ([`stale`]). The golden test below
+//! recorded version is not the code's ([`stale`]). A missing record is stale
+//! too, so whatever leaves a cache owing its vault-wide rebuild removes the
+//! record ([`forget`]) and the next boot runs it. The golden test below
 //! hashes each rule's output over the shared conformance vectors and fails
 //! when the output changes while the version does not.
 
@@ -78,9 +80,10 @@ impl Derivation {
 }
 
 /// Record that the cache `derivation` feeds now holds the current version's
-/// output. Called by each vault-wide rebuild once it has written everything,
-/// so a rebuild that fails or is cut short leaves the old version and the
-/// next boot runs it again.
+/// output. Called by each vault-wide rebuild once it has written everything.
+/// A rebuild that writes in one transaction and is cut short leaves the cache
+/// and its record as they were; one that commits in steps ([`forget`]s first)
+/// leaves no record, and the next boot runs it again.
 ///
 /// # Errors
 /// Returns [`AppError`] if the write fails.
@@ -101,6 +104,24 @@ where
     )
     .execute(executor)
     .await?;
+    Ok(())
+}
+
+/// Remove `derivation`'s record, so the next boot rebuilds its cache. For a
+/// writer that leaves the cache owing its vault-wide rebuild, in the
+/// transaction that does so: a rebuild that clears the cache before refilling
+/// it in steps, and an inbound sync whose rebuild is only queued in memory.
+///
+/// # Errors
+/// Returns [`AppError`] if the write fails.
+pub async fn forget<'e, E>(executor: E, derivation: Derivation) -> Result<(), AppError>
+where
+    E: sqlx::SqliteExecutor<'e>,
+{
+    let key = derivation.key();
+    sqlx::query!("DELETE FROM app_settings WHERE key = ?", key)
+        .execute(executor)
+        .await?;
     Ok(())
 }
 

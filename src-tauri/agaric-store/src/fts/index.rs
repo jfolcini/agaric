@@ -18,7 +18,8 @@
 //!   delete and restore cohort fan-outs (#4733, #6243).
 //! - [`remove_fts_for_blocks`] — one batched DELETE, for a deleted cohort.
 //! - [`rebuild_fts_index_impl`] / [`rebuild_fts_index_split_impl`] — full
-//!   `DELETE FROM fts_blocks` up front, then chunked INSERTs.
+//!   `DELETE FROM fts_blocks` up front ([`clear_fts_index`]), then chunked
+//!   INSERTs.
 //!
 //! A future writer that `INSERT`s without first `DELETE`ing the existing
 //! row(s) would **silently** produce duplicate rows for a `block_id`, which
@@ -520,7 +521,8 @@ pub async fn reindex_fts_for_ids(pool: &SqlitePool, ids: &[String]) -> Result<()
 /// This is an O(n) operation over all active blocks — it loads every block's
 /// content into memory, strips it, and re-inserts into the FTS table.
 /// This is the cold path, reached only when the whole index is suspect: boot
-/// with an empty `fts_blocks`, an inbound sync that changed more blocks than
+/// with an empty `fts_blocks` or without the current strip marker
+/// (`crate::derivations`), an inbound sync that changed more blocks than
 /// the per-block fan-out allows (`materializer::dispatch`), and engine
 /// reprojection (`db/recovery`). Nothing exposes it to the user, and it never
 /// runs incrementally — single-block updates go through
@@ -533,13 +535,11 @@ pub async fn reindex_fts_for_ids(pool: &SqlitePool, ids: &[String]) -> Result<()
 /// Chunked transactions release the writer lock between chunks so other
 /// writers (e.g. user edits during a rebuild) can interleave.
 ///
-/// The full DELETE happens once at the start in its own transaction, so
-/// readers briefly see an empty index during the rebuild — same as the
-/// previous single-tx behaviour from outside, since SQLite's WAL only
-/// surfaces the rebuilt state on the final COMMIT either way (per-chunk
-/// commits do publish intermediate state to readers, but the rebuild is
-/// understood to be a transient inconsistent window — search results
-/// are eventually-consistent during a rebuild).
+/// The clear ([`clear_fts_index`]) commits on its own before the first chunk,
+/// and each chunk commits on its own, so readers see an empty and then a
+/// partial index while the rebuild runs. A rebuild cut short leaves the index
+/// that way; the clear removed the strip marker in its transaction, so the
+/// next boot runs the rebuild again.
 #[tracing::instrument(skip_all, err)]
 pub async fn rebuild_fts_index(pool: &SqlitePool) -> Result<(), AppError> {
     tracing::info!("rebuilding fts_blocks cache");
@@ -561,21 +561,29 @@ pub async fn rebuild_fts_index(pool: &SqlitePool) -> Result<(), AppError> {
     }
 }
 
+/// A full rebuild's first step: empty the index in a transaction of its own,
+/// so the writer lock is free between the chunks of the refill. The same
+/// transaction forgets the strip marker, which the rebuild records again once
+/// the refill is whole: a rebuild cut short in between leaves a partial index
+/// that the next boot rebuilds.
+///
+/// # Errors
+/// Returns [`AppError`] if the transaction fails.
+pub async fn clear_fts_index(write_pool: &SqlitePool) -> Result<(), AppError> {
+    let mut tx = crate::db::begin_immediate_logged(write_pool, "fts_rebuild_index_clear").await?;
+    sqlx::query!("DELETE FROM fts_blocks")
+        .execute(&mut **tx)
+        .await?;
+    crate::derivations::forget(&mut **tx, crate::derivations::Derivation::FtsStrip).await?;
+    tx.commit().await?;
+    Ok(())
+}
+
 async fn rebuild_fts_index_impl(pool: &SqlitePool) -> Result<u64, AppError> {
     // Pre-load tag/page name maps once — reused across every chunk.
     let (tag_names, page_titles) = load_ref_maps(pool).await?;
 
-    // D: clear the index in its own transaction so the writer
-    // lock is released before we begin the (potentially long) chunked
-    // INSERT loop. The DELETE itself is one statement and commits in
-    // milliseconds.
-    {
-        let mut tx = crate::db::begin_immediate_logged(pool, "fts_rebuild_index_clear").await?;
-        sqlx::query!("DELETE FROM fts_blocks")
-            .execute(&mut **tx)
-            .await?;
-        tx.commit().await?;
-    }
+    clear_fts_index(pool).await?;
 
     // Select all active blocks with content. We materialise the full set
     // up front (consistent with the previous implementation) so the
@@ -653,15 +661,7 @@ async fn rebuild_fts_index_split_impl(
     .fetch_all(read_pool)
     .await?;
 
-    // D: clear in its own transaction (see `rebuild_fts_index_impl`).
-    {
-        let mut tx =
-            crate::db::begin_immediate_logged(write_pool, "fts_rebuild_index_clear_write").await?;
-        sqlx::query!("DELETE FROM fts_blocks")
-            .execute(&mut **tx)
-            .await?;
-        tx.commit().await?;
-    }
+    clear_fts_index(write_pool).await?;
 
     // D: chunked INSERT loop, fresh transaction per chunk on the
     // Write pool. multi-row INSERT per chunk.
@@ -701,7 +701,7 @@ async fn rebuild_fts_index_split_impl(
 /// correct — it only tunes how much merging happens per run (never
 /// correctness); 256 pages is a modest chunk well-suited to the 2-connection
 /// write pool / mobile flash. Steady-state fragmentation is already bounded by
-/// FTS5's `automerge` (default 16), which merges incrementally on every insert;
+/// FTS5's `automerge` (default 4), which merges incrementally on every insert;
 /// this periodic merge is supplementary cleanup, not the sole mechanism.
 const FTS_MERGE_PAGES: i64 = 256;
 
