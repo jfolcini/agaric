@@ -2,8 +2,8 @@
 // ─────────────────────────────────────────────────────────────────────
 // Coverage ratchet (#648) — patch-level coverage signal; HARD-GATES with `--gate`.
 //
-// Coverage is already produced on every CI run (Rust: `coverage.lcov`
-// merged across the cargo-tests shards; vitest: `coverage-summary.json`)
+// Coverage is already produced on every CI run (Rust: `coverage.lcov` from
+// the cargo-tests run; vitest: `coverage-summary.json`)
 // and then discarded — the data is paid for but only rendered as a table.
 // This script turns it into a ratchet: it computes total LINE coverage from
 // a coverage artifact and compares it against a checked-in baseline

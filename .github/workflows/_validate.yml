@@ -48,11 +48,11 @@ name: Validate (prek-equivalent)
 #                        `bridge` (a Rust change, the whole Playwright lane,
 #                        or a changed spec the list names).
 #   - cargo-tests     — backend `cargo nextest` + llvm-cov instrumentation,
-#                        sharded 2 ways; gated on the classifier's
+#                        one job; gated on the classifier's
 #                        `rust_tests`: a backend change outside the paths
 #                        only `lint` reads.
-#   - cargo-coverage  — merges the cargo-tests shard coverage into one
-#                        report; gated on `rust_tests` like cargo-tests
+#   - cargo-coverage  — turns the cargo-tests lcov into the published
+#                        report and gates it; gated on `rust_tests` like cargo-tests
 #                        (`validate-all` requires success/allowed-skip). Its
 #                        merge/upload steps can fail on a genuine
 #                        merge/upload breakage, and (since #648 wired
@@ -1599,23 +1599,12 @@ jobs:
     # transitively when this job is skipped.
     if: needs.detect-changes.outputs.rust_tests == 'true'
     runs-on: ubuntu-24.04
-    # PEND-86: split into a 2-shard matrix via nextest `--partition count:N/2`.
-    # The single-job full suite + llvm-cov was the ~16-min critical-path long
-    # pole; sharding halves the test+instrument time per cell (each shard
-    # compiles the instrumented tree once — the compile isn't halved, but the
-    # test+coverage execution is — so expect ~9-11 min/cell). Each shard emits
-    # a PARTIAL lcov + json summary; the `cargo-coverage` job below merges
-    # them and gates the merge on the result (since #648's `--gate`) — see
-    # that job.
-    # PEND-41 R1 — pre-split observed wall-clock 22.6 min (run 25966040732).
-    # Per-shard is roughly half the test work on the same compile; keep a
-    # generous 35-min budget until we have instrumented per-shard samples.
+    # One job, not shards: each shard spent most of its time compiling the
+    # same instrumented workspace and setting up, against a few minutes of
+    # tests, so a second shard bought little wall clock for a whole runner
+    # slot. The lcov goes to `cargo-coverage` below, which gates it (#648's
+    # `--gate`).
     timeout-minutes: 35
-    strategy:
-      # On a PR, a red shard stops the rest (see the stop-after-* jobs below).
-      fail-fast: ${{ github.event_name == 'pull_request' }}
-      matrix:
-        shard: [1, 2]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1695,9 +1684,7 @@ jobs:
           # skips the save on an exact key match, so a tree cached under other
           # flags would be rebuilt on every run and never replaced.
           shared-key: rust-cov-deps-o2
-          # One shard saves: both compile the same instrumented tree, and two
-          # saves of one key race ("Unable to reserve cache", #5853).
-          save-if: ${{ github.ref == 'refs/heads/main' && matrix.shard == 1 }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Install Node.js
         uses: ./.github/actions/setup-node
@@ -1735,14 +1722,11 @@ jobs:
           [ "$(cat /tmp/free-disk.status)" = 0 ]
           df -h /
 
-      - name: Cargo test (nextest, shard ${{ matrix.shard }}/2, with llvm-cov)
+      - name: Cargo test (nextest, with llvm-cov)
         working-directory: src-tauri
-        # Run THIS shard's deterministic partition under llvm-cov, then emit a
-        # PARTIAL lcov for the lines this shard's tests exercised. The
-        # `cargo-coverage` job below unions the two partials. `--partition
-        # count:N/2` is nextest's stable hash partition (forwarded through
-        # `cargo llvm-cov nextest`). `--no-fail-fast` mirrors plain nextest so
-        # the coverage map shape is pass/fail-independent.
+        # Run the whole suite under llvm-cov, then emit the lcov the
+        # `cargo-coverage` job below gates. `--no-fail-fast` mirrors plain
+        # nextest so the coverage map shape is pass/fail-independent.
         #
         # `--workspace` (#2817): without it, only the ROOT package's tests ran
         # under llvm-cov — and since this is CI's only Rust unit/integration
@@ -1763,29 +1747,27 @@ jobs:
         # below only reads the profiles, so it needs no flag.
         run: |
           cargo llvm-cov nextest --workspace --profile ci --no-fail-fast \
-            --config 'profile.dev.package."*".opt-level=2' \
-            --partition count:${{ matrix.shard }}/2 --no-report
+            --config 'profile.dev.package."*".opt-level=2' --no-report
           cargo llvm-cov report --lcov --workspace \
-            --output-path coverage-${{ matrix.shard }}.lcov
+            --output-path coverage-raw.lcov
 
-      - name: Upload shard coverage artifact
-        # Partial lcov for this shard. Retained 7 days — the merged artifact
-        # the `cargo-coverage` job publishes is the long-lived one.
+      - name: Upload the raw coverage artifact
+        # Retained 7 days — the `rust-coverage-lcov` artifact the
+        # `cargo-coverage` job publishes is the long-lived one.
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: rust-coverage-shard-${{ matrix.shard }}
-          path: src-tauri/coverage-${{ matrix.shard }}.lcov
+          name: rust-coverage-raw
+          path: src-tauri/coverage-raw.lcov
           if-no-files-found: error
           retention-days: 7
 
   # ---------------------------------------------------------------------------
-  # cargo-coverage — union-merge the two cargo-tests shards' partial lcov
-  # reports into the canonical `rust-coverage-lcov` artifact + a step-summary.
+  # cargo-coverage — normalise cargo-tests' lcov into the canonical
+  # `rust-coverage-lcov` artifact + a step-summary, and ratchet it.
   # GATING: this job IS in `validate-all`'s needs (`check_job cargo-coverage`
   # requires success, allowed-skip only when `rust_tests` is absent from the
-  # diff) — a merge hiccup, an lcov-tool quirk, or (since #648 wired `--gate`
+  # diff) — an lcov-tool quirk, a missing artifact, or (since #648 wired `--gate`
   # into the rust ratchet call below) a real coverage drop all fail the push.
-  # `if: !cancelled()` so partial coverage still publishes if a shard went red.
   # ---------------------------------------------------------------------------
   cargo-coverage:
     runs-on: ubuntu-24.04
@@ -1793,7 +1775,7 @@ jobs:
     # `success() || failure()` (i.e. cargo-tests actually ran) — NOT
     # `!cancelled()`, because a `rust_tests`-absent PR SKIPS cargo-tests, and
     # a skipped upstream would otherwise let this job run and then fail
-    # downloading shard artifacts that were never produced. Skipping coverage
+    # downloading an artifact that was never produced. Skipping coverage
     # when no tested Rust changed is correct and consistent with the
     # `rust_tests` gate on cargo-tests: this job stays paired with cargo-tests and
     # runs iff cargo-tests ran.
@@ -1820,79 +1802,35 @@ jobs:
             lcov
           update-timeout: '120'
 
-      - name: Download shard coverage artifacts
+      - name: Download the raw coverage artifact
+        # Fails, naming the artifact, when cargo-tests went red: its upload is
+        # success-gated, so a failed suite is never ratcheted as a coverage
+        # drop (#3170).
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: rust-coverage-shard-*
-          path: ./rust-coverage-shards
-          merge-multiple: true
+          name: rust-coverage-raw
+          path: ./rust-coverage-raw
 
-      - name: Union-merge the shard lcovs
-        # `lcov --add-tracefile` takes the union of covered lines across the
-        # two partition reports — the correct combine (concatenation would
-        # duplicate records). `--ignore-errors` keeps the merge resilient to
+      - name: Normalise the lcov
+        # `lcov --add-tracefile` rewrites the report in the shape the ratchet's
+        # baseline was measured on; `--ignore-errors` keeps it resilient to
         # llvm-cov/lcov-2.x format strictness.
-        #
-        # #3170: a missing shard artifact is a DISTINCT failure from a real
-        # coverage drop, and must never be silently treated as one. The
-        # shard upload step is success-gated, so when a cargo-tests shard
-        # fails, its lcov never uploads — merging (or skipping past) whatever
-        # partial set survives and feeding it to the ratchet compares
-        # half-a-suite against a full-suite baseline, which manufactures a
-        # fake "coverage regression" on top of the real cargo-tests failure
-        # (one root cause reported as multiple confusing red checks). So
-        # before merging anything we assert every expected shard artifact is
-        # present; if any is missing we fail loudly with an explicit,
-        # unambiguous message instead of computing (or waving through) a
-        # partial number.
         run: |
-          set -euo pipefail
-          shopt -s nullglob
-
-          # EXPECTED_SHARDS mirrors cargo-tests' `strategy.matrix.shard`
-          # above (currently `[1, 2]`, i.e. 2 shards). GitHub Actions has no
-          # cross-job way to read a sibling job's matrix size via `needs`,
-          # so this count is a hand-kept literal — bump both together if the
-          # shard count ever changes.
-          EXPECTED_SHARDS=2
-
-          missing=()
-          for i in $(seq 1 "$EXPECTED_SHARDS"); do
-            if [ ! -f "rust-coverage-shards/coverage-${i}.lcov" ]; then
-              missing+=("$i")
-            fi
-          done
-
-          if [ "${#missing[@]}" -gt 0 ]; then
-            for i in "${missing[@]}"; do
-              msg="coverage skipped: shard ${i}/${EXPECTED_SHARDS} artifact missing — upstream test job failed; coverage NOT evaluated"
-              echo "::error::${msg}"
-              echo "### Coverage ratchet (rust): ${msg}" >> "$GITHUB_STEP_SUMMARY"
-            done
-            exit 1
-          fi
-
-          shards=(rust-coverage-shards/*.lcov)
-          echo "Merging ${#shards[@]} shard lcov(s): ${shards[*]}"
-          args=()
-          for f in "${shards[@]}"; do
-            args+=(--add-tracefile "$f")
-          done
           lcov --ignore-errors inconsistent,unused,empty,format \
-            "${args[@]}" \
+            --add-tracefile rust-coverage-raw/coverage-raw.lcov \
             --output-file coverage.lcov
 
-      - name: Coverage summary (rust, merged)
+      - name: Coverage summary (rust)
         if: hashFiles('coverage.lcov') != ''
         run: |
           {
-            echo "## Coverage (rust, merged across 2 cargo-tests shards)"
+            echo "## Coverage (rust)"
             echo
             echo '```'
             lcov --summary coverage.lcov 2>&1 | grep -E 'lines|functions' || true
             echo '```'
             echo
-            echo "_LLVM source-based coverage; the two nextest partitions' lcovs union-merged via \`lcov --add-tracefile\`._"
+            echo "_LLVM source-based coverage of the whole nextest run._"
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Install Node.js (for the coverage ratchet)
@@ -2005,9 +1943,9 @@ jobs:
         # nextest does NOT run doc-tests — they compile as their own
         # per-example binaries outside the nextest harness. Without this step
         # a broken `/// ```` example on a pure helper would rot silently
-        # (#2555). Here, not on a `cargo-tests` shard: there the plain build
-        # shares nothing with the llvm-cov tree and lengthens the
-        # critical-path shard, while this job's dev tree already holds the
+        # (#2555). Here, not in `cargo-tests`: there the plain build shares
+        # nothing with the llvm-cov tree and lengthens the critical path,
+        # while this job's dev tree already holds the
         # deps. Cheap while there are few doc-tests; the per-example binary
         # is the real cost as adoption grows, which is why the convention is
         # pure helpers only.

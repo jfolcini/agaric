@@ -3279,7 +3279,7 @@ jobs:
     if: needs.select-lanes.outputs.full_suite == 'true'
     runs-on: ubuntu-24.04
     # The dominant cost of the old lane, cut with nextest's stable hash
-    # partition exactly as `_validate.yml`'s `cargo-tests (1)/(2)` does.
+    # partition.
     timeout-minutes: 60
     permissions:
       contents: read
@@ -3339,8 +3339,8 @@ jobs:
       - name: Cargo doc-tests (full suite)
         # nextest does NOT run doc-tests (they compile as their own per-example
         # binaries), so run them to keep executable doc examples honest
-        # (#2555). Unpartitionable; shard 2 carries them for the same reason
-        # `_validate.yml`'s `cargo-tests (2)` does: it is the shorter of the two.
+        # (#2555). Unpartitionable; shard 2 carries them: it is the shorter of
+        # the two.
         if: matrix.shard == 2
         working-directory: src-tauri
         run: cargo test --doc --workspace
