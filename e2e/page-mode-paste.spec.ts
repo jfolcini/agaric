@@ -1,9 +1,9 @@
 /**
- * Pastes page mode takes from outside the app (#5691), against the mock
- * backend, each read back from it: HTML from a web page with its unsafe link
- * taken off and the Markdown it shows kept as text, a task line into an empty
- * block and into text, and a URL over selected text. Markdown text, list items and names of pages are in
- * `page-mode-input.spec.ts` and `page-mode-paste-names-6033.spec.ts`.
+ * Pastes page mode takes from outside the app (#5691), against the mock backend, each read back
+ * from it: HTML from a web page with its unsafe link taken off and the Markdown it shows kept as
+ * text, a task line into an empty block and into text, and a URL over selected text. Markdown text,
+ * list items and names of pages are in `page-mode-input.spec.ts` and
+ * `page-mode-paste-names-6033.spec.ts`.
  */
 
 import type { Page } from '@playwright/test'

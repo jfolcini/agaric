@@ -1309,29 +1309,27 @@ export function PairingDialog({
                         />
                       </>
                     ) : (
-                      <>
-                        <PairingWaitingState
-                          waitCountdownDisplay={waitCountdownDisplay}
-                          waitCountdown={waitCountdown}
-                          // Silence is all a dropped dial leaves to observe, so past
-                          // two dial budgets the wait says what to try. Derived from
-                          // the countdown, so a new wait starts without it.
-                          noAnswerHint={
-                            outlastedDial(waitCountdown) && (
-                              <span data-testid="pairing-no-answer-hint">
-                                {t('pairing.noAnswerHint')}
-                                {dialTarget && (
-                                  <span className="mt-2 block">
-                                    {t('pairing.noAnswerTrying', { address: dialTarget.address })}{' '}
-                                    {t('pairing.noAnswerFirewallPort', { port: dialTarget.port })}
-                                  </span>
-                                )}
-                              </span>
-                            )
-                          }
-                          onCancel={() => void handleCancel()}
-                        />
-                      </>
+                      <PairingWaitingState
+                        waitCountdownDisplay={waitCountdownDisplay}
+                        waitCountdown={waitCountdown}
+                        // Silence is all a dropped dial leaves to observe, so past
+                        // two dial budgets the wait says what to try. Derived from
+                        // the countdown, so a new wait starts without it.
+                        noAnswerHint={
+                          outlastedDial(waitCountdown) && (
+                            <span data-testid="pairing-no-answer-hint">
+                              {t('pairing.noAnswerHint')}
+                              {dialTarget && (
+                                <span className="mt-2 block">
+                                  {t('pairing.noAnswerTrying', { address: dialTarget.address })}{' '}
+                                  {t('pairing.noAnswerFirewallPort', { port: dialTarget.port })}
+                                </span>
+                              )}
+                            </span>
+                          )
+                        }
+                        onCancel={() => void handleCancel()}
+                      />
                     ))}
 
                   {/* Paired Devices */}

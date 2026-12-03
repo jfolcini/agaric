@@ -97,9 +97,9 @@ proptest = { version = "1.11.0", optional = true }
 
 [dev-dependencies]
 # The integration binaries under `tests/` link this crate's lib as an external
-# crate, so the `test-util` seams (`proptest_db_harness`) are reached the way
-# the app and store crates do it: a dev-dependency on ourselves with the
-# feature on. Dev-dependency features never leak into a normal build.
+# crate, so the `test-util` seams (`proptest_db_harness`) are reached through a
+# dev-dependency on ourselves with the feature on. Dev-dependency features never
+# leak into a normal build.
 agaric-engine = { path = ".", version = "0.1.0", features = ["test-util"] }
 # The moved loro tests use `#[tokio::test]` (single- + multi-thread flavors).
 # Version/features mirror the app crate's `[dev-dependencies]` exactly.
