@@ -1,5 +1,5 @@
 {
-  "description": "#5057 — `undo_page_group`, the grouped positional undo. Like `undo_page_op` its `depth` is an ordinal and `windowMs` is the fixture's own literal, so the group is deterministic where an `OpRef`-addressed undo would not be. The group deliberately holds ops of two DIFFERENT types: the return is a LIST of `UndoResult`, one headed row per element, and two identical rows would pin the count while leaving the order free. Reversed newest-first, the rows read `set_property` then `create_block`, so a group that reversed the right ops in the wrong sequence fails here even though the settled snapshot would be identical.",
+  "description": "#5057 — `undo_page_group`, the grouped positional undo. Its `depth` is an ordinal and `windowMs` is the fixture's own literal, so the group is deterministic where an `OpRef`-addressed undo would not be. The group deliberately holds ops of two DIFFERENT types: the return is a LIST of `UndoResult`, one headed row per element, and two identical rows would pin the count while leaving the order free. Reversed newest-first, the rows read `set_property` then `create_block`, so a group that reversed the right ops in the wrong sequence fails here even though the settled snapshot would be identical.",
   "expected": {
     "block_tags": [],
     "blocks": [

@@ -111,9 +111,9 @@ pub async fn append_local_op_in_tx(
 /// #659: append a local op flagged as an UNDO op (`op_log.is_undo = 1`,
 /// migration 0090).
 ///
-/// Only the reverse-producing paths in `commands::history` call this
-/// (`undo_page_op_inner` and `revert_ops_in_tx`, which fans out to batch
-/// revert, group undo, ref-addressed undo, and point-in-time restore) —
+/// Only the reverse-producing path in `commands::history` calls this
+/// (`revert_ops_in_tx`, which fans out to batch revert, group undo,
+/// ref-addressed undo, and point-in-time restore) —
 /// the reverse ops they append are the one thing `redo_page_op` may later
 /// reverse, and redo verifies the flag before reversing. Redo's own output
 /// ops are forward-equivalent and go through

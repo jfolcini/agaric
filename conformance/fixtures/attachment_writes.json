@@ -18,7 +18,7 @@
       },
       {
         "block_type": "content",
-        "content": "edited after the redo",
+        "content": "three attachments",
         "deleted_at": null,
         "due_date": null,
         "id": "B2",
@@ -57,7 +57,7 @@
       }
     ],
     "op_log_digest": {
-      "count": 7,
+      "count": 6,
       "ops": [
         {
           "op_type": "rename_attachment"
@@ -67,9 +67,6 @@
         },
         {
           "op_type": "rename_attachment"
-        },
-        {
-          "op_type": "edit_block"
         },
         {
           "op_type": "rename_attachment"
@@ -113,9 +110,9 @@
     {
       "code": null,
       "error": null,
-      "name": "undo_the_rename",
+      "name": "positional_undo_reaches_an_attachment_op",
       "returns": [
-        "undo_op#reversed_op_type=rename_attachment#new_op_type=rename_attachment#is_redo=false"
+        "undo_page_group#reversed_op_type=rename_attachment#new_op_type=rename_attachment#is_redo=false"
       ]
     },
     {
@@ -129,15 +126,15 @@
     {
       "code": null,
       "error": null,
-      "name": "rename_again_as_the_newest_op",
+      "name": "rename_again",
       "returns": ["rename_attachment"]
     },
     {
       "code": null,
       "error": null,
-      "name": "positional_undo_reaches_an_attachment_op",
+      "name": "undo_the_rename_by_ref",
       "returns": [
-        "undo_page_op#reversed_op_type=rename_attachment#new_op_type=rename_attachment#is_redo=false"
+        "undo_op#reversed_op_type=rename_attachment#new_op_type=rename_attachment#is_redo=false"
       ]
     },
     {
@@ -213,11 +210,13 @@
     },
     {
       "args": {
-        "opRef": "O1"
+        "depth": 0,
+        "pageId": "S1",
+        "windowMs": 60000
       },
-      "command": "undo_op",
-      "comment": "#5057 — undoing the rename swaps the filenames back. The reverse is computed from the op's own payload (`reverse_rename_attachment`), not from a prior row, so it needs nothing the delete reverse needs. ATT1 returns to `scan.pdf` below.",
-      "name": "undo_the_rename",
+      "command": "undo_page_group",
+      "comment": "#5057 — undoing the rename swaps the filenames back. The reverse is computed from the op's own payload (`reverse_rename_attachment`), not from a prior row, so it needs nothing the delete reverse needs. ATT1 returns to `scan.pdf`. The rename is S1's only op so far (the refusals above append none), and it is an attachment op, which has a NULL `block_id`: a page scope that tests only that column finds no group here and the rename stands. The backend reaches it through an EXISTS over live `attachments` joining the attachment back to its block; `attachmentOwnerBlockId` is that probe.",
+      "name": "positional_undo_reaches_an_attachment_op",
       "via": "command"
     },
     {
@@ -231,30 +230,21 @@
     },
     {
       "args": {
-        "blockId": "S2",
-        "toText": "edited after the redo"
-      },
-      "command": "edit_block",
-      "comment": "A non-attachment op on the same page, OLDER than the rename below. It is what an unscoped positional undo would reach by mistake."
-    },
-    {
-      "args": {
         "attachmentId": "ATT1",
         "newFilename": "final.pdf"
       },
       "command": "rename_attachment",
-      "comment": "The NEWEST op on page S1 — and an attachment op, which carries no `block_id`.",
-      "name": "rename_again_as_the_newest_op",
+      "comment": "A second rename, for the ref-addressed undo below.",
+      "name": "rename_again",
       "via": "command"
     },
     {
       "args": {
-        "pageId": "S1",
-        "undoDepth": 0
+        "opRef": "O4"
       },
-      "command": "undo_page_op",
-      "comment": "Depth 0 on S1 must reach the rename above. An attachment op has a NULL `block_id`, so a page scope that tests only that column drops it from every page and this undo would reverse the edit instead — leaving `final.pdf` standing and the edit gone. The backend reaches it through an EXISTS over live `attachments` joining the attachment back to its block; `attachmentOwnerBlockId` is that probe. Both the filename and S2's content separate the two outcomes.",
-      "name": "positional_undo_reaches_an_attachment_op",
+      "command": "undo_op",
+      "comment": "O4 is the rename above. The ref-addressed undo reverses it the same way, so ATT1 is back at `renamed.pdf`.",
+      "name": "undo_the_rename_by_ref",
       "via": "command"
     },
     {
@@ -283,7 +273,7 @@
         "blockId": "S2"
       },
       "command": "list_attachments",
-      "comment": "The observation: ATT1 back at `renamed.pdf` — the positional undo reversed the attachment rename, not the edit beneath it.",
+      "comment": "The observation: ATT1 back at `renamed.pdf` — the second rename undone, the first redone.",
       "name": "attachments_after_writes"
     }
   ],

@@ -89,7 +89,7 @@ fn history_cursor(last: &HistoryEntry) -> Cursor {
 /// `op_log.block_id` is NULL on those rows and a bare `block_id = ?1` never
 /// matched them — the per-block History sheet omitted the delete and the
 /// rename for the very block that owned the attachment. The disjunct below
-/// is the one `list_page_history` and `undo_page_op_inner` share, scoped to
+/// is the one `list_page_history` and `undo_page_group_inner` share, scoped to
 /// this one block instead of a page subtree; see `list_page_history`'s doc
 /// block for why both probes exist and for the divergence this scoping
 /// creates.
@@ -101,8 +101,6 @@ fn history_cursor(last: &HistoryEntry) -> Cursor {
 /// The probes also key on `ol.attachment_id` rather than the sibling's
 /// `json_extract(payload, …)`: the column is indexed
 /// (`idx_op_log_attachment_id`, migration 0064) and the JSON path is not.
-/// A page affords the scan because `LIMIT 51` short-circuits early; a single
-/// block rarely has 51 ops.
 pub async fn list_block_history(
     pool: &SqlitePool,
     block_id: &BlockId,
@@ -188,9 +186,9 @@ pub async fn list_block_history(
 /// omitted every attachment delete/rename from the History view.
 ///
 /// Both branches therefore carry the SAME two-probe disjunct #4278 added
-/// to the three positional-undo queries (`undo_page_op_inner`,
-/// `find_undo_group_inner`, `undo_page_group_inner`), scoped to whichever
-/// block set that branch already uses:
+/// to the positional-undo queries (`find_undo_group_inner`,
+/// `undo_page_group_inner`), scoped to whichever block set that branch
+/// already uses:
 ///
 ///   1. the live-`attachments` probe, which resolves a
 ///      `rename_attachment`'s owning block from the row it renamed;
@@ -232,7 +230,7 @@ pub async fn list_block_history(
 ///
 /// Residual divergence NOT closed here, and no longer load-bearing
 /// (#4328): this query has no `is_undo = 0` / `is_replicated = 0` filter
-/// while the three undo queries do, so reverse ops and foreign audit rows
+/// while the undo queries do, so reverse ops and foreign audit rows
 /// (migration 0099) are listed here but are not implicit-undo targets.
 /// That is now a statement about two queries answering two different
 /// questions — "what happened to this page" vs "what may Ctrl+Z reverse" —
@@ -244,7 +242,7 @@ pub async fn list_block_history(
 /// (`reverse_add_attachment`, `agaric-engine/src/reverse/attachment_ops.rs`), and probe 2
 /// above admits that row into this list — via `src_add.block_id IN (...)`,
 /// which the reverse row itself satisfies once its `add_attachment` source
-/// is resolved — while `undo_page_op_inner` excludes it via its own `AND
+/// is resolved — while `undo_page_group_inner` excludes it via its own `AND
 /// ol.is_undo = 0`. Before #4328 each such reversal added +1 to a skew
 /// `undoDeleteOfImpl` could only absorb ONE of (its retry window was
 /// `[index, index + 1]`); that is what made #4328 urgent. It is now
@@ -416,67 +414,23 @@ async fn list_single_page_history(
     let (cursor_flag, cursor_created_at, cursor_seq, cursor_device_id) =
         history_cursor_binds(page)?;
 
-    // IX3 (#4335 review item 2) — EQP-verified (sqlite3 3.50.6, real
-    // migrations applied, `ANALYZE`'d, op_log seeded to 6 000 and 50 000
-    // rows across 41 pages / ~660 blocks, one target page with a realistic
-    // share of the ops, one page with ZERO matching ops):
+    // IX3 (#4335): the plan is `SCAN ol` plus `USE TEMP B-TREE FOR ORDER BY`,
+    // with or without `ANALYZE`. No index leads with `op_type`, so the
+    // attachment arm of the OR cannot be a lookup: every op_log row is
+    // visited, the two correlated `EXISTS` run on each attachment op, and
+    // every match is sorted before `LIMIT` applies. A page with plenty of
+    // recent history stops no earlier than an empty one, and the cost follows
+    // the whole log, not the page. `undo_page_group_inner`'s enumeration
+    // carries the same predicate and pays the same scan. `interactive_slo`'s
+    // `list_page_history (dense|sparse page)` probes time it on a log spread
+    // over many pages.
     //
-    // Before this attachment-probe OR was added, `ol.block_id IN (SELECT
-    // id FROM page_blocks)` was the query's only top-level predicate and
-    // planned as `SEARCH ol USING INDEX idx_op_log_block_id (block_id=?)`
-    // (the index migration 0130 dropped for `idx_op_log_block_created`)
-    // — an indexed seek, ~0.03–1.6 ms regardless of whether the page had
-    // matching rows. With this OR in place it plans as `SCAN ol USING
-    // INDEX idx_op_log_created` (the index only avoids the `ORDER BY`
-    // sort; every op_log row is still visited and the OR + two
-    // correlated `EXISTS` subqueries evaluated against it) — a full
-    // table scan, exactly as this comment's sibling note predicted for
-    // the `__all__` branch. Note the premise correction: the plausible
-    // fallback index, `idx_op_log_device_op_type(device_id, op_type)`
-    // (migration 0008), was DROPPED in migration 0072 (PEND-103, dead
-    // code after the diffy→Loro migration) and never recreated — there
-    // is currently no op_type-leading index at all, not merely a
-    // wrong-leading-column one.
-    //
-    // Because the scan walks in `created_at DESC` order (already the
-    // `ORDER BY`), `LIMIT 51` lets it short-circuit as soon as 51
-    // matches are found, so the COMMON case (a page with actual recent
-    // history) stays cheap: 0.35 ms @ 6 000 rows / 189 matches, 0.64 ms
-    // @ 50 000 rows / 1 492 matches — both faster than the old indexed
-    // seek, because the seek then still had to sort its full match set
-    // in a temp B-tree while the scan doesn't. The WORST case (a page
-    // with no matching ops at all — e.g. freshly created, or all
-    // attachments deleted by other devices) cannot short-circuit and
-    // pays the full scan: 21.8 ms @ 50 000 rows / 0 matches, ~870× the
-    // old plan's 0.025 ms for the identical empty-page query.
-    //
-    // A candidate partial index, `idx_op_log_attachment_ops ON
-    // op_log(op_type) WHERE op_type IN ('delete_attachment',
-    // 'rename_attachment')`, was built and measured (not shipped — no
-    // migration added on this hunch). It does change the plan, to
-    // `MULTI-INDEX OR` (`idx_op_log_block_created` for the block_id arm,
-    // the new index for the op_type arm) + `USE TEMP B-TREE FOR ORDER
-    // BY` (multi-index OR can't stream in `ORDER BY` order the way the
-    // plain scan could, so the temp-B-tree sort this branch avoided
-    // above comes back). Measured effect @ 50 000 rows: the worst case
-    // improves 21.8 ms → 8.9 ms (~2.4×), but the COMMON case regresses
-    // 0.64 ms → 8.4 ms (~13× slower) — the index trades away the
-    // LIMIT short-circuit for every page that actually has history, to
-    // buy a partial win on the rare empty/sparse page. Net: worse for
-    // the typical History-panel open. Not added.
-    //
-    // Judgement: accept the scan. History is a panel a user opens, not
-    // a hot path (unlike the sync/apply paths op_log's other indexes
-    // serve), tens-of-ms worst case at these row counts is within that
-    // budget, and the identical predicate shape already shipped in
-    // `undo_page_op_inner` via #4278 (see the doc block above), so
-    // swipe-undo already pays this cost — this change extends the SAME
-    // trade to the History panel, it doesn't introduce a new one.
-    // op_log is append-only and grows unboundedly, so this scan's cost
-    // grows with total vault history, not with page size — worth
-    // re-measuring if op_log reaches the hundreds of thousands of rows
-    // and opening History on a new/sparse page becomes a reported
-    // complaint, but not warranted today.
+    // A partial index `ON op_log(op_type) WHERE op_type IN
+    // ('delete_attachment', 'rename_attachment')` turns the plan into a
+    // `MULTI-INDEX OR` (`idx_op_log_block_created` for the block arm, the new
+    // index for the attachment arm) with the same sort, so the cost follows
+    // the page's ops plus the vault's attachment ops. It is a migration, so it
+    // waits on the maintainer.
     //
     // Recursive CTE with `depth < 100` to bound the walk against
     // runaway recursion on corrupted data (invariant #9).

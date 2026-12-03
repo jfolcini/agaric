@@ -1,5 +1,5 @@
 {
-  "description": "#5259 — positional undo stops at a page's BIRTH. `create_page_in_space` appends two ops in one transaction — the root's own `create_block` and its first `set_property(space)` — and page creation pushes no frontend undo entry, so a Ctrl+Z past the page's content fell through to `undo_page_group`, whose walk seeded on those two and reverted them: a soft-deleted root left open as a blank page, or (undoing the space assignment alone) a page in no space at all. Both enumeration queries now exclude the root's `create_block` and its first `set_property(space)` from the row universe (`find_positional_undo_target`, `enumerate_undo_group_in_tx`), so the first undo reverts the typing alone — the window here is wide enough to have swallowed all three — and the next positional undo, at the depth the frontend advanced to, refuses with `not_found` rather than reaching the birth (the empty group `undo_page_group` answers there is pinned by `page_undo_stops_at_the_pages_birth_5259`; a `[]` return is not a record the #3083 ratchet accepts). The settled snapshot is the evidence: the page row keeps `deleted_at: null`, the typed block is a tombstone, and the digest holds ONE reverse op, not three.",
+  "description": "#5259 — positional undo stops at a page's BIRTH. `create_page_in_space` appends two ops in one transaction — the root's own `create_block` and its first `set_property(space)` — and page creation pushes no frontend undo entry, so a Ctrl+Z past the page's content fell through to `undo_page_group`, whose walk seeded on those two and reverted them: a soft-deleted root left open as a blank page, or (undoing the space assignment alone) a page in no space at all. `enumerate_undo_group_in_tx` now excludes the root's `create_block` and its first `set_property(space)` from the row universe, so the first undo reverts the typing alone — the window here is wide enough to have swallowed all three. The next undo, at the depth the frontend advanced to, answers an empty group rather than reaching the birth; `page_undo_stops_at_the_pages_birth_5259` pins it, because a `[]` return is not a record the #3083 ratchet accepts. The settled snapshot is the evidence: the page row keeps `deleted_at: null`, the typed block is a tombstone, and the digest holds ONE reverse op, not three.",
   "expected": {
     "block_tags": [],
     "blocks": [
@@ -126,12 +126,6 @@
       "returns": [
         "undo_page_group#reversed_op_type=create_block#new_op_type=delete_block#is_redo=false"
       ]
-    },
-    {
-      "code": null,
-      "error": "not_found",
-      "name": "single_positional_undo_refuses_past_the_content",
-      "returns": []
     }
   ],
   "name": "undo_page_birth",
@@ -180,17 +174,6 @@
       "command": "undo_page_group",
       "comment": "The window swallows every op this fixture made, so without the exclusion the group is THREE rows ending in the root's own create — the page trashed. With it, one row: the typing.",
       "name": "ctrl_z_undoes_the_typing_only",
-      "via": "command"
-    },
-    {
-      "args": {
-        "pageId": "C2",
-        "undoDepth": 1
-      },
-      "command": "undo_page_op",
-      "comment": "The single-op positional path shares the row universe: past the content there is no op at depth 1, so it refuses rather than reaching the birth.",
-      "expect_error": "not_found",
-      "name": "single_positional_undo_refuses_past_the_content",
       "via": "command"
     }
   ],

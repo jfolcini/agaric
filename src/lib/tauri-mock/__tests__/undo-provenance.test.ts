@@ -2,8 +2,8 @@
  * #4868 — undo provenance is `op_log.is_undo`, not an `undo_` / `redo_` /
  * `revert_` op_type prefix.
  *
- * `undo_page_op_inner`'s own doc comment states the rule the mock used to
- * break (`src-tauri/src/commands/history.rs`): a reverse op "uses a plain
+ * The backend's undo queries state the rule the mock used to break
+ * (`src-tauri/src/commands/history.rs`): a reverse op "uses a plain
  * `op_type` (e.g. `edit_block`), NOT an `undo_`/`redo_` prefix, so the filter
  * must key on the `is_undo` flag, not the op_type."
  *
@@ -20,7 +20,7 @@
  *     digest compares across the two stacks.
  */
 
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { dispatch } from '@/lib/tauri-mock/handlers'
 import {
@@ -46,6 +46,7 @@ interface UndoResultResp {
   new_op_ref: Ref
   new_op_type: string
 }
+type UndoGroupResp = UndoResultResp[]
 interface Paged {
   items: Array<Record<string, unknown>>
 }
@@ -60,18 +61,36 @@ function seedPage(): void {
   blocks.set(A, makeBlock(A, 'content', 'original', PAGE, 1))
 }
 
+/** Undo the page's newest undoable op alone: `windowMs: 0` groups only ops stamped the same instant. */
+function undoNewest(): UndoGroupResp {
+  const group = dispatch('undo_page_group', {
+    pageId: PAGE,
+    depth: 0,
+    windowMs: 0,
+  }) as UndoGroupResp
+  expect(group).toHaveLength(1)
+  return group
+}
+
 describe('#4868 — undo provenance is is_undo, not an op_type prefix', () => {
   beforeEach(seedPage)
+  afterEach(() => {
+    vi.useRealTimers()
+  })
 
   it('a redo op OCCUPIES a slot in the undoable list, because it is is_undo = 0', () => {
     // Two edits, so the depth axis can tell the two worlds apart. Depth 0
     // cannot: whether the redo is in the list or not, the op it resolves to is
     // the same one, and the content lands on 'v1' either way — an assertion
     // true for two reasons.
+    // Two ops one millisecond apart: stamped the same instant they would share
+    // a `windowMs: 0` group and the depth below would revert both.
+    vi.useFakeTimers({ toFake: ['Date'] })
     dispatch('edit_block', { blockId: A, toText: 'v1' })
+    vi.advanceTimersByTime(1)
     dispatch('edit_block', { blockId: A, toText: 'v2' })
 
-    const undo = dispatch('undo_page_op', { pageId: PAGE, undoDepth: 0 }) as UndoResultResp
+    const [undo] = undoNewest() as [UndoResultResp]
     expect(blocks.get(A)?.['content']).toBe('v1')
     dispatch('redo_page_op', {
       undoDeviceId: undo.new_op_ref.device_id,
@@ -83,13 +102,14 @@ describe('#4868 — undo provenance is is_undo, not an op_type prefix', () => {
     // the SECOND edit and reversing it lands on 'v1'. With the redo excluded
     // the list is [edit→v2, edit→v1], depth 1 is the FIRST edit, and reversing
     // that lands on 'original' — which is what the op_type prefix filter did.
-    dispatch('undo_page_op', { pageId: PAGE, undoDepth: 1 })
+    const second = dispatch('undo_page_group', { pageId: PAGE, depth: 1, windowMs: 0 })
+    expect(second).toHaveLength(1)
     expect(blocks.get(A)?.['content']).toBe('v1')
   })
 
   it('an undo op is listed by per-page history and by block history', () => {
     dispatch('edit_block', { blockId: A, toText: 'edited once' })
-    dispatch('undo_page_op', { pageId: PAGE, undoDepth: 0 })
+    undoNewest()
 
     const pageRows = dispatch('list_page_history', {
       pageId: PAGE,
@@ -107,7 +127,7 @@ describe('#4868 — undo provenance is is_undo, not an op_type prefix', () => {
 
   it('a reverse op carries the genuine reverse type, and the flag', () => {
     dispatch('edit_block', { blockId: A, toText: 'edited once' })
-    dispatch('undo_page_op', { pageId: PAGE, undoDepth: 0 })
+    undoNewest()
 
     const reverse = opLog.at(-1)
     expect(reverse?.op_type).toBe('edit_block')
@@ -131,7 +151,7 @@ describe('#4868 — undo provenance is is_undo, not an op_type prefix', () => {
     }) as { op_refs: Ref[] }
     expect(created.op_refs).toHaveLength(1)
 
-    const undo = dispatch('undo_page_op', { pageId: PAGE, undoDepth: 0 }) as UndoResultResp
+    const [undo] = undoNewest() as [UndoResultResp]
     expect(opLog.at(-1)?.op_type).toBe('delete_block')
 
     const redo = dispatch('redo_page_op', {
@@ -153,7 +173,7 @@ describe('#4868 — undo provenance is is_undo, not an op_type prefix', () => {
     }) as { op_refs: Ref[] }
     expect(created.op_refs).toHaveLength(1)
 
-    dispatch('undo_page_op', { pageId: PAGE, undoDepth: 0 })
+    undoNewest()
     const reverse = opLog.at(-1)
     expect(reverse?.op_type).toBe('delete_block')
     expect(reverse?.is_undo).toBe(true)
@@ -171,7 +191,7 @@ describe('#4868 — undo provenance is is_undo, not an op_type prefix', () => {
     blocks.set(TAG, makeBlock(TAG, 'tag', 'sometag', null, 99))
     dispatch('add_tag', { blockId: A, tagId: TAG })
 
-    dispatch('undo_page_op', { pageId: PAGE, undoDepth: 0 })
+    undoNewest()
 
     expect(opLog.at(-1)?.op_type).toBe('remove_tag')
     expect(opLog.at(-1)?.is_undo).toBe(true)

@@ -2025,7 +2025,7 @@ export const blocksHandlers = {
     // current siblings, NOT its raw stored `position`. The seed stores some
     // positions 0-based (seed.ts `makeBlock(..., 0|1)`) while every renumber
     // (`insertAtSlotAndRenumber`/`renumberSiblings`) and `new_position` are
-    // 1-based dense ranks. `undo_page_op` reverses a move by inserting at slot
+    // 1-based dense ranks. The undo reverses a move by inserting at slot
     // `old_position - 1`, so a raw seed `position` is off by one and the undo
     // lands the block back where the move put it (a no-op). Concretely: moving
     // the 2nd of two root blocks up read the raw stored `position` of 1 (seeded

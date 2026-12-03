@@ -337,7 +337,7 @@ impl CommandTx {
     /// Open a new `BEGIN IMMEDIATE` transaction with slow-acquire logging.
     ///
     /// `label` mirrors [`begin_immediate_logged`] — a stable,
-    /// human-readable tag like `"undo_page_op"` so slow writes can be
+    /// human-readable tag like `"undo_page_group"` so slow writes can be
     /// filtered per-command in the tracing output.
     ///
     /// Inside an MCP write tool's `with_space_guard`, the tool's space check

@@ -189,9 +189,14 @@ async fn undo_cross_page_move_reprojects_source_group_dense() {
     // Undo the move. The reverse op re-homes B under S1; `apply_reverse_in_tx`
     // writes a provisional rank then (with the #928 fix) reprojects S1.
     // move_block ops journal against the NEW parent's page, so undo targets S2.
-    let undo = undo_page_op_inner(&pool, DEV, &mat, S2.to_owned(), 0)
-        .await
-        .expect("undo move");
+    let undo = undo_op_inner(
+        &pool,
+        DEV,
+        &mat,
+        newest_op_ref(&pool, "move_block", B).await,
+    )
+    .await
+    .expect("undo move");
     settle(&mat).await;
     assert_eq!(
         undo.reversed_op_type, "move_block",
@@ -372,9 +377,14 @@ async fn undo_cross_parent_move_persists_settled_position_both_groups() {
     );
 
     // Undo. move_block ops journal against the NEW parent's page (S2).
-    let undo = undo_page_op_inner(&pool, DEV, &mat, S2.to_owned(), 0)
-        .await
-        .expect("undo move");
+    let undo = undo_op_inner(
+        &pool,
+        DEV,
+        &mat,
+        newest_op_ref(&pool, "move_block", B).await,
+    )
+    .await
+    .expect("undo move");
     settle(&mat).await;
     assert_eq!(undo.reversed_op_type, "move_block");
 
@@ -429,7 +439,7 @@ async fn undo_cross_parent_move_persists_settled_position_both_groups() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn undo_page_op_reverses_edit() {
+async fn undo_op_reverses_edit() {
     let (pool, _dir) = test_pool().await;
     let mat = test_materializer(&pool);
 
@@ -468,9 +478,14 @@ async fn undo_page_op_reverses_edit() {
     settle(&mat).await;
 
     // Undo the most recent op on the page
-    let result = undo_page_op_inner(&pool, DEV, &mat, page.id.clone().into_string(), 0)
-        .await
-        .unwrap();
+    let result = undo_op_inner(
+        &pool,
+        DEV,
+        &mat,
+        newest_op_ref(&pool, "edit_block", child.id.as_str()).await,
+    )
+    .await
+    .unwrap();
     settle(&mat).await;
 
     assert_eq!(
@@ -532,9 +547,14 @@ async fn undo_then_redo_restores_edit() {
     settle(&mat).await;
 
     // Undo
-    let undo_result = undo_page_op_inner(&pool, DEV, &mat, page.id.clone().into_string(), 0)
-        .await
-        .unwrap();
+    let undo_result = undo_op_inner(
+        &pool,
+        DEV,
+        &mat,
+        newest_op_ref(&pool, "edit_block", child.id.as_str()).await,
+    )
+    .await
+    .unwrap();
     settle(&mat).await;
 
     // Content should be "original" after undo
@@ -642,9 +662,14 @@ async fn undo_property_change_restores_prior_value() {
     settle(&mat).await;
 
     // Undo the most recent op on the page (the "high" set)
-    let result = undo_page_op_inner(&pool, DEV, &mat, page.id.clone().into_string(), 0)
-        .await
-        .unwrap();
+    let result = undo_op_inner(
+        &pool,
+        DEV,
+        &mat,
+        newest_op_ref(&pool, "set_property", child.id.as_str()).await,
+    )
+    .await
+    .unwrap();
     settle(&mat).await;
 
     assert!(
@@ -681,7 +706,7 @@ async fn undo_property_change_restores_prior_value() {
 ///    `leaf.page_id = page_b`).
 /// 3. Shut the materialiser down so async catch-up can't mask the
 ///    sync-update behaviour we are testing.
-/// 4. Undo the move via `undo_page_op_inner`. The reverse payload is
+/// 4. Undo the move via `undo_op_inner`. The reverse payload is
 ///    a `MoveBlock` putting the leaf back under `page_a`. With the
 /// (b) fix, `apply_reverse_in_tx` synchronously rewrites
 ///    `leaf.page_id = page_a`. Without the fix the column stays at
@@ -768,9 +793,14 @@ async fn undo_move_block_synchronously_refreshes_page_id() {
 
     // Undo on page_b (where the move op was journalled — move_block
     // ops attach to the new parent's page).
-    let undo_result = undo_page_op_inner(&pool, DEV, &mat, page_b.id.clone().into_string(), 0)
-        .await
-        .unwrap();
+    let undo_result = undo_op_inner(
+        &pool,
+        DEV,
+        &mat,
+        newest_op_ref(&pool, "move_block", leaf.id.as_str()).await,
+    )
+    .await
+    .unwrap();
     assert_eq!(
         undo_result.reversed_op_type, "move_block",
         "undo target must be the move_block op"
@@ -864,9 +894,14 @@ async fn reverse_create_block_leaves_recoverable_soft_delete_not_purge_1543() {
     );
 
     // Undo the create. The reverse is a SOFT DeleteBlock (not a purge).
-    let undo = undo_page_op_inner(&pool, DEV, &mat, PAGE.to_owned(), 0)
-        .await
-        .expect("undo create");
+    let undo = undo_op_inner(
+        &pool,
+        DEV,
+        &mat,
+        newest_op_ref(&pool, "create_block", BLK).await,
+    )
+    .await
+    .expect("undo create");
     settle(&mat).await;
     assert_eq!(
         undo.reversed_op_type, "create_block",
@@ -974,9 +1009,14 @@ async fn undo_of_create_does_not_trip_1257_freshness_gate_2655() {
     }
 
     // Undo the create → reverse DeleteBlock.
-    let undo = undo_page_op_inner(&pool, DEV, &mat, PAGE.to_owned(), 0)
-        .await
-        .expect("undo create");
+    let undo = undo_op_inner(
+        &pool,
+        DEV,
+        &mat,
+        newest_op_ref(&pool, "create_block", BLK).await,
+    )
+    .await
+    .expect("undo create");
     settle(&mat).await;
     assert_eq!(undo.reversed_op_type, "create_block");
 
@@ -1058,9 +1098,14 @@ async fn undo_redo_edit_converges_engine_2655() {
     );
 
     // Undo → engine content back to "original".
-    let undo = undo_page_op_inner(&pool, DEV, &mat, PAGE.to_owned(), 0)
-        .await
-        .expect("undo edit");
+    let undo = undo_op_inner(
+        &pool,
+        DEV,
+        &mat,
+        newest_op_ref(&pool, "edit_block", BLK).await,
+    )
+    .await
+    .expect("undo edit");
     settle(&mat).await;
     assert_eq!(undo.reversed_op_type, "edit_block");
     assert_eq!(
@@ -1141,9 +1186,14 @@ async fn undo_redo_delete_converges_engine_2655() {
     );
 
     // Undo the delete → reverse RestoreBlock → engine node LIVE again.
-    let undo = undo_page_op_inner(&pool, DEV, &mat, PAGE.to_owned(), 0)
-        .await
-        .expect("undo delete");
+    let undo = undo_op_inner(
+        &pool,
+        DEV,
+        &mat,
+        newest_op_ref(&pool, "delete_block", BLK).await,
+    )
+    .await
+    .expect("undo delete");
     settle(&mat).await;
     assert_eq!(undo.reversed_op_type, "delete_block");
     assert!(
@@ -1246,9 +1296,14 @@ async fn undo_property_converges_engine_2655() {
     );
 
     // Undo the "high" set → reverse SetProperty("low") → engine property "low".
-    let undo = undo_page_op_inner(&pool, DEV, &mat, PAGE.to_owned(), 0)
-        .await
-        .expect("undo property");
+    let undo = undo_op_inner(
+        &pool,
+        DEV,
+        &mat,
+        newest_op_ref(&pool, "set_property", BLK).await,
+    )
+    .await
+    .expect("undo property");
     settle(&mat).await;
     assert_eq!(undo.reversed_op_type, "set_property");
     assert_eq!(
@@ -1380,7 +1435,7 @@ async fn undo_redo_add_tag_converges_engine_2838() {
     );
 
     // Undo the add_tag → reverse RemoveTag → tag gone from BOTH engine and SQL.
-    let undo = undo_page_op_inner(&pool, DEV, &mat, PAGE.to_owned(), 0)
+    let undo = undo_op_inner(&pool, DEV, &mat, newest_op_ref(&pool, "add_tag", BLK).await)
         .await
         .expect("undo add_tag");
     settle(&mat).await;
@@ -1504,9 +1559,14 @@ async fn undo_remove_tag_converges_engine_2838() {
     );
 
     // Undo the remove_tag → reverse AddTag → tag restored in BOTH engine and SQL.
-    let undo = undo_page_op_inner(&pool, DEV, &mat, PAGE.to_owned(), 0)
-        .await
-        .expect("undo remove_tag");
+    let undo = undo_op_inner(
+        &pool,
+        DEV,
+        &mat,
+        newest_op_ref(&pool, "remove_tag", BLK).await,
+    )
+    .await
+    .expect("undo remove_tag");
     settle(&mat).await;
     assert_eq!(undo.reversed_op_type, "remove_tag");
     assert!(
@@ -1610,9 +1670,14 @@ async fn undo_delete_property_converges_engine_2838() {
 
     // Undo the delete_property → reverse SetProperty(prior "urgent") →
     // restored in BOTH the engine and SQL.
-    let undo = undo_page_op_inner(&pool, DEV, &mat, PAGE.to_owned(), 0)
-        .await
-        .expect("undo delete_property");
+    let undo = undo_op_inner(
+        &pool,
+        DEV,
+        &mat,
+        newest_op_ref(&pool, "delete_property", BLK).await,
+    )
+    .await
+    .expect("undo delete_property");
     settle(&mat).await;
     assert_eq!(undo.reversed_op_type, "delete_property");
     assert_eq!(
