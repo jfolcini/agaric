@@ -8,7 +8,7 @@
  */
 
 import type React from 'react'
-import { useLayoutEffect, useMemo, useRef } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { restyleEdge } from '@/components/canvas/ConnectorToolbar'
@@ -18,7 +18,10 @@ import type { CanvasStore, EdgeEnds } from '@/components/canvas/engine/store'
 import { Input } from '@/components/ui/input'
 import { TruncatedText } from '@/components/ui/truncated-text'
 
-/** The longest label the edge value takes (`parseEdge`), in UTF-16 units, which it counts fewer of. */
+/**
+ * The longest label the edge value takes. `maxLength` counts UTF-16 units, never fewer than the
+ * code points `parseEdge` counts, so a typed label always reads back.
+ */
 const MAX_LABEL = 200
 
 const isEdge = (a: EdgeEnds, b: EdgeEnds | null): boolean =>
@@ -56,6 +59,8 @@ function LabelField({ initial, onDone }: LabelFieldProps): React.ReactElement {
         // The viewport is `select-none`, under which WebKit may keep the caret out.
         className="w-48 select-text"
         onKeyDown={(e) => {
+          // Enter or Esc that confirms or cancels an IME candidate is the IME's.
+          if (e.nativeEvent.isComposing) return
           if (e.key === 'Enter') finish(e.currentTarget.value, true)
           else if (e.key === 'Escape') finish(null, true)
           else return
@@ -94,6 +99,14 @@ export function EdgeLabels({
   )
   const layerRef = useRef<HTMLDivElement>(null)
 
+  // A connector deleted elsewhere takes its open field with it, and the focus the field held goes
+  // back to the canvas; it does not come back with the connector.
+  useEffect(() => {
+    if (editing === null || edges.some((e) => isEdge(e, editing))) return
+    viewportRef.current?.focus()
+    onClose()
+  }, [edges, editing, onClose, viewportRef])
+
   useLayoutEffect(() => {
     const layer = layerRef.current
     if (!layer) return
@@ -110,9 +123,9 @@ export function EdgeLabels({
     return store.subscribe('scene', place)
   }, [store, shown])
 
-  const write = (edge: EdgeEnds, prior: string, label: string | null, refocus: boolean): void => {
+  const write = (edge: EdgeEnds, label: string | null, refocus: boolean): void => {
     const next = label?.trim()
-    if (next !== undefined && next !== prior) {
+    if (next !== undefined) {
       restyleEdge(
         store,
         pageId,
@@ -132,9 +145,7 @@ export function EdgeLabels({
           {isEdge({ source, target }, editing) ? (
             <LabelField
               initial={edge.label ?? ''}
-              onDone={(label, refocus) =>
-                write({ source, target }, edge.label ?? '', label, refocus)
-              }
+              onDone={(label, refocus) => write({ source, target }, label, refocus)}
             />
           ) : (
             <TruncatedText

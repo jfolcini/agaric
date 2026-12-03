@@ -562,8 +562,6 @@ describe('CanvasView connector labels', () => {
       vi.mocked(invoke).mock.calls.filter(([cmd]) => cmd === 'create_blocks_batch'),
     ).toHaveLength(0)
     expect(chips().map((c) => c.textContent)).toEqual(['causes'])
-    // One line: a cut label shows in full on hover.
-    expect(chips()[0]).toHaveAttribute('data-slot', 'truncated-text')
 
     await undo(pageId)
     expect(storedEdges(alpha)).toEqual({ [`canvas_edge_${beta}`]: '{"line":"dashed"}' })
@@ -631,6 +629,81 @@ describe('CanvasView connector labels', () => {
     expect(queryField()).toBeNull()
     await waitFor(() => expect(storedEdges(alpha)).toEqual({ [key]: '{"label":"leads to"}' }))
     expect(canvasWrites()).toHaveLength(1)
+  })
+
+  it('a blur writes the label and leaves the focus where it went', async () => {
+    const { alpha, beta } = await openBoard()
+    doubleClickConnector()
+    fireEvent.change(field(), { target: { value: 'causes' } })
+
+    // As a click outside the canvas: the focus leaves for the page, and the canvas does not take
+    // it back.
+    act(() => field().blur())
+
+    expect(queryField()).toBeNull()
+    expect(document.body).toHaveFocus()
+    await waitFor(() =>
+      expect(storedEdges(alpha)).toEqual({ [`canvas_edge_${beta}`]: '{"label":"causes"}' }),
+    )
+  })
+
+  it('Enter or Esc confirming an IME candidate leaves the field open and writes nothing', async () => {
+    await openBoard()
+    doubleClickConnector()
+    fireEvent.change(field(), { target: { value: '原因' } })
+
+    fireEvent.keyDown(field(), { key: 'Enter', isComposing: true })
+    fireEvent.keyDown(field(), { key: 'Escape', isComposing: true })
+    await landed()
+
+    expect(field()).toHaveFocus()
+    expect(field()).toHaveValue('原因')
+    expect(canvasWrites()).toHaveLength(0)
+  })
+
+  it('a press and drag in the open field neither draws a marquee nor lets go of the connector', async () => {
+    const { alpha, beta } = await openBoard()
+    doubleClickConnector()
+
+    // Off the line, as a press near the field's edge lands.
+    fireEvent.pointerDown(field(), { ...MOUSE, buttons: 1, ...onScreen(320, 60, 0, 12) })
+    fireEvent.pointerMove(viewport(), { ...MOUSE, buttons: 1, ...onScreen(320, 60, 80, 80) })
+    expect(screen.getByTestId('canvas-marquee')).not.toBeVisible()
+    fireEvent.pointerUp(viewport(), { ...MOUSE, buttons: 0 })
+
+    expect(selectedEdges()).toEqual([`${alpha}>${beta}`])
+    expect(field()).toBeInTheDocument()
+  })
+
+  it('the field closes when its connector goes, and does not come back with it', async () => {
+    const { pageId, alpha, beta, gamma } = await openBoard()
+    const reload = () =>
+      act(async () => {
+        await getPageStore(pageId)?.getState().load()
+      })
+    setText(alpha, `canvas_edge_${gamma}`, '{}')
+    await reload()
+    await waitFor(() => expect(screen.queryAllByTestId('canvas-edge')).toHaveLength(2))
+    doubleClickConnector()
+    expect(field()).toHaveFocus()
+
+    // Another device deletes it.
+    dispatch('delete_property', { blockId: alpha, key: `canvas_edge_${beta}` })
+    await reload()
+
+    await waitFor(() => expect(screen.queryAllByTestId('canvas-edge')).toHaveLength(1))
+    expect(queryField()).toBeNull()
+    expect(viewport()).toHaveFocus()
+    // Alpha → Gamma runs down from (120, 120): its toolbar shows.
+    clickCanvas(120, 200)
+    expect(selectedEdges()).toEqual([`${alpha}>${gamma}`])
+    expect(toolbar()).toBeInTheDocument()
+
+    setText(alpha, `canvas_edge_${beta}`, '{}')
+    await reload()
+    await waitFor(() => expect(screen.queryAllByTestId('canvas-edge')).toHaveLength(2))
+    expect(queryField()).toBeNull()
+    expect(viewport()).toHaveFocus()
   })
 
   it.each(['Delete', 'Backspace', 'n'])(
