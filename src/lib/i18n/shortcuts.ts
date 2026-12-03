@@ -216,9 +216,15 @@ export const shortcuts: Record<string, string> = {
   'keyboard.condition.inPageSource': 'In Edit as Markdown',
 
   // Translators: Canvas section heading of the shortcuts list (a canvas page shows its blocks as a
-  // board of cards), and the condition of its keys: they act while the board has keyboard focus.
+  // board of cards), the condition of its keys (they act while the board has keyboard focus), and
+  // what its keys do to the cards: the arrow keys move the selected cards a short step, and a
+  // longer one with Shift held.
   'keyboard.category.canvas': 'Canvas',
   'keyboard.condition.canvasFocused': 'When the canvas has focus',
+  'keyboard.canvasSelectAll': 'Select all cards',
+  'keyboard.canvasDelete': 'Delete the selected cards',
+  'keyboard.canvasNudge': 'Move the selected cards',
+  'keyboard.canvasNudgeFar': 'Move the selected cards further',
 
   // Translators: Block tree section: "zoom in" shows only the focused block and the blocks nested
   // under it, as if it were the page; "zoom out" returns to the whole page. Not a visual zoom.

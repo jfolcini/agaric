@@ -8,8 +8,12 @@
  * grid index over the cards as drawn; and the tier, whether cards are drawn titles-only. A card
  * is drawn at least its rect's height and grows with its text, so its measured height counts.
  *
- * Listener keys: a card's id; `order`, the ids or their order changed; `scene`, anything did;
- * `visible`, the set of visible ids did; `far`, the tier flipped.
+ * And it holds what the user is doing: the selection, and whether a gesture or its write is still
+ * under way, during which a read of the cards' properties would put them back where they were.
+ *
+ * Listener keys: a card's id, its record or whether it is selected changed; `order`, the ids or
+ * their order changed; `scene`, anything did; `visible`, the set of visible ids did; `far`, the
+ * tier flipped; `idle`, the last gesture or write under way ended.
  */
 
 import type { SceneCard } from '@/components/canvas/engine/scene'
@@ -39,7 +43,7 @@ function* cellsOf(r: CanvasRect): Generator<string> {
   }
 }
 
-const sameRect = (a: CanvasRect, b: CanvasRect): boolean =>
+export const sameRect = (a: CanvasRect, b: CanvasRect): boolean =>
   a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h
 
 export class CanvasStore {
@@ -50,6 +54,12 @@ export class CanvasStore {
   visible: readonly string[] = []
   /** Whether the camera is zoomed out far enough to draw titles only. */
   far = false
+  /** The selected cards' ids; replaced, never mutated. */
+  selection: ReadonlySet<string> = new Set()
+  /** How many writes of the cards' properties were sent: a read sent before one may not hold it. */
+  writeSeq = 0
+  /** The gestures open and the writes not yet answered. */
+  private holds = 0
   /** The world rect the visible set covers, or null before the camera is first set. */
   private view: CanvasRect | null = null
   /** Each card's last measured height at the near tier, in world pixels. */
@@ -107,6 +117,9 @@ export class CanvasStore {
         this.emit(id)
         this.emit('scene')
       }
+      if ([...this.selection].some((id) => !ids.has(id))) {
+        this.selection = new Set([...this.selection].filter((id) => ids.has(id)))
+      }
       if (scene.length !== this.order.length || scene.some((c, i) => c.id !== this.order[i])) {
         this.order = scene.map((c) => c.id)
         this.emit('order')
@@ -114,6 +127,46 @@ export class CanvasStore {
       }
       this.refreshVisible()
     })
+  }
+
+  /** Put each of `cards` that is still a card at its new rect, telling each listener once. */
+  place(cards: Iterable<SceneCard>): void {
+    this.batch(() => {
+      for (const card of cards) {
+        if (!this.cards.has(card.id)) continue
+        this.cards.set(card.id, card)
+        this.index(card.id)
+        this.emit(card.id)
+        this.emit('scene')
+      }
+      this.refreshVisible()
+    })
+  }
+
+  /** Select exactly those of `ids` that are cards. */
+  select(ids: Iterable<string>): void {
+    const next = new Set<string>()
+    for (const id of ids) if (this.cards.has(id)) next.add(id)
+    const prior = this.selection
+    this.batch(() => {
+      for (const id of prior) if (!next.has(id)) this.emit(id)
+      for (const id of next) if (!prior.has(id)) this.emit(id)
+      this.selection = next
+      this.refreshVisible()
+    })
+  }
+
+  /** Whether a gesture is open or a write unanswered. */
+  get busy(): boolean {
+    return this.holds > 0
+  }
+
+  /** Mark a gesture, and then its write, as under way until the returned release is called. */
+  hold(): () => void {
+    this.holds++
+    return () => {
+      if (--this.holds === 0) this.emit('idle')
+    }
   }
 
   /**
@@ -185,9 +238,10 @@ export class CanvasStore {
     this.cellKeys.set(id, keys)
   }
 
+  /** A selected card stays mounted wherever the camera is: the user is acting on it. */
   private refreshVisible(): void {
     const inView = new Set(this.view ? this.cardsIn(this.view) : [])
-    const next = this.order.filter((id) => inView.has(id))
+    const next = this.order.filter((id) => inView.has(id) || this.selection.has(id))
     if (sameIds(next, this.visible)) return
     this.visible = next
     this.emit('visible')
