@@ -41,6 +41,11 @@
 #             code. The whole lane, or more specs than it runs, is left to CI
 #             and says so.
 #
+#   Phase C3 — `scripts/e2e-related.sh --run-bridge`: the `bridge` bin build,
+#             then the bridge specs it selects for the range on the real
+#             commands, when the range touches frontend or Rust code. The
+#             whole lane, or more specs than it runs, is left to CI as in C2.
+#
 #   Phase F — `agaric-mcp` release build + MCP UDS smoke + externalBin
 #             host-triple verify. **Only when MCP paths change**
 #             (`src-tauri/src/mcp/**/*.rs`, `src-tauri/src/commands/mcp.rs`,
@@ -184,6 +189,27 @@ merge_only_push() {
   echo "$merges"
 }
 
+# ── Related e2e phases (C2, C3) ────────────────────────────────────
+# Runs one `e2e-related.sh … --run` / `--run-bridge` command and fails the push
+# on a red spec or build, naming the command to iterate with. Exit 2 is the
+# selector unable to read the range: undecided is the whole lane, which CI runs.
+# Defined up here so `--self-test` below can drive it directly.
+e2e_related_phase() { # <phase> <what> <command…>
+  local phase="$1" what="$2" rc
+  shift 2
+  "$@"
+  rc=$?
+  if [ "$rc" -eq 2 ]; then
+    echo "  CI runs the whole lane (e2e-related.sh could not read the range)"
+  elif [ "$rc" -ne 0 ]; then
+    echo ""
+    echo "✗ Pre-push verification FAILED at Phase $phase ($what)."
+    echo "  Iterate: $*"
+    echo "  Bypass (use sparingly): SKIP_CI_VERIFY='<reason>' git push"
+    return 1
+  fi
+}
+
 # ── MCP change classifier (#4419) ──────────────────────────────────
 # Which changed paths force Phase F (the `agaric-mcp` RELEASE build, the
 # UDS smoke and the externalBin pin verification). Only things that end
@@ -262,7 +288,8 @@ RS_SCRIPT_RE='^scripts/(setup-dev-db|test-related-rust)\.sh$'
 #
 # The TS list also carries every script a `src/**/*.test.ts` imports or
 # spawns (the seven `check-*.mjs` guards with unit tests in `src/__tests__/`,
-# `scripts/lib/js-scanner.mjs`, and `scripts/classify-changes.sh`): their
+# `scripts/lib/js-scanner.mjs`, and `scripts/classify-changes.sh` with the
+# `scripts/lib/e2e-areas.sh` it sources): their
 # tests run only in Phase C, so a guard-only edit must flip HAS_TS or its own
 # tests never execute. Mirrors
 # `classify-changes.sh`'s `frontend_re`; add to both when a script gains a test.
@@ -271,7 +298,7 @@ RS_SCRIPT_RE='^scripts/(setup-dev-db|test-related-rust)\.sh$'
 # be covered by self-test hooks outside every skip list; #4556 Phase 2
 # deleted those, so they get shellcheck alone here.
 HOOK_OWNER_RS_RE='^scripts/check-unsafe-allowlist\.sh$'
-HOOK_OWNER_TS_RE='^scripts/check-(axe-presence|test-file-naming)\.sh$|^scripts/axe-presence-baseline\.txt$|^scripts/check-(bare-icon-buttons|import-cycles|store-layering|migrations-strict|mutants-scope|mutation-reports|stryker-modules)\.mjs$|^scripts/lib/js-scanner\.mjs$|^scripts/classify-changes\.sh$'
+HOOK_OWNER_TS_RE='^scripts/check-(axe-presence|test-file-naming)\.sh$|^scripts/axe-presence-baseline\.txt$|^scripts/check-(bare-icon-buttons|import-cycles|store-layering|migrations-strict|mutants-scope|mutation-reports|stryker-modules)\.mjs$|^scripts/lib/js-scanner\.mjs$|^scripts/(classify-changes|lib/e2e-areas)\.sh$'
 
 # ── Node dependency preflight (#3656) ──────────────────────────────
 # A `git worktree add` checkout has no `node_modules` — it is not a
@@ -739,6 +766,7 @@ if [ "${1:-}" = "--self-test" ]; then
   st_hook 'scripts/check-test-file-naming.sh' "$HOOK_OWNER_TS_RE" yes 'test-file-naming re-enables HAS_TS'
   st_hook 'scripts/check-store-layering.mjs' "$HOOK_OWNER_TS_RE" yes 'a guard with a vitest unit test re-enables HAS_TS'
   st_hook 'scripts/lib/js-scanner.mjs' "$HOOK_OWNER_TS_RE" yes 'js-scanner (imported by a vitest test) re-enables HAS_TS'
+  st_hook 'scripts/lib/e2e-areas.sh' "$HOOK_OWNER_TS_RE" yes 'the area lib the classifier sources (run by a vitest test) re-enables HAS_TS'
   st_hook 'scripts/check-type-aware-liveness.mjs' "$HOOK_OWNER_TS_RE" no 'a guard only mentioned in a test comment stays CI-only'
   st_hook 'scripts/push.sh' "$HOOK_OWNER_RS_RE" no 'push.sh is not a hook owner'
   st_hook 'scripts/check-migrations-immutable.sh' "$HOOK_OWNER_RS_RE" no 'nor is check-migrations-immutable.sh'
@@ -2326,6 +2354,24 @@ db.close()
     st_bad "merge-only push: only a merge of origin/main skips the verify" "$(echo "$st_out" | tr '\n' ' ')"
   fi
 
+  # 65. Related e2e phases (C2, C3): a red run fails the push and names the
+  #     command to iterate with; a green run, or the selector unable to read
+  #     the range (exit 2: the whole lane, which CI runs), lets it through.
+  st_e2e() { # <expected rc> <expected output> <label> <command…>
+    local want_rc="$1" want_out="$2" label="$3" got_out got_rc
+    shift 3
+    got_out="$(e2e_related_phase CX 'related specs' "$@" 2>&1)"
+    got_rc=$?
+    if [ "$got_rc" = "$want_rc" ] && grep -qF -- "$want_out" <<<"$got_out"; then
+      st_ok "related e2e phase: $label"
+    else
+      st_bad "related e2e phase: $label" "rc=$got_rc: $(echo "$got_out" | tr '\n' ' ')"
+    fi
+  }
+  st_e2e 0 '' 'a green run passes' true
+  st_e2e 0 'CI runs the whole lane' 'exit 2 leaves the lane to CI' sh -c 'exit 2'
+  st_e2e 1 'Iterate: sh -c exit 3' 'a red run fails the push and names the command' sh -c 'exit 3'
+
   if [ "$st_fail" != 0 ]; then
     echo "verify-ci-equivalent self-test FAILED" >&2
     exit 2
@@ -2700,23 +2746,26 @@ fi
 
 # ── Phase C2: related Playwright specs on the mock (frontend range) ─
 # `e2e-related.sh --run` runs the few specs the range can affect; the whole lane,
-# or more than it will run, it leaves to CI and says so. Exit 2 is the selector
-# unable to read the range: undecided is the whole lane, which CI runs.
+# or more than it will run, it leaves to CI and says so.
 
 if [ "$HAS_TS" = "1" ]; then
   echo ""
   echo "→ Phase C2: related Playwright specs (range $RANGE)"
-  bash scripts/e2e-related.sh --range "$RANGE" --run
-  e2e_rc=$?
-  if [ "$e2e_rc" -eq 2 ]; then
-    echo "  CI runs the whole lane (e2e-related.sh could not read the range)"
-  elif [ "$e2e_rc" -ne 0 ]; then
-    echo ""
-    echo "✗ Pre-push verification FAILED at Phase C2 (related Playwright specs)."
-    echo "  Iterate: bash scripts/e2e-related.sh --range $RANGE --run"
-    echo "  Bypass (use sparingly): SKIP_CI_VERIFY='<reason>' git push"
-    exit 1
-  fi
+  e2e_related_phase C2 'related Playwright specs' \
+    bash scripts/e2e-related.sh --range "$RANGE" --run || exit 1
+fi
+
+# ── Phase C3: related bridge specs on the real commands ─────────────
+# `e2e-related.sh --run-bridge` builds the bridge bin and runs the few
+# `REAL_BACKEND_SPECS` specs the range can affect: a frontend path's through the
+# mock pick, a Rust path's by its areas. The whole lane, or more than it will
+# run, it leaves to CI and says so.
+
+if [ "$HAS_TS" = "1" ] || [ "$HAS_RS" = "1" ]; then
+  echo ""
+  echo "→ Phase C3: related bridge specs (range $RANGE)"
+  e2e_related_phase C3 'related bridge specs' \
+    bash scripts/e2e-related.sh --range "$RANGE" --run-bridge || exit 1
 fi
 
 # ── Phase D: cargo nextest related (scoped to push range) ──────────

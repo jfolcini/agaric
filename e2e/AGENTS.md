@@ -35,12 +35,13 @@ In CI, `scripts/classify-changes.sh` picks the lanes: a diff of only `e2e/*.spec
 
 A spec whose assertions depend on what the backend stores or derives belongs on `REAL_BACKEND_SPECS`. Add the file there when you write it, tag only the tests that drive a mock hook `@mock-only`, and tag a test that only the real backend can pass `@real-only`. Date it from the real clock: `page.clock` moves only the browser, and the backend groups undo and stamps the seed by its own time.
 
-The same specs can run on the real commands instead of the mock. `AGARIC_E2E_BRIDGE` names the `bridge` binary; with it set, each worker starts one bridge (`e2e/bridge.ts`), each test starts on a fresh copy of its template vault, and the page sends every app command to it (`src/lib/tauri-mock/bridge.ts`). Unset, nothing changes.
+The same specs can run on the real commands instead of the mock. `AGARIC_E2E_BRIDGE` names the `bridge` binary; with it set, each worker starts one bridge (`e2e/bridge.ts`), each test starts on a fresh copy of its template vault, and the page sends every app command to it (`src/lib/tauri-mock/bridge.ts`). Unset, nothing changes. `just e2e-bridge` builds the binary as `bridge-build` does, sets it, and runs the specs given, or every listed spec with none:
 
 ```sh
-cd src-tauri && cargo build -p agaric-diagnostics --features bridge --bin bridge
-AGARIC_E2E_BRIDGE=$PWD/src-tauri/target/debug/bridge PW_PORT=<port> npx playwright test e2e/search-nested-result.spec.ts
+PW_PORT=<port> just e2e-bridge e2e/search-nested-result.spec.ts
 ```
+
+`just e2e-related --run-bridge` runs the listed specs a change can affect, a Rust change's picked by its areas, and the pre-push verify runs it too ([docs/BUILD.md](../docs/BUILD.md#pre-commit--ci)).
 
 What a spec can rely on there differs from the mock:
 
@@ -52,7 +53,7 @@ What a spec can rely on there differs from the mock:
 - **Not carried**: a `Channel` argument's messages (an import's progress).
 - **The mirror runs; MCP and sync do not**: each vault copy runs the Markdown mirror, which writes once a spec chooses a folder (`set_mirror_folder` with a temp directory of the spec's own). MCP and sync keep their state, so their Settings panels read it, but no server or peer runs behind them.
 
-Every PR whose diff reaches them runs specs this way, in `_validate.yml`'s `bridge-specs` job, and the weekly `full-suite` lane of `scheduled-deep-checks.yml` again: the `real-backend` project, the specs `REAL_BACKEND_SPECS` lists in `playwright.config.ts`, minus tests tagged `@mock-only`; a test tagged `@real-only` asserts what only the real backend does (BM25 ranking, a second page of results). The mock run skips the listed specs and runs only their `@mock-only` tests, in its `mock-only` project; a listed spec run without the bridge runs nothing else. Tag a test `@mock-only` only when it drives one of the mock's hooks, or when its precondition only the mock's seed can produce (e.g. backdated op-log rows). Show a spec red on the bridge by breaking the Rust command it reads, rebuilding the binary and running it. A build that failed leaves the previous binary in place, so its red is not a kill.
+Every PR whose diff reaches them runs specs this way, in `_validate.yml`'s `bridge-specs` job, and the weekly `full-suite` lane of `scheduled-deep-checks.yml` again: the `real-backend` project, the specs `REAL_BACKEND_SPECS` lists in `playwright.config.ts`, minus tests tagged `@mock-only`; a test tagged `@real-only` asserts what only the real backend does (BM25 ranking, a second page of results). The mock run skips the listed specs and runs only their `@mock-only` tests, in its `mock-only` project; a listed spec run without the bridge runs nothing else. Tag a test `@mock-only` only when it drives one of the mock's hooks, or when its precondition only the mock's seed can produce (e.g. backdated op-log rows). Show a spec red on the bridge by breaking the Rust command it reads and running it with `just e2e-bridge`, which stops on a failed build: the previous binary would still be in place, so its red would not be a kill.
 
 ## The mock is a contract, not a convenience
 

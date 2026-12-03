@@ -445,6 +445,11 @@ describe('classify-changes.sh', () => {
     expect(classify([path])).toMatchObject(LINT_ONLY_RUST)
   })
 
+  // This file runs the classifier, which sources the area lib; only the vitest shards run it.
+  it('the area lib the classifier sources runs vitest', () => {
+    expect(classify(['scripts/lib/e2e-areas.sh'])).toMatchObject({ ci: 'true', vitest: 'true' })
+  })
+
   it('a lint-only path next to a build path runs the Rust suites and both builds', () => {
     expect(
       classify([
@@ -659,10 +664,76 @@ describe('classify-changes.sh', () => {
     expect(classify([path])).toMatchObject({ real_backend: 'true', real_backend_specs: '' })
   })
 
+  // cd393f311 renamed the recording card's summary test id; `mcp-settings-channel.e2e.ts` drives
+  // that card and went red only on a later PR that happened to run the lane.
+  it("a UI change runs the smoke specs tagged with its areas (cd393f311's paths)", () => {
+    const out = classify([
+      'docs/FEATURE-MAP.md',
+      'e2e/attachments.spec.ts',
+      'e2e/meeting-attachments.spec.ts',
+      'src/components/RichContentRenderer.tsx',
+      'src/components/RichContentRenderer/marks/text.tsx',
+      'src/components/__tests__/RichContentRenderer.test.tsx',
+      'src/components/attachments/AttachmentAudio.tsx',
+      'src/components/attachments/AttachmentRenderer.tsx',
+      'src/components/attachments/RecordingCard.tsx',
+      'src/components/attachments/TranscriptAttachment.tsx',
+      'src/components/attachments/__tests__/RecordingCard.test.tsx',
+      'src/components/attachments/recording-section.tsx',
+      'src/components/attachments/transcript.ts',
+      'src/components/ui/slider.tsx',
+      'src/editor/extensions/external-link.ts',
+      'src/editor/heading-anchor.ts',
+      'src/index.css',
+      'src/lib/attachment-utils.ts',
+      'src/lib/i18n/editor.ts',
+    ])
+    expect(out).toMatchObject({
+      real_backend: 'true',
+      real_backend_specs: expect.stringMatching(
+        /(^| )e2e-tauri\/mcp-settings-channel\.e2e\.ts( |$)/,
+      ) as unknown,
+    })
+  })
+
+  describe('the smoke specs a UI path drives', () => {
+    const specs = {
+      'e2e-tauri/attach.e2e.ts': "describe('records a voice note @attachments', () => {})\n",
+      'e2e-tauri/pair.e2e.ts': "describe('pairs two devices @sync', () => {})\n",
+    }
+    const card = 'src/components/attachments/RecordingCard.tsx'
+
+    it('runs the specs tagged with its areas, beside a changed spec and once each', () => {
+      expect(classifyWith([], [card, 'e2e-tauri/pair.e2e.ts'], specs)).toMatchObject({
+        real_backend: 'true',
+        real_backend_specs: 'e2e-tauri/attach.e2e.ts e2e-tauri/pair.e2e.ts',
+      })
+      expect(classifyWith([], [card, 'e2e-tauri/attach.e2e.ts'], specs)).toMatchObject({
+        real_backend: 'true',
+        real_backend_specs: 'e2e-tauri/attach.e2e.ts',
+      })
+    })
+
+    // No area: the nightly and tag runs cover it. The mock and test helpers are not in the binary.
+    it.each([
+      'src/App.tsx',
+      'src/components/attachments/__tests__/fixtures.ts',
+      'src/lib/tauri-mock/handlers/attachments.ts',
+    ])('%s runs none', (path) => {
+      expect(classifyWith([], [path], specs)).toMatchObject({ real_backend: 'false' })
+    })
+
+    it('runs every spec when the tags cannot be read (fail-closed)', () => {
+      expect(classifyWith([], [card])).toMatchObject({
+        real_backend: 'true',
+        real_backend_specs: '',
+      })
+    })
+  })
+
   // The bridge lane runs these per PR; the smoke lane, nightly and on tags.
   it.each([
     'src/App.tsx',
-    'src/components/attachments/VoiceNoteDialog.tsx',
     'index.html',
     'vite.config.ts',
     'tsconfig.app.json',

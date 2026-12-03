@@ -90,7 +90,7 @@ test-be *ARGS:
 test-be-related *ARGS:
     bash scripts/test-related-rust.sh --worktree "$@"
 
-# The e2e specs your uncommitted work can affect, by area tag: prints one command per lane (Playwright, WebdriverIO); `--run` runs the Playwright pick on the mock, or says "CI runs the whole lane" and runs nothing when it is the whole lane or over six specs; `--range main...HEAD` adds a branch's commits.
+# The e2e specs your uncommitted work can affect, by area tag: prints one command per lane (Playwright, Bridge, WebdriverIO); `--run` runs the Playwright pick on the mock and `--run-bridge` the Bridge pick on the real commands, or says "CI runs the whole lane" and runs nothing when it is the whole lane or over six specs; `--range main...HEAD` adds a branch's commits.
 [group('test')]
 [positional-arguments]
 e2e-related *ARGS:
@@ -124,6 +124,12 @@ test-be-release:
 [positional-arguments]
 e2e-real SPEC: _require-npm
     bash scripts/e2e-tauri-local.sh "$1"
+
+# Build the bridge bin, then run Playwright specs on the real commands, e.g. `just e2e-bridge e2e/search-nested-result.spec.ts`; with none, every spec REAL_BACKEND_SPECS lists. `PW_PORT` picks the port, as for any Playwright run (e2e/AGENTS.md).
+[group('test')]
+[positional-arguments]
+e2e-bridge *SPECS: _require-npm
+    bash scripts/e2e-bridge.sh "$@"
 
 # --- Lint & format ---------------------------------------------------------
 

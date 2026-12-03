@@ -271,13 +271,14 @@ Pre-push (every `git push`): one chokepoint hook — `verify-ci-equivalent` — 
 | B | externalBin placeholder | Only if Rust changed |
 | C | `vitest related` (`test-related-ts.sh --range`) | Push range |
 | C2 | `e2e-related.sh --range --run`: the Playwright specs the range can affect, on the mock | Only if the range touches frontend code; the whole lane, or more than six specs, is left to CI and says so |
+| C3 | `e2e-related.sh --range --run-bridge`: builds the `bridge` bin, then runs the `REAL_BACKEND_SPECS` specs the range can affect on the real commands | Only if the range touches frontend or Rust code; left to CI as in C2 |
 | D | `cargo nextest related` (`test-related-rust.sh --range`) | Push range; only if Rust changed |
 | D2 | `cargo test --doc --workspace` | Only if Rust changed |
 | E | `cargo sqlx prepare --workspace --check` against `src-tauri/.sqlx` | Only if the range can have changed a query (`scripts/lib/sqlx-query-range.mjs`): a `.rs` hunk overlapping a query macro, a `.sql`, `.sqlx/`, Cargo manifest or `sqlx.toml` change, or a `macro_rules!` wrapping a query macro; force with `PRE_PUSH_SQLX_CHECK=1` |
 | F | `agaric-mcp` release build + MCP UDS smoke + externalBin verify | Only if MCP paths changed |
 | G | `npm audit signatures` (warn-only here; CI blocks on it when a dependency manifest changes, and on every run that is not a PR) | Always |
 
-**Playwright runs only the few specs the range can affect** (Phase C2, `just e2e-related --run` for uncommitted work): a selection that is the whole lane, or more than six specs, prints "CI runs the whole lane" and runs nothing, so run `npx playwright test` by hand first if you've touched anything interaction-heavy. The full (non-range-scoped) `vitest run` / `cargo nextest run --workspace --profile ci`, and the desktop bundle build, are likewise CI/manual-only — see [Release pre-flight](#release-pre-flight) for the bundle build.
+**Playwright runs only the few specs the range can affect** (Phase C2, `just e2e-related --run` for uncommitted work; on the bridge, Phase C3 and `--run-bridge`): a selection that is the whole lane, or more than six specs, prints "CI runs the whole lane" and runs nothing, so run `npx playwright test` (or `just e2e-bridge`) by hand first if you've touched anything interaction-heavy. The full (non-range-scoped) `vitest run` / `cargo nextest run --workspace --profile ci`, and the desktop bundle build, are likewise CI/manual-only — see [Release pre-flight](#release-pre-flight) for the bundle build.
 
 **A push that only merges `origin/main` skips the verifier**, saying why: when every commit it adds is a merge and none brings a commit that is not already on `origin/main` (a catch-up or conflict-fix merge), there is no change of its own to verify and CI runs the merge result. `PRE_PUSH_RANGE=origin/main...HEAD` verifies anyway. `scripts/push.sh` then pushes with `--no-verify`; a raw `git push` still runs the other pre-push hooks.
 
