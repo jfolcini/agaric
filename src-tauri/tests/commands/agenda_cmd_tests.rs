@@ -670,9 +670,9 @@ async fn count_agenda_batch_by_source_large_input_beyond_sqlite_param_limit() {
         .unwrap();
 
     // Build a list of 998 distinct dates in 2030 (all valid YYYY-MM-DD),
-    // plus our two real dates, for 1000 total — the `MAX_BATCH_BLOCK_IDS`
-    // cap ceiling, still well beyond the old ~999 bind-parameter limit that
-    // the `IN (?, ?, …)` approach hit. None of the 998 will match.
+    // plus our two real dates, for 1000 total — beyond the old ~999
+    // bind-parameter limit that the `IN (?, ?, …)` approach hit. None of the
+    // 998 will match.
     let mut dates: Vec<String> = Vec::with_capacity(1000);
     let mut day = chrono::NaiveDate::from_ymd_opt(2030, 1, 1).unwrap();
     for _ in 0..998 {

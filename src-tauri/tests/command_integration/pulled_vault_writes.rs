@@ -42,7 +42,7 @@ use std::time::{Duration, Instant};
 /// The issue's vault: a page of this many blocks beside a page of filler.
 const PAGE_CHILDREN: usize = 1_100;
 const FILLER_CHILDREN: usize = 1_900;
-/// `MAX_BATCH_BLOCK_IDS` caps one batch at 1000.
+/// One seeding batch, under `MAX_BATCH_BLOCK_IDS`.
 const BATCH: usize = 1_000;
 const PASTE_LINES: usize = 300;
 const SPLITS: usize = 10;

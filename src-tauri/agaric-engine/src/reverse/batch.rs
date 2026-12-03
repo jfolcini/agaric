@@ -1,7 +1,7 @@
 // B-3 batch builder uses `i as i64` / `i as usize` to round-trip its
 // per-op input-position index between Rust `usize` (Vec index) and
 // SQLite `INTEGER`. Batch sizes are bounded by the caller
-// (`MAX_REVERT_OPS = 1000` in `commands::history`, C5/#344) so the casts
+// (`MAX_REVERT_OPS` in `commands::history`, C5/#344) so the casts
 // cannot wrap, truncate, or lose sign in practice — annotate at module
 // scope instead of every site.
 #![allow(
@@ -123,8 +123,7 @@ use agaric_store::op_log::OpRecord;
 // helpers emits one `UNION ALL SELECT` term per op, so its chunk size must also
 // stay under `SQLITE_MAX_COMPOUND_SELECT` (500). Every division lands there
 // today; raising `MAX_SQL_PARAMS` toward that 32766 headroom would not, and the
-// helpers would stop preparing at 501 ops — legal input, since `MAX_REVERT_OPS`
-// is 1000.
+// helpers would stop preparing at 501 ops — legal input, under `MAX_REVERT_OPS`.
 const TEXT_BINDS_PER_OP: usize = 7;
 const POSITION_BINDS_PER_OP: usize = 7;
 const PROPERTY_BINDS_PER_OP: usize = 8;
@@ -829,7 +828,7 @@ async fn fetch_prior_attachment_batch(
 /// would mean threading a parsed payload (or a borrow of the map) through the
 /// shared single-op/batch kernel boundary that exists precisely so the two
 /// cannot drift. Recorded as a known cost, not a defect: the batch is capped
-/// at `MAX_REVERT_OPS` (1000), so the duplicated work is bounded and small.
+/// at `MAX_REVERT_OPS`, so the duplicated work is bounded and small.
 ///
 /// An entry is `None` when no row with that id exists — a legitimate,
 /// reachable state, not an error; see

@@ -41,7 +41,7 @@ Tags are first-class entities — each tag is a record with its own page in the 
   The confirmation counts the blocks that will get it and, with overwrite, the values that will change; a block already holding that value is not counted, and when nothing would change a toast says so.
   Confirming writes them all at once, and the toast's Undo takes every block back, an overwritten value included.
   If the tagged blocks changed after the counts were shown, the dialog shows the new counts and asks again.
-  The value must fit the key's definition, the Trash, template pages and saved views are left alone, and more blocks than one undo can take back (1000) are refused.
+  The value must fit the key's definition, the Trash, template pages and saved views are left alone, and more blocks than one undo can take back (`MAX_REVERT_OPS`) are refused.
 - **What a tag is on**: the tag page lists, in two panels, the pages and the blocks tagged with it directly — attached, or written inline as `#tag`.
   A block under a tagged page or block only inherits the tag and is not listed.
   Blocks are grouped by page, newest first, as Incoming links groups them, and each expands to show its children; both panels load more by cursor.

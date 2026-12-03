@@ -26,7 +26,7 @@ const MAX_CACHE_SIZE = 10_000
  * `src-tauri/agaric-store/src/pagination/mod.rs`). Past it a targeted preload
  * falls back to the full scan, which is always a superset (#3321).
  */
-const TARGETED_PRELOAD_MAX_IDS = 1000
+const TARGETED_PRELOAD_MAX_IDS = 5000
 
 /**
  * Key space when no space is active (boot, test fixtures). Tags are space-scoped

@@ -564,13 +564,19 @@ async fn move_beyond_one_undo_is_refused() {
         .await
         .unwrap()
         .into_string();
-    create_property_def_inner(&pool, DEV, &mat, &a, "onlya".into(), "text".into(), None)
-        .await
-        .unwrap();
+    // Fifty values to a block: a block costs far more to write and settle
+    // than a value does.
+    let keys: Vec<String> = (0..50).map(|k| format!("onlya{k:02}")).collect();
+    for key in &keys {
+        create_property_def_inner(&pool, DEV, &mat, &a, key.clone(), "text".into(), None)
+            .await
+            .unwrap();
+    }
     let page = create_page_in_space_inner(&pool, DEV, &mat, None, "P".into(), a.clone())
         .await
         .unwrap();
-    let specs = (0..1000)
+    let blocks = history::MAX_REVERT_OPS / keys.len();
+    let specs = (0..blocks)
         .map(|i| CreateBlockSpec {
             block_type: "content".into(),
             content: format!("row {i}"),
@@ -579,50 +585,53 @@ async fn move_beyond_one_undo_is_refused() {
             parent_index: None,
             block_id: None,
             typed_properties: std::collections::HashMap::new(),
-            properties: [("onlya".to_owned(), "v".to_owned())].into_iter().collect(),
+            properties: keys
+                .iter()
+                .map(|key| (key.clone(), "v".to_owned()))
+                .collect(),
         })
         .collect();
     let rows = create_blocks_batch_inner(&pool, DEV, &mat, specs)
         .await
         .unwrap();
     settle(&mat).await;
-    let thousand = vec![PropertyLoss {
-        key: "onlya".into(),
-        count: 1000,
-    }];
+    let mut losses: Vec<PropertyLoss> = keys
+        .iter()
+        .map(|key| PropertyLoss {
+            key: key.clone(),
+            count: i64::try_from(blocks).unwrap(),
+        })
+        .collect();
     assert_eq!(
         preview_space_move_inner(&pool, vec![page.clone()], b.clone())
             .await
             .unwrap(),
-        thousand
+        losses
     );
 
-    let err =
-        move_blocks_to_space_inner(&pool, DEV, &mat, vec![page.clone()], b.clone(), &thousand)
-            .await
-            .expect_err("1001 ops exceed one undo");
+    let err = move_blocks_to_space_inner(&pool, DEV, &mat, vec![page.clone()], b.clone(), &losses)
+        .await
+        .expect_err("one op past the cap exceeds one undo");
     assert!(
         err.to_string().contains("move fewer pages"),
         "the refusal says what to do: {err}"
     );
     assert_eq!(err.validation_code(), None);
 
-    delete_property_inner(&pool, DEV, &mat, rows[0].id.as_str().into(), "onlya".into())
-        .await
-        .unwrap();
-    let moved = move_blocks_to_space_inner(
+    delete_property_inner(
         &pool,
         DEV,
         &mat,
-        vec![page.clone()],
-        b.clone(),
-        &[PropertyLoss {
-            key: "onlya".into(),
-            count: 999,
-        }],
+        rows[0].id.as_str().into(),
+        keys[0].clone(),
     )
     .await
-    .expect("1000 ops fit one undo");
+    .unwrap();
+    losses[0].count -= 1;
+    let moved =
+        move_blocks_to_space_inner(&pool, DEV, &mat, vec![page.clone()], b.clone(), &losses)
+            .await
+            .expect("a cap's worth of ops fits one undo");
     assert_eq!(moved, 1);
 }
 

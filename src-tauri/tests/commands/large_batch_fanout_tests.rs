@@ -7,9 +7,12 @@
 
 use super::prelude::*;
 use agaric_lib::db::init_pools;
-use agaric_store::pagination::MAX_BATCH_BLOCK_IDS;
 use std::sync::atomic::Ordering;
 use tempfile::TempDir;
+
+/// The report's batch: past the background queue's capacity, and seconds to
+/// write where a batch of `MAX_BATCH_BLOCK_IDS` takes minutes in a debug build.
+const BATCH: usize = 1000;
 
 struct Vault {
     write: SqlitePool,
@@ -108,12 +111,12 @@ fn all_derived(n: i64, dated: i64) -> Derived {
     }
 }
 
-/// The report's first case: one `create_blocks_batch` of the cap, then one
-/// `set_property_batch` dating every block.
+/// The report's first case: one `create_blocks_batch` of a thousand blocks,
+/// then one `set_property_batch` dating every block.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_batch_of_the_cap_then_a_date_on_each_is_whole_once_settled() {
+async fn a_batch_of_a_thousand_then_a_date_on_each_is_whole_once_settled() {
     let vault = vault().await;
-    let specs = (0..MAX_BATCH_BLOCK_IDS)
+    let specs = (0..BATCH)
         .map(|i| content_spec(&vault.page, format!("batch block {i}")))
         .collect();
     let created = create_blocks_batch_inner(&vault.write, DEV, &vault.mat, specs)
@@ -179,12 +182,12 @@ async fn an_import_of_a_thousand_dated_tasks_is_whole_once_settled() {
     );
 }
 
-/// Replace across pages at its cap: one `edit_blocks_batch` rewriting every
+/// Replace across a thousand blocks: one `edit_blocks_batch` rewriting every
 /// block, after which search finds the new text in each and the old in none.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_replace_across_a_thousand_blocks_is_searchable_once_settled() {
     let vault = vault().await;
-    let specs = (0..MAX_BATCH_BLOCK_IDS)
+    let specs = (0..BATCH)
         .map(|i| content_spec(&vault.page, format!("heron sighting {i}")))
         .collect();
     let created = create_blocks_batch_inner(&vault.write, DEV, &vault.mat, specs)

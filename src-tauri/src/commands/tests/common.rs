@@ -29,6 +29,15 @@ pub const TEST_SPACE_B_ID: &str = "01TESTSPACE000000000000002";
 
 // -- Helpers --
 
+/// A Markdown list of `items` bullets, a hundred to a parent. Creating a block
+/// costs more the more siblings it has, so a flat list of thousands takes
+/// minutes where this takes seconds.
+pub fn nested_bullets(items: usize) -> String {
+    (0..items)
+        .map(|i| format!("{}- line {i}\n", if i % 100 == 0 { "" } else { "  " }))
+        .collect()
+}
+
 /// Wait for background materializer tasks to finish, those a full queue shed
 /// included, so assertions see fully-consistent state.
 pub async fn settle(mat: &Materializer) {

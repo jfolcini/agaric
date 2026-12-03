@@ -135,7 +135,7 @@ expression: wire
       - space_id
     type: object
   name: delete_block
-- description: "Append Markdown under an existing parent in one call, as one undo, exactly as a paste in the app lands it: list items nest by indentation, a `- ` or `* ` item is a bulleted block, `1. ` a numbered one and `+ ` a plain one, a blank line separates paragraphs, a heading and a fenced code block are blocks of their own, a `- [ ]` checkbox is a task, whose Obsidian Tasks fields at the end of its line (`📅 YYYY-MM-DD` due, `⏳ YYYY-MM-DD` scheduled, `⏫`/`🔼`/`🔽` priority, `🔁 every …` repeat, a done task's `✅ YYYY-MM-DD`) are its fields, and `key:: value` lines are properties. A `[[Name]]` or `#name` that matches no page or tag in the parent's space creates that page or tag there. A call that would write more than 1000 operations is refused; split it."
+- description: "Append Markdown under an existing parent in one call, as one undo, exactly as a paste in the app lands it: list items nest by indentation, a `- ` or `* ` item is a bulleted block, `1. ` a numbered one and `+ ` a plain one, a blank line separates paragraphs, a heading and a fenced code block are blocks of their own, a `- [ ]` checkbox is a task, whose Obsidian Tasks fields at the end of its line (`📅 YYYY-MM-DD` due, `⏳ YYYY-MM-DD` scheduled, `⏫`/`🔼`/`🔽` priority, `🔁 every …` repeat, a done task's `✅ YYYY-MM-DD`) are its fields, and `key:: value` lines are properties. A `[[Name]]` or `#name` that matches no page or tag in the parent's space creates that page or tag there. A call that would write more than 5000 operations is refused; split it."
   inputSchema:
     additionalProperties: false
     properties:
@@ -268,7 +268,7 @@ expression: wire
         description: "ULIDs of the blocks to move, in the order they should land."
         items:
           type: string
-        maxItems: 1000
+        maxItems: 5000
         minItems: 1
         type: array
       parent_id:
@@ -325,7 +325,7 @@ expression: wire
       - space_id
     type: object
   name: restore_block
-- description: "Apply several writes in one transaction, as one activity entry and one undo. Each op names a write tool in `op` and takes that tool's arguments less `space_id`, which the batch gives every op. The ops run in order, each on what the ones before it wrote; a page or tag argument given by name is resolved before the first one runs. If any op is refused, nothing is written and the error names it as `ops[i]`. Returns `results`, each op's result as its tool returns it, in order. At most 1000 ops, and a batch that would write more operations than one undo reverts is refused."
+- description: "Apply several writes in one transaction, as one activity entry and one undo. Each op names a write tool in `op` and takes that tool's arguments less `space_id`, which the batch gives every op. The ops run in order, each on what the ones before it wrote; a page or tag argument given by name is resolved before the first one runs. If any op is refused, nothing is written and the error names it as `ops[i]`. Returns `results`, each op's result as its tool returns it, in order. At most 5000 ops, and a batch that would write more operations than one undo reverts is refused."
   inputSchema:
     additionalProperties: false
     properties:
@@ -451,7 +451,7 @@ expression: wire
                   description: "ULIDs of the blocks to move, in the order they should land."
                   items:
                     type: string
-                  maxItems: 1000
+                  maxItems: 5000
                   minItems: 1
                   type: array
                 op:
@@ -483,7 +483,7 @@ expression: wire
                 - op
                 - block_id
               type: object
-        maxItems: 1000
+        maxItems: 5000
         type: array
       space_id:
         description: "ULID of the space the agent is operating in, for every op. An op that touches a block of another space is refused, and with it the batch."

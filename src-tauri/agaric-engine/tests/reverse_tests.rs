@@ -3080,7 +3080,7 @@ async fn compute_reverse_batch_set_delete_set_yields_delete_property() {
 /// helper emits one `UNION ALL SELECT` term per op. At 400 ops a chunk
 /// size of `MAX_SQL_PARAMS * BINDS_PER_OP` still yields one statement of
 /// 400 terms and prepares fine; at 501 it fails with "too many terms in
-/// compound SELECT". `MAX_REVERT_OPS` is 1000, so 501 is legal input.
+/// compound SELECT". 501 is under `MAX_REVERT_OPS`, so it is legal input.
 #[tokio::test]
 async fn compute_reverse_batch_chunks_large_edit_batch_c5() {
     use agaric_engine::reverse::{compute_reverse_batch, get_op_records_batch};
@@ -4061,7 +4061,7 @@ async fn reverse_delete_attachment_tie_breaks_on_device_id_3646() {
 // makes a WRONG chunk size fail is `SQLITE_MAX_COMPOUND_SELECT` (500): every
 // helper emits one `UNION ALL SELECT` term per op, so a chunk size wide enough
 // to hold 501 ops in one statement fails to prepare with "too many terms in
-// compound SELECT". `MAX_REVERT_OPS` is 1000, so 501 is legal input.
+// compound SELECT". 501 is under `MAX_REVERT_OPS`, so it is legal input.
 // ---------------------------------------------------------------------------
 
 /// `fetch_prior_position_batch` chunks at `MAX_SQL_PARAMS / 7` = 142 ops, so
@@ -4531,7 +4531,7 @@ async fn reject_replicated_targets_refuses_a_replicated_revert_target_2549() {
     );
 }
 
-/// #4656: `MAX_REVERT_OPS` is 1000, so a 1000-ref revert is legal input, and a
+/// #4656: a 1000-ref revert is under `MAX_REVERT_OPS`, so it is legal input, and a
 /// chunk wide enough to hold one in a single statement is too deep for SQLite to
 /// parse — every revert of a large page would die with a raw database error.
 /// Why the guard chunks at 499 is [`reject_replicated_targets`]' own doc.

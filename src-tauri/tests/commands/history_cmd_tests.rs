@@ -1283,7 +1283,7 @@ const UNDO_GROUP_SQL: &str = r#"WITH RECURSIVE page_blocks(id, depth) AS (
              JOIN ordered_ops o ON o.rn = w.rn + 1
              WHERE o.device_id = w.device_id
                AND (w.created_at - o.created_at) <= ?3
-               AND w.count_so_far < 1000
+               AND w.count_so_far < ?4
          )
          SELECT device_id AS "device_id!: String", seq AS "seq!: i64"
          FROM walk
@@ -1326,6 +1326,7 @@ async fn undo_group_plan_seeks_the_attachment_ops_index_4335() {
         .bind("P1")
         .bind(1_i64)
         .bind(0_i64)
+        .bind(i64::try_from(history::MAX_REVERT_OPS).unwrap())
         .fetch_all(&mut *conn)
         .await
         .unwrap()

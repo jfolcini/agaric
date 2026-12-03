@@ -916,16 +916,16 @@ describe('preload targeted rescan (#3321)', () => {
     installSpaceMock(3)
     await useResolveStore.getState().preload(TEST_SPACE_ID)
 
-    // Exactly `TARGETED_PRELOAD_MAX_IDS` (1000) — still one batch_resolve.
+    // Exactly `TARGETED_PRELOAD_MAX_IDS` — still one batch_resolve.
     mockedInvoke.mockClear()
-    const atCap = new Set(Array.from({ length: 1000 }, (_, i) => `PAGE_${i}`))
+    const atCap = new Set(Array.from({ length: 5000 }, (_, i) => `PAGE_${i}`))
     await useResolveStore.getState().preload(TEST_SPACE_ID, true, atCap)
     expect(countCalls('batch_resolve')).toBe(1)
     expect(countCalls('list_all_pages_in_space')).toBe(0)
 
     // One past the cap — `batch_resolve` would reject, so list the space instead.
     mockedInvoke.mockClear()
-    const pastCap = new Set(Array.from({ length: 1001 }, (_, i) => `PAGE_${i}`))
+    const pastCap = new Set(Array.from({ length: 5001 }, (_, i) => `PAGE_${i}`))
     await useResolveStore.getState().preload(TEST_SPACE_ID, true, pastCap)
     expect(countCalls('batch_resolve')).toBe(0)
     expect(countCalls('list_all_pages_in_space')).toBe(1)

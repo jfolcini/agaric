@@ -473,12 +473,12 @@ async fn set_on_tagged_blocks_refuses_a_missing_tag_and_app_keys_6755() {
 
 /// A write one undo could not take back is refused before anything is
 /// written. The tagged blocks are seeded straight into `blocks` and
-/// `block_tags`: a thousand created through the commands would take minutes,
+/// `block_tags`: that many created through the commands would take minutes,
 /// and the refusal comes before any engine apply.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn set_on_tagged_blocks_over_one_undo_is_refused_6755() {
     let f = fixture().await;
-    let over = 1001;
+    let over = i64::try_from(history::MAX_REVERT_OPS).unwrap() + 1;
     for i in 0..over {
         let id = format!("01J{i:023}");
         sqlx::query(

@@ -47,6 +47,7 @@ import {
   properties,
   pushOp,
 } from '@/lib/tauri-mock/seed'
+import { MAX_REVERT_OPS } from '@/lib/tauri-mock/space-move'
 
 // Mirror `enumerate_undo_group_in_tx`: walk the in-memory `opLog` newest-first,
 // filtering out `is_undo` ops (#4868), seed at index `depth`, and take
@@ -80,7 +81,7 @@ function enumerateUndoGroup(
   let prevTs = new Date(seed.created_at).getTime()
   const device = seed.device_id
 
-  for (let i = depth + 1; i < undoableOps.length && group.length < 1000; i++) {
+  for (let i = depth + 1; i < undoableOps.length && group.length < MAX_REVERT_OPS; i++) {
     const op = undoableOps[i] as (typeof undoableOps)[number]
     const ts = new Date(op.created_at).getTime()
     if (op.device_id !== device) break

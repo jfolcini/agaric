@@ -4413,7 +4413,9 @@ async fn purge_blocks_by_ids_rejects_oversized_batch() {
         .await
         .unwrap();
 
-    let oversized: Vec<String> = (0..1001).map(|i| format!("X{i:04}")).collect();
+    let oversized: Vec<String> = (0..=agaric_store::pagination::MAX_BATCH_BLOCK_IDS)
+        .map(|i| format!("X{i:04}"))
+        .collect();
     let result = purge_blocks_by_ids_inner(
         &pool,
         DEV,
@@ -11447,7 +11449,9 @@ async fn move_blocks_batch_empty_and_oversized_rejected() {
         "empty list must be a Validation error, got {empty:?}"
     );
 
-    let oversized: Vec<BlockId> = (0..1001).map(|i| format!("X{i:026}").into()).collect();
+    let oversized: Vec<BlockId> = (0..=agaric_store::pagination::MAX_BATCH_BLOCK_IDS)
+        .map(|i| format!("X{i:026}").into())
+        .collect();
     let big = move_blocks_batch_inner(&pool, DEV, &mat, oversized, None, 0).await;
     assert!(
         matches!(big, Err(AppError::Validation { .. })),

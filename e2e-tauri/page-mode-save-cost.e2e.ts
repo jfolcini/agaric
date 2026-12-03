@@ -43,7 +43,7 @@ import {
 } from './page-mode'
 
 /** `PAGE_MODE_BLOCK_CAP`, which the first test checks against its source. */
-const CAP = 1000
+const CAP = 5000
 const CAP_SOURCE = path.resolve(import.meta.dirname, '../src/editor/page-mode/page-mode-fit.ts')
 const REPEATS = Number(process.env['AGARIC_PERF_REPEATS'] ?? 5)
 /** Longer than the save's debounce: no save after this long means the edit's saves are done. */

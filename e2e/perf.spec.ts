@@ -1593,7 +1593,8 @@ test('a second page picker lists no pages (#6527) @search @pages', async ({ page
 // #5691 — page mode next to block mode
 // ===========================================================================
 
-const MODE_SIZES = [500, 2000, 5000] as const
+// Under `PAGE_MODE_BLOCK_CAP`: typing adds a block, and the second mode reopens the page.
+const MODE_SIZES = [500, 2000, 4900] as const
 const MODE_REPEATS = Number(process.env['AGARIC_PERF_REPEATS'] ?? 3)
 const PAGE_MODE_EDITOR = '[data-testid="page-mode-editor"]'
 const BLOCK_WRITES = new Set([
@@ -1677,7 +1678,7 @@ interface ModeSample {
 
 /**
  * #5691 — page mode against block mode on the same page, at 500, 2,000 and
- * 5,000 blocks (`PAGE_MODE_BLOCK_CAP` is lifted for the run), every block
+ * 4,900 blocks (the largest under `PAGE_MODE_BLOCK_CAP`), every block
  * a task with a priority, a due date, a property, a list style and an
  * attachment, a third with a scheduled date too and a tenth an image, so each
  * carries its checkbox, list marker, badge, chips and previews in both modes,
@@ -1704,7 +1705,6 @@ test('perf: page mode next to block mode (#5691) @editor @pages @journal @search
   const rows: Row[] = []
   await page.addInitScript(installProbes)
   await page.addInitScript(installKeyLatencyProbe)
-  await page.addInitScript(() => Object.assign(window, { __pageModeBlockCap: 100_000 }))
   // Each size starts in block mode: in page mode the journal's day has no static blocks to wait for.
   await page.addInitScript(() => localStorage.setItem('agaric-edit-mode', 'blocks'))
   const cdp = await page.context().newCDPSession(page)

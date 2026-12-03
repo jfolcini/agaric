@@ -59,7 +59,7 @@ pub const MAX_PAGE_SIZE: i64 = 200;
 /// single `BEGIN IMMEDIATE` transaction means the whole batch holds the
 /// writer lock for its duration; a runaway caller (or a malicious MCP tool)
 /// could otherwise hold the writer lock for an unbounded interval while
-/// writing thousands of op_log rows. 1000 covers every realistic UI
+/// writing thousands of op_log rows. It covers every realistic UI
 /// multi-select gesture (TrashView caps its own table to a few hundred rows;
 /// the page editor's multi-select fans the same way). Callers exceeding the
 /// cap should chunk client-side — the FE call sites deliberately pass the
@@ -81,7 +81,7 @@ pub const MAX_PAGE_SIZE: i64 = 200;
 /// [`trash::trash_descendant_counts`] enforce it without reaching up into
 /// `commands`; the command-layer `*_by_ids` sites reach the guard via the
 /// `crate::commands::ensure_batch_within_cap` re-export.
-pub const MAX_BATCH_BLOCK_IDS: usize = 1000;
+pub const MAX_BATCH_BLOCK_IDS: usize = 5000;
 
 /// Reject an over-cap batch with the canonical
 /// `"{subject} length {len} exceeds maximum {MAX_BATCH_BLOCK_IDS}"`

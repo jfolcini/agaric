@@ -204,9 +204,7 @@ async fn an_oversize_merge_is_refused_by_the_op_cap() {
     let page = dup_page(&pool, &mat, "Big").await;
     dup_child(&pool, &mat, &page, "only").await;
     settle(&mat).await;
-    let md: String = (0..=pagination::MAX_BATCH_BLOCK_IDS)
-        .map(|i| format!("p{i}\n\n"))
-        .collect();
+    let md = nested_bullets(pagination::MAX_BATCH_BLOCK_IDS + 1);
 
     let err = import(&pool, &mat, dir.path(), "Big.md", &md)
         .await

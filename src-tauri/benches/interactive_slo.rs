@@ -2030,7 +2030,7 @@ fn bench_journal_week_open(c: &mut Criterion) {
 
 /// `PAGE_MODE_BLOCK_CAP` in `src/editor/page-mode/page-mode-fit.ts`: the
 /// largest page page mode opens.
-const PAGE_MODE_BLOCK_CAP: usize = 1_000;
+const PAGE_MODE_BLOCK_CAP: usize = 5_000;
 /// Must be a valid ULID: `load_page_subtree_inner` parses the root id.
 const PAGE_MODE_PAGE_ID: &str = "01PGMDPAGE0000000000000001";
 const PAGE_MODE_PROPERTY_EVERY: usize = 5;
@@ -2219,7 +2219,7 @@ fn bench_page_mode_reads_at_twice_cap(c: &mut Criterion) {
 /// the tool's cap. Measurement only: no budget until `bench-slo` has measured
 /// it.
 fn bench_list_page_attachments(c: &mut Criterion) {
-    const CMD: &str = "list_page_attachments @ 1000-block page in 100K";
+    const CMD: &str = "list_page_attachments @ 5000-block page in 100K";
     const LIMIT: i64 = 100;
     let rt = Runtime::new().unwrap();
     let dir = TempDir::new().unwrap();
@@ -2244,7 +2244,7 @@ fn bench_list_page_attachments(c: &mut Criterion) {
     group.sample_size(SAMPLE_SIZE);
     let acc = Acc::new();
     let (pool_ref, page_ref, acc_ref) = (&pool, &page_id, &acc);
-    group.bench_function("list_page_attachments_1000_page_in_100k", |b| {
+    group.bench_function("list_page_attachments_5000_page_in_100k", |b| {
         b.to_async(&rt).iter_custom(|iters| async move {
             let start = Instant::now();
             for _ in 0..iters {

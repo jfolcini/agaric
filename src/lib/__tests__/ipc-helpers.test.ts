@@ -448,7 +448,7 @@ describe('restoreAllDeletedInSpace', () => {
   })
 
   it('chunks batches larger than the backend cap into multiple restore_blocks_by_ids calls', async () => {
-    const ids = Array.from({ length: 1500 }, (_, i) => `B${i}`)
+    const ids = Array.from({ length: MAX_BATCH_BLOCK_IDS + 500 }, (_, i) => `B${i}`)
     mockedInvoke.mockImplementation(
       mockInvokeCommands({
         list_trash: () => trashPage(ids),
@@ -462,7 +462,7 @@ describe('restoreAllDeletedInSpace', () => {
     expect(restoreCalls).toHaveLength(2)
     const call0Args = restoreCalls[0]?.[1] as { blockIds: string[] } | undefined
     const call1Args = restoreCalls[1]?.[1] as { blockIds: string[] } | undefined
-    expect(call0Args?.blockIds).toHaveLength(1000)
+    expect(call0Args?.blockIds).toHaveLength(MAX_BATCH_BLOCK_IDS)
     expect(call1Args?.blockIds).toHaveLength(500)
     expect(result).toEqual({ affected_count: 2000 })
   })
@@ -472,10 +472,6 @@ describe('restoreAllDeletedInSpace', () => {
       mockInvokeCommands({ list_trash: () => Promise.reject(new Error('db error')) }),
     )
     await expect(restoreAllDeletedInSpace('SPACE_A')).rejects.toThrow('db error')
-  })
-
-  it('chunk size is exactly MAX_BATCH_BLOCK_IDS', () => {
-    expect(MAX_BATCH_BLOCK_IDS).toBe(1000)
   })
 })
 
@@ -528,7 +524,7 @@ describe('purgeAllDeletedInSpace', () => {
   // surfaces a partially-completed purge as a pure failure with no sign
   // that most of it succeeded.
   it('surfaces the earlier chunks’ committed count via PartialPurgeError when a later chunk fails', async () => {
-    const ids = Array.from({ length: 1500 }, (_, i) => `B${i}`)
+    const ids = Array.from({ length: MAX_BATCH_BLOCK_IDS + 500 }, (_, i) => `B${i}`)
     // The chunk ORDER is the subject, so the handler counts its own calls.
     let purgeCalls = 0
     mockedInvoke.mockImplementation(
@@ -536,9 +532,8 @@ describe('purgeAllDeletedInSpace', () => {
         list_trash: () => trashPage(ids),
         purge_blocks_by_ids: () => {
           purgeCalls += 1
-          // First chunk (1000 ids) commits successfully; the second (500
-          // ids) fails.
-          if (purgeCalls === 1) return { affected_count: 1000 }
+          // The first chunk commits; the second (500 ids) fails.
+          if (purgeCalls === 1) return { affected_count: MAX_BATCH_BLOCK_IDS }
           throw new Error('db error on second chunk')
         },
       }),
@@ -547,7 +542,7 @@ describe('purgeAllDeletedInSpace', () => {
     const rejection: unknown = await purgeAllDeletedInSpace('SPACE_B').catch((e: unknown) => e)
 
     expect(rejection).toBeInstanceOf(PartialPurgeError)
-    expect((rejection as PartialPurgeError).affectedCount).toBe(1000)
+    expect((rejection as PartialPurgeError).affectedCount).toBe(MAX_BATCH_BLOCK_IDS)
     // The underlying failure is still readable — this wraps, not replaces.
     expect((rejection as PartialPurgeError).message).toBe('db error on second chunk')
     expect(purgeCalls).toBe(2)
@@ -562,7 +557,7 @@ describe('purgeAllDeletedInSpace', () => {
   // backend's message. Both shapes are pinned so the pair cannot go
   // half-covered again.
   it('preserves the backend message when the chunk fails with a raw AppError envelope', async () => {
-    const ids = Array.from({ length: 1500 }, (_, i) => `B${i}`)
+    const ids = Array.from({ length: MAX_BATCH_BLOCK_IDS + 500 }, (_, i) => `B${i}`)
     // The chunk ORDER is the subject, so the handler counts its own calls.
     let purgeCalls = 0
     mockedInvoke.mockImplementation(
@@ -570,7 +565,7 @@ describe('purgeAllDeletedInSpace', () => {
         list_trash: () => trashPage(ids),
         purge_blocks_by_ids: () => {
           purgeCalls += 1
-          if (purgeCalls === 1) return { affected_count: 1000 }
+          if (purgeCalls === 1) return { affected_count: MAX_BATCH_BLOCK_IDS }
           // What the backend actually sends: a plain object, not an Error.
           const rejection: AppError = {
             kind: 'invalid_operation',
@@ -584,7 +579,7 @@ describe('purgeAllDeletedInSpace', () => {
     const rejection: unknown = await purgeAllDeletedInSpace('SPACE_B').catch((e: unknown) => e)
 
     expect(rejection).toBeInstanceOf(PartialPurgeError)
-    expect((rejection as PartialPurgeError).affectedCount).toBe(1000)
+    expect((rejection as PartialPurgeError).affectedCount).toBe(MAX_BATCH_BLOCK_IDS)
     expect((rejection as PartialPurgeError).message).toBe("block 'B1200' is not deleted")
     // The envelope itself stays reachable through the standard `cause` chain.
     expect((rejection as PartialPurgeError).cause).toEqual({
