@@ -1,12 +1,15 @@
 /**
  * useCanvasGestures — what the pointer and the keys do to a canvas's cards (#7214): select them,
  * by a click or a marquee, move them, by a drag or the arrow keys, resize one, by a handle or
- * Alt+Shift and the arrow keys, connect two, by a side dot (`useConnectSession`), and delete
- * them. A pointer move writes to the `CanvasStore` and to the marquee's style only, so a drag
- * frame renders the cards it moves and nothing else; the write goes out when the gesture ends
+ * Alt+Shift and the arrow keys, connect two, by a side dot (`useConnectSession`), delete them, and
+ * open one for editing, by a double-click or a key. A pointer move writes to the `CanvasStore` and
+ * to the marquee's style only, so a drag frame renders the cards it moves and nothing else; the
+ * write goes out when the gesture ends
  * (`commit.ts`).
  *
- * A finger does none of this: until the tablet gestures exist, touch only moves the camera.
+ * A press inside the open card editor is the editor's, as its keys are (`CanvasView`), and one on
+ * its card around the text leaves it open. A finger does none of this: until the tablet gestures
+ * exist, touch only moves the camera.
  */
 
 import { zoomTransform } from 'd3-zoom'
@@ -41,6 +44,7 @@ import {
   type DotPress,
   useConnectSession,
 } from '@/components/canvas/engine/useConnectSession'
+import { pressesFocusedControl } from '@/hooks/useListKeyboardNavigation'
 import { matchesShortcutBinding } from '@/lib/keyboard-config'
 import { notifyPagesRemoved } from '@/lib/name-change-bus'
 import { notify } from '@/lib/notify'
@@ -60,7 +64,29 @@ interface Press {
   dot: DotPress | null
   /** Shift, Ctrl or Cmd was held: the press adds to the selection. */
   additive: boolean
+  /** A card's text was being edited: the press ends that, and on empty canvas does no more. */
+  endsEdit: boolean
 }
+
+/** Where a double-click landed on a card's text as drawn: `root` is that text's element. */
+export interface CardClick {
+  root: Element
+  x: number
+  y: number
+}
+
+/** The card editor, as the gestures use it (`useCardEditor`). */
+export interface CardEditing {
+  /** The card whose text is being edited, or null. */
+  editingId: string | null
+  /** Open the editor in card `id`, its caret where `click` landed or, with none, at the end. */
+  begin: (id: string, click?: CardClick | null) => void
+  caretToEnd: () => void
+}
+
+/** Whether `target` is in the open editor, as `CardView` marks it inside its card. */
+export const inCardEditor = (target: EventTarget): boolean =>
+  (target as Element).closest('[data-card-editor]') !== null
 
 /** A pointer's sessions carry the press that began them; a key's end when the key comes up. */
 type Session =
@@ -85,6 +111,7 @@ export interface CanvasGestures {
   onPointerUp: (e: React.PointerEvent) => void
   /** Also a lost capture: either way the gesture cannot finish. */
   onPointerCancel: (e: React.PointerEvent) => void
+  onDoubleClick: (e: React.MouseEvent) => void
   /** Whether the key was one of these gestures', and so not the camera's. */
   onKeyDown: (e: React.KeyboardEvent) => boolean
   onKeyUp: (e: React.KeyboardEvent) => void
@@ -95,12 +122,14 @@ export function useCanvasGestures(
   store: CanvasStore,
   pageId: string,
   viewportRef: React.RefObject<HTMLDivElement | null>,
+  editing: CardEditing,
 ): CanvasGestures {
   const { t } = useTranslation()
   const pageStore = usePageBlockStoreApi()
   const marqueeRef = useRef<HTMLDivElement>(null)
   const press = useRef<Press | null>(null)
   const session = useRef<Session | null>(null)
+  const lastPressWasTouch = useRef(false)
   const connect = useConnectSession(store, pageId, viewportRef)
 
   /** The marquee from where `from` went down to where `e` is: drawn, and selecting what it touches. */
@@ -193,9 +222,9 @@ export function useCanvasGestures(
     }
   }
 
-  const click = ({ cardId, additive }: Press): void => {
+  const click = ({ cardId, additive, endsEdit }: Press): void => {
     if (cardId === null) {
-      if (!additive) store.select([])
+      if (!additive && !endsEdit) store.select([])
     } else store.select(additive ? toggled(store.selection, cardId) : [cardId])
   }
 
@@ -259,6 +288,14 @@ export function useCanvasGestures(
       return true
     }
     if (store.selection.size === 0) return false
+    if (matchesShortcutBinding(e, 'canvasEditCard')) {
+      const [only] = store.selection
+      if (store.selection.size > 1 || only === undefined || session.current !== null) return false
+      // Enter on a link or a button in a card presses it.
+      if (pressesFocusedControl(e.nativeEvent, viewportRef.current)) return false
+      editing.begin(only)
+      return true
+    }
     const arrow = e.ctrlKey || e.metaKey ? undefined : ARROWS[e.key]
     if (arrow && !e.altKey) nudge(e, arrow)
     else if (arrow && e.shiftKey && store.selection.size === 1) resizeBy(arrow)
@@ -271,28 +308,40 @@ export function useCanvasGestures(
     marqueeRef,
     connectPreviewRef: connect.previewRef,
     onPointerDown: (e) => {
+      lastPressWasTouch.current = e.pointerType === 'touch'
       // A finger, the middle button and a Space-drag are the camera's.
       if (e.pointerType === 'touch' || e.button !== 0) return
       if (viewportRef.current?.hasAttribute('data-pan') === true) return
       // A press in a dialog a card opened bubbles here through React, though not through the DOM.
       if (!e.currentTarget.contains(e.target as Node)) return
-      end(true)
+      // In the open editor it places the caret or selects text.
+      if (inCardEditor(e.target)) return
       const target = e.target as Element
       const name = target.closest<HTMLElement>('[data-handle]')?.dataset['handle']
       // Handles show only on a single selected card.
       const handle = HANDLES.find((h) => h === name) ?? null
       const [selected = null] = store.selection
+      const cardId =
+        handle === null
+          ? (target.closest<HTMLElement>('[data-card-id]')?.dataset['cardId'] ?? null)
+          : selected
+      // Around the text of the card being edited it is still that card's: the editor keeps the
+      // focus the browser would take from it.
+      if (handle === null && cardId !== null && cardId === editing.editingId) {
+        e.preventDefault()
+        editing.caretToEnd()
+        return
+      }
+      end(true)
       press.current = {
         pointerId: e.pointerId,
         x: e.clientX,
         y: e.clientY,
-        cardId:
-          handle === null
-            ? (target.closest<HTMLElement>('[data-card-id]')?.dataset['cardId'] ?? null)
-            : selected,
+        cardId,
         handle,
         dot: dotUnder(target),
         additive: e.shiftKey || e.ctrlKey || e.metaKey,
+        endsEdit: editing.editingId !== null,
       }
     },
     onPointerMove: (e) => {
@@ -327,6 +376,16 @@ export function useCanvasGestures(
     onPointerCancel: () => {
       press.current = null
       if (session.current !== null && 'press' in session.current) end(false)
+    },
+    onDoubleClick: (e) => {
+      // Touch is view-only, and its double tap arrives as a double-click.
+      if (lastPressWasTouch.current || !e.currentTarget.contains(e.target as Node)) return
+      const target = e.target as Element
+      const id = target.closest<HTMLElement>('[data-card-id]')?.dataset['cardId']
+      // In the card being edited it selects a word, or does nothing.
+      if (id === undefined || id === editing.editingId) return
+      const root = target.closest('.block-static')
+      editing.begin(id, root && { root, x: e.clientX, y: e.clientY })
     },
     onKeyDown: (e) => {
       if (!ownsKey(e)) return false

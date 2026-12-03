@@ -1,0 +1,184 @@
+/**
+ * useCardEditor — a canvas's one roving editor (#7214), which moves between its cards as
+ * `BlockTree`'s moves between its rows. The card it is on is the app's focused block, so the
+ * editor's own blur saves the text and ends the edit (`useEditorBlur`), as in an outline.
+ *
+ * The keymap stays attached with every outline action inert, as on a block another tree owns
+ * (`INERT_BLOCK_KEYBOARD_CALLBACKS`): detached, ProseMirror's own Enter would add a paragraph,
+ * which the save turns into a second block. A card is one block, so Enter breaks the line.
+ *
+ * A paste that makes blocks in an outline (`HtmlPaste`) is lines of the card's text here, for the
+ * same reason.
+ *
+ * It takes only what editing text and the `[[`, `#` and `((` pickers need.
+ */
+
+import { createElement, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
+
+import { useBlockResolve } from '@/components/block-tree/use-block-resolve'
+import type { CanvasStore } from '@/components/canvas/engine/store'
+import type { CanvasController } from '@/components/canvas/engine/useCanvasController'
+import type { CardClick, CardEditing } from '@/components/canvas/engine/useCanvasGestures'
+import { useLazyRovingEditor } from '@/components/editor/useLazyRovingEditor'
+import { getActiveEditor, setActiveEditor } from '@/editor/active-editor'
+import { textPointAtClick } from '@/editor/click-caret'
+import type { PasteBlocksDetail } from '@/editor/extensions/html-paste'
+import { parseLine } from '@/editor/markdown-serializer'
+import type { PageModeState } from '@/editor/page-mode/use-page-mode'
+import type { InlineNode } from '@/editor/types'
+import {
+  type BlockKeyboardCallbacks,
+  INERT_BLOCK_KEYBOARD_CALLBACKS,
+  useBlockKeyboard,
+} from '@/editor/use-block-keyboard'
+import type { RovingEditorHandle } from '@/editor/use-roving-editor'
+import { logger } from '@/lib/logger'
+import { registerFocusedCommandTarget } from '@/stores/block-command-bus'
+import { useBlockStore } from '@/stores/blocks'
+import { usePageBlockStoreApi } from '@/stores/page-blocks'
+import type { EditorSurfaceComponent, EditorSurfaceProps } from '@/types/editor-surface'
+
+/** Where a view of the page puts its open editor, for a switch of views to save first. */
+export type OpenEditorRef = PageModeState['editorRef']
+
+export interface CardEditor extends CardEditing {
+  rovingEditor: RovingEditorHandle
+  /** The editor's runtime, rendered once under a provider of `surface`. */
+  host: ReactNode
+  surface: EditorSurfaceComponent | null
+}
+
+/** `text` as one block's inline content: each line's inline Markdown, a line break between lines. */
+function asLines(text: string): InlineNode[] {
+  const nodes: InlineNode[] = []
+  const lines = text.replace(/\r\n?/g, '\n').replace(/\n+$/, '').split('\n')
+  for (const [at, line] of lines.entries()) {
+    if (at > 0) nodes.push({ type: 'hardBreak' })
+    nodes.push(...parseLine(line))
+  }
+  return nodes
+}
+
+export function useCardEditor(
+  store: CanvasStore,
+  { viewportRef, reveal }: Pick<CanvasController, 'viewportRef' | 'reveal'>,
+  openEditorRef: OpenEditorRef | undefined,
+): CardEditor {
+  const pageStore = usePageBlockStoreApi()
+  const resolve = useBlockResolve()
+  const { rovingEditor, editorHost, editorSurface } = useLazyRovingEditor({
+    resolveBlockTitle: resolve.resolveBlockTitle,
+    resolveBlockStatus: resolve.resolveBlockStatus,
+    resolveTagName: resolve.resolveTagName,
+    resolveTagStatus: resolve.resolveTagStatus,
+    searchTags: resolve.searchTags,
+    searchPages: resolve.searchPages,
+    searchBlockRefs: resolve.searchBlockRefs,
+    onCreatePage: resolve.onCreatePage,
+    onCreateTag: resolve.onCreateTag,
+  })
+  // The toolbar's block buttons send commands only an outline answers, and a card shows no task
+  // state, priority, date or property to change.
+  const surface = useMemo<EditorSurfaceComponent | null>(
+    () =>
+      editorSurface &&
+      ((props: EditorSurfaceProps) =>
+        createElement(editorSurface, { ...props, blockCommands: false })),
+    [editorSurface],
+  )
+  const handle = useRef(rovingEditor)
+  useLayoutEffect(() => {
+    handle.current = rovingEditor
+  })
+
+  // Published on focus, as `BlockTree` publishes its own: app-level editor access finds the
+  // editor the user is in.
+  const { editor } = rovingEditor
+  useEffect(() => {
+    if (editor === null) return
+    const publish = (): void => setActiveEditor(editor, handle.current)
+    if (editor.isFocused) publish()
+    editor.on('focus', publish)
+    return () => {
+      editor.off('focus', publish)
+      if (getActiveEditor() === editor) setActiveEditor(null)
+    }
+  }, [editor])
+
+  useEffect(() => {
+    if (editor === null) return
+    return registerFocusedCommandTarget(
+      () => (getActiveEditor() === editor ? handle.current.activeBlockId : null),
+      {
+        PASTE_BLOCKS: (blockId, detail) => {
+          const { input, targetBlockId } = detail as PasteBlocksDetail
+          // Pasted HTML is converted a turn later: the editor may be on another card by then.
+          if (targetBlockId !== null && targetBlockId !== blockId) {
+            logger.warn('CanvasView', 'Discarding paste: the editor moved since it', { blockId })
+            return
+          }
+          editor.commands.insertContent(asLines(input.text))
+        },
+      },
+    )
+  }, [editor])
+
+  const focused = useBlockStore((s) => s.focusedBlockId)
+  const editingId = focused !== null && store.cards.has(focused) ? focused : null
+
+  const keys = useMemo<BlockKeyboardCallbacks>(
+    () => ({
+      ...INERT_BLOCK_KEYBOARD_CALLBACKS,
+      onEnterSave: () => {
+        editor?.commands.setHardBreak()
+      },
+      // The editor's blur saves and ends the edit; the card stays selected, the canvas focused.
+      onEscapeSave: () => viewportRef.current?.focus({ preventScroll: true }),
+    }),
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- editingId is the trigger: the editor's DOM moves into that card, and `useBlockKeyboard` listens on its parent, attaching again only when a callback changes
+    [editor, viewportRef, editingId],
+  )
+  useBlockKeyboard(editor, keys)
+
+  useEffect(() => {
+    if (openEditorRef === undefined || editingId === null) return
+    openEditorRef.current = {
+      // The blur's save is in the page store at once, and a load waits for its write
+      // (`trackPageFlush`). A press that already took the focus has saved the same way.
+      flush: () => {
+        const open = handle.current.editor
+        if (open?.isFocused === true) open.view.dom.blur()
+        return Promise.resolve(true)
+      },
+      cursor: () => null,
+    }
+    return () => {
+      openEditorRef.current = null
+    }
+  }, [openEditorRef, editingId])
+
+  const begin = (id: string, click?: CardClick | null): void => {
+    const block = pageStore.getState().blocksById.get(id)
+    if (block === undefined) return
+    const content = block.content ?? ''
+    // Read before `reveal` moves the text from under the click.
+    const caret = click ? textPointAtClick(click.root, content, click.x, click.y) : null
+    store.select([id])
+    reveal(id)
+    useBlockStore.getState().setFocused(id)
+    // An editor still on another card is moved by the card itself, which saves that one first
+    // (`EditableBlock`).
+    if (handle.current.activeBlockId === null) {
+      handle.current.mount(id, content, { cursorPlacement: caret ?? 'end' })
+    }
+  }
+
+  return {
+    rovingEditor,
+    host: editorHost,
+    surface,
+    editingId,
+    begin,
+    caretToEnd: () => void editor?.commands.focus('end'),
+  }
+}

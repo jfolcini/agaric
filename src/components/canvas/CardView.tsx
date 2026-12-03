@@ -1,18 +1,21 @@
 /**
- * CardView — one card of a canvas (#7214): a top-level block of the page, drawn static at its
- * place. It subscribes to its own record and to whether it is selected, so a card that moves or
- * is picked re-renders alone. The card is at least its rect's height and grows to show all its
- * text. Zoomed far out it shows only its first line as plain text, enlarged against the zoom so
- * it stays legible.
+ * CardView — one card of a canvas (#7214): a top-level block of the page at its place, drawn
+ * static, or hosting the canvas's roving editor while its text is edited. It subscribes to its own
+ * record and to whether it is selected, so a card that moves or is picked re-renders alone. The
+ * card is at least its rect's height and grows to show all its text, as it is typed too. Zoomed
+ * far out it shows only its first line as plain text, enlarged against the zoom so it stays
+ * legible.
  */
 
 import type React from 'react'
 import { memo, useCallback, useMemo, useSyncExternalStore } from 'react'
 
 import type { CanvasStore } from '@/components/canvas/engine/store'
+import { EditableBlock } from '@/components/editor/EditableBlock'
 import { StaticBlock } from '@/components/editor/StaticBlock'
 import { parse } from '@/editor/markdown-serializer'
 import type { BlockLevelNode, InlineNode } from '@/editor/types'
+import type { RovingEditorHandle } from '@/editor/use-roving-editor'
 import { untitledOr } from '@/lib/block-title'
 import { getPageDisplayName } from '@/lib/page-display'
 import { usePageBlockStore } from '@/stores/page-blocks'
@@ -34,6 +37,8 @@ export interface CardViewProps {
   far: boolean
   /** The ref of the card's text box: measures the height the text needs while it shows it all. */
   measure: React.RefCallback<HTMLElement>
+  /** The canvas's roving editor while this card's text is being edited, else null. */
+  editor: RovingEditorHandle | null
 }
 
 function inlineText(node: InlineNode, resolve: CardResolvers): string {
@@ -88,7 +93,7 @@ function firstLine(content: string, resolve: CardResolvers): string {
   return untitledOr(blockText(parse(content.split('\n', 1)[0] ?? '').content?.[0], resolve))
 }
 
-// A card is read-only until it can host the editor.
+// A click selects a card; a double-click or a key opens its editor (`useCanvasGestures`).
 const noFocus = (): void => {}
 
 function CardViewInner({
@@ -97,6 +102,7 @@ function CardViewInner({
   resolve,
   far,
   measure,
+  editor,
 }: CardViewProps): React.ReactElement | null {
   const subscribe = useCallback((notify: () => void) => store.subscribe(id, notify), [store, id])
   const card = useSyncExternalStore(subscribe, () => store.cards.get(id))
@@ -120,7 +126,9 @@ function CardViewInner({
   if (!card) return null
   return (
     <div
-      className="absolute top-0 left-0 overflow-hidden rounded-lg border border-border bg-card text-card-foreground shadow-(--shadow-resting) data-selected:border-primary data-selected:ring-2 data-selected:ring-primary [&_.block-static]:cursor-default [&_.block-static:hover]:bg-transparent"
+      // The card being edited clips nothing: the editor's bubble menu shows above its text, and
+      // its `scrollIntoView` would scroll a hidden box under the camera.
+      className="absolute top-0 left-0 overflow-hidden rounded-lg border border-border bg-card text-card-foreground shadow-(--shadow-resting) data-editing:z-10 data-editing:overflow-visible data-selected:border-primary data-selected:ring-2 data-selected:ring-primary [&_.block-static]:cursor-default [&_.block-static:hover]:bg-transparent"
       style={{
         transform: `translate(${card.x}px, ${card.y}px)`,
         width: card.w,
@@ -129,11 +137,28 @@ function CardViewInner({
       data-testid="canvas-card"
       data-card-id={id}
       data-selected={selected ? '' : undefined}
+      data-editing={editor ? '' : undefined}
     >
       {/* The text's own box, not the card's, which is never shorter than its rect: a resize needs
           the height the text alone takes. Measured only near: a title is shorter than the text. */}
       <div ref={far ? undefined : measure} className="p-2">
-        {far ? (
+        {editor ? (
+          // At any zoom: zooming out to titles leaves the card being edited its text.
+          // The viewport is `select-none`, under which WebKit lets no caret into the text.
+          <div className="select-text" data-card-editor="">
+            <EditableBlock
+              blockId={id}
+              content={content}
+              isFocused
+              rovingEditor={editor}
+              oneBlock
+              resolveBlockTitle={resolve.title}
+              resolveTagName={resolve.tagName}
+              resolveBlockStatus={resolve.status}
+              resolveTagStatus={resolve.tagStatus}
+            />
+          </div>
+        ) : far ? (
           // 14 px on screen whatever the zoom (`--canvas-zoom`, from the controller), up to 36 px
           // in the world, where a short title still fits a default card.
           <p

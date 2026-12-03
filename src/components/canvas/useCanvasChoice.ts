@@ -37,11 +37,21 @@ export function useCanvasChoice(
 
   const leave = useCallback(
     (mode: EditMode) => {
-      // Only a canvas has an outline to choose over it: a page made one later opens as one.
-      if (canvasPage) setOutlineOf(pageId)
-      changeMode(mode)
+      // Only a shown canvas has an outline to choose over it: a page made a canvas later opens
+      // as one.
+      if (!wanted) {
+        changeMode(mode)
+        return
+      }
+      // A card's unsaved text first, or the outline would show the page without it: `changeMode`
+      // saves it on the way to Blocks, but refuses Page on a page too long for it before anything
+      // has taken the focus from the editor.
+      afterFlush(() => {
+        setOutlineOf(pageId)
+        changeMode(mode)
+      })
     },
-    [pageId, canvasPage, changeMode],
+    [pageId, wanted, changeMode, afterFlush],
   )
   const option = useMemo(
     () =>

@@ -30,7 +30,7 @@ const BUTTON_PX = 44
 const SEPARATOR_PX = 5
 
 /** The bar's items; on touch with Indent and Outdent, as `FormattingToolbar` builds it there. */
-function items(touch: boolean) {
+function items(touch: boolean, blockCommands = true) {
   const indent = touch ? createIndentButtons(noop, noop) : []
   return buildToolbarItems(
     {
@@ -40,7 +40,7 @@ function items(touch: boolean) {
       dateButtons: createDateButtons(),
       historyButtons: createHistoryButtons(editor, touch),
     },
-    { touch },
+    { touch, blockCommands },
   )
 }
 
@@ -73,6 +73,25 @@ describe('the Task group', () => {
       'toolbar.cyclePriority',
       'toolbar.date',
       'toolbar.properties',
+    ])
+  })
+})
+
+describe('where nothing answers a block command', () => {
+  it('the bar leaves off the buttons that only send one, and the rule of their group', () => {
+    const { visible, overflowed } = computeOverflow(items(false, false), 5000, new Map(), 0)
+    expect(visible.map((item) => item.key)).toEqual([
+      'toolbar.format',
+      'toolbar.internalLink',
+      'toolbar.insertTag',
+      'sep-0',
+      'toolbar.undo',
+      'toolbar.redo',
+    ])
+    expect(overflowed.map((item) => item.key)).toEqual([
+      'toolbar.insertBlockRef',
+      'toolbar.newLine',
+      'toolbar.insertTable',
     ])
   })
 })

@@ -451,7 +451,7 @@ function PageEditorInner({ pageId, title, onNavigateToPage }: PageEditorProps): 
           pageModeBlocked={pageMode.blocked}
         />
       ) : canvasShown ? (
-        <CanvasSlot pageId={pageId} pageTitle={title} />
+        <CanvasSlot pageId={pageId} pageTitle={title} editorRef={pageMode.editorRef} />
       ) : (
         isTagPage !== true && (
           <ModeSwap

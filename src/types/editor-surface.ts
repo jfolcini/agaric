@@ -23,6 +23,8 @@ export interface EditorSurfaceProps {
   isDragOver: boolean
   /** Focus left the view's formatting toolbar, which renders outside the block, for `related`. */
   onToolbarBlur: (related: Element | null) => void
+  /** The toolbar's option of that name (`buildToolbarItems`). */
+  blockCommands?: boolean | undefined
 }
 
 export type EditorSurfaceComponent = ComponentType<EditorSurfaceProps>

@@ -1,8 +1,8 @@
 /**
  * CanvasView — a page drawn as a canvas (#7214): its top-level blocks as cards on a surface that
- * pans and zooms, where they are selected, moved, resized, connected and deleted. It replaces the
- * page's `BlockTree`, as page mode does; a card's text is edited in the Blocks view, which shows
- * the same blocks.
+ * pans and zooms, where they are selected, moved, resized, connected, deleted and their text
+ * edited. It replaces the page's `BlockTree`, as page mode does, and owns the one roving editor
+ * that moves between its cards (`useCardEditor`).
  */
 
 import { StickyNote } from 'lucide-react'
@@ -16,10 +16,12 @@ import { ConnectPreview } from '@/components/canvas/ConnectPreview'
 import { EdgesLayer } from '@/components/canvas/EdgesLayer'
 import { CanvasStore } from '@/components/canvas/engine/store'
 import { useCanvasController } from '@/components/canvas/engine/useCanvasController'
-import { useCanvasGestures } from '@/components/canvas/engine/useCanvasGestures'
+import { inCardEditor, useCanvasGestures } from '@/components/canvas/engine/useCanvasGestures'
 import { ResizeHandles } from '@/components/canvas/ResizeHandles'
 import { useCanvasData } from '@/components/canvas/useCanvasData'
+import { type OpenEditorRef, useCardEditor } from '@/components/canvas/useCardEditor'
 import { EmptyState } from '@/components/common/EmptyState'
+import { EditorSurfaceContext } from '@/components/editor/editor-surface-context'
 import { LoadingSkeleton } from '@/components/rendering/LoadingSkeleton'
 import { ZoomControls } from '@/components/rendering/ZoomControls'
 import { useRichContentCallbacks } from '@/hooks/useRichContentCallbacks'
@@ -31,6 +33,8 @@ import { usePageBlockStore } from '@/stores/page-blocks'
 export interface CanvasViewProps {
   pageId: string
   pageTitle: string
+  /** Holds the open card editor, so a switch to another view of the page saves it first. */
+  editorRef?: OpenEditorRef | undefined
 }
 
 function useCardResolvers(): CardResolvers {
@@ -51,16 +55,15 @@ function useCardResolvers(): CardResolvers {
 const GRID_DOTS =
   'bg-[radial-gradient(circle,color-mix(in_oklch,var(--muted-foreground)_35%,transparent)_1.2px,transparent_1.3px)]'
 
-interface CanvasSurfaceProps {
+interface CanvasSurfaceProps extends CanvasViewProps {
   store: CanvasStore
-  pageId: string
-  pageTitle: string
 }
 
-function CanvasSurface({ store, pageId, pageTitle }: CanvasSurfaceProps) {
+function CanvasSurface({ store, pageId, pageTitle, editorRef }: CanvasSurfaceProps) {
   const { t } = useTranslation()
   const controller = useCanvasController(store)
-  const gestures = useCanvasGestures(store, pageId, controller.viewportRef)
+  const cardEditor = useCardEditor(store, controller, editorRef)
+  const gestures = useCanvasGestures(store, pageId, controller.viewportRef, cardEditor)
   const subscribe = useCallback((notify: () => void) => store.subscribe('order', notify), [store])
   const order = useSyncExternalStore(subscribe, () => store.order)
   const resolve = useCardResolvers()
@@ -90,10 +93,13 @@ function CanvasSurface({ store, pageId, pageTitle }: CanvasSurfaceProps) {
         onLostPointerCapture={gestures.onPointerCancel}
         // A drag that starts on a link or an image moves the card, not a copy of what was grabbed.
         onDragStart={(e) => e.preventDefault()}
+        onDoubleClick={gestures.onDoubleClick}
         onKeyDown={(e) => {
           // A key pressed in a dialog a card opened bubbles here through React, though not
           // through the DOM, and a key typed into a field is that field's.
           if (!e.currentTarget.contains(e.target as Node) || isEditableTarget(e.target)) return
+          // So is one pressed on a control of the open editor: an image's resize handle.
+          if (inCardEditor(e.target)) return
           if (!gestures.onKeyDown(e)) controller.onKeyDown(e)
         }}
         onKeyUp={(e) => {
@@ -111,16 +117,20 @@ function CanvasSurface({ store, pageId, pageTitle }: CanvasSurfaceProps) {
           data-testid="canvas-world"
         >
           <EdgesLayer store={store} />
-          {controller.visible.map((id) => (
-            <CardView
-              key={id}
-              store={store}
-              id={id}
-              resolve={resolve}
-              far={controller.far}
-              measure={controller.measure}
-            />
-          ))}
+          <EditorSurfaceContext.Provider value={cardEditor.surface}>
+            {cardEditor.host}
+            {controller.visible.map((id) => (
+              <CardView
+                key={id}
+                store={store}
+                id={id}
+                resolve={resolve}
+                far={controller.far}
+                measure={controller.measure}
+                editor={id === cardEditor.editingId ? cardEditor.rovingEditor : null}
+              />
+            ))}
+          </EditorSurfaceContext.Provider>
           {/* Zoomed far out a card shows only its title: its drawn box is not the one a resize
               sets. */}
           {!controller.far && <ResizeHandles store={store} zoom={controller.zoomControls.zoom} />}
@@ -163,7 +173,7 @@ function CanvasSurface({ store, pageId, pageTitle }: CanvasSurfaceProps) {
   )
 }
 
-export function CanvasView({ pageId, pageTitle }: CanvasViewProps): React.ReactElement {
+export function CanvasView({ pageId, pageTitle, editorRef }: CanvasViewProps): React.ReactElement {
   const { t } = useTranslation()
   // One store for this view's life: it holds nothing that outlives the view.
   const [store] = useState(() => new CanvasStore())
@@ -182,7 +192,7 @@ export function CanvasView({ pageId, pageTitle }: CanvasViewProps): React.ReactE
         </output>
       )}
       {ready ? (
-        <CanvasSurface store={store} pageId={pageId} pageTitle={pageTitle} />
+        <CanvasSurface store={store} pageId={pageId} pageTitle={pageTitle} editorRef={editorRef} />
       ) : (
         <LoadingSkeleton count={3} data-testid="canvas-loading" />
       )}

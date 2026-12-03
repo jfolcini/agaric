@@ -32,6 +32,14 @@ const MAX_ZOOM = 4
 const MIN_ZOOM = 0.1
 /** World pixels between the background's dots: one on every second line of the snap grid. */
 const DOT_PITCH = 2 * SNAP
+/** Screen pixels kept between a card brought into view and the viewport's edge. */
+const REVEAL_MARGIN = 16
+
+/** How far a span from `lo` to `hi` moves to show within `size`: its start, if it cannot all fit. */
+const intoView = (lo: number, hi: number, size: number): number =>
+  lo < REVEAL_MARGIN || hi - lo > size - 2 * REVEAL_MARGIN
+    ? REVEAL_MARGIN - lo
+    : Math.min(0, size - REVEAL_MARGIN - hi)
 
 export interface CanvasController {
   viewportRef: React.RefObject<HTMLDivElement | null>
@@ -44,6 +52,8 @@ export interface CanvasController {
   far: boolean
   /** A card's text box's ref: reports the height the text needs to the store while mounted. */
   measure: React.RefCallback<HTMLElement>
+  /** Pan card `id` into view, at 100 % if cards are drawn titles-only. */
+  reveal: (id: string) => void
   onKeyDown: (e: React.KeyboardEvent) => void
   onKeyUp: (e: React.KeyboardEvent) => void
   onBlur: () => void
@@ -54,6 +64,7 @@ interface Camera {
   step: (direction: 1 | -1) => void
   zoomTo: (k: number) => void
   fit: () => void
+  reveal: (id: string) => void
 }
 
 export function useCanvasController(store: CanvasStore): CanvasController {
@@ -128,7 +139,8 @@ export function useCanvasController(store: CanvasStore): CanvasController {
         viewport.removeAttribute('data-moving')
         syncScale()
       })
-    // A double-click is not a zoom here: later it adds a card.
+    // A double-click is not a zoom here: on a card it opens the editor (`useCanvasGestures`),
+    // and later, on empty canvas, it adds a card.
     selection.call(behavior).on('dblclick.zoom', null)
 
     function syncScale(): void {
@@ -178,6 +190,29 @@ export function useCanvasController(store: CanvasStore): CanvasController {
       fit: () => {
         const fit = refreshExtent()
         if (fit) behavior.transform(moving(ZOOM_FIT_DURATION_MS), fit)
+      },
+      // At once, not in a transition: the editor opens in the card where it lands.
+      reveal: (id) => {
+        const card = store.drawnRect(id)
+        if (card === null) return
+        const { clientWidth, clientHeight } = viewport
+        if (store.far) {
+          behavior.transform(
+            selection,
+            zoomIdentity.translate(
+              clientWidth / 2 - (card.x + card.w / 2),
+              clientHeight / 2 - (card.y + card.h / 2),
+            ),
+          )
+          return
+        }
+        const t = zoomTransform(viewport)
+        const [left, top] = t.apply([card.x, card.y])
+        behavior.translateBy(
+          selection,
+          intoView(left, left + card.w * t.k, clientWidth) / t.k,
+          intoView(top, top + card.h * t.k, clientHeight) / t.k,
+        )
       },
     }
 
@@ -240,6 +275,7 @@ export function useCanvasController(store: CanvasStore): CanvasController {
     visible,
     far,
     measure,
+    reveal: (id) => camera.current?.reveal(id),
     onKeyDown,
     onKeyUp: (e) => {
       if (e.key === ' ') holdSpace(false)

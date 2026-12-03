@@ -143,6 +143,8 @@ export const shortcuts: Record<string, string> = {
   'keyboard.condition.canvasFocused': 'Quando o quadro branco está em foco',
   'keyboard.canvasSelectAll': 'Selecionar todos os cartões',
   'keyboard.canvasDelete': 'Excluir os cartões selecionados',
+  'keyboard.canvasEditCard': 'Editar o cartão selecionado',
+  'keyboard.canvasFinishEditing': 'Concluir a edição do cartão',
   'keyboard.canvasNudge': 'Mover os cartões selecionados',
   'keyboard.canvasNudgeFar': 'Mover para mais longe os cartões selecionados',
   'keyboard.canvasResize': 'Redimensionar o cartão selecionado',

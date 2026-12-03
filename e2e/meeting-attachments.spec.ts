@@ -4,6 +4,7 @@ import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   activeDialog,
   activeSuggestionList,
+  attachFile,
   closePageProperties,
   expect,
   focusBlockById,
@@ -294,5 +295,60 @@ test.describe('A meeting summary’s same-page links jump to its headings @attac
     await expect(link).toBeVisible()
     await reopenPage(page, title)
     await jump()
+  })
+})
+
+test.describe('A recording at the end of a long page opens its transcript in place @attachments @pages', () => {
+  test('opening the transcript keeps the page where it was and shows its lines', async ({
+    page,
+  }) => {
+    await waitForBoot(page)
+    const title = 'Retro notes'
+    const pageId = await ipc<string>(page, 'create_page_in_space', {
+      parentId: null,
+      content: title,
+      spaceId: SEED_IDS.SPACE_PERSONAL,
+    })
+    const scope = { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL }
+    // A meeting app writes the summary as blocks above the recording.
+    for (let i = 0; i < 40; i += 1) {
+      await ipc(page, 'create_block', {
+        blockType: 'content',
+        content: `Summary point ${i + 1}`,
+        parentId: pageId,
+        scope,
+      })
+    }
+    const { id: recordingId } = await ipc<{ id: string }>(page, 'create_block', {
+      blockType: 'content',
+      content: 'Recording',
+      parentId: pageId,
+      scope,
+    })
+    await attachFile(page, recordingId, 'retro.ogg', 'audio/ogg', 'OggS')
+    const lines = Array.from(
+      { length: 60 },
+      (_, i) => `[00:${String(i).padStart(2, '0')}] **Alice:** Line ${i + 1}.`,
+    )
+    await attachFile(page, recordingId, 'retro.transcript.md', 'text/markdown', lines.join('\n\n'))
+
+    await openPage(page, title)
+    // Off-screen rows are placeholders, so scroll down until the recording renders.
+    const viewport = page.locator('[data-slot="main-content"] [data-slot="scroll-area-viewport"]')
+    const card = page.getByTestId('recording-card')
+    await expect(async () => {
+      await viewport.evaluate((el) => {
+        el.scrollTop = el.scrollHeight
+      })
+      await expect(card).toBeInViewport({ timeout: 1000 })
+    }).toPass()
+    const toggle = card.getByRole('button', { name: 'Transcript', exact: true })
+
+    await toggle.click()
+
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    // Its lines render below the toggle, which stays on screen: the page did not jump.
+    await expect(card.getByRole('button', { name: 'Seek to 0:00' })).toBeVisible()
+    await expect(toggle).toBeInViewport()
   })
 })

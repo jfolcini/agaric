@@ -144,6 +144,8 @@ export const shortcuts: Record<string, string> = {
   'keyboard.condition.canvasFocused': 'Wenn die Leinwand fokussiert ist',
   'keyboard.canvasSelectAll': 'Alle Karten auswählen',
   'keyboard.canvasDelete': 'Ausgewählte Karten löschen',
+  'keyboard.canvasEditCard': 'Ausgewählte Karte bearbeiten',
+  'keyboard.canvasFinishEditing': 'Bearbeiten der Karte beenden',
   'keyboard.canvasNudge': 'Ausgewählte Karten verschieben',
   'keyboard.canvasNudgeFar': 'Ausgewählte Karten weiter verschieben',
   'keyboard.canvasResize': 'Größe der ausgewählten Karte ändern',

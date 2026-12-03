@@ -54,6 +54,28 @@ describe('useCanvasChoice', () => {
     expect(result.current.wanted).toBe(true)
   })
 
+  it('leaving a shown canvas waits for its open editor’s save; its outline’s own switch does not', async () => {
+    const { pageId } = seedCanvas([])
+    const pending: Array<() => void> = []
+    const { result } = renderHook(() =>
+      useCanvasChoice(pageId, { changeMode, afterFlush: (then) => void pending.push(then) }),
+    )
+    await waitFor(() => expect(result.current.wanted).toBe(true))
+
+    act(() => result.current.leave('blocks'))
+    expect(result.current.wanted).toBe(true)
+    expect(changeMode).not.toHaveBeenCalled()
+
+    act(() => pending.shift()?.())
+    expect(result.current.wanted).toBe(false)
+    expect(changeMode.mock.calls).toEqual([['blocks']])
+
+    // The outline is shown: Blocks to Page is page mode's switch, which saves its own editor.
+    act(() => result.current.leave('page'))
+    expect(pending).toHaveLength(0)
+    expect(changeMode.mock.calls).toEqual([['blocks'], ['page']])
+  })
+
   it('a mode chosen on a page that is no canvas does not hide the canvas it becomes', async () => {
     const pageId = seedPlainPage('Plain')
     const { result } = choiceOn(pageId)
