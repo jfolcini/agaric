@@ -3193,6 +3193,9 @@ async fn list_page_links_returns_only_current_space_edges_feat3p4() {
     insert_link(&pool, "LPL_PSA", "LPL_PTB").await;
     insert_link(&pool, "LPL_PSB", "LPL_PTA").await;
     insert_link(&pool, "LPL_PSB", "LPL_PTB").await;
+    agaric_store::cache::rebuild_page_link_cache(&pool)
+        .await
+        .unwrap();
 
     let scoped_a = agaric_lib::commands::list_page_links_inner(
         &pool,
@@ -3235,6 +3238,9 @@ async fn list_page_links_with_nonexistent_space_id_returns_empty_feat3p4() {
     assign_to_space(&pool, "LPL_PSA", TEST_SPACE_ID).await;
     assign_to_space(&pool, "LPL_PTA", TEST_SPACE_ID).await;
     insert_link(&pool, "LPL_PSA", "LPL_PTA").await;
+    agaric_store::cache::rebuild_page_link_cache(&pool)
+        .await
+        .unwrap();
 
     let resp = agaric_lib::commands::list_page_links_inner(
         &pool,
@@ -3279,6 +3285,9 @@ async fn list_page_links_disjointness_feat3p4() {
     insert_link(&pool, "LPL_PSA", "LPL_PTB").await; // A→B (cross-space)
     insert_link(&pool, "LPL_PSB", "LPL_PTA").await; // B→A (cross-space)
     insert_link(&pool, "LPL_PSB", "LPL_PTB").await; // B→B
+    agaric_store::cache::rebuild_page_link_cache(&pool)
+        .await
+        .unwrap();
 
     let to_set = |v: Vec<agaric_lib::commands::PageLink>| {
         v.into_iter()
@@ -3357,6 +3366,9 @@ async fn list_page_links_cte_parity_with_inlined_subquery_pend20f() {
     insert_link(&pool, "PEND20F_BA", "PEND20F_AA").await;
     // Within-B edge.
     insert_link(&pool, "PEND20F_BA", "PEND20F_BB").await;
+    agaric_store::cache::rebuild_page_link_cache(&pool)
+        .await
+        .unwrap();
 
     let scope_a = agaric_lib::commands::list_page_links_inner(
         &pool,

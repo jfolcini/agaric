@@ -3771,7 +3771,8 @@ fn fold_ref_maps(blocks: &[BaseBlock]) -> agaric_store::fts::strip::RefMaps {
 /// 0118 (#4904). Nothing else reached them then: the only pass that would,
 /// `RebuildFtsIndex`, was enqueued at boot solely when `fts_blocks` was
 /// entirely empty, which a vault carrying residue is not. Boot now also runs
-/// it while `FTS_STRIP_MARKER` is unset (#6488).
+/// it while the current version of `Derivation::FtsStrip` is not recorded
+/// (`agaric-store/src/derivations.rs`, #6488).
 ///
 /// The reference maps ARE folded independently (see [`fold_ref_maps`]) and
 /// re-read on every call, which is what makes a stale row after a tag rename,
@@ -4232,8 +4233,7 @@ const PAGE_LINK_OWNER: &str = "reindex_page_link_cache_for_block (the ReindexBlo
      inbound-sync rebuild sets) — and, one level up, the arm of \
      materializer::dispatch::invalidations_for_op that decides whether either \
      task is enqueued at all (#3296): the Graph view and the page-links panel \
-     read page_link_cache EXCLUSIVELY, and the read path's lazy rebuild only \
-     fires when the table is ENTIRELY empty";
+     read page_link_cache EXCLUSIVELY, and nothing rebuilds it on read";
 
 /// Artefact 5 — `page_link_cache` against the roll-up fold, all four columns
 /// (#3296).

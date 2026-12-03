@@ -17,6 +17,11 @@
 //! sentinel `block_id = '__GLOBAL__'` so the sweeper re-enqueues them on
 //! the same exponential-backoff schedule.
 //!
+//! A row is also written ahead of any failure, as an obligation: a writer
+//! whose dependent maintenance runs outside its transaction seeds the row in
+//! that transaction (`seed_obligation_tx`), as an inbound sync's projection
+//! does for the rebuilds it owes (`dispatch::seed_inbound_sync_rebuilds_tx`).
+//!
 //! Backoff schedule: 1 min → 5 min → 30 min → 1 h (cap) for a task that ran
 //! and failed; 1 min → 2 min → 3 min → 5 min (cap) for one persisted by a
 //! SHED, which never ran (#4208 — see `BackoffClass`).
@@ -125,6 +130,12 @@ pub(crate) const SEED_PAGE_LINK_FULL_REBUILD_LAST_ERROR: &str =
 /// to a `page_id` move that never happened.
 pub const SEED_UNRESOLVED_LINK_LAST_ERROR: &str =
     "seed: block_links edge owed to a referrer whose target just became linkable (#4118)";
+
+/// `last_error` marker for the rows an inbound sync's projection seeds for
+/// the cache and FTS rebuilds it owes
+/// (`dispatch::seed_inbound_sync_rebuilds_tx`).
+pub(crate) const SEED_INBOUND_SYNC_LAST_ERROR: &str =
+    "seed: rebuild owed by an inbound sync (not yet attempted)";
 
 /// Task kinds that may be persisted to the retry queue.
 ///
@@ -874,9 +885,10 @@ pub(crate) async fn clear_on_success(
     // is pure waste. Consult the pending-retry gauge and skip the DELETE
     // entirely when it says there is nothing to clear. The gauge is only
     // ever read to SKIP work, so its bias is safe: a stale-high value costs
-    // one idempotent (0-row) DELETE, and a stale-low value costs redundant
-    // idempotent re-runs of a leftover row's task until the gauge lifts —
-    // never a lost task (see `metrics.rs`, `pending_retry_rows`).
+    // one idempotent (0-row) DELETE, and a stale-low value costs a redundant
+    // idempotent re-run of a leftover row's task once the sweeper's next tick
+    // has recounted the gauge — never a lost task (see `metrics.rs`,
+    // `pending_retry_rows`).
     if !metrics.has_pending_retry_rows() {
         return Ok(());
     }
@@ -1006,22 +1018,41 @@ pub(crate) async fn seed_obligation_tx(
     key: &str,
     last_error: &str,
 ) -> Result<bool, AppError> {
+    let inserted = seed_obligations_tx(conn, &[(kind.clone(), key.to_owned())], last_error).await?;
+    Ok(inserted > 0)
+}
+
+/// [`seed_obligation_tx`] for many `(kind, key)` rows in one statement.
+/// Returns how many were inserted.
+pub(crate) async fn seed_obligations_tx(
+    conn: &mut sqlx::SqliteConnection,
+    rows: &[(RetryKind, String)],
+    last_error: &str,
+) -> Result<u64, AppError> {
+    if rows.is_empty() {
+        return Ok(0);
+    }
     let now = agaric_store::db::now_ms();
-    let kind_string = kind.task_kind_str();
-    let kind_str: &str = kind_string.as_ref();
+    let rows_json = serde_json::to_string(
+        &rows
+            .iter()
+            .map(|(kind, key)| (key.as_str(), kind.task_kind_str()))
+            .collect::<Vec<_>>(),
+    )?;
+    // `WHERE true`: without it SQLite reads `ON CONFLICT` as a join constraint.
     let result = sqlx::query!(
         "INSERT INTO materializer_retry_queue \
              (block_id, task_kind, attempts, last_error, next_attempt_at) \
-         VALUES (?1, ?2, 1, ?3, ?4) \
+         SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]'), 1, ?2, ?3 \
+           FROM json_each(?1) WHERE true \
          ON CONFLICT(block_id, task_kind) DO NOTHING",
-        key,
-        kind_str,
+        rows_json,
         last_error,
         now,
     )
     .execute(&mut *conn)
     .await?;
-    Ok(result.rows_affected() > 0)
+    Ok(result.rows_affected())
 }
 
 /// #2831: clear the durable `RefreshTagUsageCount` obligation for `tag_id`
@@ -1589,18 +1620,8 @@ pub fn spawn_sweeper(
     // Fire-and-forget: the sweeper runs for the app's lifetime. We intentionally
     // discard the JoinHandle — the task stops when `shutdown_flag` flips.
     let _handle = materializer.runtime.clone().spawn(async move {
-        // #2187: seed the pending-retry gauge from an authoritative COUNT(*)
-        // BEFORE the first sweep. Rows left by a previous session were never
-        // routed through `record_failure` this run, so the incremental gauge
-        // starts at 0 and would let the consumer's `clear_on_success`
-        // fast-path incorrectly skip clearing them. Seeding recovers the true
-        // count; a query error leaves the gauge at 0, which merely re-adds the
-        // (already accepted) per-success DELETE cost until the next boot.
-        if let Ok(c) = pending_count(&read_pool).await {
-            materializer.metrics().seed_pending_retry_rows(c);
-        }
         // First pass at boot to drain entries left by a previous session.
-        if let Err(e) = sweep_until_no_progress(&read_pool, &write_pool, &materializer).await {
+        if let Err(e) = sweep_tick(&read_pool, &write_pool, &materializer).await {
             tracing::warn!(error = %e, "boot-time retry queue sweep failed");
         }
         let mut interval = tokio::time::interval(std::time::Duration::from_secs(60));
@@ -1611,11 +1632,32 @@ pub fn spawn_sweeper(
             if shutdown_flag.load(std::sync::atomic::Ordering::Acquire) {
                 break;
             }
-            if let Err(e) = sweep_until_no_progress(&read_pool, &write_pool, &materializer).await {
+            if let Err(e) = sweep_tick(&read_pool, &write_pool, &materializer).await {
                 tracing::warn!(error = %e, "periodic retry queue sweep failed");
             }
         }
     });
+}
+
+/// One tick of [`spawn_sweeper`], boot's included: recount the pending-retry
+/// gauge, then drain what is due.
+///
+/// #2187: the recount comes first because `clear_on_success` skips its DELETE
+/// while the gauge reads 0, and the gauge misses every row it was not told
+/// of: the rows a previous session left, and the rows a transaction seeded
+/// without a fan-out to count them (an inbound sync killed, or failed, after
+/// its projection committed). Swept under a gauge that misses them, their
+/// re-runs would succeed and leave the rows for every later tick. A failed
+/// count leaves the gauge as it was.
+async fn sweep_tick(
+    read_pool: &SqlitePool,
+    write_pool: &SqlitePool,
+    materializer: &crate::materializer::Materializer,
+) -> Result<usize, AppError> {
+    if let Ok(count) = pending_count(read_pool).await {
+        materializer.metrics().seed_pending_retry_rows(count);
+    }
+    sweep_until_no_progress(read_pool, write_pool, materializer).await
 }
 
 /// #621: true when a LATER `purge_block` targets this op's own block under
@@ -3314,6 +3356,41 @@ mod tests {
             tokio::time::sleep(std::time::Duration::from_millis(50)).await;
         }
 
+        mat.shutdown();
+    }
+
+    /// A row written with no gauge bump (a projection seeded it and its caller
+    /// never fanned out) is cleared by the tick that sweeps it: the tick
+    /// recounts the gauge first, so the re-run's success deletes the row.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_tick_clears_a_row_the_gauge_never_counted() {
+        use crate::materializer::Materializer;
+        let (pool, _dir) = test_pool().await;
+        let mat = Materializer::new(pool.clone());
+        let mut conn = pool.acquire().await.unwrap();
+        seed_obligation_tx(
+            &mut conn,
+            &RetryKind::UpdateFtsBlock,
+            "BLK_UNCOUNTED",
+            SEED_INBOUND_SYNC_LAST_ERROR,
+        )
+        .await
+        .unwrap();
+        drop(conn);
+        assert!(
+            !mat.metrics().has_pending_retry_rows(),
+            "the row was written behind the gauge's back"
+        );
+
+        let swept = sweep_tick(&pool, &pool, &mat).await.unwrap();
+        assert_eq!(swept, 1, "the tick re-enqueued the row's task");
+        mat.flush_background().await.unwrap();
+
+        assert_eq!(
+            pending_count(&pool).await.unwrap(),
+            0,
+            "the swept task's success clears its row"
+        );
         mat.shutdown();
     }
 

@@ -5196,12 +5196,9 @@ async fn attachments_0108_fs_path_shape_triggers_refuse_unsafe_writes_3370() {
 // ----------------------------------------------------------------------
 // #3839 — migration 0110: the one-shot `page_link_cache` backfill.
 //
-// Before 0110 the ONLY thing that ever populated the rollup from
-// pre-existing `block_links` rows was the read path's lazy rebuild, gated
-// on `page_link_cache` being ENTIRELY empty. The first row any incremental
-// maintenance wrote disarmed that gate permanently, stranding every
-// pre-existing edge out of the graph. These two tests pin the migration as
-// the mechanism and the lazy heal as mere redundancy.
+// A vault upgrading past 0065 holds `block_links` rows the roll-up never
+// saw, and nothing rebuilds `page_link_cache` on read: 0110 is what brings
+// those edges into the graph. These two tests pin it.
 // ----------------------------------------------------------------------
 
 /// Seed an upgrading vault at v109 (the last migration before 0110): page A
@@ -5279,20 +5276,13 @@ async fn page_link_cache_backfill_populates_upgrading_vault_3839() {
     );
 }
 
-/// The read path must not depend on its lazy "table entirely empty" rebuild.
-///
-/// After the upgrade, one row written by ordinary incremental maintenance
-/// disarms that gate forever (`SELECT NOT EXISTS (SELECT 1 FROM
-/// page_link_cache)` is now false). With migration 0110 in place the vault's
-/// pre-existing edge is already in the rollup, so it still reaches the graph;
-/// without it, the edge is stranded exactly as #3839 describes.
+/// The graph read of an upgraded vault holds the edge the vault had before
+/// the upgrade: migration 0110 rolled it up.
 #[tokio::test]
-async fn upgraded_vault_page_links_survive_a_disarmed_lazy_rebuild_3839() {
+async fn upgraded_vault_page_links_reach_the_graph_read_3839() {
     let page_a = "PA000000000000000000000000";
     let page_b = "PB000000000000000000000000";
     let child = "C0000000000000000000000001";
-    let page_c = "PC000000000000000000000000";
-    let page_d = "PD000000000000000000000000";
 
     let (pool, _dir) = unmigrated_pool().await;
     apply_migrations_through(&pool, 0, 109).await;
@@ -5314,42 +5304,6 @@ async fn upgraded_vault_page_links_survive_a_disarmed_lazy_rebuild_3839() {
     }
     apply_migrations_to_head(&pool, 109).await;
 
-    // An unrelated edge maintained incrementally AFTER the upgrade — this is
-    // the single row that disarms the lazy rebuild for good.
-    for (id, title) in [(page_c, "C"), (page_d, "D")] {
-        sqlx::query(
-            "INSERT INTO blocks (id, block_type, content, page_id) VALUES (?, 'page', ?, ?)",
-        )
-        .bind(id)
-        .bind(title)
-        .bind(id)
-        .execute(&pool)
-        .await
-        .unwrap();
-    }
-    sqlx::query(
-        "INSERT INTO page_link_cache \
-             (source_page_id, target_page_id, edge_count, src_deleted, tgt_deleted, tgt_is_page) \
-         VALUES (?, ?, 1, 0, 0, 1)",
-    )
-    .bind(page_c)
-    .bind(page_d)
-    .execute(&pool)
-    .await
-    .unwrap();
-
-    let cache_empty: bool =
-        sqlx::query_scalar::<_, i32>("SELECT NOT EXISTS (SELECT 1 FROM page_link_cache)")
-            .fetch_one(&pool)
-            .await
-            .unwrap()
-            == 1;
-    assert!(
-        !cache_empty,
-        "seed: the read path's lazy-rebuild gate must be DISARMED for this test \
-         to say anything about the migration"
-    );
-
     let response = crate::commands::pages::links::list_page_links_inner(
         &pool,
         &agaric_store::space::SpaceScope::Active(agaric_store::space::SpaceId::from_trusted(space)),
@@ -5369,8 +5323,8 @@ async fn upgraded_vault_page_links_survive_a_disarmed_lazy_rebuild_3839() {
         .collect();
     assert!(
         edges.contains(&(page_a.to_string(), page_b.to_string())),
-        "the pre-upgrade edge must reach the graph without the lazy rebuild \
-         (migration 0110 is the backfill); got {edges:?}"
+        "the pre-upgrade edge must reach the graph (migration 0110 is the \
+         backfill); got {edges:?}"
     );
 }
 
@@ -6519,8 +6473,9 @@ async fn agenda_cache_0117_date_source_index_covers_the_by_source_count_4770() {
 //
 // #4733 stopped a delete from leaving a descendant's row behind, but nothing
 // ever went back for the rows earlier deletes had already stranded. The one
-// thing that would sweep them, `RebuildFtsIndex`, is enqueued at boot only
-// when `fts_blocks` is ENTIRELY empty — and a vault carrying residue is not.
+// thing that would sweep them, `RebuildFtsIndex`, was then enqueued at boot
+// only when `fts_blocks` was ENTIRELY empty — and a vault carrying residue is
+// not.
 // ----------------------------------------------------------------------
 
 /// Migration 0118 must delete exactly the rows a from-base rebuild would not

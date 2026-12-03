@@ -47,19 +47,13 @@
 //!   `COALESCE(blocks.page_id, parent_id, source_id)`, groups by
 //!   `(source_page, target_page)`, and DELETE + INSERTs the whole
 //!   table. Used by snapshot restore, the delete/restore/purge/cross-page-move
-//!   `FULL_CACHE_REBUILD_TASKS` fan-out, a `space` op, and the read path's
-//!   lazy heal in `commands::pages::links` (gated on the table being ENTIRELY
-//!   empty).
+//!   `FULL_CACHE_REBUILD_TASKS` fan-out, inbound sync, a `space` op, and boot
+//!   when the roll-up's version record is not current
+//!   (`crate::derivations`).
 //!
-//! #3839 correction of record: this module previously documented a
-//! "boot-time `table is empty` fallback (recovery)". **No such recovery
-//! path exists** — `src/db/recovery/` never touches `page_link_cache`, and
-//! `rebuild_all_caches` is `#[cfg(test)]`. An upgrading vault is populated
-//! by migration `0110`, a one-shot backfill running the same roll-up as
-//! [`rebuild_page_link_cache`]; the read-path lazy heal is a redundancy
-//! behind it, not the mechanism (before 0110 it WAS the mechanism, and its
-//! "table entirely empty" gate is permanently disarmed by the first row any
-//! incremental maintenance writes).
+//! Nothing rebuilds on read, and `src/db/recovery/` never touches
+//! `page_link_cache`. An upgrading vault is populated by migration `0110`, a
+//! one-shot backfill running the same roll-up as [`rebuild_page_link_cache`].
 //!
 //! The static-literal queries here use the compile-checked `query!` /
 //! `query_as!` macros (#235), validated against the `.sqlx` offline cache.
@@ -449,14 +443,13 @@ async fn read_touched_targets_for_rollup_key(
 /// `block_links` to the page level. Used by:
 ///
 /// - the delete/restore/purge/cross-page-move `FULL_CACHE_REBUILD_TASKS`
-///   fan-out,
+///   fan-out and the inbound-sync one,
 /// - a `space` op, which moves `space_id` on edges in both directions (#5426),
-/// - the read path's lazy heal in `commands::pages::links`, gated on the
-///   table being ENTIRELY empty (#3839).
+/// - boot, when the roll-up's version record is not current
+///   (`crate::derivations`).
 ///
-/// #3839: the previously-documented "boot-time `table is empty` fallback
-/// (`recovery`)" does NOT exist. The upgrade-time population of an existing
-/// vault is migration `0110`, whose SQL mirrors the roll-up below.
+/// The upgrade-time population of an existing vault is migration `0110`,
+/// whose SQL mirrors the roll-up below.
 ///
 /// Per-content-edit invalidation goes through
 /// [`reindex_page_link_cache_for_block`] from

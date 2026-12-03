@@ -29,7 +29,7 @@ pub(super) const OP_LOG_COUNT_CACHE_TTL_MS: u64 = 60_000;
 
 /// #2291: trailing-debounce quiet-period for the inbound-sync cache-rebuild
 /// fan-out — how long after the LAST inbound import the debounce loop waits
-/// before firing the 8 global rebuilds. Collapses a typing-cadence burst of
+/// before firing the global rebuilds. Collapses a typing-cadence burst of
 /// inbound deltas (an active co-edit streams updates every few hundred ms)
 /// into a single fan-out.
 ///
@@ -225,7 +225,7 @@ pub struct Materializer {
     /// [`Self::arm_inbound_rebuild_debounce`] on each inbound import drain;
     /// the single driver task [`Self::inbound_rebuild_debounce_loop`]
     /// (spawned in [`Self::build`]) waits out the quiet period and fires the
-    /// 8 global rebuilds exactly once per burst. See
+    /// global rebuilds exactly once per burst. See
     /// [`InboundRebuildDebounce`].
     pub(super) inbound_rebuild_debounce: Arc<InboundRebuildDebounce>,
     /// #2935: shared trailing-debounce state coalescing the LOCAL

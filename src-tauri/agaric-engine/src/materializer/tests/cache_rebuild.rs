@@ -100,7 +100,7 @@ async fn enqueue_inbound_sync_rebuilds_refreshes_derived_caches() {
     mat.enqueue_inbound_sync_rebuilds(&changed, &[])
         .await
         .expect("enqueue inbound sync rebuilds");
-    // #2291: the 8 global rebuilds are now trailing-debounced; pump them
+    // #2291: the global rebuilds are now trailing-debounced; pump them
     // (and drain the FTS tasks enqueued inline) so the caches converge.
     mat.flush_inbound_rebuild_debounce().await;
 
@@ -282,7 +282,7 @@ async fn arm_debounce(mat: &Materializer, purged: &[agaric_core::ulid::BlockId])
 
 /// #2291: a burst of inbound imports arriving within the trailing
 /// `INBOUND_REBUILD_DEBOUNCE` window must collapse to EXACTLY ONE run of the
-/// 8 global rebuilds (not one per import). Observed via the test-only
+/// global rebuilds (not one per import). Observed via the test-only
 /// `fanout_fires` counter the debounce loop bumps on each fire.
 ///
 /// Virtual time is driven with `tokio::time::pause()` + `advance()` (the
@@ -841,4 +841,79 @@ async fn lifecycle_debounce_keeps_page_ids_for_a_purge_anywhere_in_the_burst_652
     );
 
     mat.shutdown();
+}
+
+/// The `task_kind` of every `'__GLOBAL__'` retry row, and the row count.
+async fn global_retry_kinds(pool: &SqlitePool) -> (Vec<String>, i64) {
+    let kinds = sqlx::query_scalar(
+        "SELECT task_kind FROM materializer_retry_queue \
+         WHERE block_id = '__GLOBAL__' ORDER BY task_kind",
+    )
+    .fetch_all(pool)
+    .await
+    .unwrap();
+    let total = sqlx::query_scalar("SELECT COUNT(*) FROM materializer_retry_queue")
+        .fetch_one(pool)
+        .await
+        .unwrap();
+    (kinds, total)
+}
+
+/// An import past the per-block bound owes vault-wide passes. The seed drops
+/// the two markers whose pass has no retry row (the FTS rebuild and the link
+/// batch), so boot reruns them, and queues the tag-ref rebuild beside the
+/// global rebuilds. An import that changed nothing seeds nothing.
+#[tokio::test]
+async fn a_large_inbound_change_seeds_its_vault_wide_rebuilds() {
+    use agaric_store::derivations::{Derivation, record, stale};
+    let (pool, _dir) = test_pool().await;
+    for derivation in Derivation::ALL {
+        record(&pool, derivation).await.unwrap();
+    }
+    let mut conn = pool.acquire().await.unwrap();
+
+    seed_inbound_sync_rebuilds_tx(&mut conn, &[], &[])
+        .await
+        .unwrap();
+    assert_eq!(
+        global_retry_kinds(&pool).await,
+        (Vec::new(), 0),
+        "nothing changed, nothing seeded"
+    );
+
+    let changed: Vec<BlockId> = (0..=SYNC_BLOCK_LINKS_PER_BLOCK_MAX)
+        .map(|i| BlockId::test_id(&format!("LARGE{i:05}")))
+        .collect();
+    seed_inbound_sync_rebuilds_tx(&mut conn, &changed, &[])
+        .await
+        .unwrap();
+    drop(conn);
+
+    assert_eq!(
+        stale(&pool).await.unwrap(),
+        vec![Derivation::FtsStrip, Derivation::LinkTokens],
+        "boot reruns the FTS rebuild and the link re-derive, and nothing else"
+    );
+    let globals = [
+        "RebuildAgendaCache",
+        "RebuildBlockTagRefsCache",
+        "RebuildPageIds",
+        "RebuildPageLinkCache",
+        "RebuildPagesCache",
+        "RebuildPagesCacheCounts",
+        "RebuildProjectedAgendaCache",
+        "RebuildTagsCache",
+    ];
+    assert_eq!(
+        global_retry_kinds(&pool).await,
+        (globals.map(str::to_owned).to_vec(), 8),
+        "the seven debounced rebuilds and the tag-ref rebuild, and no row per block"
+    );
+    let marked: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM materializer_retry_queue WHERE last_error = ?")
+            .bind(retry_queue::SEED_INBOUND_SYNC_LAST_ERROR)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(marked, 8, "every row carries the inbound-sync marker");
 }
