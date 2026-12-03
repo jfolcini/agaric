@@ -65,11 +65,15 @@ export function cancelGesture(store: CanvasStore, gesture: Gesture): void {
   gesture.release()
 }
 
-/** End `gesture`, sending what it changed as one write and recording it as one undo step. */
+/**
+ * End `gesture`, sending what it changed as one write and recording it as one undo step; a
+ * refused write toasts `failed`.
+ */
 export async function commitGesture(
   store: CanvasStore,
   pageId: string,
   gesture: Gesture,
+  failed: 'canvas.moveFailed' | 'canvas.resizeFailed',
 ): Promise<void> {
   const writes = writesSince(gesture.snapshot, store.cards)
   if (writes.length === 0) {
@@ -87,7 +91,7 @@ export async function commitGesture(
     store.place(
       [...gesture.snapshot.values()].filter(({ id }) => store.cards.get(id) === sent.get(id)),
     )
-    notify.error(t('canvas.moveFailed', { reason: formatErrorForDisplay(err) }))
+    notify.error(t(failed, { reason: formatErrorForDisplay(err) }))
   } finally {
     gesture.release()
   }

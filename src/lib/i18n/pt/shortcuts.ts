@@ -145,6 +145,7 @@ export const shortcuts: Record<string, string> = {
   'keyboard.canvasDelete': 'Excluir os cartões selecionados',
   'keyboard.canvasNudge': 'Mover os cartões selecionados',
   'keyboard.canvasNudgeFar': 'Mover para mais longe os cartões selecionados',
+  'keyboard.canvasResize': 'Redimensionar o cartão selecionado',
   'keyboard.zoomIn': 'Entrar no bloco em foco',
   'keyboard.condition.onFocusedParentBlock': 'Quando um bloco com filhos está em foco',
   'keyboard.zoomOut': 'Voltar à raiz da página',

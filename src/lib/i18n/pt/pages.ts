@@ -215,6 +215,7 @@ export const pages: Record<string, string> = {
   'canvas.emptyHint':
     'Cada bloco de nível superior desta página é um cartão. Adicione um na visualização Blocos.',
   'canvas.moveFailed': 'Os cartões não foram movidos: {{reason}}',
+  'canvas.resizeFailed': 'O cartão não foi redimensionado: {{reason}}',
   'canvas.moveTooMany': 'Cartões demais para mover de uma vez: selecione no máximo {{max}}.',
   'pageMode.todoToggleTip': 'Definir ou limpar TODO',
   'pageMode.saveFailed':

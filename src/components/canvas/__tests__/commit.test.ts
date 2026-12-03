@@ -132,7 +132,7 @@ describe('commitGesture', () => {
     store.place([rec(alpha, 200, 100), rec(gamma, 700, 20)])
     expect(storedRect(gamma)).toBeNull()
 
-    await commitGesture(store, pageId, gesture)
+    await commitGesture(store, pageId, gesture, 'canvas.moveFailed')
 
     expect(storedRect(alpha)).toBe('[200,100,240,120]')
     expect(storedRect(beta)).toBe('[400,0,240,120]')
@@ -153,7 +153,7 @@ describe('commitGesture', () => {
       const gesture = beginGesture(store, [alpha])
       if (gesture === null) throw new Error('refused')
       store.place([rec(alpha, x, 0)])
-      await commitGesture(store, pageId, gesture)
+      await commitGesture(store, pageId, gesture, 'canvas.moveFailed')
     }
 
     expect(undoStack(pageId)).toHaveLength(2)
@@ -168,7 +168,7 @@ describe('commitGesture', () => {
     store.place([rec(alpha, 50, 0)])
     store.place([rec(alpha, 0, 0)])
 
-    await commitGesture(store, pageId, gesture)
+    await commitGesture(store, pageId, gesture, 'canvas.moveFailed')
 
     expect(store.writeSeq).toBe(0)
     expect(store.busy).toBe(false)
@@ -188,7 +188,7 @@ describe('commitGesture', () => {
     if (gesture === null) throw new Error('refused')
     store.place(shifted(gesture.snapshot.values(), 50, 50))
 
-    await commitGesture(store, pageId, gesture)
+    await commitGesture(store, pageId, gesture, 'canvas.moveFailed')
 
     expect(store.cards.get(alpha)).toEqual(rec(alpha, 0, 0))
     expect(store.cards.get(beta)).toEqual(rec(beta, 400, 0))
@@ -212,7 +212,7 @@ describe('commitGesture', () => {
     const gesture = beginGesture(store, [alpha, beta])
     if (gesture === null) throw new Error('refused')
     store.place(shifted(gesture.snapshot.values(), 50, 50))
-    const committed = commitGesture(store, pageId, gesture)
+    const committed = commitGesture(store, pageId, gesture, 'canvas.moveFailed')
 
     // While that write is out, the user moves Alpha on.
     store.place([rec(alpha, 300, 300)])

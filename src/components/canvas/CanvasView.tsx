@@ -1,7 +1,8 @@
 /**
  * CanvasView — a page drawn as a canvas (#7214): its top-level blocks as cards on a surface that
- * pans and zooms, where they are selected, moved and deleted. It replaces the page's `BlockTree`,
- * as page mode does; a card's text is edited in the Blocks view, which shows the same blocks.
+ * pans and zooms, where they are selected, moved, resized and deleted. It replaces the page's
+ * `BlockTree`, as page mode does; a card's text is edited in the Blocks view, which shows the same
+ * blocks.
  */
 
 import { StickyNote } from 'lucide-react'
@@ -13,6 +14,7 @@ import { type CardResolvers, CardView } from '@/components/canvas/CardView'
 import { CanvasStore } from '@/components/canvas/engine/store'
 import { useCanvasController } from '@/components/canvas/engine/useCanvasController'
 import { useCanvasGestures } from '@/components/canvas/engine/useCanvasGestures'
+import { ResizeHandles } from '@/components/canvas/ResizeHandles'
 import { useCanvasData } from '@/components/canvas/useCanvasData'
 import { EmptyState } from '@/components/common/EmptyState'
 import { LoadingSkeleton } from '@/components/rendering/LoadingSkeleton'
@@ -115,6 +117,9 @@ function CanvasSurface({ store, pageId, pageTitle }: CanvasSurfaceProps) {
               measure={controller.measure}
             />
           ))}
+          {/* Zoomed far out a card shows only its title: its drawn box is not the one a resize
+              sets. */}
+          {!controller.far && <ResizeHandles store={store} zoom={controller.zoomControls.zoom} />}
         </div>
         <div
           ref={gestures.marqueeRef}

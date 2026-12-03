@@ -1,6 +1,7 @@
 /**
  * sessions — what a canvas gesture makes of the cards it began with (#7214), as pure functions:
- * a drag and a nudge move them, a marquee picks them, a modified click toggles one.
+ * a drag and a nudge move them, a handle resizes one, a marquee picks them, a modified click
+ * toggles one.
  */
 
 import type { SceneCard } from '@/components/canvas/engine/scene'
@@ -15,7 +16,59 @@ export const NUDGE_FAR = 50
 /** How far a press may travel, in screen pixels, and still be a click. */
 export const DRAG_THRESHOLD = 4
 
+/** The smallest card a resize leaves, in world pixels: a short word on one line. */
+export const MIN_CARD = { w: 80, h: 40 } as const
+
 export const snap = (v: number): number => Math.round(v / SNAP) * SNAP
+
+/** A resize handle, named for the edges it moves as compass points. */
+export type Handle = 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w'
+
+export const HANDLES: readonly Handle[] = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w']
+
+/**
+ * One axis of a resize: the span `[a, b]` with its `moving` end dragged by `d` onto the grid,
+ * kept at least `min` long by holding the other end.
+ */
+function span(
+  a: number,
+  b: number,
+  moving: 'start' | 'end' | null,
+  d: number,
+  min: number,
+): [number, number] {
+  if (moving === 'start') return [Math.min(snap(a + d), b - min), b]
+  if (moving === 'end') return [a, Math.max(snap(b + d), a + min)]
+  return [a, Math.max(b, a + min)]
+}
+
+/**
+ * Card `origin` after the pointer dragged its `handle` by (`dx`, `dy`): the edges the handle names
+ * land on the grid, and the opposite ones hold. It stays at least `MIN_CARD`; a handle that moves
+ * the top or bottom edge also keeps it at least `textHeight` tall, the height its text needs.
+ */
+export function resized(
+  origin: SceneCard,
+  handle: Handle,
+  dx: number,
+  dy: number,
+  textHeight: number,
+): SceneCard {
+  const vertical = handle.includes('n') ? 'start' : handle.includes('s') ? 'end' : null
+  // A width-only resize keeps the user's height: a card is drawn as tall as its text anyway, and
+  // storing that height would keep the card tall once widened back.
+  const minH = vertical === null ? MIN_CARD.h : Math.max(MIN_CARD.h, textHeight)
+  const [x0, x1] = span(
+    origin.x,
+    origin.x + origin.w,
+    handle.includes('w') ? 'start' : handle.includes('e') ? 'end' : null,
+    dx,
+    MIN_CARD.w,
+  )
+  // Dragged from the edge as drawn, which is lower than the rect's where the text outgrew it.
+  const [y0, y1] = span(origin.y, origin.y + Math.max(origin.h, minH), vertical, dy, minH)
+  return { ...origin, x: x0, y: y0, w: x1 - x0, h: y1 - y0 }
+}
 
 /** `cards`, each moved by (`dx`, `dy`). */
 export function shifted(cards: Iterable<SceneCard>, dx: number, dy: number): SceneCard[] {

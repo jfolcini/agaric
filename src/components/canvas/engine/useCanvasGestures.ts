@@ -1,8 +1,9 @@
 /**
  * useCanvasGestures — what the pointer and the keys do to a canvas's cards (#7214): select them,
- * by a click or a marquee, move them, by a drag or the arrow keys, and delete them. A pointer
- * move writes to the `CanvasStore` and to the marquee's style only, so a drag frame renders the
- * cards it moves and nothing else; the write goes out when the gesture ends (`commit.ts`).
+ * by a click or a marquee, move them, by a drag or the arrow keys, resize one, by a handle or
+ * Alt+Shift and the arrow keys, and delete them. A pointer move writes to the `CanvasStore` and to
+ * the marquee's style only, so a drag frame renders the cards it moves and nothing else; the
+ * write goes out when the gesture ends (`commit.ts`).
  *
  * A finger does none of this: until the tablet gestures exist, touch only moves the camera.
  */
@@ -21,10 +22,14 @@ import {
 import {
   DRAG_THRESHOLD,
   dragged,
+  type Handle,
+  HANDLES,
   NUDGE,
   NUDGE_FAR,
   rectBetween,
+  resized,
   shifted,
+  SNAP,
   toggled,
 } from '@/components/canvas/engine/sessions'
 import type { CanvasStore } from '@/components/canvas/engine/store'
@@ -41,14 +46,18 @@ interface Press {
   y: number
   /** The card under it, or null on empty canvas. */
   cardId: string | null
+  /** The resize handle under it, of card `cardId`. */
+  handle: Handle | null
   /** Shift, Ctrl or Cmd was held: the press adds to the selection. */
   additive: boolean
 }
 
+/** A pointer's sessions carry the press that began them; a key's end when the key comes up. */
 type Session =
   | { kind: 'move'; press: Press; gesture: Gesture }
+  | { kind: 'resize'; press: Press; handle: Handle; gesture: Gesture }
   | { kind: 'marquee'; press: Press; before: ReadonlySet<string> }
-  | { kind: 'nudge'; gesture: Gesture }
+  | { kind: 'nudge' | 'keyResize'; gesture: Gesture }
 
 const ARROWS: Readonly<Record<string, readonly [dx: number, dy: number]>> = {
   ArrowLeft: [-1, 0],
@@ -115,9 +124,25 @@ export function useCanvasGestures(
     )
   }
 
-  /** The press has become a drag: of the card under it, or of a marquee on empty canvas. */
+  const stretch = (from: Press, handle: Handle, gesture: Gesture, e: React.PointerEvent): void => {
+    const viewport = viewportRef.current
+    const origin = from.cardId === null ? undefined : gesture.snapshot.get(from.cardId)
+    if (!viewport || !origin) return
+    const { k } = zoomTransform(viewport)
+    const [dx, dy] = [(e.clientX - from.x) / k, (e.clientY - from.y) / k]
+    store.place([resized(origin, handle, dx, dy, store.textHeight(origin.id))])
+  }
+
+  /**
+   * The press has become a drag: of a resize handle, of the card under it, or of a marquee on
+   * empty canvas.
+   */
   const begin = (from: Press): void => {
-    if (from.cardId === null) {
+    if (from.handle !== null && from.cardId !== null) {
+      const gesture = beginGesture(store, [from.cardId])
+      if (gesture === null) return
+      session.current = { kind: 'resize', press: from, handle: from.handle, gesture }
+    } else if (from.cardId === null) {
       session.current = { kind: 'marquee', press: from, before: store.selection }
     } else {
       // A card dragged from outside the selection becomes the selection.
@@ -138,8 +163,16 @@ export function useCanvasGestures(
     if (ending.kind === 'marquee') {
       if (marqueeRef.current) marqueeRef.current.hidden = true
       if (!commit) store.select(ending.before)
-    } else if (commit) void commitGesture(store, pageId, ending.gesture)
-    else cancelGesture(store, ending.gesture)
+    } else if (!commit) cancelGesture(store, ending.gesture)
+    else {
+      const resizing = ending.kind === 'resize' || ending.kind === 'keyResize'
+      void commitGesture(
+        store,
+        pageId,
+        ending.gesture,
+        resizing ? 'canvas.resizeFailed' : 'canvas.moveFailed',
+      )
+    }
   }
 
   const click = ({ cardId, additive }: Press): void => {
@@ -160,6 +193,21 @@ export function useCanvasGestures(
       (id) => store.cards.get(id) ?? [],
     )
     store.place(shifted(held, dx * step, dy * step))
+  }
+
+  /** Right and Down grow the one selected card by a grid step, Left and Up shrink it. */
+  const resizeBy = ([dx, dy]: readonly [number, number]): void => {
+    if (session.current === null) {
+      const gesture = beginGesture(store, store.selection)
+      if (gesture === null) return
+      session.current = { kind: 'keyResize', gesture }
+    }
+    if (session.current.kind !== 'keyResize') return
+    const [id] = session.current.gesture.snapshot.keys()
+    const card = id === undefined ? undefined : store.cards.get(id)
+    if (!card) return
+    const handle = dx === 0 ? 's' : 'e'
+    store.place([resized(card, handle, dx * SNAP, dy * SNAP, store.textHeight(card.id))])
   }
 
   const removeSelected = (): void => {
@@ -193,8 +241,9 @@ export function useCanvasGestures(
       return true
     }
     if (store.selection.size === 0) return false
-    const arrow = e.ctrlKey || e.metaKey || e.altKey ? undefined : ARROWS[e.key]
-    if (arrow) nudge(e, arrow)
+    const arrow = e.ctrlKey || e.metaKey ? undefined : ARROWS[e.key]
+    if (arrow && !e.altKey) nudge(e, arrow)
+    else if (arrow && e.shiftKey && store.selection.size === 1) resizeBy(arrow)
     else if (session.current === null && matchesShortcutBinding(e, 'canvasDelete')) removeSelected()
     else return false
     return true
@@ -209,12 +258,20 @@ export function useCanvasGestures(
       // A press in a dialog a card opened bubbles here through React, though not through the DOM.
       if (!e.currentTarget.contains(e.target as Node)) return
       end(true)
-      const card = (e.target as Element).closest<HTMLElement>('[data-card-id]')
+      const target = e.target as Element
+      const name = target.closest<HTMLElement>('[data-handle]')?.dataset['handle']
+      // Handles show only on a single selected card.
+      const handle = HANDLES.find((h) => h === name) ?? null
+      const [selected = null] = store.selection
       press.current = {
         pointerId: e.pointerId,
         x: e.clientX,
         y: e.clientY,
-        cardId: card?.dataset['cardId'] ?? null,
+        cardId:
+          handle === null
+            ? (target.closest<HTMLElement>('[data-card-id]')?.dataset['cardId'] ?? null)
+            : selected,
+        handle,
         additive: e.shiftKey || e.ctrlKey || e.metaKey,
       }
     },
@@ -231,10 +288,11 @@ export function useCanvasGestures(
         begin(pressed)
       }
       const moving = session.current
-      if (moving === null || moving.kind === 'nudge' || moving.press.pointerId !== e.pointerId) {
+      if (moving === null || !('press' in moving) || moving.press.pointerId !== e.pointerId) {
         return
       }
       if (moving.kind === 'move') drag(moving.press, moving.gesture, e)
+      else if (moving.kind === 'resize') stretch(moving.press, moving.handle, moving.gesture, e)
       else sweep(moving.press, moving.before, e)
     },
     onPointerUp: (e) => {
@@ -242,11 +300,11 @@ export function useCanvasGestures(
       press.current = null
       if (session.current === null) {
         if (pressed?.pointerId === e.pointerId) click(pressed)
-      } else if (session.current.kind !== 'nudge') end(true)
+      } else if ('press' in session.current) end(true)
     },
     onPointerCancel: () => {
       press.current = null
-      if (session.current !== null && session.current.kind !== 'nudge') end(false)
+      if (session.current !== null && 'press' in session.current) end(false)
     },
     onKeyDown: (e) => {
       if (!ownsKey(e)) return false
@@ -256,10 +314,10 @@ export function useCanvasGestures(
       return true
     },
     onKeyUp: (e) => {
-      if (ARROWS[e.key] && session.current?.kind === 'nudge') end(true)
+      if (ARROWS[e.key] && session.current !== null && !('press' in session.current)) end(true)
     },
     onBlur: () => {
-      if (session.current?.kind === 'nudge') end(true)
+      if (session.current !== null && !('press' in session.current)) end(true)
     },
   }
 }

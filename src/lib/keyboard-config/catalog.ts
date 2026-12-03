@@ -777,6 +777,16 @@ export const DEFAULT_SHORTCUTS: ShortcutBinding[] = [
     condition: 'keyboard.condition.canvasFocused',
     rebindable: false,
   },
+  {
+    // A single selected card: Right and Down grow it, Left and Up shrink it. The same keys move a
+    // table's row or column, but only in an editor, whose keys the canvas leaves alone.
+    id: 'canvasResize',
+    keys: 'Alt + Shift + Arrow keys',
+    category: 'keyboard.category.canvas',
+    description: 'keyboard.canvasResize',
+    condition: 'keyboard.condition.canvasFocused',
+    rebindable: false,
+  },
 
   // Page Editor
   {
