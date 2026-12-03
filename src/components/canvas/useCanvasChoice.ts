@@ -31,8 +31,9 @@ export function useCanvasChoice(
   const properties = usePageProperties(pageId)
   // The page whose outline this visit chose; another page ends the visit.
   const [outlineOf, setOutlineOf] = useState<string | null>(null)
-  if (outlineOf !== null && outlineOf !== pageId) setOutlineOf(null)
   const canvasPage = isCanvasPage(properties.data)
+  // A page turned back into a canvas opens as one, whatever the visit chose before.
+  if (outlineOf !== null && (outlineOf !== pageId || !canvasPage)) setOutlineOf(null)
   const wanted = canvasPage && outlineOf !== pageId
 
   const leave = useCallback(

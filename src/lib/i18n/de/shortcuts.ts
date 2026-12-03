@@ -128,7 +128,8 @@ export const shortcuts: Record<string, string> = {
   'keyboard.showKeyboardShortcuts': 'Tastenkürzel anzeigen',
   'keyboard.exportPageMarkdown': 'Seite als Markdown kopieren',
   'keyboard.showPageInGraph': 'Diese Seite im Graph anzeigen',
-  'keyboard.togglePageMode': 'Diese Seite als Blöcke oder als eine Seite bearbeiten',
+  'keyboard.togglePageMode':
+    'Diese Seite als Blöcke oder als eine Seite bearbeiten; auf einer Leinwandseite zwischen Leinwand und Blöcken wechseln',
   'keyboard.closeOverlays': 'Overlays schließen, Bearbeitung abbrechen, Auswahl aufheben',
   'keyboard.condition.whenOverlayOpen':
     'Wenn ein Overlay oder eine Bearbeitungsfläche geöffnet ist',

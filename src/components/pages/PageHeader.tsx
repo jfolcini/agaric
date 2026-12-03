@@ -72,6 +72,8 @@ export interface PageHeaderProps {
   editModeBlocked?: string | null | undefined
   /** A canvas page's Canvas option of the switch (#7214). */
   canvasView?: EditModeSwitchProps['canvas']
+  /** Turns the page into a canvas or back; the menu's Canvas row is hidden without it. */
+  onToggleCanvas?: (() => void) | undefined
 }
 
 /**
@@ -95,6 +97,7 @@ export function PageHeader({
   onEditModeChange,
   editModeBlocked,
   canvasView,
+  onToggleCanvas,
 }: PageHeaderProps) {
   const { t } = useTranslation()
   const ownKebabRef = useRef<HTMLButtonElement>(null)
@@ -102,7 +105,7 @@ export function PageHeader({
   const isTouch = useIsTouch()
   const phoneLayout = usePhoneLayout()
   const onPhone = isTouch && phoneLayout
-  useEditModeShortcut(editMode ?? 'blocks', onEditModeChange)
+  useEditModeShortcut(editMode ?? 'blocks', onEditModeChange, canvasView)
 
   // --- Page-delete flow (Part A) ---
   // `usePageDeleteAction` owns the confirm dialog + success-toast-with-
@@ -365,6 +368,29 @@ export function PageHeader({
         onEditModeChange(mode)
       }),
     [onEditModeChange],
+  )
+
+  const handleToggleCanvas = useMemo(
+    () =>
+      onToggleCanvas &&
+      (() => {
+        setKebabOpen(false)
+        onToggleCanvas()
+      }),
+    [onToggleCanvas],
+  )
+
+  // A phone's menu offers the canvas of a canvas page shown as its outline.
+  const menuCanvasView = useMemo(
+    () =>
+      canvasView && {
+        shown: canvasView.shown,
+        onShow: () => {
+          setKebabOpen(false)
+          canvasView.onShow()
+        },
+      },
+    [canvasView],
   )
 
   const handleOpenInNewTab = useCallback(() => {
@@ -634,6 +660,8 @@ export function PageHeader({
               onOpenProperties={handleKebabOpenProperties}
               onToggleTemplate={() => void handleToggleTemplate()}
               onToggleJournalTemplate={() => void handleToggleJournalTemplate()}
+              isCanvas={canvasView !== undefined}
+              onToggleCanvas={handleToggleCanvas}
               onExport={() => void handleExport()}
               onSaveMarkdownFile={() => void handleSaveMarkdownFile()}
               // Not on Android: printing there is out of scope (#6558).
@@ -643,6 +671,7 @@ export function PageHeader({
               editMode={editMode}
               onEditModeChange={onPhone ? handleMenuEditModeChange : undefined}
               editModeBlocked={editModeBlocked}
+              canvasView={onPhone ? menuCanvasView : undefined}
               kebabRef={kebab}
               onDeleteRequest={handleRequestDelete}
               onOpenInNewTab={handleOpenInNewTab}

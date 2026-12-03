@@ -22,6 +22,7 @@ How the system is built. Companion to:
 | ↳ PDF highlights and pinned comments as blocks | [`architecture/pdf-annotations.md`](architecture/pdf-annotations.md) |
 | Frontend architecture + spaces (stores, ViewDispatcher, per-space slicing) | [`architecture/frontend.md`](architecture/frontend.md) |
 | Pages view (page rows, sort modes, grooming) | [`architecture/pages-view.md`](architecture/pages-view.md) |
+| Canvas pages (data model, engine, write path, undo) | [`architecture/canvas.md`](architecture/canvas.md) |
 | Filters (compound grooming + agenda filter model) | [`architecture/filters.md`](architecture/filters.md) |
 | CRDT convergence + snapshots + crash recovery | [`architecture/crdt-and-recovery.md`](architecture/crdt-and-recovery.md) |
 | ↳ Converging the `sql_only` apply fallback with the projection helpers | [`architecture/sql-only-convergence.md`](architecture/sql-only-convergence.md) |

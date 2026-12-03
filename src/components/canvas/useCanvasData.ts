@@ -25,7 +25,8 @@ import { usePageBlockStore, usePageBlockStoreApi } from '@/stores/page-blocks'
 
 type PropsById = Record<string, PropertyRow[]>
 
-async function readProperties(ids: readonly string[]): Promise<PropsById> {
+/** The properties of blocks `ids`, read in calls of at most `MAX_BATCH_BLOCK_IDS`. */
+export async function readProperties(ids: readonly string[]): Promise<PropsById> {
   const chunks: string[][] = []
   for (let i = 0; i < ids.length; i += MAX_BATCH_BLOCK_IDS) {
     chunks.push(ids.slice(i, i + MAX_BATCH_BLOCK_IDS))

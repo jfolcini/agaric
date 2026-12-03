@@ -72,7 +72,7 @@ Customisations persist in local storage and propagate live to other open tabs / 
 | `Ctrl+Y` / `Ctrl+Shift+Z` | Redo, the same way |
 | `Ctrl+Shift+E` | Export current page as Markdown |
 | `Ctrl+Shift+G` | Show current page in the graph (local mode) |
-| `Ctrl+E` / `Ctrl+Shift+M` | Switch the page on screen between editing blocks and editing it as one document ([page mode](editor.md#page-mode)); nothing where the switch is not offered |
+| `Ctrl+E` / `Ctrl+Shift+M` | Switch the page on screen between editing blocks and editing it as one document ([page mode](editor.md#page-mode)), or a [canvas](editor.md#canvas) page between the canvas and its outline; nothing where the switch is not offered |
 | `Ctrl+Space` | In a block: leave it, selected, with the selection cursor (a focus ring) on it. With blocks selected and focus in the block list: add or remove the block under the cursor |
 | `Ctrl+↑` / `Ctrl+↓` | With blocks selected and focus in the block list: move the cursor to the block above / below without changing the selection. `Shift+↑` / `Shift+↓` select a range from the cursor. With no block selected or being edited: put the cursor on the last / first block |
 | `Ctrl+C` / `Ctrl+X` / `Ctrl+V` | Copy / cut / paste the selected blocks as a markdown outline, keeping their task state, priority, dates, list style and properties |

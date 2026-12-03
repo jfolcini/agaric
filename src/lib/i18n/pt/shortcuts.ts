@@ -127,7 +127,8 @@ export const shortcuts: Record<string, string> = {
   'keyboard.showKeyboardShortcuts': 'Mostrar atalhos de teclado',
   'keyboard.exportPageMarkdown': 'Copiar página como Markdown',
   'keyboard.showPageInGraph': 'Mostrar esta página no grafo',
-  'keyboard.togglePageMode': 'Editar esta página como blocos ou como uma única página',
+  'keyboard.togglePageMode':
+    'Editar esta página como blocos ou como uma única página; em uma página de quadro branco, alternar entre o quadro e seus blocos',
   'keyboard.closeOverlays': 'Fechar sobreposições, cancelar a edição, limpar a seleção',
   'keyboard.condition.whenOverlayOpen':
     'Quando uma sobreposição ou superfície de edição está aberta',

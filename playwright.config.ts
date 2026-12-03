@@ -58,6 +58,7 @@ const REAL_BACKEND_SPECS = [
   'canvas-connector-style.spec.ts',
   'canvas-create.spec.ts',
   'canvas-edit.spec.ts',
+  'canvas-launch.spec.ts',
   'canvas-move.spec.ts',
   'canvas-resize.spec.ts',
   'canvas-style.spec.ts',

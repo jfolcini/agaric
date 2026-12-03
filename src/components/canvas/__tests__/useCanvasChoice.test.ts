@@ -93,6 +93,23 @@ describe('useCanvasChoice', () => {
     expect(result.current.option?.shown).toBe(true)
   })
 
+  it('a canvas page turned off and on again within the visit opens as a canvas, though its outline was chosen', async () => {
+    const { pageId } = seedCanvas([])
+    const { result } = choiceOn(pageId)
+    await waitFor(() => expect(result.current.wanted).toBe(true))
+    act(() => result.current.leave('blocks'))
+    expect(result.current.wanted).toBe(false)
+
+    dispatch('delete_property', { blockId: pageId, key: 'canvas' })
+    act(() => invalidatePageProperties())
+    await waitFor(() => expect(result.current.option).toBeUndefined())
+    setText(pageId, 'canvas', 'true')
+    act(() => invalidatePageProperties())
+
+    await waitFor(() => expect(result.current.wanted).toBe(true))
+    expect(result.current.option?.shown).toBe(true)
+  })
+
   it('a page whose properties cannot be read is no canvas, and its marker counts as read', async () => {
     vi.spyOn(logger, 'warn').mockImplementation(() => {})
     const { pageId } = seedCanvas([])

@@ -10,7 +10,7 @@ import type { PropertyRow } from '@/lib/bindings'
 import { CANVAS_EDGE_KEY_PREFIX } from '@/lib/block-utils'
 import { TAG_COLOR_PRESETS } from '@/lib/tag-colors'
 
-const CANVAS_MARKER_KEY = 'canvas'
+export const CANVAS_MARKER_KEY = 'canvas'
 export const CANVAS_RECT_KEY = 'canvas_rect'
 export const CANVAS_SHAPE_KEY = 'canvas_shape'
 export const CANVAS_COLOR_KEY = 'canvas_color'

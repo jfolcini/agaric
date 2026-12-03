@@ -143,7 +143,7 @@ export function usePageTemplateMeta(
 }
 
 /** Mirror a confirmed flag write into the shared page-properties cache. */
-function setStoredFlag(pageId: string, key: string, on: boolean): void {
+export function setStoredFlag(pageId: string, key: string, on: boolean): void {
   queryClient.setQueryData<PropertyRow[]>(pagePropertiesQueryKey(pageId), (rows = []) => {
     const others = rows.filter((p) => p.key !== key)
     if (!on) return others

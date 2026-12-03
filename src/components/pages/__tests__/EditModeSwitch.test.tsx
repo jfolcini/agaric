@@ -68,6 +68,22 @@ describe('EditModeSwitch', () => {
     )
   })
 
+  it('on a canvas page Page’s tooltip names no shortcut, which goes to the canvas there', async () => {
+    const user = userEvent.setup()
+    render(
+      <EditModeSwitch
+        mode="blocks"
+        onChange={() => {}}
+        canvas={{ shown: false, onShow: () => {} }}
+      />,
+    )
+    await user.hover(radio(t('pageMode.page')))
+
+    const tooltip = await screen.findByRole('tooltip')
+    expect(tooltip).toHaveTextContent(t('pageMode.pageHint'))
+    expect(tooltip).not.toHaveTextContent('Ctrl')
+  })
+
   it('where page mode cannot show the page, an ⓘ says why and choosing Page does nothing', async () => {
     const user = userEvent.setup()
     const onChange = vi.fn()

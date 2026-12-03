@@ -1,0 +1,107 @@
+# Canvas pages
+
+A canvas page shows a page as a board of cards that pans and zooms (#7214).
+A card is a top-level block of the page, so search, tags, links, backlinks, the agenda, history and sync see it as the block it is.
+This file describes what the code does today; the plan and the slices still to come are on #7214.
+
+## Data model
+
+Nothing is stored outside `block_properties`: there is no table, column, op type or store of its own.
+The keys are internal (`isInternalPropertyKey` in `src/lib/block-utils.ts`, `is_canvas_property_key` in `agaric-store/src/op.rs`), so no property chip, picker or column shows them.
+
+| On | Key | Value | Absent means |
+| --- | --- | --- | --- |
+| page | `canvas` | `true` | not a canvas |
+| card | `canvas_rect` | compact JSON `[x,y,w,h]`, integers in world pixels; `h` is the user's minimum height | unplaced |
+| card | `canvas_shape` | `ellipse` or `diamond` | rectangle |
+| card | `canvas_color` | an accent token name (`TAG_COLOR_PRESETS`) | no colour |
+| source card | `canvas_edge_<TARGET_ULID>` | JSON `{line?, ends?, color?, label?}`, defaults omitted | no connector to that card |
+
+- **Readers never throw.** The codecs in `src/lib/canvas-props.ts` read a value that does not parse as absent, because inbound sync skips validation. `formatEdge` keeps the members it does not know.
+- **One value per rect, one key per connector.** Properties merge last-write-wins per `(block, key)`, so two devices' drags never mix one's x with the other's y, and two devices adding connectors from one card keep both.
+- **Only direct children of the page are cards.** A nested block belongs to its card and is not drawn.
+- **Dangling connectors are never drawn and never rewritten.** A connector whose target is deleted, nested or not yet synced draws nothing (`drawnEdges`), and is back the moment its target is.
+- **Z-order is sibling order.** A new card is appended, so it paints on top.
+
+## Turning a page into a canvas
+
+The page header menu's checkable *Canvas* row (`useCanvasToggle`) is offered on a page, but not on a journal day or a tag (`PageEditor`).
+
+- **On** writes the marker and a `canvas_rect` for every top-level block without a valid one, at the place `sceneFrom`'s unplaced grid gives it, in one `set_canvas_properties` call. One call holds at most `MAX_BATCH_BLOCK_IDS` writes, so past that the rest stay unplaced.
+- **Off** removes only the marker. The rects stay, so turning it on again restores the layout.
+- Each is one undo step, so Ctrl+Z after turning it on un-converts the page.
+- Both wait for the open editor's save first (`usePageMode`'s `afterFlush`): page mode's, or a card's.
+
+## Viewing
+
+`useCanvasChoice` decides whether `PageEditor` renders `CanvasSlot` in place of the outline.
+
+- A page with the marker opens as a canvas on every device. Blocks or Page in the header's Canvas | Blocks | Page switch shows the outline for that visit and writes nothing.
+- `togglePageMode` (Ctrl+E) and the palette's command go between the canvas and the outline in the page's editing mode (`useEditModeShortcut`). On a phone the switch is the *Page actions* menu: on the canvas, its editing-mode row names the outline; on the outline, a *View as canvas* row sits beside it.
+- Leaving the canvas goes through `afterFlush`, so an open card editor commits first.
+- `CanvasSlot` loads the canvas with `React.lazy`, so a page that is no canvas never fetches the engine.
+- Opening a canvas never writes. The first-block auto-create of an empty page waits until the marker is read.
+- On a canvas the page drops its reading width, and nothing renders below the board: the linked references show in the outline only.
+
+## The engine
+
+| Module | Owns |
+| --- | --- |
+| `engine/scene.ts` | `sceneFrom`: the page's blocks and their properties to cards, pure. Unplaced cards wait in a grid right of the placed ones, `CARD_SIZE` each, computed once per view so no drawn card moves when another arrives |
+| `engine/store.ts` | `CanvasStore`: the transient state of one mounted view — card records, measured text heights, selection, the visible set, the tier and whether a gesture or write is under way. A plain class with one listener set per card id, not a Zustand store |
+| `engine/geometry.ts` | Shapes, the inscribed text box (`INSCRIBED`, `fitHeight`), side points, the Bézier and arrowheads |
+| `engine/sessions.ts` | What each gesture makes of the cards it began with, pure: drag, nudge, resize, marquee, toggle, connect, restyle |
+| `engine/useCanvasController.ts` | The camera: d3-zoom on the viewport, the world transform written straight to the DOM |
+| `engine/useCanvasGestures.ts`, `engine/useConnectSession.ts` | Pointer and key dispatch |
+
+One owner per fact: the page block store owns which blocks exist, their order and text; `block_properties` owns rect, shape, colour and connectors; `CanvasStore` owns what is transient and can always be rebuilt with `sceneFrom`.
+
+`useCanvasData` reads the cards' properties with `getBatchProperties` in chunks of `MAX_BATCH_BLOCK_IDS`: on mount, after each load of the page store, when the set of cards changes and on a property change to one of the page's blocks.
+A read that began before a gesture or a write and answered after it is dropped and sent again, so a card just dropped never jumps back.
+
+## Rendering, culling and the far tier
+
+- A world element holds the connector SVG (`EdgesLayer`), the cards (`CardView`) and the handles; the controller writes its transform, so a pan frame renders nothing in React.
+- Only the visible set is mounted: the cards within the viewport and half a viewport around it, found through a grid index. React state changes only when that set does. The connector SVG is not culled.
+- Below `FAR_ZOOM`, with hysteresis, cards show only their first line, enlarged against the zoom, and the background dots hide.
+- A card is drawn at least its rect's height and grows to show its text in its shape's inscribed box; the width is the user's.
+- The rectangle and ellipse are CSS; the diamond is an SVG polygon. All three touch their box at the side midpoints, which is where connectors attach.
+
+## The write path and undo
+
+`commit.ts` carries every gesture to the backend.
+
+1. A gesture snapshots the cards it may change (`beginGesture`) and changes them in `CanvasStore` only.
+2. When it ends, what differs from the snapshot (`writesSince`) goes out as one `set_canvas_properties` call, and its op refs become one undo entry (`useUndoStore.onNewAction`).
+3. A cancelled gesture (Esc, a lost pointer capture) puts the snapshot back and sends nothing.
+4. A refused write puts back only the cards still holding what it sent, and toasts the reason through `formatErrorForDisplay`.
+
+A gesture on more than `MAX_BATCH_BLOCK_IDS` cards is refused when it starts, so nothing moves only to snap back.
+`set_canvas_properties` (`src-tauri/src/commands/canvas.rs`) applies every write in one transaction and allows the marker only on a page and the card keys only on a content block.
+Undo, redo, sync and MCP writes reach a mounted canvas through the page store's reload and the property change signal.
+
+## Selecting, moving and resizing
+
+Click, Shift- or Ctrl-click, a marquee on empty canvas, Ctrl+A and Esc select.
+A drag or the arrow keys move the selection on a grid of `SNAP`; a held arrow key is one gesture.
+A single selected card has eight resize handles (`ResizeHandles`), and Alt+Shift with an arrow key resizes it; a card never gets shorter than its text.
+Delete sends the selected cards, and the blocks nested under them, to the Trash through the page store's `removeMany`.
+Shape and colour come from the floating `SelectionToolbar`, as one write for every selected card.
+
+## Editing and creating cards
+
+`CanvasView` owns one roving editor (`useCardEditor`), which moves between cards as `BlockTree`'s moves between rows; every other card renders static.
+
+- The keymap stays attached with the outline's actions inert (`INERT_BLOCK_KEYBOARD_CALLBACKS`): Enter breaks the line, and nothing splits, nests or merges a card. A multi-line paste stays in the card as lines.
+- The viewport is `overflow: clip`, so ProseMirror's scroll-into-view cannot move the world behind d3's back.
+- A double-click on empty canvas, *Add card* or `N` creates a card (`useNewCard`) and opens it for editing. A card left blank when its edit ends is removed and taken back out of history.
+
+## Connectors
+
+- Dragging one of a card's four side dots (`ConnectDots`) onto another card stores a default connector on the source, as one write and one undo step. At most one connector runs in each direction between two cards.
+- Each end floats to the midpoint of the side facing the other card, and the line is a cubic Bézier along the sides' normals (`connectorPaths`).
+- `EdgesLayer` draws a connector's stored style: `line` as a dash pattern, `ends` as arrowheads at the target, both ends or none, and `color` as an accent token. An arrowhead is a filled path, not an SVG `<marker>`, because WebKit lacks `context-stroke`.
+
+## Touch
+
+On a touch screen a finger only moves the camera: it pans and zooms, the handles and dots hide, and an empty canvas says to add cards in the Blocks view.
