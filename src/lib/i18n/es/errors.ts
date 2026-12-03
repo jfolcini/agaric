@@ -30,6 +30,7 @@ export const errors: Record<string, string> = {
     'La base de datos está dañada, así que algunas acciones fallan. Exporta tus notas (Configuración › Datos) antes de cambiar nada más.',
   'errorBoundary.dataSafe': 'Tus datos están a salvo — Reintentar vuelve a cargar este panel.',
   'errorBoundary.section.pageEditor': 'Editor de páginas',
+  'errorBoundary.section.sidePane': 'Panel lateral',
   'errorBoundary.section.tabBar': 'Barra de pestañas',
   'errorBoundary.section.quickAccess': 'Acceso rápido',
   'errorBoundary.section.findInPage': 'Buscar en la página',

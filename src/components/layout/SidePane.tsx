@@ -1,0 +1,140 @@
+/**
+ * SidePane — one page, read-only, to the right of the view (#6550).
+ *
+ * Desktop only. Everything a pane owns is its own here: its scroller, its
+ * error boundary and its page store (`PageReader`), so nothing in it reads
+ * the view's `#main-content`, header outlet or focus.
+ */
+
+import { X } from 'lucide-react'
+import type React from 'react'
+import { useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+
+import { FeatureErrorBoundary } from '@/components/common/FeatureErrorBoundary'
+import { PageReader } from '@/components/pages/PageReader'
+import { IconButton } from '@/components/ui/icon-button'
+import { ScrollArea } from '@/components/ui/scroll-area'
+import { usePhoneLayout } from '@/hooks/usePhoneLayout'
+import { useSidePane } from '@/hooks/useSidePane'
+import { useResolveStore } from '@/stores/resolve'
+
+/** The pane's share of the row it splits with the view, in percent. */
+const MIN_SHARE = 20
+const MAX_SHARE = 60
+const DEFAULT_SHARE = 35
+const KEYBOARD_STEP = 2
+
+function clampShare(share: number): number {
+  return Math.min(Math.max(share, MIN_SHARE), MAX_SHARE)
+}
+
+interface SidePaneProps {
+  /** After Escape or the close button, so focus does not fall to `body` with the pane. */
+  onClosed: () => void
+}
+
+export function SidePane({ onClosed }: SidePaneProps): React.ReactElement | null {
+  const { t } = useTranslation()
+  const pane = useSidePane()
+  const phoneLayout = usePhoneLayout()
+  const pageId = pane?.pageId ?? null
+  const title = useResolveStore((s) => (pageId === null ? '' : s.resolveTitle(pageId)))
+  const [share, setShare] = useState(DEFAULT_SHARE)
+
+  if (pane === undefined || pageId === null || phoneLayout) return null
+
+  const close = (): void => {
+    pane.close()
+    onClosed()
+  }
+
+  return (
+    // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- Escape bubbles here from whatever in the pane holds focus; the landmark only routes the key and takes no focus itself
+    <aside
+      aria-label={t('sidePane.label', { title })}
+      className="relative flex shrink-0 flex-col border-l bg-background"
+      style={{ width: `${share}%` }}
+      onKeyDown={(e) => {
+        if (e.key !== 'Escape' || e.defaultPrevented) return
+        e.stopPropagation()
+        close()
+      }}
+    >
+      <ResizeHandle share={share} onResize={(next) => setShare(clampShare(next))} />
+      <header className="flex min-h-12 shrink-0 items-center gap-2 border-b px-4">
+        <h2 className="min-w-0 flex-1 truncate font-medium">{title}</h2>
+        <IconButton
+          variant="ghost"
+          size="icon-sm"
+          tooltip={t('sidePane.close')}
+          ariaLabel={t('sidePane.close')}
+          onClick={close}
+        >
+          <X />
+        </IconButton>
+      </header>
+      <ScrollArea
+        className="flex-1"
+        viewportClassName="p-(--pane-gutter)"
+        // A page of plain text holds nothing focusable, and the keyboard must still scroll it.
+        viewportProps={{ tabIndex: 0 }}
+      >
+        <FeatureErrorBoundary
+          name="SidePane"
+          nameKey="errorBoundary.section.sidePane"
+          resetKey={pageId}
+        >
+          <PageReader key={pageId} pageId={pageId} />
+        </FeatureErrorBoundary>
+      </ScrollArea>
+    </aside>
+  )
+}
+
+function ResizeHandle({
+  share,
+  onResize,
+}: {
+  share: number
+  onResize: (share: number) => void
+}): React.ReactElement {
+  const { t } = useTranslation()
+  const dragStart = useRef<{ x: number; share: number; rowWidth: number } | null>(null)
+  return (
+    <div
+      // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- a focusable separator is the ARIA window splitter; <hr> takes no focus and no value
+      role="separator"
+      aria-orientation="vertical"
+      aria-label={t('sidePane.resize')}
+      aria-valuenow={Math.round(share)}
+      aria-valuemin={MIN_SHARE}
+      aria-valuemax={MAX_SHARE}
+      tabIndex={0}
+      className="absolute inset-y-0 left-0 z-10 w-1.5 cursor-col-resize touch-none hover:bg-border focus-ring-visible"
+      onPointerDown={(e) => {
+        const row = e.currentTarget.parentElement?.parentElement
+        if (e.button !== 0 || !row) return
+        e.preventDefault()
+        e.currentTarget.setPointerCapture(e.pointerId)
+        dragStart.current = { x: e.clientX, share, rowWidth: row.clientWidth }
+      }}
+      onPointerMove={(e) => {
+        const start = dragStart.current
+        if (start !== null) onResize(start.share + ((start.x - e.clientX) / start.rowWidth) * 100)
+      }}
+      onPointerUp={() => {
+        dragStart.current = null
+      }}
+      onPointerCancel={() => {
+        dragStart.current = null
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'ArrowLeft') onResize(share + KEYBOARD_STEP)
+        else if (e.key === 'ArrowRight') onResize(share - KEYBOARD_STEP)
+        else return
+        e.preventDefault()
+      }}
+    />
+  )
+}

@@ -25,6 +25,7 @@ export const errors: Record<string, string> = {
     'La base de données est endommagée\u00A0: certaines actions échouent. Exportez vos notes (Paramètres › Données) avant de modifier quoi que ce soit d’autre.',
   'errorBoundary.dataSafe': 'Vos données sont en sécurité — Réessayer recharge ce panneau.',
   'errorBoundary.section.pageEditor': 'Éditeur de page',
+  'errorBoundary.section.sidePane': 'Panneau latéral',
   'errorBoundary.section.tabBar': 'Barre d’onglets',
   'errorBoundary.section.quickAccess': 'Accès rapide',
   'errorBoundary.section.findInPage': 'Rechercher dans la page',

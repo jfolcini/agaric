@@ -11,6 +11,7 @@ import '@fontsource-variable/inter/opsz.css'
 import { ErrorBoundary } from '@/components/common/ErrorBoundary'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { PrimaryFocusProvider } from '@/hooks/usePrimaryFocus'
+import { SidePaneProvider } from '@/hooks/useSidePane'
 import { useTooltipDelay } from '@/hooks/useTooltipDelay'
 import { resolveLocale } from '@/lib/i18n/locales'
 // i18next initialises as a side effect of importing this module. Import
@@ -170,7 +171,9 @@ async function main() {
          */}
         <QueryClientProvider client={queryClient}>
           <PrimaryFocusProvider>
-            <AppRoot />
+            <SidePaneProvider>
+              <AppRoot />
+            </SidePaneProvider>
           </PrimaryFocusProvider>
         </QueryClientProvider>
       </ErrorBoundary>
