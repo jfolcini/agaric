@@ -47,7 +47,7 @@ const SPEAKER = /^\*\*([^*\n]+?):\*\*(?:\s+|$)/
 export function splitSpeaker(markdown: string): { speaker: string | null; text: string } {
   const match = SPEAKER.exec(markdown)
   if (!match) return { speaker: null, text: markdown }
-  return { speaker: (match[1] as string).trim(), text: markdown.slice(match[0].length) }
+  return { speaker: match[1] as string, text: markdown.slice(match[0].length) }
 }
 
 /** Seconds as the player writes them: `m:ss`, or `h:mm:ss` from an hour on. */

@@ -120,6 +120,7 @@ describe('splitSpeaker', () => {
   it('takes a leading **Speaker:** off the text', () => {
     expect(splitSpeaker('**Alice:** Hi, *all*.')).toEqual({ speaker: 'Alice', text: 'Hi, *all*.' })
     expect(splitSpeaker('**Dr. Chen Li:**')).toEqual({ speaker: 'Dr. Chen Li', text: '' })
+    expect(splitSpeaker('**Bob:**  Hi.')).toEqual({ speaker: 'Bob', text: 'Hi.' })
   })
 
   it('leaves text with no leading speaker whole', () => {
