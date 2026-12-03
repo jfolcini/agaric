@@ -45,15 +45,13 @@ jobs:
     # ~90-minute build matrix spins up. The thorough six-way check — the fuzz
     # crate's own lock included — is that `detect-changes` step, which the
     # `validate:` job below invokes via `uses: ./.github/workflows/_validate.yml`
-    # on this very tag push, or ran in the green `main` CI run of the tagged
-    # commit that lets `validate:` skip (the `main-ci` step below). That step —
-    # in `_validate.yml`, not the `validate:` job here, which does have both —
-    # is in a job with no `if:` and no `needs:`, so once `_validate.yml` is
-    # reached it runs unconditionally on the workflow_call (no docs-only
-    # skip), and `build-and-release` requires `validate` to succeed or that
-    # green run. So the fuzz lock IS covered at tag time — by the CALLED
-    # workflow rather than by this calling one, and conditionally on THIS job
-    # passing first, since `validate:` needs it.
+    # on this very tag push. That step — in `_validate.yml`, not the `validate:`
+    # job here, which does have both — is in a job with no `if:` and no
+    # `needs:`, so once `_validate.yml` is reached it runs unconditionally on
+    # the workflow_call (no docs-only skip), and `build-and-release` requires
+    # `needs.validate.result == 'success'`. So the fuzz lock IS covered at tag
+    # time — by the CALLED workflow rather than by this calling one, and
+    # conditionally on THIS job passing first, since `validate:` needs it.
     #
     # It is NOT covered by a fear of hotfix tags. An earlier version of this
     # comment claimed a six-way check here would red a hotfix tag cut from a
@@ -65,12 +63,6 @@ jobs:
     # before it landed. #4281 tracks whether the two gates should be symmetric;
     # that is still open, but the hotfix argument is not a reason either way.
     timeout-minutes: 5
-    # `actions: read` lists `ci.yml`'s runs for the `main-ci` step.
-    permissions:
-      contents: read
-      actions: read
-    outputs:
-      main_ci_green: ${{ steps.main-ci.outputs.green }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -106,35 +98,12 @@ jobs:
             echo "::error::Version drift — tag=$TAG but tauri.conf.json=$CONF, Cargo.toml=$CARGO, Cargo.lock=$CARGO_LOCK, package.json=$PKG, package-lock.json=$PKG_LOCK. Bump all of them in lockstep before tagging."
             exit 1
           fi
-      - name: Look for a green main CI run of the tagged commit
-        # A `ci.yml` push run on `main` runs `_validate.yml`'s full set, as
-        # `validate:` would on this tag, so a green one of this very commit
-        # lets `validate:` skip. Anything else, a failed read included, runs it.
-        id: main-ci
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-        run: |
-          set -euo pipefail
-          green=false
-          if n=$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA&event=push&branch=main&per_page=100" \
-              --jq '[.workflow_runs[] | select(.conclusion == "success")] | length') \
-            && [[ "$n" =~ ^[1-9][0-9]*$ ]]; then
-            green=true
-            echo "main's CI passed on $GITHUB_SHA: validate is skipped."
-          else
-            echo "No green main CI run of $GITHUB_SHA: validate runs."
-          fi
-          echo "green=$green" >> "$GITHUB_OUTPUT"
 
   # Run the same validation as `prek run --all-files` locally before letting
   # the release matrix build any artifacts. Source of truth: prek.toml.
-  # Skipped when `main`'s CI already passed on the tagged commit
-  # (`verify-version`'s `main-ci` step). Every job that reads `validate`
-  # accepts that skip and nothing else.
   validate:
     needs: verify-version
-    if: ${{ !cancelled() && needs.verify-version.result == 'success' && needs.verify-version.outputs.main_ci_green != 'true' }}
+    if: ${{ !cancelled() && needs.verify-version.result == 'success' }}
     # Only so the file validates: GitHub rejects a caller that grants less
     # than _validate.yml's stop-after-* jobs ask for, even though those jobs
     # run on pull requests alone and are skipped here.
@@ -162,7 +131,7 @@ jobs:
 
   build-and-release:
     needs: [verify-version, validate]
-    if: ${{ !cancelled() && needs.verify-version.result == 'success' && (needs.validate.result == 'success' || (needs.validate.result == 'skipped' && needs.verify-version.outputs.main_ci_green == 'true')) }}
+    if: ${{ !cancelled() && needs.verify-version.result == 'success' && needs.validate.result == 'success' }}
     # Windows 75: its measured 65-minute build (run 25966040732) plus 10 for signing and upload.
     # Linux and macOS 90: Linux builds with no cache (#3573), and on the 0.24.0 tag
     # (run 43591828865) macOS aarch64 was cancelled at 60 minutes in its last upload step.
@@ -1795,7 +1764,7 @@ jobs:
   # ---------------------------------------------------------------------------
   android-build-and-release:
     needs: [verify-version, validate, build-and-release, android-launch-smoke]
-    if: ${{ !cancelled() && needs.verify-version.result == 'success' && (needs.validate.result == 'success' || (needs.validate.result == 'skipped' && needs.verify-version.outputs.main_ci_green == 'true')) && needs.build-and-release.result == 'success' && needs.android-launch-smoke.result == 'success' }}
+    if: ${{ !cancelled() && needs.verify-version.result == 'success' && needs.validate.result == 'success' && needs.build-and-release.result == 'success' && needs.android-launch-smoke.result == 'success' }}
     runs-on: ubuntu-24.04
     # MEASURED, n=3 (#3579). Every earlier value here was an estimate standing
     # in for a measurement: PEND-41 R1's 60 came from ci.yml's 27.8-min WARM
@@ -2287,7 +2256,7 @@ jobs:
   # through Tauri's updater).
   generate-latest-json:
     needs: [verify-version, validate, build-and-release]
-    if: ${{ !cancelled() && needs.verify-version.result == 'success' && (needs.validate.result == 'success' || (needs.validate.result == 'skipped' && needs.verify-version.outputs.main_ci_green == 'true')) && needs.build-and-release.result == 'success' }}
+    if: ${{ !cancelled() && needs.verify-version.result == 'success' && needs.validate.result == 'success' && needs.build-and-release.result == 'success' }}
     runs-on: ubuntu-24.04
     permissions:
       contents: write # gh release download + upload of .sig assets / latest.json
@@ -2509,7 +2478,7 @@ jobs:
   # ---------------------------------------------------------------------------
   finalize-release-notes:
     needs: [verify-version, validate, build-and-release, android-build-and-release, generate-latest-json]
-    if: ${{ !cancelled() && needs.verify-version.result == 'success' && (needs.validate.result == 'success' || (needs.validate.result == 'skipped' && needs.verify-version.outputs.main_ci_green == 'true')) && needs.build-and-release.result == 'success' && needs.android-build-and-release.result == 'success' && needs.generate-latest-json.result == 'success' }}
+    if: ${{ !cancelled() && needs.verify-version.result == 'success' && needs.validate.result == 'success' && needs.build-and-release.result == 'success' && needs.android-build-and-release.result == 'success' && needs.generate-latest-json.result == 'success' }}
     runs-on: ubuntu-24.04
     permissions:
       contents: write # gh release edit appends to the draft release notes
