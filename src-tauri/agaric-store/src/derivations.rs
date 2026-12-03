@@ -11,10 +11,13 @@
 //! rebuild of the cache records the version in `app_settings` under
 //! [`Derivation::key`] ([`record`]), and boot rebuilds every cache whose
 //! recorded version is not the code's ([`stale`]). A missing record is stale
-//! too, so whatever leaves a cache owing its vault-wide rebuild removes the
-//! record ([`forget`]) and the next boot runs it. The golden test below
-//! hashes each rule's output over the shared conformance vectors and fails
-//! when the output changes while the version does not.
+//! too, so a writer that leaves a cache owing its vault-wide rebuild removes
+//! the record ([`forget`]) and the next boot runs it. A rebuild that commits
+//! in steps marks the record first ([`start_rebuild`]) and records the
+//! version only over its own mark ([`finish_rebuild`]): cut short, or
+//! overtaken by a [`forget`], it leaves the cache stale. The golden test
+//! below hashes each rule's output over the shared conformance vectors and
+//! fails when the output changes while the version does not.
 
 use sqlx::SqlitePool;
 
@@ -80,10 +83,10 @@ impl Derivation {
 }
 
 /// Record that the cache `derivation` feeds now holds the current version's
-/// output. Called by each vault-wide rebuild once it has written everything.
-/// A rebuild that writes in one transaction and is cut short leaves the cache
-/// and its record as they were; one that commits in steps ([`forget`]s first)
-/// leaves no record, and the next boot runs it again.
+/// output. For a vault-wide rebuild that reads and writes in one transaction,
+/// in that transaction: cut short, it leaves the cache and its record as they
+/// were. One that commits in steps uses [`start_rebuild`] and
+/// [`finish_rebuild`] instead.
 ///
 /// # Errors
 /// Returns [`AppError`] if the write fails.
@@ -109,8 +112,9 @@ where
 
 /// Remove `derivation`'s record, so the next boot rebuilds its cache. For a
 /// writer that leaves the cache owing its vault-wide rebuild, in the
-/// transaction that does so: a rebuild that clears the cache before refilling
-/// it in steps, and an inbound sync whose rebuild is only queued in memory.
+/// transaction that does so: an inbound sync whose rebuild is only queued in
+/// memory. A rebuild already running does not put the record back
+/// ([`finish_rebuild`]).
 ///
 /// # Errors
 /// Returns [`AppError`] if the write fails.
@@ -122,6 +126,61 @@ where
     sqlx::query!("DELETE FROM app_settings WHERE key = ?", key)
         .execute(executor)
         .await?;
+    Ok(())
+}
+
+/// What [`start_rebuild`] leaves in place of the version. [`stale`] reads any
+/// value that is not the version as stale.
+pub(crate) const REBUILDING: &str = "rebuilding";
+
+/// Mark `derivation`'s cache as being rebuilt, for a vault-wide rebuild that
+/// commits in steps: in the transaction of its first write, before it reads
+/// its source. Cut short, the rebuild leaves the mark and the next boot runs
+/// it again.
+///
+/// # Errors
+/// Returns [`AppError`] if the write fails.
+pub async fn start_rebuild<'e, E>(executor: E, derivation: Derivation) -> Result<(), AppError>
+where
+    E: sqlx::SqliteExecutor<'e>,
+{
+    let key = derivation.key();
+    let now = crate::db::now_ms();
+    sqlx::query!(
+        "INSERT INTO app_settings (key, value, updated_at) VALUES (?, ?, ?) \
+         ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
+        key,
+        REBUILDING,
+        now,
+    )
+    .execute(executor)
+    .await?;
+    Ok(())
+}
+
+/// [`record`] for the rebuild that called [`start_rebuild`]: it writes the
+/// version only over its own mark. A [`forget`] since then removed the mark,
+/// because the source changed after the rebuild read it, so the record stays
+/// missing for the rebuild that writer queued, or for the next boot.
+///
+/// # Errors
+/// Returns [`AppError`] if the write fails.
+pub async fn finish_rebuild<'e, E>(executor: E, derivation: Derivation) -> Result<(), AppError>
+where
+    E: sqlx::SqliteExecutor<'e>,
+{
+    let key = derivation.key();
+    let version = derivation.version().to_string();
+    let now = crate::db::now_ms();
+    sqlx::query!(
+        "UPDATE app_settings SET value = ?, updated_at = ? WHERE key = ? AND value = ?",
+        version,
+        now,
+        key,
+        REBUILDING,
+    )
+    .execute(executor)
+    .await?;
     Ok(())
 }
 
@@ -387,6 +446,28 @@ mod tests {
             "another version: behind"
         );
         assert_eq!(behind.len(), Derivation::ALL.len() - 1);
+    }
+
+    /// A rebuild in steps records the version only over its own mark: a
+    /// `forget` between its start and its finish keeps the cache stale.
+    #[tokio::test]
+    async fn a_rebuild_overtaken_by_a_forget_does_not_record_the_version() {
+        let (pool, _dir) = crate::test_support::test_pool().await;
+        let fts_is_stale = || async { stale(&pool).await.unwrap().contains(&Derivation::FtsStrip) };
+
+        record(&pool, Derivation::FtsStrip).await.unwrap();
+        start_rebuild(&pool, Derivation::FtsStrip).await.unwrap();
+        assert!(fts_is_stale().await, "a rebuild under way is stale");
+        finish_rebuild(&pool, Derivation::FtsStrip).await.unwrap();
+        assert!(!fts_is_stale().await, "the finished rebuild is current");
+
+        start_rebuild(&pool, Derivation::FtsStrip).await.unwrap();
+        forget(&pool, Derivation::FtsStrip).await.unwrap();
+        finish_rebuild(&pool, Derivation::FtsStrip).await.unwrap();
+        assert!(
+            fts_is_stale().await,
+            "a forget during the rebuild keeps the cache stale"
+        );
     }
 
     /// #6659: the whole-vault tags rebuild records the count rule's version,

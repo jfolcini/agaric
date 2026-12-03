@@ -100,7 +100,7 @@ async fn enqueue_inbound_sync_rebuilds_refreshes_derived_caches() {
     mat.enqueue_inbound_sync_rebuilds(&changed, &[])
         .await
         .expect("enqueue inbound sync rebuilds");
-    // #2291: the 8 global rebuilds are now trailing-debounced; pump them
+    // #2291: the global rebuilds are now trailing-debounced; pump them
     // (and drain the FTS tasks enqueued inline) so the caches converge.
     mat.flush_inbound_rebuild_debounce().await;
 
@@ -282,7 +282,7 @@ async fn arm_debounce(mat: &Materializer, purged: &[agaric_core::ulid::BlockId])
 
 /// #2291: a burst of inbound imports arriving within the trailing
 /// `INBOUND_REBUILD_DEBOUNCE` window must collapse to EXACTLY ONE run of the
-/// 8 global rebuilds (not one per import). Observed via the test-only
+/// global rebuilds (not one per import). Observed via the test-only
 /// `fanout_fires` counter the debounce loop bumps on each fire.
 ///
 /// Virtual time is driven with `tokio::time::pause()` + `advance()` (the

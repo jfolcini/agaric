@@ -521,7 +521,7 @@ pub async fn reindex_fts_for_ids(pool: &SqlitePool, ids: &[String]) -> Result<()
 /// This is an O(n) operation over all active blocks — it loads every block's
 /// content into memory, strips it, and re-inserts into the FTS table.
 /// This is the cold path, reached only when the whole index is suspect: boot
-/// with an empty `fts_blocks` or without the current strip marker
+/// with an empty `fts_blocks` or without the current strip version recorded
 /// (`crate::derivations`), an inbound sync that changed more blocks than
 /// the per-block fan-out allows (`materializer::dispatch`), and engine
 /// reprojection (`db/recovery`). Nothing exposes it to the user, and it never
@@ -535,11 +535,15 @@ pub async fn reindex_fts_for_ids(pool: &SqlitePool, ids: &[String]) -> Result<()
 /// Chunked transactions release the writer lock between chunks so other
 /// writers (e.g. user edits during a rebuild) can interleave.
 ///
-/// The clear ([`clear_fts_index`]) commits on its own before the first chunk,
-/// and each chunk commits on its own, so readers see an empty and then a
-/// partial index while the rebuild runs. A rebuild cut short leaves the index
-/// that way; the clear removed the strip marker in its transaction, so the
-/// next boot runs the rebuild again.
+/// The clear ([`clear_fts_index`]) commits on its own before the rebuild reads
+/// anything, and each chunk commits on its own, so readers see an empty index
+/// while the rebuild reads every block and the reference maps, and then a
+/// partial one. The clear comes first because its transaction marks the strip
+/// record as being rebuilt: an inbound sync that forgets the record after the
+/// mark may have committed after the read, so the rebuild's last step leaves
+/// the record missing instead of recording an index that may lack that sync.
+/// A rebuild cut short leaves the mark, so the next boot runs the rebuild
+/// again.
 #[tracing::instrument(skip_all, err)]
 pub async fn rebuild_fts_index(pool: &SqlitePool) -> Result<(), AppError> {
     tracing::info!("rebuilding fts_blocks cache");
@@ -563,9 +567,10 @@ pub async fn rebuild_fts_index(pool: &SqlitePool) -> Result<(), AppError> {
 
 /// A full rebuild's first step: empty the index in a transaction of its own,
 /// so the writer lock is free between the chunks of the refill. The same
-/// transaction forgets the strip marker, which the rebuild records again once
-/// the refill is whole: a rebuild cut short in between leaves a partial index
-/// that the next boot rebuilds.
+/// transaction marks the strip record as being rebuilt
+/// (`derivations::start_rebuild`), and the rebuild records the version over
+/// that mark once the refill is whole: a rebuild cut short in between leaves a
+/// partial index that the next boot rebuilds.
 ///
 /// # Errors
 /// Returns [`AppError`] if the transaction fails.
@@ -574,16 +579,17 @@ pub async fn clear_fts_index(write_pool: &SqlitePool) -> Result<(), AppError> {
     sqlx::query!("DELETE FROM fts_blocks")
         .execute(&mut **tx)
         .await?;
-    crate::derivations::forget(&mut **tx, crate::derivations::Derivation::FtsStrip).await?;
+    crate::derivations::start_rebuild(&mut **tx, crate::derivations::Derivation::FtsStrip).await?;
     tx.commit().await?;
     Ok(())
 }
 
 async fn rebuild_fts_index_impl(pool: &SqlitePool) -> Result<u64, AppError> {
+    // Before any read: see `rebuild_fts_index`.
+    clear_fts_index(pool).await?;
+
     // Pre-load tag/page name maps once — reused across every chunk.
     let (tag_names, page_titles) = load_ref_maps(pool).await?;
-
-    clear_fts_index(pool).await?;
 
     // Select all active blocks with content. We materialise the full set
     // up front (consistent with the previous implementation) so the
@@ -616,7 +622,7 @@ async fn rebuild_fts_index_impl(pool: &SqlitePool) -> Result<u64, AppError> {
         total += chunk.len() as u64;
     }
 
-    crate::derivations::record(pool, crate::derivations::Derivation::FtsStrip).await?;
+    crate::derivations::finish_rebuild(pool, crate::derivations::Derivation::FtsStrip).await?;
     Ok(total)
 }
 
@@ -652,6 +658,9 @@ async fn rebuild_fts_index_split_impl(
     write_pool: &SqlitePool,
     read_pool: &SqlitePool,
 ) -> Result<u64, AppError> {
+    // Before any read: see `rebuild_fts_index`.
+    clear_fts_index(write_pool).await?;
+
     // Read phase: load ref maps and block content from read_pool.
     let (tag_names, page_titles) = load_ref_maps(read_pool).await?;
     let blocks = sqlx::query!(
@@ -660,8 +669,6 @@ async fn rebuild_fts_index_split_impl(
     )
     .fetch_all(read_pool)
     .await?;
-
-    clear_fts_index(write_pool).await?;
 
     // D: chunked INSERT loop, fresh transaction per chunk on the
     // Write pool. multi-row INSERT per chunk.
@@ -685,7 +692,8 @@ async fn rebuild_fts_index_split_impl(
         tx.commit().await?;
         total += chunk.len() as u64;
     }
-    crate::derivations::record(write_pool, crate::derivations::Derivation::FtsStrip).await?;
+    crate::derivations::finish_rebuild(write_pool, crate::derivations::Derivation::FtsStrip)
+        .await?;
     Ok(total)
 }
 

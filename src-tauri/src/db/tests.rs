@@ -5277,7 +5277,7 @@ async fn page_link_cache_backfill_populates_upgrading_vault_3839() {
 }
 
 /// The graph read of an upgraded vault holds the edge the vault had before
-/// the upgrade: migration 0110 rolled it up, and the read rebuilds nothing.
+/// the upgrade: migration 0110 rolled it up.
 #[tokio::test]
 async fn upgraded_vault_page_links_reach_the_graph_read_3839() {
     let page_a = "PA000000000000000000000000";
@@ -6473,8 +6473,9 @@ async fn agenda_cache_0117_date_source_index_covers_the_by_source_count_4770() {
 //
 // #4733 stopped a delete from leaving a descendant's row behind, but nothing
 // ever went back for the rows earlier deletes had already stranded. The one
-// thing that would sweep them, `RebuildFtsIndex`, is enqueued at boot only
-// when `fts_blocks` is ENTIRELY empty — and a vault carrying residue is not.
+// thing that would sweep them, `RebuildFtsIndex`, was then enqueued at boot
+// only when `fts_blocks` was ENTIRELY empty — and a vault carrying residue is
+// not.
 // ----------------------------------------------------------------------
 
 /// Migration 0118 must delete exactly the rows a from-base rebuild would not

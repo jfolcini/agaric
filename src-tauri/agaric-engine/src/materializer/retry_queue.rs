@@ -19,7 +19,7 @@
 //!
 //! A row is also written ahead of any failure, as an obligation: a writer
 //! whose dependent maintenance runs outside its transaction seeds the row in
-//! that transaction ([`seed_obligation_tx`]), as an inbound sync's projection
+//! that transaction (`seed_obligation_tx`), as an inbound sync's projection
 //! does for the rebuilds it owes (`dispatch::seed_inbound_sync_rebuilds_tx`).
 //!
 //! Backoff schedule: 1 min → 5 min → 30 min → 1 h (cap) for a task that ran

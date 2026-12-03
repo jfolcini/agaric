@@ -4810,8 +4810,8 @@ mod boot_cache_gating_tests {
     }
 
     /// A full FTS rebuild killed after its clear and part of its refill leaves
-    /// an index that is neither empty nor whole. The clear forgets the strip
-    /// marker, so the next boot runs the rebuild again.
+    /// an index that is neither empty nor whole. The clear marks the strip
+    /// record as being rebuilt, so the next boot runs the rebuild again.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn a_cut_short_fts_rebuild_reruns_at_the_next_boot() {
         const INDEXED: &str = "SELECT COUNT(*) FROM fts_blocks";

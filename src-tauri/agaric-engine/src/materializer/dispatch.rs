@@ -581,8 +581,10 @@ where
 /// The tasks an inbound sync owes over the blocks it changed, beside the
 /// debounced [`INBOUND_SYNC_CACHE_REBUILD_TASKS`]: the one selection the live
 /// fan-out enqueues ([`Materializer::enqueue_inbound_sync_rebuilds`]) and the
-/// projection persists ([`seed_inbound_sync_rebuilds_tx`]), so the durable
-/// copy cannot name another set.
+/// projection persists ([`seed_inbound_sync_rebuilds_tx`]), so the two name
+/// the same set when they are given the same blocks. The boot inbox replay
+/// gives them different ones: each import seeds over its own blocks and one
+/// fan-out covers their union (`recovery/sync_inbox.rs`).
 ///
 /// FTS is not in `FULL_CACHE_REBUILD_TASKS` (local edits reindex per-block
 /// via `UpdateFtsBlock`), so it is driven from `changed_blocks`
@@ -635,6 +637,13 @@ where
 /// the sweeper runs the seeded rows, and boot the rebuilds whose
 /// [`Derivation`](agaric_store::derivations::Derivation) record is gone.
 /// Nothing changed and nothing purged seeds nothing.
+///
+/// Accepted gap: a task of the same block and kind that read its state before
+/// this commit and succeeds after it deletes the row seeded here, as it does a
+/// shed row (`clear_on_success` keys on block and kind; the seed is `ON
+/// CONFLICT DO NOTHING`). A kill before this import's own fan-out runs then
+/// loses that rebuild until the next change touches it. The window is one
+/// task run plus the debounce.
 ///
 /// # Errors
 /// Returns [`AppError`] if a statement fails, or if the fan-out selects a
@@ -823,9 +832,13 @@ impl Materializer {
     /// these tasks run leaves them to the retry sweeper and to boot. The gauge
     /// is raised here by the rows that seed wrote, before anything is
     /// enqueued, so each task's success clears its row at once
-    /// (`clear_on_success`) and the sweeper has nothing to run twice. A caller
-    /// that seeded nothing leaves the gauge high until the sweeper's next
-    /// recount, which costs a 0-row DELETE per success.
+    /// (`clear_on_success`) and the sweeper does not run it a second time.
+    /// The boot inbox replay is the exception: imports that each seeded
+    /// per-block rows can add up to a union over `SYNC_FTS_PER_BLOCK_MAX`,
+    /// whose fan-out enqueues the full rebuilds instead, so the sweeper runs
+    /// those per-block rows afterwards, which is redundant and correct. A
+    /// caller that seeded nothing leaves the gauge high until the sweeper's
+    /// next recount, which costs a 0-row DELETE per success.
     ///
     /// ## Queue-saturation safety (#483 M1)
     ///
@@ -848,11 +861,11 @@ impl Materializer {
         if changed_blocks.is_empty() && purged_blocks.is_empty() {
             return Ok(());
         }
-        // #2291: instead of fanning out the 7 global full-vault rebuilds on
-        // EVERY inbound drain (~7 O(vault) scans per import), ARM a trailing
-        // debounce. The driver loop fires the identical
+        // #2291: instead of fanning out the global full-vault rebuilds on
+        // EVERY inbound drain (an O(vault) scan each, per import), ARM a
+        // trailing debounce. The driver loop fires the identical
         // `INBOUND_SYNC_CACHE_REBUILD_TASKS` set exactly once after a burst
-        // settles (bounded by max-wait). Each of those 7 tasks is
+        // settles (bounded by max-wait). Each of those tasks is
         // argument-less and reads current SQL state, so one fire covers
         // every coalesced import. The per-changed-block tasks below are not
         // debounced: they are enqueued here per import.
@@ -884,7 +897,7 @@ impl Materializer {
     }
 
     /// #2291: arm the inbound-sync cache-rebuild trailing debounce instead
-    /// of fanning out the 8 global rebuilds inline.
+    /// of fanning out the global rebuilds inline.
     ///
     /// Records the request time (extending the trailing quiet-window) and,
     /// on the FIRST arm of an otherwise-idle burst, the burst start
@@ -913,7 +926,7 @@ impl Materializer {
         self.inbound_rebuild_debounce.notify.notify_one();
     }
 
-    /// #2291: enqueue the 8 global inbound-sync cache rebuilds — the exact
+    /// #2291: enqueue the global inbound-sync cache rebuilds — the exact
     /// same set/order and `try_enqueue_background` path the pre-debounce
     /// inline fan-out used. Called once per settled burst by
     /// [`Self::inbound_rebuild_debounce_loop`].
@@ -1041,7 +1054,7 @@ impl Materializer {
     /// Each iteration snapshots the armed instants under the state
     /// `std::sync::Mutex` (dropped BEFORE any `.await`), then either:
     ///   - parks on `notify` when idle (nothing armed);
-    ///   - fires the 8 global rebuilds and disarms when the deadline has
+    ///   - fires the global rebuilds and disarms when the deadline has
     ///     passed; or
     ///   - sleeps until the deadline, racing a fresh arm (`notify`) so a
     ///     newer request recomputes the deadline on the next iteration.
