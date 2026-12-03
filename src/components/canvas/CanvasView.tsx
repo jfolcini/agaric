@@ -98,8 +98,7 @@ function CanvasSurface({ store, pageTitle }: { store: CanvasStore; pageTitle: st
         actualSizeLabel={t('canvas.zoomActual')}
         actualSizeShortcut="canvasActualSize"
         testIdPrefix="canvas"
-        // On touch each button's tap area is `--touch-target` high: the wider gap keeps them apart.
-        className="absolute right-3 bottom-3 flex flex-col gap-1 coarse:gap-2"
+        className="absolute right-3 bottom-3"
       />
     </div>
   )
