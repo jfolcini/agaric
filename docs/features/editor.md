@@ -255,7 +255,7 @@ The journal's day has no Markdown mode, so no link.
   Paragraphs pasted from elsewhere become blocks of their own, except inside a list or a table in a block, where they stay.
   Markdown text pasted from elsewhere (a list, a heading, a code fence, a task line, marks or links) comes in as the blocks it reads as: each list item a block, a nested item one deeper, a task's checkbox becoming its state once the cursor leaves the block, marks and links as marks; the first block joins the text before the cursor and the last the text after it.
   It reads as block mode's paste does, so both make the same blocks: a `-` or `*` item is a bulleted block and a `1.` item a numbered one, its style written once the block is saved, and a `+` item a plain one.
-  A list pasted as HTML from a web page comes in the same way, an `<ul>` item a bulleted block and an `<ol>` item a numbered one.
+  HTML from a web page comes in the same way, read by its elements as block mode's paste reads it: an `<ul>` item is a bulleted block, an `<ol>` item a numbered one, and text showing Markdown (`**x**`) stays text.
   Plain text naming a page (`[[Name]]`, `[[Name|label]]` or Logseq's `[label]([[Name]])`) or holding Logseq's `^^highlight^^`, LaTeX's `\(…\)` / `\[…\]` or Obsidian's `![[Note]]`, one line or several, goes through block mode's paste once the page is saved, so the name links the page of that name, created when there is none, and the form is written as Agaric's, as in block mode; the caret ends up after the paste.
   `Ctrl+Z` in the document does not take it back, the page's undo does (after `Escape`).
   Pasted inside a table or a list in a block, over a selection across blocks, with HTML beside the text on the clipboard (a web page's), or dropped, its names stay text.

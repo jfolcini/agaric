@@ -241,7 +241,9 @@ function shownAbove(state: EditorState, index: number): number {
  * paragraph's or heading's text to the text there, and a list or quote it
  * opens with whole, as ProseMirror's join does. After the blocks a collapsed
  * block hides, it joins that block, as block mode's merge does, and they stay
- * under it, unseen and unchanged.
+ * under it, unseen and unchanged. The block crosses them as a copy, since
+ * ProseMirror has no move step, so an undo after a peer's edit to its text
+ * loses that edit; moving the hidden blocks instead would put the loss on them.
  */
 export const joinBackward: Command = (state, dispatch, view) => {
   const { $from, empty } = state.selection
