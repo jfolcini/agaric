@@ -1288,10 +1288,10 @@ const LIST_VIEWS: ListView[] = [
   {
     name: 'Pages',
     rows: '[id^="page-row-"]',
-    // set_title, count_trash, list_pages_with_metadata, and query_by_property
-    // for the space's saved views. Visible rows prefetch their subtree only on
-    // touch (#5446), and this viewport is a mouse one.
-    ipcOnOpen: 4,
+    // set_title, list_pages_with_metadata, and query_by_property for the
+    // space's saved views. Visible rows prefetch their subtree only on touch
+    // (#5446), and this viewport is a mouse one.
+    ipcOnOpen: 3,
     seed: (page) =>
       invokeEach(
         page,
@@ -1307,9 +1307,8 @@ const LIST_VIEWS: ListView[] = [
   {
     name: 'Tags',
     rows: '[data-testid^="tag-item-"]',
-    // set_title, count_trash (the sidebar's Trash badge recounts on a view
-    // change), list_all_tags_in_space
-    ipcOnOpen: 3,
+    // set_title, list_all_tags_in_space
+    ipcOnOpen: 2,
     seed: (page) =>
       invokeEach(
         page,
@@ -1328,8 +1327,8 @@ const LIST_VIEWS: ListView[] = [
   {
     name: 'Search',
     rows: '[data-testid^="search-result-row-"]',
-    // set_title, count_trash, search_blocks, resolve_page_by_alias, batch_resolve
-    ipcOnOpen: 5,
+    // set_title, search_blocks, resolve_page_by_alias, batch_resolve
+    ipcOnOpen: 4,
     // Every block of the big page holds `**bold**`.
     seed: (page) => seedBigPage(page, []),
     open: async (page) => {
@@ -1410,7 +1409,6 @@ for (const view of LIST_VIEWS) {
 const PAGE_OPEN_IPC = [
   'batch_resolve',
   'count_backlinks_in_page',
-  'count_trash',
   'count_unlinked_references',
   'get_batch_properties',
   'get_block',
@@ -1429,10 +1427,9 @@ const PAGE_OPEN_IPC = [
   'record_page_open',
 ]
 /**
- * The open set plus the chip's target lookup, minus the tag list, the property
- * definitions and the trash count: the header stays mounted and loads the tags
- * once per space, the definitions are the space's shared query, already cached,
- * and the sidebar recounts the trash only when the view changes.
+ * The open set plus the chip's target lookup, minus the tag list and the
+ * property definitions: the header stays mounted and loads the tags once per
+ * space, and the definitions are the space's shared query, already cached.
  */
 const LINK_CLICK_IPC = [
   'batch_resolve',
