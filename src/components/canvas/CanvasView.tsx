@@ -1,7 +1,7 @@
 /**
  * CanvasView — a page drawn as a canvas (#7214): its top-level blocks as cards on a surface that
- * pans and zooms. It replaces the page's `BlockTree`, as page mode does, and is read-only: the
- * Blocks view edits the same blocks.
+ * pans and zooms, where they are selected, moved and deleted. It replaces the page's `BlockTree`,
+ * as page mode does; a card's text is edited in the Blocks view, which shows the same blocks.
  */
 
 import { StickyNote } from 'lucide-react'
@@ -12,12 +12,15 @@ import { useTranslation } from 'react-i18next'
 import { type CardResolvers, CardView } from '@/components/canvas/CardView'
 import { CanvasStore } from '@/components/canvas/engine/store'
 import { useCanvasController } from '@/components/canvas/engine/useCanvasController'
+import { useCanvasGestures } from '@/components/canvas/engine/useCanvasGestures'
 import { useCanvasData } from '@/components/canvas/useCanvasData'
 import { EmptyState } from '@/components/common/EmptyState'
 import { LoadingSkeleton } from '@/components/rendering/LoadingSkeleton'
 import { ZoomControls } from '@/components/rendering/ZoomControls'
 import { useRichContentCallbacks } from '@/hooks/useRichContentCallbacks'
 import { unresolvedBlockLabel, unresolvedTagLabel } from '@/lib/block-title'
+import { isEditableTarget } from '@/lib/keyboard-config'
+import { cn } from '@/lib/utils'
 import { usePageBlockStore } from '@/stores/page-blocks'
 
 export interface CanvasViewProps {
@@ -39,9 +42,20 @@ function useCardResolvers(): CardResolvers {
   )
 }
 
-function CanvasSurface({ store, pageTitle }: { store: CanvasStore; pageTitle: string }) {
+/** The background's dots; the controller spaces them and keeps them on the grid (`DOT_PITCH`). */
+const GRID_DOTS =
+  'bg-[radial-gradient(circle,color-mix(in_oklch,var(--muted-foreground)_35%,transparent)_1.2px,transparent_1.3px)]'
+
+interface CanvasSurfaceProps {
+  store: CanvasStore
+  pageId: string
+  pageTitle: string
+}
+
+function CanvasSurface({ store, pageId, pageTitle }: CanvasSurfaceProps) {
   const { t } = useTranslation()
   const controller = useCanvasController(store)
+  const gestures = useCanvasGestures(store, pageId, controller.viewportRef)
   const subscribe = useCallback((notify: () => void) => store.subscribe('order', notify), [store])
   const order = useSyncExternalStore(subscribe, () => store.order)
   const resolve = useCardResolvers()
@@ -57,12 +71,34 @@ function CanvasSurface({ store, pageTitle }: { store: CanvasStore; pageTitle: st
         tabIndex={0}
         // `overflow-clip`, not `hidden`: a hidden box can still be scrolled by `focus()` or
         // `scrollIntoView`, which would move the world behind the camera's back.
-        className="absolute inset-0 touch-none overflow-clip rounded-lg border border-border bg-background bg-[radial-gradient(circle,color-mix(in_oklch,var(--muted-foreground)_35%,transparent)_1.2px,transparent_1.3px)] select-none focus-ring-visible data-pan:cursor-grab"
+        className={cn(
+          'absolute inset-0 touch-none overflow-clip rounded-lg border border-border bg-background select-none focus-ring-visible data-pan:cursor-grab',
+          // Zoomed far out the dots would run together.
+          !controller.far && GRID_DOTS,
+        )}
         data-overflow-clip="intentional"
         data-testid="canvas-viewport"
-        onKeyDown={controller.onKeyDown}
-        onKeyUp={controller.onKeyUp}
-        onBlur={controller.onBlur}
+        onPointerDown={gestures.onPointerDown}
+        onPointerMove={gestures.onPointerMove}
+        onPointerUp={gestures.onPointerUp}
+        onPointerCancel={gestures.onPointerCancel}
+        onLostPointerCapture={gestures.onPointerCancel}
+        // A drag that starts on a link or an image moves the card, not a copy of what was grabbed.
+        onDragStart={(e) => e.preventDefault()}
+        onKeyDown={(e) => {
+          // A key pressed in a dialog a card opened bubbles here through React, though not
+          // through the DOM, and a key typed into a field is that field's.
+          if (!e.currentTarget.contains(e.target as Node) || isEditableTarget(e.target)) return
+          if (!gestures.onKeyDown(e)) controller.onKeyDown(e)
+        }}
+        onKeyUp={(e) => {
+          gestures.onKeyUp(e)
+          controller.onKeyUp(e)
+        }}
+        onBlur={() => {
+          gestures.onBlur()
+          controller.onBlur()
+        }}
       >
         <div
           ref={controller.worldRef}
@@ -80,6 +116,12 @@ function CanvasSurface({ store, pageTitle }: { store: CanvasStore; pageTitle: st
             />
           ))}
         </div>
+        <div
+          ref={gestures.marqueeRef}
+          hidden
+          className="pointer-events-none absolute top-0 left-0 border border-primary bg-primary/10"
+          data-testid="canvas-marquee"
+        />
       </div>
       {order.length === 0 && (
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
@@ -123,7 +165,7 @@ export function CanvasView({ pageId, pageTitle }: CanvasViewProps): React.ReactE
         </output>
       )}
       {ready ? (
-        <CanvasSurface store={store} pageTitle={pageTitle} />
+        <CanvasSurface store={store} pageId={pageId} pageTitle={pageTitle} />
       ) : (
         <LoadingSkeleton count={3} data-testid="canvas-loading" />
       )}

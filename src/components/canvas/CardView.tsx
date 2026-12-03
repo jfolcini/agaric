@@ -1,8 +1,9 @@
 /**
  * CardView — one card of a canvas (#7214): a top-level block of the page, drawn static at its
- * place. It subscribes to its own record, so a card that moves re-renders alone. The card is at
- * least its rect's height and grows to show all its text. Zoomed far out it shows only its first
- * line as plain text, enlarged against the zoom so it stays legible.
+ * place. It subscribes to its own record and to whether it is selected, so a card that moves or
+ * is picked re-renders alone. The card is at least its rect's height and grows to show all its
+ * text. Zoomed far out it shows only its first line as plain text, enlarged against the zoom so
+ * it stays legible.
  */
 
 import type React from 'react'
@@ -99,6 +100,7 @@ function CardViewInner({
 }: CardViewProps): React.ReactElement | null {
   const subscribe = useCallback((notify: () => void) => store.subscribe(id, notify), [store, id])
   const card = useSyncExternalStore(subscribe, () => store.cards.get(id))
+  const selected = useSyncExternalStore(subscribe, () => store.selection.has(id))
   const content = usePageBlockStore((s) => s.blocksById.get(id)?.content ?? '')
   // The resolvers are stable and read a cache: its version is what says a name changed.
   // `StaticBlock` follows it itself, so only the title listens.
@@ -113,7 +115,7 @@ function CardViewInner({
     <div
       // Measured only near: a title-only card is shorter than the card it stands for.
       ref={far ? undefined : measure}
-      className="absolute top-0 left-0 overflow-hidden rounded-lg border border-border bg-card p-2 text-card-foreground shadow-(--shadow-resting) [&_.block-static]:cursor-default [&_.block-static:hover]:bg-transparent"
+      className="absolute top-0 left-0 overflow-hidden rounded-lg border border-border bg-card p-2 text-card-foreground shadow-(--shadow-resting) data-selected:border-primary data-selected:ring-2 data-selected:ring-primary [&_.block-static]:cursor-default [&_.block-static:hover]:bg-transparent"
       style={{
         transform: `translate(${card.x}px, ${card.y}px)`,
         width: card.w,
@@ -121,6 +123,7 @@ function CardViewInner({
       }}
       data-testid="canvas-card"
       data-card-id={id}
+      data-selected={selected ? '' : undefined}
     >
       {far ? (
         // 14 px on screen whatever the zoom (`--canvas-zoom`, from the controller), up to 36 px

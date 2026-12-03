@@ -216,6 +216,9 @@ export const pages: Record<string, string> = {
   'canvas.zoomActual': 'Zoom al 100%',
   'canvas.emptyHint':
     'Cada bloque de primer nivel de esta página es una tarjeta. Añade uno en la vista Bloques.',
+  'canvas.moveFailed': 'No se han movido las tarjetas: {{reason}}',
+  'canvas.moveTooMany':
+    'Demasiadas tarjetas para moverlas a la vez: selecciona {{max}} como máximo.',
   'pageMode.todoToggleTip': 'Poner o quitar TODO',
   'pageMode.saveFailed':
     'Algunos cambios de esta página aún no se han podido guardar; se volverá a intentar con tu próxima edición.',

@@ -236,3 +236,113 @@ describe('CanvasStore measured heights', () => {
     expect(spies['scene']).toHaveBeenCalledTimes(1)
   })
 })
+
+describe('CanvasStore.place', () => {
+  it('puts each card at its new rect, telling each listener once', () => {
+    const store = new CanvasStore()
+    store.reconcile([rec('A'), rec('B', 300), rec('C', 600)])
+    const kept = store.cards.get('C')
+    const spies = listen(store, ['A', 'B', 'C', 'order', 'scene'])
+
+    store.place([rec('A', 10, 20), rec('B', 310, 20)])
+
+    expect(store.cards.get('A')).toEqual(rec('A', 10, 20))
+    expect(store.cards.get('B')).toEqual(rec('B', 310, 20))
+    expect(store.cards.get('C')).toBe(kept)
+    expect(spies['A']).toHaveBeenCalledTimes(1)
+    expect(spies['B']).toHaveBeenCalledTimes(1)
+    expect(spies['C']).toHaveBeenCalledTimes(0)
+    expect(spies['order']).toHaveBeenCalledTimes(0)
+    // Two cards moved, one telling.
+    expect(spies['scene']).toHaveBeenCalledTimes(1)
+  })
+
+  it('files a moved card under where it is now', () => {
+    const store = new CanvasStore()
+    store.reconcile([rec('A')])
+
+    store.place([rec('A', 5000, 5000)])
+
+    expect(store.cardsIn({ x: 0, y: 0, w: 240, h: 120 })).toEqual([])
+    expect(store.cardsIn({ x: 5000, y: 5000, w: 10, h: 10 })).toEqual(['A'])
+  })
+
+  it('does not bring back a card that is gone', () => {
+    const store = new CanvasStore()
+    store.reconcile([rec('A')])
+
+    store.place([rec('A', 10), rec('Z', 50)])
+
+    expect([...store.cards.keys()]).toEqual(['A'])
+    expect(store.order).toEqual(['A'])
+  })
+})
+
+describe('CanvasStore.select', () => {
+  it('selects exactly the ids given, telling only the cards whose state changed', () => {
+    const store = new CanvasStore()
+    store.reconcile([rec('A'), rec('B', 300), rec('C', 600)])
+    store.select(['A', 'B'])
+    const spies = listen(store, ['A', 'B', 'C'])
+
+    store.select(['B', 'C'])
+
+    expect([...store.selection]).toEqual(['B', 'C'])
+    expect(spies['A']).toHaveBeenCalledTimes(1)
+    expect(spies['B']).toHaveBeenCalledTimes(0)
+    expect(spies['C']).toHaveBeenCalledTimes(1)
+  })
+
+  it('leaves out an id that is not a card', () => {
+    const store = new CanvasStore()
+    store.reconcile([rec('A')])
+
+    store.select(['A', 'Z'])
+
+    expect([...store.selection]).toEqual(['A'])
+  })
+
+  it('a card that leaves the scene leaves the selection', () => {
+    const store = new CanvasStore()
+    store.reconcile([rec('A'), rec('B', 300)])
+    store.select(['A', 'B'])
+
+    store.reconcile([rec('B', 300)])
+
+    expect([...store.selection]).toEqual(['B'])
+  })
+
+  it('a selected card stays mounted outside the camera’s view, and is culled once deselected', () => {
+    const store = new CanvasStore()
+    store.reconcile([rec('A'), rec('B', 9000)])
+    store.setCamera({ x: 0, y: 0, k: 1 }, 1000, 600)
+    expect(store.visible).toEqual(['A'])
+    const spies = listen(store, ['visible'])
+
+    store.select(['B'])
+    expect(store.visible).toEqual(['A', 'B'])
+
+    store.select([])
+    expect(store.visible).toEqual(['A'])
+    expect(spies['visible']).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('CanvasStore.hold', () => {
+  it('is busy until every hold is released, then says it is idle once', () => {
+    const store = new CanvasStore()
+    const spies = listen(store, ['idle'])
+    expect(store.busy).toBe(false)
+
+    const [first, second] = [store.hold(), store.hold()]
+    expect(store.busy).toBe(true)
+
+    first()
+    expect(store.busy).toBe(true)
+    expect(spies['idle']).toHaveBeenCalledTimes(0)
+
+    second()
+    expect(store.busy).toBe(false)
+    expect(spies['idle']).toHaveBeenCalledTimes(1)
+  })
+})
