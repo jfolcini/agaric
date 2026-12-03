@@ -387,6 +387,8 @@ Every card stays a block, so search, tags, links, backlinks, the agenda, history
 - **Connectors**: dragging one of a card's side dots onto another card joins them with a curved arrow, at most one in each direction between two cards.
   A click on a side dot, or `Alt` and an arrow key with one card selected, adds a card on that side, open for typing, joined from it and with its shape, colour and size; dragging a dot onto empty canvas adds one there.
   A click selects a connector, and its toolbar sets its line, ends and colour, or deletes it.
+  A double-click on a connector, or *Label* in its toolbar, opens a field for its label: `Enter` or a click outside saves it, `Esc` cancels, and an empty label removes it.
+  The label shows in a chip at the middle of the connector, and hides when zoomed far out.
   A connector whose card is deleted disappears, and comes back if the card is restored.
 - **Touch**: on a touch screen a finger pans and zooms the canvas; editing it needs a mouse or a keyboard for now.
 - **Elsewhere**: a nested block is not drawn on the canvas, and the outline, the Markdown export and the mirror show the cards as a plain outline, without their layout.
