@@ -90,9 +90,8 @@ pub async fn apply_op_projected_with_mode(
         }
     }
 
-    // #2200: pass `None` — single-op / LOCAL apply is a "chunk of one", so the
-    // derived maintenance passes (dense reproject, count recompute) run inline,
-    // exactly as before. Only the batch import path opts into deferral.
+    // #2200: `None` runs the derived maintenance passes (dense reproject, count
+    // recompute) inline; a caller that defers them calls `apply_op_tx`.
     let effects = apply_op_tx_with_mode(tx, record, None, state, mode).await?;
 
     if advance_cursor {
@@ -279,90 +278,48 @@ impl ApplyMode {
     }
 }
 
-/// #2200 Tier-2 import scaling: per-CHUNK accumulator that turns two
-/// per-block O(N) passes into a single end-of-chunk O(N) pass.
+/// One transaction's deferred sibling re-ranks and page recounts (#2200).
 ///
-/// A "chunk" is one `BatchApplyOps` transaction (the import path threads an
-/// N-block CreateBlock batch through `apply_op_tx` in a loop). Two derived
-/// maintenance steps were previously run once PER block, giving O(N²) total
-/// work for an N-sibling / N-page import:
+/// A create re-ranks its whole sibling group and recounts its whole page, so N
+/// creates into one group or page cost O(N²) when each runs both. A caller
+/// that applies many creates in one transaction threads one accumulator
+/// through them and flushes it before it commits:
 ///
-/// 1. **Dense-position reprojection** (`reproject_dense_positions`): each
-///    imported block re-ranked its WHOLE sibling group. Instead we record the
-///    latest authoritative sibling ordering per touched parent and reproject
-///    each parent ONCE at end-of-chunk. Correct because
-///    `LoroEngine::children_ordered_block_ids` returns the full post-insert
-///    ordering on every call, so the LAST create touching a given parent
-///    carries the complete final order — reprojecting that once yields exactly
-///    the ranks the per-block reprojection would have converged on (#400: the
-///    ordering key is insertion-stable, so deferring never reorders).
+/// 1. **Dense-position reprojection** (`reproject_dense_positions`): a create
+///    records its `(space, parent)` group, and the flush re-ranks each group
+///    once, in the order its engine holds then. Dense ranks are a function of
+///    that order alone, so the result is the one the last create's own re-rank
+///    would have written, and an op that re-ranks the group inline in between
+///    cannot be undone by the flush.
 ///
 /// 2. **`pages_cache` count recompute** (`recompute_pages_cache_counts_for_pages`):
-///    each CreateBlock ran a full descendant `COUNT(*)` for its page. Instead
-///    we accumulate the distinct affected page ids and recompute their counts
-///    ONCE at end-of-chunk. The per-op affected-page RESOLUTION (which has
-///    side effects: `pages_cache` row seeding for page-creates, in-tx
-///    `reindex_block_links`) still runs per op; only the terminal count
-///    recompute is deferred. Final counts equal the per-block behaviour
-///    because the recompute is a pure function of committed `blocks` /
-///    `block_links` state, which is identical at end-of-chunk regardless of
-///    how many times we recomputed en route.
+///    the distinct affected pages are recounted once. Resolving them still
+///    runs per op, since it seeds `pages_cache` rows and reindexes links. The
+///    recount is a function of the `blocks` and `block_links` rows at flush.
 ///
-/// The single-op path (`apply_op`) and every LOCAL command path pass `None`,
-/// so their "chunk of one" flushes inline exactly as before — behaviour is
-/// unchanged off the batch path.
+/// Until the flush, `blocks.position` in a recorded group is the rank each
+/// block had when it was created: a block created ahead of existing siblings
+/// shares its rank with one of them. A caller reads sibling order from SQL
+/// only after flushing.
 ///
-/// ## Deferral is gated to ALL-`CreateBlock` chunks
-///
-/// The reprojection deferral is ONLY safe when the entire chunk is
-/// `CreateBlock` ops. The accumulator snapshots each touched parent's sibling
-/// order at create-time and replays it once at flush; a later same-parent
-/// op in the same batch that reprojects INLINE (Move/Restore/Delete still do)
-/// would be clobbered by the stale snapshot replay. The `BatchApplyOps` arm in
-/// `task_handlers.rs` therefore constructs the accumulator (`Some`) ONLY when
-/// every record in the batch is a `CreateBlock`; a mixed-op batch passes `None`
-/// so EVERY op — creates included — reprojects inline exactly as it did before
-/// this optimization (the known-correct behaviour). This makes the
-/// stale-snapshot clobbering impossible: deferral runs only when there are no
-/// moves/deletes/restores to invalidate a snapshot. The common markdown/import
-/// path is all-create, so it keeps the deferral perf win.
+/// The callers are the `BatchApplyOps` arm for an all-create batch
+/// (`task_handlers.rs`) and the command layer's multi-create transactions
+/// (`CommandTx::create_block`). A single op passes `None` and runs both steps
+/// inline.
 #[derive(Default)]
 pub struct ChunkAccumulator {
-    /// Latest authoritative sibling ordering per touched parent group. Keyed
-    /// by `(space_id, Option<block_id>)` where the second element is the
-    /// parent's block id (`None` = that space's top-level group). The value is
-    /// the full ordered child-id list read from the engine after the most
-    /// recent insert into that group during the chunk — reprojecting it once at
-    /// flush produces the final dense ranks.
-    ///
-    /// The key is SPACE-QUALIFIED (not a bare `Option<block_id>`): a single
-    /// all-create chunk MAY span spaces (space is resolved per-op, and the
-    /// batch arm only enforces single-DEVICE, not single-space). Non-`None`
-    /// parent ids are globally-unique ULIDs so they never collide across
-    /// spaces, but the `None` (top-level) key is NOT — a batch creating
-    /// top-level blocks in two spaces would otherwise have one space's ordering
-    /// overwrite the other's under last-writer-wins. Prefixing the space id
-    /// makes the `None`-key collision impossible.
-    reproject_groups: std::collections::HashMap<(String, Option<String>), Vec<String>>,
-    /// Distinct pages whose `pages_cache` counts must be recomputed once at
-    /// end-of-chunk.
+    /// The sibling groups to re-rank, keyed `(space_id, parent)`. The space is
+    /// part of the key because a transaction may create top-level blocks
+    /// (`None` parent) in two spaces.
+    reproject_groups: std::collections::HashSet<(String, Option<String>)>,
+    /// Distinct pages whose `pages_cache` counts are recomputed at flush.
     affected_pages: std::collections::HashSet<String>,
 }
 
 impl ChunkAccumulator {
-    /// Record (or overwrite) the authoritative sibling ordering for a parent
-    /// group touched by a create in this chunk. Keyed by `(space_id, parent)`
-    /// so top-level (`None` parent) groups in different spaces never collide.
-    /// Overwrite is intentional: the most recent list is the most complete (it
-    /// includes every prior insert into the group), so the last writer wins and
-    /// the flush reprojects the final order once.
-    pub fn record_reproject(
-        &mut self,
-        space_id: String,
-        parent: Option<String>,
-        ordered: Vec<String>,
-    ) {
-        self.reproject_groups.insert((space_id, parent), ordered);
+    /// Record a sibling group a create just added a block to.
+    pub fn record_reproject(&mut self, space_id: String, parent: Option<String>) {
+        self.reproject_groups.insert((space_id, parent));
     }
 
     /// Add many affected page ids at once.
@@ -370,16 +327,18 @@ impl ChunkAccumulator {
         self.affected_pages.extend(page_ids);
     }
 
-    /// End-of-chunk flush: reproject each touched sibling group ONCE, then
-    /// recompute the distinct affected pages' counts ONCE. Idempotent and
-    /// order-independent — the reproject writes final ranks and the count
-    /// recompute is a pure function of committed state, so running the flush
-    /// covers every parent/page touched regardless of interleaving. MUST run
-    /// inside the chunk's transaction so the deferred writes commit atomically
-    /// with the block mutations.
-    pub async fn flush(self, conn: &mut sqlx::SqliteConnection) -> Result<(), AppError> {
-        for ordered in self.reproject_groups.values() {
-            crate::loro::projection::reproject_dense_positions(conn, ordered).await?;
+    /// Re-rank each recorded sibling group once, in its engine's order, then
+    /// recount the distinct affected pages once. Runs inside the transaction
+    /// that created the blocks, before it commits.
+    pub async fn flush(
+        self,
+        conn: &mut sqlx::SqliteConnection,
+        registry: &crate::loro::registry::LoroEngineRegistry,
+    ) -> Result<(), AppError> {
+        for (space_id, parent) in &self.reproject_groups {
+            let space = agaric_store::space::SpaceId::from_trusted(space_id);
+            let ordered = registry.children_ordered_block_ids(&space, parent.as_deref())?;
+            crate::loro::projection::reproject_dense_positions(conn, &ordered).await?;
         }
         if !self.affected_pages.is_empty() {
             let pages: Vec<String> = self.affected_pages.into_iter().collect();
@@ -556,14 +515,9 @@ pub struct UnsweptBlock {
 /// Returns an [`ApplyEffects`] naming the cohorts the op's cascade reached,
 /// which this has already mirrored onto the engine; empty for an op with no
 /// cascade.
-/// `chunk`: when `Some`, the caller is applying a multi-op chunk (the
-/// `BatchApplyOps` import path) and wants the two derived maintenance passes
-/// (dense-position reprojection, `pages_cache` count recompute) DEFERRED to a
-/// single end-of-chunk flush (`ChunkAccumulator::flush`) instead of running
-/// once per op — turning the per-block O(N) passes into one per-chunk O(N)
-/// pass (#2200). When `None` (single-op `apply_op`, every LOCAL command path)
-/// both passes run inline exactly as before, so the "chunk of one" flushes
-/// once with an identical result.
+/// `chunk`: when `Some`, a create defers its sibling re-rank and page recount
+/// to the caller's [`ChunkAccumulator::flush`] (#2200). When `None` both run
+/// inline.
 pub async fn apply_op_tx(
     conn: &mut sqlx::SqliteConnection,
     record: &OpRecord,

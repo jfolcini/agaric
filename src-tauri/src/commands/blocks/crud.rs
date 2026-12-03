@@ -3648,20 +3648,20 @@ async fn create_spec_in_tx(
     parent_id: Option<String>,
 ) -> Result<BlockRow, AppError> {
     // #400: the spec keeps its stable 1-based `position` wire field;
-    // `create_block_in_tx` takes a 0-based `index` (position 1 → index 0).
+    // `create_block` takes a 0-based `index` (position 1 → index 0).
     // `None` appends.
     let index = spec.position.map(|p| (p - 1).max(0));
-    let (block, block_op) = create_block_in_tx(
-        tx,
-        materializer.loro_state(),
-        device_id,
-        spec.block_type,
-        spec.content,
-        parent_id,
-        index,
-        spec.block_id,
-    )
-    .await?;
+    let (block, block_op) = tx
+        .create_block(
+            materializer.loro_state(),
+            device_id,
+            spec.block_type,
+            spec.content,
+            parent_id,
+            index,
+            spec.block_id,
+        )
+        .await?;
     tx.enqueue_background(block_op);
 
     // A flat value is typed by its key: the reserved date keys need the

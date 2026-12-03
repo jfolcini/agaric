@@ -68,7 +68,7 @@ pub(crate) async fn copy_page_blocks_in_tx(
     for (block, key, text) in held_lists(&data) {
         lines.note_list(HeldBy::Block(Some(&block)), key, text);
     }
-    Box::pin(create_parsed_blocks(
+    let created = Box::pin(create_parsed_blocks(
         tx,
         materializer,
         device_id,
@@ -77,8 +77,10 @@ pub(crate) async fn copy_page_blocks_in_tx(
         &blocks,
         &lines,
     ))
-    .await
-    .map(Ok)
+    .await?;
+    // The caller goes on in this transaction, and may read sibling order.
+    tx.flush_creates().await?;
+    Ok(Ok(created))
 }
 
 /// `blocks` with each content rewritten by `expand`, and each block it answers
@@ -308,6 +310,8 @@ pub(crate) async fn append_markdown_in_tx(
         &lines,
     ))
     .await?;
+    // The caller goes on in this transaction, and may read sibling order.
+    tx.flush_creates().await?;
     created.extend(appended);
     Ok((
         tx,
@@ -735,7 +739,9 @@ fn parsed_todo_state(block: &import::ParsedBlock) -> Option<&str> {
 /// `parent_id`'s children, each deeper block appended under its parsed parent.
 /// A block's properties and task stamp are written right after it, so its ops
 /// stay together in the log. Refused, and so rolled back, the moment the
-/// transaction holds more ops than one undo reverts.
+/// transaction holds more ops than one undo reverts. The sibling groups it
+/// adds to are re-ranked by the transaction's next `flush_creates`
+/// ([`CommandTx::create_block`]).
 pub(super) async fn create_parsed_blocks(
     tx: &mut CommandTx,
     materializer: &Materializer,
@@ -759,17 +765,17 @@ pub(super) async fn create_parsed_blocks(
             top_level += 1;
             (parent_id.clone(), slot)
         };
-        let (row, op) = create_block_in_tx(
-            tx,
-            materializer.loro_state(),
-            device_id,
-            "content".into(),
-            block.content.clone(),
-            parent,
-            slot,
-            None,
-        )
-        .await?;
+        let (row, op) = tx
+            .create_block(
+                materializer.loro_state(),
+                device_id,
+                "content".into(),
+                block.content.clone(),
+                parent,
+                slot,
+                None,
+            )
+            .await?;
         tx.enqueue_background(op);
         let id = row.id.clone().into_string();
         let held_by = HeldBy::Block(block.block_anchor.as_deref());

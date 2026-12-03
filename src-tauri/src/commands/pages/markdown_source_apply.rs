@@ -791,7 +791,8 @@ async fn place_blocks(
         };
         place_children(tx, save, &parent, live, children, buffer).await?;
     }
-    Ok(())
+    // The edits and deletes that follow see every group in its final order.
+    tx.flush_creates().await
 }
 
 /// Which of a parent's buffer children (their ids, for those that exist) stay

@@ -592,6 +592,22 @@ impl LoroEngineRegistry {
         shared.is_some_and(|shared| shared.lock().created_here(block_id))
     }
 
+    /// `parent`'s children in `space_id`'s engine, in sibling order
+    /// ([`LoroEngine::children_ordered_block_ids`]), none for a space with no
+    /// engine, read as [`Self::loro_vv`] reads: without creating an engine or
+    /// marking the space dirty. The caller must hold no engine guard.
+    pub fn children_ordered_block_ids(
+        &self,
+        space_id: &SpaceId,
+        parent: Option<&str>,
+    ) -> Result<Vec<String>, AppError> {
+        let shared = { self.inner.lock().get(space_id).map(Arc::clone) };
+        shared.map_or_else(
+            || Ok(Vec::new()),
+            |shared| shared.lock().children_ordered_block_ids(parent),
+        )
+    }
+
     /// Whether `engine` is the engine registered for `space_id`: false once
     /// [`Self::evict_space`] or [`Self::install_engine`] has replaced it.
     pub(crate) fn holds(&self, space_id: &SpaceId, engine: &SharedEngine) -> bool {
