@@ -2,6 +2,7 @@ import { ArrowUpRight, Paperclip } from 'lucide-react'
 import type React from 'react'
 
 import type { RenderContext } from '@/components/RichContentRenderer/context'
+import { anchorSlug, scrollToAnchor } from '@/editor/heading-anchor'
 import type { LinkMark, TextNode } from '@/editor/types'
 import { ATTACHMENT_REF_SCHEME, parseAttachmentRef } from '@/lib/attachment-ref'
 import { openAttachmentLink } from '@/lib/attachment-utils'
@@ -20,20 +21,20 @@ import { isAllowedUrl } from '@/lib/url-validation'
 // `openUrl` and `openAttachmentLink` never reject, which is why both handlers
 // below can drop the promise `open` returns.
 function linkProps(
-  open: () => Promise<unknown>,
+  open: (link: Element) => unknown,
   interactive: boolean | undefined,
 ): Record<string, unknown> {
   const props: Record<string, unknown> = {
     role: 'link',
     onClick: (e: React.MouseEvent) => {
       e.stopPropagation()
-      void open()
+      void open(e.currentTarget)
     },
     onKeyDown: (e: React.KeyboardEvent) => {
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault()
         e.stopPropagation()
-        void open()
+        void open(e.currentTarget)
       }
     },
   }
@@ -64,6 +65,27 @@ function renderExternalLink(
         className="absolute end-0 bottom-[0.125em] size-[0.8em] opacity-60"
         aria-hidden="true"
       />
+      {label}
+    </span>
+  )
+}
+
+/** A link to a heading of the same page, `[label](#slug)`: a click scrolls to it, in the app. */
+function renderAnchorLink(
+  label: React.ReactNode,
+  href: string,
+  slug: string,
+  ctx: RenderContext,
+  key: string,
+): React.ReactElement {
+  return (
+    <span
+      key={key}
+      className="anchor-link cursor-pointer"
+      data-testid="anchor-link"
+      data-href={href}
+      {...linkProps((link) => scrollToAnchor(slug, link), ctx.interactive)}
+    >
       {label}
     </span>
   )
@@ -206,6 +228,8 @@ export function applyLinkMark(
   const href = mark.attrs.href
   const attachmentId = parseAttachmentRef(href)
   if (attachmentId !== null) return renderAttachmentLink(content, attachmentId, ctx, `${key}-link`)
+  const slug = anchorSlug(href)
+  if (slug !== null) return renderAnchorLink(content, href, slug, ctx, `${key}-link`)
   if (!href.startsWith(ATTACHMENT_REF_SCHEME) && isAllowedUrl(href)) {
     return renderExternalLink(content, name, href, ctx, `${key}-link`)
   }

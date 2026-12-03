@@ -2271,11 +2271,14 @@ mark[data-highlight-color='purple'] {
 }
 
 /* External URL links — both in TipTap editor (a.external-link) and StaticBlock; a page link's look */
-.external-link {
+.external-link,
+.anchor-link {
   @apply text-link underline decoration-link/50 underline-offset-2 transition-colors;
 }
 .external-link:hover,
-.external-link:active {
+.external-link:active,
+.anchor-link:hover,
+.anchor-link:active {
   @apply decoration-link;
 }
 

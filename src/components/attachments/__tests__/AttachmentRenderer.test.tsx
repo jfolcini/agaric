@@ -538,6 +538,24 @@ describe('AttachmentRenderer', () => {
       expect(body.textContent).not.toContain('# Title')
     })
 
+    it('keeps the paragraphs of a preview apart, and jumps to its own headings', async () => {
+      const user = userEvent.setup()
+      const scrollIntoView = vi.fn()
+      Element.prototype.scrollIntoView = scrollIntoView
+      mockedReadAttachment.mockResolvedValue(
+        new TextEncoder().encode('[Next](#next)\n\nFirst.\n\n## Next'),
+      )
+      render(<AttachmentRenderer {...baseProps} attachments={[mdAttachment()]} />)
+
+      const body = await screen.findByTestId('markdown-attachment-body')
+      expect(Array.from(body.querySelectorAll('p'), (p) => p.textContent)).toEqual([
+        'Next',
+        'First.',
+      ])
+      await user.click(within(body).getByRole('link', { name: 'Next' }))
+      expect(scrollIntoView.mock.contexts).toEqual([within(body).getByRole('heading')])
+    })
+
     it('detects markdown by .md extension even with a generic mime type', async () => {
       mockedReadAttachment.mockResolvedValue(new TextEncoder().encode(MD_SOURCE))
       render(
@@ -636,7 +654,13 @@ describe('AttachmentRenderer', () => {
       const { container } = render(<AttachmentRenderer {...baseProps} attachments={[audio()]} />)
 
       const player = await findPlayer(container)
-      expect(player).toHaveAttribute('controls')
+      // The app draws the controls, so they look the same in every webview.
+      expect(player).not.toHaveAttribute('controls')
+      expect(
+        screen.getByRole('button', {
+          name: t('attachment.playFile', { filename: 'voice-note.webm' }),
+        }),
+      ).toBeEnabled()
       // WebKitGTK reads an Ogg note's duration wrong under `metadata` (#5730).
       expect(player).toHaveAttribute('preload', 'auto')
       expect(player.getAttribute('src')).toBe('blob:mock/1')
@@ -680,7 +704,7 @@ describe('AttachmentRenderer', () => {
       expect(container.querySelector('audio')).toBeNull()
     })
 
-    it('keeps seek-bar touches from reaching the block row', async () => {
+    it('keeps touches on the player from reaching the block row', async () => {
       const rowTouch = vi.fn()
       const { container } = render(
         <div onTouchStart={rowTouch} onTouchMove={rowTouch} onTouchEnd={rowTouch}>
@@ -811,39 +835,51 @@ describe('AttachmentRenderer', () => {
     }
     type Part = keyof typeof files
 
-    /** Which file each child of the attachment section shows, in order. */
-    function layoutOf(container: HTMLElement): Part[] {
+    function partOf(element: Element): Part {
+      const part = (Object.keys(files) as Part[]).find((key) =>
+        element.outerHTML.includes(files[key].filename),
+      )
+      if (!part) throw new Error(`unrecognised attachment child: ${element.outerHTML}`)
+      return part
+    }
+
+    /**
+     * Which file each child of the attachment section shows, in order; the
+     * recording card as the list of its sections.
+     */
+    function layoutOf(container: HTMLElement): Array<Part | Part[]> {
       const section = container.querySelector('[data-testid="attachment-section"]') as HTMLElement
-      return Array.from(section.children).map((child) => {
-        const part = (Object.keys(files) as Part[]).find((key) =>
-          child.outerHTML.includes(files[key].filename),
-        )
-        if (!part) throw new Error(`unrecognised attachment child: ${child.outerHTML}`)
-        return part
-      })
+      return Array.from(section.children).map((child) =>
+        child.getAttribute('data-testid') === 'recording-card'
+          ? Array.from(child.children, partOf)
+          : partOf(child),
+      )
     }
 
     it.each([
-      { stored: ['audio'], layout: ['audio'] },
-      { stored: ['other', 'audio'], layout: ['audio', 'other'] },
-      { stored: ['summary', 'audio'], layout: ['audio', 'summary'] },
-      { stored: ['transcript', 'audio'], layout: ['audio', 'transcript'] },
-      { stored: ['transcript', 'summary', 'audio'], layout: ['audio', 'summary', 'transcript'] },
-      { stored: ['other', 'summary', 'audio'], layout: ['audio', 'summary', 'other'] },
-      { stored: ['other', 'transcript', 'audio'], layout: ['audio', 'transcript', 'other'] },
+      { stored: ['audio'], layout: [['audio']] },
+      { stored: ['other', 'audio'], layout: [['audio'], 'other'] },
+      { stored: ['summary', 'audio'], layout: [['audio', 'summary']] },
+      { stored: ['transcript', 'audio'], layout: [['audio', 'transcript']] },
+      {
+        stored: ['transcript', 'summary', 'audio'],
+        layout: [['audio', 'summary', 'transcript']],
+      },
+      { stored: ['other', 'summary', 'audio'], layout: [['audio', 'summary'], 'other'] },
+      { stored: ['other', 'transcript', 'audio'], layout: [['audio', 'transcript'], 'other'] },
       {
         stored: ['transcript', 'other', 'summary', 'audio'],
-        layout: ['audio', 'summary', 'transcript', 'other'],
+        layout: [['audio', 'summary', 'transcript'], 'other'],
       },
-    ] as Array<{ stored: Part[]; layout: Part[] }>)(
-      'lays out $stored as $layout: player, summary open, transcript closed, then the rest',
+    ] as Array<{ stored: Part[]; layout: Array<Part | Part[]> }>)(
+      'lays out $stored as $layout: one card of player, summary open and transcript closed, then the rest',
       async ({ stored, layout }) => {
         mockedReadAttachment.mockResolvedValue(new TextEncoder().encode('# Heard'))
         const { container } = render(
           <AttachmentRenderer {...baseProps} attachments={stored.map((part) => files[part])} />,
         )
         await waitFor(() => expect(container.querySelector('audio')).not.toBeNull())
-        if (stored.includes('summary')) await screen.findByTestId('markdown-attachment-body')
+        if (stored.includes('summary')) await screen.findByTestId('recording-summary-body')
 
         expect(layoutOf(container)).toEqual(layout)
         if (stored.includes('transcript')) {

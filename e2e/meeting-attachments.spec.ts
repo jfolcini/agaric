@@ -164,7 +164,7 @@ test.describe('New meeting from the palette links the meeting from today’s jou
 })
 
 test.describe('/meeting on a journal day dates the meeting that day and lays out its recording @attachments @pages', () => {
-  test('the day’s date, then the audio, the summary open and the transcript closed, after leaving too', async ({
+  test('the day’s date, then one card of the audio, the summary open and the transcript closed, after leaving too', async ({
     page,
   }) => {
     await waitForBoot(page)
@@ -202,13 +202,15 @@ test.describe('/meeting on a journal day dates the meeting that day and lays out
     await dialog.getByLabel('Transcript').setInputFiles({
       name: 'call.md',
       mimeType: 'text/markdown',
-      buffer: Buffer.from('[00:00] **Alice:** Hi.\n\n[00:04] **Bob:** Bye.'),
+      buffer: Buffer.from(
+        '[00:00] **Alice:** Hi.\n\n[00:02] **Alice:** Again.\n\n[00:04] **Bob:** Bye.',
+      ),
     })
     await dialog.getByRole('radio', { name: 'Attach a file' }).click()
     await dialog.getByLabel('Summary file').setInputFiles({
       name: 'recap.md',
       mimeType: 'text/markdown',
-      buffer: Buffer.from('Shipped it.'),
+      buffer: Buffer.from('Shipped it.\n\nNext week:\n\n- [ ] Write notes'),
     })
     await dialog.getByRole('button', { name: 'Create meeting' }).click()
     await expect(dialog).toBeHidden()
@@ -221,18 +223,76 @@ test.describe('/meeting on a journal day dates the meeting that day and lays out
 
     const layout = async () => {
       const section = page.getByTestId('attachment-section')
-      const parts = section.locator(':scope > *')
+      const card = section.locator(':scope > *')
+      await expect(card).toHaveCount(1)
+      await expect(card).toHaveAttribute('data-testid', 'recording-card')
+      const parts = card.locator(':scope > *')
       await expect(parts.nth(0)).toContainText('call.ogg')
-      await expect(parts.nth(1)).toHaveAttribute('data-testid', 'markdown-attachment')
-      await expect(parts.nth(1).getByTestId('markdown-attachment-body')).toHaveText('Shipped it.')
+      await expect(parts.nth(1)).toHaveAttribute('data-testid', 'recording-summary')
+      // A paragraph each, the task led by its checkbox.
+      await expect(parts.nth(1).getByTestId('recording-summary-body').locator('p')).toHaveText([
+        'Shipped it.',
+        'Next week:',
+        'To doWrite notes',
+      ])
       await expect(parts.nth(2)).toHaveAttribute('data-testid', 'transcript-attachment')
       const toggle = parts.nth(2).getByRole('button', { name: 'Transcript', exact: true })
       await expect(toggle).toHaveAttribute('aria-expanded', 'false')
       await toggle.click()
-      await expect(parts.nth(2).getByRole('button', { name: 'Seek to 00:04' })).toBeVisible()
+      // A speaker is named where the speaker changes, not on every line.
+      await expect(parts.nth(2).getByTestId('transcript-speaker')).toHaveText(['Alice', 'Bob'])
+      await expect(parts.nth(2).getByRole('button', { name: 'Seek to 0:04' })).toBeVisible()
     }
     await layout()
     await reopenPage(page, title)
     await layout()
+  })
+})
+
+test.describe('A meeting summary’s same-page links jump to its headings @attachments @editor', () => {
+  test('the agenda link scrolls the page to the heading block it names, after leaving too', async ({
+    page,
+  }) => {
+    await waitForBoot(page)
+    const title = 'Weekly sync notes'
+    const pageId = await ipc<string>(page, 'create_page_in_space', {
+      parentId: null,
+      content: title,
+      spaceId: SEED_IDS.SPACE_PERSONAL,
+    })
+    const scope = { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL }
+    const add = (content: string) =>
+      ipc<{ id: string }>(page, 'create_block', {
+        blockType: 'content',
+        content,
+        parentId: pageId,
+        scope,
+      })
+    await add('[Action items](#action-items)')
+    for (let i = 0; i < 40; i += 1) await add(`Discussion point ${i + 1}`)
+    const { id: headingId } = await add('## Action items')
+    await add('- [ ] Write the notes')
+
+    const heading = page.locator(`li[data-block-id="${headingId}"]`)
+    // Named without "(opens in new tab)": a jump in the app, not a link out of it.
+    const link = page.getByRole('link', { name: 'Action items', exact: true })
+    const jump = async () => {
+      await expect(link).toBeVisible()
+      await expect(heading).not.toBeInViewport()
+      await link.click()
+      await expect(heading).toBeInViewport()
+      await expect(heading).toContainText('Action items')
+    }
+    await openPage(page, title)
+    await jump()
+    // A page comes back scrolled where it was left, so leave it at the top.
+    await page
+      .locator('[data-slot="main-content"] [data-slot="scroll-area-viewport"]')
+      .evaluate((viewport) => {
+        viewport.scrollTop = 0
+      })
+    await expect(link).toBeVisible()
+    await reopenPage(page, title)
+    await jump()
   })
 })

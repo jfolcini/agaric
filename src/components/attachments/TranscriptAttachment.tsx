@@ -3,7 +3,6 @@ import type React from 'react'
 import {
   memo,
   useCallback,
-  useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -14,39 +13,62 @@ import { useTranslation } from 'react-i18next'
 
 import type { RecordingPlayer } from '@/components/attachments/AttachmentAudio'
 import {
+  DOCUMENT_TEXT,
+  type FileRef,
+  RecordingSectionHeader,
+  useAttachmentText,
+} from '@/components/attachments/recording-section'
+import {
   currentSegmentIndex,
+  formatClock,
   parseTranscript,
+  splitSpeaker,
   type TranscriptSegment,
 } from '@/components/attachments/transcript'
 import { renderRichContent } from '@/components/RichContentRenderer'
 import { Button } from '@/components/ui/button'
-import { ChevronToggle } from '@/components/ui/chevron-toggle'
-import type { AttachmentRow } from '@/lib/bindings'
-import { readAttachment } from '@/lib/ipc-helpers'
-import { logger } from '@/lib/logger'
 import { scrollParentY } from '@/lib/scroll-parent'
 import { cn } from '@/lib/utils'
 import { useInPageFindStore } from '@/stores/useInPageFindStore'
 
 const unsubscribeNothing = () => {}
-const ESTIMATED_ROW_HEIGHT = 26
+const ESTIMATED_ROW_HEIGHT = 32
 const OVERSCAN = 20
+
+/** A segment as a row draws it: its speaker named only where the speaker changes. */
+interface TranscriptLine extends TranscriptSegment {
+  /** The speaker to name above this row; null when it continues the row above. */
+  speaker: string | null
+  /** The segment's text after its speaker. */
+  text: string
+}
+
+function toLines(segments: TranscriptSegment[]): TranscriptLine[] {
+  let previous: string | null = null
+  return segments.map((segment) => {
+    const { speaker, text } = splitSpeaker(segment.markdown)
+    const changed = speaker !== null && speaker !== previous
+    if (speaker !== null) previous = speaker
+    return { ...segment, speaker: changed ? speaker : null, text }
+  })
+}
 
 /**
  * Memoized so a `timeupdate` that moves the playhead to the next segment
  * re-renders only the two rows whose `current` changed: a two-hour transcript
- * has well over a thousand.
+ * has well over a thousand. A speaker sits above its first row, and the
+ * timestamp in a column of its own beside the text.
  */
 const TranscriptRow = memo(
   ({
-    segment,
+    line,
     current,
     onSeek,
     index,
     offset,
     measureRef,
   }: {
-    segment: TranscriptSegment
+    line: TranscriptLine
     current: boolean
     onSeek: (seconds: number) => void
     index: number
@@ -55,7 +77,8 @@ const TranscriptRow = memo(
     measureRef?: (el: Element | null) => void
   }): React.ReactElement => {
     const { t } = useTranslation()
-    const { start, label, markdown } = segment
+    const { start, speaker, text } = line
+    const clock = start === null ? null : formatClock(start)
     return (
       <li
         ref={measureRef}
@@ -63,28 +86,37 @@ const TranscriptRow = memo(
         data-testid="transcript-segment"
         aria-current={current ? 'true' : undefined}
         className={cn(
-          'flex items-baseline gap-2 rounded-md px-1 pb-0.5',
+          // Padding, not margin: the windowed list measures each row's box.
+          'grid grid-cols-[4rem_minmax(0,1fr)] items-baseline gap-x-1 border-s-2 py-0.5 pe-3',
+          speaker !== null && index > 0 && 'pt-3',
           offset !== undefined && 'absolute top-0 left-0 w-full',
-          current && 'bg-accent text-accent-foreground',
+          current
+            ? 'rounded-e-md border-primary bg-accent text-accent-foreground'
+            : 'border-transparent',
         )}
         style={offset === undefined ? undefined : { transform: `translateY(${offset}px)` }}
       >
+        {speaker !== null && (
+          <p className="col-start-2 text-xs font-semibold" data-testid="transcript-speaker">
+            {speaker}
+          </p>
+        )}
         {start !== null && (
           <Button
             variant="ghost"
             size="xs"
-            className="shrink-0 tabular-nums"
-            aria-label={t('attachment.seekTo', { time: label })}
+            className="justify-self-end px-1.5 font-normal text-muted-foreground tabular-nums coarse:text-xs"
+            aria-label={t('attachment.seekTo', { time: clock })}
             onClick={(e) => {
               e.stopPropagation()
               onSeek(start)
             }}
           >
-            {label}
+            {clock}
           </Button>
         )}
-        <div className="min-w-0 break-words">
-          {renderRichContent(markdown, { interactive: false })}
+        <div className="col-start-2 max-w-[70ch] text-sm leading-relaxed break-words">
+          {renderRichContent(text, { interactive: false })}
         </div>
       </li>
     )
@@ -95,8 +127,8 @@ const TranscriptRow = memo(
  * A recording's `.transcript.md` (#5410), collapsed until opened. Each
  * timestamped paragraph (format: `transcript.ts`) gets a button that seeks the
  * block's player, and the segment under the playhead is marked current while
- * the transcript is open. A transcript with no timestamps renders as plain
- * Markdown. The bytes are read on first opening; a failed read shows
+ * the transcript is open. A transcript with no timestamps renders as a
+ * Markdown document. The bytes are read on first opening; a failed read shows
  * `fallback`.
  */
 export function TranscriptAttachment({
@@ -104,43 +136,28 @@ export function TranscriptAttachment({
   player,
   fallback,
 }: {
-  att: Pick<AttachmentRow, 'id' | 'filename'>
+  att: FileRef
   player: RecordingPlayer
   fallback: React.ReactNode
 }): React.ReactNode {
   const { t } = useTranslation()
   const [expanded, setExpanded] = useState(false)
-  const [text, setText] = useState<string | null>(null)
-  const [error, setError] = useState(false)
+  const { text, error } = useAttachmentText(att.id, expanded)
 
-  useEffect(() => {
-    if (!expanded || text !== null) return
-    let cancelled = false
-    readAttachment(att.id)
-      .then((bytes) => {
-        if (!cancelled) setText(new TextDecoder('utf-8').decode(bytes))
-      })
-      .catch((err) => {
-        if (cancelled) return
-        logger.warn('TranscriptAttachment', 'read transcript bytes failed', { id: att.id }, err)
-        setError(true)
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [att.id, expanded, text])
-
-  const segments = useMemo(() => (text === null ? null : parseTranscript(text)), [text])
+  const lines = useMemo(() => {
+    const segments = text === null ? null : parseTranscript(text)
+    return segments === null ? null : toLines(segments)
+  }, [text])
   const timed = useMemo(() => {
     const rows: number[] = []
     const starts: number[] = []
-    segments?.forEach(({ start }, row) => {
+    lines?.forEach(({ start }, row) => {
       if (start === null) return
       rows.push(row)
       starts.push(start)
     })
     return { rows, starts }
-  }, [segments])
+  }, [lines])
 
   const { audio, seek } = player
   const subscribe = useCallback(
@@ -160,36 +177,24 @@ export function TranscriptAttachment({
   if (error) return fallback
 
   return (
-    <div
-      className="w-full max-w-full overflow-hidden rounded-md border border-border bg-muted/30 text-left"
-      data-testid="transcript-attachment"
-    >
-      <div className="flex items-center gap-1.5 px-1 py-0.5 text-xs text-muted-foreground">
-        <Button
-          variant="ghost"
-          size="xs"
-          aria-expanded={expanded}
-          onClick={(e) => {
-            e.stopPropagation()
-            setExpanded((open) => !open)
-          }}
-        >
-          <ChevronToggle isExpanded={expanded} loading={expanded && text === null} />
-          {t('attachment.transcript')}
-        </Button>
-        <span className="truncate">{att.filename}</span>
-      </div>
+    <div data-testid="transcript-attachment">
+      <RecordingSectionHeader
+        att={att}
+        label={t('attachment.transcript')}
+        expanded={expanded}
+        loading={expanded && text === null}
+        onToggle={() => setExpanded((open) => !open)}
+      />
       {expanded && text !== null && (
-        <div
-          className="border-t border-border px-2 py-2 text-sm"
-          data-testid="transcript-attachment-body"
-        >
-          {segments === null ? (
-            <div className="prose-sm max-w-none break-words">
-              {renderRichContent(text, { interactive: false })}
+        <div data-testid="transcript-attachment-body">
+          {lines === null ? (
+            <div className={DOCUMENT_TEXT}>
+              {renderRichContent(text, { interactive: false, paragraphs: true })}
             </div>
           ) : (
-            <TranscriptRows segments={segments} currentRow={currentRow} onSeek={seek} />
+            <div className="ps-1 pb-2">
+              <TranscriptRows lines={lines} currentRow={currentRow} onSeek={seek} />
+            </div>
           )}
         </div>
       )}
@@ -205,11 +210,11 @@ export function TranscriptAttachment({
  * and when no ancestor scrolls, since then nothing can tell which rows show.
  */
 function TranscriptRows({
-  segments,
+  lines,
   currentRow,
   onSeek,
 }: {
-  segments: TranscriptSegment[]
+  lines: TranscriptLine[]
   currentRow: number
   onSeek: (seconds: number) => void
 }): React.ReactElement {
@@ -241,7 +246,7 @@ function TranscriptRows({
   const windowed = scroller !== null && !findOpen
   // oxlint-disable-next-line react/incompatible-library -- as in VirtualizedBlockList (#4409): only numbers and the constructor-bound `measureElement` reach the memoised rows.
   const virtualizer = useVirtualizer({
-    count: segments.length,
+    count: lines.length,
     getScrollElement: () => scroller ?? null,
     estimateSize: () => ESTIMATED_ROW_HEIGHT,
     overscan: OVERSCAN,
@@ -252,12 +257,12 @@ function TranscriptRows({
   if (!windowed) {
     return (
       <ol ref={listRef} className="m-0 flex list-none flex-col p-0">
-        {segments.map((segment, row) => (
+        {lines.map((line, row) => (
           <TranscriptRow
             // oxlint-disable-next-line react/no-array-index-key -- a paragraph has no id, and the list is rebuilt only when the text changes
             key={row}
             index={row}
-            segment={segment}
+            line={line}
             current={row === currentRow}
             onSeek={onSeek}
           />
@@ -273,15 +278,15 @@ function TranscriptRows({
     >
       {scroller !== undefined &&
         virtualizer.getVirtualItems().map((item) => {
-          const segment = segments[item.index]
-          if (segment === undefined) return null
+          const line = lines[item.index]
+          if (line === undefined) return null
           return (
             <TranscriptRow
               key={item.index}
               index={item.index}
               offset={item.start - margin}
               measureRef={virtualizer.measureElement}
-              segment={segment}
+              line={line}
               current={item.index === currentRow}
               onSeek={onSeek}
             />

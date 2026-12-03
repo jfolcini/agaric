@@ -1,7 +1,12 @@
 import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 
-import { currentSegmentIndex, parseTranscript } from '@/components/attachments/transcript'
+import {
+  currentSegmentIndex,
+  formatClock,
+  parseTranscript,
+  splitSpeaker,
+} from '@/components/attachments/transcript'
 
 const pad = (n: number) => String(n).padStart(2, '0')
 
@@ -108,5 +113,36 @@ describe('currentSegmentIndex', () => {
     expect(currentSegmentIndex([0, 5, 9], 4.999)).toBe(0)
     expect(currentSegmentIndex([3], 2)).toBe(-1)
     expect(currentSegmentIndex([], 2)).toBe(-1)
+  })
+})
+
+describe('splitSpeaker', () => {
+  it('takes a leading **Speaker:** off the text', () => {
+    expect(splitSpeaker('**Alice:** Hi, *all*.')).toEqual({ speaker: 'Alice', text: 'Hi, *all*.' })
+    expect(splitSpeaker('**Dr. Chen Li:**')).toEqual({ speaker: 'Dr. Chen Li', text: '' })
+  })
+
+  it('leaves text with no leading speaker whole', () => {
+    expect(splitSpeaker('Hi **Alice:** there')).toEqual({
+      speaker: null,
+      text: 'Hi **Alice:** there',
+    })
+    expect(splitSpeaker('**Bold** start')).toEqual({ speaker: null, text: '**Bold** start' })
+    expect(splitSpeaker('**Alice:**Hi')).toEqual({ speaker: null, text: '**Alice:**Hi' })
+  })
+})
+
+describe('formatClock', () => {
+  it('writes m:ss under an hour and h:mm:ss from an hour on', () => {
+    expect(formatClock(0)).toBe('0:00')
+    expect(formatClock(4.9)).toBe('0:04')
+    expect(formatClock(75)).toBe('1:15')
+    expect(formatClock(3599)).toBe('59:59')
+    expect(formatClock(3600)).toBe('1:00:00')
+    expect(formatClock(7384)).toBe('2:03:04')
+  })
+
+  it('reads a negative time as the start', () => {
+    expect(formatClock(-3)).toBe('0:00')
   })
 })

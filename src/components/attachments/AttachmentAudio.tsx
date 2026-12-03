@@ -1,7 +1,13 @@
+import { Download, Pause, Play } from 'lucide-react'
 import type React from 'react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { downloadAttachment } from '@/components/attachments/recording-section'
+import { formatClock } from '@/components/attachments/transcript'
+import { Button } from '@/components/ui/button'
+import { IconButton } from '@/components/ui/icon-button'
+import { Slider } from '@/components/ui/slider'
 import { useEnteredViewport } from '@/hooks/useEnteredViewport'
 import { bytesToBlob } from '@/lib/attachment-utils'
 import type { AttachmentRow } from '@/lib/bindings'
@@ -33,11 +39,6 @@ export function useRecordingPlayer(): RecordingPlayer {
     else heldSeek.current = seconds
   }, [])
   return { audio, seek, attach, heldSeek }
-}
-
-/** A swipe on the block row deletes it; scrubbing the seek bar must not count as one. */
-function stopTouchPropagation(e: React.TouchEvent): void {
-  e.stopPropagation()
 }
 
 /**
@@ -79,12 +80,16 @@ function resolveUnknownDuration(
   return () => controller.abort()
 }
 
+const PLAYBACK_RATES = [1, 1.25, 1.5, 2] as const
+
 /**
- * Inline `<audio controls>` player for an `audio/*` attachment (#5364). The
- * byte read waits for the player to near the viewport, and the blob URL is
- * revoked on unmount. When the bytes cannot be read, or the webview cannot
- * play them (#5730: a Mac M4A on Linux), it shows `fallback` so the recording
- * stays downloadable.
+ * Inline player for an `audio/*` attachment (#5364): play, a seek bar, the
+ * time, a playback speed and a download, drawn with the app's own controls so
+ * it looks the same in every webview and theme; the `<audio>` element plays
+ * and has no controls of its own. The byte read waits for the player to near
+ * the viewport, and the blob URL is revoked on unmount. When the bytes cannot
+ * be read, or the webview cannot play them (#5730: a Mac M4A on Linux), it
+ * shows `fallback` so the recording stays downloadable.
  */
 export function AttachmentAudio({
   att,
@@ -96,10 +101,15 @@ export function AttachmentAudio({
   player?: RecordingPlayer | undefined
   fallback: React.ReactNode
 }): React.ReactNode {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const [url, setUrl] = useState<string | null>(null)
   const [error, setError] = useState(false)
-  const [inView, viewGateRef] = useEnteredViewport<HTMLSpanElement>()
+  const [inView, viewGateRef] = useEnteredViewport<HTMLDivElement>()
+  const audioRef = useRef<HTMLAudioElement | null>(null)
+  const [playing, setPlaying] = useState(false)
+  const [time, setTime] = useState(0)
+  const [duration, setDuration] = useState(Number.NaN)
+  const [rate, setRate] = useState<number>(1)
 
   useEffect(() => {
     if (!inView) return
@@ -128,9 +138,19 @@ export function AttachmentAudio({
   const bindPlayer = useCallback(
     (audio: HTMLAudioElement) => {
       const stopResolving = resolveUnknownDuration(audio, heldSeek)
+      const listening = new AbortController()
+      const on = (type: string, handle: () => void) =>
+        audio.addEventListener(type, handle, { signal: listening.signal })
+      on('play', () => setPlaying(true))
+      on('pause', () => setPlaying(false))
+      on('timeupdate', () => setTime(audio.currentTime))
+      on('durationchange', () => setDuration(audio.duration))
+      audioRef.current = audio
       attach?.(audio)
       return () => {
         stopResolving()
+        listening.abort()
+        audioRef.current = null
         attach?.(null)
       }
     },
@@ -139,42 +159,128 @@ export function AttachmentAudio({
 
   if (error) return fallback
 
-  if (!url) {
-    return (
-      <span
-        ref={viewGateRef}
-        className="text-xs text-muted-foreground"
-        data-testid="attachment-audio-loading"
-      >
-        {t('attachment.loadingAudio')}
-      </span>
-    )
+  const loaded = url !== null
+  // Until the length is known (a WebM note scans for it, `resolveUnknownDuration`)
+  // the playhead jumps to the end and back, so the bar and clock wait for it.
+  const known = Number.isFinite(duration) && duration > 0
+  const at = known ? Math.min(time, duration) : 0
+  const clock = known ? `${formatClock(at)} / ${formatClock(duration)}` : null
+  const rateLabel = `${rate.toLocaleString(i18n.language)}×`
+
+  const togglePlay = () => {
+    const audio = audioRef.current
+    if (audio === null) return
+    if (!audio.paused) {
+      audio.pause()
+      return
+    }
+    audio.play().catch((err: unknown) => {
+      logger.warn('AttachmentAudio', 'play refused', { id: att.id }, err)
+    })
+  }
+  const cycleRate = () => {
+    const next = PLAYBACK_RATES[(PLAYBACK_RATES.indexOf(rate as never) + 1) % PLAYBACK_RATES.length]
+    setRate(next as number)
+    if (audioRef.current) audioRef.current.playbackRate = next as number
   }
 
   return (
-    // `auto`, not `metadata`: the bytes are already in memory, and under
-    // `metadata` WebKitGTK reports an Ogg Opus note's duration from however much
-    // it happened to read, often a fraction of it (#5730).
-    // oxlint-disable-next-line jsx-a11y/media-has-caption -- the transcript is an attachment beside the player, not a caption track
-    <audio
-      ref={bindPlayer}
-      controls
-      preload="auto"
-      src={url}
-      aria-label={t('attachment.audioLabel', { filename: att.filename })}
-      className="max-w-full"
-      onError={(e) => {
-        logger.warn(
-          'AttachmentAudio',
-          'player cannot play the audio',
-          { id: att.id, mimeType: att.mime_type },
-          e.currentTarget.error,
-        )
-        setError(true)
-      }}
-      onTouchStart={stopTouchPropagation}
-      onTouchMove={stopTouchPropagation}
-      onTouchEnd={stopTouchPropagation}
-    />
+    <div
+      ref={loaded ? undefined : viewGateRef}
+      className="group flex w-full min-w-0 items-center gap-3 px-3 py-2"
+      data-testid={loaded ? 'attachment-audio' : 'attachment-audio-loading'}
+      aria-busy={loaded ? undefined : true}
+    >
+      {loaded && (
+        // `auto`, not `metadata`: the bytes are already in memory, and under
+        // `metadata` WebKitGTK reports an Ogg Opus note's duration from however much
+        // it happened to read, often a fraction of it (#5730).
+        // oxlint-disable-next-line jsx-a11y/media-has-caption -- the transcript is an attachment beside the player, not a caption track
+        <audio
+          ref={bindPlayer}
+          preload="auto"
+          src={url}
+          aria-label={t('attachment.audioLabel', { filename: att.filename })}
+          onError={(e) => {
+            logger.warn(
+              'AttachmentAudio',
+              'player cannot play the audio',
+              { id: att.id, mimeType: att.mime_type },
+              e.currentTarget.error,
+            )
+            setError(true)
+          }}
+        />
+      )}
+      <IconButton
+        variant="outline"
+        tooltip={playing ? t('attachment.pause') : t('attachment.play')}
+        ariaLabel={t(playing ? 'attachment.pauseFile' : 'attachment.playFile', {
+          filename: att.filename,
+        })}
+        disabled={!loaded}
+        onClick={(e) => {
+          e.stopPropagation()
+          togglePlay()
+        }}
+      >
+        {playing ? <Pause className="fill-current" /> : <Play className="fill-current" />}
+      </IconButton>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <div className="flex min-w-0 items-baseline gap-2">
+          <span className="truncate text-sm font-medium">{att.filename}</span>
+          <span className="ms-auto shrink-0 text-xs text-muted-foreground tabular-nums">
+            {loaded ? clock : t('attachment.loadingAudio')}
+          </span>
+        </div>
+        <Slider
+          aria-label={t('attachment.seekBar', { filename: att.filename })}
+          aria-valuetext={
+            clock === null
+              ? undefined
+              : t('attachment.seekPosition', {
+                  time: formatClock(at),
+                  duration: formatClock(duration),
+                })
+          }
+          value={[at]}
+          max={known ? duration : 1}
+          disabled={!known}
+          onClick={(e) => e.stopPropagation()}
+          onValueChange={([seconds]) => {
+            const audio = audioRef.current
+            if (audio === null || seconds === undefined) return
+            audio.currentTime = seconds
+            setTime(seconds)
+          }}
+        />
+      </div>
+      <Button
+        variant="ghost"
+        size="xs"
+        className="shrink-0 tabular-nums text-muted-foreground"
+        aria-label={t('attachment.playbackRate', { rate: rateLabel })}
+        disabled={!loaded}
+        onClick={(e) => {
+          e.stopPropagation()
+          cycleRate()
+        }}
+      >
+        {rateLabel}
+      </Button>
+      <IconButton
+        variant="ghost"
+        size="icon-sm"
+        className="hover-reveal"
+        tooltip={t('attachment.downloadFile', { filename: att.filename })}
+        ariaLabel={t('attachment.downloadFile', { filename: att.filename })}
+        onClick={(e) => {
+          e.stopPropagation()
+          void downloadAttachment(att, 'AttachmentAudio')
+        }}
+      >
+        <Download />
+      </IconButton>
+    </div>
   )
 }
