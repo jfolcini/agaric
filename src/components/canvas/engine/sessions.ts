@@ -5,7 +5,8 @@
  * drops a connector.
  */
 
-import type { SceneCard } from '@/components/canvas/engine/scene'
+import { NORMALS, type Point, type Side } from '@/components/canvas/engine/geometry'
+import { CARD_SIZE, type SceneCard } from '@/components/canvas/engine/scene'
 import {
   type CanvasColor,
   type CanvasRect,
@@ -159,4 +160,62 @@ export function disconnected(source: SceneCard, target: string): SceneCard {
   const next: SceneCard = { ...source, edges }
   if (edges.size === 0) delete next.edges
   return next
+}
+
+/** How far a card made beside another stands from it, and from each next spot tried. */
+export const CARD_GAP = 80
+/** The steps along a side's row a spot search tries, as multiples of a card and a gap. */
+const ACROSS = [0, 1, -1, 2, -2, 3, -3] as const
+/** How many rows out from the first a spot search tries. */
+const ROWS = 4
+
+type Size = Pick<CanvasRect, 'w' | 'h'>
+
+/** A card of `size` centred on `p`, on the grid. */
+export function centredOn(p: Point, size: Size = CARD_SIZE): CanvasRect {
+  return { x: snap(p.x - size.w / 2), y: snap(p.y - size.h / 2), w: size.w, h: size.h }
+}
+
+/**
+ * Where a card of `size` beside box `source` on its `side` goes first: a gap past that side,
+ * centred on `source` along it, so the connector between them runs straight.
+ */
+export function besideSpot(source: CanvasRect, side: Side, size: Size = CARD_SIZE): CanvasRect {
+  const out = NORMALS[side]
+  return centredOn(
+    {
+      x: source.x + source.w / 2 + out.x * (source.w / 2 + CARD_GAP + size.w / 2),
+      y: source.y + source.h / 2 + out.y * (source.h / 2 + CARD_GAP + size.h / 2),
+    },
+    size,
+  )
+}
+
+/**
+ * The spots a search from `first` tries, in order: along the row `first` sits in, across `side`'s
+ * normal, nearest first and alternating, then the row one step further out, a card and a gap
+ * apart each way.
+ */
+export function* spotsFrom(first: CanvasRect, side: Side): Generator<CanvasRect> {
+  const out = NORMALS[side]
+  const [stepX, stepY] = [first.w + CARD_GAP, first.h + CARD_GAP]
+  for (let row = 0; row < ROWS; row++) {
+    for (const across of ACROSS) {
+      yield {
+        ...first,
+        x: first.x + (out.x * row + Math.abs(out.y) * across) * stepX,
+        y: first.y + (out.y * row + Math.abs(out.x) * across) * stepY,
+      }
+    }
+  }
+}
+
+/** The first of the spots from `first` (`spotsFrom`) that is not `taken`, or `first` if all are. */
+export function freeSpot(
+  first: CanvasRect,
+  side: Side,
+  taken: (spot: CanvasRect) => boolean,
+): CanvasRect {
+  for (const spot of spotsFrom(first, side)) if (!taken(spot)) return spot
+  return first
 }

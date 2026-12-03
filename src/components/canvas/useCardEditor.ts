@@ -178,7 +178,7 @@ export function useCardEditor(
     }
   }
 
-  const create = useNewCard(store, viewportRef, handle, begin)
+  const { create, createConnected } = useNewCard(store, viewportRef, handle, begin)
 
   return {
     rovingEditor,
@@ -187,6 +187,7 @@ export function useCardEditor(
     editingId,
     begin,
     create,
+    createConnected,
     caretToEnd: () => {
       if (editor === null) return
       editor.commands.focus('end')

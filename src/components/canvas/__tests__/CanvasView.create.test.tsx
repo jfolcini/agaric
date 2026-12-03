@@ -1,6 +1,7 @@
 /**
  * CanvasView's new cards (#7214): a double-click on empty canvas, the *Add card* button and `N`
- * each add one card and open the editor in it. A card left blank when its edit ends is taken back
+ * each add one card and open the editor in it, the button and `N` at the first free spot from the
+ * middle of the view. A card left blank when its edit ends is taken back
  * out of history, so the next undo is the action before it; one given text is one undo entry with
  * the text it was given. Over the
  * mock backend with the real editor; the fixtures size the viewport, so the board opens at 100 %
@@ -155,9 +156,10 @@ describe('CanvasView new cards: making one', () => {
       () => fireEvent.doubleClick(viewport(), { clientX: 900, clientY: 500 }),
       '[600,200,240,120]',
     ],
-    // Centred in the view: world (320, 60) less half a card.
-    ['the Add card button', () => fireEvent.click(addCardButton()), '[200,0,240,120]'],
-    ['N on the canvas', () => fireEvent.keyDown(viewport(), { key: 'n' }), '[200,0,240,120]'],
+    // Centred in the view, world (320, 60) less half a card, Alpha and Beta take (200, 0); the
+    // next spot tried, one step down, is free.
+    ['the Add card button', () => fireEvent.click(addCardButton()), '[200,200,240,120]'],
+    ['N on the canvas', () => fireEvent.keyDown(viewport(), { key: 'n' }), '[200,200,240,120]'],
   ])('%s adds one card, open for editing, its create one undo entry', async (_how, make, rect) => {
     const { pageId, alpha, beta } = await openBoard()
 
@@ -218,7 +220,7 @@ describe('CanvasView new cards: making one', () => {
     fireEvent.click(addCardButton())
     const { id } = await newCardEditor([alpha, beta])
     expect(cardIds()).toEqual([alpha, beta, id])
-    expect(storedRect(id)).toBe('[200,0,240,120]')
+    expect(storedRect(id)).toBe('[200,200,240,120]')
     press(getActiveEditor() as Editor, 'Escape')
     await landed()
 

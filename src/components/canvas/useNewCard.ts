@@ -1,28 +1,34 @@
 /**
- * useNewCard — a canvas's new cards (#7214): a double-click on empty canvas, *Add card* or `N`
- * adds a card of the default size, centred where it was asked for, and opens the editor in it.
+ * useNewCard — a canvas's new cards (#7214), of the default size, each opened in the editor. A
+ * double-click on empty canvas centres one on the pointer; *Add card* and `N` put one at the first
+ * free spot from the middle of the view (`freeSpot`). A card made from another, by a click on its
+ * side dot or Alt and an arrow key, goes at the first free spot on that side of it, and one made
+ * by a drag from a dot onto empty canvas is centred on the drop; both are connected from that
+ * card.
  *
  * The create opens an undo entry that the card's edits join, so one Ctrl+Z takes the card and its
- * text away. A card still blank when its edit ends is taken back out of history: that entry is
- * reverted with no toast and no redo (`useUndoStore.discard`), so no Ctrl+Z or Ctrl+Y brings it
- * back. The first Ctrl+Z of a later visit can still pick the reverted create, as positional undo
- * picks any reverted op.
+ * text away. A connected card is two writes, the card and then the connector on the card it came
+ * from, and both are in that one entry. A card still blank when its edit ends is taken back out of
+ * history: that entry is reverted with no toast and no redo (`useUndoStore.discard`), so no Ctrl+Z
+ * or Ctrl+Y brings it, or its connector, back. The first Ctrl+Z of a later visit can still pick
+ * the reverted create, as positional undo picks any reverted op.
  */
 
 import type React from 'react'
 import { useEffect, useRef } from 'react'
 import type { StoreApi } from 'zustand'
 
-import type { Point } from '@/components/canvas/engine/geometry'
-import { CARD_SIZE, type SceneCard } from '@/components/canvas/engine/scene'
-import { snap } from '@/components/canvas/engine/sessions'
+import { beginGesture, sendGesture } from '@/components/canvas/commit'
+import type { Point, Side } from '@/components/canvas/engine/geometry'
+import type { SceneCard } from '@/components/canvas/engine/scene'
+import { besideSpot, centredOn, connected, freeSpot } from '@/components/canvas/engine/sessions'
 import type { CanvasStore } from '@/components/canvas/engine/store'
 import { worldAt } from '@/components/canvas/engine/useConnectSession'
 import type { RovingEditorHandle } from '@/editor/use-roving-editor'
 import { unwrap } from '@/lib/app-error'
 import { commands, type OpRef } from '@/lib/bindings'
 import { newBlockId } from '@/lib/block-id'
-import { CANVAS_RECT_KEY, formatRect } from '@/lib/canvas-props'
+import { CANVAS_RECT_KEY, type CanvasRect, formatRect } from '@/lib/canvas-props'
 import { formatErrorForDisplay } from '@/lib/error-display'
 import { t } from '@/lib/i18n'
 import { notify } from '@/lib/notify'
@@ -85,15 +91,41 @@ async function createCard(
   }
 }
 
-/** Add a card centred on world point `at`, or on the middle of the view, and edit it. */
+/**
+ * Store a default connector from card `source` to card `target`; resolves the write's op refs,
+ * none when `source` is no card any more, or null when the write was refused, which puts the
+ * source's connectors back and is toasted.
+ */
+async function connectTo(
+  store: CanvasStore,
+  source: string,
+  target: string,
+): Promise<OpRef[] | null> {
+  const from = store.cards.get(source)
+  const next = from ? connected(from, target) : null
+  const gesture = next ? beginGesture(store, [source]) : null
+  if (next === null || gesture === null) return []
+  store.place([next])
+  return sendGesture(store, gesture, 'canvas.connectFailed')
+}
+
+/** Add a card centred on world point `at`, or at a free spot near the middle of the view. */
 export type NewCard = (at?: Point) => void
+
+/** Add a card connected from card `source`: at a free spot on its `side`, or centred on a point. */
+export type NewConnectedCard = (source: string, where: Side | Point) => void
+
+export interface NewCards {
+  create: NewCard
+  createConnected: NewConnectedCard
+}
 
 export function useNewCard(
   store: CanvasStore,
   viewportRef: React.RefObject<HTMLDivElement | null>,
   editorRef: React.RefObject<RovingEditorHandle>,
   begin: (id: string) => void,
-): NewCard {
+): NewCards {
   const pageStore = usePageBlockStoreApi()
   /** Ends the edit of the card made last while it is open; the view going ends it too. */
   const ending = useRef<(() => void) | null>(null)
@@ -174,20 +206,23 @@ export function useNewCard(
     if (useBlockStore.getState().focusedBlockId !== id) end()
   }
 
-  const create = async (at?: Point): Promise<void> => {
-    const viewport = viewportRef.current
+  /** Whether a card drawn as `spot` would overlap a card. */
+  const taken = (spot: CanvasRect): boolean => store.cardsIn(spot).length > 0
+
+  /** Make a card at `rect`, connected from card `source` if one is given, and edit it. */
+  const make = async (rect: CanvasRect, source: string | null): Promise<void> => {
     const pageId = pageStore.getState().rootParentId
-    if (!viewport || pageId === null) return
-    const centre = at ?? viewCentre(viewport)
-    const card = {
-      id: newBlockId(),
-      x: snap(centre.x - CARD_SIZE.w / 2),
-      y: snap(centre.y - CARD_SIZE.h / 2),
-      ...CARD_SIZE,
-    }
-    const refs = await createCard(store, pageStore, pageId, card)
-    if (refs === null) return
-    // The view went while the create was on its way: nobody is there to edit the card.
+    if (pageId === null) return
+    const card = { id: newBlockId(), ...rect }
+    // Each write holds the cards' reads and moves `writeSeq`, so a read answered between the two
+    // is dropped for a new one, as after any write (`useCanvasData`).
+    const created = await createCard(store, pageStore, pageId, card)
+    if (created === null) return
+    const refs =
+      source === null || gone.current
+        ? created
+        : [...created, ...((await connectTo(store, source, card.id)) ?? [])]
+    // The view went while a write was on its way: nobody is there to edit the card.
     if (gone.current) {
       void discard(card.id, pageId, refs)
       return
@@ -198,5 +233,25 @@ export function useNewCard(
     watch(card.id, pageId, refs)
   }
 
-  return (at) => void create(at)
+  return {
+    create: (at) => {
+      const viewport = viewportRef.current
+      if (!viewport) return
+      // Searched as if beside a card to its left: the spots above and below come first, nearer
+      // than those beside, as a card is wider than it is tall.
+      void make(
+        at ? centredOn(at) : freeSpot(centredOn(viewCentre(viewport)), 'right', taken),
+        null,
+      )
+    },
+    createConnected: (source, where) => {
+      const from = store.drawnRect(source)
+      if (from === null) return
+      const rect =
+        typeof where === 'string'
+          ? freeSpot(besideSpot(from, where), where, taken)
+          : centredOn(where)
+      void make(rect, source)
+    },
+  }
 }

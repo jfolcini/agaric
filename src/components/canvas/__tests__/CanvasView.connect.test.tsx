@@ -1,7 +1,8 @@
 /**
  * CanvasView's connectors (#7214): the side dots a card under the pointer or selected shows, the
  * drag from a dot onto another card as one write and one undo step, the drops and cancels that
- * write nothing, the connector drawn between the cards and following them, and the connectors not
+ * write nothing (a click on a dot and a drop on empty canvas add a card instead:
+ * `CanvasView.quick-create.test.tsx`), the connector drawn between the cards and following them, and the connectors not
  * drawn because an end is not a card. Over the mock backend; the fixtures size the viewport, so
  * the board opens at 100 % and a screen pixel is a world pixel. `e2e/canvas-connect.spec.ts` runs
  * the same on the real backend, with real layout and pointer capture.
@@ -273,20 +274,16 @@ describe('CanvasView connect drag', () => {
     expect(storedEdges(alpha)).toEqual({ [`canvas_edge_${beta}`]: '{"line":"dashed"}' })
   })
 
-  it('a drop on the source, on empty canvas, or a click on a dot writes nothing', async () => {
+  it('a drop on the source writes nothing', async () => {
     const board = await openBoard()
     const { pageId, alpha } = board
     fireEvent.pointerDown(card('Alpha'), { ...MOUSE, buttons: 1, ...onScreen(120, 60) })
     release()
 
     connectFromAlpha(board, 100, 60)
-    connectFromAlpha(board, 330, 200)
-    pressDot(alpha, 'bottom', 0, 0)
-    release()
 
     expect(screen.getByTestId('canvas-connect-preview').closest('[hidden]')).not.toBeNull()
     expect(drawn()).toEqual([])
-    // The click on a dot kept the selection.
     expect(card('Alpha').hasAttribute('data-selected')).toBe(true)
     await landed()
     expect(storedEdges(alpha)).toEqual({})

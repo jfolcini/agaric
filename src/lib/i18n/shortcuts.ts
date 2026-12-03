@@ -233,6 +233,7 @@ export const shortcuts: Record<string, string> = {
   'keyboard.canvasNudge': 'Move the selected cards',
   'keyboard.canvasNudgeFar': 'Move the selected cards further',
   'keyboard.canvasResize': 'Resize the selected card',
+  'keyboard.canvasNewConnectedCard': 'Add a card connected to the selected card',
   'keyboard.canvasMenu': 'Open the menu of the selected cards',
 
   // Translators: Block tree section: "zoom in" shows only the focused block and the blocks nested

@@ -811,6 +811,15 @@ export const DEFAULT_SHORTCUTS: ShortcutBinding[] = [
     rebindable: false,
   },
   {
+    // A single selected card: a card on that side of it, connected from it, as a click on its dot.
+    id: 'canvasNewConnectedCard',
+    keys: 'Alt + Arrow keys',
+    category: 'keyboard.category.canvas',
+    description: 'keyboard.canvasNewConnectedCard',
+    condition: 'keyboard.condition.canvasFocused',
+    rebindable: false,
+  },
+  {
     id: 'canvasMenu',
     keys: 'Shift + F10',
     category: 'keyboard.category.canvas',

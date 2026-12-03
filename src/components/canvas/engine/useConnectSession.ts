@@ -4,8 +4,9 @@
  * facing the source, the card marked as the target; the preview is written to the DOM, so a frame
  * renders nothing in React. Dropping on that card stores a default connector on the source, as
  * one write and one undo step (`commit.ts`). A drop on a card the source already runs to selects
- * that connector, since one runs each way at most; it, a drop on the source or on empty canvas,
- * and a cancelled drag write nothing.
+ * that connector, since one runs each way at most; it, a drop on the source and a cancelled drag
+ * write nothing. A drop on empty canvas adds a card there, connected from the source
+ * (`useNewCard`).
  *
  * The card under the pointer is found by its world point in the store's grid index, not by the
  * DOM: the viewport captures the pointer, so every move is the viewport's.
@@ -32,6 +33,7 @@ import {
 } from '@/components/canvas/engine/geometry'
 import { connected } from '@/components/canvas/engine/sessions'
 import type { CanvasStore } from '@/components/canvas/engine/store'
+import type { NewConnectedCard } from '@/components/canvas/useNewCard'
 
 /** A press on a connect dot: the dot's card and side. */
 export interface DotPress {
@@ -43,6 +45,8 @@ export interface ConnectSession extends DotPress {
   gesture: Gesture
   /** The card under the pointer, other than the source: the one a drop connects to. */
   target: string | null
+  /** The world point under the pointer while it is over empty canvas: where a drop adds a card. */
+  drop: Point | null
 }
 
 /** The connect dot `target` is, or is inside, or null. */
@@ -76,7 +80,7 @@ export interface Connect {
   /** Begin from the dot pressed, or refuse with a message (`beginGesture`). */
   begin: (dot: DotPress) => ConnectSession | null
   move: (session: ConnectSession, e: { clientX: number; clientY: number }) => void
-  /** End the drag, connecting to the card under the pointer if `commit`. */
+  /** End the drag, connecting to what is under the pointer if `commit`. */
   end: (session: ConnectSession, commit: boolean) => void
 }
 
@@ -84,6 +88,7 @@ export function useConnectSession(
   store: CanvasStore,
   pageId: string,
   viewportRef: React.RefObject<HTMLDivElement | null>,
+  createConnected: NewConnectedCard,
 ): Connect {
   const previewRef = useRef<HTMLDivElement>(null)
 
@@ -112,7 +117,7 @@ export function useConnectSession(
     previewRef,
     begin: (dot) => {
       const gesture = beginGesture(store, [dot.cardId])
-      return gesture === null ? null : { ...dot, gesture, target: null }
+      return gesture === null ? null : { ...dot, gesture, target: null, drop: null }
     },
     move: (session, e) => {
       const viewport = viewportRef.current
@@ -120,10 +125,12 @@ export function useConnectSession(
       const pointer = worldAt(viewport, e.clientX, e.clientY)
       const hit = cardAt(store, pointer)
       session.target = hit === session.cardId ? null : hit
+      session.drop = hit === null ? pointer : null
       draw(session, pointer)
     },
     end: (session, commit) => {
       if (previewRef.current) previewRef.current.hidden = true
+      if (commit && session.drop !== null) createConnected(session.cardId, session.drop)
       const source = store.cards.get(session.cardId)
       const next = commit && source ? connected(source, session.target) : null
       if (next === null) {
