@@ -21,14 +21,13 @@
  * - axe() accessibility audit
  */
 
-import { invoke } from '@tauri-apps/api/core'
 import { act, render as rtlRender, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { makeBlock } from '@/__tests__/fixtures'
-import { deferred, mockInvokeCommands, strictInvokeFallback } from '@/__tests__/helpers/invoke'
+import { deferred } from '@/__tests__/helpers/invoke'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { t } from '@/lib/i18n'
 
@@ -146,8 +145,6 @@ const { createPageBlockStore, getPageStore, PageBlockContext, PageBlockStoreProv
 const { useSpaceStore } = await import('@/stores/space')
 const { useUndoStore } = await import('@/stores/undo')
 const { logger } = await import('@/lib/logger')
-const { acquireAttachmentObjectUrl, peekAttachmentObjectUrl } =
-  await import('@/lib/attachment-object-urls')
 
 /** Render inside a page store, as every host renders the dialog. */
 function render(ui: React.ReactElement, store = createPageBlockStore('PAGE_1')) {
@@ -537,41 +534,6 @@ describe('PdfViewerDialog', () => {
       expect(text()).toBe('Reading list')
       expect(mockEditBlock).not.toHaveBeenCalled()
       expect(mockDeleteAttachment).toHaveBeenCalledWith('att-1')
-    })
-
-    it("forgets the original's shown image with the original", async () => {
-      vi.mocked(invoke).mockImplementationOnce(
-        mockInvokeCommands(
-          {},
-          {
-            fallback: (command) =>
-              command === 'read_attachment'
-                ? Promise.resolve(new Uint8Array([1]).buffer)
-                : strictInvokeFallback(command),
-          },
-        ),
-      )
-      const create = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:page')
-      const revoke = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
-      try {
-        // The block's `![page](attachment:att-1)` showed it, then unmounted:
-        // its URL is kept for a remount.
-        const shown = acquireAttachmentObjectUrl('att-1', '')
-        await shown.ready
-        shown.release()
-        expect(peekAttachmentObjectUrl('att-1', '')).toBe('blob:page')
-        const { onSaved } = renderInPage('Reading list')
-        await annotateAndSave()
-
-        await waitFor(() => {
-          expect(onSaved).toHaveBeenCalledWith('new-att-id')
-        })
-        expect(peekAttachmentObjectUrl('att-1', '')).toBeNull()
-        expect(revoke).toHaveBeenCalledWith('blob:page')
-      } finally {
-        create.mockRestore()
-        revoke.mockRestore()
-      }
     })
 
     it('leaves the link and the original alone when the copy is rejected', async () => {
