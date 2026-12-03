@@ -110,7 +110,7 @@ While the mouse button is down nothing new is drawn, so a click's syntax appears
 | Insert a date at the cursor | `Ctrl+Shift+D` |
 | Set a due / scheduled date | Toolbar (no default keyboard binding) |
 | Cycle task state | `Ctrl+Enter` or `Ctrl+L` |
-| Multi-select adjacent blocks | `Shift+Click`, `Ctrl+Click`, `Ctrl+A` (within page). From two selected blocks the batch toolbar sets their task state or priority or deletes them; one selected block acts through its block menu |
+| Multi-select adjacent blocks | `Shift+Click`, `Ctrl+Click`, `Ctrl+A` (within page); on a link or block reference, `Shift+Click` opens its page in the [side pane](views.md#side-pane) instead. From two selected blocks the batch toolbar sets their task state or priority or deletes them; one selected block acts through its block menu |
 | Delete block | Toolbar → *Delete*, the block menu's *Delete* or the batch toolbar's (each toast offers *Undo*, as a swipe's does, the batch's bringing back every block it deleted), or `Ctrl+Backspace` on an empty block |
 | Drag to reorder | Drag the gutter handle; on touch, hold a block, then drag it |
 | Block menu (touch) | Hold a block and let go |
@@ -282,7 +282,7 @@ The journal's day has no Markdown mode, so no link.
   A block it refuses (a pasted link to a page in another space, say) waits, with the blocks under it, until it changes; the rest of the page still saves.
 - **The Markdown syntax around the cursor** (*Show Markdown syntax around the cursor*, above) works here as in block mode, around the cursor's block only.
 - **It shows** text with its marks, headings, code blocks with their highlighting, math, Mermaid, images written in the text, and links, tags and block references as chips that open what they point to, with the `[[`, `#` and `((` pickers.
-  As in block mode, `Ctrl+click` or a middle click on a link or block reference opens it in a tab behind, and `Alt+Enter` follows the one at the cursor.
+  As in block mode, `Ctrl+click` or a middle click on a link or block reference opens it in a tab behind, `Shift+click` opens its page in the [side pane](views.md#side-pane), and `Alt+Enter` follows the one at the cursor.
   A block reference peeks on hover and a page link previews its page on Ctrl (Cmd) + hover, as in block mode.
 - **Bubble menus act on what the cursor rests in**, with block mode's words and icons.
   In a link: its URL, *External link* (block mode's link popover, as `Ctrl+K` opens it), *Open link* and *Remove*.

@@ -111,7 +111,7 @@ function ResizeHandle({
       aria-valuemin={MIN_SHARE}
       aria-valuemax={MAX_SHARE}
       tabIndex={0}
-      className="absolute inset-y-0 left-0 z-10 w-1.5 cursor-col-resize touch-none hover:bg-border focus-ring-visible"
+      className="absolute inset-y-0 left-0 z-10 w-1.5 cursor-col-resize touch-none hover:bg-border focus-ring-visible coarse:hidden"
       onPointerDown={(e) => {
         const row = e.currentTarget.parentElement?.parentElement
         if (e.button !== 0 || !row) return

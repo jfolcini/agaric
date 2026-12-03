@@ -87,8 +87,8 @@ The page header shows inherited tags as dashed, italic chips; a `tag:` search do
 - **Page chip**: links render as a chip with the target's title.
   Click to navigate; the page opens in the active tab.
 - **Follow a link from the keyboard or into another tab**: `Alt+Enter` with the cursor on or right beside a page link or block reference follows it as a click does (rebind it in Settings → Keyboard).
-  On desktop, `Ctrl+click` (`Cmd+click` on macOS) or a middle click opens the target in a tab behind the current one.
-  All three work in blocks and in page mode.
+  On desktop, `Ctrl+click` (`Cmd+click` on macOS) or a middle click opens the target in a tab behind the current one, and `Shift+click` opens its page in the [side pane](views.md#side-pane) beside the view.
+  Each works in blocks and in page mode.
 - **Insert a block reference**: type `((` to open the **BlockRefPicker**.
   Pick the block you want to point at.
 - **Typed anchors**: typing `[[Page#Heading]]` or `[[Page#^ULID]]`, or picking the page after typing `[[Page#Heading`, makes a block reference to the block the anchor names on that page: the first block, in page order, whose first line is a heading of that text (case and spacing aside), or the block of that id.

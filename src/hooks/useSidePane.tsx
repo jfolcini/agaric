@@ -26,9 +26,12 @@ const SidePaneContext = createContext<SidePaneContextValue | undefined>(undefine
 
 export function SidePaneProvider({ children }: { children: ReactNode }): ReactElement {
   const spaceId = useSpaceStore((s) => s.currentSpaceId)
-  // Held with the space it was opened in: a page id means nothing in another space.
+  // Held with the space it was opened in: a page id means nothing in another space, and on
+  // the way back it may name a page trashed meanwhile that the flushed resolve cache reads
+  // as live, so a switch closes the pane rather than hiding it.
   const [held, setHeld] = useState<{ pageId: string; spaceId: string | null } | null>(null)
-  const pageId = held !== null && held.spaceId === spaceId ? held.pageId : null
+  if (held !== null && held.spaceId !== spaceId) setHeld(null)
+  const pageId = held?.pageId ?? null
 
   const open = useCallback((id: string) => setHeld({ pageId: id, spaceId }), [spaceId])
   const close = useCallback(() => setHeld(null), [])

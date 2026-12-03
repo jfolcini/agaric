@@ -152,7 +152,7 @@ describe('SidePane — opening and closing', () => {
     expect(onClosed).toHaveBeenCalledTimes(1)
   })
 
-  it('a switch of space closes it', async () => {
+  it('a switch of space closes it, and switching back does not reopen it', async () => {
     const user = userEvent.setup()
     renderShell()
     await openInPane(user, 'PANE_PAGE')
@@ -160,7 +160,11 @@ describe('SidePane — opening and closing', () => {
     act(() => {
       useSpaceStore.setState({ currentSpaceId: 'SPACE_B' })
     })
+    expect(queryPane()).not.toBeInTheDocument()
 
+    act(() => {
+      useSpaceStore.setState({ currentSpaceId: 'SPACE_A' })
+    })
     expect(queryPane()).not.toBeInTheDocument()
   })
 
@@ -217,6 +221,9 @@ describe('SidePane — opening and closing', () => {
 
     await user.keyboard('{ArrowRight>20/}')
     expect(divider).toHaveAttribute('aria-valuenow', '20')
+
+    await user.keyboard('{ArrowLeft>25/}')
+    expect(divider).toHaveAttribute('aria-valuenow', '60')
   })
 })
 
