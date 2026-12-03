@@ -35,10 +35,10 @@ describe('applyMotionPreference', () => {
     expect(root.getAttribute('data-motion')).toBeNull()
   })
 
-  it('maps "full" and "fast" to their numeric scales without the off attribute', () => {
+  it('maps "full" and "fast" to their numeric scales, "full" marked to lift the OS reset', () => {
     applyMotionPreference('full')
     expect(root.style.getPropertyValue('--motion-scale')).toBe('1')
-    expect(root.getAttribute('data-motion')).toBeNull()
+    expect(root.getAttribute('data-motion')).toBe('full')
 
     applyMotionPreference('fast')
     expect(root.style.getPropertyValue('--motion-scale')).toBe('0.5')
