@@ -1,0 +1,60 @@
+name: Cancel CI of closed branches
+
+# When a branch is deleted, or a pull request closes without merging, cancels
+# every unfinished workflow run of that branch: they can no longer gate
+# anything, and each one holds runner slots every open PR is queueing for.
+# GitHub cancels nothing on close by itself. A merge is covered by the delete
+# of its head branch (the repository deletes head branches on merge), so it
+# starts one run, not two. The PR's head branch is matched only when it lives
+# in this repository, because a fork's branch name can be `main`. Every API
+# failure is a warning, never a failure: a Dependabot or fork event gets a
+# read-only token, and a run may finish between the listing and its cancel.
+
+on:
+  pull_request:
+    types: [closed]
+  delete:
+
+permissions: {}
+
+jobs:
+  cancel:
+    if: >-
+      (github.event_name == 'pull_request' && !github.event.pull_request.merged
+        && github.event.pull_request.head.repo.full_name == github.repository)
+      || (github.event_name == 'delete' && github.event.ref_type == 'branch')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      actions: write
+    steps:
+      - name: Cancel the branch's unfinished workflow runs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          BRANCH: ${{ github.event.pull_request.head.ref || github.event.ref }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          OWN_RUN: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          if [ -z "$BRANCH" ] || [ "$BRANCH" = "$DEFAULT_BRANCH" ]; then
+            echo "::warning::No branch to clean up ('$BRANCH')."
+            exit 0
+          fi
+          if ! runs=$(gh api -X GET "repos/$REPO/actions/runs" -f branch="$BRANCH" -F per_page=100 --jq '
+            .workflow_runs[]
+            | select(.status != "completed" and (.id | tostring) != env.OWN_RUN)
+            | "\(.id) \(.name)"'); then
+            echo "::warning::Could not list the workflow runs of $BRANCH."
+            exit 0
+          fi
+          cancelled=''
+          while read -r id name; do
+            [ -n "$id" ] || continue
+            if gh api -X POST "repos/$REPO/actions/runs/$id/cancel" > /dev/null; then
+              cancelled="$cancelled${cancelled:+, }$name"
+            else
+              echo "::warning::Could not cancel $name (run $id)."
+            fi
+          done <<< "$runs"
+          echo "::notice::$BRANCH is closed: cancelled ${cancelled:-no run}."
