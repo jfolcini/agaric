@@ -14,19 +14,13 @@ import { create } from 'zustand'
 import { unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
 import { resolveStoreTitle, unresolvedBlockLabel } from '@/lib/block-title'
+import { MAX_BATCH_BLOCK_IDS } from '@/lib/ipc-helpers'
 import { logger } from '@/lib/logger'
 import { requireActiveScope } from '@/lib/space-scope'
 import { migrateTagColors } from '@/lib/tag-colors'
 import { useSpaceStore } from '@/stores/space'
 
 const MAX_CACHE_SIZE = 10_000
-
-/**
- * The backend's `batch_resolve` cap (`MAX_BATCH_BLOCK_IDS` in
- * `src-tauri/agaric-store/src/pagination/mod.rs`). Past it a targeted preload
- * falls back to the full scan, which is always a superset (#3321).
- */
-const TARGETED_PRELOAD_MAX_IDS = 5000
 
 /**
  * Key space when no space is active (boot, test fixtures). Tags are space-scoped
@@ -219,10 +213,13 @@ interface PreloadEntry {
   trailingIds: Set<string> | null
 }
 
-/** The ids for a targeted rescan, or `null` for the full scan (absent, empty, oversize). */
+/**
+ * The ids for a targeted rescan, or `null` for the full scan: absent, empty, or more than one
+ * `batch_resolve` takes. The full scan is always a superset (#3321).
+ */
 function narrowToTargetedIds(changedPageIds: ReadonlySet<string> | undefined): string[] | null {
   if (changedPageIds === undefined || changedPageIds.size === 0) return null
-  if (changedPageIds.size > TARGETED_PRELOAD_MAX_IDS) return null
+  if (changedPageIds.size > MAX_BATCH_BLOCK_IDS) return null
   return [...changedPageIds]
 }
 
@@ -330,7 +327,7 @@ export const useResolveStore = create<ResolveStore>((set, get) => {
       const known = namedIds.get(spaceId)
       const cachedBlockIds = cachedIds(
         spaceId,
-        TARGETED_PRELOAD_MAX_IDS - targetedIds.length,
+        MAX_BATCH_BLOCK_IDS - targetedIds.length,
         (id, entry) => entry.resolved && !targeted.has(id) && known?.has(id) !== true,
       )
       await batchResolveInto(spaceId, [...targetedIds, ...cachedBlockIds], into)
@@ -359,8 +356,8 @@ export const useResolveStore = create<ResolveStore>((set, get) => {
     const writesAtStart = tagColorWrites
     const colors: Record<string, string> = {}
     try {
-      for (let i = 0; i < tagIds.length; i += TARGETED_PRELOAD_MAX_IDS) {
-        const chunk = tagIds.slice(i, i + TARGETED_PRELOAD_MAX_IDS)
+      for (let i = 0; i < tagIds.length; i += MAX_BATCH_BLOCK_IDS) {
+        const chunk = tagIds.slice(i, i + MAX_BATCH_BLOCK_IDS)
         const props = unwrap(await commands.getBatchProperties(chunk))
         for (const [tagId, rows] of Object.entries(props)) {
           const color = rows.find((r) => r.key === 'color')?.value_text
@@ -432,7 +429,7 @@ export const useResolveStore = create<ResolveStore>((set, get) => {
       for (const id of droppedTagIds) named.delete(id)
       const stale = cachedIds(
         spaceId,
-        TARGETED_PRELOAD_MAX_IDS,
+        MAX_BATCH_BLOCK_IDS,
         targetedIds === null
           ? (id, entry) => entry.resolved && !named.has(id)
           : (id, entry) => entry.resolved && droppedTagIds.has(id),
@@ -682,7 +679,7 @@ export const useResolveStore = create<ResolveStore>((set, get) => {
       if (spaceId == null) return
       const ids = cachedIds(
         spaceId,
-        TARGETED_PRELOAD_MAX_IDS,
+        MAX_BATCH_BLOCK_IDS,
         (_id, entry) => entry.deleted && entry.resolved,
       )
       if (ids.length === 0) return
