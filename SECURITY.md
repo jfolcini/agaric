@@ -64,7 +64,7 @@ The supported version is **the latest tagged release on `main`**. Earlier releas
 **Do not open a public GitHub issue or PR for a security finding.** Use one of the following private channels, in this order of preference:
 
 1. **GitHub Security Advisory** — open a draft via the "Report a vulnerability" button at <https://github.com/jfolcini/agaric/security/advisories/new>. This keeps the report inside the same threading model used for Dependabot triage, and GitHub will assign a CVE / GHSA identifier when the advisory is published.
-2. **Email** — `jfolcini86@gmail.com`, subject prefix `[agaric security]`. PGP is not currently published; if you would like an encrypted reply, say so in the first message and a key will be exchanged out-of-band.
+2. **Email** — `agaric.app@gmail.com`, subject prefix `[agaric security]`. PGP is not currently published; if you would like an encrypted reply, say so in the first message and a key will be exchanged out-of-band.
 
 Please include in the report:
 
