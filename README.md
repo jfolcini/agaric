@@ -8,6 +8,7 @@
   <a href="LICENSE"><img alt="License" src="https://img.shields.io/badge/license-GPL--3.0--or--later-blue"></a>
   <a href="PRIVACY.md"><img alt="Privacy policy: no telemetry" src="https://img.shields.io/badge/privacy-no%20telemetry-brightgreen"></a>
   <a href="https://snapcraft.io/agaric"><img alt="Get it from the Snap Store" src="https://snapcraft.io/agaric/badge.svg"></a>
+  <a href="https://apps.microsoft.com/detail/9PNX580F5GPB?mode=direct"><img alt="Download from the Microsoft Store" src="https://get.microsoft.com/images/en-us%20dark.svg" height="20"></a>
   <a href="https://securityscorecards.dev/viewer/?uri=github.com/jfolcini/agaric"><img alt="OpenSSF Scorecard" src="https://api.securityscorecards.dev/projects/github.com/jfolcini/agaric/badge"></a>
   <a href="https://www.bestpractices.dev/projects/12870"><img alt="OpenSSF Best Practices" src="https://www.bestpractices.dev/projects/12870/badge"></a>
   <a href="https://slsa.dev"><img alt="SLSA 3" src="https://slsa.dev/images/gh-badge-level3.svg"></a>
