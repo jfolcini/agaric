@@ -3541,7 +3541,7 @@ pub struct CreateBlockSpec {
 /// it: one IPC, one writer-lock window, one op_log scope.
 ///
 /// Per-spec semantics: each entry in `specs` runs through
-/// [`create_block_in_tx`] (the same helper [`import_markdown_inner`] uses
+/// [`CommandTx::create_block`] (the same helper [`import_markdown_inner`] uses
 /// in `src-tauri/src/commands/pages/markdown.rs`), accumulating
 /// `(BlockRow, OpRecord)` pairs. After
 /// the `CreateBlock` op is appended, every `(key, value)` pair in

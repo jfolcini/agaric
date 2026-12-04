@@ -170,7 +170,7 @@ pub fn typed_property_args_for_registry_value(
 /// Pure per-block create validation: block_type membership + content-length
 /// cap. Extracted from [`create_block_in_tx`]'s former inline steps 1 / 1c so
 /// `create_blocks_batch_inner` can PRE-validate every spec BEFORE the first
-/// `apply_op_projected` call commits a block into the shared per-space Loro
+/// `apply_op_tx` call commits a block into the shared per-space Loro
 /// engine — a mid-batch shape rejection must not leave earlier specs applied
 /// in the (non-transactional) engine while SQL + op_log roll back.
 pub fn validate_create_block_shape(block_type: &str, content: &str) -> Result<(), AppError> {
@@ -285,7 +285,7 @@ async fn validate_parent_in_tx(
     }
 
     // 2b. Referential cross-space integrity — validated BEFORE the engine
-    // apply in `create_block_in_tx`. `apply_op_projected` COMMITS the block
+    // apply in `create_block_in_tx`. `apply_op_tx` COMMITS the block
     // into the shared per-space LoroDoc, and the engine has no rollback:
     // running this fallible check after it (the old post-INSERT ordering)
     // left a phantom committed node in the CRDT on rejection — op_log + SQL
@@ -338,8 +338,9 @@ pub(crate) async fn live_child_count(
 /// already past every live sibling it knows, so this is a no-op, except in the
 /// #2250 window, where SQL holds live siblings the engine lacks: that rank can
 /// sit below theirs and is lifted, which is harmless, since the block stays
-/// last among its live siblings. The op-log payload is untouched, only the
-/// projected SQL column.
+/// last among its live siblings. A create whose re-rank its transaction defers
+/// ([`create_block_in_chunk`]) takes its engine rank back at the flush. The
+/// op-log payload is untouched, only the projected SQL column.
 async fn restore_bare_append_position_in_tx(
     tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
     parent_id: Option<&str>,
@@ -522,7 +523,7 @@ pub async fn create_block_in_chunk(
     crate::apply::kernel::apply_op_tx(&mut *tx, &op_record, chunk, state).await?;
 
     // #2344: the `page_id`/`space_id` in-tx re-stamp that used to live here (old
-    // step (a)) is now performed by the routed `apply_op_projected` maintenance
+    // step (a)) is now performed by the routed `apply_op_tx` maintenance
     // step — the #2349 `PreOpState::Create` arm of
     // `maintain_pages_cache_counts_after_op` runs the IDENTICAL
     // `UPDATE blocks SET page_id = ?, space_id = (SELECT space_id ...)` for
@@ -536,7 +537,7 @@ pub async fn create_block_in_chunk(
     }
 
     // #2344: the owning-page `pages_cache` count recompute that used to run here
-    // (old step (d)) is now performed by the routed `apply_op_projected`
+    // (old step (d)) is now performed by the routed `apply_op_tx`
     // maintenance step — the `recompute_pages_cache_counts_for_pages` at the
     // tail of `maintain_pages_cache_counts_after_op` (inline, or at the
     // `chunk`'s flush),

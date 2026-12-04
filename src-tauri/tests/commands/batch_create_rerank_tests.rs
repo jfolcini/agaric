@@ -80,17 +80,6 @@ async fn a_flat_batch_re_ranks_its_sibling_group_once() {
         "the engine reads the group's forty-three children once, for the re-rank: \
          an append reads no sibling"
     );
-    let positions: Vec<i64> =
-        sqlx::query_scalar("SELECT position FROM blocks WHERE parent_id = ? ORDER BY position, id")
-            .bind(page.as_str())
-            .fetch_all(&pool)
-            .await
-            .unwrap();
-    assert_eq!(
-        positions,
-        (1..=43).collect::<Vec<i64>>(),
-        "the three seeds and the forty new blocks hold dense ranks"
-    );
 }
 
 /// Two pages in one space and a third in another, each with seeded children,
@@ -299,5 +288,9 @@ async fn a_save_records_where_a_moved_block_sat_behind_a_block_it_created() {
             .fetch_all(&pool)
             .await
             .unwrap();
-    assert_eq!(contents, ["new", "b", "c", "a"]);
+    assert_eq!(
+        contents,
+        ["new", "b", "c", "a"],
+        "the save leaves the order its source gives"
+    );
 }

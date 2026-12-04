@@ -5469,7 +5469,7 @@ async fn local_create_block_link_parity_local_matches_remote_2344() {
             .unwrap();
     }
 
-    // ── LOCAL command path (create_block_inner → apply_op_projected(false)) ──
+    // ── LOCAL command path (create_block_inner → apply_op_tx) ──
     let (pool_l, _dir_l) = test_pool().await;
     let mat_l = test_materializer(&pool_l);
     let state_l = mat_l.loro_state();

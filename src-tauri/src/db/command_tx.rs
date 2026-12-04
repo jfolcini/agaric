@@ -392,7 +392,7 @@ impl CommandTx {
     /// creates into one group cost one re-rank, not N. Until then a group's
     /// `blocks.position` holds the rank each block was created at, so a caller
     /// flushes before it reads sibling order from SQL in this transaction.
-    // One argument over the clippy threshold, as `create_block_in_tx` is.
+    // The flat arguments of `create_block_in_tx`, which allows the same lint.
     #[allow(clippy::too_many_arguments)]
     pub async fn create_block(
         &mut self,

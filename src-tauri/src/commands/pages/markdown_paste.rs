@@ -68,7 +68,7 @@ pub(crate) async fn copy_page_blocks_in_tx(
     for (block, key, text) in held_lists(&data) {
         lines.note_list(HeldBy::Block(Some(&block)), key, text);
     }
-    let created = Box::pin(create_parsed_blocks(
+    Box::pin(create_parsed_blocks(
         tx,
         materializer,
         device_id,
@@ -77,10 +77,8 @@ pub(crate) async fn copy_page_blocks_in_tx(
         &blocks,
         &lines,
     ))
-    .await?;
-    // The caller goes on in this transaction, and may read sibling order.
-    tx.flush_creates().await?;
-    Ok(Ok(created))
+    .await
+    .map(Ok)
 }
 
 /// `blocks` with each content rewritten by `expand`, and each block it answers
@@ -310,8 +308,6 @@ pub(crate) async fn append_markdown_in_tx(
         &lines,
     ))
     .await?;
-    // The caller goes on in this transaction, and may read sibling order.
-    tx.flush_creates().await?;
     created.extend(appended);
     Ok((
         tx,
