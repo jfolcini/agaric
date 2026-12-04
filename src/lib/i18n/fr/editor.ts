@@ -218,8 +218,6 @@ export const editor: Record<string, string> = {
   'slashCommand.description.turnNumberedList': 'Transformer le bloc en élément de liste numérotée.',
   'slashCommand.description.turnBulletList': 'Transformer le bloc en élément de liste à puces.',
   'slashCommand.description.turnCallout': 'Transformer le bloc en encadré d’information.',
-  'editor.templatePlaceholder':
-    'Saisissez /template pour partir d’un modèle, ou commencez simplement à écrire...',
   'editor.emptyBlockPlaceholder':
     'Saisissez / pour les commandes, [[ pour lier, @ pour étiqueter, {{ pour une requête · Shift+Enter pour un saut de ligne',
   'block.swipe.releaseToDelete': 'Relâchez pour supprimer',

@@ -1,6 +1,6 @@
 /**
  * Page mode's document look (#5691) against the mock backend: a page reads as a
- * document in a frame, with the footer's hint under it, and a block's property
+ * document, its frame and footer hint hidden at rest, and a block's property
  * chips and attachment badge hidden at rest, shown on the pointer, the caret or
  * the focus, and reachable by Tab, while its dates and priority stay shown,
  * with no axe violations.
@@ -100,7 +100,7 @@ test.describe('page mode document look (#5691) @editor @pages', () => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
   })
 
-  test('the page reads as a document in a frame, the footer hints at Markdown and /, and it passes axe', async ({
+  test('the page reads as a document, with no frame or footer at rest, and it passes axe', async ({
     page,
   }) => {
     const { ids } = await seedDocument(page)
@@ -108,7 +108,8 @@ test.describe('page mode document look (#5691) @editor @pages', () => {
     const task = page.locator(`${EDITOR} [data-page-block-id="${ids[3]}"]`)
     await expect(task.locator('.due-date-chip')).toBeVisible()
 
-    await expect(page.getByText(HINT)).toBeVisible()
+    // The frame and its footer show while the page is edited (`empty-page-look.spec.ts`).
+    await expect(page.getByText(HINT)).toBeHidden()
     // The task's dates and priority stay shown at rest; its property chip does not.
     expect(await opacity(task.locator('.due-date-chip'))).toBe('1')
     expect(await opacity(task.locator('[data-testid="priority-badge"]'))).toBe('1')

@@ -217,8 +217,6 @@ export const editor: Record<string, string> = {
   'slashCommand.description.turnBulletList':
     'Transforme o bloco em um item de lista com marcadores.',
   'slashCommand.description.turnCallout': 'Transforme o bloco em uma caixa de informação.',
-  'editor.templatePlaceholder':
-    'Digite /template para começar a partir de um modelo, ou simplesmente comece a digitar...',
   'editor.emptyBlockPlaceholder':
     'Digite / para comandos, [[ para vincular, @ para etiquetar, {{ para uma consulta · Shift+Enter para quebrar a linha',
   'block.swipe.releaseToDelete': 'Solte para excluir',

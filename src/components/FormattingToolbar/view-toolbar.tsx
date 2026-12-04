@@ -68,8 +68,9 @@ export function useViewToolbar(
 
 /**
  * `room`: the view edits blocks, so the slot keeps the bar's room under the header
- * at all times (with the scroller's top padding, the bar's `h-7`), and showing the
- * bar moves nothing. The bar's buttons line up with the blocks' reading column.
+ * at all times (with the scroller's top padding, the bar's `h-7`, and a gap that
+ * keeps the edited block's box off the bar's rule), and showing the bar moves
+ * nothing. The bar's buttons line up with the blocks' reading column.
  */
 export function ViewToolbarSlot({ room }: { room: boolean }): React.ReactElement | null {
   const shown = useSyncExternalStore(subscribe, () => current)
@@ -101,7 +102,10 @@ export function ViewToolbarSlot({ room }: { room: boolean }): React.ReactElement
   return (
     // Sticky offsets count from inside the scroller's padding, which the bar covers.
     <div
-      className={cn('pointer-events-none sticky top-0 z-20', room && 'h-3 md:h-1')}
+      className={cn(
+        'pointer-events-none sticky top-0 z-20',
+        room && 'h-[calc(2.25rem-var(--pane-gutter))]',
+      )}
       data-view-toolbar=""
     >
       {shown && (

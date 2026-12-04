@@ -241,6 +241,33 @@ describe('PageModeEditor', () => {
     },
   )
 
+  it('marks its frame as edited while the document is, for the frame and footer to show', async () => {
+    const { pageId } = seedPage(['first'])
+    const { container } = renderPageMode(pageId)
+    render(<input aria-label="Elsewhere" />)
+    const editor = await editorIn(container)
+    const frame = container.querySelector('.page-mode-frame') as HTMLElement
+    expect(frame).not.toHaveAttribute('data-editing')
+
+    act(() => editor.view.focus())
+    expect(frame).toHaveAttribute('data-editing')
+    act(() => screen.getByRole('textbox', { name: 'Elsewhere' }).focus())
+    expect(frame).not.toHaveAttribute('data-editing')
+  })
+
+  it.each([
+    ['the page’s first block, empty', 'block.emptyPlaceholder', [''], 0],
+    ['an empty line after it', 'pageMode.placeholder', ['first', ''], 1],
+  ] as const)('in %s, shows %s', async (_where, key, texts, index) => {
+    const { pageId } = seedPage([...texts])
+    const { container } = renderPageMode(pageId)
+    const editor = await editorIn(container)
+
+    caretTo(editor, index)
+    const line = container.querySelectorAll('[data-page-block] p')[index]
+    expect(line).toHaveAttribute('data-placeholder', t(key))
+  })
+
   it('saves typing through the block commands, one undo entry per block as block mode', async () => {
     const { pageId, ids } = seedPage(['first', 'second'])
     const { container, handle } = renderPageMode(pageId)

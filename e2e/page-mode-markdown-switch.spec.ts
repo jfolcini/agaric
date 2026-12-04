@@ -93,8 +93,12 @@ async function focusedBuffer(page: Page, shows: string): Promise<Locator> {
   return buffer
 }
 
-/** Page mode's footer link to Edit as Markdown; resolves the buffer, focused. */
+/**
+ * Page mode's footer link to Edit as Markdown, which shows while the page is
+ * edited; resolves the buffer, focused.
+ */
 async function openMarkdownFromFooter(page: Page, shows: string): Promise<Locator> {
+  await page.locator(EDITOR).click()
   await page.getByRole('button', { name: 'Edit as Markdown', exact: true }).click()
   return focusedBuffer(page, shows)
 }

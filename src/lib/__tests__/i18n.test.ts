@@ -195,7 +195,6 @@ describe('key existence', () => {
     'pageBrowser.searchPlaceholder',
 
     // Editor
-    'editor.templatePlaceholder',
     'editor.emptyBlockPlaceholder',
 
     // Property

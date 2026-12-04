@@ -12,6 +12,7 @@ From the keyboard, `Enter` or `F2` on the block under the selection cursor edits
 
 The block being edited sits in a box that holds its whole row: a task's checkbox, the text and the chips under it, on a page and on a journal day.
 Page mode draws no box per block.
+A page's first block, while it is empty, reads *Start writing, or type / for commands*, in either mode, at rest and while edited, so focusing it changes nothing but the caret.
 
 While a block is edited, or page mode's document, the **FormattingToolbar** shows, one per view, pinned under the view header in room the view keeps for it, its buttons over the reading column, so showing it moves no text; it acts on the edited block and goes once nothing is edited.
 With *Tab indents blocks* off in Settings → Editor, `Shift+Tab` from the text moves into it and `Tab` back.
@@ -243,7 +244,9 @@ Settings › Editor › *Edit pages as* sets how pages open on this device: **Bl
 The page header's *Blocks | Page* switch, or `Ctrl+E` / `Ctrl+Shift+M`, changes it for the page on screen; on a touch phone the switch is a row of the header's *Page actions* menu, *Edit as page* or *Edit as blocks*, so the header keeps to one row.
 The journal's Daily view opens its day's page the same way, its switch at the end of the row above the day (on a touch phone, a row of the *Page actions* menu that ends it); the Weekly and Stream views, a day's blocks under each date, stay in blocks whatever the setting says, and Monthly is a calendar with no editor.
 
-The page reads as a document in a frame, as GitLab's rich text editor shows one: no box around each block and no mark on the one the cursor is in, paragraphs spaced apart and list items closer, headings with space above them and a rule under the first two levels, and a footer under the text with a hint, *Supports Markdown.
+The page reads as a document, as GitLab's rich text editor shows one: no box around each block and no mark on the one the cursor is in, paragraphs spaced apart and list items closer, and headings with space above them and a rule under the first two levels.
+While it is edited it sits in a frame, with a footer under the text; at rest neither shows, so the page looks as it does in block mode, and both keep their room, so editing moves nothing.
+The footer holds a hint, *Supports Markdown.
 Type / for commands*, whose halves open side sheets (bottom sheets on a phone): every Markdown construct the editor reads, with what you type and what it becomes, and every slash command page mode offers, by the menu's categories, with its shortcut; both filter.
 Beside it is the *Edit as Markdown* link, as GitLab's *Switch to plain text editing*: it saves the text and opens the page's Markdown buffer, whose *Page* link comes back (see [Edit as Markdown](#edit-as-markdown)).
 The journal's day has no Markdown mode, so no link.
