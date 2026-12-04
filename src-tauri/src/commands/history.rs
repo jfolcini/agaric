@@ -28,8 +28,7 @@ use agaric_store::space::SpaceScope;
 use super::*;
 
 /// C5 (#344): upper bound on the number of ops a single batch revert may
-/// process, and where the group walks of [`find_undo_group_inner`] and
-/// [`undo_page_group_inner`] stop. A
+/// process, and where the group walk of [`undo_page_group_inner`] stops. A
 /// point-in-time restore (`restore_page_to_op_inner`) previously
 /// collected *every* reversible op past the restore point with no
 /// ceiling, so a long-lived page could hand `revert_ops_inner` a Vec
