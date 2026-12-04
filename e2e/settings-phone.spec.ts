@@ -71,8 +71,14 @@ test.describe('Settings on a phone @mobile @settings', () => {
     await expect(page.getByTestId('settings-panel-editor')).toHaveCount(0)
   })
 
-  test("a section's Back arrow lines up with the section's text", async ({ page }) => {
+  test("a section's Back arrow lines up with its text, and its name with the header's", async ({
+    page,
+  }) => {
     await expectBackArrowOnTextEdge(page)
+
+    const name = await page.getByRole('heading', { name: 'Appearance', level: 2 }).boundingBox()
+    const headerTitle = await page.getByTestId('header-label').boundingBox()
+    expect(name?.x).toBeCloseTo(headerTitle?.x ?? Number.NaN, 0)
   })
 
   test('a stored section opens straight away, with Back to the list', async ({ page }) => {
