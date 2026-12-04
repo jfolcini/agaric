@@ -592,12 +592,13 @@ jobs:
         # on every non-PR run (push to main, schedule, release). Fail-closed:
         # a non-PR event or an unresolvable diff counts as "changed".
         #
-        # PROVENANCE_DEPS_CHANGED, read only by the provenance step, also
-        # judges a branch push by its own range: one registry edge answers that
-        # check with garbage for a whole job, so it reddened `main` on pushes
-        # that changed no dependency. A tag push, a new branch (all-zero
-        # `before`), a force-push (`before` not an ancestor or not fetched) and
-        # every other event still count as "changed".
+        # PROVENANCE_DEPS_CHANGED, read only by the provenance step, looks at
+        # npm's manifests alone, whose lockfile is all that check reads, and
+        # also judges a branch push by its own range: one registry edge answers
+        # that check with garbage for a whole job, so it reddened `main` on
+        # pushes, and a PR, that changed no npm dependency. A tag push, a new
+        # branch (all-zero `before`), a force-push (`before` not an ancestor or
+        # not fetched) and every other event still count as "changed".
         env:
           EVENT_NAME: ${{ github.event_name }}
           REF: ${{ github.ref }}
@@ -608,21 +609,24 @@ jobs:
         run: |
           set -euo pipefail
           # Fails (and so counts as "changed") unless the diff resolves and
-          # touches no dependency manifest.
+          # touches no file the pattern names.
           no_manifest_in() {
             local files
             files=$(git diff --name-only "$1") || return 1
-            ! grep -qE '(^|/)(Cargo\.(toml|lock)|package(-lock)?\.json|deny\.toml|\.nsprc)$' <<<"$files"
+            ! grep -qE "$2" <<<"$files"
           }
+          deps='(^|/)(Cargo\.(toml|lock)|package(-lock)?\.json|deny\.toml|\.nsprc)$'
+          npm_deps='(^|/)package(-lock)?\.json$'
           changed=true
-          if [ "$EVENT_NAME" = "pull_request" ] && no_manifest_in "$PR_BASE_SHA...$PR_HEAD_SHA"; then
-            changed=false
+          provenance_changed=true
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            no_manifest_in "$PR_BASE_SHA...$PR_HEAD_SHA" "$deps" && changed=false
+            no_manifest_in "$PR_BASE_SHA...$PR_HEAD_SHA" "$npm_deps" && provenance_changed=false
           fi
-          provenance_changed=$changed
           if [ "$EVENT_NAME" = "push" ] && [[ "$REF" == refs/heads/* ]] \
             && [[ ! "$PUSH_BEFORE" =~ ^0*$ ]] \
             && git merge-base --is-ancestor "$PUSH_BEFORE" "$PUSH_SHA" 2>/dev/null \
-            && no_manifest_in "$PUSH_BEFORE..$PUSH_SHA"; then
+            && no_manifest_in "$PUSH_BEFORE..$PUSH_SHA" "$npm_deps"; then
             provenance_changed=false
           fi
           echo "Dependency manifests changed: $changed (provenance check: $provenance_changed)"
@@ -640,7 +644,7 @@ jobs:
         # Retried like `npm-audit`: it fetches from the registry, and one
         # transient error must not red the required `validate / validate-all`
         # context. Advisory-only when the PR, or the branch push, changed no
-        # dependency manifest: the verdict depends only on the lockfile and the
+        # npm manifest: the verdict depends only on the lockfile and the
         # registry, so there a failure is the registry's (an `OK` body where an
         # attestation's JSON belongs, which sticks to the job and so to every
         # retry in it).
