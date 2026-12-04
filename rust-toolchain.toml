@@ -8,7 +8,7 @@
 # `scripts/pins.sh github-output` (`steps.pins.outputs.rust`); the one copy
 # left to edit by hand is `rust-version` in each crate manifest (MSRV
 # documentation).
-channel = "1.100.0"
+channel = "1.100.1"
 # clippy + rustfmt are required by the prek hooks (`cargo clippy -- -D
 # warnings`, `cargo fmt --check`). With a floating `stable` they came along
 # implicitly (full-profile installs); a pinned exact version is typically a
