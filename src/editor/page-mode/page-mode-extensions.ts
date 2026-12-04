@@ -20,7 +20,7 @@
  */
 
 import type { Extensions } from '@tiptap/core'
-import { Placeholder } from '@tiptap/extensions'
+import { Placeholder, type PlaceholderOptions } from '@tiptap/extensions'
 
 import { EmojiPicker } from '@/editor/extensions/emoji-picker'
 import { MarkdownReveal } from '@/editor/extensions/markdown-reveal'
@@ -56,7 +56,7 @@ export interface PageCommandPickers {
 
 export interface PageModeExtensionOptions extends Omit<ContentExtensionOptions, 'listInputRules'> {
   /** Shown in the empty block the cursor is in. */
-  placeholder: string
+  placeholder: PlaceholderOptions['placeholder']
   /** Mints a new block's id; a test passes a deterministic one. */
   mintId?: () => string
   /** The page whose collapsed blocks (block mode's layout) the document hides and saves; none keeps them in memory. */

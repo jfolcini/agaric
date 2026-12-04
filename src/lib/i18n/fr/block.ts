@@ -231,7 +231,7 @@ export const block: Record<string, string> = {
   'blockTree.dnd.moving': 'Déplacement au niveau {{depth}}',
   'blockTree.dnd.movingSubtree_one': 'Déplacement de {{count}} bloc au niveau {{depth}}',
   'blockTree.dnd.movingSubtree_other': 'Déplacement de {{count}} blocs au niveau {{depth}}',
-  'block.emptyPlaceholder': 'Tapez / pour les commandes...',
+  'block.emptyPlaceholder': 'Commencez à écrire ou tapez / pour les commandes',
   'block.attachDropZoneCaption': 'Déposez pour joindre — images, texte, PDF, JSON, ZIP (50 MB max)',
   'blockContext.selected': 'sélectionné(s)',
   'blockContext.clear': 'Effacer',

@@ -181,7 +181,7 @@ function StaticBlockInner({
       >
         <ListMarker style={listStyle} ordinal={listOrdinal} content={content} />
         {richContent ?? (
-          <span className="block-placeholder text-muted-foreground italic">
+          <span className="block-placeholder text-muted-foreground">
             {t('block.emptyPlaceholder')}
           </span>
         )}

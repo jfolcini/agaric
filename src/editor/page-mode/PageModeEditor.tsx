@@ -546,7 +546,12 @@ function PageModeDocument({
       ...resolve,
       onNavigate: (id: string) => void handleNavigateRef.current(id),
       onTagClick,
-      placeholder: t('pageMode.placeholder'),
+      // The page's first block, empty, asks what block mode's asks, at rest and edited
+      // alike (`BlockTree`); any other empty line says how to link.
+      placeholder: ({ editor: shown, pos }) =>
+        pos < (shown.state.doc.firstChild?.nodeSize ?? 0)
+          ? t('block.emptyPlaceholder')
+          : t('pageMode.placeholder'),
       pageId,
       findAnchor: (anchorPage: string | undefined, anchor: string) =>
         findAnchorBlock(anchorPage ?? pageId, anchor),
@@ -1192,13 +1197,17 @@ function PageModeDocument({
         />
       )}
       {/* The document's frame, as GitLab's editor draws one: the text, and a footer under it
-          with a hint and the switch to Edit as Markdown. It starts what block mode's rows hang
-          left of the column (`page-mode-frame`); a phone's runs to the screen's sides. */}
+          with a hint and the switch to Edit as Markdown. Drawn while the document is edited
+          (`editing` covers the toolbar outside it) or the focus is in the footer; at rest the
+          page reads as block mode's does, and the frame keeps its room, so editing moves
+          nothing. It starts what block mode's rows hang left of the column
+          (`page-mode-frame`); a phone's runs to the screen's sides. */}
       <div
         className={cn(
-          'page-mode-frame rounded-md border border-border',
+          'page-mode-frame group/frame rounded-md border border-transparent data-editing:border-border focus-within:border-border',
           isTouch && phoneLayout && '-mr-(--block-hang) rounded-none border-x-0',
         )}
+        data-editing={editing || undefined}
       >
         <BlockResolversProvider value={resolvers}>
           {/* Where Escape leaves the focus: ringed, and Tab from it goes back into the text.
@@ -1217,7 +1226,7 @@ function PageModeDocument({
             {...linkClick}
           />
         </BlockResolversProvider>
-        <div className="flex items-center justify-between gap-2 border-t border-border px-4 py-2 text-xs text-muted-foreground">
+        <div className="invisible flex items-center justify-between gap-2 border-t border-border px-4 py-2 text-xs text-muted-foreground group-focus-within/frame:visible group-data-editing/frame:visible">
           <PageFooterHint />
           {onEditSource !== undefined && (
             <Button variant="link" size="xs" className="px-0" onClick={onEditSource}>

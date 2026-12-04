@@ -208,7 +208,8 @@ test.describe('block mode formatting toolbar, one per view (#6562) @editor @page
         await expect(page.locator('section.bg-accent\\/10')).toBeVisible()
       }
       // The header's last row, its hairline and the first row: the gap under the
-      // hairline is the bar's room and no more, and 8 px part the hairline from the row above it.
+      // hairline is the bar's room and 8 px under its rule, and 8 px part the hairline from the
+      // row above it.
       const gaps = () =>
         page.evaluate(() => {
           const header = document.querySelector('[data-testid="view-header-outlet"] > *')
@@ -222,13 +223,13 @@ test.describe('block mode formatting toolbar, one per view (#6562) @editor @page
             belowHairline: Math.round(first.getBoundingClientRect().top - hairline),
           }
         })
-      expect(await gaps()).toEqual({ aboveHairline: 9, belowHairline: 28 })
+      expect(await gaps()).toEqual({ aboveHairline: 9, belowHairline: 36 })
 
       await rows(page).first().locator('[data-testid="block-static"]').click()
       await expect(toolbar(page)).toBeVisible()
       const strip = await toolbar(page).locator('xpath=..').boundingBox()
       expect(strip?.height).toBe(28)
-      expect(await gaps()).toEqual({ aboveHairline: 9, belowHairline: 28 })
+      expect(await gaps()).toEqual({ aboveHairline: 9, belowHairline: 36 })
     })
   }
 

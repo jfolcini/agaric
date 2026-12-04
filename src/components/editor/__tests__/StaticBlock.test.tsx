@@ -299,7 +299,7 @@ describe('StaticBlock', () => {
         <StaticBlock blockId="B1" content="" onFocus={vi.fn()} />
       </TooltipProvider>,
     )
-    expect(screen.getByText('Type / for commands...')).toBeInTheDocument()
+    expect(screen.getByText('Start writing, or type / for commands')).toBeInTheDocument()
   })
 
   it('empty block has min-height class for visibility', () => {

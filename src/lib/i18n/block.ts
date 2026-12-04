@@ -403,10 +403,10 @@ export const block: Record<string, string> = {
   'blockTree.dnd.movingSubtree_one': 'Moving {{count}} block to depth {{depth}}',
   'blockTree.dnd.movingSubtree_other': 'Moving {{count}} blocks to depth {{depth}}',
 
-  // Translators: Grey placeholder in an empty block ("/" opens the command menu, keep it), and the
-  // caption shown while dragging a file over a block. Keep "PDF", "JSON", "ZIP" and "MB" as
-  // written.
-  'block.emptyPlaceholder': 'Type / for commands...',
+  // Translators: Grey placeholder in an empty block, and in a page's first block while it is
+  // empty and being edited ("/" opens the command menu, keep it); and the caption shown while
+  // dragging a file over a block. Keep "PDF", "JSON", "ZIP" and "MB" as written.
+  'block.emptyPlaceholder': 'Start writing, or type / for commands',
   'block.attachDropZoneCaption': 'Drop to attach — images, text, PDF, JSON, ZIP (max 50 MB)',
 
   // Translators: Toolbar shown when several blocks are selected. "selected" follows the number of

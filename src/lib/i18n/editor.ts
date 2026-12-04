@@ -350,10 +350,9 @@ export const editor: Record<string, string> = {
   'slashCommand.description.turnBulletList': 'Turn the block into a bulleted list item.',
   'slashCommand.description.turnCallout': 'Turn the block into an info box.',
 
-  // Translators: grey placeholder text in an empty block being edited. templatePlaceholder shows
-  // in the first block of an empty page; emptyBlockPlaceholder in any other empty block.
-  // "/template", "/", "[[", "@", "{{" and "Shift+Enter" are typed as written: keep them.
-  'editor.templatePlaceholder': 'Type /template to start from a template, or just start typing...',
+  // Translators: grey placeholder text in an empty block being edited, other than a page's first
+  // block (which shows block.emptyPlaceholder). "/", "[[", "@", "{{" and "Shift+Enter" are typed
+  // as written: keep them.
   // Discoverability hint for the slash-command palette on empty blocks.
   // #217 D5: also surface the Shift+Enter soft-line-break shortcut, which has
   // no other UI affordance — the empty-block placeholder is the one moment the

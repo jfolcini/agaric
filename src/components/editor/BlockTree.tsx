@@ -641,8 +641,9 @@ export function BlockTree({
 
   // ── Context-aware placeholder for the editor ────────────────────────
   // Default empty-block placeholder advertises the slash-command palette,
-  // which was previously only discoverable via `?` keyboard help. The first child
-  // of an empty page keeps the more specific template hint.
+  // which was previously only discoverable via `?` keyboard help. The page's
+  // first block, empty, says what it says at rest (`StaticBlock`), so focusing
+  // it changes nothing but the caret; page mode's first line says the same.
   const editorPlaceholder = useMemo(() => {
     const defaultPlaceholder = t('editor.emptyBlockPlaceholder')
     if (!focusedBlockId || blocks.length === 0) return defaultPlaceholder
@@ -651,7 +652,7 @@ export function BlockTree({
     const isFirstChild = blocks[0]?.id === focusedBlockId
     const isEmpty = !focused.content || focused.content.trim() === ''
     if (isFirstChild && isEmpty) {
-      return t('editor.templatePlaceholder')
+      return t('block.emptyPlaceholder')
     }
     return defaultPlaceholder
   }, [focusedBlockId, blocks, blocksById, t])
