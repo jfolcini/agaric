@@ -8,7 +8,8 @@ name: Publish to Microsoft Store
 # token causes start no workflow, so `release: published` never fires here. A
 # Release run concludes `success` only after its last job, publish-release, has
 # published the release, so this runs on that. A manual run packages any
-# published tag, and submits it only when asked.
+# published tag, checks the Store login once the setup below exists, and submits
+# only when asked.
 #
 # Until the Partner Center variables and secrets exist, the automatic run stops
 # at a notice, and a manual run builds with a placeholder identity.
@@ -44,6 +45,7 @@ jobs:
     permissions:
       contents: read # check out; read the release and download its .msi
       attestations: read # gh attestation verify
+      id-token: write # the OIDC token the Entra app trusts in place of a client secret
     defaults:
       run:
         shell: bash
@@ -62,18 +64,19 @@ jobs:
           HAS_MSSTORE_TENANT_ID: ${{ secrets.MSSTORE_TENANT_ID != '' }}
           HAS_MSSTORE_SELLER_ID: ${{ secrets.MSSTORE_SELLER_ID != '' }}
           HAS_MSSTORE_CLIENT_ID: ${{ secrets.MSSTORE_CLIENT_ID != '' }}
-          HAS_MSSTORE_CLIENT_SECRET: ${{ secrets.MSSTORE_CLIENT_SECRET != '' }}
         run: |
           set -euo pipefail
           missing=()
           for name in MSSTORE_IDENTITY_NAME MSSTORE_PUBLISHER MSSTORE_PUBLISHER_DISPLAY_NAME MSSTORE_PRODUCT_ID; do
             [ -n "${!name}" ] || missing+=("variable $name")
           done
-          for name in MSSTORE_TENANT_ID MSSTORE_SELLER_ID MSSTORE_CLIENT_ID MSSTORE_CLIENT_SECRET; do
+          for name in MSSTORE_TENANT_ID MSSTORE_SELLER_ID MSSTORE_CLIENT_ID; do
             has="HAS_$name"
             [ "${!has}" = true ] || missing+=("secret $name")
           done
           list="$(printf '%s, ' "${missing[@]}")"
+          login=true
+          [ "${#missing[@]}" -eq 0 ] || login=false
 
           if [ "$EVENT" = workflow_run ]; then
             if [ "${#missing[@]}" -gt 0 ]; then
@@ -112,6 +115,7 @@ jobs:
           fi
           {
             echo "build=true"
+            echo "login=$login"
             echo "submit=$submit"
             echo "tag=$tag"
             echo "version=$version"
@@ -209,15 +213,15 @@ jobs:
           path: ${{ steps.pack.outputs.path }}
           if-no-files-found: error
 
-      - name: Submit to the Microsoft Store
-        if: steps.decide.outputs.submit == 'true'
+      - name: Log in to the Microsoft Store, and submit when asked
+        if: steps.decide.outputs.login == 'true'
         env:
+          SUBMIT: ${{ steps.decide.outputs.submit }}
           MSIX: ${{ steps.pack.outputs.path }}
           PRODUCT_ID: ${{ vars.MSSTORE_PRODUCT_ID }}
           TENANT_ID: ${{ secrets.MSSTORE_TENANT_ID }}
           SELLER_ID: ${{ secrets.MSSTORE_SELLER_ID }}
           CLIENT_ID: ${{ secrets.MSSTORE_CLIENT_ID }}
-          CLIENT_SECRET: ${{ secrets.MSSTORE_CLIENT_SECRET }}
         run: |
           set -euo pipefail
           dir="$RUNNER_TEMP/msstore-cli"
@@ -225,9 +229,19 @@ jobs:
           bash scripts/pins.sh fetch msstore-cli windows-x86_64 "$dir/msstore.zip"
           7z x -y -o"$dir" "$dir/msstore.zip" '-x!*.pdb' >/dev/null
           msstore="$dir/msstore.exe"
+          # The Entra app has a federated credential for this repo's main
+          # branch, so this job's OIDC token logs in and no client secret is
+          # stored. The CLI reads it from MSSTORE_CLIENT_ASSERTION on each run.
+          token="$(curl -fsS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=api://AzureADTokenExchange" | jq -r .value)"
+          echo "::add-mask::$token"
+          export MSSTORE_CLIENT_ASSERTION="$token"
           # Input from /dev/null: a prompt the flags left open fails instead of hanging.
+          # --verbose: without it the CLI drops Entra's AADSTS error and prints
+          # only "Really failed to auth".
           "$msstore" reconfigure --tenantId "$TENANT_ID" --sellerId "$SELLER_ID" \
-            --clientId "$CLIENT_ID" --clientSecret "$CLIENT_SECRET" </dev/null
+            --clientId "$CLIENT_ID" --clientAssertion --verbose </dev/null
+          [ "$SUBMIT" = true ] || exit 0
           # Replaces any draft with a new submission copied from the last
           # published one, uploads the package to it and commits it.
           "$msstore" publish "$MSIX" --appId "$PRODUCT_ID" </dev/null
