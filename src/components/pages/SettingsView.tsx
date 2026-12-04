@@ -299,9 +299,10 @@ export function SettingsView(): React.ReactElement {
       <div className="settings-view">
         {title}
         <ViewHeader>
-          <div className="flex items-center gap-2">
-            {/* The margin hangs the button's padding outside, so the arrow sits on
-                the section's text edge. */}
+          <div className="flex items-center gap-1">
+            {/* Laid out like the phone header above it: the margin hangs the
+                button's padding outside, so the arrow sits on the section's text
+                edge, and with the header's gap the name sits under its title. */}
             <IconButton
               variant="ghost"
               size="icon-sm"
