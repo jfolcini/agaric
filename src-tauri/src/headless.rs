@@ -122,6 +122,21 @@ impl HeadlessApp {
     /// Close the vault, so its files can be copied or removed. Call it from
     /// outside an async runtime.
     pub fn shutdown(self) {
+        // What the app runs when the OS suspends it.
+        tauri::async_runtime::block_on(agaric_engine::loro::snapshot::compact_when_due(
+            &self.app.state::<crate::db::WritePool>().0,
+            self.app
+                .state::<crate::materializer::Materializer>()
+                .inner(),
+        ));
+        self.discard();
+    }
+
+    /// Close a vault that is about to be deleted. Unlike [`Self::shutdown`] it
+    /// skips `compact_when_due`, which compacts or waits for the background
+    /// queue to drain: the backlog a heavy test leaves would land in the next
+    /// test's timeout.
+    pub fn discard(self) {
         let materializer = self
             .app
             .state::<crate::materializer::Materializer>()
@@ -129,11 +144,6 @@ impl HeadlessApp {
             .clone();
         let write = self.app.state::<crate::db::WritePool>().0.clone();
         let read = self.app.state::<crate::db::ReadPool>().0.clone();
-        // What the app runs when the OS suspends it.
-        tauri::async_runtime::block_on(agaric_engine::loro::snapshot::compact_when_due(
-            &write,
-            &materializer,
-        ));
         materializer.shutdown();
         drop(self);
         tauri::async_runtime::block_on(async {

@@ -163,7 +163,7 @@ impl Bridge {
     /// Drop the open copy and open a new one.
     fn reset(&mut self) -> Result<(), String> {
         if let Some(app) = self.app.take() {
-            app.shutdown();
+            app.discard();
         }
         self.listening.clear();
         std::fs::remove_dir_all(&self.open)
