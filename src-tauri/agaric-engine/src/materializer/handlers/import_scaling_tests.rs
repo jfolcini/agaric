@@ -297,12 +297,10 @@ async fn batch_import_defers_reproject_and_counts_to_end_of_chunk() {
 
 /// Build an N-child CreateBlock batch where every child is inserted at index 0
 /// (PREPEND) so the final tree order is the REVERSE of the insertion order.
-/// This is the discriminating shape for #2200: with append-only monotonic
-/// inserts (the `build_child_batch` fixture) EVERY intermediate sibling
-/// snapshot is already a correctly-ordered prefix, so a stale-snapshot /
-/// wrong-order deferral bug would still coincidentally yield 1..=N. With
-/// prepends, only the FINAL engine order (last-writer-wins, complete list)
-/// gives the correct ranks — an early/incomplete snapshot would mis-rank.
+/// This is the discriminating shape for #2200: an append is created at its
+/// final rank (the `build_child_batch` fixture), so a flush that re-ranked
+/// nothing would still yield 1..=N. A prepend is created at rank 1, so only
+/// the flush's re-rank in the engine's final order gives the correct ranks.
 async fn build_prepended_child_batch(
     pool: &SqlitePool,
     n: usize,
@@ -330,10 +328,8 @@ async fn build_prepended_child_batch(
 /// #2200 Item 1 discriminator: prepend N children in a single chunk (final tree
 /// order = REVERSE of insertion order) and assert the deferred end-of-chunk
 /// reproject — which fires ONCE — writes the ranks derived from the FINAL engine
-/// order, not from any stale/early sibling snapshot. child(i) must land at rank
-/// `N - i`. This is the case the monotonic-append tests cannot distinguish:
-/// recording anything other than the last, complete sibling ordering would
-/// mis-rank here while still passing the append fixtures.
+/// order. child(i) must land at rank `N - i`. This is the case the
+/// monotonic-append tests cannot distinguish.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn batch_import_prepend_defers_to_final_order_not_stale_snapshot() {
     const N: usize = 8;
@@ -370,7 +366,6 @@ async fn batch_import_prepend_defers_to_final_order_not_stale_snapshot() {
 
     // The load-bearing assertion: child(i)'s rank is `N - i` (reverse order),
     // which is ONLY correct if the flush reprojected the FINAL engine ordering.
-    // A stale/incomplete recorded snapshot would produce a different mapping.
     let ranks = child_ranks(&pool, N).await;
     let expected: Vec<i64> = (0..N).map(|i| (N - i) as i64).collect();
     assert_eq!(
@@ -453,10 +448,9 @@ async fn single_op_path_matches_batch_final_state() {
 }
 
 // ---------------------------------------------------------------------------
-// #2208 / #2200 correctness: the reprojection deferral is GATED to all-create
-// chunks. A mixed-op batch (create + move/delete of a sibling) must produce the
-// SAME final dense ranks as applying those ops one-at-a-time INLINE — proving
-// the stale-snapshot clobbering the deferral would cause cannot happen.
+// #2208 / #2200 correctness: a mixed-op batch (create + move/delete of a
+// sibling) must produce the SAME final dense ranks as applying those ops
+// one-at-a-time INLINE.
 // ---------------------------------------------------------------------------
 
 /// Append a single `MoveBlock` op (move `block` to `new_index` under `PAGE_ID`)
@@ -518,18 +512,6 @@ async fn apply_as_batch(
 /// Setup: a (rank 1) and b (rank 2) already exist under P (committed, space
 /// stamped). The batch is `[Create(c→P at end), Move(b to front)]`. The correct
 /// final tree order is `[b, a, c]` ⇒ dense ranks b=1, a=2, c=3.
-///
-/// This is the discriminating case for the deferral gate. If the accumulator
-/// were (wrongly) used for this mixed batch, the `Create(c)` would snapshot the
-/// sibling order `[a, b, c]`, then the inline `Move(b to front)` would correctly
-/// reproject to `[b, a, c]` (b=1,a=2,c=3), and finally the end-of-chunk flush
-/// would REPLAY the stale `[a, b, c]` snapshot — clobbering the move back to
-/// a=1,b=2,c=3. The gate forces `None` for any non-all-create batch, so every op
-/// (create included) reprojects inline and the move survives.
-///
-/// MUTATION CHECK: removing the `all_create` gate in `task_handlers.rs` (always
-/// passing `Some(&mut chunk)`) makes this FAIL with b=2,a=1 — confirming the
-/// test actually exercises the stale-snapshot clobber.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn mixed_create_and_move_matches_inline_path() {
     let state = crate::loro::shared::LoroState::new();
@@ -555,8 +537,7 @@ async fn mixed_create_and_move_matches_inline_path() {
     let move_b = move_child_record(&pool, &b, 0).await;
     apply_as_batch(&pool, &state, vec![create_c, move_b]).await;
 
-    // Correct final order [b, a, c]. A stale-snapshot flush would clobber this
-    // back to [a, b, c].
+    // Correct final order [b, a, c].
     assert_eq!(rank_of(&pool, &b).await, 1, "moved b must land at rank 1");
     assert_eq!(rank_of(&pool, &a).await, 2, "a must be pushed to rank 2");
     assert_eq!(rank_of(&pool, &c).await, 3, "appended c stays at rank 3");
@@ -602,15 +583,12 @@ async fn mixed_create_and_move_single_op_parity() {
 
 /// #2208 (Create + Delete-of-sibling hazard): a mixed batch containing a create
 /// AND a delete of an existing sibling must produce the SAME final ranks as the
-/// inline single-op path. The delete removes a live sibling; the surviving group
-/// must be reprojected inline (by the create's own inline reproject on the
-/// non-all-create batch), not from a stale end-of-chunk snapshot that would
-/// re-rank the now-deleted sibling.
+/// inline single-op path.
 ///
 /// Setup: a (rank 1) and b (rank 2) exist. Batch `[Create(c→P at end),
 /// Delete(a)]`. a is soft-deleted; live siblings are b and c. The batch result
 /// must byte-match the inline result (asserted below by running both and
-/// comparing) — proving the gate keeps the mixed batch on the inline path.
+/// comparing).
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn mixed_create_and_delete_sibling_matches_inline_path() {
     let state = crate::loro::shared::LoroState::new();
@@ -686,8 +664,8 @@ async fn mixed_create_and_delete_sibling_matches_inline_path() {
 /// sibling group. The accumulator's reproject key is space-qualified
 /// (`(space_id, Option<parent>)`), so cross-space sibling groups never clobber
 /// one another at the end-of-chunk flush — the concrete guard behind the #2208
-/// secondary finding (an unqualified key could let one space's ordering
-/// overwrite another's, most sharply for the shared top-level `None` key).
+/// secondary finding (an unqualified top-level `None` key cannot say which
+/// space's group to re-rank).
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn multi_space_all_create_batch_does_not_collide_across_spaces() {
     let state = crate::loro::shared::LoroState::new();

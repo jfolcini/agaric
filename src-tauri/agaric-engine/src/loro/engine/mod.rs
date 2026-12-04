@@ -518,7 +518,7 @@ impl PropertyValue {
 ///
 /// **Sibling order is the tree's native fractional index** (#400). The SQL
 /// `position` column is a *derived* dense 1-based rank, reprojected from
-/// [`Self::children_ordered_block_ids`] after every create/move, so
+/// [`Self::children_ordered_block_ids`] in the transaction of every create/move, so
 /// `ORDER BY position, id` pagination and the frontend stay on integer
 /// positions while the CRDT owns rank + concurrent-reorder convergence (equal
 /// fractional indices tie-break by `idlp`; see `Self::FRACTIONAL_INDEX_JITTER`).
@@ -3990,6 +3990,44 @@ mod tree_tests {
             .unwrap();
         // Full tree order keeps the tombstone; live order is what users see.
         assert_eq!(e.list_children_walk("P").unwrap(), vec!["B", "X", "C"]);
+    }
+
+    /// A slot short of the child count is translated, so an append at the live
+    /// count lands before a trailing tombstone; a slot at or past the child
+    /// count is the end, and reads no sibling to get there. Reads
+    /// `sibling_read_spy`, a process-global counter (nextest isolates the
+    /// process).
+    #[test]
+    fn create_block_at_a_slot_past_every_child_reads_no_sibling() {
+        let mut e = LoroEngine::new();
+        e.apply_create_block_at("P", "page", "P", None, 0).unwrap();
+        for (i, id) in ["A", "B", "C"].iter().enumerate() {
+            e.apply_create_block_at(id, "content", "", Some("P"), i)
+                .unwrap();
+        }
+        e.apply_delete_block("C", "2026-06-04T00:00:00Z").unwrap();
+
+        e.apply_create_block_at("X", "content", "", Some("P"), 2)
+            .unwrap();
+        assert_eq!(
+            e.children_ordered_block_ids(Some("P")).unwrap(),
+            vec!["A", "B", "X", "C"],
+            "live slot 2 of [A, B] is ahead of the soft-deleted C"
+        );
+
+        sibling_read_spy::reset();
+        e.apply_create_block_at("Y", "content", "", Some("P"), 4)
+            .unwrap();
+        assert_eq!(
+            sibling_read_spy::count(),
+            0,
+            "a slot past all four children needs none of them read"
+        );
+        assert_eq!(
+            e.children_ordered_block_ids(Some("P")).unwrap(),
+            vec!["A", "B", "X", "C", "Y"],
+            "slot 4 of four children is the end"
+        );
     }
 
     /// MOVE path of the live-slot translation (`exclude = Some(moved node)`):

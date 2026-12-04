@@ -185,33 +185,12 @@ async fn apply_records_in_tx(
     // effects struct is the default for an op with no cascade, so
     // the post-commit walk just no-ops on those slots.
     let mut per_record_effects: Vec<ApplyEffects> = Vec::with_capacity(records.len());
-    // #2200 Tier-2 import scaling: a `BatchApplyOps` IS the chunk. The
-    // accumulator collects (a) the latest sibling ordering per touched
-    // parent group and (b) the distinct affected page ids across the
-    // whole batch, so the two derived maintenance passes
-    // (`reproject_dense_positions`, `recompute_pages_cache_counts_for_pages`)
-    // run ONCE per parent/page at end-of-chunk instead of once per block
-    // — collapsing the import's per-block O(N) passes into a per-chunk
-    // O(N) pass. Threaded as `Some(&mut chunk)` into every `apply_op_tx`
-    // and flushed below (inside the same tx, before commit) so the
-    // deferred writes stay atomic with the block mutations.
-    //
-    // CORRECTNESS GATE — the dense-position reprojection deferral is
-    // ONLY safe when the ENTIRE chunk is `CreateBlock` ops. The
-    // accumulator snapshots each touched parent's sibling order at
-    // create-time and replays it once at flush; Move/Restore/Delete
-    // still reproject INLINE (loro_apply.rs), so a later same-parent
-    // op in a mixed batch would be clobbered by the stale snapshot
-    // replay (e.g. Create(a→P),Create(b→P) snapshots [a,b], then
-    // Move(b before a) reprojects inline to b=1,a=2, but the flush
-    // replays stale [a,b] → a=1,b=2 — WRONG). So we defer ONLY for an
-    // all-create batch; a mixed batch passes `None` to every op so ALL
-    // ops — creates included — reproject inline exactly as before this
-    // optimization (the known-correct path). The common import path is
-    // all-`CreateBlock`, so it keeps the perf win. (The accumulator's
-    // reproject key is additionally space-qualified so an all-create
-    // batch spanning spaces cannot collide on the top-level `None`
-    // key — see `ChunkAccumulator`.)
+    // #2200: an all-create batch re-ranks each sibling group it touches and
+    // recounts each page it touches once, at the flush below, instead of once
+    // per block (`ChunkAccumulator`). A batch holding any other op passes
+    // `None` and every op runs both inline: until the flush a deferred group's
+    // `blocks.position` holds creation-time ranks, which only a batch of
+    // creates is known never to read.
     //
     // #5418: boot replay (`ApplyMode::ReplaySuppressed`) has its own deferral
     // — every create/move records its sibling group into the replay sink and
@@ -246,16 +225,11 @@ async fn apply_records_in_tx(
         per_record_effects.push(effects);
         max_seq = Some(max_seq.map_or(record.seq, |prev| prev.max(record.seq)));
     }
-    // #2200: end-of-chunk flush — reproject every touched sibling group
-    // ONCE and recompute every distinct affected page's counts ONCE,
-    // INSIDE this tx so the deferred writes commit atomically with the
-    // block mutations (and roll back together with them on the error
-    // paths above, which return before reaching here). A `?` here rolls
-    // the whole batch back, same as an in-loop failure. `None` on the
-    // mixed-batch path (deferral gated off) — nothing was accumulated,
-    // every op already reprojected/recomputed inline, so skip the flush.
+    // #2200: the flush runs INSIDE this tx, so the deferred writes commit
+    // with the block mutations and a failure here rolls the whole batch back,
+    // as an in-loop failure does.
     if let Some(chunk) = chunk {
-        chunk.flush(tx).await?;
+        chunk.flush(tx, &state.registry).await?;
     }
     // #5371: one statement moves every page the batch touched up "Last
     // edited".

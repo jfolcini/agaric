@@ -170,7 +170,7 @@ pub fn typed_property_args_for_registry_value(
 /// Pure per-block create validation: block_type membership + content-length
 /// cap. Extracted from [`create_block_in_tx`]'s former inline steps 1 / 1c so
 /// `create_blocks_batch_inner` can PRE-validate every spec BEFORE the first
-/// `apply_op_projected` call commits a block into the shared per-space Loro
+/// `apply_op_tx` call commits a block into the shared per-space Loro
 /// engine — a mid-batch shape rejection must not leave earlier specs applied
 /// in the (non-transactional) engine while SQL + op_log roll back.
 pub fn validate_create_block_shape(block_type: &str, content: &str) -> Result<(), AppError> {
@@ -285,7 +285,7 @@ async fn validate_parent_in_tx(
     }
 
     // 2b. Referential cross-space integrity — validated BEFORE the engine
-    // apply in `create_block_in_tx`. `apply_op_projected` COMMITS the block
+    // apply in `create_block_in_tx`. `apply_op_tx` COMMITS the block
     // into the shared per-space LoroDoc, and the engine has no rollback:
     // running this fallible check after it (the old post-INSERT ordering)
     // left a phantom committed node in the CRDT on rejection — op_log + SQL
@@ -338,8 +338,9 @@ pub(crate) async fn live_child_count(
 /// already past every live sibling it knows, so this is a no-op, except in the
 /// #2250 window, where SQL holds live siblings the engine lacks: that rank can
 /// sit below theirs and is lifted, which is harmless, since the block stays
-/// last among its live siblings. The op-log payload is untouched, only the
-/// projected SQL column.
+/// last among its live siblings. A create whose re-rank its transaction defers
+/// ([`create_block_in_chunk`]) takes its engine rank back at the flush. The
+/// op-log payload is untouched, only the projected SQL column.
 async fn restore_bare_append_position_in_tx(
     tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
     parent_id: Option<&str>,
@@ -408,6 +409,30 @@ pub async fn create_block_in_tx(
     // caller) generates a fresh server id, preserving all existing behaviour.
     client_id: Option<BlockId>,
 ) -> Result<(BlockRow, op_log::OpRecord), AppError> {
+    create_block_in_chunk(
+        tx, state, device_id, block_type, content, parent_id, index, client_id, None,
+    )
+    .await
+}
+
+/// [`create_block_in_tx`] for a transaction that creates many blocks: with a
+/// `chunk`, the re-rank of the block's sibling group and the recount of its
+/// page are left to the chunk's flush, which the caller runs before it reads
+/// sibling order from SQL and before it commits
+/// ([`crate::apply::kernel::ChunkAccumulator`]). The returned row holds the
+/// rank the block was created at either way.
+#[allow(clippy::too_many_arguments)]
+pub async fn create_block_in_chunk(
+    tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
+    state: &crate::loro::shared::LoroState,
+    device_id: &str,
+    block_type: String,
+    content: String,
+    parent_id: Option<String>,
+    index: Option<i64>,
+    client_id: Option<BlockId>,
+    chunk: Option<&mut crate::apply::kernel::ChunkAccumulator>,
+) -> Result<(BlockRow, op_log::OpRecord), AppError> {
     // 1 + 1c. Validate block_type and content length (pure checks, shared
     // with `create_blocks_batch_inner`'s pre-validation pass).
     validate_create_block_shape(&block_type, &content)?;
@@ -463,14 +488,15 @@ pub async fn create_block_in_tx(
     )
     .await?;
 
-    // #2344/#2325 route the just-appended `op_record` through the SINGLE
-    // collapsed apply-projection entry point (`apply_op_projected`), IN this
-    // transaction, INSTEAD of the direct `apply_create_block_via_loro` call —
-    // the CreateBlock arm of the #2325 apply-path collapse. This is the SAME
-    // engine-apply + SQL projection the boot-replay / sync `ApplyOp` path uses
-    // (via `apply_op_tx`), so the LOCAL and REMOTE create paths now share one
-    // entry point. `apply_op_projected` re-derives the `CreateBlockPayload` from
-    // `op_record.payload` and runs the SAME `apply_create_block_via_loro`
+    // #2344/#2325 route the just-appended `op_record` through `apply_op_tx`,
+    // what the collapsed apply-projection entry point (`apply_op_projected`)
+    // runs when it does not advance the cursor, IN this transaction, INSTEAD
+    // of the direct `apply_create_block_via_loro` call — the CreateBlock arm
+    // of the #2325 apply-path collapse. This is the SAME engine-apply + SQL
+    // projection the boot-replay / sync `ApplyOp` path uses, so the LOCAL and
+    // REMOTE create paths share one entry point. `apply_op_tx` re-derives the
+    // `CreateBlockPayload` from `op_record.payload` and runs the SAME
+    // `apply_create_block_via_loro`
     // (resolve space → per-space Loro engine apply → `project_create_block_to_sql`
     // INSERT of the engine's dense rank → `reproject_dense_positions` +
     // `inherit_parent_tags`), PLUS the in-tx maintenance the Create arm of
@@ -480,8 +506,8 @@ pub async fn create_block_in_tx(
     // inline on this LOCAL path (the old (a) re-stamp UPDATE and (d) count
     // recompute) and are now REMOVED as redundant — #2349 proved LOCAL and
     // REMOTE create commit identical state (the `..._identical_rows_2250` pin
-    // now compares page_id/space_id too). We pass `advance_cursor = false`: the
-    // snapshot pass, not the command, moves the apply cursor past LOCAL ops
+    // now compares page_id/space_id too). The apply cursor stays put: the
+    // snapshot pass, not the command, moves it past LOCAL ops
     // (#5418; see `apply_op_projected`). If the block's space
     // can't be resolved (#2250: `SpaceUnresolved` — e.g. a brand-new top-level
     // page before its `SetProperty(space)`), the helper internally FALLS BACK
@@ -489,17 +515,15 @@ pub async fn create_block_in_tx(
     // crash. `apply_op_tx` runs neither LOCAL-only step, so they stay outside
     // it: `validate_parent_in_tx` above, `restore_bare_append_position_in_tx`
     // below.
-    // `apply_op_projected` borrows `&op_record` here (it is returned to the
+    // `apply_op_tx` borrows `&op_record` here (it is returned to the
     // caller unmoved, for commit + dispatch). Create has no cascade,
     // so the returned `ApplyEffects` is empty and discarded.
-    // #2200: the LOCAL create path is a "chunk of one" — `apply_op_projected`
-    // passes `None` so the dense-position reprojection + count recompute run
-    // inline here, exactly as before (deferral is a batch-import-only
-    // optimisation).
-    crate::apply::kernel::apply_op_projected(&mut *tx, &op_record, state, false).await?;
+    // #2200: with no `chunk` the dense-position reprojection and the count
+    // recompute run inline here; with one they wait for its flush.
+    crate::apply::kernel::apply_op_tx(&mut *tx, &op_record, chunk, state).await?;
 
     // #2344: the `page_id`/`space_id` in-tx re-stamp that used to live here (old
-    // step (a)) is now performed by the routed `apply_op_projected` maintenance
+    // step (a)) is now performed by the routed `apply_op_tx` maintenance
     // step — the #2349 `PreOpState::Create` arm of
     // `maintain_pages_cache_counts_after_op` runs the IDENTICAL
     // `UPDATE blocks SET page_id = ?, space_id = (SELECT space_id ...)` for
@@ -513,9 +537,10 @@ pub async fn create_block_in_tx(
     }
 
     // #2344: the owning-page `pages_cache` count recompute that used to run here
-    // (old step (d)) is now performed by the routed `apply_op_projected`
+    // (old step (d)) is now performed by the routed `apply_op_tx`
     // maintenance step — the `recompute_pages_cache_counts_for_pages` at the
-    // tail of `maintain_pages_cache_counts_after_op` (chunk = None → inline),
+    // tail of `maintain_pages_cache_counts_after_op` (inline, or at the
+    // `chunk`'s flush),
     // shared with the REMOTE `ApplyOp` path. The redundant LOCAL copy is gone.
 
     // #1257/#2344 the engine projected the authoritative DENSE position and the
