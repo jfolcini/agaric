@@ -300,9 +300,12 @@ export function SettingsView(): React.ReactElement {
         {title}
         <ViewHeader>
           <div className="flex items-center gap-2">
+            {/* The margin hangs the button's padding outside, so the arrow sits on
+                the section's text edge. */}
             <IconButton
               variant="ghost"
               size="icon-sm"
+              className="-ml-2 coarse:-ml-3"
               ariaLabel={t('settings.backToSections')}
               tooltip={t('settings.backToSections')}
               onClick={openList}

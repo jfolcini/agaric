@@ -33,6 +33,20 @@ const sectionList = (page: Page) => page.getByRole('navigation', { name: 'Settin
 const backToSections = (page: Page) =>
   page.getByRole('button', { name: 'Back to all settings', exact: true })
 
+/** The touch button is wider than the mouse one, so the arrow's inset differs between them. */
+async function expectBackArrowOnTextEdge(page: Page) {
+  await waitForBoot(page)
+  await navigateMobile(page, 'Settings')
+  await sectionList(page).getByRole('button', { name: 'Appearance', exact: true }).click()
+
+  const arrow = await backToSections(page).locator('svg').boundingBox()
+  const label = await page
+    .getByTestId('settings-panel-appearance')
+    .getByText('Theme', { exact: true })
+    .boundingBox()
+  expect(arrow?.x).toBeCloseTo(label?.x ?? Number.NaN, 0)
+}
+
 test.describe('Settings on a phone @mobile @settings', () => {
   test.use({ ...phone, viewport: { width: 412, height: 915 } })
 
@@ -55,6 +69,10 @@ test.describe('Settings on a phone @mobile @settings', () => {
       sectionList(page).getByRole('button', { name: 'Editor', exact: true }),
     ).toBeVisible()
     await expect(page.getByTestId('settings-panel-editor')).toHaveCount(0)
+  })
+
+  test("a section's Back arrow lines up with the section's text", async ({ page }) => {
+    await expectBackArrowOnTextEdge(page)
   })
 
   test('a stored section opens straight away, with Back to the list', async ({ page }) => {
@@ -114,6 +132,13 @@ test.describe('Settings on a phone @mobile @settings', () => {
       }
     }
   })
+})
+
+test("Settings in a narrow window with a mouse: a section's Back arrow lines up with the section's text @mobile @settings", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 412, height: 915 })
+  await expectBackArrowOnTextEdge(page)
 })
 
 test.describe('Graph on a phone @mobile @settings', () => {
