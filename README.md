@@ -6,6 +6,7 @@
   <a href="https://github.com/jfolcini/agaric/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/jfolcini/agaric/actions/workflows/ci.yml/badge.svg"></a>
   <a href="https://github.com/jfolcini/agaric/releases"><img alt="Release" src="https://img.shields.io/github/v/release/jfolcini/agaric?include_prereleases&sort=semver"></a>
   <a href="LICENSE"><img alt="License" src="https://img.shields.io/badge/license-GPL--3.0--or--later-blue"></a>
+  <a href="PRIVACY.md"><img alt="Privacy policy: no telemetry" src="https://img.shields.io/badge/privacy-no%20telemetry-brightgreen"></a>
   <a href="https://securityscorecards.dev/viewer/?uri=github.com/jfolcini/agaric"><img alt="OpenSSF Scorecard" src="https://api.securityscorecards.dev/projects/github.com/jfolcini/agaric/badge"></a>
   <a href="https://www.bestpractices.dev/projects/12870"><img alt="OpenSSF Best Practices" src="https://www.bestpractices.dev/projects/12870/badge"></a>
   <a href="https://slsa.dev"><img alt="SLSA 3" src="https://slsa.dev/images/gh-badge-level3.svg"></a>
@@ -17,7 +18,21 @@
 
 Agaric is a note-taking app for one person and their own devices. Notes are blocks in an outline, the default view is a daily journal, and everything lives in a local database that syncs directly between your devices over your own network. There is no account, no server and no cloud copy. It runs on **Linux**, **Windows**, **macOS** and **Android**, and takes its ideas from Org-mode and Logseq.
 
-It is free software (GPL-3.0-or-later), pre-1.0, and has [one maintainer](GOVERNANCE.md).
+It is free software (GPL-3.0-or-later) and has [one maintainer](GOVERNANCE.md).
+
+<p align="center">
+  <img src="docs/screenshots/desktop-journal-light.png" alt="The daily journal on desktop, Light theme: notes linking pages, tasks with dates and priorities, and the week's tasks below" width="49%">
+  <img src="docs/screenshots/desktop-page-dark.png" alt="A page on desktop, Dark theme: headings, nested blocks, tagged tasks and a quote" width="49%">
+  <img src="docs/screenshots/desktop-agenda-solarized-light.png" alt="The agenda on desktop, Solarized Light theme: open tasks grouped by page" width="49%">
+  <img src="docs/screenshots/desktop-search-dracula.png" alt="Full-text search on desktop, Dracula theme: matches grouped by page" width="49%">
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/phone-journal-one-dark-pro.png" alt="The daily journal on a phone, One Dark Pro theme" width="24%">
+  <img src="docs/screenshots/phone-page-solarized-light.png" alt="A page on a phone, Solarized Light theme" width="24%">
+  <img src="docs/screenshots/phone-agenda-light.png" alt="The agenda on a phone, Light theme" width="24%">
+  <img src="docs/screenshots/phone-page-solarized-dark.png" alt="A page on a phone, Solarized Dark theme" width="24%">
+</p>
 
 ## Who it is for
 

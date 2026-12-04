@@ -47,18 +47,17 @@ This is a **deliberate, bounded exception** to the "no outbound network call to 
 
 ## Supported versions
 
-Agaric is pre-1.0. The supported version is **the latest tagged release on `main`** (`0.1.x`). Earlier `0.1.x` point releases do not receive security updates; the upgrade path is to bump to the latest tag, which stays binary-compatible with on-disk data per the append-only-migrations invariant in AGENTS.md.
+The supported version is **the latest tagged release on `main`**. Earlier releases do not receive security updates; the upgrade path is to move to the latest tag, which stays binary-compatible with on-disk data per the append-only-migrations invariant in AGENTS.md.
 
 | Version range             | Status        | Security updates                                       | EOL trigger                          |
 |---------------------------|---------------|--------------------------------------------------------|--------------------------------------|
-| Latest `0.1.x` tag        | Supported     | Until the next `0.1.x` tag (typically days to weeks).  | New `0.1.(x+1)` tag pushed.          |
-| Earlier `0.1.x` tags      | End-of-life   | No backports — upgrade to the latest `0.1.x` instead.  | EOL the day a newer `0.1.x` ships.   |
+| Latest tag                | Supported     | Until the next tag (typically days to weeks).          | A newer tag is pushed.               |
+| Earlier tags              | End-of-life   | No backports — upgrade to the latest tag instead.      | EOL the day a newer tag ships.       |
 | Pre-tag commits on `main` | Best-effort   | No guarantee — tagged releases are the supported unit. | Always best-effort (no EOL trigger). |
-| `1.x` (post-1.0 cut)      | Policy TBD    | To be defined when 1.0 is cut.                         | Placeholder — not yet defined.       |
 
-**Why there is no LTS branch for `0.1.x`.** The project is pre-1.0 with a single maintainer, and the upgrade path is binary-compatible with on-disk data (append-only migrations + op-log invariants documented in AGENTS.md), so users can always move to the latest tag without losing data. Maintaining a parallel LTS branch would cost more than the user benefit at this stage; the policy will be revisited at the 1.0 cut.
+**Why there is no LTS branch.** The project has a single maintainer, and the upgrade path is binary-compatible with on-disk data (append-only migrations + op-log invariants documented in AGENTS.md), so users can always move to the latest tag without losing data. Maintaining a parallel LTS branch would cost more than it gives users.
 
-**End-of-life signalling.** An EOL `0.1.x` release is **not removed** from GitHub Releases — its artefacts stay downloadable for reproducibility / archive value (and for users who must temporarily pin to a prior version while investigating an upgrade regression). EOL only means "no further security updates for that point release; install the latest tag for the fix." The signal is implicit in the table above and in this document; there is no separate EOL announcement channel.
+**End-of-life signalling.** An EOL release is **not removed** from GitHub Releases — its artefacts stay downloadable for reproducibility / archive value (and for users who must temporarily pin to a prior version while investigating an upgrade regression). EOL only means "no further security updates for that release; install the latest tag for the fix." The signal is implicit in the table above and in this document; there is no separate EOL announcement channel.
 
 ## How to report
 

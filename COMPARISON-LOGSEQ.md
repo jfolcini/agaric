@@ -22,7 +22,7 @@ Rows below say which one they mean where it matters.
 | Phones | File version in the App Store and on F-Droid. For the DB version a native iOS app is in testing with backers, and Android testing has been announced | Android as a sideloaded APK. No iOS |
 | Extending it | A plugin API and marketplace, custom CSS and JS, a CLI, a local HTTP API, an MCP server | No plugins or scripting. A custom stylesheet, rebindable keys, and an MCP server |
 | Data model | DB version: tags are classes with inherited properties; properties are typed and can hold several values | A tag has a page of notes and names the properties its blocks are offered, with no defaults; tags nest by `/` in the name. Properties are typed, and any type but boolean can hold several values |
-| Who makes it | A team funded by its backers, with a large community | One maintainer, pre-1.0 |
+| Who makes it | A team funded by its backers, with a large community | One maintainer |
 
 ## Feature by feature
 
