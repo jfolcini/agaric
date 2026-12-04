@@ -2,16 +2,19 @@ name: Publish to Google Play
 
 # Uploads a published release's signed App Bundle to Google Play (docs/BUILD.md
 # § Google Play). release.yml's Android job builds the bundle beside the APK,
-# signs it with the release key and attaches it to the release.
+# signs it with the release key and attaches it to the release. The job logs
+# in to Google Cloud with its GitHub OIDC token as a service account the Play
+# Console trusts, so no key is stored and none expires.
 #
 # Trigger: release.yml publishes the release with GITHUB_TOKEN, and events that
 # token causes start no workflow, so `release: published` never fires here. A
 # Release run concludes `success` only after its last job, publish-release, has
 # published the release, so this runs on that. A manual run fetches any
-# published tag's bundle, and uploads it only when asked.
+# published tag's bundle, checks the Google login once the setup below exists,
+# and uploads only when asked.
 #
-# Until PLAY_SERVICE_ACCOUNT_JSON exists, the automatic run stops at a notice,
-# and a manual run fetches the bundle without uploading.
+# Until the variables PLAY_WIF_PROVIDER and PLAY_SERVICE_ACCOUNT exist, the
+# automatic run stops at a notice, and a manual run fetches the bundle only.
 
 on:
   workflow_run: # zizmor: ignore[dangerous-triggers] -- fires on Release, which only a maintainer's tag push starts; it checks out nothing and runs no code from the triggering run
@@ -42,6 +45,7 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: read # gh release download
+      id-token: write # the OIDC token Google's workload identity pool trusts in place of a key
     steps:
       - name: Decide what to fetch and whether to upload
         id: decide
@@ -50,21 +54,29 @@ jobs:
           RUN_TAG: ${{ github.event.workflow_run.head_branch }}
           INPUT_TAG: ${{ inputs.tag }}
           INPUT_PUBLISH: ${{ inputs.publish }}
-          HAS_CREDENTIALS: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON != '' }}
+          PLAY_WIF_PROVIDER: ${{ vars.PLAY_WIF_PROVIDER }}
+          PLAY_SERVICE_ACCOUNT: ${{ vars.PLAY_SERVICE_ACCOUNT }}
           PLAY_TRACK: ${{ vars.PLAY_TRACK }}
         run: |
           set -euo pipefail
+          missing=()
+          for name in PLAY_WIF_PROVIDER PLAY_SERVICE_ACCOUNT; do
+            [ -n "${!name}" ] || missing+=("variable $name")
+          done
+          list="$(printf '%s, ' "${missing[@]}")"
+          login=true
+          [ "${#missing[@]}" -eq 0 ] || login=false
           if [ "$EVENT" = workflow_run ]; then
-            if [ "$HAS_CREDENTIALS" != true ]; then
-              echo "::notice title=Google Play not set up::Nothing uploaded. Missing: secret PLAY_SERVICE_ACCOUNT_JSON. See docs/BUILD.md § Google Play."
+            if [ "$login" != true ]; then
+              echo "::notice title=Google Play not set up::Nothing uploaded. Missing: ${list%, }. See docs/BUILD.md § Google Play."
               echo "fetch=false" >>"$GITHUB_OUTPUT"
               exit 0
             fi
             tag="$RUN_TAG" publish=true
           else
             tag="$INPUT_TAG" publish="$INPUT_PUBLISH"
-            if [ "$publish" = true ] && [ "$HAS_CREDENTIALS" != true ]; then
-              echo "::warning title=Not uploaded::Missing: secret PLAY_SERVICE_ACCOUNT_JSON. Fetching only; see docs/BUILD.md § Google Play."
+            if [ "$publish" = true ] && [ "$login" != true ]; then
+              echo "::warning title=Not uploaded::Missing: ${list%, }. Fetching only; see docs/BUILD.md § Google Play."
               publish=false
             fi
           fi
@@ -76,6 +88,7 @@ jobs:
           fi
           {
             echo "fetch=true"
+            echo "login=$login"
             echo "publish=$publish"
             echo "tag=$tag"
             # Closed testing until the account has production access.
@@ -97,11 +110,24 @@ jobs:
             || { echo "::error::Could not download $name from release $TAG. A release cut before release.yml built the App Bundle has none."; exit 1; }
           echo "path=$dir/$name" >>"$GITHUB_OUTPUT"
 
+      # Minting an access token runs the whole exchange (GitHub token, workload
+      # identity pool, service account), so a manual run that uploads nothing
+      # still shows the login works.
+      - name: Log in to Google Cloud
+        if: steps.decide.outputs.login == 'true'
+        id: gcloud
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ vars.PLAY_WIF_PROVIDER }}
+          service_account: ${{ vars.PLAY_SERVICE_ACCOUNT }}
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/androidpublisher
+
       - name: Upload to Google Play
         if: steps.decide.outputs.publish == 'true'
         uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1.1.5
         with:
-          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          serviceAccountJson: ${{ steps.gcloud.outputs.credentials_file_path }}
           packageName: com.agaric.app
           releaseFiles: ${{ steps.aab.outputs.path }}
           track: ${{ steps.decide.outputs.track }}
