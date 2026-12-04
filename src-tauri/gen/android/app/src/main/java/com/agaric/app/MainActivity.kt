@@ -104,6 +104,14 @@ import java.util.concurrent.atomic.AtomicReference
  * becomes visible (`src/hooks/useAndroidShareTarget.ts`), then opens Quick
  * Capture holding it. It is pulled, never pushed, for the reason above: an
  * intent that starts the app arrives before the document exists.
+ *
+ * BACK AT THE ROOT: THE `BackBridge`
+ * ----------------------------------
+ * Tauri's `AppPlugin` hands every Back to the web layer once
+ * `src/hooks/useAndroidBackButton.ts` has registered its listener. With
+ * nothing left to go back to, the web layer calls
+ * `AgaricBackBridge.moveTaskToBack()`, and the app leaves the screen with its
+ * process still running; that file says why it does not exit.
  */
 class MainActivity : TauriActivity() {
   companion object {
@@ -160,6 +168,7 @@ class MainActivity : TauriActivity() {
     // navigation — see the class doc's "WEB -> NATIVE call" note.
     webView.addJavascriptInterface(ThemeBridge(), "AgaricThemeBridge")
     webView.addJavascriptInterface(ShareBridge(), "AgaricShareBridge")
+    webView.addJavascriptInterface(BackBridge(), "AgaricBackBridge")
 
     // The listener is attached to the webview rather than to its parent
     // because `setContentView` has not run yet — at this point the webview has
@@ -277,5 +286,18 @@ class MainActivity : TauriActivity() {
     /** The shared text, or null; taking it clears it, so a share opens Quick Capture once. */
     @JavascriptInterface
     fun takePendingText(): String? = pendingSharedText.getAndSet(null)
+  }
+
+  /**
+   * JS-callable bridge for Back at the root of the web layer's back chain —
+   * see the class doc's "BACK AT THE ROOT" section. Bound to the webview in
+   * [onWebViewCreate].
+   */
+  private inner class BackBridge {
+    /** Called on the WebView's JavaScript-interface thread, hence [runOnUiThread]. */
+    @JavascriptInterface
+    fun moveTaskToBack() {
+      runOnUiThread { this@MainActivity.moveTaskToBack(true) }
+    }
   }
 }

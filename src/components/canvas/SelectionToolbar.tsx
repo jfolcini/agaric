@@ -12,8 +12,10 @@
  * the canvas. A mouse press on it keeps the focus where it was, as the editor's toolbars do, so
  * the canvas keeps its keys after a pick; the keyboard reaches it by Alt+F10 or F6
  * (`focusToolbar`), and Escape hands the keys back with the selection kept. Shift+F10 or the Menu
- * key opens the menu here as on the canvas. A finger cannot select a card yet, so on a touch
- * screen it shows only for a selection the keys made; its controls keep their 44 px targets.
+ * key opens the menu here as on the canvas. For a single card the menu also connects it to another
+ * card and lists its connectors (`ConnectMenu`), the keyboard's twins of a side dot and a click on
+ * a connector. A finger cannot select a card yet, so on a touch screen it shows only for a
+ * selection the keys made; its controls keep their 44 px targets.
  */
 
 import { zoomTransform } from 'd3-zoom'
@@ -33,8 +35,10 @@ import { useTranslation } from 'react-i18next'
 
 import { beginGesture, commitGesture } from '@/components/canvas/commit'
 import { REACH } from '@/components/canvas/ConnectDots'
+import { connectTo, ConnectionsList, ConnectToList } from '@/components/canvas/ConnectMenu'
 import { type CardStyle, restyled } from '@/components/canvas/engine/sessions'
 import type { CanvasStore } from '@/components/canvas/engine/store'
+import type { CanvasAnnouncer } from '@/components/canvas/useCanvasAnnouncer'
 import { bubbleMenuClass } from '@/components/FormattingToolbar/toolbar-config'
 import { ColorSwatchPicker } from '@/components/ui/color-swatch-picker'
 import { IconButton } from '@/components/ui/icon-button'
@@ -80,6 +84,8 @@ export interface SelectionToolbarProps {
   store: CanvasStore
   pageId: string
   viewportRef: React.RefObject<HTMLDivElement | null>
+  /** Names the cards in the menu's lists, and says what its choices select and connect. */
+  announcer: CanvasAnnouncer
   /** Open the editor in card `id`. */
   editText: (id: string) => void
   /** Show the page's outline at card `id`, where the page offers it. */
@@ -242,8 +248,14 @@ export function Frame({
       )}
       data-testid="canvas-toolbar"
       onPointerDown={(e) => {
-        // A finger's press keeps its default, which a scroll or the tooltip's long press needs.
-        if (e.pointerType !== 'touch') e.preventDefault()
+        // A finger's press keeps its default, which a scroll or the tooltip's long press needs. So
+        // does a press in the menu, which bubbles here from its portal: the search places its caret.
+        if (
+          e.pointerType !== 'touch' &&
+          e.target instanceof Node &&
+          e.currentTarget.contains(e.target)
+        )
+          e.preventDefault()
       }}
       onKeyDown={(e) => {
         if (openMenu && opensMenu(e)) openMenu()
@@ -263,6 +275,7 @@ function Toolbar({
   store,
   pageId,
   viewportRef,
+  announcer,
   editText,
   openInOutline,
   removeSelected,
@@ -330,6 +343,9 @@ function Toolbar({
         </PopoverTrigger>
         <CardMenu
           only={only === '' ? undefined : only}
+          store={store}
+          pageId={pageId}
+          announcer={announcer}
           viewportRef={viewportRef}
           close={() => setOpen(false)}
           editText={editText}
@@ -343,7 +359,7 @@ function Toolbar({
 
 interface CardMenuProps extends Pick<
   SelectionToolbarProps,
-  'viewportRef' | 'editText' | 'openInOutline' | 'removeSelected'
+  'store' | 'pageId' | 'announcer' | 'viewportRef' | 'editText' | 'openInOutline' | 'removeSelected'
 > {
   /** The selected card, when only one is. */
   only: string | undefined
@@ -351,11 +367,15 @@ interface CardMenuProps extends Pick<
 }
 
 /**
- * The `⋯` menu. Closing it hands the keys back to the canvas, unless its row took the focus
- * elsewhere (the editor) or a press outside it put the focus where it landed.
+ * The `⋯` menu, or the list one of its rows opened in its place (`ConnectMenu`). Closing it hands
+ * the keys back to the canvas, unless its row took the focus elsewhere (the editor) or a press
+ * outside it put the focus where it landed.
  */
 function CardMenu({
   only,
+  store,
+  pageId,
+  announcer,
   viewportRef,
   close,
   editText,
@@ -365,6 +385,7 @@ function CardMenu({
   const { t } = useTranslation()
   const focusMoved = useRef(false)
   const deleteHintId = useId()
+  const [list, setList] = useState<'connectTo' | 'connections' | null>(null)
   const choose =
     (run: () => void, movesFocus = false) =>
     () => {
@@ -383,7 +404,7 @@ function CardMenu({
   return (
     <MenuPopoverContent
       align="end"
-      className="w-48"
+      className={list === null ? 'w-48' : 'w-64'}
       aria-label={t('canvas.moreActions')}
       onPointerDownOutside={() => {
         focusMoved.current = true
@@ -392,42 +413,69 @@ function CardMenu({
         e.preventDefault()
         if (!focusMoved.current) viewportRef.current?.focus()
         focusMoved.current = false
+        setList(null)
       }}
     >
-      <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
-        {only !== undefined && (
-          <>
-            <li>
-              <PopoverMenuItem onClick={choose(() => editText(only), true)}>
-                {t('canvas.editText')}
-              </PopoverMenuItem>
-            </li>
-            {openInOutline && (
+      {only !== undefined && list === 'connectTo' ? (
+        <ConnectToList
+          store={store}
+          card={only}
+          name={announcer.name}
+          onChoose={(target) => choose(() => connectTo(store, pageId, announcer, only, target))()}
+        />
+      ) : only !== undefined && list === 'connections' ? (
+        <ConnectionsList
+          store={store}
+          card={only}
+          name={announcer.name}
+          onChoose={(edge) => choose(() => announcer.selectEdge(edge))()}
+        />
+      ) : (
+        <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
+          {only !== undefined && (
+            <>
               <li>
-                {/* The outline replaces the canvas, and its editor takes the focus. */}
-                <PopoverMenuItem onClick={choose(() => openInOutline(only), true)}>
-                  {t('canvas.openInOutline')}
+                <PopoverMenuItem onClick={choose(() => editText(only), true)}>
+                  {t('canvas.editText')}
                 </PopoverMenuItem>
               </li>
-            )}
-            <li>
-              <PopoverMenuItem onClick={choose(() => copyLink(only))}>
-                {t('palette.actionCopyBlockLink')}
-              </PopoverMenuItem>
-            </li>
-          </>
-        )}
-        <li>
-          {/* Its blocks' children go with it, which a canvas never shows. A visible line rather
-              than a tooltip: a tooltip opened by focus would take the menu's first Escape. */}
-          <PopoverMenuItem onClick={choose(removeSelected)} aria-describedby={deleteHintId}>
-            {t('action.delete')}
-          </PopoverMenuItem>
-          <p id={deleteHintId} className="m-0 px-2 pb-1 text-xs text-muted-foreground">
-            {t('canvas.deleteHint')}
-          </p>
-        </li>
-      </ul>
+              <li>
+                <PopoverMenuItem onClick={() => setList('connectTo')}>
+                  {t('canvas.connectTo')}
+                </PopoverMenuItem>
+              </li>
+              <li>
+                <PopoverMenuItem onClick={() => setList('connections')}>
+                  {t('canvas.connections')}
+                </PopoverMenuItem>
+              </li>
+              {openInOutline && (
+                <li>
+                  {/* The outline replaces the canvas, and its editor takes the focus. */}
+                  <PopoverMenuItem onClick={choose(() => openInOutline(only), true)}>
+                    {t('canvas.openInOutline')}
+                  </PopoverMenuItem>
+                </li>
+              )}
+              <li>
+                <PopoverMenuItem onClick={choose(() => copyLink(only))}>
+                  {t('palette.actionCopyBlockLink')}
+                </PopoverMenuItem>
+              </li>
+            </>
+          )}
+          <li>
+            {/* Its blocks' children go with it, which a canvas never shows. A visible line rather
+                than a tooltip: a tooltip opened by focus would take the menu's first Escape. */}
+            <PopoverMenuItem onClick={choose(removeSelected)} aria-describedby={deleteHintId}>
+              {t('action.delete')}
+            </PopoverMenuItem>
+            <p id={deleteHintId} className="m-0 px-2 pb-1 text-xs text-muted-foreground">
+              {t('canvas.deleteHint')}
+            </p>
+          </li>
+        </ul>
+      )}
     </MenuPopoverContent>
   )
 }

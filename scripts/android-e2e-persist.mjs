@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Android on-device check: a block typed into today's journal survives
-// `am force-stop` and a relaunch (#6553).
+// `am force-stop` and a relaunch (#6553), and the app opened again right after
+// Back is still there.
 //
 // The launch smoke proves a release build boots; it never writes anything, so
 // a build that boots but cannot persist would ship. This types a run-scoped
@@ -46,6 +47,17 @@ const POLL_MS = 750
  */
 const SETTLE_MS = 5000
 const KEYCODE_ESCAPE = '111'
+const KEYCODE_BACK = '4'
+/**
+ * Back on the journal used to finish the activity and end the process, and a
+ * launch inside that exit showed the app for a moment and then closed it. The
+ * first Back after a launch can be spent inside the web view, so Back repeats
+ * until the app leaves the screen, at most this many times.
+ */
+const MAX_BACKS = 5
+const BACK_SETTLE_MS = 300
+/** Longer than that exit took on a Pixel 8, so a dying process is gone by then. */
+const AFTER_RELAUNCH_MS = 5000
 
 function resolveAdb() {
   const home = process.env['ANDROID_HOME']
@@ -134,6 +146,11 @@ function pidOf() {
   return adb(['shell', 'pidof', PKG], { allowFail: true }).trim()
 }
 
+function appOnTop() {
+  const activities = adb(['shell', 'dumpsys', 'activity', 'activities'], { allowFail: true })
+  return new RegExp(`ResumedActivity[:=].*${PKG.replaceAll('.', '\\.')}/`).test(activities)
+}
+
 async function main() {
   const marker = `agaricpersist${Date.now()}`
   const withMarker = (nodes) => nodes.find((n) => n.label.includes(marker))
@@ -166,8 +183,29 @@ async function main() {
 
   adb(['shell', 'am', 'start', '-W', '-n', ACTIVITY])
   await waitFor(`'${marker}' was not on screen after a force-stop and relaunch`, withMarker)
-  adb(['shell', 'rm', '-f', DUMP_PATH], { allowFail: true })
   console.log(`OK: '${marker}' survived am force-stop and a relaunch`)
+
+  const beforeBack = pidOf()
+  // The marker is on screen: a miss means pidof or dumpsys cannot see the app,
+  // and the loop below would pass without pressing Back.
+  if (!beforeBack || !appOnTop()) fail(`pidof or dumpsys cannot see ${PKG} while it is on screen`)
+  for (let n = 0; n < MAX_BACKS && appOnTop(); n++) {
+    adb(['shell', 'input', 'keyevent', KEYCODE_BACK])
+    await sleep(BACK_SETTLE_MS)
+  }
+  if (appOnTop()) fail(`the app was still on screen after ${MAX_BACKS} presses of Back`)
+  adb(['shell', 'am', 'start', '-W', '-n', ACTIVITY])
+  await sleep(AFTER_RELAUNCH_MS)
+  const afterRelaunch = pidOf()
+  if (afterRelaunch !== beforeBack) {
+    fail(
+      `Back ended the app's process: pid ${beforeBack} before Back, ` +
+        `'${afterRelaunch || 'none'}' ${AFTER_RELAUNCH_MS / 1000}s after the relaunch`,
+    )
+  }
+  await waitFor(`'${marker}' was not on screen after Back and a relaunch`, withMarker)
+  adb(['shell', 'rm', '-f', DUMP_PATH], { allowFail: true })
+  console.log(`OK: the app opened again right after Back, in the same process`)
 }
 
 await main()

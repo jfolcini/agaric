@@ -480,6 +480,8 @@ pub(crate) async fn ordered_live_children(
     tx: &mut CommandTx,
     parent_id: Option<&str>,
 ) -> Result<Vec<String>, AppError> {
+    // A group `CommandTx::create_block` has yet to re-rank reads out of order.
+    tx.flush_creates().await?;
     Ok(match parent_id {
         Some(pid) => {
             // dynamic-sql: static sibling-ordering read; runtime query_scalar so no `.sqlx` entry.

@@ -992,18 +992,18 @@ async fn create_import_block(
     parent_id: String,
     depth: usize,
 ) -> Result<Option<String>, AppError> {
-    let create_result = create_block_in_tx(
-        &mut *tx,
-        ctx.materializer.loro_state(),
-        ctx.device_id,
-        "content".into(),
-        content,
-        Some(parent_id),
-        None,
-        // #2849 PR2: server-generated id.
-        None,
-    )
-    .await;
+    let create_result = tx
+        .create_block(
+            ctx.materializer.loro_state(),
+            ctx.device_id,
+            "content".into(),
+            content,
+            Some(parent_id),
+            None,
+            // #2849 PR2: server-generated id.
+            None,
+        )
+        .await;
     match create_result {
         Ok((new_block, block_op)) => {
             tx.enqueue_background(block_op);

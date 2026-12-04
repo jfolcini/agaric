@@ -3,6 +3,7 @@ use std::sync::Arc;
 
 use super::begin_immediate_logged;
 use agaric_core::error::AppError;
+use agaric_engine::apply::kernel::ChunkAccumulator;
 use agaric_engine::materializer::CommitOp;
 use agaric_store::op::OpType;
 
@@ -331,6 +332,13 @@ pub struct CommandTx {
     ///
     /// [`RevertLog`]: agaric_engine::loro::revert::RevertLog
     revert: Option<Arc<agaric_engine::loro::shared::LoroState>>,
+    /// The sibling re-ranks and page recounts [`create_block`](Self::create_block)
+    /// has left for [`flush_creates`](Self::flush_creates), with the engine
+    /// state the flush reads each group's order from.
+    creates: Option<(
+        Arc<agaric_engine::loro::shared::LoroState>,
+        ChunkAccumulator,
+    )>,
 }
 
 impl CommandTx {
@@ -354,6 +362,7 @@ impl CommandTx {
             committed: false,
             label,
             revert: None,
+            creates: None,
         })
     }
 
@@ -374,6 +383,61 @@ impl CommandTx {
     pub fn arm_engine_rollback(&mut self, state: &Arc<agaric_engine::loro::shared::LoroState>) {
         state.revert.arm();
         self.revert = Some(Arc::clone(state));
+    }
+
+    /// [`create_block_in_tx`](agaric_engine::block_ops::create_block_in_tx) for a
+    /// command that may create many blocks. The re-rank of the block's sibling
+    /// group and the recount of its page wait for
+    /// [`flush_creates`](Self::flush_creates), which every commit runs, so N
+    /// creates into one group cost one re-rank, not N. Until then a group's
+    /// `blocks.position` holds the rank each block was created at, so a caller
+    /// flushes before it reads sibling order from SQL in this transaction.
+    // The flat arguments of `create_block_in_tx`, which allows the same lint.
+    #[allow(clippy::too_many_arguments)]
+    pub async fn create_block(
+        &mut self,
+        state: &Arc<agaric_engine::loro::shared::LoroState>,
+        device_id: &str,
+        block_type: String,
+        content: String,
+        parent_id: Option<String>,
+        index: Option<i64>,
+        client_id: Option<agaric_core::ulid::BlockId>,
+    ) -> Result<
+        (
+            agaric_store::pagination::BlockRow,
+            agaric_store::op_log::OpRecord,
+        ),
+        AppError,
+    > {
+        let tx = self
+            .inner
+            .as_mut()
+            .expect("CommandTx used after its transaction was finalized");
+        let (state, creates) = self
+            .creates
+            .get_or_insert_with(|| (Arc::clone(state), ChunkAccumulator::default()));
+        agaric_engine::block_ops::create_block_in_chunk(
+            tx,
+            state,
+            device_id,
+            block_type,
+            content,
+            parent_id,
+            index,
+            client_id,
+            Some(creates),
+        )
+        .await
+    }
+
+    /// Run the re-ranks and recounts [`create_block`](Self::create_block) left
+    /// pending. Every commit runs it first, in this transaction.
+    pub async fn flush_creates(&mut self) -> Result<(), AppError> {
+        let Some((state, creates)) = self.creates.take() else {
+            return Ok(());
+        };
+        creates.flush(self, &state.registry).await
     }
 
     /// Queue an op record for post-commit background dispatch.
@@ -603,6 +667,7 @@ impl CommandTx {
     /// rolls the transaction back and rewinds the in-place engine apply, so the
     /// engine never stays ahead of SQL; on success the ops stay.
     async fn commit_with_engine_deltas(&mut self) -> Result<(), AppError> {
+        self.flush_creates().await?;
         let tx = self.take_inner();
         match self.revert.take() {
             Some(state) => {

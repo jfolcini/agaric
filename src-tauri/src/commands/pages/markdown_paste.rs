@@ -735,7 +735,9 @@ fn parsed_todo_state(block: &import::ParsedBlock) -> Option<&str> {
 /// `parent_id`'s children, each deeper block appended under its parsed parent.
 /// A block's properties and task stamp are written right after it, so its ops
 /// stay together in the log. Refused, and so rolled back, the moment the
-/// transaction holds more ops than one undo reverts.
+/// transaction holds more ops than one undo reverts. The sibling groups it
+/// adds to are re-ranked by the transaction's next `flush_creates`
+/// ([`CommandTx::create_block`]).
 pub(super) async fn create_parsed_blocks(
     tx: &mut CommandTx,
     materializer: &Materializer,
@@ -759,17 +761,17 @@ pub(super) async fn create_parsed_blocks(
             top_level += 1;
             (parent_id.clone(), slot)
         };
-        let (row, op) = create_block_in_tx(
-            tx,
-            materializer.loro_state(),
-            device_id,
-            "content".into(),
-            block.content.clone(),
-            parent,
-            slot,
-            None,
-        )
-        .await?;
+        let (row, op) = tx
+            .create_block(
+                materializer.loro_state(),
+                device_id,
+                "content".into(),
+                block.content.clone(),
+                parent,
+                slot,
+                None,
+            )
+            .await?;
         tx.enqueue_background(op);
         let id = row.id.clone().into_string();
         let held_by = HeldBy::Block(block.block_anchor.as_deref());

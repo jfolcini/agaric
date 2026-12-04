@@ -100,18 +100,19 @@ pub struct WindowStateFlags {
 ///
 /// Rules (first match wins):
 /// 1. An OS suspend (`os_suspended`) is always background.
-/// 2. Hidden (`!visible`) or minimized is background.
-/// 3. Otherwise — focused, or unfocused-but-visible — the app is still
+/// 2. Minimized is background.
+/// 3. Hidden (`!visible`) is background unless the window holds focus: a
+///    focused window is on screen, and tao's Android window answers
+///    `is_visible() == false` always.
+/// 4. Otherwise — focused, or unfocused-but-visible — the app is still
 ///    foreground. Losing focus alone never backgrounds the app.
 #[must_use]
 pub fn derive_app_state(flags: WindowStateFlags) -> AppState {
-    if flags.os_suspended || !flags.visible || flags.minimized {
+    if flags.os_suspended || flags.minimized || (!flags.visible && !flags.focused) {
         AppState::Background
     } else {
-        // Focused, or unfocused-but-visible-and-not-minimized: the app
-        // is on-screen and counts as foreground. `flags.focused` is
-        // intentionally not consulted here — focus state alone does not
-        // change the regime.
+        // Focused, or unfocused-but-visible, and not minimized: the app
+        // is on-screen and counts as foreground.
         AppState::Foreground
     }
 }
@@ -320,6 +321,18 @@ mod tests {
             derive_app_state(flags(false, false, false, false)),
             AppState::Background,
             "a hidden (not visible) window is genuinely backgrounded"
+        );
+    }
+
+    #[test]
+    fn focused_but_reported_hidden_is_foreground() {
+        // Android: tao's `Window::is_visible` always answers `false`, so the
+        // `Focused(true)` that follows every resume read as hidden and turned
+        // the 30 s resync off while the user was in the app.
+        assert_eq!(
+            derive_app_state(flags(true, false, false, false)),
+            AppState::Foreground,
+            "a window holding input focus is on screen whatever is_visible reads"
         );
     }
 

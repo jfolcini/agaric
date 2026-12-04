@@ -145,7 +145,7 @@ The global shortcuts follow Obsidian's.
 | `Alt+Shift+Arrow` | Resize the selected card |
 | `Alt+Arrow` | Add a card on that side of the selected card, connected from it |
 | `Delete` / `Backspace` | Delete the selected cards or connector |
-| `Shift+F10` | Open the menu of the selected cards |
+| `Shift+F10` | Open the menu of the selected cards; for one card, *Connect to…* joins it to another and *Connections* selects one of its connectors |
 | `Alt+F10` / `F6` | Move the focus to the toolbar of the selected cards or connector; `Esc` returns to the canvas, keeping the selection |
 | `+` / `-` / `0` / `1` | Zoom in / out / to 100 % / to fit |
 

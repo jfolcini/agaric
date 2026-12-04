@@ -138,7 +138,7 @@ pub mod reproject_call_spy {
 /// — it mutates no Loro state and appends no op — so the op-log / sync surface
 /// is unchanged while `ORDER BY position` stays consistent with the tree.
 ///
-/// Called after every create/move on each affected parent. A move that changes
+/// Called for each parent a create or move affects. A move that changes
 /// parent must reproject **both** the source and the target parent (a
 /// same-parent move reprojects the single group once — see the caller).
 ///
@@ -157,9 +157,9 @@ pub mod reproject_call_spy {
 /// regardless of that tombstone tail. The skip-unchanged guard also makes the
 /// common case (rank already correct) a no-op write.
 ///
-/// During op-log replay/recovery this fires once per replayed op (O(M) single
-/// statements now); a bulk-replay fast-path that defers reprojection to the end
-/// is a future option (#400, review).
+/// One op reprojects its group as it applies. Boot replay and a transaction of
+/// many creates reproject each group they touch once, at their end
+/// (`ReplayDirtyParents`, `ChunkAccumulator`).
 pub async fn reproject_dense_positions(
     conn: &mut SqliteConnection,
     ordered_block_ids: &[String],

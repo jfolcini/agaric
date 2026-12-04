@@ -240,6 +240,14 @@ export const pages: Record<string, string> = {
   'canvas.clearColor': 'Sin color',
   'canvas.moreActions': 'Más acciones',
   'canvas.editText': 'Editar el texto',
+  'canvas.connectTo': 'Conectar con…',
+  'canvas.connections': 'Conexiones',
+  'canvas.searchCards': 'Buscar tarjetas',
+  'canvas.noCardsFound': 'No se encontraron tarjetas',
+  'canvas.alreadyConnected': 'Conectada',
+  'canvas.connectionTo': 'Hacia {{name}}',
+  'canvas.connectionFrom': 'Desde {{name}}',
+  'canvas.noConnections': 'Sin conexiones',
   'canvas.openInOutline': 'Abrir en la vista Bloques',
   'canvas.deleteHint':
     'Mueve las tarjetas seleccionadas a la Papelera, con los bloques anidados en ellas',
@@ -277,6 +285,7 @@ export const pages: Record<string, string> = {
   'canvas.cardsDeleted_other': '{{count}} tarjetas eliminadas',
   'canvas.connectorSelected': 'Conector de {{source}} a {{target}} seleccionado',
   'canvas.connectorDeleted': 'Conector de {{source}} a {{target}} eliminado',
+  'canvas.connectorAdded': 'Conector de {{source}} a {{target}} añadido',
   'pageMode.todoToggleTip': 'Poner o quitar TODO',
   'pageMode.saveFailed':
     'Algunos cambios de esta página aún no se han podido guardar; se volverá a intentar con tu próxima edición.',

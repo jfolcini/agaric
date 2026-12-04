@@ -1,17 +1,17 @@
 /**
  * Tests for useAndroidBackButton (#716).
  *
- * Mocks the Tauri plugin-event source (`addPluginListener`) and the
- * process-exit seam, then drives synthetic back presses through the
- * captured listener callback to validate the full priority chain:
+ * Mocks the Tauri plugin-event source (`addPluginListener`) and the native
+ * `AgaricBackBridge`, then drives synthetic back presses through the captured
+ * listener callback to validate the full priority chain:
  *
  * - non-Android / non-Tauri → never touches the plugin API
  * - registers `('app', 'back-button')` on Android + Tauri
- * - overlay open → press consumed, no exit
- * - zoom handler registered → consumed before navigation, no exit
- * - page-editor with stack → goBack, no exit
- * - non-root view → back to journal, no exit
- * - true root (journal, no overlay, no zoom) → exit(0)
+ * - overlay open → press consumed, the app stays in front
+ * - zoom handler registered → consumed before navigation, the app stays in front
+ * - page-editor with stack → goBack, the app stays in front
+ * - non-root view → back to journal, the app stays in front
+ * - true root (journal, no overlay, no zoom) → the app goes to the background
  * - unmount unregisters the plugin listener AND the chain handlers
  * - unmount before async registration resolves still unregisters
  */
@@ -31,7 +31,7 @@ import { resetTabIdCounter, useTabsStore } from '@/stores/tabs'
 
 const mocks = vi.hoisted(() => ({
   addPluginListener: vi.fn(),
-  exit: vi.fn(),
+  moveTaskToBack: vi.fn(),
   isAndroid: vi.fn(() => true),
 }))
 
@@ -42,9 +42,6 @@ vi.mock('@tauri-apps/api/core', async () => {
     addPluginListener: mocks.addPluginListener,
   }
 })
-vi.mock('@tauri-apps/plugin-process', () => ({
-  exit: mocks.exit,
-}))
 vi.mock('@/lib/platform', () => ({
   isAndroid: mocks.isAndroid,
 }))
@@ -81,14 +78,15 @@ describe('useAndroidBackButton', () => {
     })
     document.body.innerHTML = ''
     mocks.isAndroid.mockReturnValue(true)
-    mocks.exit.mockReset()
-    mocks.exit.mockResolvedValue(undefined)
     mocks.addPluginListener.mockReset()
     mocks.addPluginListener.mockResolvedValue({ unregister: vi.fn() })
+    mocks.moveTaskToBack.mockReset()
+    window.AgaricBackBridge = { moveTaskToBack: mocks.moveTaskToBack }
     ;(window as unknown as Record<string, unknown>)['__TAURI_INTERNALS__'] = {}
   })
 
   afterEach(() => {
+    delete window.AgaricBackBridge
     delete (window as unknown as Record<string, unknown>)['__TAURI_INTERNALS__']
   })
 
@@ -111,7 +109,7 @@ describe('useAndroidBackButton', () => {
     expect(mocks.addPluginListener).toHaveBeenCalledWith('app', 'back-button', expect.any(Function))
   })
 
-  it('consumes the press without exiting when an overlay is open', async () => {
+  it('consumes the press and stays in front when an overlay is open', async () => {
     await mountHook()
     const overlay = document.createElement('div')
     overlay.setAttribute('role', 'dialog')
@@ -121,12 +119,12 @@ describe('useAndroidBackButton', () => {
 
     act(() => capturedBackPress()())
 
-    expect(mocks.exit).not.toHaveBeenCalled()
+    expect(mocks.moveTaskToBack).not.toHaveBeenCalled()
     // Overlay outranks navigation: the view must NOT have changed.
     expect(useNavigationStore.getState().currentView).toBe('settings')
   })
 
-  it('zoom handler outranks navigation and prevents exit', async () => {
+  it('zoom handler outranks navigation and the app stays in front', async () => {
     await mountHook()
     const zoomOut = vi.fn(() => true)
     registerBackHandler(zoomOut, BACK_PRIORITY_ZOOM)
@@ -135,7 +133,7 @@ describe('useAndroidBackButton', () => {
     act(() => capturedBackPress()())
 
     expect(zoomOut).toHaveBeenCalledTimes(1)
-    expect(mocks.exit).not.toHaveBeenCalled()
+    expect(mocks.moveTaskToBack).not.toHaveBeenCalled()
     expect(useNavigationStore.getState().currentView).toBe('settings')
   })
 
@@ -160,26 +158,25 @@ describe('useAndroidBackButton', () => {
 
     const { tabs, activeTabIndex } = useTabsStore.getState()
     expect(tabs[activeTabIndex]?.pageStack).toEqual([{ pageId: 'P1', title: 'One' }])
-    expect(mocks.exit).not.toHaveBeenCalled()
+    expect(mocks.moveTaskToBack).not.toHaveBeenCalled()
   })
 
-  it('returns to journal from a non-root view without exiting', async () => {
+  it('returns to journal from a non-root view and stays in front', async () => {
     await mountHook()
     useNavigationStore.setState({ currentView: 'pages' })
 
     act(() => capturedBackPress()())
 
     expect(useNavigationStore.getState().currentView).toBe('journal')
-    expect(mocks.exit).not.toHaveBeenCalled()
+    expect(mocks.moveTaskToBack).not.toHaveBeenCalled()
   })
 
-  it('exits the app at the true root', async () => {
+  it('sends the app to the background at the true root', async () => {
     await mountHook()
 
     act(() => capturedBackPress()())
 
-    expect(mocks.exit).toHaveBeenCalledTimes(1)
-    expect(mocks.exit).toHaveBeenCalledWith(0)
+    expect(mocks.moveTaskToBack).toHaveBeenCalledTimes(1)
   })
 
   it('unmount unregisters the plugin listener and the chain handlers', async () => {

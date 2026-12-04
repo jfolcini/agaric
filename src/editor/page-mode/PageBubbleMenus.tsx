@@ -40,6 +40,8 @@ import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
 import { Separator } from '@/components/ui/separator'
 import { TruncatedText } from '@/components/ui/truncated-text'
 import { anchorSlug, scrollToAnchor } from '@/editor/heading-anchor'
+import { parseAttachmentRef } from '@/lib/attachment-ref'
+import { openAttachmentLink } from '@/lib/attachment-utils'
 import { writeText } from '@/lib/clipboard'
 import { getShortcutKeys } from '@/lib/keyboard-config'
 import { logger } from '@/lib/logger'
@@ -150,6 +152,11 @@ function PageLinkBubble({ editor }: { editor: Editor }): React.ReactElement {
   }, [editor, href])
 
   const open = (url: string) => {
+    const attachmentId = parseAttachmentRef(url)
+    if (attachmentId !== null) {
+      void openAttachmentLink(attachmentId)
+      return
+    }
     const slug = anchorSlug(url)
     if (slug !== null) {
       scrollToAnchor(slug, editor.view.dom)

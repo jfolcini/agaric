@@ -18,6 +18,8 @@ import {
  * their order on the page, and past the last card Tab leaves the canvas. Each card is named by its
  * first line and says it is selected; a delete is announced, and the card is in the Trash after
  * leaving the page and returning. F6, or Alt+F10, takes the keyboard into the selection's toolbar.
+ * Slice 11: the card menu's *Connect to…* and *Connections* connect two cards and select a
+ * connector from the keyboard alone.
  */
 
 const SCOPE = { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL }
@@ -182,5 +184,71 @@ test.describe('Canvas cards from the keyboard (#7214) @canvas @pages', () => {
         ),
       ),
     ).toEqual([null, 'blue', null])
+  })
+
+  test('keyboard only: Connect to… stores a connector, listed under Connections after leaving and returning; axe passes', async ({
+    page,
+  }) => {
+    const ids = await seedBoard(page)
+    const [alpha = '', beta = ''] = [ids['Alpha card'], ids['Beta card']]
+    await openPage(page, BOARD)
+    await expect(cards(page)).toHaveCount(3)
+    await viewport(page).focus()
+    await page.keyboard.press('Tab')
+    await expect(selectedCard(page)).toHaveAccessibleName('Alpha card')
+
+    await page.keyboard.press('Shift+F10')
+    const menu = page.getByRole('dialog', { name: 'More actions' })
+    await expect(menu.getByRole('button', { name: 'Edit text' })).toBeFocused()
+    await page.keyboard.press('Tab')
+    await expect(menu.getByRole('button', { name: 'Connect to…' })).toBeFocused()
+    await page.keyboard.press('Enter')
+    const search = menu.getByRole('combobox', { name: 'Search cards' })
+    await expect(search).toBeFocused()
+    await page.keyboard.type('Beta')
+    await expect(menu.getByRole('option')).toHaveText(['Beta card'])
+    await page.keyboard.press('Enter')
+
+    await expect(menu).toHaveCount(0)
+    await expect(viewport(page)).toBeFocused()
+    await expect(selectedCard(page)).toHaveAccessibleName('Alpha card')
+    const edge = page.getByTestId('canvas-edge')
+    await expect(edge).toHaveCount(1)
+    await expect(edge).toHaveAttribute('data-edge-source', alpha)
+    await expect(edge).toHaveAttribute('data-edge-target', beta)
+    await expect(page.locator('#sr-announcer')).toHaveText(
+      'Connector from Alpha card to Beta card added',
+    )
+
+    await reopenPage(page, BOARD)
+    await expect(cards(page)).toHaveCount(3)
+    expect(await stored(page, alpha, `canvas_edge_${beta}`)).toBe('{}')
+    await viewport(page).focus()
+    await page.keyboard.press('Tab')
+    await expect(selectedCard(page)).toHaveAccessibleName('Alpha card')
+    await page.keyboard.press('Shift+F10')
+    await expect(menu.getByRole('button', { name: 'Edit text' })).toBeFocused()
+    await page.keyboard.press('Tab')
+    await page.keyboard.press('Tab')
+    await expect(menu.getByRole('button', { name: 'Connections' })).toBeFocused()
+    await page.keyboard.press('Enter')
+    const row = menu.getByRole('list', { name: 'Connections' }).getByRole('button')
+    await expect(row).toHaveText(['To Beta card'])
+    await expect(row).toBeFocused()
+    expect(await axeViolations(page, '[data-testid="canvas-view"]')).toEqual([])
+    expect(await axeViolations(page, '[role="dialog"]')).toEqual([])
+
+    await page.keyboard.press('Enter')
+    await expect(menu).toHaveCount(0)
+    await expect(viewport(page)).toBeFocused()
+    await expect(page.getByTestId('canvas-edge')).toHaveAttribute('data-selected')
+    await expect(page.locator('#sr-announcer')).toHaveText(
+      'Connector from Alpha card to Beta card selected',
+    )
+    // The connector's toolbar is a key away.
+    await page.keyboard.press('F6')
+    await expect(
+      page.getByRole('toolbar', { name: 'Connector style' }).getByRole('radio', { name: 'Solid' }),
+    ).toBeFocused()
   })
 })

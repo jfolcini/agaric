@@ -58,6 +58,8 @@ import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { useOpenInSidePane } from '@/hooks/useSidePane'
 import { flushActiveDraft } from '@/lib/active-draft-flush'
 import { unwrap } from '@/lib/app-error'
+import { parseAttachmentRef } from '@/lib/attachment-ref'
+import { openAttachmentLink } from '@/lib/attachment-utils'
 import { commands } from '@/lib/bindings'
 import type { BlockTypeToken } from '@/lib/block-type-convert'
 import { writeText } from '@/lib/clipboard'
@@ -452,6 +454,12 @@ function buildLinkGroup(ctx: MenuGroupContext): MenuItem[] {
           label: t('contextMenu.openLink'),
           icon: <ExternalLink />,
           action: () => {
+            const attachmentId = parseAttachmentRef(linkUrl)
+            if (attachmentId !== null) {
+              void openAttachmentLink(attachmentId)
+              onClose()
+              return
+            }
             const slug = anchorSlug(linkUrl)
             if (slug !== null) {
               // The heading is looked for from the block's row, or its node in page mode.

@@ -7,8 +7,8 @@
 
 use super::*;
 
-/// How many siblings [`LoroEngine::ranked_slot`] and
-/// [`LoroEngine::children_ordered_block_ids_from`] read since the last
+/// How many siblings [`LoroEngine::ranked_slot`], [`LoroEngine::live_tree_slot`]
+/// and [`LoroEngine::children_ordered_block_ids_from`] read since the last
 /// `reset`: what a create costs in a parent of many children.
 #[cfg(any(test, feature = "test-util"))]
 pub mod sibling_read_spy {
@@ -81,6 +81,11 @@ impl LoroEngine {
         let Some(children) = tree.children(parent) else {
             return 0;
         };
+        // A slot at or past every child is the end, whichever of them are
+        // live, so an append to a parent with no soft-deleted child reads none.
+        if exclude.is_none() && live_slot >= children.len() {
+            return children.len();
+        }
         let mut live_seen = 0usize;
         let mut tree_idx = 0usize;
         for child in children {
@@ -90,6 +95,8 @@ impl LoroEngine {
             if live_seen == live_slot {
                 return tree_idx;
             }
+            #[cfg(any(test, feature = "test-util"))]
+            sibling_read_spy::bump();
             let is_live = tree
                 .get_meta(child)
                 .ok()

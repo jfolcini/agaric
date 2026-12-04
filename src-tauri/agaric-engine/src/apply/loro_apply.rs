@@ -137,17 +137,9 @@ async fn resolve_op_space(
 /// The SQL-only fallback also exists so that
 /// materializer / recovery / sync_daemon tests can thread synthetic
 /// bare-block ops through `apply_op` without a registered space.
-/// `chunk`: #2200 Item 1. When `Some`, the caller is importing an N-block
-/// chunk and wants the whole-sibling-group `reproject_dense_positions` DEFERRED
-/// to a single end-of-chunk flush. Instead of reprojecting here, we record the
-/// authoritative post-insert sibling ordering for this block's parent group in
-/// the accumulator (overwriting any earlier entry for the same parent — the
-/// latest ordering is the most complete). The end-of-chunk flush reprojects
-/// each touched parent ONCE, which yields IDENTICAL final ranks: the engine's
-/// `children_ordered_block_ids` returns the full post-insert order on every
-/// call, the ordering key is insertion-stable (#400), and dense ranking is a
-/// pure function of that final order. When `None` (single-op / LOCAL command
-/// path) we reproject inline immediately, unchanged.
+/// `chunk`: when `Some`, the re-rank of the block's sibling group is left to
+/// the caller's `ChunkAccumulator::flush` (#2200), which reads the group's
+/// order from the engine then. When `None` the group is re-ranked here.
 pub async fn apply_create_block_via_loro(
     conn: &mut sqlx::SqliteConnection,
     state: &crate::loro::shared::LoroState,
@@ -187,6 +179,10 @@ pub async fn apply_create_block_via_loro(
         return apply_create_block_sql_only(conn, p.clone()).await;
     };
 
+    // A deferred re-rank reads the group at its flush: reading it per create
+    // is what makes N creates into one group quadratic.
+    let reproject_now = chunk.is_none() && replay_dirty.is_none();
+
     // Acquire engine guard, apply, read-back, drop guard.  The guard
     // is `!Send` so it cannot live across an `.await` — we keep all
     // engine work inside this sync block. `None` requests the SQL-only
@@ -218,7 +214,11 @@ pub async fn apply_create_block_via_loro(
             engine.apply_create_payload(p, parent)?;
             let snap_opt = engine.read_block(p.block_id.as_str())?;
             // Authoritative sibling order for the dense-rank reprojection.
-            let siblings = engine.children_ordered_block_ids(parent)?;
+            let siblings = if reproject_now {
+                engine.children_ordered_block_ids(parent)?
+            } else {
+                Vec::new()
+            };
             drop(guard);
             let snap = snap_opt.ok_or_else(|| {
                 AppError::validation(format!(
@@ -241,40 +241,19 @@ pub async fn apply_create_block_via_loro(
     // Project the engine's post-apply state into SQL, then reproject the whole
     // sibling group to dense 1-based positions matching the tree order (#400).
     projection::project_create_block_to_sql(conn, &snapshot).await?;
-    // #2200 Item 1: `siblings` is the FULL authoritative ordering of this
-    // block's parent group after the insert. On the chunk path, record it in
-    // the accumulator (keyed by parent) and defer the reprojection to the
-    // end-of-chunk flush — the last create into a given parent carries the
-    // complete final order, so reprojecting it once yields identical final
-    // ranks. Off the chunk path, reproject inline immediately (unchanged).
-    match chunk {
-        Some(acc) => {
-            let parent_key = p.parent_id.as_ref().map(|id| id.as_str().to_owned());
-            // Space-qualify the key: an all-create chunk may span spaces, and
-            // the `None` (top-level) parent key would otherwise collide across
-            // spaces (see `ChunkAccumulator::reproject_groups`).
-            acc.record_reproject(space_id.as_str().to_owned(), parent_key, siblings);
-        }
-        None => {
-            // #2295/#2896: during boot replay the reprojection is suppressed and
-            // deferred to a single end-of-replay reproject from the engine's
-            // final state. The `replay_dirty` sink is passed EXPLICITLY by the
-            // replay caller (via `ApplyMode::ReplaySuppressed`); record this
-            // create's parent group into it instead of reprojecting inline.
-            // Without a sink (`replay_dirty == None`, a retried replay op
-            // included) this branch is byte-identical to before.
-            if let Some(dirty) = replay_dirty {
-                let parent_key = p.parent_id.as_ref().map(agaric_core::ulid::BlockId::as_str);
-                dirty.record(space_id.as_str(), parent_key);
-            } else {
-                projection::reproject_dense_positions(conn, &siblings).await?;
-            }
-        }
+    let parent_key = p.parent_id.as_ref().map(agaric_core::ulid::BlockId::as_str);
+    if let Some(acc) = chunk {
+        acc.record_reproject(space_id.as_str().to_owned(), parent_key.map(str::to_owned));
+    } else if let Some(dirty) = replay_dirty {
+        // #2295/#2896: boot replay re-ranks each recorded group once, from the
+        // engine's final state, when it ends.
+        dirty.record(space_id.as_str(), parent_key);
+    } else {
+        projection::reproject_dense_positions(conn, &siblings).await?;
     }
 
     // Tag inheritance — derived tag rows for the new block.
-    let parent_str = p.parent_id.as_ref().map(agaric_core::ulid::BlockId::as_str);
-    tag_inheritance::inherit_parent_tags(&mut *conn, p.block_id.as_str(), parent_str).await?;
+    tag_inheritance::inherit_parent_tags(&mut *conn, p.block_id.as_str(), parent_key).await?;
     Ok(())
 }
 
