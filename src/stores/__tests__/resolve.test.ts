@@ -20,6 +20,7 @@ import { makePageHeading, makePropertyRow } from '@/__tests__/fixtures'
 import { type CommandReturns, strictInvokeFallback, stubInvoke } from '@/__tests__/helpers/invoke'
 import type { PageHeading, TagCacheRow } from '@/lib/bindings'
 import { unresolvedBlockLabel } from '@/lib/block-title'
+import { MAX_BATCH_BLOCK_IDS } from '@/lib/ipc-helpers'
 import { logger } from '@/lib/logger'
 import { GLOBAL_SPACE_ID, keyFor, useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
@@ -916,16 +917,16 @@ describe('preload targeted rescan (#3321)', () => {
     installSpaceMock(3)
     await useResolveStore.getState().preload(TEST_SPACE_ID)
 
-    // Exactly `TARGETED_PRELOAD_MAX_IDS` — still one batch_resolve.
+    // Exactly `MAX_BATCH_BLOCK_IDS` — still one batch_resolve.
     mockedInvoke.mockClear()
-    const atCap = new Set(Array.from({ length: 5000 }, (_, i) => `PAGE_${i}`))
+    const atCap = new Set(Array.from({ length: MAX_BATCH_BLOCK_IDS }, (_, i) => `PAGE_${i}`))
     await useResolveStore.getState().preload(TEST_SPACE_ID, true, atCap)
     expect(countCalls('batch_resolve')).toBe(1)
     expect(countCalls('list_all_pages_in_space')).toBe(0)
 
     // One past the cap — `batch_resolve` would reject, so list the space instead.
     mockedInvoke.mockClear()
-    const pastCap = new Set(Array.from({ length: 5001 }, (_, i) => `PAGE_${i}`))
+    const pastCap = new Set(Array.from({ length: MAX_BATCH_BLOCK_IDS + 1 }, (_, i) => `PAGE_${i}`))
     await useResolveStore.getState().preload(TEST_SPACE_ID, true, pastCap)
     expect(countCalls('batch_resolve')).toBe(0)
     expect(countCalls('list_all_pages_in_space')).toBe(1)
