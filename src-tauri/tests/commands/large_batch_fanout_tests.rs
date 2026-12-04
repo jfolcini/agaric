@@ -10,8 +10,9 @@ use agaric_lib::db::init_pools;
 use std::sync::atomic::Ordering;
 use tempfile::TempDir;
 
-/// The report's batch: past the background queue's capacity, and seconds to
-/// write where a batch of `MAX_BATCH_BLOCK_IDS` takes minutes in a debug build.
+/// The report's batch: past the background queue's capacity. Each case drains
+/// what its writes queue, which grows with the batch, so it stays well under
+/// `MAX_BATCH_BLOCK_IDS`.
 const BATCH: usize = 1000;
 
 struct Vault {
