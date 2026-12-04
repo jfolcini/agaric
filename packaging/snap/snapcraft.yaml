@@ -8,14 +8,26 @@ name: agaric
 title: Agaric
 summary: Local-first outliner and personal knowledge base
 description: |
-  Agaric is a note-taking app for one person and their own devices. Notes are
-  blocks in an outline, the default view is a daily journal, and everything
-  lives in a local database that syncs directly between your devices over your
-  own network. There is no account, no server and no cloud copy.
+  Agaric is a note-taking app for one person and their own devices. Notes are blocks in an outline, the default view is a daily journal, and everything lives in a local database that syncs directly between your devices over your own network. There is no account, no server and no cloud copy.
+
+  * **Outline.** Every paragraph, heading or task is a block that nests, folds, drags and zooms. Edit one block at a time, or the whole page as one document.
+  * **Journal.** A page for each day, with day, week, month and stream views.
+  * **Links and tags.** `[[page]]` links and `#tags` survive renames, every page lists what links to it, and a graph shows how pages connect.
+  * **Tasks.** TODO, DOING and DONE, priorities, due and scheduled dates, and an agenda across every page.
+  * **Search.** Full-text search with filters.
+  * **Sync.** Pair a phone and a computer on your own network and they sync directly.
+  * **Yours to keep.** Markdown export and import, and an optional mirror folder that can keep an Obsidian vault in step.
+
+  Themes: Light, Dark, Solarized, Dracula and One Dark Pro, or your own stylesheet. Also for Windows, macOS and Android.
+
+  To scan a pairing QR code or record voice notes, connect the camera and the microphone once: `sudo snap connect agaric:camera` and `sudo snap connect agaric:audio-record`.
+
+  Every release on GitHub ships SBOMs and build provenance: https://github.com/jfolcini/agaric/releases
 license: GPL-3.0-or-later
 website: https://github.com/jfolcini/agaric
 source-code: https://github.com/jfolcini/agaric
 issues: https://github.com/jfolcini/agaric/issues
+contact: https://github.com/jfolcini/agaric/issues
 icon: usr/share/icons/hicolor/256x256/apps/agaric.png
 adopt-info: agaric
 base: core24
