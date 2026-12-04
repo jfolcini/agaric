@@ -2236,8 +2236,10 @@ fn bench_list_page_attachments(c: &mut Criterion) {
         .unwrap();
     assert_eq!(
         observed.items.len(),
-        PAGE_MODE_BLOCK_CAP.div_ceil(PAGE_MODE_ATTACHMENT_EVERY),
-        "{CMD}: untimed probe must list every seeded attachment"
+        PAGE_MODE_BLOCK_CAP
+            .div_ceil(PAGE_MODE_ATTACHMENT_EVERY)
+            .min(usize::try_from(LIMIT).unwrap()),
+        "{CMD}: untimed probe must fill the first page"
     );
 
     let mut group = c.benchmark_group("interactive_slo");
