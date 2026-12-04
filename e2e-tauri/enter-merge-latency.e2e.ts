@@ -69,7 +69,7 @@ import {
 
 const FILLER_PAGES = 1
 const PAGE_BLOCKS = 2_000
-/** `MAX_BATCH_BLOCK_IDS`: the most blocks one `create_blocks_batch` takes. */
+/** The blocks one seeding `create_blocks_batch` writes, under `MAX_BATCH_BLOCK_IDS`. */
 const BATCH = 1_000
 const TARGET = 250
 const SAMPLES = 100

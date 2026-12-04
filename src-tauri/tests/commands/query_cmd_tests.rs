@@ -2092,8 +2092,8 @@ async fn count_backlinks_batch_large_input_beyond_sqlite_param_limit() {
     let (pool, _dir) = test_pool().await;
 
     // Seed 3 real target pages with backlinks, then request counts for 1000
-    // IDs (the `MAX_BATCH_BLOCK_IDS` cap ceiling) — still well beyond the old
-    // ~999 bind-parameter limit that the `IN (?, ?, …)` approach hit.
+    // IDs — beyond the old ~999 bind-parameter limit that the
+    // `IN (?, ?, …)` approach hit.
     insert_block(&pool, "BIG_TGT1", "page", "target 1", None, None).await;
     insert_block(&pool, "BIG_TGT2", "page", "target 2", None, None).await;
     insert_block(&pool, "BIG_SRC1", "content", "src 1", None, None).await;

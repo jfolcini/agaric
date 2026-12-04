@@ -126,8 +126,15 @@ setup = "iroh-no-proxy-windows"
 #     the engine, so it runs far longer than its neighbours.
 #   * `mirror_round_trip::` (#5363) — each case imports the whole
 #     `markdown-corpus` and mirrors every page through three ticks.
+#   * `mirror_convergence::` — its proptest replays every generated script
+#     of edits through mirror ticks; killed under full-suite load, passes alone.
+#   * `large_batch_fanout_tests::` — each case writes a thousand blocks and
+#     drains what they queue; killed under full-suite load, passes alone.
+#   * `duplicate_block_over_one_undo_of_ops_is_refused_and_writes_nothing` —
+#     it writes blocks by the thousand to reach `MAX_BATCH_BLOCK_IDS` ops
+#     before its refusal.
 [[profile.default.overrides]]
-filter = 'test(/apply_reproject_proptest::/) | test(/replay_streams_all_rows_across_multiple_chunks_1574/) | test(/a_snapshot_past_the_old_frame_cap_syncs_over_quic_5761/) | test(/n_way_concurrent_mixed_streams_all_to_all_converges/) | test(/mock_matches_backend_on_generated_op_chains_4669/) | test(/conformance_fixtures_match_backend/) | test(/move_sync_proptest::/) | test(/move_beyond_one_undo_is_refused/) | test(/mirror_round_trip::/)'
+filter = 'test(/apply_reproject_proptest::/) | test(/replay_streams_all_rows_across_multiple_chunks_1574/) | test(/a_snapshot_past_the_old_frame_cap_syncs_over_quic_5761/) | test(/n_way_concurrent_mixed_streams_all_to_all_converges/) | test(/mock_matches_backend_on_generated_op_chains_4669/) | test(/conformance_fixtures_match_backend/) | test(/move_sync_proptest::/) | test(/move_beyond_one_undo_is_refused/) | test(/mirror_round_trip::/) | test(/mirror_convergence::/) | test(/large_batch_fanout_tests::/) | test(/duplicate_block_over_one_undo_of_ops_is_refused_and_writes_nothing/)'
 slow-timeout = { period = "30s", terminate-after = 4 }
 
 # The weekly deep-checks lane (#4282). `scheduled-deep-checks.yml`'s `bench-slo`
@@ -234,11 +241,13 @@ final-status-level = "flaky"
 # replay_streams_all_rows…_1574,
 # a_snapshot_past_the_old_frame_cap_syncs_over_quic_5761,
 # n_way_concurrent_mixed_streams_all_to_all_converges (#4474), and
-# move_sync_proptest (#5712), and mirror_round_trip (#5363).
+# move_sync_proptest (#5712), mirror_round_trip (#5363), and
+# duplicate_block_over_one_undo_of_ops_is_refused_and_writes_nothing, which
+# writes up to `MAX_BATCH_BLOCK_IDS` ops.
 # (perf26_draft_recovery dropped in #3612 — see the default-profile note above:
 # it runs in ~0.7s now, so even a 3× coverage build stays far under 30s.)
 [[profile.ci.overrides]]
-filter = 'test(/apply_reproject_proptest::/) | test(/replay_streams_all_rows_across_multiple_chunks_1574/) | test(/a_snapshot_past_the_old_frame_cap_syncs_over_quic_5761/) | test(/n_way_concurrent_mixed_streams_all_to_all_converges/) | test(/move_sync_proptest::/) | test(/mirror_round_trip::/)'
+filter = 'test(/apply_reproject_proptest::/) | test(/replay_streams_all_rows_across_multiple_chunks_1574/) | test(/a_snapshot_past_the_old_frame_cap_syncs_over_quic_5761/) | test(/n_way_concurrent_mixed_streams_all_to_all_converges/) | test(/move_sync_proptest::/) | test(/mirror_round_trip::/) | test(/duplicate_block_over_one_undo_of_ops_is_refused_and_writes_nothing/)'
 slow-timeout = { period = "60s", terminate-after = 3 }
 
 # The SQL-only-fallback / reproject / recompute observability counters

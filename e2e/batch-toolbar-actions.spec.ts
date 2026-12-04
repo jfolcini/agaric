@@ -145,42 +145,45 @@ test.describe('Batch actions beyond TODO @editor', () => {
 })
 
 test.describe('Batch actions on more blocks than one batch command takes @editor', () => {
-  test('Select All on 1,001 blocks sets TODO and deletes every one, and Undo brings them back', async ({
+  const BULK_WRITE_MS = 60_000
+
+  test('Select All on 5,001 blocks sets TODO and deletes every one, and Undo brings them back', async ({
     page,
   }) => {
-    test.slow()
+    // Seeding and each bulk step write every block, one op at a time on the bridge.
+    test.setTimeout(300_000)
     await waitForBoot(page)
     const title = 'Over one batch'
-    const pageId = await seedBlocks(page, title, 1001)
+    const pageId = await seedBlocks(page, title, 5001)
     await openPage(page, title)
     const toolbar = page.getByTestId('batch-toolbar')
 
     await selectAll(page)
     await toolbar.getByRole('button', { name: 'TODO' }).click()
-    await expect(toolbar).toHaveCount(0)
+    await expect(toolbar).toHaveCount(0, { timeout: BULK_WRITE_MS })
     await reopenPage(page, title)
     await expect(page.locator('[data-testid="sortable-block"]').first()).toBeVisible()
-    await expect.poll(() => childStates(page, pageId)).toEqual({ count: 1001, todo: 1001 })
+    await expect.poll(() => childStates(page, pageId)).toEqual({ count: 5001, todo: 5001 })
 
     await selectAll(page)
     await toolbar.getByRole('button', { name: 'Delete' }).click()
     await activeAlertDialog(page).getByRole('button', { name: 'Yes, delete', exact: true }).click()
-    const deleted = page.getByLabel('Notifications alt+T').getByText(/Deleted 1,?001 blocks/)
-    await expect(deleted).toBeVisible()
+    const deleted = page.getByLabel('Notifications alt+T').getByText(/Deleted 5,?001 blocks/)
+    await expect(deleted).toBeVisible({ timeout: BULK_WRITE_MS })
     // The emptied page offers one blank block to type in.
     await expect(page.getByText('block 0', { exact: true })).toHaveCount(0)
     await expect.poll(() => childStates(page, pageId)).toEqual({ count: 0, todo: 0 })
 
     await page
-      .locator('[data-sonner-toast]', { hasText: /Deleted 1,?001 blocks/ })
+      .locator('[data-sonner-toast]', { hasText: /Deleted 5,?001 blocks/ })
       .getByRole('button', { name: 'Undo' })
       .click()
     await expect(
       page.getByLabel('Notifications alt+T').getByText('Undid delete', { exact: true }),
-    ).toBeVisible()
+    ).toBeVisible({ timeout: BULK_WRITE_MS })
     await reopenPage(page, title)
     await expect(page.locator('[data-testid="sortable-block"]').first()).toBeVisible()
-    await expect.poll(() => childStates(page, pageId)).toEqual({ count: 1001, todo: 1001 })
+    await expect.poll(() => childStates(page, pageId)).toEqual({ count: 5001, todo: 5001 })
   })
 })
 
@@ -199,8 +202,10 @@ async function seedBlocks(page: Page, title: string, count: number): Promise<str
       position: null,
     }))
     await ipc(page, 'create_blocks_batch', { specs })
+    // Each batch queues rebuilds of the whole page; one settle after all of them outlasts the
+    // bridge's settle limit.
+    await settleBackend(page)
   }
-  await settleBackend(page)
   return pageId
 }
 
@@ -212,7 +217,7 @@ async function selectAll(page: Page): Promise<void> {
     .click({ position: { x: 6, y: 6 } })
   await blurEditors(page)
   await page.keyboard.press('Control+a')
-  await expect(page.getByTestId('batch-toolbar')).toContainText(/1,?001 selected/)
+  await expect(page.getByTestId('batch-toolbar')).toContainText(/5,?001 selected/)
 }
 
 /** How many of `seedBlocks`' blocks page `pageId` holds live, and how many of them are TODO. */

@@ -326,8 +326,8 @@ export function invalidateNameCaches(): void {
 }
 
 /**
- * #4008 review note 3 — the batch trash's cap is `MAX_BATCH_BLOCK_IDS`
- * (1000), and {@link notifyPageRemoved} is a synchronous fan-out: every
+ * #4008 review note 3 — the batch trash's cap is `MAX_BATCH_BLOCK_IDS`,
+ * and {@link notifyPageRemoved} is a synchronous fan-out: every
  * mounted `useBlockResolve` rebuilds its whole cached pages list with `filter`
  * per event, so the cost is `ids x mounted BlockTrees x pages in space`
  * element copies on the UI thread, with no yield in between. Above this many

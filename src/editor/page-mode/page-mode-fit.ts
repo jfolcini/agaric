@@ -18,7 +18,7 @@ import { t } from '@/lib/i18n'
 import type { FlatBlock } from '@/lib/tree-utils'
 
 /** The most blocks page mode opens; a longer page stays in block mode. */
-export const PAGE_MODE_BLOCK_CAP = 1000
+export const PAGE_MODE_BLOCK_CAP = 5000
 
 export interface PageModeBlocker {
   kind: 'overCap'
@@ -34,7 +34,10 @@ export interface PageFit {
   attachments: Record<string, AttachmentRow[]>
 }
 
-/** The cap, which only the perf harnesses' e2e build may raise (the two above). */
+/**
+ * The cap, which only an e2e build may change: the WebKitGTK harness above
+ * raises it, `e2e/canvas-edit.spec.ts` lowers it.
+ */
 function blockCap(): number {
   if (import.meta.env.VITE_E2E) {
     const raised = (window as { __pageModeBlockCap?: unknown }).__pageModeBlockCap

@@ -3923,7 +3923,9 @@ async fn apply_page_source_refusals_write_nothing() {
             )
         })
         .collect();
-    let many: String = (0..1001).map(|i| format!("+ n{i}\n")).collect();
+    let many: String = (0..=pagination::MAX_BATCH_BLOCK_IDS)
+        .map(|i| format!("+ n{i}\n"))
+        .collect();
     let before = last_seq(&pool).await;
 
     let deepest = 2 + usize::try_from(MAX_BLOCK_DEPTH).unwrap();
@@ -3933,7 +3935,11 @@ async fn apply_page_source_refusals_write_nothing() {
             format!("{base}{deep}"),
             deepest,
         ),
-        ("more ops than one undo", format!("{base}{many}"), 1002),
+        (
+            "more ops than one undo",
+            format!("{base}{many}"),
+            pagination::MAX_BATCH_BLOCK_IDS + 2,
+        ),
     ] {
         let result = save_source(&pool, &mat, &page, &source, &base).await;
         assert!(
@@ -5725,16 +5731,16 @@ async fn duplicate_block_refusals() {
     );
 }
 
-/// 334 tasks under one root: 335 creates, 334 `todo_state` writes and 334
-/// `created_at` stamps, 1003 ops. Blocks alone, or blocks and properties,
-/// stay under the cap; only the full count is over it.
+/// One task more than a third of the cap under one root, each a create, a
+/// `todo_state` write and a `created_at` stamp. Blocks alone, or blocks and
+/// properties, stay under the cap; only the full count is over it.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn duplicate_block_over_one_undo_of_ops_is_refused_and_writes_nothing() {
     let (pool, _dir) = test_pool().await;
     let mat = Materializer::new(pool.clone());
     let page = dup_page(&pool, &mat, "Dup").await;
     let original = dup_child(&pool, &mat, &page, "many tasks").await;
-    let specs: Vec<CreateBlockSpec> = (0..334)
+    let specs: Vec<CreateBlockSpec> = (0..=pagination::MAX_BATCH_BLOCK_IDS / 3)
         .map(|i| CreateBlockSpec {
             block_type: "content".into(),
             content: format!("task {i}"),
@@ -5756,7 +5762,7 @@ async fn duplicate_block_over_one_undo_of_ops_is_refused_and_writes_nothing() {
 
     assert!(
         matches!(result, Err(AppError::Validation { .. })),
-        "1003 ops is more than one undo reverts, got {result:?}"
+        "that is more ops than one undo reverts, got {result:?}"
     );
     assert_eq!(
         dup_counts(&pool).await,
@@ -7723,7 +7729,7 @@ async fn paste_blocks_op_refs_undo_the_whole_paste_with_what_it_created() {
     );
 }
 
-/// 1001 bullets, one create each: one more op than one undo reverts.
+/// One bullet past the cap, one create each: one more op than one undo reverts.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn paste_blocks_over_one_undo_of_ops_is_refused_and_writes_nothing() {
     let (pool, _dir) = test_pool().await;
@@ -7741,7 +7747,7 @@ async fn paste_blocks_over_one_undo_of_ops_is_refused_and_writes_nothing() {
 
     assert!(
         matches!(result, Err(AppError::Validation { .. })),
-        "1001 ops is more than one undo reverts, got {result:?}"
+        "one op past the cap is more than one undo reverts, got {result:?}"
     );
     assert_eq!(
         dup_counts(&pool).await,

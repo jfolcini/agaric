@@ -1934,28 +1934,28 @@ mod tests {
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn a_template_over_the_op_cap_creates_an_empty_day() {
-        // The three seeded blocks plus a thousand more exceed what one undo
+        // The three seeded blocks plus the cap's worth exceed what one undo
         // reverts; the copy counts its ops before the first insert, so the
-        // day commits without any of them rather than a thousand of them.
+        // day commits without any of them.
         let (pool, _dir) = test_pool().await;
         let mat = Materializer::new(pool.clone());
         let space = mk_space(&pool, "Personal").await;
         let template = seed_template(&pool, &mat, &space).await;
-        let specs = (0..agaric_store::pagination::MAX_BATCH_BLOCK_IDS)
-            .map(|i| crate::commands::CreateBlockSpec {
-                block_type: "content".into(),
-                content: format!("line {i}"),
-                parent_id: Some(BlockId::from_trusted(&template)),
-                position: None,
-                parent_index: None,
-                block_id: None,
-                typed_properties: std::collections::HashMap::new(),
-                properties: std::collections::HashMap::new(),
-            })
-            .collect();
-        crate::commands::create_blocks_batch_inner(&pool, DEV, &mat, specs)
-            .await
-            .expect("a batch at the cap is within it");
+        // Rows only: the copy reads its source from SQL, and a block written
+        // through a command costs seconds per thousand to create and settle.
+        for position in
+            10..10 + i64::try_from(agaric_store::pagination::MAX_BATCH_BLOCK_IDS).unwrap()
+        {
+            crate::commands::tests::common::insert_block(
+                &pool,
+                BlockId::new().as_str(),
+                "content",
+                "line",
+                Some(&template),
+                Some(position),
+            )
+            .await;
+        }
 
         assert_refused_template_gives_empty_days(&pool, &mat, &space).await;
 

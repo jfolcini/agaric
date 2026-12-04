@@ -299,7 +299,7 @@ pub async fn enqueue_fts_idle_optimize(
 /// 90 days mirrors `op_log_compact`'s retention.
 pub const TOMBSTONE_RETENTION_DAYS: i64 = 90;
 
-/// Per-batch cap matching `MAX_BATCH_BLOCK_IDS`. Each delete
+/// Per-batch cap. Each delete
 /// transaction processes at most this many rows so a single purge never
 /// holds a long write lock.
 ///

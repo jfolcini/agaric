@@ -595,7 +595,7 @@ test.describe('Canvas cards: edit text (#7214) @canvas @pages @editor', () => {
   test('the page mode shortcut on a page too long for page mode shows the outline with what was just typed', async ({
     page,
   }) => {
-    // The e2e build's own cap: two cards are over it, as a thousand blocks are over the app's.
+    // The e2e build's own cap: two cards are over it, as a page past `PAGE_MODE_BLOCK_CAP` is over the app's.
     await page.addInitScript(() => Object.assign(window, { __pageModeBlockCap: 1 }))
     await waitForBoot(page)
     const { pageId } = await seedBoard(page)

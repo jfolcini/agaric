@@ -27,8 +27,7 @@ use super::*;
 /// cap of 1000 is generous for any legitimate UI gesture while keeping the
 /// dynamic SQL placeholder + bind count — which scales 1:1 with this array —
 /// safely under SQLite's default parameter limit (999 / 32 766 depending on
-/// build). Mirrors the [`MAX_BATCH_BLOCK_IDS`](agaric_store::pagination::MAX_BATCH_BLOCK_IDS)
-/// cap on the `*_by_ids` write family.
+/// build).
 pub const MAX_FILTER_TAG_IDS: usize = 1000;
 
 /// Add a tag to a block.

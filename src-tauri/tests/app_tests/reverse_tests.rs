@@ -730,29 +730,30 @@ async fn revert_ops_appends_reverse_op_without_mutating_original() {
 }
 
 /// C5 (#344): `revert_ops_inner` must reject a batch larger than
-/// `MAX_REVERT_OPS` (1000) with a clean `Validation` error, before any
+/// `MAX_REVERT_OPS` with a clean `Validation` error, before any
 /// DB work — so a point-in-time restore that sweeps an unbounded op set
 /// can never hand the batch helpers a Vec large enough to overflow the
-/// SQL bind limit. 1001 refs need no seeding: the cap is checked up
+/// SQL bind limit. The refs need no seeding: the cap is checked up
 /// front, ahead of the first query.
 #[tokio::test]
 async fn revert_ops_rejects_batch_over_max_revert_ops_c5() {
+    use agaric_lib::commands::history::MAX_REVERT_OPS;
     use agaric_lib::commands::revert_ops_inner;
     use agaric_lib::materializer::Materializer;
 
     let (pool, _dir) = test_pool().await;
     let mat = Materializer::new(pool.clone());
 
-    let ops: Vec<OpRef> = (1..=1001)
+    let ops: Vec<OpRef> = (1..=MAX_REVERT_OPS + 1)
         .map(|seq| OpRef {
             device_id: TEST_DEVICE.into(),
-            seq,
+            seq: i64::try_from(seq).unwrap(),
         })
         .collect();
 
     let err = revert_ops_inner(&pool, TEST_DEVICE, &mat, ops)
         .await
-        .expect_err("C5: a 1001-op batch must be rejected");
+        .expect_err("C5: a batch of one op past the cap must be rejected");
     assert!(
         matches!(err, AppError::Validation { .. }),
         "over-cap batch must surface AppError::Validation, got {err:?}"

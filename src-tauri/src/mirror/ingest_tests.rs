@@ -633,7 +633,9 @@ async fn an_ingest_one_undo_could_not_revert_is_refused_and_left_alone() {
     let mut fx = Fx::new().await;
     let (page, _) = fx.page("Alpha", &["one"]).await;
     fx.tick().await;
-    let huge: String = (0..1200).map(|n| format!("line {n}\n\n")).collect();
+    let huge = crate::commands::tests::common::nested_bullets(
+        agaric_store::pagination::MAX_BATCH_BLOCK_IDS + 1,
+    );
     let file = format!("{}\n\n{huge}", fx.read().trim_end());
     fx.write(&file);
     fx.settle_file().await;
@@ -825,7 +827,9 @@ async fn a_new_file_over_the_op_cap_leaves_no_page_and_is_listed_as_not_read() {
     let mut fx = Fx::new().await;
     fx.tick().await;
     let ops = op_count(&fx).await;
-    let huge: String = (0..1200).map(|n| format!("line {n}\n\n")).collect();
+    let huge = crate::commands::tests::common::nested_bullets(
+        agaric_store::pagination::MAX_BATCH_BLOCK_IDS + 1,
+    );
     write_at(&fx, "TestSpace/Huge.md", huge);
     fx.settle_file().await;
 
@@ -925,7 +929,9 @@ async fn a_file_outside_every_space_folder_or_hidden_is_left_alone() {
 async fn a_new_file_one_undo_could_not_revert_leaves_no_page() {
     let mut fx = Fx::new().await;
     fx.tick().await;
-    let huge: String = (0..1200).map(|n| format!("line {n}\n\n")).collect();
+    let huge = crate::commands::tests::common::nested_bullets(
+        agaric_store::pagination::MAX_BATCH_BLOCK_IDS + 1,
+    );
     write_at(&fx, "TestSpace/Huge.md", &huge);
     fx.settle_file().await;
 

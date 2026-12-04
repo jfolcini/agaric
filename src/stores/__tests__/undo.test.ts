@@ -1677,7 +1677,7 @@ describe('useUndoStore', () => {
     // array, unlike `MAX_UNDO_STACK`'s bound on entry COUNT (push branch).
     // `sameKeyGroup` is deliberately time-unbounded (a mid-typing debounced
     // commit session can run for minutes), so an unbounded merge could grow
-    // past the backend's `MAX_REVERT_OPS` (1000) and wedge Ctrl+Z on that
+    // past the backend's `MAX_REVERT_OPS` and wedge Ctrl+Z on that
     // page forever (see `MAX_COALESCED_UNDO_REFS` doc in `stores/undo.ts`).
     describe('#3323 — coalesced ref cap (MAX_COALESCED_UNDO_REFS)', () => {
       it('a merge that would cross the cap pushes a FRESH entry instead of growing the top one', () => {
@@ -1741,7 +1741,7 @@ describe('useUndoStore', () => {
 
         mockedUndoOps.mockRejectedValueOnce({
           kind: 'validation',
-          message: 'cannot undo 2 ops in a single batch (maximum is 1000)',
+          message: 'cannot undo 2 ops in a single batch (maximum is 5000)',
         })
 
         const result = await useUndoStore.getState().undo('page1')

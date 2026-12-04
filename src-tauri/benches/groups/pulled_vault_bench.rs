@@ -57,7 +57,7 @@ const DEVICE_B: &str = "01PULLEDVAULTBENCHDEVICEB1";
 /// blocks in all.
 const PAGE_CHILDREN: usize = 1_100;
 const FILLER_CHILDREN: usize = 1_900;
-/// `MAX_BATCH_BLOCK_IDS` caps one batch at 1000.
+/// One seeding batch, under `MAX_BATCH_BLOCK_IDS`.
 const SEED_BATCH: usize = 1_000;
 /// Lines of the paste #6811 times.
 const PASTE_BLOCKS: usize = 300;

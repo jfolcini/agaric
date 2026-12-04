@@ -3162,7 +3162,7 @@ pub async fn purge_blocks_by_ids_inner(
     // + R5 (#347) — refuse to purge if ANY root's subtree
     // saturates the depth-100 cap; mirroring the single-row guard. The
     // prior implementation ran `cascade_depth_saturated` once per root (up
-    // to MAX_BATCH_BLOCK_IDS = 1000 separate recursive walks). Collapse it
+    // to `MAX_BATCH_BLOCK_IDS` separate recursive walks). Collapse it
     // into a single `SELECT MAX(depth)` over the SAME multi-root CTE the
     // deletes below already use: one walk covers every root's subtree, and
     // `MAX(depth) >= 99` flags saturation exactly as

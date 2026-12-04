@@ -28,16 +28,14 @@ use agaric_store::space::SpaceScope;
 use super::*;
 
 /// C5 (#344): upper bound on the number of ops a single batch revert may
-/// process. Matches the `count_so_far < 1000` group-walk bound in
-/// [`undo_page_group_inner`] and the `count <= 1000` redo-walk bound in
-/// [`redo_page_op_inner`]. A
+/// process, and where the group walk of [`undo_page_group_inner`] stops. A
 /// point-in-time restore (`restore_page_to_op_inner`) previously
 /// collected *every* reversible op past the restore point with no
 /// ceiling, so a long-lived page could hand `revert_ops_inner` a Vec
 /// large enough to overflow even the chunked batch helpers' work and,
 /// before chunking, SQLite's bind-parameter limit. Capping the op count
 /// here returns a clean error instead.
-pub(crate) const MAX_REVERT_OPS: usize = 1000;
+pub const MAX_REVERT_OPS: usize = 5000;
 
 /// #928: Re-densify the LIVE children of `parent_id` to dense 1-based positions
 /// inside an existing transaction.
@@ -2573,11 +2571,11 @@ pub async fn redo_page_op_inner(
 /// The query mirrors the standard page-scoped recursive CTE used by
 /// `list_page_history`: `depth < 100` for the page-blocks recursion, plus a
 /// second recursive CTE that walks the ordered op stream until the group
-/// boundary is reached. The walk is bounded at 1000 ops, against a
-/// pathological burst of same-device ops.
+/// boundary is reached. The walk is bounded at [`MAX_REVERT_OPS`] ops, against
+/// a pathological burst of same-device ops.
 ///
-/// Returns `i32` (FE callers store group sizes as JS numbers; the
-/// 1000-row ceiling fits comfortably).
+/// Returns `i32` (FE callers store group sizes as JS numbers; that ceiling
+/// fits comfortably).
 ///
 /// # Errors
 ///
@@ -2614,8 +2612,8 @@ pub async fn find_undo_group_inner(
     // o.created_at`) — no `julianday()` parse / `* 86400000` day-fraction
     // conversion needed (and `julianday()` would mis-parse a bare integer).
     //
-    // The walk's `count <= 1000` bounds worst-case recursion against a
-    // pathological burst of same-device ops.
+    // The walk stops at `MAX_REVERT_OPS`, which bounds worst-case recursion
+    // against a pathological burst of same-device ops.
     //
     // #2549: `AND ol.is_replicated = 0` — replicated audit rows (#2495,
     // never applied to local state) are excluded from `ordered_ops`, exactly
@@ -2659,7 +2657,7 @@ pub async fn find_undo_group_inner(
     // group — the FE caller will skip extending and just record 1.
     //
     // The cast to i32 is bounded by the recursive walk's `count_so_far <
-    // 1000` predicate so it can never truncate. The explicit `.min(i32::MAX
+    // MAX_REVERT_OPS` predicate so it can never truncate. The explicit `.min(i32::MAX
     // as i64)` defends against a future relaxation of that bound; the
     // `try_from(...).unwrap_or(i32::MAX)` form keeps clippy's
     // `cast_possible_truncation` lint quiet without an `#[allow]`.
@@ -2735,12 +2733,13 @@ async fn undo_group_size(
              JOIN ordered_ops o ON o.rn = w.rn + 1 \
              WHERE o.device_id = w.device_id \
                AND (w.created_at - o.created_at) <= ?3 \
-               AND w.count_so_far < 1000 \
+               AND w.count_so_far < ?4 \
          ) \
          SELECT MAX(count_so_far) FROM walk",
         page_id,
         seed_rn,
         window_ms,
+        i64::try_from(MAX_REVERT_OPS).unwrap_or(i64::MAX),
     )
     .fetch_one(pool)
     .await?)
@@ -2846,7 +2845,7 @@ pub async fn undo_page_group_inner(
 /// The `page_blocks` + `ordered_ops` CTEs are identical to
 /// `find_undo_group_inner`, and the two MUST share one row-numbering universe:
 /// that oracle sizes the very group this enumerates. The `walk` also threads
-/// `seq` to project each op's `(device_id, seq)`. `count_so_far < 1000` caps a
+/// `seq` to project each op's `(device_id, seq)`. [`MAX_REVERT_OPS`] caps a
 /// pathological same-device burst; `depth < 100` is invariant 9.
 ///
 /// Each predicate of `ordered_ops`, and why:
@@ -2937,7 +2936,7 @@ async fn enumerate_undo_group_in_tx(
              JOIN ordered_ops o ON o.rn = w.rn + 1
              WHERE o.device_id = w.device_id
                AND (w.created_at - o.created_at) <= ?3
-               AND w.count_so_far < 1000
+               AND w.count_so_far < ?4
          )
          SELECT device_id AS "device_id!: String", seq AS "seq!: i64"
          FROM walk
@@ -2945,6 +2944,7 @@ async fn enumerate_undo_group_in_tx(
         page_id,
         seed_rn,
         window_ms,
+        i64::try_from(MAX_REVERT_OPS).unwrap_or(i64::MAX),
     )
     .fetch_all(&mut ***tx)
     .await?)

@@ -116,7 +116,7 @@ export function withAbort<T>(promise: Promise<T>, signal?: AbortSignal): Promise
  * of this size. Exported (#3885) so tests size their fixtures off it
  * (`MAX_BATCH_BLOCK_IDS + 1`) instead of a magic literal.
  */
-export const MAX_BATCH_BLOCK_IDS = 1000
+export const MAX_BATCH_BLOCK_IDS = 5000
 
 /**
  * Collect every trash-root id belonging to `spaceId` by walking
