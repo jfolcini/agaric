@@ -1678,7 +1678,7 @@ interface ModeSample {
 
 /**
  * #5691 — page mode against block mode on the same page, at 500, 2,000 and
- * 4,900 blocks (the largest under `PAGE_MODE_BLOCK_CAP`), every block
+ * 4,900 blocks (under `PAGE_MODE_BLOCK_CAP`, with room for the blocks typing adds), every block
  * a task with a priority, a due date, a property, a list style and an
  * attachment, a third with a scheduled date too and a tenth an image, so each
  * carries its checkbox, list marker, badge, chips and previews in both modes,

@@ -3229,9 +3229,9 @@ async fn capture_appends_at_the_end_of_an_existing_day_5396() {
 async fn capture_refusals_write_nothing_5396() {
     let (tools, mat, pool, space, _dir) = mk_tools().await;
     settle(&mat).await;
-    let too_many = crate::commands::tests::common::nested_bullets(
-        agaric_store::pagination::MAX_BATCH_BLOCK_IDS + 1,
-    );
+    let too_many: String = (0..=agaric_store::pagination::MAX_BATCH_BLOCK_IDS)
+        .map(|i| format!("- line {i}\n"))
+        .collect();
     let before = op_count(&pool).await;
 
     let unknown_space = BlockId::new().into_string();

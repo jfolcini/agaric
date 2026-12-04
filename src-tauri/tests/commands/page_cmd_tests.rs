@@ -3923,13 +3923,9 @@ async fn apply_page_source_refusals_write_nothing() {
             )
         })
         .collect();
-    // A hundred to a parent, as `nested_bullets`. A parent is created before
-    // its children, so the op past the cap is the last child's.
     let many: String = (0..=pagination::MAX_BATCH_BLOCK_IDS)
-        .map(|i| format!("{}+ n{i}\n", if i % 100 == 0 { "" } else { "  " }))
+        .map(|i| format!("+ n{i}\n"))
         .collect();
-    let lines: Vec<&str> = many.lines().collect();
-    let last_child = lines.iter().rposition(|l| l.starts_with(' ')).unwrap();
     let before = last_seq(&pool).await;
 
     let deepest = 2 + usize::try_from(MAX_BLOCK_DEPTH).unwrap();
@@ -3942,7 +3938,7 @@ async fn apply_page_source_refusals_write_nothing() {
         (
             "more ops than one undo",
             format!("{base}{many}"),
-            last_child + 2,
+            pagination::MAX_BATCH_BLOCK_IDS + 2,
         ),
     ] {
         let result = save_source(&pool, &mat, &page, &source, &base).await;
@@ -5744,14 +5740,13 @@ async fn duplicate_block_over_one_undo_of_ops_is_refused_and_writes_nothing() {
     let mat = Materializer::new(pool.clone());
     let page = dup_page(&pool, &mat, "Dup").await;
     let original = dup_child(&pool, &mat, &page, "many tasks").await;
-    // A hundred to a parent, as `nested_bullets`.
     let specs: Vec<CreateBlockSpec> = (0..=pagination::MAX_BATCH_BLOCK_IDS / 3)
         .map(|i| CreateBlockSpec {
             block_type: "content".into(),
             content: format!("task {i}"),
-            parent_id: (i % 100 == 0).then(|| original.clone()),
+            parent_id: Some(original.clone()),
             position: None,
-            parent_index: (i % 100 != 0).then(|| u32::try_from(i - i % 100).unwrap()),
+            parent_index: None,
             block_id: None,
             typed_properties: std::collections::HashMap::new(),
             properties: [("todo_state".to_owned(), "TODO".to_owned())].into(),
@@ -7742,7 +7737,9 @@ async fn paste_blocks_over_one_undo_of_ops_is_refused_and_writes_nothing() {
     let page = dup_page(&pool, &mat, "Dest").await;
     let anchor = dup_child(&pool, &mat, &page, "anchor").await;
     settle(&mat).await;
-    let text = nested_bullets(pagination::MAX_BATCH_BLOCK_IDS + 1);
+    let text: String = (0..=pagination::MAX_BATCH_BLOCK_IDS)
+        .map(|i| format!("- line {i}\n"))
+        .collect();
     let before = dup_counts(&pool).await;
 
     let result =
@@ -8030,7 +8027,9 @@ async fn append_markdown_refusals_write_nothing() {
         .await
         .unwrap();
     settle(&mat).await;
-    let too_many = nested_bullets(pagination::MAX_BATCH_BLOCK_IDS + 1);
+    let too_many: String = (0..=pagination::MAX_BATCH_BLOCK_IDS)
+        .map(|i| format!("- line {i}\n"))
+        .collect();
     let before = dup_counts(&pool).await;
 
     let unknown = append_markdown_inner(&pool, DEV, &mat, BlockId::new(), "- x", None).await;

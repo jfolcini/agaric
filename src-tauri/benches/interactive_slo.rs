@@ -2209,7 +2209,7 @@ fn bench_page_mode_reads_at_cap(c: &mut Criterion) {
     time_page_mode_reads(c, PAGE_MODE_BLOCK_CAP);
 }
 
-/// The size the maintainer weighs raising the cap to.
+/// Past the cap: how page-mode reads grow beyond it.
 fn bench_page_mode_reads_at_twice_cap(c: &mut Criterion) {
     time_page_mode_reads(c, 2 * PAGE_MODE_BLOCK_CAP);
 }
