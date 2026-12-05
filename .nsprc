@@ -6,7 +6,7 @@
   },
   "GHSA-c859-jr93-m5j4": {
     "active": true,
-    "notes": "GHSA-c859-jr93-m5j4 - minimatch.escape() output matches more or less than the literal input (moderate), affected range >=7.4.0 <=11.0.7. The 11.x copies are on 11.0.9; this entry covers minimatch 10.2.6, which has no patched 10.x release. Its consumers declare ^10 or ~10 even in their latest releases: @stryker-mutator/core (mutation testing) and mocha (the WebdriverIO test framework); and readdir-glob 3 under archiver 8 under webdriverio (readdir-glob 4 takes ^11, but archiver 8.0.0, its latest, declares ^3). Dev-only (`npm ls minimatch --omit=dev` is empty), and none of those packages calls minimatch.escape(), the only affected function. Drop this entry once nothing below it remains on minimatch 10.",
+    "notes": "GHSA-c859-jr93-m5j4 - minimatch.escape() output matches more or less than the literal input (moderate), affected range >=7.4.0 <=11.0.7. The 11.x copies are on 11.0.10; this entry covers minimatch 10.2.6, which has no patched 10.x release. Its consumers declare ^10 or ~10 even in their latest releases: @stryker-mutator/core (mutation testing) and mocha (the WebdriverIO test framework); and readdir-glob 3 under archiver 8 under webdriverio (readdir-glob 4 takes ^11, but archiver 8.0.0, its latest, declares ^3). Dev-only (`npm ls minimatch --omit=dev` is empty), and none of those packages calls minimatch.escape(), the only affected function. Drop this entry once nothing below it remains on minimatch 10.",
     "expiry": "2026-12-31"
   }
 }
