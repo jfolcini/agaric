@@ -10,10 +10,10 @@ From [its README](https://github.com/AppImage/appimage.github.io#checklist-for-s
 - **It shows its main window within 30 seconds, offline, on X11.** Agaric needs no network to start.
 - **Its desktop file passes `desktop-file-validate`, and the AppDir passes [`appdir-lint.sh`](https://github.com/AppImage/AppImages/blob/master/appdir-lint.sh).** Both pass, though Tauri writes an empty `Categories=`, which leaves the listing uncategorised until `bundle.category` in `tauri.conf.json` fills it.
 - **It starts in English and in a light theme by default.** The test runs with the C locale and no dark-mode preference: Agaric falls back to English and follows the system theme.
-- **Any AppStream metainfo in `usr/share/metainfo` passes `appstreamcli validate`.** Tauri's AppImage ships none.
+- **Any `*.appdata.xml` in `usr/share/metainfo` passes `appstreamcli validate-tree`.** Tauri's AppImage ships none, so `scripts/fix-appimage-icons.sh` writes `io.github.jfolcini.Agaric.appdata.xml` from Flathub's metainfo before the repack, with the launchable pointed at the AppImage's `Agaric.desktop`: Flathub's desktop-file name is not in the AppImage, and `validate-tree` fails on it.
 
 ## The listing
 
-The listing is [AppImage/appimage.github.io#7535](https://github.com/AppImage/appimage.github.io/pull/7535), which their discovery bot opened for this repository; one application gets one pull request, so never open another. After a fix ships in a new release, comment `/retest` there; once merged, the listing follows new releases by itself.
+[AppImage/appimage.github.io#7535](https://github.com/AppImage/appimage.github.io/pull/7535), which their discovery bot opened for this repository, put Agaric on [its page](https://appimage.github.io/Agaric/); one application gets one pull request, so never open another. The page shows the description and the default screenshot of the AppImage's metainfo, and no video. It is rebuilt from the newest release when their bot re-tests the entry: comment `/retest` on #7535 to have that happen after a release changes what the page shows.
 
 The AppImage embeds update information (`gh-releases-zsync`, set in `release.yml`'s repack step) and each release carries its `.zsync`, so AppImageUpdate and the AppImage managers built on it update it from the newest release.

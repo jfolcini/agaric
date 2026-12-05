@@ -9,6 +9,7 @@
   <a href="PRIVACY.md"><img alt="Privacy policy: no telemetry" src="https://img.shields.io/badge/privacy-no%20telemetry-brightgreen"></a>
   <a href="https://snapcraft.io/agaric"><img alt="Get it from the Snap Store" src="https://snapcraft.io/agaric/badge.svg"></a>
   <a href="https://apps.microsoft.com/detail/9PNX580F5GPB?mode=direct"><img alt="Download from the Microsoft Store" src="https://get.microsoft.com/images/en-us%20dark.svg" height="20"></a>
+  <a href="https://appimage.github.io/Agaric/"><img alt="Download from AppImageHub" src="https://img.shields.io/badge/AppImageHub-download-1f6feb"></a>
   <a href="https://securityscorecards.dev/viewer/?uri=github.com/jfolcini/agaric"><img alt="OpenSSF Scorecard" src="https://api.securityscorecards.dev/projects/github.com/jfolcini/agaric/badge"></a>
   <a href="https://www.bestpractices.dev/projects/12870"><img alt="OpenSSF Best Practices" src="https://www.bestpractices.dev/projects/12870/badge"></a>
   <a href="https://slsa.dev"><img alt="SLSA 3" src="https://slsa.dev/images/gh-badge-level3.svg"></a>
@@ -134,7 +135,7 @@ Download the installer for your system from [**GitHub Releases**](https://github
 | **macOS** | macOS 13 Ventura or later, with Safari's updates installed (Agaric draws with the system's WebKit, which they update), Apple Silicon or Intel | `.dmg` (`aarch64` or `x64`) |
 | **Android** | Android 11 (API 30) or later, 64-bit ARM (`arm64-v8a`) only | `.apk` |
 
-The desktop app updates itself from GitHub Releases. Agaric is also in the [Snap Store](https://snapcraft.io/agaric) (`sudo snap install agaric`) and the [Microsoft Store](https://apps.microsoft.com/detail/9PNX580F5GPB), whose copies update through their store. A winget manifest is written but not submitted ([packaging/winget](packaging/winget/README.md)), and Flathub is not submitted either ([packaging/flathub](packaging/flathub/README.md)).
+The desktop app updates itself from GitHub Releases. Agaric is also in the [Snap Store](https://snapcraft.io/agaric) (`sudo snap install agaric`) and the [Microsoft Store](https://apps.microsoft.com/detail/9PNX580F5GPB), whose copies update through their store, and [AppImageHub](https://appimage.github.io/Agaric/) lists the AppImage from GitHub Releases. A winget manifest is written but not submitted ([packaging/winget](packaging/winget/README.md)), and Flathub is not submitted either ([packaging/flathub](packaging/flathub/README.md)).
 
 Desktop installers carry **no developer signature** ([docs/BUILD.md § Signing posture](docs/BUILD.md#signing-posture)), so the system warns on first launch:
 
