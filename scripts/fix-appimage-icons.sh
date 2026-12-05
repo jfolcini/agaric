@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 # fix-appimage-icons.sh — Patch Tauri AppImage AppDir before repack.
 #
-# Tauri 2's AppImage bundler produces three issues we fix here:
+# Tauri 2's AppImage bundler produces four issues we fix here:
 #   1. .DirIcon → absolute path to build dir (breaks on any other machine)
 #   2. agaric.png → 16x16 icon (too small for WM/taskbar)
 #   3. usr/lib SONAME aliases (libfoo.so, libfoo.so.N, libfoo.so.N.M.K) are
 #      shipped as full file copies instead of symlinks, costing ~17 MB
 #      uncompressed for librsvg + libgio alone.
+#   4. No AppStream metainfo, which AppImageHub's page is built from.
 #
 # This script fixes the AppDir in-place, then repacks the AppImage.
 #
@@ -138,7 +139,21 @@ if [ -d "$LIBDIR" ]; then
   echo "  deduped $dedup_count file(s), saved $dedup_bytes bytes uncompressed"
 fi
 
-# 4. Repack the AppImage
+# 4. AppStream metainfo, from Flathub's. AppImageHub's page takes its
+#    description and screenshot from a usr/share/metainfo/*.appdata.xml, and
+#    its lint fails the listing's re-test unless `appstreamcli validate-tree`
+#    passes, which needs the launchable to name this AppDir's desktop file.
+METAINFO_OUT="$APPDIR/usr/share/metainfo/io.github.jfolcini.Agaric.appdata.xml"
+mkdir -p "$(dirname "$METAINFO_OUT")"
+sed 's|<launchable type="desktop-id">io.github.jfolcini.Agaric.desktop</launchable>|<launchable type="desktop-id">Agaric.desktop</launchable>|' \
+  "$PROJECT_ROOT/packaging/flathub/io.github.jfolcini.Agaric.metainfo.xml" >"$METAINFO_OUT"
+if ! grep -q '<launchable type="desktop-id">Agaric.desktop</launchable>' "$METAINFO_OUT"; then
+  echo "ERROR: $METAINFO_OUT does not name Agaric.desktop as its launchable; update the sed above to match packaging/flathub's <launchable>." >&2
+  exit 1
+fi
+echo "  wrote $METAINFO_OUT"
+
+# 5. Repack the AppImage
 APPIMAGE_TOOL="${APPIMAGE_TOOL:-$HOME/.cache/tauri/linuxdeploy-plugin-appimage.AppImage}"
 APPIMAGE_DIR="$(dirname "$APPDIR")"
 VERSION=$(grep '"version"' "$PROJECT_ROOT/src-tauri/tauri.conf.json" | head -1 | sed 's/.*"\([0-9][^"]*\)".*/\1/')

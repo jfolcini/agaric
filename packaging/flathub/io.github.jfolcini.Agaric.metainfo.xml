@@ -2,6 +2,8 @@
 <!--
   AppStream MetaInfo for Flathub's presentation page (https://flathub.org).
   Not submitted: packaging/flathub/README.md says what is missing.
+  scripts/fix-appimage-icons.sh also ships it in the AppImage, whose
+  AppImageHub page (https://appimage.github.io/Agaric/) is built from it.
 -->
 <component type="desktop-application">
   <id>io.github.jfolcini.Agaric</id>
