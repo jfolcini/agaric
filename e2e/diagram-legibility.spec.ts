@@ -560,6 +560,30 @@ test.describe('diagram viewer gestures outside the diagram (desktop) @editor @mo
   })
 })
 
+// A modal dialog gives each Radix layer above it an inline `pointer-events: auto`, tooltips
+// included, so the wrapper's `pointer-events: none` alone left them hit-testing (#4671).
+test('a tooltip in the viewer does not hit-test, so clicks reach what it covers @editor', async ({
+  page,
+}) => {
+  await page.setViewportSize(VIEWPORTS.desktop)
+  await waitForBoot(page)
+  await seedSearchBlocks(page, [{ content: FLOWCHART }])
+  await openPage(page, 'Projects')
+  const host = page.locator('.group\\/diagram:has([data-testid="mermaid-diagram"])')
+  const { viewer } = await openViewer(page, host, false)
+
+  await viewer.getByRole('button', { name: /^Zoom in/ }).hover()
+  const tooltip = page.locator('[data-slot="tooltip-content"]')
+  await expect(tooltip).toBeVisible()
+  const hit = await tooltip.evaluate((el) => {
+    const box = el.getBoundingClientRect()
+    const under = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)
+    return { area: box.width * box.height, hitsTooltip: under != null && el.contains(under) }
+  })
+  expect(hit.area).toBeGreaterThan(0)
+  expect(hit.hitsTooltip).toBe(false)
+})
+
 test('the viewer opened from the editor keeps the block in edit mode @editor @mobile', async ({
   page,
 }) => {

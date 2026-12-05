@@ -2991,9 +2991,14 @@ body:has([data-slot='dialog-content'], [data-slot='alert-dialog-content']) [data
  * the tooltip and did nothing. Nothing inside a tooltip is interactive, and
  * `pointer-events` inherits, so opting the wrapper out fixes the content too.
  * Scoped by `:has()` to tooltip poppers — Select/Popover/Dropdown poppers, which
- * must stay clickable, do not match. */
+ * must stay clickable, do not match. Inside a modal dialog Radix sets an inline
+ * `pointer-events: auto` on every layer above it, the tooltip's content included,
+ * so the content needs its own `!important`. */
 [data-radix-popper-content-wrapper]:has(> [data-slot='tooltip-content']) {
   pointer-events: none;
+}
+[data-slot='tooltip-content'] {
+  pointer-events: none !important;
 }
 
 /* ── Animation/transition token utilities ──────────────────── *
