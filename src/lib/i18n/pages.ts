@@ -929,13 +929,16 @@ export const pages: Record<string, string> = {
   // Translators: Journal: "Date picker" is the title and screen-reader name of the calendar picker
   // (also of a block's date picker); the mode labels name the view-mode tabs and the phone mode
   // menu ({{mode}} = the current mode, e.g. "Week"). "Type a date" is the aria-label of a field
-  // where a date can be typed in words. In the calendar, the month name opens the Month view and
-  // each week number opens that week ({{weekNum}} = the week number).
+  // where a date can be typed in words. In the calendar, the month name and the year are buttons
+  // that open a month or a year picker ("Choose month" / "Choose year" follow the month or year in
+  // their screen-reader names, and name the picker), and each week number opens that week
+  // ({{weekNum}} = the week number).
   'journal.datePickerLabel': 'Date picker',
   'journal.viewModeLabel': 'Journal view mode',
   'journal.viewModeMenuLabel': 'Journal view mode: {{mode}}',
   'journal.typeDateLabel': 'Type a date',
-  'journal.monthlyViewButtonLabel': 'Go to monthly view',
+  'journal.chooseMonth': 'Choose month',
+  'journal.chooseYear': 'Choose year',
   'journal.goToWeek': 'Go to week {{weekNum}}',
 
   // Translators: PageHeader: screen-reader name of the breadcrumb (the path above the title of a
