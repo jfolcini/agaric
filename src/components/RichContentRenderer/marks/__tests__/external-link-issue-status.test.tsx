@@ -11,7 +11,7 @@ import { axe } from '@/__tests__/helpers/axe'
 import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import type { RenderContext } from '@/components/RichContentRenderer/context'
 import { renderTextInline } from '@/components/RichContentRenderer/marks/text'
-import { integrationsQueryKey } from '@/hooks/useIssueStatus'
+import { integrationsQueryKey, _resetIssueStatusBatchForTest } from '@/hooks/useIssueStatus'
 import type { Integration, IssueStatus } from '@/lib/bindings'
 import { t } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
@@ -41,15 +41,16 @@ function renderLink(href: string, label = 'Fix the parser') {
 }
 
 function statusCalls(): unknown[][] {
-  return mockedInvoke.mock.calls.filter(([command]) => command === 'get_issue_statuses')
+  return mockedInvoke.mock.calls.filter(([command]) => command === 'fetch_issue_statuses')
 }
 
 beforeEach(() => {
   vi.clearAllMocks()
+  _resetIssueStatusBatchForTest()
   queryClient.setQueryData(integrationsQueryKey, [GITHUB])
   mockedInvoke.mockImplementation(
     mockInvokeCommands({
-      get_issue_statuses: ({ urls }) =>
+      fetch_issue_statuses: ({ urls }) =>
         (urls as string[])
           .filter((url) => url === PR)
           .map((url): IssueStatus => ({ url, state: 'pr_merged', title: 'Fix the parser' })),
@@ -72,7 +73,7 @@ describe('a static external link with an issue status', () => {
     expect(link.className).toContain('pe-[calc(0.8em+0.125rem)]')
     expect(link.textContent).toBe('Fix the parser')
     expect(container.querySelectorAll('[data-issue-state]')).toHaveLength(1)
-    expect(statusCalls()).toEqual([['get_issue_statuses', { urls: [PR] }]])
+    expect(statusCalls()).toEqual([['fetch_issue_statuses', { urls: [PR] }]])
   })
 
   it('keeps the arrow and the plain name until a status is known', async () => {
@@ -105,7 +106,7 @@ describe('a static external link with an issue status', () => {
   it('shows the plain link, and logs, when reading the status fails', async () => {
     const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {})
     mockedInvoke.mockImplementation(
-      mockInvokeCommands({ get_issue_statuses: () => Promise.reject(new Error('offline')) }),
+      mockInvokeCommands({ fetch_issue_statuses: () => Promise.reject(new Error('offline')) }),
     )
     renderLink(PR)
     await waitFor(() => {

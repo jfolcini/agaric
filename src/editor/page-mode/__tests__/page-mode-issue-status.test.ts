@@ -15,7 +15,7 @@ import {
   type Row,
   rowsOf,
 } from '@/editor/page-mode/__tests__/page-mode-fixtures'
-import { integrationsQueryKey } from '@/hooks/useIssueStatus'
+import { integrationsQueryKey, _resetIssueStatusBatchForTest } from '@/hooks/useIssueStatus'
 import type { Integration, IssueStatus } from '@/lib/bindings'
 import { queryClient } from '@/lib/query-client'
 
@@ -32,11 +32,12 @@ let ed: Editor
 
 beforeEach(() => {
   vi.clearAllMocks()
+  _resetIssueStatusBatchForTest()
   vi.useFakeTimers()
   queryClient.setQueryData(integrationsQueryKey, [GITHUB])
   vi.mocked(invoke).mockImplementation(
     mockInvokeCommands({
-      get_issue_statuses: ({ urls }) =>
+      fetch_issue_statuses: ({ urls }) =>
         (urls as string[]).map((url): IssueStatus => ({
           url,
           state: url === PR ? 'pr_open' : 'issue_completed',
@@ -48,8 +49,6 @@ beforeEach(() => {
 
 afterEach(() => {
   ed.destroy()
-  // A status request still waiting for its batch would never go out, nor would any after it.
-  vi.runOnlyPendingTimers()
   vi.useRealTimers()
 })
 
@@ -68,7 +67,7 @@ describe('page mode', () => {
       (el) => `${el.getAttribute('data-issue-state')}:${el.textContent}`,
     )
     expect(drawn).toEqual(['pr_open:a pull', 'issue_completed:an issue'])
-    expect(vi.mocked(invoke).mock.calls).toEqual([['get_issue_statuses', { urls: [PR, ISSUE] }]])
+    expect(vi.mocked(invoke).mock.calls).toEqual([['fetch_issue_statuses', { urls: [PR, ISSUE] }]])
     expect(ed.state.doc).toBe(before)
     expect(rowsOf(ed.state.doc)).toEqual(rows)
     expect(updates).not.toHaveBeenCalled()

@@ -18,7 +18,7 @@ import { MarkdownReveal } from '@/editor/extensions/markdown-reveal'
 import { parse, serialize } from '@/editor/markdown-serializer'
 import type { DocNode } from '@/editor/types'
 import { contentExtensions } from '@/editor/use-roving-editor'
-import { integrationsQueryKey } from '@/hooks/useIssueStatus'
+import { integrationsQueryKey, _resetIssueStatusBatchForTest } from '@/hooks/useIssueStatus'
 import type { Integration, IssueState, IssueStatus } from '@/lib/bindings'
 import { logger } from '@/lib/logger'
 import { PREFERENCES, writePreference } from '@/lib/preferences'
@@ -45,7 +45,7 @@ const onUpdate = vi.fn()
 function answerStatuses(states: Record<string, IssueState>): void {
   mockedInvoke.mockImplementation(
     mockInvokeCommands({
-      get_issue_statuses: ({ urls }) =>
+      fetch_issue_statuses: ({ urls }) =>
         (urls as string[])
           .filter((url) => states[url] !== undefined)
           .map((url): IssueStatus => ({ url, state: states[url] as IssueState, title: null })),
@@ -115,11 +115,12 @@ function type(ed: Editor, text: string): void {
 }
 
 function statusCalls(): unknown[][] {
-  return mockedInvoke.mock.calls.filter(([command]) => command === 'get_issue_statuses')
+  return mockedInvoke.mock.calls.filter(([command]) => command === 'fetch_issue_statuses')
 }
 
 beforeEach(() => {
   vi.clearAllMocks()
+  _resetIssueStatusBatchForTest()
   vi.useFakeTimers()
   localStorage.clear()
   queryClient.setQueryData(integrationsQueryKey, [GITHUB])
@@ -131,8 +132,6 @@ afterEach(() => {
     editor.destroy()
     host.remove()
   }
-  // A status request still waiting for its batch would never go out, nor would any after it.
-  vi.runOnlyPendingTimers()
   vi.useRealTimers()
 })
 
@@ -142,7 +141,7 @@ describe('IssueStatusIcon', () => {
     expect(icons(ed)).toEqual([])
     await statusesArrive()
     expect(icons(ed)).toEqual(['pr_merged:label'])
-    expect(statusCalls()).toEqual([['get_issue_statuses', { urls: [PR] }]])
+    expect(statusCalls()).toEqual([['fetch_issue_statuses', { urls: [PR] }]])
   })
 
   it('changes neither the document, its history nor what is saved', async () => {
@@ -174,7 +173,7 @@ describe('IssueStatusIcon', () => {
       `[a](${PR}) [b](https://gitlab.com/g/p/-/issues/1) [c](${PR}) [d](#heading) plain`,
     )
     await statusesArrive()
-    expect(statusCalls()).toEqual([['get_issue_statuses', { urls: [PR] }]])
+    expect(statusCalls()).toEqual([['fetch_issue_statuses', { urls: [PR] }]])
     expect(icons(ed)).toEqual(['pr_merged:a', 'pr_merged:c'])
   })
 
@@ -248,7 +247,7 @@ describe('IssueStatusIcon', () => {
   it('shows nothing, and logs, when reading the statuses fails', async () => {
     const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {})
     mockedInvoke.mockImplementation(
-      mockInvokeCommands({ get_issue_statuses: () => Promise.reject(new Error('offline')) }),
+      mockInvokeCommands({ fetch_issue_statuses: () => Promise.reject(new Error('offline')) }),
     )
     const ed = createEditor(LINK)
     await statusesArrive()

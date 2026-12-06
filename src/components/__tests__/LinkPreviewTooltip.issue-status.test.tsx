@@ -11,7 +11,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { axe } from '@/__tests__/helpers/axe'
 import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
-import { integrationsQueryKey } from '@/hooks/useIssueStatus'
+import { integrationsQueryKey, _resetIssueStatusBatchForTest } from '@/hooks/useIssueStatus'
 import type { LinkPreviewState } from '@/hooks/useLinkPreview'
 import type { Integration, IssueStatus, LinkMetadata } from '@/lib/bindings'
 import { t } from '@/lib/i18n'
@@ -63,7 +63,7 @@ function hover(metadata: LinkMetadata | null, isLoading = false) {
 function answerStatus(status: Omit<IssueStatus, 'url'> | null): void {
   mockedInvoke.mockImplementation(
     mockInvokeCommands({
-      get_issue_statuses: () => (status === null ? [] : [{ url: ISSUE, ...status }]),
+      fetch_issue_statuses: () => (status === null ? [] : [{ url: ISSUE, ...status }]),
     }),
   )
 }
@@ -74,6 +74,7 @@ async function stateLine(): Promise<HTMLElement> {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  _resetIssueStatusBatchForTest()
   queryClient.setQueryData(integrationsQueryKey, [GITHUB])
   answerStatus({ state: 'issue_in_progress', title: 'Parser drops the last line' })
 })
@@ -123,7 +124,7 @@ describe('LinkPreviewTooltip with an issue status', () => {
     answerStatus(null)
     hover({ ...PAGE, title: null, not_found: true })
     await waitFor(() => {
-      expect(mockedInvoke).toHaveBeenCalledWith('get_issue_statuses', { urls: [ISSUE] })
+      expect(mockedInvoke).toHaveBeenCalledWith('fetch_issue_statuses', { urls: [ISSUE] })
     })
     expect(screen.getByTestId('link-preview-not-found-tag')).toBeInTheDocument()
     expect(screen.queryByTestId('link-preview-issue-state')).not.toBeInTheDocument()
@@ -132,7 +133,7 @@ describe('LinkPreviewTooltip with an issue status', () => {
   it('shows the plain preview, and logs, when reading the status fails', async () => {
     const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {})
     mockedInvoke.mockImplementation(
-      mockInvokeCommands({ get_issue_statuses: () => Promise.reject(new Error('offline')) }),
+      mockInvokeCommands({ fetch_issue_statuses: () => Promise.reject(new Error('offline')) }),
     )
     hover({ ...PAGE, title: null, not_found: true })
     await waitFor(() => {

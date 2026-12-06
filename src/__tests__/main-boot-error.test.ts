@@ -79,6 +79,8 @@ function mockCommonDeps(setupMock: () => void = vi.fn()) {
     usePrimaryFocus: () => ({ register: vi.fn(), focus: vi.fn() }),
   }))
 
+  vi.doMock('@/hooks/useIssueStatus', () => ({ prefetchIntegrations: vi.fn(async () => {}) }))
+
   vi.doMock('@/lib/tauri-mock', () => ({ setupMock }))
 }
 
