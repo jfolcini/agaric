@@ -345,10 +345,6 @@ export function JournalControls(): React.ReactElement {
                   setCalendarOpen(false)
                 }
               }}
-              onSelectMonth={(month) => {
-                navigateToDate(month, 'monthly')
-                setCalendarOpen(false)
-              }}
               onClose={() => setCalendarOpen(false)}
             />
           </Suspense>

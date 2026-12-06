@@ -104,7 +104,6 @@ export interface JournalCalendarDropdownProps {
   currentDate: Date
   onSelectDate: (day: Date) => void
   onSelectWeek: (dates: Date[]) => void
-  onSelectMonth: (month: Date) => void
   onClose: () => void
 }
 
@@ -112,7 +111,6 @@ export function JournalCalendarDropdown({
   currentDate,
   onSelectDate,
   onSelectWeek,
-  onSelectMonth,
   onClose,
 }: JournalCalendarDropdownProps): React.ReactElement {
   const { t } = useTranslation()
@@ -186,7 +184,7 @@ export function JournalCalendarDropdown({
 
   // Restore focus to the element that opened the dropdown (the trigger button)
   // when it unmounts via ANY dismiss path — Escape, backdrop click, or
-  // date/week/month select (all unmount this component). Without this, focus
+  // date/week select (all unmount this component). Without this, focus
   // falls to <body> and keyboard/SR users are stranded after each date jump
   // (WCAG 2.4.3 Focus Order). Mirrors TemplatePicker; no focus trap is added,
   // preserving the intentional non-modal design (CR-A11Y, #151, #1101).
@@ -240,7 +238,6 @@ export function JournalCalendarDropdown({
         showWeekNumber
         showOutsideDays
         onWeekNumberClick={(_wn: number, dates: Date[]) => onSelectWeek(dates)}
-        onMonthClick={(month: Date) => onSelectMonth(month)}
         modifiers={{
           hasContent: highlightedDays,
           hasDue: datesWithDue,
