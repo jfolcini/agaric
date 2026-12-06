@@ -49,6 +49,10 @@ The request contains no notes and no identifier. Like any download, it shows Git
 
 When you paste or insert a web link, Agaric fetches that page from its site, once, to show its title and description. Hovering over or focusing a link fetches it too, unless you turn off *Fetch link previews on hover* (Settings › Editor). Either way the site sees your IP address and a request from Agaric for that page.
 
+### Issue and pull-request status (off unless you add a service)
+
+Once you add GitHub or a GitLab server in Settings › GitHub & GitLab, Agaric asks that service for the state of the issues, pull requests and merge requests your notes link to on it, at most every half hour for each one while it is shown. The service sees your IP address, which of its issues your notes link to, and, if you saved a token, your account. Tokens stay on the device that saved them: they are never synced and never part of a bug report.
+
 ### Images from other websites
 
 An image in a note that points to another website, and the icon of a link preview, load only as *Settings › Editor › External images* allows: by default Agaric asks each time. Loading one tells that site you opened the page.
@@ -80,9 +84,10 @@ Off unless you turn it on, and desktop only (Settings › Agent access). Agents 
 
 ## Third parties
 
-- **GitHub** hosts the downloads, the releases, the update check and the issues. [GitHub's privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement) covers what it sees.
+- **GitHub** hosts the downloads, the releases, the update check and the issues, and answers issue-status lookups once you connect it. [GitHub's privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement) covers what it sees.
 - **The iroh relay**, run by n0, only while the internet fallback is on.
 - **Websites your notes link to**, for link previews and images.
+- **GitLab servers you add** in Settings › GitHub & GitLab, for issue status.
 - **An app store**, if you install Agaric from one: its own privacy policy covers the download and the updates it delivers.
 
 ## Changes
