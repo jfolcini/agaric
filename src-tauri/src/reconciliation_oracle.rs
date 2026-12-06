@@ -76,7 +76,7 @@
 //! | `pages_cache` ROW MEMBERSHIP | `blocks` | `rebuild_pages_cache` (the `RebuildPagesCache` task) |
 //! | `blocks.page_id` (page OWNERSHIP) | `blocks` | `set_block_page_id_from_parent_in_tx` (create arm) / `rederive_page_and_space_ids` (move arm) / `rebuild_page_ids` (vault-wide arm) |
 //! | `pages_cache.{inbound_link_count,child_block_count}` | `blocks`, `block_links` | `maintain_pages_cache_counts_after_op` (sync arms) / `rebuild_pages_cache_counts` (deferred cohort arm) |
-//! | `page_link_cache` (the page-level `block_links` roll-up) | `blocks`, `block_links` | `reindex_page_link_cache_for_block` (the `ReindexBlockLinks` task — the SOLE per-block writer) / `rebuild_page_link_cache` (the `RebuildPageLinkCache` task) |
+//! | `page_link_cache` (the page-level `block_links` roll-up) | `blocks`, `block_links` | `reindex_page_link_cache_for_block` (the `ReindexBlockLinks` task — the SOLE per-block writer) / `reindex_page_link_cache_for_blocks` (the `ReindexBlockLinksBatch` task and the restore fan-out) / `rebuild_page_link_cache` (the `RebuildPageLinkCache` task) |
 //! | `block_links` ITSELF (#3955) | `blocks` — **`blocks.content`**, not `block_links` | `reindex_block_links_conn` / `reindex_block_links_split` (the incremental writers) / `backfill_block_links` (the one-shot vault-wide arm, marker-gated at boot, #4905) — audited by [`reconcile_block_links`], NOT by [`reconcile`] |
 //! | `block_links_unresolved` (#4229) | `blocks.content` **and** `block_links` | `sync_unresolved_links` (inside both reindex writers) / `rebuild_block_links_unresolved` (the vault-wide arm, #4218; no production caller since #4699 — `backfill_block_links` reaches this table through the reindex writers instead) — audited by [`reconcile_block_links_unresolved`], NOT by [`reconcile`] |
 //! | `fts_blocks` (#3345) | `blocks` — `content`, `deleted_at`, and the tag/page names and block-ref first lines the refs resolve to | `update_fts_for_block` / `remove_fts_for_block` / `reindex_fts_references` / `rebuild_fts_index` (the four FTS tasks; NOTHING writes it inside `apply_op_tx`) |
@@ -4229,6 +4229,7 @@ fn diff_pages_cache_counts(
 
 const PAGE_LINK_OWNER: &str = "reindex_page_link_cache_for_block (the ReindexBlockLinks task — the SOLE \
      per-block writer; NOTHING maintains this roll-up inside apply_op_tx) / \
+     reindex_page_link_cache_for_blocks (the ReindexBlockLinksBatch task and the restore fan-out) / \
      rebuild_page_link_cache (the RebuildPageLinkCache task, in the lifecycle + \
      inbound-sync rebuild sets) — and, one level up, the arm of \
      materializer::dispatch::invalidations_for_op that decides whether either \

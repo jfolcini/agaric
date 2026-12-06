@@ -185,6 +185,7 @@ pub use page_id::{
 };
 pub use page_links::{
     rebuild_page_link_cache, rebuild_page_link_cache_split, reindex_page_link_cache_for_block,
+    reindex_page_link_cache_for_blocks,
 };
 pub use pages::{
     insert_missing_pages_cache_rows, raise_pages_last_edited_ms,
