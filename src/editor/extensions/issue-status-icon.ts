@@ -5,7 +5,9 @@
  *
  * An inline decoration puts `data-issue-state` on the last text of each link
  * whose status is in the query cache, and CSS draws the icon in that text's
- * end padding (`.issue-state-link`, index.css). A decoration is no part of the
+ * end padding (`.issue-state-link`, index.css), with `data-issue-label` as the
+ * icon's alternative text, so the link's accessible name says the state as the
+ * static link's does. A decoration is no part of the
  * document: nothing reaches the stored Markdown, the undo history or a save.
  * An attribute rather than a widget, so the link gains no DOM node the caret,
  * a click or the Markdown revealed around the caret (`markdown-reveal.ts`)
@@ -20,6 +22,7 @@ import type { Node as PMNode } from '@tiptap/pm/model'
 import { Plugin, PluginKey } from '@tiptap/pm/state'
 import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view'
 
+import { issueStateLabel } from '@/components/IssueStateIcon'
 import {
   configuredIntegrations,
   ISSUE_STATUS_QUERY_PREFIX,
@@ -87,7 +90,11 @@ function draw(doc: PMNode, previous?: Drawn): Drawn {
     states.set(href, state)
     if (state !== null) {
       decorations.push(
-        Decoration.inline(from, to, { class: 'issue-state-link', 'data-issue-state': state }),
+        Decoration.inline(from, to, {
+          class: 'issue-state-link',
+          'data-issue-state': state,
+          'data-issue-label': issueStateLabel(state),
+        }),
       )
     }
   }
@@ -107,11 +114,19 @@ function createIssueStatusPlugin(): Plugin<Drawn> {
   // Set by `view()`, which TipTap runs as it adds the plugin to the state, before any
   // transaction reaches `apply`.
   let pluginView: EditorView | undefined
+  let redrawQueued = false
+  // One redraw per task: each status of a batch arrives as its own cache event, and a redraw
+  // walks the whole document.
   const redraw = (): void => {
-    // Changing the DOM beside a live composition breaks it on Android: `compositionend` redraws.
-    // After the editor is destroyed TipTap drops the transaction, and `destroy` has unsubscribed.
-    if (pluginView === undefined || pluginView.composing) return
-    pluginView.dispatch(pluginView.state.tr.setMeta(issueStatusPluginKey, true))
+    if (redrawQueued) return
+    redrawQueued = true
+    setTimeout(() => {
+      redrawQueued = false
+      // Changing the DOM beside a live composition breaks it on Android: `compositionend`
+      // redraws. After the editor is destroyed TipTap drops the transaction.
+      if (pluginView === undefined || pluginView.composing) return
+      pluginView.dispatch(pluginView.state.tr.setMeta(issueStatusPluginKey, true))
+    })
   }
   return new Plugin<Drawn>({
     key: issueStatusPluginKey,
@@ -148,8 +163,8 @@ function createIssueStatusPlugin(): Plugin<Drawn> {
       decorations: (state) => issueStatusPluginKey.getState(state)?.decorations,
       handleDOMEvents: {
         compositionend() {
-          // Once ProseMirror has finished the composition.
-          setTimeout(redraw)
+          // `redraw` waits for the task to end, so ProseMirror has finished the composition.
+          redraw()
           return false
         },
       },
