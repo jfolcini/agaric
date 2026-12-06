@@ -1,0 +1,7 @@
+# Session 4669 — Settings hides Agent access on phones and tablets
+
+The maintainer asked to turn Agent access off on mobile for now. No other app on Android or iOS can reach the agent socket in the app's own storage (#6520), so the tab could only explain why it did nothing. `SettingsView` now hides the `agent` tab when `isMobilePlatform()` is true, the same way it hides Keyboard where no keyboard has shown itself. Both go through one `hiddenTabs` set, and a group with no tabs left (Integrations) is dropped. A stored tab or a deep link to `agent` opens General, as `keyboard` already did. The backend is unchanged: a phone that turned access on before keeps a socket no app can reach, which harms nothing.
+
+With the tab gone the phone-only intro `agentAccess.descriptionMobile` had no reader, so it left all five catalogs, along with `AgentAccessTab`'s phone branch and its test. `mobile-overflow.spec.ts` dropped its Agent access case, which ran under an iPhone user agent, and the UI-review tour skips that tab on its phone profile.
+
+Checks: three new `SettingsView` tests (rail, phone section list, deep link) red with the platform check removed and green with it, and the two group tests red without the empty-group filter. The new `android-phone.spec.ts` test is red without the check (Agent access count 1) and green with it, and the rest of that spec passes. Typecheck, oxlint and oxfmt are clean on the changed files, and vitest over `SettingsView`, `AgentAccessTab` and `src/lib/i18n` passes.

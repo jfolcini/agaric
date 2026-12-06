@@ -42,6 +42,7 @@ import {
 } from '@/hooks/useReconciliationReport'
 import { BACK_PRIORITY_ZOOM, registerBackHandler } from '@/lib/back-chain'
 import { dispatchBugReport } from '@/lib/bug-report-events'
+import { isMobilePlatform } from '@/lib/platform'
 import { PREFERENCES, readPreference, removePreference, writePreference } from '@/lib/preferences'
 import { getSettingsTabFromUrl, setSettingsTabInUrl } from '@/lib/url-state'
 import { useNavigationStore } from '@/stores/navigation'
@@ -101,11 +102,25 @@ const TAB_GROUPS: readonly TabGroup[] = [
 
 const TAB_IDS: readonly string[] = TAB_GROUPS.flatMap((group) => group.tabs)
 
-/** The rail where there is no keyboard (`useKeyboardHints`): no Keyboard tab. */
-const TOUCH_TAB_GROUPS: readonly TabGroup[] = TAB_GROUPS.map((group) => ({
-  ...group,
-  tabs: group.tabs.filter((tab) => tab !== 'keyboard'),
-}))
+/**
+ * The tabs this device can use. No Keyboard tab where no keyboard has shown
+ * itself (`useKeyboardHints`); no Agent access on a phone or tablet, where no
+ * other app can reach the agent socket (#6520). A group left empty goes too.
+ */
+function hiddenTabs(keyboardHints: boolean): ReadonlySet<SettingsTab> {
+  const hidden = new Set<SettingsTab>()
+  if (!keyboardHints) hidden.add('keyboard')
+  if (isMobilePlatform()) hidden.add('agent')
+  return hidden
+}
+
+function visibleTabGroups(hidden: ReadonlySet<SettingsTab>): readonly TabGroup[] {
+  return TAB_GROUPS.map(({ id, labelKey, tabs }) => ({
+    id,
+    labelKey,
+    tabs: tabs.filter((tab) => !hidden.has(tab)),
+  })).filter((group) => group.tabs.length > 0)
+}
 
 /** The Edit history tab became a row in Data (#5629), so its old links land there. */
 const RETIRED_HISTORY_TAB = 'history'
@@ -154,9 +169,9 @@ export function SettingsView(): React.ReactElement {
   const [listOpen, setListOpen] = useState(requestedTab === null)
   const phoneLayout = usePhoneLayout()
   const showList = phoneLayout && listOpen
-  const keyboardHints = useKeyboardHints()
-  const tabGroups = keyboardHints ? TAB_GROUPS : TOUCH_TAB_GROUPS
-  const activeTab = !keyboardHints && chosenTab === 'keyboard' ? 'general' : chosenTab
+  const hidden = hiddenTabs(useKeyboardHints())
+  const tabGroups = visibleTabGroups(hidden)
+  const activeTab = hidden.has(chosenTab) ? 'general' : chosenTab
   // Held here, not in the App health tab that runs it, so Help's Report a bug
   // can carry the latest result (#5360).
   const integrity = useReconciliationReport('SettingsView')
