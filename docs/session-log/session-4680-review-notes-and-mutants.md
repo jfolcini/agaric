@@ -1,4 +1,4 @@
-# Session 4679 — review notes and surviving mutants of the last 25 merged PRs
+# Session 4680 — review notes and surviving mutants of the last 25 merged PRs
 
 The maintainer asked for three things in one PR:
 - every non-blocking review note left unaddressed on the last 25 merged PRs (#7282–#7307), fixed;
