@@ -171,6 +171,7 @@ mod tests {
             value_type: value_type.into(),
             options: None,
             multiple: false,
+            description: None,
         }
     }
 
@@ -295,6 +296,7 @@ mod tests {
                         value_type: "select".into(),
                         options: Some(options.into()),
                         multiple: false,
+                        description: None,
                     }),
                 )
                 .unwrap();

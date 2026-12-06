@@ -446,6 +446,7 @@ fn date_def() -> PropertyDefState {
         value_type: "date".into(),
         options: None,
         multiple: false,
+        description: None,
     }
 }
 
@@ -913,6 +914,7 @@ fn bench_import_rename_property_key(c: &mut Criterion) {
             value_type: "text".into(),
             options: None,
             multiple: false,
+            description: None,
         };
         let mut peer = holders_engine(PEER_DEVICE, n);
         peer.apply_set_property_def(RETYPE_KEY, Some(&text))

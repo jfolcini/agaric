@@ -527,8 +527,9 @@ test.describe('phone at 360 × 780 @mobile @journal @settings', () => {
     expect(overflowing).toEqual([])
 
     // One line per row: the name, its type and use count, with Built-in or a user property's
-    // chevron at the right end; todo_state's cycle help sits on the name's line too. A user
-    // property's row is one button: a tap on its chevron or its count lands on it (#7040).
+    // chevron at the right end; todo_state's cycle help sits on the name's line too. Only what
+    // the property is for takes a line 2, flush with the name. A user property's row is one
+    // button: a tap on its chevron or its count lands on it (#7040).
     const misaligned = await rows.evaluateAll((els) =>
       els.flatMap((el) => {
         const key = el.textContent ?? ''
@@ -556,7 +557,17 @@ test.describe('phone at 360 × 780 @mobile @journal @settings', () => {
           if (help.top >= name.bottom || help.bottom <= name.top)
             problems.push(`${key}: the cycle help is off the name's line`)
         }
-        if ([...el.querySelectorAll('*')].some((n) => n.getBoundingClientRect().top >= line1Bottom))
+        const descriptionEl = el.querySelector('[data-testid^="property-description-"]')
+        if (descriptionEl) {
+          const description = descriptionEl.getBoundingClientRect()
+          if (description.top < line1Bottom || Math.abs(description.left - name.left) > 1)
+            problems.push(`${key}: the description is not a line 2 flush with the name`)
+        }
+        if (
+          [...el.querySelectorAll('*')].some(
+            (n) => n !== descriptionEl && n.getBoundingClientRect().top >= line1Bottom,
+          )
+        )
           problems.push(`${key}: the row takes two lines`)
         const rowButton = el.querySelector('button[aria-label^="Edit property "]')
         if (rowButton) {

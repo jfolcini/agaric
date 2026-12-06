@@ -47,6 +47,7 @@ import { notify } from '@/lib/notify'
 import { PROPERTY_DEFS_QUERY_ROOT } from '@/lib/property-caches'
 import {
   formatPropertyName,
+  propertyDescription,
   selectOptionsJson,
   VALUE_TYPES,
   valueTypeLabel,
@@ -154,6 +155,7 @@ export function PropertyDefinitionsList(): React.ReactElement {
           newType,
           newOptionsJson,
           newMultiple ? true : null,
+          null,
         ),
       )
       setDefinitions((prev) => [...prev, def])
@@ -352,15 +354,18 @@ export function PropertyDefinitionsList(): React.ReactElement {
               {filteredDefs.map((def) => {
                 const name = formatPropertyName(def.key)
                 const editable = !def.builtin && spaceId !== null
+                const description = propertyDescription(def, t)
+                const descriptionId = `property-description-${def.key}`
                 return (
                   // A user property's row is one button, its name stretched over the row
                   // (`after:inset-0`), that opens the property's sheet; the unfit-values
-                  // badge sits above it.
+                  // badge sits above it. What the property is for is a line of its own under
+                  // the name, so Built-in or the chevron stays on the name's line.
                   <ListItem
                     key={def.key}
-                    className="relative max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto]"
+                    className="relative flex-wrap gap-y-0.5 max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto]"
                   >
-                    <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 coarse:min-h-(--touch-target)">
+                    <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 coarse:min-h-(--touch-target) sm:flex-1">
                       {editable ? (
                         <PropertyDefinitionSheet
                           definition={def}
@@ -373,6 +378,7 @@ export function PropertyDefinitionsList(): React.ReactElement {
                               type="button"
                               className="text-left text-sm font-medium outline-hidden after:absolute after:inset-0 after:rounded-[inherit] after:content-[''] focus-visible:after:ring-[3px] focus-visible:after:ring-ring"
                               aria-label={t('propertiesView.editLabel', { key: def.key })}
+                              aria-describedby={description !== null ? descriptionId : undefined}
                             >
                               {name}
                             </button>
@@ -420,6 +426,15 @@ export function PropertyDefinitionsList(): React.ReactElement {
                         aria-hidden="true"
                         className="size-4 shrink-0 text-muted-foreground sm:ml-auto"
                       />
+                    )}
+                    {description !== null && (
+                      <p
+                        id={descriptionId}
+                        data-testid={descriptionId}
+                        className="basis-full text-xs whitespace-pre-line text-muted-foreground"
+                      >
+                        {description}
+                      </p>
                     )}
                   </ListItem>
                 )

@@ -219,6 +219,7 @@ pub(super) fn all_op_payloads() -> Vec<(&'static str, OpPayload)> {
                     value_type: "text".into(),
                     options: None,
                     multiple: false,
+                    description: None,
                 }),
                 prior: None,
             }),

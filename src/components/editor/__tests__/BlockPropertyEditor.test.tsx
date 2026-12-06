@@ -1233,7 +1233,14 @@ describe('BlockPropertyEditor', () => {
       })
 
       await waitFor(() => {
-        expect(mockCreatePropertyDef).toHaveBeenCalledWith('SPACE_1', 'dueBy', 'date', null, null)
+        expect(mockCreatePropertyDef).toHaveBeenCalledWith(
+          'SPACE_1',
+          'dueBy',
+          'date',
+          null,
+          null,
+          null,
+        )
       })
       // The engine validates the payload shape against the definition row, so
       // the definition has to exist before the typed write lands.
@@ -1437,6 +1444,7 @@ describe('BlockPropertyEditor', () => {
         'select',
         '["a","b"]',
         true,
+        null,
       )
       expect(mockDeleteProperty).toHaveBeenCalledWith('BLOCK_1', 'stages')
       expect(mockToastError).not.toHaveBeenCalled()
@@ -1645,6 +1653,7 @@ describe('BlockPropertyEditor', () => {
           'SPACE_1',
           'effortPoints',
           'number',
+          null,
           null,
           null,
         )

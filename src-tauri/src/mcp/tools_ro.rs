@@ -1042,7 +1042,8 @@ fn tool_desc_list_property_defs() -> ToolDescription {
         name: TOOL_LIST_PROPERTY_DEFS.to_string(),
         description: "List a space's property definitions (typed property schema), with cursor \
              pagination. Each space declares its own; a built-in definition is in every space, \
-             marked `builtin: true`, and cannot be changed."
+             marked `builtin: true`, and cannot be changed. A `description`, when present, is \
+             the user's note on what the key is for."
             .to_string(),
         input_schema: json!({
             "type": "object",

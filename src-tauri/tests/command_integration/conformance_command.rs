@@ -73,6 +73,12 @@ const RETURN_SHAPE: &[(&str, &str, &[&str], &[&str])] = &[
         &[],
     ),
     ("delete_property_def", "key", PROPERTY_DEF_ATTRS, &[]),
+    (
+        "set_property_def_description",
+        "key",
+        PROPERTY_DEF_ATTRS,
+        &[],
+    ),
     // #5841 S2 — a rename answers the definition under its new key, a merge
     // the target's after the union.
     ("rename_property_key", "key", PROPERTY_DEF_ATTRS, &[]),

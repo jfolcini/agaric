@@ -1323,6 +1323,7 @@ fn builtin_definition(def: &agaric_store::op::BuiltinPropertyDef) -> PropertyDef
         created_at: "2026-01-01T00:00:00.000Z".to_owned(),
         builtin: true,
         multiple: false,
+        description: None,
     }
 }
 
@@ -1641,6 +1642,7 @@ pub async fn create_property_def_inner(
         value_type,
         options,
         multiple: false,
+        description: None,
     };
     create_property_def_state_inner(pool, device_id, materializer, space_id, key, def).await
 }
@@ -1654,9 +1656,10 @@ pub async fn create_property_def_state_inner(
     materializer: &Materializer,
     space_id: &str,
     key: String,
-    def: PropertyDefState,
+    mut def: PropertyDefState,
 ) -> Result<PropertyDefinition, AppError> {
     validate_property_def_state(&key, &def)?;
+    def.description = normalized_description(def.description);
 
     let mut tx = CommandTx::begin_immediate(pool, "create_property_def").await?;
     tx.arm_engine_rollback(materializer.loro_state());
@@ -1703,7 +1706,7 @@ pub(crate) async fn user_property_def(
     Ok(sqlx::query_as!(
         PropertyDefinition,
         r#"SELECT key, value_type, options, created_at, 0 AS "builtin!: bool",
-                  multiple AS "multiple: bool"
+                  multiple AS "multiple: bool", description
            FROM property_definitions WHERE space_id = ? AND key = ?"#,
         space_id,
         key,
@@ -1877,6 +1880,7 @@ pub async fn seed_default_property_defs_in_tx(
             value_type: (*value_type).to_owned(),
             options: options.map(str::to_owned),
             multiple: false,
+            description: None,
         };
         create_property_def_in_tx(tx, state, device_id, space_id, key, def).await?;
     }
@@ -1916,7 +1920,7 @@ pub async fn list_property_defs_inner(
     let mut rows = sqlx::query_as!(
         PropertyDefinition,
         r#"SELECT key, value_type, options, created_at, 0 AS "builtin!: bool",
-                multiple AS "multiple: bool"
+                multiple AS "multiple: bool", description
          FROM property_definitions
          WHERE space_id = ?1 AND (?2 IS NULL OR key > ?3)
          ORDER BY key ASC
@@ -2086,9 +2090,8 @@ pub async fn update_property_def_options_inner(
     }
 
     let def = PropertyDefState {
-        value_type: existing.value_type,
         options: Some(options),
-        multiple: existing.multiple,
+        ..PropertyDefState::from(existing)
     };
     write_property_def_in_tx(
         &mut tx,
@@ -2109,6 +2112,57 @@ pub async fn update_property_def_options_inner(
 
     tx.commit_and_dispatch(materializer).await?;
 
+    Ok(updated)
+}
+
+/// `description` trimmed, `None` when nothing is left: a blank note is none.
+fn normalized_description(description: Option<String>) -> Option<String> {
+    description
+        .map(|d| d.trim().to_owned())
+        .filter(|d| !d.is_empty())
+}
+
+/// Set `space_id`'s description of `key`, the user's note on what the key is
+/// for, as one `SetPropertyDef` op; a blank one clears it. Returns the
+/// definition after. The description it already has appends nothing.
+///
+/// # Errors
+///
+/// - [`AppError::Validation`] coded [`ValidationCode::BuiltinPropertyLocked`]
+///   for a built-in key.
+/// - [`AppError::NotFound`] when the space does not declare `key`.
+#[instrument(skip(pool, device_id, materializer, description), err(level = "info"))]
+pub async fn set_property_def_description_inner(
+    pool: &SqlitePool,
+    device_id: &str,
+    materializer: &Materializer,
+    space_id: &str,
+    key: String,
+    description: Option<String>,
+) -> Result<PropertyDefinition, AppError> {
+    refuse_builtin_definition_write(&key)?;
+    let mut tx = CommandTx::begin_immediate(pool, "set_property_def_description").await?;
+    tx.arm_engine_rollback(materializer.loro_state());
+    let existing = user_property_def(&mut tx, space_id, &key)
+        .await?
+        .ok_or_else(|| AppError::NotFound(format!("property definition '{key}'")))?;
+    let def = PropertyDefState {
+        description: normalized_description(description),
+        ..PropertyDefState::from(existing)
+    };
+    write_property_def_in_tx(
+        &mut tx,
+        materializer.loro_state(),
+        device_id,
+        space_id,
+        &key,
+        Some(def),
+    )
+    .await?;
+    let updated = user_property_def(&mut tx, space_id, &key)
+        .await?
+        .ok_or_else(|| AppError::NotFound(format!("property definition '{key}'")))?;
+    tx.commit_and_dispatch(materializer).await?;
     Ok(updated)
 }
 
@@ -2713,12 +2767,14 @@ pub async fn create_property_def(
     value_type: String,
     options: Option<String>,
     multiple: Option<bool>,
+    description: Option<String>,
 ) -> Result<WithOps<PropertyDefinition>, AppError> {
     space_id.validate_shape()?;
     let def = PropertyDefState {
         value_type,
         options,
         multiple: multiple.unwrap_or(false),
+        description,
     };
     capture_op_refs(create_property_def_state_inner(
         ctx.pool(),
@@ -2782,6 +2838,30 @@ pub async fn update_property_def_options(
         space_id.as_str(),
         key,
         options,
+    ))
+    .await
+    .map_err(sanitize_internal_error)
+}
+
+/// Tauri command: set or clear the description of a space's property
+/// definition. Delegates to [`set_property_def_description_inner`]; the
+/// response carries the op refs it appended, none when it is unchanged.
+#[tauri::command]
+#[specta::specta]
+pub async fn set_property_def_description(
+    ctx: State<'_, WriteCtx>,
+    space_id: SpaceId,
+    key: String,
+    description: Option<String>,
+) -> Result<WithOps<PropertyDefinition>, AppError> {
+    space_id.validate_shape()?;
+    capture_op_refs(set_property_def_description_inner(
+        ctx.pool(),
+        ctx.device_id(),
+        ctx.materializer(),
+        space_id.as_str(),
+        key,
+        description,
     ))
     .await
     .map_err(sanitize_internal_error)
@@ -3138,6 +3218,7 @@ mod count_property_usage_tests {
                 value_type: "date".into(),
                 options: None,
                 multiple: false,
+                description: None,
             })
         };
         let retyped = write("stage", date()).await;
@@ -3156,6 +3237,7 @@ mod count_property_usage_tests {
                 value_type: "text".into(),
                 options: None,
                 multiple: true,
+                description: None,
             }),
         )
         .await;
@@ -3200,6 +3282,7 @@ mod count_property_usage_tests {
             value_type: "text".into(),
             options: None,
             multiple: false,
+            description: None,
         };
         write_property_def_in_tx(
             &mut tx,

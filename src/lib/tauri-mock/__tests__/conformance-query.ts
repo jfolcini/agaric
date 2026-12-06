@@ -406,9 +406,15 @@ const HISTORY_TOKEN = {
 } as const
 /** A `PropertyDefinition` (#3830): the registry `key` plus what the
  *  declaration says. `created_at` is a wall clock and stays off the token.
- *  `multiple?` (#6741) is on it only when the row carries it.
- *  MUST match `PROPERTY_DEF_ATTRS` in the Rust twin. */
-export const PROPERTY_DEF_ATTRS = ['value_type', 'options', 'builtin', 'multiple?'] as const
+ *  `multiple?` (#6741) and `description?` are on it only when the row carries
+ *  them. MUST match `PROPERTY_DEF_ATTRS` in the Rust twin. */
+export const PROPERTY_DEF_ATTRS = [
+  'value_type',
+  'options',
+  'builtin',
+  'multiple?',
+  'description?',
+] as const
 const PROPERTY_DEF_TOKEN = {
   kind: 'id',
   idKey: 'key',

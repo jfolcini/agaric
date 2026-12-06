@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT key, value_type, options, created_at, 0 AS \"builtin!: bool\",\n                multiple AS \"multiple: bool\"\n         FROM property_definitions\n         WHERE space_id = ?1 AND (?2 IS NULL OR key > ?3)\n         ORDER BY key ASC\n         LIMIT ?4",
+  "query": "SELECT key, value_type, options, created_at, 0 AS \"builtin!: bool\",\n                  multiple AS \"multiple: bool\", description\n           FROM property_definitions WHERE space_id = ? AND key = ?",
   "describe": {
     "columns": [
       {
@@ -63,10 +63,21 @@
             "name": "multiple"
           }
         }
+      },
+      {
+        "name": "description",
+        "ordinal": 6,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "property_definitions",
+            "name": "description"
+          }
+        }
       }
     ],
     "parameters": {
-      "Right": 4
+      "Right": 2
     },
     "nullable": [
       false,
@@ -74,8 +85,9 @@
       true,
       false,
       false,
-      false
+      false,
+      true
     ]
   },
-  "hash": "5953111f388cb925372b767711e80d2cb694ef520505d156528bba103e2bb616"
+  "hash": "2e53318e15fba9adb9f6bf22fcc136e2ab1dc220697ccbbffbc17a54148afce3"
 }

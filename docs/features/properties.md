@@ -17,7 +17,7 @@ Some properties are built in (and drive features like the agenda); the rest are 
 | **Ref** | Reference to another page, picked from the page picker (it lists pages, not tags); resolved by ULID so renames don't break it. |
 | **URL** | Declares that a key holds a link. Stored and edited as text — that is all the engine enforces. Opening is decided by the value, not the declaration: any property value that parses as `http`, `https` or `mailto` gets an open-link control on its inline chip, whatever its declared type. |
 
-Properties are defined once (key + type + optional configuration like select options); thereafter you can set the property on any block via the **Property Drawer**, the slash menu, or by typing `key::` inline in the editor.
+Properties are defined once (key + type + optional configuration like select options, and a description of what the property is for); thereafter you can set the property on any block via the **Property Drawer**, the slash menu, or by typing `key::` inline in the editor.
 
 ## Date and time
 
@@ -74,7 +74,7 @@ A key with no definition takes any value, a list of text or numbers too, as an i
 ## Built-in properties
 
 These back specific features.
-Their definitions are fixed: the same in every vault, they can't be edited or deleted, and Settings shows them with a lock.
+Their definitions are fixed: the same in every vault, they can't be edited or deleted, and Settings shows them with a lock and a line saying what each is for.
 
 | Key | Type | Used by |
 | --- | --- | --- |
@@ -183,12 +183,17 @@ A new space starts with the built-ins plus editable `status` (select: active, pa
 
 **Settings → Properties** lists the property definitions of the space picked in its *Definitions in* selector (the active space by default), each with its type and how many of that space's blocks use it (blocks in the Trash left out).
 From there you can create a definition.
-Tapping a definition you created opens its sheet (a dialog on a wide screen, a bottom sheet on a phone): its name and, for a select, its options, saved together, then *Change type…*, *Merge into another property…*, *Copy to another space…* and *Delete property*.
+Tapping a definition you created opens its sheet (a dialog on a wide screen, a bottom sheet on a phone): its name, its description and, for a select, its options, saved together, then *Change type…*, *Merge into another property…*, *Copy to another space…* and *Delete property*.
 A delete is refused while a block of that space uses the key.
 A block in the Trash still counts against a delete, so a definition showing 0 uses can still be refused, and the refusal says so.
 Copying keeps a definition the target already has under that key and says so.
-Each create, options edit, delete and copy offers Undo on its toast.
+Each create, options edit, description, delete and copy offers Undo on its toast.
 A built-in definition shows a lock and opens no sheet.
+
+**Description**, in a definition's sheet, is your note on what the property is for, in your own words; the list shows it under the property's name, and every built-in has one written by the app.
+Clearing the box removes it.
+A rename, a type change and a copy to another space keep it, a merge keeps the target's, and an export writes it to the space's `.agaric/space.json`, which a folder import restores.
+When two devices change it before they sync, the later change wins.
 
 **Options**, in a select's sheet, lists its options one per row: add, remove and reorder them, then *Save*.
 Each saved option can also be renamed in place, which also renames that value on every block of the space, the Trash included, at once and without Save.
