@@ -285,3 +285,71 @@ test('one click on the Due panel header lands while a block above is edited @jou
     page.locator(`[data-testid="block-static"][data-block-id="${BLOCK_DAILY_1}"]`),
   ).toHaveText('saved on the press')
 })
+
+// ===========================================================================
+// 6. A day with nothing due or done
+// ===========================================================================
+
+declare global {
+  interface Window {
+    __panelMounts__?: string[]
+    __panelReads__?: Array<{ cmd: string; settled: boolean }>
+  }
+}
+
+// Two days back the seed has nothing due, scheduled or completed.
+test('a day with nothing due or done mounts neither panel, not even while it reads @journal', async ({
+  page,
+}) => {
+  await waitForBoot(page)
+  await page.getByRole('button', { name: 'Previous day' }).click()
+  await expect(page.getByTestId('due-panel').getByText('Submit report')).toBeVisible()
+
+  // From here on: every mount of either panel, and every IPC call with whether it has answered.
+  await page.evaluate(() => {
+    const mounts: string[] = []
+    const reads: Array<{ cmd: string; settled: boolean }> = []
+    window.__panelMounts__ = mounts
+    window.__panelReads__ = reads
+    new MutationObserver((records) => {
+      for (const record of records) {
+        for (const node of record.addedNodes) {
+          if (!(node instanceof Element)) continue
+          for (const el of [node, ...node.querySelectorAll('*')]) {
+            if (el.matches('[data-testid="due-panel"]')) mounts.push('due')
+            if (el.matches('.done-panel')) mounts.push('done')
+          }
+        }
+      }
+    }).observe(document.body, { childList: true, subtree: true })
+    const internals = (window as unknown as { __TAURI_INTERNALS__: Record<string, unknown> })
+      .__TAURI_INTERNALS__
+    const invoke = internals['invoke'] as (...args: unknown[]) => Promise<unknown>
+    internals['invoke'] = (cmd: string, ...rest: unknown[]) => {
+      const read = { cmd, settled: false }
+      reads.push(read)
+      return invoke(cmd, ...rest).finally(() => {
+        read.settled = true
+      })
+    }
+  })
+
+  await page.getByRole('button', { name: 'Previous day' }).click()
+  await expect(page.getByText(/^No blocks for /)).toBeVisible()
+  // The Due panel's projection read and the Done panel's read have both answered.
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const reads = window.__panelReads__ ?? []
+        const cmds = new Set(reads.map((r) => r.cmd))
+        return (
+          cmds.has('list_projected_agenda') &&
+          cmds.has('query_by_property') &&
+          reads.every((r) => r.settled)
+        )
+      }),
+    )
+    .toBe(true)
+
+  expect(await page.evaluate(() => window.__panelMounts__)).toEqual([])
+})
