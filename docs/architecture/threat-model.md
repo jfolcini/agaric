@@ -185,7 +185,7 @@ Repudiation is inapplicable here for the same reason as at B5.
 | Notes content | **Information disclosure** — rendering a note tells GitHub or a GitLab server, under the token's account, which of its issues and pull requests the vault links to. | Med | Low | Opt-in per host: nothing is configured by default, and a URL is sent only to its own host once the user added that host. The provider already holds the items and the account; what it learns is which ones these notes mention. Repetition is bounded by the 30-minute cache. | Accepted |
 | Notes content | **Elevation of privilege** — the lookup reaches a LAN address (SSRF). | Low | Low | Intended for a self-hosted GitLab the user added; note content chooses only the path on a host already chosen, and `set_integration` refuses a host that is not a bare lowercase hostname with an optional port. | Accepted |
 | Notes content | **Tampering** — a host returns a false state or title. | Low | Low | The state is drawn as an icon and the title as React text; both sit in the device-local, never-synced `link_metadata` cache and are asked again once 30 minutes old. | Accepted |
-| Notes content | **Denial of service** — the host is unreachable, slow or rate-limiting. | Med | Low | 10 s timeout and one request per host per 100 links; on failure each link keeps its last known state. | Accepted |
+| Notes content | **Denial of service** — the host is unreachable, slow or rate-limiting. | Med | Low | 10 s timeout and one request per host per chunk of links; on failure each link keeps its last known state. | Accepted |
 
 ## Attack surface enumeration
 
