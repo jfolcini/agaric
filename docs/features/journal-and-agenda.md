@@ -42,6 +42,10 @@ The date picker shows **coloured dots** on days that already have content: one d
 Hovering reveals the count.
 Empty days are unmarked.
 
+In every calendar (the date picker, a block's date picker, *Reschedule*) the month name and the year at the top are buttons.
+The month name opens a grid of the twelve months, the year a list of the 50 years either side of this one, and a pick shows that month.
+On a touch screen, swiping left over the days shows the next month and swiping right the previous one.
+
 ## Due Panel (Daily mode)
 
 The Due Panel, headed *Tasks*, lists a day's open tasks (#7155).

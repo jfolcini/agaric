@@ -536,7 +536,8 @@ export const pages: Record<string, string> = {
   'journal.viewModeLabel': 'Mode d’affichage du journal',
   'journal.viewModeMenuLabel': 'Mode d’affichage du journal\u00A0: {{mode}}',
   'journal.typeDateLabel': 'Saisir une date',
-  'journal.monthlyViewButtonLabel': 'Aller à la vue mensuelle',
+  'journal.chooseMonth': 'Choisir le mois',
+  'journal.chooseYear': 'Choisir l’année',
   'journal.goToWeek': 'Aller à la semaine {{weekNum}}',
   'pageHeader.breadcrumbLabel': 'Fil d’Ariane de la page',
   'templates.journalTooltip':
