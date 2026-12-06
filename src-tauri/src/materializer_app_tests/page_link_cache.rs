@@ -2159,9 +2159,8 @@ async fn a_cohort_restore_re_derives_a_restored_descendants_own_outbound_edges_4
         all_edges(&pool).await,
         vec![(COHORT_CHILD.to_owned(), COHORT_TARGET_T1.to_owned())],
         "#4285: restoring the cohort must re-derive the DESCENDANT's own outbound \
-         edges too — `run_reindex_block_links` runs `reindex_one_block_links` for \
-         the block before `resolve_referrers_of`, so one repair per cohort member \
-         covers both directions"
+         edges too — the cohort repair runs every member's own reindex before its \
+         `resolve_referrers_of`, so one repair over the cohort covers both directions"
     );
 
     mat.shutdown();

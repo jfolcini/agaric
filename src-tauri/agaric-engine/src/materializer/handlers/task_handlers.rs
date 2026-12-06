@@ -340,11 +340,7 @@ where
 /// refresh is stale for exactly the same reason the roll-up is. The
 /// `block_links` diff it repeats is idempotent and, for a block whose content
 /// did not change, empty.
-/// #4285 raised this to `pub(super)` so the restore fan-out
-/// ([`super::apply::reindex_restored_cohort_links`]) repairs a restored cohort
-/// member by running the SAME body the `ReindexBlockLinks` task runs, rather
-/// than open-coding a second version of the repair.
-pub(super) async fn run_reindex_block_links(
+async fn run_reindex_block_links(
     pool: &SqlitePool,
     read_pool: Option<&SqlitePool>,
     block_id: &str,
@@ -352,6 +348,72 @@ pub(super) async fn run_reindex_block_links(
 ) -> Result<(), AppError> {
     reindex_one_block_links(pool, read_pool, block_id).await?;
     resolve_referrers_of(pool, read_pool, block_id, metrics).await
+}
+
+/// [`run_reindex_block_links`] for every block in `block_ids`, with the
+/// `page_link_cache` roll-up run once over the set
+/// ([`cache::reindex_page_link_cache_for_blocks`]) rather than once per block:
+/// the roll-up recomputes the block's whole page, so per block a page's N
+/// blocks cost N recomputes of that page.
+///
+/// The restore fan-out ([`super::apply::reindex_restored_cohort_links`]) and
+/// the [`MaterializeTask::ReindexBlockLinksBatch`] arm both run this, so there
+/// is one definition of the many-block repair.
+///
+/// Order: every block's `block_links` diff, then the roll-up, then each
+/// block's inbound-count refresh and referrer repair. The refresh reads
+/// `page_link_cache` to widen the set of pages it recounts, so it has to
+/// follow the roll-up, as it does per block.
+///
+/// Every block gets its turn even when one fails: neither caller persists the
+/// set for retry, so an early `?` would drop the tail. The first error is
+/// returned so the failure is counted. A failed roll-up skips nothing after
+/// it: the counts and the referrers do not depend on it.
+pub(super) async fn run_reindex_block_links_batch<S: AsRef<str>>(
+    pool: &SqlitePool,
+    read_pool: Option<&SqlitePool>,
+    block_ids: &[S],
+    metrics: Option<&crate::materializer::metrics::QueueMetrics>,
+) -> Result<(), AppError> {
+    let mut first_err = None;
+    let mut diffed = Vec::with_capacity(block_ids.len());
+    for block_id in block_ids {
+        let block_id = block_id.as_ref();
+        match diff_one_block_links(pool, read_pool, block_id).await {
+            Ok(pre) => diffed.push((block_id, pre)),
+            Err(e) => {
+                tracing::warn!(
+                    error = %e,
+                    block_id = %block_id,
+                    "link reindex: one block's diff failed — continuing"
+                );
+                first_err.get_or_insert(e);
+            }
+        }
+    }
+    if let Err(e) = cache::reindex_page_link_cache_for_blocks(pool, block_ids).await {
+        tracing::warn!(
+            error = %e,
+            blocks = block_ids.len(),
+            "link reindex: the page_link_cache roll-up failed — continuing"
+        );
+        first_err.get_or_insert(e);
+    }
+    for (block_id, pre) in diffed {
+        let repaired = async {
+            refresh_inbound_counts_after_reindex(pool, block_id, &pre).await?;
+            resolve_referrers_of(pool, read_pool, block_id, metrics).await
+        };
+        if let Err(e) = repaired.await {
+            tracing::warn!(
+                error = %e,
+                block_id = %block_id,
+                "link reindex: one block's count refresh or referrer repair failed — continuing"
+            );
+            first_err.get_or_insert(e);
+        }
+    }
+    first_err.map_or(Ok(()), Err)
 }
 
 /// One block's own outbound-link maintenance: the `block_links` diff, the
@@ -370,20 +432,30 @@ async fn reindex_one_block_links(
     read_pool: Option<&SqlitePool>,
     block_id: &str,
 ) -> Result<(), AppError> {
+    let pre = diff_one_block_links(pool, read_pool, block_id).await?;
+    cache::reindex_page_link_cache_for_block(pool, block_id).await?;
+    refresh_inbound_counts_after_reindex(pool, block_id, &pre).await
+}
+
+/// One block's `block_links` diff. Returns the pages it linked to BEFORE the
+/// diff, which the inbound-count refresh needs for the edges the diff removed.
+async fn diff_one_block_links(
+    pool: &SqlitePool,
+    read_pool: Option<&SqlitePool>,
+    block_id: &str,
+) -> Result<Vec<String>, AppError> {
     dispatch_split_or_single(
         pool,
         read_pool,
         |w, r| async move {
             let pre = pre_diff_target_pages(r, block_id).await?;
             cache::reindex_block_links_split(w, r, block_id).await?;
-            cache::reindex_page_link_cache_for_block(w, block_id).await?;
-            refresh_inbound_counts_after_reindex(w, block_id, &pre).await
+            Ok(pre)
         },
         |p| async move {
             let pre = pre_diff_target_pages(p, block_id).await?;
             cache::reindex_block_links(p, block_id).await?;
-            cache::reindex_page_link_cache_for_block(p, block_id).await?;
-            refresh_inbound_counts_after_reindex(p, block_id, &pre).await
+            Ok(pre)
         },
     )
     .await
@@ -899,26 +971,6 @@ async fn run_fts_task(
     }
 }
 
-/// The body of the [`MaterializeTask::ReindexBlockLinksBatch`] arm.
-async fn run_reindex_block_links_batch(
-    pool: &SqlitePool,
-    read_pool: Option<&SqlitePool>,
-    block_ids: &[std::sync::Arc<str>],
-    metrics: Option<&crate::materializer::metrics::QueueMetrics>,
-) -> Result<(), AppError> {
-    // Every block gets its turn even when one fails: the batch is not
-    // persisted for retry, so an early `?` would drop the tail. The
-    // first error is still returned so the failure is counted.
-    let mut first_err = None;
-    for block_id in block_ids.iter() {
-        if let Err(e) = run_reindex_block_links(pool, read_pool, block_id, metrics).await {
-            tracing::warn!(error = %e, block_id = %block_id, "ReindexBlockLinksBatch: one block failed — continuing");
-            first_err.get_or_insert(e);
-        }
-    }
-    first_err.map_or(Ok(()), Err)
-}
-
 /// The body of the [`MaterializeTask::ReindexBlockTagRefs`] arm.
 async fn run_reindex_block_tag_refs(
     pool: &SqlitePool,
@@ -1374,4 +1426,317 @@ fn misrouted_background_task(task: &MaterializeTask, family: &str) -> Result<(),
     Err(AppError::validation(format!(
         "unexpected {family} task in background queue: {task:?}"
     )))
+}
+
+#[cfg(test)]
+mod tests {
+    //! The many-block link repair against the per-block one it stands in for.
+
+    use super::*;
+    use agaric_store::test_support::test_pool;
+
+    /// A 26-character block id from a short tag.
+    fn id(tag: &str) -> String {
+        format!("{tag:0<26}")
+    }
+
+    /// `(id, block_type, content, parent_id, page_id)`, ids as tags.
+    type SeedBlock = (
+        &'static str,
+        &'static str,
+        String,
+        Option<&'static str>,
+        Option<&'static str>,
+    );
+
+    /// The members the repair runs over, in call order.
+    const MEMBERS: [&str; 8] = ["A1", "A2", "A3", "NP", "N1", "KK", "K1", "BB"];
+
+    /// A vault whose members carry link tokens no `block_links` row reflects
+    /// yet, as a restore finds them:
+    ///
+    /// - `A1`..`A3`, `CC` and `BB` on page `PP`; `BB` sits under `CC` and was
+    ///   rolled up under it before its `page_id` was stamped, which left the
+    ///   `(CC → T1)` row stranded under a key no member rolls up to (#3842);
+    /// - `N1` on `NP`, a page nested under `A3`;
+    /// - `K1` under `KK`, a subtree with no page, keyed on `KK`;
+    /// - `RR` on page `QQ`, not a member, waiting on `A3` to become linkable;
+    /// - `A1` holding an edge to `T2` its content no longer has, `(PP → T2)`
+    ///   cached with a wrong count, `(PP → QQ)` cached with no edge behind it,
+    ///   and every `inbound_link_count` set to 9, so that a count the repair
+    ///   recomputes and one it leaves alone differ.
+    async fn seed_links_awaiting_repair(pool: &SqlitePool) {
+        let link =
+            |tags: &[&str]| -> String { tags.iter().map(|t| format!("[[{}]] ", id(t))).collect() };
+        // Parents first.
+        let blocks: [SeedBlock; 14] = [
+            ("PP", "page", "P".into(), None, Some("PP")),
+            ("T1", "page", "T1".into(), None, Some("T1")),
+            ("T2", "page", "T2".into(), None, Some("T2")),
+            ("QQ", "page", "Q".into(), None, Some("QQ")),
+            ("A1", "content", link(&["T1"]), Some("PP"), Some("PP")),
+            ("A2", "content", link(&["T1", "T2"]), Some("PP"), Some("PP")),
+            ("A3", "content", "plain".into(), Some("PP"), Some("PP")),
+            ("NP", "page", "nested".into(), Some("A3"), Some("NP")),
+            ("N1", "content", link(&["T2"]), Some("NP"), Some("NP")),
+            ("KK", "content", link(&["T1"]), None, None),
+            ("K1", "content", link(&["T2"]), Some("KK"), None),
+            ("CC", "content", "plain".into(), Some("PP"), Some("PP")),
+            ("BB", "content", link(&["T1"]), Some("CC"), Some("PP")),
+            (
+                "RR",
+                "content",
+                format!("(({}))", id("A3")),
+                Some("QQ"),
+                Some("QQ"),
+            ),
+        ];
+        for (tag, block_type, content, parent, page) in blocks {
+            sqlx::query(
+                "INSERT INTO blocks (id, block_type, content, parent_id, page_id) \
+                 VALUES (?, ?, ?, ?, ?)",
+            )
+            .bind(id(tag))
+            .bind(block_type)
+            .bind(content)
+            .bind(parent.map(id))
+            .bind(page.map(id))
+            .execute(pool)
+            .await
+            .unwrap();
+        }
+        sqlx::query("INSERT INTO block_links (source_id, target_id) VALUES (?, ?)")
+            .bind(id("A1"))
+            .bind(id("T2"))
+            .execute(pool)
+            .await
+            .unwrap();
+        sqlx::query("INSERT INTO block_links_unresolved (source_id, target_id) VALUES (?, ?)")
+            .bind(id("RR"))
+            .bind(id("A3"))
+            .execute(pool)
+            .await
+            .unwrap();
+        for (source, target, count) in [("CC", "T1", 1), ("PP", "T2", 5), ("PP", "QQ", 1)] {
+            sqlx::query(
+                "INSERT INTO page_link_cache (source_page_id, target_page_id, edge_count) \
+                 VALUES (?, ?, ?)",
+            )
+            .bind(id(source))
+            .bind(id(target))
+            .bind(count)
+            .execute(pool)
+            .await
+            .unwrap();
+        }
+        cache::rebuild_pages_cache(pool).await.unwrap();
+        sqlx::query("UPDATE pages_cache SET inbound_link_count = 9")
+            .execute(pool)
+            .await
+            .unwrap();
+    }
+
+    type RollupRow = (String, String, i64, i64, i64, i64, Option<String>);
+
+    /// Everything the link repair writes: `page_link_cache`, the two
+    /// `pages_cache` counts, `block_links` and `block_links_unresolved`.
+    #[derive(Debug, PartialEq)]
+    struct LinkState {
+        rollup: Vec<RollupRow>,
+        page_counts: Vec<(String, i64, i64)>,
+        edges: Vec<(String, String)>,
+        unresolved: Vec<(String, String)>,
+    }
+
+    async fn link_state(pool: &SqlitePool) -> LinkState {
+        LinkState {
+            rollup: sqlx::query_as(
+                "SELECT source_page_id, target_page_id, edge_count, src_deleted, tgt_deleted, \
+                        tgt_is_page, space_id \
+                 FROM page_link_cache ORDER BY 1, 2",
+            )
+            .fetch_all(pool)
+            .await
+            .unwrap(),
+            page_counts: sqlx::query_as(
+                "SELECT page_id, inbound_link_count, child_block_count \
+                 FROM pages_cache ORDER BY 1",
+            )
+            .fetch_all(pool)
+            .await
+            .unwrap(),
+            edges: sqlx::query_as("SELECT source_id, target_id FROM block_links ORDER BY 1, 2")
+                .fetch_all(pool)
+                .await
+                .unwrap(),
+            unresolved: sqlx::query_as(
+                "SELECT source_id, target_id FROM block_links_unresolved ORDER BY 1, 2",
+            )
+            .fetch_all(pool)
+            .await
+            .unwrap(),
+        }
+    }
+
+    /// The `ReindexBlockLinksBatch` task and the restore fan-out leave what a
+    /// `ReindexBlockLinks` per member leaves. The per-block run is the oracle:
+    /// it rolls each member's page up straight after that member's diff.
+    #[tokio::test]
+    async fn the_many_block_link_repair_matches_one_reindex_per_block() {
+        let members: Vec<String> = MEMBERS.iter().map(|tag| id(tag)).collect();
+
+        let (per_block, _dir) = test_pool().await;
+        seed_links_awaiting_repair(&per_block).await;
+        for member in &members {
+            run_reindex_block_links(&per_block, None, member, None)
+                .await
+                .unwrap();
+        }
+        let expected = link_state(&per_block).await;
+
+        let rollup: Vec<(String, String, i64)> = expected
+            .rollup
+            .iter()
+            .map(|row| (row.0.clone(), row.1.clone(), row.2))
+            .collect();
+        let edge = |source: &str, target: &str, count: i64| (id(source), id(target), count);
+        assert_eq!(
+            rollup,
+            vec![
+                edge("KK", "T1", 1),
+                edge("KK", "T2", 1),
+                edge("NP", "T2", 1),
+                edge("PP", "T1", 3),
+                edge("PP", "T2", 1),
+                edge("QQ", "A3", 1),
+            ],
+            "the oracle itself: every key recounted, the unsupported `(PP → QQ)` and the \
+             stranded `(CC → T1)` gone, the waiting referrer's edge rolled up"
+        );
+        let inbound: Vec<(String, i64)> = expected
+            .page_counts
+            .iter()
+            .map(|row| (row.0.clone(), row.1))
+            .collect();
+        assert_eq!(
+            inbound,
+            vec![
+                (id("NP"), 9),
+                (id("PP"), 1),
+                (id("QQ"), 9),
+                (id("T1"), 3),
+                (id("T2"), 2),
+            ],
+            "the oracle itself: the pages a member's edges reach are recounted, the rest \
+             keep the planted 9"
+        );
+
+        // The task, on the split-pool arm.
+        let (batched, _dir) = test_pool().await;
+        seed_links_awaiting_repair(&batched).await;
+        let task = MaterializeTask::ReindexBlockLinksBatch {
+            block_ids: members.iter().map(|m| Arc::from(m.as_str())).collect(),
+        };
+        handle_background_task(&batched, &task, Some(&batched), None)
+            .await
+            .unwrap();
+        assert_eq!(
+            link_state(&batched).await,
+            expected,
+            "ReindexBlockLinksBatch must leave what one ReindexBlockLinks per block leaves"
+        );
+
+        // The restore fan-out, with a repeated seed and an ancestor list.
+        let (restored, _dir) = test_pool().await;
+        seed_links_awaiting_repair(&restored).await;
+        let mut cohort = members[..5].to_vec();
+        cohort.push(members[0].clone());
+        super::super::apply::reindex_restored_cohort_links(&restored, &cohort, &members[5..]).await;
+        assert_eq!(
+            link_state(&restored).await,
+            expected,
+            "the restore fan-out must leave what one ReindexBlockLinks per block leaves"
+        );
+    }
+
+    /// The reason the many-block repair exists: blocks sharing a page cost one
+    /// roll-up of that page, not one each. Every write to `page_link_cache` is
+    /// counted by a trigger, and the roll-up writes the one `(PP → T1)` row
+    /// each time it runs.
+    #[tokio::test]
+    async fn the_many_block_link_repair_rolls_a_shared_page_up_once() {
+        let (pool, _dir) = test_pool().await;
+        for tag in ["PP", "T1"] {
+            sqlx::query(
+                "INSERT INTO blocks (id, block_type, content, page_id) VALUES (?, 'page', ?, ?)",
+            )
+            .bind(id(tag))
+            .bind(tag)
+            .bind(id(tag))
+            .execute(&pool)
+            .await
+            .unwrap();
+        }
+        let members: Vec<String> = ["B1", "B2", "B3", "B4"].iter().map(|tag| id(tag)).collect();
+        for member in &members {
+            sqlx::query(
+                "INSERT INTO blocks (id, block_type, content, parent_id, page_id) \
+                 VALUES (?, 'content', ?, ?, ?)",
+            )
+            .bind(member)
+            .bind(format!("[[{}]]", id("T1")))
+            .bind(id("PP"))
+            .bind(id("PP"))
+            .execute(&pool)
+            .await
+            .unwrap();
+        }
+        for statement in [
+            "CREATE TABLE rollup_writes (n INTEGER NOT NULL)",
+            "INSERT INTO rollup_writes VALUES (0)",
+            "CREATE TRIGGER count_rollup_insert AFTER INSERT ON page_link_cache \
+             BEGIN UPDATE rollup_writes SET n = n + 1; END",
+            "CREATE TRIGGER count_rollup_update AFTER UPDATE ON page_link_cache \
+             BEGIN UPDATE rollup_writes SET n = n + 1; END",
+        ] {
+            sqlx::query(statement).execute(&pool).await.unwrap();
+        }
+        let rollup_writes = || async {
+            sqlx::query_scalar::<_, i64>("SELECT n FROM rollup_writes")
+                .fetch_one(&pool)
+                .await
+                .unwrap()
+        };
+
+        super::super::apply::reindex_restored_cohort_links(&pool, &members, &[]).await;
+        assert_eq!(
+            rollup_writes().await,
+            1,
+            "the restore fan-out must roll the four blocks' page up once"
+        );
+
+        let task = MaterializeTask::ReindexBlockLinksBatch {
+            block_ids: members.iter().map(|m| Arc::from(m.as_str())).collect(),
+        };
+        handle_background_task(&pool, &task, None, None)
+            .await
+            .unwrap();
+        assert_eq!(
+            rollup_writes().await,
+            2,
+            "ReindexBlockLinksBatch must roll the four blocks' page up once more"
+        );
+
+        let row: (String, String, i64) = sqlx::query_as(
+            "SELECT source_page_id, target_page_id, edge_count FROM page_link_cache",
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        assert_eq!(
+            row,
+            (id("PP"), id("T1"), 4),
+            "and the one row counts all four"
+        );
+    }
 }

@@ -339,8 +339,8 @@ async fn dispatch_restore_effects(
 ///   row (only a live source owes a target, #4229). Nothing on the target side
 ///   can ever repair that; only a reindex of the block itself.
 ///
-/// `run_reindex_block_links` runs `reindex_one_block_links` before
-/// `resolve_referrers_of`, so one call per member covers both.
+/// `run_reindex_block_links_batch` runs every member's own reindex and then
+/// its `resolve_referrers_of`, so one call over the cohort covers both.
 ///
 /// # Why this runs INLINE rather than enqueueing a task
 ///
@@ -349,15 +349,16 @@ async fn dispatch_restore_effects(
 /// serve the REMOTE / replay path too (`apply_op`, the `BatchApplyOps` arm),
 /// which holds a pool and a cohort and no queue handle — and on that path the
 /// seed does not reach `invalidations_for_op` either, so an inline call is
-/// what makes the remote restore work at all. Running the same code the task
-/// would have run keeps one definition of the repair.
+/// what makes the remote restore work at all. Running the code the
+/// `ReindexBlockLinksBatch` task runs keeps one definition of the repair.
 ///
-/// Cost is O(cohort), the same order as the engine fan-out, and each
-/// call is cheap for the overwhelmingly common member: a block with no link
-/// tokens and no waiting referrers costs two source-keyed index seeks and an
-/// empty diff. The seed is included and therefore repeated on the local path —
-/// idempotent, and the alternative (special-casing which path enqueued what)
-/// is worth less than the uniformity.
+/// Cost is O(cohort) plus one `page_link_cache` roll-up per distinct page the
+/// cohort touches. The common member, a block with no link tokens and no
+/// waiting referrers, costs a handful of index seeks and an empty diff; the
+/// roll-up reads its whole page, which is why it runs once per page and not
+/// once per member. The seed is included and therefore repeated on the local
+/// path — idempotent, and the alternative (special-casing which path enqueued
+/// what) is worth less than the uniformity.
 ///
 /// # Scope
 ///
@@ -387,22 +388,25 @@ pub async fn reindex_restored_cohort_links(
     cohort: &[String],
     ancestors: &[String],
 ) {
+    // The seed sits in the descendant cohort AND (for a
+    // `restore_all_deleted_inner` style call) can repeat across groups; the
+    // reindex is idempotent but not free, so dedupe rather than repeat.
     let mut seen: std::collections::HashSet<&str> = std::collections::HashSet::new();
-    for id in cohort.iter().chain(ancestors.iter()) {
-        // The seed sits in the descendant cohort AND (for a
-        // `restore_all_deleted_inner` style call) can repeat across groups; the
-        // reindex is idempotent but not free, so dedupe rather than repeat.
-        if !seen.insert(id.as_str()) {
-            continue;
-        }
-        if let Err(e) = super::task_handlers::run_reindex_block_links(pool, None, id, None).await {
-            tracing::warn!(
-                block_id = %id,
-                error = %e,
-                "#4285: link reindex for a restored cohort member failed; its \
-                 unresolved rows stay for the retry sweeper"
-            );
-        }
+    let members: Vec<&str> = cohort
+        .iter()
+        .chain(ancestors.iter())
+        .map(String::as_str)
+        .filter(|id| seen.insert(id))
+        .collect();
+    if let Err(e) =
+        super::task_handlers::run_reindex_block_links_batch(pool, None, &members, None).await
+    {
+        tracing::warn!(
+            members = members.len(),
+            error = %e,
+            "#4285: link reindex for a restored cohort failed for at least one member \
+             (each is logged); its unresolved rows stay for the retry sweeper"
+        );
     }
 }
 
