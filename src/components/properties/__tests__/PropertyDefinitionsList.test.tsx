@@ -232,6 +232,7 @@ describe('PropertyDefinitionsList', () => {
       valueType: 'text',
       options: null,
       multiple: null,
+      description: null,
     })
 
     expect(keyInput).toHaveValue('')
@@ -271,6 +272,7 @@ describe('PropertyDefinitionsList', () => {
       valueType: 'select',
       options: '["small","large"]',
       multiple: null,
+      description: null,
     })
   })
 
@@ -827,9 +829,14 @@ describe('PropertyDefinitionsList', () => {
       expect(spacePropertyDefs(PERSONAL.id).has('estimate')).toBe(false)
     })
 
-    it('copies a user definition to another space, where it then lists', async () => {
+    it('copies a user definition, its description included, to another space, where it then lists', async () => {
       const user = userEvent.setup()
       seedTwoSpaces()
+      await dispatch('set_property_def_description', {
+        spaceId: PERSONAL.id,
+        key: 'project',
+        description: 'Which project it belongs to',
+      })
       render(<PropertyDefinitionsList />)
       await pressCopy(user, 'project')
       await user.click(await screen.findByRole('button', { name: WORK.name }))
@@ -849,7 +856,11 @@ describe('PropertyDefinitionsList', () => {
         valueType: 'select',
         options: '["alpha","beta","gamma"]',
         multiple: null,
+        description: 'Which project it belongs to',
       })
+      expect(spacePropertyDefs(WORK.id).get('project')?.['description']).toBe(
+        'Which project it belongs to',
+      )
       await user.selectOptions(spacePicker(), WORK.id)
       expect(await screen.findByText('Project')).toBeInTheDocument()
     })

@@ -15148,6 +15148,7 @@ async fn property_def_declared_on_a_retypes_bs_values_on_an_ordinary_sync_5841()
                 value_type: "date".into(),
                 options: None,
                 multiple: false,
+                description: None,
             }),
             prior: None,
         }),

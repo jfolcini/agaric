@@ -219,6 +219,7 @@ async fn type_change_defs(
         value_type: target.value_type.clone(),
         options: target.options.clone(),
         multiple,
+        description: from.description.clone(),
     };
     validate_property_def_state(key, &to)?;
     Ok((from, to))

@@ -430,6 +430,7 @@ async fn markdown_writes_a_datetime_as_local_time_with_its_offset_6758() {
         value_type: "datetime".into(),
         options: None,
         multiple: true,
+        description: None,
     };
     create_property_def_state_inner(
         &f.pool,

@@ -205,7 +205,7 @@ Every op is housekeeping, each transaction re-reads the tie first, so a second r
 After a sync, the renames are the device's notice, `pages:renamed`.
 
 **Property definitions are ops (#5841).**
-`create_property_def`, `update_property_def_options` and `delete_property_def` each append one `set_property_def` carrying the space, the key, the definition it leaves (`def`, absent for a delete) and the one it replaced (`prior`), with the space as its `op_log.block_id`; writing the definition the space already holds appends nothing.
+`create_property_def`, `update_property_def_options`, `set_property_def_description` and `delete_property_def` each append one `set_property_def` carrying the space, the key, the definition it leaves (`def`, absent for a delete) and the one it replaced (`prior`), with the space as its `op_log.block_id`; writing the definition the space already holds appends nothing.
 `property_definitions` is the projection of the space doc's `property_definitions` root.
 A definition that moves a key's string values to another `block_properties` column (`date` over text, its delete, an undo of either) re-types the space's values under the key from the engine, on the device that wrote it and on every device that imports it.
 A new space's defaults are ops in its doc, and rows written before #5841 are backfilled at boot as `set_property_def` ops under the housekeeping origin (`repair::property_definitions`).

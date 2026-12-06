@@ -750,6 +750,7 @@ export function BlockPropertyEditor({
                         carried.valueType,
                         carried.options,
                         carried.multiple ?? null,
+                        null,
                       ),
                     )
                     declaredKey = newKey

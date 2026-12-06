@@ -51,6 +51,7 @@ mod pages_path_glob_conformance_tests;
 mod pages_tag_property_conformance_tests;
 mod property_cmd_tests;
 mod property_datetime_cmd_tests;
+mod property_description_cmd_tests;
 mod property_key_cmd_tests;
 mod property_line_tests;
 mod property_list_cmd_tests;

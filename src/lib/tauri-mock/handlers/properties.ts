@@ -403,6 +403,12 @@ function typeTarget(a: Record<string, unknown>): TypeTarget {
 }
 
 /** `fetch_live_block_in_tx`: the block a write may touch, or the backend's refusal. */
+/** `normalized_description`: trimmed, `null` when nothing is left. */
+function normalizedDescription(value: unknown): string | null {
+  const trimmed = typeof value === 'string' ? value.trim() : ''
+  return trimmed === '' ? null : trimmed
+}
+
 function liveBlock(blockId: string): Record<string, unknown> {
   const b = blocks.get(blockId)
   if (!b) throw notFoundRejection(`block '${blockId}' not found`)
@@ -1193,6 +1199,7 @@ export const propertiesHandlers = {
     const valueType = a['valueType'] as string
     const options = (a['options'] as string | null) ?? null
     const multiple = a['multiple'] === true
+    const description = normalizedDescription(a['description'])
     validatePropertyDefShape(key, valueType, options)
     // `validate_property_def_state` (#6741).
     if (multiple && valueType === 'boolean') {
@@ -1211,6 +1218,7 @@ export const propertiesHandlers = {
       created_at: new Date().toISOString(),
       // Left out of a definition that holds one value, as the wire leaves it.
       ...(multiple ? { multiple: true } : {}),
+      ...(description === null ? {} : { description }),
     }
     const op = pushPropertyDefOp(spaceId, key, def, null)
     spacePropertyDefs(spaceId).set(key, def)
@@ -1265,6 +1273,26 @@ export const propertiesHandlers = {
     // The same options write nothing, so no op is appended.
     if (def['options'] === options) return { ...def, builtin: false, op_refs: [] }
     const updated = { ...def, options }
+    const op = pushPropertyDefOp(spaceId, key, updated, def)
+    spacePropertyDefs(spaceId).set(key, updated)
+    return { ...updated, builtin: false, op_refs: [op] }
+  },
+
+  // `set_property_def_description_inner`: trimmed, a blank one clears it, and the description it
+  // already has appends nothing.
+  set_property_def_description: (args) => {
+    const a = args as Record<string, unknown>
+    const spaceId = a['spaceId'] as string
+    const key = a['key'] as string
+    refuseBuiltinKey(key)
+    const def = propertyDefs.get(spaceId)?.get(key)
+    if (!def) throw notFoundRejection(`property definition '${key}'`)
+    const description = normalizedDescription(a['description'])
+    if (((def['description'] as string | undefined) ?? null) === description) {
+      return { ...def, builtin: false, op_refs: [] }
+    }
+    const { description: _held, ...rest } = def
+    const updated = description === null ? rest : { ...rest, description }
     const op = pushPropertyDefOp(spaceId, key, updated, def)
     spacePropertyDefs(spaceId).set(key, updated)
     return { ...updated, builtin: false, op_refs: [op] }
@@ -1611,6 +1639,7 @@ export const propertiesHandlers = {
   | 'list_property_defs'
   | 'get_property_def'
   | 'update_property_def_options'
+  | 'set_property_def_description'
   | 'delete_property_def'
   | 'count_property_usage'
   | 'rename_property_key'

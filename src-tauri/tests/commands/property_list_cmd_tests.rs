@@ -46,6 +46,7 @@ pub(super) fn list_def(value_type: &str, options: Option<&str>) -> PropertyDefSt
         value_type: value_type.into(),
         options: options.map(str::to_owned),
         multiple: true,
+        description: None,
     }
 }
 

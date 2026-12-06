@@ -729,6 +729,7 @@ describe('PagePropertyTable add property flow', () => {
         valueType: 'text',
         options: null,
         multiple: null,
+        description: null,
       })
     })
 
@@ -781,6 +782,7 @@ describe('PagePropertyTable add property flow', () => {
         valueType: 'url',
         options: null,
         multiple: null,
+        description: null,
       })
     })
     await waitFor(() => {
@@ -1851,6 +1853,7 @@ describe('PagePropertyTable create-def flow against the real tauri-mock (#2804)'
         valueType: 'text',
         options: null,
         multiple: null,
+        description: null,
       })
     })
     expect(spacePropertyDefs(SEED_IDS.SPACE_PERSONAL).get('newfield')).toBeTruthy()

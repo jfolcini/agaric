@@ -47,6 +47,7 @@ import { notify } from '@/lib/notify'
 import { PROPERTY_DEFS_QUERY_ROOT } from '@/lib/property-caches'
 import {
   formatPropertyName,
+  propertyDescription,
   selectOptionsJson,
   VALUE_TYPES,
   valueTypeLabel,
@@ -155,6 +156,7 @@ export function PropertyDefinitionsList(): React.ReactElement {
           newType,
           newOptionsJson,
           newMultiple ? true : null,
+          null,
         ),
       )
       setDefinitions((prev) => [...prev, def])
@@ -353,51 +355,66 @@ export function PropertyDefinitionsList(): React.ReactElement {
               {filteredDefs.map((def) => {
                 const name = formatPropertyName(def.key)
                 const editable = !def.builtin && spaceId !== null
+                const description = propertyDescription(def, t)
+                const descriptionId = `property-description-${def.key}`
                 return (
                   // A user property's row is one button, its name stretched over the row
                   // (`after:inset-0`), that opens the property's sheet; the unfit-values
-                  // badge sits above it. On a phone todo_state's cycle help takes a second
-                  // line, flush with the name, while Built-in stays on the name's line (#5925).
+                  // badge sits above it. What the property is for is a line under its name.
+                  // On a phone todo_state's cycle help takes a second line, flush with the
+                  // name, while Built-in stays on the name's line (#5925).
                   <ListItem
                     key={def.key}
                     className="relative max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:gap-y-0"
                   >
-                    <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 coarse:min-h-(--touch-target)">
-                      {editable ? (
-                        <PropertyDefinitionSheet
-                          definition={def}
-                          spaceId={spaceId}
-                          definitions={definitions}
-                          onChanged={reload}
-                          onDelete={() => setDeleteTarget(def.key)}
-                          trigger={
-                            <button
-                              type="button"
-                              className="text-left text-sm font-medium outline-hidden after:absolute after:inset-0 after:rounded-[inherit] after:content-[''] focus-visible:after:ring-[3px] focus-visible:after:ring-ring"
-                              aria-label={t('propertiesView.editLabel', { key: def.key })}
-                            >
-                              {name}
-                            </button>
-                          }
-                        />
-                      ) : (
-                        <span className="font-medium text-sm">{name}</span>
-                      )}
-                      {/* Type, use count and Built-in are one kind of chip: metadata. */}
-                      <Badge tone="metadata">{valueTypeLabel(def, t)}</Badge>
-                      {usage?.has(def.key) && (
-                        <Badge tone="metadata" data-testid={`property-usage-${def.key}`}>
-                          {t('propertiesView.usageCount', { count: usage.get(def.key)?.count })}
-                        </Badge>
-                      )}
-                      {spaceId !== null && (
-                        <UnfitPropertyValues
-                          definition={def}
-                          spaceId={spaceId}
-                          counts={usage?.get(def.key) ?? null}
-                          definitions={definitions}
-                          onChanged={reload}
-                        />
+                    <div className="min-w-0 sm:flex-1">
+                      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 coarse:min-h-(--touch-target)">
+                        {editable ? (
+                          <PropertyDefinitionSheet
+                            definition={def}
+                            spaceId={spaceId}
+                            definitions={definitions}
+                            onChanged={reload}
+                            onDelete={() => setDeleteTarget(def.key)}
+                            trigger={
+                              <button
+                                type="button"
+                                className="text-left text-sm font-medium outline-hidden after:absolute after:inset-0 after:rounded-[inherit] after:content-[''] focus-visible:after:ring-[3px] focus-visible:after:ring-ring"
+                                aria-label={t('propertiesView.editLabel', { key: def.key })}
+                                aria-describedby={description !== null ? descriptionId : undefined}
+                              >
+                                {name}
+                              </button>
+                            }
+                          />
+                        ) : (
+                          <span className="font-medium text-sm">{name}</span>
+                        )}
+                        {/* Type, use count and Built-in are one kind of chip: metadata. */}
+                        <Badge tone="metadata">{valueTypeLabel(def, t)}</Badge>
+                        {usage?.has(def.key) && (
+                          <Badge tone="metadata" data-testid={`property-usage-${def.key}`}>
+                            {t('propertiesView.usageCount', { count: usage.get(def.key)?.count })}
+                          </Badge>
+                        )}
+                        {spaceId !== null && (
+                          <UnfitPropertyValues
+                            definition={def}
+                            spaceId={spaceId}
+                            counts={usage?.get(def.key) ?? null}
+                            definitions={definitions}
+                            onChanged={reload}
+                          />
+                        )}
+                      </div>
+                      {description !== null && (
+                        <p
+                          id={descriptionId}
+                          data-testid={descriptionId}
+                          className="mt-0.5 text-xs whitespace-pre-line text-muted-foreground"
+                        >
+                          {description}
+                        </p>
                       )}
                     </div>
                     {def.key === 'todo_state' && (

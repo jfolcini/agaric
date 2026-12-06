@@ -299,6 +299,7 @@ async fn seed_property_def(
             .to_owned(),
         options: d["options"].as_str().map(str::to_owned),
         multiple: false,
+        description: None,
     };
     let mut conn = pool.acquire().await.expect("seed def connection");
     agaric_engine::loro::projection::project_property_def_to_sql(
