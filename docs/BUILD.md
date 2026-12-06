@@ -362,7 +362,7 @@ Useful flags (see `scripts/release.sh --help`):
 ### After the release is published
 
 - **winget:** run `scripts/gen-winget-manifest.sh <version>`, commit `packaging/winget/`, and submit it ([`packaging/winget/README.md`](../packaging/winget/README.md)).
-- **Flathub:** nothing until the app is accepted there ([`packaging/flathub/README.md`](../packaging/flathub/README.md)); from then on, add the `<release>` to the MetaInfo file in the pre-release PR, and in `flathub/io.github.jfolcini.Agaric` point the manifest at the new tag and commit and regenerate `cargo-sources.json` and `node-sources.json`.
+- **Flathub:** nothing until the app is accepted there ([`packaging/flathub/README.md`](../packaging/flathub/README.md)); from then on, `scripts/bump-version.sh` has already updated the MetaInfo, and in `flathub/io.github.jfolcini.Agaric` the maintainer points the manifest at the new tag and commit and regenerates `cargo-sources.json` and `node-sources.json` with `just flathub-sources <tag> <dir>`.
 - **Microsoft Store:** nothing once it is set up ([Microsoft Store](#microsoft-store)).
 - **Snap Store, AUR:** nothing once they are set up ([Snap Store](#snap-store), [AUR](#aur)).
 
