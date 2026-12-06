@@ -1,6 +1,6 @@
 # Privacy policy
 
-Effective 27 November 2026.
+Effective 6 December 2026.
 
 This policy covers the Agaric app on Linux, Windows, macOS and Android.
 
