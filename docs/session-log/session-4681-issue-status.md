@@ -1,4 +1,4 @@
-# Session 4679 — issue and pull-request status beside external links
+# Session 4681 — issue and pull-request status beside external links
 
 The maintainer asked for the state of a linked GitHub or GitLab issue, pull request or merge request to show right next to the link, without hovering, at a low request cost. The scope agreed in conversation:
 
