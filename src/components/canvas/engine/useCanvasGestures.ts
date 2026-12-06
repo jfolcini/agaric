@@ -155,6 +155,7 @@ export interface CanvasGestures {
   onLostPointerCapture: (e: React.PointerEvent) => void
   onDoubleClick: (e: React.MouseEvent) => void
   onContextMenu: (e: React.MouseEvent) => void
+  onTouchEnd: (e: React.TouchEvent) => void
   /** Whether the key was one of these gestures', and so not the camera's. */
   onKeyDown: (e: React.KeyboardEvent) => boolean
   onKeyUp: (e: React.KeyboardEvent) => void
@@ -184,6 +185,7 @@ export function useCanvasGestures(
   const lastPressWasTouch = useRef(false)
   const hold = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const lastTap = useRef<{ cardId: string | null; at: number } | null>(null)
+  const menuOnRelease = useRef(false)
   const connect = useConnectSession(store, pageId, viewportRef, editing.createConnected)
   useEffect(() => () => clearTimeout(hold.current), [])
 
@@ -574,7 +576,10 @@ export function useCanvasGestures(
       if (pressed.dot !== null) editing.createConnected(pressed.dot.cardId, pressed.dot.side)
       else if (pressed.held) {
         // The hold selected the card.
-        if (pressed.cardId !== null) openMenu()
+        if (pressed.cardId !== null) {
+          openMenu()
+          menuOnRelease.current = true
+        }
       } else {
         const tapped = secondTap(pressed, performance.now())
         if (tapped === null) click(pressed)
@@ -590,6 +595,12 @@ export function useCanvasGestures(
       // Android sends its own long-press menu as the hold lands (`use-block-touch-long-press.ts`),
       // over the card menu a tablet finger's hold opens.
       if (press.current?.touch === true && !viewOnly) e.preventDefault()
+    },
+    onTouchEnd: (e) => {
+      // A release the browser takes for a tap is followed by mouse events, whose `mousedown` takes
+      // the focus from the menu this release opened, closing it. A tap keeps its click.
+      if (menuOnRelease.current) e.preventDefault()
+      menuOnRelease.current = false
     },
     onDoubleClick: (e) => {
       // A finger's double tap is read from its taps (`onPointerUp`): the double-click a browser

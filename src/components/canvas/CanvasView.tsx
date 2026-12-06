@@ -181,6 +181,7 @@ function CanvasSurface({ store, pageId, pageTitle, editorRef, openInOutline }: C
         onDragStart={(e) => e.preventDefault()}
         onDoubleClick={gestures.onDoubleClick}
         onContextMenu={gestures.onContextMenu}
+        onTouchEnd={gestures.onTouchEnd}
         onKeyDown={(e) => {
           // A key pressed in a dialog a card opened bubbles here through React, though not
           // through the DOM, and a key typed into a field is that field's.

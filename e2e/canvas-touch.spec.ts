@@ -204,7 +204,9 @@ test.describe('Canvas on a tablet: a finger edits (#7214) @canvas @pages @mobile
     await expect(page.getByTestId('canvas-marquee')).toBeHidden()
   })
 
-  test('a hold on a card opens its menu, and a double tap its editor', async ({ page }) => {
+  test('a hold on a card opens its menu, which stays open to be used, and a double tap its editor', async ({
+    page,
+  }) => {
     const { alpha, beta } = await seedBoard(page)
     await openPage(page, BOARD)
     await expect(cards(page)).toHaveCount(2)
@@ -212,8 +214,11 @@ test.describe('Canvas on a tablet: a finger edits (#7214) @canvas @pages @mobile
     const at = await centerOf(card(page, 'Alpha card'), 'Alpha')
     await fingerDrag(page, at, at, TOUCH_HOLD_MS)
     await expect(selectedCards(page)).toHaveAccessibleName('Alpha card')
-    await expect(page.getByRole('button', { name: 'Edit text', exact: true })).toBeVisible()
+    // The mouse events a browser sends after a tap would close it as it opened.
+    await page.getByRole('button', { name: 'Edit text', exact: true }).tap()
+    await expect(card(page, 'Alpha card')).toHaveAttribute('data-editing', '')
     await page.keyboard.press('Escape')
+    await expect(card(page, 'Alpha card')).not.toHaveAttribute('data-editing')
     expect(await storedRect(page, alpha)).toBe('[0,0,240,120]')
 
     const second = await centerOf(card(page, 'Beta card'), 'Beta')
