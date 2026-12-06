@@ -4693,6 +4693,7 @@ fn eq_engines() -> agaric_engine::loro::shared::LoroState {
                 value_type: value_type.to_owned(),
                 options: None,
                 multiple: false,
+                description: None,
             };
             engine
                 .apply_set_property_def(key, Some(&def))

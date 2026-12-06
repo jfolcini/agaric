@@ -1,7 +1,7 @@
 /**
  * PropertyDefinitionSheet -- Settings › Properties' one place for a user
- * property (#7040), opened by tapping its row: its name and a select's
- * options, written together on Save, then the actions that change or end it
+ * property (#7040), opened by tapping its row: its name, its description and a
+ * select's options, written together on Save, then the actions that change or end it
  * (Change type, Merge, Copy to another space, Delete), each its own dialog
  * over this one; a written type change, merge or delete closes this one too,
  * back to the list that shows it. A dialog on a wide screen, a bottom sheet on
@@ -33,6 +33,7 @@ import { Button } from '@/components/ui/button'
 import { DialogBody } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Textarea } from '@/components/ui/textarea'
 import { useDialogOrSheet } from '@/components/ui/use-dialog-or-sheet'
 import { useSelectOptionsDraft } from '@/hooks/useSelectOptionsDraft'
 import { unwrap } from '@/lib/app-error'
@@ -67,8 +68,10 @@ export function PropertyDefinitionSheet({
   const { t } = useTranslation()
   const parts = useDialogOrSheet('dialog')
   const nameId = useId()
+  const descriptionId = useId()
   const [open, setOpen] = useState(false)
   const [name, setName] = useState(definition.key)
+  const [description, setDescription] = useState(definition.description ?? '')
   const [saving, setSaving] = useState(false)
   const triggerRef = useRef<HTMLButtonElement>(null)
   // Set when Delete hands over to the list's confirmation, which then holds focus.
@@ -92,6 +95,28 @@ export function PropertyDefinitionSheet({
       return false
     }
   }
+  const writeDescription = async (next: string): Promise<boolean> => {
+    try {
+      const { op_refs } = unwrap(
+        await commands.setPropertyDefDescription(spaceId, key, next === '' ? null : next),
+      )
+      notifyDefinitionWrite(t('propertiesView.descriptionSaved'), op_refs, onChanged)
+      onChanged()
+      return true
+    } catch (error) {
+      reportIpcErrorWithReason(
+        'PropertyDefinitionSheet',
+        'propertiesView.descriptionFailed',
+        error,
+        t,
+        {
+          key,
+        },
+      )
+      return false
+    }
+  }
+
   const options = useSelectOptionsDraft(saved, {
     save: writeOptions,
     rename: (from, to) => renameSelectOption(spaceId, key, from, to, onChanged),
@@ -125,18 +150,24 @@ export function PropertyDefinitionSheet({
         ? t('propertiesView.duplicateKey')
         : null
   const nameChanged = nextName !== key
+  const nextDescription = description.trim()
+  const descriptionChanged = nextDescription !== (definition.description ?? '')
   const optionsChanged =
     isSelect &&
     (options.options.length !== saved.length || options.options.some((o, i) => o !== saved[i]))
   const canSave =
-    !saving && nextName !== '' && nameError === null && (nameChanged || optionsChanged)
+    !saving &&
+    nextName !== '' &&
+    nameError === null &&
+    (nameChanged || descriptionChanged || optionsChanged)
 
   const save = async (): Promise<void> => {
     if (!canSave) return
     setSaving(true)
     try {
-      // The options first: a rename moves the definition, options and all.
+      // The options and description first: a rename moves the definition, both included.
       if (optionsChanged && !(await writeOptions(options.options))) return
+      if (descriptionChanged && !(await writeDescription(nextDescription))) return
       if (nameChanged && !(await rename(nextName))) return
       setOpen(false)
     } finally {
@@ -178,6 +209,16 @@ export function PropertyDefinitionSheet({
             </p>
           )
         )}
+      </div>
+      <div className="space-y-1.5">
+        <Label htmlFor={descriptionId}>{t('propertiesView.descriptionLabel')}</Label>
+        <Textarea
+          id={descriptionId}
+          value={description}
+          onChange={(e) => setDescription(e.target.value)}
+          placeholder={t('propertiesView.descriptionPlaceholder')}
+          className="min-h-16"
+        />
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
@@ -245,6 +286,7 @@ export function PropertyDefinitionSheet({
         onClick={() => {
           // From the definition as it stands now: a write or its undo may have moved it.
           setName(key)
+          setDescription(definition.description ?? '')
           options.handleOpen()
           setOpen(true)
         }}

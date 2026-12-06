@@ -270,13 +270,17 @@ export const properties: Record<string, string> = {
   'propertiesView.usageCount_other': '{{count}} Verwendungen',
   'propertiesView.created': 'Eigenschaftsdefinition erstellt',
   'propertiesView.optionsSaved': 'Optionen gespeichert',
+  'propertiesView.descriptionSaved': 'Beschreibung gespeichert',
+  'propertiesView.descriptionFailed': 'Die Beschreibung konnte nicht gespeichert werden',
   'propertiesView.undoFailed':
     'Die Änderung an der Eigenschaftsdefinition konnte nicht rückgängig gemacht werden',
   'propertiesView.duplicateKey': 'Eine Eigenschaft mit diesem Schlüssel existiert bereits',
   'propertiesView.editLabel': 'Eigenschaft {{key}} bearbeiten',
   'propertiesView.editDescription':
-    'Umbenennen, Typ oder Optionen ändern, zusammenführen, kopieren oder löschen.',
+    'Umbenennen oder beschreiben, Typ oder Optionen ändern, zusammenführen, kopieren oder löschen.',
   'propertiesView.nameLabel': 'Name',
+  'propertiesView.descriptionLabel': 'Beschreibung',
+  'propertiesView.descriptionPlaceholder': 'Wofür diese Eigenschaft da ist',
   'propertiesView.typeLabel': 'Typ',
   'propertiesView.optionsLabel': 'Optionen',
   'propertiesView.changeTypeAction': 'Typ ändern…',
@@ -285,6 +289,36 @@ export const properties: Record<string, string> = {
   'propertiesView.deleteAction': 'Eigenschaft löschen',
   'propertiesView.builtIn': 'Integriert',
   'propertiesView.definitionsIn': 'Definitionen in',
+  'propertiesView.builtinDescription.todoState':
+    'Der Aufgabenstatus: TODO, DOING, DONE oder CANCELLED. Ein Block mit Status ist eine Aufgabe, die die Agenda auflistet.',
+  'propertiesView.builtinDescription.priority':
+    'Wie dringend eine Aufgabe ist: 1 ist die höchste, dann 2 und 3. Die Agenda kann danach sortieren und filtern.',
+  'propertiesView.builtinDescription.dueDate':
+    'Der Tag, bis zu dem eine Aufgabe erledigt sein muss. Die Agenda zeigt ihn, und seine Markierung wird rot, sobald der Tag vorbei ist.',
+  'propertiesView.builtinDescription.scheduledDate':
+    'Der Tag, an dem du an einer Aufgabe arbeiten willst. Die Agenda zeigt die Aufgabe an diesem Tag.',
+  'propertiesView.builtinDescription.createdAt':
+    'Der Tag, an dem der Block zur Aufgabe wurde. Wird von der App gesetzt.',
+  'propertiesView.builtinDescription.completedAt':
+    'Der Tag, an dem die Aufgabe auf DONE gesetzt wurde. Wird von der App gesetzt.',
+  'propertiesView.builtinDescription.repeat':
+    'Wie sich eine Aufgabe wiederholt, etwa +1w, .+1w oder daily. Wird sie auf DONE gesetzt, entsteht ihr nächstes Vorkommen.',
+  'propertiesView.builtinDescription.repeatUntil':
+    'Der letzte Tag, auf den eine wiederkehrende Aufgabe fallen kann.',
+  'propertiesView.builtinDescription.repeatCount':
+    'Wie oft eine wiederkehrende Aufgabe insgesamt vorkommt.',
+  'propertiesView.builtinDescription.repeatSeq':
+    'Wie oft eine wiederkehrende Aufgabe bisher erledigt wurde. Wird von der App gesetzt.',
+  'propertiesView.builtinDescription.repeatOrigin':
+    'Das Datum, von dem eine wiederkehrende Aufgabe ausging. Wird von der App gesetzt.',
+  'propertiesView.builtinDescription.space':
+    'Der Bereich, zu dem der Block gehört. Wird von der App gesetzt.',
+  'propertiesView.builtinDescription.isSpace':
+    'Kennzeichnet eine Seite als Bereich. Wird von der App gesetzt.',
+  'propertiesView.builtinDescription.listStyle':
+    'Ob der Block ein Aufzählungspunkt oder ein nummerierter Listenpunkt ist.',
+  'propertiesView.builtinDescription.meetingDate':
+    'Das Datum einer Besprechungsseite, damit Abfragen Besprechungen nach Datum finden.',
   'propertiesView.copyToSpaceMenuLabel': 'Bereiche, in die {{key}} kopiert werden soll',
   'propertiesView.copiedToSpace': '{{key}} nach {{space}} kopiert',
   'propertiesView.copyKeptExisting':

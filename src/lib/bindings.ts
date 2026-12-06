@@ -429,7 +429,7 @@ export const commands = {
 	 *  [`create_property_def_inner`]; the response carries the op refs it
 	 *  appended, none when the space already declared the key.
 	 */
-	createPropertyDef: (spaceId: SpaceId, key: string, valueType: string, options: string | null, multiple: boolean | null, _options?: InvokeOptions) => typedError<WithOps<PropertyDefinition>, AppError>(__TAURI_INVOKE("create_property_def", { spaceId, key, valueType, options, multiple }, _options)),
+	createPropertyDef: (spaceId: SpaceId, key: string, valueType: string, options: string | null, multiple: boolean | null, description: string | null, _options?: InvokeOptions) => typedError<WithOps<PropertyDefinition>, AppError>(__TAURI_INVOKE("create_property_def", { spaceId, key, valueType, options, multiple, description }, _options)),
 	/**
 	 *  Tauri command: fetch a single property definition of a space by key.
 	 *  Delegates to [`get_property_def_inner`].
@@ -446,6 +446,12 @@ export const commands = {
 	 *  the op refs it appended, none when the options are unchanged.
 	 */
 	updatePropertyDefOptions: (spaceId: SpaceId, key: string, options: string, _options?: InvokeOptions) => typedError<WithOps<PropertyDefinition>, AppError>(__TAURI_INVOKE("update_property_def_options", { spaceId, key, options }, _options)),
+	/**
+	 *  Tauri command: set or clear the description of a space's property
+	 *  definition. Delegates to [`set_property_def_description_inner`]; the
+	 *  response carries the op refs it appended, none when it is unchanged.
+	 */
+	setPropertyDefDescription: (spaceId: SpaceId, key: string, description: string | null, options?: InvokeOptions) => typedError<WithOps<PropertyDefinition>, AppError>(__TAURI_INVOKE("set_property_def_description", { spaceId, key, description }, options)),
 	/**
 	 *  Tauri command: delete a space's property definition. Delegates to
 	 *  [`delete_property_def_inner`]; the response is the deleted definition and
@@ -3830,6 +3836,11 @@ export type PropertyDefinition = {
 	 *  Left out when `false`.
 	 */
 	multiple?: boolean,
+	/**
+	 *  The user's note on what the key is for; never a built-in's, which the
+	 *  frontend describes from its own catalog. Left out when `None`.
+	 */
+	description?: string | null,
 };
 
 /**

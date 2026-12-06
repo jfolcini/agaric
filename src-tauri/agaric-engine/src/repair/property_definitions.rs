@@ -38,7 +38,8 @@ async fn select_unbackfilled(
     device_id: &str,
 ) -> Result<Vec<SetPropertyDefPayload>, AppError> {
     let rows = sqlx::query!(
-        r#"SELECT space_id, key, value_type, options, multiple AS "multiple: bool"
+        r#"SELECT space_id, key, value_type, options, multiple AS "multiple: bool",
+                  description
            FROM property_definitions ORDER BY space_id, key"#
     )
     .fetch_all(&mut **tx)
@@ -72,6 +73,7 @@ async fn select_unbackfilled(
                 value_type: row.value_type,
                 options: row.options,
                 multiple: row.multiple,
+                description: row.description,
             }),
             prior: None,
         });

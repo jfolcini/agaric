@@ -186,6 +186,7 @@ const SAME_AS_ENGLISH: Partial<Record<SupportedLocale, readonly string[]>> = {
     'properties.optionsCount_one',
     'properties.optionsCount_other',
     'propertiesView.createType',
+    'propertiesView.descriptionLabel',
     'propertiesView.optionsLabel',
     'propertiesView.typeLabel',
     'property.datetimeDateLabel',

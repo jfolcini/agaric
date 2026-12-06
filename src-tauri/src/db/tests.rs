@@ -8249,13 +8249,59 @@ async fn op_log_0135_attachment_ops_index_finds_existing_attachment_rows_4335() 
     assert_eq!(indexed, [2, 4]);
 }
 
-/// 0136 adds the issue-status columns to `link_metadata`: a row cached before
+/// 0136 gives `property_definitions` a nullable `description`: every existing
+/// definition survives column for column with no description, and a new row
+/// can carry one.
+#[tokio::test]
+async fn property_definitions_0136_description_add_preserves_existing_rows() {
+    type DefRow = (String, String, String, Option<String>, String, i64);
+    const ROWS: &str = "SELECT space_id, key, value_type, options, created_at, multiple \
+                        FROM property_definitions ORDER BY space_id, key";
+    let (pool, _dir) = unmigrated_pool().await;
+    apply_migrations_through(&pool, 0, 135).await;
+    sqlx::query(
+        "INSERT INTO property_definitions (space_id, key, value_type, options, created_at, multiple) VALUES \
+             ('SPACE_A', 'stage', 'select', '[\"a\",\"b\"]', '2026-01-01T00:00:00.000Z', 0), \
+             ('SPACE_A', 'authors', 'text', NULL, '2026-01-02T00:00:00.000Z', 1)",
+    )
+    .execute(&pool)
+    .await
+    .expect("seed pre-0136 definitions");
+    let before: Vec<DefRow> = sqlx::query_as(ROWS).fetch_all(&pool).await.unwrap();
+
+    apply_migrations_through(&pool, 135, 136).await;
+
+    let after: Vec<DefRow> = sqlx::query_as(ROWS).fetch_all(&pool).await.unwrap();
+    assert_eq!(after, before, "0136 keeps every row, column for column");
+    let described: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM property_definitions WHERE description IS NULL")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(described, 2, "an existing definition has no description");
+    sqlx::query(
+        "INSERT INTO property_definitions (space_id, key, value_type, created_at, description) \
+         VALUES ('SPACE_A', 'effort', 'number', '2026-01-03T00:00:00.000Z', 'Hours it takes')",
+    )
+    .execute(&pool)
+    .await
+    .expect("post-0136 a row takes a description");
+    let read: Option<String> = sqlx::query_scalar(
+        "SELECT description FROM property_definitions WHERE space_id = 'SPACE_A' AND key = 'effort'",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(read.as_deref(), Some("Hours it takes"));
+}
+
+/// 0137 adds the issue-status columns to `link_metadata`: a row cached before
 /// it keeps its page metadata and reads as "status never looked up", and the
 /// new `issue_state` takes only the ten states.
 #[tokio::test]
-async fn link_metadata_0136_issue_status_columns_keep_existing_rows() {
+async fn link_metadata_0137_issue_status_columns_keep_existing_rows() {
     let (pool, _dir) = unmigrated_pool().await;
-    apply_migrations_through(&pool, 0, 135).await;
+    apply_migrations_through(&pool, 0, 136).await;
     sqlx::query(
         "INSERT INTO link_metadata \
              (url, title, favicon_url, description, fetched_at, auth_required, not_found) \
@@ -8263,9 +8309,9 @@ async fn link_metadata_0136_issue_status_columns_keep_existing_rows() {
     )
     .execute(&pool)
     .await
-    .expect("seed a pre-0136 row");
+    .expect("seed a pre-0137 row");
 
-    apply_migrations_to_head(&pool, 135).await;
+    apply_migrations_to_head(&pool, 136).await;
 
     let row: (
         String,
@@ -8282,7 +8328,7 @@ async fn link_metadata_0136_issue_status_columns_keep_existing_rows() {
     )
     .fetch_one(&pool)
     .await
-    .expect("the row survives 0136");
+    .expect("the row survives 0137");
     assert_eq!(
         row,
         ("T".into(), "F".into(), 1_700_000_000_000, 1, None, None, 0),

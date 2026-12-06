@@ -5034,6 +5034,7 @@ async fn live_noop_redelivery_with_leftover_slot_projects_definitions_5841() {
             value_type: "text".into(),
             options: None,
             multiple: false,
+            description: None,
         };
         g.engine_mut()
             .apply_set_property_def("stage", Some(&def))
@@ -6977,11 +6978,13 @@ async fn apply_remote_projects_definitions_and_retypes_their_values_5841() {
         value_type: "date".into(),
         options: None,
         multiple: false,
+        description: None,
     };
     let select = |options: &str| PropertyDefState {
         value_type: "select".into(),
         options: Some(options.into()),
         multiple: false,
+        description: None,
     };
     on_a(&|e| {
         e.apply_set_property_def("due2", Some(&date))
@@ -7076,6 +7079,7 @@ async fn apply_remote_follows_a_rename_and_a_merge_5841() {
         value_type: "date".into(),
         options: None,
         multiple: false,
+        description: None,
     };
     on_a(&|e| {
         e.apply_set_property_def("due2", Some(&date))
@@ -7245,6 +7249,7 @@ async fn two_devices(key: &str, held: &str) -> TwoDevices {
             value_type: "text".into(),
             options: None,
             multiple: false,
+            description: None,
         };
         e.apply_set_property_def(key, Some(&text)).expect("declare");
         for block in [BLOCK_A, BLOCK_B] {
@@ -7278,6 +7283,7 @@ async fn change_on_a(
         value_type: value_type.into(),
         options: None,
         multiple: false,
+        description: None,
     };
     let change = RewritePropertiesPayload {
         space_id: BlockId::from_trusted(SPACE_A),
@@ -7477,6 +7483,7 @@ async fn an_option_renamed_on_a() -> TwoDevices {
             value_type: "select".into(),
             options: Some(r#"["draft","review"]"#.into()),
             multiple: false,
+            description: None,
         }),
         prior: None,
     };
@@ -7600,6 +7607,7 @@ async fn apply_remote_keeps_a_ref_to_a_block_the_same_import_brings_6232() {
             value_type: "ref".into(),
             options: None,
             multiple: false,
+            description: None,
         };
         e.apply_set_property_def("link", Some(&ref_def))
             .expect("declare link as a ref");

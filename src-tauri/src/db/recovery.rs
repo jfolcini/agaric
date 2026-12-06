@@ -7208,6 +7208,7 @@ mod tests {
             value_type: "date".into(),
             options: None,
             multiple: false,
+            description: None,
         };
         engine.apply_set_property_def("due2", Some(&date)).unwrap();
         sqlx::query(
@@ -7280,6 +7281,7 @@ mod tests {
             value_type: "date".into(),
             options: None,
             multiple: false,
+            description: None,
         };
         engine.apply_set_property_def("due2", Some(&date)).unwrap();
         insert_snapshot(&pool, SPACE, engine.export_snapshot().unwrap()).await;
@@ -7324,6 +7326,7 @@ mod tests {
             value_type: "ref".into(),
             options: None,
             multiple: false,
+            description: None,
         };
         holder_doc
             .apply_set_property_def("link", Some(&ref_def))
@@ -7390,6 +7393,7 @@ mod tests {
                 value_type: value_type.into(),
                 options: None,
                 multiple: true,
+                description: None,
             };
             engine.apply_set_property_def(key, Some(&def)).unwrap();
         }
@@ -7461,6 +7465,7 @@ mod tests {
             value_type: "ref".into(),
             options: None,
             multiple: true,
+            description: None,
         };
         holder_doc
             .apply_set_property_def("links", Some(&ref_list_def))

@@ -120,17 +120,20 @@ describe('CanvasView opened at a card', () => {
     expect(await axe(container)).toHaveNoViolations()
   })
 
-  it('on a touch screen centres the target card but does not select it: no finger could clear it', async () => {
+  it('on a touch screen selects and centres the target card as anywhere, and a tap on empty canvas clears it', async () => {
     touch = true
     const { ids } = await openBoard(FAR_BOARD, ([, far = '']) => far)
     await waitFor(() => expect(target()).toBeNull())
 
     expect(camera()).toEqual(centredOn(4120, 3060, 1))
+    expect(selectedIds()).toEqual([ids[1]])
+    expect(said()).toEqual([t('canvas.cardSelected', { name: 'Far' })])
+    expect(document.activeElement).toBe(viewport())
+
+    const finger = { pointerId: 2, pointerType: 'touch', button: 0, isPrimary: true }
+    fireEvent.pointerDown(viewport(), { ...finger, buttons: 1, clientX: 1, clientY: 1 })
+    fireEvent.pointerUp(viewport(), { ...finger, buttons: 0 })
     expect(selectedIds()).toEqual([])
-    expect(screen.queryByTestId('canvas-toolbar')).toBeNull()
-    expect(said()).toEqual([])
-    expect(document.activeElement).not.toBe(viewport())
-    expect(screen.getAllByTestId('canvas-card').map((c) => c.dataset['cardId'])).toContain(ids[1])
   })
 
   it('a later navigation to a card of the open board centres it at the zoom it has', async () => {

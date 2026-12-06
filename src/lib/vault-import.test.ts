@@ -800,6 +800,9 @@ describe('restoring a space file', () => {
             created_at: CREATED_AT,
             builtin: false,
             ...(args['multiple'] === true ? { multiple: true } : {}),
+            ...(typeof args['description'] === 'string'
+              ? { description: args['description'] }
+              : {}),
           }
           stored.push(def)
           return withOps(def)
@@ -889,6 +892,28 @@ describe('restoring a space file', () => {
     expect(held.map(({ key, multiple }) => ({ key, multiple }))).toEqual([
       { key: 'authors', multiple: true },
       { key: 'due', multiple: undefined },
+    ])
+  })
+
+  it("restores each definition's description, and none on one written without it", async () => {
+    const stored: PropertyDefinition[] = []
+    serveDefinitions(stored)
+
+    await restoreSpaceFile(
+      spaceFile({
+        propertyDefinitions: [
+          { key: 'effort', value_type: 'number', options: null, description: 'Hours it takes' },
+          { key: 'due', value_type: 'date', options: null },
+        ],
+        titles: {},
+      }),
+      'SPACE',
+    )
+
+    const held = await listAllPropertyDefs('SPACE')
+    expect(held.map(({ key, description }) => ({ key, description }))).toEqual([
+      { key: 'effort', description: 'Hours it takes' },
+      { key: 'due', description: undefined },
     ])
   })
 
@@ -1001,6 +1026,14 @@ describe('restoring a space file', () => {
       'a flag that is not a boolean',
       {
         propertyDefinitions: [{ key: 'k', value_type: 'text', options: null, multiple: 'yes' }],
+        titles: {},
+      },
+      'not a property definition',
+    ],
+    [
+      'a description that is not a string',
+      {
+        propertyDefinitions: [{ key: 'k', value_type: 'text', options: null, description: 1 }],
         titles: {},
       },
       'not a property definition',

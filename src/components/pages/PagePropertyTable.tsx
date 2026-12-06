@@ -278,6 +278,7 @@ export function PagePropertyTable({
             valueType,
             options,
             multiple ? true : null,
+            null,
           ),
         )
         updateDefinitions((prev) => [...prev, newDef])

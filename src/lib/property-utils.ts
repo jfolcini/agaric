@@ -38,6 +38,23 @@ export function valueTypeLabel(
 }
 
 /**
+ * What a definition is for: the user's own description, or a built-in's from
+ * the catalog, which has one for every built-in. `null` when a user's
+ * definition has none.
+ */
+export function propertyDescription(
+  def: { key: string; builtin: boolean; description?: string | null | undefined },
+  t: TFunction,
+): string | null {
+  if (def.builtin) {
+    // Catalog keys are camelCase: `repeat-until` and `due_date` read `repeatUntil` and `dueDate`.
+    const name = def.key.replace(/[-_](\w)/g, (_, c: string) => c.toUpperCase())
+    return t(`propertiesView.builtinDescription.${name}`)
+  }
+  return def.description ?? null
+}
+
+/**
  * The options JSON `create_property_def` requires for a select, read from a
  * comma-separated list. `null` when the list names no option: the backend
  * refuses a select without one.

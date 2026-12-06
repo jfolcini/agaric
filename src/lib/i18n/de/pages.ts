@@ -250,6 +250,7 @@ export const pages: Record<string, string> = {
   'canvas.connectionFrom': 'Von {{name}}',
   'canvas.noConnections': 'Keine Verbindungen',
   'canvas.openInOutline': 'In der Ansicht "Blöcke" öffnen',
+  'canvas.editInOutline': 'In der Ansicht "Blöcke" bearbeiten',
   'canvas.deleteHint':
     'Verschiebt die ausgewählten Karten in den Papierkorb, mit allen darunter verschachtelten Blöcken',
   'canvas.styleFailed': 'Der Stil der Karten wurde nicht geändert: {{reason}}',

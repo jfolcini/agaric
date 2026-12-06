@@ -14,8 +14,11 @@
  * (`focusToolbar`), and Escape hands the keys back with the selection kept. Shift+F10 or the Menu
  * key opens the menu here as on the canvas. For a single card the menu also connects it to another
  * card and lists its connectors (`ConnectMenu`), the keyboard's twins of a side dot and a click on
- * a connector. A finger cannot select a card yet, so on a touch screen it shows only for a
- * selection the keys made; its controls keep their 44 px targets.
+ * a connector. On a touch screen its controls keep their 44 px targets, it stands further off,
+ * clear of the dots' hit areas, and a hold on a card opens the menu (`useCanvasGestures`). A touch
+ * phone only views the canvas (`viewOnly`): there the toolbar of a single selected card holds one
+ * button, *Edit in Blocks view*, close to the card, which has no dots, and a larger selection has
+ * none.
  */
 
 import { zoomTransform } from 'd3-zoom'
@@ -34,12 +37,13 @@ import {
 import { useTranslation } from 'react-i18next'
 
 import { beginGesture, commitGesture } from '@/components/canvas/commit'
-import { REACH } from '@/components/canvas/ConnectDots'
+import { dotReach } from '@/components/canvas/ConnectDots'
 import { connectTo, ConnectionsList, ConnectToList } from '@/components/canvas/ConnectMenu'
 import { type CardStyle, restyled } from '@/components/canvas/engine/sessions'
 import type { CanvasStore } from '@/components/canvas/engine/store'
 import type { CanvasAnnouncer } from '@/components/canvas/useCanvasAnnouncer'
 import { bubbleMenuClass } from '@/components/FormattingToolbar/toolbar-config'
+import { Button } from '@/components/ui/button'
 import { ColorSwatchPicker } from '@/components/ui/color-swatch-picker'
 import { IconButton } from '@/components/ui/icon-button'
 import { MenuPopoverContent } from '@/components/ui/menu-popover-content'
@@ -48,6 +52,7 @@ import { PopoverMenuItem } from '@/components/ui/popover-menu-item'
 import { Separator } from '@/components/ui/separator'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { useIsTouch } from '@/hooks/useIsTouch'
 import { parseColor, parseShape } from '@/lib/canvas-props'
 import { writeText } from '@/lib/clipboard'
 import { getShortcutKeys, matchesShortcutBinding } from '@/lib/keyboard-config'
@@ -92,6 +97,8 @@ export interface SelectionToolbarProps {
   openInOutline?: ((id: string) => void) | undefined
   /** Send the selected cards to the Trash. */
   removeSelected: () => void
+  /** On a touch phone: offer only the outline, where the card is edited. */
+  viewOnly?: boolean
   ref?: React.Ref<ToolbarHandle>
 }
 
@@ -101,10 +108,8 @@ const SHAPES = [
   ['diamond', Diamond],
 ] as const
 
-/** Space kept between the toolbar and the viewport's edges, and past the selection's dots. */
+/** Space kept between the toolbar and the viewport's edges, and past the selection or its dots. */
 const GAP = 8
-/** How far the toolbar stands off the selection: past its connect dots, and a gap. */
-const CLEARANCE = REACH + GAP
 
 /**
  * The selection's shape and colour, and its card if it is one, `|`-joined: a string, so the
@@ -128,12 +133,13 @@ const clamp = (v: number, lo: number, hi: number): number => Math.max(lo, Math.m
 
 /**
  * Keep the toolbar above the box of the cards `around` names, or below it with no room above,
- * clear of their dots, and inside the viewport.
+ * `clearance` screen pixels off it, and inside the viewport.
  */
 function usePlacement(
   store: CanvasStore,
   viewportRef: React.RefObject<HTMLDivElement | null>,
   around: (store: CanvasStore) => Iterable<string>,
+  clearance: number,
 ): React.RefObject<HTMLDivElement | null> {
   const ref = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
@@ -145,15 +151,15 @@ function usePlacement(
       const t = zoomTransform(viewport)
       const [w, h] = [el.offsetWidth, el.offsetHeight]
       const [vw, vh] = [viewport.clientWidth, viewport.clientHeight]
-      const top = t.y + t.k * box.y - h - CLEARANCE
-      const y = top >= GAP ? top : t.y + t.k * (box.y + box.h) + CLEARANCE
+      const top = t.y + t.k * box.y - h - clearance
+      const y = top >= GAP ? top : t.y + t.k * (box.y + box.h) + clearance
       const x = clamp(t.x + t.k * box.x, GAP, vw - w - GAP)
       el.style.transform = `translate(${x}px, ${clamp(y, GAP, vh - h - GAP)}px)`
     }
     place()
     const off = ['selection', 'scene', 'camera'].map((key) => store.subscribe(key, place))
     return () => off.forEach((unsubscribe) => unsubscribe())
-  }, [store, viewportRef, around])
+  }, [store, viewportRef, around, clearance])
   return ref
 }
 
@@ -209,7 +215,39 @@ export function SelectionToolbar(props: SelectionToolbarProps): React.ReactEleme
     [store],
   )
   const selected = useSyncExternalStore(subscribe, () => store.selection.size > 0)
-  return selected ? <Toolbar {...props} /> : null
+  if (!selected) return null
+  return props.viewOnly === true ? <OutlineToolbar {...props} /> : <Toolbar {...props} />
+}
+
+/** A touch phone's toolbar, of the one card selected: the way to where it is edited. */
+function OutlineToolbar({
+  store,
+  viewportRef,
+  announcer,
+  openInOutline,
+}: SelectionToolbarProps): React.ReactElement | null {
+  const { t } = useTranslation()
+  const subscribe = useCallback(
+    (onChange: () => void) => store.subscribe('selection', onChange),
+    [store],
+  )
+  const only = useSyncExternalStore(subscribe, () =>
+    store.selection.size === 1 ? (store.selection.values().next().value ?? null) : null,
+  )
+  if (only === null || !openInOutline) return null
+  return (
+    <Frame
+      store={store}
+      viewportRef={viewportRef}
+      label={announcer.name(only)}
+      around={selectedCards}
+      dots={false}
+    >
+      <Button variant="ghost" size="sm" onClick={() => openInOutline(only)}>
+        {t('canvas.editInOutline')}
+      </Button>
+    </Frame>
+  )
 }
 
 interface FrameProps extends Pick<SelectionToolbarProps, 'store' | 'viewportRef'> {
@@ -220,6 +258,8 @@ interface FrameProps extends Pick<SelectionToolbarProps, 'store' | 'viewportRef'
   openMenu?: () => void
   /** Whether the menu is open, and so takes Escape itself. */
   menuOpen?: boolean
+  /** Whether the canvas draws connect dots, which the toolbar then stands clear of. */
+  dots?: boolean
   children: React.ReactNode
 }
 
@@ -231,9 +271,11 @@ export function Frame({
   around,
   openMenu,
   menuOpen = false,
+  dots = true,
   children,
 }: FrameProps): React.ReactElement {
-  const placeRef = usePlacement(store, viewportRef, around)
+  const reach = dotReach(useIsTouch())
+  const placeRef = usePlacement(store, viewportRef, around, (dots ? reach : 0) + GAP)
   return (
     <div
       ref={placeRef}

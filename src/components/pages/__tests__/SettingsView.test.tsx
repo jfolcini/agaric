@@ -14,7 +14,7 @@ import { invoke } from '@tauri-apps/api/core'
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { toast } from 'sonner'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
@@ -433,6 +433,58 @@ describe('SettingsView', () => {
         within(sections()).getByRole('button', { name: t('settings.tabEditor') }),
       ).toHaveFocus()
       expect(runBackChain()).toBe(false)
+    })
+  })
+
+  // No other app on a phone or tablet can reach the agent socket (#6520).
+  describe('on a phone or tablet platform', () => {
+    let userAgent: MockInstance<() => string>
+
+    beforeEach(() => {
+      userAgent = vi
+        .spyOn(navigator, 'userAgent', 'get')
+        .mockReturnValue('Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Mobile')
+    })
+
+    afterEach(() => {
+      userAgent.mockRestore()
+    })
+
+    const withoutAgent = RAIL_TAB_IDS.filter((id) => id !== 'agent')
+
+    it('the rail has no Agent access tab and no Integrations group', () => {
+      render(<SettingsView />)
+
+      expect(screen.getAllByRole('tab').map((tab) => tab.id)).toEqual(
+        withoutAgent.map((id) => `settings-tab-${id}`),
+      )
+      expect(document.getElementById('settings-group-integrations')).toBeNull()
+    })
+
+    it('the section list has no Agent access row and no Integrations group', () => {
+      vi.mocked(usePhoneLayout).mockReturnValue(true)
+      render(<SettingsView />)
+
+      const sections = screen.getByRole('navigation', { name: t('sidebar.settings') })
+      expect(
+        within(sections)
+          .getAllByRole('button')
+          .map((row) => row.id),
+      ).toEqual(withoutAgent.map((id) => `settings-section-${id}`))
+      expect(within(sections).getAllByRole('heading', { level: 2 })).toHaveLength(3)
+    })
+
+    it('a link to Agent access opens General', async () => {
+      render(<SettingsView />)
+      expectTabSelected('general')
+
+      useNavigationStore.getState().setPendingSettingsTab('agent')
+
+      await waitFor(() => {
+        expect(useNavigationStore.getState().pendingSettingsTab).toBeNull()
+      })
+      expectTabSelected('general')
+      expect(screen.queryByTestId('agent-access-settings-tab')).toBeNull()
     })
   })
 

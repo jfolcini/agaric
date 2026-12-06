@@ -135,10 +135,6 @@ export function DonePanel({
   )
 
   const blocks = useMemo<BlockRow[]>(() => data?.pages.flatMap((p) => p.items) ?? [], [data])
-  // The LoadMoreButton is busy during ANY in-flight fetch (initial AND
-  // load-more): `isFetching` (`isLoading` would be false during load-more).
-  const loading = isFetching
-  const hasMore = hasNextPage
   const loadMore = useCallback(() => {
     if (hasNextPage && !isFetchingNextPage) void fetchNextPage()
   }, [hasNextPage, isFetchingNextPage, fetchNextPage])
@@ -402,8 +398,9 @@ export function DonePanel({
 
           {/* Load more */}
           <LoadMoreButton
-            hasMore={hasMore}
-            loading={loading}
+            hasMore={hasNextPage}
+            // `isFetching`, not `isLoading`: the button is busy during a load-more too.
+            loading={isFetching}
             onLoadMore={loadMore}
             className="done-panel-load-more"
             label={t('donePanel.loadMore')}

@@ -201,6 +201,19 @@ describe('CanvasView connector selection', () => {
     expect(screen.queryByRole('toolbar')).toBeNull()
   })
 
+  it('a finger’s tap reaches a connector from half a touch target off, where a mouse’s click is on empty canvas', async () => {
+    const { alpha, beta } = await openBoard()
+    const finger = { pointerId: 2, pointerType: 'touch', isPrimary: true }
+
+    clickCanvas(320, 60, 20)
+    expect(selectedEdges()).toEqual([])
+    clickCanvas(320, 60, 20, finger)
+    expect(selectedEdges()).toEqual([`${alpha}>${beta}`])
+
+    clickCanvas(320, 60, 24, finger)
+    expect(selectedEdges()).toEqual([])
+  })
+
   it('zoomed out, the reach is 6 screen px, not 6 world px', async () => {
     // Too wide for the viewport: the board opens fitted, below half size.
     const { alpha, beta } = await openBoard('{}', [
@@ -786,14 +799,17 @@ describe('CanvasView connector labels', () => {
     expect(field()).toHaveValue('causes')
   })
 
-  it('a double tap on a connector opens no field: touch is view-only', async () => {
-    await openBoard()
-    const touch = { pointerId: 2, pointerType: 'touch', button: 0 }
-    fireEvent.pointerDown(viewport(), { ...touch, ...onScreen(320, 60, 0, 3) })
+  it('a finger’s tap selects a connector, whose Label opens the field: the double-click sent after its taps opens none', async () => {
+    const { alpha, beta } = await openBoard()
+    const touch = { pointerId: 2, pointerType: 'touch', button: 0, isPrimary: true }
+    fireEvent.pointerDown(viewport(), { ...touch, buttons: 1, ...onScreen(320, 60, 0, 3) })
     fireEvent.pointerUp(viewport(), touch)
     fireEvent.doubleClick(viewport(), onScreen(320, 60, 0, 3))
 
+    expect(selectedEdges()).toEqual([`${alpha}>${beta}`])
     expect(queryField()).toBeNull()
+    fireEvent.click(labelButton())
+    expect(field()).toBeInTheDocument()
   })
 
   it('passes axe with the label field open', async () => {

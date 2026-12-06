@@ -456,6 +456,7 @@ function defState(row: Record<string, unknown> | null): Record<string, unknown> 
       value_type: row['value_type'],
       options: row['options'] ?? null,
       ...(row['multiple'] === true ? { multiple: true } : {}),
+      ...(typeof row['description'] === 'string' ? { description: row['description'] } : {}),
     }
   )
 }

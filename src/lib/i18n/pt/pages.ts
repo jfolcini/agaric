@@ -246,6 +246,7 @@ export const pages: Record<string, string> = {
   'canvas.connectionFrom': 'De {{name}}',
   'canvas.noConnections': 'Nenhuma ligação',
   'canvas.openInOutline': 'Abrir na visualização Blocos',
+  'canvas.editInOutline': 'Editar na visualização Blocos',
   'canvas.deleteHint': 'Move os cartões selecionados para a Lixeira, com os blocos aninhados neles',
   'canvas.styleFailed': 'O estilo dos cartões não foi alterado: {{reason}}',
   'canvas.styleTooMany':

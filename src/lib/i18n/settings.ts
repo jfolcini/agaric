@@ -327,14 +327,10 @@ export const settings: Record<string, string> = {
   // computer read or edit your notes.
   'settings.tabAgentAccess': 'Agent access',
 
-  // Translators: Settings › Agent access: intro text on computers, then on phones. "Agents" = AI
-  // assistant apps; Claude Desktop, Cursor and Continue are product names; a "socket" is a
-  // local connection point.
+  // Translators: Settings › Agent access: intro text. "Agents" = AI assistant apps; Claude
+  // Desktop, Cursor and Continue are product names; a "socket" is a local connection point.
   'agentAccess.description':
     'Let agents on this computer (Claude Desktop, Cursor, Continue, …) connect over a local socket. Off by default.',
-  // #6520 — the socket is in the app's own storage, which no other app on Android or iOS can reach.
-  'agentAccess.descriptionMobile':
-    "No app on this device can reach Agaric's agent socket yet, so agents cannot connect here. Set them up in Agaric on your computer; what they write reaches this device by sync.",
 
   // Translators: Error shown in the Agent access tab. MCP (Model Context Protocol) is a technical
   // name; keep it.

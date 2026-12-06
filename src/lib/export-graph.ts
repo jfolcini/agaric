@@ -379,10 +379,14 @@ async function exportSpacePagesIntoZip(
 
   const propertyDefinitions = (await listAllPropertyDefs(spaceId))
     .filter((def) => !def.builtin)
-    // The flag only on a key that holds several values (#6741).
-    .map(({ key, value_type, options, multiple }) =>
-      multiple === true ? { key, value_type, options, multiple } : { key, value_type, options },
-    )
+    // The flag only on a key that holds several values (#6741), the description only on one
+    // that has one.
+    .map(({ key, value_type, options, multiple, description }) => {
+      const def: SpaceFile['propertyDefinitions'][number] = { key, value_type, options }
+      if (multiple === true) def.multiple = true
+      if (typeof description === 'string') def.description = description
+      return def
+    })
   // A folder import tells an all-spaces export's folders for spaces by their
   // named space files (#6554).
   if (spaceName !== undefined || propertyDefinitions.length > 0 || Object.keys(titles).length > 0) {

@@ -1814,17 +1814,18 @@ pub async fn project_property_def_to_sql(
     let now = agaric_core::time::now_rfc3339();
     sqlx::query!(
         "INSERT INTO property_definitions \
-             (space_id, key, value_type, options, created_at, multiple) \
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6) \
+             (space_id, key, value_type, options, created_at, multiple, description) \
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7) \
          ON CONFLICT (space_id, key) DO UPDATE \
          SET value_type = excluded.value_type, options = excluded.options, \
-             multiple = excluded.multiple",
+             multiple = excluded.multiple, description = excluded.description",
         space_id,
         key,
         def.value_type,
         def.options,
         now,
         def.multiple,
+        def.description,
     )
     .execute(&mut *conn)
     .await?;

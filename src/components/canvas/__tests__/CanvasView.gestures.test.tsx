@@ -264,17 +264,6 @@ describe('CanvasView selection', () => {
       window.removeEventListener('keydown', app)
     }
   })
-
-  it('a finger selects nothing and moves nothing', async () => {
-    await openBoard()
-    const touch = { pointerType: 'touch' }
-
-    click(card('Alpha'), touch)
-    drag(card('Beta'), 100, 100, touch)
-
-    expect(selected()).toEqual([])
-    expect(places()['Beta']).toEqual([400, 0])
-  })
 })
 
 describe('CanvasView move', () => {

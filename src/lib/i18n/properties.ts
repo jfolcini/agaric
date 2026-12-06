@@ -462,9 +462,11 @@ export const properties: Record<string, string> = {
   'propertiesView.usageCount_other': '{{count}} uses',
 
   // Translators: Settings › Properties toasts after a change (each offers Undo), and the error
-  // toast when that Undo fails.
+  // toasts when a description cannot be saved or that Undo fails.
   'propertiesView.created': 'Property definition created',
   'propertiesView.optionsSaved': 'Options saved',
+  'propertiesView.descriptionSaved': 'Description saved',
+  'propertiesView.descriptionFailed': 'Failed to save the description',
   'propertiesView.undoFailed': 'Could not undo the change to the property definition',
 
   // Translators: Settings › Properties: error under a key box (a new property's, or the Name of a
@@ -472,12 +474,15 @@ export const properties: Record<string, string> = {
   'propertiesView.duplicateKey': 'A property with this key already exists',
 
   // Translators: Settings › Properties: screen-reader label of a user property's row, which opens
-  // its sheet; the line under the sheet's title (the property's name), its field labels, and its
-  // buttons. {{key}} = property key. The … buttons each open a dialog of their own.
+  // its sheet; the line under the sheet's title (the property's name), its field labels, the hint
+  // inside its empty Description box, and its buttons. {{key}} = property key. The … buttons each
+  // open a dialog of their own.
   'propertiesView.editLabel': 'Edit property {{key}}',
   'propertiesView.editDescription':
-    'Rename it, change its type or options, or merge, copy or delete it.',
+    'Rename or describe it, change its type or options, or merge, copy or delete it.',
   'propertiesView.nameLabel': 'Name',
+  'propertiesView.descriptionLabel': 'Description',
+  'propertiesView.descriptionPlaceholder': 'What this property is for',
   'propertiesView.typeLabel': 'Type',
   'propertiesView.optionsLabel': 'Options',
   'propertiesView.changeTypeAction': 'Change type…',
@@ -489,6 +494,37 @@ export const properties: Record<string, string> = {
   // before the space dropdown that picks whose definitions are listed ("Definitions in [space]").
   'propertiesView.builtIn': 'Built-in',
   'propertiesView.definitionsIn': 'Definitions in',
+
+  // Translators: Settings › Properties, the line under each built-in property's name saying what
+  // it is for. Leave the values a user types as they are: TODO, DOING, DONE, CANCELLED, 1, 2, 3,
+  // +1w, .+1w and daily.
+  'propertiesView.builtinDescription.todoState':
+    'The task state: TODO, DOING, DONE or CANCELLED. A block with one is a task, which the Agenda lists.',
+  'propertiesView.builtinDescription.priority':
+    'How urgent a task is: 1 is the highest, then 2 and 3. The Agenda can sort and filter by it.',
+  'propertiesView.builtinDescription.dueDate':
+    'The day a task must be done by. The Agenda shows it, and its flag turns red once the day has passed.',
+  'propertiesView.builtinDescription.scheduledDate':
+    'The day you plan to work on a task. The Agenda shows the task on that day.',
+  'propertiesView.builtinDescription.createdAt':
+    'The day the block first became a task. Set by the app.',
+  'propertiesView.builtinDescription.completedAt':
+    'The day the task was marked DONE. Set by the app.',
+  'propertiesView.builtinDescription.repeat':
+    'How a task repeats, such as +1w, .+1w or daily. Marking it DONE creates its next occurrence.',
+  'propertiesView.builtinDescription.repeatUntil': 'The last day a repeating task can fall on.',
+  'propertiesView.builtinDescription.repeatCount':
+    'How many times a repeating task happens in all.',
+  'propertiesView.builtinDescription.repeatSeq':
+    'How many times a repeating task has been completed so far. Set by the app.',
+  'propertiesView.builtinDescription.repeatOrigin':
+    'The date a repeating task started from. Set by the app.',
+  'propertiesView.builtinDescription.space': 'The space the block belongs to. Set by the app.',
+  'propertiesView.builtinDescription.isSpace': 'Marks a page as a space. Set by the app.',
+  'propertiesView.builtinDescription.listStyle':
+    'Whether the block is a bulleted or a numbered list item.',
+  'propertiesView.builtinDescription.meetingDate':
+    'The date of a meeting page, so queries can find meetings by date.',
 
   // Translators: Settings › Properties, the menu of the other spaces that a property's "Copy to
   // another space…" opens, and its toasts. {{key}} = property key, {{space}} = space name,
