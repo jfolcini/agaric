@@ -1,4 +1,4 @@
-# Session 4669 — Settings hides Agent access on phones and tablets; Android reminders get a high-importance channel
+# Session 4675 — Settings hides Agent access on phones and tablets; Android reminders get a high-importance channel
 
 The maintainer asked to turn Agent access off on mobile for now. No other app on Android or iOS can reach the agent socket in the app's own storage (#6520), so the tab could only explain why it did nothing. `SettingsView` now hides the `agent` tab when `isMobilePlatform()` is true, the same way it hides Keyboard where no keyboard has shown itself. Both go through one `hiddenTabs` set, and a group with no tabs left (Integrations) is dropped. A stored tab or a deep link to `agent` opens General, as `keyboard` already did. The backend is unchanged: a phone that turned access on before keeps a socket no app can reach, which harms nothing.
 
