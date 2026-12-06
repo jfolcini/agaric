@@ -10,6 +10,7 @@ import '@/index.css'
 import '@fontsource-variable/inter/opsz.css'
 import { ErrorBoundary } from '@/components/common/ErrorBoundary'
 import { TooltipProvider } from '@/components/ui/tooltip'
+import { prefetchIntegrations } from '@/hooks/useIssueStatus'
 import { PrimaryFocusProvider } from '@/hooks/usePrimaryFocus'
 import { SidePaneProvider } from '@/hooks/useSidePane'
 import { useTooltipDelay } from '@/hooks/useTooltipDelay'
@@ -157,6 +158,9 @@ async function main() {
   // first preference write of the session rather than whenever a page happens
   // to render an image (#4864).
   pruneImageCollapse()
+
+  // Links read the integrations list from the cache, so it loads once here.
+  void prefetchIntegrations()
 
   const rootEl = document.getElementById('root')
   if (!rootEl) throw new Error('Root element not found')

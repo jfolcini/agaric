@@ -44,6 +44,7 @@ import { attachmentsHandlers } from '@/lib/tauri-mock/handlers/attachments'
 import { blocksHandlers } from '@/lib/tauri-mock/handlers/blocks'
 import { draftsHandlers } from '@/lib/tauri-mock/handlers/drafts'
 import { historyHandlers } from '@/lib/tauri-mock/handlers/history'
+import { integrationsHandlers } from '@/lib/tauri-mock/handlers/integrations'
 import { linksHandlers } from '@/lib/tauri-mock/handlers/links'
 import { meetingsHandlers } from '@/lib/tauri-mock/handlers/meetings'
 import { pagesHandlers } from '@/lib/tauri-mock/handlers/pages'
@@ -89,6 +90,7 @@ const HANDLERS_TYPED = {
   ...meetingsHandlers,
   ...systemHandlers,
   ...draftsHandlers,
+  ...integrationsHandlers,
 } satisfies TypedHandlers
 
 /**

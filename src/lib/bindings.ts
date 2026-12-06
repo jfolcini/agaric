@@ -949,6 +949,25 @@ export const commands = {
 	 */
 	getLinkMetadata: (url: string, options?: InvokeOptions) => typedError<LinkMetadata | null, AppError>(__TAURI_INVOKE("get_link_metadata", { url }, options)),
 	/**
+	 *  Tauri command: the GitHub and GitLab hosts configured in Settings ›
+	 *  Integrations, without their tokens.
+	 */
+	listIntegrations: (options?: InvokeOptions) => typedError<Integration[], AppError>(__TAURI_INVOKE("list_integrations", {}, options)),
+	/**
+	 *  Tauri command: add or replace a host's integration after probing the
+	 *  provider with the token.
+	 */
+	setIntegration: (host: string, provider: IntegrationProvider, token: string | null, options?: InvokeOptions) => typedError<Integration, AppError>(__TAURI_INVOKE("set_integration", { host, provider, token }, options)),
+	/**
+	 *  Tauri command: forget a host's integration and its token.
+	 */
+	removeIntegration: (host: string, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("remove_integration", { host }, options)),
+	/**
+	 *  Tauri command: the state of each issue, pull-request or merge-request
+	 *  URL on a configured host, batched per host.
+	 */
+	getIssueStatuses: (urls: string[], options?: InvokeOptions) => typedError<IssueStatus[], AppError>(__TAURI_INVOKE("get_issue_statuses", { urls }, options)),
+	/**
 	 *  Tauri command: gather bug-report metadata (app version, OS, arch,
 	 *  device id, recent ERROR/WARN log lines). Delegates to
 	 *  [`collect_bug_report_metadata_inner`].
@@ -2797,6 +2816,15 @@ export type ImportResult = {
  *  admit three unrepresentable-but-typeable states, and a frontend guard
  *  against one of them is a branch no production input can take.
  */
+export type Integration = {
+	host: string,
+	provider: IntegrationProvider,
+	has_token: boolean,
+	account: string | null,
+};
+
+export type IntegrationProvider = "github" | "gitlab";
+
 export type InternetFacingBind = {
 	/**  The bound IPv4 address, e.g. `"192.160.160.80"`. */
 	address: string,
@@ -2823,6 +2851,14 @@ export type InternetFacingBind = {
  *  | `last-edited:older`       | `OlderThan { days: 30 }` |
  *  | `last-edited:>=YYYY-MM-DD` | `Range { .. }`        |
  */
+export type IssueState = "issue_open" | "issue_in_progress" | "issue_completed" | "issue_not_planned" | "issue_duplicate" | "issue_closed" | "pr_draft" | "pr_open" | "pr_merged" | "pr_closed";
+
+export type IssueStatus = {
+	url: string,
+	state: IssueState,
+	title: string | null,
+};
+
 export type LastEditedSpec = 
 /**
  *  Rolling N-days window. `Today`, `ThisWeek`, `ThisMonth` map to
