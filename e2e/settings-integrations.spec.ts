@@ -37,7 +37,7 @@ test.describe('Settings › GitHub & GitLab @settings', () => {
 
     await token.fill('bad-token')
     await connect.click()
-    await expect(panel.getByRole('alert')).toHaveText('github.com rejected this token')
+    await expect(panel.getByRole('alert')).toHaveText('GitHub rejected this token')
 
     await token.fill('ghp_e2e')
     await connect.click()
