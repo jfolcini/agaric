@@ -223,7 +223,7 @@ where
 /// The statuses of `urls` on the hosts in `integrations`, in the order given.
 /// A URL with no known status is left out.
 ///
-/// A status cached less than [`FRESH_FOR_MS`] ago is served as it is. The
+/// A status cached less than `FRESH_FOR_MS` ago is served as it is. The
 /// rest are asked for, one request per host for as many links as the provider
 /// answers at once, and the answers cached.
 ///
