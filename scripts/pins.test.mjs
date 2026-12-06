@@ -315,16 +315,6 @@ void describe('staleRows', () => {
     assert.match(md, /^just pin-bump ld-moved 0abc$/m)
     assert.doesNotMatch(md, /pin-bump (fresh|same|ld-same|broken) /)
   })
-
-  void it('names what pin-bump leaves to edit by hand', () => {
-    const md = staleMarkdown([
-      { name: 'rust', pinned: '1.0.0', latest: '1.1.0', upstream: 'rust-stable', status: 'stale' },
-    ])
-    assert.match(
-      md,
-      /^just pin-bump rust 1\.1\.0 {2}# then set `rust-version` in each crate manifest/m,
-    )
-  })
 })
 
 void describe('httpClient', () => {

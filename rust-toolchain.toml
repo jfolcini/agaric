@@ -5,9 +5,9 @@
 # non-reproducible across time. rustup takes no hash, so an exact version is
 # the pin (AGENTS.md § Supply-chain pinning). Bump deliberately via PR with
 # `just pin-bump rust <version>`. The workflows read this channel through
-# `scripts/pins.sh github-output` (`steps.pins.outputs.rust`); the one copy
-# left to edit by hand is `rust-version` in each crate manifest (MSRV
-# documentation).
+# `scripts/pins.sh github-output` (`steps.pins.outputs.rust`). The crates'
+# `rust-version` is older on purpose and does not follow this pin
+# (src-tauri/Cargo.toml says why).
 channel = "1.100.1"
 # clippy + rustfmt are required by the prek hooks (`cargo clippy -- -D
 # warnings`, `cargo fmt --check`). With a floating `stable` they came along

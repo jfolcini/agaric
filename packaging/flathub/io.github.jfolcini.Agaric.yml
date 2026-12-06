@@ -43,9 +43,7 @@ modules:
       # --engine-strict=false once the extension's npm satisfies it.
       - npm ci --engine-strict=false
       - npm run build
-      # The rust-stable extension can be older than the crates' rust-version
-      # (README.md); the code builds on it.
-      - cargo --offline build --release --locked --ignore-rust-version --manifest-path src-tauri/Cargo.toml --features tauri/custom-protocol --bin agaric --bin agaric-mcp
+      - cargo --offline build --release --locked --manifest-path src-tauri/Cargo.toml --features tauri/custom-protocol --bin agaric --bin agaric-mcp
       - install -Dm755 -t $FLATPAK_DEST/bin src-tauri/target/release/agaric src-tauri/target/release/agaric-mcp
       - install -Dm644 -t $FLATPAK_DEST/share/applications packaging/flathub/$FLATPAK_ID.desktop
       - install -Dm644 -t $FLATPAK_DEST/share/metainfo packaging/flathub/$FLATPAK_ID.metainfo.xml
