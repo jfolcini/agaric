@@ -95,7 +95,8 @@ test.describe('Settings on a phone @mobile @settings', () => {
   })
 
   test('every section row is a 44px touch target', async ({ page }) => {
-    // A phone with no hardware keyboard, like an Android WebView: no Keyboard row (#7040).
+    // A phone with no hardware keyboard, like an Android WebView: no Keyboard row (#7040),
+    // and no Agent access row on a phone.
     await page.addInitScript(() => {
       Reflect.deleteProperty(Navigator.prototype, 'keyboard')
     })
@@ -103,7 +104,7 @@ test.describe('Settings on a phone @mobile @settings', () => {
     await navigateMobile(page, 'Settings')
 
     const rows = sectionList(page).getByRole('button')
-    await expect(rows).toHaveCount(11)
+    await expect(rows).toHaveCount(10)
     for (const row of await rows.all()) {
       expect((await row.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
     }
