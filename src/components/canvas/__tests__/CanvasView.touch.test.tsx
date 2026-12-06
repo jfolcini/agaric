@@ -153,6 +153,18 @@ const touchUp = (el: Element): void => {
   fireEvent.pointerUp(el, { ...FINGER, buttons: 0 })
 }
 
+/**
+ * The `touchend` that follows the finger's `pointerup`, as Chromium sends it; false when the canvas
+ * prevented it, which keeps off the mouse events and the click a browser sends after a tap.
+ */
+function touchEnd(el: Element): boolean {
+  const finger = new Touch({ identifier: FINGER.pointerId, target: el })
+  return fireEvent(
+    el,
+    new TouchEvent('touchend', { bubbles: true, cancelable: true, changedTouches: [finger] }),
+  )
+}
+
 function tap(el: Element, at: object = START): void {
   touchDown(el, at)
   touchUp(el)
@@ -235,6 +247,8 @@ describe('CanvasView on a tablet: taps and drags', () => {
     const { container } = await openBoard()
 
     tap(card('Alpha'))
+    // A tap keeps its click: a link in the card is followed by it.
+    expect(touchEnd(card('Alpha'))).toBe(true)
     expect(selected()).toEqual(['Alpha'])
     expect(screen.getAllByTestId('canvas-resize-handle')).toHaveLength(8)
     expect(screen.getAllByTestId('canvas-connect-dot')).toHaveLength(4)
@@ -433,6 +447,9 @@ describe('CanvasView on a tablet: a hold', () => {
     expect(vi.mocked(haptic).mock.calls).toEqual([['tick']])
     expect(menu()).toBeNull()
     touchUp(card('Alpha'))
+    // No mouse events after this release: their `mousedown` would take the focus from the menu,
+    // which closes it.
+    expect(touchEnd(card('Alpha'))).toBe(false)
 
     await waitFor(() => expect(menu()).not.toBeNull())
     expect(
