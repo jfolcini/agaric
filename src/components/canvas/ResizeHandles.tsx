@@ -5,7 +5,9 @@
  * They sit in the world, over every card, so a pan or a resize carries them in the same frame as
  * the card with no work of their own. Each is scaled against the zoom to keep one size on screen.
  * The zoom they read moves once a camera gesture ends, so they hide while one is under way
- * (`data-moving`, from the controller). They hide on touch too, which only moves the camera.
+ * (`data-moving`, from the controller). On a touch screen each takes a finger on a 44 px area
+ * around it (`touch-hit-area`); a touch phone, which only views the canvas, shows none
+ * (`CanvasView`).
  */
 
 import type React from 'react'
@@ -57,7 +59,7 @@ export function ResizeHandles({ store, zoom }: ResizeHandlesProps): React.ReactE
     <div
       aria-hidden="true"
       // Over the card being edited too, which is raised over the other cards (`CardView`).
-      className="pointer-events-none absolute top-0 left-0 z-20 coarse:hidden in-data-moving:hidden"
+      className="pointer-events-none absolute top-0 left-0 z-20 in-data-moving:hidden"
       style={{
         transform: `translate(${card.x}px, ${card.y}px)`,
         width: card.w,
@@ -69,7 +71,7 @@ export function ResizeHandles({ store, zoom }: ResizeHandlesProps): React.ReactE
         <div
           key={handle}
           className={cn(
-            'pointer-events-auto absolute size-2.5 rounded-[2px] border-2 border-primary bg-background',
+            'pointer-events-auto absolute size-2.5 touch-hit-area rounded-[2px] border-2 border-primary bg-background',
             PLACES[handle].cursor,
           )}
           style={{
