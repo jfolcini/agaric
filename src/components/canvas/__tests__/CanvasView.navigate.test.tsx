@@ -2,8 +2,10 @@
  * CanvasView opened at a card (#7214): a navigation's target (`selectedBlockId`, set by a search
  * result, a backlink or a link) is selected and centred once it is a card of the board, said once,
  * and spent; a block the board does not draw is left for the outline, and the user picking cards
- * first ends the wait for one not drawn yet. Over the mock backend; the fixtures size the viewport
- * to 1,000 × 600. `e2e/canvas-open-at-card.spec.ts` opens a search result on the real backend.
+ * first ends the wait for one not drawn yet. A link in a card is followed: a `[[page]]` opens its
+ * page, a `((block))` of the board is such a target. Over the mock backend; the fixtures size the
+ * viewport to 1,000 × 600. `e2e/canvas-open-at-card.spec.ts` opens a search result and follows the
+ * links on the real backend.
  */
 
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
@@ -14,6 +16,7 @@ import {
   SCOPE,
   seedBlock,
   seedCanvas,
+  seedPlainPage,
   sizeCanvasViewport,
   withBackend,
 } from '@/components/canvas/__tests__/canvas-fixtures'
@@ -22,6 +25,7 @@ import { setActiveEditor } from '@/editor/active-editor'
 import { announce } from '@/lib/announcer'
 import { t } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
+import { dispatch } from '@/lib/tauri-mock/handlers'
 import { seedBlocks } from '@/lib/tauri-mock/seed'
 import { useBlockStore } from '@/stores/blocks'
 import { useNavigationStore } from '@/stores/navigation'
@@ -234,5 +238,50 @@ describe('CanvasView opened at a card', () => {
     expect(target()).toBeNull()
     expect(warn).toHaveBeenCalled()
     warn.mockRestore()
+  })
+})
+
+describe('A link in a card of the canvas', () => {
+  /** The board of `cards`, the first card's text then made `text(ids)`; navigation goes to `open`. */
+  async function openLinked(cards: Seed, text: (ids: string[]) => string) {
+    const { pageId, ids } = seedCanvas(cards)
+    dispatch('edit_block', { blockId: ids[0], toText: text(ids) })
+    const open = vi.fn()
+    render(
+      <PageBlockStoreProvider pageId={pageId}>
+        <CanvasView pageId={pageId} pageTitle="Board" onNavigateToPage={open} />
+      </PageBlockStoreProvider>,
+    )
+    await waitFor(() => expect(screen.queryAllByTestId('canvas-card')).toHaveLength(cards.length))
+    return { ids, open }
+  }
+
+  it('a click on a [[page]] link opens that page', async () => {
+    const linked = seedPlainPage('Linked page')
+    const { open } = await openLinked([['Alpha', '[0,0,240,120]']], () => `Alpha [[${linked}]]`)
+
+    fireEvent.click(screen.getByTestId('block-link-chip'))
+
+    await waitFor(() => expect(open).toHaveBeenCalledWith(linked, 'Linked page'))
+    expect(open).toHaveBeenCalledTimes(1)
+  })
+
+  it('a click on a ((block)) ref to a card of the board selects and centres that card', async () => {
+    const { ids, open } = await openLinked(
+      [
+        ['Alpha', '[0,0,240,120]'],
+        ['Beta', '[1300,0,240,120]'],
+      ],
+      ([, beta]) => `Alpha ((${beta}))`,
+    )
+    const [, beta = ''] = ids
+    const [, , k] = camera()
+
+    fireEvent.click(screen.getByTestId('block-ref-chip'))
+
+    await waitFor(() => expect(selectedIds()).toEqual([beta]))
+    expect(camera()).toEqual(centredOn(1420, 60, k))
+    expect(target()).toBeNull()
+    expect(open).not.toHaveBeenCalled()
   })
 })

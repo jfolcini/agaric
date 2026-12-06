@@ -473,6 +473,7 @@ function PageEditorInner({ pageId, title, onNavigateToPage }: PageEditorProps): 
           pageTitle={title}
           editorRef={pageMode.editorRef}
           openInOutline={openInOutline}
+          onNavigateToPage={onNavigateToPage}
         />
       ) : (
         isTagPage !== true && (

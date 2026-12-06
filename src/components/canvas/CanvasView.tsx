@@ -47,6 +47,7 @@ import { IconButton } from '@/components/ui/icon-button'
 import { useIsTouch } from '@/hooks/useIsTouch'
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { useRichContentCallbacks } from '@/hooks/useRichContentCallbacks'
+import type { NavigateToPageFn } from '@/lib/block-events'
 import { unresolvedBlockLabel, unresolvedTagLabel } from '@/lib/block-title'
 import { getShortcutKeys, isEditableTarget, matchesShortcutBinding } from '@/lib/keyboard-config'
 import { cn } from '@/lib/utils'
@@ -60,6 +61,8 @@ export interface CanvasViewProps {
   editorRef?: OpenEditorRef | undefined
   /** The card menu's *Open in Blocks view*: the page's outline for this visit, at block `id`. */
   openInOutline?: ((id: string) => void) | undefined
+  /** Open the page a link in a card goes to, at the block it names. */
+  onNavigateToPage?: NavigateToPageFn | undefined
 }
 
 function useCardResolvers(): CardResolvers {
@@ -95,10 +98,17 @@ function useOnlySelected(store: CanvasStore): string | null {
   )
 }
 
-function CanvasSurface({ store, pageId, pageTitle, editorRef, openInOutline }: CanvasSurfaceProps) {
+function CanvasSurface({
+  store,
+  pageId,
+  pageTitle,
+  editorRef,
+  openInOutline,
+  onNavigateToPage,
+}: CanvasSurfaceProps) {
   const { t } = useTranslation()
   const controller = useCanvasController(store)
-  const cardEditor = useCardEditor(store, controller, editorRef)
+  const cardEditor = useCardEditor(store, controller, editorRef, onNavigateToPage)
   const resolve = useCardResolvers()
   const announcer = useCanvasAnnouncer(store, resolve)
   const [labelling, setLabelling] = useState<EdgeEnds | null>(null)
@@ -224,6 +234,7 @@ function CanvasSurface({ store, pageId, pageTitle, editorRef, openInOutline }: C
                   far={controller.far}
                   measure={controller.measure}
                   editor={id === cardEditor.editingId ? cardEditor.rovingEditor : null}
+                  onNavigate={cardEditor.navigate}
                 />
               ))}
             </div>
@@ -334,6 +345,7 @@ export function CanvasView({
   pageTitle,
   editorRef,
   openInOutline,
+  onNavigateToPage,
 }: CanvasViewProps): React.ReactElement {
   const { t } = useTranslation()
   // One store for this view's life: it holds nothing that outlives the view.
@@ -359,6 +371,7 @@ export function CanvasView({
           pageTitle={pageTitle}
           editorRef={editorRef}
           openInOutline={openInOutline}
+          onNavigateToPage={onNavigateToPage}
         />
       ) : (
         <LoadingSkeleton count={3} data-testid="canvas-loading" />

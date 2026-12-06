@@ -397,6 +397,7 @@ Every card stays a block, so search, tags, links, backlinks, the agenda, history
   Zoomed far out, a card shows only its first line.
 - **Cards**: a double-click on empty canvas, *Add card* or `N` adds a card and opens it for typing; a new card left blank is removed.
   `Enter`, `F2` or a double-click edits a card's text, with formatting and the `[[`, `#` and `((` pickers; `Enter` inside a card breaks the line, and `Esc` or a click outside saves it.
+  A click or tap on a link, block reference or tag in a card follows it, whether the card is being edited or not: another page opens there, and a card of the same canvas is selected and centred.
   A click selects a card, `Shift`- or `Ctrl`-click adds one, a drag on empty canvas selects the cards it touches, and `Ctrl+A` selects them all.
   From the keyboard, `Tab` and `Shift+Tab` select the next or previous card in reading order, and `Alt+F10` or `F6` moves to the toolbar over the selection; a screen reader hears each card by its first line, and what a selection, move, resize, delete or keyboard connect changed.
   A drag or the arrow keys move the selection on a grid, a single selected card resizes from its eight handles or with `Alt+Shift` and an arrow key, and `Delete` sends the selection to the Trash, with any blocks nested under the cards.
@@ -412,7 +413,7 @@ Every card stays a block, so search, tags, links, backlinks, the agenda, history
   A connector whose card is deleted disappears, and comes back if the card is restored.
 - **Touch**: on a tablet a tap selects a card or a connector, a drag moves a card, resizes it from a handle or connects it from a side dot, and a drag on empty canvas pans; two fingers zoom.
   Hold a card and let go for its menu, hold empty canvas and then drag to select the cards the drag touches, and tap a card twice to edit it.
-  On a phone the canvas is for viewing: a finger pans, zooms and selects a card, whose toolbar holds *Edit in Blocks view*, the outline with that block open for editing.
+  On a phone the canvas is for viewing: a finger pans, zooms, follows links and selects a card, whose toolbar holds *Edit in Blocks view*, the outline with that block open for editing.
 - **Elsewhere**: a nested block is not drawn on the canvas, and the outline, the Markdown export and the mirror show the cards as a plain outline, without their layout.
 
 ## File attachments

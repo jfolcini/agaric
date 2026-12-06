@@ -16,7 +16,9 @@ import {
  * #7214 slice 12 — a canvas page opened at a card. A search result for a card's text opens the
  * canvas with that card selected and centred, though the board alone would open fitted; the card
  * menu's *Open in Blocks view* goes the other way, to the outline with the block's editor open.
- * The real backend indexes the text, stores the layout and serves both views.
+ * A link in a card goes where a link goes: a `[[page]]` to its page, a `((block))` of the board
+ * to its card, selected and centred. The real backend indexes the text, stores the layout, serves
+ * both views and resolves the links.
  */
 
 const SCOPE = { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL }
@@ -24,19 +26,20 @@ const BOARD = 'Open at card board'
 // `quartzite` is in no seed block, so a search finds only this card.
 const FAR = 'Far card quartzite'
 
-/** A canvas with Alpha at (0, 0) and Far at (4000, 3000), each 240 × 120; their ids. */
-async function seedBoard(page: Page): Promise<{ alpha: string; far: string }> {
+/** Canvas page `title` with a card for each of `cards`, where its rect places it; their ids. */
+async function seedCanvas(
+  page: Page,
+  title: string,
+  cards: ReadonlyArray<readonly [content: string, rect: string]>,
+): Promise<string[]> {
   const pageId = await ipc<string>(page, 'create_page_in_space', {
     parentId: null,
-    content: BOARD,
+    content: title,
     spaceId: SEED_IDS.SPACE_PERSONAL,
   })
   await ipc(page, 'set_property', { blockId: pageId, key: 'canvas', value: { value_text: 'true' } })
   const ids: string[] = []
-  for (const [content, rect] of [
-    ['Alpha card', '[0,0,240,120]'],
-    [FAR, '[4000,3000,240,120]'],
-  ] as const) {
+  for (const [content, rect] of cards) {
     const { id } = await ipc<{ id: string }>(page, 'create_block', {
       blockType: 'content',
       content,
@@ -53,8 +56,38 @@ async function seedBoard(page: Page): Promise<{ alpha: string; far: string }> {
     ids.push(id)
   }
   await settleBackend(page)
-  const [alpha = '', far = ''] = ids
+  return ids
+}
+
+/** A canvas with Alpha at (0, 0) and Far at (4000, 3000), each 240 × 120; their ids. */
+async function seedBoard(page: Page): Promise<{ alpha: string; far: string }> {
+  const [alpha = '', far = ''] = await seedCanvas(page, BOARD, [
+    ['Alpha card', '[0,0,240,120]'],
+    [FAR, '[4000,3000,240,120]'],
+  ])
   return { alpha, far }
+}
+
+const LINK_BOARD = 'Linked cards board'
+const LINK_TARGET = 'Canvas link target'
+
+/**
+ * A canvas whose Chips card, at (0, 0), links page `LINK_TARGET` and refers to its Linked card,
+ * at (600, 400): near enough that the board opens with the cards' text drawn. The Linked card's id.
+ */
+async function seedLinkBoard(page: Page): Promise<string> {
+  const target = await ipc<string>(page, 'create_page_in_space', {
+    parentId: null,
+    content: LINK_TARGET,
+    spaceId: SEED_IDS.SPACE_PERSONAL,
+  })
+  const [chips = '', linked = ''] = await seedCanvas(page, LINK_BOARD, [
+    ['Chips', '[0,0,240,120]'],
+    ['Linked card', '[600,400,240,120]'],
+  ])
+  await ipc(page, 'edit_block', { blockId: chips, toText: `Chips [[${target}]] ((${linked}))` })
+  await settleBackend(page)
+  return linked
 }
 
 const viewport = (page: Page): Locator => page.getByTestId('canvas-viewport')
@@ -115,5 +148,26 @@ test.describe('A canvas page opened at a card (#7214) @canvas @pages @search', (
     ).toBeChecked()
     await expect(page.getByTestId('block-editor')).toHaveAttribute('data-block-id', alpha)
     await expect(page.getByTestId('block-editor')).toBeInViewport()
+  })
+
+  test('a [[page]] link in a card opens its page, and a ((block)) ref selects and centres its card', async ({
+    page,
+  }) => {
+    const linked = await seedLinkBoard(page)
+    const linkedCard = page.locator(`[data-testid="canvas-card"][data-card-id="${linked}"]`)
+    await openPage(page, LINK_BOARD)
+    await expect(card(page, 'Chips').getByTestId('block-link-chip')).toHaveText(LINK_TARGET)
+
+    await card(page, 'Chips').getByTestId('block-link-chip').click()
+    await expect(page.locator('[aria-label="Page title"]')).toHaveText(LINK_TARGET)
+
+    await page.getByRole('button', { name: 'Back', exact: true }).click()
+    await expect(page.locator('[aria-label="Page title"]')).toHaveText(LINK_BOARD)
+    await expect(selectedCard(page)).toHaveCount(0)
+    expect(await offCentre(page, linkedCard)).not.toEqual([0, 0])
+    await card(page, 'Chips').getByTestId('block-ref-chip').click()
+    await expect(selectedCard(page)).toHaveAttribute('data-card-id', linked)
+    await expect.poll(() => offCentre(page, linkedCard)).toEqual([0, 0])
+    await expect(page.locator('[aria-label="Page title"]')).toHaveText(LINK_BOARD)
   })
 })
