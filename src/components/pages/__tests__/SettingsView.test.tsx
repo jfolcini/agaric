@@ -90,6 +90,7 @@ const RAIL_TAB_IDS = [
   'spaces',
   'properties',
   'agent',
+  'integrations',
   'sync',
   'data',
   'help',
@@ -162,6 +163,7 @@ beforeEach(() => {
       list_quarantined_sync_slots: () => ({ slots: [], total: 0 }),
       // The Help tab asks whether a package manager owns updates.
       self_update_disabled: () => false,
+      list_integrations: () => [],
     }),
   )
 })
@@ -243,7 +245,7 @@ describe('SettingsView', () => {
         [
           'settings-group-integrations',
           t('settings.groupIntegrations'),
-          [t('settings.tabAgentAccess')],
+          [t('settings.tabAgentAccess'), t('settings.tabIntegrations')],
         ],
         [
           'settings-group-data',
@@ -296,6 +298,7 @@ describe('SettingsView', () => {
         t('settings.tabSpaces'),
         t('settings.tabProperties'),
         t('settings.tabAgentAccess'),
+        t('settings.tabIntegrations'),
         t('settings.tabSync'),
         t('settings.tabData'),
         t('settings.tabHelp'),
@@ -442,6 +445,20 @@ describe('SettingsView', () => {
     expect(notificationsTab).toHaveAttribute('aria-selected', 'true')
     const panel = within(screen.getByTestId('settings-panel-notifications'))
     expect(panel.getByTestId('notifications-enabled-switch')).toBeInTheDocument()
+  })
+
+  it('?settings=integrations opens the GitHub & GitLab tab on its two cards', async () => {
+    window.history.replaceState(null, '', '/?settings=integrations')
+    render(<SettingsView />)
+
+    expectTabSelected('integrations')
+    const panel = within(screen.getByTestId('settings-panel-integrations'))
+    expect(
+      await panel.findByRole('heading', { level: 2, name: t('integrations.github.title') }),
+    ).toBeInTheDocument()
+    expect(
+      panel.getByRole('heading', { level: 2, name: t('integrations.gitlab.title') }),
+    ).toBeInTheDocument()
   })
 
   it('About tab dispatches BUG_REPORT_EVENT on click', async () => {
