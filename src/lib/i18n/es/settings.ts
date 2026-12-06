@@ -285,6 +285,45 @@ export const settings: Record<string, string> = {
   'agentAccess.agents.duplicateName': 'Ya existe un agente llamado {{name}}',
   'agentAccess.agents.invalidName':
     'Usa un nombre de hasta 128 caracteres, sin caracteres de control',
+  'settings.tabIntegrations': 'GitHub y GitLab',
+  'integrations.description':
+    'Muestra el estado de las incidencias, pull requests y solicitudes de fusión de GitHub y GitLab junto a sus enlaces. Los tokens se quedan en este dispositivo y nunca se sincronizan.',
+  'integrations.loadFailed': 'No se pudieron cargar las conexiones con GitHub y GitLab',
+  'integrations.github.title': 'GitHub',
+  'integrations.gitlab.title': 'GitLab',
+  'integrations.tokenLabel': 'Token de acceso',
+  'integrations.connectedAs': 'Conectado como @{{account}}',
+  'integrations.connectedWithToken': 'Conectado con un token',
+  'integrations.cancel': 'Cancelar',
+  'integrations.github.description':
+    'Basta con un token de solo lectura: un token detallado (fine-grained) con acceso de lectura a tus repositorios. Para ver "In progress", dale también acceso de lectura a Projects.',
+  'integrations.github.connect': 'Conectar',
+  'integrations.github.replaceToken': 'Reemplazar token',
+  'integrations.github.saveToken': 'Guardar token',
+  'integrations.github.disconnect': 'Desconectar',
+  'integrations.github.disconnectTitle': '¿Desconectar GitHub?',
+  'integrations.github.disconnectDescription':
+    'Agaric olvida el token en este dispositivo y deja de mostrar el estado de los enlaces de GitHub. El token sigue funcionando en GitHub hasta que lo elimines allí.',
+  'integrations.github.disconnected': 'GitHub desconectado',
+  'integrations.github.disconnectFailed': 'No se pudo desconectar GitHub',
+  'integrations.gitlab.description':
+    'Añade gitlab.com o un servidor propio. El token es opcional: sin él, solo los proyectos públicos muestran su estado.',
+  'integrations.gitlab.empty': 'Aún no hay servidores de GitLab',
+  'integrations.gitlab.emptyDescription':
+    'Añade uno abajo para ver el estado de sus incidencias y solicitudes de fusión.',
+  'integrations.gitlab.publicOnly': 'Solo proyectos públicos, sin token',
+  'integrations.gitlab.remove': 'Quitar',
+  'integrations.gitlab.removeAria': 'Quitar {{host}}',
+  'integrations.gitlab.removeTitle': '¿Quitar {{host}}?',
+  'integrations.gitlab.removeDescription':
+    'Agaric olvida {{host}} y su token en este dispositivo y deja de mostrar el estado de sus enlaces.',
+  'integrations.gitlab.removed': '{{host}} quitado',
+  'integrations.gitlab.removeFailed': 'No se pudo quitar {{host}}',
+  'integrations.gitlab.addServer': 'Añadir servidor',
+  'integrations.gitlab.hostLabel': 'Dirección del servidor',
+  'integrations.gitlab.tokenLabel': 'Token de acceso (opcional)',
+  'integrations.gitlab.resaveHint':
+    'Para añadir o reemplazar el token de un servidor de la lista, vuelve a añadirlo.',
   'settings.groupWorkspace': 'Espacio de trabajo',
   'settings.groupIntegrations': 'Integraciones',
   'settings.groupData': 'Datos y sincronización',

@@ -289,6 +289,45 @@ export const settings: Record<string, string> = {
   'agentAccess.agents.duplicateName': 'Ein Agent namens {{name}} existiert bereits',
   'agentAccess.agents.invalidName':
     'Verwende einen Namen mit bis zu 128 Zeichen, ohne Steuerzeichen',
+  'settings.tabIntegrations': 'GitHub und GitLab',
+  'integrations.description':
+    'Zeigt den Status von Issues, Pull-Requests und Merge-Requests auf GitHub und GitLab neben ihren Links. Tokens bleiben auf diesem Gerät und werden nie synchronisiert.',
+  'integrations.loadFailed': 'Die Verbindungen zu GitHub und GitLab konnten nicht geladen werden',
+  'integrations.github.title': 'GitHub',
+  'integrations.gitlab.title': 'GitLab',
+  'integrations.tokenLabel': 'Zugriffstoken',
+  'integrations.connectedAs': 'Verbunden als @{{account}}',
+  'integrations.connectedWithToken': 'Mit einem Token verbunden',
+  'integrations.cancel': 'Abbrechen',
+  'integrations.github.description':
+    'Ein Token mit Lesezugriff genügt: ein Fine-grained-Token mit Lesezugriff auf deine Repositorys. Damit "In progress" erscheint, gib ihm auch Lesezugriff auf Projects.',
+  'integrations.github.connect': 'Verbinden',
+  'integrations.github.replaceToken': 'Token ersetzen',
+  'integrations.github.saveToken': 'Token speichern',
+  'integrations.github.disconnect': 'Trennen',
+  'integrations.github.disconnectTitle': 'GitHub trennen?',
+  'integrations.github.disconnectDescription':
+    'Agaric vergisst das Token auf diesem Gerät und zeigt den Status von GitHub-Links nicht mehr an. Auf GitHub bleibt das Token gültig, bis du es dort löschst.',
+  'integrations.github.disconnected': 'GitHub getrennt',
+  'integrations.github.disconnectFailed': 'GitHub konnte nicht getrennt werden',
+  'integrations.gitlab.description':
+    'Füge gitlab.com oder einen selbst gehosteten Server hinzu. Das Token ist optional: Ohne Token zeigen nur öffentliche Projekte ihren Status.',
+  'integrations.gitlab.empty': 'Noch keine GitLab-Server',
+  'integrations.gitlab.emptyDescription':
+    'Füge unten einen hinzu, um den Status seiner Issues und Merge-Requests zu sehen.',
+  'integrations.gitlab.publicOnly': 'Nur öffentliche Projekte, kein Token',
+  'integrations.gitlab.remove': 'Entfernen',
+  'integrations.gitlab.removeAria': '{{host}} entfernen',
+  'integrations.gitlab.removeTitle': '{{host}} entfernen?',
+  'integrations.gitlab.removeDescription':
+    'Agaric vergisst {{host}} und sein Token auf diesem Gerät und zeigt den Status seiner Links nicht mehr an.',
+  'integrations.gitlab.removed': '{{host}} entfernt',
+  'integrations.gitlab.removeFailed': '{{host}} konnte nicht entfernt werden',
+  'integrations.gitlab.addServer': 'Server hinzufügen',
+  'integrations.gitlab.hostLabel': 'Serveradresse',
+  'integrations.gitlab.tokenLabel': 'Zugriffstoken (optional)',
+  'integrations.gitlab.resaveHint':
+    'Um das Token eines Servers in der Liste hinzuzufügen oder zu ersetzen, füge ihn erneut hinzu.',
   'settings.groupWorkspace': 'Arbeitsumgebung',
   'settings.groupIntegrations': 'Integrationen',
   'settings.groupData': 'Daten & Synchronisierung',

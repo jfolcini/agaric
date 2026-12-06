@@ -106,6 +106,8 @@ test.describe('Android phone @mobile @settings @markdown @journal', () => {
     const toast = page.locator('[data-sonner-toast]', { hasText: 'Agaric 99.0.0 is available' })
     await expect(toast).toBeVisible()
     await expect(toast.getByRole('button', { name: 'Open releases page' })).toBeVisible()
+    // It stays until closed, over the foot of the phone's Settings list.
+    await toast.getByRole('button', { name: 'Close toast' }).click()
 
     await navigateMobile(page, 'Settings')
     await openSettingsTab(page, 'About')
