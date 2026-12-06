@@ -53,7 +53,6 @@ import {
 } from '@/lib/property-utils'
 import { queryClient } from '@/lib/query-client'
 import { reportIpcErrorWithReason } from '@/lib/report-ipc-error'
-import { cn } from '@/lib/utils'
 import { useSpaceStore } from '@/stores/space'
 
 /** The space marker every space block carries is app bookkeeping (#5629). */
@@ -356,11 +355,10 @@ export function PropertyDefinitionsList(): React.ReactElement {
                 return (
                   // A user property's row is one button, its name stretched over the row
                   // (`after:inset-0`), that opens the property's sheet; the unfit-values
-                  // badge sits above it. On a phone todo_state's cycle help takes a second
-                  // line, flush with the name, while Built-in stays on the name's line (#5925).
+                  // badge sits above it.
                   <ListItem
                     key={def.key}
-                    className="relative max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:gap-y-0"
+                    className="relative max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto]"
                   >
                     <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 coarse:min-h-(--touch-target)">
                       {editable ? (
@@ -383,6 +381,14 @@ export function PropertyDefinitionsList(): React.ReactElement {
                       ) : (
                         <span className="font-medium text-sm">{name}</span>
                       )}
+                      {def.key === 'todo_state' && (
+                        <InfoPopover
+                          variant="icon"
+                          data-testid="todo-state-cycle-help"
+                          ariaLabel={t('propertiesView.taskCycleHelpLabel')}
+                          content={t('propertiesView.taskCycleHelpContent')}
+                        />
+                      )}
                       {/* Type, use count and Built-in are one kind of chip: metadata. */}
                       <Badge tone="metadata">{valueTypeLabel(def, t)}</Badge>
                       {usage?.has(def.key) && (
@@ -400,24 +406,11 @@ export function PropertyDefinitionsList(): React.ReactElement {
                         />
                       )}
                     </div>
-                    {def.key === 'todo_state' && (
-                      <div className="flex items-center max-sm:col-span-2 sm:ml-auto">
-                        <InfoPopover
-                          variant="icon"
-                          data-testid="todo-state-cycle-help"
-                          ariaLabel={t('propertiesView.taskCycleHelpLabel')}
-                          content={t('propertiesView.taskCycleHelpContent')}
-                        />
-                      </div>
-                    )}
                     {def.builtin ? (
                       <Badge
                         tone="metadata"
                         data-testid={`builtin-lock-${def.key}`}
-                        className={cn(
-                          'shrink-0 max-sm:col-start-2 max-sm:row-start-1',
-                          def.key !== 'todo_state' && 'sm:ml-auto',
-                        )}
+                        className="shrink-0 sm:ml-auto"
                       >
                         <Lock aria-hidden="true" />
                         {t('propertiesView.builtIn')}
@@ -425,7 +418,7 @@ export function PropertyDefinitionsList(): React.ReactElement {
                     ) : (
                       <ChevronRight
                         aria-hidden="true"
-                        className="size-4 shrink-0 text-muted-foreground max-sm:col-start-2 max-sm:row-start-1 sm:ml-auto"
+                        className="size-4 shrink-0 text-muted-foreground sm:ml-auto"
                       />
                     )}
                   </ListItem>
