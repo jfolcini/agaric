@@ -3,7 +3,7 @@
  *
  * Only links whose host is configured in Integrations ask for a status (GitHub
  * only with a token, since its API answers no anonymous batch). Every link that
- * asks within one flush window shares one `getIssueStatuses` call, so a page of
+ * asks within one flush window shares one `fetchIssueStatuses` call, so a page of
  * issue links costs one IPC and the backend one GraphQL request per host. The
  * backend owns freshness and the offline fallback; the frontend only stops
  * re-asking within `ISSUE_STATUS_STALE_MS`.
@@ -31,10 +31,14 @@ export function issueStatusQueryKey(url: string): readonly [string, string] {
 /** The backend refreshes a status older than 30 minutes; asking it sooner reads its cache. */
 export const ISSUE_STATUS_STALE_MS = 5 * 60 * 1000
 
-/** `get_issue_statuses` rejects a call with more URLs than this. */
+/** `fetch_issue_statuses` rejects a call with more URLs than this. */
 const MAX_URLS_PER_CALL = 100
 const FLUSH_DELAY_MS = 30
 const EMPTY: readonly Integration[] = []
+
+// Links never fetch the list, so once the client's `gcTime` passed with no link
+// shown, every later link would read it as empty until the app restarts.
+queryClient.setQueryDefaults(integrationsQueryKey, { gcTime: Number.POSITIVE_INFINITY })
 
 async function loadIntegrations(): Promise<Integration[]> {
   return unwrap(await commands.listIntegrations())
@@ -105,6 +109,13 @@ export function loadIssueStatus(url: string): Promise<IssueStatus | null> {
   })
 }
 
+/** Drop a batch a test left unflushed, so it can neither join nor stall the next test's. */
+export function _resetIssueStatusBatchForTest(): void {
+  if (flushTimer !== null) clearTimeout(flushTimer)
+  flushTimer = null
+  pending = new Map()
+}
+
 function flush(): void {
   const batch = pending
   pending = new Map()
@@ -122,7 +133,7 @@ function flush(): void {
 
 async function fetchChunk(urls: string[]): Promise<Map<string, IssueStatus>> {
   try {
-    const statuses = unwrap(await commands.getIssueStatuses(urls))
+    const statuses = unwrap(await commands.fetchIssueStatuses(urls))
     return new Map(statuses.map((status) => [status.url, status]))
   } catch (err) {
     logger.warn('useIssueStatus', 'reading issue statuses failed', { count: urls.length }, err)

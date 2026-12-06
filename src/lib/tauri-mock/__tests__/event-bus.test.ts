@@ -159,6 +159,7 @@ describe('mock event bus (#2683)', () => {
 
       await ipc('get_block', { blockId: SEED_IDS.BLOCK_GS_1 })
       await ipc('record_page_open', { pageId: SEED_IDS.PAGE_GETTING_STARTED })
+      await ipc('fetch_issue_statuses', { urls: ['https://github.com/agaric-demo/notes/issues/1'] })
       await ipc('plugin:clipboard-manager|write_text', { text: 'copied' })
       await expect(ipc('set_priority', { blockId: 'NO_SUCH_BLOCK', level: '1' })).rejects.toThrow()
       await nextTask()

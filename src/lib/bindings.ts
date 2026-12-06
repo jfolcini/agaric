@@ -966,7 +966,7 @@ export const commands = {
 	 *  Tauri command: the state of each issue, pull-request or merge-request
 	 *  URL on a configured host, batched per host.
 	 */
-	getIssueStatuses: (urls: string[], options?: InvokeOptions) => typedError<IssueStatus[], AppError>(__TAURI_INVOKE("get_issue_statuses", { urls }, options)),
+	fetchIssueStatuses: (urls: string[], options?: InvokeOptions) => typedError<IssueStatus[], AppError>(__TAURI_INVOKE("fetch_issue_statuses", { urls }, options)),
 	/**
 	 *  Tauri command: gather bug-report metadata (app version, OS, arch,
 	 *  device id, recent ERROR/WARN log lines). Delegates to
