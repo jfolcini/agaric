@@ -1,0 +1,101 @@
+{
+  "description": "`set_reminder_text` writes two `app_settings` rows that only the Rust reminder job reads; no command reads them back, so the observation is which writes are refused. A blank string is refused whether it is a newline or a no-break space, which Rust's `str::trim` and JS `trim` both strip.",
+  "expected": {
+    "block_tags": [],
+    "blocks": [
+      {
+        "block_type": "page",
+        "content": "Reminders",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B1",
+        "page_id": "B1",
+        "parent_id": null,
+        "position": 1,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      }
+    ],
+    "op_log_digest": {
+      "count": 0,
+      "ops": []
+    },
+    "page_links": [],
+    "properties": []
+  },
+  "expected_ops": [
+    {
+      "code": null,
+      "error": null,
+      "name": "accepts_translated_text",
+      "returns": ["set_reminder_text"]
+    },
+    {
+      "code": null,
+      "error": "validation",
+      "name": "rejects_a_blank_channel_name",
+      "returns": []
+    },
+    {
+      "code": null,
+      "error": "validation",
+      "name": "rejects_a_blank_body",
+      "returns": []
+    }
+  ],
+  "name": "reminder_text_writes",
+  "ops": [
+    {
+      "args": {
+        "text": {
+          "channelName": "Erinnerungen",
+          "dueToday": "Heute fällig"
+        }
+      },
+      "command": "set_reminder_text",
+      "comment": "The words the frontend sends for German.",
+      "name": "accepts_translated_text",
+      "via": "command"
+    },
+    {
+      "args": {
+        "text": {
+          "channelName": "\n",
+          "dueToday": "Heute fällig"
+        }
+      },
+      "command": "set_reminder_text",
+      "comment": "A channel name that is only a newline is blank.",
+      "expect_error": "validation",
+      "name": "rejects_a_blank_channel_name",
+      "via": "command"
+    },
+    {
+      "args": {
+        "text": {
+          "channelName": "Erinnerungen",
+          "dueToday": " "
+        }
+      },
+      "command": "set_reminder_text",
+      "comment": "A body that is only a no-break space is blank.",
+      "expect_error": "validation",
+      "name": "rejects_a_blank_body",
+      "via": "command"
+    }
+  ],
+  "seed": {
+    "blocks": [
+      {
+        "block_type": "page",
+        "content": "Reminders",
+        "id": "S1",
+        "parent_id": null,
+        "position": 1
+      }
+    ],
+    "properties": [],
+    "tags": []
+  }
+}

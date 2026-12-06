@@ -729,6 +729,11 @@ export const commands = {
 	 *  A `time` that is not `HH:MM` surfaces as [`AppError::Validation`].
 	 */
 	setReminderSettings: (settings: ReminderSettings, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("set_reminder_settings", { settings }, options)),
+	/**
+	 *  Tauri command: persist the reminder notification's words in the UI
+	 *  language. A blank string surfaces as [`AppError::Validation`].
+	 */
+	setReminderText: (text: ReminderText, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("set_reminder_text", { text }, options)),
 	pickMirrorFolder: (options?: InvokeOptions) => typedError<string | null, AppError>(__TAURI_INVOKE("pick_mirror_folder", undefined, options)),
 	setMirrorFolder: (path: string | null, readBack: boolean, options?: InvokeOptions) => typedError<MirrorStatus, AppError>(__TAURI_INVOKE("set_mirror_folder", { path, readBack }, options)),
 	setMirrorReadBack: (on: boolean, confirmed: MirrorPending[], options?: InvokeOptions) => typedError<MirrorStatus, AppError>(__TAURI_INVOKE("set_mirror_read_back", { on, confirmed }, options)),
@@ -4331,6 +4336,19 @@ export type ReminderSettings = {
 	time: string,
 };
 
+/**
+ *  The words of a reminder notification, in the app's UI language. The
+ *  translations live in the frontend catalogs: the webview sends them on
+ *  every language change, and the maintenance job, which has no webview to
+ *  ask, reads them here.
+ */
+export type ReminderText = {
+	/**  Name of the Android notification channel reminders post to. */
+	channelName: string,
+	/**  Body of the notification for a task due today. */
+	dueToday: string,
+};
+
 /**  Lightweight metadata returned by [`batch_resolve_inner`]. */
 export type ResolvedBlock = {
 	id: string,
@@ -5563,6 +5581,11 @@ export type TaskNotification = {
 	 *  Optional — a free-form notification need not reference a block.
 	 */
 	blockId?: string | null,
+	/**
+	 *  Name of the Android channel the notification posts to, in the UI
+	 *  language. Absent means [`reminders::DEFAULT_CHANNEL_NAME`].
+	 */
+	channelName?: string | null,
 };
 
 /**

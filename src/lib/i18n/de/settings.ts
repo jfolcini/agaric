@@ -141,6 +141,8 @@ export const settings: Record<string, string> = {
   'notifications.testBody': 'Wenn du das siehst, funktionieren Benachrichtigungen.',
   'notifications.testSent': 'Testbenachrichtigung gesendet',
   'notifications.testFailed': 'Die Testbenachrichtigung konnte nicht gesendet werden',
+  'notifications.reminderDueToday': 'Heute fällig',
+  'notifications.reminderChannelName': 'Erinnerungen',
   'bugReport.title': 'Fehler melden',
   'bugReport.description':
     'Dein Bericht wird nie automatisch gesendet. Prüfe, was geteilt wird, hänge optional Protokolle an und öffne dann ein vorausgefülltes GitHub-Issue.',

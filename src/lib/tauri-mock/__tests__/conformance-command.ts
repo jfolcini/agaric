@@ -275,6 +275,7 @@ const RETURN_SHAPE: Readonly<Record<string, ReturnShape>> = {
   update_peer_name: { idKey: HEADED_ID_KEY, attrs: [], lists: [] },
   set_peer_address: { idKey: HEADED_ID_KEY, attrs: [], lists: [] },
   set_reminder_settings: { idKey: HEADED_ID_KEY, attrs: [], lists: [] },
+  set_reminder_text: { idKey: HEADED_ID_KEY, attrs: [], lists: [] },
   // #4549 — one `app_settings` row, observed by `get_sync_relay_settings`.
   set_sync_relay_settings: { idKey: HEADED_ID_KEY, attrs: [], lists: [] },
   // Its `(block_id, key)` echo is the caller's own args; the snapshot pins the row.

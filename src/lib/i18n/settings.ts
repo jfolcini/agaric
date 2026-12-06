@@ -241,6 +241,11 @@ export const settings: Record<string, string> = {
   'notifications.testSent': 'Test notification sent',
   'notifications.testFailed': 'Could not send the test notification',
 
+  // Translators: A task reminder, shown by the operating system: the body under the task's text,
+  // and the name Android lists the reminders under in the system's notification settings.
+  'notifications.reminderDueToday': 'Due today',
+  'notifications.reminderChannelName': 'Reminders',
+
   // Translators: "Report a bug" dialog (opened from Settings › About or a crash screen): title
   // and subtitle. It prepares an issue on GitHub (the code-hosting website; keep the name).
   'bugReport.title': 'Report a bug',

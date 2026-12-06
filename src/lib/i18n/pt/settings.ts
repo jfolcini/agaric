@@ -140,6 +140,8 @@ export const settings: Record<string, string> = {
   'notifications.testBody': 'Se você está vendo isto, as notificações estão funcionando.',
   'notifications.testSent': 'Notificação de teste enviada',
   'notifications.testFailed': 'Não foi possível enviar a notificação de teste',
+  'notifications.reminderDueToday': 'Vence hoje',
+  'notifications.reminderChannelName': 'Lembretes',
   'bugReport.title': 'Relatar um bug',
   'bugReport.description':
     'Seu relatório nunca é enviado automaticamente. Revise o que será compartilhado, anexe logs se quiser e depois abra uma issue pré-preenchida no GitHub.',

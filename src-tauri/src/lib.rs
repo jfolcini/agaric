@@ -294,6 +294,7 @@ macro_rules! agaric_commands {
             // Task reminders (#4554)
             $crate::commands::notifier::get_reminder_settings,
             $crate::commands::notifier::set_reminder_settings,
+            $crate::commands::notifier::set_reminder_text,
             // The Markdown mirror (#5363)
             $crate::commands::mirror::pick_mirror_folder,
             $crate::commands::mirror::set_mirror_folder,
