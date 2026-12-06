@@ -393,6 +393,15 @@ mod tests {
         assert!(matches!(err, AppError::Validation { .. }), "got {err:?}");
     }
 
+    #[tokio::test]
+    async fn a_blank_title_is_refused_before_anything_is_dispatched() {
+        let app = tauri::test::mock_app();
+        let err = notify_task_inner(app.handle(), &n(" \t", Some("body")))
+            .await
+            .unwrap_err();
+        assert!(matches!(err, AppError::Validation { .. }), "got {err:?}");
+    }
+
     #[test]
     fn block_id_round_trips_through_serde() {
         let json = r#"{"title":"t","body":"b","blockId":"01ABC"}"#;
