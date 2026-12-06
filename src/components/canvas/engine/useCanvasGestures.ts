@@ -154,6 +154,7 @@ export interface CanvasGestures {
   /** As a cancel: without its pointer the gesture cannot finish. */
   onLostPointerCapture: (e: React.PointerEvent) => void
   onDoubleClick: (e: React.MouseEvent) => void
+  onContextMenu: (e: React.MouseEvent) => void
   /** Whether the key was one of these gestures', and so not the camera's. */
   onKeyDown: (e: React.KeyboardEvent) => boolean
   onKeyUp: (e: React.KeyboardEvent) => void
@@ -582,6 +583,11 @@ export function useCanvasGestures(
     onLostPointerCapture: (e) => {
       // A finger is captured by what it lands on, which loses it to the viewport as a drag begins.
       if (e.target === e.currentTarget) drop()
+    },
+    onContextMenu: (e) => {
+      // Android sends its own long-press menu as the hold lands (`use-block-touch-long-press.ts`),
+      // over the card menu a tablet finger's hold opens.
+      if (press.current?.touch === true && !viewOnly) e.preventDefault()
     },
     onDoubleClick: (e) => {
       // A finger's double tap is read from its taps (`onPointerUp`): the double-click a browser

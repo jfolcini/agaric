@@ -1641,7 +1641,7 @@ export async function dragBlock(page: Page, source: Locator, target: Locator): P
 
 // The 400 ms hold (`LONG_PRESS_DELAY`) + headroom: a menu press must out-wait
 // it before lifting. Do not lower without checking it.
-const TOUCH_HOLD_MS = 550
+export const TOUCH_HOLD_MS = 550
 
 interface TouchPipeline {
   start: (x: number, y: number) => Promise<void>

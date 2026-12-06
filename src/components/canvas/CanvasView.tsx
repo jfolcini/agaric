@@ -180,6 +180,7 @@ function CanvasSurface({ store, pageId, pageTitle, editorRef, openInOutline }: C
         // A drag that starts on a link or an image moves the card, not a copy of what was grabbed.
         onDragStart={(e) => e.preventDefault()}
         onDoubleClick={gestures.onDoubleClick}
+        onContextMenu={gestures.onContextMenu}
         onKeyDown={(e) => {
           // A key pressed in a dialog a card opened bubbles here through React, though not
           // through the DOM, and a key typed into a field is that field's.

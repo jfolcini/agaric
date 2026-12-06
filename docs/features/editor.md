@@ -399,7 +399,7 @@ Every card stays a block, so search, tags, links, backlinks, the agenda, history
   A connector whose card is deleted disappears, and comes back if the card is restored.
 - **Touch**: on a tablet a tap selects a card or a connector, a drag moves a card, resizes it from a handle or connects it from a side dot, and a drag on empty canvas pans; two fingers zoom.
   Hold a card and let go for its menu, hold empty canvas and then drag to select the cards the drag touches, and tap a card twice to edit it.
-  On a phone the canvas is for viewing: a finger pans, zooms, follows links and selects a card, whose toolbar holds *Edit in Blocks view*, the outline with that block open for editing.
+  On a phone the canvas is for viewing: a finger pans, zooms and selects a card, whose toolbar holds *Edit in Blocks view*, the outline with that block open for editing.
 - **Elsewhere**: a nested block is not drawn on the canvas, and the outline, the Markdown export and the mirror show the cards as a plain outline, without their layout.
 
 ## File attachments
