@@ -11,7 +11,8 @@ name: Android launch smoke
 # Runs on a release tag (`release.yml` gates `android-build-and-release` on it)
 # and nightly (`scheduled-deep-checks.yml`), never per PR. `workflow_dispatch`
 # runs it on any branch. It ships nothing: the APK is signed with a throwaway
-# key and discarded, so it takes no secrets and restores no cache.
+# key and discarded, so it takes no secrets, and it restores `ci.yml`'s Gradle
+# modules cache without saving one.
 
 on:
   workflow_call: {}
@@ -120,6 +121,18 @@ jobs:
 
       - name: Apply platform-baseline overrides (minSdk 30, jvmTarget 17)
         run: bash scripts/patch-android-build.sh
+
+      - name: Restore Gradle's downloaded modules
+        # Saved on `main` by `ci.yml`'s `android-build`, which says why: Maven
+        # Central's 429s outlast the retries in GRADLE_OPTS.
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            !~/.gradle/caches/modules-2/modules-2.lock
+            !~/.gradle/caches/modules-2/gc.properties
+          key: gradle-modules-release-${{ hashFiles('src-tauri/gen/android/gradle/verification-metadata.xml') }}
+          restore-keys: gradle-modules-
 
       - name: Build Android APK (x86_64 release, unsigned)
         # No `--debug`: the release profile is what sets `panic = "abort"`.
