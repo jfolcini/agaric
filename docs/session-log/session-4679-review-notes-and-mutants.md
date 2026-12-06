@@ -28,7 +28,7 @@ The maintainer asked for three things in one PR:
 - The reminder code:
   - `useReminderText` has no survivor.
   - The test-notification handler's 10 survivors are killed.
-  - The cargo-mutants run on the changed Rust lines is in the PR body.
+  - cargo-mutants on the changed Rust lines: 9 mutants, 7 caught by the existing tests, 1 by a new `notify_task_inner` test, and 1 out of reach. `create_reminder_channel` is compiled for Android only, and CI has no emulator (#6513).
 
 ## Decisions
 
@@ -41,6 +41,10 @@ The maintainer asked for three things in one PR:
 - **The real-binary lane runs in a cloud container** once `webkit2gtk-driver`, `openbox`, `xdotool` and tauri-driver are installed. Build with `npm run tauri -- build --debug --no-bundle …` from a plain shell, then run the spec with `WDIO_SKIP_TAURI_BUILD=1`.
   - A red run that deletes a call leaves its import unused, and the build's `tsc -b` fails before any assertion runs. Neuter the call with `void fn` instead.
   - The binary keeps the mutation until the next build.
+- **cargo-mutants and this workspace.**
+  - Copy mode cannot build: crates `include_str!` files outside `src-tauri`. Run `--in-place` in a throwaway worktree.
+  - That worktree compiles a second full target beside the branch's, which filled the disk here.
+  - `-p agaric` tests only that package. The conformance fixtures live in `agaric-tests`, so pass `--test-package agaric --test-package agaric-tests`.
 - **The real-binary spec clicks English labels.** The Spanish case therefore writes its task first, switches, then sets the due date over IPC, so the reminder cannot fire before the words change.
 
 ## Checks
