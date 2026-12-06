@@ -402,13 +402,13 @@ function typeTarget(a: Record<string, unknown>): TypeTarget {
   }
 }
 
-/** `fetch_live_block_in_tx`: the block a write may touch, or the backend's refusal. */
 /** `normalized_description`: trimmed, `null` when nothing is left. */
 function normalizedDescription(value: unknown): string | null {
   const trimmed = typeof value === 'string' ? value.trim() : ''
   return trimmed === '' ? null : trimmed
 }
 
+/** `fetch_live_block_in_tx`: the block a write may touch, or the backend's refusal. */
 function liveBlock(blockId: string): Record<string, unknown> {
   const b = blocks.get(blockId)
   if (!b) throw notFoundRejection(`block '${blockId}' not found`)

@@ -1,4 +1,4 @@
-# Session 4674 — a property definition says what it is for
+# Session 4677 — a property definition says what it is for
 
 Asked for: a user property carries a note on its purpose, and every built-in has one. The maintainer chose a migration over a frontend-only take.
 
