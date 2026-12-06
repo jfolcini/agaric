@@ -24,10 +24,9 @@ import {
  * it, a drag on empty canvas pans, a hold then a drag draws a marquee, a hold on a card opens its
  * menu and a double tap its editor. A phone views it: a drag pans wherever it starts, a tap
  * selects, a tap on a link follows it, and the selected card's toolbar offers only *Edit in Blocks
- * view*. Every touch is a
- * real one, through Chromium's own input pipeline (`withTouch`). On the mock: what differs here is
- * the device, and the write a drag makes is the one `canvas-move.spec.ts` shows on the real
- * backend.
+ * view*. Every touch is a real one, through Chromium's own input pipeline (`withTouch`). On the
+ * mock: what differs here is the device, and the write a drag makes is the one
+ * `canvas-move.spec.ts` shows on the real backend.
  */
 
 const SCOPE = { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL }
