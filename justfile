@@ -252,3 +252,26 @@ pins-stale:
 [group('pins')]
 update-gradle-verification:
     bash scripts/update-gradle-verification.sh
+
+# --- Store packaging ---------------------------------------------------------
+
+# Write the cargo-sources.json and node-sources.json Flathub builds <rev> (a release tag, or HEAD for a local test build) from into <dir>, relative to where you run it, with the generators org.flatpak.Builder ships (packaging/flathub/README.md).
+[group('packaging')]
+[no-cd]
+flathub-sources rev dir:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    mkdir -p "{{ dir }}"
+    out="$(cd "{{ dir }}" && pwd)"
+    # The Builder runs sandboxed with a private /tmp, so its input and output
+    # must live elsewhere.
+    case "$out/" in /tmp/*) echo "error: $out is under /tmp, which org.flatpak.Builder cannot see; pick a directory under your home." >&2; exit 1 ;; esac
+    repo="{{ justfile_directory() }}"
+    commit="$(git -C "$repo" rev-parse --verify --quiet "{{ rev }}^{commit}")" || { echo "error: {{ rev }} names no commit in $repo." >&2; exit 1; }
+    lock="$out/.lockfiles-$commit"
+    mkdir -p "$lock"
+    trap 'rm -rf "${lock:?}"' EXIT
+    git -C "$repo" archive "$commit" package-lock.json src-tauri/Cargo.lock | tar -x -C "$lock"
+    flatpak run --command=flatpak-cargo-generator org.flatpak.Builder "$lock/src-tauri/Cargo.lock" -o "$out/cargo-sources.json"
+    flatpak run --command=flatpak-node-generator org.flatpak.Builder npm "$lock/package-lock.json" -o "$out/node-sources.json"
+    echo "Wrote $out/cargo-sources.json and $out/node-sources.json for {{ rev }}, commit $commit."
