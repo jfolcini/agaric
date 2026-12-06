@@ -83,7 +83,7 @@ describe('LinkPreviewTooltip with an issue status', () => {
   it('names the state, with its icon, under the page title', async () => {
     hover(PAGE)
     const line = await stateLine()
-    expect(line).toHaveTextContent(t('link.issueState.issue_in_progress'))
+    expect(line).toHaveTextContent(t('link.issueState.issueInProgress'))
     expect(line.querySelector('[data-issue-state]')?.getAttribute('data-issue-state')).toBe(
       'issue_in_progress',
     )
@@ -111,13 +111,13 @@ describe('LinkPreviewTooltip with an issue status', () => {
   it('falls back to the address when neither the page nor the provider has a title', async () => {
     answerStatus({ state: 'pr_draft', title: null })
     hover({ ...PAGE, title: null })
-    expect(await stateLine()).toHaveTextContent(t('link.issueState.pr_draft'))
+    expect(await stateLine()).toHaveTextContent(t('link.issueState.prDraft'))
     expect(screen.getByText(ISSUE)).toBeInTheDocument()
   })
 
   it('names the state while the page is still loading', async () => {
     hover(null, true)
-    expect(await stateLine()).toHaveTextContent(t('link.issueState.issue_in_progress'))
+    expect(await stateLine()).toHaveTextContent(t('link.issueState.issueInProgress'))
   })
 
   it('keeps the not-found tag and shows no state for a link with no status', async () => {

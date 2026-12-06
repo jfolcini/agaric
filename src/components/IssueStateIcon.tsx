@@ -4,8 +4,21 @@ import type { IssueState } from '@/lib/bindings'
 import { i18n } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 
+const LABEL_KEYS: Record<IssueState, string> = {
+  issue_open: 'link.issueState.issueOpen',
+  issue_in_progress: 'link.issueState.issueInProgress',
+  issue_completed: 'link.issueState.issueCompleted',
+  issue_not_planned: 'link.issueState.issueNotPlanned',
+  issue_duplicate: 'link.issueState.issueDuplicate',
+  issue_closed: 'link.issueState.issueClosed',
+  pr_draft: 'link.issueState.prDraft',
+  pr_open: 'link.issueState.prOpen',
+  pr_merged: 'link.issueState.prMerged',
+  pr_closed: 'link.issueState.prClosed',
+}
+
 export function issueStateLabel(state: IssueState): string {
-  return i18n.t(`link.issueState.${state}`)
+  return i18n.t(LABEL_KEYS[state])
 }
 
 /**

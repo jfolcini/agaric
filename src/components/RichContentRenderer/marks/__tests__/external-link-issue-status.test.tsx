@@ -62,7 +62,7 @@ describe('a static external link with an issue status', () => {
   it('shows the state in the arrow’s place and names it', async () => {
     const { container } = renderLink(PR)
     const link = await screen.findByRole('link', {
-      name: `Fix the parser, ${t('link.issueState.pr_merged')} ${t('link.opensInNewTab')}`,
+      name: `Fix the parser, ${t('link.issueState.prMerged')} ${t('link.opensInNewTab')}`,
     })
     const icon = link.querySelector('[data-issue-state]')
     expect(icon?.getAttribute('data-issue-state')).toBe('pr_merged')
@@ -120,7 +120,7 @@ describe('a static external link with an issue status', () => {
 
   it('has no a11y violations', async () => {
     const { container } = renderLink(PR)
-    await screen.findByRole('link', { name: new RegExp(t('link.issueState.pr_merged')) })
+    await screen.findByRole('link', { name: new RegExp(t('link.issueState.prMerged')) })
     await waitFor(async () => {
       expect(await axe(container)).toHaveNoViolations()
     })

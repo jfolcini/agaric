@@ -23,6 +23,7 @@ What shipped:
 - **Only hosts the user added are contacted, and none by default.** The integration client skips the link-metadata SSRF resolver on purpose, because a self-hosted GitLab often sits on a LAN. It is HTTPS-only and follows no redirect, so a token reaches only its own host.
 - **GitLab batches 30 links per request, GitHub 100.** gitlab.com refuses a query whose complexity exceeds 200.
 - **The GitHub query reads a pull request's state as `pullRequestState: state`.** An issue's `state` and a pull request's `state` have different enum types, and GraphQL forbids two leaf fields of one name and different types in one selection. GitHub accepts that only as a legacy exception it can turn off.
+- **The GitLab host field lowercases what is typed and keeps only the host of a pasted address.** This was the reviewer's note; the backend still rejects anything else.
 - **A phone keeps the Integrations group.** `main` hid Agent access on phones and tablets, which emptied the group there; GitHub & GitLab now sits in it and works on a phone.
 - **SECURITY.md lists the status lookups as a third bounded, opt-in network exception.** PRIVACY.md has a section for them; its effective date moved to today, at the maintainer's request.
 
@@ -31,6 +32,7 @@ What shipped:
 - **The page-metadata `upsert` was `INSERT OR REPLACE`, which would have wiped the status columns.** It is `ON CONFLICT DO UPDATE` now, and a row that holds only a status (`fetched_at = 0`) does not count as page metadata.
 - **Each status in a batch fired its own full-document redraw in every mounted editor.** Redraws now coalesce into one per task.
 - **A thirteenth Settings tab cut off the last one on touch tablets 768 to 813 px tall.** The touch rail now turns sticky at `51rem`.
+- **An i18n key may hold an underscore only as a plural suffix (`src/lib/__tests__/i18n.test.ts`).** So the state labels are camelCase keys, mapped from the snake_case states in `IssueStateIcon.tsx`. A vitest run scoped to the changed modules misses that test.
 - **`main` took migration 0136 while this branch was open.** The status migration and its test are now 0137, committed with `SKIP=migrations-immutable` as `src-tauri/migrations/AGENTS.md` says.
 
 ## Checks

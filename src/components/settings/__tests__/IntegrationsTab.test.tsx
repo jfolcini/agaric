@@ -381,6 +381,19 @@ describe('IntegrationsTab', () => {
       expect(tokenField()).toHaveValue('')
     })
 
+    it('adds a server pasted as an address with capitals under its bare host', async () => {
+      const user = userEvent.setup()
+      await renderLoaded()
+
+      await user.clear(hostField())
+      await user.type(hostField(), 'https://GitLab.Example.org/group/project')
+      await user.click(addServer())
+
+      const row = await within(gitlabCard()).findByRole('listitem')
+      expect(row).toHaveTextContent('gitlab.example.org')
+      expect([...stored.keys()]).toEqual(['gitlab.example.org'])
+    })
+
     it('adding a listed server again replaces its token', async () => {
       seed(GITLAB_PUBLIC)
       const user = userEvent.setup()

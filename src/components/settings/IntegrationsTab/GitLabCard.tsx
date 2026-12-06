@@ -29,6 +29,17 @@ import { notify } from '@/lib/notify'
 
 const GITLAB_COM = 'gitlab.com'
 
+/** The host the backend takes from what was typed: lowercase, without a pasted address's scheme or path. */
+function hostOf(typed: string): string {
+  const host = typed.trim().toLowerCase()
+  if (!host.includes('://')) return host
+  try {
+    return new URL(host).host
+  } catch {
+    return host
+  }
+}
+
 export function GitLabCard({ servers }: { servers: Integration[] }): React.ReactElement {
   const { t } = useTranslation()
   const [removeTarget, setRemoveTarget] = useState<Integration | null>(null)
@@ -132,7 +143,7 @@ function GitLabServerForm({ initialHost }: { initialHost: string }): React.React
 
   const submit = async () => {
     if (host.trim() === '') return
-    if (await save(host.trim(), token.trim() === '' ? null : token)) {
+    if (await save(hostOf(host), token.trim() === '' ? null : token)) {
       setHost('')
       setToken('')
     }

@@ -255,7 +255,7 @@ describe('IssueStatusIcon', () => {
     const ed = createEditor(LINK)
     await statusesArrive()
     const icon = ed.view.dom.querySelector('a.external-link [data-issue-state]')
-    expect(icon?.getAttribute('data-issue-label')).toBe(t('link.issueState.pr_merged'))
+    expect(icon?.getAttribute('data-issue-label')).toBe(t('link.issueState.prMerged'))
   })
 
   it('draws every status of a batch in one redraw', async () => {
