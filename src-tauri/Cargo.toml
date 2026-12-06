@@ -27,11 +27,12 @@ members = [".", "agaric-core", "agaric-store", "agaric-engine", "agaric-sync", "
 name = "agaric"
 version = "1.0.3"
 edition = "2024"
-# #640: MSRV documentation — keep in lockstep with rust-toolchain.toml, which
-# the CI workflows read for their toolchain.
-# cargo refuses (resolver) / warns (build) when a consumer's toolchain is
-# older than this, instead of failing with inscrutable syntax errors.
-rust-version = "1.100.1"
+# The Rust of Flathub's `rust-stable` extension, which builds the Flatpak
+# (packaging/flathub/README.md) and trails rust-toolchain.toml's pin: cargo
+# refuses to build with a toolchain older than this. Raise it only once that
+# extension has the newer Rust; clippy's `incompatible_msrv` flags a std API
+# newer than it.
+rust-version = "1.98"
 license = "GPL-3.0-or-later"
 publish = false
 # Two binaries in this crate — `agaric` (the Tauri app, implicit via

@@ -6,13 +6,13 @@
 - **The pull request.** AI tools must not open or automate it, or write its commit messages, its description, or replies to reviewers.
 - **The disclosure.** The submitter discloses the AI-generated material in the app and its Flathub packaging. Reviewers can still turn the app down over it.
 
-**One blocker is not the policy: the Rust version.** Every crate's `rust-version` equals the toolchain `rust-toolchain.toml` pins (#640), and Flathub's newest `rust-stable` extension is older, so cargo stops at its version check before compiling anything. The code itself compiles on the extension's Rust. No release builds on Flathub until `rust-version` is lowered to the extension's version or the extension catches up.
+**Releases up to 1.0.3 do not build on Flathub.** Their crates declare a `rust-version` newer than Flathub's `rust-stable` extension, so cargo stops before compiling anything. The crates now declare the extension's Rust, so the first release to submit is the one after 1.0.3.
 
 ## What's ready
 
 | Piece | State |
 |------|-------|
-| [`io.github.jfolcini.Agaric.metainfo.xml`](io.github.jfolcini.Agaric.metainfo.xml) | Valid under `appstreamcli validate` and `flatpak-builder-lint appstream`. `scripts/bump-version.sh` adds each release's `<release>` and pins the screenshot URLs to its tag, so any release can be submitted once the Rust version builds. |
+| [`io.github.jfolcini.Agaric.metainfo.xml`](io.github.jfolcini.Agaric.metainfo.xml) | Valid under `appstreamcli validate` and `flatpak-builder-lint appstream`. `scripts/bump-version.sh` adds each release's `<release>` and pins the screenshot URLs to its tag, so any release after 1.0.3 can be submitted. |
 | [`io.github.jfolcini.Agaric.desktop`](io.github.jfolcini.Agaric.desktop) | Valid under `desktop-file-validate`. Tauri generates its own, but that one ships an empty `Categories=` and `Icon=agaric`. |
 | [`screenshots/`](screenshots) | Real captures of the app, which the MetaInfo names. |
 | `just flathub-sources <rev> <dir>` | Writes a release tag's `cargo-sources.json` and `node-sources.json` with the generators `org.flatpak.Builder` ships, the same ones Flathub's own docs name. They are generated, not written, and not committed here. |
