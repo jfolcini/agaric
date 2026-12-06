@@ -1,4 +1,4 @@
-//! #4554 — desktop task reminders: one OS notification per task on its due
+//! #4554 — task reminders: one OS notification per task on its due
 //! date, fired by a [`crate::maintenance::MaintenanceJob`] on the daemon's
 //! 60 s tick.
 //!
@@ -20,9 +20,10 @@
 //! detached thread parked per attempt (`commands::notifier`), and that is how
 //! a recovering daemon delivers a burst of stale copies.
 //!
-//! Desktop only, and only while the process runs. A closed app fires nothing;
-//! a minimised or unfocused one does. The Android arm, lead offsets, a per-task
-//! `reminder` property and the catch-up digest are not built.
+//! Only while the process runs, on Android as on desktop. A closed app fires
+//! nothing; a minimised or unfocused one does. Android's OS-scheduled alarms,
+//! lead offsets, a per-task `reminder` property and the catch-up digest are
+//! not built.
 
 use chrono::{NaiveDate, NaiveDateTime, NaiveTime};
 use serde::{Deserialize, Serialize};
