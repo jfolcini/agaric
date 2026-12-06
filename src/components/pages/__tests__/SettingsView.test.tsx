@@ -452,16 +452,19 @@ describe('SettingsView', () => {
 
     const withoutAgent = RAIL_TAB_IDS.filter((id) => id !== 'agent')
 
-    it('the rail has no Agent access tab and no Integrations group', () => {
+    it('the rail has no Agent access tab and keeps GitHub & GitLab under Integrations', () => {
       render(<SettingsView />)
 
       expect(screen.getAllByRole('tab').map((tab) => tab.id)).toEqual(
         withoutAgent.map((id) => `settings-tab-${id}`),
       )
-      expect(document.getElementById('settings-group-integrations')).toBeNull()
+      expect(screen.getByRole('tab', { name: t('settings.tabIntegrations') })).toHaveAttribute(
+        'aria-describedby',
+        'settings-group-integrations',
+      )
     })
 
-    it('the section list has no Agent access row and no Integrations group', () => {
+    it('the section list has no Agent access row and keeps the Integrations group', () => {
       vi.mocked(usePhoneLayout).mockReturnValue(true)
       render(<SettingsView />)
 
@@ -471,7 +474,7 @@ describe('SettingsView', () => {
           .getAllByRole('button')
           .map((row) => row.id),
       ).toEqual(withoutAgent.map((id) => `settings-section-${id}`))
-      expect(within(sections).getAllByRole('heading', { level: 2 })).toHaveLength(3)
+      expect(within(sections).getAllByRole('heading', { level: 2 })).toHaveLength(4)
     })
 
     it('a link to Agent access opens General', async () => {
