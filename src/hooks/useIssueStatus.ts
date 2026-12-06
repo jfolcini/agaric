@@ -29,7 +29,7 @@ export function issueStatusQueryKey(url: string): readonly [string, string] {
 }
 
 /** The backend refreshes a status older than 30 minutes; asking it sooner reads its cache. */
-export const ISSUE_STATUS_STALE_MS = 5 * 60 * 1000
+const ISSUE_STATUS_STALE_MS = 5 * 60 * 1000
 
 /** `fetch_issue_statuses` rejects a call with more URLs than this. */
 const MAX_URLS_PER_CALL = 100

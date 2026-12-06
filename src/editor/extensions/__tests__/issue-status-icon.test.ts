@@ -20,6 +20,7 @@ import type { DocNode } from '@/editor/types'
 import { contentExtensions } from '@/editor/use-roving-editor'
 import { integrationsQueryKey, _resetIssueStatusBatchForTest } from '@/hooks/useIssueStatus'
 import type { Integration, IssueState, IssueStatus } from '@/lib/bindings'
+import { t } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 import { PREFERENCES, writePreference } from '@/lib/preferences'
 import { queryClient } from '@/lib/query-client'
@@ -242,6 +243,34 @@ describe('IssueStatusIcon', () => {
     const ed = createEditor(`[one **two** three](${PR}) [*four*](${ISSUE})`)
     await statusesArrive()
     expect(icons(ed)).toEqual(['pr_merged: three', 'issue_open:four'])
+  })
+
+  it('draws an icon on each of two links with nothing between them', async () => {
+    const ed = createEditor(`[a](${PR})[b](${ISSUE})`)
+    await statusesArrive()
+    expect(icons(ed)).toEqual(['pr_merged:a', 'issue_open:b'])
+  })
+
+  it('names the state for assistive tech, as the static link’s name does', async () => {
+    const ed = createEditor(LINK)
+    await statusesArrive()
+    const icon = ed.view.dom.querySelector('a.external-link [data-issue-state]')
+    expect(icon?.getAttribute('data-issue-label')).toBe(t('link.issueState.pr_merged'))
+  })
+
+  it('draws every status of a batch in one redraw', async () => {
+    const ed = createEditor(`[a](${PR}) [b](${ISSUE}) [c](https://github.com/o/r/pull/8)`)
+    answerStatuses({
+      [PR]: 'pr_merged',
+      [ISSUE]: 'issue_open',
+      'https://github.com/o/r/pull/8': 'pr_draft',
+    })
+    const transactions = vi.fn()
+    ed.on('transaction', transactions)
+    await statusesArrive()
+    expect(icons(ed)).toEqual(['pr_merged:a', 'issue_open:b', 'pr_draft:c'])
+    expect(statusCalls()).toHaveLength(1)
+    expect(transactions).toHaveBeenCalledTimes(1)
   })
 
   it('shows nothing, and logs, when reading the statuses fails', async () => {
