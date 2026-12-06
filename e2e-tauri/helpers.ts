@@ -342,7 +342,7 @@ export async function openJournalBlockEditor(): Promise<void> {
     // a static that already holds text would hand `typeMarkerVerified` a
     // non-empty editor, which its retry clears. "Empty" is the `.block-placeholder`
     // span `StaticBlock` renders in place of content, NOT empty text: that span
-    // holds the visible "Type / for commands..." hint, so a text check reads the
+    // holds the visible placeholder hint (`block.emptyPlaceholder`), so a text check reads the
     // seed block as non-empty and the fallback never fires (run 35750968153).
     if (lastStatic !== undefined && (await lastStatic.$('.block-placeholder').isExisting())) {
       await lastStatic.click()
