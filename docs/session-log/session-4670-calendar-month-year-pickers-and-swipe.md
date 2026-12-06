@@ -1,4 +1,4 @@
-# Session 4669 — calendar month and year pickers, swipe to page the month
+# Session 4670 — calendar month and year pickers, swipe to page the month
 
 Asked for: touch gestures on the calendar on mobile, and, on every platform, the month name opening a month picker and the year a year picker spanning 50 years either side of now.
 
