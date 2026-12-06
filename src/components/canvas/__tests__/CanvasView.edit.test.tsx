@@ -189,14 +189,19 @@ describe('CanvasView card editor: opening', () => {
     expect(editingIds()).toEqual([])
   })
 
-  it('a finger’s second tap on a card opens its editor, the first having selected it', async () => {
+  it('a finger’s second tap on a card, up to a double tap after the first, opens its editor, the first having selected it', async () => {
     const { alpha } = await openBoard()
-
-    tap(cardOf(alpha))
-    expect(selectedIds()).toEqual([alpha])
-    await landed()
-    expect(editingIds()).toEqual([])
-    tap(cardOf(alpha))
+    const now = vi.spyOn(performance, 'now').mockReturnValue(1000)
+    try {
+      tap(cardOf(alpha))
+      expect(selectedIds()).toEqual([alpha])
+      await landed()
+      expect(editingIds()).toEqual([])
+      now.mockReturnValue(1000 + DOUBLE_TAP)
+      tap(cardOf(alpha))
+    } finally {
+      now.mockRestore()
+    }
     await editorIn(alpha)
 
     expect(editingIds()).toEqual([alpha])
@@ -227,6 +232,45 @@ describe('CanvasView card editor: opening', () => {
 
     expect(useBlockStore.getState().focusedBlockId).toBeNull()
     expect(editingIds()).toEqual([])
+  })
+
+  it.each([
+    [
+      'a double-click',
+      (el: Element) => {
+        fireEvent.doubleClick(el, { clientX: 300, clientY: 200 })
+      },
+    ],
+    [
+      'a finger’s double tap',
+      (el: Element) => {
+        tap(el)
+        tap(el)
+      },
+    ],
+  ])('%s on a card’s text puts the caret where it landed', async (_how, open) => {
+    const { alpha } = await openBoard()
+    const walker = document.createTreeWalker(cardOf(alpha), NodeFilter.SHOW_TEXT)
+    let text = walker.nextNode() as Text
+    while (text.data !== 'Alpha') text = walker.nextNode() as Text
+    // The test DOM lays nothing out: the point the press landed on is between "Al" and "pha".
+    const probed: number[][] = []
+    Object.defineProperty(document, 'caretPositionFromPoint', {
+      configurable: true,
+      value: (x: number, y: number) => {
+        probed.push([x, y])
+        return { offsetNode: text, offset: 2 }
+      },
+    })
+    try {
+      open(text.parentElement as Element)
+      const editor = await editorIn(alpha)
+
+      expect(probed).toEqual([[300, 200]])
+      expect(editor.state.selection.head).toBe(3)
+    } finally {
+      Reflect.deleteProperty(document, 'caretPositionFromPoint')
+    }
   })
 
   it('zoomed out to titles it goes to 100 % on the card', async () => {

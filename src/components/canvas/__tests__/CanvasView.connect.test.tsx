@@ -193,6 +193,29 @@ describe('CanvasView connect dots', () => {
     expect(dotted()).toEqual([])
   })
 
+  it('reaches as far on the screen at any zoom: 20 screen pixels off the card, the dots stay', async () => {
+    // Too wide for the viewport: the board opens fitted, below 100 %.
+    const { pageId, ids } = seedCanvas([
+      ['Alpha', '[0,0,240,120]'],
+      ['Beta', '[1500,0,240,120]'],
+    ])
+    const [alpha = ''] = ids
+    render(
+      <PageBlockStoreProvider pageId={pageId}>
+        <CanvasView pageId={pageId} pageTitle="Board" />
+      </PageBlockStoreProvider>,
+    )
+    await waitFor(() => expect(screen.queryAllByTestId('canvas-card')).toHaveLength(2))
+    const k = onScreen(1, 0).clientX - onScreen(0, 0).clientX
+    expect(k).toBeLessThan(1)
+
+    hover(120, 60)
+    hover(240 + 20 / k, 60)
+    expect(dotted()).toEqual([alpha])
+    hover(240 + 48 / k, 60)
+    expect(dotted()).toEqual([])
+  })
+
   it('a card coming within reach does not take the dots from empty canvas', async () => {
     await openBoard()
     hover(320, 200)
