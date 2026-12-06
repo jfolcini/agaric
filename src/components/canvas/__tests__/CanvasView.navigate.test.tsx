@@ -7,7 +7,7 @@
  */
 
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { axe } from '@/__tests__/helpers/axe'
 import {
@@ -106,6 +106,8 @@ afterEach(() => restoreViewport())
 
 describe('CanvasView opened at a card', () => {
   it('selects the target card, centres it at 100 % on a board fitted to titles, says so and spends it', async () => {
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus')
+    onTestFinished(() => focus.mockRestore())
     const { ids, container } = await openBoard(FAR_BOARD, ([, far = '']) => far)
     const [, far = ''] = ids
 
@@ -116,6 +118,10 @@ describe('CanvasView opened at a card', () => {
     expect(target()).toBeNull()
     // The keys act on it at once: the canvas has the focus, pointing at the card.
     expect(document.activeElement).toBe(viewport())
+    // The test DOM scrolls nothing: the page keeping its scroll shows only in the call.
+    expect(focus.mock.calls.filter((_, i) => focus.mock.contexts[i] === viewport())).toEqual([
+      [{ preventScroll: true }],
+    ])
     expect(viewport()).toHaveAttribute('aria-activedescendant', `canvas-card-${far}`)
     expect(await axe(container)).toHaveNoViolations()
   })

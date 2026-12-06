@@ -5,8 +5,9 @@
  * selected card's toolbar offers only *Edit in Blocks view*. Over the mock backend; the fixtures
  * size the viewport, so the board opens at 100 % and a screen pixel is a world pixel.
  *
- * The camera's own half, a pan or a pinch that d3-zoom reads from touch events, needs a real
- * touch pipeline: `e2e/canvas-touch.spec.ts` shows it, with which fingers the camera is left.
+ * The camera's own half, which d3-zoom reads from touch events, is driven here by touch events sent
+ * beside the pointer events; `e2e/canvas-touch.spec.ts` shows it with a real touch pipeline,
+ * and a pinch.
  */
 
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
@@ -23,7 +24,10 @@ import {
   withBackend,
 } from '@/components/canvas/__tests__/canvas-fixtures'
 import { CanvasView } from '@/components/canvas/CanvasView'
+import type { PropertyRow } from '@/lib/bindings'
+import { haptic } from '@/lib/haptics'
 import { t } from '@/lib/i18n'
+import { dispatch } from '@/lib/tauri-mock/handlers'
 import { seedBlocks } from '@/lib/tauri-mock/seed'
 import { LONG_PRESS_DELAY } from '@/lib/touch-press'
 import { useBlockStore } from '@/stores/blocks'
@@ -36,6 +40,7 @@ let touch = true
 let phone = false
 vi.mock('@/hooks/useIsTouch', () => ({ useIsTouch: () => touch }))
 vi.mock('@/hooks/usePhoneLayout', () => ({ usePhoneLayout: () => phone }))
+vi.mock('@/lib/haptics', () => ({ haptic: vi.fn() }))
 
 interface Board {
   pageId: string
@@ -47,16 +52,17 @@ interface Board {
 }
 
 /**
- * Alpha at (0, 0), Beta at (400, 0) and Gamma at (0, 300), drawn. With `connected`, a connector
- * runs from Alpha to Beta, along y = 60.
+ * Alpha at (0, 0), Beta at (400, 0) and Gamma at (0, 300), drawn. With `edge`, a connector of that
+ * style runs from Alpha to Beta, along y = 60.
  */
-async function openBoard(connected = false): Promise<Board> {
+async function openBoard(edge?: string): Promise<Board> {
   const { pageId, ids } = seedCanvas([
     ['Alpha', '[0,0,240,120]'],
     ['Beta', '[400,0,240,120]'],
     ['Gamma', '[0,300,240,120]'],
   ])
-  if (connected) setText(ids[0] ?? '', `canvas_edge_${ids[1]}`, '{}')
+  const connected = edge !== undefined
+  if (connected) setText(ids[0] ?? '', `canvas_edge_${ids[1]}`, edge)
   const openInOutline = vi.fn<(id: string) => void>()
   const { container } = render(
     <PageBlockStoreProvider pageId={pageId}>
@@ -97,6 +103,10 @@ const selected = () =>
   cardEls()
     .filter((el) => el.hasAttribute('data-selected'))
     .map((el) => el.textContent)
+const editing = () =>
+  cardEls()
+    .filter((el) => el.hasAttribute('data-editing'))
+    .map((el) => el.textContent)
 
 /** The viewport pixel that shows world point (`x`, `y`). */
 function onScreen(x: number, y: number): { clientX: number; clientY: number } {
@@ -126,6 +136,19 @@ function touchMove(el: Element, dx: number, dy: number, at?: object): void {
   })
 }
 
+/** The touch event the finger sends `el` beside its pointer event, as d3-zoom reads it. */
+function touchEvent(
+  type: 'touchstart' | 'touchmove',
+  el: Element,
+  at: { clientX: number; clientY: number },
+): void {
+  const finger = new Touch({ identifier: FINGER.pointerId, target: el, ...at })
+  fireEvent(
+    el,
+    new TouchEvent(type, { bubbles: true, touches: [finger], changedTouches: [finger] }),
+  )
+}
+
 const touchUp = (el: Element): void => {
   fireEvent.pointerUp(el, { ...FINGER, buttons: 0 })
 }
@@ -152,6 +175,24 @@ function hold(el: Element, at: object = START): void {
 const fingerHeld = () => viewport().hasAttribute('data-finger')
 
 const undoStack = (pageId: string) => useUndoStore.getState().pages.get(pageId)?.undoStack ?? []
+
+/** The connector from block `source` to block `target` the mock backend holds, or null. */
+function storedEdge(source: string, target: string): string | null {
+  const rows = dispatch('get_batch_properties', { blockIds: [source] }) as Record<
+    string,
+    PropertyRow[]
+  >
+  return rows[source]?.find((row) => row.key === `canvas_edge_${target}`)?.value_text ?? null
+}
+
+function dot(cardId: string, side: string): HTMLElement {
+  const el = screen
+    .queryAllByTestId('canvas-connect-dot')
+    .find((d) => d.dataset['dotFor'] === cardId && d.dataset['side'] === side)
+  if (!el) throw new Error(`no ${side} dot on ${cardId}`)
+  return el
+}
+
 const menu = () => screen.queryByRole('dialog', { name: t('canvas.moreActions') })
 
 /** Let the answers given so far land. */
@@ -162,8 +203,14 @@ const landed = () =>
 
 let restoreViewport = (): void => {}
 
+/** What a handler threw: React hands it to the window, where the app logs it (`main.tsx`). */
+const thrown: unknown[] = []
+const hear = (e: ErrorEvent): void => void thrown.push(e.error)
+
 beforeEach(() => {
   vi.clearAllMocks()
+  thrown.length = 0
+  window.addEventListener('error', hear)
   restoreViewport = sizeCanvasViewport()
   seedBlocks()
   useResolveStore.setState({ cache: new Map(), version: 0 })
@@ -179,6 +226,8 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers()
   restoreViewport()
+  window.removeEventListener('error', hear)
+  expect.soft(thrown).toEqual([])
 })
 
 describe('CanvasView on a tablet: taps and drags', () => {
@@ -202,7 +251,9 @@ describe('CanvasView on a tablet: taps and drags', () => {
     expect(fingerHeld()).toBe(false)
 
     touchDown(card('Alpha'))
+    touchEvent('touchstart', card('Alpha'), START)
     expect(fingerHeld()).toBe(true)
+    expect(viewport()).not.toHaveAttribute('data-moving')
     touchMove(card('Alpha'), 203, 96)
     expect(selected()).toEqual(['Alpha'])
     expect(boxes()['Alpha']).toEqual([200, 100, 240])
@@ -234,10 +285,16 @@ describe('CanvasView on a tablet: taps and drags', () => {
   it('a drag on empty canvas is the camera’s: no marquee, no card moved, the selection kept', async () => {
     const { alpha } = await openBoard()
     tap(card('Alpha'))
+    const [from, to] = [onScreen(-100, -100), onScreen(500, 60)]
 
-    touchDown(viewport(), onScreen(-100, -100))
+    touchDown(viewport(), from)
+    touchEvent('touchstart', viewport(), from)
     expect(fingerHeld()).toBe(false)
-    touchMove(viewport(), 0, 0, onScreen(500, 60))
+    expect(viewport()).toHaveAttribute('data-moving')
+    touchMove(viewport(), 0, 0, to)
+    touchEvent('touchmove', viewport(), to)
+    // The world point the finger landed on stays under it.
+    expect(onScreen(-100, -100)).toEqual(to)
     expect(screen.getByTestId('canvas-marquee').hidden).toBe(true)
     touchUp(viewport())
 
@@ -261,6 +318,19 @@ describe('CanvasView on a tablet: taps and drags', () => {
 
     expect(boxes()['Alpha']).toEqual([0, 0, 340])
     await waitFor(() => expect(storedRect(alpha)).toBe('[0,0,340,120]'))
+  })
+
+  it('a drag from a dot onto another card connects them', async () => {
+    const { alpha, beta } = await openBoard()
+    tap(card('Alpha'))
+    const right = dot(alpha, 'right')
+
+    touchDown(right, onScreen(260, 60))
+    expect(fingerHeld()).toBe(true)
+    touchMove(right, 0, 0, onScreen(520, 60))
+    touchUp(viewport())
+
+    await waitFor(() => expect(storedEdge(alpha, beta)).toBe('{}'))
   })
 
   it('a second finger gives the drag up: the card goes back, nothing is sent and the camera has both', async () => {
@@ -309,11 +379,24 @@ describe('CanvasView on a tablet: a hold', () => {
   it('on empty canvas, then a drag, draws a marquee that selects every card it touches', async () => {
     await openBoard()
     const marquee = screen.getByTestId('canvas-marquee')
+    const [from, to] = [onScreen(-50, -50), onScreen(500, 60)]
 
-    hold(viewport(), onScreen(-50, -50))
+    // The camera began a pan as the finger landed.
+    vi.useFakeTimers()
+    try {
+      touchDown(viewport(), from)
+      touchEvent('touchstart', viewport(), from)
+      act(() => {
+        vi.advanceTimersByTime(LONG_PRESS_DELAY)
+      })
+    } finally {
+      vi.useRealTimers()
+    }
     // From here the finger is the marquee's, not the camera's pan.
     expect(fingerHeld()).toBe(true)
-    touchMove(viewport(), 0, 0, onScreen(500, 60))
+    touchMove(viewport(), 0, 0, to)
+    touchEvent('touchmove', viewport(), to)
+    expect(onScreen(-50, -50)).toEqual(from)
     expect(marquee.hidden).toBe(false)
     expect(selected()).toEqual(['Alpha', 'Beta'])
     touchUp(viewport())
@@ -347,6 +430,7 @@ describe('CanvasView on a tablet: a hold', () => {
 
     hold(card('Alpha'))
     expect(selected()).toEqual(['Alpha'])
+    expect(vi.mocked(haptic).mock.calls).toEqual([['tick']])
     expect(menu()).toBeNull()
     touchUp(card('Alpha'))
 
@@ -409,6 +493,56 @@ describe('CanvasView on a tablet: a hold', () => {
     expect(menu()).toBeNull()
   })
 
+  it('on empty canvas, let go where it landed, does nothing: the selection stays and no menu opens', async () => {
+    await openBoard()
+    tap(card('Alpha'))
+
+    hold(viewport(), onScreen(300, 200))
+    touchUp(viewport())
+    await landed()
+
+    expect(selected()).toEqual(['Alpha'])
+    expect(menu()).toBeNull()
+  })
+
+  it('on a connector’s label, a handle or a dot is none: no tick, and let go it is a tap', async () => {
+    const { alpha } = await openBoard('{"label":"causes"}')
+
+    const label = screen.getByTestId('canvas-edge-label')
+    hold(label, onScreen(320, 60))
+    touchUp(label)
+    expect(screen.getByTestId('canvas-edge')).toHaveAttribute('data-selected')
+
+    tap(card('Alpha'))
+    const east = screen
+      .getAllByTestId('canvas-resize-handle')
+      .find((h) => h.dataset['handle'] === 'e') as HTMLElement
+    hold(east)
+    touchUp(east)
+    await landed()
+    expect(selected()).toEqual(['Alpha'])
+    expect(menu()).toBeNull()
+
+    const top = dot(alpha, 'top')
+    hold(top, onScreen(120, -20))
+    fireEvent.pointerCancel(top, FINGER)
+
+    expect(haptic).not.toHaveBeenCalled()
+  })
+
+  it('on another card while one is edited opens no menu: there is no toolbar while editing', async () => {
+    await openBoard()
+    tap(card('Alpha'))
+    tap(card('Alpha'))
+    await waitFor(() => expect(editing()).toEqual(['Alpha']))
+
+    hold(card('Beta'))
+    touchUp(card('Beta'))
+    await landed()
+
+    expect(menu()).toBeNull()
+  })
+
   it('keeps the browser’s own long-press menu off what a finger presses, but not off a mouse', async () => {
     await openBoard()
 
@@ -421,6 +555,9 @@ describe('CanvasView on a tablet: a hold', () => {
     fireEvent.pointerDown(card('Beta'), mouse)
     expect(fireEvent.contextMenu(card('Beta')), 'a mouse').toBe(true)
     fireEvent.pointerUp(card('Beta'), mouse)
+    // A right click asks for it with nothing pressed.
+    fireEvent.pointerDown(card('Beta'), { ...mouse, button: 2, ctrlKey: false })
+    expect(fireEvent.contextMenu(card('Beta')), 'a right click').toBe(true)
   })
 
   it('a tap is no hold: the hold’s time passing after the finger is up opens no menu and selects nothing', async () => {
@@ -487,7 +624,7 @@ describe('CanvasView on a touch phone', () => {
   })
 
   it('a tap selects a card, and its toolbar holds only Edit in Blocks view, which opens the outline at it', async () => {
-    const { alpha, container, openInOutline } = await openBoard()
+    const { alpha, beta, container, openInOutline } = await openBoard()
 
     tap(card('Alpha'))
     expect(selected()).toEqual(['Alpha'])
@@ -495,10 +632,21 @@ describe('CanvasView on a touch phone', () => {
     expect(within(toolbar).getAllByRole('button')).toHaveLength(1)
     expect(within(toolbar).queryByRole('radio')).toBeNull()
     expect(toolbar).toHaveAccessibleName('Alpha')
+    // The test DOM gives the toolbar no height: its top is its bottom, the toolbar's gap (8 px)
+    // above the card, with no dots to stand clear of.
+    expect(toolbar.style.transform).toBe(
+      `translate(${onScreen(0, 0).clientX}px, ${onScreen(0, 0).clientY - 8}px)`,
+    )
     expect(await axe(container)).toHaveNoViolations()
 
     fireEvent.click(within(toolbar).getByRole('button', { name: t('canvas.editInOutline') }))
     expect(openInOutline.mock.calls).toEqual([[alpha]])
+
+    tap(card('Beta'))
+    const next = screen.getByTestId('canvas-toolbar')
+    expect(next).toHaveAccessibleName('Beta')
+    fireEvent.click(within(next).getByRole('button', { name: t('canvas.editInOutline') }))
+    expect(openInOutline.mock.calls).toEqual([[alpha], [beta]])
   })
 
   it('shows no handle, no dot and no Add card', async () => {
@@ -552,7 +700,7 @@ describe('CanvasView on a touch phone', () => {
   })
 
   it('a tap on a connector selects nothing: its toolbar would edit it', async () => {
-    await openBoard(true)
+    await openBoard('{}')
 
     tap(viewport(), onScreen(320, 60))
 

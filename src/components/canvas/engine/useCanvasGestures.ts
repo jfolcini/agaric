@@ -183,7 +183,7 @@ export function useCanvasGestures(
   const session = useRef<Session | null>(null)
   const lastPressWasTouch = useRef(false)
   const hold = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
-  const lastTap = useRef<{ cardId: string; at: number } | null>(null)
+  const lastTap = useRef<{ cardId: string | null; at: number } | null>(null)
   const connect = useConnectSession(store, pageId, viewportRef, editing.createConnected)
   useEffect(() => () => clearTimeout(hold.current), [])
 
@@ -194,14 +194,14 @@ export function useCanvasGestures(
   const pans = (p: Press): boolean =>
     p.touch && (viewOnly || (p.cardId === null && p.dot === null && !p.held))
 
-  /** Keep the camera off the finger that is down, or let it have the next one. */
-  const keepFinger = (kept: boolean): void => {
-    viewportRef.current?.toggleAttribute('data-finger', kept)
+  /** Keep the camera off the finger that is down on `viewport`, or let it have the next one. */
+  const keepFinger = (viewport: Element, kept: boolean): void => {
+    viewport.toggleAttribute('data-finger', kept)
   }
 
   /** A finger is down: it is the gesture's where the camera does not pan, and its hold begins. */
-  const fingerDown = (pressed: Press): void => {
-    keepFinger(!pans(pressed))
+  const fingerDown = (viewport: Element, pressed: Press): void => {
+    keepFinger(viewport, !pans(pressed))
     // A handle and a dot are only dragged, a label only tapped, and a phone has no hold.
     if (viewOnly || pressed.handle !== null || pressed.dot !== null || pressed.label !== null) {
       return
@@ -210,7 +210,7 @@ export function useCanvasGestures(
       pressed.held = true
       haptic('tick')
       // On empty canvas the camera began a pan as the finger landed: from here it is a marquee's.
-      keepFinger(true)
+      keepFinger(viewport, true)
       // As a drag: a card outside the selection becomes it.
       if (pressed.cardId !== null && !store.selection.has(pressed.cardId)) {
         announcer.select([pressed.cardId])
@@ -219,9 +219,9 @@ export function useCanvasGestures(
   }
 
   /** The finger is up, or the camera's: its hold is off. */
-  const fingerUp = (): void => {
+  const fingerUp = (viewport: Element): void => {
     clearTimeout(hold.current)
-    keepFinger(false)
+    keepFinger(viewport, false)
   }
 
   /** The marquee from where `from` went down to where `e` is: drawn, and selecting what it touches. */
@@ -421,20 +421,20 @@ export function useCanvasGestures(
   }
 
   /**
-   * Whether the tap of `pressed`, at time `at`, follows a finger's on the same card within
-   * `DOUBLE_TAP`. A tablet finger's tap on a card is remembered for the one after it.
+   * The card whose editor the tap of `pressed`, at time `at`, opens: its own, when a finger tapped
+   * it within `DOUBLE_TAP` before, or else null. A tablet finger's tap is remembered for the one
+   * after it.
    */
-  const secondTap = ({ touch, cardId }: Press, at: number): boolean => {
+  const secondTap = ({ touch, cardId }: Press, at: number): string | null => {
     const prior = lastTap.current
-    const again = prior?.cardId === cardId && at - prior.at <= DOUBLE_TAP
-    lastTap.current = !touch || viewOnly || cardId === null ? null : { cardId, at }
-    return again
+    lastTap.current = !touch || viewOnly ? null : { cardId, at }
+    return prior?.cardId === cardId && at - prior.at <= DOUBLE_TAP ? cardId : null
   }
 
   /** Give up what the pointer began, sending nothing. */
-  const drop = (): void => {
+  const drop = ({ currentTarget }: React.PointerEvent): void => {
     press.current = null
-    fingerUp()
+    fingerUp(currentTarget)
     if (session.current !== null && 'press' in session.current) end(false)
   }
 
@@ -492,7 +492,7 @@ export function useCanvasGestures(
       lastPressWasTouch.current = touch
       // A second finger makes two, the camera's pinch: what the first began is given up.
       if (touch && !e.isPrimary) {
-        drop()
+        drop(e)
         return
       }
       // The middle button and a Space-drag are the camera's.
@@ -532,7 +532,7 @@ export function useCanvasGestures(
         touch,
         held: false,
       }
-      if (touch) fingerDown(press.current)
+      if (touch) fingerDown(e.currentTarget, press.current)
     },
     onPointerMove: (e) => {
       const pressed = press.current
@@ -564,7 +564,7 @@ export function useCanvasGestures(
     onPointerUp: (e) => {
       const pressed = press.current
       press.current = null
-      fingerUp()
+      fingerUp(e.currentTarget)
       if (session.current !== null) {
         if ('press' in session.current) end(true)
         return
@@ -575,14 +575,16 @@ export function useCanvasGestures(
       else if (pressed.held) {
         // The hold selected the card.
         if (pressed.cardId !== null) openMenu()
-      } else if (secondTap(pressed, performance.now()) && pressed.cardId !== null) {
-        editAt(pressed.cardId, e.target as Element, e)
-      } else click(pressed)
+      } else {
+        const tapped = secondTap(pressed, performance.now())
+        if (tapped === null) click(pressed)
+        else editAt(tapped, e.target as Element, e)
+      }
     },
     onPointerCancel: drop,
     onLostPointerCapture: (e) => {
       // A finger is captured by what it lands on, which loses it to the viewport as a drag begins.
-      if (e.target === e.currentTarget) drop()
+      if (e.target === e.currentTarget) drop(e)
     },
     onContextMenu: (e) => {
       // Android sends its own long-press menu as the hold lands (`use-block-touch-long-press.ts`),
