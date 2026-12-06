@@ -188,8 +188,6 @@ export const settings: Record<string, string> = {
   'settings.tabAgentAccess': 'Acceso de agentes',
   'agentAccess.description':
     'Permite que los agentes de este equipo (Claude Desktop, Cursor, Continue, …) se conecten mediante un socket local. Desactivado de forma predeterminada.',
-  'agentAccess.descriptionMobile':
-    'Ninguna aplicación de este dispositivo puede acceder todavía al socket de agentes de Agaric, así que los agentes no pueden conectarse aquí. Configúralos en Agaric en tu equipo; lo que escriban llegará a este dispositivo mediante la sincronización.',
   'agentAccess.loadFailed': 'No se ha podido cargar el estado de MCP',
   'agentAccess.toggleLabel': 'Permitir que los agentes se conecten',
   'agentAccess.toggleDescription':

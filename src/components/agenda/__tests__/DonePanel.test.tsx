@@ -6,7 +6,7 @@
  *  2. Returns null / does not render when no items (totalCount 0)
  *  3. Groups by source page with page titles
  *  4. Sort blocks by ID descending within groups
- *  5. Shows loading spinner during fetch
+ *  5. Renders nothing while the first read is in flight
  *  6. Shows source page breadcrumb from batchResolve
  *  7. Click navigates to source page
  *  8. Shows check icon per block
@@ -313,17 +313,17 @@ describe('DonePanel', () => {
     expect(items[2]).toHaveTextContent('first created')
   })
 
-  // 5. Shows loading skeleton during initial load
-  it('shows loading skeleton during initial load', async () => {
+  // 5. Renders nothing while the first read is in flight
+  it('renders nothing while the first read is in flight', async () => {
     // Never-resolving promise to keep loading state
     mockedQueryByProperty.mockImplementation(() => new Promise(() => {}))
 
     const { container } = render(<DonePanel date="2025-06-15" />)
 
     await waitFor(() => {
-      expect(container.querySelector('[data-slot="skeleton"]')).toBeInTheDocument()
-      expect(container.querySelector('[aria-busy="true"]')).toBeInTheDocument()
+      expect(mockedQueryByProperty).toHaveBeenCalled()
     })
+    expect(container).toBeEmptyDOMElement()
   })
 
   // 6. Shows source page breadcrumb from batchResolve
@@ -444,6 +444,26 @@ describe('DonePanel', () => {
         { kind: 'active', space_id: 'SPACE_1' },
       )
     })
+  })
+
+  it('keeps the load-more button busy while the next page loads', async () => {
+    const user = userEvent.setup()
+    mockedQueryByProperty.mockResolvedValueOnce({
+      items: [makeBlock({ id: 'B1', content: 'first block' })],
+      next_cursor: 'cursor_page2',
+      has_more: true,
+      total_count: null,
+    })
+    mockedQueryByProperty.mockImplementationOnce(() => new Promise(() => {}))
+
+    render(<DonePanel date="2025-06-15" />)
+
+    await user.click(await screen.findByRole('button', { name: t('donePanel.loadMoreLabel') }))
+
+    expect(await screen.findByRole('button', { name: t('donePanel.loadingMore') })).toHaveAttribute(
+      'aria-busy',
+      'true',
+    )
   })
 
   // 9b. Hides load more when no more

@@ -51,6 +51,7 @@ export function CopyDefinitionToSpace({
           definition.value_type,
           definition.options,
           definition.multiple ?? null,
+          definition.description ?? null,
         ),
       )
       if (held.value_type === definition.value_type && held.options === definition.options) {

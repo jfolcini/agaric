@@ -34,6 +34,8 @@ export interface DefState {
   options: string | null
   /** Set only on a definition that holds a list (#6741). */
   multiple?: true
+  /** Set only on a definition the user described. */
+  description?: string
 }
 
 export interface DefWrite {
@@ -212,6 +214,7 @@ export function defState(row: Row): DefState {
     value_type: row['value_type'] as string,
     options: (row['options'] as string) ?? null,
     ...(row['multiple'] === true ? { multiple: true as const } : {}),
+    ...(typeof row['description'] === 'string' ? { description: row['description'] } : {}),
   }
 }
 

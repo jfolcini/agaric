@@ -346,9 +346,8 @@ fn merge_def_writes(
     into: PropertyDefState,
 ) -> Result<Vec<PropertyDefWrite>, AppError> {
     let merged = PropertyDefState {
-        value_type: into.value_type.clone(),
         options: union_options(into.options.as_deref(), from.options.as_deref())?,
-        multiple: into.multiple,
+        ..into.clone()
     };
     Ok(vec![
         PropertyDefWrite {

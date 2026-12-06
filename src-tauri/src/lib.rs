@@ -210,6 +210,7 @@ macro_rules! agaric_commands {
             $crate::commands::properties::get_property_def,
             $crate::commands::properties::list_property_defs,
             $crate::commands::properties::update_property_def_options,
+            $crate::commands::properties::set_property_def_description,
             $crate::commands::properties::delete_property_def,
             $crate::commands::properties::count_property_usage,
             $crate::commands::property_keys::rename_property_key,

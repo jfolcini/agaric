@@ -49,6 +49,7 @@ On a touch screen, swiping left over the days shows the next month and swiping r
 ## Due Panel (Daily mode)
 
 The Due Panel, headed *Tasks*, lists a day's open tasks (#7155).
+A day with none shows no panel, not even while the tasks load.
 
 - **Tabs**: on today's page and every later one, *All · Overdue · Today · This week · Later · No date*, each with its count, counted from that page's date; the header carries none.
   A task goes under the tab its earlier date (due or scheduled) names: *Overdue* before the page's date, *Today* on it, *This week* through the end of that week (Settings › *Week starts on*), *Later* after it, and *No date* with neither.
@@ -68,6 +69,7 @@ The Due Panel, headed *Tasks*, lists a day's open tasks (#7155).
 
 The Done Panel lists what you completed today, grouped by source page.
 Useful for end-of-day review and for finding the page you just closed something out from.
+Like the Due Panel, it shows only once it has something to list.
 
 ## Agenda mode
 

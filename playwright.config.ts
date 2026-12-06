@@ -164,6 +164,7 @@ const REAL_BACKEND_SPECS = [
   'property-change-refresh.spec.ts',
   'property-datetime.spec.ts',
   'property-def-undo.spec.ts',
+  'property-description.spec.ts',
   'property-key-rename.spec.ts',
   'property-list-drawer.spec.ts',
   'property-picker.spec.ts',

@@ -546,6 +546,7 @@ async fn import_stores_a_front_matter_list_as_a_list_and_export_writes_it_back_6
             value_type: "text".into(),
             options: None,
             multiple,
+            description: None,
         };
         create_property_def_state_inner(&pool, DEV, &mat, TEST_SPACE_ID, key.into(), def)
             .await

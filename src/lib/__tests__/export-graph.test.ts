@@ -1180,7 +1180,7 @@ describe('the space file and the title line (#6277 decision 8)', () => {
           : {
               ...NO_DEFS,
               items: [
-                def('stage', 'select', '["a","b"]'),
+                { ...def('stage', 'select', '["a","b"]'), description: 'How far along it is' },
                 { ...def('authors', 'text'), multiple: true },
               ],
             },
@@ -1199,7 +1199,13 @@ describe('the space file and the title line (#6277 decision 8)', () => {
     expect(await spaceFile(unzipped)).toEqual({
       propertyDefinitions: [
         { key: 'effort', value_type: 'number', options: null },
-        { key: 'stage', value_type: 'select', options: '["a","b"]' },
+        // The description, written only on a key that has one.
+        {
+          key: 'stage',
+          value_type: 'select',
+          options: '["a","b"]',
+          description: 'How far along it is',
+        },
         // #6741 — the flag, written only on a key that holds several values.
         { key: 'authors', value_type: 'text', options: null, multiple: true },
       ],

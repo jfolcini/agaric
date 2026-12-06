@@ -12,6 +12,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react'
 import type * as React from 'react'
 import { createContext, use, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
+  type CalendarMonth,
   type CustomComponents,
   DayPicker,
   type DayPickerProps,
@@ -179,20 +180,13 @@ interface CalendarViewState {
 }
 
 // The custom components below are module-scope so react-day-picker never
-// remounts them; the picker state reaches them through this context.
-const CalendarViewContext = createContext<CalendarViewState | null>(null)
+// remounts them; the picker state reaches them through this context. Only
+// <Calendar> renders them, inside its provider, so the default is never read.
+const CalendarViewContext = createContext({} as CalendarViewState)
 
-function useCalendarView(): CalendarViewState {
-  const view = use(CalendarViewContext)
-  if (view === null) throw new Error('Calendar parts must render inside <Calendar>')
-  return view
-}
-
-/** The first day of the displayed month. */
+/** The first day of the displayed month: DayPicker always shows one. */
 function useDisplayedMonth(): Date {
-  const [displayed] = useDayPicker().months
-  if (!displayed) throw new Error('DayPicker renders at least one month')
-  return displayed.date
+  return (useDayPicker().months[0] as CalendarMonth).date
 }
 
 const CAPTION_BUTTON_CLASS =
@@ -208,7 +202,7 @@ const CalendarMonthCaption: CustomComponents['MonthCaption'] = ({
 }) => {
   const { t } = useTranslation()
   const { formatters } = useDayPicker()
-  const { picker, togglePicker, toggleRefs } = useCalendarView()
+  const { picker, togglePicker, toggleRefs } = use(CalendarViewContext)
   const month = formatters.formatMonthDropdown(calendarMonth.date)
   const year = formatters.formatYearDropdown(calendarMonth.date)
   return (
@@ -240,7 +234,7 @@ const CalendarMonthCaption: CustomComponents['MonthCaption'] = ({
 
 // The chevrons page the day grid, so they leave with it.
 const CalendarNav: CustomComponents['Nav'] = (props) => {
-  const { picker } = useCalendarView()
+  const { picker } = use(CalendarViewContext)
   return <Nav {...props} hidden={picker !== null} />
 }
 
@@ -274,7 +268,7 @@ const PICKER_BUTTON_CLASS = 'w-full tabular-nums'
 function MonthPicker() {
   const { t } = useTranslation()
   const { goToMonth } = useDayPicker()
-  const { closePicker } = useCalendarView()
+  const { closePicker } = use(CalendarViewContext)
   const displayed = useDisplayedMonth()
   return (
     <fieldset aria-label={t('journal.chooseMonth')} className="h-full min-w-0">
@@ -306,7 +300,7 @@ function MonthPicker() {
 function YearPicker() {
   const { t } = useTranslation()
   const { goToMonth } = useDayPicker()
-  const { closePicker } = useCalendarView()
+  const { closePicker } = use(CalendarViewContext)
   const displayed = useDisplayedMonth()
   const viewportRef = useRef<HTMLDivElement>(null)
   const currentRef = useRef<HTMLButtonElement>(null)
@@ -357,7 +351,7 @@ function YearPicker() {
 // While a picker shows, the day grid stays laid out but invisible under it,
 // so the popover or sheet around the calendar keeps its size.
 const CalendarMonthGrid: CustomComponents['MonthGrid'] = ({ className, ...tableProps }) => {
-  const { picker } = useCalendarView()
+  const { picker } = use(CalendarViewContext)
   const swipe = useMonthSwipe()
   if (picker === null) return <table className={className} {...tableProps} {...swipe} />
   return (

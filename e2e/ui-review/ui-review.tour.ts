@@ -265,8 +265,9 @@ async function views({ page, profile, shot }: Scene): Promise<void> {
   await navigateToView(page, 'Settings')
   if (profile === 'phone') await shot('settings')
   for (const [slug, tab, scrolls] of SETTINGS_TABS) {
-    // Settings shows no Keyboard section where no keyboard has shown itself.
-    if (slug === 'keyboard' && profile === 'phone') continue
+    // Settings shows no Keyboard section where no keyboard has shown itself, and
+    // no Agent access on a phone.
+    if ((slug === 'keyboard' || slug === 'agent-access') && profile === 'phone') continue
     await shot(`settings-${slug}`, () => openSettingsTab(page, tab))
     if (scrolls) await shot(`settings-${slug}-scrolled`, () => scrollView(page, 700))
   }

@@ -306,6 +306,10 @@ pub struct PropertyDefState {
     /// `false`, so ops written before it keep their hash.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub multiple: bool,
+    /// The user's note on what the key is for. Omitted when `None`, so ops
+    /// written before it keep their hash.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
 }
 
 /// Payload for the `set_property_def` op — creates, edits or deletes
@@ -1237,11 +1241,13 @@ mod tests {
                     value_type: "select".into(),
                     options: Some(r#"["draft","done"]"#.into()),
                     multiple: false,
+                    description: None,
                 }),
                 prior: Some(PropertyDefState {
                     value_type: "select".into(),
                     options: Some(r#"["draft"]"#.into()),
                     multiple: false,
+                    description: None,
                 }),
             }),
             OpPayload::RenamePropertyKey(RenamePropertyKeyPayload {
@@ -1260,6 +1266,7 @@ mod tests {
                             value_type: "select".into(),
                             options: Some(r#"["a"]"#.into()),
                             multiple: false,
+                            description: None,
                         }),
                     },
                     PropertyDefWrite {
@@ -1268,11 +1275,13 @@ mod tests {
                             value_type: "select".into(),
                             options: Some(r#"["b","a"]"#.into()),
                             multiple: false,
+                            description: None,
                         }),
                         prior: Some(PropertyDefState {
                             value_type: "select".into(),
                             options: Some(r#"["b"]"#.into()),
                             multiple: false,
+                            description: None,
                         }),
                     },
                 ],
@@ -1730,6 +1739,7 @@ mod tests {
             value_type: value_type.into(),
             options: None,
             multiple: false,
+            description: None,
         };
         let payload = OpPayload::RewriteProperties(RewritePropertiesPayload {
             space_id: BlockId::from_string(TEST_BID).unwrap(),

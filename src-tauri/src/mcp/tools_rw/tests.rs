@@ -704,6 +704,7 @@ async fn set_property_reads_a_datetime_keys_value_6758() {
             value_type: value_type.into(),
             options: None,
             multiple,
+            description: None,
         };
         crate::commands::create_property_def_state_inner(&pool, DEV, &mat, &space, key.into(), def)
             .await
@@ -798,6 +799,7 @@ async fn set_property_takes_a_list_for_a_key_that_holds_one_6741() {
             value_type: value_type.into(),
             options: None,
             multiple: true,
+            description: None,
         };
         crate::commands::create_property_def_state_inner(&pool, DEV, &mat, &space, key.into(), def)
             .await

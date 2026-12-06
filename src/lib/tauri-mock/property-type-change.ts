@@ -136,7 +136,15 @@ function typeChangeTarget(spaceId: string, key: string, target: TypeTarget): [De
       message: `property '${key}' cannot hold a list of booleans`,
     })
   }
-  return [from, { value_type: valueType, options, ...(multiple ? { multiple: true } : {}) }]
+  return [
+    from,
+    {
+      value_type: valueType,
+      options,
+      ...(multiple ? { multiple: true } : {}),
+      ...(from.description === undefined ? {} : { description: from.description }),
+    },
+  ]
 }
 
 interface HeldRow {

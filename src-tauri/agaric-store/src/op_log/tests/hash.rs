@@ -366,6 +366,7 @@ async fn a_list_and_a_multiple_definition_round_trip_through_the_log_6741() {
             value_type: "text".into(),
             options: None,
             multiple: true,
+            description: None,
         }),
         prior: None,
     };

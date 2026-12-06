@@ -50,6 +50,7 @@ async fn fixture() -> Fixture {
             value_type: "select".into(),
             options: Some(r#"["draft","final"]"#.into()),
             multiple: false,
+            description: None,
         },
     )
     .await

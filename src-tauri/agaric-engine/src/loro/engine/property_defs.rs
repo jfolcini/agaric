@@ -5,7 +5,8 @@
 //!
 //! Under [`PROPERTY_DEFINITIONS_ROOT`] each key the space declares holds one
 //! plain map value `{value_type, options}`, with `multiple: true` when it
-//! holds a list (#6741), never a container: two devices
+//! holds a list (#6741) and `description` when the user wrote one, never a
+//! container: two devices
 //! that declare one key concurrently write the same slot, and Loro's per-key
 //! last-writer-wins keeps one whole definition rather than orphaning the
 //! entries of a losing container.
@@ -17,9 +18,11 @@ use super::*;
 const FIELD_VALUE_TYPE: &str = "value_type";
 const FIELD_OPTIONS: &str = "options";
 const FIELD_MULTIPLE: &str = "multiple";
+const FIELD_DESCRIPTION: &str = "description";
 
-/// `def` as the root stores it. `multiple` is written only when set, so a
-/// definition written before it existed is still the map this builds.
+/// `def` as the root stores it. `multiple` and `description` are written only
+/// when set, so a definition written before they existed is still the map
+/// this builds.
 fn def_to_loro(def: &PropertyDefState) -> LoroValue {
     let options = def
         .options
@@ -34,6 +37,9 @@ fn def_to_loro(def: &PropertyDefState) -> LoroValue {
     ];
     if def.multiple {
         fields.push((FIELD_MULTIPLE.to_owned(), LoroValue::Bool(true)));
+    }
+    if let Some(description) = def.description.as_deref() {
+        fields.push((FIELD_DESCRIPTION.to_owned(), LoroValue::from(description)));
     }
     LoroValue::Map(fields.into())
 }
@@ -62,10 +68,16 @@ fn def_from_loro(key: &str, value: &LoroValue) -> Result<PropertyDefState, AppEr
         None => false,
         Some(_) => return Err(shape("multiple is not a boolean")),
     };
+    let description = match fields.get(FIELD_DESCRIPTION) {
+        Some(LoroValue::String(s)) => Some(s.to_string()),
+        None => None,
+        Some(_) => return Err(shape("description is not a string")),
+    };
     Ok(PropertyDefState {
         value_type,
         options,
         multiple,
+        description,
     })
 }
 
@@ -385,6 +397,7 @@ mod tests {
             value_type: value_type.to_owned(),
             options: options.map(str::to_owned),
             multiple: false,
+            description: None,
         }
     }
 
@@ -416,6 +429,31 @@ mod tests {
             "the edit replaced the options and the delete dropped the key"
         );
         assert_eq!(e.read_property_def("due2").unwrap(), None, "deleted");
+    }
+
+    #[test]
+    fn a_description_reads_back_and_a_peer_receives_it() {
+        let mut a = LoroEngine::with_peer_id("dev-a").expect("peer a");
+        let mut b = LoroEngine::with_peer_id("dev-b").expect("peer b");
+        let described = PropertyDefState {
+            description: Some("Hours of focused work".to_owned()),
+            ..def("number", None)
+        };
+        a.apply_set_property_def("effort", Some(&described))
+            .expect("declare");
+        assert_eq!(
+            a.read_property_def("effort").unwrap(),
+            Some(described.clone())
+        );
+        merge_both_ways(&mut a, &mut b);
+        assert_eq!(b.read_property_def("effort").unwrap(), Some(described));
+        a.apply_set_property_def("effort", Some(&def("number", None)))
+            .expect("clear");
+        assert_eq!(
+            a.read_property_def("effort").unwrap(),
+            Some(def("number", None)),
+            "a definition written without one holds none"
+        );
     }
 
     #[test]

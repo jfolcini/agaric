@@ -210,6 +210,7 @@ async fn declare_bib_property_defs(
             value_type: (*value_type).to_owned(),
             options: None,
             multiple,
+            description: None,
         };
         let loro = ctx.materializer.loro_state();
         create_property_def_in_tx(tx, loro, ctx.device_id, space_id, key, def).await?;

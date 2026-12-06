@@ -267,12 +267,16 @@ export const properties: Record<string, string> = {
   'propertiesView.usageCount_other': '{{count}} usos',
   'propertiesView.created': 'Definição de propriedade criada',
   'propertiesView.optionsSaved': 'Opções salvas',
+  'propertiesView.descriptionSaved': 'Descrição salva',
+  'propertiesView.descriptionFailed': 'Não foi possível salvar a descrição',
   'propertiesView.undoFailed': 'Não foi possível desfazer a alteração na definição da propriedade',
   'propertiesView.duplicateKey': 'Já existe uma propriedade com esta chave',
   'propertiesView.editLabel': 'Editar a propriedade {{key}}',
   'propertiesView.editDescription':
-    'Mude o nome, o tipo ou as opções, ou junte, copie ou exclua a propriedade.',
+    'Renomeie ou descreva, mude o tipo ou as opções, ou mescle, copie ou exclua.',
   'propertiesView.nameLabel': 'Nome',
+  'propertiesView.descriptionLabel': 'Descrição',
+  'propertiesView.descriptionPlaceholder': 'Para que serve esta propriedade',
   'propertiesView.typeLabel': 'Tipo',
   'propertiesView.optionsLabel': 'Opções',
   'propertiesView.changeTypeAction': 'Mudar tipo…',
@@ -281,6 +285,36 @@ export const properties: Record<string, string> = {
   'propertiesView.deleteAction': 'Excluir propriedade',
   'propertiesView.builtIn': 'Nativa',
   'propertiesView.definitionsIn': 'Definições em',
+  'propertiesView.builtinDescription.todoState':
+    'O estado da tarefa: TODO, DOING, DONE ou CANCELLED. Um bloco com estado é uma tarefa, que a Agenda lista.',
+  'propertiesView.builtinDescription.priority':
+    'O quanto uma tarefa é urgente: 1 é a mais alta, depois 2 e 3. A Agenda pode ordenar e filtrar por ela.',
+  'propertiesView.builtinDescription.dueDate':
+    'O dia até o qual uma tarefa deve estar feita. A Agenda o mostra, e sua bandeira fica vermelha quando o dia passa.',
+  'propertiesView.builtinDescription.scheduledDate':
+    'O dia em que você pretende trabalhar em uma tarefa. A Agenda mostra a tarefa nesse dia.',
+  'propertiesView.builtinDescription.createdAt':
+    'O dia em que o bloco virou uma tarefa. Definido pelo aplicativo.',
+  'propertiesView.builtinDescription.completedAt':
+    'O dia em que a tarefa foi marcada como DONE. Definido pelo aplicativo.',
+  'propertiesView.builtinDescription.repeat':
+    'Como uma tarefa se repete, por exemplo +1w, .+1w ou daily. Marcá-la como DONE cria sua próxima ocorrência.',
+  'propertiesView.builtinDescription.repeatUntil':
+    'O último dia em que uma tarefa recorrente pode cair.',
+  'propertiesView.builtinDescription.repeatCount':
+    'Quantas vezes uma tarefa recorrente acontece no total.',
+  'propertiesView.builtinDescription.repeatSeq':
+    'Quantas vezes uma tarefa recorrente já foi concluída. Definido pelo aplicativo.',
+  'propertiesView.builtinDescription.repeatOrigin':
+    'A data da qual uma tarefa recorrente partiu. Definida pelo aplicativo.',
+  'propertiesView.builtinDescription.space':
+    'O espaço ao qual o bloco pertence. Definido pelo aplicativo.',
+  'propertiesView.builtinDescription.isSpace':
+    'Marca uma página como espaço. Definido pelo aplicativo.',
+  'propertiesView.builtinDescription.listStyle':
+    'Se o bloco é um item de lista com marcadores ou de lista numerada.',
+  'propertiesView.builtinDescription.meetingDate':
+    'A data de uma página de reunião, para que as consultas encontrem reuniões por data.',
   'propertiesView.copyToSpaceMenuLabel': 'Espaços para onde copiar {{key}}',
   'propertiesView.copiedToSpace': 'Propriedade {{key}} copiada para {{space}}',
   'propertiesView.copyKeptExisting':
