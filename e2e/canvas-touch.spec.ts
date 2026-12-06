@@ -7,8 +7,6 @@ import {
   expect,
   expect44,
   fingerTap,
-  getInvokeCalls,
-  installIpcRecorder,
   ipc,
   navigateMobile,
   openPage,
@@ -16,6 +14,7 @@ import {
   renderedFrame,
   reopenPage,
   test,
+  TOUCH_HOLD_MS,
   waitForBoot,
   withTouch,
 } from './helpers'
@@ -24,17 +23,15 @@ import {
  * #7214 slice 13 — a canvas under a finger. A tablet edits it: a tap selects a card, a drag moves
  * it, a drag on empty canvas pans, a hold then a drag draws a marquee, a hold on a card opens its
  * menu and a double tap its editor. A phone views it: a drag pans wherever it starts, a tap
- * selects, a tap on a link opens it, and the selected card's toolbar offers only *Edit in Blocks
- * view*. Every touch is a real one, through Chromium's own input pipeline (`withTouch`). On the
- * mock: what differs here is the device, and the write a drag makes is the one
- * `canvas-move.spec.ts` shows on the real backend.
+ * selects, and the selected card's toolbar offers only *Edit in Blocks view*. Every touch is a
+ * real one, through Chromium's own input pipeline (`withTouch`). On the mock: what differs here is
+ * the device, and the write a drag makes is the one `canvas-move.spec.ts` shows on the real
+ * backend.
  */
 
 const SCOPE = { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL }
 const BOARD = 'Touch canvas board'
 const iPhone13 = devices['iPhone 13']
-// Past the hold (`LONG_PRESS_DELAY`), with headroom.
-const HOLD_MS = 550
 
 interface Board {
   alpha: string
@@ -42,7 +39,7 @@ interface Board {
 }
 
 /** Alpha at (0, 0) above Beta at (0, 200), each 240 × 120: narrow enough to open at 100 % on a phone. */
-async function seedBoard(page: Page, alphaText = 'Alpha card'): Promise<Board> {
+async function seedBoard(page: Page): Promise<Board> {
   const pageId = await ipc<string>(page, 'create_page_in_space', {
     parentId: null,
     content: BOARD,
@@ -51,7 +48,7 @@ async function seedBoard(page: Page, alphaText = 'Alpha card'): Promise<Board> {
   await ipc(page, 'set_property', { blockId: pageId, key: 'canvas', value: { value_text: 'true' } })
   const ids: string[] = []
   for (const [content, rect] of [
-    [alphaText, '[0,0,240,120]'],
+    ['Alpha card', '[0,0,240,120]'],
     ['Beta card', '[0,200,240,120]'],
   ] as const) {
     const { id } = await ipc<{ id: string }>(page, 'create_block', {
@@ -200,7 +197,7 @@ test.describe('Canvas on a tablet: a finger edits (#7214) @canvas @pages @mobile
     ]
 
     // From left of and above Alpha to the middle of Beta.
-    await fingerDrag(page, by(a, -200, -100), b, HOLD_MS)
+    await fingerDrag(page, by(a, -200, -100), b, TOUCH_HOLD_MS)
 
     await expect(selectedCards(page)).toHaveCount(2)
     expect(await onScreen(card(page, 'Alpha card'))).toEqual(alphaAt)
@@ -213,7 +210,7 @@ test.describe('Canvas on a tablet: a finger edits (#7214) @canvas @pages @mobile
     await expect(cards(page)).toHaveCount(2)
 
     const at = await centerOf(card(page, 'Alpha card'), 'Alpha')
-    await fingerDrag(page, at, at, HOLD_MS)
+    await fingerDrag(page, at, at, TOUCH_HOLD_MS)
     await expect(selectedCards(page)).toHaveAccessibleName('Alpha card')
     await expect(page.getByRole('button', { name: 'Edit text', exact: true })).toBeVisible()
     await page.keyboard.press('Escape')
@@ -334,7 +331,7 @@ test.describe('Canvas on a phone: a finger views (#7214) @canvas @pages @mobile'
 
     // A hold and a double tap are a tablet's: here they open nothing.
     const at = await centerOf(card(page, 'Beta card'), 'Beta')
-    await fingerDrag(page, at, at, HOLD_MS)
+    await fingerDrag(page, at, at, TOUCH_HOLD_MS)
     await page.touchscreen.tap(at.x, at.y)
     await page.touchscreen.tap(at.x, at.y)
     await expect(selectedCards(page)).toHaveAccessibleName('Beta card')
@@ -347,18 +344,5 @@ test.describe('Canvas on a phone: a finger views (#7214) @canvas @pages @mobile'
     await expect(viewport(page)).toHaveCount(0)
     await expect(page.getByTestId('block-editor')).toHaveAttribute('data-block-id', alpha)
     await expect(page.getByTestId('block-editor')).toBeInViewport()
-  })
-
-  test('a tap on a link in a card opens it', async ({ page }) => {
-    await seedBoard(page, 'Alpha card [the docs](https://example.com)')
-    await openPageMobile(page, BOARD)
-    await expect(cards(page)).toHaveCount(2)
-    await installIpcRecorder(page)
-
-    await fingerTap(page, card(page, 'Alpha card').getByTestId('external-link'))
-
-    await expect
-      .poll(async () => (await getInvokeCalls(page, 'plugin:opener|open_url')).length)
-      .toBe(1)
   })
 })

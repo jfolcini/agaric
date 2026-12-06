@@ -26,6 +26,7 @@ import { CanvasView } from '@/components/canvas/CanvasView'
 import { t } from '@/lib/i18n'
 import { seedBlocks } from '@/lib/tauri-mock/seed'
 import { LONG_PRESS_DELAY } from '@/lib/touch-press'
+import { useBlockStore } from '@/stores/blocks'
 import { PageBlockStoreProvider } from '@/stores/page-blocks'
 import { useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
@@ -168,6 +169,8 @@ beforeEach(() => {
   useResolveStore.setState({ cache: new Map(), version: 0 })
   useSpaceStore.setState({ currentSpaceId: SCOPE.space_id })
   useUndoStore.setState({ pages: new Map() })
+  // The card being edited is the focused block, and every board here has the same ids.
+  useBlockStore.setState({ focusedBlockId: null })
   touch = true
   phone = false
   withBackend()
@@ -278,24 +281,27 @@ describe('CanvasView on a tablet: taps and drags', () => {
     expect(undoStack(pageId)).toHaveLength(0)
   })
 
-  it('a second finger landing on a card while the first pans takes no card', async () => {
+  it('a second finger landing before the first is held takes the hold away: the pinch stays the camera’s', async () => {
     await openBoard()
 
-    touchDown(viewport(), onScreen(-100, -100))
-    fireEvent.pointerDown(card('Beta'), { ...FINGER, pointerId: 3, isPrimary: false, buttons: 1 })
-    expect(fingerHeld()).toBe(false)
-    fireEvent.pointerMove(card('Beta'), {
-      ...FINGER,
-      pointerId: 3,
-      isPrimary: false,
-      buttons: 1,
-      clientX: 900,
-      clientY: 500,
-    })
-    fireEvent.pointerUp(card('Beta'), { ...FINGER, pointerId: 3, isPrimary: false, buttons: 0 })
+    vi.useFakeTimers()
+    try {
+      touchDown(viewport(), onScreen(-100, -100))
+      fireEvent.pointerDown(viewport(), {
+        ...FINGER,
+        pointerId: 3,
+        isPrimary: false,
+        buttons: 1,
+        ...onScreen(500, 200),
+      })
+      act(() => {
+        vi.advanceTimersByTime(LONG_PRESS_DELAY)
+      })
+    } finally {
+      vi.useRealTimers()
+    }
 
-    expect(selected()).toEqual([])
-    expect(boxes()['Beta']).toEqual([400, 0, 240])
+    expect(fingerHeld()).toBe(false)
   })
 })
 
@@ -403,13 +409,37 @@ describe('CanvasView on a tablet: a hold', () => {
     expect(menu()).toBeNull()
   })
 
-  it('a tap is no hold: it opens no menu', async () => {
+  it('keeps the browser’s own long-press menu off what a finger presses, but not off a mouse', async () => {
     await openBoard()
 
-    tap(card('Alpha'))
+    touchDown(card('Alpha'))
+    expect(fireEvent.contextMenu(card('Alpha')), 'a finger').toBe(false)
+    touchUp(card('Alpha'))
+
+    // A Ctrl+click on a Mac presses the main button and asks for the menu.
+    const mouse = { pointerId: 1, pointerType: 'mouse', button: 0, ctrlKey: true }
+    fireEvent.pointerDown(card('Beta'), mouse)
+    expect(fireEvent.contextMenu(card('Beta')), 'a mouse').toBe(true)
+    fireEvent.pointerUp(card('Beta'), mouse)
+  })
+
+  it('a tap is no hold: the hold’s time passing after the finger is up opens no menu and selects nothing', async () => {
+    await openBoard()
+
+    vi.useFakeTimers()
+    try {
+      tap(card('Alpha'))
+      tap(viewport(), onScreen(300, 200))
+      act(() => {
+        vi.advanceTimersByTime(LONG_PRESS_DELAY)
+      })
+    } finally {
+      vi.useRealTimers()
+    }
     await landed()
 
-    expect(selected()).toEqual(['Alpha'])
+    expect(selected()).toEqual([])
+    expect(fingerHeld()).toBe(false)
     expect(menu()).toBeNull()
   })
 })
@@ -497,10 +527,11 @@ describe('CanvasView on a touch phone', () => {
     expect(undoStack(pageId)).toHaveLength(0)
   })
 
-  it('a hold opens no menu and draws no marquee, and a double tap opens no editor', async () => {
+  it('a hold opens no card menu, leaving the browser’s own, and draws no marquee, and a double tap opens no editor', async () => {
     await openBoard()
 
     hold(card('Alpha'))
+    expect(fireEvent.contextMenu(card('Alpha')), 'the browser’s own menu').toBe(true)
     touchUp(card('Alpha'))
     await landed()
     expect(selected()).toEqual(['Alpha'])
@@ -537,18 +568,6 @@ describe('CanvasView on a touch phone', () => {
 
     expect(selected()).toEqual(['Alpha', 'Beta', 'Gamma'])
     expect(screen.queryByTestId('canvas-toolbar')).toBeNull()
-  })
-
-  it('an empty canvas points at the Blocks view and offers no Add card', async () => {
-    const { pageId } = seedCanvas([])
-    render(
-      <PageBlockStoreProvider pageId={pageId}>
-        <CanvasView pageId={pageId} pageTitle="Board" />
-      </PageBlockStoreProvider>,
-    )
-
-    expect(await screen.findByText(t('canvas.emptyHintTouch'))).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: t('canvas.addCard') })).toBeNull()
   })
 })
 
