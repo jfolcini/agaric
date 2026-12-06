@@ -2287,6 +2287,80 @@ mark[data-highlight-color='purple'] {
   @apply decoration-link;
 }
 
+/* ── Issue and pull-request state beside an external link ──────────── */
+/* The one mapping from a state to its look, for the static link and the link
+   preview (`IssueStateIcon`) and the editor's link decoration
+   (`issue-status-icon.ts`): the state's lucide glyph as an SVG mask, painted
+   in a token. An issue closed as completed and one closed with no reason given
+   share the tick, not planned and duplicate the slash; the name tells them apart. */
+[data-issue-state='issue_open'] {
+  --issue-state-color: var(--status-done-foreground);
+  --issue-state-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='1'/%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3C/svg%3E");
+}
+[data-issue-state='issue_in_progress'] {
+  --issue-state-color: var(--status-active-foreground);
+  --issue-state-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10.1 2.18a9.93 9.93 0 0 1 3.8 0'/%3E%3Cpath d='M17.6 3.71a9.95 9.95 0 0 1 2.69 2.7'/%3E%3Cpath d='M21.82 10.1a9.93 9.93 0 0 1 0 3.8'/%3E%3Cpath d='M20.29 17.6a9.95 9.95 0 0 1-2.7 2.69'/%3E%3Cpath d='M13.9 21.82a9.94 9.94 0 0 1-3.8 0'/%3E%3Cpath d='M6.4 20.29a9.95 9.95 0 0 1-2.69-2.7'/%3E%3Cpath d='M2.18 13.9a9.93 9.93 0 0 1 0-3.8'/%3E%3Cpath d='M3.71 6.4a9.95 9.95 0 0 1 2.7-2.69'/%3E%3Ccircle cx='12' cy='12' r='1'/%3E%3C/svg%3E");
+}
+[data-issue-state='issue_completed'] {
+  --issue-state-color: var(--alert-note-foreground);
+  --issue-state-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='m16 9-5.5 5.5L8 12'/%3E%3C/svg%3E");
+}
+[data-issue-state='issue_not_planned'],
+[data-issue-state='issue_duplicate'] {
+  --issue-state-color: var(--muted-foreground);
+  --issue-state-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cline x1='9' x2='15' y1='15' y2='9'/%3E%3C/svg%3E");
+}
+[data-issue-state='issue_closed'] {
+  --issue-state-color: var(--muted-foreground);
+  --issue-state-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='m16 9-5.5 5.5L8 12'/%3E%3C/svg%3E");
+}
+[data-issue-state='pr_draft'] {
+  --issue-state-color: var(--muted-foreground);
+  --issue-state-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='18' cy='18' r='3'/%3E%3Ccircle cx='6' cy='6' r='3'/%3E%3Cpath d='M18 6V5'/%3E%3Cpath d='M18 11v-1'/%3E%3Cline x1='6' x2='6' y1='9' y2='21'/%3E%3C/svg%3E");
+}
+[data-issue-state='pr_open'] {
+  --issue-state-color: var(--status-done-foreground);
+  --issue-state-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='18' cy='18' r='3'/%3E%3Ccircle cx='6' cy='6' r='3'/%3E%3Cpath d='M13 6h3a2 2 0 0 1 2 2v7'/%3E%3Cline x1='6' x2='6' y1='9' y2='21'/%3E%3C/svg%3E");
+}
+[data-issue-state='pr_merged'] {
+  --issue-state-color: var(--alert-note-foreground);
+  --issue-state-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='18' cy='18' r='3'/%3E%3Ccircle cx='6' cy='6' r='3'/%3E%3Cpath d='M6 21V9a9 9 0 0 0 9 9'/%3E%3C/svg%3E");
+}
+[data-issue-state='pr_closed'] {
+  --issue-state-color: var(--alert-error-foreground);
+  --issue-state-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m15.5 3.5 5 5'/%3E%3Cpath d='m15.5 8.5 5-5'/%3E%3Cpath d='M18 11.62V15'/%3E%3Cpath d='M6 9v12'/%3E%3Ccircle cx='18' cy='18' r='3'/%3E%3Ccircle cx='6' cy='6' r='3'/%3E%3C/svg%3E");
+}
+.issue-state-icon,
+.issue-state-link::after {
+  background-color: var(--issue-state-color);
+  mask: var(--issue-state-icon) center / contain no-repeat;
+}
+.issue-state-icon {
+  display: inline-block;
+}
+/* The editor's link text ends in the slot the static link keeps for its icon.
+   Pseudo-elements never enter the ProseMirror document. */
+.issue-state-link {
+  position: relative;
+  padding-inline-end: calc(0.8em + 0.125rem);
+}
+.issue-state-link::after {
+  content: '';
+  position: absolute;
+  inset-inline-end: 0;
+  bottom: 0.125em;
+  width: 0.8em;
+  height: 0.8em;
+  pointer-events: none;
+}
+/* Forced colours paint every background Canvas, which would blank the icon. */
+@media (forced-colors: active) {
+  .issue-state-icon,
+  .issue-state-link::after {
+    background-color: CanvasText;
+  }
+}
+
 /* ── Embed container (#4550) ───────────────────────────────────────── */
 /* An embedded block must be unmistakably NOT part of this page's outline:
    a rail on its start side plus a low-contrast ground, and a header strip naming where
@@ -3362,10 +3436,12 @@ body:has([data-slot='dialog-content'], [data-slot='alert-dialog-content']) [data
     overflow-wrap: anywhere;
   }
   /* The address replaces the icon, and the end padding the icon sits in. */
-  .external-link {
+  .external-link,
+  .issue-state-link {
     padding-inline-end: 0;
   }
-  .external-link > svg {
+  .external-link > :is(svg, .issue-state-icon),
+  .issue-state-link::after {
     display: none;
   }
 }
