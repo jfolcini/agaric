@@ -526,7 +526,7 @@ test.describe('phone at 360 × 780 @mobile @journal @settings', () => {
     expect(rect.top, 'calendar top edge').toBeGreaterThanOrEqual(0)
     expect(rect.bottom, 'calendar bottom edge').toBeLessThanOrEqual(780)
 
-    const caption = picker.getByRole('button', { name: 'Go to monthly view' })
+    const caption = picker.getByRole('button', { name: / · Choose month$/ })
     const month = await caption.textContent()
     await picker.getByRole('button', { name: 'Go to the Next Month' }).click()
     await expect(caption).not.toHaveText(month ?? '')

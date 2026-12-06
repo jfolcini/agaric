@@ -2,37 +2,52 @@
  * Calendar — a shadcn-style wrapper around react-day-picker v10.
  *
  * Provides Tailwind styling consistent with the app's design system.
- * Supports week numbers (clickable) and Monday-start weeks.
+ * Supports week numbers (clickable) and Monday-start weeks. The caption's
+ * month and year are buttons that swap the day grid for a month grid or a
+ * year list, and a horizontal swipe over the day grid pages the month.
  */
 
+import { format } from 'date-fns'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import type * as React from 'react'
-import { useMemo } from 'react'
+import { createContext, use, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
   type CustomComponents,
   DayPicker,
   type DayPickerProps,
+  Nav,
   useDayPicker,
 } from 'react-day-picker'
+import { useTranslation } from 'react-i18next'
 
-import { buttonVariants } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
+import { ScrollArea } from '@/components/ui/scroll-area'
 import { i18n } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 
 export type CalendarProps = DayPickerProps & {
   /** Called when a week number is clicked with the week number and the dates in that week. */
   onWeekNumberClick?: (weekNumber: number, dates: Date[]) => void
-  /** Called when the month caption label is clicked with the month's Date. */
-  onMonthClick?: (month: Date) => void
+  /** Called when a month or year picker replaces the day grid, and with null when it goes. */
+  onPickerChange?: (picker: CalendarPicker | null) => void
   ref?: React.Ref<HTMLDivElement>
 }
+
+/** The picker the caption's month or year button shows in place of the day grid. */
+export type CalendarPicker = 'months' | 'years'
+
+/** The year list runs this many years either side of the current year. */
+export const YEAR_PICKER_SPAN = 50
+
+/** A horizontal swipe shorter than this does not page the month (px). */
+export const SWIPE_MIN_DISTANCE = 50
 
 // Hoisted to module scope: `buttonVariants` arguments are literal, so the
 // resulting class strings never change between renders. Computing once at
 // module load avoids redundant work on every render of <Calendar>.
 const NAV_BUTTON_CLASS = cn(
   buttonVariants({ variant: 'outline' }),
-  'size-7 bg-transparent p-0 opacity-50 hover:opacity-100 coarse:size-10',
+  'pointer-events-auto size-7 bg-transparent p-0 opacity-50 hover:opacity-100 coarse:size-10',
 )
 const DAY_BUTTON_CLASS = cn(
   buttonVariants({ variant: 'ghost' }),
@@ -47,12 +62,15 @@ const BASE_CLASS_NAMES = {
   root: 'rdp',
   months: 'flex flex-col sm:flex-row gap-2 relative',
   month: 'flex flex-col gap-4',
-  month_caption: 'flex items-center justify-center pt-1 pb-2 text-sm font-medium h-10',
-  caption_label: 'text-sm font-medium',
-  nav: 'absolute top-0 inset-x-0 flex items-center justify-between h-10 pt-1 px-1',
+  month_caption:
+    'flex items-center justify-center gap-0.5 coarse:gap-2 pt-1 pb-2 text-sm font-medium h-10',
+  // The nav strip lies over the caption; only its chevrons take the pointer.
+  nav: 'pointer-events-none absolute top-0 inset-x-0 flex items-center justify-between h-10 pt-1 px-1',
   button_previous: NAV_BUTTON_CLASS,
   button_next: NAV_BUTTON_CLASS,
-  month_grid: 'w-full border-collapse space-y-1',
+  // `touch-pan-y`: the page keeps vertical scrolling, a horizontal drag is the
+  // month swipe's.
+  month_grid: 'w-full border-collapse space-y-1 touch-pan-y',
   weekdays: 'flex',
   weekday: 'text-muted-foreground rounded-md w-8 font-normal text-xs coarse:w-(--touch-target)',
   week: 'flex w-full mt-2',
@@ -151,33 +169,205 @@ const makeWeekNumber = (
   return WeekNumber
 }
 
-// Read the CURRENTLY displayed month from the DayPicker context rather than
-// `props.defaultMonth`. `defaultMonth` is only the month the picker OPENED on;
-// once the user pages with the chevrons the displayed month diverges from it.
-// The context's `months[0].date` is the first day of the active month, so the
-// caption "go to monthly view" click targets what's on screen (#745).
-// `useDayPicker()` is valid here because CaptionLabel renders inside the
-// DayPicker provider.
-//
-// Defined at module scope (factory closed over the click handler) so the
-// component identity is stable across renders once memoized by the caller.
-const makeCaptionLabel = (
-  onMonthClick: (month: Date) => void,
-): CustomComponents['CaptionLabel'] => {
-  const CaptionLabel: CustomComponents['CaptionLabel'] = ({ children }) => {
-    const { months } = useDayPicker()
-    return (
+interface CalendarViewState {
+  /** The picker shown in place of the day grid, or null for the day grid. */
+  picker: CalendarPicker | null
+  togglePicker: (view: CalendarPicker) => void
+  /** Back to the day grid, focus on the caption button that opened the picker. */
+  closePicker: () => void
+  toggleRefs: Record<CalendarPicker, React.RefObject<HTMLButtonElement | null>>
+}
+
+// The custom components below are module-scope so react-day-picker never
+// remounts them; the picker state reaches them through this context.
+const CalendarViewContext = createContext<CalendarViewState | null>(null)
+
+function useCalendarView(): CalendarViewState {
+  const view = use(CalendarViewContext)
+  if (view === null) throw new Error('Calendar parts must render inside <Calendar>')
+  return view
+}
+
+/** The first day of the displayed month. */
+function useDisplayedMonth(): Date {
+  const [displayed] = useDayPicker().months
+  if (!displayed) throw new Error('DayPicker renders at least one month')
+  return displayed.date
+}
+
+const CAPTION_BUTTON_CLASS =
+  'cursor-pointer rounded-md px-1.5 py-1 text-sm font-medium transition-colors hover:bg-accent hover:text-accent-foreground aria-expanded:bg-accent aria-expanded:text-accent-foreground focus-ring-visible touch-hit-area'
+
+// The month and the year each open their picker. The default caption label
+// stays, visually hidden, as the live region that announces paging.
+const CalendarMonthCaption: CustomComponents['MonthCaption'] = ({
+  calendarMonth,
+  displayIndex: _displayIndex,
+  children,
+  ...divProps
+}) => {
+  const { t } = useTranslation()
+  const { formatters } = useDayPicker()
+  const { picker, togglePicker, toggleRefs } = useCalendarView()
+  const month = formatters.formatMonthDropdown(calendarMonth.date)
+  const year = formatters.formatYearDropdown(calendarMonth.date)
+  return (
+    <div {...divProps}>
+      <span className="sr-only">{children}</span>
       <button
         type="button"
-        className="text-sm font-medium cursor-pointer rounded-md px-2 py-1 hover:bg-accent hover:text-accent-foreground transition-colors focus-ring-visible"
-        onClick={() => onMonthClick(months[0]?.date ?? new Date())}
-        aria-label={i18n.t('journal.monthlyViewButtonLabel')}
+        ref={toggleRefs.months}
+        className={CAPTION_BUTTON_CLASS}
+        aria-expanded={picker === 'months'}
+        aria-label={`${month} · ${t('journal.chooseMonth')}`}
+        onClick={() => togglePicker('months')}
       >
-        {children}
+        {month}
       </button>
-    )
+      <button
+        type="button"
+        ref={toggleRefs.years}
+        className={CAPTION_BUTTON_CLASS}
+        aria-expanded={picker === 'years'}
+        aria-label={`${year} · ${t('journal.chooseYear')}`}
+        onClick={() => togglePicker('years')}
+      >
+        {year}
+      </button>
+    </div>
+  )
+}
+
+// The chevrons page the day grid, so they leave with it.
+const CalendarNav: CustomComponents['Nav'] = (props) => {
+  const { picker } = useCalendarView()
+  return <Nav {...props} hidden={picker !== null} />
+}
+
+/** Touch handlers that page the month on a horizontal swipe. */
+function useMonthSwipe() {
+  const { previousMonth, nextMonth, goToMonth } = useDayPicker()
+  const start = useRef<{ x: number; y: number } | null>(null)
+  return {
+    onTouchStart: (e: React.TouchEvent) => {
+      const touch = e.touches[0]
+      // A second finger is a pinch, not a swipe.
+      start.current =
+        e.touches.length === 1 && touch ? { x: touch.clientX, y: touch.clientY } : null
+    },
+    onTouchEnd: (e: React.TouchEvent) => {
+      const from = start.current
+      const touch = e.changedTouches[0]
+      start.current = null
+      if (from === null || !touch) return
+      const dx = touch.clientX - from.x
+      const dy = touch.clientY - from.y
+      if (Math.abs(dx) < SWIPE_MIN_DISTANCE || Math.abs(dx) < 2 * Math.abs(dy)) return
+      const target = dx < 0 ? nextMonth : previousMonth
+      if (target) goToMonth(target)
+    },
   }
-  return CaptionLabel
+}
+
+const PICKER_BUTTON_CLASS = 'w-full tabular-nums'
+
+function MonthPicker() {
+  const { t } = useTranslation()
+  const { goToMonth } = useDayPicker()
+  const { closePicker } = useCalendarView()
+  const displayed = useDisplayedMonth()
+  return (
+    <fieldset aria-label={t('journal.chooseMonth')} className="h-full min-w-0">
+      <div className="grid h-full grid-cols-3 content-evenly gap-2">
+        {Array.from({ length: 12 }, (_, index) => {
+          const month = new Date(displayed.getFullYear(), index, 1)
+          const current = index === displayed.getMonth()
+          return (
+            <Button
+              key={index}
+              variant={current ? 'default' : 'ghost'}
+              size="sm"
+              className={PICKER_BUTTON_CLASS}
+              aria-current={current || undefined}
+              onClick={() => {
+                goToMonth(month)
+                closePicker()
+              }}
+            >
+              {format(month, 'LLL')}
+            </Button>
+          )
+        })}
+      </div>
+    </fieldset>
+  )
+}
+
+function YearPicker() {
+  const { t } = useTranslation()
+  const { goToMonth } = useDayPicker()
+  const { closePicker } = useCalendarView()
+  const displayed = useDisplayedMonth()
+  const viewportRef = useRef<HTMLDivElement>(null)
+  const currentRef = useRef<HTMLButtonElement>(null)
+  const [thisYear] = useState(() => new Date().getFullYear())
+  const years = Array.from(
+    { length: 2 * YEAR_PICKER_SPAN + 1 },
+    (_, i) => thisYear - YEAR_PICKER_SPAN + i,
+  )
+
+  // Open on the displayed year, centred. `scrollIntoView` would also scroll
+  // the page or sheet around the calendar.
+  useLayoutEffect(() => {
+    const viewport = viewportRef.current
+    const current = currentRef.current
+    if (!viewport || !current) return
+    const v = viewport.getBoundingClientRect()
+    const c = current.getBoundingClientRect()
+    viewport.scrollTop += c.top - v.top - (v.height - c.height) / 2
+  }, [])
+
+  return (
+    <ScrollArea className="h-full" viewportRef={viewportRef}>
+      <fieldset aria-label={t('journal.chooseYear')} className="grid min-w-0 grid-cols-4 gap-2 p-1">
+        {years.map((year) => {
+          const current = year === displayed.getFullYear()
+          return (
+            <Button
+              key={year}
+              ref={current ? currentRef : undefined}
+              variant={current ? 'default' : 'ghost'}
+              size="sm"
+              className={PICKER_BUTTON_CLASS}
+              aria-current={current || undefined}
+              onClick={() => {
+                goToMonth(new Date(year, displayed.getMonth(), 1))
+                closePicker()
+              }}
+            >
+              {year}
+            </Button>
+          )
+        })}
+      </fieldset>
+    </ScrollArea>
+  )
+}
+
+// While a picker shows, the day grid stays laid out but invisible under it,
+// so the popover or sheet around the calendar keeps its size.
+const CalendarMonthGrid: CustomComponents['MonthGrid'] = ({ className, ...tableProps }) => {
+  const { picker } = useCalendarView()
+  const swipe = useMonthSwipe()
+  if (picker === null) return <table className={className} {...tableProps} {...swipe} />
+  return (
+    <div className="relative">
+      <table className={cn(className, 'invisible')} {...tableProps} />
+      <div className="absolute inset-0">
+        {picker === 'months' ? <MonthPicker /> : <YearPicker />}
+      </div>
+    </div>
+  )
 }
 
 const Calendar = ({
@@ -186,35 +376,60 @@ const Calendar = ({
   classNames,
   showOutsideDays = true,
   onWeekNumberClick,
-  onMonthClick,
+  onPickerChange,
   components: componentsProp,
   ...props
 }: CalendarProps) => {
+  const [picker, setPicker] = useState<CalendarPicker | null>(null)
+  const monthToggleRef = useRef<HTMLButtonElement>(null)
+  const yearToggleRef = useRef<HTMLButtonElement>(null)
+  const view = useMemo<CalendarViewState>(() => {
+    const toggleRefs = { months: monthToggleRef, years: yearToggleRef }
+    const show = (next: CalendarPicker | null) => {
+      setPicker(next)
+      onPickerChange?.(next)
+    }
+    return {
+      picker,
+      togglePicker: (toggled) => show(picker === toggled ? null : toggled),
+      closePicker: () => {
+        // The pressed picker button unmounts with the picker; focus would
+        // otherwise fall to <body>.
+        if (picker !== null) toggleRefs[picker].current?.focus()
+        show(null)
+      },
+      toggleRefs,
+    }
+  }, [picker, onPickerChange])
   // Build the custom-components map once per dependency change so each custom
   // component keeps a stable identity across renders (react-day-picker remounts
-  // any component whose reference changes). The interactive WeekNumber /
-  // CaptionLabel are only added when their click handler is supplied.
+  // any component whose reference changes). The interactive WeekNumber is only
+  // added when its click handler is supplied.
   const components = useMemo<Partial<CustomComponents>>(
     () => ({
       Chevron: CalendarChevron,
+      MonthCaption: CalendarMonthCaption,
+      MonthGrid: CalendarMonthGrid,
+      Nav: CalendarNav,
       ...(onWeekNumberClick ? { WeekNumber: makeWeekNumber(onWeekNumberClick) } : {}),
-      ...(onMonthClick ? { CaptionLabel: makeCaptionLabel(onMonthClick) } : {}),
       ...componentsProp,
     }),
-    [onWeekNumberClick, onMonthClick, componentsProp],
+    [onWeekNumberClick, componentsProp],
   )
   return (
     <div ref={ref} data-slot="calendar" data-editor-portal="">
-      <DayPicker
-        showOutsideDays={showOutsideDays}
-        className={cn('p-3', className)}
-        classNames={{
-          ...BASE_CLASS_NAMES,
-          ...classNames,
-        }}
-        components={components}
-        {...props}
-      />
+      <CalendarViewContext value={view}>
+        <DayPicker
+          showOutsideDays={showOutsideDays}
+          className={cn('p-3', className)}
+          classNames={{
+            ...BASE_CLASS_NAMES,
+            ...classNames,
+          }}
+          components={components}
+          {...props}
+        />
+      </CalendarViewContext>
     </div>
   )
 }
