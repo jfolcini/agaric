@@ -216,6 +216,16 @@ describe('CanvasView connect dots', () => {
     expect(dotted()).toEqual([])
   })
 
+  it('a pointer moving with its button down takes the dots to no card it passes over', async () => {
+    await openBoard()
+
+    // A marquee over Alpha and Beta, ending on Beta: two cards selected show no dots.
+    fireEvent.pointerDown(viewport(), { ...MOUSE, buttons: 1, ...onScreen(-50, -50) })
+    moveTo(520, 60)
+    expect(dotted()).toEqual([])
+    release()
+  })
+
   it('a card coming within reach does not take the dots from empty canvas', async () => {
     await openBoard()
     hover(320, 200)
