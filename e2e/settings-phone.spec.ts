@@ -104,7 +104,7 @@ test.describe('Settings on a phone @mobile @settings', () => {
     await navigateMobile(page, 'Settings')
 
     const rows = sectionList(page).getByRole('button')
-    await expect(rows).toHaveCount(10)
+    await expect(rows).toHaveCount(11)
     for (const row of await rows.all()) {
       expect((await row.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
     }

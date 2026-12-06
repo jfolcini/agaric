@@ -8294,3 +8294,77 @@ async fn property_definitions_0136_description_add_preserves_existing_rows() {
     .unwrap();
     assert_eq!(read.as_deref(), Some("Hours it takes"));
 }
+
+/// 0137 adds the issue-status columns to `link_metadata`: a row cached before
+/// it keeps its page metadata and reads as "status never looked up", and the
+/// new `issue_state` takes only the ten states.
+#[tokio::test]
+async fn link_metadata_0137_issue_status_columns_keep_existing_rows() {
+    let (pool, _dir) = unmigrated_pool().await;
+    apply_migrations_through(&pool, 0, 136).await;
+    sqlx::query(
+        "INSERT INTO link_metadata \
+             (url, title, favicon_url, description, fetched_at, auth_required, not_found) \
+         VALUES ('https://github.com/o/r/issues/1', 'T', 'F', 'D', 1700000000000, 1, 0)",
+    )
+    .execute(&pool)
+    .await
+    .expect("seed a pre-0137 row");
+
+    apply_migrations_to_head(&pool, 136).await;
+
+    let row: (
+        String,
+        String,
+        i64,
+        i64,
+        Option<String>,
+        Option<String>,
+        i64,
+    ) = sqlx::query_as(
+        "SELECT title, favicon_url, fetched_at, auth_required, \
+                issue_state, issue_title, issue_state_fetched_at_ms \
+         FROM link_metadata WHERE url = 'https://github.com/o/r/issues/1'",
+    )
+    .fetch_one(&pool)
+    .await
+    .expect("the row survives 0137");
+    assert_eq!(
+        row,
+        ("T".into(), "F".into(), 1_700_000_000_000, 1, None, None, 0),
+        "page metadata kept, status never looked up"
+    );
+
+    let set_state = |state: &'static str| {
+        sqlx::query("UPDATE link_metadata SET issue_state = ?")
+            .bind(state)
+            .execute(&pool)
+    };
+    for state in [
+        "issue_open",
+        "issue_in_progress",
+        "issue_completed",
+        "issue_not_planned",
+        "issue_duplicate",
+        "issue_closed",
+        "pr_draft",
+        "pr_open",
+        "pr_merged",
+        "pr_closed",
+    ] {
+        set_state(state)
+            .await
+            .unwrap_or_else(|e| panic!("{state} is a state: {e}"));
+    }
+    assert!(
+        set_state("merged").await.is_err(),
+        "a string that is no state is refused"
+    );
+    assert!(
+        sqlx::query("UPDATE link_metadata SET issue_state_fetched_at_ms = -1")
+            .execute(&pool)
+            .await
+            .is_err(),
+        "a negative fetch time is refused"
+    );
+}

@@ -29,6 +29,9 @@ pub mod task_locals;
 // `crate::db::…` path resolves unchanged.
 pub mod db;
 pub mod link_metadata;
+// `issue_status` — issue and PR status of external links, cached in
+// `link_metadata`'s issue columns; the configured hosts and their tokens.
+pub mod issue_status;
 // `op_log` — op-log writer / reader (append, bypass, payload, query, record).
 // Carries `sqlx::query!` macros, cached in the workspace-root `.sqlx`.
 // External deps are `agaric_core::{error,hash}`; `op`, `task_locals`, and `db`

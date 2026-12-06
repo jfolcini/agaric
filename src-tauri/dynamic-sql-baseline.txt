@@ -35,6 +35,7 @@
 1 src-tauri/agaric-store/src/fts/search/fetch.rs
 1 src-tauri/agaric-store/src/fts/strip.rs
 2 src-tauri/agaric-store/src/fts/toggle_filter.rs
+2 src-tauri/agaric-store/src/issue_status/cache.rs
 3 src-tauri/agaric-store/src/link_metadata/mod.rs
 2 src-tauri/agaric-store/src/op_log/bypass.rs
 1 src-tauri/agaric-store/src/pagination/properties.rs

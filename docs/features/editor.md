@@ -89,6 +89,19 @@ While the mouse button is down nothing new is drawn, so a click's syntax appears
 - **Long-press copy** (mobile): long-press a link to bring up *Copy URL*.
 - **A link to a heading on the page**: a `[label](#heading-slug)` link in a block, a summary or a Markdown preview scrolls to that heading on the page instead of leaving the app, and so do `Ctrl+click` and *Open link* on it while editing, in blocks or page mode.
 
+### Issue and pull-request status
+
+A link to a GitHub issue or pull request, or to a GitLab issue or merge request, shows that item's state where its ↗ arrow sits, in blocks, in the block being edited, in page mode and on canvas cards.
+Its hover preview names the state too, and a screen reader hears it after the link's text.
+GitHub links are `github.com/<owner>/<repo>/issues/<n>` and `/pull/<n>`; GitLab links are `/-/issues/<n>`, `/-/work_items/<n>` and `/-/merge_requests/<n>` on a server you added.
+Each state has its own icon and colour:
+
+- **Issues**: *Open issue*, *Issue in progress* (a GitHub issue whose project *Status* is In progress), *Issue closed as completed*, *Issue closed as not planned*, *Issue closed as duplicate*, and *Closed issue* for any other close; a GitLab issue is open or closed.
+- **Pull and merge requests**: *Draft pull request*, *Open pull request*, *Merged pull request*, *Closed pull request*.
+
+It needs the link's host in [Settings › GitHub & GitLab](views.md#settings); until a host is added there, nothing is contacted.
+A state is refreshed about every half hour, and offline a link keeps its last known state.
+
 ## Block operations
 
 [keyboard.md](keyboard.md) is the source of truth for bindings; this table is the editor's action inventory.

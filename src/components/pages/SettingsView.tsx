@@ -25,6 +25,7 @@ import { AppearanceTab } from '@/components/settings/AppearanceTab'
 import { EditorTab } from '@/components/settings/EditorTab'
 import { GeneralTab } from '@/components/settings/GeneralTab'
 import { HelpTab } from '@/components/settings/HelpTab'
+import { IntegrationsTab } from '@/components/settings/IntegrationsTab'
 import { IntegrityCheckSection } from '@/components/settings/IntegrityCheckSection'
 import { KeyboardTab } from '@/components/settings/KeyboardTab'
 import { NotificationsTab } from '@/components/settings/NotificationsTab'
@@ -62,6 +63,7 @@ type SettingsTab =
   | 'spaces'
   | 'properties'
   | 'agent'
+  | 'integrations'
   | 'sync'
   | 'data'
   | 'help'
@@ -86,7 +88,7 @@ const TAB_GROUPS: readonly TabGroup[] = [
   {
     id: 'integrations',
     labelKey: 'settings.groupIntegrations',
-    tabs: ['agent'],
+    tabs: ['agent', 'integrations'],
   },
   {
     id: 'data',
@@ -155,6 +157,7 @@ const TAB_LABEL_KEYS: Record<SettingsTab, string> = {
   spaces: 'settings.tabSpaces',
   properties: 'settings.tabProperties',
   agent: 'settings.tabAgentAccess',
+  integrations: 'settings.tabIntegrations',
   sync: 'settings.tabSync',
   data: 'settings.tabData',
   help: 'settings.tabHelp',
@@ -364,7 +367,7 @@ export function SettingsView(): React.ReactElement {
           variant="vertical"
           value={activeTab}
           onValueChange={(tab) => setActiveTab(tab as SettingsTab)}
-          className="w-48 shrink-0 not-coarse:[@media(min-height:44rem)]:sticky [@media(min-height:48rem)]:sticky top-0"
+          className="w-48 shrink-0 not-coarse:[@media(min-height:44rem)]:sticky [@media(min-height:51rem)]:sticky top-0"
         >
           <TabsList
             aria-label={t('sidebar.settings')}
@@ -465,6 +468,9 @@ function SettingsPanel({
     }
     case 'agent': {
       return <AgentAccessTab />
+    }
+    case 'integrations': {
+      return <IntegrationsTab />
     }
     case 'sync': {
       return (

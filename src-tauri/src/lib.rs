@@ -369,6 +369,11 @@ macro_rules! agaric_commands {
             // Link metadata
             $crate::commands::link_metadata::fetch_link_metadata,
             $crate::commands::link_metadata::get_link_metadata,
+            // Settings › Integrations and the issue status of external links
+            $crate::commands::integrations::list_integrations::<tauri::Wry>,
+            $crate::commands::integrations::set_integration::<tauri::Wry>,
+            $crate::commands::integrations::remove_integration::<tauri::Wry>,
+            $crate::commands::integrations::fetch_issue_statuses::<tauri::Wry>,
             // Bug report
             $crate::commands::bug_report::collect_bug_report_metadata::<tauri::Wry>,
             $crate::commands::bug_report::read_logs_for_report::<tauri::Wry>,

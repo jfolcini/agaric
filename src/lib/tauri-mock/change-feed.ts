@@ -55,15 +55,16 @@ export function isReadOnlyCommand(command: string): boolean {
 
 /**
  * Writes that change no note and fire without the user editing one (logging,
- * tracing, link previews, the periodic sync, reminders, the draft flush on
- * every window hide, the stamp on every page open). The backend's feed sends
- * nothing for them, as they append no op; an event after each would refetch
- * every mounted view on every page open.
+ * tracing, link previews and issue statuses, the periodic sync, reminders, the
+ * draft flush on every window hide, the stamp on every page open). The
+ * backend's feed sends nothing for them, as they append no op; an event after
+ * each would refetch every mounted view on every page open.
  */
 const NON_NOTE_WRITES: ReadonlySet<string> = new Set<string>([
   'log_frontend',
   'ingest_otel_spans',
   'fetch_link_metadata',
+  'fetch_issue_statuses',
   'start_sync',
   'notify_task',
   'flush_all_drafts',

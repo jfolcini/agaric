@@ -285,6 +285,45 @@ export const settings: Record<string, string> = {
   'agentAccess.agents.duplicateName': 'Já existe um agente chamado {{name}}',
   'agentAccess.agents.invalidName':
     'Use um nome com até 128 caracteres, sem caracteres de controle',
+  'settings.tabIntegrations': 'GitHub e GitLab',
+  'integrations.description':
+    'Veja o estado de issues, pull requests e merge requests do GitHub e do GitLab ao lado dos links. Os tokens ficam neste dispositivo e nunca são sincronizados.',
+  'integrations.loadFailed': 'Não foi possível carregar as conexões com o GitHub e o GitLab',
+  'integrations.github.title': 'GitHub',
+  'integrations.gitlab.title': 'GitLab',
+  'integrations.tokenLabel': 'Token de acesso',
+  'integrations.connectedAs': 'Conectado como @{{account}}',
+  'integrations.connectedWithToken': 'Conectado com um token',
+  'integrations.cancel': 'Cancelar',
+  'integrations.github.description':
+    'Basta um token só de leitura: um token refinado (fine-grained) com acesso de leitura aos seus repositórios. Para ver "In progress", dê a ele também acesso de leitura a Projects.',
+  'integrations.github.connect': 'Conectar',
+  'integrations.github.replaceToken': 'Substituir token',
+  'integrations.github.saveToken': 'Salvar token',
+  'integrations.github.disconnect': 'Desconectar',
+  'integrations.github.disconnectTitle': 'Desconectar o GitHub?',
+  'integrations.github.disconnectDescription':
+    'O Agaric esquece o token neste dispositivo e deixa de mostrar o estado dos links do GitHub. O token continua funcionando no GitHub até você excluí-lo lá.',
+  'integrations.github.disconnected': 'GitHub desconectado',
+  'integrations.github.disconnectFailed': 'Não foi possível desconectar o GitHub',
+  'integrations.gitlab.description':
+    'Adicione o gitlab.com ou um servidor próprio. O token é opcional: sem ele, só os projetos públicos mostram seu estado.',
+  'integrations.gitlab.empty': 'Nenhum servidor do GitLab ainda',
+  'integrations.gitlab.emptyDescription':
+    'Adicione um abaixo para ver o estado das issues e merge requests dele.',
+  'integrations.gitlab.publicOnly': 'Só projetos públicos, sem token',
+  'integrations.gitlab.remove': 'Remover',
+  'integrations.gitlab.removeAria': 'Remover {{host}}',
+  'integrations.gitlab.removeTitle': 'Remover {{host}}?',
+  'integrations.gitlab.removeDescription':
+    'O Agaric esquece {{host}} e o token dele neste dispositivo e deixa de mostrar o estado dos links dele.',
+  'integrations.gitlab.removed': '{{host}} removido',
+  'integrations.gitlab.removeFailed': 'Não foi possível remover {{host}}',
+  'integrations.gitlab.addServer': 'Adicionar servidor',
+  'integrations.gitlab.hostLabel': 'Endereço do servidor',
+  'integrations.gitlab.tokenLabel': 'Token de acesso (opcional)',
+  'integrations.gitlab.resaveHint':
+    'Para adicionar ou substituir o token de um servidor da lista, adicione-o de novo.',
   'settings.groupWorkspace': 'Espaço de trabalho',
   'settings.groupIntegrations': 'Integrações',
   'settings.groupData': 'Dados e sincronização',

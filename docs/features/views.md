@@ -237,6 +237,11 @@ Settings are rows, with the label and description on the left and the control on
 - **Integrations**
   - **Agent access** — one switch for the MCP socket, which shows its path and connections while it is on, and the agents, each with its token, mode and spaces.
     The activity feed with SessionRevertControls is a separate card, shown whether or not access is on (see [agent-access.md](agent-access.md)).
+  - **GitHub & GitLab** (id `integrations`) — the services whose links show an issue's or pull request's state (see [editor.md](editor.md#issue-and-pull-request-status)).
+    GitHub needs a token, and a read-only one is enough: read access to your repositories, plus Projects for *Issue in progress*.
+    GitLab takes gitlab.com or a self-hosted server, with a token, or without one for public projects only.
+    A saved token shows the account it belongs to; *Disconnect* forgets GitHub's, and *Remove* forgets a GitLab server and its token.
+    Tokens stay on the device that saved them and are never synced.
 - **Data & sync**
   - **Sync & devices** — the sync state once a device is paired, then pair / unpair / rename peers, *Sync all* and per-device *Sync now* (the way to retry), manual addresses, the internet fallback, and this device's ID (see [sync.md](sync.md)).
   - **Data** — import / export (see [import-export.md](import-export.md)), and *Open edit history*, which opens the History view.

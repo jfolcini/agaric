@@ -641,6 +641,7 @@ const SETTINGS_TABS = [
   'Spaces',
   'Properties',
   'Agent access',
+  'GitHub & GitLab',
   'Sync & devices',
   'Data',
   'About',

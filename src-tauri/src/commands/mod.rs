@@ -52,6 +52,7 @@ pub mod downloads;
 pub mod drafts;
 pub mod file_save;
 pub mod history;
+pub mod integrations;
 pub mod journal;
 pub mod link_metadata;
 pub mod logging;
@@ -143,6 +144,10 @@ pub use history::{
     redo_page_op, redo_page_op_inner, restore_page_to_op, restore_page_to_op_inner, revert_ops,
     revert_ops_inner, undo_op, undo_op_inner, undo_ops, undo_ops_inner, undo_page_group,
     undo_page_group_inner,
+};
+pub use integrations::{
+    fetch_issue_statuses, fetch_issue_statuses_inner, list_integrations, list_integrations_inner,
+    remove_integration, remove_integration_inner, set_integration, set_integration_inner,
 };
 pub use journal::{
     capture_to_journal_inner, get_journal_page_by_date, get_journal_page_by_date_inner,
