@@ -104,7 +104,7 @@ fn open_issue(title: &str) -> Value {
 }
 
 fn merged_pr(title: &str) -> Value {
-    json!({ "__typename": "PullRequest", "state": "MERGED", "isDraft": false, "title": title })
+    json!({ "__typename": "PullRequest", "pullRequestState": "MERGED", "isDraft": false, "title": title })
 }
 
 async fn issue_row(pool: &SqlitePool, url: &str) -> Option<(Option<String>, Option<String>, i64)> {
@@ -248,6 +248,10 @@ fn the_github_query_carries_names_as_variables_never_in_its_text() {
         json!({ "o0": "evil\"){id}", "r0": "repo", "n0": 7, "o1": "o", "r1": "r", "n1": 8 }),
         "every name and number is a variable"
     );
+    assert!(
+        text.contains("... on PullRequest { pullRequestState: state isDraft title }"),
+        "an issue's and a pull request's `state` differ in type, so one is aliased: {text}"
+    );
     assert!(text.contains("projectItems"), "asks for the project status");
     let plain = github::query(&refs, false);
     assert!(
@@ -269,7 +273,7 @@ fn a_github_node_maps_to_its_state() {
             "projectItems": { "nodes": items },
         })
     };
-    let pull = |state: &str, draft: bool| json!({ "__typename": "PullRequest", "state": state, "isDraft": draft, "title": "T" });
+    let pull = |state: &str, draft: bool| json!({ "__typename": "PullRequest", "pullRequestState": state, "isDraft": draft, "title": "T" });
     let cases = [
         (issue("OPEN", Value::Null, &[]), IssueState::IssueOpen),
         (issue("OPEN", Value::Null, &["Todo"]), IssueState::IssueOpen),

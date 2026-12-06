@@ -218,7 +218,6 @@ where
     let mut stored = load(dir)?;
     stored.retain(|integration| integration.host != host);
     stored.push(saved.clone());
-    stored.sort_by(in_listed_order);
     save(dir, &stored)?;
     Ok(saved.shown())
 }

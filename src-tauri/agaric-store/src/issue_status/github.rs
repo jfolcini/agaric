@@ -75,10 +75,12 @@ pub(super) fn query(refs: &[GithubRef], with_projects: bool) -> Value {
         variables.insert(format!("n{i}"), json!(link.number));
     }
     let projects = if with_projects { PROJECT_STATUS } else { "" };
+    // A pull request's `state` is aliased: an issue's is another enum type, and
+    // GraphQL refuses two leaf fields of one name and different types.
     let text = format!(
         "query({}) {{ {lookups}}} fragment Status on IssueOrPullRequest {{ __typename \
          ... on Issue {{ state stateReason title{projects} }} \
-         ... on PullRequest {{ state isDraft title }} }}",
+         ... on PullRequest {{ pullRequestState: state isDraft title }} }}",
         declarations.trim_end_matches(", "),
     );
     json!({ "query": text, "variables": variables })
@@ -125,8 +127,12 @@ pub(super) fn outcomes(response: &Value, count: usize) -> Option<Vec<Option<Foun
 }
 
 fn state(node: &Value) -> Option<IssueState> {
-    let state = node["state"].as_str()?;
-    Some(match (node["__typename"].as_str()?, state) {
+    let typename = node["__typename"].as_str()?;
+    let state = match typename {
+        "PullRequest" => &node["pullRequestState"],
+        _ => &node["state"],
+    };
+    Some(match (typename, state.as_str()?) {
         ("Issue", "OPEN") if in_progress(node) => IssueState::IssueInProgress,
         ("Issue", "OPEN") => IssueState::IssueOpen,
         ("Issue", "CLOSED") => match node["stateReason"].as_str() {
