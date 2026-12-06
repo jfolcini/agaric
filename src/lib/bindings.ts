@@ -952,21 +952,19 @@ export const commands = {
 	 *  Tauri command: the GitHub and GitLab hosts configured in Settings ›
 	 *  Integrations, without their tokens.
 	 */
-	listIntegrations: (options?: InvokeOptions) => typedError<Integration[], AppError>(__TAURI_INVOKE("list_integrations", {}, options)),
+	listIntegrations: (options?: InvokeOptions) => typedError<Integration[], AppError>(__TAURI_INVOKE("list_integrations", undefined, options)),
 	/**
 	 *  Tauri command: add or replace a host's integration after probing the
 	 *  provider with the token.
 	 */
 	setIntegration: (host: string, provider: IntegrationProvider, token: string | null, options?: InvokeOptions) => typedError<Integration, AppError>(__TAURI_INVOKE("set_integration", { host, provider, token }, options)),
-	/**
-	 *  Tauri command: forget a host's integration and its token.
-	 */
+	/**  Tauri command: forget a host's integration and its token. */
 	removeIntegration: (host: string, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("remove_integration", { host }, options)),
 	/**
 	 *  Tauri command: the state of each issue, pull-request or merge-request
 	 *  URL on a configured host, batched per host.
 	 */
-	getIssueStatuses: (urls: string[], options?: InvokeOptions) => typedError<IssueStatus[], AppError>(__TAURI_INVOKE("get_issue_statuses", { urls }, options)),
+	fetchIssueStatuses: (urls: string[], options?: InvokeOptions) => typedError<IssueStatus[], AppError>(__TAURI_INVOKE("fetch_issue_statuses", { urls }, options)),
 	/**
 	 *  Tauri command: gather bug-report metadata (app version, OS, arch,
 	 *  device id, recent ERROR/WARN log lines). Delegates to
@@ -2806,6 +2804,17 @@ export type ImportResult = {
 	merged: OpRef[] | null,
 };
 
+/**  A configured host as the frontend sees it: never its token. */
+export type Integration = {
+	host: string,
+	provider: IntegrationProvider,
+	has_token: boolean,
+	/**  The login the token belongs to, read when it was saved. */
+	account: string | null,
+};
+
+export type IntegrationProvider = "github" | "gitlab";
+
 /**
  *  The globally-routable endpoint the sync daemon is currently listening on.
  * 
@@ -2816,20 +2825,20 @@ export type ImportResult = {
  *  admit three unrepresentable-but-typeable states, and a frontend guard
  *  against one of them is a branch no production input can take.
  */
-export type Integration = {
-	host: string,
-	provider: IntegrationProvider,
-	has_token: boolean,
-	account: string | null,
-};
-
-export type IntegrationProvider = "github" | "gitlab";
-
 export type InternetFacingBind = {
 	/**  The bound IPv4 address, e.g. `"192.160.160.80"`. */
 	address: string,
 	/**  The UDP port of that listener. */
 	port: number,
+};
+
+export type IssueState = "issue_open" | "issue_in_progress" | "issue_completed" | "issue_not_planned" | "issue_duplicate" | "issue_closed" | "pr_draft" | "pr_open" | "pr_merged" | "pr_closed";
+
+export type IssueStatus = {
+	/**  Exactly the URL the caller sent. */
+	url: string,
+	state: IssueState,
+	title: string | null,
 };
 
 /**
@@ -2851,14 +2860,6 @@ export type InternetFacingBind = {
  *  | `last-edited:older`       | `OlderThan { days: 30 }` |
  *  | `last-edited:>=YYYY-MM-DD` | `Range { .. }`        |
  */
-export type IssueState = "issue_open" | "issue_in_progress" | "issue_completed" | "issue_not_planned" | "issue_duplicate" | "issue_closed" | "pr_draft" | "pr_open" | "pr_merged" | "pr_closed";
-
-export type IssueStatus = {
-	url: string,
-	state: IssueState,
-	title: string | null,
-};
-
 export type LastEditedSpec = 
 /**
  *  Rolling N-days window. `Today`, `ThisWeek`, `ThisMonth` map to
