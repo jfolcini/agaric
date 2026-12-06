@@ -10,6 +10,7 @@
 
 import { invoke } from '@tauri-apps/api/core'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import type { Editor } from '@tiptap/core'
 import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -175,6 +176,17 @@ describe('CanvasView new cards: making one', () => {
       [id, ''],
     ])
     expect(undoStack(pageId).map((entry) => entry.coalesceKey)).toEqual([`edit:${id}`])
+  })
+
+  it('the Add card button names itself and its key in its tooltip', async () => {
+    const user = userEvent.setup()
+    await openBoard()
+
+    await user.hover(addCardButton())
+
+    const tip = (await screen.findAllByRole('tooltip'))[0]
+    expect(tip).toHaveTextContent(t('canvas.addCard'))
+    expect(tip?.querySelector('kbd')).toHaveTextContent('N')
   })
 
   it('a double-click on a card still edits that card and adds none', async () => {
