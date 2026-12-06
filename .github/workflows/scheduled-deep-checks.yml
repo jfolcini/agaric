@@ -3426,7 +3426,7 @@ jobs:
 
   # android-launch (#6050) — the emulator launch of a release-profile APK and
   # the on-device checks after it. The called workflow takes no secrets and
-  # restores no cache.
+  # restores only the Gradle modules `ci.yml` saves.
   android-launch:
     needs: select-lanes
     if: needs.select-lanes.outputs.android_launch == 'true'
