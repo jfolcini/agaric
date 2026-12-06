@@ -41,13 +41,12 @@ export const integrationsHandlers = {
     if (provider === 'github' && host !== 'github.com') {
       throw validationRejection('GitHub works with github.com only')
     }
-    if (provider === 'github' && !token) {
+    if (provider === 'github' && token === null) {
       throw validationRejection('GitHub needs a token to show issue status')
     }
-    if (token !== null && (token === '' || UNFIT_TOKEN_CHAR.test(token))) {
-      throw validationRejection(
-        'the token is blank or holds spaces or control characters; paste it again',
-      )
+    if (token === '') throw validationRejection('the token is empty')
+    if (token !== null && UNFIT_TOKEN_CHAR.test(token)) {
+      throw validationRejection('the token must not contain spaces or line breaks')
     }
     if (token === REJECTED_TOKEN) {
       throw validationRejection(`${provider === 'github' ? 'GitHub' : host} rejected this token`)

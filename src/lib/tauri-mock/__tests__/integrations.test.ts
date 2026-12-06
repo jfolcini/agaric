@@ -77,7 +77,7 @@ describe('set_integration (mock)', () => {
   it.each([
     ['another host', 'gitlab.com', 'ghp_x', 'GitHub works with github.com only'],
     ['no token', 'github.com', null, 'GitHub needs a token to show issue status'],
-    ['a blank token', 'github.com', '   ', 'GitHub needs a token to show issue status'],
+    ['a blank token', 'github.com', '   ', 'the token is empty'],
   ])('rejects GitHub with %s', (_name, host, token, message) => {
     expect(() => set(host, 'github', token)).toThrow(validation(message))
     expect(list()).toEqual([])
@@ -97,10 +97,12 @@ describe('set_integration (mock)', () => {
     expect(list()).toEqual([])
   })
 
-  it.each(['   ', 'glpat one', 'glpat\u0007'])('rejects the token %j', (token) => {
-    expect(() => set('gitlab.com', 'gitlab', token)).toThrow(
-      validation('the token is blank or holds spaces or control characters; paste it again'),
-    )
+  it.each([
+    ['   ', 'the token is empty'],
+    ['glpat one', 'the token must not contain spaces or line breaks'],
+    ['glpat\u0007', 'the token must not contain spaces or line breaks'],
+  ])('rejects the token %j', (token, message) => {
+    expect(() => set('gitlab.com', 'gitlab', token)).toThrow(validation(message))
     expect(list()).toEqual([])
   })
 })
