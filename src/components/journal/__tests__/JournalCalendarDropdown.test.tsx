@@ -63,7 +63,6 @@ function Harness({ onClose }: { onClose?: () => void } = {}) {
           currentDate={new Date(2025, 5, 15)}
           onSelectDate={close}
           onSelectWeek={close}
-          onSelectMonth={close}
           onClose={close}
         />
       )}

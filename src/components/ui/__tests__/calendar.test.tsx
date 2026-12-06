@@ -8,13 +8,18 @@
  *  - a11y compliance via axe audit
  */
 
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import * as React from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
-import { Calendar } from '@/components/ui/calendar'
+import {
+  Calendar,
+  type CalendarPicker,
+  SWIPE_MIN_DISTANCE,
+  YEAR_PICKER_SPAN,
+} from '@/components/ui/calendar'
 
 /** Helper: querySelector that throws on null. */
 function q(container: HTMLElement, selector: string): Element {
@@ -151,69 +156,154 @@ describe('Calendar', () => {
     })
   })
 
-  // #745: the caption "go to monthly view" click must target the CURRENTLY
-  // displayed month, not the month the picker opened on (`defaultMonth`).
-  // Previously the CaptionLabel called `onMonthClick(props.defaultMonth)`, so
-  // after paging with the chevrons it jumped back to the opening month.
-  describe('caption click targets the displayed month (#745)', () => {
-    it('fires onMonthClick with defaultMonth before any paging', () => {
-      const onMonthClick = vi.fn<(m: Date) => void>()
-      // Mid-month date proves we receive the first-of-month, not the raw date.
-      render(<Calendar defaultMonth={new Date(2025, 5, 15)} onMonthClick={onMonthClick} />)
+  describe('month and year pickers', () => {
+    const JUNE_2025 = new Date(2025, 5, 15)
 
-      fireEvent.click(screen.getByRole('button', { name: 'Go to monthly view' }))
+    it('the month name opens a month grid, and a pick shows that month', async () => {
+      const user = userEvent.setup()
+      render(<Calendar mode="single" defaultMonth={JUNE_2025} />)
 
-      expect(onMonthClick).toHaveBeenCalledTimes(1)
-      const arg = onMonthClick.mock.calls[0]?.[0] as Date
-      expect(arg.getFullYear()).toBe(2025)
-      expect(arg.getMonth()).toBe(5) // June (first of the displayed month)
+      await user.click(screen.getByRole('button', { name: 'June · Choose month' }))
+      const months = within(screen.getByRole('group', { name: 'Choose month' }))
+      expect(months.getAllByRole('button')).toHaveLength(12)
+      expect(months.getByRole('button', { name: 'Jun' })).toHaveAttribute('aria-current', 'true')
+      expect(screen.queryByRole('button', { name: /next month/i })).not.toBeInTheDocument()
+
+      await user.click(months.getByRole('button', { name: 'Mar' }))
+      expect(screen.queryByRole('group', { name: 'Choose month' })).not.toBeInTheDocument()
+      expect(screen.getByRole('grid', { name: 'March 2025' })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'March · Choose month' })).toHaveFocus()
     })
 
-    it('fires onMonthClick with the NEW month after paging forward', () => {
-      const onMonthClick = vi.fn<(m: Date) => void>()
-      render(<Calendar defaultMonth={new Date(2025, 5, 1)} onMonthClick={onMonthClick} />)
+    it('the year lists 50 years either side of this one, and a pick keeps the month', async () => {
+      const user = userEvent.setup()
+      const thisYear = new Date().getFullYear()
+      render(<Calendar mode="single" defaultMonth={JUNE_2025} />)
 
-      // Page forward one month (June -> July) via the next-month nav button.
-      fireEvent.click(screen.getByRole('button', { name: /next month/i }))
-      // Now click the caption — it must target July, not the opening June.
-      fireEvent.click(screen.getByRole('button', { name: 'Go to monthly view' }))
+      await user.click(screen.getByRole('button', { name: '2025 · Choose year' }))
+      const years = within(screen.getByRole('group', { name: 'Choose year' }))
+      const labels = years.getAllByRole('button').map((b) => b.textContent)
+      expect(labels).toHaveLength(2 * YEAR_PICKER_SPAN + 1)
+      expect(labels[0]).toBe(String(thisYear - YEAR_PICKER_SPAN))
+      expect(labels.at(-1)).toBe(String(thisYear + YEAR_PICKER_SPAN))
+      expect(years.getByRole('button', { name: '2025' })).toHaveAttribute('aria-current', 'true')
 
-      expect(onMonthClick).toHaveBeenCalledTimes(1)
-      const arg = onMonthClick.mock.calls[0]?.[0] as Date
-      expect(arg.getFullYear()).toBe(2025)
-      expect(arg.getMonth()).toBe(6) // July — the currently displayed month
+      await user.click(years.getByRole('button', { name: String(thisYear + YEAR_PICKER_SPAN) }))
+      expect(
+        screen.getByRole('grid', { name: `June ${thisYear + YEAR_PICKER_SPAN}` }),
+      ).toBeInTheDocument()
+      expect(
+        screen.getByRole('button', { name: `${thisYear + YEAR_PICKER_SPAN} · Choose year` }),
+      ).toHaveFocus()
     })
 
-    it('still pages with the chevrons after the month became context-driven', () => {
-      const onMonthClick = vi.fn<(m: Date) => void>()
-      render(<Calendar defaultMonth={new Date(2025, 5, 1)} onMonthClick={onMonthClick} />)
+    it('pressing the open picker’s caption button again goes back to the days', async () => {
+      const user = userEvent.setup()
+      render(<Calendar mode="single" defaultMonth={JUNE_2025} />)
+      const yearButton = screen.getByRole('button', { name: '2025 · Choose year' })
 
-      // Forward twice, back once => August (month index 7).
-      fireEvent.click(screen.getByRole('button', { name: /next month/i }))
-      fireEvent.click(screen.getByRole('button', { name: /next month/i }))
-      fireEvent.click(screen.getByRole('button', { name: /previous month/i }))
-      fireEvent.click(screen.getByRole('button', { name: 'Go to monthly view' }))
+      await user.click(yearButton)
+      expect(yearButton).toHaveAttribute('aria-expanded', 'true')
+      await user.click(yearButton)
+      expect(yearButton).toHaveAttribute('aria-expanded', 'false')
+      expect(screen.queryByRole('group', { name: 'Choose year' })).not.toBeInTheDocument()
+      expect(screen.getByRole('grid', { name: 'June 2025' })).toBeInTheDocument()
+    })
 
-      const arg = onMonthClick.mock.calls[0]?.[0] as Date
-      expect(arg.getMonth()).toBe(6) // July (June +2 -1)
+    // #745: what the caption acts on is the month on screen, not the one the
+    // calendar opened on.
+    it('starts from the displayed month after paging', async () => {
+      const user = userEvent.setup()
+      render(<Calendar mode="single" defaultMonth={JUNE_2025} />)
+
+      await user.click(screen.getByRole('button', { name: /next month/i }))
+      await user.click(screen.getByRole('button', { name: 'July · Choose month' }))
+      const months = within(screen.getByRole('group', { name: 'Choose month' }))
+      expect(months.getByRole('button', { name: 'Jul' })).toHaveAttribute('aria-current', 'true')
+    })
+
+    it('reports a picked month through onMonthChange when the month is controlled', async () => {
+      const user = userEvent.setup()
+      const onMonthChange = vi.fn<(month: Date) => void>()
+      render(<Calendar mode="single" month={JUNE_2025} onMonthChange={onMonthChange} />)
+
+      await user.click(screen.getByRole('button', { name: 'June · Choose month' }))
+      await user.click(screen.getByRole('button', { name: 'Aug' }))
+
+      expect(onMonthChange).toHaveBeenCalledTimes(1)
+      expect(onMonthChange.mock.calls[0]?.[0]).toEqual(new Date(2025, 7, 1))
+    })
+
+    it('reports the open picker through onPickerChange, and null once it goes', async () => {
+      const user = userEvent.setup()
+      const onPickerChange = vi.fn<(picker: CalendarPicker | null) => void>()
+      render(<Calendar mode="single" defaultMonth={JUNE_2025} onPickerChange={onPickerChange} />)
+
+      await user.click(screen.getByRole('button', { name: 'June · Choose month' }))
+      await user.click(screen.getByRole('button', { name: '2025 · Choose year' }))
+      await user.click(screen.getByRole('button', { name: '2025 · Choose year' }))
+      await user.click(screen.getByRole('button', { name: 'June · Choose month' }))
+      await user.click(screen.getByRole('button', { name: 'Mar' }))
+
+      expect(onPickerChange.mock.calls).toEqual([['months'], ['years'], [null], ['months'], [null]])
+    })
+
+    it('has no a11y violations with either picker open', async () => {
+      const user = userEvent.setup()
+      const { container } = render(<Calendar mode="single" defaultMonth={JUNE_2025} />)
+
+      await user.click(screen.getByRole('button', { name: 'June · Choose month' }))
+      expect(await axe(container)).toHaveNoViolations()
+      await user.click(screen.getByRole('button', { name: '2025 · Choose year' }))
+      expect(await axe(container)).toHaveNoViolations()
     })
   })
 
-  // #745 (continued): caption affordance presence and week-number
-  // click-through. Consolidated here from the former
-  // src/components/__tests__/Calendar.test.tsx (the duplicated caption-click
-  // assertions were dropped — the click contract is covered by the block above).
-  // #2246: the pure Tailwind class-substring tests from that file ("hover
-  // bg-accent styling" and "coarse pointer overrides") were NOT carried over —
-  // jsdom applies neither `hover:` nor `coarse:` variants,
-  // so they only re-stated the source className; hover/touch sizing is a
-  // runtime concern for the e2e/visual layer.
-  describe('caption affordances & week numbers', () => {
-    it('renders the month caption as plain text when onMonthClick is not provided', () => {
-      render(<Calendar mode="single" defaultMonth={new Date(2026, 2, 1)} />)
-      expect(screen.queryByRole('button', { name: /go to monthly view/i })).not.toBeInTheDocument()
+  describe('swipe paging', () => {
+    /** A one-finger drag over `el` from (200, 100), by (dx, dy). */
+    function swipe(el: Element, dx: number, dy = 0): void {
+      fireEvent.touchStart(el, { touches: [{ clientX: 200, clientY: 100 }] })
+      fireEvent.touchEnd(el, { changedTouches: [{ clientX: 200 + dx, clientY: 100 + dy }] })
+    }
+
+    function renderJune() {
+      render(<Calendar mode="single" defaultMonth={new Date(2025, 5, 1)} />)
+      return screen.getByRole('grid')
+    }
+
+    it('a left swipe shows the next month, a right swipe the previous one', () => {
+      const grid = renderJune()
+
+      swipe(grid, -(SWIPE_MIN_DISTANCE + 10))
+      expect(screen.getByRole('grid')).toHaveAccessibleName('July 2025')
+      swipe(screen.getByRole('grid'), SWIPE_MIN_DISTANCE + 10)
+      swipe(screen.getByRole('grid'), SWIPE_MIN_DISTANCE + 10)
+      expect(screen.getByRole('grid')).toHaveAccessibleName('May 2025')
     })
 
+    it('a short or mostly vertical drag does not page', () => {
+      const grid = renderJune()
+
+      swipe(grid, -(SWIPE_MIN_DISTANCE - 1))
+      swipe(grid, -80, 60)
+      expect(screen.getByRole('grid')).toHaveAccessibleName('June 2025')
+    })
+
+    it('a pinch does not page', () => {
+      const grid = renderJune()
+
+      fireEvent.touchStart(grid, {
+        touches: [
+          { clientX: 200, clientY: 100 },
+          { clientX: 260, clientY: 100 },
+        ],
+      })
+      fireEvent.touchEnd(grid, { changedTouches: [{ clientX: 100, clientY: 100 }] })
+      expect(screen.getByRole('grid')).toHaveAccessibleName('June 2025')
+    })
+  })
+
+  describe('week numbers', () => {
     it('renders week numbers as clickable buttons when onWeekNumberClick provided', () => {
       render(
         <Calendar

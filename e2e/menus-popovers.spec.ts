@@ -218,11 +218,10 @@ test.describe('JournalCalendarDropdown (#1171 surface 4) @pages @search @journal
     await expect(dropdown).toBeVisible()
     await expect(calBtn).toHaveAttribute('aria-expanded', 'true')
 
-    // Week-number and month navigation are present (showWeekNumber +
-    // onWeekNumberClick / onMonthClick, JournalCalendarDropdown.tsx lines
-    // 236-239) — assert the affordances render.
+    // The week numbers and the caption's month and year pickers render.
     await expect(dropdown.getByRole('button', { name: /Go to week/ }).first()).toBeVisible()
-    await expect(dropdown.getByRole('button', { name: 'Go to monthly view' })).toBeVisible()
+    await expect(dropdown.getByRole('button', { name: / · Choose month$/ })).toBeVisible()
+    await expect(dropdown.getByRole('button', { name: / · Choose year$/ })).toBeVisible()
 
     // Pick a real, in-month, non-selected day. react-day-picker renders each
     // day as a role="gridcell" with data-selected/data-outside markers

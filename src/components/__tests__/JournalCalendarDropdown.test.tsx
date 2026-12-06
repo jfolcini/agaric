@@ -166,7 +166,6 @@ describe('JournalCalendarDropdown', () => {
     currentDate: new Date(2025, 5, 15),
     onSelectDate: vi.fn(),
     onSelectWeek: vi.fn(),
-    onSelectMonth: vi.fn(),
     onClose: vi.fn(),
   }
 
