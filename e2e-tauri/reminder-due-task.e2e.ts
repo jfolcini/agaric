@@ -22,6 +22,11 @@
 // proves. It waits for one run only; that a later run does not notify again is the
 // ledger's job, pinned by `fires_exactly_once_across_two_ticks`.
 //
+// The reminder speaks the UI language: the app stores its words
+// (`useReminderText`) and the job reads them as it fires, so a task due after a
+// switch to Español is reminded "Vence hoy". The task is written before the
+// switch, while the labels the helpers click are English, and dated after it.
+//
 // The same daemon writes today's snapshot beside the database a little after
 // boot (#6554), and Settings › Data says when: the file on disk, the command
 // that reads its time and the row are three parts only this lane runs
@@ -40,6 +45,7 @@ import { DatabaseSync } from 'node:sqlite'
 import {
   ACTION_TIMEOUT,
   appVaultDir,
+  chooseSelectOption,
   dailySnapshots,
   invoke,
   isoDay,
@@ -55,6 +61,7 @@ import {
 } from './helpers'
 
 const TASK_A = runScopedMarker('wdio-remind-first')
+const TASK_B = runScopedMarker('wdio-remind-spanish')
 const EDITOR = '[data-testid="block-editor"] [contenteditable="true"]'
 const DATE_PICKER = '[data-testid="date-picker-popup"]'
 const SWITCH = '[data-testid="notifications-enabled-switch"]'
@@ -137,8 +144,8 @@ function reminderMinute(now: Date): Date {
   return midnight.getTime() - now.getTime() < ROLLOVER_MARGIN_MS ? midnight : now
 }
 
-/** A page holding one block, `task`, due on `day` through `/due`. */
-async function seedTaskDue(task: string, day: string): Promise<void> {
+/** A page holding one block, `task`, still in its editor; resolves the block's id. */
+async function seedTask(task: string): Promise<string> {
   await openNewPage(runScopedMarker(`${task}-page`))
   await typeMarkerVerified(task)
   const id = await browser.execute(
@@ -147,6 +154,12 @@ async function seedTaskDue(task: string, day: string): Promise<void> {
     EDITOR,
   )
   if (id === '') throw new Error(`the block holding ${task} has no data-block-id`)
+  return id
+}
+
+/** A page holding one block, `task`, due on `day` through `/due`. */
+async function seedTaskDue(task: string, day: string): Promise<void> {
+  const id = await seedTask(task)
   await browser.keys(['End'])
   await browser.keys([' '])
   for (const ch of '/due') await browser.keys([ch])
@@ -187,6 +200,9 @@ function blocksHeld(file: string, ids: string[]): number {
 }
 
 describe('Agaric real-backend due-task reminder (#5741) @journal @boot @settings', () => {
+  // The day the reminders are on for, from the case that turns them on.
+  let reminderDay = ''
+
   before(async () => {
     await startNotifyMonitor()
     await waitForAppReady()
@@ -222,7 +238,8 @@ describe('Agaric real-backend due-task reminder (#5741) @journal @boot @settings
     const at = reminderMinute(new Date())
     const time = `${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}`
 
-    await seedTaskDue(TASK_A, isoDay(at))
+    reminderDay = isoDay(at)
+    await seedTaskDue(TASK_A, reminderDay)
 
     await openSettingsTab('notifications')
     const toggle = $(SWITCH)
@@ -253,6 +270,24 @@ describe('Agaric real-backend due-task reminder (#5741) @journal @boot @settings
     await waitForReminder(TASK_A)
     expect(notifications().filter((n) => n.summary === TASK_A)).toEqual([
       { summary: TASK_A, body: 'Due today' },
+    ])
+  })
+
+  it('speaks the UI language: a task due after a switch to Español is reminded in Spanish', async () => {
+    const id = await seedTask(TASK_B)
+    await openSettingsTab('general')
+    await chooseSelectOption('#language-select', 'Español')
+    // React has drawn the Spanish catalog, so the effect that stores the words has run.
+    await browser.waitUntil(
+      async () => (await $('label[for="language-select"]').getText()) === 'Idioma',
+      { timeout: ACTION_TIMEOUT, timeoutMsg: 'the shell never switched to Español' },
+    )
+
+    await invoke('set_due_date', { blockId: id, date: reminderDay })
+
+    await waitForReminder(TASK_B)
+    expect(notifications().filter((n) => n.summary === TASK_B)).toEqual([
+      { summary: TASK_B, body: 'Vence hoy' },
     ])
   })
 })
