@@ -14,9 +14,12 @@ import { Globe } from 'lucide-react'
 import type React from 'react'
 import { useEffect, useRef, useState } from 'react'
 
+import { IssueStateIcon, issueStateLabel } from '@/components/IssueStateIcon'
 import { Spinner } from '@/components/ui/spinner'
 import { useExternalImageAllowlist, useExternalImagePolicy } from '@/hooks/useExternalImagePolicy'
+import { useIssueStatus } from '@/hooks/useIssueStatus'
 import { useLinkPreview } from '@/hooks/useLinkPreview'
+import type { IssueStatus } from '@/lib/bindings'
 import { shouldLoadExternalImage } from '@/lib/external-image-policy'
 import { t } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
@@ -26,10 +29,24 @@ interface LinkPreviewTooltipProps {
   container: HTMLElement | null
 }
 
+function IssueStateLine({ status }: { status: IssueStatus | null }): React.ReactElement | null {
+  if (!status) return null
+  return (
+    <div
+      data-testid="link-preview-issue-state"
+      className="mt-1 flex items-center gap-2 text-xs text-muted-foreground"
+    >
+      <IssueStateIcon state={status.state} className="size-4 shrink-0" />
+      {issueStateLabel(status.state)}
+    </div>
+  )
+}
+
 export function LinkPreviewTooltip({
   container,
 }: LinkPreviewTooltipProps): React.ReactElement | null {
   const { url, metadata, anchorRect, isLoading } = useLinkPreview(container)
+  const issueStatus = useIssueStatus(url)
   const tooltipRef = useRef<HTMLDivElement>(null)
   const [position, setPosition] = useState<{ x: number; y: number } | null>(null)
   const [imgErrorUrl, setImgErrorUrl] = useState<string | null>(null)
@@ -112,11 +129,16 @@ export function LinkPreviewTooltip({
   //     same fallback as a never-fetched URL.
   // Favicon is suppressed in all three cases (don't load a favicon for
   // a page that 404s, and don't surface a sign-in page's icon).
+  //
+  // A link whose issue status is known is neither: the anonymous page fetch
+  // cannot read a private repository's page, while the token read its state
+  // and title.
   const isAuthRequired = metadata?.auth_required === true
   const isNotFound = metadata?.not_found === true
   const showFavicon =
     metadata?.favicon_url && !imgError && !isAuthRequired && !isNotFound && faviconAllowed
-  const title = isAuthRequired || isNotFound ? null : metadata?.title
+  const pageTitle = isAuthRequired || isNotFound ? null : metadata?.title
+  const title = pageTitle || issueStatus?.title
 
   return (
     <div
@@ -158,7 +180,7 @@ export function LinkPreviewTooltip({
             ) : (
               <span className="truncate text-xs text-muted-foreground">{url}</span>
             )}
-            {isNotFound ? (
+            {isNotFound && !issueStatus ? (
               <span
                 data-testid="link-preview-not-found-tag"
                 className="shrink-0 text-xs italic text-muted-foreground"
@@ -169,6 +191,7 @@ export function LinkPreviewTooltip({
           </>
         )}
       </div>
+      <IssueStateLine status={issueStatus} />
     </div>
   )
 }

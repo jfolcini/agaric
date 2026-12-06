@@ -52,6 +52,7 @@ import { withFlankingShortcuts } from '@/editor/extensions/flanking-marks'
 import { FootnoteRef } from '@/editor/extensions/footnote'
 import { HtmlPaste } from '@/editor/extensions/html-paste'
 import { Image } from '@/editor/extensions/image'
+import { IssueStatusIcon } from '@/editor/extensions/issue-status-icon'
 import { KeyEndsFocusReset } from '@/editor/extensions/key-ends-focus-reset'
 import {
   ListMarkerDecoration,
@@ -682,6 +683,7 @@ export function contentExtensions(o: ContentExtensionOptions) {
   ]
   const inline: Extensions = [
     ExternalLink,
+    IssueStatusIcon,
     // #1437 — KaTeX math: inline `$…$` and block `$$…$$` atoms (lazy KaTeX).
     MathInline,
     MathBlock,

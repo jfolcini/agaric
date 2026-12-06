@@ -86,13 +86,13 @@ export const attachmentBytes = new Map<string, number[]>()
 // `fetch_link_metadata` upserts into it (#3830).
 export const linkMetadata = new Map<string, Record<string, unknown>>()
 
-// Settings › Integrations: host → `Integration` (see `src/lib/bindings.ts`),
+// Settings › GitHub & GitLab: host → `Integration` (see `src/lib/bindings.ts`),
 // held in memory as the backend holds it in `integrations.json`. Empty, as a
 // fresh install is.
 export const integrations = new Map<string, Integration>()
 
 // What the providers would answer for an issue or pull-request URL. The mock
-// has no network, so `get_issue_statuses` answers from here for URLs on a
+// has no network, so `fetch_issue_statuses` answers from here for URLs on a
 // configured host.
 export const SEED_ISSUE_STATUSES: readonly IssueStatus[] = [
   { url: 'https://github.com/agaric-demo/notes/issues/1', state: 'issue_open', title: 'Week view' },
