@@ -316,6 +316,7 @@ const RETURN_SHAPE: &[(&str, &str, &[&str], &[&str])] = &[
     ("update_peer_name", HEADED_ID_KEY, &[], &[]),
     ("set_peer_address", HEADED_ID_KEY, &[], &[]),
     ("set_reminder_settings", HEADED_ID_KEY, &[], &[]),
+    ("set_reminder_text", HEADED_ID_KEY, &[], &[]),
     // #4549 — same shape: one `app_settings` row, observed by the
     // `get_sync_relay_settings` step that follows.
     ("set_sync_relay_settings", HEADED_ID_KEY, &[], &[]),

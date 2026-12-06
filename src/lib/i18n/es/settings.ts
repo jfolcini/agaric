@@ -137,6 +137,8 @@ export const settings: Record<string, string> = {
   'notifications.testBody': 'Si ves esto, las notificaciones funcionan.',
   'notifications.testSent': 'Notificación de prueba enviada',
   'notifications.testFailed': 'No se ha podido enviar la notificación de prueba',
+  'notifications.reminderDueToday': 'Vence hoy',
+  'notifications.reminderChannelName': 'Recordatorios',
   'bugReport.title': 'Informar de un error',
   'bugReport.description':
     'Tu informe nunca se envía automáticamente. Revisa lo que se compartirá, adjunta registros si quieres y abre una incidencia de GitHub ya rellenada.',

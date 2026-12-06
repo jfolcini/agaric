@@ -232,6 +232,9 @@ describe('NotificationsTab', () => {
     })
     const arg = mockNotify.mock.calls[0]?.[0]
     expect(arg?.title).toBeTruthy()
+    // On Android the test posts to the reminder channel, so it must carry the
+    // channel's translated name or it renames the channel back to English.
+    expect(arg?.channelName).toBe(t('notifications.reminderChannelName'))
   })
 
   it('send test: skips notifyTask and toasts when permission denied', async () => {

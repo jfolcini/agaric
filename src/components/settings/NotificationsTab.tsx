@@ -110,6 +110,8 @@ export function NotificationsTab(): React.ReactElement {
         await commands.notifyTask({
           title: t('notifications.testTitle'),
           body: t('notifications.testBody'),
+          // Android names the channel from every notification posted to it.
+          channelName: t('notifications.reminderChannelName'),
         }),
       )
       notify.success(t('notifications.testSent'))

@@ -369,6 +369,12 @@ const SNAPSHOT_OPS_INERT: ReadonlyMap<string, string> = new Map<string, string>(
       '`get_reminder_settings` step carries the claim',
   ],
   [
+    'reminder_text_writes',
+    'the writer touches `app_settings` only, which is not one of the ' +
+      "snapshot's five arrays, and no command reads it back (the Rust reminder " +
+      'job does), so the returns, accepted or refused, carry the claim',
+  ],
+  [
     'sync_relay_settings_writes',
     'the writer touches `app_settings` only, which is not one of the ' +
       "snapshot's five arrays, so no op sequence can move it; the " +

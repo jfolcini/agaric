@@ -58,6 +58,7 @@ import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { usePrimaryFocusRegistry } from '@/hooks/usePrimaryFocus'
 import { useQuickCaptureShortcut } from '@/hooks/useQuickCaptureShortcut'
 import { useRecoveryStatus } from '@/hooks/useRecoveryStatus'
+import { useReminderText } from '@/hooks/useReminderText'
 import { useScrollRestore } from '@/hooks/useScrollRestore'
 import { useShouldShowMobileChrome } from '@/hooks/useShouldShowMobileChrome'
 import { useSyncEvents } from '@/hooks/useSyncEvents'
@@ -419,6 +420,8 @@ function App() {
   // resolved it before first paint; mounting the hook here is what picks up
   // a change made in ANOTHER window, where no Settings tab is mounted.
   useLanguage()
+  // Hand the reminder job its notification words in the shown language.
+  useReminderText()
   const { syncing, syncAll } = useSyncTrigger()
   const isOnline = useOnlineStatus()
   const phoneLayout = usePhoneLayout()

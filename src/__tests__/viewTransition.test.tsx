@@ -69,6 +69,7 @@ beforeEach(() => {
     list_unfinished_tasks: () => emptyPage,
     query_by_property: () => emptyPage,
     self_update_disabled: () => false,
+    set_reminder_text: () => null,
   })
 })
 

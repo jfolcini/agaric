@@ -101,6 +101,9 @@ const CANONICAL_ULID = /^[0-7][0-9A-HJKMNP-TV-Z]{25}$/
 /** #4554 — the two `app_settings` keys `reminders::get_settings` reads; `'1'` = enabled. */
 const REMINDERS_ENABLED_KEY = 'reminders.enabled'
 const REMINDERS_TIME_KEY = 'reminders.time'
+/** The two `app_settings` keys `reminders::set_text` writes. */
+const REMINDERS_CHANNEL_NAME_KEY = 'reminders.channel_name'
+const REMINDERS_DUE_TODAY_KEY = 'reminders.due_today'
 
 /**
  * #3079 — reserved column-backed property keys and the block-row value channel
@@ -1615,6 +1618,19 @@ export const propertiesHandlers = {
     return undefined
   },
 
+  // Mirrors `reminders::set_text`: refuses a blank (trimmed) string.
+  set_reminder_text: (args) => {
+    const a = args as { text?: { channelName?: unknown; dueToday?: unknown } }
+    const channelName = typeof a.text?.channelName === 'string' ? a.text.channelName : ''
+    const dueToday = typeof a.text?.dueToday === 'string' ? a.text.dueToday : ''
+    if (channelName.trim() === '' || dueToday.trim() === '') {
+      throw appErrorRejection({ kind: 'validation', message: 'reminder text must not be blank' })
+    }
+    appSettings.set(REMINDERS_CHANNEL_NAME_KEY, channelName)
+    appSettings.set(REMINDERS_DUE_TODAY_KEY, dueToday)
+    return undefined
+  },
+
   // ---------------------------------------------------------------------------
   // Draft autosave (F-17)
   // ---------------------------------------------------------------------------
@@ -1664,4 +1680,5 @@ export const propertiesHandlers = {
   | 'notify_task'
   | 'get_reminder_settings'
   | 'set_reminder_settings'
+  | 'set_reminder_text'
 >
