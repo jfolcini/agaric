@@ -207,7 +207,7 @@ const NO_FIXTURE_ALLOWLIST: Readonly<Record<string, string>> = {
     'back, where the mock upserts a constant row and skips the seven-day freshness ' +
     'short-circuit entirely (handlers/links.ts)',
 
-  // ── Settings › Integrations ──
+  // ── Settings › GitHub & GitLab ──
   set_integration:
     'the NETWORK probe is the input: the backend asks the provider whose token it is (GitHub ' +
     '`viewer`, GitLab `currentUser`) and writes the integrations file in the app data dir only ' +
@@ -452,7 +452,7 @@ const READ_NO_QUERY_ALLOWLIST: Readonly<Record<string, string>> = {
     'and a query projection for non-block rows; until then `sync_cmd_tests.rs` pins the backend ' +
     'and `quarantined-sync-slots.test.ts` the mock',
 
-  // ── Settings › Integrations ──
+  // ── Settings › GitHub & GitLab ──
   list_integrations:
     'fixture candidate: the answer is the integrations file in the app data dir, which no ' +
     'fixture seed writes and which set_integration fills only after a network probe; a ' +

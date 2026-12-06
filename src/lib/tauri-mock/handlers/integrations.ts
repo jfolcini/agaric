@@ -1,5 +1,5 @@
 /**
- * Settings › Integrations and the issue statuses it unlocks.
+ * Settings › GitHub & GitLab and the issue statuses it unlocks.
  *
  * The backend probes the provider before it saves a token and asks GitHub or
  * GitLab for statuses over the network; the mock has no network, so a token is

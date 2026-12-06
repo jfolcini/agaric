@@ -1,5 +1,5 @@
 /**
- * The mock's Settings › Integrations commands: `set_integration` saves any
+ * The mock's Settings › GitHub & GitLab commands: `set_integration` saves any
  * token but `'bad-token'` under the account `'mock-user'` (the backend probes
  * the provider instead), `list_integrations` never returns a token, and
  * `fetch_issue_statuses` answers from `SEED_ISSUE_STATUSES` for configured hosts

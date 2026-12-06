@@ -86,7 +86,7 @@ export const attachmentBytes = new Map<string, number[]>()
 // `fetch_link_metadata` upserts into it (#3830).
 export const linkMetadata = new Map<string, Record<string, unknown>>()
 
-// Settings › Integrations: host → `Integration` (see `src/lib/bindings.ts`),
+// Settings › GitHub & GitLab: host → `Integration` (see `src/lib/bindings.ts`),
 // held in memory as the backend holds it in `integrations.json`. Empty, as a
 // fresh install is.
 export const integrations = new Map<string, Integration>()

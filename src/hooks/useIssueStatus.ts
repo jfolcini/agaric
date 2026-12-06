@@ -1,5 +1,5 @@
 /**
- * Issue and pull-request status for external links (Settings › Integrations).
+ * Issue and pull-request status for external links (Settings › GitHub & GitLab).
  *
  * Only links whose host is configured in Integrations ask for a status (GitHub
  * only with a token, since its API answers no anonymous batch). Every link that
