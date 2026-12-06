@@ -446,6 +446,26 @@ describe('DonePanel', () => {
     })
   })
 
+  it('keeps the load-more button busy while the next page loads', async () => {
+    const user = userEvent.setup()
+    mockedQueryByProperty.mockResolvedValueOnce({
+      items: [makeBlock({ id: 'B1', content: 'first block' })],
+      next_cursor: 'cursor_page2',
+      has_more: true,
+      total_count: null,
+    })
+    mockedQueryByProperty.mockImplementationOnce(() => new Promise(() => {}))
+
+    render(<DonePanel date="2025-06-15" />)
+
+    await user.click(await screen.findByRole('button', { name: t('donePanel.loadMoreLabel') }))
+
+    expect(await screen.findByRole('button', { name: t('donePanel.loadingMore') })).toHaveAttribute(
+      'aria-busy',
+      'true',
+    )
+  })
+
   // 9b. Hides load more when no more
   it('hides load more when no more', async () => {
     mockedQueryByProperty.mockResolvedValue({
