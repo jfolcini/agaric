@@ -44,6 +44,7 @@ async function bootAndSettle(): Promise<void> {
   ).bootstrap
 }
 
+const prefetchIntegrationsMock = vi.fn(async () => {})
 const renderMock = vi.fn()
 const createRootMock = vi.fn(() => ({ render: renderMock, unmount: vi.fn() }))
 
@@ -79,7 +80,7 @@ function mockCommonDeps(setupMock: () => void = vi.fn()) {
     usePrimaryFocus: () => ({ register: vi.fn(), focus: vi.fn() }),
   }))
 
-  vi.doMock('@/hooks/useIssueStatus', () => ({ prefetchIntegrations: vi.fn(async () => {}) }))
+  vi.doMock('@/hooks/useIssueStatus', () => ({ prefetchIntegrations: prefetchIntegrationsMock }))
 
   vi.doMock('@/lib/tauri-mock', () => ({ setupMock }))
 }
@@ -92,6 +93,7 @@ beforeEach(() => {
   loggerMock.error.mockClear()
   createRootMock.mockClear()
   renderMock.mockClear()
+  prefetchIntegrationsMock.mockClear()
   ;(window as { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__ = {
     metadata: { currentWindow: { label: 'main' }, currentWebview: { label: 'main' } },
   }
@@ -147,6 +149,25 @@ describe('main.tsx — the backend log sink is wired at boot', () => {
     const { getLogBackendSink } = await import('@/lib/logger-transport')
     const { logFrontend } = await import('@/lib/ipc-helpers')
     expect(getLogBackendSink()).toBe(logFrontend)
+  })
+})
+
+describe('main.tsx — the integrations list loads at boot', () => {
+  it('asks for it once, before the app mounts', async () => {
+    // Links read the list from the cache and never fetch it, so without this
+    // call no link shows a status until Settings is opened.
+    document.body.innerHTML = '<div id="root"></div>'
+    mockCommonDeps()
+    vi.doMock('@/lib/observability', () => ({
+      initFrontendObservability: vi.fn().mockResolvedValue(undefined),
+    }))
+
+    await bootAndSettle()
+
+    expect(prefetchIntegrationsMock).toHaveBeenCalledTimes(1)
+    expect(prefetchIntegrationsMock.mock.invocationCallOrder[0]).toBeLessThan(
+      renderMock.mock.invocationCallOrder[0] ?? Number.POSITIVE_INFINITY,
+    )
   })
 })
 
