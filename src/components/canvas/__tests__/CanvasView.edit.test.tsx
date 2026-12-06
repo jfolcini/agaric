@@ -31,6 +31,7 @@ import { useBlockStore } from '@/stores/blocks'
 import { PageBlockStoreProvider } from '@/stores/page-blocks'
 import { useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
+import { selectPageStack, useTabsStore } from '@/stores/tabs'
 import { useUndoStore } from '@/stores/undo'
 
 interface Board {
@@ -352,6 +353,54 @@ describe('CanvasView card editor: leaving', () => {
     // A second Escape is the canvas's: it clears the selection.
     fireEvent.keyDown(viewport(), { key: 'Escape' })
     expect(selectedIds()).toEqual([])
+  })
+
+  it('a click on a [[page]] link in the open editor saves the text and opens that page', async () => {
+    const linked = seedPlainPage('Linked page')
+    const { pageId, ids } = seedCanvas([[`See [[${linked}]]`, '[0,0,240,120]']])
+    const [alpha = ''] = ids
+    const open = vi.fn()
+    render(
+      <PageBlockStoreProvider pageId={pageId}>
+        <CanvasView pageId={pageId} pageTitle="Board" onNavigateToPage={open} />
+      </PageBlockStoreProvider>,
+    )
+    await waitFor(() => expect(cardEls()).toHaveLength(1))
+    const editor = await editWithKey(alpha)
+    act(() => void editor.commands.insertContent(' typed'))
+
+    const chip = editor.view.dom.querySelector('[data-testid="block-link-chip"]')
+    if (chip === null) throw new Error('no link chip in the editor')
+    fireEvent.click(chip)
+
+    await waitFor(() => expect(open).toHaveBeenCalledWith(linked, 'Linked page'))
+    expect(storedBlocks(pageId)).toEqual([`See [[${linked}]] typed`])
+  })
+
+  it('a click on a tag in the open editor opens the tag’s page', async () => {
+    const { id: tag } = dispatch('create_block', {
+      blockType: 'tag',
+      content: 'canvas-tag',
+      parentId: null,
+      index: null,
+      scope: SCOPE,
+      blockId: null,
+    }) as BlockRow
+    const { pageId, ids } = seedCanvas([[`See #[${tag}]`, '[0,0,240,120]']])
+    const [alpha = ''] = ids
+    render(
+      <PageBlockStoreProvider pageId={pageId}>
+        <CanvasView pageId={pageId} pageTitle="Board" />
+      </PageBlockStoreProvider>,
+    )
+    await waitFor(() => expect(cardEls()).toHaveLength(1))
+    const editor = await editWithKey(alpha)
+
+    const chip = editor.view.dom.querySelector('[data-testid="tag-ref-chip"]')
+    if (chip === null) throw new Error('no tag chip in the editor')
+    fireEvent.click(chip)
+
+    await waitFor(() => expect(selectPageStack(useTabsStore.getState()).at(-1)?.pageId).toBe(tag))
   })
 
   it('a click on empty canvas saves the text and leaves the card selected', async () => {

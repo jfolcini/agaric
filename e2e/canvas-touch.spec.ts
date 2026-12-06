@@ -23,7 +23,8 @@ import {
  * #7214 slice 13 — a canvas under a finger. A tablet edits it: a tap selects a card, a drag moves
  * it, a drag on empty canvas pans, a hold then a drag draws a marquee, a hold on a card opens its
  * menu and a double tap its editor. A phone views it: a drag pans wherever it starts, a tap
- * selects, and the selected card's toolbar offers only *Edit in Blocks view*. Every touch is a
+ * selects, a tap on a link follows it, and the selected card's toolbar offers only *Edit in Blocks
+ * view*. Every touch is a
  * real one, through Chromium's own input pipeline (`withTouch`). On the mock: what differs here is
  * the device, and the write a drag makes is the one `canvas-move.spec.ts` shows on the real
  * backend.
@@ -312,6 +313,24 @@ test.describe('Canvas on a phone: a finger views (#7214) @canvas @pages @mobile'
     await openPageMobile(page, BOARD)
     await expect(cards(page)).toHaveCount(2)
     expect(await place(card(page, 'Alpha card'))).toEqual([0, 0])
+  })
+
+  test('a tap on a link in a card opens the linked page', async ({ page }) => {
+    const { alpha } = await seedBoard(page)
+    const target = await ipc<string>(page, 'create_page_in_space', {
+      parentId: null,
+      content: 'Touch link target',
+      spaceId: SEED_IDS.SPACE_PERSONAL,
+    })
+    await ipc(page, 'edit_block', { blockId: alpha, toText: `Alpha card [[${target}]]` })
+    await openPageMobile(page, BOARD)
+    const link = card(page, 'Alpha card').getByTestId('block-link-chip')
+    await expect(link).toHaveText('Touch link target')
+
+    await fingerTap(page, link)
+
+    await expect(viewport(page)).toHaveCount(0)
+    await expect(page.locator('[aria-label="Page title"]')).toHaveText('Touch link target')
   })
 
   test('a tapped card’s toolbar offers only Edit in Blocks view, which opens the outline at its block', async ({
