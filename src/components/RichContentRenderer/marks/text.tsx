@@ -1,15 +1,18 @@
 import { ArrowUpRight, Paperclip } from 'lucide-react'
 import type React from 'react'
 
+import { IssueStateIcon, issueStateLabel } from '@/components/IssueStateIcon'
 import type { RenderContext } from '@/components/RichContentRenderer/context'
 import { anchorSlug, scrollToAnchor } from '@/editor/heading-anchor'
 import type { LinkMark, TextNode } from '@/editor/types'
+import { useIssueStatus } from '@/hooks/useIssueStatus'
 import { ATTACHMENT_REF_SCHEME, parseAttachmentRef } from '@/lib/attachment-ref'
 import { openAttachmentLink } from '@/lib/attachment-utils'
 import type { HighlightColor } from '@/lib/highlight-colors'
 import { i18n } from '@/lib/i18n'
 import { openUrl } from '@/lib/open-url'
 import { isAllowedUrl } from '@/lib/url-validation'
+import { cn } from '@/lib/utils'
 
 /**
  * Build the event-handler + role props bundle for an interactive span.
@@ -42,29 +45,35 @@ function linkProps(
   return props
 }
 
-function renderExternalLink(
-  label: React.ReactNode,
-  name: string,
-  href: string,
-  ctx: RenderContext,
-  key: string,
-): React.ReactElement {
-  // Nothing follows the label in the flow, or the line could break there: the icon sits in
-  // the end padding, which stays on the label's last line, and the "opens in new tab" hint
-  // is in the name rather than a hidden span.
+function ExternalLink({
+  label,
+  name,
+  href,
+  ctx,
+}: {
+  label: React.ReactNode
+  name: string
+  href: string
+  ctx: RenderContext
+}): React.ReactElement {
+  const status = useIssueStatus(href)
+  const iconSlot = 'absolute end-0 bottom-[0.125em] size-[0.8em]'
+  // Nothing follows the label in the flow, or the line could break there: the icon (the
+  // arrow, or the issue's state once it is known) sits in the end padding, which stays on
+  // the label's last line, and what it says is in the name rather than a hidden span.
   return (
     <span
-      key={key}
       className="external-link relative cursor-pointer pe-[calc(0.8em+0.125rem)]"
       data-testid="external-link"
       data-href={href}
-      aria-label={`${name} ${i18n.t('link.opensInNewTab')}`}
+      aria-label={`${status ? `${name}, ${issueStateLabel(status.state)}` : name} ${i18n.t('link.opensInNewTab')}`}
       {...linkProps(() => openUrl(href), ctx.interactive)}
     >
-      <ArrowUpRight
-        className="absolute end-0 bottom-[0.125em] size-[0.8em] opacity-60"
-        aria-hidden="true"
-      />
+      {status ? (
+        <IssueStateIcon state={status.state} className={iconSlot} />
+      ) : (
+        <ArrowUpRight className={cn(iconSlot, 'opacity-60')} aria-hidden="true" />
+      )}
       {label}
     </span>
   )
@@ -231,7 +240,7 @@ export function applyLinkMark(
   const slug = anchorSlug(href)
   if (slug !== null) return renderAnchorLink(content, href, slug, ctx, `${key}-link`)
   if (!href.startsWith(ATTACHMENT_REF_SCHEME) && isAllowedUrl(href)) {
-    return renderExternalLink(content, name, href, ctx, `${key}-link`)
+    return <ExternalLink key={`${key}-link`} label={content} name={name} href={href} ctx={ctx} />
   }
   return content
 }
