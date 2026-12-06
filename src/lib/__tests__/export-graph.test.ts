@@ -1213,11 +1213,12 @@ describe('the space file and the title line (#6277 decision 8)', () => {
     })
   })
 
-  it('writes no flag on a key whose definition says it holds one value', async () => {
+  it('writes no flag on a key whose definition says it holds one value, and no description where it has none', async () => {
     stubExport({
       list_property_defs: () => ({
         ...NO_DEFS,
-        items: [{ ...def('effort', 'number'), multiple: false }],
+        // A null description would be written as one, which the folder import refuses.
+        items: [{ ...def('effort', 'number'), multiple: false, description: null }],
       }),
       list_all_pages_in_space: () => [makePageHeading({ id: 'P1', content: 'Plain' })],
       export_page_markdown: () => '- body\n',

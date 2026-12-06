@@ -530,3 +530,5 @@ frontend	src/editor/extensions/markdown-reveal.ts	StringLiteral	46	1	const marke
 # markdown-reveal: nothing looks the plugin key or the extension up by name
 frontend	src/editor/extensions/markdown-reveal.ts	StringLiteral	62	1	const markdownRevealPluginKey = new PluginKey<DecorationSet>('markdownReveal')
 frontend	src/editor/extensions/markdown-reveal.ts	StringLiteral	7	1	name: 'markdownReveal',
+# #7307 vault-import: the always-true arm only adds `description: undefined` to a parsed definition, which never leaves this module; its one reader passes `def.description ?? null`, as the absent key does
+frontend	src/lib/vault-import.ts	ConditionalExpression	5	1	...(typeof def['description'] === 'string' ? { description: def['description'] } : {}),
