@@ -4,7 +4,7 @@ import { type ButtonHTMLAttributes, useEffect, useMemo, useRef, useState } from 
 import type { CalendarDay, Modifiers } from 'react-day-picker'
 import { useTranslation } from 'react-i18next'
 
-import { Calendar } from '@/components/ui/calendar'
+import { Calendar, type CalendarPicker } from '@/components/ui/calendar'
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { useBlockPropertyEvents } from '@/hooks/useBlockPropertyEvents'
 import { useCalendarPageDates } from '@/hooks/useCalendarPageDates'
@@ -131,6 +131,7 @@ export function JournalCalendarDropdown({
   // days that happen to fall inside the fetched 42-day window), and nothing
   // re-armed `loading`/`aria-busy` to signal that data was missing.
   const [displayedMonth, setDisplayedMonth] = useState(currentDate)
+  const [picker, setPicker] = useState<CalendarPicker | null>(null)
 
   // Journal-page highlights follow the DISPLAYED month too. This used to be
   // computed by each caller off `currentDate` and passed down as a
@@ -238,6 +239,7 @@ export function JournalCalendarDropdown({
         showWeekNumber
         showOutsideDays
         onWeekNumberClick={(_wn: number, dates: Date[]) => onSelectWeek(dates)}
+        onPickerChange={setPicker}
         modifiers={{
           hasContent: highlightedDays,
           hasDue: datesWithDue,
@@ -251,10 +253,15 @@ export function JournalCalendarDropdown({
           loading && 'opacity-70',
         )}
       />
-      {/* Color dot legend */}
+      {/* Color dot legend. The dots are on days, so it goes with them while a
+          month or year picker shows; `invisible` keeps its line, so the sheet
+          does not shrink under the finger. */}
       <ul
         aria-label={t('journal.legendLabel')}
-        className="flex flex-wrap items-center gap-x-2 gap-y-1 px-3 pb-2 text-xs text-muted-foreground"
+        className={cn(
+          'flex flex-wrap items-center gap-x-2 gap-y-1 px-3 pb-2 text-xs text-muted-foreground',
+          picker !== null && 'invisible',
+        )}
         data-testid="calendar-legend"
       >
         <li className="flex items-center gap-1">

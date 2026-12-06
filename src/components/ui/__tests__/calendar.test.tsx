@@ -14,7 +14,12 @@ import * as React from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
-import { Calendar, SWIPE_MIN_DISTANCE, YEAR_PICKER_SPAN } from '@/components/ui/calendar'
+import {
+  Calendar,
+  type CalendarPicker,
+  SWIPE_MIN_DISTANCE,
+  YEAR_PICKER_SPAN,
+} from '@/components/ui/calendar'
 
 /** Helper: querySelector that throws on null. */
 function q(container: HTMLElement, selector: string): Element {
@@ -227,6 +232,20 @@ describe('Calendar', () => {
 
       expect(onMonthChange).toHaveBeenCalledTimes(1)
       expect(onMonthChange.mock.calls[0]?.[0]).toEqual(new Date(2025, 7, 1))
+    })
+
+    it('reports the open picker through onPickerChange, and null once it goes', async () => {
+      const user = userEvent.setup()
+      const onPickerChange = vi.fn<(picker: CalendarPicker | null) => void>()
+      render(<Calendar mode="single" defaultMonth={JUNE_2025} onPickerChange={onPickerChange} />)
+
+      await user.click(screen.getByRole('button', { name: 'June · Choose month' }))
+      await user.click(screen.getByRole('button', { name: '2025 · Choose year' }))
+      await user.click(screen.getByRole('button', { name: '2025 · Choose year' }))
+      await user.click(screen.getByRole('button', { name: 'June · Choose month' }))
+      await user.click(screen.getByRole('button', { name: 'Mar' }))
+
+      expect(onPickerChange.mock.calls).toEqual([['months'], ['years'], [null], ['months'], [null]])
     })
 
     it('has no a11y violations with either picker open', async () => {

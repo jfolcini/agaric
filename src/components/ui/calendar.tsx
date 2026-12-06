@@ -28,8 +28,13 @@ import { cn } from '@/lib/utils'
 export type CalendarProps = DayPickerProps & {
   /** Called when a week number is clicked with the week number and the dates in that week. */
   onWeekNumberClick?: (weekNumber: number, dates: Date[]) => void
+  /** Called when a month or year picker replaces the day grid, and with null when it goes. */
+  onPickerChange?: (picker: CalendarPicker | null) => void
   ref?: React.Ref<HTMLDivElement>
 }
+
+/** The picker the caption's month or year button shows in place of the day grid. */
+export type CalendarPicker = 'months' | 'years'
 
 /** The year list runs this many years either side of the current year. */
 export const YEAR_PICKER_SPAN = 50
@@ -164,15 +169,13 @@ const makeWeekNumber = (
   return WeekNumber
 }
 
-type PickerView = 'months' | 'years'
-
 interface CalendarViewState {
   /** The picker shown in place of the day grid, or null for the day grid. */
-  picker: PickerView | null
-  togglePicker: (view: PickerView) => void
+  picker: CalendarPicker | null
+  togglePicker: (view: CalendarPicker) => void
   /** Back to the day grid, focus on the caption button that opened the picker. */
   closePicker: () => void
-  toggleRefs: Record<PickerView, React.RefObject<HTMLButtonElement | null>>
+  toggleRefs: Record<CalendarPicker, React.RefObject<HTMLButtonElement | null>>
 }
 
 // The custom components below are module-scope so react-day-picker never
@@ -373,26 +376,31 @@ const Calendar = ({
   classNames,
   showOutsideDays = true,
   onWeekNumberClick,
+  onPickerChange,
   components: componentsProp,
   ...props
 }: CalendarProps) => {
-  const [picker, setPicker] = useState<PickerView | null>(null)
+  const [picker, setPicker] = useState<CalendarPicker | null>(null)
   const monthToggleRef = useRef<HTMLButtonElement>(null)
   const yearToggleRef = useRef<HTMLButtonElement>(null)
   const view = useMemo<CalendarViewState>(() => {
     const toggleRefs = { months: monthToggleRef, years: yearToggleRef }
+    const show = (next: CalendarPicker | null) => {
+      setPicker(next)
+      onPickerChange?.(next)
+    }
     return {
       picker,
-      togglePicker: (next) => setPicker((open) => (open === next ? null : next)),
+      togglePicker: (toggled) => show(picker === toggled ? null : toggled),
       closePicker: () => {
         // The pressed picker button unmounts with the picker; focus would
         // otherwise fall to <body>.
         if (picker !== null) toggleRefs[picker].current?.focus()
-        setPicker(null)
+        show(null)
       },
       toggleRefs,
     }
-  }, [picker])
+  }, [picker, onPickerChange])
   // Build the custom-components map once per dependency change so each custom
   // component keeps a stable identity across renders (react-day-picker remounts
   // any component whose reference changes). The interactive WeekNumber is only

@@ -1,8 +1,9 @@
 /**
  * The calendar's month and year pickers and its swipe, through the journal's
  * date picker (the shared `Calendar`, `src/components/ui/calendar.tsx`): the
- * month name and the year open a month grid and a year list, a pick shows that
- * month, and a day picked there opens Daily on it. On a phone a horizontal
+ * month name and the year open a month grid and a year list (the dot legend
+ * hides meanwhile), a pick shows that month, and a day picked there opens
+ * Daily on it. On a phone a horizontal
  * swipe over the days pages the month, and the day under the finger is not
  * picked (picking one would close the sheet).
  */
@@ -55,15 +56,21 @@ test('the month name and the year open their pickers, and a day picked after ope
   const picker = await openDatePicker(page)
   const monthButton = picker.getByRole('button', { name: / · Choose month$/ })
   const yearButton = picker.getByRole('button', { name: / · Choose year$/ })
+  // The dot legend describes the days, so it is hidden while a picker shows.
+  const legend = picker.getByTestId('calendar-legend')
+  await expect(legend).toBeVisible()
 
   await monthButton.click()
+  await expect(legend).toBeHidden()
   await picker
     .getByRole('group', { name: 'Choose month' })
     .getByRole('button', { name: 'Mar' })
     .click()
   await expect(monthButton).toHaveText('March')
+  await expect(legend).toBeVisible()
 
   await yearButton.click()
+  await expect(legend).toBeHidden()
   const years = picker.getByRole('group', { name: 'Choose year' }).getByRole('button')
   await expect(years).toHaveCount(101)
   await expect(years.first()).toHaveText(String(thisYear - 50))
@@ -73,6 +80,7 @@ test('the month name and the year open their pickers, and a day picked after ope
   await years.filter({ hasText: String(thisYear - 3) }).click()
   await expect(yearButton).toHaveText(String(thisYear - 3))
   await expect(monthButton).toHaveText('March')
+  await expect(legend).toBeVisible()
 
   await picker
     .locator(`[role="gridcell"][data-day="${iso(target)}"]`)
