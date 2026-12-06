@@ -4,8 +4,11 @@
  * (`useConnectSession`).
  *
  * Like the resize handles they sit in the world and keep one size on screen, and they hide while
- * the camera moves and on touch. They stand off the card so they never cover the handles on the
- * same midpoints; the pointer keeps a card's dots while it crosses that gap.
+ * the camera moves. They stand off the card so they never cover the handles on the same
+ * midpoints; the pointer keeps a card's dots while it crosses that gap. A touch screen has no
+ * hover, so there they show on the selected card alone, each taking a finger on a 44 px area
+ * around it (`touch-hit-area`) and standing further out, clear of the handles' areas. A touch
+ * phone, which only views the canvas, shows none (`CanvasView`).
  *
  * A hovered dot's tooltip says that a click adds a connected card and a drag connects. It is for
  * the eye only, as the dots are: the keyboard has Alt and an arrow key, listed with the shortcuts.
@@ -16,18 +19,27 @@ import type React from 'react'
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { NORMALS, SIDES, sidePoint } from '@/components/canvas/engine/geometry'
+import { NORMALS, SIDES, sidePoint, TOUCH_TARGET } from '@/components/canvas/engine/geometry'
 import { type CanvasStore, sameRect } from '@/components/canvas/engine/store'
 import { cardAt, dotUnder, worldAt } from '@/components/canvas/engine/useConnectSession'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { useIsTouch } from '@/hooks/useIsTouch'
 import type { CanvasRect } from '@/lib/canvas-props'
 
 /** A dot's diameter, in screen pixels. */
 const DOT_SIZE = 12
-/** How far a dot's centre stands outside its card's edge, in screen pixels: clear of handles. */
-const DOT_OFFSET = 20
-/** How far from a card the pointer keeps its dots, in screen pixels: past its dots. */
-export const REACH = DOT_OFFSET + DOT_SIZE
+/**
+ * How far a dot's centre stands outside its card's edge, in screen pixels: clear of the handles
+ * and, on a touch screen, of their hit areas, which reach half a touch target out as the dot's
+ * own reaches half of one back.
+ */
+const dotOffset = (touch: boolean): number => (touch ? TOUCH_TARGET : 20)
+/**
+ * How far from a card its dots reach, in screen pixels: where the pointer keeps them, and on a
+ * touch screen where their hit areas end.
+ */
+export const dotReach = (touch: boolean): number =>
+  dotOffset(touch) + (touch ? TOUCH_TARGET / 2 : DOT_SIZE)
 
 /**
  * The card whose dots the pointer is at: the card it is over, or the one it was at while it stays
@@ -36,14 +48,15 @@ export const REACH = DOT_OFFSET + DOT_SIZE
 function useHoveredCard(
   store: CanvasStore,
   viewportRef: React.RefObject<HTMLDivElement | null>,
+  touch: boolean,
 ): string | null {
   const [hovered, setHovered] = useState<string | null>(null)
   useEffect(() => {
     const viewport = viewportRef.current
     if (!viewport) return
     const onMove = (e: PointerEvent): void => {
-      // A button held is a gesture's; a finger only moves the camera.
-      if (e.buttons !== 0 || e.pointerType === 'touch') return
+      // A button held is a gesture's, as a finger is, which moves only while it is down.
+      if (e.buttons !== 0) return
       // A dot may lie over another card: it still belongs to its own.
       const dot = dotUnder(e.target as Element)
       if (dot !== null) {
@@ -51,7 +64,7 @@ function useHoveredCard(
         return
       }
       const p = worldAt(viewport, e.clientX, e.clientY)
-      const reach = REACH / zoomTransform(viewport).k
+      const reach = dotReach(touch) / zoomTransform(viewport).k
       setHovered((held) => {
         const over = cardAt(store, p)
         if (over !== null || held === null) return over
@@ -72,7 +85,7 @@ function useHoveredCard(
       viewport.removeEventListener('pointermove', onMove)
       viewport.removeEventListener('pointerleave', onLeave)
     }
-  }, [store, viewportRef])
+  }, [store, viewportRef, touch])
   return hovered
 }
 
@@ -80,6 +93,7 @@ interface CardDotsProps {
   store: CanvasStore
   id: string
   zoom: number
+  touch: boolean
 }
 
 /** Card `id`'s drawn box, kept as one object while it stays the same. */
@@ -105,10 +119,11 @@ function useDrawnRect(store: CanvasStore, id: string): CanvasRect | null {
   return useSyncExternalStore(subscribe, read)
 }
 
-function CardDots({ store, id, zoom }: CardDotsProps): React.ReactElement | null {
+function CardDots({ store, id, zoom, touch }: CardDotsProps): React.ReactElement | null {
   const { t } = useTranslation()
   const box = useDrawnRect(store, id)
   if (!box) return null
+  const offset = dotOffset(touch)
   return (
     <div
       className="absolute top-0 left-0"
@@ -121,13 +136,13 @@ function CardDots({ store, id, zoom }: CardDotsProps): React.ReactElement | null
           <Tooltip key={side} disableHoverableContent>
             <TooltipTrigger asChild>
               <div
-                className="pointer-events-auto absolute cursor-crosshair rounded-full border-2 border-primary bg-background hover:bg-primary"
+                className="pointer-events-auto absolute cursor-crosshair touch-hit-area rounded-full border-2 border-primary bg-background hover:bg-primary"
                 style={{
                   left: at.x,
                   top: at.y,
                   width: DOT_SIZE,
                   height: DOT_SIZE,
-                  transform: `translate(-50%, -50%) scale(${1 / zoom}) translate(${out.x * DOT_OFFSET}px, ${out.y * DOT_OFFSET}px)`,
+                  transform: `translate(-50%, -50%) scale(${1 / zoom}) translate(${out.x * offset}px, ${out.y * offset}px)`,
                 }}
                 data-testid="canvas-connect-dot"
                 data-dot-for={id}
@@ -159,7 +174,8 @@ export interface ConnectDotsProps {
 }
 
 export function ConnectDots({ store, zoom, viewportRef }: ConnectDotsProps): React.ReactElement {
-  const hovered = useHoveredCard(store, viewportRef)
+  const touch = useIsTouch()
+  const hovered = useHoveredCard(store, viewportRef, touch)
   const subscribe = useCallback(
     (notify: () => void) => store.subscribe('selection', notify),
     [store],
@@ -171,10 +187,10 @@ export function ConnectDots({ store, zoom, viewportRef }: ConnectDotsProps): Rea
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none absolute top-0 left-0 coarse:hidden in-data-moving:hidden"
+      className="pointer-events-none absolute top-0 left-0 in-data-moving:hidden"
     >
       {ids.map((id) => (
-        <CardDots key={id} store={store} id={id} zoom={zoom} />
+        <CardDots key={id} store={store} id={id} zoom={zoom} touch={touch} />
       ))}
     </div>
   )

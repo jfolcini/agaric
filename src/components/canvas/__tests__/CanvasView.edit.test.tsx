@@ -21,6 +21,7 @@ import {
   withBackend,
 } from '@/components/canvas/__tests__/canvas-fixtures'
 import { CanvasView } from '@/components/canvas/CanvasView'
+import { DOUBLE_TAP } from '@/components/canvas/engine/sessions'
 import type { OpenEditorRef } from '@/components/canvas/useCardEditor'
 import { getActiveEditor, setActiveEditor } from '@/editor/active-editor'
 import type { BlockRow } from '@/lib/bindings'
@@ -78,6 +79,13 @@ const MOUSE = { pointerId: 1, pointerType: 'mouse', button: 0 }
 function click(el: Element, init: object = {}): void {
   fireEvent.pointerDown(el, { ...MOUSE, buttons: 1, clientX: 300, clientY: 200, ...init })
   fireEvent.pointerUp(viewport(), { ...MOUSE, buttons: 0, ...init })
+}
+
+/** A finger's tap on `el`: its release goes to the element it landed on. */
+function tap(el: Element): void {
+  const finger = { pointerId: 2, pointerType: 'touch', button: 0, isPrimary: true }
+  fireEvent.pointerDown(el, { ...finger, buttons: 1, clientX: 300, clientY: 200 })
+  fireEvent.pointerUp(el, { ...finger, buttons: 0, clientX: 300, clientY: 200 })
 }
 
 /** Let the answers given so far, and a press's deferred swap, land. */
@@ -168,16 +176,53 @@ describe('CanvasView card editor: opening', () => {
     expect(selectedIds()).toEqual([beta])
   })
 
-  it('Enter opens nothing with two cards selected, and a finger’s double tap opens nothing', async () => {
+  it('Enter opens nothing with two cards selected', async () => {
     const { alpha, beta } = await openBoard()
 
     click(cardOf(alpha))
     click(cardOf(beta), { shiftKey: true })
     expect(selectedIds()).toEqual([alpha, beta])
     fireEvent.keyDown(viewport(), { key: 'Enter' })
-    fireEvent.pointerDown(cardOf(alpha), { pointerId: 2, pointerType: 'touch', button: 0 })
-    fireEvent.pointerUp(viewport(), { pointerId: 2, pointerType: 'touch', button: 0 })
-    fireEvent.doubleClick(cardOf(alpha))
+    await landed()
+
+    expect(useBlockStore.getState().focusedBlockId).toBeNull()
+    expect(editingIds()).toEqual([])
+  })
+
+  it('a finger’s second tap on a card opens its editor, the first having selected it', async () => {
+    const { alpha } = await openBoard()
+
+    tap(cardOf(alpha))
+    expect(selectedIds()).toEqual([alpha])
+    await landed()
+    expect(editingIds()).toEqual([])
+    tap(cardOf(alpha))
+    await editorIn(alpha)
+
+    expect(editingIds()).toEqual([alpha])
+  })
+
+  it('a finger’s taps open nothing on two cards, or further apart than a double tap, nor does the double-click sent after them', async () => {
+    const { alpha, beta } = await openBoard()
+
+    tap(cardOf(alpha))
+    tap(cardOf(beta))
+    // The browser's own reading of two taps: the canvas reads the taps themselves.
+    fireEvent.doubleClick(cardOf(beta))
+    await landed()
+    expect(selectedIds()).toEqual([beta])
+    expect(editingIds()).toEqual([])
+
+    vi.useFakeTimers()
+    try {
+      // Past the pair above, then two taps on one card, the second just too late.
+      vi.advanceTimersByTime(DOUBLE_TAP + 1)
+      tap(cardOf(alpha))
+      vi.advanceTimersByTime(DOUBLE_TAP + 1)
+      tap(cardOf(alpha))
+    } finally {
+      vi.useRealTimers()
+    }
     await landed()
 
     expect(useBlockStore.getState().focusedBlockId).toBeNull()

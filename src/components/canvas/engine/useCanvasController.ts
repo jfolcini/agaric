@@ -5,8 +5,9 @@
  * only when they change.
  *
  * The wheel pans; Ctrl + wheel, which is also a trackpad pinch, zooms at the pointer; a middle
- * drag, a drag with Space held, or a finger pans, and two fingers pinch. The keys act while the
- * viewport has focus.
+ * drag, a drag with Space held, or a finger pans, and two fingers pinch. A finger a card gesture
+ * has is not the camera's: the viewport carries `data-finger` while it is down
+ * (`useCanvasGestures`). The keys act while the viewport has focus.
  */
 
 import { select } from 'd3-selection'
@@ -123,8 +124,8 @@ export function useCanvasController(store: CanvasStore): CanvasController {
     const behavior: ZoomBehavior<HTMLDivElement, unknown> = zoom<HTMLDivElement, unknown>()
       .filter((e: Event) => {
         if (e.type === 'wheel') return (e as WheelEvent).ctrlKey
-        // Touch is view-only: a finger pans wherever it lands, a card included.
-        if (e.type.startsWith('touch')) return true
+        // A finger pans wherever it lands, unless a gesture has it.
+        if (e.type.startsWith('touch')) return !viewport.hasAttribute('data-finger')
         const { button } = e as MouseEvent
         return button === 1 || (button === 0 && spaceHeld.current)
       })
@@ -144,6 +145,12 @@ export function useCanvasController(store: CanvasStore): CanvasController {
         setZoomVar(zoomTransform(viewport).k)
         syncScale()
       })
+    // d3-zoom asks its filter only as a finger lands. One a gesture takes later, by a hold on
+    // empty canvas, was panning by then: its moves stop here, before d3-zoom hears them.
+    const onTouchMove = (e: TouchEvent): void => {
+      if (viewport.hasAttribute('data-finger')) e.stopImmediatePropagation()
+    }
+    viewport.addEventListener('touchmove', onTouchMove, { capture: true })
     // A double-click is not a zoom here: on a card it opens the editor, and on empty canvas it
     // adds a card (`useCanvasGestures`).
     selection.call(behavior).on('dblclick.zoom', null)
@@ -250,6 +257,7 @@ export function useCanvasController(store: CanvasStore): CanvasController {
     const unsubscribe = store.subscribe('scene', refreshExtent)
     return () => {
       viewport.removeEventListener('wheel', onWheel)
+      viewport.removeEventListener('touchmove', onTouchMove, { capture: true })
       unsubscribe()
       for (const off of unwatch) off()
       resizes.disconnect()

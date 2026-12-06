@@ -249,6 +249,7 @@ export const pages: Record<string, string> = {
   'canvas.connectionFrom': 'Depuis {{name}}',
   'canvas.noConnections': 'Aucune connexion',
   'canvas.openInOutline': 'Ouvrir dans la vue Blocs',
+  'canvas.editInOutline': 'Modifier dans la vue Blocs',
   'canvas.deleteHint':
     'Place les cartes sélectionnées dans la Corbeille, avec les blocs imbriqués dessous',
   'canvas.styleFailed': 'Le style des cartes n’a pas été modifié\u00A0: {{reason}}',

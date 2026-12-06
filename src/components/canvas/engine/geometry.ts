@@ -203,6 +203,9 @@ export function connectorMidpoint(a: CanvasRect, b: CanvasRect, ends: CanvasEdge
   return cubicAt(connector(a, b, ends).curve, 0.5)
 }
 
+/** `--touch-target` in screen pixels, for what the canvas places and hit-tests in script. */
+export const TOUCH_TARGET = 44
+
 /** How far a mouse press may land from a connector, in screen pixels, and still be on it. */
 export const CONNECTOR_REACH = 6
 

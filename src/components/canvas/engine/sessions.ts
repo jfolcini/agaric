@@ -21,8 +21,10 @@ export const SNAP = 10
 export const NUDGE = 10
 /** The same with Shift held. */
 export const NUDGE_FAR = 50
-/** How far a press may travel, in screen pixels, and still be a click. */
+/** How far a mouse press may travel, in screen pixels, and still be a click. */
 export const DRAG_THRESHOLD = 4
+/** How long after a finger's tap on a card a second one still opens its editor, in milliseconds. */
+export const DOUBLE_TAP = 300
 
 /** The smallest card a resize leaves, in world pixels: a short word on one line. */
 export const MIN_CARD = { w: 80, h: 40 } as const

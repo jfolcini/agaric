@@ -1014,10 +1014,12 @@ export async function openPageMobile(page: Page, title: string) {
   // and time out. Wait for the first content row to render so navigation has
   // truly settled before we return. (`first()` is enough; any seeded page that
   // this helper navigates to has at least one block, a row in block mode or a
-  // paragraph in page mode.)
+  // paragraph in page mode, or is a canvas.)
   await expect(
     page
-      .locator('[data-testid="sortable-block"], [data-testid="page-mode-editor"] [data-page-block]')
+      .locator(
+        '[data-testid="sortable-block"], [data-testid="page-mode-editor"] [data-page-block], [data-testid="canvas-viewport"]',
+      )
       .first(),
   ).toBeVisible()
 }

@@ -595,7 +595,7 @@ describe('CanvasView quick-create: what a dot says', () => {
     const { alpha, container } = await openBoard()
     fireEvent.pointerMove(viewport(), { ...MOUSE, buttons: 0, ...onScreen(120, 60) })
 
-    // A finger shows none: touch has no dots, and a tooltip opens on a mouse's hover alone.
+    // A finger shows none: a tooltip opens on a mouse's hover alone.
     fireEvent.pointerMove(dot(alpha, 'right'), { ...MOUSE, pointerType: 'touch', buttons: 0 })
     await landed()
     expect(document.querySelector('[data-slot="tooltip-content"]')).toBeNull()
