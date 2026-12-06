@@ -8,7 +8,7 @@ There's an in-app activity feed so you can watch (and revert) what an agent does
 ## What you can do
 
 - **Enable / disable MCP** (Settings → Agent access): one switch for the one socket.
-  On a phone the tab says that no other app there can reach the socket yet, so agents are set up on a computer.
+  Phones and tablets have no Agent access tab for now: no other app there can reach the socket, so agents are set up on a computer and what they write arrives by sync.
 - **Give each client its own agent** (Settings → Agent access → Agents): a name, read-only or read-write, the spaces it may use, and a token.
   Copy its Claude Desktop config or Claude Code command from its row; revoke it there too.
 - **Watch agent activity in real time** in the **ActivityFeed** (Settings → Agent access).

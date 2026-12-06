@@ -142,11 +142,41 @@ pub(crate) async fn notify_task_inner<R: tauri::Runtime>(
         if let Some(body) = body {
             builder = builder.body(body);
         }
+        #[cfg(target_os = "android")]
+        {
+            create_reminder_channel(app)?;
+            builder = builder.channel_id(REMINDER_CHANNEL_ID);
+        }
         builder.show().map_err(|e| {
             AppError::InvalidOperation(format!("failed to dispatch OS notification: {e}"))
         })?;
         Ok(())
     }
+}
+
+/// Android shows a notification at its channel's importance, and the plugin's
+/// own `default` channel is `IMPORTANCE_DEFAULT`: a status-bar icon and no
+/// banner, so a reminder posted there passes unseen. Reminders get a channel
+/// of their own at `High`, which pops up. Android never lets an app raise an
+/// existing channel's importance, so changing it means a new id.
+#[cfg(target_os = "android")]
+const REMINDER_CHANNEL_ID: &str = "reminders";
+
+/// Create the reminder channel. Creating one that exists changes nothing the
+/// user set, so it runs before every notification instead of tracking a first
+/// run. Only a device shows the result: CI has no Android emulator (#6513).
+#[cfg(target_os = "android")]
+fn create_reminder_channel<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> Result<(), AppError> {
+    use tauri_plugin_notification::{Channel, Importance};
+    app.notification()
+        .create_channel(
+            Channel::builder(REMINDER_CHANNEL_ID, "Reminders")
+                .importance(Importance::High)
+                .build(),
+        )
+        .map_err(|e| {
+            AppError::InvalidOperation(format!("failed to create the reminder channel: {e}"))
+        })
 }
 
 /// Tauri command: read the device-local reminder preferences (#4554).
