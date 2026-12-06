@@ -6,7 +6,7 @@ Asked for: a user property carries a note on its purpose, and every built-in has
 
 **Built-ins.** Their descriptions are frontend i18n keys (`propertiesView.builtinDescription.<camelCase key>`, five locales), not Rust constants, because the UI is translated and the backend is not. `propertyDescription()` picks between the two; a test fails a built-in key without a string.
 
-**UI.** Settings › Properties shows each description under the row's name, as the row button's accessible description. The property sheet has a Description field written on Save, before a rename so the rename carries it.
+**UI.** Settings › Properties shows each description on a line of its own under the row's name, as the row button's accessible description. The line is the row's own second flex line (a grid row on a phone), not part of the name's block: `ListItem` centres its items, so a block holding name and description pulled Built-in and the chevron off the name's line once a description wrapped. `mobile-overflow.spec.ts` said one line per row; it now allows only the description below line 1, flush with the name. The property sheet has a Description field written on Save, before a rename so the rename carries it.
 
 **Traps.** The conformance writer pretty-prints every fixture; `oxfmt conformance/fixtures/` puts the untouched ones back. A fixture of definition writes alone needs a `SNAPSHOT_OPS_INERT` waiver, as `property_def_writes` has. `fr` spells "Description" as English does, so it is in `SAME_AS_ENGLISH`. A catalog key segment is letters and digits only (`i18n.test.ts`), so `due_date` and `repeat-until` read `dueDate` and `repeatUntil`. A block row's rename declares the new key with the old one's type but not its description, which stays with the old key.
 
