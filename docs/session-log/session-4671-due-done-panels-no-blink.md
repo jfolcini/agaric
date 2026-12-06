@@ -1,4 +1,4 @@
-# Session 4669 — the Tasks and Completed panels no longer blink on a day with nothing to list
+# Session 4671 — the Tasks and Completed panels no longer blink on a day with nothing to list
 
 Loading a journal day, or a date page, with no open or completed tasks flashed the Due panel (*Tasks*, its *Group* button and a skeleton) and the Done panel's skeleton, which then vanished when the reads came back empty. Both panels rendered while a read was in flight and returned null only once it had settled empty. The references panels below a page already avoided this with a `settledFor` gate.
 
