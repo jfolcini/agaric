@@ -518,6 +518,30 @@ describe('useDuePanelData', () => {
     })
   })
 
+  it('keeps the day rows while a property change reads them again', async () => {
+    mockedUseBlockPropertyEvents.mockReturnValue({ invalidationKey: 0 })
+    mockedListBlocks.mockResolvedValueOnce({
+      items: [makeBlock({ id: 'B1' })],
+      next_cursor: null,
+      has_more: false,
+      total_count: null,
+    })
+
+    const { result, rerender } = renderHook(() => useDuePanelData({ date: '2025-06-15' }))
+
+    await waitFor(() => {
+      expect(result.current.loading).toBe(false)
+      expect(result.current.blocks.map((b) => b.id)).toEqual(['B1'])
+    })
+
+    mockedListBlocks.mockReturnValue(new Promise(() => {}) as Promise<PageResponse<BlockRow>>)
+    mockedUseBlockPropertyEvents.mockReturnValue({ invalidationKey: 1 })
+    rerender()
+
+    expect(result.current.loading).toBe(true)
+    expect(result.current.blocks.map((b) => b.id)).toEqual(['B1'])
+  })
+
   it('sets loading=true synchronously when the date changes (B-51)', async () => {
     // First render: return blocks so loading settles to false
     mockedListBlocks.mockResolvedValueOnce({
@@ -546,6 +570,8 @@ describe('useDuePanelData', () => {
     // On the very next render, loading must be true even though the async
     // doFetch hasn't run yet. This prevents the panel from disappearing.
     expect(result.current.loading).toBe(true)
+    // The old day's rows are not the new day's.
+    expect(result.current.blocks).toEqual([])
   })
 
   it('includes ULID refs from block content in batchResolve call (B-53)', async () => {

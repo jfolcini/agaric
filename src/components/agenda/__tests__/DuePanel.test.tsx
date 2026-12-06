@@ -6,7 +6,7 @@
  *  2. Returns null / does not render when no items
  *  3. Another day's tasks are one flat list
  *  4. Sorts by date, then priority (1 > 2 > 3 > null)
- *  5. Shows loading spinner during fetch
+ *  5. Renders nothing while the first reads are in flight
  *  6. Shows source page breadcrumb from batchResolve
  *  7. Click navigates to source page
  *  8. Shows priority badge (P1/P2/P3)
@@ -317,18 +317,17 @@ describe('DuePanel', () => {
     expect(items[1]).toHaveTextContent('legacy priority')
   })
 
-  // 5. Shows loading skeleton during initial load
-  it('shows loading skeleton during initial load', async () => {
+  // 5. Renders nothing while the first reads are in flight
+  it('renders nothing while the first reads are in flight', async () => {
     // Never-resolving promise to keep loading state
     mockedListBlocks.mockImplementation(() => new Promise(() => {}))
 
     const { container } = render(<DuePanel date="2025-06-15" />)
 
-    // The component shows a skeleton while loading with no blocks
     await waitFor(() => {
-      expect(container.querySelector('[data-slot="skeleton"]')).toBeInTheDocument()
-      expect(container.querySelector('[aria-busy="true"]')).toBeInTheDocument()
+      expect(mockedListBlocks).toHaveBeenCalled()
     })
+    expect(container).toBeEmptyDOMElement()
   })
 
   // 6. Shows source page breadcrumb from batchResolve

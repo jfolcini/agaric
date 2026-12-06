@@ -526,7 +526,7 @@ test.describe('phone at 360 × 780 @mobile @journal @settings', () => {
     expect(rect.top, 'calendar top edge').toBeGreaterThanOrEqual(0)
     expect(rect.bottom, 'calendar bottom edge').toBeLessThanOrEqual(780)
 
-    const caption = picker.getByRole('button', { name: 'Go to monthly view' })
+    const caption = picker.getByRole('button', { name: / · Choose month$/ })
     const month = await caption.textContent()
     await picker.getByRole('button', { name: 'Go to the Next Month' }).click()
     await expect(caption).not.toHaveText(month ?? '')
@@ -554,9 +554,8 @@ test.describe('phone at 360 × 780 @mobile @journal @settings', () => {
     expect(overflowing).toEqual([])
 
     // One line per row: the name, its type and use count, with Built-in or a user property's
-    // chevron at the right end. Only todo_state takes a line 2, flush with the name, for its
-    // cycle help. A user property's row is one button: a tap on its chevron or its count
-    // lands on it (#7040).
+    // chevron at the right end; todo_state's cycle help sits on the name's line too. A user
+    // property's row is one button: a tap on its chevron or its count lands on it (#7040).
     const misaligned = await rows.evaluateAll((els) =>
       els.flatMap((el) => {
         const key = el.textContent ?? ''
@@ -581,16 +580,11 @@ test.describe('phone at 360 × 780 @mobile @journal @settings', () => {
         const helpEl = el.querySelector('[data-testid="todo-state-cycle-help"]')
         if (helpEl) {
           const help = helpEl.getBoundingClientRect()
-          if (Math.abs(help.left - name.left) > 1)
-            problems.push(`${key}: help at x=${help.left}, name at x=${name.left}`)
-          const line2 = (helpEl.parentElement ?? helpEl).getBoundingClientRect()
-          if (Math.abs(line2.top - line1Bottom) > 1)
-            problems.push(`${key}: help top ${line2.top}, line 1 ends at ${line1Bottom}`)
-        } else if (
-          [...el.querySelectorAll('*')].some((n) => n.getBoundingClientRect().top >= line1Bottom)
-        ) {
-          problems.push(`${key}: a row without the cycle help takes two lines`)
+          if (help.top >= name.bottom || help.bottom <= name.top)
+            problems.push(`${key}: the cycle help is off the name's line`)
         }
+        if ([...el.querySelectorAll('*')].some((n) => n.getBoundingClientRect().top >= line1Bottom))
+          problems.push(`${key}: the row takes two lines`)
         const rowButton = el.querySelector('button[aria-label^="Edit property "]')
         if (rowButton) {
           // A point off the screen hits nothing.

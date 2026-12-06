@@ -14,11 +14,9 @@ import { useTranslation } from 'react-i18next'
 
 import { collectUniqueParentIds, groupBlocksByPage } from '@/components/agenda/DonePanel.helpers'
 import { CollapsiblePanelHeader } from '@/components/common/CollapsiblePanelHeader'
-import { ListViewState } from '@/components/common/ListViewState'
 import { LoadMoreButton } from '@/components/common/LoadMoreButton'
 import { BlockListItem } from '@/components/editor/BlockListItem'
 import { PageLink } from '@/components/pages/PageLink'
-import { LoadingSkeleton } from '@/components/rendering/LoadingSkeleton'
 import { Button } from '@/components/ui/button'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { SectionCount } from '@/components/ui/section-count'
@@ -126,8 +124,8 @@ export function DonePanel({
       // overwrote them, so the list stayed visible during a refetch. With the
       // fetch inputs now in the query key, a change (esp. the debounced
       // `invalidationKey` on every `block:properties-changed`) switches to a
-      // fresh empty entry; without this the completed list would blank to a
-      // skeleton and lose scroll/focus on every task edit. `keepPreviousData`
+      // fresh empty entry; without this the panel would vanish and lose
+      // scroll/focus on every task edit. `keepPreviousData`
       // retains the prior key's pages until the new fetch resolves (per-key
       // cache writes are unchanged, so the #2210 stale-guard still holds).
       // Mirrors the sibling `useAdvancedQuery` migration.
@@ -137,11 +135,6 @@ export function DonePanel({
   )
 
   const blocks = useMemo<BlockRow[]>(() => data?.pages.flatMap((p) => p.items) ?? [], [data])
-  // usePaginatedQuery's `loading` was true during ANY in-flight fetch (initial
-  // AND load-more), driving both the skeleton and the LoadMoreButton busy state —
-  // `isFetching` reproduces that (`isLoading` would be false during load-more).
-  const loading = isFetching
-  const hasMore = hasNextPage
   const loadMore = useCallback(() => {
     if (hasNextPage && !isFetchingNextPage) void fetchNextPage()
   }, [hasNextPage, isFetchingNextPage, fetchNextPage])
@@ -273,164 +266,150 @@ export function DonePanel({
     )
   }
 
-  // Render nothing when empty (and not loading): an empty "none yet" panel is
-  // visual clutter on every journal day. This intentionally overrides the older
-  // Empty-state mandate for this panel (user decision, live UX review).
-  // The loading branch stays so the panel doesn't flash an EmptyState mid-fetch.
-  if (!loading && blocks.length === 0) {
+  // Render nothing until there is a row: an empty "none yet" panel is visual
+  // clutter on every journal day (user decision, live UX review), and one shown
+  // while the read is in flight only to vanish when it comes back empty blinks
+  // under the page.
+  if (blocks.length === 0) {
     return null
   }
 
+  const virtualItems = virtualizer.getVirtualItems()
+  const totalSize = virtualizer.getTotalSize()
   return (
     <section className="done-panel" aria-label={t('donePanel.completedItems')}>
-      <ListViewState
-        loading={loading}
-        items={blocks}
-        skeleton={
-          <LoadingSkeleton count={3} height="h-10" className="done-panel-loading px-2 py-2" />
-        }
-        empty={null}
+      {/* Main header -- collapsible */}
+      <CollapsiblePanelHeader
+        isCollapsed={collapsed}
+        onToggle={toggleCollapsed}
+        className="done-panel-header"
       >
-        {() => {
-          const virtualItems = virtualizer.getVirtualItems()
-          const totalSize = virtualizer.getTotalSize()
-          return (
-            <>
-              {/* Main header -- collapsible */}
-              <CollapsiblePanelHeader
-                isCollapsed={collapsed}
-                onToggle={toggleCollapsed}
-                className="done-panel-header"
-              >
-                <span>
-                  <SectionCount label={t('donePanel.title')} count={totalCount} />
-                </span>
-              </CollapsiblePanelHeader>
+        <span>
+          <SectionCount label={t('donePanel.title')} count={totalCount} />
+        </span>
+      </CollapsiblePanelHeader>
 
-              {!collapsed && (
-                // #1520 — roving tabindex: the focused `BlockListItem` row is
-                // the single tab stop (others are `tabIndex=-1`), so the
-                // container must NOT carry `tabIndex={0}` or the list would
-                // have a doubled keyboard model. The arrow-key handler stays
-                // here and fires via keydown bubbling from the focused row.
-                // oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- keyboard nav container (events bubble from the roving row); not itself focusable
-                <div
-                  className="done-panel-content mt-1"
-                  ref={listRef}
-                  onKeyDown={(e) => {
-                    if (navHandleKeyDown(e)) e.preventDefault()
-                  }}
-                >
-                  {/* Virtualized grouped list (perf-review Tier 2 #6).
+      {!collapsed && (
+        // #1520 — roving tabindex: the focused `BlockListItem` row is
+        // the single tab stop (others are `tabIndex=-1`), so the
+        // container must NOT carry `tabIndex={0}` or the list would
+        // have a doubled keyboard model. The arrow-key handler stays
+        // here and fires via keydown bubbling from the focused row.
+        // oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- keyboard nav container (events bubble from the roving row); not itself focusable
+        <div
+          className="done-panel-content mt-1"
+          ref={listRef}
+          onKeyDown={(e) => {
+            if (navHandleKeyDown(e)) e.preventDefault()
+          }}
+        >
+          {/* Virtualized grouped list (perf-review Tier 2 #6).
                       Each virtual row is either a group-header `<li>`
                       or an item `<li>` (rendered by `BlockListItem`).
                       A single `<ul>` parent satisfies axe's `list`
                       rule across both kinds; flat-list virtualization
                       lets the windowing logic skip entire offscreen
                       groups instead of mounting every sub-list. */}
-                  <ScrollArea
-                    viewportRef={scrollParentRef}
-                    viewportClassName="done-panel-scroll max-h-[calc(100dvh-260px)]"
-                  >
-                    {/* No aria-label here: the enclosing `<section>` is
+          <ScrollArea
+            viewportRef={scrollParentRef}
+            viewportClassName="done-panel-scroll max-h-[calc(100dvh-260px)]"
+          >
+            {/* No aria-label here: the enclosing `<section>` is
                         already labelled `donePanel.completedItems`,
                         and the rows below carry their own semantics
                         (BlockListItem listitem + group-header `<li>`). */}
-                    <ul
-                      className="done-panel-blocks relative m-0 p-0 list-none"
-                      style={{ height: `${totalSize}px` }}
+            <ul
+              className="done-panel-blocks relative m-0 p-0 list-none"
+              style={{ height: `${totalSize}px` }}
+            >
+              {virtualItems.map((virtualRow) => {
+                const row = virtualRows[virtualRow.index]
+                if (!row) return null
+                const rowStyle: React.CSSProperties = {
+                  position: 'absolute',
+                  top: 0,
+                  left: 0,
+                  width: '100%',
+                  transform: `translateY(${virtualRow.start}px)`,
+                }
+                if (row.kind === 'group-header') {
+                  return (
+                    <li
+                      key={virtualRow.key}
+                      data-index={virtualRow.index}
+                      ref={virtualizer.measureElement}
+                      style={rowStyle}
+                      className="done-panel-group-header-row"
                     >
-                      {virtualItems.map((virtualRow) => {
-                        const row = virtualRows[virtualRow.index]
-                        if (!row) return null
-                        const rowStyle: React.CSSProperties = {
-                          position: 'absolute',
-                          top: 0,
-                          left: 0,
-                          width: '100%',
-                          transform: `translateY(${virtualRow.start}px)`,
-                        }
-                        if (row.kind === 'group-header') {
-                          return (
-                            <li
-                              key={virtualRow.key}
-                              data-index={virtualRow.index}
-                              ref={virtualizer.measureElement}
-                              style={rowStyle}
-                              className="done-panel-group-header-row"
-                            >
-                              <SectionGroupHeader className="done-panel-group-header">
-                                <SectionCount
-                                  label={
-                                    <PageLink
-                                      pageId={row.group.pageId}
-                                      title={row.group.title}
-                                      className="hover:underline"
-                                    />
-                                  }
-                                  count={row.group.items.length}
-                                />
-                              </SectionGroupHeader>
-                            </li>
-                          )
-                        }
-                        // Tier 1.4 (perf-review 2026-05-09): stable
-                        // per-block handlers from `getRowHandlers` so
-                        // `BlockListItem.memo` is not defeated by fresh
-                        // inline-arrow identities.
-                        const block = row.item
-                        const rowHandlers = getRowHandlers(block)
-                        return (
-                          <BlockListItem
-                            key={virtualRow.key}
-                            liRef={virtualizer.measureElement}
-                            dataIndex={virtualRow.index}
-                            style={rowStyle}
-                            content={block.content}
-                            // Typed metadata primitives — `BlockListItem`
-                            // renders the `CheckCircle2` icon internally so
-                            // the memo shallow-compare hits cleanly across
-                            // parent re-renders (perf-review Tier 1.4
-                            // metadata half, 2026-05-14).
-                            showCompletedIcon
-                            completedIconClassName="done-panel-check"
-                            pageId={block.page_id}
-                            pageTitle={
-                              block.page_id
-                                ? (pageTitles.get(block.page_id) ?? t('donePanel.untitled'))
-                                : ''
-                            }
-                            breadcrumbArrow={t('donePanel.breadcrumbArrow')}
-                            breadcrumbAsLink={false}
-                            className="done-panel-item hover:bg-muted/50 active:bg-muted/70 ml-2 max-w-[calc(100%-0.5rem)]"
-                            contentClassName="done-panel-item-text"
-                            breadcrumbClassName="done-panel-breadcrumb coarse:text-sm"
-                            onClick={rowHandlers.onClick}
-                            onKeyDown={rowHandlers.onKeyDown}
-                            isFocused={focusedIndex === row.flatItemIndex}
-                          />
-                        )
-                      })}
-                    </ul>
-                  </ScrollArea>
-
-                  {/* Load more */}
-                  <LoadMoreButton
-                    hasMore={hasMore}
-                    loading={loading}
-                    onLoadMore={loadMore}
-                    className="done-panel-load-more"
-                    label={t('donePanel.loadMore')}
-                    loadingLabel={t('donePanel.loading')}
-                    ariaLabel={t('donePanel.loadMoreLabel')}
-                    ariaLoadingLabel={t('donePanel.loadingMore')}
+                      <SectionGroupHeader className="done-panel-group-header">
+                        <SectionCount
+                          label={
+                            <PageLink
+                              pageId={row.group.pageId}
+                              title={row.group.title}
+                              className="hover:underline"
+                            />
+                          }
+                          count={row.group.items.length}
+                        />
+                      </SectionGroupHeader>
+                    </li>
+                  )
+                }
+                // Tier 1.4 (perf-review 2026-05-09): stable
+                // per-block handlers from `getRowHandlers` so
+                // `BlockListItem.memo` is not defeated by fresh
+                // inline-arrow identities.
+                const block = row.item
+                const rowHandlers = getRowHandlers(block)
+                return (
+                  <BlockListItem
+                    key={virtualRow.key}
+                    liRef={virtualizer.measureElement}
+                    dataIndex={virtualRow.index}
+                    style={rowStyle}
+                    content={block.content}
+                    // Typed metadata primitives — `BlockListItem`
+                    // renders the `CheckCircle2` icon internally so
+                    // the memo shallow-compare hits cleanly across
+                    // parent re-renders (perf-review Tier 1.4
+                    // metadata half, 2026-05-14).
+                    showCompletedIcon
+                    completedIconClassName="done-panel-check"
+                    pageId={block.page_id}
+                    pageTitle={
+                      block.page_id
+                        ? (pageTitles.get(block.page_id) ?? t('donePanel.untitled'))
+                        : ''
+                    }
+                    breadcrumbArrow={t('donePanel.breadcrumbArrow')}
+                    breadcrumbAsLink={false}
+                    className="done-panel-item hover:bg-muted/50 active:bg-muted/70 ml-2 max-w-[calc(100%-0.5rem)]"
+                    contentClassName="done-panel-item-text"
+                    breadcrumbClassName="done-panel-breadcrumb coarse:text-sm"
+                    onClick={rowHandlers.onClick}
+                    onKeyDown={rowHandlers.onKeyDown}
+                    isFocused={focusedIndex === row.flatItemIndex}
                   />
-                </div>
-              )}
-            </>
-          )
-        }}
-      </ListViewState>
+                )
+              })}
+            </ul>
+          </ScrollArea>
+
+          {/* Load more */}
+          <LoadMoreButton
+            hasMore={hasNextPage}
+            // `isFetching`, not `isLoading`: the button is busy during a load-more too.
+            loading={isFetching}
+            onLoadMore={loadMore}
+            className="done-panel-load-more"
+            label={t('donePanel.loadMore')}
+            loadingLabel={t('donePanel.loading')}
+            ariaLabel={t('donePanel.loadMoreLabel')}
+            ariaLoadingLabel={t('donePanel.loadingMore')}
+          />
+        </div>
+      )}
     </section>
   )
 }

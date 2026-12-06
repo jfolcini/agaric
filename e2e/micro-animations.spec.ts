@@ -2,9 +2,9 @@
  * The small motions that say what a control does, and the loading state that
  * holds a panel's place: the bin's lid lifts on Delete, a URL's arrow leaves
  * its box, refresh turns once, a fold's chevron turns into place in both
- * editing modes, a popover grows from its trigger, the Due panel's
- * skeleton shows its rows while its tasks load, the graph's its bar and canvas,
- * and the journal pages a month on without its loading skeleton.
+ * editing modes, a popover grows from its trigger, the graph's skeleton shows
+ * its bar and canvas, and the journal pages a month on without its loading
+ * skeleton.
  */
 
 import type { Locator, Page } from '@playwright/test'
@@ -188,26 +188,6 @@ test.describe('micro-animations @editor @graph @journal @pages', () => {
     })
     expect(Math.round(x ?? -1), 'the right edge').toBe(Math.round(width))
     expect(y, 'the top edge').toBe(0)
-  })
-
-  test("the Due panel's skeleton shows its rows while its tasks load @journal", async ({
-    page,
-  }) => {
-    await navigateToView(page, 'Pages')
-    await page.evaluate(() => {
-      ;(window as unknown as { __setMockLatency: (ms: number) => void }).__setMockLatency(5000)
-    })
-    await navigateToView(page, 'Journal')
-    const bars = page
-      .getByTestId('due-panel')
-      .getByRole('status', { name: 'Loading' })
-      .locator('[data-slot="skeleton"]')
-    await expect(bars).toHaveCount(3)
-    for (const bar of await bars.all()) {
-      expect((await bar.boundingBox())?.width ?? 0, 'a bar as wide as the panel').toBeGreaterThan(
-        300,
-      )
-    }
   })
 
   test('the Month view pages to the next month at once, never through the loading skeleton @journal', async ({
