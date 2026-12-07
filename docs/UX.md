@@ -68,7 +68,7 @@ The tokens themselves are defined in `src/index.css`; the rules below say which 
   Shadow is a prominence tier (#1010): `shadow-(--shadow-resting)` for in-flow cards, `shadow-(--shadow-floating)` for tight/transient floating surfaces (popover, select, command, tooltip, dropdown/context menus, combobox), `shadow-(--shadow-overlay)` for modals that float above everything (dialog, alert-dialog, sheet).
   Use the semantic tier tokens, never raw `shadow-sm / shadow-md / shadow-lg`; the per-theme `--elevation-*` values let dark mode soften shadows.
 - **Animation.**
-  `var(--duration-fast | --duration-normal | --duration-moderate)` for durations; `var(--ease-out | --ease-in-out)` for easings.
+  `var(--duration-fast | --duration-normal | --duration-moderate)` for durations, and `--duration-icon` for a button icon's move; `var(--ease-out | --ease-in-out)` for easings.
   Reduced-motion overrides apply globally.
   The `duration-*` classes also time an overlay's `animate-in` / `animate-out`, and a bare `transition-*` or `animate-in` without one takes `--duration-normal`, so the Animations setting reaches all of them.
 - **Indent width.**
