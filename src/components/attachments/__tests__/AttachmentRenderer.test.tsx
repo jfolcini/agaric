@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { toast } from 'sonner'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 vi.mock('@tauri-apps/api/core', async () => {
@@ -540,8 +540,10 @@ describe('AttachmentRenderer', () => {
 
     it('keeps the paragraphs of a preview apart, and jumps to its own headings', async () => {
       const user = userEvent.setup()
-      const scrollIntoView = vi.fn()
-      Element.prototype.scrollIntoView = scrollIntoView
+      const scrollIntoView = vi
+        .spyOn(Element.prototype, 'scrollIntoView')
+        .mockImplementation(() => {})
+      onTestFinished(() => scrollIntoView.mockRestore())
       mockedReadAttachment.mockResolvedValue(
         new TextEncoder().encode('[Next](#next)\n\nFirst.\n\n## Next'),
       )

@@ -9,7 +9,7 @@ import { Editor } from '@tiptap/core'
 import Document from '@tiptap/extension-document'
 import Paragraph from '@tiptap/extension-paragraph'
 import Text from '@tiptap/extension-text'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { ExternalLink, isValidHttpUrl } from '@/editor/extensions/external-link'
 import { serialize } from '@/editor/markdown-serializer'
@@ -470,8 +470,10 @@ describe('ExternalLink Ctrl/Cmd+Click scheme guard (#2209)', () => {
 
   it('scrolls to the heading a `#slug` link names on Ctrl+Click, without opening it', () => {
     editor = createEditor()
-    const scrollIntoView = vi.fn()
-    Element.prototype.scrollIntoView = scrollIntoView
+    const scrollIntoView = vi
+      .spyOn(Element.prototype, 'scrollIntoView')
+      .mockImplementation(() => {})
+    onTestFinished(() => scrollIntoView.mockRestore())
     const scope = document.createElement('div')
     scope.setAttribute('data-anchor-scope', '')
     scope.innerHTML = '<h2>Action items</h2>'

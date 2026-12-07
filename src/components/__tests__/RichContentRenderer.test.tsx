@@ -1,6 +1,6 @@
 import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 vi.mock('@/lib/open-url', () => ({ openUrl: vi.fn() }))
@@ -983,8 +983,10 @@ describe('RichContentRenderer', () => {
 
   it('scrolls to the heading a `#slug` link names, without opening it', async () => {
     const user = userEvent.setup()
-    const scrollIntoView = vi.fn()
-    Element.prototype.scrollIntoView = scrollIntoView
+    const scrollIntoView = vi
+      .spyOn(Element.prototype, 'scrollIntoView')
+      .mockImplementation(() => {})
+    onTestFinished(() => scrollIntoView.mockRestore())
     render(
       <div data-anchor-scope>
         {renderRichContent('[Action items](#action-items)\n\n## Action items', {

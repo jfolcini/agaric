@@ -114,8 +114,9 @@ describe('RecordingCard', () => {
 
   it('jumps to the summary heading a same-page link names', async () => {
     const user = userEvent.setup()
-    const scrollIntoView = vi.fn()
-    Element.prototype.scrollIntoView = scrollIntoView
+    const scrollIntoView = vi
+      .spyOn(Element.prototype, 'scrollIntoView')
+      .mockImplementation(() => {})
     renderCard()
     const body = await screen.findByTestId('recording-summary-body')
 
