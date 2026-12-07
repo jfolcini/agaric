@@ -134,6 +134,7 @@ beforeEach(() => {
     }),
     list_blocks: () => emptyPage,
     list_journal_pages_in_range: () => [],
+    list_outgoing_links: () => emptyPage,
     list_projected_agenda: () => emptyPage,
     list_spaces: () => [{ id: 'SPACE_PERSONAL', name: 'Personal', accent_color: 'accent-emerald' }],
     list_unfinished_tasks: () => emptyPage,
