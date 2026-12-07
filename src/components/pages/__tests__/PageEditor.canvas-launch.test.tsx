@@ -62,6 +62,17 @@ vi.mock('@/components/backlinks/OutgoingLinks', () => ({ OutgoingLinks: () => nu
 vi.mock('@/components/pages/PagesTreeSection', () => ({ PagesTreeSection: () => null }))
 vi.mock('@/components/agenda/DuePanel', () => ({ DuePanel: () => null }))
 vi.mock('@/components/agenda/DonePanel', () => ({ DonePanel: () => null }))
+/** A batch cap lower than the backend's, for the test that must seed one block past it. */
+const lowCap = vi.hoisted(() => ({ value: null as number | null }))
+vi.mock('@/lib/ipc-helpers', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/ipc-helpers')>()
+  return {
+    ...actual,
+    get MAX_BATCH_BLOCK_IDS() {
+      return lowCap.value ?? actual.MAX_BATCH_BLOCK_IDS
+    },
+  }
+})
 
 const canvas = () => screen.queryByRole('application')
 const outline = () => screen.queryByTestId('block-tree')
@@ -95,7 +106,10 @@ beforeEach(() => {
   vi.mocked(invoke).mockImplementation(async (cmd, args) => dispatch(cmd, args))
 })
 
-afterEach(() => restoreViewport())
+afterEach(() => {
+  restoreViewport()
+  lowCap.value = null
+})
 
 describe('the Canvas row of the page header menu (#7214)', () => {
   it('turns a page into a canvas: the marker and a grid rect for each unplaced block, in one undo step', async () => {
@@ -167,6 +181,8 @@ describe('the Canvas row of the page header menu (#7214)', () => {
   })
 
   it('past one call’s cap, places what one call holds and leaves the rest unplaced', async () => {
+    // Every step costs time per block, and 5,000 of them outlast the timeout under load.
+    lowCap.value = 3
     const user = userEvent.setup()
     const pageId = seedPlainPage('Long')
     const ids = Array.from({ length: MAX_BATCH_BLOCK_IDS + 1 }, (_, i) =>

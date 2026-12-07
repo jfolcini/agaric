@@ -36,6 +36,17 @@ import { useSpaceStore } from '@/stores/space'
 import { useUndoStore } from '@/stores/undo'
 
 vi.mock('@/lib/clipboard', () => ({ writeText: vi.fn(() => Promise.resolve()) }))
+/** A batch cap lower than the backend's, for the test that must draw one card past it. */
+const lowCap = vi.hoisted(() => ({ value: null as number | null }))
+vi.mock('@/lib/ipc-helpers', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/ipc-helpers')>()
+  return {
+    ...actual,
+    get MAX_BATCH_BLOCK_IDS() {
+      return lowCap.value ?? actual.MAX_BATCH_BLOCK_IDS
+    },
+  }
+})
 
 interface Board {
   pageId: string
@@ -126,7 +137,10 @@ beforeEach(() => {
   withBackend()
 })
 
-afterEach(() => restoreViewport())
+afterEach(() => {
+  restoreViewport()
+  lowCap.value = null
+})
 
 describe('CanvasView selection toolbar: style', () => {
   it('shows over a selected card, and its shape and colour are stored and described', async () => {
@@ -228,6 +242,8 @@ describe('CanvasView selection toolbar: style', () => {
   })
 
   it('refuses to restyle more cards than one write carries, with a message', async () => {
+    // Every step costs time per drawn card, and 5,000 of them outlast the timeout under load.
+    lowCap.value = 3
     const texts = Array.from({ length: MAX_BATCH_BLOCK_IDS + 1 }, (_, i) => `Card ${i}`)
     const { pageId, ids } = seedCanvas(texts.map((text): [string] => [text]))
     render(
