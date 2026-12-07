@@ -11,7 +11,7 @@
  */
 
 import { toast } from 'sonner'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { SpaceRow } from '@/lib/bindings'
 import { logger } from '@/lib/logger'
@@ -190,6 +190,64 @@ describe('useSpaceStore', () => {
         await useSpaceStore.getState().refreshAvailableSpaces()
 
         expect(useSpaceStore.getState().lastRefreshOutcome).toEqual({ kind: 'ok' })
+      })
+    })
+
+    // #6778 — on Android the web view runs while the backend is still
+    // registering its state, and the first command is refused.
+    describe('a backend still starting (Android)', () => {
+      const notManaged =
+        'state not managed for field `pool` on command `list_spaces`. You must call `.manage()` before using this command'
+
+      afterEach(() => {
+        vi.useRealTimers()
+      })
+
+      it('an upgraded device, with its space saved, waits for it and loads its spaces without a toast', async () => {
+        vi.useFakeTimers()
+        useSpaceStore.setState({ availableSpaces: [], currentSpaceId: WORK.id })
+        mockedListSpaces
+          .mockRejectedValueOnce(notManaged)
+          .mockRejectedValueOnce(notManaged)
+          .mockResolvedValueOnce([PERSONAL, WORK])
+
+        const refreshing = useSpaceStore.getState().refreshAvailableSpaces()
+        await vi.runAllTimersAsync()
+        await refreshing
+
+        expect(mockedListSpaces).toHaveBeenCalledTimes(3)
+        const state = useSpaceStore.getState()
+        expect(state.availableSpaces).toEqual([PERSONAL, WORK])
+        expect(state.currentSpaceId).toBe(WORK.id)
+        expect(state.lastRefreshOutcome).toEqual({ kind: 'ok' })
+        expect(toast.error).not.toHaveBeenCalled()
+      })
+
+      it('gives up after 5 seconds, and a fresh install records the hard error boot shows', async () => {
+        vi.useFakeTimers()
+        mockedListSpaces.mockRejectedValue(notManaged)
+
+        const refreshing = useSpaceStore.getState().refreshAvailableSpaces()
+        await vi.advanceTimersByTimeAsync(4_999)
+        expect(useSpaceStore.getState().isReady).toBe(false)
+        await vi.advanceTimersByTimeAsync(1)
+        await refreshing
+
+        expect(mockedListSpaces).toHaveBeenCalledTimes(51)
+        expect(useSpaceStore.getState().lastRefreshOutcome).toEqual({
+          kind: 'hard-error',
+          error: notManaged,
+        })
+      })
+
+      it('any other error is not asked again', async () => {
+        useSpaceStore.setState({ availableSpaces: [], currentSpaceId: WORK.id })
+        mockedListSpaces.mockRejectedValueOnce(new Error('network down'))
+
+        await useSpaceStore.getState().refreshAvailableSpaces()
+
+        expect(mockedListSpaces).toHaveBeenCalledTimes(1)
+        expect(toast.error).toHaveBeenCalledTimes(1)
       })
     })
 
