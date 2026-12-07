@@ -59,6 +59,10 @@ vi.mock('@/components/backlinks/LinkedReferences', () => ({
   ),
 }))
 
+vi.mock('@/components/backlinks/OutgoingLinks', () => ({
+  OutgoingLinks: () => null,
+}))
+
 // ── Mock AgendaFilterBuilder ────────────────────────────────────────
 const { filterChangeRef } = vi.hoisted(() => ({
   filterChangeRef: { current: null as ((filters: unknown[]) => void) | null },

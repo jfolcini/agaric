@@ -15,6 +15,7 @@ import { useTranslation } from 'react-i18next'
 import { DonePanel } from '@/components/agenda/DonePanel'
 import { DuePanel } from '@/components/agenda/DuePanel'
 import { LinkedReferences } from '@/components/backlinks/LinkedReferences'
+import { OutgoingLinks } from '@/components/backlinks/OutgoingLinks'
 import { BlockRefPeek } from '@/components/BlockRefPeek'
 import { DateChip, type DateKind } from '@/components/common/DateChip'
 import { EmptyState } from '@/components/common/EmptyState'
@@ -517,9 +518,10 @@ function DaySectionInner({
           so gating these on `entry.pageId` would silently hide overdue
           tasks for past days).
 
-          LinkedReferences is page-keyed (backlinks into this page) so
-          stays gated on `entry.pageId` — there are no backlinks to a
-          page that doesn't exist.
+          LinkedReferences and OutgoingLinks are page-keyed (links into and
+          out of this page) so stay gated on `entry.pageId` — a page that
+          doesn't exist links nowhere. A date page always opens here, never
+          in `PageEditor`, so this is the only place its outgoing links show.
 
           A panel with nothing to show renders null, leaving an empty wrapper
           that would still take a flex gap, so `:empty` wrappers are hidden. */}
@@ -539,6 +541,13 @@ function DaySectionInner({
                 onNavigateToPage={onNavigateToPage}
               />
             </div>
+          )}
+          {entry.pageId && (
+            <OutgoingLinks
+              pageId={entry.pageId}
+              pageTitle={entry.dateStr}
+              onNavigateToPage={onNavigateToPage}
+            />
           )}
           <div id="journal-done-panel">
             <DonePanel

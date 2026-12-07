@@ -24,6 +24,7 @@ import {
   saveBlock,
   settleBackend,
   test,
+  typeSlashCommand,
   waitForBoot,
 } from './helpers'
 
@@ -265,5 +266,51 @@ test.describe('Outgoing links @editor @pages', () => {
         .getByRole('radio', { name: 'All', exact: true }),
     ).toBeChecked()
     await expect(group(page, 'Getting Started').getByRole('button')).toHaveCount(1)
+  })
+})
+
+/** A day of this month other than today, so the date picker opens on its month. */
+function otherDayThisMonth(): string {
+  const d = new Date()
+  d.setDate(d.getDate() === 1 ? 2 : d.getDate() - 1)
+  const mm = String(d.getMonth() + 1).padStart(2, '0')
+  const dd = String(d.getDate()).padStart(2, '0')
+  return `${d.getFullYear()}-${mm}-${dd}`
+}
+
+test.describe('Outgoing links on a journal day @journal @editor', () => {
+  test('a /date link lists under the day it is on, and the linked day lists it back', async ({
+    page,
+  }) => {
+    const target = otherDayThisMonth()
+    await waitForBoot(page)
+    await page.getByRole('tab', { name: 'Daily view' }).click()
+    await expect(page.getByText('Morning standup notes go here')).toBeVisible()
+    await expect(section(page)).toHaveCount(0)
+
+    await focusBlockById(page, SEED_IDS.BLOCK_DAILY_1)
+    await typeSlashCommand(page, 'date')
+    await page.keyboard.press('Enter')
+    const popup = page.getByTestId('date-picker-popup')
+    await expect(popup).toBeVisible()
+    await popup.locator(`[role="gridcell"][data-day="${target}"] button`).click()
+    await expect(popup).toBeHidden()
+    await expect(page.locator('[data-testid="block-link-chip"]', { hasText: target })).toBeVisible()
+    await saveBlock(page, 'Escape')
+
+    await expect(header(page)).toHaveText('Outgoing links 1')
+    await expand(page)
+    await expect(group(page, target)).toContainText('Morning standup notes go here')
+
+    // The group's title, the day in the journal's format, opens the linked day,
+    // whose incoming links list the block.
+    await section(page).locator('.outgoing-links-group-header').getByRole('link').click()
+    await expect(page.getByTestId('linked-references')).toContainText(
+      'Morning standup notes go here',
+    )
+
+    await page.getByRole('button', { name: 'Go to today', exact: true }).click()
+    await expect(page.getByText('Morning standup notes go here')).toBeVisible()
+    await expect(header(page)).toHaveText('Outgoing links 1')
   })
 })

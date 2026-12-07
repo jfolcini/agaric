@@ -26,7 +26,9 @@ import {
   Tag,
   Trash2,
 } from 'lucide-react'
+import type { LucideIcon, LucideProps } from 'lucide-react'
 import type React from 'react'
+import { createElement } from 'react'
 
 import type { View } from '@/types/view'
 
@@ -36,9 +38,35 @@ export interface NavItem {
   labelKey: string
 }
 
+/** `Icon` drawn with one more part, hidden at rest, for the sidebar row's hover gesture to move
+ * (`index.css`, icon micro-animations). */
+function withHiddenPart(
+  Icon: LucideIcon,
+  tag: 'circle' | 'path',
+  attrs: Record<string, string | number>,
+): (props: LucideProps) => React.ReactElement {
+  return function IconWithHiddenPart(props) {
+    return createElement(Icon, props, createElement(tag, { key: 'part', opacity: 0, ...attrs }))
+  }
+}
+
+/** The journal's top sheet, torn off; its top edge is the perforation. */
+const JournalIcon = withHiddenPart(Calendar, 'path', {
+  d: 'M3 9l1.5 1 1.5-1 1.5 1 1.5-1 1.5 1 1.5-1 1.5 1 1.5-1 1.5 1 1.5-1 1.5 1 1.5-1V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z',
+})
+
+/** The graph's walker, a dot on its top node. */
+const GraphIcon = withHiddenPart(Network, 'circle', {
+  cx: 12,
+  cy: 8,
+  r: 1.75,
+  fill: 'currentColor',
+  stroke: 'none',
+})
+
 /** The sidebar's main list. `page-editor` is navigated to programmatically. */
 export const SIDEBAR_NAV_ITEMS: NavItem[] = [
-  { id: 'journal', icon: Calendar, labelKey: 'sidebar.journal' },
+  { id: 'journal', icon: JournalIcon, labelKey: 'sidebar.journal' },
   { id: 'pages', icon: FileText, labelKey: 'sidebar.pages' },
   { id: 'search', icon: Search, labelKey: 'sidebar.search' },
   { id: 'tags', icon: Tag, labelKey: 'sidebar.tags' },
@@ -46,7 +74,7 @@ export const SIDEBAR_NAV_ITEMS: NavItem[] = [
 
 /** The views at the foot of the sidebar's list, above its Sync and Settings rows. */
 export const SIDEBAR_LOWER_NAV_ITEMS: NavItem[] = [
-  { id: 'graph', icon: Network, labelKey: 'sidebar.graph' },
+  { id: 'graph', icon: GraphIcon, labelKey: 'sidebar.graph' },
   { id: 'trash', icon: Trash2, labelKey: 'sidebar.trash' },
 ]
 

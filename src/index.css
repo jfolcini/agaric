@@ -3150,12 +3150,13 @@ body:has([data-slot='dialog-content'], [data-slot='alert-dialog-content']) [data
 /* ── Icon micro-animations ─────────────────────────────────── */
 /* An icon that shows what its control does moves while the control is pointed
    at or reached by the keyboard: the bin's lid lifts, an outbound arrow leaves
-   its box, refresh turns once. Only an icon that is the control's own (`>`),
+   its box, refresh and the settings cog turn once, and each sidebar row's icon
+   makes one move of its own. Only an icon that is the control's own (`>`),
    never a drawing of it elsewhere; hover only where the pointer is not touch,
-   so a tap leaves no pose behind. The tokens time them, so the Animations
-   setting and reduced motion reach them. A path is picked by its `d`, not its
-   place: lucide reorders an icon's paths between versions, and a miss is
-   only no motion. The svg shows what leaves its box. */
+   so a tap leaves no pose behind. The tokens time them, delays too, so the
+   Animations setting and reduced motion reach them. A path is picked by its
+   `d`, not its place: lucide reorders an icon's paths between versions, and a
+   miss is only no motion. The svg shows what leaves its box. */
 .lucide-trash,
 .lucide-external-link {
   overflow: visible;
@@ -3181,15 +3182,181 @@ body:has([data-slot='dialog-content'], [data-slot='alert-dialog-content']) [data
     & > .lucide-arrow-up-right {
       transform: translate(0.1em, -0.1em);
     }
-    /* It looks the same half a turn on, so it never turns back. */
-    & > .lucide-refresh-cw:not(.animate-spin) {
-      animation: icon-half-turn var(--duration-moderate) var(--ease-in-out);
+    /* Each looks the same half a turn on, so it never turns back. */
+    & > :is(.lucide-refresh-cw:not(.animate-spin), .lucide-settings) {
+      animation: icon-half-turn calc(2.5 * var(--duration-moderate)) var(--ease-in-out);
+    }
+    /* The sidebar's rows only: a plus or a lens in a toolbar or a list would
+       move under a passing pointer. A stroke drawn again (`icon-draw`) starts
+       hidden past its own length and keeps its end (`forwards`). */
+    &[data-sidebar='menu-button'] {
+      /* It looks the same a quarter turn on. */
+      & > .lucide-plus {
+        animation: icon-quarter-turn calc(2.5 * var(--duration-moderate)) var(--ease-in-out);
+      }
+      /* A page is ripped off: the top sheet (`JournalIcon`, hidden at rest)
+         tears along its perforation from the left, pivoting on its top right
+         corner as the rings take the tug, then drops away. */
+      & > .lucide-calendar {
+        overflow: visible;
+        & > path[d^='M3 9l'] {
+          fill: var(--sidebar);
+          transform-box: view-box;
+          transform-origin: 21px 9px;
+          animation: icon-rip-off calc(4 * var(--duration-moderate));
+        }
+        & > path:is([d='M8 2v3'], [d='M16 2v3']) {
+          animation: icon-ring-tug calc(4 * var(--duration-moderate));
+        }
+      }
+      & > .lucide-square-check-big > path[d='m9 11 3 3L22 4'] {
+        stroke-dasharray: 18.4 19;
+        stroke-dashoffset: 18.9;
+        animation: icon-draw calc(2.5 * var(--duration-moderate)) var(--ease-in-out) forwards;
+      }
+      /* The lines write left to right. Each path runs right to left, so its
+         dash comes in from past its end. */
+      & > .lucide-file-text > path:is([d='M10 9H8'], [d='M16 13H8'], [d='M16 17H8']) {
+        stroke-dasharray: 8 9;
+        stroke-dashoffset: -8.5;
+        animation: icon-draw calc(1.25 * var(--duration-moderate)) var(--ease-out) forwards;
+      }
+      & > .lucide-file-text > path[d='M10 9H8'] {
+        stroke-dasharray: 2 3;
+        stroke-dashoffset: -2.5;
+      }
+      & > .lucide-file-text > path[d='M16 13H8'] {
+        animation-delay: calc(0.5 * var(--duration-moderate));
+      }
+      & > .lucide-file-text > path[d='M16 17H8'] {
+        animation-delay: var(--duration-moderate);
+      }
+      & > .lucide-search {
+        animation: icon-look-around calc(3 * var(--duration-moderate)) var(--ease-in-out);
+      }
+      /* It swings on its hole. */
+      & > .lucide-tag {
+        transform-origin: 31.25% 31.25%;
+        animation: icon-swing calc(3.5 * var(--duration-moderate)) var(--ease-out);
+      }
+      /* A dot walks it: the top node fills, the dot (`GraphIcon`, hidden at
+         rest) runs down the stem and along the bar, and the right node fills
+         as it arrives. */
+      & > .lucide-network {
+        & > rect:is([x='9'], [x='16']) {
+          fill: currentColor;
+          fill-opacity: 0;
+          animation: icon-fill calc(3 * var(--duration-moderate)) var(--ease-in-out);
+        }
+        & > rect[x='16'] {
+          animation-delay: calc(3.4 * var(--duration-moderate));
+        }
+        & > circle {
+          transform-box: view-box;
+          animation: icon-walk calc(4.25 * var(--duration-moderate)) var(--ease-in-out);
+        }
+      }
     }
   }
+}
+/* Its two arrows repeat every half turn, so the default turn a second whirs. */
+.lucide-refresh-cw.animate-spin {
+  animation-duration: 2s;
 }
 @keyframes icon-half-turn {
   to {
     transform: rotate(180deg);
+  }
+}
+@keyframes icon-quarter-turn {
+  to {
+    transform: rotate(90deg);
+  }
+}
+@keyframes icon-rip-off {
+  0% {
+    opacity: 1;
+    transform: none;
+    animation-timing-function: cubic-bezier(0.55, 0, 0.9, 0.4);
+  }
+  40% {
+    opacity: 1;
+    transform: rotate(14deg);
+    animation-timing-function: cubic-bezier(0.3, 0, 0.75, 0.55);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-4px, 10px) rotate(40deg);
+  }
+}
+@keyframes icon-ring-tug {
+  36% {
+    transform: translateY(1.2px);
+    animation-timing-function: cubic-bezier(0.2, 1.6, 0.4, 1);
+  }
+  48% {
+    transform: translateY(-0.6px);
+  }
+  60% {
+    transform: none;
+  }
+}
+@keyframes icon-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes icon-look-around {
+  25% {
+    transform: translate(-1.5px, -1px);
+  }
+  50% {
+    transform: translate(0, -2px);
+  }
+  75% {
+    transform: translate(1.5px, -1px);
+  }
+}
+@keyframes icon-swing {
+  20% {
+    transform: rotate(14deg);
+  }
+  45% {
+    transform: rotate(-9deg);
+  }
+  70% {
+    transform: rotate(4deg);
+  }
+}
+@keyframes icon-walk {
+  18% {
+    opacity: 0;
+    transform: none;
+  }
+  24% {
+    opacity: 1;
+    transform: none;
+  }
+  40% {
+    transform: translate(0, 4px);
+  }
+  68% {
+    transform: translate(7px, 4px);
+  }
+  84% {
+    opacity: 1;
+    transform: translate(7px, 8px);
+  }
+  92%,
+  100% {
+    opacity: 0;
+    transform: translate(7px, 8px);
+  }
+}
+@keyframes icon-fill {
+  25%,
+  70% {
+    fill-opacity: 1;
   }
 }
 /* A fold's solid caret and its open chevron are two glyphs, so the swap cannot
