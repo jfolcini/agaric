@@ -1,8 +1,8 @@
 /**
  * The small motions that say what a control does, and the loading state that
  * holds a panel's place: the bin's lid lifts on Delete, a URL's arrow leaves
- * its box, refresh turns once, a fold's chevron turns into place in both
- * editing modes, a popover grows from its trigger, the Due panel's
+ * its box, refresh and the settings cog turn once, a fold's chevron turns into
+ * place in both editing modes, a popover grows from its trigger, the Due panel's
  * skeleton shows its rows while its tasks load, the graph's its bar and canvas,
  * and the journal pages a month on without its loading skeleton.
  */
@@ -90,7 +90,7 @@ test.describe('micro-animations @editor @graph @journal @pages', () => {
     await expect.poll(() => turn(lid)).toBe(14)
   })
 
-  test("a URL's arrow leaves its box, and refresh turns once, while pointed at @editor", async ({
+  test("a URL's arrow leaves its box, and refresh and the settings cog turn once, while pointed at @editor", async ({
     page,
   }) => {
     await ipc(page, 'edit_block', {
@@ -113,6 +113,74 @@ test.describe('micro-animations @editor @graph @journal @pages', () => {
     await recordAnimations(page)
     await sync.hover()
     await expect.poll(() => started(sync.locator('svg').first())).toEqual(['icon-half-turn'])
+
+    const settings = page.getByRole('button', { name: 'Settings', exact: true })
+    await settings.hover()
+    await expect.poll(() => started(settings.locator('svg').first())).toEqual(['icon-half-turn'])
+  })
+
+  test("the sidebar's New page plus turns a quarter while pointed at, and no other Add button's does @journal", async ({
+    page,
+  }) => {
+    const addBlock = page.getByRole('button', { name: 'Add block', exact: true }).first()
+    const newPage = page.locator('[data-sidebar="menu-button"]', { hasText: 'New page' })
+    await recordAnimations(page)
+    await addBlock.hover()
+    await newPage.hover()
+    await expect.poll(() => started(newPage.locator('svg').first())).toEqual(['icon-quarter-turn'])
+    // Animations start in hover order, so Add block's has had its chance.
+    expect(await started(addBlock.locator('svg').first())).toEqual([])
+  })
+
+  test("each sidebar row's icon makes its own move while pointed at, and ends as drawn @graph @journal @pages @search", async ({
+    page,
+  }) => {
+    const icon = (name: string) =>
+      page
+        .locator('[data-sidebar="menu-button"]')
+        .filter({ hasText: new RegExp(`^${name}$`) })
+        .locator('svg')
+        .first()
+    const moves: [string, Locator, string][] = [
+      ['Journal', icon('Journal').locator('path[d^="M3 9l"]'), 'icon-rip-off'],
+      ['Journal', icon('Journal').locator('path[d="M8 2v3"]'), 'icon-ring-tug'],
+      ['Agenda', icon('Agenda').locator('path[d="m9 11 3 3L22 4"]'), 'icon-draw'],
+      ['Pages', icon('Pages').locator('path[d="M16 17H8"]'), 'icon-draw'],
+      ['Search', icon('Search'), 'icon-look-around'],
+      ['Tags', icon('Tags'), 'icon-swing'],
+      ['Graph', icon('Graph').locator('rect[x="9"]'), 'icon-fill'],
+      ['Graph', icon('Graph').locator('circle'), 'icon-walk'],
+      ['Graph', icon('Graph').locator('rect[x="16"]'), 'icon-fill'],
+    ]
+    await recordAnimations(page)
+    for (const [name, el, move] of moves) {
+      await icon(name).hover()
+      await expect.poll(() => started(el), name).toEqual([move])
+    }
+
+    // A node that filled empties again, and the walking dot and the torn sheet end hidden.
+    const atRest = (el: Locator, read: 'fillOpacity' | 'opacity') =>
+      el.evaluate(
+        (node, key) => (node.getAnimations().length > 0 ? 'running' : getComputedStyle(node)[key]),
+        read,
+      )
+    const graph = icon('Graph')
+    await expect.poll(() => atRest(graph.locator('rect[x="16"]'), 'fillOpacity')).toBe('0')
+    await expect.poll(() => atRest(graph.locator('circle'), 'opacity')).toBe('0')
+    await expect
+      .poll(() => atRest(icon('Journal').locator('path[d^="M3 9l"]'), 'opacity'))
+      .toBe('0')
+
+    // A stroke drawn again keeps its end.
+    const drawnAtRest = (el: Locator) =>
+      el.evaluate((node) =>
+        node.getAnimations().every((a) => a.playState === 'finished')
+          ? getComputedStyle(node).strokeDashoffset
+          : 'running',
+      )
+    const agenda = icon('Agenda')
+    await agenda.hover()
+    await expect.poll(() => drawnAtRest(agenda.locator('path[d="m9 11 3 3L22 4"]'))).toBe('0px')
   })
 
   test("a fold's chevron turns into place when toggled, in both modes, and stands still on load @editor @pages", async ({
