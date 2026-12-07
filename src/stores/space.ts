@@ -33,6 +33,28 @@ export const DEFAULT_ACCENT_TOKEN = 'accent-blue'
 export const LEGACY_SPACE_KEY = '__legacy__'
 
 /**
+ * On Android the web view runs while the backend's setup is still registering
+ * its state, so on a slow start (a fresh install or an upgrade running
+ * migrations) the first command is refused with this message (#6778). Setup
+ * finishes on its own. Retried here, not in `boot()`: a device with a saved
+ * space records the refusal as soft, and boot never saw it.
+ */
+const BACKEND_STARTING = /state not managed/
+const BACKEND_START_RETRIES = 50
+const BACKEND_START_RETRY_MS = 100
+
+async function listSpacesOnceBackendStarted(): Promise<SpaceRow[]> {
+  for (let retry = 0; ; retry++) {
+    try {
+      return unwrap(await commands.listSpaces())
+    } catch (err) {
+      if (retry === BACKEND_START_RETRIES || !BACKEND_STARTING.test(String(err))) throw err
+      await new Promise((resolve) => setTimeout(resolve, BACKEND_START_RETRY_MS))
+    }
+  }
+}
+
+/**
  * Outcome of the last `refreshAvailableSpaces()`, which never rejects
  * (#2921). A hard failure (no prior snapshot to keep using) is recorded here
  * for `boot()` to show BootGate's retry screen; a soft one, with a snapshot,
@@ -116,7 +138,7 @@ export const useSpaceStore = create<SpaceState>()(
 
         refreshAvailableSpaces: async () => {
           try {
-            const raw = unwrap(await commands.listSpaces())
+            const raw = await listSpacesOnceBackendStarted()
             // A non-array response reads as no spaces, so a shape mismatch cannot crash the UI.
             if (!Array.isArray(raw)) {
               logger.warn(
