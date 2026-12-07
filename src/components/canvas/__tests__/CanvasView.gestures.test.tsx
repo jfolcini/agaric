@@ -31,6 +31,18 @@ import { useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
 import { useUndoStore } from '@/stores/undo'
 
+/** A batch cap lower than the backend's, for the test that must draw one card past it. */
+const lowCap = vi.hoisted(() => ({ value: null as number | null }))
+vi.mock('@/lib/ipc-helpers', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/ipc-helpers')>()
+  return {
+    ...actual,
+    get MAX_BATCH_BLOCK_IDS() {
+      return lowCap.value ?? actual.MAX_BATCH_BLOCK_IDS
+    },
+  }
+})
+
 interface Board {
   pageId: string
   alpha: string
@@ -152,7 +164,10 @@ beforeEach(() => {
   withBackend()
 })
 
-afterEach(() => restoreViewport())
+afterEach(() => {
+  restoreViewport()
+  lowCap.value = null
+})
 
 describe('CanvasView selection', () => {
   it('a click selects a card, a Shift or Ctrl click toggles one, and a click on empty canvas clears', async () => {
@@ -570,6 +585,8 @@ describe('CanvasView nudge', () => {
 
 describe('CanvasView move of more cards than one write carries', () => {
   it('refuses the move when it starts, with a message, and moves exactly the cap', async () => {
+    // Every step costs time per drawn card, and 5,000 of them outlast the timeout under load.
+    lowCap.value = 3
     const texts = Array.from({ length: MAX_BATCH_BLOCK_IDS + 1 }, (_, i) => `Card ${i}`)
     const { pageId, ids } = seedCanvas(texts.map((text): [string] => [text]))
     const first = ids[0] ?? ''
