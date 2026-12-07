@@ -1,7 +1,3 @@
-# For local test builds only. An AI agent wrote this file, and Flathub accepts
-# no AI-generated or AI-assisted manifest, so neither it nor anything derived
-# from it is ever submitted. See README.md.
-#
 # Builds the checkout this file sits in. cargo-sources.json and
 # node-sources.json are generated, not committed (README.md).
 app-id: io.github.jfolcini.Agaric
