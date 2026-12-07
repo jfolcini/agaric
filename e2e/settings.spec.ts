@@ -16,7 +16,7 @@ test.describe('Settings panel @settings', () => {
 
   // #2687 / #5629 — every tab in `TAB_GROUPS` order, so the rail reads
   // top-to-bottom exactly as listed here.
-  test('the rail lists all 12 tabs in order, and each is clickable', async ({ page }) => {
+  test('the rail lists all 13 tabs in order, and each is clickable', async ({ page }) => {
     const tabNames = [
       // Workspace
       'General',
@@ -28,6 +28,7 @@ test.describe('Settings panel @settings', () => {
       'Properties',
       // Integrations
       'Agent access',
+      'GitHub & GitLab',
       // Data & sync
       'Sync & devices',
       'Data',

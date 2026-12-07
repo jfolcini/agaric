@@ -207,6 +207,27 @@ const NO_FIXTURE_ALLOWLIST: Readonly<Record<string, string>> = {
     'back, where the mock upserts a constant row and skips the seven-day freshness ' +
     'short-circuit entirely (handlers/links.ts)',
 
+  // ── Settings › GitHub & GitLab ──
+  set_integration:
+    'the NETWORK probe is the input: the backend asks the provider whose token it is (GitHub ' +
+    '`viewer`, GitLab `currentUser`) and writes the integrations file in the app data dir only ' +
+    'when that answer comes back, where the mock accepts every token but `bad-token`. Only its ' +
+    'refusals before the probe are spellable, and a fixture of those would credit a write it ' +
+    'never reaches. NOT cross-checked; regression-guarded by integrations.test.ts',
+  remove_integration:
+    'fixture candidate: the host it removes lives in the integrations file in the app data dir, ' +
+    'which no fixture seed writes and which set_integration, its only writer, fills only after a ' +
+    'network probe; a `seed.integrations` section on both stacks, read back by ' +
+    'list_integrations, would pin it. NOT cross-checked until then; regression-guarded by ' +
+    'integrations.test.ts',
+  fetch_issue_statuses:
+    'the NETWORK answers are the input: the backend asks each configured host over GraphQL and ' +
+    'writes what comes back into the device-local status columns of the link-metadata cache, ' +
+    'and even a cache hit is wall-clock relative, a 30-minute freshness check against ' +
+    '`now_ms()`; the mock answers from constant seeded statuses and writes nothing. With nothing ' +
+    'configured both stacks answer an empty list and write nothing, which pins no write. NOT ' +
+    'cross-checked; regression-guarded by integrations.test.ts',
+
   // ── Integrity check (#6488) ──
   rebuild_derived_state:
     'the report it returns is the input problem: it carries `today` from ' +
@@ -430,6 +451,13 @@ const READ_NO_QUERY_ALLOWLIST: Readonly<Record<string, string>> = {
     'fixture candidate (#6057): needs a `seed.loro_sync_quarantine` section on both stacks ' +
     'and a query projection for non-block rows; until then `sync_cmd_tests.rs` pins the backend ' +
     'and `quarantined-sync-slots.test.ts` the mock',
+
+  // ── Settings › GitHub & GitLab ──
+  list_integrations:
+    'fixture candidate: the answer is the integrations file in the app data dir, which no ' +
+    'fixture seed writes and which set_integration fills only after a network probe; a ' +
+    '`seed.integrations` section on both stacks and a WIRE entry keyed by `host` would pin its ' +
+    'order and fields. Regression-guarded by integrations.test.ts until then',
 
   // ── Process / environment / telemetry status (no domain state) ──
   collect_bug_report_metadata: 'no domain state — host + build metadata',
@@ -670,6 +698,13 @@ const PINNING_BLOCKED_MUTATING: ReadonlySet<string> = new Set([
   'request_snapshot_restore',
   // The input is a folder of notes on disk (#6540): same input problem.
   'adopt_mirror_folder',
+  // The input is an HTTP response, as for `fetch_link_metadata`: it saves only
+  // after the provider answered a probe with the token.
+  'set_integration',
+  // The input is the providers' HTTP answers, and a cache hit is measured
+  // against `now_ms()`, like `fetch_link_metadata`. Seeding the integrations
+  // file would not lift it: every configured host still goes to the network.
+  'fetch_issue_statuses',
 ])
 
 /**
@@ -683,7 +718,10 @@ const PINNING_BLOCKED_MUTATING: ReadonlySet<string> = new Set([
  * ratchet exists to make visible. Both directions now name the command in the
  * diff — pin one and delete its line here, waive one and add it.
  */
-const NOT_YET_PINNED_MUTATING: readonly string[] = ['readmit_quarantined_sync_slot']
+const NOT_YET_PINNED_MUTATING: readonly string[] = [
+  'readmit_quarantined_sync_slot',
+  'remove_integration',
+]
 
 /**
  * The read leg's debt. A waiver belongs here when the snapshot or the query
@@ -698,7 +736,7 @@ const NOT_YET_PINNED_MUTATING: readonly string[] = ['readmit_quarantined_sync_sl
  * `spaces_lifecycle.json`'s `create_space` — which is what the #5056 check
  * below predicted would happen.
  */
-const NOT_YET_PINNED_READ: readonly string[] = ['list_quarantined_sync_slots']
+const NOT_YET_PINNED_READ: readonly string[] = ['list_integrations', 'list_quarantined_sync_slots']
 
 /**
  * #5056 — the check that makes the read-leg classification falsifiable instead

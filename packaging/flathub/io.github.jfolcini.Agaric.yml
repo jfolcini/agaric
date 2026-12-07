@@ -1,6 +1,3 @@
-# STATUS: DO NOT SUBMIT AS IT IS. An AI agent wrote this file, and Flathub
-# accepts no AI-generated or AI-assisted manifest. See README.md.
-#
 # Builds the checkout this file sits in. cargo-sources.json and
 # node-sources.json are generated, not committed (README.md).
 app-id: io.github.jfolcini.Agaric

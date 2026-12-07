@@ -302,33 +302,6 @@ for (const profile of PROFILES) {
       await expectNoHorizontalOverflow(page, dialog, `Pairing dialog · joiner @ ${profile.name}`)
     })
 
-    // A one-line warning badge once ran past the card; the socket path and an
-    // agent's row with its buttons are the widest content now.
-    test('Agent access with access on and an agent has no horizontal overflow', async ({
-      page,
-    }) => {
-      await waitForBoot(page)
-      await page.evaluate(async () => {
-        const internals = (
-          window as unknown as {
-            __TAURI_INTERNALS__: { invoke: (c: string, a?: unknown) => Promise<unknown> }
-          }
-        ).__TAURI_INTERNALS__
-        await internals.invoke('create_mcp_agent', {
-          name: 'Claude Desktop on the laptop',
-          mode: 'read_write',
-          spaceIds: null,
-        })
-      })
-      await navigateMobile(page, 'Settings')
-      await openSettingsTab(page, 'Agent access')
-      const panel = page.getByTestId('settings-panel-agent')
-      await panel.getByRole('switch', { name: 'Let agents connect' }).click()
-      await expect(panel.getByTestId('mcp-socket-path')).toBeVisible()
-      await expect(panel.getByTestId('mcp-agent-row')).toContainText('Read and write')
-      await expectNoHorizontalOverflow(page, panel, `Settings · Agent access @ ${profile.name}`)
-    })
-
     // The only test in this file that materializes a PEER. Every other sync
     // assertion above runs against an empty device list, so `PeerListItem`'s
     // own layout was never measured — which is exactly how it shipped with
@@ -526,7 +499,7 @@ test.describe('phone at 360 × 780 @mobile @journal @settings', () => {
     expect(rect.top, 'calendar top edge').toBeGreaterThanOrEqual(0)
     expect(rect.bottom, 'calendar bottom edge').toBeLessThanOrEqual(780)
 
-    const caption = picker.getByRole('button', { name: 'Go to monthly view' })
+    const caption = picker.getByRole('button', { name: / · Choose month$/ })
     const month = await caption.textContent()
     await picker.getByRole('button', { name: 'Go to the Next Month' }).click()
     await expect(caption).not.toHaveText(month ?? '')
@@ -554,9 +527,9 @@ test.describe('phone at 360 × 780 @mobile @journal @settings', () => {
     expect(overflowing).toEqual([])
 
     // One line per row: the name, its type and use count, with Built-in or a user property's
-    // chevron at the right end. Only todo_state takes a line 2, flush with the name, for its
-    // cycle help. A user property's row is one button: a tap on its chevron or its count
-    // lands on it (#7040).
+    // chevron at the right end; todo_state's cycle help sits on the name's line too. Only what
+    // the property is for takes a line 2, flush with the name. A user property's row is one
+    // button: a tap on its chevron or its count lands on it (#7040).
     const misaligned = await rows.evaluateAll((els) =>
       els.flatMap((el) => {
         const key = el.textContent ?? ''
@@ -581,16 +554,21 @@ test.describe('phone at 360 × 780 @mobile @journal @settings', () => {
         const helpEl = el.querySelector('[data-testid="todo-state-cycle-help"]')
         if (helpEl) {
           const help = helpEl.getBoundingClientRect()
-          if (Math.abs(help.left - name.left) > 1)
-            problems.push(`${key}: help at x=${help.left}, name at x=${name.left}`)
-          const line2 = (helpEl.parentElement ?? helpEl).getBoundingClientRect()
-          if (Math.abs(line2.top - line1Bottom) > 1)
-            problems.push(`${key}: help top ${line2.top}, line 1 ends at ${line1Bottom}`)
-        } else if (
-          [...el.querySelectorAll('*')].some((n) => n.getBoundingClientRect().top >= line1Bottom)
-        ) {
-          problems.push(`${key}: a row without the cycle help takes two lines`)
+          if (help.top >= name.bottom || help.bottom <= name.top)
+            problems.push(`${key}: the cycle help is off the name's line`)
         }
+        const descriptionEl = el.querySelector('[data-testid^="property-description-"]')
+        if (descriptionEl) {
+          const description = descriptionEl.getBoundingClientRect()
+          if (description.top < line1Bottom || Math.abs(description.left - name.left) > 1)
+            problems.push(`${key}: the description is not a line 2 flush with the name`)
+        }
+        if (
+          [...el.querySelectorAll('*')].some(
+            (n) => n !== descriptionEl && n.getBoundingClientRect().top >= line1Bottom,
+          )
+        )
+          problems.push(`${key}: the row takes two lines`)
         const rowButton = el.querySelector('button[aria-label^="Edit property "]')
         if (rowButton) {
           // A point off the screen hits nothing.
@@ -663,6 +641,7 @@ const SETTINGS_TABS = [
   'Spaces',
   'Properties',
   'Agent access',
+  'GitHub & GitLab',
   'Sync & devices',
   'Data',
   'About',

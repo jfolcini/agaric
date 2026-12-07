@@ -14,7 +14,7 @@ import { invoke } from '@tauri-apps/api/core'
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { toast } from 'sonner'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
@@ -90,6 +90,7 @@ const RAIL_TAB_IDS = [
   'spaces',
   'properties',
   'agent',
+  'integrations',
   'sync',
   'data',
   'help',
@@ -162,6 +163,7 @@ beforeEach(() => {
       list_quarantined_sync_slots: () => ({ slots: [], total: 0 }),
       // The Help tab asks whether a package manager owns updates.
       self_update_disabled: () => false,
+      list_integrations: () => [],
     }),
   )
 })
@@ -243,7 +245,7 @@ describe('SettingsView', () => {
         [
           'settings-group-integrations',
           t('settings.groupIntegrations'),
-          [t('settings.tabAgentAccess')],
+          [t('settings.tabAgentAccess'), t('settings.tabIntegrations')],
         ],
         [
           'settings-group-data',
@@ -296,6 +298,7 @@ describe('SettingsView', () => {
         t('settings.tabSpaces'),
         t('settings.tabProperties'),
         t('settings.tabAgentAccess'),
+        t('settings.tabIntegrations'),
         t('settings.tabSync'),
         t('settings.tabData'),
         t('settings.tabHelp'),
@@ -433,6 +436,61 @@ describe('SettingsView', () => {
     })
   })
 
+  // No other app on a phone or tablet can reach the agent socket (#6520).
+  describe('on a phone or tablet platform', () => {
+    let userAgent: MockInstance<() => string>
+
+    beforeEach(() => {
+      userAgent = vi
+        .spyOn(navigator, 'userAgent', 'get')
+        .mockReturnValue('Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Mobile')
+    })
+
+    afterEach(() => {
+      userAgent.mockRestore()
+    })
+
+    const withoutAgent = RAIL_TAB_IDS.filter((id) => id !== 'agent')
+
+    it('the rail has no Agent access tab and keeps GitHub & GitLab under Integrations', () => {
+      render(<SettingsView />)
+
+      expect(screen.getAllByRole('tab').map((tab) => tab.id)).toEqual(
+        withoutAgent.map((id) => `settings-tab-${id}`),
+      )
+      expect(screen.getByRole('tab', { name: t('settings.tabIntegrations') })).toHaveAttribute(
+        'aria-describedby',
+        'settings-group-integrations',
+      )
+    })
+
+    it('the section list has no Agent access row and keeps the Integrations group', () => {
+      vi.mocked(usePhoneLayout).mockReturnValue(true)
+      render(<SettingsView />)
+
+      const sections = screen.getByRole('navigation', { name: t('sidebar.settings') })
+      expect(
+        within(sections)
+          .getAllByRole('button')
+          .map((row) => row.id),
+      ).toEqual(withoutAgent.map((id) => `settings-section-${id}`))
+      expect(within(sections).getAllByRole('heading', { level: 2 })).toHaveLength(4)
+    })
+
+    it('a link to Agent access opens General', async () => {
+      render(<SettingsView />)
+      expectTabSelected('general')
+
+      useNavigationStore.getState().setPendingSettingsTab('agent')
+
+      await waitFor(() => {
+        expect(useNavigationStore.getState().pendingSettingsTab).toBeNull()
+      })
+      expectTabSelected('general')
+      expect(screen.queryByTestId('agent-access-settings-tab')).toBeNull()
+    })
+  })
+
   it('Tasks & reminders tab holds the reminders', async () => {
     const user = userEvent.setup()
     render(<SettingsView />)
@@ -442,6 +500,20 @@ describe('SettingsView', () => {
     expect(notificationsTab).toHaveAttribute('aria-selected', 'true')
     const panel = within(screen.getByTestId('settings-panel-notifications'))
     expect(panel.getByTestId('notifications-enabled-switch')).toBeInTheDocument()
+  })
+
+  it('?settings=integrations opens the GitHub & GitLab tab on its two cards', async () => {
+    window.history.replaceState(null, '', '/?settings=integrations')
+    render(<SettingsView />)
+
+    expectTabSelected('integrations')
+    const panel = within(screen.getByTestId('settings-panel-integrations'))
+    expect(
+      await panel.findByRole('heading', { level: 2, name: t('integrations.github.title') }),
+    ).toBeInTheDocument()
+    expect(
+      panel.getByRole('heading', { level: 2, name: t('integrations.gitlab.title') }),
+    ).toBeInTheDocument()
   })
 
   it('About tab dispatches BUG_REPORT_EVENT on click', async () => {

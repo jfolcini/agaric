@@ -116,3 +116,7 @@ scan.out/
 # Generated from the lockfiles for a Flatpak build (packaging/flathub/README.md)
 packaging/flathub/cargo-sources.json
 packaging/flathub/node-sources.json
+# A local Flatpak test build's output (packaging/flathub/README.md)
+packaging/flathub/builddir/
+packaging/flathub/repo/
+packaging/flathub/.flatpak-builder/

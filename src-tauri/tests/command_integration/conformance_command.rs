@@ -73,6 +73,12 @@ const RETURN_SHAPE: &[(&str, &str, &[&str], &[&str])] = &[
         &[],
     ),
     ("delete_property_def", "key", PROPERTY_DEF_ATTRS, &[]),
+    (
+        "set_property_def_description",
+        "key",
+        PROPERTY_DEF_ATTRS,
+        &[],
+    ),
     // #5841 S2 — a rename answers the definition under its new key, a merge
     // the target's after the union.
     ("rename_property_key", "key", PROPERTY_DEF_ATTRS, &[]),
@@ -310,6 +316,7 @@ const RETURN_SHAPE: &[(&str, &str, &[&str], &[&str])] = &[
     ("update_peer_name", HEADED_ID_KEY, &[], &[]),
     ("set_peer_address", HEADED_ID_KEY, &[], &[]),
     ("set_reminder_settings", HEADED_ID_KEY, &[], &[]),
+    ("set_reminder_text", HEADED_ID_KEY, &[], &[]),
     // #4549 — same shape: one `app_settings` row, observed by the
     // `get_sync_relay_settings` step that follows.
     ("set_sync_relay_settings", HEADED_ID_KEY, &[], &[]),

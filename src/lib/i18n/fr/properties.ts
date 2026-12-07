@@ -270,12 +270,16 @@ export const properties: Record<string, string> = {
   'propertiesView.usageCount_other': '{{count}} utilisations',
   'propertiesView.created': 'Définition de propriété créée',
   'propertiesView.optionsSaved': 'Options enregistrées',
+  'propertiesView.descriptionSaved': 'Description enregistrée',
+  'propertiesView.descriptionFailed': 'Impossible d’enregistrer la description',
   'propertiesView.undoFailed': 'Impossible d’annuler la modification de la définition de propriété',
   'propertiesView.duplicateKey': 'Une propriété avec cette clé existe déjà',
   'propertiesView.editLabel': 'Modifier la propriété {{key}}',
   'propertiesView.editDescription':
-    'Renommez-la, changez son type ou ses options, ou fusionnez, copiez ou supprimez-la.',
+    'Renommez-la ou décrivez-la, changez son type ou ses options, ou fusionnez-la, copiez-la ou supprimez-la.',
   'propertiesView.nameLabel': 'Nom',
+  'propertiesView.descriptionLabel': 'Description',
+  'propertiesView.descriptionPlaceholder': 'À quoi sert cette propriété',
   'propertiesView.typeLabel': 'Type',
   'propertiesView.optionsLabel': 'Options',
   'propertiesView.changeTypeAction': 'Changer le type…',
@@ -284,6 +288,36 @@ export const properties: Record<string, string> = {
   'propertiesView.deleteAction': 'Supprimer la propriété',
   'propertiesView.builtIn': 'Intégrée',
   'propertiesView.definitionsIn': 'Définitions dans',
+  'propertiesView.builtinDescription.todoState':
+    'L’état de la tâche : TODO, DOING, DONE ou CANCELLED. Un bloc qui en a un est une tâche, que l’Agenda liste.',
+  'propertiesView.builtinDescription.priority':
+    'L’urgence d’une tâche : 1 est la plus haute, puis 2 et 3. L’Agenda peut trier et filtrer selon elle.',
+  'propertiesView.builtinDescription.dueDate':
+    'Le jour où une tâche doit être faite. L’Agenda l’affiche, et son drapeau devient rouge une fois le jour passé.',
+  'propertiesView.builtinDescription.scheduledDate':
+    'Le jour où vous prévoyez de travailler sur une tâche. L’Agenda affiche la tâche ce jour-là.',
+  'propertiesView.builtinDescription.createdAt':
+    'Le jour où le bloc est devenu une tâche. Défini par l’application.',
+  'propertiesView.builtinDescription.completedAt':
+    'Le jour où la tâche a été marquée DONE. Défini par l’application.',
+  'propertiesView.builtinDescription.repeat':
+    'Comment une tâche se répète, par exemple +1w, .+1w ou daily. La marquer DONE crée sa prochaine occurrence.',
+  'propertiesView.builtinDescription.repeatUntil':
+    'Le dernier jour où une tâche récurrente peut tomber.',
+  'propertiesView.builtinDescription.repeatCount':
+    'Combien de fois une tâche récurrente a lieu en tout.',
+  'propertiesView.builtinDescription.repeatSeq':
+    'Combien de fois une tâche récurrente a été accomplie jusqu’ici. Défini par l’application.',
+  'propertiesView.builtinDescription.repeatOrigin':
+    'La date dont une tâche récurrente est partie. Définie par l’application.',
+  'propertiesView.builtinDescription.space':
+    'L’espace auquel le bloc appartient. Défini par l’application.',
+  'propertiesView.builtinDescription.isSpace':
+    'Marque une page comme espace. Défini par l’application.',
+  'propertiesView.builtinDescription.listStyle':
+    'Si le bloc est un élément de liste à puces ou de liste numérotée.',
+  'propertiesView.builtinDescription.meetingDate':
+    'La date d’une page de réunion, pour que les requêtes trouvent les réunions par date.',
   'propertiesView.copyToSpaceMenuLabel': 'Espaces vers lesquels copier {{key}}',
   'propertiesView.copiedToSpace': 'Propriété {{key}} copiée vers {{space}}',
   'propertiesView.copyKeptExisting':

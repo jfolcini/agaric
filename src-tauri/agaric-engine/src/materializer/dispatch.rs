@@ -1961,9 +1961,9 @@ fn push_restore_block_invalidations(
         // the restored block before `resolve_referrers_of`, so one task
         // covers both directions.
         //
-        // Cheap and idempotent, like the #3296 create-arm reindex: for
-        // a restored block with no link tokens and no waiting referrers
-        // it is two source-keyed index seeks and an empty diff. It is
+        // Idempotent, like the #3296 create-arm reindex: for a restored
+        // block with no link tokens and no waiting referrers it is an
+        // empty diff and one roll-up of the block's page. It is
         // enqueued INLINE rather than routed through the lifecycle
         // debounce (`is_global_lifecycle_rebuild` matches only the
         // argument-less O(vault) rebuilds), and it runs BEFORE the

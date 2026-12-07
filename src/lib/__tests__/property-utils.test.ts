@@ -6,9 +6,11 @@
 import { describe, expect, it } from 'vitest'
 
 import { t } from '@/lib/i18n'
+import { BUILTIN_PROPERTY_DEFS } from '@/lib/property-save-utils'
 import {
   BUILTIN_PROPERTY_ICONS,
   formatPropertyName,
+  propertyDescription,
   selectOptionsJson,
   valueTypeLabel,
 } from '@/lib/property-utils'
@@ -87,5 +89,27 @@ describe('valueTypeLabel (#6741)', () => {
   it('names a key that holds one value by its type alone', () => {
     expect(valueTypeLabel({ value_type: 'select' }, t)).toBe('select')
     expect(valueTypeLabel({ value_type: 'number', multiple: false }, t)).toBe('number')
+  })
+})
+
+describe('propertyDescription', () => {
+  it('describes every built-in from the catalog', () => {
+    for (const { key } of BUILTIN_PROPERTY_DEFS) {
+      // A missing catalog key reads back as the key itself.
+      expect(propertyDescription({ key, builtin: true }, t), key).not.toMatch(/^propertiesView\./)
+    }
+    expect(propertyDescription({ key: 'repeat-until', builtin: true }, t)).toBe(
+      t('propertiesView.builtinDescription.repeatUntil'),
+    )
+    expect(propertyDescription({ key: 'due_date', builtin: true }, t)).toBe(
+      t('propertiesView.builtinDescription.dueDate'),
+    )
+  })
+
+  it("answers a user's definition with its own description, or null", () => {
+    expect(
+      propertyDescription({ key: 'effort', builtin: false, description: 'Hours it takes' }, t),
+    ).toBe('Hours it takes')
+    expect(propertyDescription({ key: 'effort', builtin: false }, t)).toBeNull()
   })
 })

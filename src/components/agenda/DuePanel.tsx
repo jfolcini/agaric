@@ -27,10 +27,8 @@ import {
 } from '@/components/agenda/task-buckets'
 import { CollapsiblePanelHeader } from '@/components/common/CollapsiblePanelHeader'
 import { EmptyState } from '@/components/common/EmptyState'
-import { ListViewState } from '@/components/common/ListViewState'
 import { LoadMoreButton } from '@/components/common/LoadMoreButton'
 import { BlockListItem } from '@/components/editor/BlockListItem'
-import { LoadingSkeleton } from '@/components/rendering/LoadingSkeleton'
 import { Button } from '@/components/ui/button'
 import { MenuPopoverContent } from '@/components/ui/menu-popover-content'
 import { Popover, PopoverTrigger } from '@/components/ui/popover'
@@ -241,8 +239,9 @@ export function DuePanel({
   })
 
   const anyLoading = loading || projectedLoading || openTasksLoading
-  const allItems = [...blocks, ...openTasks, ...uniqueProjected] as unknown[]
-  if (!anyLoading && allItems.length === 0) return null
+  // Nothing until there is a row: a panel shown while the reads are in flight
+  // only to vanish when they come back empty blinks under the page.
+  if (blocks.length + openTasks.length + uniqueProjected.length === 0) return null
 
   // Today's projected occurrences count under Today, and so under All.
   const tabCount = (value: Tab): number => {
@@ -441,36 +440,24 @@ export function DuePanel({
         )}
       </div>
 
-      {!collapsed && (
-        <ListViewState
-          loading={anyLoading && allItems.length === 0}
-          items={allItems}
-          skeleton={
-            <LoadingSkeleton count={3} height="h-10" className="due-panel-loading px-2 py-2" />
-          }
-          empty={null}
-        >
-          {() =>
-            buckets === null ? (
-              list
-            ) : (
-              <Tabs value={tab} onValueChange={(value) => setTab(value as Tab)}>
-                {/* Six tabs do not fit a phone's width: the row scrolls sideways. */}
-                <ScrollArea orientation="horizontal" viewportClassName="pb-1">
-                  <TabsList className="w-max min-w-full px-2" aria-label={t('duePanel.tabsLabel')}>
-                    {(['all', ...TASK_BUCKETS] as const).map((value) => (
-                      <TabsTrigger key={value} value={value} data-testid={`due-panel-tab-${value}`}>
-                        <SectionCount label={t(BUCKET_LABEL_KEYS[value])} count={tabCount(value)} />
-                      </TabsTrigger>
-                    ))}
-                  </TabsList>
-                </ScrollArea>
-                <TabsContent value={tab}>{list}</TabsContent>
-              </Tabs>
-            )
-          }
-        </ListViewState>
-      )}
+      {!collapsed &&
+        (buckets === null ? (
+          list
+        ) : (
+          <Tabs value={tab} onValueChange={(value) => setTab(value as Tab)}>
+            {/* Six tabs do not fit a phone's width: the row scrolls sideways. */}
+            <ScrollArea orientation="horizontal" viewportClassName="pb-1">
+              <TabsList className="w-max min-w-full px-2" aria-label={t('duePanel.tabsLabel')}>
+                {(['all', ...TASK_BUCKETS] as const).map((value) => (
+                  <TabsTrigger key={value} value={value} data-testid={`due-panel-tab-${value}`}>
+                    <SectionCount label={t(BUCKET_LABEL_KEYS[value])} count={tabCount(value)} />
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+            </ScrollArea>
+            <TabsContent value={tab}>{list}</TabsContent>
+          </Tabs>
+        ))}
     </section>
   )
 }

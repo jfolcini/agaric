@@ -293,14 +293,22 @@ export function useDuePanelData({
     [date, currentSpaceId],
   )
 
+  // The day and space the listed rows belong to.
+  const rowsKeyRef = useRef<string | null>(null)
   useEffect(() => {
     requestIdRef.current += 1
     // oxlint-disable-next-line react/set-state-in-effect -- marks the agenda refetch in flight as date or space changes, alongside the token bump that voids stale pages; see #4407
     setLoading(true)
-    setBlocks([])
     setNextCursor(null)
     setHasMore(false)
-    setPageTitles(new Map())
+    // A property change reads the same day again: its rows stay until the new
+    // page replaces them, or a panel listing only them would vanish meanwhile.
+    const rowsKey = `${currentSpaceId}|${date}`
+    if (rowsKeyRef.current !== rowsKey) {
+      rowsKeyRef.current = rowsKey
+      setBlocks([])
+      setPageTitles(new Map())
+    }
 
     let cancelled = false
     const doFetch = async () => {

@@ -429,7 +429,7 @@ export const commands = {
 	 *  [`create_property_def_inner`]; the response carries the op refs it
 	 *  appended, none when the space already declared the key.
 	 */
-	createPropertyDef: (spaceId: SpaceId, key: string, valueType: string, options: string | null, multiple: boolean | null, _options?: InvokeOptions) => typedError<WithOps<PropertyDefinition>, AppError>(__TAURI_INVOKE("create_property_def", { spaceId, key, valueType, options, multiple }, _options)),
+	createPropertyDef: (spaceId: SpaceId, key: string, valueType: string, options: string | null, multiple: boolean | null, description: string | null, _options?: InvokeOptions) => typedError<WithOps<PropertyDefinition>, AppError>(__TAURI_INVOKE("create_property_def", { spaceId, key, valueType, options, multiple, description }, _options)),
 	/**
 	 *  Tauri command: fetch a single property definition of a space by key.
 	 *  Delegates to [`get_property_def_inner`].
@@ -446,6 +446,12 @@ export const commands = {
 	 *  the op refs it appended, none when the options are unchanged.
 	 */
 	updatePropertyDefOptions: (spaceId: SpaceId, key: string, options: string, _options?: InvokeOptions) => typedError<WithOps<PropertyDefinition>, AppError>(__TAURI_INVOKE("update_property_def_options", { spaceId, key, options }, _options)),
+	/**
+	 *  Tauri command: set or clear the description of a space's property
+	 *  definition. Delegates to [`set_property_def_description_inner`]; the
+	 *  response carries the op refs it appended, none when it is unchanged.
+	 */
+	setPropertyDefDescription: (spaceId: SpaceId, key: string, description: string | null, options?: InvokeOptions) => typedError<WithOps<PropertyDefinition>, AppError>(__TAURI_INVOKE("set_property_def_description", { spaceId, key, description }, options)),
 	/**
 	 *  Tauri command: delete a space's property definition. Delegates to
 	 *  [`delete_property_def_inner`]; the response is the deleted definition and
@@ -723,6 +729,11 @@ export const commands = {
 	 *  A `time` that is not `HH:MM` surfaces as [`AppError::Validation`].
 	 */
 	setReminderSettings: (settings: ReminderSettings, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("set_reminder_settings", { settings }, options)),
+	/**
+	 *  Tauri command: persist the reminder notification's words in the UI
+	 *  language. A blank string surfaces as [`AppError::Validation`].
+	 */
+	setReminderText: (text: ReminderText, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("set_reminder_text", { text }, options)),
 	pickMirrorFolder: (options?: InvokeOptions) => typedError<string | null, AppError>(__TAURI_INVOKE("pick_mirror_folder", undefined, options)),
 	setMirrorFolder: (path: string | null, readBack: boolean, options?: InvokeOptions) => typedError<MirrorStatus, AppError>(__TAURI_INVOKE("set_mirror_folder", { path, readBack }, options)),
 	setMirrorReadBack: (on: boolean, confirmed: MirrorPending[], options?: InvokeOptions) => typedError<MirrorStatus, AppError>(__TAURI_INVOKE("set_mirror_read_back", { on, confirmed }, options)),
@@ -948,6 +959,23 @@ export const commands = {
 	 *  [`get_link_metadata_inner`].
 	 */
 	getLinkMetadata: (url: string, options?: InvokeOptions) => typedError<LinkMetadata | null, AppError>(__TAURI_INVOKE("get_link_metadata", { url }, options)),
+	/**
+	 *  Tauri command: the GitHub and GitLab hosts configured in Settings ›
+	 *  Integrations, without their tokens.
+	 */
+	listIntegrations: (options?: InvokeOptions) => typedError<Integration[], AppError>(__TAURI_INVOKE("list_integrations", undefined, options)),
+	/**
+	 *  Tauri command: add or replace a host's integration after probing the
+	 *  provider with the token.
+	 */
+	setIntegration: (host: string, provider: IntegrationProvider, token: string | null, options?: InvokeOptions) => typedError<Integration, AppError>(__TAURI_INVOKE("set_integration", { host, provider, token }, options)),
+	/**  Tauri command: forget a host's integration and its token. */
+	removeIntegration: (host: string, options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("remove_integration", { host }, options)),
+	/**
+	 *  Tauri command: the state of each issue, pull-request or merge-request
+	 *  URL on a configured host, batched per host.
+	 */
+	fetchIssueStatuses: (urls: string[], options?: InvokeOptions) => typedError<IssueStatus[], AppError>(__TAURI_INVOKE("fetch_issue_statuses", { urls }, options)),
 	/**
 	 *  Tauri command: gather bug-report metadata (app version, OS, arch,
 	 *  device id, recent ERROR/WARN log lines). Delegates to
@@ -2787,6 +2815,17 @@ export type ImportResult = {
 	merged: OpRef[] | null,
 };
 
+/**  A configured host as the frontend sees it: never its token. */
+export type Integration = {
+	host: string,
+	provider: IntegrationProvider,
+	has_token: boolean,
+	/**  The login the token belongs to, read when it was saved. */
+	account: string | null,
+};
+
+export type IntegrationProvider = "github" | "gitlab";
+
 /**
  *  The globally-routable endpoint the sync daemon is currently listening on.
  * 
@@ -2802,6 +2841,15 @@ export type InternetFacingBind = {
 	address: string,
 	/**  The UDP port of that listener. */
 	port: number,
+};
+
+export type IssueState = "issue_open" | "issue_in_progress" | "issue_completed" | "issue_not_planned" | "issue_duplicate" | "issue_closed" | "pr_draft" | "pr_open" | "pr_merged" | "pr_closed";
+
+export type IssueStatus = {
+	/**  Exactly the URL the caller sent. */
+	url: string,
+	state: IssueState,
+	title: string | null,
 };
 
 /**
@@ -3793,6 +3841,11 @@ export type PropertyDefinition = {
 	 *  Left out when `false`.
 	 */
 	multiple?: boolean,
+	/**
+	 *  The user's note on what the key is for; never a built-in's, which the
+	 *  frontend describes from its own catalog. Left out when `None`.
+	 */
+	description?: string | null,
 };
 
 /**
@@ -4281,6 +4334,19 @@ export type ReminderSettings = {
 	enabled: boolean,
 	/**  Local wall-clock time, `HH:MM`, at which a task due today is notified. */
 	time: string,
+};
+
+/**
+ *  The words of a reminder notification, in the app's UI language. The
+ *  translations live in the frontend catalogs: the webview sends them on
+ *  every language change, and the maintenance job, which has no webview to
+ *  ask, reads them here.
+ */
+export type ReminderText = {
+	/**  Name of the Android notification channel reminders post to. */
+	channelName: string,
+	/**  Body of the notification for a task due today. */
+	dueToday: string,
 };
 
 /**  Lightweight metadata returned by [`batch_resolve_inner`]. */
@@ -5515,6 +5581,11 @@ export type TaskNotification = {
 	 *  Optional — a free-form notification need not reference a block.
 	 */
 	blockId?: string | null,
+	/**
+	 *  Name of the Android channel the notification posts to, in the UI
+	 *  language. Absent means [`reminders::DEFAULT_CHANNEL_NAME`].
+	 */
+	channelName?: string | null,
 };
 
 /**

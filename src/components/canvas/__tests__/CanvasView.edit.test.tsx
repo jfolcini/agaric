@@ -21,6 +21,7 @@ import {
   withBackend,
 } from '@/components/canvas/__tests__/canvas-fixtures'
 import { CanvasView } from '@/components/canvas/CanvasView'
+import { DOUBLE_TAP } from '@/components/canvas/engine/sessions'
 import type { OpenEditorRef } from '@/components/canvas/useCardEditor'
 import { getActiveEditor, setActiveEditor } from '@/editor/active-editor'
 import type { BlockRow } from '@/lib/bindings'
@@ -30,6 +31,7 @@ import { useBlockStore } from '@/stores/blocks'
 import { PageBlockStoreProvider } from '@/stores/page-blocks'
 import { useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
+import { selectPageStack, useTabsStore } from '@/stores/tabs'
 import { useUndoStore } from '@/stores/undo'
 
 interface Board {
@@ -78,6 +80,13 @@ const MOUSE = { pointerId: 1, pointerType: 'mouse', button: 0 }
 function click(el: Element, init: object = {}): void {
   fireEvent.pointerDown(el, { ...MOUSE, buttons: 1, clientX: 300, clientY: 200, ...init })
   fireEvent.pointerUp(viewport(), { ...MOUSE, buttons: 0, ...init })
+}
+
+/** A finger's tap on `el`: its release goes to the element it landed on. */
+function tap(el: Element): void {
+  const finger = { pointerId: 2, pointerType: 'touch', button: 0, isPrimary: true }
+  fireEvent.pointerDown(el, { ...finger, buttons: 1, clientX: 300, clientY: 200 })
+  fireEvent.pointerUp(el, { ...finger, buttons: 0, clientX: 300, clientY: 200 })
 }
 
 /** Let the answers given so far, and a press's deferred swap, land. */
@@ -168,20 +177,101 @@ describe('CanvasView card editor: opening', () => {
     expect(selectedIds()).toEqual([beta])
   })
 
-  it('Enter opens nothing with two cards selected, and a finger’s double tap opens nothing', async () => {
+  it('Enter opens nothing with two cards selected', async () => {
     const { alpha, beta } = await openBoard()
 
     click(cardOf(alpha))
     click(cardOf(beta), { shiftKey: true })
     expect(selectedIds()).toEqual([alpha, beta])
     fireEvent.keyDown(viewport(), { key: 'Enter' })
-    fireEvent.pointerDown(cardOf(alpha), { pointerId: 2, pointerType: 'touch', button: 0 })
-    fireEvent.pointerUp(viewport(), { pointerId: 2, pointerType: 'touch', button: 0 })
-    fireEvent.doubleClick(cardOf(alpha))
     await landed()
 
     expect(useBlockStore.getState().focusedBlockId).toBeNull()
     expect(editingIds()).toEqual([])
+  })
+
+  it('a finger’s second tap on a card, up to a double tap after the first, opens its editor, the first having selected it', async () => {
+    const { alpha } = await openBoard()
+    const now = vi.spyOn(performance, 'now').mockReturnValue(1000)
+    try {
+      tap(cardOf(alpha))
+      expect(selectedIds()).toEqual([alpha])
+      await landed()
+      expect(editingIds()).toEqual([])
+      now.mockReturnValue(1000 + DOUBLE_TAP)
+      tap(cardOf(alpha))
+    } finally {
+      now.mockRestore()
+    }
+    await editorIn(alpha)
+
+    expect(editingIds()).toEqual([alpha])
+  })
+
+  it('a finger’s taps open nothing on two cards, or further apart than a double tap, nor does the double-click sent after them', async () => {
+    const { alpha, beta } = await openBoard()
+
+    tap(cardOf(alpha))
+    tap(cardOf(beta))
+    // The browser's own reading of two taps: the canvas reads the taps themselves.
+    fireEvent.doubleClick(cardOf(beta))
+    await landed()
+    expect(selectedIds()).toEqual([beta])
+    expect(editingIds()).toEqual([])
+
+    vi.useFakeTimers()
+    try {
+      // Past the pair above, then two taps on one card, the second just too late.
+      vi.advanceTimersByTime(DOUBLE_TAP + 1)
+      tap(cardOf(alpha))
+      vi.advanceTimersByTime(DOUBLE_TAP + 1)
+      tap(cardOf(alpha))
+    } finally {
+      vi.useRealTimers()
+    }
+    await landed()
+
+    expect(useBlockStore.getState().focusedBlockId).toBeNull()
+    expect(editingIds()).toEqual([])
+  })
+
+  it.each([
+    [
+      'a double-click',
+      (el: Element) => {
+        fireEvent.doubleClick(el, { clientX: 300, clientY: 200 })
+      },
+    ],
+    [
+      'a finger’s double tap',
+      (el: Element) => {
+        tap(el)
+        tap(el)
+      },
+    ],
+  ])('%s on a card’s text puts the caret where it landed', async (_how, open) => {
+    const { alpha } = await openBoard()
+    const walker = document.createTreeWalker(cardOf(alpha), NodeFilter.SHOW_TEXT)
+    let text = walker.nextNode() as Text
+    while (text.data !== 'Alpha') text = walker.nextNode() as Text
+    // The test DOM lays nothing out: the point the press landed on is between "Al" and "pha".
+    const probed: number[][] = []
+    Object.defineProperty(document, 'caretPositionFromPoint', {
+      configurable: true,
+      value: (x: number, y: number) => {
+        probed.push([x, y])
+        return { offsetNode: text, offset: 2 }
+      },
+    })
+    try {
+      open(text.parentElement as Element)
+      const editor = await editorIn(alpha)
+
+      expect(probed).toEqual([[300, 200]])
+      expect(editor.state.selection.head).toBe(3)
+    } finally {
+      Reflect.deleteProperty(document, 'caretPositionFromPoint')
+    }
   })
 
   it('zoomed out to titles it goes to 100 % on the card', async () => {
@@ -263,6 +353,54 @@ describe('CanvasView card editor: leaving', () => {
     // A second Escape is the canvas's: it clears the selection.
     fireEvent.keyDown(viewport(), { key: 'Escape' })
     expect(selectedIds()).toEqual([])
+  })
+
+  it('a click on a [[page]] link in the open editor saves the text and opens that page', async () => {
+    const linked = seedPlainPage('Linked page')
+    const { pageId, ids } = seedCanvas([[`See [[${linked}]]`, '[0,0,240,120]']])
+    const [alpha = ''] = ids
+    const open = vi.fn()
+    render(
+      <PageBlockStoreProvider pageId={pageId}>
+        <CanvasView pageId={pageId} pageTitle="Board" onNavigateToPage={open} />
+      </PageBlockStoreProvider>,
+    )
+    await waitFor(() => expect(cardEls()).toHaveLength(1))
+    const editor = await editWithKey(alpha)
+    act(() => void editor.commands.insertContent(' typed'))
+
+    const chip = editor.view.dom.querySelector('[data-testid="block-link-chip"]')
+    if (chip === null) throw new Error('no link chip in the editor')
+    fireEvent.click(chip)
+
+    await waitFor(() => expect(open).toHaveBeenCalledWith(linked, 'Linked page'))
+    expect(storedBlocks(pageId)).toEqual([`See [[${linked}]] typed`])
+  })
+
+  it('a click on a tag in the open editor opens the tag’s page', async () => {
+    const { id: tag } = dispatch('create_block', {
+      blockType: 'tag',
+      content: 'canvas-tag',
+      parentId: null,
+      index: null,
+      scope: SCOPE,
+      blockId: null,
+    }) as BlockRow
+    const { pageId, ids } = seedCanvas([[`See #[${tag}]`, '[0,0,240,120]']])
+    const [alpha = ''] = ids
+    render(
+      <PageBlockStoreProvider pageId={pageId}>
+        <CanvasView pageId={pageId} pageTitle="Board" />
+      </PageBlockStoreProvider>,
+    )
+    await waitFor(() => expect(cardEls()).toHaveLength(1))
+    const editor = await editWithKey(alpha)
+
+    const chip = editor.view.dom.querySelector('[data-testid="tag-ref-chip"]')
+    if (chip === null) throw new Error('no tag chip in the editor')
+    fireEvent.click(chip)
+
+    await waitFor(() => expect(selectPageStack(useTabsStore.getState()).at(-1)?.pageId).toBe(tag))
   })
 
   it('a click on empty canvas saves the text and leaves the card selected', async () => {

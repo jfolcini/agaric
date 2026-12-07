@@ -249,6 +249,7 @@ export const pages: Record<string, string> = {
   'canvas.connectionFrom': 'Depuis {{name}}',
   'canvas.noConnections': 'Aucune connexion',
   'canvas.openInOutline': 'Ouvrir dans la vue Blocs',
+  'canvas.editInOutline': 'Modifier dans la vue Blocs',
   'canvas.deleteHint':
     'Place les cartes sélectionnées dans la Corbeille, avec les blocs imbriqués dessous',
   'canvas.styleFailed': 'Le style des cartes n’a pas été modifié\u00A0: {{reason}}',
@@ -536,7 +537,8 @@ export const pages: Record<string, string> = {
   'journal.viewModeLabel': 'Mode d’affichage du journal',
   'journal.viewModeMenuLabel': 'Mode d’affichage du journal\u00A0: {{mode}}',
   'journal.typeDateLabel': 'Saisir une date',
-  'journal.monthlyViewButtonLabel': 'Aller à la vue mensuelle',
+  'journal.chooseMonth': 'Choisir le mois',
+  'journal.chooseYear': 'Choisir l’année',
   'journal.goToWeek': 'Aller à la semaine {{weekNum}}',
   'pageHeader.breadcrumbLabel': 'Fil d’Ariane de la page',
   'templates.journalTooltip':

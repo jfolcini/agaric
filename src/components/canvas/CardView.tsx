@@ -51,6 +51,8 @@ export interface CardViewProps {
   measure: React.RefCallback<HTMLElement>
   /** The canvas's roving editor while this card's text is being edited, else null. */
   editor: RovingEditorHandle | null
+  /** Follow a link in the card's text to block or page `id`. */
+  onNavigate: (id: string) => void
 }
 
 function inlineText(node: InlineNode, resolve: CardResolvers): string {
@@ -159,6 +161,7 @@ function CardViewInner({
   far,
   measure,
   editor,
+  onNavigate,
 }: CardViewProps): React.ReactElement | null {
   const subscribe = useCallback((notify: () => void) => store.subscribe(id, notify), [store, id])
   const card = useSyncExternalStore(subscribe, () => store.cards.get(id))
@@ -274,6 +277,7 @@ function CardViewInner({
               blockId={id}
               content={content}
               onFocus={noFocus}
+              onNavigate={onNavigate}
               resolveBlockTitle={resolve.title}
               resolveTagName={resolve.tagName}
               resolveBlockStatus={resolve.status}

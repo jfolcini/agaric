@@ -8,7 +8,8 @@
 //! desktop reminder job in [`crate::reminders`] (#4554), which owns the
 //! *when* and the fired ledger while this module owns only the *how*.
 //! [`get_reminder_settings`] / [`set_reminder_settings`] expose that job's
-//! device-local preferences to the Settings tab.
+//! device-local preferences to the Settings tab, and [`set_reminder_text`]
+//! takes its notification's words in the UI language.
 //!
 //! ## Why a "fire now" command rather than native scheduling
 //!
@@ -35,7 +36,7 @@ use tauri_plugin_notification::NotificationExt;
 
 use crate::commands::sanitize_internal_error;
 use crate::db::{ReadPool, WritePool};
-use crate::reminders::{self, ReminderSettings};
+use crate::reminders::{self, ReminderSettings, ReminderText};
 use agaric_core::error::AppError;
 
 /// Payload describing the notification to fire for a due / scheduled task.
@@ -57,6 +58,10 @@ pub struct TaskNotification {
     /// Optional — a free-form notification need not reference a block.
     #[serde(default)]
     pub block_id: Option<String>,
+    /// Name of the Android channel the notification posts to, in the UI
+    /// language. Absent means [`reminders::DEFAULT_CHANNEL_NAME`].
+    #[serde(default)]
+    pub channel_name: Option<String>,
 }
 
 /// Validate a [`TaskNotification`] before handing it to the OS.
@@ -142,11 +147,49 @@ pub(crate) async fn notify_task_inner<R: tauri::Runtime>(
         if let Some(body) = body {
             builder = builder.body(body);
         }
+        #[cfg(target_os = "android")]
+        {
+            let channel_name = notification
+                .channel_name
+                .as_deref()
+                .unwrap_or(reminders::DEFAULT_CHANNEL_NAME);
+            create_reminder_channel(app, channel_name)?;
+            builder = builder.channel_id(REMINDER_CHANNEL_ID);
+        }
         builder.show().map_err(|e| {
             AppError::InvalidOperation(format!("failed to dispatch OS notification: {e}"))
         })?;
         Ok(())
     }
+}
+
+/// Android shows a notification at its channel's importance, and the plugin's
+/// own `default` channel is `IMPORTANCE_DEFAULT`: a status-bar icon and no
+/// banner, so a reminder posted there passes unseen. Reminders get a channel
+/// of their own at `High`, which pops up. Android never lets an app raise an
+/// existing channel's importance, so changing it means a new id.
+#[cfg(target_os = "android")]
+const REMINDER_CHANNEL_ID: &str = "reminders";
+
+/// Create the reminder channel. Creating one that exists changes nothing the
+/// user set, only its name, so it runs before every notification instead of
+/// tracking a first run, and a language change renames the channel at the next
+/// one. Only a device shows the result: CI has no Android emulator (#6513).
+#[cfg(target_os = "android")]
+fn create_reminder_channel<R: tauri::Runtime>(
+    app: &tauri::AppHandle<R>,
+    name: &str,
+) -> Result<(), AppError> {
+    use tauri_plugin_notification::{Channel, Importance};
+    app.notification()
+        .create_channel(
+            Channel::builder(REMINDER_CHANNEL_ID, name)
+                .importance(Importance::High)
+                .build(),
+        )
+        .map_err(|e| {
+            AppError::InvalidOperation(format!("failed to create the reminder channel: {e}"))
+        })
 }
 
 /// Tauri command: read the device-local reminder preferences (#4554).
@@ -171,6 +214,20 @@ pub async fn set_reminder_settings(
     settings: ReminderSettings,
 ) -> Result<(), AppError> {
     reminders::set_settings(&pool.0, &settings)
+        .await
+        .map_err(sanitize_internal_error)
+}
+
+/// Tauri command: persist the reminder notification's words in the UI
+/// language. A blank string surfaces as [`AppError::Validation`].
+#[tauri::command]
+#[specta::specta]
+#[tracing::instrument(skip(pool), err(level = "info"))]
+pub async fn set_reminder_text(
+    pool: tauri::State<'_, WritePool>,
+    text: ReminderText,
+) -> Result<(), AppError> {
+    reminders::set_text(&pool.0, &text)
         .await
         .map_err(sanitize_internal_error)
 }
@@ -291,6 +348,7 @@ mod tests {
             title: title.to_string(),
             body: body.map(str::to_string),
             block_id: None,
+            channel_name: None,
         }
     }
 
@@ -332,6 +390,15 @@ mod tests {
     #[test]
     fn prepare_rejects_whitespace_only_title() {
         let err = prepare_notification(&n("   ", None)).unwrap_err();
+        assert!(matches!(err, AppError::Validation { .. }), "got {err:?}");
+    }
+
+    #[tokio::test]
+    async fn a_blank_title_is_refused_before_anything_is_dispatched() {
+        let app = tauri::test::mock_app();
+        let err = notify_task_inner(app.handle(), &n(" \t", Some("body")))
+            .await
+            .unwrap_err();
         assert!(matches!(err, AppError::Validation { .. }), "got {err:?}");
     }
 

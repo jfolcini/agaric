@@ -13,10 +13,24 @@
  * It takes only what editing text and the `[[`, `#` and `((` pickers need: a typed `- `, `1. ` or
  * `[ ] ` stays text, as a card has no list style or task state to give it. New cards come from
  * here too (`useNewCard`), as their edit decides whether they stay.
+ *
+ * A link or tag in a card, edited or not, is followed as an outline's is (`useBlockNavigateToLink`):
+ * another page opens, and a block of this page is the canvas's navigation target, its card selected
+ * and centred rather than edited.
  */
 
-import { createElement, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
+import {
+  createElement,
+  type ReactNode,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
+import { useTranslation } from 'react-i18next'
 
+import { useBlockNavigateToLink } from '@/components/block-tree/use-block-navigate-to-link'
 import { useBlockResolve } from '@/components/block-tree/use-block-resolve'
 import type { CanvasStore } from '@/components/canvas/engine/store'
 import type { CanvasController } from '@/components/canvas/engine/useCanvasController'
@@ -35,9 +49,12 @@ import {
   useBlockKeyboard,
 } from '@/editor/use-block-keyboard'
 import type { RovingEditorHandle } from '@/editor/use-roving-editor'
+import { useTagClickHandler } from '@/hooks/useRichContentCallbacks'
+import type { NavigateToPageFn } from '@/lib/block-events'
 import { logger } from '@/lib/logger'
 import { registerFocusedCommandTarget } from '@/stores/block-command-bus'
 import { useBlockStore } from '@/stores/blocks'
+import { useNavigationStore } from '@/stores/navigation'
 import { usePageBlockStoreApi } from '@/stores/page-blocks'
 import type { EditorSurfaceComponent, EditorSurfaceProps } from '@/types/editor-surface'
 
@@ -49,6 +66,8 @@ export interface CardEditor extends CardEditing {
   /** The editor's runtime, rendered once under a provider of `surface`. */
   host: ReactNode
   surface: EditorSurfaceComponent | null
+  /** Follow the link to block or page `id` from a card. */
+  navigate: (id: string) => void
 }
 
 /** `text` as one block's inline content: each line's inline Markdown, a line break between lines. */
@@ -66,9 +85,25 @@ export function useCardEditor(
   store: CanvasStore,
   { viewportRef, reveal }: Pick<CanvasController, 'viewportRef' | 'reveal'>,
   openEditorRef: OpenEditorRef | undefined,
+  onNavigateToPage: NavigateToPageFn | undefined,
 ): CardEditor {
+  const { t } = useTranslation()
   const pageStore = usePageBlockStoreApi()
   const resolve = useBlockResolve()
+  const save = useRef((): null => null)
+  const noEditor = useRef<RovingEditorHandle | null>(null)
+  const { handleNavigateRef } = useBlockNavigateToLink({
+    rovingEditorRef: noEditor,
+    handleFlushRef: save,
+    pageStore,
+    load: () => pageStore.getState().load(),
+    setFocused: (id) => useNavigationStore.getState().setSelectedBlockId(id),
+    rootParentId: pageStore.getState().rootParentId,
+    onNavigateToPage,
+    t,
+  })
+  const [navigate] = useState(() => (id: string) => void handleNavigateRef.current(id))
+  const onTagClick = useTagClickHandler()
   const { rovingEditor, editorHost, editorSurface } = useLazyRovingEditor({
     resolveBlockTitle: resolve.resolveBlockTitle,
     resolveBlockStatus: resolve.resolveBlockStatus,
@@ -79,6 +114,8 @@ export function useCardEditor(
     searchBlockRefs: resolve.searchBlockRefs,
     onCreatePage: resolve.onCreatePage,
     onCreateTag: resolve.onCreateTag,
+    onNavigate: navigate,
+    onTagClick,
     listInputRules: false,
   })
   // The toolbar's block buttons send commands only an outline answers, and a card shows no task
@@ -94,6 +131,14 @@ export function useCardEditor(
   useLayoutEffect(() => {
     handle.current = rovingEditor
   })
+  // A link followed from the card being edited leaves it saved, by the blur that saves it anywhere.
+  useLayoutEffect(() => {
+    save.current = () => {
+      const open = handle.current.editor
+      if (open?.isFocused === true) open.view.dom.blur()
+      return null
+    }
+  }, [])
 
   // Published on focus, as `BlockTree` publishes its own: app-level editor access finds the
   // editor the user is in.
@@ -184,6 +229,7 @@ export function useCardEditor(
     rovingEditor,
     host: editorHost,
     surface,
+    navigate,
     editingId,
     begin,
     create,

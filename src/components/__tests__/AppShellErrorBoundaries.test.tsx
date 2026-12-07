@@ -142,6 +142,7 @@ beforeEach(() => {
     load_page_subtree: () => ({ blocks: [], truncated: false, total: 0 }),
     query_by_property: () => emptyPage,
     self_update_disabled: () => false,
+    set_reminder_text: () => null,
   })
 })
 

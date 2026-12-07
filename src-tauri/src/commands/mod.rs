@@ -52,6 +52,7 @@ pub mod downloads;
 pub mod drafts;
 pub mod file_save;
 pub mod history;
+pub mod integrations;
 pub mod journal;
 pub mod link_metadata;
 pub mod logging;
@@ -144,6 +145,10 @@ pub use history::{
     revert_ops_inner, undo_op, undo_op_inner, undo_ops, undo_ops_inner, undo_page_group,
     undo_page_group_inner,
 };
+pub use integrations::{
+    fetch_issue_statuses, fetch_issue_statuses_inner, list_integrations, list_integrations_inner,
+    remove_integration, remove_integration_inner, set_integration, set_integration_inner,
+};
 pub use journal::{
     capture_to_journal_inner, get_journal_page_by_date, get_journal_page_by_date_inner,
     journal_for_date_inner, list_journal_days_inner, list_journal_pages_in_range,
@@ -185,8 +190,9 @@ pub use properties::{
     list_property_defs_inner, list_property_keys, list_property_keys_inner, list_property_values,
     list_property_values_inner, seed_default_property_defs_in_tx, set_due_date, set_due_date_inner,
     set_priority, set_priority_inner, set_property, set_property_batch, set_property_batch_inner,
-    set_property_inner, set_property_list_inner, set_scheduled_date, set_scheduled_date_inner,
-    set_todo_state, set_todo_state_batch, set_todo_state_batch_inner, set_todo_state_inner,
+    set_property_def_description, set_property_def_description_inner, set_property_inner,
+    set_property_list_inner, set_scheduled_date, set_scheduled_date_inner, set_todo_state,
+    set_todo_state_batch, set_todo_state_batch_inner, set_todo_state_inner,
     update_property_def_options, update_property_def_options_inner,
 };
 pub use property_keys::{
@@ -814,6 +820,11 @@ pub struct PropertyDefinition {
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     #[specta(optional)]
     pub multiple: bool,
+    /// The user's note on what the key is for; never a built-in's, which the
+    /// frontend describes from its own catalog. Left out when `None`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[specta(optional)]
+    pub description: Option<String>,
 }
 
 impl From<PropertyDefinition> for agaric_store::op::PropertyDefState {
@@ -822,6 +833,7 @@ impl From<PropertyDefinition> for agaric_store::op::PropertyDefState {
             value_type: def.value_type,
             options: def.options,
             multiple: def.multiple,
+            description: def.description,
         }
     }
 }

@@ -267,13 +267,17 @@ export const properties: Record<string, string> = {
   'propertiesView.usageCount_other': '{{count}} usos',
   'propertiesView.created': 'Definición de propiedad creada',
   'propertiesView.optionsSaved': 'Opciones guardadas',
+  'propertiesView.descriptionSaved': 'Descripción guardada',
+  'propertiesView.descriptionFailed': 'No se pudo guardar la descripción',
   'propertiesView.undoFailed':
     'No se ha podido deshacer el cambio en la definición de la propiedad',
   'propertiesView.duplicateKey': 'Ya existe una propiedad con esta clave',
   'propertiesView.editLabel': 'Editar la propiedad {{key}}',
   'propertiesView.editDescription':
-    'Cambia su nombre, su tipo o sus opciones, o combínala, cópiala o elimínala.',
+    'Renómbrala o descríbela, cambia su tipo u opciones, o combínala, cópiala o elimínala.',
   'propertiesView.nameLabel': 'Nombre',
+  'propertiesView.descriptionLabel': 'Descripción',
+  'propertiesView.descriptionPlaceholder': 'Para qué sirve esta propiedad',
   'propertiesView.typeLabel': 'Tipo',
   'propertiesView.optionsLabel': 'Opciones',
   'propertiesView.changeTypeAction': 'Cambiar tipo…',
@@ -282,6 +286,36 @@ export const properties: Record<string, string> = {
   'propertiesView.deleteAction': 'Eliminar propiedad',
   'propertiesView.builtIn': 'Predefinida',
   'propertiesView.definitionsIn': 'Definiciones en',
+  'propertiesView.builtinDescription.todoState':
+    'El estado de la tarea: TODO, DOING, DONE o CANCELLED. Un bloque con estado es una tarea, que la Agenda muestra.',
+  'propertiesView.builtinDescription.priority':
+    'Lo urgente que es una tarea: 1 es la más alta, luego 2 y 3. La Agenda puede ordenar y filtrar por ella.',
+  'propertiesView.builtinDescription.dueDate':
+    'El día en que una tarea debe estar hecha. La Agenda lo muestra, y su bandera se vuelve roja cuando el día ha pasado.',
+  'propertiesView.builtinDescription.scheduledDate':
+    'El día en que piensas trabajar en una tarea. La Agenda muestra la tarea ese día.',
+  'propertiesView.builtinDescription.createdAt':
+    'El día en que el bloque se convirtió en tarea. Lo establece la aplicación.',
+  'propertiesView.builtinDescription.completedAt':
+    'El día en que la tarea se marcó como DONE. Lo establece la aplicación.',
+  'propertiesView.builtinDescription.repeat':
+    'Cómo se repite una tarea, por ejemplo +1w, .+1w o daily. Al marcarla como DONE se crea su siguiente repetición.',
+  'propertiesView.builtinDescription.repeatUntil':
+    'El último día en que puede caer una tarea recurrente.',
+  'propertiesView.builtinDescription.repeatCount':
+    'Cuántas veces ocurre una tarea recurrente en total.',
+  'propertiesView.builtinDescription.repeatSeq':
+    'Cuántas veces se ha completado hasta ahora una tarea recurrente. Lo establece la aplicación.',
+  'propertiesView.builtinDescription.repeatOrigin':
+    'La fecha de la que partió una tarea recurrente. La establece la aplicación.',
+  'propertiesView.builtinDescription.space':
+    'El espacio al que pertenece el bloque. Lo establece la aplicación.',
+  'propertiesView.builtinDescription.isSpace':
+    'Marca una página como espacio. Lo establece la aplicación.',
+  'propertiesView.builtinDescription.listStyle':
+    'Si el bloque es un elemento de una lista con viñetas o de una lista numerada.',
+  'propertiesView.builtinDescription.meetingDate':
+    'La fecha de una página de reunión, para que las consultas encuentren reuniones por fecha.',
   'propertiesView.copyToSpaceMenuLabel': 'Espacios a los que copiar {{key}}',
   'propertiesView.copiedToSpace': 'Se ha copiado {{key}} a {{space}}',
   'propertiesView.copyKeptExisting':

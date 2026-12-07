@@ -18,14 +18,16 @@
  *  - `axe(container)` a11y audit returns zero violations.
  */
 
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { NotificationsTab } from '@/components/settings/NotificationsTab'
-import { t } from '@/lib/i18n'
+import { i18n, t } from '@/lib/i18n'
+import { setLocale } from '@/lib/i18n/set-locale'
+import { logger } from '@/lib/logger'
 import { ensureNotificationPermission } from '@/lib/platform/notifications'
 
 vi.mock('@/lib/platform/notifications', () => ({
@@ -78,8 +80,12 @@ beforeEach(() => {
   })
 })
 
-afterEach(() => {
+afterEach(async () => {
   vi.clearAllMocks()
+  // i18next is a singleton shared by every suite in this worker.
+  await act(async () => {
+    await i18n.changeLanguage('en')
+  })
 })
 
 async function renderLoaded() {
@@ -228,10 +234,53 @@ describe('NotificationsTab', () => {
     await waitFor(() => {
       expect(mockEnsure).toHaveBeenCalled()
       expect(mockNotify).toHaveBeenCalledTimes(1)
-      expect(toast.success).toHaveBeenCalled()
+      expect(toast.success).toHaveBeenCalledWith(t('notifications.testSent'))
     })
-    const arg = mockNotify.mock.calls[0]?.[0]
-    expect(arg?.title).toBeTruthy()
+    // On Android the test posts to the reminder channel, so it must carry the
+    // channel's translated name or it renames the channel back to English.
+    expect(mockNotify.mock.calls[0]?.[0]).toEqual({
+      title: t('notifications.testTitle'),
+      body: t('notifications.testBody'),
+      channelName: t('notifications.reminderChannelName'),
+    })
+  })
+
+  it('send test: speaks the language switched to after the tab opened', async () => {
+    const user = userEvent.setup()
+    stored = { enabled: true, time: '09:00' }
+    await renderLoaded()
+    const button = await screen.findByTestId('notifications-send-test-button')
+    await waitFor(() => expect(button).toBeEnabled())
+
+    await act(async () => {
+      await setLocale('es')
+    })
+    await user.click(button)
+
+    await waitFor(() => expect(mockNotify).toHaveBeenCalledTimes(1))
+    expect(mockNotify.mock.calls[0]?.[0]).toMatchObject({
+      title: 'Notificación de prueba de Agaric',
+      channelName: 'Recordatorios',
+    })
+  })
+
+  it('send test: the button is busy while the notification is sent, and free again after', async () => {
+    const user = userEvent.setup()
+    stored = { enabled: true, time: '09:00' }
+    let answer: (value: unknown) => void = () => {}
+    mockNotify.mockReturnValue(new Promise((resolve) => (answer = resolve)))
+    await renderLoaded()
+    const button = await screen.findByTestId('notifications-send-test-button')
+    await waitFor(() => expect(button).toBeEnabled())
+
+    await user.click(button)
+    await waitFor(() => expect(mockNotify).toHaveBeenCalledTimes(1))
+    expect(button).toBeDisabled()
+    expect(button).toHaveAttribute('aria-busy', 'true')
+
+    answer(ok(null))
+    await waitFor(() => expect(button).toBeEnabled())
+    expect(button).toHaveAttribute('aria-busy', 'false')
   })
 
   it('send test: skips notifyTask and toasts when permission denied', async () => {
@@ -244,7 +293,7 @@ describe('NotificationsTab', () => {
     })
     await user.click(screen.getByTestId('notifications-send-test-button'))
     await waitFor(() => {
-      expect(toast.error).toHaveBeenCalled()
+      expect(toast.error).toHaveBeenCalledWith(t('notifications.permissionDenied'))
     })
     expect(mockNotify).not.toHaveBeenCalled()
   })
@@ -252,15 +301,23 @@ describe('NotificationsTab', () => {
   it('send test: toasts when notifyTask rejects', async () => {
     const user = userEvent.setup()
     stored = { enabled: true, time: '09:00' }
-    mockNotify.mockRejectedValue(new Error('ipc failed'))
+    const failure = new Error('ipc failed')
+    mockNotify.mockRejectedValue(failure)
+    const warn = vi.spyOn(logger, 'warn')
     await renderLoaded()
     await waitFor(() => {
       expect(screen.getByTestId('notifications-send-test-button')).toBeEnabled()
     })
     await user.click(screen.getByTestId('notifications-send-test-button'))
     await waitFor(() => {
-      expect(toast.error).toHaveBeenCalled()
+      expect(toast.error).toHaveBeenCalledWith(t('notifications.testFailed'))
     })
+    expect(warn).toHaveBeenCalledWith(
+      'NotificationsTab',
+      'test notification failed',
+      undefined,
+      failure,
+    )
   })
 
   it('has no a11y violations', async () => {

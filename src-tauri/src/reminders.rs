@@ -1,4 +1,4 @@
-//! #4554 — desktop task reminders: one OS notification per task on its due
+//! #4554 — task reminders: one OS notification per task on its due
 //! date, fired by a [`crate::maintenance::MaintenanceJob`] on the daemon's
 //! 60 s tick.
 //!
@@ -20,9 +20,10 @@
 //! detached thread parked per attempt (`commands::notifier`), and that is how
 //! a recovering daemon delivers a burst of stale copies.
 //!
-//! Desktop only, and only while the process runs. A closed app fires nothing;
-//! a minimised or unfocused one does. The Android arm, lead offsets, a per-task
-//! `reminder` property and the catch-up digest are not built.
+//! Only while the process runs, on Android as on desktop. A closed app fires
+//! nothing; a minimised or unfocused one does. Android's OS-scheduled alarms,
+//! lead offsets, a per-task `reminder` property and the catch-up digest are
+//! not built.
 
 use chrono::{NaiveDate, NaiveDateTime, NaiveTime};
 use serde::{Deserialize, Serialize};
@@ -43,8 +44,14 @@ const TIME_KEY: &str = "reminders.time";
 const LEDGER_PREFIX: &str = "reminders.fired.";
 /// Ledger rows older than this are pruned on each fire.
 const LEDGER_RETENTION_MS: i64 = 30 * 24 * 3600 * 1000;
+/// `app_settings` key: the Android reminder channel's name, in the UI language.
+const CHANNEL_NAME_KEY: &str = "reminders.channel_name";
+/// `app_settings` key: a reminder's body, in the UI language.
+const DUE_TODAY_KEY: &str = "reminders.due_today";
 /// Reminder time used until the user picks one.
 const DEFAULT_TIME: &str = "09:00";
+/// The reminder channel's name until the frontend sends a translation.
+pub const DEFAULT_CHANNEL_NAME: &str = "Reminders";
 /// Longest notification title, in characters, cut at a word boundary.
 const TITLE_MAX_CHARS: usize = 60;
 
@@ -113,6 +120,75 @@ pub async fn set_settings(pool: &SqlitePool, settings: &ReminderSettings) -> Res
         now,
         TIME_KEY,
         settings.time,
+        now,
+    )
+    .execute(pool)
+    .await?;
+    Ok(())
+}
+
+/// The words of a reminder notification, in the app's UI language. The
+/// translations live in the frontend catalogs: the webview sends them on
+/// every language change, and the maintenance job, which has no webview to
+/// ask, reads them here.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ReminderText {
+    /// Name of the Android notification channel reminders post to.
+    pub channel_name: String,
+    /// Body of the notification for a task due today.
+    pub due_today: String,
+}
+
+impl Default for ReminderText {
+    fn default() -> Self {
+        Self {
+            channel_name: DEFAULT_CHANNEL_NAME.to_string(),
+            due_today: "Due today".to_string(),
+        }
+    }
+}
+
+/// Read the reminder text; absent rows read as [`ReminderText::default`].
+pub async fn get_text(pool: &SqlitePool) -> Result<ReminderText, AppError> {
+    let rows = sqlx::query!(
+        "SELECT key, value FROM app_settings WHERE key IN (?, ?)",
+        CHANNEL_NAME_KEY,
+        DUE_TODAY_KEY
+    )
+    .fetch_all(pool)
+    .await?;
+    let mut text = ReminderText::default();
+    for row in rows {
+        if row.key == CHANNEL_NAME_KEY {
+            text.channel_name = row.value;
+        } else {
+            text.due_today = row.value;
+        }
+    }
+    Ok(text)
+}
+
+/// Persist the reminder text. A blank string is rejected so a notification
+/// never goes out with an empty body or channel name.
+pub async fn set_text(pool: &SqlitePool, text: &ReminderText) -> Result<(), AppError> {
+    if text.channel_name.trim().is_empty() || text.due_today.trim().is_empty() {
+        return Err(AppError::validation(
+            "reminder text must not be blank".to_string(),
+        ));
+    }
+    let now = crate::db::now_ms();
+    sqlx::query!(
+        "INSERT INTO app_settings (key, value, updated_at)
+         VALUES (?, ?, ?), (?, ?, ?)
+         ON CONFLICT(key) DO UPDATE SET
+             value = excluded.value,
+             updated_at = excluded.updated_at",
+        CHANNEL_NAME_KEY,
+        text.channel_name,
+        now,
+        DUE_TODAY_KEY,
+        text.due_today,
         now,
     )
     .execute(pool)
@@ -194,6 +270,7 @@ pub async fn fire_due_reminders(
     if !settings.enabled || now.time() < parse_time(&settings.time)? {
         return Ok(0);
     }
+    let text = get_text(pool).await?;
     let today = now.date();
     let tasks = due_tasks(pool, today).await?;
     let mut fired = 0;
@@ -209,8 +286,9 @@ pub async fn fire_due_reminders(
         .await?;
         let notification = TaskNotification {
             title: notification_title(task.content.as_deref()),
-            body: Some("Due today".to_string()),
+            body: Some(text.due_today.clone()),
             block_id: Some(task.id.clone()),
+            channel_name: Some(text.channel_name.clone()),
         };
         match notify(notification).await {
             Ok(()) => fired += 1,
@@ -419,6 +497,77 @@ mod tests {
         assert_eq!(sent[0].title, "Write the release notes");
         assert_eq!(sent[0].body.as_deref(), Some("Due today"));
         assert_eq!(sent[0].block_id.as_deref(), Some("01TASK"));
+        assert_eq!(
+            sent[0].channel_name.as_deref(),
+            Some("Reminders"),
+            "with no stored text the channel keeps its English name"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_fire_speaks_the_stored_reminder_text() {
+        let (pool, _dir) = test_pool().await;
+        enable(&pool, "09:00").await;
+        set_text(
+            &pool,
+            &ReminderText {
+                channel_name: "Erinnerungen".to_string(),
+                due_today: "Heute fällig".to_string(),
+            },
+        )
+        .await
+        .unwrap();
+        insert_task(&pool, "01TASK", "Task", TODAY, Some("TODO"), false).await;
+        let sent: Sent = Arc::default();
+        let sink = recording_sink(&sent);
+
+        fire_due_reminders(&pool, day(TODAY, "09:00"), &*sink)
+            .await
+            .unwrap();
+
+        let sent = sent.lock().unwrap();
+        assert_eq!(sent.len(), 1);
+        assert_eq!(sent[0].body.as_deref(), Some("Heute fällig"));
+        assert_eq!(sent[0].channel_name.as_deref(), Some("Erinnerungen"));
+    }
+
+    #[tokio::test]
+    async fn reminder_text_round_trips() {
+        let (pool, _dir) = test_pool().await;
+        assert_eq!(
+            get_text(&pool).await.unwrap(),
+            ReminderText::default(),
+            "absent rows read as the English defaults"
+        );
+
+        let wanted = ReminderText {
+            channel_name: "Recordatorios".to_string(),
+            due_today: "Vence hoy".to_string(),
+        };
+        set_text(&pool, &wanted).await.unwrap();
+        assert_eq!(get_text(&pool).await.unwrap(), wanted, "round trip");
+    }
+
+    #[tokio::test]
+    async fn set_text_rejects_a_blank_string() {
+        let (pool, _dir) = test_pool().await;
+        let blank_channel = ReminderText {
+            channel_name: " \n".to_string(),
+            due_today: "Vence hoy".to_string(),
+        };
+        let blank_body = ReminderText {
+            channel_name: "Recordatorios".to_string(),
+            due_today: "\t".to_string(),
+        };
+        for text in [blank_channel, blank_body] {
+            let err = set_text(&pool, &text).await.unwrap_err();
+            assert!(matches!(err, AppError::Validation { .. }), "got {err:?}");
+        }
+        assert_eq!(
+            get_text(&pool).await.unwrap(),
+            ReminderText::default(),
+            "a rejected write stores nothing"
+        );
     }
 
     #[tokio::test]

@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT space_id, key, value_type, options, multiple AS \"multiple: bool\"\n           FROM property_definitions ORDER BY space_id, key",
+  "query": "SELECT space_id, key, value_type, options, multiple AS \"multiple: bool\",\n                  description\n           FROM property_definitions ORDER BY space_id, key",
   "describe": {
     "columns": [
       {
@@ -57,6 +57,17 @@
             "name": "multiple"
           }
         }
+      },
+      {
+        "name": "description",
+        "ordinal": 5,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "property_definitions",
+            "name": "description"
+          }
+        }
       }
     ],
     "parameters": {
@@ -67,8 +78,9 @@
       false,
       false,
       true,
-      false
+      false,
+      true
     ]
   },
-  "hash": "9ae070ef9623af1c4e9673f6b5f73bc8acddf6cf302e688f1cebd6aefe64b22f"
+  "hash": "d4e186aaf85415e9a895b29704b0bbed003625bd3a2610c87d980b6c68630cae"
 }

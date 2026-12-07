@@ -127,7 +127,8 @@ export const SPACE_FILE_PATH = `${AGARIC_DIR}space.json`
 /**
  * The contents of {@link SPACE_FILE_PATH}: the space's name (only an
  * all-spaces export writes it), its own property definitions (`multiple` only
- * on one that holds several values, #6741), and the title of each file whose
+ * on one that holds several values, #6741, `description` only on one that has
+ * one), and the title of each file whose
  * path does not read back as it ({@link pathTitle}), keyed by that path.
  */
 export interface SpaceFile {
@@ -137,6 +138,7 @@ export interface SpaceFile {
     value_type: string
     options: string | null
     multiple?: boolean
+    description?: string
   }[]
   titles: Record<string, string>
 }
@@ -157,7 +159,8 @@ function parseSpaceFile(text: string): SpaceFile {
       typeof def['key'] !== 'string' ||
       typeof def['value_type'] !== 'string' ||
       (def['options'] !== null && typeof def['options'] !== 'string') ||
-      (def['multiple'] !== undefined && typeof def['multiple'] !== 'boolean')
+      (def['multiple'] !== undefined && typeof def['multiple'] !== 'boolean') ||
+      (def['description'] !== undefined && typeof def['description'] !== 'string')
     ) {
       throw new TypeError('not a property definition')
     }
@@ -166,6 +169,7 @@ function parseSpaceFile(text: string): SpaceFile {
       value_type: def['value_type'],
       options: def['options'],
       ...(def['multiple'] === true ? { multiple: true } : {}),
+      ...(typeof def['description'] === 'string' ? { description: def['description'] } : {}),
     }
   })
   const titles = value['titles']
@@ -214,6 +218,7 @@ export async function restoreSpaceFile(
             def.value_type,
             def.options,
             def.multiple === true ? true : null,
+            def.description ?? null,
           ),
         )
       } catch (err) {

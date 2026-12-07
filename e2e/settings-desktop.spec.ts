@@ -16,6 +16,7 @@ const TABS = [
   'Spaces',
   'Properties',
   'Agent access',
+  'GitHub & GitLab',
   'Sync & devices',
   'Data',
   'About',
@@ -160,17 +161,21 @@ test.describe('Settings at a desktop width @settings', () => {
 })
 
 test.describe('The Settings rail on a touch tablet @settings @mobile', () => {
-  test.use({ viewport: { width: 1280, height: 736 }, hasTouch: true })
+  test.use({ viewport: { width: 1280, height: 800 }, hasTouch: true })
 
   // Pinned in a window shorter than itself, the rail would show its last tabs
-  // only once the panel is scrolled to its end.
+  // only once the panel is scrolled to its end. A pinned rail sits where it
+  // rests, so its last tab in the window means it fits.
   test('the rail pins only in a window tall enough for its touch-sized tabs', async ({ page }) => {
     await waitForBoot(page)
     await navigateToView(page, 'Settings')
     const rail = page.locator(':has(> [data-testid="settings-tab-rail"])')
     await expect(rail).toBeVisible()
     await expect(rail).toHaveCSS('position', 'static')
-    await page.setViewportSize({ width: 1280, height: 800 })
+    await page.setViewportSize({ width: 1280, height: 816 })
     await expect(rail).toHaveCSS('position', 'sticky')
+    await expect(rail.getByRole('tab', { name: 'App health', exact: true })).toBeInViewport({
+      ratio: 1,
+    })
   })
 })

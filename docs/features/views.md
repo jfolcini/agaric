@@ -228,7 +228,7 @@ Settings are rows, with the label and description on the left and the control on
     Font size scales note text and its row controls (checkboxes, gutter icons, chips and inline icons), and a block's text wherever a list, an embed or a peek shows it, not the app chrome: the sidebar, headers, toolbars, settings and page names in navigation stay fixed.
   - **Editor** — *Edit pages as* blocks or one page (see [editor.md](editor.md#page-mode)), the `:` emoji picker, *Tab indents blocks*, external images (the setting governs blocks as they render; while a block is being edited, the editor loads its external images whatever the setting), link previews on hover.
   - **Keyboard** — the system-wide Quick Capture hotkey (desktop), then full shortcut customisation (see [keyboard.md](keyboard.md)).
-  - **Tasks & reminders** (id `notifications`) — due-task reminders, the reminder time, the OS permission and a test notification.
+  - **Tasks & reminders** (id `notifications`) — due-task reminders, written in the app's language, the reminder time, the OS permission and a test notification.
   - **Spaces** — the space this device opens in (*Open on launch*: last used or one space), and create, rename, recolour or delete spaces (see [spaces.md](spaces.md)).
     The SpaceSwitcher's *Manage spaces…* opens it.
   - **Properties** — the property definitions of the space picked in *Definitions in* (the active space by default), with their type; create a definition, delete an unused one, edit a select key's options, and copy a definition to another space.
@@ -237,6 +237,11 @@ Settings are rows, with the label and description on the left and the control on
 - **Integrations**
   - **Agent access** — one switch for the MCP socket, which shows its path and connections while it is on, and the agents, each with its token, mode and spaces.
     The activity feed with SessionRevertControls is a separate card, shown whether or not access is on (see [agent-access.md](agent-access.md)).
+  - **GitHub & GitLab** (id `integrations`) — the services whose links show an issue's or pull request's state (see [editor.md](editor.md#issue-and-pull-request-status)).
+    GitHub needs a token, and a read-only one is enough: read access to your repositories, plus Projects for *Issue in progress*.
+    GitLab takes gitlab.com or a self-hosted server, with a token, or without one for public projects only.
+    A saved token shows the account it belongs to; *Disconnect* forgets GitHub's, and *Remove* forgets a GitLab server and its token.
+    Tokens stay on the device that saved them and are never synced.
 - **Data & sync**
   - **Sync & devices** — the sync state once a device is paired, then pair / unpair / rename peers, *Sync all* and per-device *Sync now* (the way to retry), manual addresses, the internet fallback, and this device's ID (see [sync.md](sync.md)).
   - **Data** — import / export (see [import-export.md](import-export.md)), and *Open edit history*, which opens the History view.

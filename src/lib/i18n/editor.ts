@@ -475,9 +475,20 @@ export const editor: Record<string, string> = {
 
   // Translators: web links. opensInNewTab = screen-reader text read after a link's text (keep
   // the parentheses); notFoundTag = small tag in the preview shown on hovering a link whose web
-  // page does not exist.
+  // page does not exist; issueState.* = the state of the GitHub or GitLab issue or pull request
+  // (merge request) a link points to, read after the link's text and shown in its preview.
   'link.opensInNewTab': '(opens in new tab)',
   'linkPreview.notFoundTag': '(not found)',
+  'link.issueState.issueOpen': 'Open issue',
+  'link.issueState.issueInProgress': 'Issue in progress',
+  'link.issueState.issueCompleted': 'Issue closed as completed',
+  'link.issueState.issueNotPlanned': 'Issue closed as not planned',
+  'link.issueState.issueDuplicate': 'Issue closed as duplicate',
+  'link.issueState.issueClosed': 'Closed issue',
+  'link.issueState.prDraft': 'Draft pull request',
+  'link.issueState.prOpen': 'Open pull request',
+  'link.issueState.prMerged': 'Merged pull request',
+  'link.issueState.prClosed': 'Closed pull request',
 
   // Translators: full-screen image viewer (lightbox). description = screen-reader text,
   // {{filename}} = the image's description or file name; openExternal = button that opens the

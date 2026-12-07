@@ -35,10 +35,10 @@
   },
   {
     "fn": "src-tauri/agaric-engine/src/materializer/handlers/task_handlers.rs::run_reindex_block_links_batch",
-    "kind": "read-only",
-    "status": "converged",
-    "test": null,
-    "reason": "IS the fold, not an optimisation of it: the body is a `for block_id in block_ids` loop calling the single-block `run_reindex_block_links`, so every block reaches the same code path a single-block task reaches and there is no set-based shortcut that could disagree. Extracted verbatim from `handle_background_task_inner`'s `ReindexBlockLinksBatch` arm by #4639; it existed as that arm before, below the name heuristic's reach. The one thing that is not a plain fold \u2014 it keeps going after a per-block failure and returns the FIRST error rather than short-circuiting \u2014 is deliberate and pre-existing: the batch is not persisted for retry, so an early `?` would silently drop the tail."
+    "kind": "mutating",
+    "status": "covered",
+    "test": "the_many_block_link_repair_matches_one_reindex_per_block",
+    "reason": "No longer a plain fold: every block's `block_links` diff runs first, then ONE `page_link_cache` roll-up over the set (`reindex_page_link_cache_for_blocks`, once per distinct key, where the per-block task rolls the whole page up once per block), then each block's inbound-count refresh and referrer repair. The restore fan-out (`reindex_restored_cohort_links`) runs it too. The named test seeds three identical vaults (nested page, page-less subtree, a stranded #3842 row, a waiting referrer, an edge to remove, planted wrong counts) and asserts that this body, through the `ReindexBlockLinksBatch` arm and through the restore fan-out, leaves `page_link_cache`, both `pages_cache` counts, `block_links` and `block_links_unresolved` equal to one `run_reindex_block_links` per block. It keeps going after a per-block failure and returns the FIRST error: the batch is not persisted for retry, so an early `?` would drop the tail."
   },
   {
     "fn": "src-tauri/agaric-engine/src/reverse/batch.rs::compute_reverse_batch",

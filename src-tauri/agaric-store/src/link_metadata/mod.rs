@@ -4,6 +4,10 @@
 //! stores them in a local SQLite cache (`link_metadata` table) that is
 //! NOT synced between devices. Each device fetches independently.
 //!
+//! The table's issue columns belong to `crate::issue_status`. A row that
+//! holds only an issue status has `fetched_at = 0`, which is no page
+//! metadata here.
+//!
 //! Module layout:
 //! - `html_parser` — pure HTML parsing + URL helpers (no I/O, no DB)
 //! - this file (`mod.rs`) — HTTP client, DB operations, and the
@@ -340,7 +344,7 @@ const MAX_BODY_SIZE: usize = 512 * 1024;
 /// Compiled into tests so the host can check the root set; that
 /// [`shared_client`] applies it on Android is checked only on a device (#6513).
 #[cfg(any(target_os = "android", test))]
-fn with_bundled_roots(builder: reqwest::ClientBuilder) -> reqwest::ClientBuilder {
+pub(crate) fn with_bundled_roots(builder: reqwest::ClientBuilder) -> reqwest::ClientBuilder {
     builder.tls_certs_only(
         webpki_root_certs::TLS_SERVER_ROOT_CERTS
             .iter()
@@ -576,7 +580,7 @@ async fn read_body_limited(
 pub async fn get_cached(pool: &SqlitePool, url: &str) -> Result<Option<LinkMetadata>, AppError> {
     let row = sqlx::query_as::<_, LinkMetadataRow>(
         "SELECT url, title, favicon_url, description, fetched_at, auth_required, not_found \
-         FROM link_metadata WHERE url = ?",
+         FROM link_metadata WHERE url = ? AND fetched_at > 0",
     )
     .bind(url)
     .fetch_optional(pool)
@@ -585,14 +589,21 @@ pub async fn get_cached(pool: &SqlitePool, url: &str) -> Result<Option<LinkMetad
     Ok(row.map(Into::into))
 }
 
-/// Insert or replace cached metadata for a URL.
+/// Insert or replace cached metadata for a URL, keeping the row's issue status.
 pub async fn upsert(pool: &SqlitePool, meta: &LinkMetadata) -> Result<(), AppError> {
     let auth_flag: i32 = i32::from(meta.auth_required);
     let not_found_flag: i32 = i32::from(meta.not_found);
     sqlx::query(
-        "INSERT OR REPLACE INTO link_metadata \
+        "INSERT INTO link_metadata \
          (url, title, favicon_url, description, fetched_at, auth_required, not_found) \
-         VALUES (?, ?, ?, ?, ?, ?, ?)",
+         VALUES (?, ?, ?, ?, ?, ?, ?) \
+         ON CONFLICT(url) DO UPDATE SET \
+             title = excluded.title, \
+             favicon_url = excluded.favicon_url, \
+             description = excluded.description, \
+             fetched_at = excluded.fetched_at, \
+             auth_required = excluded.auth_required, \
+             not_found = excluded.not_found",
     )
     .bind(&meta.url)
     .bind(&meta.title)
@@ -607,18 +618,21 @@ pub async fn upsert(pool: &SqlitePool, meta: &LinkMetadata) -> Result<(), AppErr
     Ok(())
 }
 
-/// Delete stale non-auth entries older than `max_age_days`.
+/// Delete stale non-auth entries older than `max_age_days`. A row whose issue
+/// status is younger than that stays.
 /// Returns the number of rows deleted.
 pub async fn cleanup_stale(pool: &SqlitePool, max_age_days: u32) -> Result<u64, AppError> {
     // `fetched_at` is now epoch-ms (#109 Phase 2): subtract the window in ms
     // from the current instant rather than formatting an RFC 3339 cutoff.
     let cutoff_ms = now_ms() - i64::from(max_age_days) * 86_400_000;
 
-    let result =
-        sqlx::query("DELETE FROM link_metadata WHERE auth_required = 0 AND fetched_at < ?")
-            .bind(cutoff_ms)
-            .execute(pool)
-            .await?;
+    let result = sqlx::query(
+        "DELETE FROM link_metadata \
+         WHERE auth_required = 0 AND fetched_at < ?1 AND issue_state_fetched_at_ms < ?1",
+    )
+    .bind(cutoff_ms)
+    .execute(pool)
+    .await?;
 
     Ok(result.rows_affected())
 }

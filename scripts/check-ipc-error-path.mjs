@@ -141,6 +141,10 @@ const NO_TEST_ALLOWLIST = Object.freeze({
     'Only mounted through AgentList. Its one IPC call (createMcpAgent, #5667) is rejected in AgentList.test.tsx, which asserts the inline alert, the log and the toast.',
   'src/components/properties/CopyDefinitionToSpace.tsx':
     "Only mounted through PropertyDefinitionsList. Its one IPC call (createPropertyDef into another space, #5841) is rejected in PropertyDefinitionsList.test.tsx, which asserts the backend's reason reaches the toast.",
+  'src/components/settings/IntegrationsTab/GitHubCard.tsx':
+    "Only mounted through IntegrationsTab. Its IPC calls (setIntegration, removeIntegration) are rejected in IntegrationsTab.test.tsx, which asserts the backend's reason beside the token form, and the toast with the dialog kept open.",
+  'src/components/settings/IntegrationsTab/GitLabCard.tsx':
+    "Only mounted through IntegrationsTab. Its IPC calls (setIntegration, removeIntegration) are rejected in IntegrationsTab.test.tsx, which asserts the backend's reason beside the Add server form, and the toast with the dialog kept open.",
 })
 
 if (!fs.existsSync(COMPONENTS_DIR) || !fs.existsSync(TESTS_DIR)) {

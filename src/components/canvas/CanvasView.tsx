@@ -45,7 +45,9 @@ import { ZoomControls } from '@/components/rendering/ZoomControls'
 import { Button } from '@/components/ui/button'
 import { IconButton } from '@/components/ui/icon-button'
 import { useIsTouch } from '@/hooks/useIsTouch'
+import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { useRichContentCallbacks } from '@/hooks/useRichContentCallbacks'
+import type { NavigateToPageFn } from '@/lib/block-events'
 import { unresolvedBlockLabel, unresolvedTagLabel } from '@/lib/block-title'
 import { getShortcutKeys, isEditableTarget, matchesShortcutBinding } from '@/lib/keyboard-config'
 import { cn } from '@/lib/utils'
@@ -59,6 +61,8 @@ export interface CanvasViewProps {
   editorRef?: OpenEditorRef | undefined
   /** The card menu's *Open in Blocks view*: the page's outline for this visit, at block `id`. */
   openInOutline?: ((id: string) => void) | undefined
+  /** Open the page a link in a card goes to, at the block it names. */
+  onNavigateToPage?: NavigateToPageFn | undefined
 }
 
 function useCardResolvers(): CardResolvers {
@@ -94,13 +98,24 @@ function useOnlySelected(store: CanvasStore): string | null {
   )
 }
 
-function CanvasSurface({ store, pageId, pageTitle, editorRef, openInOutline }: CanvasSurfaceProps) {
+function CanvasSurface({
+  store,
+  pageId,
+  pageTitle,
+  editorRef,
+  openInOutline,
+  onNavigateToPage,
+}: CanvasSurfaceProps) {
   const { t } = useTranslation()
   const controller = useCanvasController(store)
-  const cardEditor = useCardEditor(store, controller, editorRef)
+  const cardEditor = useCardEditor(store, controller, editorRef, onNavigateToPage)
   const resolve = useCardResolvers()
   const announcer = useCanvasAnnouncer(store, resolve)
   const [labelling, setLabelling] = useState<EdgeEnds | null>(null)
+  const touch = useIsTouch()
+  // A touch phone views the canvas: its cards are edited in the outline.
+  const viewOnly = usePhoneLayout() && touch
+  const toolbarRef = useRef<ToolbarHandle>(null)
   const gestures = useCanvasGestures(
     store,
     pageId,
@@ -108,13 +123,13 @@ function CanvasSurface({ store, pageId, pageTitle, editorRef, openInOutline }: C
     cardEditor,
     announcer,
     setLabelling,
+    () => toolbarRef.current?.openMenu(),
+    viewOnly,
   )
   const subscribe = useCallback((notify: () => void) => store.subscribe('order', notify), [store])
   const order = useSyncExternalStore(subscribe, () => store.order)
   const active = useOnlySelected(store)
   const label = t('canvas.label', { title: pageTitle })
-  const touch = useIsTouch()
-  const toolbarRef = useRef<ToolbarHandle>(null)
 
   // A navigation's target (`selectedBlockId`: a search result, a backlink, a link) is selected and
   // centred once it is a card here, and then spent, as the outline spends it. Until then it waits,
@@ -127,15 +142,13 @@ function CanvasSurface({ store, pageId, pageTitle, editorRef, openInOutline }: C
     if (target === null) return undefined
     const spend = (): void => useNavigationStore.getState().clearSelection()
     if (!order.includes(target)) return store.subscribe('selection', spend)
-    // A finger can neither select a card nor clear a selection, so on touch the card is only
-    // centred; with nothing selected there is nothing for the keys to act on either.
-    if (!touch) announcer.select([target])
+    announcer.select([target])
     centre(target)
     // The keys act on the card at once, as the outline's editor opens in its block.
-    if (!touch) viewportRef.current?.focus({ preventScroll: true })
+    viewportRef.current?.focus({ preventScroll: true })
     spend()
     return undefined
-  }, [target, order, store, announcer, centre, viewportRef, touch])
+  }, [target, order, store, announcer, centre, viewportRef])
 
   /** Tab and Alt+F10 move the keyboard on: to the next card, or into the selection's toolbar. */
   const steers = (e: React.KeyboardEvent<HTMLDivElement>): boolean =>
@@ -173,10 +186,12 @@ function CanvasSurface({ store, pageId, pageTitle, editorRef, openInOutline }: C
         onPointerMove={gestures.onPointerMove}
         onPointerUp={gestures.onPointerUp}
         onPointerCancel={gestures.onPointerCancel}
-        onLostPointerCapture={gestures.onPointerCancel}
+        onLostPointerCapture={gestures.onLostPointerCapture}
         // A drag that starts on a link or an image moves the card, not a copy of what was grabbed.
         onDragStart={(e) => e.preventDefault()}
         onDoubleClick={gestures.onDoubleClick}
+        onContextMenu={gestures.onContextMenu}
+        onTouchEnd={gestures.onTouchEnd}
         onKeyDown={(e) => {
           // A key pressed in a dialog a card opened bubbles here through React, though not
           // through the DOM, and a key typed into a field is that field's.
@@ -220,14 +235,17 @@ function CanvasSurface({ store, pageId, pageTitle, editorRef, openInOutline }: C
                   far={controller.far}
                   measure={controller.measure}
                   editor={id === cardEditor.editingId ? cardEditor.rovingEditor : null}
+                  onNavigate={cardEditor.navigate}
                 />
               ))}
             </div>
           </EditorSurfaceContext.Provider>
           {/* Zoomed far out a card shows only its title: its drawn box is not the one a resize
               sets. */}
-          {!controller.far && <ResizeHandles store={store} zoom={controller.zoomControls.zoom} />}
-          {!controller.far && (
+          {!controller.far && !viewOnly && (
+            <ResizeHandles store={store} zoom={controller.zoomControls.zoom} />
+          )}
+          {!controller.far && !viewOnly && (
             <ConnectDots
               store={store}
               zoom={controller.zoomControls.zoom}
@@ -261,6 +279,7 @@ function CanvasSurface({ store, pageId, pageTitle, editorRef, openInOutline }: C
           editText={cardEditor.begin}
           openInOutline={openInOutline}
           removeSelected={gestures.removeSelected}
+          viewOnly={viewOnly}
         />
       )}
       {labelling === null && (
@@ -277,32 +296,37 @@ function CanvasSurface({ store, pageId, pageTitle, editorRef, openInOutline }: C
           <EmptyState
             icon={StickyNote}
             message={t('canvas.empty')}
-            description={t(touch ? 'canvas.emptyHintTouch' : 'canvas.emptyHint')}
+            // A tablet has no double-click: the button below says how.
+            description={
+              viewOnly ? t('canvas.emptyHintTouch') : touch ? undefined : t('canvas.emptyHint')
+            }
             action={
-              // Touch is view-only, so it adds no card.
-              <Button
-                type="button"
-                variant="outline"
-                className="pointer-events-auto mt-4 coarse:hidden"
-                onClick={() => cardEditor.create()}
-              >
-                {t('canvas.addCard')}
-              </Button>
+              !viewOnly && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="pointer-events-auto mt-4"
+                  onClick={() => cardEditor.create()}
+                >
+                  {t('canvas.addCard')}
+                </Button>
+              )
             }
           />
         </div>
       )}
       <div className="absolute right-3 bottom-3 flex flex-col gap-1 coarse:gap-2">
-        <IconButton
-          variant="outline"
-          className="coarse:hidden"
-          onClick={() => cardEditor.create()}
-          tooltip={t('canvas.addCard')}
-          ariaLabel={t('canvas.addCard')}
-          shortcut={getShortcutKeys('canvasNewCard')}
-        >
-          <SquarePlus />
-        </IconButton>
+        {!viewOnly && (
+          <IconButton
+            variant="outline"
+            onClick={() => cardEditor.create()}
+            tooltip={t('canvas.addCard')}
+            ariaLabel={t('canvas.addCard')}
+            shortcut={getShortcutKeys('canvasNewCard')}
+          >
+            <SquarePlus />
+          </IconButton>
+        )}
         <ZoomControls
           zoomPan={controller.zoomControls}
           resetLabel={t('graph.zoomReset')}
@@ -322,6 +346,7 @@ export function CanvasView({
   pageTitle,
   editorRef,
   openInOutline,
+  onNavigateToPage,
 }: CanvasViewProps): React.ReactElement {
   const { t } = useTranslation()
   // One store for this view's life: it holds nothing that outlives the view.
@@ -347,6 +372,7 @@ export function CanvasView({
           pageTitle={pageTitle}
           editorRef={editorRef}
           openInOutline={openInOutline}
+          onNavigateToPage={onNavigateToPage}
         />
       ) : (
         <LoadingSkeleton count={3} data-testid="canvas-loading" />

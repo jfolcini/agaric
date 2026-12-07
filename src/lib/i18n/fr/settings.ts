@@ -139,6 +139,8 @@ export const settings: Record<string, string> = {
   'notifications.testBody': 'Si vous voyez ceci, les notifications fonctionnent.',
   'notifications.testSent': 'Notification de test envoyée',
   'notifications.testFailed': 'Impossible d’envoyer la notification de test',
+  'notifications.reminderDueToday': 'À échéance aujourd’hui',
+  'notifications.reminderChannelName': 'Rappels',
   'bugReport.title': 'Signaler un bug',
   'bugReport.description':
     'Votre rapport n’est jamais envoyé automatiquement. Vérifiez ce qui sera partagé, joignez éventuellement les journaux de diagnostic, puis ouvrez un ticket GitHub prérempli.',
@@ -188,8 +190,6 @@ export const settings: Record<string, string> = {
   'settings.tabAgentAccess': 'Accès des agents',
   'agentAccess.description':
     'Permettre aux agents de cet ordinateur (Claude Desktop, Cursor, Continue, …) de se connecter via un socket local. Désactivé par défaut.',
-  'agentAccess.descriptionMobile':
-    'Aucune application de cet appareil ne peut encore atteindre le socket des agents d’Agaric, les agents ne peuvent donc pas se connecter ici. Configurez-les dans Agaric sur votre ordinateur\u00A0; ce qu’ils écrivent arrive sur cet appareil par la synchronisation.',
   'agentAccess.loadFailed': 'Impossible de charger l’état MCP',
   'agentAccess.toggleLabel': 'Autoriser la connexion des agents',
   'agentAccess.toggleDescription':
@@ -285,6 +285,45 @@ export const settings: Record<string, string> = {
   'agentAccess.agents.duplicateName': 'Un agent nommé {{name}} existe déjà',
   'agentAccess.agents.invalidName':
     'Utilisez un nom de 128 caractères maximum, sans caractères de contrôle',
+  'settings.tabIntegrations': 'GitHub et GitLab',
+  'integrations.description':
+    'Affichez l’état des tickets, pull requests et demandes de fusion GitHub et GitLab à côté de leurs liens. Les jetons restent sur cet appareil et ne sont jamais synchronisés.',
+  'integrations.loadFailed': 'Impossible de charger les connexions GitHub et GitLab',
+  'integrations.github.title': 'GitHub',
+  'integrations.gitlab.title': 'GitLab',
+  'integrations.tokenLabel': 'Jeton d’accès',
+  'integrations.connectedAs': 'Connecté en tant que @{{account}}',
+  'integrations.connectedWithToken': 'Connecté avec un jeton',
+  'integrations.cancel': 'Annuler',
+  'integrations.github.description':
+    'Un jeton en lecture seule suffit : un jeton à granularité fine (fine-grained) avec accès en lecture à vos dépôts. Pour voir "In progress", donnez-lui aussi l’accès en lecture à Projects.',
+  'integrations.github.connect': 'Connecter',
+  'integrations.github.replaceToken': 'Remplacer le jeton',
+  'integrations.github.saveToken': 'Enregistrer le jeton',
+  'integrations.github.disconnect': 'Déconnecter',
+  'integrations.github.disconnectTitle': 'Déconnecter GitHub ?',
+  'integrations.github.disconnectDescription':
+    'Agaric oublie le jeton sur cet appareil et cesse d’afficher l’état des liens GitHub. Le jeton reste valide sur GitHub jusqu’à ce que vous l’y supprimiez.',
+  'integrations.github.disconnected': 'GitHub déconnecté',
+  'integrations.github.disconnectFailed': 'Impossible de déconnecter GitHub',
+  'integrations.gitlab.description':
+    'Ajoutez gitlab.com ou un serveur auto-hébergé. Le jeton est facultatif : sans jeton, seuls les projets publics affichent leur état.',
+  'integrations.gitlab.empty': 'Aucun serveur GitLab pour l’instant',
+  'integrations.gitlab.emptyDescription':
+    'Ajoutez-en un ci-dessous pour voir l’état de ses tickets et demandes de fusion.',
+  'integrations.gitlab.publicOnly': 'Projets publics uniquement, sans jeton',
+  'integrations.gitlab.remove': 'Retirer',
+  'integrations.gitlab.removeAria': 'Retirer {{host}}',
+  'integrations.gitlab.removeTitle': 'Retirer {{host}} ?',
+  'integrations.gitlab.removeDescription':
+    'Agaric oublie {{host}} et son jeton sur cet appareil et cesse d’afficher l’état de ses liens.',
+  'integrations.gitlab.removed': '{{host}} retiré',
+  'integrations.gitlab.removeFailed': 'Impossible de retirer {{host}}',
+  'integrations.gitlab.addServer': 'Ajouter un serveur',
+  'integrations.gitlab.hostLabel': 'Adresse du serveur',
+  'integrations.gitlab.tokenLabel': 'Jeton d’accès (facultatif)',
+  'integrations.gitlab.resaveHint':
+    'Pour ajouter ou remplacer le jeton d’un serveur de la liste, ajoutez-le à nouveau.',
   'settings.groupWorkspace': 'Espace de travail',
   'settings.groupIntegrations': 'Intégrations',
   'settings.groupData': 'Données et synchronisation',

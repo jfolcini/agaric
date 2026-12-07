@@ -32,15 +32,18 @@
 //! `blocks.space_id` alone, and every path that changes one (a `space` op,
 //! inbound sync, purging the space) rebuilds this cache.
 //!
-//! Two public entry points:
+//! Three public entry points:
 //!
 //! - [`reindex_page_link_cache_for_block`] — called from the
 //!   `ReindexBlockLinks` materializer handler after the per-block
-//!   `block_links` diff has been written. Recomputes only the
-//!   `(source_page, target_page)` pairs touched by the changed block
-//!   (the block's own page + every page it currently and previously
-//!   linked to), so the cost is proportional to the diff width, not
-//!   the table size.
+//!   `block_links` diff has been written. Recomputes every row keyed on the
+//!   changed block's roll-up key (its page), so the cost is proportional to
+//!   that page's blocks and links, not the table size.
+//!
+//! - [`reindex_page_link_cache_for_blocks`] — the same for a set of blocks
+//!   whose diffs have all been written (a restored cohort, an inbound-sync
+//!   batch), recomputing each distinct key once: a page costs one recompute
+//!   however many of its blocks are in the set.
 //!
 //! - [`rebuild_page_link_cache`] — full recompute that walks every
 //!   `block_links` row, rolls up the source to a page via
@@ -126,7 +129,67 @@ pub async fn reindex_page_link_cache_for_block(
     block_id: &str,
 ) -> Result<(), AppError> {
     let mut tx = crate::db::begin_immediate_logged(pool, "cache_page_links_reindex").await?;
+    let (source_page, stale_keys) = rollup_keys_of(&mut tx, block_id).await?;
 
+    // Recompute the block's CURRENT key, then every key it may have been
+    // counted under before `page_id` was stamped (#3842). Same recompute for
+    // both: it is keyed on the roll-up key alone, so re-running it for a
+    // stranded key both DROPS rows nothing supports any more and CORRECTS the
+    // `edge_count` of rows other blocks still support.
+    recompute_rows_for_rollup_key(&mut tx, &source_page).await?;
+    for stale_key in &stale_keys {
+        recompute_stale_key_if_stranded(&mut tx, stale_key).await?;
+    }
+
+    tx.commit().await?;
+    Ok(())
+}
+
+/// [`reindex_page_link_cache_for_block`] for every block in `block_ids`, in
+/// one transaction, recomputing each distinct roll-up key ONCE.
+///
+/// Call it after the `block_links` diff of every block in the set is written.
+/// The recompute for a key reads `block_links` and `blocks` alone, so one run
+/// after all the diffs leaves the rows a run after each diff would have left;
+/// what it saves is the repeat: N blocks of one page are N recomputes of that
+/// page through the per-block function, and one here.
+///
+/// A stale key (#3842) that is also some block's current key is recomputed
+/// ungated with the current keys; the rest are gated as in the per-block
+/// function (#3891).
+pub async fn reindex_page_link_cache_for_blocks<S: AsRef<str>>(
+    pool: &SqlitePool,
+    block_ids: &[S],
+) -> Result<(), AppError> {
+    if block_ids.is_empty() {
+        return Ok(());
+    }
+    let mut tx = crate::db::begin_immediate_logged(pool, "cache_page_links_reindex").await?;
+
+    let mut current_keys = std::collections::HashSet::new();
+    let mut stale_keys = std::collections::HashSet::new();
+    for block_id in block_ids {
+        let (source_page, stale) = rollup_keys_of(&mut tx, block_id.as_ref()).await?;
+        current_keys.insert(source_page);
+        stale_keys.extend(stale);
+    }
+    for key in &current_keys {
+        recompute_rows_for_rollup_key(&mut tx, key).await?;
+    }
+    for stale_key in stale_keys.difference(&current_keys) {
+        recompute_stale_key_if_stranded(&mut tx, stale_key).await?;
+    }
+
+    tx.commit().await?;
+    Ok(())
+}
+
+/// `block_id`'s current roll-up key, and the keys it may have been counted
+/// under before `page_id` was stamped (#3842).
+async fn rollup_keys_of(
+    conn: &mut sqlx::SqliteConnection,
+    block_id: &str,
+) -> Result<(String, Vec<String>), AppError> {
     // Resolve the source page (the page the changed block lives on).
     // SQL/C9 (#345): prefer `page_id` (the denormalised owning page, set
     // by migration 0027/0066) over `parent_id` (the immediate parent).
@@ -145,7 +208,7 @@ pub async fn reindex_page_link_cache_for_block(
         "SELECT page_id, parent_id FROM blocks WHERE id = ?",
         block_id
     )
-    .fetch_optional(&mut **tx)
+    .fetch_optional(&mut *conn)
     .await?;
     let (page_id, parent_id) = match row {
         Some(r) => (r.page_id, r.parent_id),
@@ -175,17 +238,18 @@ pub async fn reindex_page_link_cache_for_block(
         .flatten()
         .filter(|k| *k != source_page)
         .collect();
+    Ok((source_page, stale_keys))
+}
 
-    // Recompute the block's CURRENT key, then every key it may have been
-    // counted under before `page_id` was stamped (#3842). Same recompute for
-    // both: it is keyed on the roll-up key alone, so re-running it for a
-    // stranded key both DROPS rows nothing supports any more and CORRECTS the
-    // `edge_count` of rows other blocks still support.
-    recompute_rows_for_rollup_key(&mut tx, &source_page).await?;
-
+/// Recompute a stale key (#3842), unless no cached row is stranded under it
+/// (#3891).
+async fn recompute_stale_key_if_stranded(
+    conn: &mut sqlx::SqliteConnection,
+    stale_key: &str,
+) -> Result<(), AppError> {
     // #3891: the stale-key sweep is gated on a PK-prefix existence check, an
     // index seek on `page_link_cache` (`sqlite_autoindex_page_link_cache_1
-    // (source_page_id=?)`) in place of a recompute run inside this function's
+    // (source_page_id=?)`) in place of a recompute run inside the caller's
     // `BEGIN IMMEDIATE`, i.e. on held write-lock time.
     //
     // Why skipping is sound. A stale key is a key this block has MOVED AWAY
@@ -221,20 +285,15 @@ pub async fn reindex_page_link_cache_for_block(
     //
     // The CURRENT key is deliberately NOT gated: it must be able to create the
     // block's first cached row.
-    for stale_key in &stale_keys {
-        let stranded: Option<i64> = sqlx::query_scalar!(
-            "SELECT 1 AS \"one!\" FROM page_link_cache WHERE source_page_id = ?1 LIMIT 1",
-            stale_key,
-        )
-        .fetch_optional(&mut **tx)
-        .await?;
-        if stranded.is_none() {
-            continue;
-        }
-        recompute_rows_for_rollup_key(&mut tx, stale_key).await?;
+    let stranded: Option<i64> = sqlx::query_scalar!(
+        "SELECT 1 AS \"one!\" FROM page_link_cache WHERE source_page_id = ?1 LIMIT 1",
+        stale_key,
+    )
+    .fetch_optional(&mut *conn)
+    .await?;
+    if stranded.is_some() {
+        recompute_rows_for_rollup_key(conn, stale_key).await?;
     }
-
-    tx.commit().await?;
     Ok(())
 }
 

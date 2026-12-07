@@ -101,6 +101,9 @@ const CANONICAL_ULID = /^[0-7][0-9A-HJKMNP-TV-Z]{25}$/
 /** #4554 — the two `app_settings` keys `reminders::get_settings` reads; `'1'` = enabled. */
 const REMINDERS_ENABLED_KEY = 'reminders.enabled'
 const REMINDERS_TIME_KEY = 'reminders.time'
+/** The two `app_settings` keys `reminders::set_text` writes. */
+const REMINDERS_CHANNEL_NAME_KEY = 'reminders.channel_name'
+const REMINDERS_DUE_TODAY_KEY = 'reminders.due_today'
 
 /**
  * #3079 — reserved column-backed property keys and the block-row value channel
@@ -400,6 +403,12 @@ function typeTarget(a: Record<string, unknown>): TypeTarget {
     multiple: (a['multiple'] as boolean | null) ?? null,
     separator: (a['separator'] as TypeTarget['separator']) ?? null,
   }
+}
+
+/** `normalized_description`: trimmed, `null` when nothing is left. */
+function normalizedDescription(value: unknown): string | null {
+  const trimmed = typeof value === 'string' ? value.trim() : ''
+  return trimmed === '' ? null : trimmed
 }
 
 /** `fetch_live_block_in_tx`: the block a write may touch, or the backend's refusal. */
@@ -1193,6 +1202,7 @@ export const propertiesHandlers = {
     const valueType = a['valueType'] as string
     const options = (a['options'] as string | null) ?? null
     const multiple = a['multiple'] === true
+    const description = normalizedDescription(a['description'])
     validatePropertyDefShape(key, valueType, options)
     // `validate_property_def_state` (#6741).
     if (multiple && valueType === 'boolean') {
@@ -1211,6 +1221,7 @@ export const propertiesHandlers = {
       created_at: new Date().toISOString(),
       // Left out of a definition that holds one value, as the wire leaves it.
       ...(multiple ? { multiple: true } : {}),
+      ...(description === null ? {} : { description }),
     }
     const op = pushPropertyDefOp(spaceId, key, def, null)
     spacePropertyDefs(spaceId).set(key, def)
@@ -1265,6 +1276,26 @@ export const propertiesHandlers = {
     // The same options write nothing, so no op is appended.
     if (def['options'] === options) return { ...def, builtin: false, op_refs: [] }
     const updated = { ...def, options }
+    const op = pushPropertyDefOp(spaceId, key, updated, def)
+    spacePropertyDefs(spaceId).set(key, updated)
+    return { ...updated, builtin: false, op_refs: [op] }
+  },
+
+  // `set_property_def_description_inner`: trimmed, a blank one clears it, and the description it
+  // already has appends nothing.
+  set_property_def_description: (args) => {
+    const a = args as Record<string, unknown>
+    const spaceId = a['spaceId'] as string
+    const key = a['key'] as string
+    refuseBuiltinKey(key)
+    const def = propertyDefs.get(spaceId)?.get(key)
+    if (!def) throw notFoundRejection(`property definition '${key}'`)
+    const description = normalizedDescription(a['description'])
+    if (((def['description'] as string | undefined) ?? null) === description) {
+      return { ...def, builtin: false, op_refs: [] }
+    }
+    const { description: _held, ...rest } = def
+    const updated = description === null ? rest : { ...rest, description }
     const op = pushPropertyDefOp(spaceId, key, updated, def)
     spacePropertyDefs(spaceId).set(key, updated)
     return { ...updated, builtin: false, op_refs: [op] }
@@ -1587,6 +1618,19 @@ export const propertiesHandlers = {
     return undefined
   },
 
+  // Mirrors `reminders::set_text`: refuses a blank (trimmed) string.
+  set_reminder_text: (args) => {
+    const a = args as { text?: { channelName?: unknown; dueToday?: unknown } }
+    const channelName = typeof a.text?.channelName === 'string' ? a.text.channelName : ''
+    const dueToday = typeof a.text?.dueToday === 'string' ? a.text.dueToday : ''
+    if (channelName.trim() === '' || dueToday.trim() === '') {
+      throw appErrorRejection({ kind: 'validation', message: 'reminder text must not be blank' })
+    }
+    appSettings.set(REMINDERS_CHANNEL_NAME_KEY, channelName)
+    appSettings.set(REMINDERS_DUE_TODAY_KEY, dueToday)
+    return undefined
+  },
+
   // ---------------------------------------------------------------------------
   // Draft autosave (F-17)
   // ---------------------------------------------------------------------------
@@ -1611,6 +1655,7 @@ export const propertiesHandlers = {
   | 'list_property_defs'
   | 'get_property_def'
   | 'update_property_def_options'
+  | 'set_property_def_description'
   | 'delete_property_def'
   | 'count_property_usage'
   | 'rename_property_key'
@@ -1635,4 +1680,5 @@ export const propertiesHandlers = {
   | 'notify_task'
   | 'get_reminder_settings'
   | 'set_reminder_settings'
+  | 'set_reminder_text'
 >

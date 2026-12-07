@@ -1,0 +1,7 @@
+# Session 4674 — the Android launch smoke restores ci.yml's Gradle cache
+
+The watchdog reopened #3388 for `scheduled-deep-checks.yml`: run 47524344773's `android-launch` lane failed in its APK build because Maven Central answered 429 for the `buildSrc` Kotlin artifacts and outlasted the retries in `GRADLE_OPTS`. #7178 and #7187 closed the same failure for `ci.yml`'s `android-build` by restoring a Gradle module cache. `android-launch-smoke.yml` restored none, so every nightly run and every release tag fetched every Gradle dependency from Maven Central. A 429 on a release tag holds back `android-build-and-release`, which waits for the smoke.
+
+The smoke now restores `android-build`'s `gradle-modules-release-` entry before its build, with the same path list and key, since a different path list misses. It is restore only, with no key of its own, so it costs the shared cache quota nothing. Restoring is within `.github/AGENTS.md` § Caches: the smoke ships nothing (its APK is signed with a throwaway key and discarded). The `scheduled-deep-checks.yml` comment that said the called workflow restores no cache now says which cache it restores.
+
+Checks: actionlint and zizmor pass on both workflows. A 429 cannot be reproduced on demand, so the check is the restore itself: a `workflow_dispatch` run of the smoke on this branch should log a hit on `main`'s entry, and the next nightly run should show the same.

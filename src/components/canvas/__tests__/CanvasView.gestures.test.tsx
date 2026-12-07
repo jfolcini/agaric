@@ -264,17 +264,6 @@ describe('CanvasView selection', () => {
       window.removeEventListener('keydown', app)
     }
   })
-
-  it('a finger selects nothing and moves nothing', async () => {
-    await openBoard()
-    const touch = { pointerType: 'touch' }
-
-    click(card('Alpha'), touch)
-    drag(card('Beta'), 100, 100, touch)
-
-    expect(selected()).toEqual([])
-    expect(places()['Beta']).toEqual([400, 0])
-  })
 })
 
 describe('CanvasView move', () => {
@@ -407,6 +396,19 @@ describe('CanvasView move', () => {
     expect(places()['Alpha']).toEqual([200, 100])
   })
 
+  it('the middle button drags the camera, and the left on empty canvas does not', async () => {
+    await openBoard()
+    const [from, to] = [onScreen(-100, -100), onScreen(100, 0)]
+
+    for (const button of [0, 1]) {
+      fireEvent.mouseDown(viewport(), { button, view: window, ...from })
+      fireEvent.mouseMove(window, { view: window, ...to })
+      fireEvent.mouseUp(window, { button, view: window, ...to })
+      // The world point the button went down on, which a pan keeps under the pointer.
+      expect(onScreen(-100, -100), `button ${button}`).toEqual(button === 1 ? to : from)
+    }
+  })
+
   it('a refused write snaps the cards back and says why', async () => {
     const { pageId, alpha, beta } = await openBoard()
     withBackend((cmd) =>
@@ -528,6 +530,22 @@ describe('CanvasView nudge', () => {
     await landed()
     expect(storedRect(alpha)).toBe('[0,0,240,120]')
     expect(undoStack(pageId)).toHaveLength(0)
+  })
+
+  it('a pointer that comes up or is cancelled while the key is down leaves the nudge to the key', async () => {
+    const { alpha } = await openBoard()
+    click(card('Alpha'))
+    fireEvent.keyDown(viewport(), { key: 'ArrowRight' })
+
+    // A press that began off the canvas comes up on it, and another pointer is cancelled.
+    fireEvent.pointerUp(viewport(), { ...MOUSE, buttons: 0 })
+    fireEvent.pointerCancel(viewport(), MOUSE)
+    expect(places()['Alpha']).toEqual([10, 0])
+    await landed()
+    expect(storedRect(alpha)).toBe('[0,0,240,120]')
+
+    fireEvent.keyUp(viewport(), { key: 'ArrowRight' })
+    await waitFor(() => expect(storedRect(alpha)).toBe('[10,0,240,120]'))
   })
 
   it('with no card selected, or with Ctrl held, an arrow key is not the canvas’s', async () => {

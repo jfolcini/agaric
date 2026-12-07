@@ -89,6 +89,19 @@ While the mouse button is down nothing new is drawn, so a click's syntax appears
 - **Long-press copy** (mobile): long-press a link to bring up *Copy URL*.
 - **A link to a heading on the page**: a `[label](#heading-slug)` link in a block, a summary or a Markdown preview scrolls to that heading on the page instead of leaving the app, and so do `Ctrl+click` and *Open link* on it while editing, in blocks or page mode.
 
+### Issue and pull-request status
+
+A link to a GitHub issue or pull request, or to a GitLab issue or merge request, shows that item's state where its ↗ arrow sits, in blocks, in the block being edited, in page mode and on canvas cards.
+Its hover preview names the state too, and a screen reader hears it after the link's text.
+GitHub links are `github.com/<owner>/<repo>/issues/<n>` and `/pull/<n>`; GitLab links are `/-/issues/<n>`, `/-/work_items/<n>` and `/-/merge_requests/<n>` on a server you added.
+Each state has its own icon and colour:
+
+- **Issues**: *Open issue*, *Issue in progress* (a GitHub issue whose project *Status* is In progress), *Issue closed as completed*, *Issue closed as not planned*, *Issue closed as duplicate*, and *Closed issue* for any other close; a GitLab issue is open or closed.
+- **Pull and merge requests**: *Draft pull request*, *Open pull request*, *Merged pull request*, *Closed pull request*.
+
+It needs the link's host in [Settings › GitHub & GitLab](views.md#settings); until a host is added there, nothing is contacted.
+A state is refreshed about every half hour, and offline a link keeps its last known state.
+
 ## Block operations
 
 [keyboard.md](keyboard.md) is the source of truth for bindings; this table is the editor's action inventory.
@@ -378,12 +391,13 @@ Every card stays a block, so search, tags, links, backlinks, the agenda, history
 - **Viewing**: a canvas page opens as a canvas on every device.
   The header's *Canvas | Blocks | Page* switch shows its blocks as an outline for the visit, without changing the page; `Ctrl+E` goes between the canvas and the outline, and on a touch phone the *Page actions* menu has the same choices.
   The page's references show under the outline only.
-  Opening a card from search, a backlink or a link selects it, with the canvas centred on it (on a touch screen it is centred, not selected); a block nested under a card is not drawn, so the outline goes to it once switched to.
+  Opening a card from search, a backlink or a link selects it, with the canvas centred on it; a block nested under a card is not drawn, so the outline goes to it once switched to.
   *Open in Blocks view* in a selected card's `⋯` menu goes the other way: the outline for the visit, with that block open for editing.
 - **Moving around**: the wheel pans, `Ctrl`+wheel or a pinch zooms, and the zoom buttons, `+`, `-`, `0` (100 %) and `1` (fit) do too.
   Zoomed far out, a card shows only its first line.
 - **Cards**: a double-click on empty canvas, *Add card* or `N` adds a card and opens it for typing; a new card left blank is removed.
   `Enter`, `F2` or a double-click edits a card's text, with formatting and the `[[`, `#` and `((` pickers; `Enter` inside a card breaks the line, and `Esc` or a click outside saves it.
+  A click or tap on a link, block reference or tag in a card follows it, whether the card is being edited or not: another page opens there, and a card of the same canvas is selected and centred.
   A click selects a card, `Shift`- or `Ctrl`-click adds one, a drag on empty canvas selects the cards it touches, and `Ctrl+A` selects them all.
   From the keyboard, `Tab` and `Shift+Tab` select the next or previous card in reading order, and `Alt+F10` or `F6` moves to the toolbar over the selection; a screen reader hears each card by its first line, and what a selection, move, resize, delete or keyboard connect changed.
   A drag or the arrow keys move the selection on a grid, a single selected card resizes from its eight handles or with `Alt+Shift` and an arrow key, and `Delete` sends the selection to the Trash, with any blocks nested under the cards.
@@ -397,7 +411,9 @@ Every card stays a block, so search, tags, links, backlinks, the agenda, history
   A double-click on a connector, or *Label* in its toolbar, opens a field for its label: `Enter` or a click outside saves it, `Esc` cancels, and an empty label removes it.
   The label shows in a chip at the middle of the connector, and hides when zoomed far out.
   A connector whose card is deleted disappears, and comes back if the card is restored.
-- **Touch**: on a touch screen a finger pans and zooms the canvas; editing it needs a mouse or a keyboard for now.
+- **Touch**: on a tablet a tap selects a card or a connector, a drag moves a card, resizes it from a handle or connects it from a side dot, and a drag on empty canvas pans; two fingers zoom.
+  Hold a card and let go for its menu, hold empty canvas and then drag to select the cards the drag touches, and tap a card twice to edit it.
+  On a phone the canvas is for viewing: a finger pans, zooms, follows links and selects a card, whose toolbar holds *Edit in Blocks view*, the outline with that block open for editing.
 - **Elsewhere**: a nested block is not drawn on the canvas, and the outline, the Markdown export and the mirror show the cards as a plain outline, without their layout.
 
 ## File attachments

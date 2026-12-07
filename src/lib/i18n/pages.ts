@@ -395,8 +395,8 @@ export const pages: Record<string, string> = {
   // option of the "Editing mode" switch that shows the board, beside Blocks and Page. "Cards of
   // {{title}}" is the board's screen-reader name (aria-label), {{title}} the page's title, and
   // "canvas" the kind of thing it is (aria-roledescription), read out after the name. "No cards
-  // yet" and its hint show on a canvas page with no blocks; on a touch screen, which cannot add
-  // cards, the second hint shows, where "Blocks" is the switch option, so use the same word. "Add
+  // yet" and its hint show on a canvas page with no blocks; on a phone, which cannot add cards,
+  // the second hint shows, where "Blocks" is the switch option, so use the same word. "Add
   // card" names the button that adds a card in the middle of the view. "Zoom to 100%" names the
   // button and the shortcut that show the cards at their real size; a key follows it in
   // parentheses, so it has none of its own. "View as canvas" is the same option as a "Page
@@ -439,7 +439,8 @@ export const pages: Record<string, string> = {
   // one chosen with a connector; "Connected" marks a card this card already has a connector to.
   // "Connections" lists this card's connectors, each named by the card at its other end: "To
   // {{name}}" runs from this card to {{name}}, "From {{name}}" from {{name}} to this card; "No
-  // connections" when it has none.
+  // connections" when it has none. On a phone the toolbar holds one button instead, "Edit in Blocks
+  // view", which shows the page as its list of blocks with this card's block open for editing.
   // Then two error toasts: the shape or color the user picked went back because it could not be
   // saved, {{reason}} the error's own sentence; and more cards were selected than one change of
   // shape or color can take, {{max}} a number. Last, a card's screen-reader description: its
@@ -463,6 +464,7 @@ export const pages: Record<string, string> = {
   'canvas.connectionFrom': 'From {{name}}',
   'canvas.noConnections': 'No connections',
   'canvas.openInOutline': 'Open in Blocks view',
+  'canvas.editInOutline': 'Edit in Blocks view',
   'canvas.deleteHint': 'Moves the selected cards to the Trash, with any blocks nested under them',
   'canvas.styleFailed': 'The cards were not restyled: {{reason}}',
   'canvas.styleTooMany': 'Too many cards to restyle at once: select {{max}} or fewer.',
@@ -929,13 +931,16 @@ export const pages: Record<string, string> = {
   // Translators: Journal: "Date picker" is the title and screen-reader name of the calendar picker
   // (also of a block's date picker); the mode labels name the view-mode tabs and the phone mode
   // menu ({{mode}} = the current mode, e.g. "Week"). "Type a date" is the aria-label of a field
-  // where a date can be typed in words. In the calendar, the month name opens the Month view and
-  // each week number opens that week ({{weekNum}} = the week number).
+  // where a date can be typed in words. In the calendar, the month name and the year are buttons
+  // that open a month or a year picker ("Choose month" / "Choose year" follow the month or year in
+  // their screen-reader names, and name the picker), and each week number opens that week
+  // ({{weekNum}} = the week number).
   'journal.datePickerLabel': 'Date picker',
   'journal.viewModeLabel': 'Journal view mode',
   'journal.viewModeMenuLabel': 'Journal view mode: {{mode}}',
   'journal.typeDateLabel': 'Type a date',
-  'journal.monthlyViewButtonLabel': 'Go to monthly view',
+  'journal.chooseMonth': 'Choose month',
+  'journal.chooseYear': 'Choose year',
   'journal.goToWeek': 'Go to week {{weekNum}}',
 
   // Translators: PageHeader: screen-reader name of the breadcrumb (the path above the title of a

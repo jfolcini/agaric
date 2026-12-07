@@ -159,13 +159,14 @@ describe('CanvasView', () => {
     expect(await axe(container)).toHaveNoViolations()
   })
 
-  it('on a touch screen, which adds no card, a canvas with no blocks points at the Blocks view', async () => {
+  it('on a touch phone, which adds no card, a canvas with no blocks points at the Blocks view', async () => {
     const matchMedia = Object.getOwnPropertyDescriptor(window, 'matchMedia')
     const touchPoints = Object.getOwnPropertyDescriptor(navigator, 'maxTouchPoints')
     Object.defineProperty(window, 'matchMedia', {
       configurable: true,
       value: (query: string) => ({
-        matches: query.includes('coarse'),
+        // A coarse pointer on a short screen: a phone on its side (`usePhoneLayout`).
+        matches: query.includes('coarse') || query.includes('max-device-height'),
         media: query,
         addEventListener: () => {},
         removeEventListener: () => {},
@@ -178,6 +179,7 @@ describe('CanvasView', () => {
 
       expect(await screen.findByText(t('canvas.emptyHintTouch'))).toBeInTheDocument()
       expect(screen.queryByText(t('canvas.emptyHint'))).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: t('canvas.addCard') })).toBeNull()
     } finally {
       if (matchMedia) Object.defineProperty(window, 'matchMedia', matchMedia)
       if (touchPoints) Object.defineProperty(navigator, 'maxTouchPoints', touchPoints)

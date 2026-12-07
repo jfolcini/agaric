@@ -25,6 +25,7 @@ import { AppearanceTab } from '@/components/settings/AppearanceTab'
 import { EditorTab } from '@/components/settings/EditorTab'
 import { GeneralTab } from '@/components/settings/GeneralTab'
 import { HelpTab } from '@/components/settings/HelpTab'
+import { IntegrationsTab } from '@/components/settings/IntegrationsTab'
 import { IntegrityCheckSection } from '@/components/settings/IntegrityCheckSection'
 import { KeyboardTab } from '@/components/settings/KeyboardTab'
 import { NotificationsTab } from '@/components/settings/NotificationsTab'
@@ -42,6 +43,7 @@ import {
 } from '@/hooks/useReconciliationReport'
 import { BACK_PRIORITY_ZOOM, registerBackHandler } from '@/lib/back-chain'
 import { dispatchBugReport } from '@/lib/bug-report-events'
+import { isMobilePlatform } from '@/lib/platform'
 import { PREFERENCES, readPreference, removePreference, writePreference } from '@/lib/preferences'
 import { getSettingsTabFromUrl, setSettingsTabInUrl } from '@/lib/url-state'
 import { useNavigationStore } from '@/stores/navigation'
@@ -61,6 +63,7 @@ type SettingsTab =
   | 'spaces'
   | 'properties'
   | 'agent'
+  | 'integrations'
   | 'sync'
   | 'data'
   | 'help'
@@ -85,7 +88,7 @@ const TAB_GROUPS: readonly TabGroup[] = [
   {
     id: 'integrations',
     labelKey: 'settings.groupIntegrations',
-    tabs: ['agent'],
+    tabs: ['agent', 'integrations'],
   },
   {
     id: 'data',
@@ -101,11 +104,25 @@ const TAB_GROUPS: readonly TabGroup[] = [
 
 const TAB_IDS: readonly string[] = TAB_GROUPS.flatMap((group) => group.tabs)
 
-/** The rail where there is no keyboard (`useKeyboardHints`): no Keyboard tab. */
-const TOUCH_TAB_GROUPS: readonly TabGroup[] = TAB_GROUPS.map((group) => ({
-  ...group,
-  tabs: group.tabs.filter((tab) => tab !== 'keyboard'),
-}))
+/**
+ * The tabs this device can use. No Keyboard tab where no keyboard has shown
+ * itself (`useKeyboardHints`); no Agent access on a phone or tablet, where no
+ * other app can reach the agent socket (#6520). A group left empty goes too.
+ */
+function hiddenTabs(keyboardHints: boolean): ReadonlySet<SettingsTab> {
+  const hidden = new Set<SettingsTab>()
+  if (!keyboardHints) hidden.add('keyboard')
+  if (isMobilePlatform()) hidden.add('agent')
+  return hidden
+}
+
+function visibleTabGroups(hidden: ReadonlySet<SettingsTab>): readonly TabGroup[] {
+  return TAB_GROUPS.map(({ id, labelKey, tabs }) => ({
+    id,
+    labelKey,
+    tabs: tabs.filter((tab) => !hidden.has(tab)),
+  })).filter((group) => group.tabs.length > 0)
+}
 
 /** The Edit history tab became a row in Data (#5629), so its old links land there. */
 const RETIRED_HISTORY_TAB = 'history'
@@ -140,6 +157,7 @@ const TAB_LABEL_KEYS: Record<SettingsTab, string> = {
   spaces: 'settings.tabSpaces',
   properties: 'settings.tabProperties',
   agent: 'settings.tabAgentAccess',
+  integrations: 'settings.tabIntegrations',
   sync: 'settings.tabSync',
   data: 'settings.tabData',
   help: 'settings.tabHelp',
@@ -154,9 +172,9 @@ export function SettingsView(): React.ReactElement {
   const [listOpen, setListOpen] = useState(requestedTab === null)
   const phoneLayout = usePhoneLayout()
   const showList = phoneLayout && listOpen
-  const keyboardHints = useKeyboardHints()
-  const tabGroups = keyboardHints ? TAB_GROUPS : TOUCH_TAB_GROUPS
-  const activeTab = !keyboardHints && chosenTab === 'keyboard' ? 'general' : chosenTab
+  const hidden = hiddenTabs(useKeyboardHints())
+  const tabGroups = visibleTabGroups(hidden)
+  const activeTab = hidden.has(chosenTab) ? 'general' : chosenTab
   // Held here, not in the App health tab that runs it, so Help's Report a bug
   // can carry the latest result (#5360).
   const integrity = useReconciliationReport('SettingsView')
@@ -349,7 +367,7 @@ export function SettingsView(): React.ReactElement {
           variant="vertical"
           value={activeTab}
           onValueChange={(tab) => setActiveTab(tab as SettingsTab)}
-          className="w-48 shrink-0 not-coarse:[@media(min-height:44rem)]:sticky [@media(min-height:48rem)]:sticky top-0"
+          className="w-48 shrink-0 not-coarse:[@media(min-height:44rem)]:sticky [@media(min-height:51rem)]:sticky top-0"
         >
           <TabsList
             aria-label={t('sidebar.settings')}
@@ -450,6 +468,9 @@ function SettingsPanel({
     }
     case 'agent': {
       return <AgentAccessTab />
+    }
+    case 'integrations': {
+      return <IntegrationsTab />
     }
     case 'sync': {
       return (

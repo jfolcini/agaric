@@ -241,6 +241,11 @@ export const settings: Record<string, string> = {
   'notifications.testSent': 'Test notification sent',
   'notifications.testFailed': 'Could not send the test notification',
 
+  // Translators: A task reminder, shown by the operating system: the body under the task's text,
+  // and the name Android lists the reminders under in the system's notification settings.
+  'notifications.reminderDueToday': 'Due today',
+  'notifications.reminderChannelName': 'Reminders',
+
   // Translators: "Report a bug" dialog (opened from Settings › About or a crash screen): title
   // and subtitle. It prepares an issue on GitHub (the code-hosting website; keep the name).
   'bugReport.title': 'Report a bug',
@@ -327,14 +332,10 @@ export const settings: Record<string, string> = {
   // computer read or edit your notes.
   'settings.tabAgentAccess': 'Agent access',
 
-  // Translators: Settings › Agent access: intro text on computers, then on phones. "Agents" = AI
-  // assistant apps; Claude Desktop, Cursor and Continue are product names; a "socket" is a
-  // local connection point.
+  // Translators: Settings › Agent access: intro text. "Agents" = AI assistant apps; Claude
+  // Desktop, Cursor and Continue are product names; a "socket" is a local connection point.
   'agentAccess.description':
     'Let agents on this computer (Claude Desktop, Cursor, Continue, …) connect over a local socket. Off by default.',
-  // #6520 — the socket is in the app's own storage, which no other app on Android or iOS can reach.
-  'agentAccess.descriptionMobile':
-    "No app on this device can reach Agaric's agent socket yet, so agents cannot connect here. Set them up in Agaric on your computer; what they write reaches this device by sync.",
 
   // Translators: Error shown in the Agent access tab. MCP (Model Context Protocol) is a technical
   // name; keep it.
@@ -472,6 +473,74 @@ export const settings: Record<string, string> = {
   'agentAccess.agents.duplicateName': 'An agent named {{name}} already exists',
   'agentAccess.agents.invalidName':
     'Use a name of up to 128 characters, without control characters',
+
+  // Translators: Settings tab name (side rail; keep short), in the Integrations group: connecting
+  // GitHub and GitLab (product names) so links to their issues show their state.
+  'settings.tabIntegrations': 'GitHub & GitLab',
+
+  // Translators: Settings › GitHub & GitLab: intro at the top of the tab, and the error when its
+  // settings fail to load. A "token" is an access key the user creates on GitHub or GitLab;
+  // "synced" = copied to the user's other devices. Pull requests (GitHub) and merge requests
+  // (GitLab) are the two products' names for proposed code changes.
+  'integrations.description':
+    'See the state of GitHub and GitLab issues, pull requests and merge requests next to their links. Tokens stay on this device and are never synced.',
+  'integrations.loadFailed': "Couldn't load your GitHub and GitLab connections",
+
+  // Translators: Card headings in the GitHub & GitLab tab: product names, kept in every language.
+  'integrations.github.title': 'GitHub',
+  'integrations.gitlab.title': 'GitLab',
+
+  // Translators: Both cards: the token field's label, the line once connected ({{account}} = the
+  // user name the token belongs to, shown after "@"; the second line when the service named
+  // none), and the Cancel button of the form that replaces a token.
+  'integrations.tokenLabel': 'Access token',
+  'integrations.connectedAs': 'Connected as @{{account}}',
+  'integrations.connectedWithToken': 'Connected with a token',
+  'integrations.cancel': 'Cancel',
+
+  // Translators: GitHub card: help under the heading ("fine-grained token" is GitHub's name for a
+  // kind of token; "Projects" is a GitHub feature and "In progress" a status in it, as GitHub
+  // shows them), the Connect button, Replace token (opens the token form again) and its Save
+  // button, and Disconnect with its confirmation dialog and toasts.
+  'integrations.github.description':
+    'A read-only token is enough: a fine-grained token with read access to your repositories. To see "In progress", also give it read access to Projects.',
+  'integrations.github.connect': 'Connect',
+  'integrations.github.replaceToken': 'Replace token',
+  'integrations.github.saveToken': 'Save token',
+  'integrations.github.disconnect': 'Disconnect',
+  'integrations.github.disconnectTitle': 'Disconnect GitHub?',
+  'integrations.github.disconnectDescription':
+    'Agaric forgets the token on this device and stops showing the state of GitHub links. The token keeps working on GitHub until you delete it there.',
+  'integrations.github.disconnected': 'GitHub disconnected',
+  'integrations.github.disconnectFailed': "Couldn't disconnect GitHub",
+
+  // Translators: GitLab card: help under the heading ("self-hosted" = a GitLab server a company or
+  // the user runs; "public projects" = ones anyone can see without signing in), and the list of
+  // added servers: its empty state and the line under a server added without a token.
+  'integrations.gitlab.description':
+    'Add gitlab.com or a self-hosted server. The token is optional: without one, only public projects show their state.',
+  'integrations.gitlab.empty': 'No GitLab servers yet',
+  'integrations.gitlab.emptyDescription':
+    'Add one below to see the state of its issues and merge requests.',
+  'integrations.gitlab.publicOnly': 'Public projects only, no token',
+
+  // Translators: GitLab server row: remove button (tooltip, also the confirm button; screen-reader
+  // label), its confirmation dialog and toasts. {{host}} = the server's address, e.g. gitlab.com.
+  'integrations.gitlab.remove': 'Remove',
+  'integrations.gitlab.removeAria': 'Remove {{host}}',
+  'integrations.gitlab.removeTitle': 'Remove {{host}}?',
+  'integrations.gitlab.removeDescription':
+    'Agaric forgets {{host}} and its token on this device and stops showing the state of its links.',
+  'integrations.gitlab.removed': '{{host}} removed',
+  'integrations.gitlab.removeFailed': "Couldn't remove {{host}}",
+
+  // Translators: GitLab card: the "Add server" form: heading (also its submit button), the server
+  // address field, the optional token field, and the hint under the form.
+  'integrations.gitlab.addServer': 'Add server',
+  'integrations.gitlab.hostLabel': 'Server address',
+  'integrations.gitlab.tokenLabel': 'Access token (optional)',
+  'integrations.gitlab.resaveHint':
+    'To add or replace the token of a server in the list, add it again.',
 
   // Translators: Group headings in the Settings side rail (and in the phone's list of
   // sections), each above several tabs.

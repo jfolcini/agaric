@@ -76,7 +76,7 @@ sudo apt install -y \
 
 WebKitGTK captures the camera and microphone through GStreamer plugins. The AppImage carries its own: `bundle.linux.appimage.bundleMediaFramework` copies the build machine's plugin directory into it, so the build machine needs the `gstreamer1.0-*` packages above, and CI fails an AppImage without the capture plugins (`scripts/check-appimage-media-plugins.sh`, #5718). The `.deb` uses the host's plugins: its WebKitGTK dependency brings `gstreamer1.0-plugins-base` and `gstreamer1.0-plugins-good`, but WebKitGTK finds cameras through PipeWire, so the camera also needs `gstreamer1.0-pipewire`, which the `.deb` does not declare.
 
-Plus Node 24 (see `.nvmrc`) and the Rust toolchain pinned in [`rust-toolchain.toml`](../rust-toolchain.toml) — `rustup` picks the pin up automatically inside the repo; that same version is the MSRV recorded as `rust-version` in `src-tauri/Cargo.toml`.
+Plus Node 24 (see `.nvmrc`) and the Rust toolchain pinned in [`rust-toolchain.toml`](../rust-toolchain.toml) — `rustup` picks the pin up automatically inside the repo. The crates' `rust-version` is older, the Rust Flathub builds with (`src-tauri/Cargo.toml` says why).
 
 The canonical quickstart used throughout this repo — `scripts/setup.sh` and the `justfile` — invokes `cargo tauri dev` / `cargo tauri build`. That dispatches to a `cargo-tauri` binary, which `npm ci` does **not** provide, so install it with `cargo install tauri-cli --locked`. Keep it in step with the pinned `@tauri-apps/cli` devDependency (see `package.json` for the current pin) so the Rust and JS CLIs stay on the same Tauri stack ([AGENTS.md § coupled dependency stacks](../AGENTS.md)). The `npm ci`-installed `@tauri-apps/cli` also exposes an equivalent `npx tauri …` if you prefer to avoid the extra cargo install; `ci.yml`'s bundle builds use it.
 
@@ -362,7 +362,7 @@ Useful flags (see `scripts/release.sh --help`):
 ### After the release is published
 
 - **winget:** run `scripts/gen-winget-manifest.sh <version>`, commit `packaging/winget/`, and submit it ([`packaging/winget/README.md`](../packaging/winget/README.md)).
-- **Flathub:** nothing until the app is accepted there ([`packaging/flathub/README.md`](../packaging/flathub/README.md)); from then on, add the `<release>` to the MetaInfo file in the pre-release PR, and in `flathub/io.github.jfolcini.Agaric` point the manifest at the new tag and commit and regenerate `cargo-sources.json` and `node-sources.json`.
+- **Flathub:** nothing until the app is accepted there ([`packaging/flathub/README.md`](../packaging/flathub/README.md)); from then on, `scripts/bump-version.sh` has already updated the MetaInfo, and in `flathub/io.github.jfolcini.Agaric` the maintainer points the manifest at the new tag and commit and regenerates `cargo-sources.json` and `node-sources.json` with `just flathub-sources <tag> <dir>`.
 - **Microsoft Store:** nothing once it is set up ([Microsoft Store](#microsoft-store)).
 - **Snap Store, AUR:** nothing once they are set up ([Snap Store](#snap-store), [AUR](#aur)).
 
@@ -410,7 +410,7 @@ The `gh release delete` line deletes a leftover draft only: a failed run that go
 
 `.github/workflows/publish-msstore.yml` turns each published release's `.msi` into an MSIX and submits it to the Store. No certificate of ours is involved: the Store signs an MSIX after certification, while an MSI or EXE submission would need our own Authenticode signature. Installed from the Store, the app runs from `C:\Program Files\WindowsApps\…`, turns its own updater off, and the Store updates it.
 
-**When it runs.** After every successful `release.yml` run, whose last job publishes the release. It cannot listen for `release: published`, because that job publishes with `GITHUB_TOKEN`, whose events start no workflow. By hand, *Actions › Publish to Microsoft Store › Run workflow* with a tag builds and validates the MSIX, uploads it as the run's `msix` artifact, logs in to the Store once the setup below exists, and submits it only with *submit* ticked: a run without *submit* checks the login. Until the variables and secrets below exist, a release's run stops at a notice and a manual run builds with a placeholder identity.
+**When it runs.** After every successful `release.yml` run, whose last job publishes the release. It cannot listen for `release: published`, because that job publishes with `GITHUB_TOKEN`, whose events start no workflow. By hand, *Actions › Publish to Microsoft Store › Run workflow* with a tag, dispatched from `main` (the only branch the federated credential matches, so a run from another branch fails its login), builds and validates the MSIX, uploads it as the run's `msix` artifact, logs in to the Store once the setup below exists, and submits it only with *submit* ticked: a run without *submit* checks the login. Until the variables and secrets below exist, a release's run stops at a notice and a manual run builds with a placeholder identity.
 
 **Each release:**
 

@@ -45,7 +45,6 @@ const defaultProps = {
   currentDate: CURRENT_DATE,
   onSelectDate: vi.fn(),
   onSelectWeek: vi.fn(),
-  onSelectMonth: vi.fn(),
   onClose: vi.fn(),
 }
 

@@ -13,8 +13,8 @@
 name = "agaric-core"
 version = "0.1.0"
 edition = "2024"
-# Keep in lockstep with ../Cargo.toml (the app crate) + rust-toolchain.toml.
-rust-version = "1.100.1"
+# Keep in lockstep with ../Cargo.toml (the app crate).
+rust-version = "1.98"
 license = "GPL-3.0-or-later"
 publish = false
 

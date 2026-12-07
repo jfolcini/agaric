@@ -26,8 +26,7 @@ export const NIGHTLY_MAX_AGE_DAYS = 28
 const DAY_MS = 86_400_000
 
 // Pins whose source of truth is a file a tool reads natively. `read` returns
-// the version, `write` the file at a new version, and `byHand` names a copy
-// the bump leaves to the person running it.
+// the version and `write` the file at a new version.
 export const FILE_PINS = [
   {
     name: 'node',
@@ -42,7 +41,6 @@ export const FILE_PINS = [
     upstream: 'rust-stable',
     read: (text) => text.match(/^channel = "([^"]+)"/m)?.[1],
     write: (text, version) => text.replace(/^channel = "[^"]+"/m, `channel = "${version}"`),
-    byHand: "`rust-version` in each crate manifest (git grep -n '^rust-version' -- '*Cargo.toml')",
   },
   {
     name: 'npm',
@@ -317,10 +315,9 @@ export async function staleRows(pins, http, { now = Date.now(), ctx = {} } = {})
   return rows
 }
 
-/** The command that bumps a stale row, and what it leaves to edit by hand. */
+/** The command that bumps a stale row. */
 function bumpLine(r) {
-  const byHand = FILE_PINS.find((p) => p.name === r.name)?.byHand
-  return `just pin-bump ${r.name} ${r.latest}${byHand ? `  # then set ${byHand}` : ''}`
+  return `just pin-bump ${r.name} ${r.latest}`
 }
 
 export function staleMarkdown(rows) {
@@ -380,7 +377,7 @@ async function main(argv) {
     if (file) {
       const path = join(ROOT, file.file)
       writeFileSync(path, file.write(readFileSync(path, 'utf8'), version))
-      console.log(`${file.file}: ${version}${file.byHand ? `; now set ${file.byHand}` : ''}`)
+      console.log(`${file.file}: ${version}`)
       return 0
     }
     const before = readFileSync(pinsPath, 'utf8')

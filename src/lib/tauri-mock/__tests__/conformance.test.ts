@@ -346,6 +346,11 @@ const SNAPSHOT_OPS_INERT: ReadonlyMap<string, string> = new Map<string, string>(
       'projected snapshot; the op digest, returns and query steps carry the claim',
   ],
   [
+    'property_def_description',
+    'the description writes touch `property_definitions` only, outside the ' +
+      'projected snapshot; the op digest, returns and query steps carry the claim',
+  ],
+  [
     'attachment_added_rows',
     'the adds touch `attachments` only, which is not one of the ' +
       "snapshot's five arrays, so no op sequence can move it; the " +
@@ -362,6 +367,12 @@ const SNAPSHOT_OPS_INERT: ReadonlyMap<string, string> = new Map<string, string>(
     'the writer touches `app_settings` only, which is not one of the ' +
       "snapshot's five arrays, so no op sequence can move it; the " +
       '`get_reminder_settings` step carries the claim',
+  ],
+  [
+    'reminder_text_writes',
+    'the writer touches `app_settings` only, which is not one of the ' +
+      "snapshot's five arrays, and no command reads it back (the Rust reminder " +
+      'job does), so the returns, accepted or refused, carry the claim',
   ],
   [
     'sync_relay_settings_writes',

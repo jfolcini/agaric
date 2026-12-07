@@ -97,6 +97,22 @@ test.describe('Android phone @mobile @settings @markdown @journal', () => {
     await expect(page.getByText('Shared while open', { exact: true })).toBeVisible()
   })
 
+  // No other app on the phone can reach the agent socket (#6520).
+  test('Settings lists no Agent access and keeps GitHub & GitLab under Integrations', async ({
+    page,
+  }) => {
+    await waitForBoot(page)
+    await navigateMobile(page, 'Settings')
+
+    const sections = page.getByRole('navigation', { name: 'Settings', exact: true })
+    await expect(
+      sections.getByRole('button', { name: 'Sync & devices', exact: true }),
+    ).toBeVisible()
+    await expect(sections.getByRole('button', { name: 'Agent access', exact: true })).toHaveCount(0)
+    const integrations = sections.getByRole('list', { name: 'Integrations', exact: true })
+    await expect(integrations.getByRole('button')).toHaveText(['GitHub & GitLab'])
+  })
+
   test('a newer release is announced at launch and named in Settings › About (#6546)', async ({
     page,
   }) => {
@@ -106,6 +122,8 @@ test.describe('Android phone @mobile @settings @markdown @journal', () => {
     const toast = page.locator('[data-sonner-toast]', { hasText: 'Agaric 99.0.0 is available' })
     await expect(toast).toBeVisible()
     await expect(toast.getByRole('button', { name: 'Open releases page' })).toBeVisible()
+    // It stays until closed, over the foot of the phone's Settings list.
+    await toast.getByRole('button', { name: 'Close toast' }).click()
 
     await navigateMobile(page, 'Settings')
     await openSettingsTab(page, 'About')

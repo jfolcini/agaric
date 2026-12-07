@@ -236,11 +236,18 @@ const TAG_ATTRS: &[&str] = &["name", "usage_count"];
 
 /// A `PropertyDefinition` (#3830), whose token head is the registry `key`.
 /// `created_at` is a wall clock and stays off the token; `value_type`,
-/// `options`, `builtin` (#5841) and `multiple` (#6741) are the whole of what
-/// the declaration says. `multiple?` is on the token only when the row carries
-/// it, as the wire leaves it out of a definition that holds one value. MUST
-/// match `PROPERTY_DEF_TOKEN` in the TS twin.
-pub(super) const PROPERTY_DEF_ATTRS: &[&str] = &["value_type", "options", "builtin", "multiple?"];
+/// `options`, `builtin` (#5841), `multiple` (#6741) and `description` are the
+/// whole of what the declaration says. `multiple?` and `description?` are on
+/// the token only when the row carries them, as the wire leaves them out of a
+/// definition that holds one value or has no description. MUST match
+/// `PROPERTY_DEF_TOKEN` in the TS twin.
+pub(super) const PROPERTY_DEF_ATTRS: &[&str] = &[
+    "value_type",
+    "options",
+    "builtin",
+    "multiple?",
+    "description?",
+];
 
 /// An `AttachmentRow` (#3830), whose token head is the attachment id and whose
 /// attributes are every other column. `created_at` rides along VERBATIM,

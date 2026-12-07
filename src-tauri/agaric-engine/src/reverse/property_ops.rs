@@ -823,6 +823,7 @@ mod option_walk_tests {
                     value_type: "select".into(),
                     options: None,
                     multiple: false,
+                    description: None,
                 }),
             }],
             values: vec![
@@ -942,6 +943,7 @@ mod option_walk_tests {
                         value_type: "select".into(),
                         options: None,
                         multiple: false,
+                        description: None,
                     }),
                     prior: None,
                 }],
