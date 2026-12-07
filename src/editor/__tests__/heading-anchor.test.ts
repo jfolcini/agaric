@@ -4,7 +4,7 @@
  * the heading blocks of the page.
  */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
 import { createStore } from 'zustand/vanilla'
 
 import { anchorSlug, headingSlug, scrollToAnchor } from '@/editor/heading-anchor'
@@ -12,14 +12,14 @@ import { logger } from '@/lib/logger'
 import { __resetBlockCommandBus, registerBlockCommandTarget } from '@/stores/block-command-bus'
 import type { PageBlockState } from '@/stores/page-blocks-types'
 
-const scrollIntoView = vi.fn()
+let scrollIntoView: MockInstance<Element['scrollIntoView']>
 
 beforeEach(() => {
-  Element.prototype.scrollIntoView = scrollIntoView
+  scrollIntoView = vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(() => {})
 })
 
 afterEach(() => {
-  scrollIntoView.mockReset()
+  scrollIntoView.mockRestore()
   __resetBlockCommandBus()
   document.body.innerHTML = ''
 })
