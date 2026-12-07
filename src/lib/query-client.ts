@@ -44,7 +44,11 @@ export const queryClient = new QueryClient({
       // nothing observes must go. The two property caches keep theirs for the
       // session (`setQueryDefaults` in each module).
       gcTime: 5 * 60 * 1000,
-      // There is no server: nothing to refetch on focus/reconnect.
+      // There is no server: nothing to refetch on focus/reconnect, and no
+      // network to wait for. `always`, not the default `online`: WebKitGTK
+      // fires `offline` from the OS network monitor, and an `online` query
+      // parks there, neither loading nor failed, so its view reads as empty.
+      networkMode: 'always',
       refetchOnWindowFocus: false,
       refetchOnReconnect: false,
       // The hand-rolled caches surfaced IPC failures immediately (error → []

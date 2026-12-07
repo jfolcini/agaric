@@ -85,6 +85,14 @@ vi.mock('@/components/backlinks/LinkedReferences', () => ({
   ),
 }))
 
+vi.mock('@/components/backlinks/OutgoingLinks', () => ({
+  OutgoingLinks: (props: { pageId: string }) => (
+    <div data-testid="outgoing-links" data-page-id={props.pageId}>
+      OutgoingLinks
+    </div>
+  ),
+}))
+
 // ── Mock EmptyState ─────────────────────────────────────────────────
 vi.mock('@/components/common/EmptyState', () => ({
   EmptyState: ({ message, action }: { message: string; action?: React.ReactNode }) => (
@@ -405,14 +413,15 @@ describe('DaySection', () => {
     expect(onAddBlock).toHaveBeenCalledWith('2025-06-15')
   })
 
-  // 13. Renders DuePanel, LinkedReferences, DonePanel in daily mode
-  it('renders DuePanel, LinkedReferences, DonePanel in daily mode', () => {
+  // 13. Renders DuePanel, LinkedReferences, OutgoingLinks, DonePanel in daily mode
+  it('renders DuePanel, LinkedReferences, OutgoingLinks, DonePanel in daily mode', () => {
     const entry = makeDayEntry({ pageId: 'PAGE_1', dateStr: '2025-06-15' })
 
     render(<DaySection entry={entry} mode="daily" onAddBlock={noop} />)
 
     expect(screen.getByTestId('due-panel')).toHaveAttribute('data-date', '2025-06-15')
     expect(screen.getByTestId('linked-references')).toHaveAttribute('data-page-id', 'PAGE_1')
+    expect(screen.getByTestId('outgoing-links')).toHaveAttribute('data-page-id', 'PAGE_1')
     expect(screen.getByTestId('done-panel')).toHaveAttribute('data-date', '2025-06-15')
   })
 

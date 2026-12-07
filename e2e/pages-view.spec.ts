@@ -215,6 +215,18 @@ test.describe('default journal chip @pages', () => {
   })
 })
 
+// WebKitGTK fires `offline` from the OS network monitor. Every read is a
+// local IPC, so the list still loads, not "No pages yet".
+test.describe('browser offline event @pages', () => {
+  test('the list loads after the browser reports the network offline', async ({ page }) => {
+    await waitForBoot(page)
+    await page.evaluate(() => window.dispatchEvent(new Event('offline')))
+    await openPagesView(page)
+    await expect(countChip(page)).toHaveText('5 matching pages')
+    await expect(pageTitleLocator(page)).toHaveCount(5)
+  })
+})
+
 // ===========================================================================
 // 1. Each facet narrows
 // ===========================================================================

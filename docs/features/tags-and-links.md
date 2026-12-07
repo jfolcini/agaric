@@ -193,7 +193,7 @@ The page's last line, below them, is a muted *words · blocks · created* line.
   A target in the Trash, purged or in another space is listed under *Unresolved*.
   Collapsed by default, its first page read as the page opens; the count says `50+` while more are left to load.
   A save that adds or drops a link updates it in place.
-  The journal view does not show it.
+  The journal's day view shows it too.
   A link whose target was purged after the link was written is not listed, since its source keeps no record of it until the block is edited.
   Outgoing mentions are not listed.
 
