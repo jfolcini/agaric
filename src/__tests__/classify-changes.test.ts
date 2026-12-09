@@ -319,6 +319,16 @@ describe('classify-changes.sh', () => {
     })
   })
 
+  it('the coverage map runs no suite, and the shard times still run Playwright', () => {
+    expect(classify(['e2e/coverage-map.json'])).toMatchObject({
+      frontend: 'true',
+      vitest: 'false',
+      playwright: 'false',
+      bridge: 'false',
+    })
+    expect(classify(['e2e/spec-durations.json'])['playwright']).toBe('true')
+  })
+
   it('a Playwright spec named outside plain path characters runs every shard', () => {
     const spec = 'e2e/foo[1].spec.ts'
     expect(classifyWith([spec], [spec])).toMatchObject({ playwright: 'true', playwright_specs: '' })

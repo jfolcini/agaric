@@ -267,9 +267,10 @@ export default defineConfig({
   // the reporter, so the per-shard report uploads BEFORE the runner kills the
   // job — making any future cascade diagnosable instead of self-obscuring.
   // Sized for one shard under CI=1 plus the `webServer` build, with a wide
-  // margin. Both CI lanes run the same four-way shard (`_validate.yml`, and
-  // since #4675 the weekly `full-suite-playwright` in
-  // `scheduled-deep-checks.yml`). Unbounded locally.
+  // margin: `_validate.yml`'s `playwright` job deals three shards by measured
+  // time (`scripts/playwright-shard.mjs`), and the weekly
+  // `full-suite-playwright` in `scheduled-deep-checks.yml` and both bridge
+  // lanes cut theirs by count (`--shard`). Unbounded locally.
   globalTimeout: process.env['CI'] ? 25 * 60_000 : 0,
   // File-level parallelism via `fullyParallel: true`, with
   // per-suite `test.describe.configure({ mode: 'serial' })` annotations on

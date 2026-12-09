@@ -578,6 +578,7 @@ jobs:
           scripts/prune-advisory-waivers.test.mjs
           scripts/sbom.test.mjs
           scripts/e2e-related.test.mjs
+          scripts/e2e-coverage-map.test.mjs
           scripts/android-launch-smoke.test.mjs
           scripts/render-mutation-summary.test.mjs
           scripts/file-scheduled-failures.test.mjs

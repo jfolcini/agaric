@@ -258,7 +258,8 @@ test_only_re='^src-tauri/((.*/)?(tests/.*|[^/]*_tests/.*|tests\.rs|[^/]*_tests\.
 #     WebdriverIO, a `*.test.ts` only by vitest, and the shared modules
 #     (`helpers.ts`, `sync-peer.ts`, …) by both, whole.
 #   - `e2e/` is read only by Playwright; no vitest test imports or reads it.
-#     `helpers.ts` (or anything else not a spec) runs every shard.
+#     `helpers.ts` (or anything else not a spec) runs every shard, except the
+#     coverage map (`pw_inert_re`).
 #   - A vitest test file under `src/` runs the whole vitest suite, whose
 #     coverage gate is a whole-suite number, and nothing else: test files are
 #     not bundled. Every other `src/` file is product code, shared test
@@ -273,6 +274,8 @@ wdio_spec_re='^e2e-tauri/[A-Za-z0-9._/-]+\.e2e\.ts$'
 e2e_tauri_test_re='^e2e-tauri/.*\.test\.ts$'
 e2e_re='^e2e/'
 pw_spec_re='^e2e/[A-Za-z0-9._/-]+\.spec\.ts$'
+# Read only by `scripts/e2e-related.sh`, whose node test `lint` runs: no spec reads it.
+pw_inert_re='^e2e/coverage-map\.json$'
 vitest_test_re='^src/.*\.(test|spec)\.tsx?$'
 src_test_infra_re='^src/lib/tauri-mock/'
 # The UI the binary bundles, minus the mock and the vitest setup and helpers,
@@ -380,7 +383,7 @@ for f in "${changed[@]}"; do
   elif [[ "$f" =~ $e2e_re ]]; then
     if [[ "$f" =~ $pw_spec_re ]]; then
       if [ -f "$f" ]; then pw_specs+=("$f"); fi
-    else
+    elif [[ ! "$f" =~ $pw_inert_re ]]; then
       pw_full=true
     fi
   elif [[ "$f" =~ $vitest_test_re ]] && [[ ! "$f" =~ $src_test_infra_re ]]; then

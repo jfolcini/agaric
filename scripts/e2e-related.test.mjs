@@ -9,11 +9,12 @@ import { parseSync } from 'vite'
 
 import { initScratchRepo, scrubbedGitEnv } from './lib/git-scratch-guard.mjs'
 
-// `scripts/e2e-related.sh` picks the e2e specs a change can affect by their
-// area tags, so an untagged spec is one no change ever selects. Every
-// top-level test or describe title ends with its `@area` tags, in both lanes;
-// Playwright reads title tags as native tags (`--grep @editor`). A node:test
-// file so `lint`, which every non-docs PR runs, runs it on a spec-only change.
+// `scripts/e2e-related.sh` picks the Playwright specs a `src/` change can affect
+// from `e2e/coverage-map.json`, and everything else by area tag, so an untagged
+// spec is one no such change selects. Every top-level test or describe title
+// ends with its `@area` tags, in both lanes; Playwright reads title tags as
+// native tags (`--grep @editor`). A node:test file so `lint`, which every
+// non-docs PR runs, runs it on a spec-only change.
 
 // Every `test()` below is `void`-ed: node:test's returned promise fulfils even
 // when the test fails, so there is nothing for a caller to await or catch.
@@ -156,10 +157,138 @@ void test('every spec in both lanes ends its top-level titles with known @area t
   assert.deepEqual(problems, [])
 })
 
-void test('a change under src/editor/ selects exactly the editor specs of both lanes', () => {
+// Paths the committed map cannot hold, so the real specs' tags decide.
+const UNMAPPED = {
+  editor: 'src/editor/not-in-the-coverage-map.ts',
+  search: 'src/components/SearchNotInTheCoverageMap.tsx',
+  noArea: 'src/components/ui/not-in-the-coverage-map.tsx',
+}
+
+void test('a src/editor/ file the map lacks selects exactly the editor specs of both lanes', () => {
   const editor = { playwright: tagged('e2e', 'editor'), wdio: tagged('e2e-tauri', 'editor') }
   assert.ok(editor.playwright.length > 0 && editor.wdio.length > 0)
-  assert.deepEqual(select(['src/editor/use-roving-editor.ts']), editor)
+  assert.deepEqual(select([UNMAPPED.editor]), editor)
+})
+
+// A scratch repo with its own specs, coverage map and `REAL_BACKEND_SPECS`.
+const MAPPED_SPECS = {
+  'e2e/alpha.spec.ts': '@graph',
+  'e2e/beta.spec.ts': '@editor',
+  'e2e/gamma.spec.ts': '@editor',
+  'e2e-tauri/editor.e2e.ts': '@editor',
+  'e2e-tauri/graph.e2e.ts': '@graph',
+}
+const MAP = {
+  specs: ['e2e/alpha.spec.ts', 'e2e/beta.spec.ts', 'e2e/gamma.spec.ts', 'e2e/gone.spec.ts'],
+  files: {
+    'src/editor/only-alpha.ts': '0',
+    'src/editor/alpha-and-beta.ts': '0-1',
+    'src/editor/beta-and-gone.ts': '1 3',
+    'src/app.tsx': '0-3',
+  },
+}
+
+/** @param {string[]} paths @param {{ map?: string | null }} [opts] */
+function withMap(paths, { map = JSON.stringify(MAP) } = {}) {
+  const root = mkdtempSync(join(tmpdir(), 'e2e-related-map-'))
+  try {
+    const dir = join(root, 'repo')
+    const env = scrubbedGitEnv(root)
+    initScratchRepo(dir, env)
+    mkdirSync(join(dir, 'e2e'))
+    mkdirSync(join(dir, 'e2e-tauri'))
+    for (const [file, tag] of Object.entries(MAPPED_SPECS)) {
+      writeFileSync(join(dir, file), `test('it works ${tag}', () => {})\n`)
+    }
+    if (map !== null) writeFileSync(join(dir, 'e2e/coverage-map.json'), map)
+    writeFileSync(
+      join(dir, 'playwright.config.ts'),
+      "const REAL_BACKEND_SPECS = [\n  'beta.spec.ts',\n]\n",
+    )
+    const res = spawnSync('bash', [SCRIPT, '--stdin'], {
+      input: paths.join('\n'),
+      cwd: dir,
+      env,
+      encoding: 'utf8',
+    })
+    return {
+      status: res.status,
+      stderr: res.stderr,
+      out: res.stdout,
+      playwright: laneSpecs(res.stdout, 'npx playwright test'),
+      bridge: laneSpecs(res.stdout, 'just e2e-bridge'),
+      wdio: laneSpecs(res.stdout, 'npm run test:e2e-tauri'),
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+}
+
+void test('a src/ file in the map picks the specs that run it, whatever their tags', () => {
+  const picked = withMap(['src/editor/only-alpha.ts'])
+  assert.equal(picked.status, 0, picked.stderr)
+  assert.deepEqual(picked.playwright, ['e2e/alpha.spec.ts'])
+  assert.match(picked.out, /^Playwright: 1 spec\(s\), running a changed file$/m)
+  // The WebdriverIO lane has no map: the path's area still picks there.
+  assert.deepEqual(picked.wdio, ['e2e-tauri/editor.e2e.ts'])
+})
+
+void test('the picks of several mapped files, a changed spec and an unmapped file add up', () => {
+  const picked = withMap([
+    'src/editor/only-alpha.ts',
+    'src/editor/beta-and-gone.ts',
+    'e2e/gamma.spec.ts',
+  ])
+  assert.deepEqual(picked.playwright, [
+    'e2e/alpha.spec.ts',
+    'e2e/beta.spec.ts',
+    'e2e/gamma.spec.ts',
+  ])
+  assert.match(picked.out, /^Playwright: 3 spec\(s\), changed, or running a changed file$/m)
+
+  const withTags = withMap(['src/editor/only-alpha.ts', 'src/graph/new.ts'])
+  assert.deepEqual(withTags.playwright, ['e2e/alpha.spec.ts'])
+  const editorToo = withMap(['src/editor/only-alpha.ts', 'src/editor/new.ts'])
+  assert.deepEqual(editorToo.playwright, [
+    'e2e/alpha.spec.ts',
+    'e2e/beta.spec.ts',
+    'e2e/gamma.spec.ts',
+  ])
+  assert.match(
+    editorToo.out,
+    /^Playwright: 3 spec\(s\), running a changed file, or tagged @editor$/m,
+  )
+})
+
+void test('a mapped spec that no longer exists is not picked', () => {
+  assert.deepEqual(withMap(['src/editor/beta-and-gone.ts']).playwright, ['e2e/beta.spec.ts'])
+})
+
+void test('a file every mapped spec runs picks the whole Playwright and Bridge lanes', () => {
+  const picked = withMap(['src/app.tsx'])
+  assert.equal(picked.playwright, 'ALL')
+  assert.equal(picked.bridge, 'ALL')
+  assert.match(picked.out, /^Playwright: src\/app\.tsx \(every spec runs it\) changed/m)
+})
+
+void test('a src/ file the map lacks is picked by its area, or whole with none', () => {
+  assert.deepEqual(withMap(['src/graph/new.ts']).playwright, ['e2e/alpha.spec.ts'])
+  const noArea = withMap(['src/lib/new.ts'])
+  assert.equal(noArea.playwright, 'ALL')
+  assert.match(noArea.out, /src\/lib\/new\.ts \(not in the coverage map, no area\) changed/)
+})
+
+void test('the Bridge pick is the listed specs among those that run the file', () => {
+  assert.deepEqual(withMap(['src/editor/alpha-and-beta.ts']).bridge, ['e2e/beta.spec.ts'])
+  assert.deepEqual(withMap(['src/editor/only-alpha.ts']).bridge, [])
+})
+
+void test('a missing or unreadable map fails instead of picking nothing', () => {
+  for (const map of [null, '{ not json', JSON.stringify({ ...MAP, files: { 'src/a.ts': 'x' } })]) {
+    const res = withMap(['src/a.ts'], { map })
+    assert.equal(res.status, 2, res.out)
+    assert.match(res.stderr, /could not read e2e\/coverage-map\.json/)
+  }
 })
 
 void test('a backend change selects only real-backend specs', () => {
@@ -175,12 +304,12 @@ const listedOut = spawnSync('bash', [join(ROOT, 'scripts/real-backend-specs.sh')
 })
 const LISTED = listedOut.stdout.trim().split('\n')
 
-// The UI path's pick is the mock pick's listed specs, tagged @search.
+// A UI path the map lacks picks the mock pick's listed specs, tagged @search.
 void test('a Rust change picks the bridge specs a UI change of its areas picks', () => {
   assert.equal(listedOut.status, 0, listedOut.stderr)
   const rust = bridgePick(['src-tauri/agaric-store/src/fts/mod.rs'])
   assert.ok(Array.isArray(rust) && rust.length > 0, String(rust))
-  assert.deepEqual(rust, bridgePick(['src/components/SearchPanel.tsx']))
+  assert.deepEqual(rust, bridgePick([UNMAPPED.search]))
 })
 
 // A migration reshapes what every command reads; a path with no area could reach any of them.
@@ -217,7 +346,7 @@ for (const { path, playwright, wdio } of [
   { path: 'e2e/helpers.ts', playwright: 'ALL', wdio: [] },
   { path: 'src/lib/tauri-mock/seed.ts', playwright: 'ALL', wdio: [] },
   { path: 'e2e-tauri/helpers.ts', playwright: [], wdio: 'ALL' },
-  { path: 'src/components/ui/button.tsx', playwright: 'ALL', wdio: 'ALL' },
+  { path: UNMAPPED.noArea, playwright: 'ALL', wdio: 'ALL' },
   { path: 'src-tauri/tauri.conf.json', playwright: 'ALL', wdio: 'ALL' },
   { path: 'tsconfig.app.json', playwright: 'ALL', wdio: 'ALL' },
 ]) {
@@ -226,9 +355,20 @@ for (const { path, playwright, wdio } of [
   })
 }
 
-void test('a changed spec runs alone, and a deleted spec or a doc runs nothing', () => {
-  const paths = ['e2e/smoke.spec.ts', 'e2e/gone.spec.ts', 'e2e-tauri/gone.e2e.ts', 'docs/BUILD.md']
+void test('a changed spec runs alone, and a deleted spec, a doc or the coverage map runs nothing', () => {
+  const paths = [
+    'e2e/smoke.spec.ts',
+    'e2e/gone.spec.ts',
+    'e2e-tauri/gone.e2e.ts',
+    'docs/BUILD.md',
+    'e2e/coverage-map.json',
+  ]
   assert.deepEqual(select(paths), { playwright: ['e2e/smoke.spec.ts'], wdio: [] })
+})
+
+// `mcp-settings-channel.e2e.ts` reads the tones.
+void test('a smoke-lane fixture runs the whole WebdriverIO lane', () => {
+  assert.deepEqual(select(['e2e-tauri/fixtures/tone.mp3']), { playwright: [], wdio: 'ALL' })
 })
 
 // A scratch repo whose `origin/main` holds `e2e/base.spec.ts`. `commit` specs
@@ -288,7 +428,7 @@ void test('--worktree with --range before the first commit reads the working tre
 // `--run` runs the Playwright pick through `npx`; `--run-bridge` builds the bridge bin first
 // (`scripts/e2e-bridge.sh`). Stand-ins for `npx`, `cargo` and the externalBin placeholder record
 // their arguments, port, bridge and directory.
-function runWith(paths, { flag = '--run', npxStatus = 0, cargoStatus = 0 } = {}) {
+function runWith(paths, { flag = '--run', npxStatus = 0, cargoStatus = 0, env = {} } = {}) {
   const root = mkdtempSync(join(tmpdir(), 'e2e-related-run-'))
   try {
     const log = join(root, 'npx.log')
@@ -306,7 +446,13 @@ function runWith(paths, { flag = '--run', npxStatus = 0, cargoStatus = 0 } = {})
     const res = spawnSync('bash', [SCRIPT, '--stdin', flag], {
       input: paths.join('\n'),
       cwd: ROOT,
-      env: { ...process.env, PATH: `${root}:${process.env['PATH']}`, PW_PORT: '' },
+      env: {
+        ...process.env,
+        PATH: `${root}:${process.env['PATH']}`,
+        PW_PORT: '',
+        E2E_DEFER_TO_CI: '',
+        ...env,
+      },
       encoding: 'utf8',
     })
     let calls = []
@@ -339,17 +485,42 @@ void test('--run runs a small Playwright selection on its own port and passes fa
   assert.equal(red.status, 3, red.out)
 })
 
-void test('--run leaves a whole lane, a selection over the cap, and nothing to CI without running', () => {
+void test('--run runs a pick of any size, after saying how long its tests take', () => {
+  const many = SOME_SPECS.slice(0, 40)
+  const res = runWith(many)
+  assert.equal(res.status, 0, res.out)
+  assert.equal(res.calls.length, 1)
+  assert.ok(res.calls[0].endsWith(`--pass-with-no-tests ${many.join(' ')}`), res.calls[0])
+  assert.match(
+    res.out,
+    /^running 40 Playwright spec\(s\), about \d+ test minute\(s\) split over the workers on port \d+: /m,
+  )
+})
+
+void test('--run leaves a whole lane and nothing to CI without running', () => {
   const whole = runWith(['e2e/helpers.ts'])
-  const over = runWith(SOME_SPECS.slice(0, 7))
   const nothing = runWith(['docs/BUILD.md'])
-  for (const r of [whole, over, nothing]) {
+  for (const r of [whole, nothing]) {
     assert.equal(r.status, 0, r.out)
     assert.deepEqual(r.calls, [])
   }
-  assert.match(whole.out, /CI runs the whole lane/)
-  assert.match(over.out, /CI runs the whole lane \(7 Playwright specs selected/)
+  assert.match(whole.out, /CI runs the whole lane \(Playwright: the selection is the whole lane\)/)
   assert.match(nothing.out, /Playwright: nothing to run/)
+})
+
+void test('E2E_DEFER_TO_CI leaves a pick to CI, saying its size, in both lanes', () => {
+  const env = { E2E_DEFER_TO_CI: '1' }
+  const mock = runWith([SOME_SPECS[0]], { env })
+  const bridge = runWith([BRIDGED], { flag: '--run-bridge', env })
+  for (const r of [mock, bridge]) {
+    assert.equal(r.status, 0, r.out)
+    assert.deepEqual(r.calls, [])
+  }
+  assert.match(
+    mock.out,
+    /^left to CI, which runs the whole lane \(E2E_DEFER_TO_CI is set\): 1 Playwright spec\(s\), about \d+ test minute/m,
+  )
+  assert.match(bridge.out, /^left to CI, .*: 1 Bridge spec\(s\)$/m)
 })
 
 const BRIDGED = LISTED[0]
@@ -381,15 +552,21 @@ void test('--run-bridge builds the bridge bin, runs a small bridge pick on it, a
   assert.equal(broken.calls.length, 2)
 })
 
-void test('--run-bridge leaves a whole lane, a pick over the cap, and nothing to CI without building', () => {
+void test('--run-bridge runs a pick of any size', () => {
+  const many = LISTED.slice(0, 40)
+  const res = runWith(many, { flag: '--run-bridge' })
+  assert.equal(res.status, 0, res.out)
+  assert.ok(res.calls[2]?.endsWith(`playwright test ${many.join(' ')}`), res.calls[2])
+  assert.match(res.out, /^running 40 Bridge spec\(s\) on port \d+: /m)
+})
+
+void test('--run-bridge leaves a whole lane and nothing to CI without building', () => {
   const whole = runWith(['src-tauri/Cargo.toml'], { flag: '--run-bridge' })
-  const over = runWith(LISTED.slice(0, 7), { flag: '--run-bridge' })
   const nothing = runWith(['docs/BUILD.md'], { flag: '--run-bridge' })
-  for (const r of [whole, over, nothing]) {
+  for (const r of [whole, nothing]) {
     assert.equal(r.status, 0, r.out)
     assert.deepEqual(r.calls, [])
   }
   assert.match(whole.out, /CI runs the whole lane \(Bridge: the selection is the whole lane\)/)
-  assert.match(over.out, /CI runs the whole lane \(7 Bridge specs selected/)
   assert.match(nothing.out, /Bridge: nothing to run/)
 })

@@ -23,7 +23,11 @@ npm run typecheck:e2e                         # tsc for this directory only
 
 `PW_REUSE=1` runs against a server already on the port, and so tests whatever bundle it serves. Give each worktree its own port (`PW_PORT=5557 npx playwright test …`), and one run at a time per worktree on any port: each run's web server rebuilds the worktree's `dist/` under the other's. Before a run, kill the PID from `lsof -ti :$PW_PORT`, never `pkill -f`, which also matches unrelated shells.
 
-In CI, `scripts/classify-changes.sh` picks the lanes: a diff of only `e2e/*.spec.ts` runs just those specs on one leg (`playwright_specs`), a diff of only vitest tests or `e2e-tauri/` files runs no Playwright, and any other frontend change, like the weekly full suite, runs every shard.
+In CI, `scripts/classify-changes.sh` picks the lanes: a diff of only `e2e/*.spec.ts` runs just those specs on one leg (`playwright_specs`), a diff of only vitest tests outside `src/lib/tauri-mock/` or `e2e-tauri/` files runs no Playwright, and any other frontend change, like the weekly full suite, runs every shard.
+
+### The coverage map
+
+`just e2e-related` picks the specs for a changed `src/` file from [`coverage-map.json`](coverage-map.json): for each file, the specs in which one of its functions ran, on the mock or on the bridge. `just e2e-coverage-map` rebuilds it by running both lanes with `E2E_COVERAGE_DIR` set, which builds with source maps and turns on the `coverage` fixture (`coverage.ts`); the weekly `e2e-coverage-map` lane of `scheduled-deep-checks.yml` does the same, uploads the result, and goes red when the rebuilt map holds a spec the committed one does not. Never edit the map by hand. A file's module-level code runs with its chunk in every spec, so it does not count: a file of constants or types, CSS, and a file added since the last rebuild are not in the map and fall back to the area tags. So do the WebdriverIO lane and every Rust path. In a file that holds both, a change to a module-level value picks only the specs that called one of its functions, so for a constant other modules import, the PR's whole-lane run is the check.
 
 ## Mock backend
 
@@ -39,7 +43,7 @@ The same specs can run on the real commands instead of the mock. `AGARIC_E2E_BRI
 PW_PORT=<port> just e2e-bridge e2e/search-nested-result.spec.ts
 ```
 
-`just e2e-related --run-bridge` runs the listed specs a change can affect, a Rust change's picked by its areas, and the pre-push verify runs it too ([docs/BUILD.md](../docs/BUILD.md#pre-commit--ci)).
+`just e2e-related --run-bridge` runs the listed specs a change can affect, a frontend change's through the coverage map and a Rust change's picked by its areas, and the pre-push verify runs it too ([docs/BUILD.md](../docs/BUILD.md#pre-commit--ci)).
 
 What a spec can rely on there differs from the mock:
 
