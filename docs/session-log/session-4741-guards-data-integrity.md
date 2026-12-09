@@ -25,3 +25,6 @@ Run by the reviewer who took the branch over; each mutation was one command with
 - `node --test scripts/check-migrations-immutable.test.mjs`: 6 pass. Red: dropping the line that narrows staged violations to shipped paths fails the two "this branch added" tests.
 - `cargo nextest run -p agaric-engine -E 'test(dispatch_commit_logs_seq)'`: 1 passed. Red: removing `seq` from `dispatch_commit`'s warn fails it with `warn log must include seq=1`.
 - `cargo clippy --workspace --all-targets -- -D warnings`: clean.
+- `just test-be-related --range origin/main...HEAD`: 8379 passed, 19 skipped.
+- `prek run --files` and `prek run --hook-stage manual --files` over the branch's changed files: pass.
+- `just e2e-related`: Playwright nothing; the bridge and WebdriverIO lanes are whole-lane (a doc comment in `src-tauri/src/db/command_tx.rs`), so CI's run is their check.
