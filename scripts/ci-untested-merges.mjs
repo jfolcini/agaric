@@ -7,9 +7,9 @@
 //
 //   node scripts/ci-untested-merges.mjs   # in a ci.yml run on main; writes capped=true|false
 //
-// One merge is one push run. A run has started testing once a job of its
-// `validate` call has run; a run cancelled in its debounce, or replaced while
-// it waited for the test queue, has not. An API error counts as capped: the
+// One merge is one push run. A run has started testing once its `validate`
+// call holds the test queue; a run cancelled in its debounce, or replaced while
+// it waited for the queue, has not. An API error counts as capped: the
 // run then tests at once rather than waiting.
 
 import { execFile } from 'node:child_process'
@@ -22,13 +22,17 @@ export const UNTESTED_MERGE_CAP = 5
 
 const run = promisify(execFile)
 
-/** @param {{ name: string, status: string, conclusion: string | null }[]} jobs */
+/**
+ * A `validate / …` job exists once the run holds the test queue, so one still
+ * queued for a runner counts.
+ *
+ * @param {{ name: string, status: string, conclusion: string | null }[]} jobs
+ */
 export function startedTesting(jobs) {
   return jobs.some(
     (j) =>
       j.name.startsWith('validate / ') &&
-      (j.status === 'in_progress' ||
-        (j.status === 'completed' && j.conclusion !== 'skipped' && j.conclusion !== 'cancelled')),
+      !(j.status === 'completed' && (j.conclusion === 'skipped' || j.conclusion === 'cancelled')),
   )
 }
 

@@ -55,10 +55,15 @@ jobs:
   #     cap, `debounce-capped` takes `debounce`'s place without the wait, so
   #     merges landing under 15 minutes apart cannot starve `main`; it still
   #     cancels an older run's debounce.
-  #   - `validate` holds the `ci-main-tests` group and never cancels: the run
-  #     testing finishes, and the next waits its turn. GitHub keeps one waiting
-  #     run per group, the newest, and it covers every merge before it, because
-  #     a `main` run takes the full set (`_validate.yml`'s `detect-changes`).
+  #   - `validate` holds the `ci-main-tests` group and never cancels: the next
+  #     run's `validate` waits for this one's. GitHub keeps one waiting run per
+  #     group, the newest, and it covers every merge before it, because a
+  #     `main` run takes the full set (`_validate.yml`'s `detect-changes`). The
+  #     jobs after `validate` hold no group and overlap the next run's
+  #     `validate`; nothing cancels them.
+  # A job that its `if:` skips takes a group of its own run: GitHub does not
+  # document whether a skipped job enters its group, and in the shared one it
+  # would cancel another run's debounce or replace its waiting `validate`.
   # On a PR all three skip, and the jobs after them run through explicit `if:`s:
   # the implicit `success()` would read the skipped jobs and skip them too.
   # ---------------------------------------------------------------------------
@@ -93,7 +98,9 @@ jobs:
     if: needs.untested.outputs.capped == 'false'
     environment: ci-main-debounce
     concurrency:
-      group: ci-main-debounce
+      group: >-
+        ${{ needs.untested.outputs.capped == 'false' && 'ci-main-debounce'
+        || format('ci-idle-debounce-{0}', github.run_id) }}
       cancel-in-progress: true
     runs-on: ubuntu-24.04
     timeout-minutes: 2
@@ -104,9 +111,13 @@ jobs:
   debounce-capped:
     needs: untested
     # An `untested` that failed leaves `capped` empty: test rather than wait.
-    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.untested.outputs.capped != 'false' }}
+    if: >-
+      ${{ !cancelled() && github.ref == 'refs/heads/main'
+      && needs.untested.outputs.capped != 'false' }}
     concurrency:
-      group: ci-main-debounce
+      group: >-
+        ${{ github.ref == 'refs/heads/main' && needs.untested.outputs.capped != 'false'
+        && 'ci-main-debounce' || format('ci-idle-capped-{0}', github.run_id) }}
       cancel-in-progress: true
     runs-on: ubuntu-24.04
     timeout-minutes: 2
@@ -127,9 +138,12 @@ jobs:
     if: >-
       ${{ !cancelled() && (github.event_name == 'pull_request'
       || needs.debounce.result == 'success' || needs.debounce-capped.result == 'success') }}
-    # A PR's run gets a group of its own: the workflow's group already cancels it.
+    # A PR's run, which skips both debounce jobs, gets a group of its own: the
+    # workflow's group already cancels it.
     concurrency:
-      group: ${{ github.event_name == 'pull_request' && format('ci-pr-tests-{0}', github.run_id) || 'ci-main-tests' }}
+      group: >-
+        ${{ (needs.debounce.result == 'success' || needs.debounce-capped.result == 'success')
+        && 'ci-main-tests' || format('ci-idle-tests-{0}', github.run_id) }}
       cancel-in-progress: false
     # `actions: write` is for _validate.yml's stop-after-* jobs alone; its
     # other jobs keep its own read-only `permissions:`.
@@ -639,8 +653,8 @@ jobs:
   # ---------------------------------------------------------------------------
   # Every WebdriverIO spec, on every `main` run that tests. A PR runs the lane
   # through `e2e-tauri-weekly.yml`'s own `pull_request` trigger, over the specs
-  # its diff needs. After `validate` like the bundle builds, so it starts only
-  # once this run holds the test queue, and beside them it adds no wall time.
+  # its diff needs. After `validate` like the bundle builds, so it never starts
+  # in a run a newer one superseded, and beside them it adds no wall time.
   # Its jobs also save the lane's apt and `.deb` caches on a miss, which every
   # PR's run restores.
   # ---------------------------------------------------------------------------

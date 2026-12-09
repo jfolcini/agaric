@@ -14,16 +14,16 @@ const debounced = [job('untested', 'completed', 'success'), job('debounce', 'com
 const inDebounce = [job('untested', 'completed', 'success'), job('debounce', 'waiting')]
 const testing = [...debounced, job('validate / lint', 'in_progress')]
 
-void test('a run has started testing once a job of its validate call has run', () => {
+void test('a run has started testing once its validate call holds the queue', () => {
   assert.equal(startedTesting(testing), true)
   assert.equal(startedTesting([...debounced, job('validate / lint', 'completed', 'failure')]), true)
   assert.equal(startedTesting([...debounced, job('validate / lint', 'completed', 'success')]), true)
+  assert.equal(startedTesting([...debounced, job('validate / lint', 'queued')]), true)
 })
 
 void test('a run in its debounce, waiting its turn, or cut off before validate has not', () => {
   assert.equal(startedTesting(inDebounce), false)
   assert.equal(startedTesting(debounced), false)
-  assert.equal(startedTesting([...debounced, job('validate / lint', 'queued')]), false)
   assert.equal(
     startedTesting([...debounced, job('validate / docs-lint', 'completed', 'skipped')]),
     false,
