@@ -29,14 +29,14 @@ const MAP = 'e2e/coverage-map.json'
  * @param {number[]} positions
  */
 export function encodePositions(positions) {
-  const parts = []
-  for (let i = 0; i < positions.length; ) {
-    let j = i
-    while (positions[j + 1] === positions[j] + 1) j += 1
-    parts.push(j === i ? `${positions[i]}` : `${positions[i]}-${positions[j]}`)
-    i = j + 1
+  /** @type {[number, number][]} */
+  const runs = []
+  for (const at of positions) {
+    const run = runs.at(-1)
+    if (run !== undefined && run[1] === at - 1) run[1] = at
+    else runs.push([at, at])
   }
-  return parts.join(' ')
+  return runs.map(([first, last]) => (first === last ? `${first}` : `${first}-${last}`)).join(' ')
 }
 
 /** @param {string} encoded */
@@ -151,7 +151,8 @@ function lacks(olderPath) {
   console.log(
     `${MAP} is stale: it would miss ${lacked.length} pick(s) of the rebuilt map. Commit the \`e2e-coverage-map\` artifact of this run, or run \`just e2e-coverage-map\`.\n`,
   )
-  for (const [file, spec] of lacked.slice(0, 50)) console.log(`- \`${file}\` now runs in \`${spec}\``)
+  for (const [file, spec] of lacked.slice(0, 50))
+    console.log(`- \`${file}\` now runs in \`${spec}\``)
   if (lacked.length > 50) console.log(`- and ${lacked.length - 50} more`)
   process.exitCode = 1
 }

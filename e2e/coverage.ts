@@ -8,6 +8,10 @@
  * A file counts as executed when one of its functions was called. Its
  * module-level code runs with its chunk whether or not the test uses it, so
  * that says nothing about the spec.
+ *
+ * No test covers this module, which runs only inside a coverage run. Its two
+ * failures are loud there: the fixture throws when the app ran and nothing
+ * mapped to `src/`, and `build` refuses a run in which a spec left no line.
  */
 
 import { appendFileSync, mkdirSync } from 'node:fs'
@@ -81,7 +85,7 @@ const written = new Map<string, Set<string>>()
 export async function recordCoverage(
   dir: string,
   context: BrowserContext,
-  use: () => Promise<void>,
+  runTest: () => Promise<void>,
   testInfo: TestInfo,
 ): Promise<void> {
   const started: Promise<Page>[] = []
@@ -91,7 +95,7 @@ export async function recordCoverage(
   context.pages().forEach(start)
   context.on('page', start)
   await Promise.all(started)
-  await use()
+  await runTest()
   const files = new Set<string>()
   let ranApp = false
   for (const page of await Promise.all(started)) {
