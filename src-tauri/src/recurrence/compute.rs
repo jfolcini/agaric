@@ -53,7 +53,7 @@ pub(crate) async fn handle_recurrence(
     // CommandTx couples commit + post-commit dispatch. The
     // previous hand-rolled warn included `new_block_id` as an extra
     // context field; with `commit_and_dispatch`'s
-    // `dispatch_background_or_warn` the warn now logs `op_type`,
+    // `Materializer::dispatch_commit` the warn now logs `op_type`,
     // `device_id`, `seq`, and `error` — the `(device_id, seq)` pair
     // uniquely identifies the op so the source block can still be
     // recovered via the op log.

@@ -1668,7 +1668,7 @@ pub async fn revert_ops_inner(
     // then commit + fire dispatches.
     //
     // `CommandTx` couples the BEGIN IMMEDIATE + commit +
-    // post-commit `dispatch_background_or_warn` steps so a failed commit
+    // post-commit `dispatch_commit` steps so a failed commit
     // cannot leak queued records to the materializer, and a missing
     // dispatch is structurally impossible (commit_and_dispatch drains
     // the pending queue in order).

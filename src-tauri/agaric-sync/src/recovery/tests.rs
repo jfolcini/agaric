@@ -3715,7 +3715,7 @@ async fn apply_like_a_command_at(
         .await
         .unwrap();
     tx.commit().await.unwrap();
-    mat.dispatch_background_or_warn(&record);
+    mat.dispatch_background(&record).unwrap();
     record
 }
 

@@ -151,7 +151,7 @@ fn extract_block_id_from_payload_missing_field_returns_none() {
 /// corruption.
 ///
 /// Uses `#[tokio::test]` to mirror the working pattern in
-/// `materializer::tests::dispatch_background_or_warn_logs_seq_and_device_id_on_serde_error`
+/// `materializer::tests::dispatch_commit_logs_seq_and_device_id_on_serde_error`
 /// — the per-thread `set_default` guard is reliably honoured by
 /// `tracing::warn!` calls when established inside a tokio test.
 #[tokio::test]

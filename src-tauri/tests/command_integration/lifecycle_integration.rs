@@ -191,8 +191,8 @@ async fn restore_block_synchronously_refreshes_page_id() {
     // Shut down the materialiser BEFORE the move/restore pair so any
     // bg tasks they dispatch (RebuildPageIds in particular) cannot
     // mask the sync-update behaviour we are testing. After shutdown
-    // `dispatch_background` returns Err and the `_or_warn` wrapper in
-    // `commit_and_dispatch` swallows it — the command tx still
+    // the enqueue fails and `dispatch_commit` (called by
+    // `commit_and_dispatch`) logs and swallows it — the command tx still
     // commits, only the async catch-up is blocked.
     mat.shutdown();
 

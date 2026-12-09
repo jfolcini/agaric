@@ -444,13 +444,13 @@ async fn foreground_applyop_exhausted_persists_and_re_enqueues_on_boot() {
 //
 // These tests pin the new log-level shape via in-process log capture
 // (mirrors the `WarnBufWriter` pattern at
-// `dispatch_background_or_warn_logs_seq_and_device_id_on_serde_error`).
+// `dispatch_commit_logs_seq_and_device_id_on_serde_error`).
 // The `RetryOutcome` shape is also asserted directly so a test failure
 // localises to either the log-level wiring or the outcome wiring.
 // ──────────────────────────────────────────────────────────────────────
 
 /// Thread-safe buffered writer for in-process log capture (mirrors the
-/// helper used by `dispatch_background_or_warn_logs_seq_and_device_id_on_serde_error`).
+/// helper used by `dispatch_commit_logs_seq_and_device_id_on_serde_error`).
 /// Per-test `#[derive(Clone, Default)]` shadow definitions are used
 /// because `tests.rs` deliberately keeps each helper local to the
 /// test that owns it (see AGENTS.md § "Test helper duplication is
