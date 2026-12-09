@@ -30,3 +30,9 @@ Issue #7394. Sessions 4752 and 4758 (#7384, #7390) made the vault-wide History k
 - e2e, bridge: `history-purge.spec.ts` deletes a block, purges it from Trash, opens the page's History from the page menu and finds the block's create and its purge. Red on main's backend: the row count for the purged block's text was 0.
 - Falsified, each as one restoring command: the reader arm; the writer's field; the page-is-itself filter; each half of `purged_blocks`; the page predicate; each purge command's call site; the field's `skip_serializing_if`; each mock hunk, and the mock's reader against the fixture.
 - Ran: the whole workspace under nextest, the doc-tests, `cargo clippy --workspace --all-targets -- -D warnings`, `SQLX_OFFLINE=true cargo check --workspace --all-targets`, `vitest run src/lib/tauri-mock`, `npm run typecheck`, `npm run lint`, and `history-purge`, `history-page-scope`, `history-advanced` and `history-revert` on the bridge.
+
+## Review
+
+- Finding: `interactive_slo` times `list_single_page_history` and PR CI runs no SLO lane. Disposition: done, not code. `scheduled-deep-checks.yml` was dispatched on the branch with `lanes=bench-slo` (run 48294961374) and the PR merges on its result.
+- Note: a purged block's rows are now in a page's History too, so reverting one (#7388) is reachable from there as from the vault-wide view. Passed to the session fixing #7388; nothing to change here.
+- Two pending notes from #7338 in the same test file went in as a second commit: the plan pins refuse a `CORRELATED LIST SUBQUERY`, and the every-space test's comment follows #7390.
