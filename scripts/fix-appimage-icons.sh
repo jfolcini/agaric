@@ -139,18 +139,12 @@ if [ -d "$LIBDIR" ]; then
   echo "  deduped $dedup_count file(s), saved $dedup_bytes bytes uncompressed"
 fi
 
-# 4. AppStream metainfo, from Flathub's. AppImageHub's page takes its
-#    description and screenshot from a usr/share/metainfo/*.appdata.xml, and
-#    its lint fails the listing's re-test unless `appstreamcli validate-tree`
-#    passes, which needs the launchable to name this AppDir's desktop file.
+# 4. AppStream metainfo. AppImageHub's page takes its description and
+#    screenshot from a usr/share/metainfo/*.appdata.xml, and its lint fails
+#    the listing's re-test unless `appstreamcli validate-tree` passes, which
+#    needs the launchable to name this AppDir's desktop file, Agaric.desktop.
 METAINFO_OUT="$APPDIR/usr/share/metainfo/io.github.jfolcini.Agaric.appdata.xml"
-mkdir -p "$(dirname "$METAINFO_OUT")"
-sed 's|<launchable type="desktop-id">io.github.jfolcini.Agaric.desktop</launchable>|<launchable type="desktop-id">Agaric.desktop</launchable>|' \
-  "$PROJECT_ROOT/packaging/flathub/io.github.jfolcini.Agaric.metainfo.xml" >"$METAINFO_OUT"
-if ! grep -q '<launchable type="desktop-id">Agaric.desktop</launchable>' "$METAINFO_OUT"; then
-  echo "ERROR: $METAINFO_OUT does not name Agaric.desktop as its launchable; update the sed above to match packaging/flathub's <launchable>." >&2
-  exit 1
-fi
+install -Dm644 "$PROJECT_ROOT/packaging/appimagehub/io.github.jfolcini.Agaric.appdata.xml" "$METAINFO_OUT"
 echo "  wrote $METAINFO_OUT"
 
 # 5. Repack the AppImage

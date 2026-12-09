@@ -18,12 +18,11 @@
  * with one action that opens the releases page. Nothing is downloaded. Any
  * other mobile platform checks nothing.
  *
- * A copy a package manager or store installed (Flatpak, Snap, an AUR
- * package, the Microsoft Store, Google Play) is updated by that tool, and the
- * backend registers no updater plugin there. The boot effect asks the
- * backend's `self_update_disabled` command before firing, on Android too, and
- * does nothing when it reports `true`; Settings → Help reads the same answer
- * through `useSelfUpdateDisabled`.
+ * A copy a package manager or store installed (Snap, the Microsoft Store,
+ * Google Play) is updated by that tool, and the backend registers no updater
+ * plugin there. The boot effect asks the backend's `self_update_disabled`
+ * command before firing, on Android too, and does nothing when it reports
+ * `true`; Settings → Help reads the same answer through `useSelfUpdateDisabled`.
  *
  * The 24-hour debounce uses `localStorage` (`agaric:last-update-check`)
  * so it survives page reloads. The exported `checkForUpdatesNow()`

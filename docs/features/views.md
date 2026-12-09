@@ -247,7 +247,7 @@ Settings are rows, with the label and description on the left and the control on
 - **Help**
   - **About** (id `help`) — *Report a bug*, debug mode, show the welcome tour again, update check.
     On Android, which does not update itself, Agaric looks once a day for a newer release, announces one with a toast whose button opens the releases page, and names it in this row.
-    A copy a store or package manager installed (Microsoft Store, Snap, Flathub, AUR, Google Play) has no update check: the row says updates come from there.
+    A copy a store or package manager installed (Microsoft Store, Snap, Google Play) has no update check: the row says updates come from there.
   - **App health** — the integrity check: *Run check* rebuilds every derived table from your notes, compares your notes with the sync engine's copy, and lists the rows that disagree.
     A bug report filed from Settings › About afterwards carries the result, until you leave Settings ([Diagnostics and bug report](#diagnostics-and-bug-report)).
     Materializer metrics follow it (see Status above).

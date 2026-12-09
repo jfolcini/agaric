@@ -1504,7 +1504,7 @@ jobs:
       # false, so no bundler-produced `.AppImage.tar.gz` / `.msi.zip` /
       # `.exe.zip` exist to attest.)
       # SBOM generation per platform. Two formats so downstream
-      # consumers (Flathub, Homebrew tap, security scanners) get whichever
+      # consumers (Homebrew tap, security scanners) get whichever
       # they support: SPDX-JSON (Linux Foundation standard) and CycloneDX-JSON
       # (OWASP standard). Syft (.github/actions/syft-sbom) runs in <30 s
       # against a directory. Output files are temp-paths so the subsequent
@@ -1729,7 +1729,7 @@ jobs:
           gh release upload "${GITHUB_REF_NAME}" "$dest" --clobber
 
       # Attach the per-platform SBOMs to the draft release
-      # so downstream consumers (Flathub, Homebrew, Nix, security scanners)
+      # so downstream consumers (Homebrew, Nix, security scanners)
       # can pull them alongside the bundles. The provenance attestation
       # above already covers each SBOM file's integrity. `--clobber` lets
       # a re-run after a transient failure overwrite a partial upload.

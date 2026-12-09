@@ -27,11 +27,11 @@ members = [".", "agaric-core", "agaric-store", "agaric-engine", "agaric-sync", "
 name = "agaric"
 version = "1.0.5"
 edition = "2024"
-# The Rust of Flathub's `rust-stable` extension, which builds the Flatpak
-# (packaging/flathub/README.md) and trails rust-toolchain.toml's pin: cargo
-# refuses to build with a toolchain older than this. Raise it only once that
-# extension has the newer Rust; clippy's `incompatible_msrv` flags a std API
-# newer than it.
+# Older than rust-toolchain.toml's pin, which it need not follow: cargo
+# refuses to build with a toolchain older than this, and clippy's
+# `incompatible_msrv` flags a std API newer than it. Raising it moves
+# dependency resolution (edition 2024's resolver prefers versions that
+# support it), so it changes on its own, never with a toolchain bump.
 rust-version = "1.98"
 license = "GPL-3.0-or-later"
 publish = false

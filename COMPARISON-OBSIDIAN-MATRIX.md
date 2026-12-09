@@ -306,7 +306,7 @@
 | Capability | Obsidian | Agaric | Status |
 | --- | --- | --- | --- |
 | Desktop | Windows, macOS (universal), Linux x86-64 and ARM64 | Linux x86-64, Windows x64, macOS x86-64 and aarch64 (`README.md`); no Linux ARM64 | Partial |
-| Packages | exe, dmg, AppImage, deb, Snap, Flatpak (community) | deb, rpm, AppImage, NSIS `-setup.exe`, MSI, dmg; in the Snap Store and the Microsoft Store, and listed on AppImageHub; a winget manifest and Flathub's files are in the repository, neither submitted (`README.md`, `packaging/`) | Done |
+| Packages | exe, dmg, AppImage, deb, Snap, Flatpak (community) | deb, rpm, AppImage, NSIS `-setup.exe`, MSI, dmg; in the Snap Store and the Microsoft Store, and listed on AppImageHub; a winget manifest is in the repository, not submitted (`README.md`, `packaging/winget/`) | Done |
 | Code signing | Not checked (**unverified**) | The GitHub installers carry **no developer signature**, only an ad-hoc one on macOS (`signingIdentity` in `src-tauri/tauri.conf.json`): Gatekeeper and SmartScreen warn (`README.md`). The Microsoft Store signs its copy | Gap |
 | Auto-update | Desktop in-app, with periodic installer updates; mobile through stores | Desktop in-app, minisign-verified (`tauri-plugin-updater` in `src-tauri/Cargo.toml`), and through the store for the Snap and Microsoft Store copies (`self_update_disabled` in `src-tauri/src/lib.rs`); on Android a newer release is announced once a day with a link to the releases page and installed by hand (#6546) | Partial |
 | Runtime | Electron | Tauri 2 with the system webview (WebKitGTK, WKWebView, WebView2) | Design choice |
