@@ -1,4 +1,4 @@
-//! H7 (sql-audit-2026-05-09): tests that prove the `ON DELETE CASCADE`
+//! Tests that prove the `ON DELETE CASCADE`
 //! / `ON DELETE SET NULL` foreign keys added by migration 0061 actually
 //! fire on a hard `DELETE FROM blocks` — without involving the Rust-side
 //! cascade in `commands/blocks/crud.rs`. These guard against future
@@ -128,7 +128,7 @@ async fn cascade_block_properties_block_id_on_hard_delete() {
     );
 }
 
-/// Migration 0062 (sql-review-2026-05-14, B-1) flipped the `value_ref`
+/// Migration 0062 flipped the `value_ref`
 /// FK from `ON DELETE SET NULL` to `ON DELETE CASCADE` to keep the new
 /// exactly-one-value CHECK satisfiable when the referenced block is
 /// hard-deleted.  A row that only carried `value_ref` has no other

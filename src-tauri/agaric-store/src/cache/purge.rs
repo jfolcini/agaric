@@ -74,7 +74,7 @@ async fn purge_tag_property_and_link_rows(
     )
     .await?;
 
-    // block_tag_inherited (P-4): block_id, tag_id, or inherited_from.
+    // block_tag_inherited: block_id, tag_id, or inherited_from.
     exec(
         conn,
         bind,

@@ -76,16 +76,16 @@ pub struct PageSourceReport {
 /// the buffer gives it, each written only when it differs from the page's
 /// source; a bullet whose line carries no id is created; a block of the page
 /// the buffer no longer holds is deleted. A copy is a new block and a cut is a
-/// move (D15): an id on more than one line stays with the first, and one that
+/// move: an id on more than one line stays with the first, and one that
 /// names no block of the page is a new block, each with a warning naming the
 /// line. A fence left open ends before the next line that carries an id, with
-/// a warning (D5). The page's own source is read the same way, so its own text
+/// a warning. The page's own source is read the same way, so its own text
 /// saves as nothing.
 ///
 /// A name typed into a block is resolved in the page's space as an import
 /// resolves it, creating the page or tag no name there matches. A checkbox
 /// does what a click on it does: the #5074 stamps and, on the edge into DONE,
-/// the next occurrence. A task shows no list style (D3): a block hiding one
+/// the next occurrence. A task shows no list style: a block hiding one
 /// loses it when the save changes the block, and keeps it otherwise.
 ///
 /// A property key names the reserved key or definition it folds to (#5160
@@ -428,7 +428,7 @@ fn read_buffer(
 
 /// `text` read into blocks, each under the id `line_ids` gives the line it
 /// starts on (#5160 A); `line_ids` must hold one entry per line. A copy is a
-/// new block and a cut is a move (D15): an id on more than one line stays with
+/// new block and a cut is a move: an id on more than one line stays with
 /// the first, and one that names no block `known` holds, the page's, is read
 /// as none, each with a warning naming the line.
 fn read_by_line(

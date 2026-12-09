@@ -11,7 +11,7 @@ use sqlx::SqlitePool;
 // tests moved down with the recurrence core into
 // `agaric_engine::recurrence` (#2621 THE INVERSION). The `++`-arm explicit
 // failure-mode tests below still exercise the re-exported `shift_date`, and the
-// `project_block_dates` projection + T-36 integration suites remain here because
+// `project_block_dates` projection + `handle_recurrence` integration suites remain here because
 // they drive the app-layer command / materializer plumbing.
 
 // ==================================================================
@@ -328,7 +328,7 @@ fn projection_remaining_in_range_emits_unchanged() {
 }
 
 // ==================================================================
-// T-36: handle_recurrence() dedicated integration tests
+// handle_recurrence() dedicated integration tests
 // ==================================================================
 
 use crate::commands::{
@@ -1275,7 +1275,7 @@ async fn plus_plus_cap_exceeded_propagates_through_handle_recurrence() {
     // No sibling committed: the IMMEDIATE tx rolled back the failing
     // recurrence flow entirely. Mirrors
     // `handle_recurrence_propagates_set_property_error` in
-    // `compute::tests_h17_m77`.
+    // `compute::counter_toctou_tests`.
     let siblings = find_recurrence_siblings(&pool, block.id.as_str()).await;
     assert_eq!(
         siblings.len(),

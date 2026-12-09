@@ -349,7 +349,7 @@ pub enum DescendantWalkFilter {
     All,
 }
 
-/// R27: depth-UNBOUNDED descendant collection for the delete/restore cascade
+/// Depth-UNBOUNDED descendant collection for the delete/restore cascade
 /// projections (and, via [`DescendantWalkFilter::All`], the point-in-time
 /// restore's page-subtree materialization — #2201).
 ///
@@ -457,7 +457,7 @@ pub async fn collect_subtree_ids_unbounded(
     Ok(result)
 }
 
-/// R9: nearest soft-deleted STRICT ancestor of `block_id`, walking the
+/// Nearest soft-deleted STRICT ancestor of `block_id`, walking the
 /// `parent_id` chain upward without a depth bound (batched capped CTEs,
 /// re-anchored at the cap boundary — same discipline as
 /// [`collect_subtree_ids_unbounded`]).
@@ -1125,7 +1125,7 @@ mod ancestor_db_tests {
         );
     }
 
-    /// R27: the batched depth-unbounded walk must collect EVERY node of a
+    /// The batched depth-unbounded walk must collect EVERY node of a
     /// 150-deep chain (the capped CTE alone stops at 101) — invariant #9 is
     /// kept per batch, reach is gained by re-anchoring at the cap boundary.
     #[tokio::test]
@@ -1159,7 +1159,7 @@ mod ancestor_db_tests {
         );
     }
 
-    /// R9/R27: the depth-unbounded nearest-tombstoned-ancestor probe must
+    /// The depth-unbounded nearest-tombstoned-ancestor probe must
     /// find a tombstone sitting MORE than 100 parent-steps above the block.
     #[tokio::test]
     async fn nearest_tombstoned_ancestor_finds_ancestor_past_depth_cap() {
@@ -1471,7 +1471,7 @@ mod cohort_cascade_drift_guard {
             &std::fs::read_to_string(&crud)
                 .unwrap_or_else(|e| panic!("read {} failed: {e}", crud.display())),
         );
-        // R27: the multi-root bulk delete/restore no longer run their own
+        // The multi-root bulk delete/restore no longer run their own
         // recursive CTEs — the cascade walk lives in ONE place
         // (`collect_delete_cohort` / `collect_restore_cohort`, both backed by
         // the depth-unbounded `collect_subtree_ids_unbounded` walker) and the

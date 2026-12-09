@@ -54,7 +54,7 @@ pub async fn test_pool() -> (SqlitePool, TempDir) {
 
 /// Insert a block directly into the blocks table (bypasses command layer).
 ///
-/// SQL-review §5.3 — stamps `page_id` per the post-migration-0066
+/// Stamps `page_id` per the post-migration-0066
 /// invariant: pages → self, non-pages → parent or self. Matches the
 /// production `create_block_in_tx` cascade.
 pub async fn insert_block(
@@ -90,7 +90,7 @@ pub async fn insert_block(
 /// exist before any `assign_to_test_space` call lands. Tests that need
 /// the full Personal/Work seed should call `bootstrap_spaces` instead.
 pub async fn ensure_test_space(pool: &SqlitePool) {
-    // SQL-review §5.3 — stamp `page_id = id` to match the
+    // Stamp `page_id = id` to match the
     // post-migration-0066 invariant.
     sqlx::query(
         "INSERT OR IGNORE INTO blocks (id, block_type, content, parent_id, position, page_id) \
@@ -245,7 +245,7 @@ async fn sync_pages_cache_space(pool: &SqlitePool, page_id: Option<&str>) {
 /// [`TEST_SPACE_B_ID`] block. Idempotent. Used by cross-space tests
 /// that need two distinct spaces in the same fixture.
 pub async fn ensure_test_space_b(pool: &SqlitePool) {
-    // SQL-review §5.3 — see `ensure_test_space`.
+    // See `ensure_test_space`.
     sqlx::query(
         "INSERT OR IGNORE INTO blocks (id, block_type, content, parent_id, position, page_id) \
          VALUES (?, 'page', 'TestSpaceB', NULL, NULL, ?)",
@@ -296,11 +296,11 @@ pub async fn assign_to_space(pool: &SqlitePool, block_id: &str, space_id: &str) 
 /// `TEST_SPACE_B_ID` by cross-space tests keep their space.
 pub async fn assign_all_to_test_space(pool: &SqlitePool) {
     ensure_test_space(pool).await;
-    // SQL-review §5.3 — first stamp `page_id = id` on every block that
+    // First stamp `page_id = id` on every block that
     // still has NULL page_id (e.g. top-level non-page blocks created
     // via `create_block_inner`, which leaves `page_id = NULL` for
     // `block_type != 'page'`). The post-migration `b.page_id IN (...)`
-    // filter needs a non-NULL page_id; pre-§5.3 the COALESCE fallback
+    // filter needs a non-NULL page_id; pre-migration-0066 the COALESCE fallback
     // resolved to `b.id` implicitly.
     sqlx::query("UPDATE blocks SET page_id = id WHERE page_id IS NULL")
         .execute(pool)

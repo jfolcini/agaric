@@ -229,7 +229,7 @@ async fn heal_and_replay(pool: &SqlitePool, materializer: &Materializer) -> supe
     }
 
     // -----------------------------------------------------------------
-    // Step 1.5: C-2b — replay unmaterialized ops before draft recovery.
+    // Step 1.5: replay unmaterialized ops before draft recovery.
     //
     // Drafts emit synthetic edit_block ops; running drafts before
     // replay would interleave the synthetic ops with the unmaterialized
@@ -253,7 +253,7 @@ async fn heal_and_replay(pool: &SqlitePool, materializer: &Materializer) -> supe
     match replay_unmaterialized_ops(pool, materializer).await {
         Ok(r) => r,
         Err(e) => {
-            tracing::warn!(error = %e, "C-2b replay failed — continuing with draft recovery");
+            tracing::warn!(error = %e, "op-log replay failed — continuing with draft recovery");
             super::ReplayReport {
                 ops_replayed: 0,
                 ops_skipped_idempotent: 0,

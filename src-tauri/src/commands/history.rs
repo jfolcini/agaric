@@ -1116,7 +1116,7 @@ pub async fn apply_reverse_in_tx(
 /// in `agaric_store::block_descendants`.
 ///
 /// Page_id is invariant under re-delete; the descendants keep their existing
-/// `page_id` and on next restore the M6/restore-path (`restore_block_inner` or
+/// `page_id` and on next restore the restore path (`restore_block_inner` or
 /// [`apply_reverse_restore_block`]) picks them up. No page_id work is needed
 /// here.
 ///
@@ -1125,7 +1125,7 @@ pub async fn apply_reverse_in_tx(
 /// exactly or the matching redo/undo `RestoreBlock { deleted_at_ref }` finds
 /// zero rows.
 ///
-/// R27: walk depth-UNBOUNDED (batched capped CTEs) + json_each UPDATE — the
+/// Walk depth-UNBOUNDED (batched capped CTEs) + json_each UPDATE — the
 /// same shape as `project_delete_block_to_sql` — so an undo-produced delete of
 /// a merged tree deeper than the depth-100 cap tombstones the WHOLE subtree
 /// instead of leaving a live tail stranded under tombstoned ancestors.
@@ -1188,7 +1188,7 @@ async fn apply_reverse_delete_block(
 /// descendant cohort followed by the #1884 ancestor chain — or an empty list
 /// when the seed row is gone.
 ///
-/// R27: cohort-contiguous, depth-UNBOUNDED walk + json_each UPDATE — the same
+/// Cohort-contiguous, depth-UNBOUNDED walk + json_each UPDATE — the same
 /// shape as `restore_block_inner` / `project_restore_block_to_sql` /
 /// `collect_restore_cohort` — so undo/revert restores the WHOLE cohort of a
 /// merged tree deeper than the depth-100 cap.
@@ -1668,7 +1668,7 @@ pub async fn revert_ops_inner(
     // then commit + fire dispatches.
     //
     // `CommandTx` couples the BEGIN IMMEDIATE + commit +
-    // post-commit `dispatch_background_or_warn` steps so a failed commit
+    // post-commit `dispatch_commit` steps so a failed commit
     // cannot leak queued records to the materializer, and a missing
     // dispatch is structurally impossible (commit_and_dispatch drains
     // the pending queue in order).

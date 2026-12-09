@@ -1,4 +1,4 @@
-//! C-2b: boot-time op-log replay for unmaterialized ops.
+//! Boot-time op-log replay for unmaterialized ops.
 //!
 //! Runs on a boot that built its engines from the snapshots alone: the first
 //! after an update from a build that saved no engine rows, and any that cannot
@@ -78,7 +78,7 @@ pub struct ReplayReport {
 /// Migration `0040` seeds the row at boot, so this lookup always
 /// returns a value (defaulting to 0 on a fresh install).
 ///
-/// # SQL-review H-4 — boot-time sanity check
+/// # Boot-time sanity check
 ///
 /// The cursor advance path (`materializer/handlers.rs::advance_apply_cursor`)
 /// is gated by `MAX(materialized_through_seq, ?)` and only ever bumps the
@@ -134,7 +134,7 @@ async fn read_apply_cursor(pool: &SqlitePool) -> Result<i64, AppError> {
     .await?;
     let cursor = row.seq;
 
-    // SQL-review H-4: sanity-check against MAX(op_log.seq). The op_log
+    // Sanity-check against MAX(op_log.seq). The op_log
     // is append-only per AGENTS.md invariant #1, so MAX(seq) is the
     // strict upper bound for any legitimate cursor value.
     //
@@ -256,7 +256,7 @@ pub(super) async fn compacted_floor_above(
 ///  1. **Missing snapshot** — the table is empty (e.g. the snapshot
 ///     scheduler was disabled in 8c2c5ddf) while the cursor advanced; the
 ///     engine boots empty. Reset the cursor to 0 → full replay rebuilds it.
-/// 2. **Stale snapshot (C2)** — a snapshot blob reflects ops
+/// 2. **Stale snapshot** — a snapshot blob reflects ops
 ///    only up to its `applied_through_seq` watermark, but a crash let the
 ///    cursor run ahead (snapshots are periodic, the cursor is per-op).
 ///    Reset the cursor down to `MIN(applied_through_seq)` so replay
@@ -1092,7 +1092,7 @@ mod tests {
         );
     }
 
-    /// SQL-review H-4: when the cursor row stores a `materialized_through_seq`
+    /// When the cursor row stores a `materialized_through_seq`
     /// value greater than `MAX(op_log.seq)` (which the apply path
     /// guarantees can never happen by `MAX(materialized_through_seq, ?)`
     /// semantics, but could arise from a hand-edit / partial restore /

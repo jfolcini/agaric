@@ -123,6 +123,7 @@ export function SearchHistoryDropdown({
           className="m-0 list-none p-0"
         >
           {entries.map((entry, idx) => (
+            // oxlint-disable-next-line jsx-a11y/click-events-have-key-events -- focus stays in the search input, whose handler owns the keys for the highlighted row (combobox pattern)
             <div
               // Key on the positional row id (same basis as the
               // aria id) rather than the entry text, so view correctness
@@ -146,20 +147,6 @@ export function SearchHistoryDropdown({
               onMouseDown={(e) => {
                 e.preventDefault()
               }}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault()
-                  onPick(entry)
-                }
-                // Delete/Backspace removes the row (mirrors the
-                // FilterPill convention). The real keyboard path drives
-                // this through the input's history-cycling handler; this
-                // covers a directly-focused row too.
-                if (e.key === 'Delete' || e.key === 'Backspace') {
-                  e.preventDefault()
-                  onRemoveEntry(entry)
-                }
-              }}
               className={cn(
                 'flex cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 text-sm coarse:min-h-(--touch-target)',
                 'hover:bg-accent hover:text-accent-foreground transition-colors',
@@ -172,9 +159,8 @@ export function SearchHistoryDropdown({
                   `aria-hidden` on purpose: a real <button> inside
                   `role="option"` trips axe's nested-interactive rule
                   (measured), and a listbox option must not own focusable
-                  controls. AT users delete in bulk via "Clear history"
-                  below; the Delete/Backspace handler on the row covers a
-                  directly-focused row. */}
+                  controls. Keyboard users delete the highlighted row with
+                  Delete/Backspace in the input. */}
               <span
                 aria-hidden="true"
                 data-testid={`search-history-remove-${idx}`}

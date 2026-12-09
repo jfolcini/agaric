@@ -1658,7 +1658,7 @@ mod tests {
 // place — `list_spaces_inner` results assertions rely on that baseline.
 
 #[cfg(test)]
-mod tests_p6 {
+mod space_command_tests {
     use std::path::PathBuf;
 
     use sqlx::SqlitePool;

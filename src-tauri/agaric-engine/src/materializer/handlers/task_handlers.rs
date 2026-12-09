@@ -140,7 +140,7 @@ async fn apply_records_in_one_tx(
     mode: ApplyMode,
     state: &crate::loro::shared::LoroState,
 ) -> Result<Vec<ApplyEffects>, AppError> {
-    // SQL-review route through `begin_immediate_logged`
+    // Route through `begin_immediate_logged`
     // so sync-burst contention surfaces as upfront serialised
     // wait (with a `warn!` if slow) instead of mid-tx
     // `busy_timeout` stalls under SQLite's default DEFERRED
@@ -175,7 +175,7 @@ async fn apply_records_in_tx(
     mode: &ApplyMode,
     state: &crate::loro::shared::LoroState,
 ) -> Result<Vec<ApplyEffects>, AppError> {
-    // C-2b: track the highest seq across the batch so we can
+    // Track the highest seq across the batch so we can
     // advance the apply cursor exactly once before commit. An
     // empty batch leaves `max_seq` at None so the cursor is not
     // touched (the MAX query is skipped entirely).
@@ -238,7 +238,7 @@ async fn apply_records_in_tx(
         .filter_map(|r| r.block_id.as_deref().map(|b| (b, r.created_at)))
         .collect();
     agaric_store::cache::raise_pages_last_edited_ms(tx, &touched).await?;
-    // C-2b: advance the cursor to the highest seq in the batch
+    // Advance the cursor to the highest seq in the batch
     // inside the same tx so `apply + cursor` are atomic. Empty
     // batches skip the update entirely (no seq to record).
     //
@@ -733,7 +733,7 @@ async fn handle_background_task_inner(
             // background enqueue that reaches here must not be dropped as
             // redundant. Option A keeps `page_link_cache` eventually-consistent.
             //
-            // SQL-review §H-2: after the per-block `block_links` diff is
+            // After the per-block `block_links` diff is
             // written, roll up to the page-level `page_link_cache` so
             // `list_page_links_inner` can read from a precomputed
             // `(source_page, target_page, edge_count)` table instead of
@@ -1073,7 +1073,7 @@ async fn run_cleanup_orphaned_attachments(
     if let Some(dir) = app_data_dir {
         cleanup_orphaned_attachments(pool, read_pool, dir).await
     } else {
-        // C-3c — without `app_data_dir` we cannot locate the
+        // Without `app_data_dir` we cannot locate the
         // `attachments/` subtree. This is the expected state in
         // unit tests that use `Materializer::new(pool)` without
         // calling `set_app_data_dir`. Production wiring in

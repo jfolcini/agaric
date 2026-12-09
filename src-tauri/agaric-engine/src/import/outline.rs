@@ -270,8 +270,8 @@ fn logseq_ids(blocks: &[ParsedBlock], ends_in_code: &[bool]) -> std::collections
 /// how a plain block under another block is written. A heading, a fence and a
 /// thematic break start a block of their own wherever they stand outside a
 /// fence, under a paragraph with no blank line too, as CommonMark reads them
-/// (D1 as amended); a heading or a break is a block of one line, and owns
-/// nothing (D7). A line holding only `\` is an empty block, or inside a block
+///; a heading or a break is a block of one line, and owns
+/// nothing. A line holding only `\` is an empty block, or inside a block
 /// an empty line. The buffer opens with the page's properties
 /// (`read_page_properties`). A block nested past the import depth limit is not
 /// flattened: a save refuses it where an import would reshape it.
@@ -282,7 +282,7 @@ pub fn parse_document_outline(content: &str) -> ParseOutput {
 /// [`parse_document_outline`] for a buffer whose block ids travel beside the
 /// text (#5160 A): `id_lines` are the lines, counted from 1, that carry one.
 /// No `^ID` is read as an anchor, and a fence never crosses a line that
-/// carries an id: one left open ends before it, with a warning (D5).
+/// carries an id: one left open ends before it, with a warning.
 pub fn parse_document_text(
     content: &str,
     id_lines: &std::collections::HashSet<usize>,

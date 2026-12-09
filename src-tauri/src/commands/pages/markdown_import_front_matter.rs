@@ -27,7 +27,7 @@ pub(super) async fn apply_frontmatter_aliases<S: AsRef<str>>(
 }
 
 /// Front matter `aliases:` on import, added to the aliases the page holds: an
-/// adopted page (D12) may hold some.
+/// adopted page may hold some.
 async fn import_frontmatter_aliases(
     tx: &mut CommandTx,
     materializer: &Materializer,

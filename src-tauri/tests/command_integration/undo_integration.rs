@@ -693,7 +693,7 @@ async fn undo_property_change_restores_prior_value() {
 
 /// `apply_reverse_in_tx` for `OpPayload::MoveBlock`
 /// must refresh the denormalised `page_id` column synchronously,
-/// mirroring the M6 fix in `move_block_inner`
+/// mirroring the page_id refresh in `move_block_inner`
 /// (`commands/blocks/move_ops.rs:174-231`). Pre-fix, undoing a
 /// cross-page move relied on the async `RebuildPageIds` materializer
 /// task to update page_id, leaving an observable staleness window
@@ -702,7 +702,7 @@ async fn undo_property_change_restores_prior_value() {
 /// Scenario:
 ///
 /// 1. Build a tree under `page_a`: `page_a → leaf`.
-/// 2. Move `leaf` under `page_b` (sync M6 already refreshes
+/// 2. Move `leaf` under `page_b` (the sync refresh already sets
 ///    `leaf.page_id = page_b`).
 /// 3. Shut the materialiser down so async catch-up can't mask the
 ///    sync-update behaviour we are testing.
@@ -760,7 +760,7 @@ async fn undo_move_block_synchronously_refreshes_page_id() {
         "sanity: leaf starts under page_a"
     );
 
-    // Move leaf to page_b. move_block_inner's sync M6 rewrites
+    // Move leaf to page_b. move_block_inner's sync page_id refresh rewrites
     // leaf.page_id = page_b.
     move_block_inner(
         &pool,

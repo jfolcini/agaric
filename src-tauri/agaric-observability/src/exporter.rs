@@ -75,8 +75,8 @@ const MAX_OTEL_FILES: usize = 14;
 /// and can be joined by `trace_id`.
 pub(crate) const TRACES_SUBDIR: &str = "traces";
 
-/// Subdirectory of the log directory that holds rotated OTel `LogRecord` files
-/// (M1b). Kept separate from `traces/` (spans) and from the human-readable
+/// Subdirectory of the log directory that holds rotated OTel `LogRecord` files.
+/// Kept separate from `traces/` (spans) and from the human-readable
 /// `agaric.log`, so each OTel signal is its own rotated, independently-degrading
 /// stream.
 const OTEL_LOGS_SUBDIR: &str = "otel-logs";
@@ -145,7 +145,7 @@ impl RollingFileSink {
     }
 
     /// Flush any buffered bytes (used by `SpanExporter::force_flush` and the
-    /// M6 `FileMetricExporter`'s `force_flush` / `shutdown_with_timeout`).
+    /// `FileMetricExporter`'s `force_flush` / `shutdown_with_timeout`).
     pub(crate) fn force_flush(&self) {
         if let Ok(mut w) = self.writer.lock() {
             let _ = w.flush();
@@ -252,7 +252,7 @@ impl SpanExporter for FileSpanExporter {
     }
 }
 
-/// A local-file [`LogExporter`] (M1b): serializes each OTel `LogRecord` — the
+/// A local-file [`LogExporter`]: serializes each OTel `LogRecord` — the
 /// bridged form of an existing `tracing` event — as one line into a daily-
 /// rotated `otel-logs/` file, carrying the active span's trace/span id so logs
 /// and traces are correlated in the local sink.
@@ -332,7 +332,7 @@ pub(crate) fn sanitize_inline(s: &str) -> String {
 /// # Redaction (#3317 — this doc used to be wrong)
 ///
 /// It previously claimed "the same redaction pass that covers the human log
-/// (M7) covers this file, for defense-in-depth". It did not. The bug-report
+/// covers this file, for defense-in-depth". It did not. The bug-report
 /// redactor dispatched per line on "does this parse as JSON?": `agaric.log` is
 /// JSON so it took the deny-by-default path, while these tab-separated
 /// `key=value` records fell through to a four-needle allow-list that passes all

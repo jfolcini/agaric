@@ -736,7 +736,7 @@ async fn bootstrap_appends_one_space_op_per_placed_page() {
 }
 
 // ---------------------------------------------------------------------
-// H-3c — Property-test-style invariant: every page block has a
+// Property-test-style invariant: every page block has a
 // `space` property.
 // ---------------------------------------------------------------------
 //

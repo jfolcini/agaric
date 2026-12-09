@@ -201,7 +201,7 @@ async fn payload_json_roundtrips_via_db() {
 /// witness: the documented sequence works exactly as the doc-block
 /// claims.
 #[tokio::test]
-async fn l5_immediate_tx_contract_serial_appends() {
+async fn immediate_tx_contract_serial_appends() {
     let (pool, _dir) = test_pool().await;
 
     let mut tx = pool.begin_with("BEGIN IMMEDIATE").await.unwrap();
@@ -373,7 +373,7 @@ async fn stored_attachment_id(pool: &SqlitePool, device_id: &str, seq: i64) -> O
 /// id for every attachment-bearing op type.
 ///
 /// The column is populated by `OpPayload::attachment_id()` inside
-/// `append_local_op_in_tx` (migration 0064, SQL-review B-4) and is what makes
+/// `append_local_op_in_tx` (migration 0064) and is what makes
 /// reverse-attachment lookups O(log N) instead of a scan over every
 /// `add_attachment` row. Mutation testing (`cargo mutants -p agaric-store`)
 /// showed three surviving mutants on that accessor — `None`, `Some("")` and

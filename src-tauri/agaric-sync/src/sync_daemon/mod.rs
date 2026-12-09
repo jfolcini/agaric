@@ -80,15 +80,15 @@ pub use server::{Rejection, handle_incoming_sync};
 pub use snapshot_transfer::sweep_orphaned_snapshot_temps;
 
 // ---------------------------------------------------------------------------
-// S-5 — the per-peer lock key, for both roles
+// The per-peer lock key, for both roles
 // ---------------------------------------------------------------------------
 
-/// The key both sync roles take the S-5 per-peer lock under (#3511, #3529).
+/// The key both sync roles take the per-peer lock under (#3511, #3529).
 ///
 /// # Why this is a function and not two literals
 ///
-/// S-5 is *mutual exclusion across roles*: an inbound and an outbound session with the
-/// same physical peer must not overlap. That property is a statement about two call
+/// The per-peer lock is *mutual exclusion across roles*: an inbound and an outbound session
+/// with the same physical peer must not overlap. That property is a statement about two call
 /// sites agreeing on a spelling, so it can only be held by one of them — a lock whose
 /// key is derived independently on each side is not a lock, it is two locks that
 /// usually happen to collide. [`server::handle_incoming_sync`] and
@@ -107,7 +107,7 @@ pub use snapshot_transfer::sweep_orphaned_snapshot_temps;
 ///
 /// So the responder used to fall back to the endpoint id when the frame named no
 /// device, the initiator always used the device id, and during the pairing window the
-/// two disagreed: S-5 was open in the one window it most needed to be shut. The old
+/// two disagreed: the per-peer lock was open in the one window it most needed to be shut. The old
 /// stack did not have that gap because the TLS certificate CN handed the responder a
 /// device id unconditionally; QUIC authenticates a key, not a name.
 ///

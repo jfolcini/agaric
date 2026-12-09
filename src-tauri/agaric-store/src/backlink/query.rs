@@ -4,7 +4,7 @@
 //! Provides a `BacklinkFilter` tree for composing boolean filter queries
 //! on backlinks and evaluating them against the database.
 //!
-//! ## Evaluation strategy (H1: keyset + SQL COUNT; #346 P1: SQL-pushdown)
+//! ## Evaluation strategy (keyset + SQL COUNT; #346 P1: SQL-pushdown)
 //!
 //! 1. **Counts** — `SELECT COUNT(*) FROM block_links bl JOIN blocks b …`
 //!    yields `total_count` directly from SQL, without materialising the
@@ -58,7 +58,7 @@ use agaric_core::error::AppError;
 /// Post-space-filter universe. `None` is the unscoped (pre-)
 /// behaviour.
 ///
-/// ## Algorithm (H1)
+/// ## Algorithm
 ///
 /// 1. **`total_count`** — single `SELECT COUNT(*)` over `block_links` joined
 ///    against `blocks` with the base predicates (target match,

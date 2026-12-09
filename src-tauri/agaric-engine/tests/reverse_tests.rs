@@ -1158,6 +1158,7 @@ async fn reverse_purge_block_returns_non_reversible_error() {
         &pool,
         OpPayload::PurgeBlock(PurgeBlockPayload {
             block_id: BlockId::test_id("BLK12"),
+            space_id: None,
         }),
         FIXED_TS,
     )
@@ -1896,7 +1897,7 @@ async fn reverse_delete_attachment_legacy_payload_without_filename_falls_back_to
     )
     .await;
 
-    // The pre-#4262 wire shape: `fs_path` present (C-3 added it), `filename`
+    // The pre-#4262 wire shape: `fs_path` present (delete-time capture added it), `filename`
     // absent entirely. This is the JSON sitting in every op log written
     // before this fix.
     let att_id = BlockId::test_id("ATT_4262L").as_str().to_owned();
@@ -1932,7 +1933,7 @@ async fn reverse_delete_attachment_legacy_payload_without_filename_falls_back_to
     }
 }
 
-/// #4655: the OTHER legacy shape — a PRE-C-3 `delete_attachment` op, written
+/// #4655: the OTHER legacy shape — a pre-`fs_path` `delete_attachment` op, written
 /// before the payload had an `fs_path` field either. `fs_path` is
 /// `#[serde(default)]`, so it deserializes to `""`, and that empty string is
 /// the same "nothing was recorded" sentinel the `filename` sibling above
@@ -1943,7 +1944,7 @@ async fn reverse_delete_attachment_legacy_payload_without_filename_falls_back_to
 /// carried a non-empty delete-time `fs_path`, so nothing distinguished
 /// "empty is a sentinel" from "empty is a path".
 #[tokio::test]
-async fn reverse_delete_attachment_pre_c3_payload_without_fs_path_keeps_the_add_path_4655() {
+async fn reverse_delete_attachment_legacy_payload_without_fs_path_keeps_the_add_path_4655() {
     let (pool, _dir) = test_pool().await;
     let add = append_op(
         &pool,
@@ -1960,7 +1961,7 @@ async fn reverse_delete_attachment_pre_c3_payload_without_fs_path_keeps_the_add_
     )
     .await;
 
-    // The pre-C-3 wire shape: neither `fs_path` nor `filename` present.
+    // The pre-`fs_path` wire shape: neither `fs_path` nor `filename` present.
     // `op_log` is append-only (migration 0036 rejects UPDATE), so the legacy
     // shape has to be written at INSERT time, same as the #4262 sibling above.
     let att_id = BlockId::test_id("ATT_4655L").as_str().to_owned();
@@ -1987,7 +1988,7 @@ async fn reverse_delete_attachment_pre_c3_payload_without_fs_path_keeps_the_add_
         OpPayload::AddAttachment(p) => {
             assert_eq!(
                 p.fs_path, "attachments/photo.png",
-                "#4655: a pre-C-3 delete op records no delete-time path, so the \
+                "#4655: a pre-`fs_path` delete op records no delete-time path, so the \
                  reverse must keep the original add_attachment's — adopting the \
                  empty default restores a row that names no file at all"
             );
@@ -2609,7 +2610,7 @@ async fn compute_reverse_batch_matches_per_op_loop() {
         seq: dup_rec.seq,
     });
 
-    // #3706 review (B-3 parity): the delete's `fs_path` deliberately DIFFERS
+    // #3706 review (batched-vs-single parity): the delete's `fs_path` deliberately DIFFERS
     // from the matching add's (`/tmp/blob_{att_id}.png` vs `/tmp/{att_id}.png`)
     // — simulating a repoint onto a shared blob between the add and the
     // delete, same as the three production repointers. An identical path on
@@ -2807,7 +2808,7 @@ async fn compute_reverse_batch_matches_per_op_loop() {
     for (i, (b, l)) in batched.iter().zip(legacy.iter()).enumerate() {
         assert_eq!(
             b, l,
-            "B-3 parity violation at idx {i}: batched={b:?} vs legacy={l:?}"
+            "batched-vs-single parity violation at idx {i}: batched={b:?} vs legacy={l:?}"
         );
     }
 
@@ -3082,7 +3083,7 @@ async fn compute_reverse_batch_set_delete_set_yields_delete_property() {
 /// 400 terms and prepares fine; at 501 it fails with "too many terms in
 /// compound SELECT". 501 is under `MAX_REVERT_OPS`, so it is legal input.
 #[tokio::test]
-async fn compute_reverse_batch_chunks_large_edit_batch_c5() {
+async fn compute_reverse_batch_chunks_large_edit_batch() {
     use agaric_engine::reverse::{compute_reverse_batch, get_op_records_batch};
 
     let (pool, _dir) = test_pool().await;
@@ -4049,7 +4050,7 @@ async fn reverse_delete_attachment_tie_breaks_on_device_id_3646() {
 // `MAX_SQL_PARAMS / <binds per op>` and maps each chunk's rows back with a
 // bound `chunk_no * chunk_size + j` index. Until now only the `edit_block`
 // helper had a fixture that spanned more than one chunk
-// (`compute_reverse_batch_chunks_large_edit_batch_c5`), so for the position,
+// (`compute_reverse_batch_chunks_large_edit_batch`), so for the position,
 // property and attachment helpers the `chunk_no * chunk_size` base was dead
 // weight: collapse it to 0 and every one-chunk fixture still passed.
 //
@@ -4290,7 +4291,7 @@ async fn compute_reverse_batch_attachment_group_stays_aligned_across_chunks_4656
 
 /// Every edit here carries a `prev_edit`, so the CAUSAL pointer path resolves
 /// every prior text — the reverse of the shape
-/// `compute_reverse_batch_chunks_large_edit_batch_c5` drives, which carries no
+/// `compute_reverse_batch_chunks_large_edit_batch` drives, which carries no
 /// pointer and therefore never reaches this helper at all.
 ///
 /// `fetch_prev_edit_rows_batch` chunks at `MAX_SQL_PARAMS / 3` = 333 ops, so

@@ -168,7 +168,7 @@ pub(crate) async fn add_tag_in_tx(
 /// 3. Appends the supplied `AddTag` `payload` to the op_log (via
 ///    `append_local_op_in_tx`, so the `LAST_APPEND` task-local sees it).
 /// 4. Inserts the `block_tags` row.
-/// 5. Propagates the inherited tag to descendants (P-4).
+/// 5. Propagates the inherited tag to descendants.
 ///
 /// On success returns `Ok(Some(op_record))` — the `AddTag` op record the
 /// caller must `enqueue_background` for post-commit dispatch. The caller is

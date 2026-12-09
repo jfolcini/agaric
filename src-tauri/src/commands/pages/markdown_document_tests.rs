@@ -9,10 +9,10 @@
 //! generator.
 //!
 //! One normalisation: a block with both a task state and a list style is
-//! written as a task, which has no list style (D3), so it reads back without
+//! written as a task, which has no list style (#5691 D3), so it reads back without
 //! one ([`as_document`]). The text with ids beside it has the exceptions
 //! [`document_text_carries`] names. The writer escapes every line that would
-//! start a block of its own (D1 as amended), so the render→read proptests
+//! start a block of its own (#5691 D1 as amended), so the render→read proptests
 //! cannot see the reader start one; [`typed_rows`] read text typed with no
 //! blank line.
 
@@ -48,7 +48,7 @@ fn task(level: usize, content: &str, state: &str) -> BlockSpec {
 }
 
 /// What each block reads back as from a Document buffer: a task has no list
-/// style (D3).
+/// style (#5691 D3).
 fn as_document(mut expected: Vec<Expected>) -> Vec<Expected> {
     for (.., properties) in &mut expected {
         if properties.contains_key("todo_state") {
@@ -59,7 +59,7 @@ fn as_document(mut expected: Vec<Expected>) -> Vec<Expected> {
 }
 
 /// A line a Document buffer reads as a block of its own wherever it stands
-/// (D1 as amended): a heading, a fence or a thematic break, with text after
+/// (#5691 D1 as amended): a heading, a fence or a thematic break, with text after
 /// it or not, now and then after a backslash or shaped like a break but not
 /// one.
 fn arb_own_block_line() -> impl Strategy<Value = String> {
@@ -88,10 +88,10 @@ fn arb_document_block() -> impl Strategy<Value = BlockSpec> {
 }
 
 /// A forest of [`arb_document_block`]s led by one of the dialect's hard shapes
-/// (§ g.4): a plain block under a list block, which only `+` carries (D4), a
+/// (§ g.4): a plain block under a list block, which only `+` carries (#5691 D4), a
 /// first block opening with `---` and a second one, whose line would close the
 /// front matter the first opened, an empty plain block, which only `\`
-/// carries (D4), a plain block under a plain block, a `+` item too (decision 2,
+/// carries (#5691 D4), a plain block under a plain block, a `+` item too (decision 2,
 /// #6277), or a task whose text ends in a word shaped like a Tasks field, which
 /// only an escape keeps text (#6277 D3).
 fn arb_document_forest() -> impl Strategy<Value = Vec<BlockSpec>> {
@@ -514,7 +514,7 @@ fn tree_of(blocks: &[import::ParsedBlock]) -> Vec<BlockShape<'_>> {
         .collect()
 }
 
-/// The hard cases of § g.3, by row, as D1–D4 settle them: each tree and the
+/// The hard cases of § g.3, by row, as #5691 D1–D4 settle them: each tree and the
 /// text it is written as.
 fn document_rows() -> Vec<(&'static str, Vec<BlockSpec>, &'static str)> {
     let with_properties = BlockSpec {
@@ -849,7 +849,7 @@ fn document_rows() -> Vec<(&'static str, Vec<BlockSpec>, &'static str)> {
     ]
 }
 
-/// Text typed with no blank line between blocks (D1 as amended): each text and
+/// Text typed with no blank line between blocks (#5691 D1 as amended): each text and
 /// the tree it reads as. A heading, a fence or a thematic break starts a block
 /// of its own wherever it stands, under a list item's text too, a list item
 /// still interrupts a paragraph, and a tab reaches the next multiple of four.

@@ -13,7 +13,7 @@
 /// [`crate::init`]. Cheap to clone.
 ///
 /// Note: this no longer derives `Copy` — the opt-in OTLP `endpoint`
-/// (`Option<String>`, M8) owns a heap allocation, so the struct is move/clone
+/// (`Option<String>`) owns a heap allocation, so the struct is move/clone
 /// only. It is constructed once and borrowed (`&ObservabilityConfig`)
 /// everywhere, so dropping `Copy` is invisible at the call sites.
 #[derive(Debug, Clone, PartialEq)]
@@ -34,7 +34,7 @@ pub struct ObservabilityConfig {
     /// by [`parse`] so the SDK never sees an out-of-range probability.
     pub sampling_ratio: f64,
 
-    /// Opt-in, loopback-only OTLP/HTTP collector endpoint (M8), or `None`.
+    /// Opt-in, loopback-only OTLP/HTTP collector endpoint, or `None`.
     ///
     /// `None` (the default, when `AGARIC_OTEL_ENDPOINT` is unset) means NO OTLP
     /// exporter is built and the backend exports spans to the local file ONLY —
@@ -77,7 +77,7 @@ impl Default for ObservabilityConfig {
 ///   (case-insensitive). Unset or any other value ⇒ disabled (the default).
 /// - `AGARIC_OTEL_SAMPLE` — sampling ratio parsed as `f64`, clamped to
 ///   `[0, 1]`. Unset or unparseable ⇒ `1.0`.
-/// - `AGARIC_OTEL_ENDPOINT` (M8) — opt-in OTLP/HTTP collector URL. Unset ⇒
+/// - `AGARIC_OTEL_ENDPOINT` — opt-in OTLP/HTTP collector URL. Unset ⇒
 ///   `None` (file-only, zero egress). When set, it is validated by
 ///   [`validate_loopback_endpoint`]: a loopback `http`/`https` endpoint is
 ///   accepted (normalized); ANY non-loopback / malformed value is REJECTED —
@@ -151,7 +151,7 @@ pub fn parse(
 }
 
 /// Validate `raw` as a loopback-only OTLP/HTTP endpoint — the core privacy
-/// guarantee for M8.
+/// guarantee for the OTLP exporter.
 ///
 /// Returns `Some(normalized_url)` IFF `raw` parses as a URL whose:
 /// - scheme is `http` or `https` (plain `http` is the common loopback case —
@@ -268,7 +268,7 @@ mod tests {
         assert_eq!(parse(None, Some("0.5"), None).sampling_ratio, 0.5);
     }
 
-    // ---- M8: opt-in, loopback-only OTLP endpoint -------------------------
+    // ---- opt-in, loopback-only OTLP endpoint -------------------------
 
     #[test]
     fn parse_endpoint_unset_is_none() {

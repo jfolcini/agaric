@@ -208,7 +208,7 @@ fn search_block_row_match_offsets_defaults_to_empty_vec() {
 // ---------------------------------------------------------------------
 
 #[test]
-fn search_filter_pend53_fields_default_to_empty() {
+fn search_filter_fields_default_to_empty() {
     // Old frontends that don't know about the new fields keep working;
     // Every field carries `#[serde(default)]`.
     let filter: SearchFilter =
@@ -222,7 +222,7 @@ fn search_filter_pend53_fields_default_to_empty() {
 }
 
 #[test]
-fn search_filter_pend53_state_priority_roundtrip() {
+fn search_filter_state_priority_roundtrip() {
     let filter: SearchFilter = serde_json::from_value(json!({
         "scope": { "kind": "all_spaces" },
         "stateFilter": ["TODO", "DOING"],
@@ -237,7 +237,7 @@ fn search_filter_pend53_state_priority_roundtrip() {
 }
 
 #[test]
-fn search_filter_pend53_due_filter_named_today() {
+fn search_filter_due_filter_named_today() {
     let filter: SearchFilter = serde_json::from_value(json!({
         "scope": { "kind": "all_spaces" },
         "dueFilter": { "named": "today" },
@@ -252,7 +252,7 @@ fn search_filter_pend53_due_filter_named_today() {
 }
 
 #[test]
-fn search_filter_pend53_due_filter_op_form() {
+fn search_filter_due_filter_op_form() {
     let filter: SearchFilter = serde_json::from_value(json!({
         "scope": { "kind": "all_spaces" },
         "dueFilter": { "op": { "op": "gte", "date": "2026-01-01" } },
@@ -270,7 +270,7 @@ fn search_filter_pend53_due_filter_op_form() {
 }
 
 #[test]
-fn search_filter_pend53_property_filters_roundtrip() {
+fn search_filter_property_filters_roundtrip() {
     let filter: SearchFilter = serde_json::from_value(json!({
         "scope": { "kind": "all_spaces" },
         "propertyFilters": [

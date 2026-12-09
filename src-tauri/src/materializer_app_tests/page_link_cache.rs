@@ -1,7 +1,7 @@
 use super::*;
 
 // ====================================================================
-// page_link_cache integration (SQL-review §H-2)
+// page_link_cache integration
 // ====================================================================
 
 /// `ReindexBlockLinks` fans out the per-block rollup into

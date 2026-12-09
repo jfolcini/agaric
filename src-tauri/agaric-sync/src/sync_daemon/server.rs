@@ -6,8 +6,8 @@
 //! one thing: **identity arrived after the connection did.** The old TLS acceptor took
 //! anonymous clients and the certificates were self-signed, so `CN=agaric-{victim}`
 //! could be minted by anyone. The CN was a *claim*, and everything guarding it —
-//! `verify_peer_cert`, `CertVerifyResult`, the B-33 hash pin, #800's missing-cert
-//! rejection, B-34's CN-vs-heads check — was app-layer compensation for that.
+//! `verify_peer_cert`, `CertVerifyResult`, the cert hash pin, #800's missing-cert
+//! rejection, the CN-vs-heads check — was app-layer compensation for that.
 //!
 //! [`EndpointId`](iroh::EndpointId) is not a claim. It is an ed25519 public key
 //! authenticated by the
@@ -23,7 +23,7 @@
 //! and the reason each survives is that none of them was ever about proving the peer's
 //! identity:
 //!
-//! * **S-1**, the unpaired gate. A key with no `peer_refs` row is a stranger, however
+//! * **The unpaired-device gate.** A key with no `peer_refs` row is a stranger, however
 //!   well authenticated.
 //! * **#855**, the pairing-passphrase proof. Its comment used to say "CN-spoof guard",
 //!   which makes it read like part of the cert defence — the single most likely mistake
@@ -31,7 +31,7 @@
 //!   that connected during it. What changed is the proof's job, not its necessity: from
 //!   "defend against a spoofed identity being pinned as the victim" to "authorize a
 //!   genuine but unknown identity". Narrower, still required.
-//! * **S-5**, the per-peer lock, so an inbound session cannot run concurrently with an
+//! * **The per-peer lock**, so an inbound session cannot run concurrently with an
 //!   outbound one to the same device.
 //! * **#2537**, cancel ownership: rejection paths leave `owns == false` so a pending
 //!   user cancel is preserved for its real target.
@@ -138,7 +138,7 @@ pub const PAIRING_PROOF_REQUIRED_MESSAGE: &str = "pairing passphrase proof requi
 /// #3504: a joiner whose own window is still open dials a host whose window has
 /// already lapsed (the host armed at dialog-open, the joiner at confirm-time, so
 /// the joiner's window outlives the host's by however long the user spent
-/// walking over and typing). The host has no marker left, S-1 falls to its
+/// walking over and typing). The host has no marker left, the unpaired-device gate falls to its
 /// `Unpaired` arm, and *this* is what comes back — not
 /// [`PAIRING_PROOF_REQUIRED_MESSAGE`], which was the only string the frontend
 /// knew.
@@ -162,14 +162,14 @@ pub const PEER_NOT_PAIRED_MESSAGE: &str = "peer not paired with this device";
 pub enum Rejection {
     /// The first frame was not a `HeadExchange`.
     NotHeadExchange,
-    /// The key is not bound to any peer and no pairing is in progress (S-1).
+    /// The key is not bound to any peer and no pairing is in progress (the unpaired-device gate).
     Unpaired,
     /// A pairing is in progress but the peer did not prove it knows the passphrase
     /// (#855).
     PairingProofMissing,
     /// The peer resolved to this very device.
     Self_,
-    /// Another session with this peer is already running (S-5).
+    /// Another session with this peer is already running (the per-peer lock).
     Busy,
 }
 
@@ -523,7 +523,7 @@ fn heads_are_ambiguous(
             > 1
 }
 
-/// S-1 and #855: may this key sync with us, and under what identity?
+/// The unpaired-device gate and #855: may this key sync with us, and under what identity?
 ///
 /// `Ok(None)` means the session was rejected and the rejection already sent —
 /// the caller returns without opening a session.
@@ -574,8 +574,9 @@ async fn admit_peer(
             // `peer_refs` row at confirm time — `confirm_pairing_inner` only writes a
             // `set_pending_pairing` marker, because the QR carries just the passphrase
             // and the joiner's real identity is unknown until it connects. Without an
-            // exception here, S-1 rejects that very first post-pair connection before
-            // any binding can happen, and neither device can complete a first sync.
+            // exception here, the unpaired-device gate rejects that very first post-pair
+            // connection before any binding can happen, and neither device can complete a first
+            // sync.
             let Some(expected_proof) = peer_refs::get_pending_pairing_proof(ctx.pool).await? else {
                 tracing::warn!(
                     endpoint_id = %ctx.endpoint_id,
@@ -620,7 +621,7 @@ async fn admit_peer(
                 // #3491: this `reject` also raises the rejection on THIS device's own
                 // event sink (see the function's docs), so the side that detected the
                 // mismatch stops depending on having been the side that dialled.
-                // `endpoint_id_str` for the same reason as the S-1 branch above: a
+                // `endpoint_id_str` for the same reason as the unpaired-device branch above: a
                 // peer that just failed the proof has not earned the right to name
                 // itself, and the frontend keys on `message` regardless.
                 reject(
@@ -715,7 +716,7 @@ async fn offer_snapshot_catchup(
     }
 }
 
-/// File transfer phase (F-14).
+/// File transfer phase.
 ///
 /// #1605: the daemon's REAL shared cancel flag is threaded through, so a shutdown or
 /// user-cancel aborts a multi-gigabyte transfer between files rather than running it
@@ -797,7 +798,7 @@ async fn bind_peer_to_key(
     // and why a failed read denies rather than assumes.
     //
     // The old stack refused this because the cert CN was checked against the pinned
-    // hash (#800, B-33). Here the check is simpler and stronger: a peer whose row
+    // hash (#800). Here the check is simpler and stronger: a peer whose row
     // already names a different key is not re-bound, whatever it claims. Re-pairing a
     // device that legitimately changed keys goes through `delete_peer_ref` first, which
     // is a deliberate act rather than a side effect of one session.
@@ -945,8 +946,8 @@ fn observed_address(conn: &iroh::endpoint::Connection) -> Option<String> {
 /// `authenticated_as_settled_id` is exactly the two outcomes where the id and the
 /// handshake key are known to belong together:
 ///
-/// * `!pairing_pending` — S-1 resolved the row from the key the QUIC handshake
-///   proved, and that row's id went to the FSM as `expected_remote_id`, which it
+/// * `!pairing_pending` — the unpaired-device gate resolved the row from the key the QUIC
+///   handshake proved, and that row's id went to the FSM as `expected_remote_id`, which it
 ///   takes verbatim in preference to the advertised heads. The id is our store's,
 ///   not the peer's word.
 /// * `bound_to_this_key` — the TOFU bind just accepted this key for this id, so from
@@ -1191,7 +1192,7 @@ async fn finish_responder(
     }
 }
 
-/// S-5: per-peer mutual exclusion.
+/// Per-peer mutual exclusion (the per-peer lock).
 ///
 /// The key is the handshake-authenticated endpoint id, which is also what
 /// `session_supervisor::try_sync_with_peer` locks on — see [`peer_lock_key`] for why
