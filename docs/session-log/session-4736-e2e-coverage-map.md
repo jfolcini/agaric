@@ -34,13 +34,13 @@ Old and new selector over each PR's file list (`pulls/<n>/files`), Playwright la
 | the whole lane | 32 | 37 |
 
 - The whole-lane share did not fall. Of the 37, 25 touch shared infrastructure (the mock, `e2e/` helpers, a config or lockfile), 9 touch a file every spec runs, and 3 only a file the map lacks with no area.
-- 12 of the 24 PRs the tags gave a pick for got a larger one: the map shows specs running a changed file that its tags did not name. Six PRs narrowed sharply (311 to 13, 309 to 18, 382 to 62, 377 to 61, 106 to 13, 98 to 24).
+- 12 of the 24 PRs the tags gave a pick for got a larger one: the map shows specs running a changed file that its tags did not name. Nine narrowed, six of them sharply (316 to 13, 314 to 18, 390 to 62, 384 to 61, 106 to 13, 102 to 24).
 - Local runs: the cap let 2 of these PRs run anything. Without it 19 run their pick, 8 of them at 340 specs or more.
-- A file-level map narrows a focused change and not a broad one: 287 of the 1,075 mapped files run in every spec, and another 166 in 300 or more.
+- A file-level map narrows a focused change and not a broad one: 287 of the 1,077 mapped files run in every spec, another 166 in 300 or more of the 466, and 485 in fewer than 50.
 
 ## Checks
 
-- The map came from one clean run of both lanes with coverage: 1,423 mock tests and 1,339 bridge tests passed, none failed. The specs `main` added or changed during the session were then run again on both lanes into the same coverage directory, and the map rebuilt.
+- The map came from one clean run of both lanes with coverage: 1,423 mock tests and 1,339 bridge tests passed, none failed. `main` then added 14 specs and changed 29; those 43 ran again on both lanes into the same coverage directory (171 and 160 tests passed) and the map was rebuilt.
 - Two coverage runs of the same 12 specs recorded the same files: 5,832 spec-and-file pairs, no difference.
 - Each new or changed test was shown red by one mutation of the code it covers, restored on exit: 10 in `e2e-related.sh`, 7 in `e2e-coverage-map.mjs`, one each in `classify-changes.sh` and `playwright-shard.mjs`.
 - `node --test scripts/e2e-related.test.mjs`, the three touched vitest files, `npm run typecheck`, and the pre-commit and manual-stage hooks over the changed files.
