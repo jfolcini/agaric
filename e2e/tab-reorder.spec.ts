@@ -3,9 +3,9 @@ import type { Locator, Page } from '@playwright/test'
 import { dndClickGuardLifted, expect, navigateToView, openPage, test, waitForBoot } from './helpers'
 
 /**
- * The tab strip (#5691): a middle click on a tab closes it, and a tab moves by
- * drag or by Space, arrows, Space. The order is the tabs store's, kept in
- * `agaric:tabs` like the tabs themselves.
+ * The tab strip (#5691): a middle click on a tab or a click on its x closes it,
+ * and a tab moves by drag or by Space, arrows, Space. The order is the tabs
+ * store's, kept in `agaric:tabs` like the tabs themselves.
  */
 
 function tabs(page: Page): Locator {
@@ -50,6 +50,16 @@ test.describe('Tab strip: middle click and reorder (#5691) @pages', () => {
 
   test('a middle click closes the tab and leaves the page on screen', async ({ page }) => {
     await tabs(page).nth(1).click({ button: 'middle' })
+
+    await expect(tabs(page)).toHaveText(['Getting Started', 'Projects'])
+    await expect(tabs(page).first()).toHaveAttribute('aria-selected', 'true')
+    await expect(page.locator('[aria-label="Page title"]')).toHaveText('Getting Started')
+  })
+
+  // The x is an aria-hidden span inside the tab (a nested button is not
+  // allowed); Ctrl+W and the middle click are its accessible routes.
+  test('a click on a tab’s x closes it without switching to it', async ({ page }) => {
+    await tabs(page).nth(1).locator('[data-tab-close]').click()
 
     await expect(tabs(page)).toHaveText(['Getting Started', 'Projects'])
     await expect(tabs(page).first()).toHaveAttribute('aria-selected', 'true')

@@ -103,3 +103,39 @@ test.describe('a touch tablet keeps the pinned sidebar @mobile', () => {
     await expect(page.getByTestId('mobile-sidebar-trigger')).toHaveCount(0)
   })
 })
+
+// #1422 — the first phone launch explains the touch gestures once. The config
+// presets the seen-flag for every other spec; this one starts without it.
+test.describe('the gesture coach mark @mobile @boot', () => {
+  test.use({
+    storageState: async ({ baseURL }, provide) => {
+      const localStorage = [{ name: 'agaric-onboarding-done', value: 'true' }]
+      await provide({ cookies: [], origins: [{ origin: baseURL ?? '', localStorage }] })
+    },
+  })
+
+  test('Got it dismisses it, and the next launch does not show it again', async ({ page }) => {
+    await waitForBoot(page)
+    const coachMark = page.getByRole('dialog', { name: 'Touch gestures' })
+    await expect(coachMark).toBeVisible()
+
+    await coachMark.getByRole('button', { name: 'Got it' }).click()
+    await expect(coachMark).toHaveCount(0)
+
+    const nextLaunch = await page.context().newPage()
+    await waitForBoot(nextLaunch)
+    // The coach mark's lazy chunk loads on every phone launch; once it has run,
+    // a dialog it opened would be on screen.
+    await expect
+      .poll(() =>
+        nextLaunch.evaluate(() =>
+          performance.getEntriesByType('resource').some((e) => e.name.includes('GestureCoachMark')),
+        ),
+      )
+      .toBe(true)
+    await nextLaunch.evaluate(
+      () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+    )
+    await expect(nextLaunch.getByRole('dialog', { name: 'Touch gestures' })).toHaveCount(0)
+  })
+})

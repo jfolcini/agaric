@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 
+import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import { expect, test, waitForBoot } from './helpers'
 
 /**
@@ -39,4 +40,70 @@ test('a dragged sidebar width is the width the next launch opens at @settings', 
   const nextLaunch = await page.context().newPage()
   await waitForBoot(nextLaunch)
   await expect.poll(() => sidebarWidth(nextLaunch)).toBe(widened)
+})
+
+const sidebar = (page: Page) => page.locator('[data-slot="sidebar"]')
+
+test('a click on the rail collapses and expands the sidebar, and a double-click resets its width @settings', async ({
+  page,
+}) => {
+  await waitForBoot(page)
+  const startWidth = await sidebarWidth(page)
+  if (startWidth === undefined) throw new Error('the sidebar has no layout box')
+  const rail = page.locator('[data-slot="sidebar-rail"]')
+
+  await rail.click()
+  await expect(sidebar(page)).toHaveAttribute('data-state', 'collapsed')
+  await rail.click()
+  await expect(sidebar(page)).toHaveAttribute('data-state', 'expanded')
+  // Measured once the width has eased back, or the drag starts off the rail.
+  await expect.poll(() => sidebarWidth(page)).toBe(startWidth)
+
+  const box = await rail.boundingBox()
+  if (box === null) throw new Error('the sidebar rail has no layout box')
+  const x = box.x + box.width / 2
+  const y = box.y + box.height / 2
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.mouse.move(x + DRAG_PX, y, { steps: 6 })
+  await page.mouse.up()
+  await expect.poll(() => sidebarWidth(page)).toBe(startWidth + DRAG_PX)
+  await rail.click()
+  await expect(sidebar(page)).toHaveAttribute('data-state', 'collapsed')
+
+  // The double-click alone: a mouse's first click toggles the sidebar and
+  // slides the rail out from under its second.
+  await rail.dispatchEvent('dblclick')
+  await expect(sidebar(page)).toHaveAttribute('data-state', 'expanded')
+  await expect.poll(() => sidebarWidth(page)).toBe(startWidth)
+})
+
+test('Ctrl+B folds the sidebar to its rail, whose space badge cycles the spaces @settings @spaces', async ({
+  page,
+}) => {
+  await waitForBoot(page)
+  // Outside the editor: inside one, Ctrl+B is Bold.
+  await page.locator('header').first().click()
+
+  await page.keyboard.press('Control+b')
+  await expect(sidebar(page)).toHaveAttribute('data-state', 'collapsed')
+  const badge = page.getByTestId('space-accent-badge')
+  await expect(badge).toHaveAccessibleName('Personal space — click to switch')
+
+  await badge.click()
+  await expect(badge).toHaveAccessibleName('Work space — click to switch')
+  await expect(badge).toHaveAttribute('data-space-id', SEED_IDS.SPACE_WORK)
+  // The switch lands the focus in the new space's journal: leave it again.
+  await page.locator('header').first().click()
+
+  await page.keyboard.press('Control+b')
+  await expect(sidebar(page)).toHaveAttribute('data-state', 'expanded')
+  await expect(page.getByRole('combobox', { name: 'Switch space', exact: true })).toContainText(
+    'Work',
+  )
+
+  // Two spaces: the next after the last is the first.
+  await page.keyboard.press('Control+b')
+  await badge.click()
+  await expect(badge).toHaveAttribute('data-space-id', SEED_IDS.SPACE_PERSONAL)
 })
