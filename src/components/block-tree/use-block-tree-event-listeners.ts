@@ -55,6 +55,7 @@ import {
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { type BlockCommandHandler, registerBlockCommandTarget } from '@/stores/block-command-bus'
+import { useBlockStore } from '@/stores/blocks'
 import { clearTaskStates, type PageBlockState } from '@/stores/page-blocks'
 
 /** Known callout variants (mirrors `CALLOUT_CONFIG` in RichContentRenderer). */
@@ -153,6 +154,10 @@ export function useBlockTreeEventListeners(options: UseBlockTreeEventListenersOp
     // blockId is unused here.
     const onOpenQueryBuilder: BlockCommandHandler = () => {
       handleOpenQueryBuilder()
+      // From the toolbar, focus goes from its menu to the builder without leaving
+      // the editor, which would then show its text from before the save. Leave the
+      // block now, as `/query`'s blur does, so it renders the query it gets.
+      useBlockStore.getState().setFocused(null)
     }
 
     // #281 — toolbar emoji button opens the browse-grid dialog for the focused
