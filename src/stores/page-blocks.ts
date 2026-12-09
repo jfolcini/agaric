@@ -29,6 +29,7 @@ import { stopReading } from '@/lib/speech/read-aloud'
 import { buildFlatTree } from '@/lib/tree-utils'
 import { useBlockStore } from '@/stores/blocks'
 import { buildBlocksById, reuseUnchangedBlocks } from '@/stores/page-blocks-map'
+import { createOptimisticWrite } from '@/stores/page-blocks-optimistic'
 import { createReducers } from '@/stores/page-blocks-reducers'
 import type { PageBlockState } from '@/stores/page-blocks-types'
 import { useRecentPagesStore } from '@/stores/recent-pages'
@@ -235,6 +236,15 @@ export function createPageBlockStore(pageId: string): StoreApi<PageBlockState> {
     }
   }
 
+  function holdLoads(): () => void {
+    const { held, answered } = takeHold()
+    heldLoads.add(held)
+    return () => {
+      heldLoads.delete(held)
+      answered()
+    }
+  }
+
   /** Settles once every hold taken so far is released; `null` when none is held. */
   function pendingHolds(): Promise<unknown> | null {
     if (heldBlocks.size + heldLoads.size === 0) return null
@@ -284,14 +294,8 @@ export function createPageBlockStore(pageId: string): StoreApi<PageBlockState> {
 
     getBlockById: (id: string) => get().blocksById.get(id),
 
-    holdLoads: () => {
-      const { held, answered } = takeHold()
-      heldLoads.add(held)
-      return () => {
-        heldLoads.delete(held)
-        answered()
-      }
-    },
+    holdLoads,
+    optimisticWrite: createOptimisticWrite({ set, get, holdLoads }),
 
     load: async () => {
       // No active space yet: fail closed rather than send an empty space id,

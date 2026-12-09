@@ -15,7 +15,7 @@
  *
  *  1. **Family allowlist.** The page-block-store family (`page-blocks.ts`,
  *     `page-blocks-reducers.ts`, `page-blocks-map.ts`, `page-blocks-move.ts`,
- *     `page-blocks-types.ts`) may only import the OTHER store modules listed
+ *     `page-blocks-optimistic.ts`, `page-blocks-types.ts`) may only import the OTHER store modules listed
  *     in `PAGE_BLOCK_STORE_ALLOWED_IMPORTS` below. That allowlist mirrors
  *     what the family legitimately depends on today (global focus, current
  *     space, page-level undo) — a new cross-store import from this family is
@@ -45,6 +45,7 @@ export const PAGE_BLOCK_STORE_FAMILY = [
   'page-blocks-reducers.ts',
   'page-blocks-map.ts',
   'page-blocks-move.ts',
+  'page-blocks-optimistic.ts',
   'page-blocks-types.ts',
 ]
 

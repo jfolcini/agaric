@@ -197,7 +197,6 @@ export function useBlockProperties(
   clearLists: (ids: string[]) => Promise<OpRef[]> | OpRef[] = clearListStyles,
 ): UseBlockPropertiesReturn {
   const pageStore = usePageBlockStoreApi()
-  const enqueueTodoToggle = useToggleQueue()
   const enqueuePriorityToggle = useToggleQueue()
 
   /** Get the current todo state for a block from the block store. */
@@ -210,58 +209,37 @@ export function useBlockProperties(
   /** Cycle through task states: none -> TODO -> DOING -> DONE -> CANCELLED -> none. */
   const handleToggleTodo = useCallback(
     (blockId: string) =>
-      enqueueTodoToggle(blockId, async () => {
-        const current = pageStore.getState().blocksById.get(blockId)?.todo_state ?? null
+      pageStore.getState().optimisticWrite(blockId, (state) => {
+        const current = state.blocksById.get(blockId)?.todo_state ?? null
         const nextState = nextTaskState(current)
+        return {
+          patch: { todo_state: nextState },
+          send: async () => unwrap(await commands.setTodoState(blockId, nextState)).op_refs,
+          failed: () => {
+            notify.error(i18n.t('blockTree.setTaskStateFailed'))
+          },
+          commit: async (stateRefs: OpRef[]) => {
+            // Only once the state is written: a refused write clears nothing.
+            const refs =
+              current === null && nextState !== null
+                ? [...stateRefs, ...(await clearLists([blockId]))]
+                : stateRefs
+            const { rootParentId } = pageStore.getState()
+            if (rootParentId) useUndoStore.getState().onNewAction(rootParentId, refs)
 
-        // Optimistic update (before IPC) to prevent race on rapid toggles. A
-        // reload meanwhile (another task's repeat, a sync) waits for the write.
-        const release = pageStore.getState().holdLoads()
-        pageStore.setState((s) => ({
-          blocks: s.blocks.map((b) => (b.id === blockId ? { ...b, todo_state: nextState } : b)),
-        }))
+            // F-37: warn when completing a task that has unresolved dependencies
+            if (nextState === 'DONE') warnIfBlocked(blockId)
 
-        let refs: OpRef[]
-        try {
-          refs = unwrap(await commands.setTodoState(blockId, nextState)).op_refs
-        } catch {
-          // #2922 — only revert if nothing newer has superseded this call's
-          // write. `enqueueTodoToggle` already prevents another queued
-          // toggle on this block from starting while this IPC is in flight,
-          // but an external write (sync echo, undo, concurrent editor) can
-          // still land on the block during the await — don't clobber it by
-          // reverting to a now-stale `current`.
-          const live = pageStore.getState().blocksById.get(blockId)?.todo_state ?? null
-          if (live === nextState) {
-            pageStore.setState((s) => ({
-              blocks: s.blocks.map((b) => (b.id === blockId ? { ...b, todo_state: current } : b)),
-            }))
-          }
-          notify.error(i18n.t('blockTree.setTaskStateFailed'))
-          return
-        } finally {
-          // Before this toggle's own repeat reload, which would wait on it.
-          release()
+            announce(
+              i18n.t('announce.taskState', {
+                state: nextState ? stateLabel(nextState) : 'none',
+              }),
+            )
+            if (nextState === 'DONE') await reloadIfRepeating(blockId, pageStore)
+          },
         }
-
-        // Only once the state is written: a refused write clears nothing.
-        if (current === null && nextState !== null) {
-          refs = [...refs, ...(await clearLists([blockId]))]
-        }
-        const { rootParentId } = pageStore.getState()
-        if (rootParentId) useUndoStore.getState().onNewAction(rootParentId, refs)
-
-        // F-37: warn when completing a task that has unresolved dependencies
-        if (nextState === 'DONE') warnIfBlocked(blockId)
-
-        announce(
-          i18n.t('announce.taskState', {
-            state: nextState ? stateLabel(nextState) : 'none',
-          }),
-        )
-        if (nextState === 'DONE') await reloadIfRepeating(blockId, pageStore)
       }),
-    [pageStore, enqueueTodoToggle, clearLists],
+    [pageStore, clearLists],
   )
 
   /** Cycle through the priority levels: `PRIORITY_CYCLE`. */

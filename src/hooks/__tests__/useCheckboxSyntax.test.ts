@@ -170,6 +170,7 @@ describe('useCheckboxSyntax', () => {
       seeding: null,
       getBlockById: (id: string) => initialBlocks.find((b) => b.id === id),
       holdLoads: () => () => undefined,
+      optimisticWrite: vi.fn(),
       load: vi.fn(),
       createBelow: vi.fn(),
       edit: vi.fn(),

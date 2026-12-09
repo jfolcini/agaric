@@ -30,6 +30,7 @@ import {
   buildBlocksById,
   cloneBlocksByIdWith,
   cloneBlocksByIdWithout,
+  withFields,
 } from '@/stores/page-blocks-map'
 import {
   applyProvisionalMove,
@@ -89,23 +90,6 @@ function announceCreatedNames(rows: readonly BlockRow[], spaceId: string | null)
     if (row.block_type === 'page') notifyPageAdded(row.id, name, spaceId)
     else notifyTagAdded(row.id, name, spaceId)
   }
-}
-
-/**
- * `state` with one block's content replaced, copying that slot and key only,
- * so every other row keeps its object and skips its memoized render (#2200).
- */
-function withContent(
-  state: PageBlockState,
-  blockId: string,
-  content: string,
-): Partial<PageBlockState> {
-  const idx = state.blocks.findIndex((b) => b.id === blockId)
-  if (idx < 0) return {}
-  const edited = { ...(state.blocks[idx] as FlatBlock), content }
-  const blocks = state.blocks.slice()
-  blocks[idx] = edited
-  return { blocks, blocksById: cloneBlocksByIdWith(state.blocksById, [edited]) }
 }
 
 /**
@@ -324,7 +308,7 @@ export function createReducers({
         // Copy only the edited slot and key: rows memo on block object identity,
         // and a whole-array walk or Map rebuild per keystroke fans out to every
         // mounted row (#2200).
-        set((state) => withContent(state, blockId, content))
+        set((state) => withFields(state, blockId, { content }))
         const held = heldBlocks.get(blockId)
         if (held) await held
         // Retry pool_busy before rolling back text the user can see (#730).
@@ -1134,7 +1118,7 @@ export function createReducers({
         if (anchor) {
           // Before the reload, which keeps a focused block's text as the store holds it.
           const content = anchor.content ?? ''
-          set((state) => withContent(state, anchorBlockId, content))
+          set((state) => withFields(state, anchorBlockId, { content }))
           onSpliced?.(content)
         }
         await get().load()
