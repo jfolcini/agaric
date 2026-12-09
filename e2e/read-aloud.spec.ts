@@ -192,6 +192,19 @@ test.describe('Read aloud @attachments @editor @pages @search', () => {
     await expect(readingToast(page)).toBeVisible()
   })
 
+  test('Stop reading aloud in the palette ends the reading', async ({ page }) => {
+    await runPaletteCommand(page, 'read-page-aloud')
+    await expect.poll(() => spoken(page)).toEqual([PAGE])
+    await expect(readingToast(page)).toBeVisible()
+
+    await runPaletteCommand(page, 'stop-reading')
+    await expect(readingToast(page)).toBeHidden()
+    expect(await cancels(page)).toBe(1)
+    // A stopped reading does not go on to the next block.
+    await finishUtterance(page)
+    expect(await spoken(page)).toEqual([PAGE])
+  })
+
   test('navigating away ends the reading', async ({ page }) => {
     await runPaletteCommand(page, 'read-page-aloud')
     await expect.poll(() => spoken(page)).toEqual([PAGE])
