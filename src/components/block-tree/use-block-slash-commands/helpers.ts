@@ -11,6 +11,7 @@ import type {
 } from '@/components/block-tree/use-block-slash-commands/types'
 import { notifyUnknownNodeTypeToast } from '@/editor/markdown-serialize-toast'
 import { serialize } from '@/editor/markdown-serializer'
+import type { PickerItem } from '@/editor/SuggestionList'
 import type { DocNode } from '@/editor/types'
 import { unwrap } from '@/lib/app-error'
 import type { OpRef } from '@/lib/bindings'
@@ -31,6 +32,19 @@ export function notifyUndo(rootParentId: string | null, opRefs?: OpRef[]): void 
   const { onNewAction } = useUndoStore.getState()
   if (opRefs) onNewAction(rootParentId, opRefs)
   else onNewAction(rootParentId)
+}
+
+/** A family's parent row (`/turn`, `/effort`, `/repeat`) does nothing itself: it opens the menu on its family. */
+export async function openFamily(ctx: SlashCommandContext, item: PickerItem): Promise<void> {
+  const { editor } = ctx.rovingEditor
+  if (!editor) return
+  try {
+    // Imported on use: a static import would put the editor stack on BlockTree's startup graph (#2939).
+    const { openSlashPicker } = await import('@/editor/extensions/slash-command')
+    openSlashPicker(editor, item.id)
+  } catch (err) {
+    logger.warn('useBlockSlashCommands', 'the family menu failed to open', { id: item.id }, err)
+  }
 }
 
 export function readCurrentContent(ctx: SlashCommandContext): string {
