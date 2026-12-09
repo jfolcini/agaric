@@ -8,7 +8,8 @@ Issue #7341, Tier 3 item "Errors shown to the user". The rule "errors shown to t
 - `ErrorOrCopy<E>` (`src/lib/error-display.ts`) accepts `UiCopy` or any non-string value, and turns a plain `string` or `number` into a type error. `notify.error`, `notify.retry`, `ListErrorState` and `formatErrorForDisplay` take it; `formatErrorForDisplay` returns `UiCopy`, the one place a backend message becomes copy.
 - The deliberate-copy path is `t()` itself; a raw string needs an explicit `as UiCopy`, which reads as what it is.
 - `ListErrorState`'s `message` prop became `error`. Error states that feed inline banners are typed `UiCopy | null`, so tsc found each raw message that reached them.
-- The types cannot see an error interpolated into copy (`t('…', { message: String(err) })`); those were found by grep, and the AGENTS.md bullet keeps that one clause.
+- The types cannot see an error interpolated into copy (`t('…', { message: String(err) })`); those were found by grep.
+- The root AGENTS.md bullet is deleted, per the maintainer's ruling that a rule code enforces keeps no prose, not even a pointer.
 
 ## What the migration fixed
 

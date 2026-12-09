@@ -135,7 +135,6 @@ Each release artifact ships SBOMs and an OpenVEX document generated together (`.
 - **State:** Zustand stores in `src/stores/`. `usePageBlockStore` is a per-page factory (`createPageBlockStore(pageId)` + `PageBlockContext`); `useBlockStore` holds focus and selection only.
 - **Editor:** one roving TipTap instance per mounted `BlockTree` (invariant 4) with the extensions in `src/editor/extensions/`. Serializer: `src/editor/markdown-serializer.ts`, no external deps.
 - **Logging:** `src/lib/logger.ts` writes to the console and, at `warn` and `error` only, to the Rust log; production drops `debug` and `info`, so a milestone that must reach the log calls `logFrontend` (`@/lib/ipc-helpers`). Never swallow errors silently; `.catch(() => {})` is banned, use `logger.warn` / `logger.error`.
-- **Errors shown to the user:** error surfaces take the caught error or `t()` copy, never a message string (`ErrorOrCopy`, `src/lib/error-display.ts`). An error interpolated into copy goes through `formatErrorForDisplay` first, which the types cannot check.
 - **Style:** 2-space indent, single quotes, no semicolons, 100 columns (oxfmt).
 
 ## Frontend Development Guidelines
