@@ -1,4 +1,4 @@
-# Session 4726 — apply the enforced-prose ruling to every AGENTS.md
+# Session 4727 — apply the enforced-prose ruling to every AGENTS.md
 
 #7341's maintainer ruling (2026-12-09) says that once code enforces a rule, its prose goes, including any pointer to the check. The check's failure message becomes the documentation.
 
