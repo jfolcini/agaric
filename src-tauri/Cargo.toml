@@ -25,7 +25,7 @@ members = [".", "agaric-core", "agaric-store", "agaric-engine", "agaric-sync", "
 
 [package]
 name = "agaric"
-version = "1.0.4"
+version = "1.0.5"
 edition = "2024"
 # The Rust of Flathub's `rust-stable` extension, which builds the Flatpak
 # (packaging/flathub/README.md) and trails rust-toolchain.toml's pin: cargo
