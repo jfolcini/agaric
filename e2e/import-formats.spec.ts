@@ -763,6 +763,71 @@ test.describe('Folder picked in the system dialog @markdown', { tag: '@real-only
   })
 })
 
+// Every other test here sets a hidden input directly, so these press the button
+// a person does.
+test.describe('Data tab import buttons @markdown @settings', () => {
+  const chooserImports = [
+    {
+      button: 'Choose files',
+      file: 'btn-md.md',
+      contents: '- btn-md-body\n',
+      title: 'btn-md',
+      result: 'import-result',
+    },
+    {
+      button: 'Import Evernote (.enex)',
+      file: 'btn.enex',
+      contents: enex('btn-enex', '<div>btn-enex-body</div>'),
+      title: 'btn/btn-enex',
+      result: 'import-result',
+    },
+    {
+      button: 'Import Joplin (.jex)',
+      file: 'btn.jex',
+      contents: tar([
+        [
+          `${'a'.repeat(32)}.md`,
+          joplinItem('btn-jex\n\nbtn-jex-body', { id: 'a'.repeat(32), parent_id: '', type_: '1' }),
+        ],
+      ]),
+      title: 'btn-jex',
+      result: 'import-result',
+    },
+    {
+      button: 'Import bibliography (.bib/.json)',
+      file: 'btn.bib',
+      contents:
+        '@article{btnkey,\n  author = {Btnfam, Test},\n  title = {T},\n  year = {2024}\n}\n',
+      title: 'Btnfam 2024',
+      result: 'bib-import-summary',
+    },
+  ]
+  for (const { button, file, contents, title, result } of chooserImports) {
+    test(`${button} opens the file chooser and imports the picked file`, async ({ page }) => {
+      await navigateToDataSettings(page)
+      const [chooser] = await Promise.all([
+        page.waitForEvent('filechooser'),
+        page.getByRole('button', { name: button, exact: true }).click(),
+      ])
+      await chooser.setFiles({ name: file, mimeType: '', buffer: Buffer.from(contents) })
+      await expect(page.getByTestId(result)).toBeVisible()
+
+      await reopenTitled(page, title)
+    })
+  }
+
+  // The desktop app picks a vault in the system's folder dialog (#7201).
+  test('Import Obsidian vault imports the folder picked in the system dialog', async ({ page }) => {
+    await stubFolderPick(page, folderOnDisk('btn-vault', { 'btn-obs.md': '- btn-obs-body\n' }))
+    await navigateToDataSettings(page)
+    await page.getByRole('button', { name: 'Import Obsidian vault', exact: true }).click()
+    await expect(page.getByTestId('import-result')).toContainText('Imported “btn-obs”')
+
+    await reopenTitled(page, 'btn-obs')
+    await expect(rowOf(page, 'btn-obs-body')).toBeVisible()
+  })
+})
+
 // #6277 G5 — a file whose title names a page with blocks merges into it as an
 // Edit as Markdown save of the file does, after a dialog listing the pages it
 // updates (`list_import_merges`).
@@ -874,6 +939,26 @@ test.describe(
       await expect(rowOf(page, 'lsm-beta-edited')).toBeVisible()
       await expect(rowOf(page, 'lsm-gamma')).toBeVisible()
       await expect(page.locator('span[data-page-title="lsm-notes (2)"]')).toHaveCount(0)
+    })
+
+    test('Cancel in the dialog imports nothing and leaves the page as it was', async ({ page }) => {
+      await importMarkdownPage(page, 'mc-plan', 'mc-alpha\n\nmc-beta\n')
+      await page.getByTestId('import-file-input').setInputFiles({
+        name: 'mc-plan.md',
+        mimeType: 'text/markdown',
+        buffer: Buffer.from('mc-alpha\n\nmc-edited\n'),
+      })
+      const dialog = page.getByTestId('import-merge-dialog')
+      await expect(dialog.getByTestId('import-merge-pages').locator('li')).toHaveText(['mc-plan'])
+      await dialog.getByRole('button', { name: 'Cancel', exact: true }).click()
+      await expect(page.getByTestId('import-result-cancelled')).toHaveText(
+        'Import cancelled — 0 files imported.',
+      )
+
+      await pageIdTitled(page, 'mc-plan')
+      await reopenTitled(page, 'mc-plan')
+      await expect(rowOf(page, 'mc-beta')).toBeVisible()
+      await expect(rowOf(page, 'mc-edited')).toHaveCount(0)
     })
   },
 )
