@@ -6,7 +6,7 @@ Issue #7341, Tier 3. The rules for a writer that shows a block's new state befor
 
 - `optimisticWrite(blockId, plan)` on the page store (`src/stores/page-blocks-optimistic.ts`). It queues the writes to one block, calls `plan` on the state the write before it left, holds loads until the command answers, and on a refusal puts back only what no newer write replaced. A write is a `patch` (fields of the block, put back field by field) or a `splice` (the page rearranged, put back whole or reloaded); `plan` returns `{ skip }` when there is nothing to send.
 - On it: `reorder`, `indent`, `dedent`, `moveUp`, `moveDown`, `moveToParent`, and the task-state and priority cycles of `useBlockProperties`. The store's `enqueueMove` and the hook's `useToggleQueue` are gone.
-- `src/stores/AGENTS.md`: four rules became two, "use `optimisticWrite`" and what a writer outside it still does by hand.
+- `src/stores/AGENTS.md`: the four rules are deleted. One line stays, "use `optimisticWrite`", because nothing stops a hand-written writer: `setState` is public, and `holdLoads` stays exported for the three callers below.
 
 ## Premise check
 
@@ -40,4 +40,4 @@ Each has a test that was red on the code before it.
 - Existing tests: none edited in what it asserts. Two hand-built `PageBlockState` fakes (`PageOutline.test.tsx`, `useCheckboxSyntax.test.ts`) gained the new `optimisticWrite` member, and two comments in `page-blocks.reorder.test.ts` name the helper instead of `enqueueMove`.
 - `npm run typecheck`, `npm run lint` and `knip` are clean.
 - `just test-fe-related --range origin/main...HEAD`: 336 files, 9439 tests pass.
-- `just e2e-related --range origin/main...HEAD` selects the whole mock and bridge lanes (`@editor @pages`), so CI's run is that check. Run here on the mock: the specs listed in the PR.
+- `just e2e-related --range origin/main...HEAD` selects the whole mock and bridge lanes (`@editor @pages`), so CI's run is that check. Run here: on the mock, `block-dnd-mouse` and `block-dnd-parent-child`, 10 tests pass; on the bridge, `block-keyboard-move`, `task-repeat-toggle-race`, `task-checkbox-rows`, `undo-redo-blocks`, `batch-toolbar-actions` and `heading-folds-drag`, 36 tests pass.
