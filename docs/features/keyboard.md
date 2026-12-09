@@ -166,7 +166,7 @@ The global shortcuts follow Obsidian's.
 | `Shift+Click` | Range-select |
 | `Ctrl+Click` | Toggle a single item in / out of the selection |
 | `Ctrl+A` | Select all visible |
-| `Shift+R` / `Shift+Delete` | Restore / permanently delete the selected items (Trash; deleting asks first, and so does restoring more than five) |
+| `Shift+R` / `Shift+Delete` or `Shift+Backspace` | Restore / permanently delete the selected items (Trash; deleting asks first, and so does restoring more than five) |
 
 ## Picker popups (when visible)
 

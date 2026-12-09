@@ -38,8 +38,8 @@ test.describe('list keyboard navigation in views @journal @pages @search', () =>
     await page.getByRole('tab', { name: 'Agenda view' }).click()
     const rows = page.getByTestId('agenda-results-item')
     await expect(rows.first()).toBeVisible()
-    const count = await rows.count()
-    expect(count).toBeGreaterThan(2)
+    const count = 6
+    await expect(rows).toHaveCount(count)
 
     await rows.first().focus()
     await expectCursorAt(page, rows, 0)
@@ -74,8 +74,8 @@ test.describe('list keyboard navigation in views @journal @pages @search', () =>
     const panel = page.locator('.done-panel')
     const rows = panel.locator('.done-panel-item')
     await expect(rows.filter({ hasText: 'Close the sprint' })).toHaveCount(1)
-    const count = await rows.count()
-    expect(count).toBeGreaterThan(2)
+    const count = 3
+    await expect(rows).toHaveCount(count)
     // Groups sort by page title, so Getting Started's one row comes first.
     await expect(rows.first()).toContainText('Wrap up notes')
 
@@ -230,8 +230,8 @@ test.describe('list keyboard navigation in views @journal @pages @search', () =>
     const list = page.getByRole('listbox', { name: 'Query results' })
     const rows = list.getByRole('option')
     await expect(rows.filter({ hasText: 'queried in' })).toHaveCount(2)
-    const count = await rows.count()
-    expect(count).toBeGreaterThan(2)
+    const count = 6
+    await expect(rows).toHaveCount(count)
 
     await list.focus()
     await page.keyboard.press('End')
