@@ -10,7 +10,7 @@
 - **The real-binary smoke lane (`e2e-tauri-weekly.yml`) reports on every PR** through its `e2e-tauri-gate` job, a required context (#4671), and runs where the diff touches what only the binary shows, or just the specs tagged with a UI path's areas; the gate accepts a skipped lane only when `real_backend` is the literal `false`: a renamed output reads empty, and "not `true`" would skip the lane on every PR with the gate green. It also gates releases: `release.yml` calls it over every spec, and `publish-release` requires it.
 - **`_validate.yml` has two callers, `ci.yml` and `release.yml`,** so a change to its inputs or outputs must work for both. `e2e-tauri-weekly.yml` is called by `release.yml` too, under `contents: read`: a job-level permission above that, or a required input or secret, makes the next tag's release fail to load.
 - **A PR behind `main` merges as is unless its own files moved.** `strict_required_status_checks_policy` is off, because requiring every PR to be up to date sent all of them behind on each merge, and a personal-account repo has no merge queue. If any of the PR's files changed on `main` since the `main` commit its CI tested against (`just merge-ready <pr>` checks it), merge `main` in and let CI re-run before merging.
-- **DCO:** every commit in a PR carries a `Signed-off-by:` that matches its author. Never use GitHub's "Update branch": its merge commit has no sign-off and fails `dco`. Rebase, or run `git merge --signoff origin/main`.
+- **DCO:** the `dco-signoff` hook adds the sign-off and the required `dco` check rejects a commit without one. Never use GitHub's "Update branch": its merge commit has no sign-off. Rebase, or run `git merge --signoff origin/main`.
 
 ## Runner slots
 
@@ -33,10 +33,10 @@
 
 ## Pins
 
-- **Every third-party `uses:` is pinned to a full commit SHA with its `# vX.Y.Z` comment.** zizmor checks that the comment matches the SHA, and Dependabot (`dependabot.yml`) bumps both. `actions/rust-toolchain` exists because a tag that moves under a pinned SHA failed that check after every move.
+- **Every third-party `uses:` is pinned to a full commit SHA with its `# vX.Y.Z` comment;** zizmor's `unpinned-uses` and `ref-version-mismatch` audits check it, and Dependabot (`dependabot.yml`) bumps both. `actions/rust-toolchain` exists because a tag that moves under a pinned SHA failed that check after every move.
 - The Rust toolchain is `rust-toolchain.toml`'s exact channel (#640), which every workflow except the nightly `fuzz` lane reads as `steps.pins.outputs.rust`; the `engines.node` floor lane reads package.json's floor as `steps.pins.outputs.node_floor`. Never type either version into a workflow. The crates' `rust-version` is not a copy of it (`src-tauri/Cargo.toml` says why).
 - Tool versions and download digests live in `pins.txt`, which Dependabot cannot track: workflows read it through a `Read pins.txt` step (`steps.pins.outputs.<name>`), scripts and composite actions through `scripts/pins.sh`. Never write a version or sha256 into a workflow; bump with `just pin-bump`. actionlint is pinned by SHA in `prek.toml`.
-- Every checkout sets `persist-credentials: false`. Each workflow's top-level `permissions` are read-only, and a job widens only what it needs.
+- Every checkout sets `persist-credentials: false`, and each workflow's top-level `permissions` are read-only with a job widening only what it needs; zizmor's `artipacked` and `excessive-permissions` audits enforce both (`zizmor.yml` disables only `self-repository`).
 - A job that runs `npm ci` uses the `./.github/actions/setup-node` composite, which installs the npm `package.json` pins (`engine-strict` refuses an older one); a job that only runs `node scripts/…` keeps the upstream `actions/setup-node` with `package-manager-cache: false`.
 - apt installs go through `actions/prepare-apt` and `actions/apt-install`. Exit 75 with `AGARIC_APT_INFRA` means the mirror failed after a retry and an index refresh, or the runner's apt holds no index for the release pocket (`playwright-setup`'s `install-deps` emits it too); it is infra, not the diff: rerun the job.
 - `workflow-watchdog.yml` watches every workflow with a cron, plus `ci.yml`'s post-merge run on `main`. `WATCHED` in `scripts/check-workflow-liveness.mjs` lists them keyed by filename, so adding a cron or renaming a workflow means updating it.
