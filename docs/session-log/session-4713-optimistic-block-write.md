@@ -34,9 +34,13 @@ Each has a test that was red on the code before it.
 - `moveToParent` under the page itself takes its non-optimistic branch (the page is not a loaded block), and that branch's own reload supersedes a stale one. A test of the stale-reload race has to reparent under a loaded block.
 - The helper lets loads go before `commit` and before the rollback, because either may call `load()`, which would wait on the helper's own hold.
 
+## Review
+
+An independent reviewer session found no blocking defect and two things worth a line of code. The helper took its load hold before the splice, so a splice that threw left every later load of the page waiting; the hold is now taken once the write shows, in the same tick. And nothing tested that a settled write leaves the queue, without which a block's later writes show a microtask late. Both have a test.
+
 ## Checks
 
-- `src/stores/__tests__/page-blocks.optimistic-write.test.ts`: 13 tests on the helper with deferred promises. Ten mutations of the helper, one per rule, each turned the test written for it red with the predicted assertion: no queue, plan before the queue, no load hold, loads released after the commit, hold taken on a skip, patch rollback without its guard, patch rollback restoring the whole block, no rollback, commit inside the `try`, splice rollback without its guard.
+- `src/stores/__tests__/page-blocks.optimistic-write.test.ts`: 15 tests on the helper with deferred promises. Eleven mutations of the helper, one per rule, each turned the test written for it red with the predicted assertion: no queue, plan before the queue, no load hold, loads released after the commit, hold taken on a skip, patch rollback without its guard, patch rollback restoring the whole block, no rollback, commit inside the `try`, splice rollback without its guard, a settled write left in the queue.
 - Existing tests: none edited in what it asserts. Two hand-built `PageBlockState` fakes (`PageOutline.test.tsx`, `useCheckboxSyntax.test.ts`) gained the new `optimisticWrite` member, and two comments in `page-blocks.reorder.test.ts` name the helper instead of `enqueueMove`.
 - `npm run typecheck`, `npm run lint` and `knip` are clean.
 - `just test-fe-related --range origin/main...HEAD`: 336 files, 9439 tests pass.

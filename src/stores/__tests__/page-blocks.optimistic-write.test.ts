@@ -101,6 +101,18 @@ describe('optimisticWrite', () => {
     expect(sent).toEqual(['A:DOING'])
   })
 
+  it('shows a block’s next write as promptly once the one before it has settled', async () => {
+    const sent: string[] = []
+    await step('A', Promise.resolve(), sent)
+    // The settled write is out of the queue, a microtask after it resolved.
+    await Promise.resolve()
+
+    void step('A', deferred<void>().promise, sent)
+
+    expect(stateOf('A')).toBe('DONE')
+    expect(sent).toEqual(['A:DOING', 'A:DONE'])
+  })
+
   it('runs the writes to one block one at a time, and those to another block at once', async () => {
     const first = deferred<void>()
     const sent: string[] = []
@@ -136,6 +148,21 @@ describe('optimisticWrite', () => {
     const skipped = store.getState().optimisticWrite('A', () => ({ skip: 'nothing to do' }))
 
     await expect(skipped).resolves.toBe('nothing to do')
+    void store.getState().load()
+    await vi.waitFor(() => expect(reads).toBe(1))
+  })
+
+  it('holds no load for a write whose splice throws', async () => {
+    const thrown = store.getState().optimisticWrite('A', () => ({
+      splice: () => {
+        throw new Error('no such slot')
+      },
+      send: () => Promise.resolve(),
+      commit: () => 'moved',
+      failed: () => 'refused',
+    }))
+
+    await expect(thrown).rejects.toThrow('no such slot')
     void store.getState().load()
     await vi.waitFor(() => expect(reads).toBe(1))
   })

@@ -122,10 +122,11 @@ export interface PageBlockState {
   getBlockById: (id: string) => FlatBlock | undefined
 
   /**
-   * Make `load()` wait until the returned function is called, while a command
-   * whose result the caller puts in the store itself is in flight: a snapshot
-   * read before the command commits would lack it, and a load that began
-   * before this call reads again (#6972). `optimisticWrite` holds its own.
+   * Make `load()` wait until the returned function is called, for a write
+   * `optimisticWrite` does not fit (a row appended once its create answers, a
+   * bulk write) while its command is in flight: a snapshot read before the
+   * command commits would lack or revert it, and a load that began before
+   * this call reads again (#6972).
    */
   holdLoads: () => () => void
 

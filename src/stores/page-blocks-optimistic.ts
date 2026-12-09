@@ -72,7 +72,6 @@ export function createOptimisticWrite({
     return enqueue(blockId, async () => {
       const write = plan(get())
       if ('skip' in write) return write.skip
-      const release = holdLoads()
       let rollback: () => void | Promise<void>
       let commit: (answer: Answer) => Result | Promise<Result>
       if ('splice' in write) {
@@ -83,6 +82,9 @@ export function createOptimisticWrite({
         rollback = write.patch ? patch(blockId, write.patch) : () => undefined
         commit = write.commit
       }
+      // After the write shows, in the same tick: a splice that throws leaves
+      // no hold behind.
+      const release = holdLoads()
       let answer: Answer
       try {
         answer = await write.send()
