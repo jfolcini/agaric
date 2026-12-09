@@ -13,8 +13,8 @@ import { act, fireEvent, render, renderHook, screen, within } from '@testing-lib
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { axe } from 'vitest-axe'
 
-import { axe } from '@/__tests__/helpers/axe'
 import { useBlockResolve } from '@/components/block-tree/use-block-resolve'
 import { NewPageDialog } from '@/components/dialogs/NewPageDialog'
 import { unwrap } from '@/lib/app-error'

@@ -8,8 +8,7 @@ import { renderHook, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-
-import { axe } from '@/__tests__/helpers/axe'
+import { axe } from 'vitest-axe'
 
 const mockedReadAttachment = vi.hoisted(() => vi.fn())
 
