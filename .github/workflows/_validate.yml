@@ -891,10 +891,9 @@ jobs:
         # how #4662's private link reached `main` green. Promoted here for the
         # same reason clippy is, and gated the same way on backend == 'true'.
         #
-        # Unlike knip below, routing through prek is NOT a silent skip: this
-        # hook has knip's shape (`pass_filenames = false` + a `types` filter)
-        # but resolves to a non-empty set under --all-files, exactly as
-        # cargo-clippy above does. Verified both ways before adding this step —
+        # Routing through prek is not a silent skip: the hook's `files`
+        # pattern resolves to a non-empty set under --all-files, as
+        # cargo-clippy's does. Verified both ways before adding this step —
         # the selector reports Passed on a clean tree, and Failed (exit 1) with
         # one `[`private_item`]` link reintroduced.
         if: needs.detect-changes.outputs.backend == 'true'
@@ -939,12 +938,8 @@ jobs:
         # gated on frontend == 'true' — no npm surface on a backend/ci-only PR.
         # knip is staged `pre-push` in prek.toml (it is a whole-repo analysis
         # that goes red on stale branches for diffs unrelated to the commit, so
-        # it doesn't belong on the commit path). Unlike npm-audit / lychee, the
-        # `prek run --all-files --hook-stage pre-push knip` selector SKIPS with
-        # "no files to check" (knip declares `pass_filenames = false` with a
-        # `types` filter, which prek resolves to an empty set under --all-files),
-        # so routing through prek here would be a silent false-green. Invoke the
-        # underlying command (the hook's own `entry`) directly instead — the
+        # it doesn't belong on the commit path). This step runs the hook's own
+        # `entry` directly, whatever the hook's file filter selects; the
         # `npm ci` above provides node_modules. This closes the gap where knip
         # ran only on local pre-push and drifted red on main unnoticed.
         if: needs.detect-changes.outputs.frontend == 'true'
@@ -1994,8 +1989,8 @@ jobs:
   #   - success always OK; failure/cancelled NEVER OK; skipped OK only when the
   #     job's category is absent — lint iff docs_only; vitest/vitest-coverage iff
   #     !vitest; vitest-e2e-tauri iff !vitest_e2e_tauri; playwright iff
-  #     !playwright; cargo-tests/cargo-coverage/mcp-tests
-  #     iff !rust_tests; verify-lockfiles iff !backend; docs-lint is the complement (success iff docs_only, else
+  #     !playwright; cargo-tests/cargo-coverage iff !rust_tests; mcp-tests
+  #     iff !rust_build; verify-lockfiles iff !backend; docs-lint is the complement (success iff docs_only, else
   #     skipped).
   # INVARIANT: under classifier failure or any category true, that category's
   # heavy jobs MUST be success — no code change rides in on a skip (classifier is
@@ -2054,13 +2049,13 @@ jobs:
           }
 
           classifier="$(result_of detect-changes)"
-          echo "detect-changes result=$classifier docs_only=${DOCS_ONLY:-<empty>} vitest=${VITEST:-<empty>} vitest_e2e_tauri=${VITEST_E2E_TAURI:-<empty>} playwright=${PLAYWRIGHT:-<empty>} backend=${BACKEND:-<empty>} rust_tests=${RUST_TESTS:-<empty>} bridge=${BRIDGE:-<empty>}"
+          echo "detect-changes result=$classifier docs_only=${DOCS_ONLY:-<empty>} vitest=${VITEST:-<empty>} vitest_e2e_tauri=${VITEST_E2E_TAURI:-<empty>} playwright=${PLAYWRIGHT:-<empty>} backend=${BACKEND:-<empty>} rust_tests=${RUST_TESTS:-<empty>} rust_build=${RUST_BUILD:-<empty>} bridge=${BRIDGE:-<empty>}"
 
           # ---- Resolve category booleans, fail-closed -----------------------
           # On a SUCCESSFUL classifier, take each output that is the literal
           # "true" or "false"; any other value fails the gate and keeps its
           # pin. Otherwise we cannot trust any category: PIN
-          # vitest=vitest_e2e_tauri=playwright=backend=rust_tests=bridge=true,
+          # vitest=vitest_e2e_tauri=playwright=backend=rust_tests=rust_build=bridge=true,
           # docs_only=false (require/run everything) and fail the gate — a
           # classifier that did not succeed can never let a heavy job pass on a
           # skip.

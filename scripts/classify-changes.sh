@@ -36,8 +36,9 @@ set -euo pipefail
 #                which the Rust conformance fuzz runs, and the conformance
 #                fixtures: drives cargo-tests and cargo-coverage.
 #   rust_build   a backend path a build compiles: neither test-only
-#                (`test_only_re`) nor lint-only. Drives mcp-tests and, with
-#                the Playwright lane run whole, the bridge.
+#                (`test_only_re`) nor lint-only; and the nextest config,
+#                whose `ci` profile mcp-tests runs. Drives mcp-tests and,
+#                with the Playwright lane run whole, the bridge.
 #   ci           any .github/, scripts/, .claude/, packaging/, prek.toml,
 #                .taplo.toml, lychee.toml, .gitleaks.toml, justfile,
 #                .editorconfig, .vscode/, the root lint configs (`ci_re`), and
@@ -422,6 +423,8 @@ for f in "${changed[@]}"; do
     matched_cat=true
     if [[ ! "$f" =~ $rust_lint_only_re ]]; then rust_tests=true; fi
     if [ "$test_only" = "false" ]; then rust_build=true; fi
+    # `mcp-tests` runs its stub smoke under this config's `ci` profile.
+    if [[ "$f" =~ ^src-tauri/\.config/nextest\.toml$ ]]; then rust_build=true; fi
   fi
   # The Rust conformance fuzz drives the mock through node (#6567), so a mock
   # change can redden a Rust test.

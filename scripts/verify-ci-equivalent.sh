@@ -2486,6 +2486,8 @@ if [ "$CHANGED_OK" = "0" ]; then
 else
   # Backend: Rust sources, the crate manifests/lockfile, shipped migrations.
   has_match '\.rs$|^src-tauri/Cargo\.(toml|lock)$|^src-tauri/migrations/.*\.sql$' && HAS_RS=1
+  # The conformance fixtures: Phase D maps them to the Rust conformance tests.
+  has_match '^conformance/' && HAS_RS=1
   # Library sources, the ones with doc-tests and rustdoc: Phase D2.
   has_match "$RS_LIB_RE" && HAS_RS_LIB=1
   # Frontend: TS/JS/CSS sources, e2e specs, and the FE build/config surface.

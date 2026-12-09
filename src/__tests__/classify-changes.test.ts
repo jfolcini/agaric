@@ -646,6 +646,11 @@ describe('classify-changes.sh', () => {
     })
   })
 
+  // `mcp-tests` runs its stub smoke under nextest's `ci` profile.
+  it('the nextest config runs mcp-tests', () => {
+    expect(classify(['src-tauri/.config/nextest.toml'])['rust_build']).toBe('true')
+  })
+
   it.each([
     'src-tauri/benches/interactive_slo.rs',
     'src-tauri/benches/groups/history_bench.rs',
@@ -667,8 +672,6 @@ describe('classify-changes.sh', () => {
     expect(classify([path])).toMatchObject(LINT_ONLY_RUST)
   })
 
-  // This file runs the classifier, which sources the area lib; only the vitest shards run it.
-  // Only the vitest tests read these scripts; no spec does.
   // `vite.config.ts` imports it, and Playwright's web server serves that build.
   it('the vendor chunk groups the Vite build reads run the Playwright lane', () => {
     expect(classify(['scripts/vendor-chunk-groups.ts'])).toMatchObject({
@@ -677,6 +680,7 @@ describe('classify-changes.sh', () => {
     })
   })
 
+  // Only the vitest tests read these scripts; no spec does.
   it.each(['scripts/check-store-layering.mjs', 'scripts/lib/js-scanner.mjs'])(
     '%s runs vitest and no Playwright',
     (path) => {
