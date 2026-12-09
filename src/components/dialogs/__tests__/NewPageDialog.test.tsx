@@ -287,7 +287,7 @@ describe('NewPageDialog', () => {
     await settleSearch()
 
     expect(screen.getByRole('alert')).toHaveTextContent(
-      t('pageBrowser.createFailed', { error: 'Error: disk full' }),
+      t('pageBrowser.createFailed', { error: 'disk full' }),
     )
     expect(screen.getByRole('dialog')).toBeInTheDocument()
     expect(input).toHaveValue('Doomed page')
@@ -408,7 +408,7 @@ describe('NewPageDialog on a phone', () => {
     await settleSearch()
 
     expect(screen.getByRole('alert')).toHaveTextContent(
-      t('pageBrowser.createFailed', { error: 'Error: disk full' }),
+      t('pageBrowser.createFailed', { error: 'disk full' }),
     )
     expect(screen.getByRole('dialog')).toBeInTheDocument()
   })

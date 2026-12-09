@@ -1,7 +1,7 @@
 import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { t } from '@/lib/i18n'
+import { t, type UiCopy } from '@/lib/i18n'
 import { notify } from '@/lib/notify'
 import { PREFERENCES, removePreference, writePreference } from '@/lib/preferences'
 
@@ -10,6 +10,9 @@ import { PREFERENCES, removePreference, writePreference } from '@/lib/preference
 // `src/test-setup.ts` makes `toast.error` a vi-mock; these tests
 // assert the helper routes through it with the dedup-friendly `id`
 // default and the action shape every call site can rely on.
+
+const SYNC_FAILED = 'Sync failed' as UiCopy
+const SAVE_FAILED = 'Save failed' as UiCopy
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -23,7 +26,7 @@ describe('notify.retry', () => {
   it('forwards to toast.error with the supplied message + default Retry label + auto-dedup id', () => {
     const onRetry = vi.fn()
 
-    notify.retry('Sync failed', onRetry)
+    notify.retry(SYNC_FAILED, onRetry)
 
     expect(toast.error).toHaveBeenCalledTimes(1)
     const call = vi.mocked(toast.error).mock.calls[0]
@@ -43,13 +46,13 @@ describe('notify.retry', () => {
   })
 
   it('honours an explicit id override (caller scopes dedup more narrowly)', () => {
-    notify.retry('Sync failed', vi.fn(), { id: 'sync-error' })
+    notify.retry(SYNC_FAILED, vi.fn(), { id: 'sync-error' })
     const opts = vi.mocked(toast.error).mock.calls[0]?.[1] as Record<string, unknown>
     expect(opts['id']).toBe('sync-error')
   })
 
   it('honours an explicit action.label override (i18n callers wrap with t())', () => {
-    notify.retry('Sync failed', vi.fn(), { action: { label: 'Volver a intentar' } })
+    notify.retry(SYNC_FAILED, vi.fn(), { action: { label: 'Volver a intentar' } })
     const opts = vi.mocked(toast.error).mock.calls[0]?.[1] as Record<string, unknown>
     const action = opts['action'] as { label?: string }
     expect(action.label).toBe('Volver a intentar')
@@ -76,7 +79,7 @@ describe('notify.retry', () => {
 // our wrapper, so a per-call mock spy sees both).
 describe('notify dedup (id forwarding)', () => {
   it('forwards an explicit id to toast.error for recurring-error categories', () => {
-    notify.error('Sync failed', { id: 'sync-error' })
+    notify.error(SYNC_FAILED, { id: 'sync-error' })
 
     expect(toast.error).toHaveBeenCalledTimes(1)
     const opts = vi.mocked(toast.error).mock.calls[0]?.[1] as Record<string, unknown> | undefined
@@ -84,7 +87,7 @@ describe('notify dedup (id forwarding)', () => {
   })
 
   it('does not synthesise an id when the caller omits one (user-action toasts stack)', () => {
-    notify.error('Save failed')
+    notify.error(SAVE_FAILED)
 
     const call = vi.mocked(toast.error).mock.calls[0]
     // No opts arg forwarded → caller-controlled, dedup opt-in.
@@ -92,8 +95,8 @@ describe('notify dedup (id forwarding)', () => {
   })
 
   it('forwards the same id on repeat calls (sonner does the dedup, not our wrapper)', () => {
-    notify.error('Sync failed', { id: 'sync-error' })
-    notify.error('Sync failed', { id: 'sync-error' })
+    notify.error(SYNC_FAILED, { id: 'sync-error' })
+    notify.error(SYNC_FAILED, { id: 'sync-error' })
 
     // Both calls reach toast.error — sonner is responsible for
     // collapsing them in the rendered toast list, not us.
@@ -147,5 +150,35 @@ describe('notify.error debug-mode formatting (#1987)', () => {
     })
 
     expect(vi.mocked(toast.error).mock.calls[0]?.[0]).toBe('Something went wrong (err: 7F3A2)')
+  })
+})
+
+// #7341 — `notify.error` takes the error or translated copy, never a message
+// string. The bridge's uncoded validation message keeps the `Validation error: `
+// prefix the mock leaves out; through the formatter both lanes read the same.
+describe('notify.error takes the error, not its message (#7341)', () => {
+  it('translates a coded validation error by its code', () => {
+    notify.error({ kind: 'validation', code: 'InvalidRegex', message: 'regex parse error: (' })
+
+    expect(vi.mocked(toast.error).mock.calls[0]?.[0]).toBe(t('errorCode.invalidRegex'))
+  })
+
+  it("shows an uncoded validation error without the bridge's prefix, as on the mock", () => {
+    notify.error({ kind: 'validation', message: 'Validation error: title must not be empty' })
+    notify.error({ kind: 'validation', message: 'title must not be empty' })
+
+    const shown = vi.mocked(toast.error).mock.calls.map((call) => call[0])
+    expect(shown).toEqual(['title must not be empty', 'title must not be empty'])
+  })
+
+  it('refuses a raw message string at the type level', () => {
+    const err = new Error('Validation error: title must not be empty')
+    // @ts-expect-error a caught error's message is not copy
+    notify.error(err.message)
+    // @ts-expect-error nor is String(err)
+    notify.retry(String(err), vi.fn())
+    notify.error(err)
+
+    expect(vi.mocked(toast.error).mock.calls.at(-1)?.[0]).toBe('title must not be empty')
   })
 })

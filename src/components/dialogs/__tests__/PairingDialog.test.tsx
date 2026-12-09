@@ -3182,6 +3182,28 @@ describe('PairingDialog', () => {
       expect(errorEl).toHaveTextContent('Failed to start pairing: network error')
     })
 
+    // #7341 — an IPC refusal is an `AppError` object, not an `Error`: the
+    // banner read "Failed to start pairing: [object Object]".
+    it("names an IPC refusal's reason, not [object Object], on startPairing failure", async () => {
+      const user = userEvent.setup()
+      mockedInvoke.mockImplementation(async (cmd: string) => {
+        if (cmd === 'start_pairing') {
+          return Promise.reject({
+            kind: 'validation',
+            message: 'Validation error: a pairing is already open',
+          })
+        }
+        if (cmd === 'list_peer_refs') return []
+        return undefined
+      })
+
+      render(<PairingDialog open onOpenChange={vi.fn()} />)
+      await selectHostRole(user)
+
+      const errorEl = await screen.findByRole('alert')
+      expect(errorEl).toHaveTextContent('Failed to start pairing: a pairing is already open')
+    })
+
     it('surfaces pairing.pairFailed (interpolated) on confirmPairing failure', async () => {
       const user = userEvent.setup()
       mockedInvoke.mockImplementation(async (cmd: string) => {

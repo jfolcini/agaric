@@ -67,11 +67,12 @@ import { toast } from 'sonner'
 
 import { usePageAliases } from '@/hooks/usePageAliases'
 import { announce } from '@/lib/announcer'
+import type { UiCopy } from '@/lib/i18n'
 import { invalidateNameCaches } from '@/lib/name-change-bus'
 import { useUndoStore } from '@/stores/undo'
 
 const mockedAnnounce = vi.mocked(announce)
-const t = (key: string) => key
+const t = (key: string) => key as UiCopy
 
 const OP_REF = { device_id: 'dev-1', seq: 7 }
 

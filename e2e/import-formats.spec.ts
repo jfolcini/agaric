@@ -916,6 +916,20 @@ test.describe('Bibliography import @markdown', { tag: '@real-only' }, () => {
     await expect(page.getByLabel('journal value', { exact: true })).toHaveValue('A Journal Title')
     await expect(propertyListItems(page, 'authors')).toHaveText(['Bibfam, Test', 'Doe, Jane'])
   })
+
+  // #7341 — the real backend's uncoded refusal reads "Validation error: …"; the
+  // toast says why the file was refused, without that prefix.
+  test('a refused file names the reason, without the backend’s error prefix', async ({ page }) => {
+    await navigateToDataSettings(page)
+    await page.getByTestId('import-bib-input').setInputFiles({
+      name: 'refs.json',
+      mimeType: '',
+      buffer: Buffer.from('"not a list of entries"'),
+    })
+    await expect(
+      page.locator('[data-sonner-toast]').filter({ hasText: 'Failed to import refs.json' }),
+    ).toContainText('Failed to import refs.json: CSL-JSON must be an array of entry objects')
+  })
 })
 
 // #5740 items 9 and 10, #6277 — what the backend's export writes, its importer

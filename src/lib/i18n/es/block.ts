@@ -136,6 +136,7 @@ export const block: Record<string, string> = {
   'status.backgroundDispatchedLabel': 'Tareas en segundo plano completadas',
   'status.sqlOnlyFallbackLabel': 'Escrituras omitidas por el motor de sincronización',
   'status.fanoutDroppedLabel': 'Cascadas omitidas por el motor de sincronización',
+  'status.loadFailed': 'No se ha podido cargar el estado',
   'status.foregroundErrorsMessage_one': '{{count}} error en primer plano',
   'status.foregroundErrorsMessage_other': '{{count}} errores en primer plano',
   'status.backgroundErrorsMessage_one': '{{count}} error en segundo plano',

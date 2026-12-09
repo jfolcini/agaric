@@ -13,6 +13,7 @@ import { toast } from 'sonner'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { useListStyleSyntax } from '@/hooks/useListStyleSyntax'
+import type { UiCopy } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 import { createPageBlockStore } from '@/stores/page-blocks'
 
@@ -37,7 +38,7 @@ vi.mock('sonner', () => ({
 const mockedLoggerError = vi.mocked(logger.error)
 const mockedToastError = vi.mocked(toast.error)
 const pageStore = createPageBlockStore('PAGE_1')
-const t = ((k: string) => k) as unknown as TFunction as (key: string) => string
+const t = ((k: string) => k) as unknown as TFunction as (key: string) => UiCopy
 
 describe('useListStyleSyntax', () => {
   beforeEach(() => {

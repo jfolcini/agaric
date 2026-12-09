@@ -16,12 +16,13 @@
 
 import { create } from 'zustand'
 
-import { isNonReversible, isNotFound, isValidation, takenNameReason, unwrap } from '@/lib/app-error'
+import { isNonReversible, isNotFound, isValidation, unwrap } from '@/lib/app-error'
 import type { OpRef, UndoResult } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
 import { UNDO_GROUP_WINDOW_MS } from '@/lib/constants'
+import { takenNameReason } from '@/lib/error-display'
 import { parsePayloadObject } from '@/lib/history-utils'
-import { t } from '@/lib/i18n'
+import { t, type UiCopy } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { paginationLimit } from '@/lib/safe-limit'
@@ -293,7 +294,7 @@ function historyEntryBlockId(payload: string): string | null {
 }
 
 /** `reason`: a taken-name refusal's own words (#6051), shown in place of the generic copy. */
-function notifySwipeUndoFailed(reason: string | null = null): void {
+function notifySwipeUndoFailed(reason: UiCopy | null = null): void {
   notify.error(reason ?? t('undo.undoFailedMessage'))
 }
 

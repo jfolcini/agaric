@@ -21,6 +21,8 @@ import { useTranslation } from 'react-i18next'
 import { announce } from '@/lib/announcer'
 import { isConflict, unwrap, validationCode } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
+import { formatErrorForDisplay } from '@/lib/error-display'
+import type { UiCopy } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 import { notifyPageAdded } from '@/lib/name-change-bus'
 import { ValidationCode } from '@/lib/search-query/validation-codes'
@@ -44,7 +46,7 @@ interface UsePageCreationResult {
 export function usePageCreation(): UsePageCreationResult {
   const { t } = useTranslation()
   const [isCreating, setIsCreating] = useState(false)
-  const [createError, setCreateError] = useState<string | null>(null)
+  const [createError, setCreateError] = useState<UiCopy | null>(null)
   // A double Enter must not create twice.
   const inFlightRef = useRef(false)
 
@@ -88,7 +90,7 @@ export function usePageCreation(): UsePageCreationResult {
             ? t('pageBrowser.duplicateName')
             : reserved
               ? t('tags.pageTitleReserved')
-              : t('pageBrowser.createFailed', { error: String(error) }),
+              : t('pageBrowser.createFailed', { error: formatErrorForDisplay(error) }),
         )
         return null
       } finally {
