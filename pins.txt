@@ -47,7 +47,7 @@ version cargo-mutants 27.1.0   taiki:cargo-mutants
 version cargo-auditable 0.7.8  taiki:cargo-auditable
 version just          1.59.0   crate:just
 version sqlx-cli      0.9.1    lock:sqlx
-version tauri-driver  2.1.0    crate:tauri-driver
+version tauri-driver  2.2.0    crate:tauri-driver
 version cargo-fuzz    0.13.2   crate:cargo-fuzz
 
 version cargo-nextest 0.9.152  taiki:cargo-nextest
@@ -81,9 +81,9 @@ asset   lychee darwin-arm64   c9d3740ea2d891854d37116c9fba840f37b6e7c89d330e7db8
 asset   taplo-cli linux-x86_64   8fe196b894ccf9072f98d4e1013a180306e17d244830b03986ee5e8eabeb6156 https://github.com/tamasfe/taplo/releases/download/{version}/taplo-linux-x86_64.gz
 asset   taplo-cli linux-aarch64  033681d01eec8376c3fd38fa3703c79316f5e14bb013d859943b60a07bccdcc3 https://github.com/tamasfe/taplo/releases/download/{version}/taplo-linux-aarch64.gz
 
-version cargo-binstall 1.27.0  github:cargo-bins/cargo-binstall@v
-asset   cargo-binstall linux-x86_64   b2e4b70fcddc5bd6fd90c5cf8dc17b4cf0ea54a3db16c65ee0307f42c9bd3187 https://github.com/cargo-bins/cargo-binstall/releases/download/v{version}/cargo-binstall-x86_64-unknown-linux-musl.tgz
-asset   cargo-binstall linux-aarch64  84f2afefd325e52c92702a1f2a396902301ccdafd7614270cbbf46b9cff3accf https://github.com/cargo-bins/cargo-binstall/releases/download/v{version}/cargo-binstall-aarch64-unknown-linux-musl.tgz
+version cargo-binstall 1.29.0  github:cargo-bins/cargo-binstall@v
+asset   cargo-binstall linux-x86_64   c8e8f2b51819b8b58603d38419898a610b9e571182a3344afe5e728004c62609 https://github.com/cargo-bins/cargo-binstall/releases/download/v{version}/cargo-binstall-x86_64-unknown-linux-musl.tgz
+asset   cargo-binstall linux-aarch64  0c68315ba8b896fdcade22d1b570466a5c0f042bf16f7ca7f45a1cec6b47157f https://github.com/cargo-bins/cargo-binstall/releases/download/v{version}/cargo-binstall-aarch64-unknown-linux-musl.tgz
 
 version uv            0.13.9   github:astral-sh/uv
 asset   uv linux-x86_64   58ccf5f1792b8a5a88d01bc910ea131a8b3db4a319a17ad5fad75e0845a3e271 https://github.com/astral-sh/uv/releases/download/{version}/uv-x86_64-unknown-linux-musl.tar.gz
@@ -126,4 +126,4 @@ version temurin       17.0.21+100000002   temurin:17
 version android-emulator 16970787 android-emulator
 version android-ndk   27.3.13750724 android-sdk:ndk;27
 version android-build-tools 36.1.0 android-sdk:build-tools;36
-version rust-nightly  2026-11-10  rust-nightly
+version rust-nightly  2026-12-09  rust-nightly
