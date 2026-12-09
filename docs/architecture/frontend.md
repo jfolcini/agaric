@@ -5,11 +5,11 @@ How the UI is wired together. Companion to [`docs/UI-MAP.md`](../UI-MAP.md) (sur
 
 ## State
 
-State lives in Zustand stores under `src/stores/`. One store per concern:
+State lives in Zustand stores under `src/stores/`, one store per concern. The core ones:
 
 - `boot.ts` — boot lifecycle (`booting` / `ready` / `error`).
-- `blocks.ts` — global block focus + multi-selection. Holds `focusedBlockId` and `selectedBlockIds: string[]`. Edit/select-mode exclusivity and the selection-clear-on-navigation lifecycle are pinned mechanically by `src/stores/__tests__/store-invariants.test.ts` (#2465).
-- `page-blocks.ts` — **per-page factory**. `createPageBlockStore(pageId)` mints an independent store wrapped in `PageBlockStoreProvider`; the module-level `pageBlockRegistry` lets siblings reach in by `pageId`. Dependencies flow one way: page-block stores → global focus, never the reverse — enforced mechanically by the `store-layering` prek hook (`scripts/check-store-layering.mjs`, #2465). The allowlisted forward edges to `tabs.ts` and `recent-pages.ts` exist for the #2802 stale-space heal (a rejected cross-space load pops the stale tab entry and prunes the old space's recents), and the one to `resolve.ts` for paste (#5140: the pages and tags a paste created are seeded into the resolve cache); the reverse direction stays banned.
+- `blocks.ts` — global block focus + multi-selection. Holds `focusedBlockId` and `selectedBlockIds: string[]`. Edit/select-mode exclusivity and the selection-clear-on-navigation lifecycle are pinned mechanically by `src/stores/__tests__/store-invariants.test.ts`.
+- `page-blocks.ts` — **per-page factory**. `createPageBlockStore(pageId)` mints an independent store wrapped in `PageBlockStoreProvider`; the module-level registry (`getPageStore(pageId)`) lets siblings reach in by `pageId`. Dependencies flow one way: page-block stores → global focus, never the reverse — enforced mechanically by the `store-layering` prek hook (`scripts/check-store-layering.mjs`). The allowlisted forward edges to `tabs.ts` and `recent-pages.ts` exist for the stale-space heal (a rejected cross-space load pops the stale tab entry and prunes the old space's recents), and the one to `resolve.ts` for paste (the pages and tags a paste created are seeded into the resolve cache); the reverse direction stays banned.
 - `journal.ts` — date cursor + mode (`daily` / `weekly` / `monthly` / `agenda`). Per-space slice: `currentDateBySpace`, `modeBySpace`.
 - `navigation.ts` — `currentView`, `selectedBlockId`, `currentViewBySpace`. (Tab state lives in `tabs.ts`.)
 - `tabs.ts` — page-stack per tab + active tab. Per-space slice: `tabsBySpace`.
@@ -17,7 +17,7 @@ State lives in Zustand stores under `src/stores/`. One store per concern:
 - `space.ts` — `currentSpaceId` + `availableSpaces`.
 - `sync.ts` — sync state (`idle` / `syncing` / `error` / `offline` / `pending` / `disabled`) + per-peer progress.
 - `resolve.ts` — ULID → title cache, keyed by `${spaceId}::${ulid}` (with `__global__` sentinel for cross-space resolution).
-- `undo.ts` — page-level undo/redo stacks. `UNDO_GROUP_WINDOW_MS` + `MAX_REDO_STACK` constants here.
+- `undo.ts` — page-level undo/redo stacks (`MAX_REDO_STACK`; the grouping window `UNDO_GROUP_WINDOW_MS` is in `src/lib/constants.ts`).
 
 **Selector discipline.** Always select individual slices: `useStore(s => s.slice)`. Destructuring (`const { a, b } = useStore()`) re-renders on every state change.
 
@@ -25,16 +25,16 @@ State lives in Zustand stores under `src/stores/`. One store per concern:
 
 ## Store-action failure contract
 
-Page-block store actions (`src/stores/page-blocks-reducers.ts`, wired into the factory in `src/stores/page-blocks.ts`) never reject. Every mutating action — `createBelow`, `edit`, `remove`, `splitBlock`, `reorder`, `moveToParent`, `moveBlocks`, `indent`/`dedent`/`moveUp`/`moveDown`, `pasteBlocks` — wraps its `invoke()` call in its own `try/catch`, and on failure: (1) logs a structured error (`logger.error('page-blocks', ...)`), (2) shows a user-visible toast (`notify.error(i18n.t('error.xFailed'))`), (3) rolls back whatever optimistic write it applied (e.g. `edit` restores `previousContent` only if the live content still matches what it wrote), and (4) **resolves, never rejects** — `false`/`void`, or (for the id-returning `createBelow`/`pasteBlocks`) `null`/`[]` (empty or partial) on failure.
+Page-block store actions (`src/stores/page-blocks-reducers.ts`, wired into the factory in `src/stores/page-blocks.ts`) never reject. Every mutating action — `createBelow`, `edit`, `remove`, `splitBlock`, `splitOff`, `mergeInto`, `reorder`, `moveToParent`, `moveBlocks`, `indent`/`dedent`/`moveUp`/`moveDown`, `pasteBlocks` — wraps its `invoke()` call in its own `try/catch`, and on failure: (1) logs a structured error (`logger.error('page-blocks', ...)`), (2) shows a user-visible toast (`notify.error(i18n.t('error.xFailed'))`), (3) rolls back whatever optimistic write it applied (e.g. `edit` restores `previousContent` only if the live content still matches what it wrote), and (4) **resolves, never rejects** — `false`/`void`, or (for the id-returning `createBelow`/`pasteBlocks`) `null`/`[]` (empty or partial) on failure.
 
-This is #2462 off the FE↔BE boundary review, filed after the #2451 audit found every keyboard handler's failure path was dead code (built for a throw-on-failure contract the store never had) and every existing failure test mocked the store as throwing — the #2407 class, where a Backspace-merge permanently deleted a source block whose merged content never actually saved. The regression test for that fix lives in `src/components/block-tree/__tests__/use-block-action-orchestration.test.ts` under `describe('merge honors edit() resolving false (store contract)')` — it mocks `edit: vi.fn(async () => false)`, never `mockRejectedValue`. **Any new failure-path test must mock the store the same way**: `mockResolvedValue(false)` / `vi.fn(async () => false)`, never `mockRejectedValue` — a rejecting mock tests a contract the store doesn't implement.
+A handler written for a throw-on-failure contract has a dead failure path: a Backspace-merge once deleted a source block whose merged content never saved. `src/components/block-tree/__tests__/use-block-action-orchestration.test.ts` pins the contract under `describe('merge honors mergeInto() resolving false (store contract)')` with `vi.fn(async () => false)`. **Any new failure-path test must mock the store the same way**: `mockResolvedValue(false)` / `vi.fn(async () => false)`, never `mockRejectedValue` — a rejecting mock tests a contract the store doesn't implement.
 
 ### Boolean vs void — and why
 
 Actions whose result gates a caller's follow-up decision resolve a **boolean**; actions whose only observable effect is the mutation itself resolve **void**. From the JSDoc on `PageBlockState` in `src/stores/page-blocks-types.ts`:
 
-- **`boolean`**: `edit`, `splitBlock`, `indent`, `dedent`, `moveUp`, `moveDown` — `true` on success, `false` on a caught backend error (or, for the movers, a legitimate no-op). `edit`'s `false` is what `useBlockActionOrchestration`' merge handlers gate `remove()` on (the #2407 fix): don't delete the source block of a merge unless the merged content actually landed. `splitBlock` mirrors `edit`'s resolve-false contract end-to-end so the blur path (`useEditorBlur.ts` → `discardDraft`) can forward its outcome and keep the crash-recovery draft row alive when the first-line write failed — `useDraftAutosave.ts`'s `discardDraftFor` gates the delete on `ok === false`.
-- **`void`**: `load`, `remove`, `reorder`, `moveToParent`, `moveBlocks` — the mutation either lands or it doesn't, and (today) no caller needs the resolved value itself to branch on. `remove`'s void resolution is the outstanding straggler the issue calls out: two call sites in `src/components/editor/BlockTree.tsx` need to know whether `remove`/`moveBlocks` actually succeeded (the #1342 reparent-before-delete sequencing for merges), so they wrap the store action, re-check the post-call state against the store, and **throw** if the mutation didn't happen — a local adapter converting the void-either-way contract into a throw for that one try/catch-based caller. This wrapper is the exception that proves the rule: it exists at exactly two call sites because those two callers need a signal the store doesn't otherwise expose, not because throwing is the general contract.
+- **`boolean`**: `edit`, `splitBlock`, `splitOff`, `mergeInto`, `moveBlocks`, `indent`, `dedent`, `moveUp`, `moveDown` — `true` on success, `false` on a caught backend error (or, for the movers, a legitimate no-op). `mergeInto`'s `false` is what `useBlockActionOrchestration`'s merge handlers gate on: the source block of a merge is given back unless the merge actually landed. `splitBlock` mirrors `edit`'s resolve-false contract end-to-end so the blur path (`useEditorBlur.ts` → `discardDraft`) can forward its outcome and keep the crash-recovery draft row alive when the first-line write failed — `useDraftAutosave.ts`'s `discardDraftFor` gates the delete on `ok === false`.
+- **`void`**: `load`, `remove`, `reorder`, `moveToParent` — the mutation either lands or it doesn't, and no caller needs the resolved value itself to branch on. The exception: deleting a blank block reparents its children onto the row above before removing it, so `src/components/editor/BlockTree.tsx` wraps `remove` and `moveBlocks`, re-checks the post-call state against the store, and **throws** if the mutation didn't happen, so the delete is skipped rather than cascading onto children that did not move. That adapter exists because that one caller needs a signal the store doesn't otherwise expose, not because throwing is the general contract.
 
 ### The toast funnel — two layers, same shape
 
@@ -42,11 +42,11 @@ Actions whose result gates a caller's follow-up decision resolve a **boolean**; 
 
 ### `pool_busy` retry policy
 
-`pool_busy` is a first-class `AppError` kind (`src/lib/app-error.ts`) for a busy writer: sqlx's pool timeout or SQLite's `SQLITE_BUSY`. Every mutating IPC call inside `page-blocks-reducers.ts`, plus the autosave writes in `src/hooks/useDraftAutosave.ts` and the failed-save draft re-save in `EditableBlock.tsx`, wraps its `invoke()` in `retryOnPoolBusy` (three attempts, 0/50/150 ms backoff) **before** the surrounding `try/catch`. The policy is uniform, not per-call-site: `retryOnPoolBusy` re-throws every non-`pool_busy` error immediately, and once its own retries are exhausted it throws the last `pool_busy` `AppError` too — at which point it's handled by that action's ordinary catch block exactly like any other backend failure (logged, generic `error.xFailed` toast, rollback). No FE path surfaces `pool_busy` to the user as a distinct case; `isPoolBusy` is used in exactly one place (`useDraftAutosave.ts`) purely to label a post-exhaustion log line, not to branch the user-facing outcome.
+`pool_busy` is a first-class `AppError` kind (`src/lib/app-error.ts`) for a busy writer: sqlx's pool timeout or SQLite's `SQLITE_BUSY`. Every mutating IPC call inside `page-blocks-reducers.ts`, plus the autosave writes in `src/hooks/useDraftAutosave.ts` and the failed-save draft re-save in `EditableBlock.tsx`, wraps its `invoke()` in `retryOnPoolBusy` (`DEFAULT_POOL_BUSY_DELAYS_MS` in `src/lib/app-error.ts`) **before** the surrounding `try/catch`. The policy is uniform, not per-call-site: `retryOnPoolBusy` re-throws every non-`pool_busy` error immediately, and once its own retries are exhausted it throws the last `pool_busy` `AppError` too — at which point it's handled by that action's ordinary catch block exactly like any other backend failure (logged, generic `error.xFailed` toast, rollback). No FE path surfaces `pool_busy` to the user as a distinct case; `isPoolBusy` is used in exactly one place (`useDraftAutosave.ts`) purely to label a post-exhaustion log line, not to branch the user-facing outcome.
 
 ### Storage failures
 
-A full disk, a read-only data folder and a damaged database fail every command the same way, so their cause is shown once and not per action. `unwrap` (`src/lib/app-error.ts`), which every `commands.*` result passes through, dispatches `STORAGE_FAILURE_EVENT` on `window` for an error of kind `storage_full`, `storage_read_only` or `storage_corrupt`, and `StorageFailureBanner` under the shell header shows one row per kind until it is dismissed. The failed action still rejects and reports itself as before. An MCP client gets the generic internal error; the cause is in the log.
+A full disk, a read-only data folder and a damaged database fail every command the same way, so their cause is shown once and not per action. `unwrap` (`src/lib/app-error.ts`), which every `commands.*` result passes through, dispatches `STORAGE_FAILURE_EVENT` on `window` for an error of kind `storage_full`, `storage_read_only` or `storage_corrupt`, and `StorageFailureBanner` under the shell header shows one row per kind until it is dismissed. The failed action still rejects and reports itself. An MCP client gets the generic internal error; the cause is in the log.
 
 ### What a new store action must do
 
@@ -60,7 +60,7 @@ A full disk, a read-only data folder and a damaged database fail every command t
 
 ## ViewDispatcher (no router)
 
-`src/components/pages/ViewDispatcher.tsx` is the single source of truth for which view renders. It switches on `useNavigationStore.currentView` (a 12-value enum: `journal | search | pages | tags | trash | status | history | templates | settings | graph | query | page-editor`).
+`src/components/pages/ViewDispatcher.tsx` is the single source of truth for which view renders. It switches on `useNavigationStore.currentView` (the `View` union in `src/types/view.ts`: `journal | search | pages | tags | trash | history | templates | settings | graph | query | page-editor`).
 
 No router. Navigation is store-driven. `useTabsStore` owns the per-tab page stack; `useNavigationStore` owns the active view and the per-space Back / Forward history, which `src/stores/navigation-history.ts` records and replays. `agaric://` deep links are parsed by the Rust backend, emitted as Tauri events, and dispatched into the nav / tabs stores by `useDeepLinkRouter`.
 
@@ -74,28 +74,31 @@ No router. Navigation is store-driven. `useTabsStore` owns the per-tab page stac
 
 ```text
 BootGate
-  SpaceTopStripe          (3 px accent bar)
+  SpaceTopStripe          (accent bar)
   SidebarProvider
     AppSidebar            (collapsible left rail)
-    NoPeersPairing        (no-peers dialog → pairing dialog, both lazy)
+    NoPeersPairing        (no-peers dialog → pairing dialog)
     SidebarInset
-      Header bar
-      TabBar              (hoisted; hidden on mobile / 1 tab)
-      RecentPagesStrip    (desktop chip grid)
-      ViewHeaderOutletSlot
-      ScrollArea
-        ViewDispatcher → one of the views
-  Suspense
-    KeyboardShortcuts, WelcomeModal, BugReportDialog,
-    QuickCaptureDialog                      (all lazy)
-  Toaster
+      ViewHeaderOutletProvider
+        Header bar
+        StorageFailureBanner
+        TabBar
+        QuickAccessBar    (recent pages strip)
+        ViewHeaderOutletSlot
+        ScrollArea
+          ViewDispatcher → one of the views
+    SidePane
+  SearchOverlays
+  KeyboardShortcuts, WelcomeModal, BugReportDialog,
+  QuickCaptureDialog, NewPageDialog, MeetingDialog, …  (lazy)
+  AppToaster
 ```
 
 `ViewHeaderOutletSlot` is the per-view sticky-header outlet — a React portal that hoists view-specific headers (mainly `PageHeader`) outside the `ScrollArea` so they stay pinned.
 
 ## View transitions & scroll restoration
 
-Cross-view transitions use a rAF-driven opacity fade gated by `prefers-reduced-motion`. Scroll position per view is held in a `Map<viewKey, number>` and re-applied after the new view mounts. The key is `${currentView}` for most views and `page-editor:${pageId}` for the page editor.
+Cross-view transitions use an opacity fade gated by `prefers-reduced-motion`. Scroll position per view is kept by `useScrollRestore` and re-applied after the new view mounts. The view key (`viewKey` in `App.tsx`) is `${currentView}` for most views and `page-editor:${pageId}` for the page editor.
 
 ## Drag and drop
 
@@ -107,7 +110,7 @@ Sentinel-drop-zone behind every block prevents the "no drop target on the empty 
 
 A space is a `blocks` row with `block_type = 'page'` and an `is_space = 'true'` property. No new op types. No new sync messages.
 
-Page membership lives in the native, indexed `blocks.space_id` column (migration 0086, #533) — the sole source of truth. `space` is no longer a property (forbidden by the 0088 `key_not_reserved` CHECK); the `is_space = 'true'` marker on a space's own page is the only space-related property that remains. Lists, search, agenda, backlinks, history, journal, link picker all filter by `b.space_id = ?N` when the active scope is `Active(space_id)` (the canonical `SpaceScope`).
+Page membership lives in the native, indexed `blocks.space_id` column — the sole source of truth. `space` is not a stored property (forbidden by the 0088 `key_not_reserved` CHECK); the `is_space = 'true'` marker on a space's own page is the only space-related property that remains. Lists, search, agenda, backlinks, history, journal, link picker all filter by `b.space_id = ?N` when the active scope is `Active(space_id)` (the canonical `SpaceScope`).
 
 ### Data model
 
@@ -118,13 +121,13 @@ Page membership lives in the native, indexed `blocks.space_id` column (migration
 ### Scoping rules
 
 - **Tauri commands.** Every list / agenda / backlink / history command takes a `SpaceScope` naming exactly one space (`{ kind: 'active', space_id }`); there is no unscoped form. Search takes `SearchFilter.scope`, a required `SearchScope`: an explicit list of spaces or every space.
-- **SQL.** The canonical space-filter clause is pinned by `SPACE_FILTER_CANONICAL` constant + a parity test (`space_filter_canonical.rs`) that ensures the same predicate appears at every read site.
-- **Cross-space links.** Three enforcement points: `edit_block`'s content scan, `set_property`'s ref-type validation, `add_tag`'s space check. A `[[ULID]]` to a foreign-space target is rejected at write time AND rendered as a broken-link chip at render time; a paste first writes one as the text its chip shows, with a warning (#6277).
-- **`create_block` IPC tightening.** Pages without a `space_id` are rejected at the IPC boundary. The four legacy FE bypass call sites (JournalPage daily / TemplatesView / WelcomeModal / `useBlockDatePicker`) all route through `createPageInSpace`.
+- **SQL.** The canonical space-filter clause is pinned by the `SPACE_FILTER_CANONICAL` constant + a parity test (`agaric-store/src/space_filter_canonical.rs`) that ensures the same predicate appears at every read site.
+- **Cross-space links.** Three enforcement points: `edit_block`'s content scan, `set_property`'s ref-type validation, `add_tag`'s space check. A `[[ULID]]` to a foreign-space target is rejected at write time AND rendered as a broken-link chip at render time; a paste first writes one as the text its chip shows, with a warning.
+- **`create_block`.** Pages without a `space_id` are rejected at the IPC boundary; frontend page creation routes through `createPageInSpace`.
 
 ### Per-space store partitioning
 
-Four stores carry per-space slices: `tabs.tabsBySpace`, `navigation.currentViewBySpace`, `journal.currentDateBySpace` (+ `modeBySpace`), `recent-pages.recentPagesBySpace`. Three of them (`tabs`, `navigation`, `recent-pages`) are built with the higher-level `createPerSpaceSlice` primitive (`src/stores/createPerSpaceSlice.ts`), introduced in #2253 to kill the flat-mirror bug class; `journal` still consumes the lower-level `createSpaceSubscriber` (`src/stores/createSpaceSubscriber.ts`) directly. `createPerSpaceSlice` wires its reconciliation through `createSpaceSubscriber` under the hood, so both are keyed via `activeSpaceKey()` (`src/stores/active-space.ts`) with `LEGACY_SPACE_KEY = '__legacy__'` for pre-bootstrap state.
+Four stores carry per-space slices: `tabs.tabsBySpace`, `navigation.currentViewBySpace`, `journal.currentDateBySpace` (+ `modeBySpace`), `recent-pages.recentPagesBySpace`. Three of them (`tabs`, `navigation`, `recent-pages`) are built with the higher-level `createPerSpaceSlice` primitive (`src/stores/createPerSpaceSlice.ts`), which removes the flat-mirror bug class; `journal` still consumes the lower-level `createSpaceSubscriber` (`src/stores/createSpaceSubscriber.ts`) directly. `createPerSpaceSlice` wires its reconciliation through `createSpaceSubscriber` under the hood, so both are keyed via `activeSpaceKey()` (`src/stores/active-space.ts`) with `LEGACY_SPACE_KEY = '__legacy__'` for pre-bootstrap state.
 
 There is one subscriber pattern underneath — adding a fifth per-space slice means building it with `createPerSpaceSlice`.
 
@@ -134,8 +137,8 @@ There is one subscriber pattern underneath — adding a fifth per-space slice me
 
 ### Frontend integration surfaces
 
-- **SpaceSwitcher** — Radix Select dropdown in `SidebarHeader`. Shows current space + alphabetical list + `Manage spaces…` entry. On a collapsed sidebar, replaced by **SpaceAccentBadge** (32 px coloured circle; click cycles to next space).
-- **SpaceTopStripe** — 3 px accent bar across the top of the window.
+- **SpaceSwitcher** — Radix Select dropdown in `SidebarHeader`. Shows current space + alphabetical list + `Manage spaces…` entry. On a collapsed sidebar, replaced by **SpaceAccentBadge** (coloured circle; click cycles to next space).
+- **SpaceTopStripe** — accent bar across the top of the window.
 - **SpacesTab** (Settings › Spaces) — four sub-components (`SpaceRowEditor`, `SpaceAccentPicker`, `SpaceDeleteButton`, `SpaceNameEditor`) under `settings/SpacesTab/`.
 - **Digit hotkeys** — `Alt+1`–`Alt+9` (`⌥1`–`⌥9` on macOS) switch to the first nine spaces alphabetically. The hint chip on the first nine dropdown rows shows the binding.
 - **OS window title prefix** — `<SpaceName> · Agaric` via Tauri's window-title API. No-op on browser-dev / vitest.
@@ -150,19 +153,19 @@ Drafts, undo stacks (per-page, not per-space — `useUndoStore` is not space-par
 
 ### Preferences registry (device scope, not synced)
 
-`localStorage` is a SECOND persistence tier, distinct from the SQL tier and from the Zustand `persist`-backed stores above. `src/lib/preferences.ts` (#2466) is its typed, central registry of `localStorage`-backed preferences (`page-browser-sort`, `tag-colors`, per-space recent searches/commands, per-page block-collapse state, …). `scripts/check-raw-local-storage.mjs` fails a raw `localStorage.getItem`/`setItem`/`removeItem`/`clear` call outside a small grandfathered list, so a new preference has to go through the registry.
+`localStorage` is a SECOND persistence tier, distinct from the SQL tier and from the Zustand `persist`-backed stores above. `src/lib/preferences.ts` is its typed, central registry of `localStorage`-backed preferences (`page-browser-sort`, `tag-colors`, per-space recent searches/commands, per-page block-collapse state, …). `scripts/check-raw-local-storage.mjs` fails a raw `localStorage.getItem`/`setItem`/`removeItem`/`clear` call outside a small grandfathered list, so a new preference has to go through the registry.
 
 The contract:
 
-- **Device scope, never synced.** These values live only in `localStorage` and deliberately never sync between devices — same posture `tag-colors.ts` had before it was folded into the registry. A preference that should follow the user's *data* (not their device) belongs in a block property or a backend table, not here.
+- **Device scope, never synced.** These values live only in `localStorage` and deliberately never sync between devices. A preference that should follow the user's *data* (not their device) belongs in a block property or a backend table, not here.
 - **Scope is a 3-way key axis, not just sync-vs-not.** Each `PreferenceDefinition` declares `scope`: `'device'` → bare key; `'space'` → `${key}:${spaceId}`; `'page'` → `${key}:${pageKey}` (same key computation as `'space'`, but keyed by a page root id — e.g. `PREFERENCES.blockCollapse`'s per-page collapsed-block-id list). `'space'`/`'page'` are about WHICH runtime id partitions the value (which space's recent searches, which page's collapse state), not about device/sync scope — every entry, regardless of key scope, is still device-local.
 - **Grandfathering.** New keys should be `agaric:`-namespaced (`agaric:<feature>[:vN]`). Pre-registry bare keys (`theme-preference`, `tag-colors`, `sidebar_width`, …) are grandfathered — renaming one discards every existing user's stored value, so don't without a `migrate` transform (migrate-on-read, `tag-colors` style, run via the `migrate` field before `parse`).
 - **Versioning.** `version` is contract metadata (documentation of the current on-disk shape), NOT a stored envelope — it's where a future incompatible shape change attaches a `migrate` transform.
-- **Mutation-safe defaults.** `readPreference` never hands back a shared reference to `defaultValue` on the "nothing stored" branch (`cloneDefault`) — several migrated call sites read a fresh array/object and mutate it in place before writing it back, exactly like the pre-registry code.
+- **Mutation-safe defaults.** `readPreference` never hands back a shared reference to `defaultValue` on the "nothing stored" branch (`cloneDefault`) — several call sites read a fresh array/object and mutate it in place before writing it back.
 - **`hasPreference` vs. equality.** Distinguishes "never stored" from "stored, and happens to equal the default" (e.g. an explicitly-persisted empty array) — `useBlockCollapse` needs this to tell a page's genuinely-empty scoped collapse list apart from "no scoped entry yet, fall back to the legacy global key".
-- **Multi-window coherence is a separate concern.** The registry itself does not broadcast writes across windows — a real `localStorage` write already fires a native `storage` event in every OTHER window. A caller that needs same-tab reactivity (the tab that made the write) still owns its own `useSyncExternalStore` + synthetic `StorageEvent` dispatch, same as before the registry existed (`useTheme`, `useWeekStart`, `useJournalDateFormat`, `useExternalImagePolicy` — these are exactly the guard's grandfathered exemptions, see the script's `EXEMPT_FILES` for the full per-file rationale).
+- **Multi-window coherence is a separate concern.** The registry itself does not broadcast writes across windows — a real `localStorage` write already fires a native `storage` event in every OTHER window. A caller that needs same-tab reactivity (the tab that made the write) still owns its own `useSyncExternalStore` + synthetic `StorageEvent` dispatch (`useTheme`, `useWeekStart`, `useJournalDateFormat`, `useExternalImagePolicy` — these are exactly the guard's grandfathered exemptions, see the script's `EXEMPT_FILES` for the full per-file rationale).
 
-Consume via `usePreference` (which wraps `useLocalStoragePreference`) or the pure `readPreference` / `writePreference` / `hasPreference` / `removePreference` helpers. New preference keys MUST be added to the registry rather than reaching into `localStorage` ad hoc, so all preferences stay discoverable with one naming/versioning/migration contract. Migration off raw `localStorage` calls was opportunistic — Zustand-`persist`-backed stores (`tabs.ts`, `navigation.ts`, `journal.ts`, `recent-pages.ts`, `search-history.ts`, `pageBrowserFilters.ts`) are explicitly OUT of the registry's scope: they already carry their own versioned envelope and migrate function via `persist` middleware.
+Consume via `usePreference` (which wraps `useLocalStoragePreference`) or the pure `readPreference` / `writePreference` / `hasPreference` / `removePreference` helpers. New preference keys MUST be added to the registry rather than reaching into `localStorage` ad hoc, so all preferences stay discoverable with one naming/versioning/migration contract. Zustand-`persist`-backed stores (`tabs.ts`, `navigation.ts`, `journal.ts`, `recent-pages.ts`, `search-history.ts`, `pageBrowserFilters.ts`) are explicitly OUT of the registry's scope: they already carry their own versioned envelope and migrate function via `persist` middleware.
 
 ## Reduced motion + a11y
 
@@ -170,19 +173,17 @@ See `docs/UX.md § Accessibility` for the canonical rule. Frontend specifics: ho
 
 ## Rewriting user prose (matchers built from runtime strings)
 
-A block's content is user prose with embedded `[[ULID]]` tokens. Any feature that rewrites that prose in place — "Link it" on an unlinked reference, tag internalization on paste, import sentinel round-trips — needs a matcher, and building that matcher out of a runtime string (a page title, an alias, a search term) without an explicit boundary corrupts durable data: #3313 turned the block `Notebook shopping list` into `[[id]]book shopping list` because the page was titled `Note`, then reported success. The rule is: **operate on the parsed ProseMirror document, or anchor explicitly on both sides and test the substring-collision case.** A boundary character class must include `\p{M}` alongside `\p{L}\p{N}_` — combining marks are neither letters nor digits, so a class that omits them treats the base letter of an NFD grapheme cluster (`café` = `caf` + `e` + U+0301) as a word edge and splices mid-grapheme.
+A block's content is user prose with embedded `[[ULID]]` tokens. Any feature that rewrites that prose in place — "Link it" on an unlinked reference, tag internalization on paste, import sentinel round-trips — needs a matcher, and building that matcher out of a runtime string (a page title, an alias, a search term) without an explicit boundary corrupts durable data: linking the page `Note` would turn `Notebook shopping list` into `[[id]]book shopping list`. The rule is: **operate on the parsed ProseMirror document, or anchor explicitly on both sides and test the substring-collision case.** A boundary character class must include `\p{M}` alongside `\p{L}\p{N}_` — combining marks are neither letters nor digits, so a class that omits them treats the base letter of an NFD grapheme cluster (`café` = `caf` + `e` + U+0301) as a word edge and splices mid-grapheme.
 
-`scripts/check-unanchored-content-regex.mjs` (prek hook `unanchored-content-regex`, #3348) enforces this over `src/**` non-test code: an unanchored dynamic `new RegExp(...)` that reaches a `.replace(`, control flow keyed to a substring of a locale-dependent error message, and a `\p{L}`/`\p{N}` class that omits `\p{M}`. Read-only matching (in-page find, glob validation) and patterns built purely from string constants are deliberately out of scope. Exemptions are explicit: a per-site `// content-regex-allow: <reason>` marker, or a reasoned entry in `scripts/content-regex-baseline.json`, which is a ratchet — the counts may only fall.
+`scripts/check-unanchored-content-regex.mjs` (prek hook `unanchored-content-regex`) enforces this over `src/**` non-test code: an unanchored dynamic `new RegExp(...)` that reaches a `.replace(`, control flow keyed to a substring of a locale-dependent error message, and a `\p{L}`/`\p{N}` class that omits `\p{M}`. Read-only matching (in-page find, glob validation) and patterns built purely from string constants are deliberately out of scope. Exemptions are explicit: a per-site `// content-regex-allow: <reason>` marker, or a reasoned entry in `scripts/content-regex-baseline.json`, which is a ratchet — the counts may only fall.
 
-"Reaches a `.replace(`" is decided by a value-flow fixpoint over the file's Babel AST with real lexical binding resolution (#3369), not by matching source text. The first version followed only three spellings (inline, `const re = …`, `return new RegExp(…)`) and was defeated by four ordinary refactors — a bare reassignment, a regex passed as a call argument, one stashed in an object property, one in an array element — each of which corrupts content just as thoroughly. Binding resolution also means a pattern is "static by construction" when the scope chain proves it, so a local `const` counts and a same-named runtime parameter elsewhere in the file does not mask it. Analysis is still per-file: a regex exported to another module, or handed to an unresolved callee — an imported helper, an ordinary callback parameter — is not tracked. The one exception is a callback invoked with zero arguments, such as `useMemo(() => new RegExp(…))`; that shape is closed below.
-
-A second round (#3391) closed nine further shapes an adversarial reviewer constructed against that fixpoint — class fields and getters, `Map`/`Set` containers, default and rest parameters, a closure returned from a closure, spread and `.call`/`.apply`, arrays built by `.push` or produced by `.map`, and a regex memoised behind an unresolved hook callee such as `useMemo`. Each was a missing read or write of a slot the model already had (`prop:`, `elem:`, `ret:`) rather than a new heuristic, which is why they closed without loosening precision. What remains deliberately open is listed in the script's own Known limits — the load-bearing refusal is `for (const re of anything())`, which would make every `for…of` a reader of unattributed array taint, and a guard that over-fires gets disabled.
+"Reaches a `.replace(`" is decided by a value-flow fixpoint over the file's Babel AST with real lexical binding resolution, not by matching source text, so reassignments, call arguments, object properties, array elements and containers carry the taint, and a pattern is "static by construction" only when the scope chain proves it. Analysis is per-file: a regex exported to another module, or handed to an unresolved callee, is not tracked, except a callback invoked with zero arguments such as `useMemo(() => new RegExp(…))`. What remains deliberately open is listed in the script's own Known limits — the load-bearing refusal is `for (const re of anything())`, which would make every `for…of` a reader of unattributed array taint, and a guard that over-fires gets disabled.
 
 ## Tauri command surface
 
-`src/lib/bindings.ts` is the specta-generated, checked-in, CI-enforced binding surface, and every call site uses it: `unwrap(await commands.someCommand(…))`, with `unwrap` from `src/lib/app-error.ts`. The hand-written per-domain wrapper layer that used to sit on top of it is gone (#2927), and so is the `tauri-import-baseline` ratchet that shrank it. An oxlint `no-restricted-imports` entry (`.oxlintrc.json`) keeps a bare `invoke` import out of app code; `src/lib/ipc-helpers.ts` is the one exemption.
+`src/lib/bindings.ts` is the specta-generated, checked-in, CI-enforced binding surface, and every call site uses it: `unwrap(await commands.someCommand(…))`, with `unwrap` from `src/lib/app-error.ts`. An oxlint `no-restricted-imports` entry (`.oxlintrc.json`) keeps a bare `invoke` import out of app code; `src/lib/ipc-helpers.ts` is the one exemption.
 
-What remains is a small permanent floor in `src/lib/ipc-helpers.ts`: `Channel<T>` progress plumbing (`importMarkdown`, `startSync`), a client-side abort bridge (`cancelledError`/`withAbort`), a chunked cursor-drain (`restoreAllDeletedInSpace`/`purgeAllDeletedInSpace`), the two search wrappers that derive the required `scope` from the active space (`searchBlocks`, `searchBlocksPartitioned`), `createBlock`'s explicit-null coercion (Tauri rejects `undefined` over the wire), `logFrontend` (the backend log sink `main.tsx` registers at boot), and the one sanctioned raw-`invoke` seam (`readAttachment`, whose raw-response command can't carry a `specta::Type`). Each is there because the generated binding cannot express what it does — nothing else belongs in that file.
+The hand-written floor is `src/lib/ipc-helpers.ts`: `Channel<T>` progress plumbing (`importMarkdown`, `startSync`), a client-side abort bridge (`cancelledError`/`withAbort`), a chunked cursor-drain (`restoreAllDeletedInSpace`/`purgeAllDeletedInSpace`), the two search wrappers that derive the required `scope` from the active space (`searchBlocks`, `searchBlocksPartitioned`), `createBlock`'s explicit-null coercion (Tauri rejects `undefined` over the wire), `logFrontend` (the backend log sink `main.tsx` registers at boot), and the one sanctioned raw-`invoke` seam (`readAttachment`, whose raw-response command can't carry a `specta::Type`). Each is there because the generated binding cannot express what it does — nothing else belongs in that file.
 
 ## Component inventory
 
@@ -194,7 +195,7 @@ The full inventory lives in [`docs/UI-MAP.md`](../UI-MAP.md). The architecture-r
 
 Four of these layering rules are mechanically enforced as prek hooks, `store-layering` and `no-ui-store-imports` at commit, `import-cycles` and `lib-layering` in CI's `manual` stage: `store-layering` (`scripts/check-store-layering.mjs`, page-block stores → global focus only), `import-cycles` (`scripts/check-import-cycles.mjs`), `no-ui-store-imports` (`src/components/ui/` primitives may not import stores), and `lib-layering` (`scripts/check-lib-layering.mjs`, below). The rest are conventions upheld in review.
 
-### `lib-layering` — the frontend tier guard (#3121)
+### `lib-layering` — the frontend tier guard
 
 `lib-layering` names four ranked tiers and forbids a lower one importing a higher one:
 
@@ -210,20 +211,19 @@ Read the arrow as "is depended on by": `src/lib/` may depend only on itself and 
 
 The decomposition pattern (a "god component" with an `oxlint-disable-next-line eslint/complexity` suppression → orchestrator + per-concern children + a containing hook) is documented in `docs/UX.md § UI primitives`.
 
-## Latest-value mirrors: `useEffectEvent`, else a layout effect (#4377)
+## Latest-value mirrors: `useEffectEvent`, else a layout effect
 
-Dozens of hooks need a long-lived closure — an effect-registered listener, a
+Many hooks need a long-lived closure — an effect-registered listener, a
 timer, a TipTap plugin config — to reach the *latest* props or state without
-re-registering. The historical idiom wrote a mirror during render:
+re-registering. Writing a mirror during render:
 
 ```ts
 const fooRef = useRef(foo)
 fooRef.current = foo          // render-phase write
 ```
 
-That is what oxlint's React Compiler rule `react/refs` reports as "Cannot update
-ref value during render", and the codebase carried 81 of them. Two replacements
-are in use; both keep the site visible to the linter rather than moving it
+is what oxlint's React Compiler rule `react/refs` reports as "Cannot update
+ref value during render". Two replacements are in use; both keep the site visible to the linter rather than moving it
 across a boundary the analysis stops at.
 
 **Prefer `useEffectEvent`** when the mirrored value is a *callback* and every
@@ -235,25 +235,12 @@ enforces the boundary at error level: calling an effect event from a
 judgement call. A value read during render is out of scope too — an effect
 event throws if called while rendering.
 
-**Which fiber owns the effect event used to matter; since React 19.3 it does
-not.** Through 19.2, `commitBeforeMutationEffectsOnFiber` drained
-`updateQueue.events` for `FunctionComponent` and then fell through `case
-ForwardRef: case SimpleMemoComponent: break` — draining nothing. An effect event
-owned by a `memo(Fn)` component (React downgrades a compare-less `memo` to a
-single `SimpleMemoComponent` fiber) or by `forwardRef(Fn)` was therefore
-**frozen at mount forever**, silently. That was not theoretical: `DaySection` is
-`memo(DaySectionInner)`, and an effect event there reported viewport entry into
-the mount-time `useDayMountWindow` closure, so an evicted day would never have
-remounted. It carried a layout-effect mirror instead for as long as the gap
-existed.
-
-React 19.3 republishes on all four fiber tags, `package.json` requires
-`^19.3.0`, and `DaySection` is a plain `useEffectEvent` again. The guard that
-kept effect events out of wrapped components is deleted rather than kept as a
-habit. What remains is
-`src/__tests__/effect-event-fiber-tags.test.tsx`, which pins all four tags as
-republishing — it is now the only thing standing between a React regression and
-a silently frozen callback, so it reddens on a downgrade or a re-break.
+**Which fiber owns the effect event does not matter on React 19.3 or later**
+(`package.json` requires it): an effect event owned by a `memo(Fn)` or
+`forwardRef(Fn)` component is republished like any other. Before 19.3 it was
+frozen at mount, silently. `src/__tests__/effect-event-fiber-tags.test.tsx`
+pins all four fiber tags as republishing, so a React regression or downgrade
+reddens it rather than freezing a callback.
 
 **Otherwise write the mirror from a `useLayoutEffect` with no dependency array.**
 Not `useEffect`, and the difference is load-bearing rather than stylistic:
@@ -299,11 +286,10 @@ render."* The compiler's response to a violation is to skip the whole function.
 So the edit that silences the lint is also the edit that removes the compiler's
 reason to bail, and the component comes out the other side memoised. This holds
 for **both** rewrites: the render-phase mirror above compiles to `_c(…)` once it
-moves into a layout effect, exactly as the destructuring does. Measured on
-`SelectionBubbleMenu`: member access → three `CompileError`s and no `_c`
-anywhere in the component; destructured → `const $ = _c(75)` and a cached
-`<BubbleMenu>` element. **The bailout was load-bearing, and nobody knew it was
-there.**
+moves into a layout effect, exactly as the destructuring does. On
+`SelectionBubbleMenu`, member access gives `CompileError`s and no `_c` anywhere
+in the component; destructured gives a `_c(…)` cache and a cached
+`<BubbleMenu>` element. **A bailout can be load-bearing without anyone knowing.**
 
 Read the other way round, with the scope limits that matter before the next
 sweep. `vite.config.ts` runs babel over `.tsx`/`.jsx` **only**, so findings in
@@ -330,8 +316,10 @@ and compile the file when the answer matters.
 
 **The danger sign is a mutation-behind-a-stable-reference value in the
 memoisation key set.** A TipTap `Editor` above all, but equally any store or
-service instance passed as a prop: a stable object identity whose state mutates
-*internally*. The compiler keys the cache on identity, so `$[n] !== editor` can
+service instance passed as a prop, or a TanStack virtualizer, whose
+`getVirtualItems()` the compiler caches on the virtualizer's identity so the
+window never follows a scroll (`DuePanel`): a stable object identity whose state
+mutates *internally*. The compiler keys the cache on identity, so `$[n] !== editor` can
 never see an edit. That alone does not freeze a component — the rest of the
 guard usually carries state that does change — so the question to ask is
 narrower: **is there a scenario in which the mutating instance is the only
@@ -340,9 +328,8 @@ thing that changed?** In `SelectionBubbleMenu` there is. Its guard also carries
 typing plain text inside a code block moves none of them (the snapshot is
 compared by value and none of its eight mark-active flags flips), so the cached
 element is returned unchanged and React skips reconciling the subtree. It
-presented as a **timeout, not a wrong value** — typed source never reached the
-mermaid block, which sat on "Empty diagram — switch to source to add Mermaid
-code" until the mobile e2e gave up at 15s. `ImageResizeToolbar` and
+presents as a **timeout, not a wrong value**: typed source never reaches the
+mermaid block. `ImageResizeToolbar` and
 `EmojiPicker`'s `SkinToneSelector` took the identical edit and are fine: the
 former's key set is strings and callbacks only, and the latter's one object —
 the `tonable` `ReadonlySet` — is rebuilt by a `useMemo`, so its identity tracks
@@ -357,7 +344,7 @@ directive survives that tidying. It must be the first statement in
 the function body. Comments above it are fine and quote style does not matter,
 but putting any statement above it deactivates it **silently** — the compiler
 then reports a plain `CompileSuccess` for the component, with no diagnostic to
-notice. `SelectionBubbleMenu` carries one, and is a deliberate exception any
+notice. `SelectionBubbleMenu` and `DuePanel` carry one, deliberate exceptions any
 future compiler-bail guard has to allow for.
 
 **The unit suite structurally cannot see this class of bug.** `vite.config.ts`
@@ -370,17 +357,16 @@ and a sweep's findings cannot be treated as mechanical. See #4469 for the
 full bisect and the compiled-output diff, and #4398 for the pattern this
 qualifies.
 
-### The rule is at `error`, and every remaining site is suppressed (#4406)
+### The rule is at `error`, and every remaining site is suppressed
 
 `react/refs` sits at `error` in `.oxlintrc.json`, so the next violation fails
-the build instead of joining a pile nobody reads. It got there by review, not by
-rewriting. In a `.tsx`/`.jsx` file that is the argument given above: silencing
+the build. In a `.tsx`/`.jsx` file that is the argument given above: silencing
 the rule leaves the function uncompiled and is behaviour-preserving, while the
 rewrite it prescribes is not. **In a plain `.ts` file that argument does not
 apply at all** — babel never runs there, so neither the suppression nor the
 rewrite has a memoisation consequence, and the case for suppressing has to be
 made from the site's own semantics. Most of the sites below are `.ts`, so read
-each reason on its own terms rather than assuming #4469 covers it. Every site
+each reason on its own terms rather than assuming the compiler argument covers it. Every site
 that still trips the rule carries an explicit
 
 ```js
@@ -399,7 +385,8 @@ one — treat it as the exception that has to argue for itself, not as precedent
 
 A directive without a reason is worse than a warning, because it is permanent
 and silent — so each one names what the rule flagged and why the code is
-nonetheless correct. Five buckets were accepted:
+nonetheless correct. Five buckets are accepted (the files are examples; grep
+for `react/refs --` for the current set):
 
 - **A ref written *and* read within the same render** (the `useMemo` cache case
   above): `src/components/block-tree/use-block-zoom.ts`,
@@ -425,21 +412,17 @@ nonetheless correct. Five buckets were accepted:
   `src/components/journal/DaySection.tsx`'s measured placeholder height.
 
 `src/components/editor/BlockListRenderer.tsx` is deliberately NOT in the first
-bucket. Its two comparison caches (`prevMarkerRef`, `prevCollapsedRef`) are read
-during render but written from effects — #4012 item 3 moved those writes out of
-render precisely so a discarded render could not publish a triple the tree never
-committed — so only the read is suppressed, and it can only ever see committed
-state. Its render-phase `dragStore.applyState(...)` is a separate #1267 case,
-documented at that site: the store is external and idempotent, and rows
-rendering in the same pass must read it.
+bucket. Its comparison cache (`prevMarkerRef`) is read during render but written
+from a layout effect, so a discarded render cannot publish a triple the tree
+never committed; only the read is suppressed, and it can only ever see committed
+state. Its render-phase `dragStore.applyState(...)` is documented at that site:
+the store is external and idempotent, and rows rendering in the same pass must
+read it.
 
 Anything outside these buckets is a real finding: fix it, and prove the fix with
-the e2e, not with vitest. `src/lib/local-storage-preference.ts` was one. Its
-returned value read `failedWriteRef.current` during render, so the hook's
-rendering output depended on a mutation React does not track: any consumer that
-skips a re-render holds the pre-failure value, and the read is unsafe under
-concurrent rendering regardless of the compiler (it is a `.ts` file, so the
-compiler is not the mechanism here). The render-facing read now comes from
-state, and the ref keeps only its synchronous job feeding the functional
-updater's `prev` inside `setPreference` — where the state value would still be
-the pre-update one for a second call in the same tick.
+the e2e, not with vitest. A value returned for render must come from state, not
+from a ref: a render read of a ref makes the output depend on a mutation React
+does not track, so a consumer that skips a re-render holds a stale value, and
+the read is unsafe under concurrent rendering regardless of the compiler
+(`src/lib/local-storage-preference.ts` returns state and keeps
+`failedWriteRef` only for its synchronous job inside `setPreference`).
