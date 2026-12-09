@@ -1,6 +1,6 @@
-# Session 4729 — e2e coverage of the Journal, Agenda and History controls
+# Session 4744 — e2e coverage of the Journal, Agenda and History controls
 
-Issue #7343 asks for end-to-end coverage of every control a user can operate. This is the second of two PRs for the journal-pages area: the Journal (calendar, day headings, day menu, Due and Done panels, Quick capture), the Agenda view and History. Session 4728 covers the Pages side.
+Issue #7343 asks for end-to-end coverage of every control a user can operate. This is the second of two PRs for the journal-pages area: the Journal (calendar, day headings, day menu, Due and Done panels, Quick capture), the Agenda view and History. Session 4743 covers the Pages side.
 
 ## Premise check
 
