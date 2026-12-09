@@ -238,6 +238,50 @@ for (const mode of ['Blocks', 'Page'] as const) {
       )
     })
 
+    test('moves a row up and a column each way from the menus, Alt+Shift+Up moves a row up, and a column sorts descending', async ({
+      page,
+    }) => {
+      const title = `Handles menu moves ${mode}`
+      const id = await seedPage(page, title, MOVES)
+      const table = await editTable(page, title, id, mode)
+      const rows = () => table.locator('tr td:first-child')
+
+      await caretTo(table, 'c')
+      await rowHandle(page).click()
+      await page.getByRole('menuitem', { name: 'Move row up' }).click()
+      await expect(rows()).toHaveText(['a', 'c', 'b'])
+      await caretTo(table, 'c')
+      await page.keyboard.press('Alt+Shift+ArrowUp')
+      await expect(rows()).toHaveText(['c', 'a', 'b'])
+
+      await caretTo(table, 'h2')
+      await columnHandle(page).click()
+      await page.getByRole('menuitem', { name: 'Move column left' }).click()
+      await expect(table.locator('th')).toHaveText(['h2', 'h1', 'h3'])
+      await caretTo(table, 'h1')
+      await columnHandle(page).click()
+      await page.getByRole('menuitem', { name: 'Move column right' }).click()
+      await expect(table.locator('th')).toHaveText(['h2', 'h3', 'h1'])
+
+      await caretTo(table, 'h2')
+      await columnHandle(page).click()
+      await page.getByRole('menuitem', { name: 'Sort descending' }).click()
+      await expect(rows()).toHaveText(['3', '2', '1'])
+
+      await expectSaved(
+        page,
+        title,
+        id,
+        [
+          '| h2 | h3 | h1 |',
+          '| --- | --- | --- |',
+          '| 3 | z | c |',
+          '| 2 | y | b |',
+          '| 1 | x | a |',
+        ].join('\n'),
+      )
+    })
+
     test('sorts the rows by a column, numbers by value and empty cells last', async ({ page }) => {
       const title = `Handles sort ${mode}`
       const id = await seedPage(
