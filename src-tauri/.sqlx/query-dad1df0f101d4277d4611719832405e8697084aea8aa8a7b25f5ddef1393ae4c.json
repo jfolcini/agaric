@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT op_type, created_at, is_undo as \"is_undo!: i64\", is_replicated as \"is_replicated!: i64\" FROM op_log WHERE device_id = ? AND seq = ?",
+  "query": "SELECT op_type, created_at, is_undo as \"is_undo!: i64\", is_replicated as \"is_replicated!: i64\",\n           (block_id IS NOT NULL AND block_id NOT IN (SELECT id FROM blocks)) as \"block_purged!: bool\"\n           FROM op_log WHERE device_id = ? AND seq = ?",
   "describe": {
     "columns": [
       {
@@ -46,6 +46,12 @@
             "name": "is_replicated"
           }
         }
+      },
+      {
+        "name": "block_purged!: bool",
+        "ordinal": 4,
+        "type_info": "Integer",
+        "origin": "Expression"
       }
     ],
     "parameters": {
@@ -55,8 +61,9 @@
       false,
       false,
       false,
-      false
+      false,
+      true
     ]
   },
-  "hash": "a99725506e87a5244c5a6ec8b3a867fdc8b1806f9fb3e8bc3b53542f7d227097"
+  "hash": "dad1df0f101d4277d4611719832405e8697084aea8aa8a7b25f5ddef1393ae4c"
 }

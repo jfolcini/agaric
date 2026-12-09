@@ -557,6 +557,14 @@ async fn compute_reverse_restore_discards_deleted_at_ref() {
 // surfaces here even if the command-layer tests drift.
 // ──────────────────────────────────────────────────────────────────────
 
+async fn seed_block_row(pool: &SqlitePool, block_id: &BlockId) {
+    sqlx::query("INSERT INTO blocks (id, block_type, content) VALUES (?, 'content', 'b')")
+        .bind(block_id.as_str())
+        .execute(pool)
+        .await
+        .unwrap();
+}
+
 /// Batch-ordering is newest-first by (created_at DESC,
 /// seq DESC). Three ops on the same device share an identical
 /// `created_at`, so the tie-break falls entirely on `seq`. Passing
@@ -573,10 +581,10 @@ async fn revert_ops_returns_results_newest_first_by_created_at_desc_seq_desc() {
     // Three SetProperty ops on the same block with distinct keys
     // and the same `created_at`. Each has no prior set_property for
     // its (block, key) pair, so `compute_reverse` returns a bare
-    // `DeleteProperty` — `apply_reverse_in_tx` executes an idempotent
-    // DELETE with no FK dependency on `blocks`, so no seed row is
-    // required.
+    // `DeleteProperty`. The block needs its row: a revert refuses an op
+    // on a block that has none (#7388).
     let block_id = BlockId::test_id("BLK_BATCH");
+    seed_block_row(&pool, &block_id).await;
     let mk = |key: &str| {
         OpPayload::SetProperty(SetPropertyPayload {
             block_id: block_id.clone(),
@@ -660,8 +668,8 @@ async fn revert_ops_appends_reverse_op_without_mutating_original() {
     let mat = Materializer::new(pool.clone());
 
     // A single SetProperty. Its reverse is `DeleteProperty` (no
-    // prior for this block/key), which applies cleanly without a
-    // Seeded block row — see the (a) note above.
+    // prior for this block/key).
+    seed_block_row(&pool, &BlockId::test_id("BLK_APPEND")).await;
     let rec = append_op(
         &pool,
         OpPayload::SetProperty(SetPropertyPayload {

@@ -516,8 +516,8 @@ function restoreRefusingTakenNames(blocks: Blocks, blockId: string): void {
  * rather than built from `appErrorRejection`, which lives in
  * `handlers/shared.ts` — that module imports this one.
  */
-function nonReversibleRejection(): Error & AppError {
-  const message = 'Non-reversible operation: delete_attachment cannot be undone'
+function nonReversibleRejection(opType: string): Error & AppError {
+  const message = `Non-reversible operation: ${opType} cannot be undone`
   return Object.assign(new Error(message), { kind: 'non_reversible' as const, message })
 }
 
@@ -549,7 +549,7 @@ export function reconstructAddAttachment(
       o.op_type === 'add_attachment' &&
       (JSON.parse(o.payload) as Record<string, unknown>)['attachment_id'] === attachmentId,
   )
-  if (!original) throw nonReversibleRejection()
+  if (!original) throw nonReversibleRejection('delete_attachment')
   const add = JSON.parse(original.payload) as Record<string, unknown>
   return {
     attachment_id: attachmentId,
@@ -630,8 +630,8 @@ function forwardValueKey(target: MockOpLogEntry, payload: Record<string, unknown
 
 /**
  * Apply the inverse of `target` to the in-memory mock state, mutating the
- * matching row(s) in place. Unknown op types and missing target blocks are
- * silent no-ops.
+ * matching row(s) in place. Unknown op types are silent no-ops; an op on a
+ * block with no row (purged) is refused as `non_reversible`.
  *
  * For block-row-level reverts (create / delete / edit / move / restore /
  * task-property setters) only `blocks` is required. For property and tag
@@ -645,6 +645,12 @@ export function applyRevertForOp(
 ): void {
   const payload = JSON.parse(target.payload) as Record<string, unknown>
 
+  // #7388 — a purged block's row never comes back, so its ops are refused as
+  // `compute_reverses_newest_first` refuses them. A definition op names its
+  // space and an attachment rename or delete only its attachment, so they pass.
+  const targetId = (payload['block_id'] ?? payload['page_id']) as string | undefined
+  if (targetId !== undefined && !blocks.has(targetId)) throw nonReversibleRejection(target.op_type)
+
   const revertBlockless = BLOCKLESS_REVERTS[target.op_type]
   if (revertBlockless) {
     revertBlockless(payload, state, target)
@@ -654,7 +660,6 @@ export function applyRevertForOp(
   const blockId = payload['block_id'] as string
   forwardValueKey(target, payload)
 
-  // Block-row reverts: silent no-op if the block is missing from the map.
   const b = blocks.get(blockId)
 
   // #958 — move reverts need the whole `blocks` map to renumber sibling groups
