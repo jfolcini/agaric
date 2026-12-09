@@ -1,6 +1,6 @@
 import { cleanup, configure } from '@testing-library/react'
 import type * as React from 'react'
-import { afterEach, beforeEach, expect, vi } from 'vitest'
+import { afterAll, afterEach, beforeEach, expect, vi } from 'vitest'
 import '@testing-library/jest-dom/vitest'
 import 'vitest-axe/extend-expect'
 import * as matchers from 'vitest-axe/matchers'
@@ -12,6 +12,7 @@ import {
   onceLeakMessage,
   takeOnceLeaks,
 } from '@/__tests__/helpers/once-residue'
+import { prototypeLeakMessage, snapshotPrototypes } from '@/__tests__/helpers/prototype-residue'
 import { __resetAnnouncerForTests } from '@/lib/announcer'
 import { _resetGraphStructureEventsForTest } from '@/lib/graph-structure-events'
 import '@/lib/i18n'
@@ -422,6 +423,18 @@ vi.mock('@tauri-apps/plugin-clipboard-manager', () => ({
 // See src/__tests__/mocks/sonner.ts for the mock implementation.
 vi.mock('sonner', async () => await import('@/__tests__/mocks/sonner'))
 
+// Every `axe` import gets the `aria-hidden-focus` rule off: the focus-guard
+// sentinels Radix overlays render (`<span data-radix-focus-guard tabindex=0
+// aria-hidden>`) trip it under happy-dom, though no user can reach them. A test
+// that wants the rule passes `rules: { 'aria-hidden-focus': { enabled: true } }`.
+vi.mock('vitest-axe', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('vitest-axe')>()
+  return {
+    ...actual,
+    axe: actual.configureAxe({ rules: { 'aria-hidden-focus': { enabled: false } } }),
+  }
+})
+
 // Shared tooltip provider for tests (#1094). Production mounts ONE app-level
 // `<TooltipProvider>` in `src/main.tsx`; the per-surface and IconButton-embedded
 // providers were removed. Component tests, however, render individual surfaces
@@ -472,3 +485,24 @@ if (typeof HTMLCanvasElement !== 'undefined') {
   HTMLCanvasElement.prototype.getContext = (() =>
     null) as typeof HTMLCanvasElement.prototype.getContext
 }
+
+// Taken after the stubs above, so they are the baseline. `afterAll`, not
+// `afterEach`: `onTestFinished` restores run after a file's `afterEach` hooks.
+const restorePrototypes = snapshotPrototypes({
+  'Node.prototype': Node.prototype,
+  'Element.prototype': Element.prototype,
+  'HTMLElement.prototype': HTMLElement.prototype,
+  'Range.prototype': Range.prototype,
+})
+// user-event's `setup()` swaps in its own `focus` and `blur` and never swaps
+// them back. They are restored like the rest (the next `setup()` patches
+// again), but no test is at fault for them.
+const USER_EVENT_PATCH = new Set([
+  'HTMLElement.prototype.focus',
+  'HTMLElement.prototype.blur',
+  'HTMLElement.prototype.Symbol(patched focus/blur methods)',
+])
+afterAll(() => {
+  const leaked = restorePrototypes().filter((name) => !USER_EVENT_PATCH.has(name))
+  if (leaked.length > 0) throw new Error(prototypeLeakMessage(leaked))
+})

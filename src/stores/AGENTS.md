@@ -7,10 +7,9 @@
 Check every new or changed writer against each rule; tests rarely catch these races.
 
 1. **A write that shows a block's new state before its command answers goes through `optimisticWrite`** (`page-blocks-optimistic.ts`). Nothing stops a hand-written one, and each rule the helper carries was broken by one.
-2. **Never coalesce into an undo entry whose undo is in flight** (`undoInProgressEntry` in `undo.ts`); it jams Ctrl+Z.
-3. **An undo entry carries the op refs of every write it covers**, clears included (the command returns `WithOps` through `capture_op_refs`): one ref-less write drops the entry to positional undo, which can take back an unrelated edit in the same window.
-4. **A write sent on leaving a page registers with `trackPageFlush(pageId, outcome)`** (`page-blocks.ts`): the reopened page is a fresh store whose load can read before that write commits, and only a tracked flush makes it read again.
-5. **A view switch or discard that must see the last save awaits `whenEditsSettle(blockId)`** first: a load that reads before the save lands opens the next view on the text from before it.
+2. **An undo entry carries the op refs of every write it covers**, clears included (the command returns `WithOps` through `capture_op_refs`): one ref-less write drops the entry to positional undo, which can take back an unrelated edit in the same window.
+3. **A write sent on leaving a page registers with `trackPageFlush(pageId, outcome)`** (`page-blocks.ts`): the reopened page is a fresh store whose load can read before that write commits, and only a tracked flush makes it read again.
+4. **A view switch or discard that must see the last save awaits `whenEditsSettle(blockId)`** first: a load that reads before the save lands opens the next view on the text from before it.
 
 A callee that catches and logs its own error defeats the caller's abort or rollback: let it throw, or return a result the caller checks.
 
