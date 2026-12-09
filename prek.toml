@@ -1598,7 +1598,7 @@ stages = ["pre-commit"]
 repo = "local"
 [[repos.hooks]]
 id = "cargo-fmt"
-name = "cargo fmt"
+name = "rustfmt"
 entry = "bash -c '. \"$HOME/.cargo/env\" && rustfmt --edition 2024 \"$@\"' --"
 language = "system"
 pass_filenames = true

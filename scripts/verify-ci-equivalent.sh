@@ -242,10 +242,11 @@ MCP_PATH_RE='^src-tauri/src/mcp/.*\.rs$|^src-tauri/src/commands/mcp\.rs$|^src-ta
 # `ci_re`; the rationale (tooling is attributable: its guards run in Phase
 # A and CI's `lint` job; the scripts a suite consumes are routed to that
 # suite) lives once, in the comment above `ci_re` in `classify-changes.sh`. The
-# scripts a local phase depends on are routed by `HOOK_OWNER_TS_RE` below. The one routing the two sides do not share: the
-# coverage and bundle-budget scripts and their JSON baselines are `ci`
-# alone here, since no local phase runs those gates, while CI routes them
-# to `vitest` and `cargo-coverage`. Safe direction: CI does more.
+# scripts a local phase depends on are routed by `HOOK_OWNER_TS_RE` below.
+# The one routing the two sides do not share: the coverage and bundle-budget
+# scripts and their JSON baselines are `ci` alone here, since no local phase
+# runs those gates, while CI routes them to `vitest` and `cargo-coverage`.
+# Safe direction: CI does more.
 #
 # Deliberately NOT widened: a ROOT-level `*.sh`, `rust-toolchain.toml`,
 # `.cargo/config.toml` and friends still hit fail-closed. Those change how
