@@ -234,7 +234,7 @@ export function SpacesTab(): React.ReactElement {
   const [emptinessBySpace, setEmptinessBySpace] = useState<Record<string, boolean>>({})
   const emptinessFetchedRef = useRef<Set<string>>(new Set())
 
-  // B-7: `mountedRef` prevents post-unmount setState on the async
+  // `mountedRef` prevents post-unmount setState on the async
   // probes. A result is dropped only on unmount: a space list change
   // mid-flight must not drop it, or the id stays marked fetched and its
   // row never gets a value (#5284). The `listBlocks` emptiness probe is

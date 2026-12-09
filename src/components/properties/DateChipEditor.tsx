@@ -1,5 +1,5 @@
 /**
- * DateChipEditor — inline date editor for agenda date chips (F-22).
+ * DateChipEditor — inline date editor for agenda date chips.
  *
  * Renders inside a Popover with:
  *   - A text input that accepts natural language dates (via parseDate)

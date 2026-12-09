@@ -35,7 +35,7 @@ jobs:
   # tag push (scripts/release.sh), so there is no bump job upstream of it.
   verify-version:
     runs-on: ubuntu-24.04
-    # PEND-41 R1 — no historical sample. Trivial jq / grep / awk over the
+    # No historical sample. Trivial jq / grep / awk over the
     # version manifests + fail-fast comparison; 5-min budget is generous.
     #
     # This job deliberately does NOT read src-tauri/fuzz/Cargo.lock, which
@@ -401,7 +401,7 @@ jobs:
           # inline JSON needs.
           args: --target ${{ matrix.target }} -v --config .github/tauri.skip-before-build.conf.json
 
-      # UX-233: Tauri 2's AppImage bundler emits a .DirIcon symlink with an
+      # Tauri 2's AppImage bundler emits a .DirIcon symlink with an
       # absolute path into the build machine's file tree (broken on every other
       # machine) and points the AppDir-root agaric.png at the 16×16 icon
       # (ignored by Ubuntu 24's file manager/dock). tauri-action@v0 has already
@@ -1481,7 +1481,7 @@ jobs:
           cp "${sigs[0]}" "$dest"
           gh release upload "${GITHUB_REF_NAME}" "$dest" --clobber
 
-      # PEND-40 #5: SLSA build provenance attestations for every released
+      # SLSA build provenance attestations for every released
       # desktop bundle. Each `subject-path` glob is narrowed to the file
       # extensions that actually ship on this platform — a single broad
       # `bundle/**/*` would also pick up build intermediates (e.g. the
@@ -1503,7 +1503,7 @@ jobs:
       # to end users via the in-app updater. (`createUpdaterArtifacts` stays
       # false, so no bundler-produced `.AppImage.tar.gz` / `.msi.zip` /
       # `.exe.zip` exist to attest.)
-      # PEND-41 R9 — SBOM generation per platform. Two formats so downstream
+      # SBOM generation per platform. Two formats so downstream
       # consumers (Flathub, Homebrew tap, security scanners) get whichever
       # they support: SPDX-JSON (Linux Foundation standard) and CycloneDX-JSON
       # (OWASP standard). Syft (.github/actions/syft-sbom) runs in <30 s
@@ -1519,7 +1519,7 @@ jobs:
             src-tauri/target/${{ matrix.target }}/release/agaric${{ runner.os == 'Windows' && '.exe' || '' }}
             src-tauri/target/${{ matrix.target }}/release/agaric-mcp${{ runner.os == 'Windows' && '.exe' || '' }}
 
-      # PEND-41 R29 — build-time secret scan against the produced bundles.
+      # Build-time secret scan against the produced bundles.
       # `gitleaks` catches secrets in source; this catches the orthogonal
       # case where a secret embedded in a CI env var (e.g.,
       # TAURI_SIGNING_PRIVATE_KEY) silently leaks into the compiled binary.
@@ -1727,7 +1727,7 @@ jobs:
           jq -r '(.dsseEnvelope.payload // .payload) | @base64d' "$BUNDLE_SRC" > "$dest"
           gh release upload "${GITHUB_REF_NAME}" "$dest" --clobber
 
-      # PEND-41 R9 — attach the per-platform SBOMs to the draft release
+      # Attach the per-platform SBOMs to the draft release
       # so downstream consumers (Flathub, Homebrew, Nix, security scanners)
       # can pull them alongside the bundles. The provenance attestation
       # above already covers each SBOM file's integrity. `--clobber` lets
@@ -1767,7 +1767,7 @@ jobs:
     if: ${{ !cancelled() && needs.verify-version.result == 'success' && needs.validate.result == 'success' && needs.build-and-release.result == 'success' && needs.android-launch-smoke.result == 'success' }}
     runs-on: ubuntu-24.04
     # MEASURED, n=3 (#3579). Every earlier value here was an estimate standing
-    # in for a measurement: PEND-41 R1's 60 came from ci.yml's 27.8-min WARM
+    # in for a measurement: the earlier 60 came from ci.yml's 27.8-min WARM
     # two-arch android-build, and #3542 raised it to 90 by bounding an
     # explicitly unmeasured cold-`target` term. Three cold tag builds have
     # since run this job, so both derivations are superseded by observation:
@@ -1928,7 +1928,7 @@ jobs:
       - name: Install npm dependencies
         run: npm ci
 
-      - name: Prepare externalBin placeholder (FEAT-4f)
+      - name: Prepare externalBin placeholder
         # tauri-build validates `externalBin` paths on every cargo
         # invocation. Android builds don't ship the sidecar (see
         # tauri.android.conf.json override), but the host-triple
@@ -2054,7 +2054,7 @@ jobs:
         #
         # The destination paths are emitted as the `apk` and `aab` step outputs
         # so the downstream attest + upload steps can reference the same files —
-        # PEND-40 #5 split this step into sign / attest / upload so the
+        # the attestation work split this step into sign / attest / upload so the
         # SLSA provenance attestation can land BEFORE the asset hits the
         # release.
         id: sign_apk
@@ -2163,7 +2163,7 @@ jobs:
                exit 1 ;;
           esac
 
-      # PEND-41 R9 — SBOM for the Android APK in both standard formats.
+      # SBOM for the Android APK in both standard formats.
       # Syft extracts dependency metadata from the APK
       # archive (Syft understands JAR/APK structure). Same per-platform
       # pattern as the desktop matrix above.
@@ -2174,13 +2174,13 @@ jobs:
           output-prefix: ${{ runner.temp }}/agaric-android-aarch64
           binaries: src-tauri/target/aarch64-linux-android/release/libagaric_lib.so
 
-      # PEND-40 #5: SLSA build provenance attestation for the Android APK.
+      # SLSA build provenance attestation for the Android APK.
       # Runs against the final signed APK emitted by the previous step,
       # BEFORE the asset is uploaded to the release —
-      # downstream consumers (Play Store reviewer per PEND-36, end users
+      # downstream consumers (Play Store reviewer, end users
       # sideloading directly) can verify provenance via
       # `gh attestation verify <apk> --repo jfolcini/agaric`.
-      # PEND-41 R9 — same attest now also covers the SBOM files.
+      # Same attest now also covers the SBOM files.
       - name: Attest Android APK and App Bundle
         id: attest_android
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
@@ -2234,7 +2234,7 @@ jobs:
           echo "Uploading (clobber) $(basename "$APK_PATH") and $(basename "$AAB_PATH") to release ${GITHUB_REF_NAME}"
           gh release upload "${GITHUB_REF_NAME}" "$APK_PATH" "$AAB_PATH" --clobber
 
-      # PEND-41 R9 — attach Android SBOMs to the release alongside the APK.
+      # Attach Android SBOMs to the release alongside the APK.
       - name: Upload Android SBOMs to release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -2465,7 +2465,7 @@ jobs:
           echo "latest.json smoke check passed (all updater payload URLs resolve to release assets)."
 
   # ---------------------------------------------------------------------------
-  # PEND-41 R18 — finalize the draft release notes after all bundles + SBOMs
+  # Finalize the draft release notes after all bundles + SBOMs
   # have been attested + uploaded: regenerate the changelog (tauri-action v1.0.0
   # clobbers the pre-created one) and append a copy-pasteable verify-recipe
   # section. End users (and downstream packagers / security-conscious tinkerers)
@@ -2482,7 +2482,7 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: write # gh release edit appends to the draft release notes
-    # PEND-41 R1 — pure gh-API edits; trivial. 5-min budget.
+    # Pure gh-API edits; trivial. 5-min budget.
     timeout-minutes: 5
     steps:
       - name: Finalize release notes (changelog + SLSA-verify recipe)

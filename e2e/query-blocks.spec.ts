@@ -440,7 +440,7 @@ test.describe('Query result interactions @editor @search', () => {
 
     // Wait for results to load
 
-    // The header shows the expression as filter pills (F-24).
+    // The header shows the expression as filter pills.
     await expect(queryResult.getByText('tag: work', { exact: true })).toBeVisible()
 
     // Results should be visible initially

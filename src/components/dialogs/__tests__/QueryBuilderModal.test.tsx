@@ -1,5 +1,5 @@
 /**
- * Tests for QueryBuilderModal (F-24).
+ * Tests for QueryBuilderModal.
  *
  * Validates:
  *  - Renders 3 query type buttons

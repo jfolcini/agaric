@@ -1,5 +1,5 @@
 /**
- * useBlockAutoCreateFirstBlock — H-9 auto-create-empty-block effect.
+ * useBlockAutoCreateFirstBlock — auto-create-empty-block effect.
  *
  * When a page loads with no child blocks, auto-create an empty content
  * block so the user can immediately start typing. Uses an internal ref
@@ -42,7 +42,7 @@ export interface UseBlockAutoCreateFirstBlockParams {
 }
 
 /**
- * Runs the H-9 auto-create-first-block effect. No return value; this hook
+ * Runs the auto-create-first-block effect. No return value; this hook
  * exists purely to encapsulate the effect + its idempotency ref.
  */
 export function useBlockAutoCreateFirstBlock({

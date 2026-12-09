@@ -175,7 +175,7 @@ export function PagesTreeSection({
   const { structureKey } = useGraphStructureEvents()
 
   useEffect(() => {
-    // FE-H-22 mirror — the resolve cache `preload` bails when
+    // Mirrors the resolve store — the resolve cache `preload` bails when
     // `currentSpaceId == null`; do the same here so we don't issue a
     // bare IPC during pre-bootstrap that would either error or return
     // foreign-space data.

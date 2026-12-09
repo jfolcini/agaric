@@ -4,7 +4,7 @@
  * Provides a toggle between manual word entry (4 text inputs) and QR camera
  * scanning, plus Cancel / Pair action buttons.
  *
- * Extracted from PairingDialog (#R-9).
+ * Extracted from PairingDialog.
  */
 
 import { Camera } from 'lucide-react'

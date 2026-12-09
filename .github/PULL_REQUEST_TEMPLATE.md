@@ -64,7 +64,7 @@ otherwise.
 ## Related issues
 
 <!--
-"Closes #123" / "Refs UX-249" /
+"Closes #123" / "Refs #123" /
 "Follow-up to <commit-sha>".
 -->
 

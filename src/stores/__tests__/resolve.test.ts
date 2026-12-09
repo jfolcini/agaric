@@ -445,7 +445,7 @@ describe('preload', () => {
     })
   })
 
-  it('preload with forceRefresh=true overwrites stale cache entries (B-7)', async () => {
+  it('preload with forceRefresh=true overwrites stale cache entries', async () => {
     // Pre-populate cache with an old/stale title (simulates data from a previous preload)
     useResolveStore.getState().set('PAGE_RENAMED', 'Old Title', false)
 
@@ -468,7 +468,7 @@ describe('preload', () => {
     })
   })
 
-  it('preload without forceRefresh overwrites stale cache with fetched data (B-7)', async () => {
+  it('preload without forceRefresh overwrites stale cache with fetched data', async () => {
     // Simulate a set() call that represents stale cached data
     useResolveStore.getState().set('PAGE_EDITED', 'Local Edit Title', false)
 
@@ -516,12 +516,12 @@ describe('preload', () => {
     })
   })
 
-  it('FE-H-22 — preload(undefined) is a no-op (skips IPC entirely)', async () => {
+  it('preload(undefined) is a no-op (skips IPC entirely)', async () => {
     // Pre-bootstrap state: the space store has not hydrated yet.
     // Earlier code forwarded `spaceId ?? ''` into the page listing and
     // relied on the backend treating `''` as a no-match SQL filter
     // (entries landed under `__global__::*` until a real space id
-    // arrived). FE-H-22 fails closed instead: no IPC, no cache writes
+    // arrived). The store fails closed instead: no IPC, no cache writes
     // — the cross-space barrier is too important to delegate to an
     // unwritten backend contract. `useAppSpaceLifecycle` re-invokes
     // preload once the space store hydrates and a real id is threaded
@@ -1223,7 +1223,7 @@ describe('set', () => {
       deleted: false,
       resolved: true,
     })
-    // FE-H-21 — `set` bumps `version` synchronously (no microtask wait).
+    // `set` bumps `version` synchronously (no microtask wait).
     expect(state.version).toBe(versionBefore + 1)
   })
 
@@ -1322,8 +1322,8 @@ describe('set', () => {
     })
   })
 
-  it('set and batchSet both bump version inline (FE-H-21 symmetric contract)', () => {
-    // FE-H-21 — pin the symmetric inline-bump policy: each `set` and each
+  it('set and batchSet both bump version inline (symmetric contract)', () => {
+    // Pin the symmetric inline-bump policy: each `set` and each
     // `batchSet` bumps `version` synchronously, on its own. No microtask
     // coalescing; no asymmetry between the single-entry and batch writers.
     const versionBefore = useResolveStore.getState().version
@@ -1853,7 +1853,7 @@ describe('cache eviction', () => {
     expect(state.cache.has(keyFor(TEST_SPACE_ID, 'c'))).toBe(true)
   })
 
-  it('set() and batchSet() share the same eviction policy (FE-L-2)', () => {
+  it('set() and batchSet() share the same eviction policy', () => {
     // Pin the eviction-from-both-writers invariant: flooding past
     // MAX_CACHE_SIZE via either writer must evict the oldest entries
     // in identical insertion order, with the cache capped at the limit.

@@ -81,7 +81,7 @@ beforeEach(() => {
   stubDatePickerInvoke()
   pageStore = createPageBlockStore('PAGE_1')
   pageStore.setState({ blocks: [makeBlock({ id: 'BLOCK_1' })] })
-  // / H-3b — `handleDateMode` now routes through `createPageInSpace`,
+  // `handleDateMode` now routes through `createPageInSpace`,
   // which reads `currentSpaceId` from the space store. Seed a deterministic
   // active space so the date-mode flow has a target.
   useSpaceStore.setState({
@@ -467,7 +467,7 @@ describe('useBlockDatePicker handleDatePick — date mode', () => {
         scope: { kind: 'active', space_id: 'SPACE_TEST' },
       }),
     )
-    // / H-3b — date pages route through `create_page_in_space` so
+    // Date pages route through `create_page_in_space` so
     // they own a `space` property and surface in PageBrowser. The
     // legacy `create_block(blockType: 'page')` path is no longer used.
     expect(mockedInvoke).toHaveBeenCalledWith(

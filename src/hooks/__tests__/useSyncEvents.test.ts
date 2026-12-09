@@ -562,7 +562,7 @@ describe('useSyncEvents', () => {
       unmount()
     })
 
-    it('preloads resolve cache with forceRefresh=true when blocks changed (B-7)', async () => {
+    it('preloads resolve cache with forceRefresh=true when blocks changed', async () => {
       const { unmount } = renderHook(() => useSyncEvents())
 
       await vi.waitFor(() => {
@@ -1602,7 +1602,10 @@ describe('useSyncEvents', () => {
     describe('#3505 pairing-window rejections are not sync failures', () => {
       it.each([
         ['pairing passphrase proof required', 'the #855 proof gate refusing a mistyped code'],
-        ['peer not paired with this device', "S-1 refusing a stranger's probe, or a lapsed host"],
+        [
+          'peer not paired with this device',
+          "the unpaired-device gate refusing a stranger's probe, or a lapsed host",
+        ],
         [
           'Sync failed: sync ended in terminal state: Failed("pairing passphrase proof required")',
           "the daemon's own generic wrapper, should one ever reach the UI again",

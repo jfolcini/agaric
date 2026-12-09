@@ -1,5 +1,5 @@
 /**
- * T-F4 — PageBrowserRowRenderer tests.
+ * PageBrowserRowRenderer tests.
  *
  * `PageBrowserRowRenderer` is the per-row dispatcher inside the
  * `PageBrowser` virtualizer. It branches on `row.kind`:

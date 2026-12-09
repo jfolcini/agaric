@@ -41,6 +41,7 @@ function createTestStore(blocks: FlatBlock[]): StoreApi<PageBlockState> {
     seeding: null,
     getBlockById: (id: string) => blocksById.get(id),
     holdLoads: () => () => undefined,
+    optimisticWrite: vi.fn(),
     load: vi.fn(),
     createBelow: vi.fn(),
     edit: vi.fn(),

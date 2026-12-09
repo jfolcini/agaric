@@ -203,7 +203,7 @@ describe('DiffDisplay', () => {
     expect(results).toHaveNoViolations()
   })
 
-  // -- Rich content rendering (B-45) ----------------------------------------
+  // -- Rich content rendering ----------------------------------------
 
   it('renders diff spans through renderRichContent', () => {
     const spans: DiffSpan[] = [

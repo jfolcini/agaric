@@ -184,7 +184,7 @@ function applyTextMarks(node: TextNode, ctx: RenderContext, key: string): React.
       <code className="bg-muted rounded-sm px-1 py-0.5 text-[0.85em] font-mono">{content}</code>
     )
   }
-  // #211 P0-2 — strike and highlight previously had no static-render branch,
+  // #211 — strike and highlight previously had no static-render branch,
   // so the marks were silently invisible once a block rendered statically.
   if (hasStrike) {
     content = <s>{content}</s>
@@ -212,7 +212,7 @@ function applyTextMarks(node: TextNode, ctx: RenderContext, key: string): React.
   if (hasBold) {
     content = <strong>{content}</strong>
   }
-  // #211 P2-5 — underline is the outermost mark (mirrors the serializer's
+  // #211 — underline is the outermost mark (mirrors the serializer's
   // `<u>…</u>` wrapping), so apply it last.
   if (hasUnderline) {
     content = <u>{content}</u>

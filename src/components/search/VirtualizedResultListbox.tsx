@@ -88,7 +88,7 @@ export function VirtualizedResultListbox({
   // mount + scroll it into view so `aria-activedescendant` resolves to a
   // real element. Other groups receive `activeRowIndex === -1` and skip.
   //
-  // FE-A5: `scrollToIndex` only scrolls WITHIN this group's own
+  // `scrollToIndex` only scrolls WITHIN this group's own
   // `overflow-y-auto` container — it cannot bring the active row into view
   // when the row is below the page fold (e.g. a later group's row reached by
   // cross-group roving). After the virtualizer has mounted the row, do a

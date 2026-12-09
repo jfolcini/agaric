@@ -310,7 +310,7 @@ Detail: [`docs/architecture/filters.md`](docs/architecture/filters.md). A `Filte
 | `docs/features/<area>.md` | When a user-facing feature is added or changed; the matching `docs/FEATURE-MAP.md` row only for a new area or a changed one-line summary |
 | `AGENTS.md` | Only with maintainer approval |
 
-Orchestration workflow: [the `batch-issues` skill](.claude/skills/batch-issues/SKILL.md).
+Workflows: one item as one PR, [the `ship-issue` skill](.claude/skills/ship-issue/SKILL.md); a sweep run by an orchestrator, [the `batch-issues` skill](.claude/skills/batch-issues/SKILL.md).
 
 <!-- code navigation -->
 ## Code Navigation

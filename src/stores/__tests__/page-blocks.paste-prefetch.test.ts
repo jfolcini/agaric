@@ -80,7 +80,7 @@ describe('PageBlockStore', () => {
   beforeEach(() => {
     store = createPageBlockStore('PAGE_1')
     mockGlobalBlockState = { focusedBlockId: null, selectedBlockIds: [] }
-    // FE-H-22 — `load()` now early-returns when `currentSpaceId` is
+    // `load()` now early-returns when `currentSpaceId` is
     // null/undefined (pre-bootstrap). Seed the space store so the
     // existing post-bootstrap load tests still drive the IPC path.
     // The pre-bootstrap no-op contract is exercised in its own test.

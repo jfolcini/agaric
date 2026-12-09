@@ -8,7 +8,7 @@
  *    isResizing=true and updates width.
  *  - Incremental drags from a collapsed state survive below the icon threshold.
  *  - Dragging below SIDEBAR_WIDTH_ICON_PX collapses the sidebar.
- *  - Unmounting mid-drag detaches the document-level listeners (FE-H-15).
+ *  - Unmounting mid-drag detaches the document-level listeners.
  *  - Ignores non-primary mouse buttons.
  */
 
@@ -203,7 +203,7 @@ describe('useSidebarRailDrag', () => {
     expect(opts.setIsResizing).not.toHaveBeenCalled()
   })
 
-  it('unmount mid-drag restores the prior global styles and detaches listeners (FE-H-15)', () => {
+  it('unmount mid-drag restores the prior global styles and detaches listeners', () => {
     const opts = defaultOptions()
     const { result, unmount } = renderHook(() => useSidebarRailDrag(opts))
 
