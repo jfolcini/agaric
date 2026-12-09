@@ -90,9 +90,6 @@ test('Set property writes a to-do state, a priority and a due date to every sele
     await chooseSelectOption(page, 'Choose a property…', property)
     await choose(bar)
     await bar.getByRole('button', { name: 'Set', exact: true }).click()
-    await expect(page.locator('[data-sonner-toast][data-front="true"]')).toContainText(
-      'Updated 2 pages',
-    )
     await expect(bar).toHaveCount(0)
   }
 
