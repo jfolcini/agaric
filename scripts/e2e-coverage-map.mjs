@@ -51,11 +51,13 @@ export function decodePositions(encoded) {
 }
 
 /**
- * The map from a coverage run's lines, `{ spec, files }` each.
+ * The map from a coverage run's lines, `{ spec, files }` each. A spec that ran no `src/` file (a
+ * test of a helper, on a page of its own) is left out: no change to `src/` reaches it, and with
+ * it in `specs` no file would count as run by every spec.
  * @param {{ spec: string, files: string[] }[]} records
  */
 export function buildMap(records) {
-  const specs = [...new Set(records.map((r) => r.spec))].toSorted()
+  const specs = [...new Set(records.flatMap((r) => (r.files.length > 0 ? r.spec : [])))].toSorted()
   const position = new Map(specs.map((spec, i) => [spec, i]))
   /** @type {Map<string, Set<number>>} */
   const ranBy = new Map()
@@ -117,7 +119,8 @@ function build(dir) {
   )
   const map = buildMap(records)
   // A lane that did not run would drop its specs from every file's list without a trace.
-  const unrecorded = globSync('e2e/*.spec.ts', { cwd: ROOT }).filter((s) => !map.specs.includes(s))
+  const recorded = new Set(records.map((r) => r.spec))
+  const unrecorded = globSync('e2e/*.spec.ts', { cwd: ROOT }).filter((s) => !recorded.has(s))
   if (unrecorded.length > 0) {
     throw new Error(
       `no test of these specs ran: ${unrecorded.join(' ')}. Run the mock and the bridge lane into ${dir} (just e2e-coverage-map).`,

@@ -42,8 +42,17 @@ describe('buildMap', () => {
     expect(Object.keys(map.files)).toEqual(['src/a.ts', 'src/b.ts', 'src/shared.ts'])
   })
 
-  it('keeps a spec whose tests ran no src file, so it is not mistaken for one that never ran', () => {
-    expect(buildMap([{ spec: 'e2e/a.spec.ts', files: [] }]).specs).toEqual(['e2e/a.spec.ts'])
+  it('leaves out a spec whose tests ran no src file, so a file the others all ran is run by every spec', () => {
+    const map = buildMap([
+      { spec: 'e2e/a.spec.ts', files: ['src/app.ts'] },
+      { spec: 'e2e/helper.spec.ts', files: [] },
+      { spec: 'e2e/b.spec.ts', files: ['src/app.ts'] },
+    ])
+    expect(map).toEqual({
+      specs: ['e2e/a.spec.ts', 'e2e/b.spec.ts'],
+      files: { 'src/app.ts': '0-1' },
+    })
+    expect(pick(map, 'src/app.ts', () => true)).toBe('*')
   })
 })
 
