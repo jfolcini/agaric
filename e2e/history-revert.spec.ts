@@ -3,9 +3,11 @@ import type { Page } from '@playwright/test'
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   activeAlertDialog,
+  clearConsoleErrors,
   createPageFromPagesView,
   deleteBlockViaContextMenu,
   expect,
+  getConsoleErrors,
   ipc,
   navigateToView,
   openPage,
@@ -283,6 +285,9 @@ test.describe('HistoryView batch revert @pages', () => {
     await page.getByRole('button', { name: /Revert selected/i }).click()
     await page.getByRole('button', { name: 'Revert', exact: true }).click()
     await expect(page.getByText('Failed to revert operations', { exact: true })).toBeVisible()
+    // The refusal is logged as `history.revertFailed`; the console gate should not fail the test on it.
+    expect(getConsoleErrors(page).every((e) => e.includes('history.revertFailed'))).toBe(true)
+    clearConsoleErrors(page)
 
     await navigateToView(page, 'Pages')
     await navigateToView(page, 'History')

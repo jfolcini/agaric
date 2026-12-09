@@ -2456,21 +2456,13 @@ async fn select_ops_after_target(
     Ok(ops_after)
 }
 
-/// Redo by reversing an undo op.
-///
-/// The `(undo_device_id, undo_seq)` identifies the UNDO op that was
-/// previously appended. Reversing the undo effectively re-applies the
-/// original operation.
-#[instrument(skip_all, fields(undo_seq), err(level = "info"))]
-pub async fn redo_page_op_inner(
+/// The `(op_type, created_at)` of the undo op `redo_page_op_inner` reverses,
+/// once it is shown to be a local undo op whose reverse would change something.
+async fn redo_target(
     pool: &SqlitePool,
-    device_id: &str,
-    materializer: &Materializer,
-    undo_device_id: String,
+    undo_device_id: &str,
     undo_seq: i64,
-) -> Result<UndoResult, AppError> {
-    use agaric_engine::reverse;
-
+) -> Result<(String, i64), AppError> {
     // Fetch the undo op's op_type (surfaced to the frontend as
     // `reversed_op_type` for descriptive toasts), its `created_at` (where the
     // redo's key walk starts), its `is_undo` flag, and its
@@ -2488,7 +2480,6 @@ pub async fn redo_page_op_inner(
     .await?
     .ok_or_else(|| AppError::NotFound(format!("op_log ({undo_device_id}, {undo_seq})")))?;
     let undo_op_type = undo_row.op_type;
-    let undo_created_at = undo_row.created_at;
 
     // #659: redo means "reverse an undo op" — verify the target's recorded
     // provenance before reversing anything. Without this check a buggy IPC
@@ -2522,6 +2513,25 @@ pub async fn redo_page_op_inner(
             op_type: undo_op_type,
         });
     }
+    Ok((undo_op_type, undo_row.created_at))
+}
+
+/// Redo by reversing an undo op.
+///
+/// The `(undo_device_id, undo_seq)` identifies the UNDO op that was
+/// previously appended. Reversing the undo effectively re-applies the
+/// original operation.
+#[instrument(skip_all, fields(undo_seq), err(level = "info"))]
+pub async fn redo_page_op_inner(
+    pool: &SqlitePool,
+    device_id: &str,
+    materializer: &Materializer,
+    undo_device_id: String,
+    undo_seq: i64,
+) -> Result<UndoResult, AppError> {
+    use agaric_engine::reverse;
+
+    let (undo_op_type, undo_created_at) = redo_target(pool, &undo_device_id, undo_seq).await?;
 
     // Compute reverse of the undo op
     let reverse_payload = reverse::compute_reverse(pool, &undo_device_id, undo_seq).await?;
