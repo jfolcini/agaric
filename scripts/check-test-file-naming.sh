@@ -71,6 +71,7 @@ if [ "$violations" -gt 0 ]; then
   echo ""
   echo "Convention: Vitest → .test.ts / .test.tsx (under src/; property-based: .property.test.ts)"
   echo "            Playwright → .spec.ts (under e2e/)"
+  echo "            WebdriverIO → .e2e.ts (under e2e-tauri/)"
   echo "Rename the offending file(s) to match the runner that owns them."
   exit 1
 fi
