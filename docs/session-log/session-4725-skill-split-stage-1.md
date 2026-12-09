@@ -12,6 +12,11 @@ Set out to split `batch-issues`, which served two jobs, into a shared base and o
 ## Dogfooding `ship-issue` on this PR
 
 - Step 3 (red) for skill text: `prek run md-link-targets` on a broken link first reported a different file, because the hook reads tracked files only and the new skills were untracked. Staging them first gave the predicted red, `agaric-pr/SKILL.md → ../batch-issues/references/pitfall.md`. Step 3 now says to stage new files first.
+- The stage-2 session (`design-feature`), dogfooding `ship-issue` on a branch stacked on this one, found four gaps, all fixed here:
+  - Step 6 told the executor to start the reviewer with the prompt `/review-branch …`, but `create_session` refuses a prompt that opens with `/`. The prompt now opens with words and asks for the skill by name.
+  - Stacked work: step 2's done condition and `review-branch` assumed `origin/main` as the base, so a reviewer of a stacked branch would review its parent too. `review-branch` takes `--base <branch>`, and step 2 says a stacked PR opens against `main` after its parent merges.
+  - Step 4's done condition could not hold for a docs-only change; it now names step 3's stand-in check.
+  - Step 1's done condition assumed an issue; it now covers work claimed by its paths.
 
 ## Checks run
 
