@@ -145,9 +145,9 @@ async fn merge_group(
         report.children_moved += 1;
     }
     for page in &duplicates {
-        // The invariant this repair exists for, checked on the write path
-        // (AGENTS.md "Patterns caught in review" 5): nothing live may be
-        // under the page when its delete cohort is captured.
+        // The invariant this repair exists for, checked in every build on
+        // the write path: nothing live may be under the page when its delete
+        // cohort is captured.
         let left_behind = live_child_count(tx, page).await?;
         if left_behind != 0 {
             return Err(AppError::InvalidOperation(format!(

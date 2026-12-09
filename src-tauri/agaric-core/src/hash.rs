@@ -51,6 +51,10 @@
 #[tracing::instrument(level = "debug", skip(device_id, seq, parent_seqs, op_type, payload))]
 #[inline]
 #[must_use]
+#[expect(
+    clippy::disallowed_macros,
+    reason = "a pure hash: release hashes the bytes it is given instead of aborting, and `dag::verify_remote_record_integrity` rejects a NUL from a peer first (#1600)"
+)]
 pub fn compute_op_hash(
     device_id: &str,
     seq: i64,

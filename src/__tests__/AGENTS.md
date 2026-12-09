@@ -15,9 +15,9 @@
 
 **Environment.** Default is happy-dom (`test.environment` in [`vitest.config.ts`](../../vitest.config.ts)). Opt a file into jsdom with a top-of-file `// @vitest-environment jsdom` only for behavior happy-dom does not match. A test that passes in one environment and fails in the other: the environment is the first suspect.
 
-Storage is spied on the instance, not `Storage.prototype`: under happy-dom, `vi.spyOn(window.localStorage, 'setItem')` always intercepts; a `Storage.prototype` spy intercepts only if nothing has touched that method yet, because happy-dom copies each prototype method onto the instance on first access. `vi.restoreAllMocks()` does not reach an instance spy, so call `spy.mockRestore()` in a `finally`, or a throwing `localStorage` leaks into every later test in the file. A file pinned to jsdom is the mirror image (there the instance spy is inert): it uses the prototype spy and says in its header that the pin is load-bearing.
+**Restore a storage spy yourself:** `vi.restoreAllMocks()` does not reach an instance spy, so call `spy.mockRestore()` in a `finally`, or a throwing `localStorage` leaks into every later test in the file.
 
-**A zero-call assertion needs a positive control.** `not.toHaveBeenCalled()` passes just as well behind a dead spy or before a debounce fires, and a throwing `mockImplementation` that never reaches the code under test leaves the swallow-and-warn path unexercised. Assert `toHaveBeenCalled()` in a sibling case, or temporarily invert to `toHaveBeenCalledTimes(99)` and read the observed count (before `mockRestore()`, which clears it). **Run the whole file, never `-t` filtered**: a filtered run skips the earlier test whose write froze the binding, so the spy is live under the filter and dead in CI.
+**A zero-call assertion needs a positive control.** `not.toHaveBeenCalled()` passes just as well behind a dead spy or before a debounce fires, and a throwing `mockImplementation` that never reaches the code under test leaves the swallow-and-warn path unexercised. Assert `toHaveBeenCalled()` in a sibling case, or temporarily invert to `toHaveBeenCalledTimes(99)` and read the observed count (before `mockRestore()`, which clears it).
 
 **Test shapes that stay green with the fix reverted** (the Rust list is in [`src-tauri/tests/AGENTS.md`](../../src-tauri/tests/AGENTS.md)):
 
@@ -26,8 +26,6 @@ Storage is spied on the instance, not `Storage.prototype`: under happy-dom, `vi.
 - One gesture that fires two triggers, so deleting either handler stays green: one case per trigger.
 - A "does not X twice" test whose stub throws before the count it asserts.
 - A test shape justified by a comment about the mock ("the mock ignores X"): read the handler, the comment may be stale.
-
-No vitest globals — import explicitly (`import { describe, expect, it, vi } from 'vitest'`).
 
 ## Running tests
 
