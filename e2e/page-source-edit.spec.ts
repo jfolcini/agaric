@@ -344,6 +344,29 @@ test.describe('Edit as Markdown (#5140 Phase 4b) @editor @pages @markdown @mobil
     await expect(page.getByText(elsewhere)).toHaveCount(0)
   })
 
+  test('Keep editing in the conflict dialog keeps the buffer and saves nothing', async ({
+    page,
+  }) => {
+    const elsewhere = 'Edited on another device'
+    const editor = await openSourceMode(page)
+    await editBlockElsewhere(page, GS3, elsewhere)
+    await selectLine(editor, WELCOME)
+    await page.keyboard.type(HELLO_LINE)
+    const edited = await bufferLines(editor)
+
+    await saveButton(page).click()
+    const dialog = activeDialog(page)
+    await expect(dialog.getByRole('heading', { name: 'This page changed' })).toBeVisible()
+    await dialog.getByRole('button', { name: 'Keep editing', exact: true }).click()
+
+    await expect(dialog).toHaveCount(0)
+    expect(await bufferLines(editor)).toEqual(edited)
+    const stored = async (blockId: string) =>
+      (await ipc<{ content: string | null }>(page, 'get_block', { blockId })).content
+    expect(await stored(GS1)).toContain(WELCOME)
+    expect(await stored(GS3)).toBe(elsewhere)
+  })
+
   test('Merge saves the buffer with the change made since opening folded in', async ({ page }) => {
     const elsewhere = 'Edited on another device'
     const editor = await openSourceMode(page)
