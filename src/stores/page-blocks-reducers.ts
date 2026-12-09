@@ -693,25 +693,41 @@ export function createReducers({
         }
       }),
 
-    moveToParent: async (blockId: string, newParentId: string | null, newIndex: number) => {
-      const { rootParentId, blocks } = get()
+    moveToParent: (blockId: string, newParentId: string | null, newIndex: number) =>
+      optimisticWrite<MoveAnswer, void>(blockId, ({ rootParentId, blocks }) => {
+        // Splice optimistically only when the block is loaded and the target is
+        // root or a loaded block outside the moved subtree (#2900); a caller can
+        // still ask for its own subtree. Otherwise move, then reload.
+        const block = blocks.find((b) => b.id === blockId)
+        const descendants = block ? getDragDescendants(blocks, blockId) : null
+        const newParentBlock = newParentId == null ? null : blocks.find((b) => b.id === newParentId)
+        const canSplice =
+          block != null &&
+          descendants != null &&
+          (newParentId == null ||
+            (newParentBlock != null &&
+              newParentBlock.id !== blockId &&
+              !descendants.has(newParentBlock.id)))
 
-      // Splice optimistically only when the block is loaded and the target is
-      // root or a loaded block outside the moved subtree (#2900); a caller can
-      // still ask for its own subtree. Otherwise move, then reload.
-      const block = blocks.find((b) => b.id === blockId)
-      const descendants = block ? getDragDescendants(blocks, blockId) : null
-      const newParentBlock = newParentId == null ? null : blocks.find((b) => b.id === newParentId)
-      const canSplice =
-        block != null &&
-        descendants != null &&
-        (newParentId == null ||
-          (newParentBlock != null &&
-            newParentBlock.id !== blockId &&
-            !descendants.has(newParentBlock.id)))
+        const send = () =>
+          retryOnPoolBusy(() => commands.moveBlock(blockId, newParentId, newIndex).then(unwrap))
+        const failed = (err: unknown) => {
+          logger.error('page-blocks', 'Failed to move block to new parent', { blockId }, err)
+          notify.error(i18n.t('error.moveBlockFailed'))
+        }
+        if (!canSplice) {
+          return {
+            send,
+            commit: async (resp: MoveAnswer) => {
+              await get().load()
+              notifyUndoNewAction(rootParentId, resp.op_refs)
+            },
+            failed,
+          }
+        }
 
-      const handle = canSplice
-        ? applyProvisionalMove(set, blockId, (state) => {
+        return {
+          splice: (state) => {
             const cur = state.blocks
             const curBlock = cur.find((b) => b.id === blockId) as FlatBlock
             const curDescendants = getDragDescendants(cur, blockId)
@@ -769,42 +785,17 @@ export function createReducers({
               blocks: newBlocks,
               touchedIds: delta === 0 ? [blockId] : [blockId, ...curDescendants],
             }
-          })
-        : null
-
-      try {
-        const resp = await retryOnPoolBusy(() =>
-          commands.moveBlock(blockId, newParentId, newIndex).then(unwrap),
-        )
-
-        if (!handle) {
-          await get().load()
-          notifyUndoNewAction(rootParentId, resp.op_refs)
-          return
-        }
-
-        // A different parent echoed means the guess was wrong: reload.
-        if ((resp.new_parent_id ?? null) !== (newParentId ?? null)) {
-          await get().load()
-          notifyUndoNewAction(rootParentId, resp.op_refs)
-          return
-        }
-
-        await reconcileProvisionalMoveSuccess(set, get, handle, resp.new_position)
-        notifyUndoNewAction(rootParentId, resp.op_refs)
-      } catch (err) {
-        if (handle) await rollbackProvisionalMove(set, get, handle)
-        logger.error(
-          'page-blocks',
-          'Failed to move block to new parent',
-          {
-            blockId,
           },
-          err,
-        )
-        notify.error(i18n.t('error.moveBlockFailed'))
-      }
-    },
+          send,
+          commit: async (resp, spliced) => {
+            // A different parent echoed means the guess was wrong: reload.
+            if ((resp.new_parent_id ?? null) !== (newParentId ?? null)) await get().load()
+            else await reconcileProvisionalMoveSuccess(set, get, spliced, resp.new_position)
+            notifyUndoNewAction(rootParentId, resp.op_refs)
+          },
+          failed,
+        }
+      }),
 
     moveBlocks: async (ids: string[], newParentId: string | null, newIndex: number) => {
       const { rootParentId } = get()
