@@ -1,4 +1,4 @@
-# Session 4727 — skill split, stage 2: design-feature
+# Session 4729 — skill split, stage 2: design-feature
 
 Set out to add `design-feature`, the step before an issue exists: it turns a maintainer's idea into a `plan` issue that `ship-issue` or `batch-issues` can execute. Stage 2 of the split the maintainer approved on 2026-12-09; it builds on stage 1's `agaric-pr`, `ship-issue` and `review-branch` (session 4725) and matches their shape: numbered steps, each with a done condition.
 
