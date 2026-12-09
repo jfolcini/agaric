@@ -548,6 +548,7 @@ async fn purge_block_is_rejected_not_mis_reversed() {
         OpPayload::PurgeBlock(agaric_store::op::PurgeBlockPayload {
             block_id: bid.clone(),
             space_id: None,
+            descendants: Vec::new(),
         }),
         1_736_942_460_000,
     )

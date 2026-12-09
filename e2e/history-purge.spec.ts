@@ -14,9 +14,10 @@ import {
 } from './helpers'
 
 /**
- * A purge in History (#7343). `purge_block` deletes the block's row, which is where History read
- * an op's space from, so History › Purge listed nothing and the purged block's earlier ops left
- * the list. The purge op now records the space, and History reads it there.
+ * A purge in History (#7343). `purge_block` deletes its subtree's rows, which is where History
+ * read an op's space from, so History › Purge listed nothing and the purged blocks' earlier ops
+ * left the list. The purge op now records the space and the blocks purged with its root, and
+ * History reads them there.
  */
 
 const BADGES = '[data-history-item] [data-testid="history-type-badge"]'
@@ -35,10 +36,19 @@ test.describe('History: a purge is listed in its space (#7343) @pages', () => {
     page,
   }) => {
     const title = 'Purge history page'
-    await ipc<string>(page, 'create_page_in_space', {
+    const child = 'purge history child'
+    const pageId = await ipc<string>(page, 'create_page_in_space', {
       parentId: null,
       content: title,
       spaceId: SEED_IDS.SPACE_PERSONAL,
+    })
+    await ipc(page, 'create_block', {
+      blockType: 'content',
+      content: child,
+      parentId: pageId,
+      index: null,
+      scope: { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL },
+      blockId: null,
     })
     await settleBackend(page)
 
@@ -53,17 +63,22 @@ test.describe('History: a purge is listed in its space (#7343) @pages', () => {
     await expect(trashed).toHaveCount(0)
 
     await navigateToView(page, 'History')
-    // The purged page's earlier ops are still listed: its create names it.
-    await expect(page.locator('[data-history-item]', { hasText: title }).first()).toBeVisible()
+    // The purged blocks' earlier ops are still listed: each create names its block.
+    const row = (text: string) => page.locator('[data-history-item]', { hasText: text })
+    await expect(row(title).first()).toBeVisible()
+    await expect(row(child)).toHaveCount(1)
     await filterHistoryTo(page, 'Purge')
     await expect(page.locator(`${BADGES}[data-op-type="purge_block"]`)).toHaveCount(1)
     await expect(page.locator(`${BADGES}:not([data-op-type="purge_block"])`)).toHaveCount(0)
 
-    // Another space's History does not list it.
+    // Another space's History lists neither the purge nor an op of a block purged with it.
     await switchToSpace(page, 'Work')
     await navigateToView(page, 'History')
+    const empty = page.getByText('No changes in this space yet.')
+    await expect(page.locator('[data-history-item]').first().or(empty)).toBeVisible()
+    await expect(row(child)).toHaveCount(0)
     await filterHistoryTo(page, 'Purge')
-    await expect(page.getByText('No changes in this space yet.')).toBeVisible()
+    await expect(empty).toBeVisible()
     await expect(page.locator('[data-history-item]')).toHaveCount(0)
 
     // Back in its own space, a fresh read lists it again.
