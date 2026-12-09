@@ -10,7 +10,18 @@
 
 import { devices, type Locator, type Page } from '@playwright/test'
 
-import { activeSheet, expect, navigateToView, test, waitForBoot } from './helpers'
+import { SEED_IDS } from '../src/lib/tauri-mock/seed'
+import {
+  activePopover,
+  activeSheet,
+  closePageProperties,
+  expect,
+  ipc,
+  navigateToView,
+  openPagePropertiesFromMenu,
+  test,
+  waitForBoot,
+} from './helpers'
 
 const pixel = devices['Pixel 7']
 const PHONE = {
@@ -155,6 +166,33 @@ test.describe('journal on a desktop @journal @pages', () => {
     await menu.click()
     await expect(page.getByRole('menuitem', { name: 'Properties…' })).toBeVisible()
     await expect(page.getByRole('menuitem', { name: 'Delete page' })).toBeVisible()
+  })
+
+  test('the day’s ⋮ › Properties… opens the day page’s properties, and a value added there is kept', async ({
+    page,
+  }) => {
+    await waitForBoot(page)
+    const properties = await openPagePropertiesFromMenu(page)
+    await properties.getByRole('button', { name: 'Add property', exact: true }).click()
+    await activePopover(page).getByRole('button', { name: 'Reviewer text', exact: true }).click()
+    const reviewer = page.getByRole('textbox', { name: 'reviewer value', exact: true })
+    await reviewer.fill('Ana')
+    await reviewer.press('Enter')
+    await expect
+      .poll(async () =>
+        (
+          await ipc<Array<{ key: string; value_text: string | null }>>(page, 'get_properties', {
+            blockId: SEED_IDS.PAGE_DAILY,
+          })
+        ).map((row) => [row.key, row.value_text]),
+      )
+      .toEqual([['reviewer', 'Ana']])
+
+    await closePageProperties(page)
+    await navigateToView(page, 'Pages')
+    await navigateToView(page, 'Journal')
+    await openPagePropertiesFromMenu(page)
+    await expect(reviewer).toHaveValue('Ana')
   })
 
   test('a week’s empty day keeps its + beside its date', async ({ page }) => {
