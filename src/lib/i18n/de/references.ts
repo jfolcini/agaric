@@ -628,7 +628,7 @@ export const references: Record<string, string> = {
   'search.help.boolean.regexNote':
     'Boolesche Operatoren gelten im Regex-Modus NICHT (alles wird als regulärer Ausdruck behandelt).',
   'search.help.tips.recall':
-    '<strong>Letzte Abfragen abrufen mit</strong> <kbd>↑</kbd> / <kbd>↓</kbd>, wenn das Eingabefeld leer ist.',
+    '<strong>Letzte Abfragen abrufen mit</strong> <kbd>↑</kbd> / <kbd>↓</kbd>, wenn das Eingabefeld leer ist; <kbd>Delete</kbd> entfernt die abgerufene Abfrage aus dem Verlauf.',
   'search.help.tips.dedupe':
     'Der Verlauf entfernt Duplikate — eine erneut abgeschickte Abfrage rückt nach vorn.',
   'search.help.tips.perSpace': 'Nach Bereich getrennt — der Abruf bleibt im aktuellen Bereich.',
