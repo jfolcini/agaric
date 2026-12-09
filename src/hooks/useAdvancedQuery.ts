@@ -1,6 +1,6 @@
 /**
  * useAdvancedQuery — runs the #1280 advanced-query engine for the dedicated
- * Advanced Query surface (D1).
+ * Advanced Query surface.
  *
  * Assembles an `AdvancedQueryRequest` from the active space id (space store) and
  * the working-set chips (flat `FilterPrimitive[]`), wrapping the flat list as a
@@ -8,7 +8,7 @@
  *
  *   { type: 'And', children: prims.map((p) => ({ type: 'Leaf', primitive: p })) }
  *
- * D2 wires the full engine surface: an optional `fulltext` term (FTS5 intersect),
+ * It wires the full engine surface: an optional `fulltext` term (FTS5 intersect),
  * multi-key `sort`, `groupBy`, and `aggregates`. In GROUPED mode the engine
  * returns `groups` (and leaves `rows` empty), paginating over groups via the
  * same cursor; in FLAT mode it returns `rows` plus an optional global aggregate

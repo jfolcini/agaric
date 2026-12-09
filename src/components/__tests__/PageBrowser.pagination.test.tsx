@@ -126,7 +126,7 @@ describe('PageBrowser', () => {
       expect(chip.textContent).toMatch(/312 pages/)
     })
 
-    it('renders "X of Y matching" when a text query is active (E13: loaded basis)', async () => {
+    it('renders "X of Y matching" when a text query is active (loaded basis)', async () => {
       const user = userEvent.setup()
       stubPageRowInvoke(mockedInvoke, {
         list_pages_with_metadata: () =>
@@ -150,8 +150,8 @@ describe('PageBrowser', () => {
       // "X of Y matching" form. the text box narrows only
       // the LOADED set (3 pages here), so the denominator is the loaded
       // count (3), NOT the server filtered total (312). Pairing a loaded
-      // numerator with a server-total denominator was the basis skew E13
-      // fixes.
+      // numerator with a server-total denominator was the basis skew
+      // this fixes.
       const chip = await screen.findByTestId('page-browser-count')
       await waitFor(() => expect(chip.textContent).toMatch(/1 of 3 matching/))
       expect(chip.textContent).not.toMatch(/1 of 312 matching/)

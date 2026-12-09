@@ -298,7 +298,7 @@ describe('TabBar', () => {
   })
 
   // ---------------------------------------------------------------------------
-  // keyboard navigation (T-35)
+  // keyboard navigation
   // ---------------------------------------------------------------------------
   describe('middle click', () => {
     it('closes the tab it lands on, leaving the active tab active', async () => {

@@ -256,7 +256,7 @@ export function PagesTreeSection({
               // no-ops; the create button is still visible on
               // namespace/hybrid rows but produces no side effect.
               // (UX could be tightened by adding an `actions?: boolean`
-              // prop to PageTreeItem, but that's S1 territory.)
+              // prop to PageTreeItem, but that's out of scope here.)
               onCreateUnder={() => {}}
               filterText=""
               forceExpand={false}

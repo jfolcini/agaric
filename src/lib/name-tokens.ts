@@ -15,7 +15,7 @@
  *
  * A link body splits on its first `|` into the name and a label (#5160 D9),
  * and Logseq's `[label]([[Page]])` is the same token. That split is what the
- * body reads as when no longer reading names a page (D10): the resolver tries
+ * body reads as when no longer reading names a page: the resolver tries
  * `linkBodyReadings` first.
  */
 

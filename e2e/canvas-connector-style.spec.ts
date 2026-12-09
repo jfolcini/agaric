@@ -198,6 +198,33 @@ test.describe('Canvas connectors: select and style (#7214) @canvas @pages @edito
     await expect(edges(page)).toHaveCount(1)
   })
 
+  test('the toolbar’s Delete connector removes it, and Ctrl+Z brings it back after leaving the page and returning', async ({
+    page,
+  }) => {
+    const { alpha, beta } = await seedBoard(page)
+    await openBoard(page)
+
+    await clickConnector(page)
+    await toolbar(page).getByRole('button', { name: 'Delete connector' }).click()
+    await expect(edges(page)).toHaveCount(0)
+    await expect(toolbar(page)).toBeHidden()
+    await expect(viewport(page)).toBeFocused()
+    await expect.poll(() => storedEdges(page, alpha)).toEqual({})
+    await expect(cards(page)).toHaveCount(3)
+
+    await reopenPage(page, BOARD)
+    await expect(cards(page)).toHaveCount(3)
+    await expect(edges(page)).toHaveCount(0)
+
+    await viewport(page).focus()
+    await page.keyboard.press('Control+z')
+    await expect(edges(page)).toHaveCount(1)
+    await expect.poll(() => storedEdges(page, alpha)).toEqual({ [`canvas_edge_${beta}`]: '{}' })
+
+    await reopenPage(page, BOARD)
+    await expect(edges(page)).toHaveCount(1)
+  })
+
   test('a drag from a side dot lying over a connector draws a connector, and selects none', async ({
     page,
   }) => {
@@ -308,5 +335,41 @@ test.describe('Canvas connectors: labels (#7214) @canvas @pages', () => {
     await reopenPage(page, BOARD)
     await expect(edges(page)).toHaveCount(1)
     await expect(page.getByTestId('canvas-edge-label')).toHaveText('causes')
+  })
+
+  test('the toolbar’s colour swatch and Label set the connector, and No color clears it, after leaving the page and returning', async ({
+    page,
+  }) => {
+    const { alpha, beta } = await seedBoard(page)
+    await openBoard(page)
+    const key = `canvas_edge_${beta}`
+
+    await clickConnector(page)
+    await choice(page, 'Blue').click()
+    await expect.poll(() => storedEdges(page, alpha)).toEqual({ [key]: '{"color":"blue"}' })
+    await expect(choice(page, 'Blue')).toHaveAttribute('aria-checked', 'true')
+
+    await toolbar(page).getByRole('button', { name: 'Label', exact: true }).click()
+    const field = page.getByRole('textbox', { name: 'Connector label' })
+    await expect(field).toBeFocused()
+    await field.fill('feeds')
+    await page.keyboard.press('Enter')
+    await expect
+      .poll(() => storedEdges(page, alpha))
+      .toEqual({ [key]: '{"color":"blue","label":"feeds"}' })
+
+    await reopenPage(page, BOARD)
+    await expect(edges(page)).toHaveCount(1)
+    await expect(edges(page)).toHaveAttribute('style', /var\(--accent-blue\)/)
+    await expect(page.getByTestId('canvas-edge-label')).toHaveText('feeds')
+
+    await clickConnector(page)
+    await toolbar(page).getByRole('button', { name: 'No color', exact: true }).click()
+    await expect.poll(() => storedEdges(page, alpha)).toEqual({ [key]: '{"label":"feeds"}' })
+
+    await reopenPage(page, BOARD)
+    await expect(edges(page)).toHaveCount(1)
+    await expect(edges(page)).not.toHaveAttribute('style', /accent/)
+    await expect(page.getByTestId('canvas-edge-label')).toHaveText('feeds')
   })
 })

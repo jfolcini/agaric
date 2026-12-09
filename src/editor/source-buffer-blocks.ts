@@ -210,7 +210,7 @@ function listMarkerOf(listStyle: DocumentBlock['listStyle'], run: number): strin
 /**
  * What a new block right after line `index` opens with, a sibling of the block
  * that line is in, as the writer places it: at that block's column, with its
- * list style numbered on, or as a `+` item under another block (D4); and
+ * list style numbered on, or as a `+` item under another block; and
  * whether a blank line goes before it. A task's sibling is plain, as page
  * mode's Enter makes it. Text split off a heading (`splitsText`) stays a
  * heading of its level, as page mode's Enter keeps it; past its end the
@@ -361,7 +361,7 @@ function rewrite(
 /**
  * Write the block at index `at` again with `change` made to it, and its
  * children with it, at the column its marker puts them, `+` items under a
- * list block (D4). With `caret`, the cursor goes to the end of its first line.
+ * list block. With `caret`, the cursor goes to the end of its first line.
  */
 function rewriteAt(
   state: EditorState,
@@ -445,7 +445,7 @@ function retask(
 /**
  * Turn `block` into `type`, as the block editor's Turn into does: its text
  * and its list style. A list kind takes a task's checkbox off, as a task has
- * no list style (D3).
+ * no list style.
  */
 export function turnInto(block: SourceBlock, type: BlockTypeToken, calloutType?: string): Command {
   const style = listStyleForBlockType(type)
@@ -466,7 +466,7 @@ export function setBlockText(block: SourceBlock, text: string): Command {
  * Step the block at line `index` to the block editor's next task state
  * (`nextTaskState`), written as its checkbox: `foo`, `- [ ] foo`, `- [/] foo`,
  * `- [x] foo`, `- [-] foo`, and `foo` again: a task is written `- [ ]` whatever
- * its list style, and reads back with none (D3).
+ * its list style, and reads back with none.
  */
 export function cycleTaskAt(index: number): Command {
   return (state, dispatch) => {
@@ -659,7 +659,7 @@ export function deleteBlock(block: SourceBlock): Command {
 /**
  * A copy of `block` and its children after them, new blocks all, as the block
  * editor's Duplicate makes, a blank line before it unless it and the last
- * block of what it copies are both list lines (D1).
+ * block of what it copies are both list lines.
  */
 export function duplicateBlock(block: SourceBlock): Command {
   return (state, dispatch) => {
@@ -800,7 +800,7 @@ export function fenceAfter(fence: FenceRun | null, text: string): FenceRun | nul
 /**
  * The fence open where line `index` of `doc` starts, read from the top as the
  * grammar reads fences: one a line opens, closed by a run at least as long,
- * and ended before a line carrying an id (D5).
+ * and ended before a line carrying an id.
  */
 export function fenceBefore(doc: PMNode, index: number): FenceRun | null {
   let fence: FenceRun | null = null

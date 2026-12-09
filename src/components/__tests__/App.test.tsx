@@ -220,7 +220,7 @@ beforeEach(() => {
   // `get_status` returns a complete `StatusInfo` shape so the `<StatusPanel>`
   // (mounted by the Settings › App health tab) doesn't render
   // `undefined + undefined` (NaN) for the
-  // `total_ops_dispatched + total_background_dispatched` sum at L231.
+  // `total_ops_dispatched + total_background_dispatched` sum.
   mockedInvoke.mockImplementation(async (cmd: string) => {
     if (cmd === 'list_spaces')
       return [{ id: 'SPACE_PERSONAL', name: 'Personal', accent_color: 'accent-emerald' }]

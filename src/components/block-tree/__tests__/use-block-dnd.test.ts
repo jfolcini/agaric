@@ -413,7 +413,7 @@ describe('useBlockDnD', () => {
       const params = makeDefaultParams({ blocks, collapsedVisible: blocks })
 
       // Projection at same depth/parent but different slot (A over C). The
-      // parent did not change, so R5 routes through the optimistic reorder
+      // parent did not change, so it routes through the optimistic reorder
       // path instead of moveToParent's structural reload.
       const projection: Projection = { depth: 0, parentId: null, maxDepth: 1, minDepth: 0 }
       mockedGetProjection.mockReturnValue(projection)
@@ -1299,7 +1299,7 @@ describe('useBlockDnD', () => {
       })
 
       // projected.parentId = 'ROOT' (same as currentParentId which is null ?? 'ROOT' = 'ROOT')
-      // depth same, parent same => R5 routes to reorder (not moveToParent).
+      // depth same, parent same => it routes to reorder (not moveToParent).
       const projection: Projection = { depth: 0, parentId: 'ROOT', maxDepth: 1, minDepth: 0 }
       mockedGetProjection.mockReturnValue(projection)
       mockedComputeDropIndex.mockReturnValue(1)
@@ -1798,7 +1798,7 @@ describe('useBlockDnD', () => {
       expect(params.moveBlocks).toHaveBeenCalledWith(['B', 'C'], 'A', 0)
     })
 
-    // R12 — during a multi-drag EVERY selected root moves, so the OTHER
+    // During a multi-drag EVERY selected root moves, so the OTHER
     // roots' rows and their whole subtrees must not offer projection/drop
     // targets: `getProjection` could otherwise project a parent equal to
     // (own-parent violation) or inside (cycle) another moving subtree — an op

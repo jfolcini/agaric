@@ -1,5 +1,5 @@
 /**
- * Tests for SpaceDeleteButton + SpaceDeleteBlockedHint (D-2).
+ * Tests for SpaceDeleteButton + SpaceDeleteBlockedHint.
  *
  * Coverage:
  *  - When emptiness=true and isLastSpace=false: button is enabled, click

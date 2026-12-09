@@ -1,8 +1,8 @@
 /**
  * Tests for src/lib/agenda-filters.ts — pure filter execution engine.
  *
- * Verifies the AgendaFilter[] → `filtered_blocks_query` translation
- * (audit H3), the tag-id resolution path, the empty-filter default
+ * Verifies the AgendaFilter[] → `filtered_blocks_query` translation,
+ * the tag-id resolution path, the empty-filter default
  * branch, and edge cases.
  *
  * Equivalent mutants, accepted:
@@ -1137,7 +1137,7 @@ describe('executeAgendaFilters', () => {
       expect(result.blocks.map((b) => b.id)).toEqual(['in-space'])
     })
 
-    // H3 — pin the exactly-once tag-resolution path. Each prefix should
+    // Pin the exactly-once tag-resolution path. Each prefix should
     // round-trip listTagsByPrefix exactly once, not per-call-site.
     it('resolves each tag name exactly once', async () => {
       stubAgenda({

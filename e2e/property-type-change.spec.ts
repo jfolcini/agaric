@@ -217,3 +217,122 @@ test.describe('Change a property type, value by value @settings @editor', () => 
     await expect(keyRow(page, 'authors')).not.toContainText('several values')
   })
 })
+
+test.describe('Change a property type, split or joined @settings @editor', () => {
+  test("splits at semicolons where Don't split keeps each value whole, and each tab lists its values", async ({
+    page,
+  }) => {
+    await declareText(page, 'points')
+    const [pair, plum] = await seedSearchBlocks(page, [
+      { content: 'Points pair', parentId: MEETINGS, props: { points: '3; 4' } },
+      { content: 'Points plum', parentId: MEETINGS, props: { points: 'plum' } },
+    ])
+    await openProperties(page)
+
+    const sheet = await openPropertySheet(page, 'points')
+    await sheet.getByRole('button', { name: 'Merge into another property…' }).click()
+    const merge = activeDialog(page)
+    await merge.getByRole('combobox', { name: 'Property to merge into' }).click()
+    await page.getByRole('option', { name: 'reviewer', exact: true }).click()
+    await expect(merge.getByTestId('property-merge-counts')).toContainText(
+      '2 values move to reviewer.',
+    )
+    await merge.getByRole('button', { name: 'Cancel', exact: true }).click()
+    await expect(page.getByTestId('property-merge-counts')).toHaveCount(0)
+    expect(await held(page, pair as string, 'points')).toMatchObject({ value_text: '3; 4' })
+    expect(await held(page, pair as string, 'reviewer')).toBeUndefined()
+
+    await sheet.getByRole('button', { name: 'Change type…' }).click()
+    const dialog = activeDialog(page)
+    await dialog.getByRole('combobox', { name: 'New type' }).click()
+    await page.getByRole('option', { name: 'number', exact: true }).click()
+    await dialog.getByRole('checkbox', { name: 'Holds several values' }).click()
+    const counts = dialog.getByTestId('property-type-change-counts')
+    await dialog.getByRole('radio', { name: "Don't split" }).click()
+    await expect(counts).toContainText('0 values are converted.')
+    await expect(counts).toContainText("2 values aren't a number")
+    await dialog.getByRole('radio', { name: 'Split at semicolons' }).click()
+    await expect(counts).toContainText('1 value is converted.')
+    await expect(counts).toContainText("1 value isn't a number")
+
+    const listed = dialog.getByRole('tabpanel').getByRole('listitem')
+    await expect(dialog.getByRole('tab', { name: "Don't fit (1)", selected: true })).toBeVisible()
+    await expect(listed).toHaveText([/Points plum\s*plum$/])
+    await dialog.getByRole('tab', { name: 'Converted (1)' }).click()
+    await expect(listed).toHaveText([/Points pair\s*3; 4 → 3, 4$/])
+    await dialog.getByRole('tab', { name: "Don't fit (1)" }).click()
+    await expect(listed).toHaveText([/Points plum\s*plum$/])
+
+    await dialog.getByRole('button', { name: 'Change type', exact: true }).click()
+    await expect(page.getByText('Changed points to number · several values')).toBeVisible()
+    expect(await held(page, pair as string, 'points')).toMatchObject({
+      value_list: [3, 4],
+      value_text: null,
+    })
+    expect(await held(page, plum as string, 'points')).toMatchObject({ value_text: 'plum' })
+    await navigateToView(page, 'Journal')
+    await openProperties(page)
+    await expect(keyRow(page, 'points')).toContainText('number · several values')
+  })
+
+  test("joins each list with semicolons where Don't join leaves it unfit; Cancel writes nothing", async ({
+    page,
+  }) => {
+    await ipc(page, 'create_property_def', {
+      spaceId: SEED_IDS.SPACE_PERSONAL,
+      key: 'crew',
+      valueType: 'text',
+      options: null,
+      multiple: true,
+    })
+    const [pair, solo] = (await seedSearchBlocks(page, [
+      { content: 'Crew pair', parentId: MEETINGS },
+      { content: 'Crew solo', parentId: MEETINGS },
+    ])) as [string, string]
+    for (const [blockId, items] of [
+      [pair, ['Ann', 'Bob']],
+      [solo, ['Cy']],
+    ] as const) {
+      await ipc(page, 'set_property', {
+        blockId,
+        key: 'crew',
+        value: {
+          value_text: null,
+          value_num: null,
+          value_date: null,
+          value_ref: null,
+          value_bool: null,
+          value_list: items,
+        },
+      })
+    }
+    await openProperties(page)
+
+    const sheet = await openPropertySheet(page, 'crew')
+    await sheet.getByRole('button', { name: 'Change type…' }).click()
+    const dialog = activeDialog(page)
+    await dialog.getByRole('checkbox', { name: 'Holds several values' }).click()
+    const counts = dialog.getByTestId('property-type-change-counts')
+    await dialog.getByRole('radio', { name: "Don't join" }).click()
+    await expect(counts).toContainText('1 value is converted.')
+    await expect(counts).toContainText("1 value isn't a text")
+    await dialog.getByRole('radio', { name: 'Join with semicolons' }).click()
+    await expect(counts).toContainText('2 values are converted.')
+    await dialog.getByRole('button', { name: 'Cancel', exact: true }).click()
+    await expect(page.getByTestId('property-type-change-counts')).toHaveCount(0)
+    expect(await held(page, pair, 'crew')).toMatchObject({ value_list: ['Ann', 'Bob'] })
+
+    await sheet.getByRole('button', { name: 'Change type…' }).click()
+    await dialog.getByRole('checkbox', { name: 'Holds several values' }).click()
+    await dialog.getByRole('radio', { name: 'Join with semicolons' }).click()
+    await expect(counts).toContainText('2 values are converted.')
+    await dialog.getByRole('button', { name: 'Change type', exact: true }).click()
+    await expect(page.getByText('Changed crew to text')).toBeVisible()
+    expect(await held(page, pair, 'crew')).toMatchObject({ value_text: 'Ann; Bob' })
+    expect(await held(page, solo, 'crew')).toMatchObject({ value_text: 'Cy' })
+    await navigateToView(page, 'Journal')
+    await openProperties(page)
+    await expect(keyRow(page, 'crew')).toContainText('text')
+    await expect(keyRow(page, 'crew')).not.toContainText('several values')
+  })
+})

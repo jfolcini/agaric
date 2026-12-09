@@ -278,6 +278,33 @@ describe('PageBrowserBatchToolbar', () => {
     })
   })
 
+  it('the trashed and undone toasts count pages, including a cascaded nested page', async () => {
+    const user = userEvent.setup()
+    stubInvoke({
+      // One selected page, its nested page, and their content blocks.
+      delete_blocks_by_ids: () => ({ ...trashReply(['P1'], ['NESTED_PAGE']), deleted_count: 5 }),
+      restore_blocks_by_ids: () => ({ affected_count: 5 }),
+    })
+    renderToolbar({ selectedIds: ['P1'] })
+
+    await user.click(screen.getByTestId('page-batch-trash-btn'))
+    await user.click(
+      await screen.findByRole('button', { name: t('pageBrowser.batch.trashConfirmAction') }),
+    )
+    await waitFor(() => {
+      expect(mockedToastSuccess).toHaveBeenCalled()
+    })
+    const call = mockedToastSuccess.mock.calls.at(-1)
+    expect(call?.[0]).toBe(t('pageBrowser.batch.trashed', { count: 2 }))
+
+    ;(call?.[1] as { action?: { onClick?: () => void } } | undefined)?.action?.onClick?.()
+    await waitFor(() => {
+      expect(mockedToastSuccess).toHaveBeenLastCalledWith(
+        t('pageBrowser.batch.trashUndone', { count: 2 }),
+      )
+    })
+  })
+
   // #6051 — the Undo is refused whole when a page it revives finds its title
   // taken: the toast names the title. Any other failure keeps the generic copy.
   const takenTitle = "a page titled 'P1' already exists in this space"

@@ -1019,7 +1019,7 @@ test.describe('cursor robustness @pages', () => {
 })
 
 // ===========================================================================
-// 13b. Cursor IPC contract — drive the D6 null-retention,
+// 13b. Cursor IPC contract — drive the null-retention,
 // cross-sort RequiresRefresh, and same-page inbound exclusion paths through
 // the mock at the IPC boundary, the same surface the Pages view consumes in
 // e2e. The browser-mock activates whenever `window.__TAURI_INTERNALS__` is
@@ -1087,7 +1087,7 @@ function invokePages(
 }
 
 test.describe('cursor IPC contract (E12) @pages', () => {
-  test('first page carries total_count; cursor pages return null (D6)', async ({ page }) => {
+  test('first page carries total_count; cursor pages return null', async ({ page }) => {
     await bootPages(page, { extraPages: 80 })
     const first = (await invokePages(page, {
       sort: 'created',
@@ -1135,8 +1135,8 @@ test.describe('cursor IPC contract (E12) @pages', () => {
     expect(rejected.__error.message ?? '').toMatch(/cursor sort mismatch/)
   })
 
-  test('count chip survives load-more (D6 retention, end-to-end)', async ({ page }) => {
-    // The UI half of D6: page 1 sets the count, the load-more cursor page
+  test('count chip survives load-more (retention, end-to-end)', async ({ page }) => {
+    // The UI half of that: page 1 sets the count, the load-more cursor page
     // returns null total_count, and `PageBrowser`'s `displayTotalCount`
     // retains the page-1 value — so the chip never blanks or resets.
     await bootPages(page, { extraPages: 80 })

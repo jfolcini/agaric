@@ -15,8 +15,8 @@
  *     against the Tauri mock without a build flag.
  *  3. `import.meta.env.VITE_OTEL_FRONTEND === '1'` — a build-time opt-in.
  *
- * Sampling: a head-based ratio in `[0, 1]`. `1` (the M3b default when enabled)
- * samples every interaction; M5 lowers this at runtime via
+ * Sampling: a head-based ratio in `[0, 1]`. `1` (the default when enabled)
+ * samples every interaction; it can be lowered at runtime via
  * [`setSamplingRatio`]. The decision is taken once per root interaction and
  * inherited by its children, so a trace is sampled whole or not at all.
  */
@@ -46,7 +46,7 @@ export function resolveEnabled(): boolean {
 
 /**
  * Process-global head-sampling ratio in `[0, 1]`. Module-level rather than
- * bundled into the provider so the M5 runtime toggle can adjust it without
+ * bundled into the provider so the runtime toggle can adjust it without
  * tearing the provider down. Defaults to `1` (sample all) — the actual *enabled*
  * gate is separate (see [`resolveEnabled`]); this only thins traces once on.
  */
@@ -58,7 +58,7 @@ function clamp01(n: number): number {
   return Math.min(1, Math.max(0, n))
 }
 
-/** Set the head-sampling ratio (M5 runtime toggle). Clamped to `[0, 1]`. */
+/** Set the head-sampling ratio (runtime toggle). Clamped to `[0, 1]`. */
 export function setSamplingRatio(ratio: number): void {
   samplingRatio = clamp01(ratio)
 }

@@ -609,6 +609,38 @@ test.describe('Edit as Markdown (#5140 Phase 4b) @editor @pages @markdown @mobil
     await expect(page.locator('[aria-label="Page title"]')).toHaveText('Brand New Page')
   })
 
+  test('Save on an emptied buffer asks first: Cancel keeps the page, Delete all empties it', async ({
+    page,
+  }) => {
+    const editor = await openSourceMode(page)
+    await page.keyboard.press('ControlOrMeta+a')
+    await page.keyboard.press('Delete')
+    await expect(editor.locator('[data-source-line]')).toHaveText([''])
+    const confirm = activeAlertDialog(page)
+
+    await saveButton(page).click()
+    await expect(
+      confirm.getByRole('heading', { name: 'Delete every block on this page?' }),
+    ).toBeVisible()
+    await confirm.getByRole('button', { name: 'Cancel', exact: true }).click()
+    await expect(confirm).toHaveCount(0)
+    await expect(editor.locator('[data-source-line]')).toHaveText([''])
+    // Nothing was saved: the page's first block is still live.
+    expect(
+      (await ipc<{ deleted_at: number | null }>(page, 'get_block', { blockId: GS1 })).deleted_at,
+    ).toBeNull()
+
+    await saveButton(page).click()
+    await confirm.getByRole('button', { name: 'Delete all', exact: true }).click()
+    await expect(sourceEditor(page)).toHaveCount(0)
+    await expect(staticBlock(page, GS1)).toHaveCount(0)
+
+    await reopenPage(page, PAGE)
+    // The emptied page holds only the empty first block it seeds on loading.
+    await expect(page.getByTestId('sortable-block')).toHaveCount(1)
+    for (const id of [GS1, GS2, GS3, GS4, GS5]) await expect(staticBlock(page, id)).toHaveCount(0)
+  })
+
   test('Undo in the report restores the page, as the buffer shows on reopening', async ({
     page,
   }) => {
