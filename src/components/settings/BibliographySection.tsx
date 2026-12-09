@@ -22,9 +22,10 @@ import { useTranslation } from 'react-i18next'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
+import { formatErrorForDisplay } from '@/lib/error-display'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
-import { importErrorReason, inferBibliographyFormat } from '@/lib/vault-import'
+import { inferBibliographyFormat } from '@/lib/vault-import'
 import { useSpaceStore } from '@/stores/space'
 
 /**
@@ -119,7 +120,7 @@ export function useBibliographyImport(
           { fileName: file.name },
           err,
         )
-        const reason = importErrorReason(err)
+        const reason = formatErrorForDisplay(err)
         notify.error(
           reason
             ? t('data.importFailedFileDetail', { name: file.name, reason })

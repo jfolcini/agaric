@@ -28,6 +28,33 @@ function dayRegions(page: Page) {
   return page.getByRole('region', { name: /^Journal for / })
 }
 
+interface PageRow {
+  id: string
+  content: string | null
+}
+
+/** The Personal space's pages flagged `key = true`. */
+async function flaggedPages(page: Page, key: string): Promise<PageRow[]> {
+  const { items } = await ipc<{ items: PageRow[] }>(page, 'query_by_property', {
+    request: {
+      key,
+      valueText: 'true',
+      valueDate: null,
+      operator: null,
+      cursor: null,
+      limit: 10,
+      excludeParentId: null,
+      contentNonEmpty: null,
+      blockType: 'page',
+      valueTextIn: null,
+      valueDateRange: null,
+      excludeTodoStates: null,
+    },
+    scope: { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL },
+  })
+  return items.map(({ id, content }) => ({ id, content }))
+}
+
 async function openGeneral(page: Page): Promise<void> {
   await navigateToView(page, 'Settings')
   await openSettingsTab(page, 'General')
@@ -72,25 +99,7 @@ test.describe('Settings › General journal preferences @settings @journal', () 
 
   test('the journal template is picked in General, and the pick is kept', async ({ page }) => {
     const journalTemplateIds = async () =>
-      (
-        await ipc<{ items: Array<{ id: string }> }>(page, 'query_by_property', {
-          request: {
-            key: 'journal-template',
-            valueText: 'true',
-            valueDate: null,
-            operator: null,
-            cursor: null,
-            limit: 10,
-            excludeParentId: null,
-            contentNonEmpty: null,
-            blockType: 'page',
-            valueTextIn: null,
-            valueDateRange: null,
-            excludeTodoStates: null,
-          },
-          scope: { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL },
-        })
-      ).items.map((row) => row.id)
+      (await flaggedPages(page, 'journal-template')).map((row) => row.id)
     expect(await journalTemplateIds()).toEqual([])
 
     await openGeneral(page)
@@ -104,5 +113,104 @@ test.describe('Settings › General journal preferences @settings @journal', () 
     )
     await page.getByRole('button', { name: 'Open', exact: true }).click()
     await expect(page.locator('[aria-label="Page title"]')).toHaveText('Meeting Notes Template')
+  })
+
+  test('Monday after Sunday restores the week, and each date format titles the day', async ({
+    page,
+  }) => {
+    const heading = page.getByRole('heading', { level: 1 })
+    await openGeneral(page)
+    await chooseSelectOption(page, 'Week starts on', 'Sunday')
+    await navigateToView(page, 'Journal')
+    await page.getByRole('tab', { name: 'Weekly view' }).click()
+    await expect(dayRegions(page).first()).toHaveAttribute('id', 'journal-2026-06-14')
+
+    await openGeneral(page)
+    await chooseSelectOption(page, 'Week starts on', 'Monday')
+    await chooseSelectOption(page, 'Journal date format', 'YYYY-MM-DD (e.g. 2026-06-17)')
+    await navigateToView(page, 'Journal')
+    await page.getByRole('tab', { name: 'Weekly view' }).click()
+    await expect(dayRegions(page)).toHaveCount(7)
+    await expect(dayRegions(page).first()).toHaveAccessibleName('Journal for 2026-06-15')
+    await expect(dayRegions(page).last()).toHaveAccessibleName('Journal for 2026-06-21')
+    await page.getByRole('tab', { name: 'Daily view' }).click()
+    await expect(heading).toHaveText('2026-06-17')
+
+    for (const { option, title } of [
+      { option: 'Localized (e.g. Wed, Jun 17 2026)', title: 'Wed, Jun 17, 2026' },
+      { option: 'Ddd, Mmm D (e.g. Wed, Jun 17)', title: 'Wed, Jun 17' },
+    ]) {
+      await openGeneral(page)
+      await chooseSelectOption(page, 'Journal date format', option)
+      await navigateToView(page, 'Journal')
+      await page.getByRole('tab', { name: 'Daily view' }).click()
+      await expect(heading).toHaveText(title)
+    }
+
+    await openGeneral(page)
+    await expect(page.getByRole('combobox', { name: 'Week starts on' })).toHaveText('Monday')
+    await expect(page.getByRole('combobox', { name: 'Journal date format' })).toHaveText(
+      'Ddd, Mmm D (e.g. Wed, Jun 17)',
+    )
+  })
+
+  test('Journal template None unflags the template, so a new day starts empty', async ({
+    page,
+  }) => {
+    await openGeneral(page)
+    await chooseSelectOption(page, 'Journal template', 'Meeting Notes Template')
+    await expect
+      .poll(() => flaggedPages(page, 'journal-template'))
+      .toEqual([{ id: SEED_IDS.PAGE_TMPL_MEETING, content: 'Meeting Notes Template' }])
+
+    await chooseSelectOption(page, 'Journal template', 'None')
+    await expect.poll(() => flaggedPages(page, 'journal-template')).toEqual([])
+    await expect(page.getByRole('button', { name: 'Open', exact: true })).toHaveCount(0)
+
+    await navigateToView(page, 'Journal')
+    await page.getByRole('tab', { name: 'Daily view' }).click()
+    await page.getByRole('button', { name: 'Next day' }).click()
+    await page.getByRole('button', { name: 'Add your first block' }).click()
+    const day = await ipc<PageRow | null>(page, 'get_journal_page_by_date', {
+      date: '2026-06-18',
+      scope: { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL },
+    })
+    expect(day).not.toBeNull()
+    await expect
+      .poll(async () => {
+        const { blocks } = await ipc<{ blocks: PageRow[] }>(page, 'load_page_subtree', {
+          rootBlockId: day?.id,
+          scope: { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL },
+        })
+        return blocks.filter((b) => b.id !== day?.id).map((b) => b.content)
+      })
+      .toEqual([''])
+
+    await openGeneral(page)
+    await expect(page.getByRole('combobox', { name: 'Journal template' })).toHaveText('None')
+  })
+
+  test('New journal template creates and opens a template that replaces the journal template', async ({
+    page,
+  }) => {
+    await openGeneral(page)
+    await chooseSelectOption(page, 'Journal template', 'Meeting Notes Template')
+    await expect
+      .poll(() => flaggedPages(page, 'journal-template'))
+      .toEqual([{ id: SEED_IDS.PAGE_TMPL_MEETING, content: 'Meeting Notes Template' }])
+
+    await page.getByRole('button', { name: 'New journal template' }).click()
+    await expect(page.locator('[aria-label="Page title"]')).toHaveText('Journal template')
+
+    const journalTemplates = await flaggedPages(page, 'journal-template')
+    expect(journalTemplates.map((p) => p.content)).toEqual(['Journal template'])
+    const created = journalTemplates[0]?.id
+    expect(created).not.toBe(SEED_IDS.PAGE_TMPL_MEETING)
+    expect((await flaggedPages(page, 'template')).map((p) => p.id)).toContain(created)
+
+    await openGeneral(page)
+    await expect(page.getByRole('combobox', { name: 'Journal template' })).toHaveText(
+      'Journal template',
+    )
   })
 })

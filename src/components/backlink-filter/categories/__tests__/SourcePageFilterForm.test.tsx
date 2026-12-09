@@ -13,8 +13,8 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createRef } from 'react'
 import { describe, expect, it } from 'vitest'
+import { axe } from 'vitest-axe'
 
-import { axe } from '@/__tests__/helpers/axe'
 import {
   type SourcePageOption,
   SourcePageFilterForm,

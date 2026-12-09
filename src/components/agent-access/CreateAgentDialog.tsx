@@ -17,6 +17,7 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { useDialogOrSheet } from '@/components/ui/use-dialog-or-sheet'
 import { unwrap, validationCode } from '@/lib/app-error'
 import { commands, type McpAgent, type McpAgentMode } from '@/lib/bindings'
+import type { UiCopy } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { ValidationCode } from '@/lib/search-query/validation-codes'
@@ -43,7 +44,7 @@ export function CreateAgentDialog({
   const [mode, setMode] = useState<McpAgentMode>('read_only')
   const [allSpaces, setAllSpaces] = useState(true)
   const [spaceIds, setSpaceIds] = useState<ReadonlySet<string>>(() => new Set())
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<UiCopy | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const inFlight = useRef(false)
   const nameId = useId()

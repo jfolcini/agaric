@@ -1,5 +1,5 @@
 /**
- * Tests for DateChipEditor component (F-22).
+ * Tests for DateChipEditor component.
  *
  * Validates:
  *  1. Renders quick date options (Today, Tomorrow, Next week, Clear)

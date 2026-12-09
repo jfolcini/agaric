@@ -1,7 +1,7 @@
 /**
- * Phase 4 + (T-F3 / D24) — AddFilterPopover tests.
+ * Phase 4 + (D24) — AddFilterPopover tests.
  *
- * T-F3 mandates exercising the REAL component: the Radix Popover is NOT
+ * This suite exercises the REAL component: the Radix Popover is NOT
  * mocked here (it was in the original Phase-4 test). We open the popover by
  * clicking the trigger and assert against the portalled content, so the
  * focus-restore-on-close, reset-on-onOpenChange(false), the predicate emit
@@ -369,7 +369,7 @@ describe('AddFilterPopover', () => {
     expect(screen.getByText('Many filters can slow the view.')).toBeInTheDocument()
   })
 
-  // --- T-F3: focus-restore on close ---
+  // --- focus-restore on close ---
   it('restores focus to the trigger when the popover is dismissed via Escape', async () => {
     const user = userEvent.setup()
     render(<AddFilterPopover onAddFilter={vi.fn()} />)
@@ -388,7 +388,7 @@ describe('AddFilterPopover', () => {
     expect(trigger).toHaveFocus()
   })
 
-  // --- T-F3: reset on onOpenChange(false) (close discards editor state) ---
+  // --- reset on onOpenChange(false) (close discards editor state) ---
   it('resets the inline editor to the category menu when reopened after close', async () => {
     const user = userEvent.setup()
     render(<AddFilterPopover onAddFilter={vi.fn()} />)

@@ -2403,7 +2403,7 @@ export const pagesHandlers = {
   link_import_anchors: () => [],
 
   // ---------------------------------------------------------------------------
-  // Attachment commands (F-7)
+  // Attachment commands
   // ---------------------------------------------------------------------------
 
   // DELIBERATE APPROXIMATION of the Rust bibliography importer (#1454). The

@@ -122,7 +122,7 @@ function escapeContextChar(s: string, i: number): string | null {
   // `underscoreNeedsEscape`. Inserted escapes never flip the verdict — every
   // escapable char is punctuation, like `\`.
   if (ch === '_') return underscoreNeedsEscape(s, i) ? '\\_' : null
-  // `<u>` / `</u>` are the underline storage tokens (#211 P2-5) — escape the
+  // `<u>` / `</u>` are the underline storage tokens (#211) — escape the
   // leading `<` so literal angle-bracket text round-trips as text instead of
   // re-parsing into an underline mark.
   if (ch === '<' && (s.slice(i + 1, i + 3) === 'u>' || s.slice(i + 1, i + 4) === '/u>')) {

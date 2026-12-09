@@ -2309,7 +2309,7 @@ describe('useNavigationStore', () => {
   // breaks it fails loudly.
   // ---------------------------------------------------------------------------
   describe(' cross-store coordination', () => {
-    it('cross_store_coord_navigateToPage_flips_currentView_maint127', () => {
+    it('cross_store_coord_navigateToPage_flips_currentView', () => {
       // Start from a non-editor view.
       useNavigationStore.getState().setView('pages')
       expect(useNavigationStore.getState().currentView).toBe('pages')
@@ -2324,7 +2324,7 @@ describe('useNavigationStore', () => {
       ])
     })
 
-    it('cross_store_coord_switchTab_from_non_editor_flips_view_maint127', () => {
+    it('cross_store_coord_switchTab_from_non_editor_flips_view', () => {
       // Seed two tabs and place the user on a non-editor view.
       useTabsStore.setState({
         tabs: [
@@ -2342,7 +2342,7 @@ describe('useNavigationStore', () => {
       expect(useTabsStore.getState().activeTabIndex).toBe(1)
     })
 
-    it('cross_store_coord_navigation_setCurrentView_does_not_touch_tabs_maint127', () => {
+    it('cross_store_coord_navigation_setCurrentView_does_not_touch_tabs', () => {
       // Seed a stable tab snapshot.
       const seededTabs = [
         { id: '0', pageStack: [{ pageId: 'P1', title: 'Page 1' }], label: 'Page 1' },

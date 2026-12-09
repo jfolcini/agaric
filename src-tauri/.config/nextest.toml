@@ -27,8 +27,8 @@ command = ["powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy"
 [profile.default]
 # Fail-fast disabled: run all tests even if some fail
 fail-fast = false
-# Retry flaky tests once before reporting failure
-retries = 1
+# No retries, as in `profile.ci` (#6553): a race fails on its first try.
+retries = 0
 # Generous per-test timeout (DB-backed tests may be slow on cold cache)
 slow-timeout = { period = "30s", terminate-after = 2 }
 # PEND-41 R25 — wait this long for subprocess cleanup before flagging a leak.
@@ -75,9 +75,8 @@ platform = { host = 'cfg(windows)' }
 setup = "iroh-no-proxy-windows"
 
 # Headroom for the suite's heaviest DB-bound tests so full-suite CPU contention
-# can't push them past the global 2×30s=60s terminate window and kill them on the
-# first attempt — which surfaces as a spurious "flaky" (TRY 1 terminated, retry
-# passes). These tests are correct and deterministic and have no internal
+# can't push them past the global 2×30s=60s terminate window, a spurious failure.
+# These tests are correct and deterministic and have no internal
 # wall-clock assertions; they're just slow by construction, so the fix is a longer
 # leash (4×30s=120s), not trimming their coverage. Found while shipping #1987.
 #
@@ -137,7 +136,7 @@ setup = "iroh-no-proxy-windows"
 filter = 'test(/apply_reproject_proptest::/) | test(/replay_streams_all_rows_across_multiple_chunks_1574/) | test(/a_snapshot_past_the_old_frame_cap_syncs_over_quic_5761/) | test(/n_way_concurrent_mixed_streams_all_to_all_converges/) | test(/mock_matches_backend_on_generated_op_chains_4669/) | test(/conformance_fixtures_match_backend/) | test(/move_sync_proptest::/) | test(/move_beyond_one_undo_is_refused/) | test(/mirror_round_trip::/) | test(/mirror_convergence::/) | test(/large_batch_fanout_tests::/) | test(/duplicate_block_over_one_undo_of_ops_is_refused_and_writes_nothing/)'
 slow-timeout = { period = "30s", terminate-after = 4 }
 
-# The weekly deep-checks lane (#4282). `scheduled-deep-checks.yml`'s `bench-slo`
+# The weekly deep-checks lane (#4282). `scheduled-deep-checks.yml`'s `bench-perf-gates`
 # job runs `cargo nextest run --workspace --run-ignored=only` with NO
 # `--profile`, so every `#[ignore]`d test in the workspace inherits the
 # `profile.default` window above it: flagged SLOW at 30s, TERMINATED at
@@ -175,7 +174,7 @@ slow-timeout = { period = "30s", terminate-after = 4 }
 # `src/reconciliation_oracle/tests.rs`.
 #
 # `profile.default` only, on purpose: `--run-ignored=only` is passed by
-# `bench-slo` alone, and that lane passes no `--profile`. The three
+# `bench-perf-gates` alone, and that lane passes no `--profile`. The three
 # `--profile ci` invocations (deep-checks `full-suite-nextest`, `_validate.yml`'s
 # `cargo llvm-cov nextest` shards, and its `--features ci-smoke` UDS
 # roundtrip) do not run ignored tests at all, so a
@@ -301,8 +300,8 @@ slow-timeout = { period = "60s", terminate-after = 3 }
 # configuration, and removing it would discard a measured mitigation on the
 # strength of a corrected explanation alone. Resolving this needs a run that
 # reproduces the flakiness with the group removed and identifies the actual
-# cause; with `retries = 0` in `profile.ci`, a CI run that fails on its first
-# try is the data for it. Until then, treat this comment's original
+# cause; with `retries = 0`, a run that fails on its first try is the data
+# for it. Until then, treat this comment's original
 # rationale as superseded and the underlying flakiness as unexplained.
 # ------------------------------------------------------------------------
 [test-groups.spy-counter-serial]

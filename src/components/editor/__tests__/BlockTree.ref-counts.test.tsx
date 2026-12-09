@@ -6,9 +6,9 @@
 import { invoke } from '@tauri-apps/api/core'
 import { render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { axe } from 'vitest-axe'
 
 import { makeBlockRow } from '@/__tests__/fixtures'
-import { axe } from '@/__tests__/helpers/axe'
 import type { PageSubtree } from '@/lib/bindings'
 import { logger } from '@/lib/logger'
 import { useBlockStore } from '@/stores/blocks'

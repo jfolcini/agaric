@@ -1,7 +1,7 @@
 /**
  * SpaceAccentPicker — 6-swatch accent-color grid for an existing space.
  *
- * Extracted from `SpaceRowEditor` (D-2). Click writes a
+ * Extracted from `SpaceRowEditor`. Click writes a
  * `setProperty(accent_color, token)` op against the space block. The
  * selection state is local — the parent's only concern is providing
  * `spaceId`; nothing flows back up because the accent token is not

@@ -10,7 +10,7 @@
  * via `onStateChange` (infrequent) and delegates the relevant keystrokes
  * through the imperative `handleKeyDown` handle.
  *
- * NEW-1 — the anchor is computed unconditionally from the query
+ * The anchor is computed unconditionally from the query
  * and caret; there is no `suppressed` gate. `detectAutocompleteAnchor`
  * already returns `null` for free-text / quoted / non-prefix tokens, so
  * the free-text remainder (including the regex remainder in regex mode)

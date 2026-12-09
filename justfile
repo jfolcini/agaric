@@ -82,13 +82,13 @@ test-fe-related *ARGS: _require-npm
 [group('test')]
 [positional-arguments]
 test-be *ARGS:
-    cd src-tauri && cargo nextest run --workspace "$@"
+    cd src-tauri && ../scripts/heavy-lock.sh cargo nextest run --workspace "$@"
 
 # Backend tests of the crates your uncommitted work touches, and of every crate depending on them; `--dry` previews, `--range main...HEAD` checks a branch.
 [group('test')]
 [positional-arguments]
 test-be-related *ARGS:
-    bash scripts/test-related-rust.sh --worktree "$@"
+    scripts/heavy-lock.sh bash scripts/test-related-rust.sh --worktree "$@"
 
 # The e2e specs your uncommitted work can affect, a `src/` file's by what they execute (e2e/coverage-map.json) and the rest by area tag: prints one command per lane (Playwright, Bridge, WebdriverIO); `--run` runs the Playwright pick on the mock and `--run-bridge` the Bridge pick on the real commands, after printing its size, or says "CI runs the whole lane" and runs nothing when it is the whole lane; `--range main...HEAD` adds a branch's commits.
 [group('test')]
@@ -110,7 +110,7 @@ ui-review *ARGS: _require-npm
 # Rust doc-tests, which nextest does not run. Needs the sqlx dev DB, same as `test-be`.
 [group('test')]
 test-doc:
-    cd src-tauri && cargo test --doc --workspace
+    cd src-tauri && ../scripts/heavy-lock.sh cargo test --doc --workspace
 
 # Reach for this after promoting a `debug_assert!` (#4638) or auditing arithmetic
 # on a trust boundary (#4640): the dev profile keeps assertions the shipped binary
@@ -122,7 +122,7 @@ test-doc:
 # Backend tests with RELEASE semantics: `debug_assertions` off, `overflow-checks` on.
 [group('test')]
 test-be-release:
-    cd src-tauri && cargo nextest run --workspace --cargo-profile release-test
+    cd src-tauri && ../scripts/heavy-lock.sh cargo nextest run --workspace --cargo-profile release-test
 
 # Build the embedded debug binary, then run one real-backend spec under Xvfb, e.g. `just e2e-real e2e-tauri/editor-durability.e2e.ts`; deps in e2e-tauri/AGENTS.md § Running.
 [group('test')]
@@ -158,7 +158,7 @@ fmt: _require-npm
 # Clippy exactly as CI runs it. `--lib` skips test code and `-p` skips the other crates; neither is enough.
 [group('lint')]
 clippy:
-    cd src-tauri && cargo clippy --workspace --all-targets -- -D warnings
+    cd src-tauri && ../scripts/heavy-lock.sh cargo clippy --workspace --all-targets -- -D warnings
 
 # --- Verify ----------------------------------------------------------------
 
@@ -200,12 +200,12 @@ merge-ready pr:
 # Regenerate Tauri IPC TypeScript bindings (src/lib/bindings.ts) after changing IPC-exposed Rust types.
 [group('codegen')]
 gen-bindings:
-    cd src-tauri && cargo test --lib -- specta_tests --ignored
+    cd src-tauri && ../scripts/heavy-lock.sh cargo test --lib -- specta_tests --ignored
 
 # After changing a command: bindings, conformance fixtures, mock tests, typecheck.
 [group('codegen')]
 ipc-check: gen-bindings _require-npm
-    cd src-tauri && CONFORMANCE_UPDATE=1 cargo nextest run --workspace --test command_integration -E 'test(conformance_fixtures_match_backend)'
+    cd src-tauri && CONFORMANCE_UPDATE=1 ../scripts/heavy-lock.sh cargo nextest run --workspace --test command_integration -E 'test(conformance_fixtures_match_backend)'
     npx oxfmt --write conformance/fixtures/
     npx vitest run src/lib/tauri-mock
     npm run typecheck
@@ -226,7 +226,7 @@ ipc-check: gen-bindings _require-npm
 # Regenerate the committed sqlx offline cache (src-tauri/.sqlx) after changing SQL.
 [group('codegen')]
 gen-sqlx:
-    cd src-tauri && cargo sqlx prepare --workspace -- --workspace --tests
+    cd src-tauri && ../scripts/heavy-lock.sh cargo sqlx prepare --workspace -- --workspace --tests
 
 # --- Supply-chain pins (AGENTS.md § Supply-chain pinning) -----------------
 

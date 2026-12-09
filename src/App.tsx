@@ -664,7 +664,7 @@ function App() {
   //  1. The beat is measured from the LAST switch, not the first. The effect
   //     clears and re-arms whenever `viewKey` changes, so clicking through
   //     views faster than 150ms keeps the pane blank until the user pauses.
-  //     That is what B-76 asks for — the view that ends up on screen is the
+  //     That is the intent: the view that ends up on screen is the
   //     one that gets its load beat. The boolean armed a single timer on the
   //     first switch and then revealed whichever view happened to be current
   //     when it fired, typically one that had had far less than 150ms.
@@ -690,7 +690,7 @@ function App() {
     if (visibleKey === viewKey) return undefined
     // Delay fade-in by 150ms to allow page content to load from SQLite
     // before the opacity transition begins, preventing CLS from skeleton
-    // placeholders being replaced by actual content mid-fade (B-76).
+    // placeholders being replaced by actual content mid-fade.
     const id = setTimeout(() => {
       setVisibleKey(viewKey)
     }, 150)

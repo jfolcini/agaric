@@ -669,6 +669,7 @@ export const common: Record<string, string> = {
   'help.updateLaterActionLabel': 'Plus tard',
   'help.updateNoneFoundToast': 'Vous avez la dernière version',
   'help.updateInstallFailedToast': 'Échec de l’installation de la mise à jour',
+  'help.updateInstallFailedReason': 'Échec de l’installation de la mise à jour\u00A0: {{reason}}',
   'help.updateMobileHint':
     'Agaric ne se met pas à jour tout seul sur Android. Une fois par jour, il recherche une version plus récente et vous prévient\u00A0; installez l’APK le plus récent depuis la page des versions GitHub d’Agaric.',
   'help.updateOpenReleasesButton': 'Ouvrir la page des versions',

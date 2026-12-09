@@ -1,5 +1,5 @@
 /**
- * SettingsView -- tabbed settings panel (F-30).
+ * SettingsView -- tabbed settings panel.
  *
  * The rail is `TAB_GROUPS` (#1108): four labelled groups in a vertical tablist.
  * A phone (`usePhoneLayout`) opens on the same groups as a list of sections

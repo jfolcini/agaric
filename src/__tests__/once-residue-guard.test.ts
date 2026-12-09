@@ -191,6 +191,7 @@ describe('once-residue guard', () => {
       expect(msg).toContain('mockInvokeCommands')
       expect(msg).toContain('#4211')
       expect(msg).toContain('this test is the victim, not the cause')
+      expect(msg).toContain('`vi.restoreAllMocks()` skips `vi.fn()` mocks')
     })
   })
 })

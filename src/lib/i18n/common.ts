@@ -1213,6 +1213,8 @@ export const common: Record<string, string> = {
   'help.updateNoneFoundToast': "You're on the latest version",
   // Translators: fallback error text, inserted as {{error}} in help.updateCheckFailedLabel.
   'help.updateInstallFailedToast': 'Update install failed',
+  // Translators: toast when installing an update fails; {{reason}} = why, in the system's words.
+  'help.updateInstallFailedReason': 'Update install failed: {{reason}}',
   // Translators: on Android, replaces the description; the button opens the download page
   // (an APK is the Android app file).
   'help.updateMobileHint':

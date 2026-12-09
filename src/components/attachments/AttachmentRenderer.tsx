@@ -383,7 +383,7 @@ function AttachmentImage({
           onAlignmentChange={onImageAlignmentChange}
         />
       )}
-      {/* FIL-008 (#218 item 6): faint resize-affordance hint. Discoverability
+      {/* #218: faint resize-affordance hint. Discoverability
           only — it signals the already-working resize toolbar exists. CSS-only
           so it adds no render churn: hidden at rest, fades in on hover/focus
           of the group (desktop). On touch (no hover) it stays faintly

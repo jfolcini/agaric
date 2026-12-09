@@ -1103,6 +1103,48 @@ describe('useBlockProperties handleToggleTodo — a repeat reload against anothe
   })
 })
 
+describe('useBlockProperties handleTogglePriority — against a reload', () => {
+  afterEach(() => {
+    useSpaceStore.setState({ currentSpaceId: null })
+  })
+
+  it('a reload that starts while the priority is on its way does not put the old one back', async () => {
+    useSpaceStore.setState({ currentSpaceId: 'SPACE_1' })
+    pageStore.setState({
+      blocks: [makeBlock({ id: 'BLOCK_1', parent_id: 'PAGE_1', priority: '1' })],
+    })
+    // The priority the backend holds, which a page read answers with.
+    let stored: string | null = '1'
+    const write = deferred<void>()
+    stubPropertiesInvoke({
+      set_priority: async (args) => {
+        await write.promise
+        stored = args['level'] as string | null
+        return priorityRow(args)
+      },
+      load_page_subtree: () => ({
+        blocks: [makeBlockRow({ id: 'BLOCK_1', parent_id: 'PAGE_1', priority: stored })],
+        truncated: false,
+        total: 1,
+      }),
+    })
+    const { result } = renderHook(() => useBlockProperties(), { wrapper })
+
+    let settled: Promise<unknown> = Promise.resolve()
+    await act(async () => {
+      const toggle = result.current.handleTogglePriority('BLOCK_1')
+      settled = Promise.all([toggle, pageStore.getState().load()])
+      await Promise.resolve()
+    })
+    await act(async () => {
+      write.resolve()
+      await settled
+    })
+
+    expect(pageStore.getState().blocksById.get('BLOCK_1')?.priority).toBe('2')
+  })
+})
+
 describe('cyclePriorityOnBlocks', () => {
   const setPropertyBatchArgs = () =>
     mockedInvoke.mock.calls.filter(([cmd]) => cmd === 'set_property_batch').map(([, a]) => a)

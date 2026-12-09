@@ -219,7 +219,7 @@ export const PLUGIN_HANDLERS: Record<string, Handler> = {
  *     "plugin <name> not found" rejection for unregistered plugins (#760),
  *     and warns of drift unless the plugin is one rejected by design.
  *  4. Any other unknown command logs a warning via the structured logger
- *     and returns `null` (mock-drift signal, FE-H-13).
+ *     and returns `null` (mock-drift signal).
  */
 export function dispatch(cmd: string, args: unknown): unknown {
   const handler = HANDLERS[cmd] ?? PLUGIN_HANDLERS[cmd]

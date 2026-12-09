@@ -771,7 +771,7 @@ describe('BlockContextMenu', () => {
     expect(menu.parentElement).toBe(document.body)
   })
 
-  it('menu container has .block-context-menu class (B-15)', () => {
+  it('menu container has .block-context-menu class', () => {
     renderMenu()
 
     const menu = screen.getByRole('menu')

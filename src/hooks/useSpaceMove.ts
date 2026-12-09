@@ -18,6 +18,7 @@ import { isValidation, unwrap, validationCode } from '@/lib/app-error'
 import type { PropertyLoss } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
 import { formatErrorForDisplay } from '@/lib/error-display'
+import type { UiCopy } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 import { ValidationCode } from '@/lib/search-query/validation-codes'
 
@@ -47,7 +48,7 @@ class AskedAgain extends Error {}
  * The backend's own words for a refused move (the undo cap: "move fewer
  * pages"), or `fallback` for anything else.
  */
-export function spaceMoveFailureMessage(err: unknown, fallback: string): string {
+export function spaceMoveFailureMessage(err: unknown, fallback: UiCopy): UiCopy {
   return isValidation(err) ? formatErrorForDisplay(err) : fallback
 }
 

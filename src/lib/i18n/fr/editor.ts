@@ -244,6 +244,8 @@ export const editor: Record<string, string> = {
   'pdfViewer.description': 'Visionneuse PDF pour {{filename}}',
   'pdfViewer.loading': 'Chargement du PDF...',
   'pdfViewer.error': 'Erreur\u00A0: {{error}}',
+  'pdfViewer.initFailed': 'Impossible d’ouvrir la visionneuse PDF',
+  'pdfViewer.loadFailed': 'Impossible de charger le PDF',
   'pdfViewer.pageIndicator': 'Page {{current}} sur {{total}}',
   'pdfViewer.highlight': 'Surligner',
   'pdfViewer.highlightLabel': 'Surligner le texte sélectionné',

@@ -788,7 +788,7 @@ describe('keyboard-config', () => {
     }
   })
 
-  describe('Block Tree shortcuts (F-38)', () => {
+  describe('Block Tree shortcuts', () => {
     const blockTreeIds = [
       'openDatePicker',
       'openPropertiesDrawer',
@@ -900,7 +900,7 @@ describe('keyboard-config', () => {
     })
   })
 
-  describe('Tab bar shortcut — closeTabOnFocus (F-38 Phase 4)', () => {
+  describe('Tab bar shortcut — closeTabOnFocus', () => {
     it('closeTabOnFocus exists in DEFAULT_SHORTCUTS', () => {
       const shortcut = DEFAULT_SHORTCUTS.find((s) => s.id === 'closeTabOnFocus')
       expect(shortcut).toBeDefined()
@@ -923,7 +923,7 @@ describe('keyboard-config', () => {
     })
   })
 
-  describe('Journal shortcut — createJournalBlock (F-38 Phase 4)', () => {
+  describe('Journal shortcut — createJournalBlock', () => {
     it('createJournalBlock exists in DEFAULT_SHORTCUTS', () => {
       const shortcut = DEFAULT_SHORTCUTS.find((s) => s.id === 'createJournalBlock')
       expect(shortcut).toBeDefined()
@@ -946,7 +946,7 @@ describe('keyboard-config', () => {
     })
   })
 
-  describe('List Selection shortcuts (F-38 Phase 3)', () => {
+  describe('List Selection shortcuts', () => {
     const listSelectionIds = ['listToggleSelection', 'listSelectAll', 'listClearSelection']
 
     it('all 3 list selection shortcuts exist in DEFAULT_SHORTCUTS', () => {
@@ -1116,7 +1116,7 @@ describe('keyboard-config', () => {
     })
   })
 
-  describe('Editor Formatting shortcuts (F-38 Phase 1)', () => {
+  describe('Editor Formatting shortcuts', () => {
     const editorFormattingIds = [
       'inlineCode',
       'strikethrough',
@@ -1142,8 +1142,8 @@ describe('keyboard-config', () => {
       expect(s?.keys).toBe('Ctrl + Shift + K')
     })
 
-    it('strikethrough defaults to Ctrl + Shift + S (#211 P2-11)', () => {
-      // #211 P2-11: rebound from the low-mnemonic `Ctrl+Shift+X` to
+    it('strikethrough defaults to Ctrl + Shift + S (#211)', () => {
+      // #211: rebound from the low-mnemonic `Ctrl+Shift+X` to
       // `Ctrl+Shift+S`.
       const s = DEFAULT_SHORTCUTS.find((sc) => sc.id === 'strikethrough')
       expect(s?.keys).toBe('Ctrl + Shift + S')
@@ -1186,7 +1186,7 @@ describe('keyboard-config', () => {
     })
   })
 
-  describe('Suggestion Popup shortcuts (F-38 Phase 1)', () => {
+  describe('Suggestion Popup shortcuts', () => {
     const suggestionIds = ['suggestionClose', 'suggestionPassSpace', 'suggestionAutocomplete']
 
     it('all 3 suggestion popup shortcuts exist in DEFAULT_SHORTCUTS', () => {

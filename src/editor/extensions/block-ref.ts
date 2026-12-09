@@ -153,7 +153,7 @@ export const BlockRef = Node.create<BlockRefOptions>({
 
   addKeyboardShortcuts() {
     return {
-      // B-66 (#1739): Backspace immediately after a block_ref chip deletes the
+      // #1739: Backspace immediately after a block_ref chip deletes the
       // whole chip atom in one keystroke. We do NOT re-expand it to `((content`
       // text: the `((` suggestion plugin only reopens when the user types the
       // trigger char, not when it is inserted programmatically, so re-inserting

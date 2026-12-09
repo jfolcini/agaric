@@ -17,7 +17,7 @@
 
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import type { DiffSpan } from '@/lib/bindings'
 
@@ -70,7 +70,8 @@ describe('DiffDisplay span memoization (#1623)', () => {
   it('does not re-parse any span on a hunk-nav click', async () => {
     const user = userEvent.setup()
     // Avoid scrollIntoView noise (jsdom doesn't implement it).
-    vi.spyOn(HTMLElement.prototype, 'scrollIntoView').mockImplementation(() => {})
+    const scrollSpy = vi.spyOn(HTMLElement.prototype, 'scrollIntoView').mockImplementation(() => {})
+    onTestFinished(() => scrollSpy.mockRestore())
 
     const spans: DiffSpan[] = [
       makeSpan('Equal', 'a '),

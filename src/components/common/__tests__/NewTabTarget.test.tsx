@@ -1,8 +1,8 @@
 import { act, createEvent, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { axe } from 'vitest-axe'
 
-import { axe } from '@/__tests__/helpers/axe'
 import { useBlockTouchLongPress } from '@/components/block-tree/use-block-touch-long-press'
 import { NewTabTarget } from '@/components/common/NewTabTarget'
 import { droppedPageId } from '@/lib/page-drag'

@@ -116,7 +116,7 @@ describe('view transition wrapper', () => {
       expect(wrapper).toHaveClass('opacity-0')
       expect(wrapper).not.toHaveClass('transition-opacity')
 
-      // Advance timers past the 150ms fade delay (B-76)
+      // Advance timers past the 150ms fade delay
       await act(async () => {
         vi.advanceTimersByTime(150)
       })
@@ -223,8 +223,8 @@ describe('view transition wrapper', () => {
   // so the effect never re-ran) and then revealed whichever view happened to
   // be current when it fired — a view that could have had 10 ms. Keying on
   // `viewKey` clears and re-arms per switch, so the beat is measured from the
-  // LAST one and B-76's promise — every view gets its own load beat before the
-  // opacity transition starts — actually holds under rapid navigation.
+  // LAST one and the promise that every view gets its own load beat before the
+  // opacity transition starts actually holds under rapid navigation.
   //
   // The cost is that clicking faster than 150 ms keeps the pane blank until
   // the user pauses. It is self-limiting (any 150 ms gap ends it) and bounded
