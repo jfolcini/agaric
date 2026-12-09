@@ -162,13 +162,14 @@ test.describe('Touch gestures (iPhone viewport) @editor @mobile', () => {
       (await ipc<{ parent_id: string | null }>(page, 'get_block', { blockId })).parent_id
     const pageId = await parentOf(gs1)
 
-    // INDENT_THRESHOLD is 60 px; the outdent band runs from 60 to 110 px left.
+    // Past INDENT_THRESHOLD right; inside the OUTDENT_THRESHOLD..OUTDENT_MAX band left
+    // (`use-block-swipe-actions.ts`).
     await touchSwipe(page, row, 80)
     await expect.poll(() => parentOf(gs2)).toBe(gs1)
     await touchSwipe(page, row, -80)
     await expect.poll(() => parentOf(gs2)).toBe(pageId)
 
-    // Past OUTDENT_MAX (110) and short of AUTO_DELETE_THRESHOLD (200): Delete is revealed.
+    // Past OUTDENT_MAX and short of AUTO_DELETE_THRESHOLD: Delete is revealed.
     await touchSwipe(page, row, -150)
     await page
       .getByTestId('swipe-delete-action')
