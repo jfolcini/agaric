@@ -344,6 +344,29 @@ test.describe('Edit as Markdown (#5140 Phase 4b) @editor @pages @markdown @mobil
     await expect(page.getByText(elsewhere)).toHaveCount(0)
   })
 
+  test('Keep editing in the conflict dialog keeps the buffer and saves nothing', async ({
+    page,
+  }) => {
+    const elsewhere = 'Edited on another device'
+    const editor = await openSourceMode(page)
+    await editBlockElsewhere(page, GS3, elsewhere)
+    await selectLine(editor, WELCOME)
+    await page.keyboard.type(HELLO_LINE)
+    const edited = await bufferLines(editor)
+
+    await saveButton(page).click()
+    const dialog = activeDialog(page)
+    await expect(dialog.getByRole('heading', { name: 'This page changed' })).toBeVisible()
+    await dialog.getByRole('button', { name: 'Keep editing', exact: true }).click()
+
+    await expect(dialog).toHaveCount(0)
+    expect(await bufferLines(editor)).toEqual(edited)
+    const stored = async (blockId: string) =>
+      (await ipc<{ content: string | null }>(page, 'get_block', { blockId })).content
+    expect(await stored(GS1)).toContain(WELCOME)
+    expect(await stored(GS3)).toBe(elsewhere)
+  })
+
   test('Merge saves the buffer with the change made since opening folded in', async ({ page }) => {
     const elsewhere = 'Edited on another device'
     const editor = await openSourceMode(page)
@@ -455,6 +478,41 @@ test.describe('Edit as Markdown (#5140 Phase 4b) @editor @pages @markdown @mobil
     await expect(sourceEditor(page)).toHaveCount(0)
     await expect(pageActions(page)).toBeFocused()
     await expect(page.getByText('handbook', { exact: true })).toBeVisible()
+  })
+
+  test('a buffer emptied asks first, and Delete all deletes every block of the page', async ({
+    page,
+  }) => {
+    const ids = await seedOpenPage(page, 'Emptied page', ['first line', 'second line'])
+    const { parent_id: pageId } = await ipc<{ parent_id: string }>(page, 'get_block', {
+      blockId: ids[0],
+    })
+    const editor = await openSourceMode(page, 'first line')
+    await editor.click()
+    await page.keyboard.press('Control+a')
+    await page.keyboard.press('Delete')
+    await expect(editor).not.toContainText('first line')
+
+    await saveButton(page).click()
+    const confirm = activeAlertDialog(page)
+    await expect(
+      confirm.getByRole('heading', { name: 'Delete every block on this page?' }),
+    ).toBeVisible()
+    await confirm.getByRole('button', { name: 'Delete all', exact: true }).click()
+
+    await expect(sourceEditor(page)).toHaveCount(0)
+    // An empty page gets a fresh empty block to type into; the seeded ones are gone.
+    const childIds = async () =>
+      (
+        await ipc<{ items: Array<{ id: string }> }>(page, 'list_blocks', {
+          request: { parentId: pageId, limit: 100 },
+          scope: { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL },
+        })
+      ).items.map((b) => b.id)
+    await expect.poll(async () => (await childIds()).filter((id) => ids.includes(id))).toEqual([])
+    await reopenPage(page, 'Emptied page')
+    await expect(page.getByText('first line')).toHaveCount(0)
+    await expect(page.getByText('second line')).toHaveCount(0)
   })
 
   test('Cancel with changes asks: Keep editing keeps the text, Discard leaves the page untouched', async ({
