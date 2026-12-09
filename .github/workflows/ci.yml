@@ -2,7 +2,7 @@ name: CI
 
 on:
   # Push to main is the safety net: every test, the bundle builds and the
-  # WebdriverIO lane, on every run that tests (ordered above `debounce`).
+  # WebdriverIO lane, on every run that tests (ordered above `validate`).
   # Feature-branch CI runs through the pull_request trigger below — this
   # keeps GitHub from dispatching two parallel workflow runs on the same
   # SHA every time a feature branch is pushed while its PR is open, and
@@ -19,7 +19,7 @@ on:
 
 # A newer push to a PR cancels its superseded run: a stale head is worth
 # nothing. On `main` the group is the run's own, so this cancels nothing there;
-# how `main` runs order themselves is above `debounce`.
+# how `main` runs order themselves is above `validate`.
 concurrency:
   group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: true
@@ -44,34 +44,15 @@ env:
 
 jobs:
   # ---------------------------------------------------------------------------
-  # `main` runs every test, and a run that starts testing finishes. Two jobs
-  # order the runs:
-  #   - `debounce` holds every `main` run 15 minutes (the `ci-main-debounce`
-  #     environment's wait timer, Settings → Environments) before it takes a
-  #     runner. It holds no group, so nothing cancels a run in its wait.
-  #   - `validate` holds the `ci-main-tests` group and never cancels: the next
-  #     run's `validate` waits for this one's. GitHub keeps one waiting run per
-  #     group, the newest, and it covers every merge before it, because a
-  #     `main` run takes the full set (`_validate.yml`'s `detect-changes`). The
-  #     jobs after `validate` hold no group and overlap the next run's
-  #     `validate`; nothing cancels them.
-  # A `validate` that its `if:` skips takes a group of its own run: GitHub does
-  # not document whether a skipped job enters its group, and in the shared one
-  # it would replace another run's waiting `validate`.
-  # On a PR `debounce` skips, and the jobs after it run through explicit `if:`s:
-  # the implicit `success()` would read the skipped job and skip them too.
-  # ---------------------------------------------------------------------------
-  debounce:
-    # `refs/heads/main` is only ever a push here: PR runs carry `refs/pull/N/merge`.
-    if: github.ref == 'refs/heads/main'
-    environment: ci-main-debounce
-    runs-on: ubuntu-24.04
-    timeout-minutes: 2
-    permissions: {}
-    steps:
-      - run: echo "Waited out the debounce; joining the test queue."
-
-  # ---------------------------------------------------------------------------
+  # `main` runs every test, and a run that starts testing finishes. `validate`
+  # orders the runs: it holds the `ci-main-tests` group and never cancels, so
+  # the next run's `validate` waits for this one's. GitHub keeps one waiting run
+  # per group, the newest, and it covers every merge before it, because a `main`
+  # run takes the full set (`_validate.yml`'s `detect-changes`): the merges that
+  # land while a run tests are tested once, by the run after it. The jobs after
+  # `validate` hold no group and overlap the next run's `validate`; nothing
+  # cancels them.
+  #
   # Lint, format, audit, type-check, test — the same checks `prek run
   # --all-files` runs locally, plus the full test/E2E/bundle smoke suites.
   # Source of truth: prek.toml.
@@ -80,15 +61,12 @@ jobs:
   # docs-only PRs still benefit from.
   # ---------------------------------------------------------------------------
   validate:
-    needs: debounce
-    if: >-
-      ${{ !cancelled() && (github.event_name == 'pull_request'
-      || needs.debounce.result == 'success') }}
-    # A PR's run, which skips `debounce`, gets a group of its own: the
-    # workflow's group already cancels it.
+    # A PR's run gets a group of its own: in the shared one it would replace
+    # `main`'s waiting run, and the workflow's group already cancels it.
+    # `refs/heads/main` is only ever a push here: PR runs carry `refs/pull/N/merge`.
     concurrency:
       group: >-
-        ${{ needs.debounce.result == 'success'
+        ${{ github.ref == 'refs/heads/main'
         && 'ci-main-tests' || format('ci-idle-tests-{0}', github.run_id) }}
       cancel-in-progress: false
     # `actions: write` is for _validate.yml's stop-after-* jobs alone; its
@@ -131,9 +109,7 @@ jobs:
   # ---------------------------------------------------------------------------
   build:
     needs: validate
-    # `needs.validate.result`, not the implicit `success()`: that one also reads
-    # `debounce`, which a PR skips.
-    if: ${{ !cancelled() && needs.validate.result == 'success' && needs.validate.outputs.desktop == 'true' }}
+    if: needs.validate.outputs.desktop == 'true'
     # Observed Linux wall-clock 24.3 min (run 25966040732,
     # 2026-05-16, n=1). +50% headroom + round up → 50.
     timeout-minutes: 50
@@ -285,8 +261,7 @@ jobs:
   # ---------------------------------------------------------------------------
   android-build:
     needs: validate
-    # As `build`: the implicit `success()` would read the skipped `debounce`.
-    if: ${{ !cancelled() && needs.validate.result == 'success' && needs.validate.outputs.android == 'true' }}
+    if: needs.validate.outputs.android == 'true'
     runs-on: ubuntu-24.04
     # Observed wall-clock 27.8 min (run 25966040732, 2026-05-16,
     # n=1). +50% headroom + round up → 45 min.
