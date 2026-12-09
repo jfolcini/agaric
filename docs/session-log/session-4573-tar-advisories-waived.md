@@ -1,7 +1,0 @@
-# Session 4573 — two new node-tar advisories turned main's npm audit red
-
-Main's `lint` job failed at the npm audit step from about 21:30 UTC on 2026-12-02, with no change to the lockfile: npm published two node-tar advisories the existing waivers did not cover, GHSA-xm6h-2993-3ch9 (PathReservations symlink-depth memory amplification) and GHSA-9hmx-4f52-v64x (decompression buffered without backpressure), both high, affected range <8.0.0. `better-npm-audit` listed exactly those two as unhandled; the other 20 tar and minimatch advisories were already waived (session 4570).
-
-**Waived, not bumped.** The only patched line is tar 8, first published 2026-11-28, so it is still inside the 7-day `min-release-age` gate, and the one tar copy in the lock (7.5.23, dev-only) is pulled by license-checker-rseidelsohn's pinned @npmcli/arborist 9.6.0, whose pacote 21 and node-gyp 12 declare tar ^7. Overriding tar to 8 would push a major into those consumers. The two `.nsprc` entries reuse session 4570's reachability statement (the checker only calls `loadActual()`, which never extracts a tarball) and its 2026-12-31 expiry; `osv-scanner.toml` was regenerated with `scripts/sync-audit-from-deny.mjs`.
-
-Ran: `bash scripts/npm-audit-retry.sh` (pass; `unhandledIds` and `unusedExceptionIds` empty), `node scripts/sync-audit-from-deny.mjs --check`, `node --test scripts/npm-audit-retry.test.mjs scripts/prune-advisory-waivers.test.mjs` (12/12), `prek run --files .nsprc osv-scanner.toml`.
