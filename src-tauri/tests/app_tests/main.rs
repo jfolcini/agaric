@@ -14,4 +14,5 @@ mod fts_app_tests;
 mod op_log_app_tests;
 mod pagination_app_tests;
 mod peer_refs_app_tests;
+mod proptest_seeds;
 mod reverse_tests;

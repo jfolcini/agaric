@@ -459,6 +459,9 @@ pub(crate) const INTERNAL_ERROR_WIRE_MESSAGE: &str = "an internal error occurred
 /// `sanitize_internal_error`). The detail is preserved on a
 /// `tracing::error!` line for the daily log; the wire sees a generic
 /// `-32603` message.
+///
+/// No wildcard arm: a new `AppError` variant does not compile until it picks
+/// its code here.
 pub(crate) fn app_error_to_rmcp(err: &AppError) -> ErrorData {
     use rmcp::model::ErrorCode;
     match err {
@@ -481,7 +484,20 @@ pub(crate) fn app_error_to_rmcp(err: &AppError) -> ErrorData {
             // contract is unaffected.
             ErrorData::invalid_params(err.to_string(), None)
         }
-        _ => {
+        AppError::Database(_)
+        | AppError::PoolTimedOut
+        | AppError::Conflict(_)
+        | AppError::Migration(_)
+        | AppError::Io(_)
+        | AppError::Json(_)
+        | AppError::Channel(_)
+        | AppError::Internal(_)
+        | AppError::Snapshot(_)
+        | AppError::NonReversible { .. }
+        | AppError::Cancelled
+        | AppError::StorageFull
+        | AppError::StorageReadOnly
+        | AppError::StorageCorrupt => {
             // #698 — log the real chain, send a generic message.
             tracing::error!(
                 target: "mcp",
