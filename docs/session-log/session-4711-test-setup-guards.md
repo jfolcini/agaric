@@ -15,4 +15,4 @@ Issue #7341 Tier 3 asked for two rules in the test AGENTS.md files to become cod
 - `src/__tests__/axe-config.test.tsx` failed on a focus-guard sentinel with `aria-hidden-focus` before the mock, and again with the mock's `axe` line removed.
 - `src/__tests__/prototype-residue.test.ts` went red with the diff disabled (`expected []`) and with the restore disabled (the deleted property stayed missing).
 - A scratch test assigning `Element.prototype.scrollIntoView` failed with `This file left a DOM prototype property changed after its last test: Element.prototype.scrollIntoView.`
-- The whole vitest suite ran once to find the leaks. `npm run typecheck` and oxlint are clean.
+- The whole vitest suite ran twice: once to find the leaks, once after the fixes (1195 files pass). `npm run typecheck` and oxlint are clean.
