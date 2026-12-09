@@ -727,21 +727,6 @@ impl Materializer {
         }));
     }
 
-    /// [`Self::dispatch_background`], logging a `warn` on failure instead of
-    /// propagating the error. Test-only, like it.
-    #[cfg(any(test, feature = "test-util"))]
-    pub fn dispatch_background_or_warn(&self, record: &OpRecord) {
-        if let Err(e) = self.dispatch_background(record) {
-            tracing::warn!(
-                op_type = %record.op_type,
-                seq = record.seq,
-                device_id = %record.device_id,
-                error = %e,
-                "failed to dispatch background cache task"
-            );
-        }
-    }
-
     /// Enqueue the full cache-rebuild fan-out that every block-structure
     /// mutation (`delete_block` / `restore_block` / `purge_block`) triggers.
     ///
