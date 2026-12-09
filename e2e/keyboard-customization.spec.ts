@@ -1,4 +1,4 @@
-import { expect, test, waitForBoot } from './helpers'
+import { activeAlertDialog, expect, test, waitForBoot } from './helpers'
 
 /**
  * E2E — keyboard shortcut customization (#2709).
@@ -154,5 +154,73 @@ test.describe('Keyboard shortcut customization @editor @settings', () => {
     await page.keyboard.up('Alt')
     await page.keyboard.up('Control')
     await expect(sidebar).not.toHaveAttribute('data-state', initialState ?? '')
+  })
+
+  // #7343 — the binding input's keys and its Cancel button.
+  test('Enter saves the binding input, while Escape and Cancel discard it', async ({ page }) => {
+    await openKeyboardSettings(page)
+    const row = shortcutRow(page, 'Toggle sidebar')
+    const edit = row.getByRole('button', { name: 'Edit shortcut for Toggle sidebar' })
+    const input = row.getByPlaceholder('Type new key binding...')
+    const keys = row.getByTestId('kbd-keys-column')
+
+    await edit.click()
+    await input.fill('Ctrl + Alt + B')
+    await input.press('Escape')
+    await expect(input).toBeHidden()
+    await expect(keys).not.toContainText('Alt')
+    await expect(row.getByText('Customized')).toHaveCount(0)
+
+    await edit.click()
+    await input.fill('Ctrl + Alt + B')
+    await row.getByRole('button', { name: 'Cancel', exact: true }).click()
+    await expect(input).toBeHidden()
+    await expect(keys).not.toContainText('Alt')
+
+    await edit.click()
+    await input.fill('Ctrl + Alt + B')
+    await input.press('Enter')
+    await expect(input).toBeHidden()
+    await expect(keys).toContainText('Alt')
+    await expect(row.getByText('Customized')).toBeVisible()
+    const stored = await page.evaluate(() => localStorage.getItem('agaric-keyboard-shortcuts'))
+    expect(JSON.parse(stored ?? '{}')).toEqual({ toggleSidebar: 'Ctrl + Alt + B' })
+  })
+
+  test('Reset all to defaults asks first, then restores every binding', async ({ page }) => {
+    await openKeyboardSettings(page)
+    const rebind = async (description: string, keys: string) => {
+      const row = shortcutRow(page, description)
+      await row.getByRole('button', { name: `Edit shortcut for ${description}` }).click()
+      await row.getByPlaceholder('Type new key binding...').fill(keys)
+      await row.getByRole('button', { name: 'Save', exact: true }).click()
+      await expect(row.getByText('Customized')).toBeVisible()
+    }
+    await rebind('Toggle sidebar', 'Ctrl + Alt + B')
+    await rebind('Create new page', 'Ctrl + Alt + N')
+    const customized = page.getByTestId('keyboard-settings-tab').getByText('Customized')
+    await expect(customized).toHaveCount(2)
+    const resetAll = page.getByRole('button', { name: 'Reset all to defaults', exact: true })
+
+    await resetAll.click()
+    await activeAlertDialog(page).getByRole('button', { name: 'Cancel', exact: true }).click()
+    await expect(activeAlertDialog(page)).toHaveCount(0)
+    await expect(customized).toHaveCount(2)
+
+    await resetAll.click()
+    await activeAlertDialog(page)
+      .getByRole('button', { name: 'Reset all to defaults', exact: true })
+      .click()
+    await expect(customized).toHaveCount(0)
+    const stored = await page.evaluate(() => localStorage.getItem('agaric-keyboard-shortcuts'))
+    expect(JSON.parse(stored ?? '{}')).toEqual({})
+
+    // The rebind no longer fires, and the default does again.
+    const sidebar = page.locator('[data-slot="sidebar"]')
+    const before = await sidebar.getAttribute('data-state')
+    await page.keyboard.press('Control+Alt+b')
+    await expect(sidebar).toHaveAttribute('data-state', before ?? '')
+    await page.keyboard.press('Control+b')
+    await expect(sidebar).not.toHaveAttribute('data-state', before ?? '')
   })
 })
