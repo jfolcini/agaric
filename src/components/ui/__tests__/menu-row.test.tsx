@@ -8,8 +8,8 @@
 
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
+import { axe } from 'vitest-axe'
 
-import { axe } from '@/__tests__/helpers/axe'
 import { renderItem } from '@/components/editor/block-context-menu/menu-row'
 import {
   ContextMenu,

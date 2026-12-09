@@ -5,8 +5,8 @@
 
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
+import { axe } from 'vitest-axe'
 
-import { axe } from '@/__tests__/helpers/axe'
 import { PageSourceChanges } from '@/components/pages/PageSourceChanges'
 import { t } from '@/lib/i18n'
 import { diffLines } from '@/lib/line-diff'

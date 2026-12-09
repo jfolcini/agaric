@@ -1,8 +1,8 @@
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { axe } from 'vitest-axe'
 
-import { axe } from '@/__tests__/helpers/axe'
 import { CommandPalette } from '@/components/common/CommandPalette'
 import { HeaderSearchButton } from '@/components/common/HeaderSearchButton'
 import { resetAllShortcuts, setCustomShortcut } from '@/lib/keyboard-config'

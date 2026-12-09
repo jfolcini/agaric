@@ -22,8 +22,8 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type React from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { axe } from 'vitest-axe'
 
-import { axe } from '@/__tests__/helpers/axe'
 import { BlockDatePicker } from '@/components/block-tree/BlockDatePicker'
 
 // ── Mocks ────────────────────────────────────────────────────────────────

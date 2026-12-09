@@ -39,8 +39,8 @@ import { AllSelection, NodeSelection } from '@tiptap/pm/state'
 import { ReactRenderer } from '@tiptap/react'
 import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { axe } from 'vitest-axe'
 
-import { axe } from '@/__tests__/helpers/axe'
 import { strictInvokeFallback } from '@/__tests__/helpers/invoke'
 import { MockIntersectionObserver } from '@/__tests__/helpers/viewport-observer-mocks'
 import {
