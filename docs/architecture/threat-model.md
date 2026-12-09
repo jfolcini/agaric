@@ -290,7 +290,7 @@ The shape is intentionally narrative, not GSN-formal: the threat model above is 
 - [`ci-and-tooling.md` §Advisory handling — three concentric rings](ci-and-tooling.md#advisory-handling--three-concentric-rings) documents the policy.
 - `cargo-deny` runs on every PR via the prek hook suite in `_validate.yml`'s `lint` job.
 - [`.nsprc`](../../.nsprc) gives every npm advisory waiver an `expiry` date; these are the time-boxed exceptions.
-- `src-tauri/deny.toml` `[advisories].ignore` entries each carry a `reason`. The glib (GTK3) entry names its upstream trigger and the `quick-xml` entries cite tracking issue `#2310`; other entries carry a rationale only, and none has an automatic expiry.
+- `src-tauri/deny.toml` `[advisories].ignore` entries each carry a `reason`. The `quick-xml` entries cite tracking issue `#2310`; the other entries carry a rationale only, and none has an automatic expiry.
 - The Scorecard `Vulnerabilities` check sees the same waivers: `scripts/sync-audit-from-deny.mjs` generates the `osv-scanner.toml` files its scanner reads from `deny.toml` and `.nsprc` (#5207).
 - A `deny.toml` waiver that matches no advisory fails `cargo deny` (`unused-ignored-advisory = "deny"`), so a waiver leaves once its advisory is cleared.
 
