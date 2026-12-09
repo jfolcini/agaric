@@ -105,7 +105,7 @@ fn initialize_request() -> Value {
 /// the tool finishes well within the grace period, so the agent sees
 /// the reply.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn disconnect_signal_grants_grace_period_for_in_flight_tool_call_l113() {
+async fn disconnect_signal_grants_grace_period_for_in_flight_tool_call() {
     let slow = || SlowRegistry {
         sleep: Duration::from_millis(500),
     };
@@ -188,7 +188,7 @@ async fn disconnect_signal_grants_grace_period_for_in_flight_tool_call_l113() {
 /// arm of the `select!` was taken (and not the immediate-cancel arm
 /// or an early EOF).
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn disconnect_signal_drops_after_grace_period_when_call_hangs_l113() {
+async fn disconnect_signal_drops_after_grace_period_when_call_hangs() {
     // Longer than the 2 s grace period so the timeout fires.
     let slow = || SlowRegistry {
         sleep: Duration::from_secs(5),

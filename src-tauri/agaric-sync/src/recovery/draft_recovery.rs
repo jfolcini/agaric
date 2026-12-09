@@ -56,7 +56,7 @@ pub(super) async fn recover_single_draft(
     draft: &agaric_engine::draft::Draft,
     existing_block_ids: &HashSet<String>,
 ) -> Result<bool, AppError> {
-    // F07 / If the block has been soft-deleted or doesn't exist in
+    // If the block has been soft-deleted or doesn't exist in
     // the blocks table, the draft is orphan noise — skip the synthetic op
     // and report "already flushed" so the caller deletes the draft row.
     //
@@ -72,7 +72,7 @@ pub(super) async fn recover_single_draft(
         return Ok(false);
     }
 
-    // F08: If the block's parent has been soft-deleted, skip recovery to avoid
+    // If the block's parent has been soft-deleted, skip recovery to avoid
     // creating an orphan block.
     let parent_valid: bool = sqlx::query_scalar!(
         r#"SELECT CASE
@@ -194,7 +194,7 @@ async fn write_back_unflushed_draft(
         prior_text: None,
     });
 
-    // F01: Use a single IMMEDIATE transaction to atomically write the
+    // Use a single IMMEDIATE transaction to atomically write the
     // synthetic op AND update blocks.content — same pattern as
     // commands::edit_block_inner. The direct content UPDATE keeps SQL
     // consistent with op_log even if the engine dispatch below fails.

@@ -2,7 +2,7 @@
 //!
 //! [`build_meter_provider`] owns an [`SdkMeterProvider`] driving a
 //! **`PeriodicReader`** (a `std::thread` + `mpsc` collector that calls the
-//! exporter via `futures_executor::block_on` — no async runtime, so the M1
+//! exporter via `futures_executor::block_on` — no async runtime, so the
 //! "no rt-tokio / thread-based" posture holds for metrics too) around the
 //! local-file [`FileMetricExporter`]. It tags every metric with the SAME
 //! `super::provider::resource` as the trace + logs providers, so a span, its
@@ -47,7 +47,7 @@ use super::provider::resource;
 /// Export interval for the metrics `PeriodicReader`.
 ///
 /// 30s balances freshness (the operator reading the local file sees recent
-/// counts) against write volume (a line per data point every cycle). The M6
+/// counts) against write volume (a line per data point every cycle). The
 /// instruments are low-cardinality, so this is a tiny periodic write.
 const EXPORT_INTERVAL: Duration = Duration::from_secs(30);
 
@@ -100,7 +100,7 @@ pub fn build_meter_provider(
         .build()
 }
 
-/// Register the M6 observable counters on `meter_provider`.
+/// Register the observable counters on `meter_provider`.
 ///
 /// Each observable counter carries a collection callback that reads the
 /// matching process-global atomic and `observe`s its current value. The
@@ -129,8 +129,8 @@ pub fn build_meter_provider(
 /// `BlockCountTestHooks`), not a process-global with a production accessor.
 /// Surfacing it would require threading a `Materializer` handle into this
 /// boot-time registration — invasive architecture-bending for a test-only
-/// signal — so it is intentionally skipped here (per the M6 brief's
-/// "prefer skipping with a clear note over invasive plumbing").
+/// signal — so it is intentionally skipped here (skipping with a
+/// clear note is preferred over invasive plumbing).
 pub fn register_instruments(meter_provider: &SdkMeterProvider, counters: MaterializerCounters) {
     let meter = meter_provider.meter(METER_SCOPE);
 
@@ -287,7 +287,7 @@ mod tests {
     use opentelemetry_sdk::metrics::data::{AggregatedMetrics, MetricData};
 
     /// An observable counter built on the provider reflects the value the
-    /// callback observes on each collection — the core M6 guarantee that the
+    /// callback observes on each collection — the core guarantee that the
     /// existing atomics become readable instruments. Uses a bare provider +
     /// in-memory exporter so the assertion is deterministic (force_flush
     /// triggers one collection).

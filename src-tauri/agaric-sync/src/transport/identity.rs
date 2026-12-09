@@ -9,10 +9,10 @@
 //!
 //! It stops being harmless the moment an `EndpointId` becomes a *stored* identity.
 //! `peer_refs.endpoint_id` is the pinned-identity column that replaces `cert_hash`, and
-//! the responder's S-1 gate resolves an inbound peer by looking that column up. A key
+//! the responder's unpaired-device gate resolves an inbound peer by looking that column up. A key
 //! regenerated at boot would mean:
 //!
-//! * every paired peer becomes unrecognised after a restart — the lookup misses, S-1
+//! * every paired peer becomes unrecognised after a restart — the lookup misses, the gate
 //!   rejects, and sync stops until the user re-pairs;
 //! * the mDNS record advertises a key that will not exist next launch;
 //! * `bind_endpoint_id` would rewrite the column on every boot, so a pin that is
@@ -206,7 +206,7 @@ mod tests {
     /// A truncated file is refused rather than replaced.
     ///
     /// Replacing it would hand back a working endpoint under an identity no peer has
-    /// pinned, which reads as success everywhere until the first sync fails S-1.
+    /// pinned, which reads as success everywhere until the first sync fails the gate.
     /// Forced red by having `decode_secret_hex` fall back to `SecretKey::generate()`.
     #[test]
     fn a_truncated_key_file_is_an_error_not_a_new_identity() {

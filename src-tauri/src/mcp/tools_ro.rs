@@ -2631,7 +2631,7 @@ mod tests;
 // against `query_only = ON` and surfaced as JSON-RPC `-32603`.
 // ---------------------------------------------------------------------------
 #[cfg(test)]
-mod tests_m82 {
+mod split_pool_tests {
     use super::*;
     use crate::commands::{create_page_in_space_inner, create_space_inner};
     use crate::db::init_pools;
@@ -2729,7 +2729,7 @@ mod tests_m82 {
             )
             .await;
 
-        let value = result.expect("journal_for_date must succeed for a missing date when wired with the writer pool — pre-M-82 this surfaced SQLITE_READONLY as JSON-RPC -32603");
+        let value = result.expect("journal_for_date must succeed for a missing date when wired with the writer pool — before the split-pool fix this surfaced SQLITE_READONLY as JSON-RPC -32603");
 
         // Verify the response shape matches a fresh journal page (a
         // `page` block whose `content` is the requested date).
@@ -2971,7 +2971,7 @@ mod tests_2719 {
 
     /// Combined-pool fixture (mirrors `tools_ro::tests::mk_tools()`) — the
     /// pool-split (reader `query_only=ON` vs writer) wiring is covered
-    /// separately by `tests_m82`; these tests are only about the window
+    /// separately by `split_pool_tests`; these tests are only about the window
     /// gate, so a single combined pool keeps the fixture minimal.
     async fn mk_tools(pool: &SqlitePool, mat: &Materializer) -> ReadOnlyTools {
         ReadOnlyTools::new(

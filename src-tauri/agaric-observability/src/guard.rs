@@ -19,8 +19,8 @@ use opentelemetry_sdk::trace::SdkTracerProvider;
 /// meter provider + the registered observable-counter callbacks — so this guard
 /// is the single owner responsible for an orderly shutdown of all three.
 ///
-/// `logger_provider` and `meter_provider` are `Option` because the logs (M1b)
-/// and metrics (M6) signals degrade independently of traces: if a signal's sink
+/// `logger_provider` and `meter_provider` are `Option` because the logs
+/// and metrics signals degrade independently of traces: if a signal's sink
 /// (`otel-logs/` / `metrics/`) cannot be opened, traces still run and that field
 /// is `None`.
 pub struct ObservabilityGuard {
@@ -65,7 +65,7 @@ impl Drop for ObservabilityGuard {
                 tracing::debug!(error = %e, "observability: logger provider shutdown failed");
             }
         }
-        // M6 — flush the periodic reader's latest metrics + shut the meter
+        // Flush the periodic reader's latest metrics + shut the meter
         // provider down last (after the tracer/logger), so a final collection
         // cycle writes the closing counter/histogram lines to `metrics/`.
         if let Some(meter_provider) = &self.meter_provider {

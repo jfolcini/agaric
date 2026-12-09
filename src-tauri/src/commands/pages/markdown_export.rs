@@ -438,11 +438,11 @@ struct DocumentLayout {
 impl DocumentLayout {
     /// Place `block`, at `depth`, in a Document buffer: write the blank line
     /// before it, unless it and the block before both open with a marker
-    /// (D1), and return its indent, its marker and the indent of its property
+    /// (#5691 D1), and return its indent, its marker and the indent of its property
     /// lines and children. A block with a task state in the checkbox alphabet
-    /// is a task, whatever its `list_marker` (D3), and one with another state
+    /// is a task, whatever its `list_marker` (#5691 D3), and one with another state
     /// has no marker. A plain block is bare at the top, but a `+` item under
-    /// any block, where an indented bare line would continue a list block (D4)
+    /// any block, where an indented bare line would continue a list block (#5691 D4)
     /// and read as code to other tools past four columns (decision 2, #6277),
     /// where it opens the buffer with `---`, which would open front matter,
     /// and where it is the first block of a `file` (an export or the mirror's)

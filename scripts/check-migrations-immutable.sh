@@ -16,6 +16,9 @@
 #                      DELETION still triggers this script (prek's
 #                      changed-file set excludes deletions, so a
 #                      `files`-filtered hook would silently skip).
+#                      A change to a path absent at the merge base with
+#                      main (origin/main, else main) is allowed: this
+#                      branch added it and it has not shipped.
 #   --range REVSPEC  — CI / pre-push backstop: inspect a commit range.
 #                      Pass a THREE-DOT revspec (`base...HEAD`): two dots
 #                      compares the two tips, so a migration that landed
@@ -80,7 +83,8 @@ cd "$TOPLEVEL"
 # git diff status letters:
 #   A = added,     M = modified, D = deleted,
 #   R = renamed,   C = copied,   T = type changed.
-# Only A is allowed under src-tauri/migrations/. The append-only
+# Only A is allowed under src-tauri/migrations/, plus, staged, a path the
+# merge base lacks (see Modes). The append-only
 # invariant covers the *.sql migration files themselves — docs that
 # live alongside them (AGENTS.md) are editable and excluded here
 # (the prek `files` filter is also .sql-scoped, but this script
@@ -97,6 +101,28 @@ else
       | awk '$1 != "" && $1 !~ /^A/ {print}'
   )
   scope_label="staged"
+  if [ -n "$violations" ]; then
+    base=""
+    for ref in refs/remotes/origin/main refs/heads/main; do
+      if git rev-parse --verify --quiet "$ref" >/dev/null; then
+        base="$(git merge-base HEAD "$ref" 2>/dev/null || true)"
+        break
+      fi
+    done
+    if [ -z "$base" ]; then
+      echo "ERROR: staged changes to existing migrations, and no merge base with main to tell" >&2
+      echo "  this branch's own migrations from shipped ones. Looked for origin/main, then main." >&2
+      echo "  Fix: git fetch origin main:refs/remotes/origin/main" >&2
+      exit 1
+    fi
+    shipped=""
+    while IFS=$'\t' read -r status src _; do
+      if git cat-file -e "$base:$src" 2>/dev/null; then
+        shipped+="$status"$'\t'"$src"$'\n'
+      fi
+    done <<<"$violations"
+    violations="${shipped%$'\n'}"
+  fi
 fi
 
 if [ -n "$violations" ]; then

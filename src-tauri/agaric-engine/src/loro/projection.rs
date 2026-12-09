@@ -787,12 +787,12 @@ pub async fn project_purge_blocks_to_sql(
 /// restore); SQL state for the cohort is correct as soon as this
 /// projection runs.
 ///
-/// **Depth (R27).** The walk is depth-UNBOUNDED: it batches the capped
+/// **Depth.** The walk is depth-UNBOUNDED: it batches the capped
 /// descendant CTE (invariant #9 — `d.depth < 100` per batch) and
 /// re-anchors at the cap boundary via
 /// [`agaric_store::block_descendants::collect_subtree_ids_unbounded`], so a
 /// merged sync tree deeper than the cap no longer silently truncates
-/// its cascade (pre-R27 the sub-cap descendants stayed live under a
+/// its cascade (before the walk was unbounded the sub-cap descendants stayed live under a
 /// tombstoned ancestor). Crossing the cap warns loudly in the
 /// collector (supersedes the #1582 detection-only warn + the #2268
 /// row-count gate — there is no truncation left to detect).
@@ -803,7 +803,7 @@ pub async fn project_purge_blocks_to_sql(
 ///
 /// Returns the walked cohort (seed + the active descendants stamped by
 /// this call) so the sync-import caller can fan the tombstone out to
-/// the per-space engine (R9 — see `import_and_project` Pass C).
+/// the per-space engine (see `import_and_project` Pass C).
 pub async fn project_delete_block_to_sql(
     conn: &mut SqliteConnection,
     block_id: &str,
@@ -944,7 +944,7 @@ async fn restore_cohort_to_sql(
     let restored: Vec<&String> = cleared.iter().chain(&restored_ancestors).collect();
     agaric_store::cache::insert_missing_pages_cache_rows(&mut *conn, &restored).await?;
 
-    // R27: the pre-fix #1582 detection-only saturation probe is gone — the
+    // The pre-fix #1582 detection-only saturation probe is gone — the
     // batched walk above no longer truncates at the depth-100 cap (crossing
     // it warns loudly inside `collect_subtree_ids_unbounded` instead).
     Ok((cleared, restored_ancestors))
@@ -988,7 +988,7 @@ pub(crate) async fn clear_cohort_deleted_at_downward(
     block_id: &str,
     deleted_at_ref: i64,
 ) -> Result<Vec<String>, AppError> {
-    // R27: the cohort walk is depth-UNBOUNDED (batched capped CTE,
+    // The cohort walk is depth-UNBOUNDED (batched capped CTE,
     // re-anchored at the depth-100 boundary) so a merged sync tree deeper
     // than the cap restores its WHOLE contiguous cohort instead of leaving
     // the sub-cap tail tombstoned. Cohort identity stays structural (#1055):
@@ -2365,7 +2365,7 @@ pub struct DeletedAtReprojection {
 ///     [`project_block_full_to_sql`] guards against — the engine's
 ///     seed-only marking means a descendant reads back `None` here even
 ///     though it must stay deleted). No-op.
-///   - **SQL-live, tombstoned ancestor (R9 sweep)** — the concurrent
+///   - **SQL-live, tombstoned ancestor (sweep)** — the concurrent
 ///     cross-peer "delete subtree" vs "move block INTO that subtree"
 ///     merge: the deleter peer's cascade ran before the move arrived, so
 ///     the moved-in block sits LIVE under a tombstoned parent (an
@@ -2442,8 +2442,8 @@ pub async fn reproject_block_deleted_at_from_engine(
         return Ok(DeletedAtReprojection::default());
     };
 
-    // Nearest tombstoned STRICT ancestor (depth-unbounded — R27): drives
-    // both the resurrection guard (restore direction) and the R9
+    // Nearest tombstoned STRICT ancestor (depth-unbounded): drives
+    // both the resurrection guard (restore direction) and the
     // live-under-tombstone sweep (delete direction). The engine marks only
     // the delete seed, so a `None` engine slot under a tombstoned ancestor
     // means "descendant of a live cohort", never "restore me".
@@ -2464,7 +2464,7 @@ pub async fn reproject_block_deleted_at_from_engine(
         // Resurrection guard: a block under a still-deleted ancestor must
         // stay deleted.
         (Some(_), Some(_)) => Ok(DeletedAtReprojection::default()),
-        // R9 sweep: LIVE in both engine and SQL but sitting under a
+        // Sweep: LIVE in both engine and SQL but sitting under a
         // tombstoned ancestor — the concurrent delete-vs-move-in merge.
         // Inherit the nearest tombstoned ancestor's cohort (cascading over
         // the block's own live descendants), exactly what the mover peer's
@@ -2477,7 +2477,7 @@ pub async fn reproject_block_deleted_at_from_engine(
                 cohort_ts = ancestor_ts,
                 "reproject_block_deleted_at_from_engine: live block under a \
                  tombstoned ancestor after import (concurrent delete-vs-move \
-                 merge, R9); sweeping it into the ancestor's trash cohort",
+                 merge); sweeping it into the ancestor's trash cohort",
             );
             let cohort = project_delete_block_to_sql(conn, block_id_str, ancestor_ts).await?;
             Ok(stamped_at(cohort, ancestor_ts))
@@ -3462,7 +3462,7 @@ mod tests {
         );
     }
 
-    /// R27: a merged (sync-composed) tree can legally exceed the depth-100
+    /// A merged (sync-composed) tree can legally exceed the depth-100
     /// CTE cap, and the delete cascade must still stamp EVERY active
     /// descendant — the capped walk is looped in batches, never truncated.
     /// A 130-deep chain soft-deleted at the root must end with all 130 rows
@@ -3498,7 +3498,7 @@ mod tests {
         );
     }
 
-    /// R27 (restore arm): a 130-deep same-cohort chain restored at the root
+    /// Restore arm: a 130-deep same-cohort chain restored at the root
     /// must clear `deleted_at` on EVERY row (pre-fix: rows below the
     /// depth-100 CTE cap stayed tombstoned — a truncated restore).
     #[tokio::test]
@@ -3534,7 +3534,7 @@ mod tests {
         );
     }
 
-    /// R9: a LIVE block sitting under a tombstoned ancestor (the concurrent
+    /// A LIVE block sitting under a tombstoned ancestor (the concurrent
     /// cross-peer "delete subtree" vs "move block INTO that subtree" merge)
     /// must be swept into the nearest tombstoned ancestor's cohort by the
     /// deleted_at reproject — mirroring the cascade the other peer already
@@ -3609,7 +3609,7 @@ mod tests {
         }
     }
 
-    /// R9 guard: a live block whose whole ancestor chain is live must NOT be
+    /// Guard: a live block whose whole ancestor chain is live must NOT be
     /// touched by the sweep (the engine-alive/SQL-alive fast path stays a
     /// no-op for healthy trees).
     #[tokio::test]

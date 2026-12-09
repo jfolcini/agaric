@@ -387,7 +387,7 @@ describe('SpacesTab', () => {
     })
   })
 
-  it('drops a probe that resolves after the tab unmounted (B-7)', async () => {
+  it('drops a probe that resolves after the tab unmounted', async () => {
     let resolveProbe!: (v: unknown) => void
     mockedInvoke.mockImplementation(
       backend({

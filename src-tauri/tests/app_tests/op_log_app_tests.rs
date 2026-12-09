@@ -195,7 +195,7 @@ async fn origin_does_not_affect_op_hash() {
     assert_eq!(origin_b, "agent:hash-test-agent");
 }
 
-/// SQL-review B-2: `dag.rs` must read the native indexed `block_id`
+/// `dag.rs` must read the native indexed `block_id`
 /// column, not the legacy `json_extract(payload, '$.block_id')`
 /// expression. Migration 0030 added the native column (indexed, today by
 /// `idx_op_log_block_created`) and every INSERT path
@@ -213,7 +213,6 @@ fn dag_queries_no_longer_use_json_extract_block_id() {
     assert!(
         !contents.contains("json_extract(payload, '$.block_id')"),
         "agaric-engine/src/dag.rs must not contain `json_extract(payload, '$.block_id')` — \
-             use the native indexed `block_id` column instead (see migration 0030 \
-             and SQL-review B-2)."
+             use the native indexed `block_id` column instead (see migration 0030)."
     );
 }

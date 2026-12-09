@@ -1,5 +1,5 @@
 /**
- * Mock `run_advanced_query` FLAT-path `FilterExpr` interpreter (P2 prereq).
+ * Mock `run_advanced_query` FLAT-path `FilterExpr` interpreter.
  *
  * The mock now INTERPRETS the wire `FilterExpr` tree against the seeded block
  * store instead of returning an always-empty page. Two layers are covered:

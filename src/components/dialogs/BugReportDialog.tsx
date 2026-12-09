@@ -99,8 +99,8 @@ export function BugReportDialog({
 
   // Per-log preview sub-dialog state. Falls back to a fresh
   // `readLogsForReport(redact)` call per click so loading + error UX is
-  // observable; H-9c will eventually replace this with a server-rendered
-  // Redacted bundle. `showFullLog` toggles the truncated preview.
+  // observable; a server-rendered Redacted bundle may eventually replace
+  // this. `showFullLog` toggles the truncated preview.
   const [previewOpen, setPreviewOpen] = useState<boolean>(false)
   const [previewFilename, setPreviewFilename] = useState<string | null>(null)
   const [previewContents, setPreviewContents] = useState<string | null>(null)

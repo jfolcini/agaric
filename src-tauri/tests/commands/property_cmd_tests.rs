@@ -1291,7 +1291,7 @@ async fn batch_resolve_omits_nonexistent_ids() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn batch_resolve_null_content_returns_none_title() {
     let (pool, _dir) = test_pool().await;
-    // SQL-review §5.3 — stamp `page_id = id` for the post-0066 filter.
+    // Stamp `page_id = id` for the post-0066 filter.
     sqlx::query(
         "INSERT INTO blocks (id, block_type, content, parent_id, position, page_id) \
          VALUES (?, ?, NULL, NULL, 0, ?)",
@@ -2389,7 +2389,7 @@ async fn set_property_custom_date_typed_stores_value_date() {
 }
 
 // ======================================================================
-// ref value_type — property definitions & set_property (#H-6)
+// ref value_type — property definitions & set_property
 // ======================================================================
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -5596,7 +5596,7 @@ async fn delete_property_def_preserves_user_facing_errors_through_sanitize() {
 // approval. The tests below pin the new behaviour.
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn m26_delete_property_def_happy_path_removes_row_when_no_dependents() {
+async fn delete_property_def_happy_path_removes_row_when_no_dependents() {
     // No `block_properties` rows reference the key → the delete should
     // succeed and the `property_definitions` row should be gone.
     let (pool, _dir) = test_pool().await;
@@ -5623,7 +5623,7 @@ async fn m26_delete_property_def_happy_path_removes_row_when_no_dependents() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn m26_delete_property_def_rejects_when_block_properties_reference_key() {
+async fn delete_property_def_rejects_when_block_properties_reference_key() {
     // Definition exists AND a block_properties row references the key →
     // the delete must reject with Validation, the property_definitions row
     // must still be present (no partial delete), and the dependent row
@@ -5702,7 +5702,7 @@ async fn m26_delete_property_def_rejects_when_block_properties_reference_key() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn m26_delete_property_def_rejection_message_includes_key_and_count() {
+async fn delete_property_def_rejection_message_includes_key_and_count() {
     // The rejection must name the offending key (so the user knows which
     // property to clear) and surface the dependent-row count (so the user
     // knows how much clean-up is involved).
@@ -5770,7 +5770,7 @@ async fn m26_delete_property_def_rejection_message_includes_key_and_count() {
 // and `priority` (#5841) and a user's select.
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn bug20_set_todo_state_accepts_seeded_option() {
+async fn set_todo_state_accepts_seeded_option() {
     // Happy path: TODO is one of the built-in todo_state options (#5841).
     let (pool, _dir) = test_pool().await;
     let mat = Materializer::new(pool.clone());
@@ -5807,7 +5807,7 @@ async fn bug20_set_todo_state_accepts_seeded_option() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn bug20_set_todo_state_rejects_value_not_in_options() {
+async fn set_todo_state_rejects_value_not_in_options() {
     // Error path: FROB is NOT in the seeded options list and must be
     // rejected with AppError::Validation.
     let (pool, _dir) = test_pool().await;
@@ -5844,7 +5844,7 @@ async fn bug20_set_todo_state_rejects_value_not_in_options() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn bug20_set_property_rejects_select_value_not_in_custom_options() {
+async fn set_property_rejects_select_value_not_in_custom_options() {
     // Error path: a user-defined select property with custom options
     // must reject values outside the list.
     let (pool, _dir) = test_pool().await;
@@ -5915,7 +5915,7 @@ async fn bug20_set_property_rejects_select_value_not_in_custom_options() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn bug20_set_property_text_type_has_no_options_restriction() {
+async fn set_property_text_type_has_no_options_restriction() {
     // Happy path: text-type properties do not enforce any options check.
     // `assignee` is seeded as text-type (migration 0014) with NULL options.
     let (pool, _dir) = test_pool().await;
@@ -5962,7 +5962,7 @@ async fn bug20_set_property_text_type_has_no_options_restriction() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn bug20_select_property_with_null_options_is_permissive() {
+async fn select_property_with_null_options_is_permissive() {
     // Edge: a select-type property definition with NULL options (no
     // restriction) must accept any value_text.
     let (pool, _dir) = test_pool().await;
@@ -6021,7 +6021,7 @@ async fn bug20_select_property_with_null_options_is_permissive() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn bug20_set_priority_rejects_value_not_in_seeded_options() {
+async fn set_priority_rejects_value_not_in_seeded_options() {
     // The built-in `priority` options are ["1","2","3"] (#5841). Calling
     // set_property_inner directly for "priority" with a value outside the
     // list must be rejected by the in_tx options check.
@@ -6116,17 +6116,17 @@ async fn issue3124_todo_state_accepts_cancelled_and_refuses_unknown_states() {
 }
 
 // ======================================================================
-// H-4 — set_todo_state atomicity across state change + timestamps + recurrence
+// set_todo_state atomicity across state change + timestamps + recurrence
 // ======================================================================
 
-/// H-4: when the recurrence-sibling creation inside `set_todo_state_inner`
+/// When the recurrence-sibling creation inside `set_todo_state_inner`
 /// fails, the entire transaction (state flip to DONE, completed_at write,
 /// sibling creation) must roll back. Pre-fix the state flip and timestamp
 /// writes ran on separate transactions from the recurrence sibling, so a
 /// failure in the recurrence step left the user stuck with a `done` state
 /// and no next-occurrence sibling.
 ///
-/// Trigger mechanism (post-L-100): a whitespace `repeat` value planted
+/// Trigger mechanism (with the `repeat` validator): a whitespace `repeat` value planted
 /// Directly into `block_properties` (bypassing the empty-text guard
 /// in `set_property_inner`). `shift_date(due, " ")` returns `None`, so
 /// The ISO-date check on `repeat-until` never fires; the copy step
@@ -6137,7 +6137,7 @@ async fn issue3124_todo_state_accepts_cancelled_and_refuses_unknown_states() {
 ///
 /// Note: the previous trigger (a corrupt `repeat-until = "not-a-date"`)
 /// No longer reaches the copy step because now stops the
-/// recurrence early on a malformed `repeat-until`. The H-4 invariant is
+/// recurrence early on a malformed `repeat-until`. The atomicity invariant is
 /// Independent of we just need any corrupt vehicle that
 /// bypasses the early end-condition gates to keep this test green.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -6151,7 +6151,7 @@ async fn set_todo_state_atomic_when_recurrence_fails() {
         DEV,
         &mat,
         "content".into(),
-        "task with corrupt repeat (H-4)".into(),
+        "task with corrupt repeat".into(),
         None,
         None,
     )
@@ -6230,7 +6230,7 @@ async fn set_todo_state_atomic_when_recurrence_fails() {
         "error should be the empty/whitespace value_text rejection, got: {err_msg}"
     );
 
-    // H-4 contract: state did NOT transition.
+    // Atomicity contract: state did NOT transition.
     let post_state: Option<String> =
         sqlx::query_scalar("SELECT todo_state FROM blocks WHERE id = ?")
             .bind(&block.id)
@@ -6378,7 +6378,7 @@ fn is_valid_iso_date_delegates_to_validate_date_format_i_commandscrud_8() {
 // not a space" convention at the write layer.
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn set_is_space_to_true_succeeds_m90() {
+async fn set_is_space_to_true_succeeds() {
     // Happy path: `set_property` with `key='is_space'`, `value='true'`
     // must succeed under the new `select`-typed definition. This is the
     // sole value production code (`ensure_is_space_property`,
@@ -6430,7 +6430,7 @@ async fn set_is_space_to_true_succeeds_m90() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn set_is_space_to_invalid_value_returns_error_m90() {
+async fn set_is_space_to_invalid_value_returns_error() {
     // Error path: any value other than `"true"` (the sole entry in
     // `options = '["true"]'`) must be rejected by the
     // options-membership check inside `set_property_in_tx`. This is

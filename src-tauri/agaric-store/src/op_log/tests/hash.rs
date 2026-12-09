@@ -409,3 +409,22 @@ async fn a_list_and_a_multiple_definition_round_trip_through_the_log_6741() {
         "and decodes to the definition written"
     );
 }
+
+/// #7343: a `purge_block` with no `space_id` is stored as exactly the bytes it
+/// was stored as before the field existed, so it hashes as it did, and those
+/// stored bytes still decode. `HASH` is the hash the build before the field
+/// stored for this op.
+#[tokio::test]
+async fn purge_without_a_space_keeps_its_pre_7343_bytes_and_hash() {
+    const PRE_7343_PURGE: &str = r#"{"block_id":"01ARZ3NDEKTSV4RRFFQ69G5FAV"}"#;
+    const HASH: &str = "967806a7c8c352d2f89e6ab3203a4965c8125c1eb9e0015ffdf2398ba5e920c7";
+    let (pool, _dir) = test_pool().await;
+    let purge: PurgeBlockPayload = serde_json::from_str(PRE_7343_PURGE).unwrap();
+
+    let record = append_local_op_at(&pool, "dev-7343", OpPayload::PurgeBlock(purge), FIXED_TS)
+        .await
+        .unwrap();
+
+    assert_eq!(record.payload, PRE_7343_PURGE, "stored bytes are unchanged");
+    assert_eq!(record.hash, HASH, "the hash is the one stored before #7343");
+}

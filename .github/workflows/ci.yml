@@ -188,7 +188,7 @@ jobs:
     # `needs.validate.result`, not the implicit `success()`: that one also reads
     # the debounce jobs, which a PR skips.
     if: ${{ !cancelled() && needs.validate.result == 'success' && needs.validate.outputs.desktop == 'true' }}
-    # PEND-41 R1 — observed Linux wall-clock 24.3 min (run 25966040732,
+    # Observed Linux wall-clock 24.3 min (run 25966040732,
     # 2026-05-16, n=1). +50% headroom + round up → 50.
     timeout-minutes: 50
     # release.yml's Linux runner, so a PR sees what the release build will.
@@ -278,7 +278,7 @@ jobs:
         run: bash scripts/check-appimage-media-plugins.sh src-tauri/target/release/bundle/appimage/Agaric.AppDir
 
       # ---------------------------------------------------------------------
-      # FEAT-4f — verify the `agaric-mcp` sidecar binary is staged for, and
+      # Verify the `agaric-mcp` sidecar binary is staged for, and
       # landed in, the bundled artifact. Missing here breaks MCP clients
       # that rely on the installed stub.
       # ---------------------------------------------------------------------
@@ -342,7 +342,7 @@ jobs:
     # As `build`: the implicit `success()` would read the skipped debounce jobs.
     if: ${{ !cancelled() && needs.validate.result == 'success' && needs.validate.outputs.android == 'true' }}
     runs-on: ubuntu-24.04
-    # PEND-41 R1 — observed wall-clock 27.8 min (run 25966040732, 2026-05-16,
+    # Observed wall-clock 27.8 min (run 25966040732, 2026-05-16,
     # n=1). +50% headroom + round up → 45 min.
     timeout-minutes: 45
     env:
@@ -394,7 +394,7 @@ jobs:
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: src-tauri
-          # PEND-39 C6: separate `rust-android` key — Android cross-
+          # Separate `rust-android` key — Android cross-
           # compiles to aarch64-linux-android / x86_64-linux-android,
           # which means a different `target/` tree and different
           # rustup target installed. Sharing with the `rust-deps` key
@@ -432,7 +432,7 @@ jobs:
       - name: Install npm dependencies
         run: npm ci
 
-      - name: Prepare externalBin placeholder (FEAT-4f)
+      - name: Prepare externalBin placeholder
         # tauri-build validates `externalBin` paths on every cargo
         # invocation. Android builds don't ship the sidecar (see
         # tauri.android.conf.json override), but the host-triple

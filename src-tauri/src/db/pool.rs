@@ -500,7 +500,7 @@ async fn open_read_pool(db_path: &Path) -> Result<SqlitePool, agaric_core::error
 
     // R2 (#347): assert the read pool actually came up `query_only`. The
     // `.pragma("query_only", "ON")` above is the structural guard against
-    // an accidental write through a read connection (C1's bug class), but a
+    // an accidental write through a read connection, but a
     // mis-wired connect-options builder or a future sqlx change could
     // silently drop the pragma. Acquire one read connection and confirm
     // `PRAGMA query_only == 1` at boot rather than discovering it on the
@@ -540,9 +540,9 @@ async fn open_read_pool(db_path: &Path) -> Result<SqlitePool, agaric_core::error
 /// pre-pool-split behaviour, retained because the vast majority of
 /// tests and benches don't need a `query_only` reader pool to
 /// exercise their unit under test.  Tests that *do* need to verify
-/// behaviour under split-pool wiring (e.g. M-82-style pool-mismatch
+/// behaviour under split-pool wiring (e.g. pool-mismatch
 /// regressions, MCP read-only tooling) must call [`init_pools`]
-/// instead — see the `tools_ro::tests_m82` module for a worked
+/// instead — see the `tools_ro::split_pool_tests` module for a worked
 /// example.
 ///
 /// **Do not use `init_pool` from production code paths.**  All

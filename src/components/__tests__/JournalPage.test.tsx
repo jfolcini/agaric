@@ -1545,7 +1545,7 @@ describe('JournalPage', () => {
         const journalEmpty = journalEmptyResponse(cmd)
         if (journalEmpty !== JOURNAL_NOT_HANDLED) return journalEmpty
         if (cmd === 'filtered_blocks_query') {
-          // Audit H3 — `executeAgendaFilters` now dispatches ONE
+          // `executeAgendaFilters` now dispatches ONE
           // `filtered_blocks_query` IPC carrying the AND-intersection of
           // every active dimension. The status dimension translates into
           // a single PropertyFilter with `valueTextIn: ['TODO','DOING']`.
@@ -1605,7 +1605,7 @@ describe('JournalPage', () => {
       await user.click(agendaTab)
 
       // Default filter is { status: ['TODO', 'DOING'] }, not empty.
-      // Audit H3: active filters dispatch ONE `filtered_blocks_query`
+      // Active filters dispatch ONE `filtered_blocks_query`
       // carrying the AND-intersected PropertyFilters; status rides
       // through as `valueTextIn`.
       await waitFor(() => {
@@ -1770,7 +1770,7 @@ describe('JournalPage', () => {
         const journalEmpty = journalEmptyResponse(cmd)
         if (journalEmpty !== JOURNAL_NOT_HANDLED) return journalEmpty
         if (cmd === 'filtered_blocks_query') {
-          // Audit H3 — `executeAgendaFilters` translates the legacy
+          // `executeAgendaFilters` translates the legacy
           // client-side `Overdue` filter into TWO PropertyFilters intersected
           // server-side: `due_date < today` and `todo_state != 'DONE'`.
           // The backend returns only the post-intersection result set.
@@ -1860,7 +1860,7 @@ describe('JournalPage', () => {
       })
 
       await waitFor(() => {
-        // Audit H3 — single `filtered_blocks_query` IPC carrying a
+        // Single `filtered_blocks_query` IPC carrying a
         // PropertyFilter with a half-open `valueDateRange` on `due_date`.
         // (AgendaView mounts with a default status filter, so we filter
         //  by the call that carries our test dimension to ignore the
@@ -1905,7 +1905,7 @@ describe('JournalPage', () => {
         const journalEmpty = journalEmptyResponse(cmd)
         if (journalEmpty !== JOURNAL_NOT_HANDLED) return journalEmpty
         if (cmd === 'filtered_blocks_query') {
-          // Audit H3 — `scheduledDate: ['Today']` translates to one
+          // `scheduledDate: ['Today']` translates to one
           // PropertyFilter with `key: 'scheduled_date'`, `operator: 'eq'`,
           // `valueDate: today`.
           const params = args as {
@@ -1976,7 +1976,7 @@ describe('JournalPage', () => {
 
     it("completedDate 'Today' filter queries completed_at with today's date", async () => {
       const todayStr = formatDate(new Date())
-      // Audit H3 — `executeAgendaFilters` now routes through
+      // `executeAgendaFilters` now routes through
       // `filtered_blocks_query` with `valueDateRange: [today, tomorrow]`
       // (half-open). Compute tomorrow the same way as the module under
       // test so DST / month-rollover stay consistent.

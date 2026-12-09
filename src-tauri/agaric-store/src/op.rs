@@ -225,6 +225,12 @@ pub struct RestoreBlockPayload {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PurgeBlockPayload {
     pub block_id: BlockId,
+    /// The space the block was in, which History lists the purge and the
+    /// block's earlier ops under: the purge deletes the row that held it
+    /// (#7343). `None` for a block in no space and on ops written before the
+    /// field existed; omitted then, so those ops keep their hash.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub space_id: Option<BlockId>,
 }
 
 /// Payload for the `move_block` op — reparents a block under a new parent at a
@@ -595,8 +601,8 @@ pub struct AddAttachmentPayload {
 /// `fs_path` carries the on-disk path (relative to `app_data_dir`) of the
 /// attachment file at the time of deletion so the local apply step can
 /// unlink it. Marked `#[serde(default)]` so op-log entries written before
-/// C-3 (which had no `fs_path`) still deserialize — they yield `fs_path
-/// = ""` and will be reconciled by the C-3c GC pass.
+/// `fs_path` was recorded still deserialize — they yield `fs_path
+/// = ""` and will be reconciled by the orphan-attachment GC.
 ///
 /// `filename` carries the display name the row held at the time of deletion,
 /// for the same reason `fs_path` does: `rename_attachment` is a first-class op,
@@ -760,8 +766,8 @@ impl OpPayload {
     /// variant identifies its target by `block_id` and returns `None` here.
     ///
     /// Used by `op_log::append_local_op_in_tx` to populate the indexed
-    /// `op_log.attachment_id` column added by migration 0064
-    /// (SQL-review B-4), so reverse-attachment lookups are O(log N)
+    /// `op_log.attachment_id` column added by migration 0064,
+    /// so reverse-attachment lookups are O(log N)
     /// rather than scanning every `add_attachment` row.
     pub fn attachment_id(&self) -> Option<&str> {
         match self {
@@ -1175,6 +1181,7 @@ mod tests {
             }),
             OpPayload::PurgeBlock(PurgeBlockPayload {
                 block_id: BlockId::from_string(TEST_BID).unwrap(),
+                space_id: None,
             }),
             OpPayload::MoveBlock(MoveBlockPayload {
                 block_id: BlockId::from_string(TEST_BID).unwrap(),
@@ -1630,10 +1637,10 @@ mod tests {
         }
     }
 
-    /// C-3a backwards-compat: pre-existing op-log rows for `delete_attachment`
+    /// Backwards-compat: pre-existing op-log rows for `delete_attachment`
     /// were written without an `fs_path` field. Those entries must continue to
-    /// deserialize, with `fs_path` defaulting to the empty string. The C-3c
-    /// GC pass is responsible for reconciling such rows against on-disk state.
+    /// deserialize, with `fs_path` defaulting to the empty string. The orphan-attachment
+    /// GC is responsible for reconciling such rows against on-disk state.
     #[test]
     fn delete_attachment_payload_legacy_json_deserializes_without_fs_path() {
         let legacy = r#"{"attachment_id":"ATT-LEGACY"}"#;
@@ -1660,7 +1667,7 @@ mod tests {
         }
     }
 
-    /// #4262 backwards-compat, the same shape as the C-3a `fs_path` test
+    /// #4262 backwards-compat, the same shape as the legacy `fs_path` test
     /// above: op-log rows for `delete_attachment` written before #4262 carry
     /// no `filename`. Those entries must keep deserializing, with `filename`
     /// defaulting to the empty string — the sentinel
@@ -1670,7 +1677,7 @@ mod tests {
     /// the ops that predate the fix).
     #[test]
     fn delete_attachment_payload_legacy_json_deserializes_without_filename() {
-        // The pre-#4262 shape: `fs_path` present (C-3 added it), `filename`
+        // The pre-#4262 shape: `fs_path` present (delete-time capture added it), `filename`
         // absent. This is the JSON actually sitting in op logs today.
         let legacy = r#"{"attachment_id":"ATT-LEGACY-3","fs_path":"attachments/photo.png"}"#;
         let parsed: DeleteAttachmentPayload = serde_json::from_str(legacy)
@@ -2241,7 +2248,7 @@ mod tests {
     }
 
     // -----------------------------------------------------------------------
-    // 12. F02: normalize_block_ids — now a no-op since BlockId auto-normalizes
+    // 12. normalize_block_ids — now a no-op since BlockId auto-normalizes
     // -----------------------------------------------------------------------
 
     #[test]
@@ -2309,7 +2316,7 @@ mod tests {
     }
 
     // -----------------------------------------------------------------------
-    // 13. F04: validate_set_property
+    // 13. validate_set_property
     // -----------------------------------------------------------------------
 
     #[test]
@@ -2580,7 +2587,7 @@ mod tests {
     }
 
     // -----------------------------------------------------------------------
-    // 14. F09: OpType Display/FromStr exhaustive
+    // 14. OpType Display/FromStr exhaustive
     // -----------------------------------------------------------------------
 
     #[test]
@@ -2615,7 +2622,7 @@ mod tests {
     }
 
     // -----------------------------------------------------------------------
-    // 15. F24: validate_set_property rejects NaN / Infinity
+    // 15. validate_set_property rejects NaN / Infinity
     // -----------------------------------------------------------------------
 
     #[test]

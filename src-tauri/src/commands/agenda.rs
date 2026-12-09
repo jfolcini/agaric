@@ -419,7 +419,7 @@ fn cached_rows_to_projected_page(
 /// `has_more` is `true` — pass `next_cursor` back as the `cursor` arg to
 /// Fetch the next page (AGENTS.md invariant #3).
 ///
-/// **Cursor encoding** (extends `list_agenda_range`'s H-8 convention):
+/// **Cursor encoding** (extends `list_agenda_range`'s convention):
 /// the cursor is keyed on `(projected_date, block_id, source)` — the same
 /// composite that the SQL `ORDER BY` uses, and the same triple migration
 /// 0104's covering index sorts on — packed by
@@ -950,7 +950,7 @@ pub async fn list_projected_agenda_on_the_fly(
 ) -> Result<PageResponse<ActiveProjectedAgendaEntry>, AppError> {
     let rows = fetch_repeating_blocks(pool, range_end, space_id).await?;
 
-    // M1 (Batch 2): build the projected-entry set in a `BTreeMap` keyed by
+    // Build the projected-entry set in a `BTreeMap` keyed by
     // `(projected_date, block_id, source)` so the container itself enforces
     // the `ORDER BY projected_date ASC, block_id ASC, source ASC` invariant
     // the cache path applies in SQL. Source is part of the key because

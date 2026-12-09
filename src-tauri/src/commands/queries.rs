@@ -147,7 +147,7 @@ pub use agaric_store::search_types::{
     SearchPropertyFilter,
 };
 
-/// BE-3 — marshalled filter parts shared by the cursor
+/// Marshalled filter parts shared by the cursor
 /// (`search_blocks_inner`) and partitioned (`search_blocks_partitioned_inner`)
 /// search paths.
 ///
@@ -167,7 +167,7 @@ struct PreparedSearchFilter {
     metadata: fts::metadata_filter::MetadataPredicates,
 }
 
-/// BE-3 — marshal the shared filter fields once.
+/// Marshal the shared filter fields once.
 ///
 /// Brace-expand and validate page-name globs in Rust so we
 ///   surface `InvalidGlob`-coded typed errors at the IPC boundary.
@@ -238,21 +238,21 @@ pub async fn search_blocks_inner(
     filter: SearchFilter,
     snippet_len: Option<usize>,
 ) -> Result<PageResponse<SearchBlockRow>, AppError> {
-    // NEW-3 — the empty-query decision now lives in
+    // Filter-only search: the empty-query decision now lives in
     // `fts::search_with_toggles`: a blank query with at least one
     // structural filter returns the filtered set (recency-ordered),
     // while a blank query with no filter returns empty. Let the empty
     // query flow through instead of short-circuiting here.
     let page = pagination::PageRequest::new(cursor, limit)?;
 
-    // SQL-A1 — align the over-cap contract with the
-    // partitioned path (BE-2). `PageRequest::new` accepts `1..=200`, but
+    // Align the over-cap contract with the
+    // partitioned path. `PageRequest::new` accepts `1..=200`, but
     // the FTS scan ceiling is `MAX_SEARCH_RESULTS` (100); without this
     // check a cursor caller passing 101–200 would have been silently
     // capped by `search_fts`'s `min(limit, MAX_SEARCH_RESULTS)` while the
     // partitioned command REJECTS the same over-limit ask. Reject here so
     // both surfaces agree (the `min` in `search_fts` stays as
-    // defence-in-depth). Mirrors the BE-2 `AppError::Validation` shape in
+    // defence-in-depth). Mirrors the `AppError::Validation` shape in
     // `search_blocks_partitioned_inner`.
     let max_results = fts::MAX_SEARCH_RESULTS;
     if page.limit > max_results {
@@ -267,7 +267,7 @@ pub async fn search_blocks_inner(
     } else {
         Some(filter.tag_ids.as_slice())
     };
-    // BE-3 — marshal globs / toggles / metadata via the
+    // Marshal globs / toggles / metadata via the
     // shared helper so the cursor and partitioned paths stay in lockstep.
     let prepared = prepare_search_filter(pool, &filter).await?;
 
@@ -722,8 +722,8 @@ pub struct PartitionedSearchResponse {
 ///
 /// `filter.block_type_filter` is **ignored** — partitioning by
 /// `block_type` IS what this function does. The field is left on the
-/// wire for `SearchFilter` compat and is silently dropped. **BE-4
-/// Per-endpoint contract:** this is the one search endpoint
+/// wire for `SearchFilter` compat and is silently dropped.
+/// **Per-endpoint contract:** this is the one search endpoint
 /// that drops `block_type_filter`; the cursor [`search_blocks_inner`]
 /// path honours it. Both share the [`SearchFilter`] wire type, so the
 /// divergence is intentional and surface-specific — do not "fix" it by
@@ -732,7 +732,7 @@ pub struct PartitionedSearchResponse {
 /// All other `SearchFilter` fields are honoured exactly as
 /// [`search_blocks_inner`] honours them.
 ///
-/// ## Limit validation (BE-2)
+/// ## Limit validation
 ///
 /// `page_limit` / `block_limit` must each be in `[0, MAX_SEARCH_RESULTS]`
 /// (100). An over-limit request is **rejected** with
@@ -781,14 +781,14 @@ pub async fn search_blocks_partitioned_inner(
     filter: SearchFilter,
     cancel: Option<agaric_store::cancellation::CancellationToken>,
 ) -> Result<PartitionedSearchResponse, AppError> {
-    // NEW-3 — the empty-query decision now lives in
+    // Filter-only search: the empty-query decision now lives in
     // `fts::search_with_toggles_partitioned`: a blank query with at
     // least one structural filter returns the filtered partitions
     // (recency-ordered), while a blank query with no filter returns two
     // empty partitions. Let the empty query flow through instead of
     // short-circuiting here.
 
-    // BE-2 — reject an over-limit request instead of silently
+    // Reject an over-limit request instead of silently
     // capping it. The per-partition scan ceiling is `MAX_SEARCH_RESULTS`
     // (100); a caller asking for more would have had its request quietly
     // clamped, so the response cardinality / `has_more` would not match
@@ -809,7 +809,7 @@ pub async fn search_blocks_partitioned_inner(
         Some(filter.tag_ids.as_slice())
     };
 
-    // BE-3 — marshal globs / toggles / metadata via the shared
+    // Marshal globs / toggles / metadata via the shared
     // helper (same path the cursor `search_blocks_inner` uses).
     let prepared = prepare_search_filter(pool, &filter).await?;
 

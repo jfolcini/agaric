@@ -7,8 +7,8 @@ name: Validate (prek-equivalent)
 #
 # Invoked by ci.yml (every push/PR) and release.yml (every tag).
 #
-# PEND-39 C3 + C5 + C8 split the historical monolithic `validate` job into
-# parallel workers; later passes (PEND-86, #833) grew that into the set
+# The historical monolithic `validate` job was split into
+# parallel workers; later passes (#833) grew that into the set
 # enumerated below,
 # fanned out from a `detect-changes` per-category classifier that is
 # fail-closed (an unrecognized or undiffable path runs everything):
@@ -487,7 +487,7 @@ jobs:
   # ---------------------------------------------------------------------------
   # lint — prek hook suite (excluding no-commit-to-branch),
   # npm audit signatures and cargo deny advisories (blocking when a dependency
-  # manifest changes or the run is not a PR — see PEND-41 R5), and the sqlx
+  # manifest changes or the run is not a PR), and the sqlx
   # offline-cache drift check. Needs the full Node + Rust + mold + cargo
   # plugins stack because prek's hooks invoke clippy, cargo-deny, sqruff,
   # zizmor, etc.
@@ -507,8 +507,8 @@ jobs:
     # self-filter by file type, so it is cheap-ish on a small diff.
     if: needs.detect-changes.outputs.docs_only != 'true'
     runs-on: ubuntu-24.04
-    # PEND-41 R1 — observed wall-clock 11.2 min (run 25966040732, 2026-05-16,
-    # n=1 post-PEND-39-split). +50% headroom + round up to nearest 5 → 20 min.
+    # Observed wall-clock 11.2 min (run 25966040732, 2026-05-16,
+    # n=1 after the job split). +50% headroom + round up to nearest 5 → 20 min.
     # 20 → 30 (#1458): the `Install system dependencies` apt step can crawl to
     # ~12 min on a slow Ubuntu mirror (same root cause as the playwright cap
     # bump), which ran this job out the 20-min budget mid-clippy. The deb
@@ -572,6 +572,7 @@ jobs:
           scripts/check-baseline-paths.test.mjs
           scripts/ci-capacity-report.test.mjs
           scripts/session-log-guards.test.mjs
+          scripts/check-migrations-immutable.test.mjs
           scripts/pins.test.mjs
           scripts/heavy-lock.test.mjs
           scripts/prune-advisory-waivers.test.mjs
@@ -653,7 +654,7 @@ jobs:
         continue-on-error: ${{ env.PROVENANCE_DEPS_CHANGED != 'true' }}
         run: bash scripts/npm-audit-retry.sh npm audit signatures
 
-      - name: Prepare externalBin placeholder (FEAT-4f)
+      - name: Prepare externalBin placeholder
         # ci/path-conditional-jobs: these placeholders exist only to satisfy
         # Tauri's build.rs during cargo invocations, so they are gated with the
         # toolchain — a backend-less PR runs no cargo and needs none of them.
@@ -686,7 +687,7 @@ jobs:
       # Rust prek hooks (cargo-deny/cargo-machete) + the cargo deny steps below,
       # so they are gated on backend == 'true'. A backend-less PR SKIPs those
       # hooks (see the Run prek step) and never needs these installed.
-      - name: Install cargo plugins via prebuilt binaries (PEND-39 C1)
+      - name: Install cargo plugins via prebuilt binaries
         if: needs.detect-changes.outputs.backend == 'true'
         # taiki-e/install-action pulls prebuilt binaries from the upstream
         # GitHub Releases of each tool, side-stepping the per-binary
@@ -1136,9 +1137,9 @@ jobs:
     # back to cells that each run a share of the tests; the production build,
     # bundle gate and the coverage thresholds move to `vitest-coverage` below.
     #
-    # This reverses PEND-86's collapse to one job, whose two stated reasons
+    # This reverses the earlier collapse to one job, whose two stated reasons
     # have both expired: the suite was ~8-9 min then (it is not now), and the
-    # critical path was gated by a ~16-min cargo-tests that PEND-86 itself
+    # critical path was gated by a ~16-min cargo-tests that collapse itself
     # sharded away. The merge job it declined to keep is the same shape
     # cargo-coverage adopted in that commit.
     #
@@ -1297,7 +1298,7 @@ jobs:
 
       - name: Bundle-size budget gate (#750)
         # Zero new CI minutes — the production `dist/` from the build step
-        # above is already on disk. The gate measures each PERF-24-tuned
+        # above is already on disk. The gate measures each size-tuned
         # chunk's gzip size against the checked-in budgets and fails on a
         # regression (e.g. a heavy lib pulled onto the entry path via a new
         # static import). Budgets are measured + 10% headroom; re-baseline
@@ -1512,7 +1513,7 @@ jobs:
           # Per-job-class key (#813): a dev-profile tree of the bridge bin alone.
           rust-shared-key: rust-bridge
 
-      - name: Prepare externalBin placeholder (FEAT-4f)
+      - name: Prepare externalBin placeholder
         run: node scripts/prepare-external-bins.mjs --placeholder-only
 
       - name: Build the bridge
@@ -1702,13 +1703,13 @@ jobs:
         # from node_modules to resolve the host triple).
         run: npm ci
 
-      - name: Prepare externalBin placeholder (FEAT-4f)
+      - name: Prepare externalBin placeholder
         # Tauri's build.rs validates externalBin paths on every cargo
         # invocation — including nextest. The full-release agaric-mcp
         # build below replaces this placeholder with the real binary.
         run: node scripts/prepare-external-bins.mjs --placeholder-only
 
-      - name: Install cargo-nextest + cargo-llvm-cov via prebuilt binary (PEND-39 C1)
+      - name: Install cargo-nextest + cargo-llvm-cov via prebuilt binary
         # `cargo-llvm-cov` wraps LLVM's source-based coverage instrumentation
         # — the gold standard for Rust coverage. It composes with
         # `cargo nextest` natively (`cargo llvm-cov nextest ...`), so we
@@ -1910,7 +1911,7 @@ jobs:
         id: pins
         run: bash scripts/pins.sh github-output
 
-      - name: Install cargo-nextest via prebuilt binary (PEND-39 C1)
+      - name: Install cargo-nextest via prebuilt binary
         # nextest is the test runner for the UDS smoke test below. Prebuilt
         # binary via taiki-e/install-action keeps cold-cache cost tiny.
         uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
@@ -1918,14 +1919,14 @@ jobs:
           # Versions: pins.txt, read by the "Read pins.txt" step.
           tool: cargo-nextest@${{ steps.pins.outputs.cargo_nextest }}
 
-      - name: Prepare externalBin placeholder (FEAT-4f)
+      - name: Prepare externalBin placeholder
         # Tauri's build.rs validates externalBin paths on every cargo
         # invocation. The full-release rebuild below overwrites this
         # placeholder with the real binary.
         run: node scripts/prepare-external-bins.mjs --placeholder-only
 
-      - name: Build agaric-mcp stub binary (FEAT-4f)
-        # Dev profile, deliberately: the I-MCP-9 smoke test below searches
+      - name: Build agaric-mcp stub binary
+        # Dev profile, deliberately: the MCP stub-binary smoke test below searches
         # `target/{debug,release}/` for the binary and its own nextest
         # compile is a dev tree, so one profile serves both and the
         # artifacts are shared. The release profile (thin LTO,
@@ -1933,7 +1934,7 @@ jobs:
         # produces and verifies the real release sidecar anyway.
         run: node scripts/prepare-external-bins.mjs --profile dev
 
-      - name: MCP stub-binary smoke test (I-MCP-9)
+      - name: MCP stub-binary smoke test
         working-directory: src-tauri
         # `--lib`: the `stub_binary_` tests live in the lib target, so the
         # package's integration-test binaries need no `ci-smoke` rebuild.
@@ -1985,7 +1986,7 @@ jobs:
     needs: [detect-changes, verify-lockfiles, lint, docs-lint, vitest, vitest-coverage, vitest-e2e-tauri, playwright, bridge-build, bridge-specs, cargo-tests, cargo-coverage, mcp-tests]
     if: always()
     runs-on: ubuntu-24.04
-    # PEND-41 R1 — trivial jq/bash assertion (~2s observed); 5-min floor.
+    # Trivial jq/bash assertion (~2s observed); 5-min floor.
     timeout-minutes: 5
     steps:
       - name: Assert validate gate (per-category, fail-closed)

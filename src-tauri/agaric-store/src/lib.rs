@@ -6,7 +6,7 @@
 //! split (#2621).
 //!
 //! Sits between `agaric-core` (pure foundation) and the `agaric` app crate.
-//! Wave S1 establishes the crate with the pure-leaf `cancellation` module
+//! The crate starts with the pure-leaf `cancellation` module
 //! (cooperative cancellation tokens; std + tokio only — no DB, no other app
 //! module, the natural bottom of the store layer). The `agaric` crate
 //! re-exports it (`pub use agaric_store::cancellation;`) so every existing
@@ -141,7 +141,7 @@ pub mod cross_space_validation;
 
 // `test_support` — recovery-free test scaffolding (temp-file WAL `test_pool`
 // + `insert_block` + space helpers) that the moved tests use in place of the
-// app's `crate::db::init_pool` / `crate::commands::tests::common`. Later S4
+// app's `crate::db::init_pool` / `crate::commands::tests::common`. Later
 // waves reuse it. Compiled for the store's own test build AND, via the
 // `test-util` feature, for downstream crates' test builds — `agaric-engine`'s
 // moved loro tests call `test_support::test_pool` in place of `init_pool`

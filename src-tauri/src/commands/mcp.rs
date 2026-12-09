@@ -196,7 +196,7 @@ pub fn mcp_set_enabled_inner(
             }
             Err(e) => return Err(AppError::Io(e)),
         }
-        // H-2: tell the accept loop to drop its listener AND kick every
+        // Tell the accept loop to drop its listener AND kick every
         // in-flight connection. Without `shutdown`'s `enabled = false`
         // store the loop would just re-arm `accept()` on the next
         // iteration; with it the loop's gate check fires before another
@@ -872,7 +872,7 @@ mod tests {
     /// which the production code observes as a silent "already bound"
     /// Noop on the second listener.
     #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-    async fn concurrent_enables_under_gate_spawn_exactly_once_l118() {
+    async fn concurrent_enables_under_gate_spawn_exactly_once() {
         use std::sync::atomic::{AtomicU32, Ordering};
 
         const N: u32 = 8;
@@ -929,7 +929,7 @@ mod tests {
     /// without serialisation a `false` could overlap a `true`, leaving
     /// the marker out of sync with the lifecycle.
     #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-    async fn rapid_alternating_toggles_under_gate_settle_to_last_l118() {
+    async fn rapid_alternating_toggles_under_gate_settle_to_last() {
         let dir = TempDir::new().unwrap();
         let lc = make_lifecycle();
         let gate = std::sync::Arc::new(McpToggleGate::new());

@@ -534,7 +534,7 @@ async fn find_missing_returns_all_missing_attachments() {
 /// short-circuited the check and the truncated stub was treated as
 /// present forever.
 #[tokio::test]
-async fn find_missing_attachments_treats_truncated_file_as_missing_m48() {
+async fn find_missing_attachments_treats_truncated_file_as_missing() {
     let dir = TempDir::new().unwrap();
     let db_path = dir.path().join("test.db");
     let pool = init_pool(&db_path).await.unwrap();
@@ -2434,7 +2434,7 @@ async fn request_receive_one_file() {
 /// `recv_bulk` sees a clean end-of-stream while it is still owed bytes —
 /// which `copy_exact` reports as `peer stopped sending at N bytes`.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn request_receive_partial_transfer_sender_stops_short_l72() {
+async fn request_receive_partial_transfer_sender_stops_short() {
     let dir = TempDir::new().unwrap();
     let pool = init_pool(&dir.path().join("test.db")).await.unwrap();
     let app_data_dir = dir.path().to_path_buf();
@@ -2693,7 +2693,7 @@ async fn responder_bidirectional_no_files() {
 /// top before consuming file1, leaving the responder blocked on ACK1
 /// until the nextest timeout. That was the bug.)
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn run_file_transfer_initiator_breaks_on_cancel_m47() {
+async fn run_file_transfer_initiator_breaks_on_cancel() {
     use std::sync::Arc;
 
     let dir = TempDir::new().unwrap();
@@ -3131,7 +3131,7 @@ fn write_attachment_file_rejects_empty_path() {
 /// correct transfer stats (files/bytes counts), and that the
 /// metadata helper computes the same blake3 the receiver's commit does.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn attachment_send_streams_without_full_vec_materialization_m51() {
+async fn attachment_send_streams_without_full_vec_materialization() {
     let dir = TempDir::new().unwrap();
     let pool = init_pool(&dir.path().join("test.db")).await.unwrap();
     let app_data_dir = dir.path().to_path_buf();
@@ -3218,7 +3218,7 @@ async fn attachment_send_streams_without_full_vec_materialization_m51() {
 /// Confirm the receiver writes through a `<final>.tmp-<rand>`
 /// path and the final filename only appears post-commit.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn attachment_receive_writes_to_temp_then_renames_m51() {
+async fn attachment_receive_writes_to_temp_then_renames() {
     let dir = TempDir::new().unwrap();
     let mut writer = write_attachment_streaming(dir.path(), "attachments/probe.bin")
         .await
@@ -3318,7 +3318,7 @@ async fn attachment_commit_durable_write_then_rename_2660() {
 /// an `AppError::InvalidOperation("hash_mismatch: …")`. The final
 /// file must NOT exist.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn attachment_receive_hash_mismatch_unlinks_temp_m51() {
+async fn attachment_receive_hash_mismatch_unlinks_temp() {
     let dir = TempDir::new().unwrap();
     let mut writer = write_attachment_streaming(dir.path(), "attachments/bad.bin")
         .await
@@ -3355,7 +3355,7 @@ async fn attachment_receive_hash_mismatch_unlinks_temp_m51() {
 /// reached, e.g. peer disconnect / cancel) must unlink the temp so
 /// abandoned transfers do not leak `*.tmp-*` orphans.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn attachment_receive_drop_unlinks_temp_m51() {
+async fn attachment_receive_drop_unlinks_temp() {
     let dir = TempDir::new().unwrap();
     let temp_path = {
         let mut writer = write_attachment_streaming(dir.path(), "attachments/abandoned.bin")
@@ -3405,7 +3405,7 @@ async fn attachment_receive_drop_unlinks_temp_m51() {
 /// message would leave both halves happy and the next phase on the same
 /// stream misaligned.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn attachment_send_empty_file_moves_no_bytes_and_keeps_framing_m51() {
+async fn attachment_send_empty_file_moves_no_bytes_and_keeps_framing() {
     let dir = TempDir::new().unwrap();
     let pool = init_pool(&dir.path().join("test.db")).await.unwrap();
     let app_data_dir = dir.path().to_path_buf();
@@ -3482,7 +3482,7 @@ async fn attachment_send_empty_file_moves_no_bytes_and_keeps_framing_m51() {
 /// recorded by the writer on `commit` equals the hash computed by
 /// `read_attachment_file_metadata` for the same payload.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn attachment_streaming_writer_hasher_matches_file_metadata_m51() {
+async fn attachment_streaming_writer_hasher_matches_file_metadata() {
     let dir = TempDir::new().unwrap();
     // Mid-sized payload (a few chunks worth) with a non-trivial byte
     // distribution.
@@ -3535,7 +3535,7 @@ async fn attachment_streaming_writer_hasher_matches_file_metadata_m51() {
 /// (`a_multi_buffer_payload_survives_a_real_quic_round_trip`), including a
 /// trailing marker that this test does not check.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn bulk_helpers_streaming_round_trip_m51() {
+async fn bulk_helpers_streaming_round_trip() {
     let payload: Vec<u8> = (0..(BINARY_FRAME_CHUNK_SIZE * 2 + 7))
         // wrap-around byte pattern; clippy-narrowed truncation per the
         // existing protocol_large_file_chunking convention.

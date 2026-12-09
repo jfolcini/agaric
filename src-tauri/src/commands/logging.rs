@@ -1,4 +1,4 @@
-//! Frontend logging command handlers (F-19).
+//! Frontend logging command handlers.
 
 use agaric_core::error::AppError;
 

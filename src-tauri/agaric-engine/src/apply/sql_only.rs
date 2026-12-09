@@ -282,7 +282,7 @@ pub async fn apply_move_block_sql_only(
         None => Vec::new(),
     };
     // #4112: the moved block may now sit LIVE under a tombstone. Sweep it into
-    // the tombstone's cohort — the SAME R9 rule the sync-import path applies —
+    // the tombstone's cohort — the SAME rule the sync-import path applies —
     // and let the sweep own the tag maintenance when it fires (a fully
     // tombstoned subtree wants `remove_subtree_inherited`'s unfiltered wipe,
     // not a recompute whose `subtree_active` walk can no longer see past the
@@ -478,7 +478,7 @@ pub(crate) async fn inherited_cohort_before_move(
 /// that converges BOTH #4188 (measured inseparable: "re-stamp, never
 /// resurrect" still diverges on the order `D(P1), M, D(P2)`) and #4204; it
 /// makes the op path AGREE with the import path, which already ships that
-/// answer as R9's `(Some(sql), None)` cell, so it removes a disagreement
+/// answer as its `(Some(sql), None)` cell, so it removes a disagreement
 /// rather than adding a second rule; and cohort membership is positional, so
 /// an explicit move out of a trashed subtree wins over an inherited stamp the
 /// block never carried intrinsically.
@@ -566,7 +566,7 @@ pub(crate) async fn unsweep_inherited_cohort_after_move(
 /// `deleted_at`, because the sweep computes exactly the cascade the
 /// delete-last order computes.
 ///
-/// ## This is not a new semantics — it is R9's, applied on the op path
+/// ## This is not a new semantics — it is the import path's, applied on the op path
 ///
 /// [`crate::loro::projection::reproject_block_deleted_at_from_engine`] already
 /// resolves this exact merge on the SNAPSHOT-import path, and already names it:
@@ -588,7 +588,7 @@ pub(crate) async fn unsweep_inherited_cohort_after_move(
 /// that tombstone is INTRINSIC (the subject is a cohort root: `Delete` was
 /// aimed at the subject itself, so its parent is live or in a different
 /// cohort). A tombstoned block under a live parent is the ordinary trash shape
-/// (that is exactly what `delete_block` produces), it is what R9's
+/// (that is exactly what `delete_block` produces), it is what the import path's
 /// `(Some(_), Some(_))`
 /// resurrection-guard arm preserves, and applying the move is what CONVERGES:
 /// `Delete(B)` then `Move(B → Q)` and `Move(B → Q)` then `Delete(B)` both end
@@ -655,7 +655,7 @@ pub(crate) async fn sweep_move_under_tombstoned_ancestor(
     };
 
     // Loud: this is a cross-device reconciliation, not a user action — the
-    // same reason R9's sweep warns.
+    // same reason the import sweep warns.
     tracing::warn!(
         block_id = %block_id,
         ancestor_id = %ancestor_id,
@@ -664,7 +664,7 @@ pub(crate) async fn sweep_move_under_tombstoned_ancestor(
          (concurrent delete-vs-move merge, #4112); sweeping it into the \
          ancestor's trash cohort",
     );
-    // Same cohort source and same timestamp as R9's sweep, so a device that
+    // Same cohort source and same timestamp as the import sweep, so a device that
     // learns of this move by op replay and one that learns of it by snapshot
     // import stamp the identical rows at the identical `deleted_at` — which is
     // also what makes the cohort restorable as one unit (`RestoreBlock` keys on

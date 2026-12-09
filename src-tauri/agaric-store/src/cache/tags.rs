@@ -45,7 +45,7 @@ type TagRow = (String, String, i64, Option<String>);
 /// re-derivation of the stale tags ([`DESIRED_TAGS_OF_SQL`]) are this one
 /// text, so the two cannot silently diverge.
 ///
-/// Semantics (preserved verbatim from the pre-M-2 full rebuild):
+/// Semantics (preserved verbatim from the earlier full rebuild):
 ///   - `usage_count` counts DISTINCT `block_id`s from the UNION of
 ///     `block_tags` (explicit) ∪ `block_tag_refs` (inline `#[ULID]`).
 ///   - Both joins enforce `deleted_at IS NULL` on the referenced block and
@@ -342,7 +342,7 @@ async fn refresh_tag_usage_count_impl(pool: &SqlitePool, tag_id: &str) -> Result
 /// matters because `tags_cache` carries a `UNIQUE (space_id, name)`
 /// constraint: if a tag is renamed (e.g. TAG_A renamed to "X" while TAG_B
 /// still owns the row whose name was "X"), the new "X" insert would
-/// collide on UNIQUE unless TAG_B's row is deleted first. The pre-M-2 full
+/// collide on UNIQUE unless TAG_B's row is deleted first. The earlier full
 /// rebuild dodged this trivially by truncating the table; here we mirror
 /// that guarantee by sequencing all deletes before all inserts within a
 /// single apply pass — see [`rederive_tags_of`] which calls this
@@ -721,7 +721,7 @@ mod tests {
     /// 100 tags → rebuild → mutate (add, remove, rename, usage_count
     /// change) → rebuild → assert cache reflects the new source state.
     #[tokio::test]
-    async fn rebuild_tags_cache_incremental_parity_m2() {
+    async fn rebuild_tags_cache_incremental_parity() {
         let (pool, _dir) = test_pool().await;
 
         // Seed: 100 tags (50 with 1 usage each, 50 with 0 usage).
@@ -1324,7 +1324,7 @@ mod tests {
 
     /// Rebuild on unchanged source produces zero diff ops.
     #[tokio::test]
-    async fn rebuild_tags_cache_idempotent_m2() {
+    async fn rebuild_tags_cache_idempotent() {
         let (pool, _dir) = test_pool().await;
         for i in 0..50 {
             insert_tag(
@@ -1700,7 +1700,7 @@ mod tests {
             // connections are required so the streams' mutable borrows don't
             // conflict. Snapshot consistency across the three connections is not
             // required: same stale-while-revalidate semantics as
-            // `rebuild_agenda_cache_impl` (M-19b).
+            // `rebuild_agenda_cache_impl`.
             let mut desired_conn = pool.acquire().await?;
             let mut current_conn = pool.acquire().await?;
             let mut tx = crate::db::begin_immediate_logged(pool, "cache_tags_rebuild").await?;

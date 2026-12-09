@@ -1300,7 +1300,7 @@ files = "(^package\\.json$|^package-lock\\.json$|^scripts/check-npm-licenses\\.m
 stages = ["manual"]
 
 # JS: knip (dead export detection — also covers unused-dep detection, so
-# R19 retired the separate `depcheck` hook in favour of knip-only). Pre-push
+# the separate `depcheck` hook was retired in favour of knip-only). Pre-push
 # only (#817): knip is a whole-repo analysis that goes red on stale branches
 # for diffs unrelated to the commit, so it doesn't belong in the commit path.
 # As a pre-push-staged hook it runs once, directly from the pre-push git shim
@@ -1520,7 +1520,7 @@ stages = ["manual"]
 # grandfathered, so the ratchet only back-pressures NEW ones. Regenerate the
 # baseline with `node scripts/check-table-ownership.mjs --update-baseline`.
 # Ownership is aggregate, so the guard rescans the whole tree regardless of
-# which files changed. Ownership map/rules: src-tauri/migrations/AGENTS.md.
+# which files changed. Ownership map: OWNER in scripts/check-table-ownership.mjs.
 # WHY: a crate writing a table it does not own breaks the ownership boundary — #2895
 [[repos.hooks]]
 id = "check-table-ownership"
@@ -2255,7 +2255,7 @@ stages = ["pre-commit"]
 # verify GitHub closes the idle connection and the pack send fails
 # ("Connection closed by remote host"). Use `scripts/push.sh`.
 #
-# Escape hatch (CI-R16): `SKIP_CI_VERIFY='<reason>' git push` short-circuits
+# Escape hatch: `SKIP_CI_VERIFY='<reason>' git push` short-circuits
 # the script. The reason must be a descriptive string (≥8 chars) — a bare
 # `SKIP_CI_VERIFY=1` is REJECTED so the hatch stays a deliberate one-off
 # (docs-only typo fixes, etc.) rather than the default push path. Anything

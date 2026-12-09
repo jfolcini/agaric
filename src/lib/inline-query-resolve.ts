@@ -1,7 +1,7 @@
 /**
  * Translate a parsed legacy `{{query …}}` expression into the rich engine's
  * `FilterExpr`, so inline query blocks execute through `run_advanced_query`
- * instead of the legacy per-type IPCs (P2 — full inline-query unification).
+ * instead of the legacy per-type IPCs.
  *
  * This is a back-compat-CRITICAL bridge: existing blocks must render the SAME
  * results after the reroute. The translation is therefore CONSERVATIVE — it

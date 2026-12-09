@@ -18,7 +18,7 @@ use crate::materializer::handlers::{handle_background_task, handle_foreground_ta
 
 /// Recompute `(inbound_link_count, child_block_count)` for `page_id`
 /// from FIRST PRINCIPLES — deliberately NOT a copy of the recompute
-/// SQL's `page_id`-keyed shape (E10: a bug shared by both copies of a
+/// SQL's `page_id`-keyed shape (a bug shared by both copies of a
 /// `page_id`-based COUNT would otherwise pass parity silently).
 ///
 /// `child_block_count` is derived by walking the live `parent_id` tree
@@ -27,7 +27,7 @@ use crate::materializer::handlers::{handle_background_task, handle_foreground_ta
 /// descendants, stopping at nested page boundaries — a nested page owns
 /// its own subtree, so it and its descendants belong to that page, not
 /// this one. This is the structural definition that `page_id` is merely
-/// a cache of; if `page_id` drifts from the tree (the exact E4 bug),
+/// a cache of; if `page_id` drifts from the tree (the exact bug),
 /// this oracle catches it while a `page_id`-keyed copy would not.
 ///
 /// `inbound_link_count` is computed against `block_links`; it shares the
@@ -515,7 +515,7 @@ async fn mixed_fixture_full_lifecycle() {
     assert_parity(&pool, "after purge NEW1").await;
 }
 
-/// T-B6 — same-page (and self) edges must NOT count toward
+/// Same-page (and self) edges must NOT count toward
 /// `inbound_link_count`. A block on page P linking to another block on
 /// the same page P is a same-page reference; the canonical backlink
 /// query (`backlink/grouped.rs`) excludes it via `src.page_id != P`, so
@@ -718,7 +718,7 @@ async fn inbound_count_correct_synchronously_without_bg_reindex() {
     assert_parity(&pool, "after backstop BG reindex (removal)").await;
 }
 
-/// E4 — a `MoveBlock` that reparents a block onto a DIFFERENT page must
+/// A `MoveBlock` that reparents a block onto a DIFFERENT page must
 /// refresh BOTH the source page's and the destination page's
 /// `child_block_count`. Before the fix the MoveBlock arm was a no-op
 /// (it asserted "MoveBlock never alters page_id", which `move_ops.rs`

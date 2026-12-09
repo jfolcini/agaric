@@ -6,7 +6,7 @@
  *
  * Here the save flush runs over each block after a typo fix, and must keep it
  * one plain edit: the flush acts only on what the edit added, never on the
- * shape the block was loaded with (D2). And the editor's parse reads each
+ * shape the block was loaded with. And the editor's parse reads each
  * content into the code blocks and thematic breaks Rust's grammar reads there
  * (`rustReads`, which Rust authors), in the same order (#6033). The mock's
  * search strip indexes each content as Rust does (`fts`, which Rust authors,

@@ -516,7 +516,7 @@ pub fn resolve_expr<'a>(
 }
 
 /// CTE-based tag resolution — kept as correctness oracle for the
-/// P-4 materialized `block_tag_inherited` table.
+/// materialized `block_tag_inherited` table.
 ///
 /// Note: this oracle intentionally does NOT UNION
 /// `block_tag_refs` into the result set. It remains the oracle of the

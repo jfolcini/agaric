@@ -218,7 +218,7 @@ async fn seed_prop_text(pool: &SqlitePool, block_id: &str, key: &str, value: &st
         .unwrap();
 }
 
-/// T-B4 — seed a `block_properties(key, value_ref)` row so a
+/// Seed a `block_properties(key, value_ref)` row so a
 /// `HasProperty { Eq/Ne { Ref } }` filter (compiled against `value_ref`)
 /// can match. The `value_ref → blocks(id)` FK is enforced (PRAGMA
 /// foreign_keys = ON in `init_pool`) and migration 0062's CHECK requires
@@ -1908,7 +1908,7 @@ async fn filter_stub_and_tag_compose_with_and_semantics() {
 
 #[tokio::test]
 async fn filter_priority_and_tag_compose_correctly_despite_cost_reorder() {
-    // T-B5 — `compile_pages_filters` stable-sorts the request
+    // `compile_pages_filters` stable-sorts the request
     // primitives by `cost_hint` (Tag is 0, Priority is 1), so a request of
     // `[Priority, Tag]` is REORDERED to Tag-first and each fragment's
     // anonymous `?` is renumbered to an explicit `?N`. This test guards
@@ -2237,7 +2237,7 @@ async fn filter_orphan_excludes_pages_whose_descendant_links_out() {
 async fn filter_orphan_ignores_same_page_and_deleted_target_outbound_edges() {
     // The Orphan outbound `NOT EXISTS` now joins the link's
     // TARGET block and excludes same-page edges (`tgt.page_id != b.id`) and
-    // deleted targets (`tgt.deleted_at IS NULL`), mirroring the inbound D2
+    // deleted targets (`tgt.deleted_at IS NULL`), mirroring the inbound
     // fix. So:
     //   (a) a page whose only outbound edge points to ANOTHER block on the
     //       SAME page (internal navigation) is STILL an orphan;
@@ -2373,16 +2373,16 @@ async fn total_count_reflects_full_space_unfiltered_and_reduces_under_filter() {
     assert_eq!(filtered.items.len(), 3);
 }
 
-// ── T-B4 — HasProperty end-to-end (every predicate × value) ──────
+// ── HasProperty end-to-end (every predicate × value) ──────
 //
-// Before D8 + D26 only `Eq + Text` ran end-to-end; the Ref combos compiled
+// Before this, only `Eq + Text` ran end-to-end; the Ref combos compiled
 // to `unsupported()` and were rejected. These tests exercise the full
 // predicate matrix through the IPC against seeded `block_properties` rows
 // (both `value_text` and `value_ref`), asserting each narrows correctly.
 
 #[tokio::test]
 async fn has_property_exists_narrows_to_pages_carrying_the_key() {
-    // T-B4 — `HasProperty { Exists }` keeps only pages with a row for the
+    // `HasProperty { Exists }` keeps only pages with a row for the
     // key, regardless of value.
     let (pool, _dir) = test_pool().await;
     ensure_test_space(&pool).await;
@@ -2418,7 +2418,7 @@ async fn has_property_exists_narrows_to_pages_carrying_the_key() {
 
 #[tokio::test]
 async fn has_property_not_exists_narrows_to_pages_missing_the_key() {
-    // T-B4 — `HasProperty { NotExists }` keeps only pages with NO row for
+    // `HasProperty { NotExists }` keeps only pages with NO row for
     // the key.
     let (pool, _dir) = test_pool().await;
     ensure_test_space(&pool).await;
@@ -2454,7 +2454,7 @@ async fn has_property_not_exists_narrows_to_pages_missing_the_key() {
 
 #[tokio::test]
 async fn has_property_ne_text_excludes_matching_value() {
-    // T-B4 — `HasProperty { Ne { Text } }` keeps pages that do NOT carry a
+    // `HasProperty { Ne { Text } }` keeps pages that do NOT carry a
     // `(key, value_text)` row matching the operand. A page with the key set
     // to a different value (or no row at all) passes.
     let (pool, _dir) = test_pool().await;
@@ -2497,7 +2497,7 @@ async fn has_property_ne_text_excludes_matching_value() {
 
 #[tokio::test]
 async fn has_property_eq_ref_narrows_to_matching_value_ref() {
-    // T-B4 (D26) — `HasProperty { Eq { Ref } }` compares `value_ref` (the
+    // `HasProperty { Eq { Ref } }` compares `value_ref` (the
     // previously-rejected combo). Keeps only pages whose `(key, value_ref)`
     // row matches the operand.
     let (pool, _dir) = test_pool().await;
@@ -2547,7 +2547,7 @@ async fn has_property_eq_ref_narrows_to_matching_value_ref() {
 
 #[tokio::test]
 async fn has_property_ne_ref_excludes_matching_value_ref() {
-    // T-B4 (D26) — `HasProperty { Ne { Ref } }` keeps pages that do NOT
+    // `HasProperty { Ne { Ref } }` keeps pages that do NOT
     // carry a `(key, value_ref)` row matching the operand.
     let (pool, _dir) = test_pool().await;
     ensure_test_space(&pool).await;
@@ -2763,7 +2763,7 @@ async fn filter_tag_plus_cursor_paginates_without_dupes_or_drops() {
     );
 }
 
-// ── T-B2 — LastEdited end-to-end against seeded op_log ────────────
+// ── LastEdited end-to-end against seeded op_log ────────────
 //
 // Exercises all three `LastEditedSpec` variants against real `op_log`
 // Rows, plus the "no-op-log ⇒ epoch" rule. The dates are
@@ -2856,7 +2856,7 @@ async fn last_edited_older_than_is_the_inverse_of_rolling() {
     contents.sort_unstable();
     // OlderThan{7} is the inverse of Rolling{7}: the old page AND the
     // no-op-log page (epoch sentinel sorts before now-7d) are included; the
-    // recent page is excluded. This is the D7 symmetry — under the prior
+    // recent page is excluded. This is the symmetry — under the prior
     // asymmetry the no-op-log page would have been (correctly) included by
     // OlderThan but (incorrectly) excluded by Rolling.
     assert_eq!(
@@ -3018,7 +3018,7 @@ async fn last_edited_range_rejects_malformed_and_empty_dates() {
     seed_page(&pool, "01PAGE000000000000000000A1", "A").await;
 
     // A malformed date must be rejected with the InvalidDateFilter prefix,
-    // NOT silently return zero rows (the D15 bug).
+    // NOT silently return zero rows.
     let bad = list_pages_with_metadata_inner(
         &pool,
         filter_with(
@@ -3171,7 +3171,7 @@ async fn last_edited_range_bare_end_date_includes_whole_end_day() {
     );
 }
 
-// ── T-B3 — Space + Priority IPC narrowing ────────────────────────
+// ── Space + Priority IPC narrowing ────────────────────────
 
 #[tokio::test]
 async fn filter_priority_narrows_to_matching_priority() {
@@ -3216,7 +3216,7 @@ async fn filter_space_matching_request_scope_is_a_noop_narrowing() {
     // scope). A `Space` filter naming that SAME space is therefore a no-op
     // narrowing — it composes (AND) with the implicit scope and returns
     // the full in-space set; a `Space` filter naming a DIFFERENT space
-    // intersects to the empty set. This covers both compositions (T-B3).
+    // intersects to the empty set. This covers both compositions.
     let (pool, _dir) = test_pool().await;
     ensure_test_space(&pool).await;
     ensure_test_space_b(&pool).await;
@@ -3277,7 +3277,7 @@ async fn filter_space_matching_request_scope_is_a_noop_narrowing() {
 
 #[tokio::test]
 async fn total_count_present_on_first_page_and_none_on_cursor_page() {
-    // D6 — the COUNT is recomputed on every load-more page in the prior
+    // The COUNT is recomputed on every load-more page in the prior
     // shape. It must run only on the FIRST page (cursor None): `Some(n)`
     // there, `None` on every subsequent cursor page (the FE retains the
     // first total). The total does not change as the user pages through the
@@ -3320,11 +3320,11 @@ async fn total_count_present_on_first_page_and_none_on_cursor_page() {
     );
 }
 
-// ── T-B7 — per-mode cursor discriminator round-trip ──────────────
+// ── Per-mode cursor discriminator round-trip ──────────────
 
 #[tokio::test]
 async fn every_sort_mode_cursor_round_trips_and_rejects_cross_mode() {
-    // T-B7 — the prior coverage exercised only one pair (Alphabetical vs
+    // The prior coverage exercised only one pair (Alphabetical vs
     // MostLinked) plus the legacy-None arm. This asserts that EACH sort
     // mode's cursor (a) replays successfully against the same mode, and
     // (b) is rejected with RequiresRefresh against a DIFFERENT mode. The

@@ -20,7 +20,7 @@ use agaric_observability::{FrontendSpan, FrontendSpanIngestor};
 /// sink). Fire-and-forget on the frontend side; always returns `Ok(())`.
 ///
 /// `#[instrument(skip_all, fields(count = spans.len()))]` records only the batch
-/// size — never the span payload — satisfying the M2a command-instrumentation
+/// size — never the span payload — satisfying the command-instrumentation
 /// guard while keeping content/PII out of the span.
 #[tauri::command]
 #[instrument(skip_all, fields(count = spans.len()))]

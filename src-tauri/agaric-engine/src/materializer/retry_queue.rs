@@ -192,7 +192,7 @@ pub(crate) enum RetryKind {
     SetBlockPageId,
     /// Mirror of [`MaterializeTask::RebuildBlockTagRefsCache`].
     RebuildBlockTagRefsCache,
-    /// Mirror of [`MaterializeTask::RebuildPageLinkCache`] (SQL-review §H-2).
+    /// Mirror of [`MaterializeTask::RebuildPageLinkCache`] (the page-link roll-up cache).
     RebuildPageLinkCache,
     // --- Foreground apply-op ---
     /// Mirror of a failed [`MaterializeTask::ApplyOp`] task whose
@@ -6696,7 +6696,7 @@ mod tests {
         );
     }
 
-    /// SQL-review (migration 0063): the single-column
+    /// Migration 0063: the single-column
     /// `idx_materializer_retry_queue_next` from migrations 0028 / 0044
     /// is replaced by the covering index
     /// `idx_materializer_retry_queue_due (next_attempt_at, block_id,

@@ -672,7 +672,7 @@ pub enum SyncMessage {
         /// need the reverse direction: the initiator dialled a peer it had
         /// already resolved to a `peer_id`, so it never had to guess.
         ///
-        /// **Not the S-5 lock key, and not a retraction of #3511.**
+        /// **Not the per-peer lock key, and not a retraction of #3511.**
         /// `threat-model.md` records "a `#[serde(default)]` `device_id` on
         /// `HeadExchange`" as a *rejected* fix for the asymmetric per-peer lock,
         /// on the grounds that it arrives after the connection is accepted and

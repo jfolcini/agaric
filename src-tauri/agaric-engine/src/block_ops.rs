@@ -226,8 +226,8 @@ async fn resolve_block_id_in_tx(
     Ok(id)
 }
 
-/// [`create_block_in_tx`]'s parent-side validation, inside its tx (F01,
-/// TOCTOU-safe: a concurrent purge_block could physically delete the parent
+/// [`create_block_in_tx`]'s parent-side validation, inside its tx
+/// (TOCTOU-safe: a concurrent purge_block could physically delete the parent
 /// between a pre-tx check and the INSERT, violating the FK constraint): the
 /// parent exists and is live, is not a tag, keeps the new block within
 /// `MAX_BLOCK_DEPTH`, and the new content's refs stay inside its space.
@@ -440,7 +440,7 @@ pub async fn create_block_in_chunk(
     // 2. Resolve the new BlockId (client-supplied or server-generated).
     let block_id = resolve_block_id_in_tx(tx, client_id).await?;
 
-    // F01 + 2b. Parent existence / depth checks and the cross-space content
+    // 2b. Parent existence / depth checks and the cross-space content
     // scan, all BEFORE the engine apply below, so a rejected create leaves no
     // phantom node in the LoroDoc (a parentless create has no resolvable space
     // yet and skips the scan; orphans are tolerated by the validator's
@@ -1112,7 +1112,7 @@ async fn validate_space_target_in_tx(
     block_id: &str,
     value_ref: Option<&str>,
 ) -> Result<(), AppError> {
-    // R17: only the authoritative `space_id` holders may carry the
+    // Only the authoritative `space_id` holders may carry the
     // reserved `space` key — page blocks and top-level tag blocks (the
     // documented membership model; see `move_blocks_to_space_inner`'s
     // doc comment and `cache::page_id::rebuild_space_ids`). Stamping a

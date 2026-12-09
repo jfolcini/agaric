@@ -55,7 +55,7 @@
 //!
 //! * **Snapshot catch-up**, when the state is `ResetRequired` — `sync_daemon`'s
 //!   `snapshot_transfer` (`session_supervisor.rs:1082`, `server.rs:620`).
-//! * **File transfer**, after a successful session — `sync_files` (F-14).
+//! * **File transfer**, after a successful session — `sync_files`.
 //!
 //! So `ResetRequired` is terminal for `is_terminal()` and simultaneously the point at
 //! which the real work begins. A cutover call site written the way this module's own

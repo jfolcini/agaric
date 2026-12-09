@@ -1949,7 +1949,14 @@ export async function chooseSelectOption(
 ): Promise<void> {
   const trigger = page.getByRole('combobox', { name: combobox })
   await trigger.click()
-  await page.getByRole('option', { name: option, exact: true }).click()
+  const item = page.getByRole('option', { name: option, exact: true })
+  // An option clicked while the list animates open is not stable, and Playwright's fourth try
+  // scrolls it to the list's top. Radix then mounts its scroll-up button above the options, which
+  // moves them down under the pointer: the pointerup lands on the button and nothing is picked.
+  await item
+    .locator('xpath=ancestor::*[@role="listbox"]')
+    .evaluate((list) => Promise.all(list.getAnimations().map((a) => a.finished)))
+  await item.click()
   await expect(trigger).toHaveText(option)
 }
 

@@ -192,7 +192,7 @@ pub struct Materializer {
     /// unreachable from a test.
     #[cfg(any(test, feature = "test-util"))]
     pub(super) force_shed_after: std::sync::Arc<std::sync::atomic::AtomicI64>,
-    /// C-3c — OS-correct app data directory used by the
+    /// OS-correct app data directory used by the
     /// `CleanupOrphanedAttachments` background task to walk the
     /// `attachments/` subtree and reconcile orphaned files against
     /// the `attachments` table.
@@ -653,7 +653,7 @@ impl Materializer {
         );
     }
 
-    /// C-3c — register the OS-correct app data directory
+    /// Register the OS-correct app data directory
     /// so the `CleanupOrphanedAttachments` background task can locate
     /// the `attachments/` subtree at execution time.
     ///

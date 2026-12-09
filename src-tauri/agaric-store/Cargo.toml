@@ -1,6 +1,6 @@
 # agaric-store — persistence + read/query layer for the layered-workspace split (#2621).
 #
-# Wave S1 establishes the crate with the pure-leaf `cancellation` module
+# The crate starts with the pure-leaf `cancellation` module
 # (cooperative cancellation tokens; std + tokio only — no DB, no other app
 # module). Later waves add the DB core (`op`, `op_log`, `db`), then the
 # query modules. The `agaric` crate depends on this via a path dep and
