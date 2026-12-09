@@ -113,7 +113,7 @@ use agaric_store::task_locals::{ActorContext, current_actor};
 // Typed argument structs (one per tool)
 // ---------------------------------------------------------------------------
 
-// +C2 — every rw tool that targets a block carries a required
+// Every rw tool that targets a block carries a required
 // `space_id` field. For tools that take a block ID input (`parent_id` /
 // `block_id`), the handler wraps its `*_inner` in `with_space_guard`, which
 // checks the target inside the write's own transaction, and `batch` checks each

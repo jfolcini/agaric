@@ -431,7 +431,7 @@ async fn apply_remote_does_not_wipe_existing_block_derived_state() {
     .await
     .unwrap();
     // Pre-seed a page block so BLOCK_A can carry a `page_id` — the
-    // genuine F1 cascade witness. `page_id` is rebuilt by NO inbound
+    // genuine REPLACE-cascade witness. `page_id` is rebuilt by NO inbound
     // re-projection (not by the core upsert, the property pass, or the
     // Phase-2 deleted_at pass) and is in the `ON DELETE CASCADE`
     // set, so it survives a correct UPSERT but a REPLACE regression
@@ -548,7 +548,7 @@ async fn apply_remote_does_not_wipe_existing_block_derived_state() {
         "content must update from the inbound edit"
     );
 
-    // The genuine, un-masked F1 guard: `page_id` is rebuilt by NO
+    // The genuine, un-masked REPLACE-cascade guard: `page_id` is rebuilt by NO
     // re-projection, so it must survive the core upsert. A REPLACE
     // regression would delete + re-insert the row, resetting it to NULL.
     //
@@ -571,7 +571,7 @@ async fn apply_remote_does_not_wipe_existing_block_derived_state() {
     assert_eq!(
         projected,
         (Some(BLOCK_C.to_string()), None, None),
-        "page_id must survive the inbound core upsert (F1); the pre-seeded \
+        "page_id must survive the inbound core upsert; the pre-seeded \
              deleted_at is cleared by the Phase-2 deleted_at re-projection \
              (engine alive); the stale SQL-only todo_state is swept by the \
              reserved-key re-projection"
@@ -580,17 +580,14 @@ async fn apply_remote_does_not_wipe_existing_block_derived_state() {
     // block_tags is re-affirmed by the tag re-projection (the engine
     // carries this edge). NOTE: this no longer isolates the cascade-wipe
     // on its own — re-projection would re-insert it even after a REPLACE
-    // cascade — which is why the `page_id` assertion above is the real F1
+    // cascade — which is why the `page_id` assertion above is the real
     // guard. This still verifies the tag re-projection path.
     let tag_count: (i64,) = sqlx::query_as("SELECT COUNT(*) FROM block_tags WHERE block_id = ?")
         .bind(BLOCK_A)
         .fetch_one(&pool)
         .await
         .expect("fetch tag count");
-    assert_eq!(
-        tag_count.0, 1,
-        "block_tags must survive the inbound sync (F1)"
-    );
+    assert_eq!(tag_count.0, 1, "block_tags must survive the inbound sync");
 
     // Engine-backed property is re-affirmed; the SQL-only property
     // (absent from A's engine) is swept by the authoritative replace.
@@ -699,7 +696,7 @@ async fn resolve_changed_page_ids_skips_orphan_without_page_ancestor() {
     );
 }
 
-/// R27: a merged (sync-composed) tree can legally exceed the depth-100
+/// A merged (sync-composed) tree can legally exceed the depth-100
 /// ancestor-CTE cap. The changed-page resolution must keep walking in
 /// batches past the cap so a deep changed block still refreshes its
 /// owning page on the frontend (pre-fix: the capped walk resolved no
@@ -747,7 +744,7 @@ async fn resolve_changed_page_ids_resolves_deep_block_past_depth_cap() {
     );
 }
 
-/// R9: concurrent cross-peer "delete subtree" vs "move block INTO that
+/// Concurrent cross-peer "delete subtree" vs "move block INTO that
 /// subtree" must NOT permanently diverge the two peers' SQL projections.
 ///
 /// Device-1 soft-deletes subtree P (P + then-current child C get engine
@@ -981,7 +978,7 @@ async fn apply_remote_cascades_remote_subtree_delete_to_sql() {
     }
 }
 
-/// R27 end-to-end: a remote subtree delete over a merged tree DEEPER
+/// End-to-end: a remote subtree delete over a merged tree DEEPER
 /// than the depth-100 CTE cap must cascade to EVERY descendant on the
 /// receiving peer (pre-fix the sub-cap tail stayed live under the
 /// tombstoned ancestor — invisible orphans). The 120-deep chain stands
@@ -3245,6 +3242,7 @@ async fn a_local_purge_cascades_the_deferred_row_away_5712() {
             &mut conn,
             &agaric_store::op::PurgeBlockPayload {
                 block_id: agaric_core::ulid::BlockId::from_trusted(P_5712),
+                space_id: None,
             },
         )
         .await

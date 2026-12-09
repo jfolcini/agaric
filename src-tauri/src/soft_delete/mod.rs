@@ -72,7 +72,7 @@ mod tests {
         (pool, dir)
     }
 
-    /// SQL-review `cascade_soft_delete` / `restore_block` now take
+    /// `cascade_soft_delete` / `restore_block` now take
     /// `&Materializer`, so every test setup needs one. Pool + Materializer
     /// + TempDir bundle; drop order matters (TempDir last).
     async fn test_pool_and_mat() -> (SqlitePool, Materializer, TempDir) {

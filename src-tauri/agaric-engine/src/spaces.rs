@@ -727,7 +727,7 @@ pub async fn repair_misfiled_tag_spaces(
         // → column fan-out → #2907 prune from the old doc → hydrate into the
         // new one. NOT a hand-rolled `UPDATE blocks SET space_id`: see the
         // "genuine cross-space move" section of the doc comment. The
-        // validating wrapper is deliberately not used here — its R17 /
+        // validating wrapper is deliberately not used here — its
         // registration checks reject with a Validation error, which at this
         // call site would be boot-fatal, and every candidate already satisfies
         // them by construction (live tag, target read from a `space_id` that

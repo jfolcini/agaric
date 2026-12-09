@@ -6,9 +6,9 @@
 //! leaves FTS / `block_links` / tags / pages caches stale for the
 //! recovered blocks until some later event causes re-materialization.
 //!
-//! (Pre-C-2b the materializer was constructed AFTER recovery, so this
-//! step also covered "no materializer existed during recovery". As of
-//! C-2b the materializer is built before `recover_at_boot` so the
+//! (Before the boot-time op-log replay the materializer was constructed AFTER
+//! recovery, so this step also covered "no materializer existed during recovery". As of
+//! the replay the materializer is built before `recover_at_boot` so the
 //! foreground queue can carry replayed `ApplyOp` tasks; the
 //! cache-refresh step still runs after recovery because draft recovery
 //! goes through `append_local_op` rather than the materializer.)

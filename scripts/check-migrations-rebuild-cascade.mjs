@@ -6,8 +6,10 @@ import { basename } from 'node:path'
 // Blocks-rebuild cascade guard (#606).
 //
 // With `foreign_keys = ON`, `DROP TABLE blocks` immediately fires FK
-// actions. That destroys authoritative `page_aliases` and `block_drafts`
-// rows. Since 0089, it can also cascade blocks → spaces and then apply
+// actions. That destroys every child row a CASCADE, SET NULL or SET DEFAULT
+// foreign key ties to blocks; `childrenToPreserve` derives which children
+// must be snapshotted and restored. Since 0089, it can also cascade
+// blocks → spaces and then apply
 // spaces → blocks.space_id ON DELETE SET NULL, destroying both the space
 // registry and memberships copied into the replacement table.
 //
@@ -370,16 +372,50 @@ function extractParenBody(statement, from) {
 
 const TABLE_CONSTRAINT_RE = /^(constraint\b|primary\s+key\b|foreign\s+key\b|unique\s*\(|check\s*\()/
 
-/** Parse a `CREATE TABLE (...)` body into its column names, skipping table-level constraints. */
-function parseColumnList(body) {
+/**
+ * The parent table and `ON DELETE` action of a column definition or a table
+ * `FOREIGN KEY` clause, or null when it references nothing. No `ON DELETE`
+ * clause is SQLite's default, `no action`.
+ */
+function parseReference(definition) {
+  const match = definition.match(/\breferences\s+(?:main\s*\.\s*)?([a-z_][a-z0-9_]*)\b([\s\S]*)$/)
+  if (!match) return null
+  const action = match[2]?.match(
+    /\bon\s+delete\s+(set\s+null|set\s+default|cascade|restrict|no\s+action)\b/,
+  )
+  return {
+    parent: /** @type {string} */ (match[1]),
+    onDelete: (action?.[1] ?? 'no action').replace(/\s+/, ' '),
+  }
+}
+
+/** Parse a `CREATE TABLE (...)` body into its column names and foreign keys. */
+function parseTableBody(body) {
   const columns = []
+  const references = []
   for (const part of splitTopLevel(body, ',')) {
     const trimmed = part.trim()
-    if (!trimmed || TABLE_CONSTRAINT_RE.test(trimmed)) continue
+    if (!trimmed) continue
+    const reference = parseReference(trimmed)
+    if (reference) references.push(reference)
+    if (TABLE_CONSTRAINT_RE.test(trimmed)) continue
     const name = trimmed.match(/^([a-z_][a-z0-9_]*)/)?.[1]
     if (name) columns.push(name)
   }
-  return columns
+  return { columns, references }
+}
+
+/**
+ * SQLite rewrites every foreign key that names the renamed table, so the
+ * children of `_new_blocks` become children of `blocks` at the RENAME.
+ */
+function renameTable(schema, from, to) {
+  const table = schema.get(from)
+  if (table) schema.set(to, table)
+  schema.delete(from)
+  for (const { references } of schema.values()) {
+    for (const reference of references) if (reference.parent === from) reference.parent = to
+  }
 }
 
 /** Replay one normalized statement's effect (if any) on the tracked table schemas. */
@@ -387,15 +423,18 @@ function applyStatementToSchema(schema, statement) {
   let match = statement.match(/^create\s+table\s+(?:if\s+not\s+exists\s+)?([a-z_][a-z0-9_]*)\s*\(/)
   if (match) {
     const body = extractParenBody(statement, match.index)
-    if (body !== null) schema.set(match[1], parseColumnList(body))
+    if (body !== null) schema.set(match[1], parseTableBody(body))
     return
   }
 
   match = statement.match(
-    /^alter\s+table\s+(?:main\s*\.\s*)?([a-z_][a-z0-9_]*)\s+add\s+(?:column\s+)?([a-z_][a-z0-9_]*)/,
+    /^alter\s+table\s+(?:main\s*\.\s*)?([a-z_][a-z0-9_]*)\s+add\s+(?:column\s+)?([a-z_][a-z0-9_]*)([\s\S]*)$/,
   )
   if (match) {
-    schema.get(match[1])?.push(match[2])
+    const table = schema.get(match[1])
+    table?.columns.push(match[2])
+    const reference = parseReference(match[3] ?? '')
+    if (table && reference) table.references.push(reference)
     return
   }
 
@@ -403,9 +442,7 @@ function applyStatementToSchema(schema, statement) {
     /^alter\s+table\s+(?:main\s*\.\s*)?([a-z_][a-z0-9_]*)\s+rename\s+to\s+([a-z_][a-z0-9_]*)/,
   )
   if (match) {
-    const columns = schema.get(match[1])
-    if (columns) schema.set(match[2], columns)
-    schema.delete(match[1])
+    renameTable(schema, match[1], match[2])
     return
   }
 
@@ -418,9 +455,9 @@ function applyStatementToSchema(schema, statement) {
     /^alter\s+table\s+(?:main\s*\.\s*)?([a-z_][a-z0-9_]*)\s+rename\s+(?:column\s+)?([a-z_][a-z0-9_]*)\s+to\s+([a-z_][a-z0-9_]*)/,
   )
   if (match) {
-    const columns = schema.get(match[1])
+    const columns = schema.get(match[1])?.columns
     const at = columns?.indexOf(match[2]) ?? -1
-    if (at >= 0) columns[at] = match[3]
+    if (columns && at >= 0) columns[at] = match[3]
     return
   }
 
@@ -430,9 +467,9 @@ function applyStatementToSchema(schema, statement) {
     /^alter\s+table\s+(?:main\s*\.\s*)?([a-z_][a-z0-9_]*)\s+drop\s+(?:column\s+)?([a-z_][a-z0-9_]*)/,
   )
   if (match) {
-    const columns = schema.get(match[1])
+    const columns = schema.get(match[1])?.columns
     const at = columns?.indexOf(match[2]) ?? -1
-    if (at >= 0) columns.splice(at, 1)
+    if (columns && at >= 0) columns.splice(at, 1)
     return
   }
 
@@ -458,9 +495,69 @@ function schemaAsOf(upToNumber) {
   return schema
 }
 
-function validateAuthoritativeChildren(statements, dropIndex, renameIndex, schema, violations) {
-  for (const table of ['page_aliases', 'block_drafts']) {
-    const columns = schema.get(table)
+/**
+ * Children of `blocks` whose rows the DROP may empty, each with the task that
+ * recomputes it from primary state. Boot rebuilds none of the other children
+ * the DROP deletes or rewrites, so a rebuild snapshots and restores them:
+ * `block_properties` and `block_tags` replay from the op log only when boot
+ * finds `blocks` missing, `page_aliases` and `attachments` reproject from the
+ * engine only in disaster recovery, and `block_drafts`, `page_opens` and
+ * `sync_deferred_purges` are device-local.
+ */
+const REBUILT_CACHES = new Map([
+  ['agenda_cache', 'RebuildAgendaCache'],
+  ['block_links', 'cache::rederive_block_links'],
+  ['block_links_unresolved', 'cache::rederive_block_links'],
+  ['block_tag_inherited', 'RebuildTagInheritanceCache'],
+  ['block_tag_refs', 'RebuildBlockTagRefsCache'],
+  ['page_link_cache', 'RebuildPageLinkCache'],
+  ['pages_cache', 'RebuildPagesCache'],
+  ['projected_agenda_cache', 'RebuildProjectedAgendaCache'],
+  ['tags_cache', 'RebuildTagsCache'],
+])
+
+/**
+ * `ON DELETE` actions under which the DROP's implicit DELETE changes child
+ * rows. `no action` and `restrict` make the DROP itself fail, which loses
+ * nothing.
+ */
+const DESTRUCTIVE_ACTIONS = new Set(['cascade', 'set null', 'set default'])
+
+/** Every table whose foreign key to `blocks` lets the DROP delete or rewrite its rows. */
+function blocksChildrenTheDropChanges(schema) {
+  const children = []
+  for (const [table, { references }] of schema) {
+    if (table === 'blocks') continue
+    const destructive = references.some(
+      ({ parent, onDelete }) => parent === 'blocks' && DESTRUCTIVE_ACTIONS.has(onDelete),
+    )
+    if (destructive) children.push(table)
+  }
+  return children.toSorted((a, b) => a.localeCompare(b))
+}
+
+/** 0089 is shipped and immutable; these are the two children it preserves. */
+const SPACES_INTRODUCTION_PRESERVED = ['page_aliases', 'block_drafts']
+
+/** The children a rebuild numbered `number` must snapshot before the DROP and restore after it. */
+function childrenToPreserve(number, schema) {
+  if (number === SPACES_INTRODUCTION_MIGRATION) return SPACES_INTRODUCTION_PRESERVED
+  // `spaces` has its own registry choreography below.
+  return blocksChildrenTheDropChanges(schema).filter(
+    (table) => table !== 'spaces' && !REBUILT_CACHES.has(table),
+  )
+}
+
+function validateAuthoritativeChildren(
+  statements,
+  dropIndex,
+  renameIndex,
+  tables,
+  schema,
+  violations,
+) {
+  for (const table of tables) {
+    const columns = schema.get(table)?.columns
     if (!columns || columns.length === 0) {
       violations.push(
         `${table}: could not derive its current columns from migration history — the schema ` +
@@ -471,7 +568,9 @@ function validateAuthoritativeChildren(statements, dropIndex, renameIndex, schem
     const snapshot = findSnapshot(statements, table, dropIndex, columns)
     if (!snapshot) {
       violations.push(
-        `${table}: take a scratch-table snapshot of (${columns.join(', ')}) before DROP TABLE blocks`,
+        `${table}: take a scratch-table snapshot of (${columns.join(', ')}) before DROP TABLE ` +
+          `blocks, whose cascade deletes or rewrites its rows (a derived cache goes in ` +
+          `REBUILT_CACHES in scripts/check-migrations-rebuild-cascade.mjs instead)`,
       )
       continue
     }
@@ -547,7 +646,7 @@ function isMembershipSnapshot(statement) {
 }
 
 function validateFutureSpacesRebuild(statements, dropIndex, renameIndex, schema, violations) {
-  const registryColumns = schema.get('spaces')
+  const registryColumns = schema.get('spaces')?.columns
   if (!registryColumns || registryColumns.length === 0) {
     violations.push(
       'spaces: could not derive its current columns from migration history — the schema ' +
@@ -659,7 +758,8 @@ function violationsFor(name, sql) {
   }
 
   const schema = schemaAsOf(number ?? Number.POSITIVE_INFINITY)
-  validateAuthoritativeChildren(statements, dropIndex, renameIndex, schema, violations)
+  const preserved = childrenToPreserve(number, schema)
+  validateAuthoritativeChildren(statements, dropIndex, renameIndex, preserved, schema, violations)
   if (number === SPACES_INTRODUCTION_MIGRATION) {
     validateSpacesIntroduction(statements, dropIndex, renameIndex, violations)
   } else {
@@ -736,6 +836,11 @@ function runSelfTest() {
     PRAGMA defer_foreign_keys = ON;
     CREATE TEMP TABLE keep_aliases AS SELECT * FROM page_aliases;
     CREATE TEMP TABLE keep_drafts AS SELECT * FROM block_drafts;
+    CREATE TEMP TABLE keep_attachments AS SELECT * FROM attachments;
+    CREATE TEMP TABLE keep_opens AS SELECT * FROM page_opens;
+    CREATE TEMP TABLE keep_purges AS SELECT * FROM sync_deferred_purges;
+    CREATE TEMP TABLE keep_properties AS SELECT * FROM block_properties;
+    CREATE TEMP TABLE keep_tags AS SELECT * FROM block_tags;
     CREATE TEMP TABLE keep_spaces AS SELECT id FROM spaces;
     CREATE TEMP TABLE keep_members AS
       SELECT id AS block_id, space_id FROM blocks WHERE space_id IS NOT NULL;
@@ -749,6 +854,11 @@ function runSelfTest() {
     ) WHERE id IN (SELECT block_id FROM keep_members);
     INSERT INTO page_aliases SELECT * FROM keep_aliases;
     INSERT INTO block_drafts SELECT * FROM keep_drafts;
+    INSERT INTO attachments SELECT * FROM keep_attachments;
+    INSERT INTO page_opens SELECT * FROM keep_opens;
+    INSERT INTO sync_deferred_purges SELECT * FROM keep_purges;
+    INSERT INTO block_properties SELECT * FROM keep_properties;
+    INSERT INTO block_tags SELECT * FROM keep_tags;
   `
 
   const expect = (label, sql, shouldPass, name = '0090_fixture.sql') => {
@@ -801,7 +911,7 @@ function runSelfTest() {
   const expectDerivedColumns = (label, ddl, table, columns) => {
     const schema = new Map()
     for (const statement of statementsFor(ddl)) applyStatementToSchema(schema, statement)
-    const actual = schema.get(table)
+    const actual = schema.get(table)?.columns
     const rendered = actual ? `[${actual.join(', ')}]` : 'absent'
     if (rendered === (columns === null ? 'absent' : `[${columns.join(', ')}]`)) {
       console.log(`  ✓ ${label}`)
@@ -1226,6 +1336,64 @@ function runSelfTest() {
     'spaces: snapshot memberships',
   )
 
+  // ── Children of blocks are derived from the replayed foreign keys ──────
+  const expectDerivedChildren = (label, ddl, children) => {
+    const schema = new Map()
+    for (const statement of statementsFor(ddl)) applyStatementToSchema(schema, statement)
+    const actual = blocksChildrenTheDropChanges(schema).join(', ')
+    if (actual === children.join(', ')) {
+      console.log(`  ✓ ${label}`)
+    } else {
+      console.error(`  ✗ ${label}: expected [${children.join(', ')}], got [${actual}]`)
+      failed = true
+    }
+  }
+  expectDerivedChildren(
+    'every destructive foreign key to blocks makes a child, however it is spelled',
+    `CREATE TABLE _new_blocks (id TEXT PRIMARY KEY, parent_id TEXT REFERENCES _new_blocks(id));
+     ALTER TABLE _new_blocks RENAME TO blocks;
+     CREATE TABLE col_cascade (b TEXT REFERENCES "blocks"(id) ON DELETE CASCADE);
+     CREATE TABLE tbl_set_null (b TEXT, FOREIGN KEY (b) REFERENCES main.blocks (id) ON DELETE SET NULL);
+     CREATE TABLE set_default (b TEXT DEFAULT 'x' REFERENCES blocks ON UPDATE CASCADE ON DELETE SET DEFAULT);
+     CREATE TABLE added (a TEXT);
+     ALTER TABLE added ADD COLUMN b TEXT REFERENCES blocks(id) ON DELETE CASCADE;
+     CREATE TABLE _new_moved (b TEXT REFERENCES blocks(id) ON DELETE CASCADE);
+     ALTER TABLE _new_moved RENAME TO moved;
+     CREATE TABLE dropped (b TEXT REFERENCES blocks(id) ON DELETE CASCADE);
+     DROP TABLE dropped;
+     CREATE TABLE no_action (b TEXT REFERENCES blocks(id));
+     CREATE TABLE restricted (b TEXT REFERENCES blocks(id) ON DELETE RESTRICT);
+     CREATE TABLE other_parent (b TEXT REFERENCES spaces(id) ON DELETE CASCADE);`,
+    ['added', 'col_cascade', 'moved', 'set_default', 'tbl_set_null'],
+  )
+  const headSchema = schemaAsOf(Number.POSITIVE_INFINITY)
+  check('every REBUILT_CACHES entry is a cascade child of blocks at head', () => {
+    const children = new Set(blocksChildrenTheDropChanges(headSchema))
+    const stale = [...REBUILT_CACHES.keys()].filter((table) => !children.has(table))
+    if (stale.length > 0) throw new Error(`not a child of blocks any more: ${stale.join(', ')}`)
+  })
+  const headFixture = nextRebuildFixtureName()
+  expect(
+    `a rebuild preserving every derived child passes as ${headFixture}`,
+    complete,
+    true,
+    headFixture,
+  )
+  expectRejectedFor(
+    `a rebuild that omits page_opens fails as ${headFixture}`,
+    complete
+      .replace('CREATE TEMP TABLE keep_opens AS SELECT * FROM page_opens;', '')
+      .replace('INSERT INTO page_opens SELECT * FROM keep_opens;', ''),
+    'page_opens: take a scratch-table snapshot',
+    headFixture,
+  )
+  expectRejectedFor(
+    'a rebuild that omits block_properties fails',
+    complete.replace('INSERT INTO block_properties SELECT * FROM keep_properties;', ''),
+    'block_properties: restore all of',
+    headFixture,
+  )
+
   // ── #3438 defect 5: the recipe existed in three uncross-checked copies ──
   // migrations/AGENTS.md's block, the `recipe` format string in the Rust test
   // `agents_md_table_rebuild_recipe_preserves_authoritative_state_606`, and
@@ -1233,7 +1401,7 @@ function runSelfTest() {
   // scratch-table names (to prove the guard is not name-keyed) so it is not
   // compared textually; the other two are the same SQL and now must agree,
   // and the documented one must satisfy the guard that polices it.
-  const fixtureName = nextRebuildFixtureName()
+  const fixtureName = headFixture
   check(`the documented AGENTS.md recipe passes this guard as ${fixtureName} (#3438)`, () => {
     const violations = violationsFor(fixtureName, documentedRecipe())
     if (violations.length > 0) {

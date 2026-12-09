@@ -229,9 +229,9 @@ async fn batch_resolve_returns_matching_blocks() {
     )
     .await
     .unwrap();
-    // SQL-review §5.3 — `create_block_in_tx` only stamps `page_id =
+    // `create_block_in_tx` only stamps `page_id =
     // self.id` for `block_type = 'page'`. Tag/content blocks at the top
-    // level get `page_id = NULL`; the pre-§5.3 COALESCE fallback resolved
+    // level get `page_id = NULL`; the pre-migration-0066 COALESCE fallback resolved
     // to `b.id`. Stamp `page_id = id` so the post-migration filter
     // (`b.page_id IN (...)`) finds the tag block.
     // Phase 7: batch_resolve_inner filters by space; assign both
@@ -240,7 +240,7 @@ async fn batch_resolve_returns_matching_blocks() {
     assign_to_test_space(&pool, b1.id.as_str()).await;
     assign_to_test_space(&pool, b2.id.as_str()).await;
     // Drain create-time background dispatches BEFORE the post-stamp page_id
-    // re-UPDATE below — without this, `RebuildPageIds` (one of the §5.3
+    // re-UPDATE below — without this, `RebuildPageIds` (one of the migration-0066
     // FULL_CACHE_REBUILD_TASKS) races with the explicit `page_id = id`
     // stamp above and the rebuilder can overwrite b2.page_id back to NULL
     // (canonical for tag blocks), dropping the tag from the resolve set.
@@ -287,7 +287,7 @@ async fn batch_resolve_marks_deleted_block() {
     )
     .await
     .unwrap();
-    // SQL-review §5.3 — top-level content block has page_id=NULL.
+    // Top-level content block has page_id=NULL.
     // Stamp page_id=id for the post-0066 space filter to resolve.
     sqlx::query("UPDATE blocks SET page_id = ? WHERE id = ?")
         .bind(&block.id)
@@ -302,7 +302,7 @@ async fn batch_resolve_marks_deleted_block() {
         .unwrap();
     settle(&mat).await;
 
-    // SQL-review §5.3 — the materializer's background
+    // The materializer's background
     // `cache::rebuild_page_ids` runs during `settle` and resets
     // `page_id` to NULL for any block with no ancestor page (a
     // top-level orphan content block is exactly that shape — no
@@ -937,20 +937,20 @@ async fn grouped_backlinks_orphan_blocks_excluded_from_groups() {
         resp.groups.is_empty(),
         "orphan content block with no page ancestor should be omitted from grouped results"
     );
-    // H-11: `total_count` and `filtered_count` are now computed *after*
+    // `total_count` and `filtered_count` are now computed *after*
     // orphan + self-reference filtering — per AGENTS.md "Backend
     // Patterns" #4, the count must match what the user actually sees.
     // The previous expectation (`total_count == 1`, `filtered_count == 1`)
     // pinned the old buggy behaviour where the UI badge claimed "1
-    // backlink" but the rendered group list was empty. With H-11 the
+    // backlink" but the rendered group list was empty. Now the
     // post-filter counts agree with the rendered group total.
     assert_eq!(
         resp.total_count, 0,
-        "orphan block excluded from total_count (H-11)"
+        "orphan block excluded from total_count"
     );
     assert_eq!(
         resp.filtered_count, 0,
-        "orphan block excluded from filtered_count (H-11)"
+        "orphan block excluded from filtered_count"
     );
 }
 

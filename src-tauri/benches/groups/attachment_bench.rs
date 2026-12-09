@@ -152,7 +152,7 @@ fn bench_delete_attachment(c: &mut Criterion) {
         let target_block = ids[size / 2].clone();
         let target_att_id = format!("DELATT{:020}", 0);
 
-        // C-3b: `delete_attachment_inner` now unlinks `app_data_dir.join(fs_path)`
+        // `delete_attachment_inner` unlinks `app_data_dir.join(fs_path)`
         // after the commit. Use a path under the bench's TempDir so the
         // unlink target is predictable; we recreate the stub file before
         // each iteration since the previous iter unlinked it.

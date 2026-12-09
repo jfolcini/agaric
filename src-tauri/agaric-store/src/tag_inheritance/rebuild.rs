@@ -1,4 +1,4 @@
-//! Full-vault rebuild of the `block_tag_inherited` cache table (P-4).
+//! Full-vault rebuild of the `block_tag_inherited` cache table.
 //!
 //! Used as the materializer's safety-net / initial-population path. The
 //! split variant ([`rebuild_all_split`]) runs [`rebuild_all`] only when a

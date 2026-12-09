@@ -1,4 +1,4 @@
-//! Op log compaction command handlers (F-20).
+//! Op log compaction command handlers.
 
 use serde::Serialize;
 use sqlx::SqlitePool;

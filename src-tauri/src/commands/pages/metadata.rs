@@ -580,7 +580,7 @@ fn compile_pages_filters(
         // The allowed-keys gate above admits only Pages-surface tokens, but
         // a primitive could still compile to `unsupported()` via the
         // cross-surface default trait methods if a future variant lands on
-        // The wrong surface (after + D26, `HasProperty` itself
+        // The wrong surface (`HasProperty` itself
         // never returns `unsupported()` — every predicate × value combo
         // compiles, and invalid combos are unrepresentable). In release
         // builds a bare `debug_assert!` would be compiled out and the

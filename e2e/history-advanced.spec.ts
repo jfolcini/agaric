@@ -221,10 +221,7 @@ test.describe('HistoryView — filter bar @pages', () => {
   })
 })
 
-/**
- * Each op type option of the History filter, by its label, but Purge: History reads the active
- * space, which the backend matches through the op's block row, and a purge deletes that row.
- */
+/** Each op type option of the History filter, by its label, but Purge: `history-purge.spec.ts`. */
 const OP_TYPE_OPTIONS = [
   ['Edit', 'edit_block'],
   ['Create', 'create_block'],

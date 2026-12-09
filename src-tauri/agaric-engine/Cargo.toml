@@ -24,7 +24,7 @@ publish = false
 # feature); `materializer::handlers::import_scaling_tests`, the spy's original
 # consumer (#2621, wave E1), lives in this crate since #4502.
 # It also compiles `proptest_db_harness` (#4499 phase 1), which the app's
-# B2-B4 proptests and this crate's `tests/reverse_proptest_b1.rs` share, so
+# materializer proptests (#1683) and this crate's `tests/reverse_proptest_b1.rs` share, so
 # `proptest` is an optional normal dependency the feature turns on: the lib
 # rlib a test binary links is built without this package's dev-dependencies.
 test-util = ["dep:proptest"]
@@ -131,11 +131,11 @@ agaric-core = { path = "../agaric-core", version = "0.1.0", features = ["test-ut
 unsafe_code = "deny"
 
 [lints.clippy]
-# A mid-character index panics, and release builds abort on panic (AGENTS.md
-# pattern 8); a `debug_assert!` body is compiled out of release (pattern 5).
+# A mid-character index panics, and release builds abort on panic; a side
+# effect inside a `debug_assert!` is compiled out of release with it.
 string_slice = "deny"
 debug_assert_with_mut_call = "deny"
-too_many_lines = "warn"                     # AGENTS.md item 6; threshold in the workspace clippy.toml (#4639)
+too_many_lines = "warn"                     # 70-code-line ceiling; threshold in the workspace clippy.toml (#4639)
 cast_possible_truncation = "warn"
 cast_sign_loss = "warn"
 cast_possible_wrap = "warn"

@@ -3,6 +3,9 @@ fn main() {
     // `run()` on (#2123). Declared here, not in `[lints.rust]`, so this crate takes
     // `[workspace.lints]` without declaring the cfg for every member.
     println!("cargo::rustc-check-cfg=cfg(fuzzing)");
+    // `sqlx::migrate!` reads the directory listing but tells cargo only about
+    // the files it found, so a new migration would leave a stale build.
+    println!("cargo::rerun-if-changed=migrations");
     android_16kb_page_alignment();
     tauri_build::build();
 }

@@ -1,4 +1,4 @@
-//! Draft autosave command handlers (F-17).
+//! Draft autosave command handlers.
 
 use sqlx::SqlitePool;
 use tauri::State;
@@ -37,14 +37,14 @@ fn ensure_draft_within_max_content_length(content: &str) -> Result<(), AppError>
 ///
 /// Behavior:
 /// - **No draft for `block_id`** — no-op, returns `Ok(())`.
-/// - **H-12a: target block missing or soft-deleted** — drops the orphan
+/// - **Target block missing or soft-deleted** — drops the orphan
 ///   draft (same tx), logs a `warn`, returns `Ok(())`. Avoids leaking
 ///   orphan `edit_block` ops into the append-only log.
-/// - **H-12b: oversized content** (`stored.content.len() > MAX_CONTENT_LENGTH`)
+/// - **Oversized content** (`stored.content.len() > MAX_CONTENT_LENGTH`)
 ///   — returns [`AppError::Validation`]; the draft row is **kept** (the tx
 ///   rolls back on early-return) so the user can edit it down. Never silently
-///   truncated. Checked after H-12a and supersession, as in
-///   [`flush_all_drafts_inner`], so an oversized draft that is also orphaned
+///   truncated. Checked after the missing-or-deleted target check and
+///   supersession, as in [`flush_all_drafts_inner`], so an oversized draft that is also orphaned
 ///   or superseded is reaped rather than erroring on every flush.
 /// - **Happy path** — appends one `edit_block` op and deletes the draft row
 ///   atomically.
@@ -83,7 +83,7 @@ pub async fn flush_draft_inner(
     let draft_anchor_seq = draft_row.draft_anchor_seq;
     let draft_anchor_device = draft_row.draft_anchor_device;
 
-    // 2. H-12a: verify the target block exists and is not soft-deleted.
+    // 2. Verify the target block exists and is not soft-deleted.
     //    If absent, drop the orphan draft inside the same tx and bail.
     //    Also read `block_type` so the post-commit dispatch below can use
     //    the block-type-aware `enqueue_edit_background` (matching
@@ -145,7 +145,7 @@ pub async fn flush_draft_inner(
         return Ok(());
     }
 
-    // 3. H-12b: enforce MAX_CONTENT_LENGTH. Returning Err here drops `tx`
+    // 3. Enforce MAX_CONTENT_LENGTH. Returning Err here drops `tx`
     //    without commit, so the row stays — the user can edit it down.
     //    Last of the three guards, matching `flush_all_drafts_inner`: an
     //    oversized draft whose block is gone or superseded is reaped above
@@ -182,7 +182,7 @@ pub async fn flush_draft_inner(
     Ok(())
 }
 
-/// H-12a guard for one [`flush_all_drafts_inner`] iteration: resolve the
+/// Missing-or-deleted target check for one [`flush_all_drafts_inner`] iteration: resolve the
 /// draft's target block, or drop the draft as an orphan.
 ///
 /// Returns `Some(block_type)` when the target is live — the caller needs it for
@@ -300,11 +300,11 @@ pub struct FlushAllDraftsResult {
 ///
 /// Mirrors [`flush_draft_inner`] modulo the surrounding tx:
 ///
-/// - **H-12a: target block missing or soft-deleted** — the orphan draft
+/// - **Target block missing or soft-deleted** — the orphan draft
 ///   row is deleted in the same tx with a `warn` log, and the loop
 ///   continues to the next draft. No op_log row is appended for the
 ///   orphan.
-/// - **H-12b: oversized content** — logged at `warn` and skipped, with
+/// - **Oversized content** — logged at `warn` and skipped, with
 ///   the draft row left in place for the reason given at that arm in the
 ///   body. No other draft is affected.
 /// - **Happy path** — appends one `edit_block` op (with a `prev_edit`
@@ -312,7 +312,7 @@ pub struct FlushAllDraftsResult {
 ///   block) and deletes the draft row.
 ///
 /// Returns the number of draft rows consumed — flushed, dropped as an
-/// orphan (H-12a) or dropped as stale. A skipped oversized row is not
+/// orphan or dropped as stale. A skipped oversized row is not
 /// consumed and does not count.
 #[instrument(skip(pool, device_id, materializer), err(level = "info"))]
 pub async fn flush_all_drafts_inner(
@@ -332,7 +332,7 @@ pub async fn flush_all_drafts_inner(
     //    deterministic sequence — useful when correlating boot-recovery
     //    logs with op_log entries after the fact.
     //
-    //    Audit M3: cap the SELECT at `FLUSH_ALL_DRAFTS_CAP` rows. In
+    //    Cap the SELECT at `FLUSH_ALL_DRAFTS_CAP` rows. In
     //    pathological scenarios (e.g. ~10k unflushed drafts after a
     //    crash) the unbounded query would allocate the entire row set
     //    in one go on a boot-recovery path. We deliberately do NOT
@@ -370,7 +370,7 @@ pub async fn flush_all_drafts_inner(
         let draft_anchor_seq = row.draft_anchor_seq;
         let draft_anchor_device = row.draft_anchor_device;
 
-        // H-12a: verify the target block exists and is not soft-deleted.
+        // Verify the target block exists and is not soft-deleted.
         // If absent, drop the orphan draft inside the same tx and skip
         // the op append — same shape as `flush_draft_inner` modulo the
         // shared tx. Also read `block_type` for the block-type-aware
@@ -398,9 +398,9 @@ pub async fn flush_all_drafts_inner(
             continue;
         }
 
-        // H-12b: enforce MAX_CONTENT_LENGTH. Skip the offender so the rest
+        // Enforce MAX_CONTENT_LENGTH. Skip the offender so the rest
         // of the batch still flushes (#3262). The row is KEPT, unlike the
-        // H-12a orphan above — not to preserve the text, which nothing reads
+        // orphan drop above — not to preserve the text, which nothing reads
         // back, but so a row we failed to process is never silently dropped
         // (#2540). The next keystroke overwrites it.
         if content.len() > super::MAX_CONTENT_LENGTH {
@@ -500,11 +500,11 @@ pub async fn list_drafts_inner(pool: &sqlx::SqlitePool) -> Result<Vec<draft::Dra
 }
 
 // ---------------------------------------------------------------------------
-// Tests for H-12a (orphan-draft drop) and H-12b (oversized-content reject).
+// Tests for the orphan-draft drop and the oversized-content reject.
 // ---------------------------------------------------------------------------
 
 #[cfg(test)]
-mod tests_h12 {
+mod draft_recovery_check_tests {
     use super::*;
     use crate::db::init_pool;
     use agaric_engine::draft;
@@ -565,20 +565,20 @@ mod tests_h12 {
         draft::get_draft(pool, block_id).await.unwrap().is_some()
     }
 
-    // -- H-12a: target block missing entirely ------------------------------
+    // -- Target block missing entirely ------------------------------
     //
     // The "target block has no row in `blocks` at all" case is now
     // Unreachable: migration 0038 added a FOREIGN KEY from
     // `block_drafts.block_id` to `blocks(id)` ON DELETE CASCADE, so any
     // attempt to seed an orphan draft fails with `SQLITE_CONSTRAINT_FOREIGNKEY`
-    // up front. The `flush_draft_inner` H-12a guard ("target block missing
-    // or soft-deleted; dropped orphan draft") is therefore now load-bearing
+    // up front. The `flush_draft_inner` missing-or-deleted target check
+    // ("target block missing or soft-deleted; dropped orphan draft") is therefore now load-bearing
     // only for the soft-deleted-target branch (covered by
     // `flush_draft_drops_draft_when_target_soft_deleted` below). The
     // schema-level invariant itself is asserted by
-    // `cannot_save_draft_for_nonexistent_block_m93` further down.
+    // `cannot_save_draft_for_nonexistent_block` further down.
 
-    // -- H-12a: target block soft-deleted -----------------------------------
+    // -- Target block soft-deleted -----------------------------------
 
     #[tokio::test]
     async fn flush_draft_drops_draft_when_target_soft_deleted() {
@@ -607,7 +607,7 @@ mod tests_h12 {
         mat.shutdown();
     }
 
-    // -- H-12b: oversized content rejected ---------------------------------
+    // -- Oversized content rejected ---------------------------------
 
     #[tokio::test]
     async fn flush_draft_rejects_oversized_content() {
@@ -657,9 +657,9 @@ mod tests_h12 {
         mat.shutdown();
     }
 
-    /// The other arm of the reorder: H-12b now runs AFTER H-12a, so an
-    /// oversized draft whose target is soft-deleted is reaped like any other
-    /// orphan instead of erroring on every flush forever. Its sibling above
+    /// The other arm of the reorder: the oversized-content check now runs AFTER the
+    /// missing-or-deleted target check, so an oversized draft whose target is soft-deleted is
+    /// reaped like any other orphan instead of erroring on every flush forever. Its sibling above
     /// pins that a LIVE oversized draft still errors and still survives.
     #[tokio::test]
     async fn flush_draft_reaps_an_oversized_draft_whose_target_is_soft_deleted() {
@@ -705,7 +705,7 @@ mod tests_h12 {
     /// (`ON DELETE CASCADE`). Before migration 0038 the draft would have
     /// outlived the block and surfaced as orphan noise during recovery.
     #[tokio::test]
-    async fn hard_delete_block_cascades_to_block_drafts_m93() {
+    async fn hard_delete_block_cascades_to_block_drafts() {
         let (pool, _dir) = test_pool().await;
         insert_live_block(&pool, LIVE_BLOCK).await;
         draft::save_draft(&pool, DEVICE, LIVE_BLOCK, "draft body")
@@ -740,7 +740,7 @@ mod tests_h12 {
     /// schema-level guarantee that orphan drafts can no longer be
     /// created — only existing-block drafts are valid.
     #[tokio::test]
-    async fn cannot_save_draft_for_nonexistent_block_m93() {
+    async fn cannot_save_draft_for_nonexistent_block() {
         let (pool, _dir) = test_pool().await;
 
         // No row in `blocks` for MISSING_BLOCK. Direct INSERT — bypasses
@@ -789,7 +789,7 @@ mod tests_h12 {
         mat.shutdown();
     }
 
-    // -- Audit M3: hard cap on flush_all_drafts_inner ---------------------
+    // -- Hard cap on flush_all_drafts_inner ---------------------
     //
     // Seed `cap + 1` drafts on live blocks, run `flush_all_drafts_inner`,
     // and assert it flushed exactly `cap` rows — leaving the single
@@ -881,7 +881,7 @@ mod tests_h12 {
     // loop's `continue` is exercised rather than an early return, and the
     // sibling draft proves the batch still flushes around it.
 
-    /// H-12a inside the batch: a draft whose target is soft-deleted is dropped
+    /// Inside the batch: a draft whose target is soft-deleted is dropped
     /// with no `edit_block` op, and the live drafts either side of it flush.
     #[tokio::test]
     async fn flush_all_drafts_drops_an_orphan_draft_mid_batch() {

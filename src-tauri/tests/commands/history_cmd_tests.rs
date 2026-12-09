@@ -1348,3 +1348,150 @@ async fn undo_group_plan_seeks_the_attachment_ops_index_4335() {
         );
     }
 }
+
+// ======================================================================
+// #7343 — a purge records its block's space, so History can list it
+// ======================================================================
+
+/// The `(op_type, payload)` of every row the space's History lists for
+/// `block`, newest first.
+async fn history_of_block_in_space(
+    pool: &SqlitePool,
+    space_id: &str,
+    op_type: Option<&str>,
+    block: &BlockId,
+) -> Vec<(String, serde_json::Value)> {
+    list_page_history_inner(
+        pool,
+        "__all__".into(),
+        op_type.map(str::to_owned),
+        &SpaceScope::Active(SpaceId::from_trusted(space_id)),
+        None,
+        Some(50),
+    )
+    .await
+    .unwrap()
+    .items
+    .into_iter()
+    .map(|e| {
+        let payload: serde_json::Value = serde_json::from_str(&e.payload).unwrap();
+        (e.op_type, payload)
+    })
+    .filter(|(_, payload)| payload["block_id"] == block.as_str())
+    .collect()
+}
+
+/// Each purge command writes the purged block's space on its op, and History
+/// lists the purge and the block's earlier ops in that space and no other.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn history_lists_a_purge_and_the_purged_blocks_ops_in_its_space_7343() {
+    for variant in ["purge_block", "purge_blocks_by_ids", "purge_all_deleted"] {
+        let (pool, _dir) = test_pool().await;
+        let mat = Materializer::new(pool.clone());
+        let page = space_page(&pool, &mat).await;
+        ensure_test_space_b(&pool).await;
+        let doomed = append_child(&pool, &mat, &page, "doomed").await;
+        delete_block_inner(&pool, DEV, &mat, doomed.clone())
+            .await
+            .unwrap();
+
+        match variant {
+            "purge_block" => {
+                purge_block_inner(&pool, DEV, &mat, doomed.clone())
+                    .await
+                    .unwrap();
+            }
+            "purge_blocks_by_ids" => {
+                purge_blocks_by_ids_inner(&pool, DEV, &mat, vec![doomed.clone()])
+                    .await
+                    .unwrap();
+            }
+            _ => {
+                purge_all_deleted_inner(&pool, DEV, &mat).await.unwrap();
+            }
+        }
+
+        let purges =
+            history_of_block_in_space(&pool, TEST_SPACE_ID, Some("purge_block"), &doomed).await;
+        assert_eq!(
+            purges.len(),
+            1,
+            "{variant}: History › Purge lists the purge"
+        );
+        assert_eq!(
+            purges[0].1["space_id"], TEST_SPACE_ID,
+            "{variant}: the op records the block's space"
+        );
+        let op_types: Vec<String> = history_of_block_in_space(&pool, TEST_SPACE_ID, None, &doomed)
+            .await
+            .into_iter()
+            .map(|(op_type, _)| op_type)
+            .collect();
+        assert_eq!(
+            op_types,
+            ["purge_block", "delete_block", "create_block"],
+            "{variant}: the purged block's earlier ops stay in its space's History"
+        );
+        assert_eq!(
+            history_of_block_in_space(&pool, TEST_SPACE_B_ID, None, &doomed)
+                .await
+                .len(),
+            0,
+            "{variant}: another space's History lists none of them"
+        );
+        mat.shutdown();
+    }
+}
+
+/// #7343, sync: a peer's `purge_block` is stored as the bytes it sent and
+/// checked only against their hash, so a field this build does not know
+/// lands, as `space_id` lands on a build from before it. History reads the
+/// space from the peer's op as from a local one.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_peers_purge_lands_with_a_field_this_build_does_not_know_and_scopes_history_7343() {
+    let (pool, _dir) = test_pool().await;
+    ensure_test_space(&pool).await;
+    ensure_test_space_b(&pool).await;
+    let block = BlockId::test_id("PEERPURGED7343");
+    let payload = format!(
+        r#"{{"block_id":"{}","not_yet_a_field":true,"space_id":"{TEST_SPACE_ID}"}}"#,
+        block.as_str()
+    );
+    let transfer = agaric_sync::sync_protocol::types::OpTransfer {
+        device_id: "FOREIGN_DEV".to_owned(),
+        seq: 1,
+        parent_seqs: None,
+        hash: agaric_core::hash::compute_op_hash("FOREIGN_DEV", 1, None, "purge_block", &payload),
+        op_type: "purge_block".to_owned(),
+        payload: payload.clone(),
+        created_at: 2,
+        origin: "user".to_owned(),
+    };
+
+    let inserted = agaric_sync::sync_protocol::insert_replicated_op(&pool, &transfer)
+        .await
+        .expect("the peer's purge must ingest");
+
+    assert!(inserted, "the op is new to this log");
+    let stored: String = sqlx::query_scalar(
+        "SELECT payload FROM op_log WHERE device_id = 'FOREIGN_DEV' AND seq = 1",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(stored, payload, "stored as sent");
+    assert_eq!(
+        history_of_block_in_space(&pool, TEST_SPACE_ID, Some("purge_block"), &block)
+            .await
+            .len(),
+        1,
+        "listed in the space the peer's op records"
+    );
+    assert_eq!(
+        history_of_block_in_space(&pool, TEST_SPACE_B_ID, None, &block)
+            .await
+            .len(),
+        0,
+        "and in no other"
+    );
+}

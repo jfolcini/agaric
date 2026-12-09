@@ -94,6 +94,7 @@ const REAL_BACKEND_SPECS = [
   'history-keyboard-controls.spec.ts',
   'history-keyboard.spec.ts',
   'history-page-scope.spec.ts',
+  'history-purge.spec.ts',
   'history-revert.spec.ts',
   'import-export.spec.ts',
   'import-formats.spec.ts',

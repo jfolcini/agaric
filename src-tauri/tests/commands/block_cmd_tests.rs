@@ -5507,7 +5507,7 @@ async fn move_block_with_subtree_exceeding_max_depth_returns_validation_error() 
 }
 
 // ======================================================================
-// Attachment commands (F-7, F-11)
+// Attachment commands
 // ======================================================================
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -6144,7 +6144,7 @@ async fn delete_attachment_removes_row() {
     mat.shutdown();
 }
 
-/// C-3a happy path: `delete_attachment_inner` must commit a
+/// Happy path: `delete_attachment_inner` must commit a
 /// `DeleteAttachment` op-log entry whose `fs_path` matches the original
 /// `add_attachment` fs_path, and remove the DB row. #1993: the on-disk file
 /// is NOT unlinked eagerly — byte reclamation is deferred to the GC pass, so
@@ -6230,7 +6230,7 @@ async fn delete_attachment_unlinks_file_and_records_fs_path_in_op_log() {
 
     // (c) Op log contains a `delete_attachment` whose payload carries the
     // expected `fs_path`. Walk the log directly so we check the persisted
-    // shape (this is what remote peers and the C-3c GC pass will see).
+    // shape (this is what remote peers and the orphan-attachment GC pass will see).
     let ops = agaric_store::op_log::get_ops_since(&ReadPool(pool.clone()), DEV, 0)
         .await
         .unwrap();
@@ -6247,7 +6247,7 @@ async fn delete_attachment_unlinks_file_and_records_fs_path_in_op_log() {
     );
     assert_eq!(
         parsed.fs_path, att.fs_path,
-        "C-3a: op-log payload fs_path must match the original add_attachment fs_path"
+        "op-log payload fs_path must match the original add_attachment fs_path"
     );
     // #4262: the PERSISTED shape carries the delete-time `filename` too — this
     // is what remote peers and the reverse read back. The post-rename case is
@@ -6264,7 +6264,7 @@ async fn delete_attachment_unlinks_file_and_records_fs_path_in_op_log() {
     mat.shutdown();
 }
 
-/// C-3b: when the on-disk file has already been removed (e.g., the user
+/// When the on-disk file has already been removed (e.g., the user
 /// pruned the attachments directory by hand, or a previous failed delete
 /// already unlinked it), `delete_attachment_inner` must still succeed —
 /// the op-log entry is authoritative, the missing file is logged at info
@@ -7473,7 +7473,7 @@ async fn delete_attachment_keeps_shared_blob_1993() {
 }
 
 // ======================================================================
-// Draft autosave commands (F-17)
+// Draft autosave commands
 // ======================================================================
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -7481,8 +7481,8 @@ async fn save_and_flush_draft() {
     let (pool, _dir) = test_pool().await;
     let mat = Materializer::new(pool.clone());
 
-    // H-12a precondition: target block must exist + not be soft-deleted for the
-    // flush to actually emit an edit_block op. Without this row, flush_draft_inner
+    // Missing-or-deleted target check precondition: target block must exist + not be soft-deleted
+    // for the flush to actually emit an edit_block op. Without this row, flush_draft_inner
     // (correctly) drops the orphan draft and returns Ok with zero ops appended.
     sqlx::query(
         "INSERT INTO blocks (id, block_type, content, parent_id, position) \
@@ -7727,7 +7727,7 @@ async fn flush_all_drafts_writes_one_op_log_row_per_draft() {
 /// #3262: one oversized draft is skipped — every other draft in the batch
 /// still flushes, and the offender's row survives so its text is not lost.
 ///
-/// Trigger: oversized content (H-12b path) on one of three drafts. The two
+/// Trigger: oversized content (oversized-content check) on one of three drafts. The two
 /// valid drafts must land their `edit_block` ops and lose their draft rows;
 /// the oversized row must keep its content and gain no op.
 #[tokio::test]
@@ -7837,7 +7837,7 @@ async fn flush_all_drafts_skips_oversized_draft_and_flushes_the_rest_3262() {
 // each space drops the other's targets so the frontend's resolve store
 // renders them via the broken-link branch.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn pend18_batch_resolve_scope_parity() {
+async fn batch_resolve_scope_parity() {
     let (pool, _dir) = test_pool().await;
 
     ensure_test_space(&pool).await;

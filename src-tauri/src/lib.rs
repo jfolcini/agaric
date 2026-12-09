@@ -1,7 +1,7 @@
-// Test bodies are exempt from the 70-code-line ceiling (AGENTS.md "Patterns
-// caught in review" item 6); production functions over it carry `#[expect]`
-// so the marker expires when the function is split (#4639).
-#![cfg_attr(test, allow(clippy::too_many_lines))]
+// Test bodies are exempt from the 70-code-line ceiling and the `debug_assert!`
+// ban; production functions over the ceiling carry `#[expect]` so the marker
+// expires when the function is split (#4639).
+#![cfg_attr(test, allow(clippy::too_many_lines, clippy::disallowed_macros))]
 // `recursion_depth_exceeding_limit` (rust-lang/rust#159228), a future hard
 // error the pinned nightly already reports: proving these async futures `Send`
 // nests deeper than the default limit of 128.
@@ -327,7 +327,7 @@ macro_rules! agaric_commands {
             $crate::commands::pages::link_import_anchors,
             // BibTeX / CSL-JSON bibliography import (#1454 tier a)
             $crate::commands::pages::import_bibliography,
-            // Attachments (F-7)
+            // Attachments
             $crate::commands::attachments::add_attachment_with_bytes::<tauri::Wry>,
             $crate::commands::meeting_attachments::add_meeting::<tauri::Wry>,
             // NOTE: `read_attachment` is intentionally ABSENT here. It returns a
@@ -339,25 +339,25 @@ macro_rules! agaric_commands {
             $crate::commands::attachments::rename_attachment,
             $crate::commands::attachments::list_attachments,
             $crate::commands::attachments::list_attachments_batch,
-            // Graph visualization (F-33)
+            // Graph visualization
             $crate::commands::pages::list_page_links,
-            // Draft autosave (F-17)
+            // Draft autosave
             $crate::commands::drafts::save_draft,
             $crate::commands::drafts::flush_draft,
             $crate::commands::drafts::flush_all_drafts,
             $crate::commands::drafts::delete_draft,
             $crate::commands::drafts::list_drafts,
-            // Frontend logging (F-19)
+            // Frontend logging
             $crate::commands::logging::log_frontend,
             // #2110 M3b — ingest frontend-produced OTel spans into the local
             // trace sink (zero egress; no-op when observability is disabled).
             $crate::commands::observability::ingest_otel_spans,
             // #2110 M5 — runtime sampling↔full-tracing toggle (both halves).
             $crate::commands::observability::set_trace_sampling,
-            // Op log compaction (F-20)
+            // Op log compaction
             $crate::commands::compaction::get_compaction_status,
             $crate::commands::compaction::compact_op_log_cmd,
-            // Point-in-time restore (F-26)
+            // Point-in-time restore
             $crate::commands::history::restore_page_to_op,
             // Trash descendant counts
             $crate::commands::blocks::queries::trash_descendant_counts,
@@ -1052,7 +1052,7 @@ fn init_logging<R: tauri::Runtime>(app: &tauri::App<R>, app_data_dir: &std::path
     // default is not paid for. `MDNS_DEBUG_BY_DEFAULT` carries the full
     // argument, including why the other three ways of scoping it were rejected.
     //
-    // The cost where it IS on, stated plainly because the M2b note below is
+    // The cost where it IS on, stated plainly because the note below is
     // about exactly this: a `debug` directive on ANY target raises the
     // registry's global max level to DEBUG, so `debug!` callsites elsewhere in
     // `agaric` start evaluating their (per-layer, rejecting) filter instead of
@@ -1132,8 +1132,8 @@ fn init_logging<R: tauri::Runtime>(app: &tauri::App<R>, app_data_dir: &std::path
     let otel_filter = EnvFilter::try_new(&otel_directives)
         .unwrap_or_else(|_| EnvFilter::new("agaric=debug,frontend=info"));
 
-    // H-9b-activation: the file appender emits JSON-per-line so
-    // the H-9b deny-list redaction pipeline (`bug_report::redact_line`)
+    // The file appender emits JSON-per-line so
+    // the deny-list redaction pipeline (`bug_report::redact_line`)
     // engages on `agaric.log` content. The stderr layer stays in the
     // human-readable text format for live dev debugging — only the
     // bug-report bundle (built from `agaric.log`) needs the JSON
@@ -1161,7 +1161,7 @@ fn init_logging<R: tauri::Runtime>(app: &tauri::App<R>, app_data_dir: &std::path
     // byte-identical to before.
     let obs_config = agaric_observability::ObservabilityConfig::from_env();
     // #2878 — wire the materializer's process-global counter readers into the
-    // observability crate so its M6 observable counters can surface them without
+    // observability crate so its observable counters can surface them without
     // that leaf crate depending up on the materializer.
     let obs = agaric_observability::init(
         &log_dir,
@@ -1181,7 +1181,7 @@ fn init_logging<R: tauri::Runtime>(app: &tauri::App<R>, app_data_dir: &std::path
     // added first. The stderr + file layers each carry their own filter.
     // `Option::then` attaches the OTel layers (with the debug filter) ONLY when
     // they exist — when disabled this is `None`, a no-op that leaves the
-    // registry's max level at `info` so debug callsites stay free (M2b).
+    // registry's max level at `info` so debug callsites stay free.
     let otel_layers = obs_enabled.then(|| obs.layers.with_filter(otel_filter));
     tracing_subscriber::registry()
         .with(otel_layers)
@@ -1312,9 +1312,9 @@ fn init_persistence(
 }
 
 /// Boot-phase 4 — construct the lifecycle hooks + materializer and bind the
-/// `app_data_dir` it needs for the orphan-attachment GC (C-3c).
+/// `app_data_dir` it needs for the orphan-attachment GC.
 ///
-/// C-2b: the materializer is constructed BEFORE `recover_at_boot` so the
+/// The materializer is constructed BEFORE `recover_at_boot` so the
 /// boot-time op-log replay path can drive `ApplyOp` tasks through the
 /// foreground queue.
 fn build_materializer(
@@ -1335,7 +1335,7 @@ fn build_materializer(
     // `shared::init()`-before-recovery comment.
     let loro_state = std::sync::Arc::new(agaric_engine::loro::shared::LoroState::new());
 
-    // Create materializer — bg cache rebuilds read from read pool, write to write pool (P-8)
+    // Create materializer — bg cache rebuilds read from read pool, write to write pool
     //
     // Wire up the app-lifecycle hooks so the metrics-
     // snapshot task stops emitting debug-level log lines while
@@ -1352,7 +1352,7 @@ fn build_materializer(
         loro_state,
         tauri::async_runtime::handle().inner().clone(),
     );
-    // C-3c — register `app_data_dir` so the
+    // Register `app_data_dir` so the
     // `CleanupOrphanedAttachments` background task can locate
     // the `attachments/` subtree.
     //
@@ -1475,17 +1475,17 @@ fn recover_and_bootstrap(
             ops_replayed = report.ops_replayed,
             replay_errors = report.replay_errors.len(),
             errors = ?report.replay_errors,
-            "C-2b: boot op-log replay FAILED — materialized view may be \
+            "boot op-log replay FAILED — materialized view may be \
              incomplete/stale; user signalled via recovery:degraded (#1255)"
         );
     } else if report.ops_replayed > 0 {
         tracing::info!(
             ops_replayed = report.ops_replayed,
-            "C-2b: replayed unmaterialized ops at boot"
+            "replayed unmaterialized ops at boot"
         );
     }
 
-    // P-16: Populate projected agenda cache at boot so the first query
+    // Populate projected agenda cache at boot so the first query
     // hits the cache rather than falling back to on-the-fly computation.
     if let Err(e) =
         materializer.try_enqueue_background(MaterializeTask::RebuildProjectedAgendaCache)
@@ -1582,7 +1582,7 @@ fn bootstrap_spaces_and_sweep(
 ///
 /// Computes the [`RecoveryStatus`](recovery::RecoveryStatus) from the boot
 /// report, stores it in managed state (so the `get_recovery_status` command
-/// can backfill a frontend that mounts after boot), and — when the C-2b
+/// can backfill a frontend that mounts after boot), and — when the boot-time
 /// op-log replay failed wholesale — emits the durable
 /// [`EVENT_RECOVERY_DEGRADED`](recovery::EVENT_RECOVERY_DEGRADED) event so
 /// the frontend can show a persistent "data may be incomplete" banner.
@@ -3284,7 +3284,7 @@ fn boot(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     // Open the read/write pools and resolve device-id + sync cert.
     let (pools, device_id, endpoint_secret) = init_persistence(&db_path, &app_data_dir)?;
 
-    // C-2b: build the materializer BEFORE recovery so the boot-time
+    // Build the materializer BEFORE recovery so the boot-time
     // op-log replay can drive ApplyOp tasks through the foreground queue.
     let (lifecycle, materializer) = build_materializer(&pools, &app_data_dir);
 
@@ -3292,7 +3292,7 @@ fn boot(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     // (bootstrap_spaces is boot-fatal).
     let report = recover_and_bootstrap(&pools, &device_id, &materializer)?;
 
-    // #1255: surface a degraded boot to the user. When the C-2b
+    // #1255: surface a degraded boot to the user. When the boot-time
     // op-log replay failed wholesale (`replay_errors` non-empty),
     // the materialized view is behind the canonical `op_log` —
     // previously this was downgraded to a `warn` and the user

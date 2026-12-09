@@ -1,4 +1,4 @@
-// Test and bench bodies are exempt from the 70-code-line ceiling (AGENTS.md item 6).
+// Test and bench bodies are exempt from the 70-code-line ceiling.
 #![allow(clippy::too_many_lines)]
 // Bench helpers cast small loop indices between usize/i64 freely.
 #![allow(clippy::cast_possible_wrap)]
@@ -1396,7 +1396,7 @@ fn bench_list_blocks(c: &mut Criterion) {
 
 /// `batch_resolve` — resolve 50 ids in a 100K DB. Budget: 1 ms.
 ///
-/// SQL-review Phase 4 (commit `4a4128fd`) tightened the space filter
+/// Commit `4a4128fd` tightened the space filter
 /// from `COALESCE(b.page_id, b.id) IN (...)` to `b.page_id IN (...)`,
 /// matching the invariant migration 0066 backfilled. The fixture must
 /// therefore set `page_id` to a non-NULL page that carries the `space`
@@ -1684,16 +1684,16 @@ fn bench_export_page_markdown(c: &mut Criterion) {
     let observed = rt
         .block_on(export_page_markdown_inner(&pool, EXPORT_PAGE_ID))
         .unwrap();
-    assert!(
-        observed.starts_with("# SLO Export Page\n"),
+    // Read by the format's own reader, so a dialect change cannot break the
+    // probe; the `# Title` heading reads as the first block, hence `+ 1`.
+    let exported = agaric_engine::import::parse_markdown_file(&observed).blocks;
+    assert_eq!(
+        exported.first().map(|block| block.content.as_str()),
+        Some("# SLO Export Page"),
         "export_page_markdown @ 100K: untimed probe must export the fixture page (#3304)"
     );
-    // Counted by the format's own reader, so a dialect change cannot zero the
-    // count; the `# Title` heading reads as a block too, hence `+ 1`.
     assert_eq!(
-        agaric_engine::import::parse_markdown_file(&observed)
-            .blocks
-            .len(),
+        exported.len(),
         CHILD_COUNT + 1,
         "export_page_markdown @ 100K: untimed probe must serialize all 2K fixture children (#3304)"
     );
@@ -4545,7 +4545,7 @@ fn bench_list_page_links(c: &mut Criterion) {
     let pool = rt.block_on(fresh_pool(&dir, "slo_page_links"));
     rt.block_on(seed_pages_with_links(&pool, FIXTURE_SIZE));
     rt.block_on(assign_all_to_slo_space(&pool));
-    // SQL-review §H-2: the fixture seeds `block_links` directly,
+    // The fixture seeds `block_links` directly,
     // bypassing the materializer's per-`ReindexBlockLinks` rollup. Run
     // a single `rebuild_page_link_cache` so the read path can hit the
     // cache (the production hot path is populated incrementally; this
@@ -6690,19 +6690,11 @@ mod mcp_reads {
             .unwrap()
     }
 
-    /// Blocks in a page read: the Document dialect the MCP page tools render
-    /// (#6190) ends every block with its `^ID`, on its last line.
-    fn anchored_blocks(result: &Value) -> usize {
-        result["markdown"]
-            .as_str()
-            .unwrap()
-            .lines()
-            .filter(|line| {
-                line.split_whitespace()
-                    .next_back()
-                    .is_some_and(|word| word.starts_with('^'))
-            })
-            .count()
+    /// Blocks in a page read, counted by the format's own reader.
+    fn blocks_read(result: &Value) -> usize {
+        agaric_engine::import::parse_markdown_file(result["markdown"].as_str().unwrap())
+            .blocks
+            .len()
     }
 
     /// Time `tool` with `args`, one call per iteration.
@@ -6757,7 +6749,7 @@ mod mcp_reads {
             "mcp get_page_markdown @ 100K: untimed probe must read the fixture page"
         );
         assert_eq!(
-            anchored_blocks(&observed),
+            blocks_read(&observed),
             PAGE_CHILDREN,
             "mcp get_page_markdown @ 100K: untimed probe must read every fixture block"
         );
@@ -6784,7 +6776,7 @@ mod mcp_reads {
             "mcp get_journal @ 100K: untimed probe must find the fixture day"
         );
         assert_eq!(
-            anchored_blocks(&observed),
+            blocks_read(&observed),
             JOURNAL_CHILDREN,
             "mcp get_journal @ 100K: untimed probe must read every block of the day"
         );

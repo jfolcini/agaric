@@ -153,7 +153,7 @@ impl PropertyLines {
         self.refs.insert(name, Ok(id));
     }
 
-    /// The key `typed` names (D13): the one definition it folds to, the
+    /// The key `typed` names: the one definition it folds to, the
     /// built-in ones included. Two that fold alike are never guessed
     /// between, and a key none folds to is a custom key: both stay as typed.
     pub(super) fn canonical_key(&self, typed: &str) -> String {
@@ -169,8 +169,9 @@ impl PropertyLines {
 
     /// Give each of `blocks`' properties its [`Self::canonical_key`], except a
     /// key the block with its anchor in `held` holds as written: keys were
-    /// stored as typed before D13, so that line is that property. A `key::`
-    /// line with no value clears a key the block holds (P7); for any other key
+    /// stored as typed before they folded to a definition, so that line is that
+    /// property. A `key::` line with no value clears a key the block holds; for
+    /// any other key
     /// it clears nothing, so it is what the user typed and stays as text in
     /// the block.
     pub(super) fn canonicalize(
@@ -376,7 +377,7 @@ impl PropertyLines {
 
     /// Give each of `blocks`' properties its canonical key, and keep each line
     /// whose value [`Self::read`] refuses as text, as it was written at the end
-    /// of its block, with one warning naming it (D11). A refused ref value
+    /// of its block, with one warning naming it. A refused ref value
     /// names no one page, so its `[[` is escaped: the name pass neither creates
     /// that page nor warns again.
     pub(super) fn keep_refused_as_text(

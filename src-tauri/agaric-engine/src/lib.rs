@@ -1,7 +1,7 @@
-// Test bodies are exempt from the 70-code-line ceiling (AGENTS.md "Patterns
-// caught in review" item 6); production functions over it carry `#[expect]`
-// so the marker expires when the function is split (#4639).
-#![cfg_attr(test, allow(clippy::too_many_lines))]
+// Test bodies are exempt from the 70-code-line ceiling and the `debug_assert!`
+// ban; production functions over the ceiling carry `#[expect]` so the marker
+// expires when the function is split (#4639).
+#![cfg_attr(test, allow(clippy::too_many_lines, clippy::disallowed_macros))]
 // `recursion_depth_exceeding_limit` (rust-lang/rust#159228), a future hard
 // error the pinned nightly already reports: proving these async futures `Send`
 // nests deeper than the default limit of 128.
@@ -151,9 +151,9 @@ pub mod reverse;
 /// stay app-side as `materializer_app_tests`.
 pub mod materializer;
 
-/// TEST-PROPTEST-B (#150): shared seeded-DB proptest fixture harness —
+/// #150: shared seeded-DB proptest fixture harness —
 /// random valid block trees + op chains over a real pool. Reused by
-/// `tests/reverse_proptest_b1.rs` here and by the app crate's B2-B4
-/// proptests, hence `test-util` rather than `cfg(test)`.
+/// `tests/reverse_proptest_b1.rs` here and by the app crate's
+/// materializer proptests (#1683), hence `test-util` rather than `cfg(test)`.
 #[cfg(any(test, feature = "test-util"))]
 pub mod proptest_db_harness;

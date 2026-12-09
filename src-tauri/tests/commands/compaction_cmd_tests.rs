@@ -1,7 +1,7 @@
 use crate::prelude::*;
 
 // ======================================================================
-// Op log compaction commands (F-20)
+// Op log compaction commands
 // ======================================================================
 
 #[tokio::test]
@@ -213,7 +213,7 @@ async fn compact_op_log_cmd_noop_when_no_old_ops() {
 /// eligible ops. Seeds N eligible ops and asserts `ops_deleted` matches the
 /// real row delta in `op_log`.
 #[tokio::test]
-async fn compact_op_log_returns_real_deleted_count_l42() {
+async fn compact_op_log_returns_real_deleted_count() {
     let (pool, _dir) = test_pool().await;
 
     // Pre-seed N=4 eligible (old) ops + 1 recent op so the recount,

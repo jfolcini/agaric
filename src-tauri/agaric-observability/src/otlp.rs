@@ -100,7 +100,7 @@
 //! [`build_otlp_span_exporter`] returns `None` (after a `tracing::warn!`) if the
 //! HTTP client or OTLP builder cannot be constructed — a misconfigured collector
 //! then degrades to file-only export rather than panicking or taking down the
-//! trace pipeline. Scope is TRACES ONLY for M8 (logs/metrics OTLP are a deferred
+//! trace pipeline. Scope is TRACES ONLY (logs/metrics OTLP are a deferred
 //! follow-up).
 
 use std::time::Duration;

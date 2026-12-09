@@ -49,7 +49,7 @@ async fn mk_tools() -> (ReadOnlyTools, Materializer, TempDir) {
     // `init_pool` returns a single combined pool, so reuse it
     // for both the reader and writer slots in this fixture. The
     // production wiring uses split `init_pools` semantics; the
-    // dedicated `tests_m82` block below exercises that path.
+    // dedicated `split_pool_tests` block below exercises that path.
     let tools = ReadOnlyTools::new(
         pool.clone(),
         pool,
@@ -1170,7 +1170,7 @@ async fn get_block_not_found_error() {
 /// SQLite (whose default `=` is case-sensitive). Without the
 /// normalisation, this test would surface as `NotFound`.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn get_block_accepts_lowercase_ulid_l121() {
+async fn get_block_accepts_lowercase_ulid() {
     let (tools, mat, _dir) = mk_tools().await;
     let blk = create_block_inner(
         &tools.pool,
@@ -2042,7 +2042,7 @@ async fn snapshot_list_spaces_response_shape() {
 // #694 — journal_for_date normalises space_id at the boundary
 // -------------------------------------------------------------------
 
-/// #694 / sibling of `get_block_accepts_lowercase_ulid_l121`:
+/// #694 / sibling of `get_block_accepts_lowercase_ulid`:
 /// `journal_for_date` was the only handler that skipped
 /// `normalize_ulid_arg` on `space_id`, so a lowercase space ULID
 /// surfaced as a spurious "space not found".
@@ -2573,7 +2573,7 @@ async fn list_pages_cursor_pagination_roundtrip() {
 // either side of the JSON boundary surfaces as a wire-shape failure.
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn list_tags_paginates_m85() {
+async fn list_tags_paginates() {
     let (tools, mat, _dir) = mk_tools().await;
     let space = mk_space(&tools.pool, "S").await;
     // Seed 6 tag blocks; with limit=4 the first page must overflow and
@@ -2611,7 +2611,7 @@ async fn list_tags_paginates_m85() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn list_property_defs_paginates_m85() {
+async fn list_property_defs_paginates() {
     let (tools, _mat, _dir) = mk_tools().await;
     crate::commands::tests::common::ensure_test_space_with_defs(&tools.pool).await;
     // Use the space's defaults and the built-ins (~19 rows) — with limit=4
@@ -3247,7 +3247,7 @@ async fn snapshot_list_property_defs_response_shape() {
 async fn snapshot_get_agenda_response_shape() {
     let (tools, mat, _dir) = mk_tools().await;
 
-    // I-MCP-6: seed a single repeating block so the projection has at
+    // Seed a single repeating block so the projection has at
     // least one entry to surface. With an empty DB the response is
     // `[]`, which never exercises the populated `AgendaRangeEntry`
     // wire shape (`block` / `date` / `source` / `projected`) — letting a

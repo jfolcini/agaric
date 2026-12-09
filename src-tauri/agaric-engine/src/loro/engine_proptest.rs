@@ -291,6 +291,7 @@ fn resolve_op(
             let target = purgeable[*index % purgeable.len()];
             Some(OpPayload::PurgeBlock(PurgeBlockPayload {
                 block_id: BlockId::from_trusted(target),
+                space_id: None,
             }))
         }
         OpKind::Move { index, position } => {

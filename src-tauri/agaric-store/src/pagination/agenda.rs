@@ -86,7 +86,7 @@ pub async fn list_agenda(
 /// The cursor carries both `date` (encoded in `deleted_at` field for reuse)
 /// and `block_id` for keyset pagination.
 ///
-/// **H-8 fix:** the cursor must encode `ac.date` (the actual sort key used
+/// **Cursor date:** the cursor must encode `ac.date` (the actual sort key used
 /// by the SQL `ORDER BY` / `WHERE`), not `b.due_date` / `b.scheduled_date`.
 /// When an `agenda_cache` row's source is e.g. a custom property, the
 /// `ac.date` is unrelated to either column on `blocks`, so deriving the

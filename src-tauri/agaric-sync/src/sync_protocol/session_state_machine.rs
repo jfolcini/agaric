@@ -988,7 +988,7 @@ impl SyncOrchestrator {
         // short-circuits when the import changed nothing — see
         // `enqueue_inbound_sync_rebuilds`. Non-fatal: a queue-closed error must not
         // unwind the sync session — the projection already committed — so log + continue
-        // (mirrors `dispatch_background_or_warn`).
+        // (mirrors `Materializer::dispatch_commit`).
         if let Err(e) = self
             .host
             .enqueue_inbound_sync_rebuilds(changed_blocks, &[])
@@ -1412,7 +1412,7 @@ impl SyncOrchestrator {
                 self.on_op_log_batch(records, is_last).await
             }
 
-            // ---- File transfer (F-14) ---------------------------------------
+            // ---- File transfer ---------------------------------------
             // File-transfer messages are read directly off the wire by
             // `sync_files::run_file_transfer_{initiator,responder}` after the
             // daemon-layer loop exits on `SyncState::Complete`. One reaching

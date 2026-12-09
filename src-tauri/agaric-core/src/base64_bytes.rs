@@ -15,9 +15,9 @@ use serde::{Deserialize, Deserializer};
 
 /// Upload bytes: a `Vec<u8>` here, standard padded base64 on the wire.
 ///
-/// A newtype, not `#[serde(deserialize_with)]` on a `Vec<u8>` field: specta
-/// splits every type holding such a field into `_Serialize` and `_Deserialize`
-/// twins in `bindings.ts`.
+/// A newtype, not `#[serde(deserialize_with)]` on a `Vec<u8>` field:
+/// `bindings.ts` holds one shape per type (`.disable_serde_phases()`), which
+/// would type that field as its Rust type, `number[]`, not the wire's string.
 #[derive(Debug, Clone, specta::Type)]
 pub struct Base64Bytes(#[specta(type = String)] pub Vec<u8>);
 

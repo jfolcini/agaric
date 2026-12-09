@@ -396,7 +396,7 @@ async fn find_prior_property(
 //     to the inner helper still finds prior data stored under its
 //     canonical uppercase ULID form.
 #[cfg(test)]
-mod tests_m64 {
+mod block_id_column_tests {
     use super::*;
     use agaric_core::ulid::BlockId;
     use agaric_store::op::{DeletePropertyPayload, OpPayload, SetPropertyPayload};

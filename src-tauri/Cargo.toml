@@ -54,14 +54,13 @@ workspace = true
 unsafe_code = "deny"
 
 [workspace.lints.clippy]
-# A mid-character index panics, and release builds abort on panic (AGENTS.md
-# pattern 8); a `debug_assert!` body is compiled out of release (pattern 5).
+# A mid-character index panics, and release builds abort on panic; a side
+# effect inside a `debug_assert!` is compiled out of release with it.
 string_slice = "deny"
 debug_assert_with_mut_call = "deny"
-# 70-code-line function ceiling (AGENTS.md "Patterns caught in review" item 6);
-# the threshold is `too-many-lines-threshold` in clippy.toml. Existing violators
-# carry `#[expect]`, which fails once the function is split, so the count only
-# goes down (#4639).
+# 70-code-line function ceiling; the threshold is `too-many-lines-threshold`
+# in clippy.toml. Existing violators carry `#[expect]`, which fails once the
+# function is split, so the count only goes down (#4639).
 too_many_lines = "warn"
 cast_possible_truncation = "warn"
 cast_sign_loss = "warn"
@@ -143,7 +142,7 @@ test-util = [
 # gated nothing in this crate. Run the tools with
 # `cargo run -p agaric-diagnostics --bin <name>`.
 # `rmcp` is a hard dep (was previously gated behind the
-# `mcp_rmcp_spike` feature during the M1/M2 spike). The adapter in
+# `mcp_rmcp_spike` feature during the spike). The adapter in
 # `mcp/rmcp_spike.rs` is the production tools/call dispatcher.
 # Phase 3 day-9 — `loro-shadow` feature flag retired. The
 # Loro CRDT engine is now the only path: `loro` and `xxhash-rust` are
@@ -564,7 +563,7 @@ panic = "unwind"
 inherits = "test"
 debug = "none"
 
-# Dev-build link-time trim (PEND-37, local dev speed). The link step is the
+# Dev-build link-time trim (local dev speed). The link step is the
 # long pole of incremental compiles on this graph (see docs/BUILD.md §"Speed
 # up Rust builds" — 200K LOC + the Tauri/sqlx/Loro/OTel/rustls/reqwest tree);
 # the default dev profile emits full `debug = 2` debuginfo for EVERY crate,

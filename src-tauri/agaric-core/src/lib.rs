@@ -1,7 +1,7 @@
-// Test bodies are exempt from the 70-code-line ceiling (AGENTS.md "Patterns
-// caught in review" item 6); production functions over it carry `#[expect]`
-// so the marker expires when the function is split (#4639).
-#![cfg_attr(test, allow(clippy::too_many_lines))]
+// Test bodies are exempt from the 70-code-line ceiling and the `debug_assert!`
+// ban; production functions over the ceiling carry `#[expect]` so the marker
+// expires when the function is split (#4639).
+#![cfg_attr(test, allow(clippy::too_many_lines, clippy::disallowed_macros))]
 //! `agaric-core` — foundation crate for the layered-workspace split (#2621).
 //!
 //! Wave 1: the pure-leaf modules carved out of the `agaric` app crate.

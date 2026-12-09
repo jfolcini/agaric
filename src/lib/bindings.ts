@@ -895,7 +895,7 @@ export const commands = {
 	 *  sink). Fire-and-forget on the frontend side; always returns `Ok(())`.
 	 * 
 	 *  `#[instrument(skip_all, fields(count = spans.len()))]` records only the batch
-	 *  size — never the span payload — satisfying the M2a command-instrumentation
+	 *  size — never the span payload — satisfying the command-instrumentation
 	 *  guard while keeping content/PII out of the span.
 	 */
 	ingestOtelSpans: (spans: FrontendSpan[], options?: InvokeOptions) => typedError<null, AppError>(__TAURI_INVOKE("ingest_otel_spans", { spans }, options)),
@@ -1436,7 +1436,7 @@ export type AdvancedQueryRequest = {
 	 *  given. A term under three characters is a substring of the block's
 	 *  indexed text, as in search; a text of only such terms has no `MATCH`,
 	 *  so no score, and a `Relevance` sort key orders nothing. When `None`,
-	 *  the query is purely structural (full backward compat with the C1
+	 *  the query is purely structural (full backward compat with the structural-only
 	 *  engine) and [`SortSource::Relevance`] is rejected.
 	 */
 	fulltext?: string | null,
@@ -1749,9 +1749,9 @@ export type BacklinkSort = { type: "Created"; dir: SortDir } | { type: "Property
 /**
  *  Upload bytes: a `Vec<u8>` here, standard padded base64 on the wire.
  * 
- *  A newtype, not `#[serde(deserialize_with)]` on a `Vec<u8>` field: specta
- *  splits every type holding such a field into `_Serialize` and `_Deserialize`
- *  twins in `bindings.ts`.
+ *  A newtype, not `#[serde(deserialize_with)]` on a `Vec<u8>` field:
+ *  `bindings.ts` holds one shape per type (`.disable_serde_phases()`), which
+ *  would type that field as its Rust type, `number[]`, not the wire's string.
  */
 export type Base64Bytes = string;
 
@@ -2521,7 +2521,7 @@ export type FolderFile = {
  *  16); `start_unix_millis` / `end_unix_millis` are epoch-millisecond `f64`s
  *  (matching `performance.timeOrigin + performance.now()` on the frontend).
  *  `attributes` is a flat key/value list the frontend chose to attach — it is
- *  the frontend's job (M4 guard) to keep PII out of these.
+ *  the frontend's job (frontend guard) to keep PII out of these.
  */
 export type FrontendSpan = {
 	/**  W3C trace id (32 lowercase hex chars). The join key with backend spans. */
@@ -2555,7 +2555,7 @@ export type FrontendSpanAttr = {
 	key: string,
 	/**
 	 *  Attribute value (opaque — ids/counts/enums only; PII is the frontend's
-	 *  responsibility, enforced by the M4 guard).
+	 *  responsibility, enforced by the frontend guard).
 	 */
 	value: string,
 };
@@ -2615,7 +2615,7 @@ unit: DateBucketUnit };
 /**
  *  A grouping directive: bucket the matched rows by ONE dimension.
  * 
- *  C4 will extend this with per-group aggregates; for now it carries only
+ *  A later change will extend this with per-group aggregates; for now it carries only
  *  the [`GroupKey`].
  */
 export type GroupSpec = {
@@ -4989,7 +4989,7 @@ export type StatusInfo = {
 	bg_errors: number,
 	/**
 	 *  Foreground `ApplyOp` / `BatchApplyOps` tasks dropped after the
-	 *  100ms in-memory retry exhausted (C-2a). Surfaces
+	 *  100ms in-memory retry exhausted. Surfaces
 	 *  silent materializer divergence: a non-zero value means an
 	 *  apply-op landed in the op log but never reached the
 	 *  materialized `blocks` table on this run. Pair with the

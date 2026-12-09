@@ -240,7 +240,15 @@ function inSpace(entry: MockOpLogEntry, spaceId: string): boolean {
   if (blockId === null) return true
   // #5841 — a definition op's block is its space, which belongs to no space.
   if (SPACE_KEYED_OP_TYPES.has(entry.op_type)) return blockId === spaceId
-  return ownerSpaceOf(blocks.get(blockId) ?? { id: blockId }) === spaceId
+  const block = blocks.get(blockId)
+  if (block !== undefined) return ownerSpaceOf(block) === spaceId
+  // #7343 — a block with no row was purged: its ops are listed in every space
+  // unless its purge records another one.
+  return !opLog.some((o) => {
+    if (o.op_type !== 'purge_block' || opBlockId(o) !== blockId) return false
+    const purgedFrom = (JSON.parse(o.payload) as { space_id?: string }).space_id
+    return purgedFrom !== undefined && purgedFrom !== spaceId
+  })
 }
 
 /** Mirrors the `pb.depth < 100` guard on the `page_blocks` CTE. */

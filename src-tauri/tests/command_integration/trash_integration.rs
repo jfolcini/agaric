@@ -4,7 +4,7 @@ use agaric_lib::soft_delete;
 use agaric_store::op_log;
 
 // ======================================================================
-// restore_all_deleted_inner — happy paths (B-46)
+// restore_all_deleted_inner — happy paths
 // ======================================================================
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -121,7 +121,7 @@ async fn restore_all_deleted_handles_cascade_deleted_blocks() {
 
 /// `restore_all_deleted_inner` must refresh the
 /// denormalised `page_id` column synchronously inside its own tx,
-/// mirroring the M6 fix in `restore_block_inner`
+/// mirroring the page_id refresh in `restore_block_inner`
 /// (`commands/blocks/crud.rs:1028-1099`). Pre-fix, the column was only
 /// rewritten by the async `RebuildPageIds` materializer task, leaving
 /// an observable staleness window after the bulk-restore tx
@@ -182,7 +182,7 @@ async fn restore_all_deleted_synchronously_refreshes_page_id() {
     );
 
     // Move leaf to page_b — leaf.page_id is now page_b (sync update
-    // by move_block_inner's M6 path).
+    // by move_block_inner's page_id refresh).
     move_block_inner(
         &pool,
         DEV,
@@ -238,7 +238,7 @@ async fn restore_all_deleted_synchronously_refreshes_page_id() {
 }
 
 // ======================================================================
-// purge_all_deleted_inner — happy paths (B-46)
+// purge_all_deleted_inner — happy paths
 // ======================================================================
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

@@ -120,11 +120,11 @@ async fn full_lifecycle_create_edit_delete_restore_edit() {
 ///    repaired the row until an unrelated lifecycle event happened to
 ///    fan one out.
 /// 5. Plant that stale value back by hand and restore the leaf. With
-///    the M6 fix this synchronously rewrites `leaf.page_id = page_b`
-///    inside the restore tx; without M6 the leaf would stay at
+///    the fix this synchronously rewrites `leaf.page_id = page_b`
+///    inside the restore tx; without it the leaf would stay at
 ///    `page_a` (no sync update; async path is blocked by the
-///    shutdown). The hand-planted value is what keeps M6 falsifiable
-///    now that the move no longer leaves drift of its own — M6 is the
+///    shutdown). The hand-planted value is what keeps the fix falsifiable
+///    now that the move no longer leaves drift of its own — the fix is the
 ///    restore path's own re-derivation, and it has to hold against
 ///    drift from ANY source (a replayed remote move, a crash between
 ///    the two writes, a repaired-but-not-yet-swept row), not just the
@@ -191,8 +191,8 @@ async fn restore_block_synchronously_refreshes_page_id() {
     // Shut down the materialiser BEFORE the move/restore pair so any
     // bg tasks they dispatch (RebuildPageIds in particular) cannot
     // mask the sync-update behaviour we are testing. After shutdown
-    // `dispatch_background` returns Err and the `_or_warn` wrapper in
-    // `commit_and_dispatch` swallows it — the command tx still
+    // the enqueue fails and `dispatch_commit` (called by
+    // `commit_and_dispatch`) logs and swallows it — the command tx still
     // commits, only the async catch-up is blocked.
     mat.shutdown();
 
@@ -236,7 +236,7 @@ async fn restore_block_synchronously_refreshes_page_id() {
          the moment the block is restored"
     );
 
-    // Plant the stale value by hand so the M6 assertion below still
+    // Plant the stale value by hand so the assertion below still
     // has teeth. The restore path's own re-derivation must repair
     // drift regardless of where the drift came from; #3919 removed the
     // local move as one source of it, not the requirement.
@@ -247,9 +247,9 @@ async fn restore_block_synchronously_refreshes_page_id() {
         .await
         .unwrap();
 
-    // Restore the leaf. With the M6 sync refresh in place, this
+    // Restore the leaf. With the sync refresh in place, this
     // rewrites leaf.page_id = page_b inside the restore tx itself.
-    // Without M6, the sync path leaves it at page_a (the async
+    // Without the refresh, the sync path leaves it at page_a (the async
     // RebuildPageIds catch-up is blocked by the shutdown).
     restore_block_inner(&pool, DEV, &mat, leaf.id.clone(), del.deleted_at)
         .await

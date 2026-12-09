@@ -11,7 +11,7 @@
 //!
 //! 1. **The ops past the apply cursor.** When the engines were built from
 //!    their saved rows (#6521) they hold every such op, and only its index
-//!    fan-out is dispatched again. Otherwise, **C-2b — boot-time op-log
+//!    fan-out is dispatched again. Otherwise, **boot-time op-log
 //!    replay**: walks
 //!    `op_log WHERE seq > materializer_apply_cursor.materialized_through_seq`,
 //!    leaves out the ops every saved snapshot holds,
@@ -82,14 +82,14 @@ pub struct RecoveryReport {
     /// Non-fatal errors encountered while recovering individual drafts.
     /// Each entry is `"block_id: error message"`.
     pub draft_errors: Vec<String>,
-    /// C-2b: number of ops re-enqueued through the materializer foreground
+    /// Number of ops re-enqueued through the materializer foreground
     /// queue at boot. Includes ops that were already idempotently applied
     /// — see `ReplayReport::ops_replayed` for the details.
     pub ops_replayed: u64,
-    /// C-2b: ops the replay pass skipped without enqueuing (reserved for
+    /// Ops the replay pass skipped without enqueuing (reserved for
     /// future per-record idempotency detection). Always 0 today.
     pub ops_skipped_idempotent: u64,
-    /// C-2b: non-fatal errors encountered during replay enqueue.
+    /// Non-fatal errors encountered during replay enqueue.
     pub replay_errors: Vec<String>,
     /// #535: number of leftover write-ahead `loro_sync_inbox` slots replayed
     /// (re-imported + re-projected, then cleared) at boot. Non-zero means a
@@ -111,7 +111,7 @@ pub struct RecoveryReport {
 }
 
 impl RecoveryReport {
-    /// #1255: were unmaterialized ops LEFT UNAPPLIED by the C-2b op-log
+    /// #1255: were unmaterialized ops LEFT UNAPPLIED by the boot-time op-log
     /// replay?
     ///
     /// # What `replay_errors` actually holds (#3311)
@@ -169,7 +169,7 @@ impl RecoveryReport {
     }
 }
 
-/// #1255: name of the Tauri event emitted once at boot when the C-2b
+/// #1255: name of the Tauri event emitted once at boot when the boot-time
 /// op-log replay failed wholesale. The frontend listens for this and
 /// shows a persistent "data may be incomplete" banner; it also backfills
 /// the state via the `get_recovery_status` command for the late-mount

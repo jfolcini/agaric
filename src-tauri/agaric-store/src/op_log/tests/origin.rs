@@ -151,7 +151,7 @@ fn extract_block_id_from_payload_missing_field_returns_none() {
 /// corruption.
 ///
 /// Uses `#[tokio::test]` to mirror the working pattern in
-/// `materializer::tests::dispatch_background_or_warn_logs_seq_and_device_id_on_serde_error`
+/// `materializer::tests::dispatch_commit_logs_seq_and_device_id_on_serde_error`
 /// — the per-thread `set_default` guard is reliably honoured by
 /// `tracing::warn!` calls when established inside a tokio test.
 #[tokio::test]
@@ -303,7 +303,7 @@ async fn extract_block_id_from_payload_truncates_prefix_to_80_chars() {
 /// returned by `all_op_payloads()`.  Adding a future op type to
 /// that helper automatically extends this test's coverage.
 #[tokio::test]
-async fn op_record_caches_extracted_block_id_l13() {
+async fn op_record_caches_extracted_block_id() {
     let (pool, _dir) = test_pool().await;
 
     let mut seq_so_far = 0;
@@ -350,7 +350,7 @@ async fn op_record_caches_extracted_block_id_l13() {
 /// would re-introduce the JSON parse the sidecar was added to
 /// avoid.
 #[tokio::test]
-async fn get_op_by_seq_populates_block_id_sidecar_l13() {
+async fn get_op_by_seq_populates_block_id_sidecar() {
     let (pool, _dir) = test_pool().await;
 
     let appended = append_local_op_at(&pool, TEST_DEVICE, make_create_payload("BLK-L13"), FIXED_TS)
@@ -373,7 +373,7 @@ async fn get_op_by_seq_populates_block_id_sidecar_l13() {
     );
 }
 
-/// (sibling of `get_op_by_seq_populates_block_id_sidecar_l13`):
+/// (sibling of `get_op_by_seq_populates_block_id_sidecar`):
 /// the bulk read path (`get_ops_since`) must also project
 /// `op_log.block_id` so every row in the result set has the cached
 /// sidecar populated.  This is the path the materializer uses on
@@ -381,7 +381,7 @@ async fn get_op_by_seq_populates_block_id_sidecar_l13() {
 /// sidecar `None` for every replayed op and re-introduce the
 /// dispatch-time parse.
 #[tokio::test]
-async fn get_ops_since_populates_block_id_sidecar_l13() {
+async fn get_ops_since_populates_block_id_sidecar() {
     let (pool, _dir) = test_pool().await;
 
     for i in 1..=3 {
@@ -409,7 +409,7 @@ async fn get_ops_since_populates_block_id_sidecar_l13() {
     }
 }
 
-/// B-1 (sql-review-2026-05-14): migration 0062 adds a compound
+/// Migration 0062 adds a compound
 /// `exactly_one_value` CHECK constraint on `block_properties`
 /// enforcing that exactly one of `value_text`, `value_num`,
 /// `value_date`, `value_ref`, `value_bool` is non-null per row.

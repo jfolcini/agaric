@@ -1,9 +1,9 @@
-//! Seeded-DB proptest fixture harness (TEST-PROPTEST-B, issue #150).
+//! Seeded-DB proptest fixture harness (issue #150).
 //!
 //! A reusable [`proptest`] generator + driver for **random valid block
 //! trees + op chains** over a real (TempDir-backed) SQLite pool. Built
 //! for the Tier-B property tests that exercise DB-bound logic — code
-//! that reads the `op_log` (and, for B2-B4, the materialised tables)
+//! that reads the `op_log` (and, for the materializer proptests (#1683), the materialised tables)
 //! rather than pure in-memory functions.
 //!
 //! Tier A proptests (`word_diff`, `space_filter_canonical`,
@@ -39,23 +39,23 @@
 //! step seconds), so the `(created_at, seq)` ordering the reverse-op
 //! prior-state lookups depend on is stable across runs.
 //!
-//! # What is reusable for B2-B4
+//! # What is reusable for the materializer proptests (#1683)
 //!
 //! * [`AppliedChain`] + [`OpKind`] + [`ChainModel`] — the typed op-chain
-//!   IR and the running validity model. B2 (materializer apply
-//!   round-trip) and B3/B4 (sync convergence) reuse the *same* generated
+//!   IR and the running validity model. The materializer apply
+//!   round-trip and sync convergence proptests reuse the *same* generated
 //!   chains; they differ only in what they assert after seeding.
-//! * [`op_chain_strategy`] / [`seed_chain`] — generate + append. B2 will
+//! * [`op_chain_strategy`] / [`seed_chain`] — generate + append. The apply round-trip will
 //!   additionally call `Materializer::apply_op` over the seeded ops and
-//!   compare materialised state; B3/B4 will replay the chain on a second
+//!   compare materialised state; sync convergence will replay the chain on a second
 //!   pool / engine and assert convergence.
 //! * [`observe_prior_text`] / [`observe_prior_position`] /
 //!   [`observe_prior_property`] — op-log-derived observable-state oracles.
 //!   These deliberately re-derive prior state *independently* of the
 //!   `reverse::*` helpers (a hand-rolled `BTreeMap` replay of the chain),
-//!   so the B1 inverse-law test is not tautological (oracle ≠ code under
-//!   test). B2-B4 can reuse them as a cheap state oracle that needs no
-//!   materializer.
+//!   so the inverse-law test is not tautological (oracle ≠ code under
+//!   test). The materializer proptests can reuse them as a cheap state oracle
+//!   that needs no materializer.
 //!
 //! # Scope discipline
 //!
@@ -65,7 +65,7 @@
 //! DeleteProperty / **AddAttachment** / **DeleteAttachment**.
 //!
 //! **#2681:** `PurgeBlock` and the attachment ops used to be excluded here
-//! ("covered by the B1 mapping test directly"), so no randomized chain ever
+//! ("covered by the mapping test directly"), so no randomized chain ever
 //! interleaved them. They are now generated:
 //!
 //! * `PurgeBlock` is gated on a currently soft-deleted block (a *deleted
@@ -74,7 +74,7 @@
 //! * `AddAttachment` / `DeleteAttachment` draw a fresh `attachment_id` per
 //!   add and only delete an attachment the chain previously added, so
 //!   `reverse::compute_reverse` can reconstruct the prior `add_attachment`
-//!   from the op log alone (the B1 inverse law). `RenameAttachment` is left
+//!   from the op log alone (the inverse law). `RenameAttachment` is left
 //!   out — its reverse needs no chain state, so a directed test suffices.
 //!
 //! ## Valid `deleted_at_ref` for Restore (#2681)
@@ -88,7 +88,7 @@
 //! `materializer::handlers::apply_reproject_proptest`) then stamps a
 //! `deleted_at` that the minted ref matches exactly, so the SQL cohort restore
 //! is a real un-delete rather than a silent no-op.
-// Test harness: exempt from the 70-code-line ceiling (AGENTS.md item 6).
+// Test harness: exempt from the 70-code-line ceiling.
 #![allow(clippy::too_many_lines)]
 
 use proptest::prelude::*;
@@ -162,7 +162,7 @@ const ATTACHMENT_NAMES: &[&str] = &["a.png", "b.png", "c.png"];
 // up-front (the same trick `loro::engine_proptest` uses).
 // ---------------------------------------------------------------------------
 
-/// One step in a generated op chain. Reusable IR for B1-B4.
+/// One step in a generated op chain. Reusable IR for the op-chain proptests.
 #[derive(Debug, Clone)]
 pub enum OpKind {
     /// Create a new block. `parent_choice` selects a parent from the
@@ -318,7 +318,7 @@ pub fn op_chain_strategy(
 // ---------------------------------------------------------------------------
 
 /// Running validity model used to resolve [`OpKind`] sketches into typed
-/// [`OpPayload`]s. Reusable across B1-B4 — it is the single source of
+/// [`OpPayload`]s. Reusable across the op-chain proptests — it is the single source of
 /// "what is a structurally valid next op given the chain so far".
 pub struct ChainModel {
     /// Fixed pool of valid ULIDs to draw block ids from.
@@ -587,6 +587,7 @@ impl ChainModel {
                 }
                 Some(OpPayload::PurgeBlock(PurgeBlockPayload {
                     block_id: BlockId::from_trusted(&target),
+                    space_id: None,
                 }))
             }
             OpKind::Move {
@@ -794,15 +795,15 @@ impl ChainModel {
 
 /// The result of seeding an op chain into a pool: the appended op records
 /// (in chain order) alongside the typed payloads that produced them.
-/// Reusable by B2-B4 — e.g. B2 can iterate `records` and apply each op to
-/// a `Materializer`, B3/B4 can replay `payloads` onto a second pool.
+/// Reusable by the materializer proptests — e.g. apply each op in `records` to
+/// a `Materializer`, or replay `payloads` onto a second pool.
 pub struct AppliedChain {
     pub records: Vec<OpRecord>,
     pub payloads: Vec<OpPayload>,
 }
 
 impl AppliedChain {
-    /// Every (record, payload) pair in chain order. The B1 inverse-law test
+    /// Every (record, payload) pair in chain order. The inverse-law test
     /// iterates all of them and classifies per op: reversible ops must reverse
     /// to the documented inverse, while the unconditionally non-reversible
     /// `purge_block` (#2681: now emitted by the generator) is expected to be
@@ -834,7 +835,7 @@ pub fn ts_for(n: usize) -> i64 {
 /// same model-driven validity discipline [`seed_chain`] applies, minus the
 /// side effects.
 ///
-/// B2-B4 (the materializer apply/reproject proptests, issue #1683) need the
+/// The materializer apply/reproject proptests (#1683) need the
 /// resolved payloads *before* they are appended so they can re-anchor every
 /// root `CreateBlock` under a pre-seeded page (so `resolve_block_space`
 /// succeeds and every op routes through the production engine path rather
@@ -894,13 +895,13 @@ pub async fn seed_chain_with_pool_size(
 //
 // These re-derive observable prior state by an INDEPENDENT replay of the
 // op log (a hand-rolled BTreeMap fold), deliberately NOT calling the
-// `reverse::*` helpers — so the B1 inverse-law assertion is a genuine
+// `reverse::*` helpers — so the inverse-law assertion is a genuine
 // oracle comparison, not a tautology against the code under test.
 //
 // "Observable state" here is the op-log projection the reverse functions
 // are contractually defined against (per reverse/tests.rs AGENTS note:
 // "Prior-state lookups use the op log exclusively, not the materialised
-// blocks table"). For B2-B4 these double as a cheap materializer-free
+// blocks table"). For the materializer proptests these double as a cheap materializer-free
 // state oracle.
 // ---------------------------------------------------------------------------
 

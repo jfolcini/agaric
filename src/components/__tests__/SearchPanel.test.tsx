@@ -2479,6 +2479,22 @@ describe('SearchPanel', () => {
       expect(useSearchHistoryStore.getState().bySpace['SPACE_TEST']).toEqual(['alpha', 'beta'])
     })
 
+    it('Delete with no highlighted row edits the text', async () => {
+      const user = userEvent.setup()
+      seedHistory(['alpha', 'beta'])
+
+      render(<SearchPanel />)
+      const input = screen.getByPlaceholderText(t('search.searchPlaceholder')) as HTMLInputElement
+      input.focus()
+      await screen.findByTestId('search-history-list')
+
+      await user.type(input, 'abc')
+      await user.keyboard('{Home}{Delete}')
+
+      expect(input.value).toBe('bc')
+      expect(useSearchHistoryStore.getState().bySpace['SPACE_TEST']).toEqual(['alpha', 'beta'])
+    })
+
     it('history dropdown has no axe violations while a row is active', async () => {
       const user = userEvent.setup()
       seedHistory(['alpha', 'beta'])

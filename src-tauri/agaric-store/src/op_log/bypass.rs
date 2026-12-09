@@ -90,7 +90,7 @@ pub async fn disable_op_log_mutation_bypass(
 }
 
 /// Compaction-prune the ops of a single device from `op_log`, encapsulating
-/// the H-13 immutability-trigger bypass bracket (#2895 slice 4).
+/// the op-log immutability bypass bracket (#2895 slice 4).
 ///
 /// Deletes rows older than `created_before` for `device_id` up to and
 /// including `max_seq`:
@@ -111,7 +111,7 @@ pub async fn disable_op_log_mutation_bypass(
 /// mark, so the allocator keeps counting from the pre-compaction frontier
 /// instead of falling back to `seq = 1`.
 ///
-/// This self-brackets the H-13 bypass (enable → delete →
+/// This self-brackets the op-log immutability bypass (enable → delete →
 /// disable) around its own DELETE, so a compaction loop that calls `prune`
 /// per device can't forget the bracket and each DELETE runs with the sentinel
 /// present. This is behaviourally identical to the previous "bracket once

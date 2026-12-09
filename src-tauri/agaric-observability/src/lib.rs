@@ -1,11 +1,11 @@
-// Test bodies are exempt from the 70-code-line ceiling (AGENTS.md "Patterns
-// caught in review" item 6); production functions over it carry `#[expect]`
-// so the marker expires when the function is split (#4639).
-#![cfg_attr(test, allow(clippy::too_many_lines))]
+// Test bodies are exempt from the 70-code-line ceiling and the `debug_assert!`
+// ban; production functions over the ceiling carry `#[expect]` so the marker
+// expires when the function is split (#4639).
+#![cfg_attr(test, allow(clippy::too_many_lines, clippy::disallowed_macros))]
 //! OpenTelemetry observability for the Agaric backend (issue #2110, M1a + M1b).
 //!
 //! This module turns the `tracing` spans **and** events emitted by backend
-//! commands into OpenTelemetry traces (M1a) and span-correlated logs (M1b) and
+//! commands into OpenTelemetry traces and span-correlated logs and
 //! writes both to LOCAL FILES. It plugs into the existing `init_logging`
 //! subscriber chain in `lib.rs` as a small set of optional
 //! `tracing_subscriber::Layer`s, and a Drop-guard flushes both pipelines on
@@ -26,7 +26,7 @@
 //!                                            │     ├─ ParentBased(TraceIdRatio) sampler
 //!                                            │     └─ BatchSpanProcessor ─► FileSpanExporter
 //!                                            │                                 └─► traces/*.log
-//!                                            └─ OTel logs bridge (events, M1b)
+//!                                            └─ OTel logs bridge (events)
 //!                                                   │  opentelemetry-appender-tracing
 //!                                                   ▼
 //!                                                SdkLoggerProvider
@@ -42,12 +42,12 @@
 //! Submodules: [`config`] (pure env parsing), [`exporter`] (the only place that
 //! knows the span/log on-disk formats + owns the shared rolling-file sink),
 //! [`provider`] (resource + sampler + batch processors for both signals),
-//! `layer` (the two tracing↔OTel bridges), [`metrics_exporter`] (the M6
-//! local-file metric exporter, reusing the shared sink) + [`metrics`] (the M6
+//! `layer` (the two tracing↔OTel bridges), [`metrics_exporter`] (the
+//! local-file metric exporter, reusing the shared sink) + [`metrics`] (the
 //! meter provider, observable counters over the existing materializer atomics,
 //! and latency histograms), [`guard`] (flush all three signals on exit).
 //!
-//! # M6 metrics (local-file, off by default)
+//! # Metrics (local-file, off by default)
 //!
 //! ```text
 //!   process-global atomics ──► observable counters ┐
@@ -80,7 +80,7 @@
 //!    file and the loopback collector (`otlp` + [`provider`]); the local-file
 //!    sink is never replaced. So the default + the privacy promise = local
 //!    files only, and a user cannot accidentally egress spans off-machine.
-//!    (Logs/metrics OTLP are a deferred follow-up; only traces egress in M8.)
+//!    (Logs/metrics OTLP are a deferred follow-up; only traces egress.)
 //! 2. **Off by default.** When `AGARIC_OTEL` is unset, [`init`] returns a no-op
 //!    `Observability { layers: <empty>, guard: None }`. An empty `Vec<Layer>`
 //!    is a no-op on the registry, so the existing logging behaviour is
@@ -168,7 +168,7 @@ use tracing_subscriber::registry::Registry;
 /// registers no guard.
 pub struct Observability {
     /// The OTel `tracing` layers — the trace bridge plus, when its sink built,
-    /// the M1b logs bridge.
+    /// the logs bridge.
     ///
     /// Returned as a `Vec` rather than two `Option` fields on purpose: a
     /// `Vec<Box<dyn Layer<Registry>>>` is *itself* one `Layer<Registry>`, so the
@@ -203,7 +203,7 @@ impl Observability {
 /// read-only disk). Otherwise builds the span exporter under `<log_dir>/traces/`,
 /// the batched `SdkTracerProvider`, and the trace layer; then — independently —
 /// the log exporter under `<log_dir>/otel-logs/`, its `SdkLoggerProvider`, and
-/// the M1b logs bridge layer; then — also independently — the M6 metric exporter
+/// the logs bridge layer; then — also independently — the metric exporter
 /// under `<log_dir>/metrics/`, its `SdkMeterProvider` (installed as the global
 /// meter provider, with the observable counters registered). Each of the logs +
 /// metrics signals degrades on its own: if only its sink is unwritable, the
@@ -235,7 +235,7 @@ pub fn init(
     let mut layers: Vec<Box<dyn Layer<Registry> + Send + Sync>> =
         vec![layer::build_trace_layer(&provider)];
 
-    // M1b — the OTel logs bridge is an independent signal: if its `otel-logs/`
+    // The OTel logs bridge is an independent signal: if its `otel-logs/`
     // sink can't be opened, traces still run (no logs layer, no logger guard).
     let logger_provider = match exporter::build_log_exporter(log_dir) {
         Some(log_exporter) => {
@@ -246,7 +246,7 @@ pub fn init(
         None => None,
     };
 
-    // M6 — the metrics pipeline is likewise an independent signal: if its
+    // The metrics pipeline is likewise an independent signal: if its
     // `metrics/` sink can't be opened, traces + logs still run (no meter
     // provider, no metrics in the guard). When built, install it as the
     // process-global meter provider (so the lazily-resolved latency-histogram
@@ -322,7 +322,7 @@ mod tests {
         assert_eq!(
             obs.layers.len(),
             2,
-            "enabled ⇒ both the trace bridge and the M1b logs bridge are present"
+            "enabled ⇒ both the trace bridge and the logs bridge are present"
         );
         assert!(obs.guard.is_some(), "enabled ⇒ guard present");
         assert!(
@@ -333,7 +333,7 @@ mod tests {
             tmp.path().join("otel-logs").is_dir(),
             "enabled ⇒ otel-logs/ dir created"
         );
-        // M6 — the metrics pipeline degrades independently, so an enabled boot
+        // The metrics pipeline degrades independently, so an enabled boot
         // on a writable dir must also create the metrics/ sink.
         assert!(
             tmp.path().join("metrics").is_dir(),
@@ -463,7 +463,7 @@ mod tests {
         }
     }
 
-    /// M1b headline guarantee: a `tracing` event emitted inside an instrumented
+    /// Headline guarantee: a `tracing` event emitted inside an instrumented
     /// span reaches the OTel logs bridge as a `LogRecord` **correlated** to that
     /// span (same `trace_id` + `span_id`), and leaks no PII through its
     /// attribute keys.

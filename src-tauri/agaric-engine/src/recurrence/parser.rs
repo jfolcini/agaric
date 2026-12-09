@@ -249,7 +249,7 @@ pub fn shift_date(date: &str, rule: &str) -> Result<Option<String>, AppError> {
 }
 
 #[cfg(test)]
-mod tests_m80 {
+mod yearly_recurrence_tests {
     //! Table-driven tests for `+Ny` (yearly) recurrence support.
 
     use super::shift_date;

@@ -1,6 +1,6 @@
 # agaric-store — persistence + read/query layer for the layered-workspace split (#2621).
 #
-# Wave S1 establishes the crate with the pure-leaf `cancellation` module
+# The crate starts with the pure-leaf `cancellation` module
 # (cooperative cancellation tokens; std + tokio only — no DB, no other app
 # module). Later waves add the DB core (`op`, `op_log`, `db`), then the
 # query modules. The `agaric` crate depends on this via a path dep and
@@ -136,11 +136,11 @@ tracing-subscriber = { version = "0.3.23", features = ["env-filter", "json"] }
 unsafe_code = "deny"
 
 [lints.clippy]
-# A mid-character index panics, and release builds abort on panic (AGENTS.md
-# pattern 8); a `debug_assert!` body is compiled out of release (pattern 5).
+# A mid-character index panics, and release builds abort on panic; a side
+# effect inside a `debug_assert!` is compiled out of release with it.
 string_slice = "deny"
 debug_assert_with_mut_call = "deny"
-too_many_lines = "warn"                     # AGENTS.md item 6; threshold in the workspace clippy.toml (#4639)
+too_many_lines = "warn"                     # 70-code-line ceiling; threshold in the workspace clippy.toml (#4639)
 cast_possible_truncation = "warn"
 cast_sign_loss = "warn"
 cast_possible_wrap = "warn"
