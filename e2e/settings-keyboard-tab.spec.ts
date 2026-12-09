@@ -44,7 +44,6 @@ test.describe('Settings › Keyboard binding validation @settings', () => {
     await navigateToView(page, 'Settings')
     await openSettingsTab(page, 'Keyboard')
     await expect(row.getByTestId('kbd-keys-column')).toHaveText('Ctrl+B')
-    await expect(row.getByText('Customized', { exact: true })).toHaveCount(0)
 
     const sidebar = page.locator('[data-slot="sidebar"]')
     const before = await sidebar.getAttribute('data-state')

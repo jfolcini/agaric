@@ -74,7 +74,7 @@ test.describe('Settings › GitHub & GitLab @settings', () => {
     await expect(panel.getByText('No GitLab servers yet', { exact: true })).toBeVisible()
     await expect(panel.getByRole('heading', { name: 'GitLab', exact: true })).toBeFocused()
   })
-  test('Replace token: Cancel and a rejected token keep the connection, Save token replaces it', async ({
+  test('Replace token: Cancel and a rejected token keep the connection, a good token saves and closes the form', async ({
     page,
   }) => {
     const panel = page.getByTestId('settings-panel-integrations')
