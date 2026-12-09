@@ -645,17 +645,17 @@ export function applyRevertForOp(
 ): void {
   const payload = JSON.parse(target.payload) as Record<string, unknown>
 
+  // #7388 — a purged block's row never comes back, so its ops are refused as
+  // `compute_reverses_newest_first` refuses them. A definition op names its
+  // space and an attachment rename or delete only its attachment, so they pass.
+  const targetId = (payload['block_id'] ?? payload['page_id']) as string | undefined
+  if (targetId !== undefined && !blocks.has(targetId)) throw nonReversibleRejection(target.op_type)
+
   const revertBlockless = BLOCKLESS_REVERTS[target.op_type]
   if (revertBlockless) {
     revertBlockless(payload, state, target)
     return
   }
-
-  // #7388 — a purged block's row never comes back, so its ops are refused as
-  // `compute_reverses_newest_first` refuses them. A definition op names its
-  // space, not a block, and is passed by.
-  const targetId = (payload['block_id'] ?? payload['page_id']) as string | undefined
-  if (targetId !== undefined && !blocks.has(targetId)) throw nonReversibleRejection(target.op_type)
 
   const blockId = payload['block_id'] as string
   forwardValueKey(target, payload)

@@ -226,6 +226,17 @@ describe('applyRevertForOp', () => {
     expect(blocks.size).toBe(0)
   })
 
+  it('refuses an add_attachment of a purged block and keeps the attachment row', () => {
+    const attachments = new Map([['ATT1', { id: 'ATT1', block_id: 'MISSING' }]])
+    const op = makeOp('add_attachment', { attachment_id: 'ATT1', block_id: 'MISSING' })
+
+    expect(() => {
+      applyRevertForOp(op, blocks, { attachments })
+    }).toThrow(expect.objectContaining({ kind: 'non_reversible' }))
+
+    expect(attachments.has('ATT1')).toBe(true)
+  })
+
   it('only mutates the targeted block, leaving siblings untouched', () => {
     const target = makeBlockRow('BLK_T', { content: 'new' })
     const sibling = makeBlockRow('BLK_S', { content: 'sibling content' })
