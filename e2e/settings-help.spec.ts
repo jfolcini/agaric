@@ -173,4 +173,61 @@ test.describe('Settings › Help @settings @sync @boot', () => {
     await expect(toast('Agaric 9.9.9 is available')).toBeVisible()
     await expect(status).toHaveText('Update available: v9.9.9')
   })
+
+  // Downloading and relaunching are the updater's and the process plugin's, which
+  // only the real binary runs: the spec answers both and reads what Install handed them.
+  test('Install & restart on an available release installs it, then relaunches', async ({
+    page,
+  }) => {
+    await openAbout(page)
+    await expect(page.getByTestId('settings-panel-help').getByRole('status')).toHaveText(
+      /^Last check failed/,
+    )
+    await answerUpdateCheck(page, {
+      rid: 7,
+      currentVersion: '1.0.0',
+      version: '9.9.9',
+      date: null,
+      body: '',
+      rawJson: {},
+    })
+    await page.evaluate(() => {
+      const w = window as unknown as {
+        __TAURI_INTERNALS__: Record<string, unknown>
+        __installSteps?: string[]
+      }
+      const steps: string[] = []
+      w.__installSteps = steps
+      const internals = w.__TAURI_INTERNALS__
+      const original = internals['invoke'] as (c: string, a?: unknown, o?: unknown) => unknown
+      internals['invoke'] = (cmd: string, args?: unknown, opts?: unknown) => {
+        if (cmd === 'flush_all_drafts') steps.push(cmd)
+        if (cmd === 'plugin:updater|download_and_install') {
+          steps.push(`${cmd} ${(args as { rid: number }).rid}`)
+          return Promise.resolve(null)
+        }
+        if (cmd === 'plugin:process|restart') {
+          steps.push(cmd)
+          return Promise.resolve(null)
+        }
+        return original(cmd, args, opts)
+      }
+    })
+    await page.getByRole('button', { name: 'Check for updates now' }).click()
+    const available = page
+      .locator('[data-sonner-toast]')
+      .filter({ hasText: 'Agaric 9.9.9 is available' })
+
+    await available.getByRole('button', { name: 'Install & restart', exact: true }).click()
+    await expect
+      .poll(() =>
+        page.evaluate(() => (window as unknown as { __installSteps: string[] }).__installSteps),
+      )
+      .toEqual([
+        'flush_all_drafts',
+        'plugin:updater|download_and_install 7',
+        'plugin:process|restart',
+      ])
+    await expect(page.locator('[data-sonner-toast]').filter({ hasText: 'failed' })).toHaveCount(0)
+  })
 })
