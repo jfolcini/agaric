@@ -1160,6 +1160,7 @@ async fn reverse_purge_block_returns_non_reversible_error() {
             block_id: BlockId::test_id("BLK12"),
             space_id: None,
             descendants: Vec::new(),
+            page_id: None,
         }),
         FIXED_TS,
     )

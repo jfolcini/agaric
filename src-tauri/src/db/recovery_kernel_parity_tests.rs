@@ -422,6 +422,7 @@ async fn purge_via_kernel(
         block_id: BlockId::from_trusted(id),
         space_id: None,
         descendants: Vec::new(),
+        page_id: None,
     });
     let record = agaric_store::op_log::append_local_op(pool, DEVICE_ID, payload)
         .await

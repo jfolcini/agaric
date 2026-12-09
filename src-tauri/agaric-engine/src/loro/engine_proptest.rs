@@ -293,6 +293,7 @@ fn resolve_op(
                 block_id: BlockId::from_trusted(target),
                 space_id: None,
                 descendants: Vec::new(),
+                page_id: None,
             }))
         }
         OpKind::Move { index, position } => {

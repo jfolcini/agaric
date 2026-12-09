@@ -1366,6 +1366,7 @@ async fn an_append_after_a_purge_left_a_gap_writes_the_whole_group_6527() {
             block_id: first,
             space_id: None,
             descendants: Vec::new(),
+            page_id: None,
         }),
     )
     .await;

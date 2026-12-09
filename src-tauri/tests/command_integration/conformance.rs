@@ -502,6 +502,7 @@ async fn apply_op(pool: &SqlitePool, mat: &Materializer, op: &Value, created_ids
             block_id: label_block_id("blockId"),
             space_id: None,
             descendants: Vec::new(),
+            page_id: None,
         }),
         "delete_property" => OpPayload::DeleteProperty(DeletePropertyPayload {
             block_id: label_block_id("blockId"),

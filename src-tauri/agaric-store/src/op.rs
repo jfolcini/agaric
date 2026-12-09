@@ -236,6 +236,12 @@ pub struct PurgeBlockPayload {
     /// when empty, as on ops written before the field existed.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub descendants: Vec<BlockId>,
+    /// The page `block_id` sat on, which that page's own History lists the
+    /// purged blocks' ops by (#7394). `None` for a purged page, for a block on
+    /// no page and on ops written before the field existed; omitted then, so
+    /// those ops keep their hash.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub page_id: Option<BlockId>,
 }
 
 /// Payload for the `move_block` op — reparents a block under a new parent at a
@@ -1188,6 +1194,7 @@ mod tests {
                 block_id: BlockId::from_string(TEST_BID).unwrap(),
                 space_id: None,
                 descendants: Vec::new(),
+                page_id: None,
             }),
             OpPayload::MoveBlock(MoveBlockPayload {
                 block_id: BlockId::from_string(TEST_BID).unwrap(),

@@ -234,6 +234,7 @@ mod engine_apply_unit_tests {
             block_id: BlockId::from_trusted(block_id),
             space_id: None,
             descendants: Vec::new(),
+            page_id: None,
         })
     }
 

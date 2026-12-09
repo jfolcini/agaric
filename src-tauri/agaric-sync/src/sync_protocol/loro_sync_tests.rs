@@ -3244,6 +3244,7 @@ async fn a_local_purge_cascades_the_deferred_row_away_5712() {
                 block_id: agaric_core::ulid::BlockId::from_trusted(P_5712),
                 space_id: None,
                 descendants: Vec::new(),
+                page_id: None,
             },
         )
         .await

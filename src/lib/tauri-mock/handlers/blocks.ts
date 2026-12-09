@@ -151,9 +151,10 @@ function collectPurgeCohort(rootIds: readonly string[]): {
 
 /**
  * A `purge_block` payload, as `purge_op_payload` builds it before the rows go:
- * the root, its space, and the blocks purged with it in id order. History
- * places the purged blocks' ops by it (#7343). A field with nothing to say is
- * omitted, as the backend omits it.
+ * the root, its space, the blocks purged with it in id order, and the page the
+ * root sat on. History places the purged blocks' ops by it (#7343, #7394). A
+ * field with nothing to say is omitted, as the backend omits it: a purged page
+ * sat on no page but itself.
  */
 function purgePayload(rootId: string): Record<string, unknown> {
   const payload: Record<string, unknown> = { block_id: rootId }
@@ -164,6 +165,8 @@ function purgePayload(rootId: string): Record<string, unknown> {
     .cohort.filter((id) => id !== rootId)
     .toSorted(compareUtf8Bytes)
   if (descendants.length > 0) payload['descendants'] = descendants
+  const pageId = root?.['page_id'] ?? null
+  if (pageId !== null && pageId !== rootId) payload['page_id'] = pageId
   return payload
 }
 

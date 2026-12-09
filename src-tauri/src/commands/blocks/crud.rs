@@ -2037,10 +2037,20 @@ type PurgeEngineFanout = (
 /// soft-delete) is read directly instead. Shared by all three purge
 /// variants (`purge_block_inner`, `purge_all_deleted_inner`,
 /// `purge_blocks_by_ids_inner`) so their engine handling cannot drift.
+///
+/// The root's PAGE is read with it for the op (#7394), not for the engine. A
+/// page's `page_id` is itself, which says nothing: left out.
 async fn capture_purge_engine_fanout(
     tx: &mut CommandTx,
     root_id: &str,
-) -> Result<(Vec<String>, Option<agaric_store::space::SpaceId>), AppError> {
+) -> Result<
+    (
+        Vec<String>,
+        Option<agaric_store::space::SpaceId>,
+        Option<String>,
+    ),
+    AppError,
+> {
     let cohort = sqlx::query_scalar::<_, String>(concat!(
         // #1655: single-root purge cohort walk via the shared
         // `descendants_cte_purge!()` macro (no `deleted_at` filter,
@@ -2051,22 +2061,26 @@ async fn capture_purge_engine_fanout(
     .bind(root_id)
     .fetch_all(&mut ***tx)
     .await?;
-    let space_id = sqlx::query_scalar!("SELECT space_id FROM blocks WHERE id = ?", root_id)
+    let root = sqlx::query!("SELECT space_id, page_id FROM blocks WHERE id = ?", root_id)
         .fetch_optional(&mut ***tx)
-        .await?
-        .flatten()
-        .map(|s| agaric_store::space::SpaceId::from_trusted(&s));
-    Ok((cohort, space_id))
+        .await?;
+    let (space_id, page_id) = root.map_or((None, None), |r| (r.space_id, r.page_id));
+    Ok((
+        cohort,
+        space_id.map(|s| agaric_store::space::SpaceId::from_trusted(&s)),
+        page_id.filter(|page_id| page_id != root_id),
+    ))
 }
 
 /// The op a purge of `root_id` appends. It carries what
 /// [`capture_purge_engine_fanout`] read before the cascade: the root's space
-/// and the rest of the cohort, which History places the purged blocks' ops by
-/// once their rows are gone (#7343).
+/// and page and the rest of the cohort, which History places the purged
+/// blocks' ops by once their rows are gone (#7343, #7394).
 fn purge_op_payload(
     root_id: &str,
     cohort: &[String],
     space_id: Option<&agaric_store::space::SpaceId>,
+    page_id: Option<&str>,
 ) -> OpPayload {
     let mut descendants: Vec<&str> = cohort
         .iter()
@@ -2079,6 +2093,7 @@ fn purge_op_payload(
         block_id: BlockId::from_trusted(root_id),
         space_id: space_id.map(|space| BlockId::from_trusted(space.as_str())),
         descendants: descendants.into_iter().map(BlockId::from_trusted).collect(),
+        page_id: page_id.map(BlockId::from_trusted),
     })
 }
 
@@ -2113,6 +2128,7 @@ fn dispatch_purge_engine_fanout(materializer: &Materializer, fanout: &[PurgeEngi
                 block_id: BlockId::from_trusted(cohort_id),
                 space_id: None,
                 descendants: Vec::new(),
+                page_id: None,
             });
             let op_id = format!(
                 "{}/{}#cohort/{}",
@@ -2214,10 +2230,16 @@ pub async fn purge_block_inner(
     // `capture_purge_engine_fanout`. Drives the engine fan-out
     // that keeps the per-space LoroDoc in lockstep with the SQL purge
     // (mirroring `purge_blocks_by_ids_inner`).
-    let (purge_cohort, purge_space_id) = capture_purge_engine_fanout(&mut tx, &block_id).await?;
+    let (purge_cohort, purge_space_id, purge_page_id) =
+        capture_purge_engine_fanout(&mut tx, &block_id).await?;
 
     // Append to op_log within transaction
-    let payload = purge_op_payload(&block_id, &purge_cohort, purge_space_id.as_ref());
+    let payload = purge_op_payload(
+        &block_id,
+        &purge_cohort,
+        purge_space_id.as_ref(),
+        purge_page_id.as_deref(),
+    );
     let op_record = Arc::new(
         op_log::append_local_op_in_tx(&mut tx, device_id, payload, crate::db::now_ms()).await?,
     );
@@ -2553,8 +2575,8 @@ pub async fn purge_all_deleted_inner(
         // #1257 PRE-CASCADE capture: cohort + space per root, read before
         // the flat delete below erases the rows — drives the
         // engine fan-out (mirroring `purge_blocks_by_ids_inner`).
-        let (cohort, space_id) = capture_purge_engine_fanout(&mut tx, &root.id).await?;
-        let payload = purge_op_payload(&root.id, &cohort, space_id.as_ref());
+        let (cohort, space_id, page_id) = capture_purge_engine_fanout(&mut tx, &root.id).await?;
+        let payload = purge_op_payload(&root.id, &cohort, space_id.as_ref(), page_id.as_deref());
         let op_record =
             Arc::new(op_log::append_local_op_in_tx(&mut tx, device_id, payload, now).await?);
         tx.enqueue_lifecycle_background(Arc::clone(&op_record), root.block_type.clone());
@@ -3081,8 +3103,13 @@ async fn append_purge_ops_in_tx(
         // and the seed's denormalized space (read directly; the canonical
         // resolver filters out this soft-deleted row). Shared helper used by
         // all three purge variants.
-        let (cohort, purge_space_id) = capture_purge_engine_fanout(tx, root_id).await?;
-        let payload = purge_op_payload(root_id, &cohort, purge_space_id.as_ref());
+        let (cohort, purge_space_id, page_id) = capture_purge_engine_fanout(tx, root_id).await?;
+        let payload = purge_op_payload(
+            root_id,
+            &cohort,
+            purge_space_id.as_ref(),
+            page_id.as_deref(),
+        );
         let op_record = Arc::new(op_log::append_local_op_in_tx(tx, device_id, payload, now).await?);
         // #2037 pt2: thread this root's type so a content-block purge skips
         // the page/tag-scoped rebuilds.

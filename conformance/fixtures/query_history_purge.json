@@ -1,5 +1,5 @@
 {
-  "description": "#7343 — the History view (`list_page_history` with `__all__`) after a purge. `purge_block` deletes the purged subtree's `blocks` rows, and a row is where the space-scoped listing reads an op's space from, so the purge op and every earlier op of the purged blocks used to drop out of every space's History. The purge op now records its root's space and the blocks purged with it (`space_id` and `descendants` on its payload, written by the command, so the ops here cross the IPC surface), and an op whose block has no row is listed unless a purge records another space for it. S2 is the purge root and S3 its child, which has no purge op of its own. The harness holds one space, so 'not listed in another space' is pinned by `history_cmd_tests.rs` on the backend and `history-purge-space.test.ts` on the mock.",
+  "description": "#7343 — the History view (`list_page_history` with `__all__`) after a purge. `purge_block` deletes the purged subtree's `blocks` rows, and a row is where the space-scoped listing reads an op's space from, so the purge op and every earlier op of the purged blocks used to drop out of every space's History. The purge op now records its root's space and the blocks purged with it (`space_id` and `descendants` on its payload, written by the command, so the ops here cross the IPC surface), and an op whose block has no row is listed unless a purge records another space for it. S2 is the purge root and S3 its child, which has no purge op of its own. #7394 — the purge records the root's page too (`page_id`), and the page's own History (`list_page_history` with the page's id), whose listing starts from the page's rows, lists the purged blocks' ops by it. The harness holds one space, so 'not listed in another space' is pinned by `history_cmd_tests.rs` on the backend and `history-purge-space.test.ts` on the mock.",
   "expected": {
     "block_tags": [],
     "blocks": [
@@ -68,6 +68,18 @@
         "edit_block#is_replicated=false#agent=null"
       ],
       "total_count": null
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "page_history_lists_the_blocks_purged_from_it",
+      "rows": [
+        "purge_block#is_replicated=false#agent=null",
+        "delete_block#is_replicated=false#agent=null",
+        "edit_block#is_replicated=false#agent=null"
+      ],
+      "total_count": null
     }
   ],
   "name": "query_history_purge",
@@ -126,6 +138,21 @@
       "command": "list_page_history",
       "comment": "The purged blocks' earlier ops stay listed: the root's `delete_block`, and the `edit_block` of its child, which no purge op names.",
       "name": "history_keeps_the_purged_blocks_earlier_ops"
+    },
+    {
+      "args": {
+        "cursor": null,
+        "limit": 10,
+        "opTypeFilter": null,
+        "pageId": "S1",
+        "scope": {
+          "kind": "active",
+          "space_id": "$SPACE"
+        }
+      },
+      "command": "list_page_history",
+      "comment": "#7394 — the page's own History lists them too: the purge records the page its root sat on. A listing that only walks the page's rows answers with no rows.",
+      "name": "page_history_lists_the_blocks_purged_from_it"
     }
   ],
   "seed": {

@@ -1,6 +1,7 @@
 /**
  * #7343 — the mock's History lists a purge in the space its op records and in
- * no other, and a purge that records none in every space.
+ * no other, and a purge that records none in every space. #7394 — a page's own
+ * History lists the blocks a purge records with that page.
  *
  * Not a conformance fixture: the harness holds one space, so
  * `query_history_purge.json` pins only "listed in its own space". The backend's
@@ -73,5 +74,85 @@ describe('History › Purge by space (#7343)', () => {
 
     expect(purgesListedIn(SEED_IDS.SPACE_PERSONAL)).toEqual(['PURGED_BEFORE_7343'])
     expect(purgesListedIn(SEED_IDS.SPACE_WORK)).toEqual(['PURGED_BEFORE_7343'])
+  })
+})
+
+describe("a page's own History after a purge (#7394)", () => {
+  beforeEach(() => {
+    seedBlocks()
+  })
+
+  /** `[op_type, block_id]` of every op the page's History lists, newest first. */
+  function pageHistory(pageId: string): [string, string][] {
+    const page = dispatch('list_page_history', {
+      pageId,
+      opTypeFilter: null,
+      scope: { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL },
+      cursor: null,
+      limit: 50,
+    }) as { items: { op_type: string; payload: string }[] }
+    return page.items.map((item) => [
+      item.op_type,
+      (JSON.parse(item.payload) as { block_id: string }).block_id,
+    ])
+  }
+
+  function newPage(title: string): string {
+    return dispatch('create_page_in_space', {
+      parentId: null,
+      content: title,
+      spaceId: SEED_IDS.SPACE_PERSONAL,
+    }) as string
+  }
+
+  function newBlock(parentId: string, content: string): string {
+    const block = dispatch('create_block', {
+      blockType: 'content',
+      content,
+      parentId,
+      index: null,
+      scope: { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL },
+      blockId: null,
+    }) as { id: string }
+    return block.id
+  }
+
+  it('lists the purge and the ops of the root and of a block purged with it', () => {
+    const pageId = newPage('Purged from')
+    const otherPageId = newPage('Another page')
+    const root = newBlock(pageId, 'root')
+    const under = newBlock(root, 'under')
+    const elsewhere = newBlock(otherPageId, 'elsewhere')
+    for (const id of [root, elsewhere]) {
+      dispatch('delete_block', { blockId: id })
+      dispatch('purge_block', { blockId: id })
+    }
+
+    const listed = pageHistory(pageId)
+    expect(listed.filter(([, id]) => id === root).map(([op]) => op)).toEqual([
+      'purge_block',
+      'delete_block',
+      'create_block',
+    ])
+    expect(listed.filter(([, id]) => id === under).map(([op]) => op)).toEqual(['create_block'])
+    expect(listed.filter(([, id]) => id === elsewhere)).toEqual([])
+  })
+
+  it('records no page on the purge of a page', () => {
+    const pageId = newPage('Purged whole')
+    dispatch('delete_block', { blockId: pageId })
+    dispatch('purge_block', { blockId: pageId })
+
+    const purge = dispatch('list_page_history', {
+      pageId: '__all__',
+      opTypeFilter: 'purge_block',
+      scope: { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL },
+      cursor: null,
+      limit: 50,
+    }) as { items: { payload: string }[] }
+    expect(purge.items.map((item) => JSON.parse(item.payload) as unknown)).toEqual([
+      { block_id: pageId, space_id: SEED_IDS.SPACE_PERSONAL },
+    ])
+    expect(pageHistory(pageId)).toEqual([])
   })
 })
