@@ -86,8 +86,8 @@
  * they stood in for is now an exact, load-invariant COUNT — see the
  * `asymptotic work` test at the bottom of this file. The timings are still
  * measured and printed, because they are the bench PRODUCT this file exists to
- * produce; they are simply no longer a gate. A quantity this machine-dependent can be reported honestly or
- * asserted honestly, not both.
+ * produce; they are simply no longer a gate. A quantity this machine-dependent
+ * can be reported honestly or asserted honestly, not both.
  */
 
 import { cleanup, render } from '@testing-library/react'
