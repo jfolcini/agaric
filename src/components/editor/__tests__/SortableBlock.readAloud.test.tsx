@@ -4,8 +4,8 @@
 
 import { act, render } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { axe } from 'vitest-axe'
 
-import { axe } from '@/__tests__/helpers/axe'
 import { type FakeSpeech, installFakeSpeech } from '@/__tests__/helpers/fake-speech'
 import { SortableBlock } from '@/components/editor/SortableBlock'
 import { __resetReadAloudForTests, startReading, stopReading } from '@/lib/speech/read-aloud'

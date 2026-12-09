@@ -24,8 +24,8 @@ import {
   onTestFinished,
   vi,
 } from 'vitest'
+import { axe } from 'vitest-axe'
 
-import { axe } from '@/__tests__/helpers/axe'
 import { EnteringIntersectionObserver } from '@/__tests__/helpers/viewport-observer-mocks'
 import type { Row } from '@/editor/page-mode/__tests__/page-mode-fixtures'
 import {

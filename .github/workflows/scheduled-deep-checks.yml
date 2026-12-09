@@ -928,8 +928,7 @@ jobs:
     needs: select-lanes
     if: needs.select-lanes.outputs.bench_slo == 'true'
     runs-on: ubuntu-24.04
-    # A cold test-profile compile plus a failing gate's retries, with room for
-    # a slower runner.
+    # A cold test-profile compile plus the gates, with room for a slower runner.
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

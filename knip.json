@@ -6,11 +6,13 @@
     "src/components/EmojiPicker/index.ts",
     "src/editor/markdown-parse.ts",
     "src/lib/keyboard-config.ts",
-    "src/lib/tauri-mock/__tests__/conformance-fuzz-bridge.ts"
+    "src/lib/tauri-mock/__tests__/conformance-fuzz-bridge.ts",
+    "e2e/ui-review/**",
+    "e2e-tauri/**/*.e2e.ts"
   ],
-  "project": ["src/**/*.{ts,tsx}"],
+  "project": ["src/**/*.{ts,tsx}", "e2e/**/*.ts", "e2e-tauri/**/*.ts"],
   "ignore": ["src/lib/bindings.ts"],
-  "ignoreBinaries": ["taplo", "rustc", "adb"],
+  "ignoreBinaries": ["taplo", "rustc", "adb", "xdotool", "dbus-monitor"],
   "ignoreDependencies": [
     "tailwindcss",
     "markdownlint-cli2",

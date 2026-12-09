@@ -6,8 +6,7 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-
-import { axe } from '@/__tests__/helpers/axe'
+import { axe } from 'vitest-axe'
 
 const mockOpenUrl = vi.hoisted(() => vi.fn(() => Promise.resolve(true)))
 vi.mock('@/lib/open-url', () => ({ openUrl: mockOpenUrl }))

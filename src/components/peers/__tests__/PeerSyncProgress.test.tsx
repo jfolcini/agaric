@@ -5,8 +5,8 @@
 
 import { act, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { axe } from 'vitest-axe'
 
-import { axe } from '@/__tests__/helpers/axe'
 import { PeerListItem } from '@/components/peers/PeerListItem'
 import { LIVE_REGION_INTERVAL_MS } from '@/components/peers/PeerSyncProgress'
 import type { PeerRef, SyncProgressUpdate } from '@/lib/bindings'
