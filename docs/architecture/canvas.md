@@ -1,6 +1,6 @@
 # Canvas pages
 
-A canvas page shows a page as a board of cards that pans and zooms (#7214).
+A canvas page shows a page as a board of cards that pans and zooms.
 A card is a top-level block of the page, so search, tags, links, backlinks, the agenda, history and sync see it as the block it is.
 This file describes what the code does today; the plan and the slices still to come are on #7214.
 
