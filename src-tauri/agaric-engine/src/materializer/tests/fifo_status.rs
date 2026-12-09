@@ -1,7 +1,7 @@
 use super::*;
 use crate::loro::shared::LoroState;
 
-/// (2026-04) regression guard: two `ApplyOp` tasks targeting
+/// Regression guard: two `ApplyOp` tasks targeting
 /// *different* block_ids are now processed strictly FIFO (no JoinSet
 /// bucketing). This test pins that both blocks see their edits in the
 /// order the ops were enqueued and that `fg_processed` advances twice.

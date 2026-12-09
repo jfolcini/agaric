@@ -461,7 +461,7 @@ pub async fn edit_block_inner_with_base(
     // binds for sqlx/format!.
     let block_id = block_id.into_string();
 
-    // F02: Begin IMMEDIATE transaction for atomic validation + op_log + blocks write.
+    // Begin IMMEDIATE transaction for atomic validation + op_log + blocks write.
     // All reads (block existence, prev_edit lookup) happen inside the tx
     // to prevent TOCTOU races (a concurrent delete_block could soft-delete
     // the block between validation and update, and another edit could make
@@ -1419,7 +1419,7 @@ pub async fn delete_blocks_by_ids_inner(
 
     // Stamp the UNION of the pre-captured per-root cohorts. The cohorts were
     // collected above (pre-UPDATE, same tx) by `collect_delete_cohort`, whose
-    // walk is depth-UNBOUNDED (R27: batched capped CTEs re-anchored at the
+    // walk is depth-UNBOUNDED (batched capped CTEs re-anchored at the
     // depth-100 boundary — a merged sync tree can legally exceed the local
     // depth bound, and the old single capped CTE silently truncated its
     // cascade there). Stamping exactly the captured union keeps the SQL rows
@@ -1863,7 +1863,7 @@ pub async fn restore_block_inner(
 
     // Restore within same transaction.
     //
-    // R27: cohort-contiguous, depth-UNBOUNDED walk (batched capped CTEs,
+    // Cohort-contiguous, depth-UNBOUNDED walk (batched capped CTEs,
     // re-anchored at the depth-100 boundary) + json_each UPDATE — the SAME
     // shape as `project_restore_block_to_sql` and `collect_restore_cohort`,
     // so the SQL rows this command clears, the replay projection, and the
@@ -1922,7 +1922,7 @@ pub async fn restore_block_inner(
         agaric_store::block_descendants::restore_deleted_ancestor_chain(&mut tx, &block_id).await?;
     let restored_ancestor_top = restored_chain.topmost.clone();
 
-    // R27: the pre-fix #2268 `MAX(depth)` saturation probe is gone — the
+    // The pre-fix #2268 `MAX(depth)` saturation probe is gone — the
     // batched walk above no longer truncates at the depth-100 cap (crossing
     // it warns loudly inside `collect_subtree_ids_unbounded` instead).
 
@@ -2132,7 +2132,7 @@ pub async fn purge_block_inner(
     // String form for sqlx binds / format! below.
     let block_id = block_id.into_string();
 
-    // F03: Single IMMEDIATE transaction for validation + op_log + physical purge.
+    // Single IMMEDIATE transaction for validation + op_log + physical purge.
     // Previously the op_log write and the physical purge were split across two
     // transactions, meaning a crash between them left the op_log recording a
     // purge that never happened.  Now everything is in one atomic tx.
@@ -2428,7 +2428,7 @@ pub async fn restore_all_deleted_inner(
     // reach — subtrees deeper than its `depth < 100` cap, rows repaired by
     // a replayed remote op, and anything a crash left half-written.)
     //
-    // P7: the prior implementation looped ~4 single-row queries per root
+    // The prior implementation looped ~4 single-row queries per root
     // (SELECT parent_id, SELECT parent page_id, SELECT block_type, UPDATE
     // self, then a per-root recursive UPDATE). Because `restore_all_deleted_inner`
     // clears `deleted_at` on the ENTIRE table above, every block is now
@@ -2904,7 +2904,7 @@ pub async fn restore_blocks_by_ids_inner(
     //
     // The cohort identity is enforced at CAPTURE time: each root's
     // `collect_restore_cohort` walk above only descends through children
-    // sharing the root's `deleted_at_ref` (and is depth-UNBOUNDED per R27
+    // sharing the root's `deleted_at_ref` (and is depth-UNBOUNDED
     // — batched capped CTEs re-anchored at the depth-100 boundary — so a
     // merged tree deeper than the cap restores its whole cohort). Stamping
     // exactly the captured union keeps the SQL rows and the
@@ -3171,9 +3171,9 @@ pub async fn purge_blocks_by_ids_inner(
     // boundary). When saturated we can't cheaply name the offending root
     // without re-walking, so the message points at the batch.
     //
-    // #4018 — why this probe did NOT follow R27, which deleted the equivalent
-    // probes on the delete and restore paths (see the R27 notes in
-    // `delete_blocks_by_ids_inner` and `restore_block_inner`). R27 replaced a
+    // #4018 — why this probe did NOT follow the unbounded-walk rewrite that deleted the
+    // equivalent probes on the delete and restore paths (see the notes in
+    // `delete_blocks_by_ids_inner` and `restore_block_inner`). That rewrite replaced a
     // saturation probe with `collect_subtree_ids_unbounded` because those
     // cascades are BEST-EFFORT: a capped walk truncated them silently, leaving
     // live orphans under tombstoned ancestors, so reaching further was
@@ -3185,13 +3185,13 @@ pub async fn purge_blocks_by_ids_inner(
     // A hard delete that truncates cannot be healed on the next move like a
     // stale `position` can: the rows below the cap are physically stranded
     // under a parent that no longer exists. Refusing loudly is therefore the
-    // correct behaviour here, not an un-migrated leftover, and R27 is a
+    // correct behaviour here, not an un-migrated leftover, and the unbounded walk is a
     // convention for best-effort cascades rather than for every recursive walk.
     // `capture_purge_engine_fanout` walks the same capped shape, so the SQL
     // cascade and the engine fan-out stay in agreement behind this one refusal.
     //
     // Revisit when multi-device sync ships: a merged tree may then legally
-    // exceed depth 100 (R27's own premise), and on such a vault this refusal
+    // exceed depth 100 (that rewrite's premise), and on such a vault this refusal
     // turns "empty the trash" into a permanently un-clearable action. The fix
     // at that point is to seed `block_cleanup::purge_subtree_tables` from an
     // unbounded cohort rather than from `cte`, not to weaken the refusal — in
@@ -3813,7 +3813,7 @@ mod saturation_probe_tests {
     //! tests assert the gate still SURFACES the `>=99`-level warn on a genuinely
     //! pathological chain, and stays SILENT (probe skipped) on a shallow tree.
     //!
-    //! R27 update: the SINGLE-block delete path now routes through
+    //! Update: the SINGLE-block delete path now routes through
     //! `project_delete_block_to_sql`, whose cascade walks the subtree in
     //! depth-capped BATCHES (`collect_subtree_ids_unbounded`) instead of one
     //! capped CTE — a merged sync tree can legally exceed the local depth

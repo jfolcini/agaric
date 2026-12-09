@@ -203,7 +203,7 @@ async fn unflushed_draft_gets_recovered_as_synthetic_edit_block() {
     let device_id = "dev-1";
     let block_id = "block-A";
 
-    // Create a block row so recovery doesn't skip it (F07)
+    // Create a block row so recovery doesn't skip it
     insert_test_block(&pool, block_id, "old content").await;
 
     // Create a draft with no corresponding op in op_log
@@ -555,7 +555,7 @@ async fn already_flushed_draft_just_gets_deleted() {
     let device_id = "dev-1";
     let block_id = "block-B";
 
-    // Create a block row so recovery doesn't skip it (F07)
+    // Create a block row so recovery doesn't skip it
     insert_test_block(&pool, block_id, "some content").await;
 
     // Insert a draft with a known-old timestamp so that the edit_block op's
@@ -831,11 +831,11 @@ async fn recovery_with_no_drafts_returns_empty_report() {
 // `recovery_when_op_log_is_empty_draft_for_never_created_block` was deleted
 // In / migration 0038: `block_drafts.block_id` now has a FK to
 // `blocks(id) ON DELETE CASCADE`, so the "draft exists for a block id with
-// no `blocks` row" precondition is schema-impossible. The recovery F07
+// no `blocks` row" precondition is schema-impossible. The recovery
 // orphan-skip code path remains load-bearing for the *soft-deleted* branch
 // — covered by `draft_for_soft_deleted_block_is_skipped_and_cleaned_up`
 // below — and the FK invariant itself is asserted by
-// `commands::drafts::tests_h12::cannot_save_draft_for_nonexistent_block`.
+// `commands::drafts::draft_recovery_check_tests::cannot_save_draft_for_nonexistent_block`.
 
 // === 3. prev_edit linkage ===
 
@@ -845,7 +845,7 @@ async fn recovered_draft_uses_prev_edit_from_existing_op() {
     let device_id = "dev-1";
     let block_id = "block-C";
 
-    // Create a block row so recovery doesn't skip it (F07)
+    // Create a block row so recovery doesn't skip it
     insert_test_block(&pool, block_id, "initial").await;
 
     // Create a block first (this will be the prev_edit reference)
@@ -898,7 +898,7 @@ async fn prev_edit_uses_latest_op_when_both_create_and_edit_exist() {
     let device_id = "dev-1";
     let block_id = "block-D";
 
-    // Create a block row so recovery doesn't skip it (F07)
+    // Create a block row so recovery doesn't skip it
     insert_test_block(&pool, block_id, "initial").await;
 
     // 1. create_block (seq 1)
@@ -994,7 +994,7 @@ async fn recovery_with_mixed_flushed_and_unflushed_drafts() {
     let (pool, _dir) = test_pool().await;
     let device_id = "dev-1";
 
-    // Block rows for both drafts (F07)
+    // Block rows for both drafts
     insert_test_block(&pool, "block-unflushed", "old unflushed").await;
     insert_test_block(&pool, "block-flushed", "flushed content").await;
 
@@ -1264,7 +1264,7 @@ async fn recover_at_boot_records_errors_when_draft_processing_fails() {
     );
 }
 
-// === 8. blocks.content consistency after recovery (F06) ===
+// === 8. blocks.content consistency after recovery ===
 
 #[tokio::test]
 async fn recovery_updates_blocks_content_for_unflushed_draft() {
@@ -1289,7 +1289,7 @@ async fn recovery_updates_blocks_content_for_unflushed_draft() {
 
     assert_eq!(report.drafts_recovered, vec![block_id]);
 
-    // F06: Verify blocks.content was updated to the draft's content
+    // Verify blocks.content was updated to the draft's content
     let row: String = sqlx::query_scalar!("SELECT content FROM blocks WHERE id = ?", block_id)
         .fetch_one(&pool)
         .await
@@ -1374,7 +1374,7 @@ async fn recovery_leaves_blocks_content_unchanged_for_already_flushed_draft() {
     );
 }
 
-// === 9. Edge cases: soft-deleted and orphaned blocks (F07, F08, F12) ===
+// === 9. Edge cases: soft-deleted and orphaned blocks ===
 
 #[tokio::test]
 async fn draft_for_soft_deleted_block_is_skipped_and_cleaned_up() {
@@ -1423,7 +1423,7 @@ async fn draft_for_soft_deleted_block_is_skipped_and_cleaned_up() {
 // See note above `recovery_when_op_log_is_empty_draft_for_never_created_block`
 // (deleted at the same time) for the full rationale.
 
-// === 9b. Edge cases: parent chain validation (F08) ===
+// === 9b. Edge cases: parent chain validation ===
 
 #[tokio::test]
 async fn draft_with_deleted_parent_is_skipped() {
@@ -1932,7 +1932,7 @@ async fn refresh_caches_for_recovered_drafts_updates_fts_for_recovered_blocks() 
     );
 
     // Run recovery — appends synthetic edit_block, updates blocks.content,
-    // but (by design, see F04 note in draft_recovery.rs) does NOT update
+    // but (by design, see the materializer note in draft_recovery.rs) does NOT update
     // FTS. So at this point the FTS index is stale.
     let report = recover_at_boot_test(&pool, device_id).await.unwrap();
     assert_eq!(
@@ -2809,7 +2809,7 @@ async fn find_prev_edit_create_fallback_seeks_block_created_index_6522() {
 /// migration 0038 added a FK from `block_drafts.block_id` to
 /// `blocks(id) ON DELETE CASCADE`, so each draft now needs a real
 /// parent block — the historical "no `blocks` rows so everything lands
-/// in the F07 already-flushed bucket" shape can't be staged anymore.
+/// in the already-flushed bucket" shape can't be staged anymore.
 /// The drafts are unflushed (FAR_FUTURE timestamps would over-complicate
 /// per-draft recovery), so they end up in the recovered bucket; the
 /// chunking guarantee under test is unchanged.

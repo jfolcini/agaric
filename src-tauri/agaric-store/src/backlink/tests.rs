@@ -6254,7 +6254,7 @@ async fn eval_unlinked_refs_total_count_excludes_self_references_with_other_matc
 }
 
 // ======================================================================
-// I-Search-3 (R2 follow-up) — eval_unlinked_references truncates at
+// I-Search-3 — eval_unlinked_references truncates at
 // FTS_ROW_CAP (10 000) when the FTS query would return more rows. The
 // previous batch replaced the inline `LIMIT 10001` with
 // `format!("… LIMIT {}", FTS_ROW_CAP + 1)`; this test pins the
@@ -6988,7 +6988,7 @@ async fn filter_source_page_include_exclude_large_json_each() {
 }
 
 // ======================================================================
-// H1 (keyset + SQL COUNT) — see `backlink/query.rs` module docs.
+// Keyset + SQL COUNT — see `backlink/query.rs` module docs.
 //
 // The four tests below pin the new contract on `eval_backlink_query` /
 // `eval_backlink_query_grouped`: counts come from SQL COUNT(*), the
@@ -6997,7 +6997,7 @@ async fn filter_source_page_include_exclude_large_json_each() {
 // reaches every source block without duplication.
 // ======================================================================
 
-/// H1: with 200 backlinks pointing at a single target page, a request
+/// With 200 backlinks pointing at a single target page, a request
 /// for `limit=10` must return exactly 10 rows, with `has_more=true`,
 /// `total_count=200`, `filtered_count=200`, and a non-empty cursor —
 /// proving the page query honours the limit (the pre-H1 implementation
@@ -7030,7 +7030,7 @@ async fn eval_backlink_query_does_not_materialise_full_set() {
     );
 }
 
-/// H1: keyset cursor pagination over 25 backlinks with limit=10 must
+/// Keyset cursor pagination over 25 backlinks with limit=10 must
 /// consume every source block across 3 successive pages, with no
 /// duplicates and no skipped ids.
 #[tokio::test]
@@ -7072,7 +7072,7 @@ async fn eval_backlink_query_keyset_paginates_correctly() {
     );
 }
 
-/// H1: with 30 backlinks and a property filter that matches 10 of
+/// With 30 backlinks and a property filter that matches 10 of
 /// them, `total_count` must reflect every backlink and
 /// `filtered_count` must reflect only the property-matched subset.
 /// The page query must intersect base predicates with the filter set
@@ -7125,7 +7125,7 @@ async fn eval_backlink_query_with_filter_counts_correctly() {
     );
 }
 
-/// H1: the grouped variant must also paginate correctly under keyset
+/// The grouped variant must also paginate correctly under keyset
 /// semantics. With backlinks coming from 5 distinct source pages and
 /// limit=2, three page transitions must surface every group.
 #[tokio::test]
@@ -7307,7 +7307,7 @@ async fn eval_grouped_keyset_per_page_cost_is_bounded_2042() {
 // whole-vault complement into Rust.
 // ======================================================================
 #[cfg(test)]
-mod parity_p1 {
+mod complement_pushdown_parity {
     use super::*;
     use crate::backlink::filters::ms_to_ulid_prefix;
     use rustc_hash::FxHashMap;

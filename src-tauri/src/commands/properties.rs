@@ -781,7 +781,7 @@ pub async fn set_todo_state_batch_inner(
     // #2604 — rollback-safe engine apply (rewind on tx abort).
     tx.arm_engine_rollback(materializer.loro_state());
 
-    // SQL-review this batch path skips the per-block recurrence advance
+    // This batch path skips the per-block recurrence advance
     // that the single-row `set_todo_state_inner` performs; since #5074 it no
     // longer skips the timestamp transitions (see the loop below).
     // #3264: the probe + `warn!` live in the shared

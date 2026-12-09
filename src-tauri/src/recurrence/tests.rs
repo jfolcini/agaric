@@ -1275,7 +1275,7 @@ async fn plus_plus_cap_exceeded_propagates_through_handle_recurrence() {
     // No sibling committed: the IMMEDIATE tx rolled back the failing
     // recurrence flow entirely. Mirrors
     // `handle_recurrence_propagates_set_property_error` in
-    // `compute::tests_h17_m77`.
+    // `compute::counter_toctou_tests`.
     let siblings = find_recurrence_siblings(&pool, block.id.as_str()).await;
     assert_eq!(
         siblings.len(),

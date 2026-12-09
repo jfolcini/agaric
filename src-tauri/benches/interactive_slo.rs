@@ -1396,7 +1396,7 @@ fn bench_list_blocks(c: &mut Criterion) {
 
 /// `batch_resolve` — resolve 50 ids in a 100K DB. Budget: 1 ms.
 ///
-/// SQL-review Phase 4 (commit `4a4128fd`) tightened the space filter
+/// Commit `4a4128fd` tightened the space filter
 /// from `COALESCE(b.page_id, b.id) IN (...)` to `b.page_id IN (...)`,
 /// matching the invariant migration 0066 backfilled. The fixture must
 /// therefore set `page_id` to a non-NULL page that carries the `space`

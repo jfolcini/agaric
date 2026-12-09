@@ -695,8 +695,8 @@ async fn fetch_prior_property_batch(
     }
     // C5 (#344): chunked so each UNION-ALL statement binds at most
     // `chunk_size * PROPERTY_BINDS_PER_OP ≤ MAX_SQL_PARAMS`. Only the
-    // chunk loop is C5; the per-op predicate and the #181 set/delete
-    // result interpretation below are the C4 (#343) logic, unchanged.
+    // chunk loop is #344; the per-op predicate and the #181 set/delete
+    // result interpretation below are the #343 logic, unchanged.
     let chunk_size = MAX_SQL_PARAMS / PROPERTY_BINDS_PER_OP;
     let mut out: Vec<Option<String>> = vec![None; idxs.len()];
     for (chunk_no, chunk) in idxs.chunks(chunk_size).enumerate() {

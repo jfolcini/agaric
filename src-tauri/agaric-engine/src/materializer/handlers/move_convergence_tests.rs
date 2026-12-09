@@ -988,7 +988,7 @@ async fn remote_apply_op_move_same_parent_reorder_skips_maintenance_2344() {
 //
 // The sweep is also not a new rule: `project_move_block_to_sql`'s sibling
 // `reproject_block_deleted_at_from_engine` already resolves this exact merge
-// on the SNAPSHOT-import path and already calls it the R9 "live block under a
+// on the SNAPSHOT-import path and already calls it the "live block under a
 // tombstoned ancestor" sweep. #4112 is the same rule missing on the OP path.
 //
 // **Scope of "same state".** These tests compare `(parent_id, deleted_at)` —
@@ -1334,7 +1334,7 @@ async fn move_under_tombstoned_parent_converges_across_replay_orders_4112() {
 /// `validate_move_in_tx` refuses it too, but as a UI affordance — do not let a
 /// user drag a trashed block — not as a state invariant: a tombstoned block
 /// under a LIVE parent is exactly what `delete_block` produces, and it is the
-/// shape R9's own resurrection-guard arm preserves. Applying it is also what
+/// shape the resurrection-guard arm preserves. Applying it is also what
 /// CONVERGES, which this test pins the same way as the sibling above: the two
 /// replay orders of `{Delete(C1A), Move(C1A → P2)}` must agree, and they only
 /// do if the move is applied on the tombstoned subject.

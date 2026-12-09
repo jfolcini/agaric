@@ -50,14 +50,14 @@ use agaric_store::op_log::OpRecord;
 /// structural filter (`descendants_cte_cohort`) — that macro is genuinely
 /// shared. It is NOT true of the walk's shape or reach any more: production
 /// (`project_restore_block_to_sql`) walks depth-UNBOUNDED in re-anchored
-/// batches (R27, `collect_subtree_ids_unbounded`) where this primitive is a
+/// batches (`collect_subtree_ids_unbounded`) where this primitive is a
 /// single-shot `depth < 100` CTE, and production additionally restores the
 /// contiguous soft-deleted ANCESTOR chain (#1884,
 /// `restore_deleted_ancestor_chain`), which this primitive does not do at
 /// all. Do not read this doc comment as claiming end-to-end parity with any
 /// production restore path.
 ///
-/// SQL-review takes `materializer: &Materializer` so the test-only
+/// Takes `materializer: &Materializer` so the test-only
 /// cache-rebuild fan-out is wired through the type system rather than left
 /// to each test caller. The fan-out is routed through the canonical
 /// `restore_block` op-type dispatch (a synthesized minimal [`OpRecord`]
@@ -109,7 +109,7 @@ pub async fn restore_block(
         );
     }
 
-    // SQL-review + route the cache-rebuild fan-out through
+    // Route the cache-rebuild fan-out through
     // the canonical `restore_block` op-type dispatch. Enqueueing a
     // synthesized minimal `OpRecord` on the `CommandTx` means
     // `commit_and_dispatch` fires *exactly* the task set
@@ -171,7 +171,7 @@ mod tests {
     use crate::db::init_pool;
     use tempfile::TempDir;
 
-    /// SQL-review regression: `restore_block` MUST dispatch the
+    /// Regression: `restore_block` MUST dispatch the
     /// cache-rebuild fan-out itself so the type system enforces it.
     ///
     /// Strategy mirrors `cascade_soft_delete_dispatches_materializer`:
@@ -252,7 +252,7 @@ mod tests {
         .unwrap();
 
         // Restore. The primitive dispatches the cache-rebuild fan-out
-        // Itself (SQL-review).
+        // Itself.
         let restored = restore_block(&pool, &mat, page_id, deleted_ts)
             .await
             .unwrap();
@@ -272,7 +272,7 @@ mod tests {
                 .unwrap();
         assert_eq!(
             post_count, 1,
-            "SQL-review pages_cache must reflect the restore after \
+            "pages_cache must reflect the restore after \
              flush_background — proving restore_block dispatched \
              RebuildPagesCache itself."
         );

@@ -439,7 +439,7 @@ async fn find_prior_position(
 }
 
 #[cfg(test)]
-mod tests_m63 {
+mod find_prior_text_tests {
     //! regression tests: ensure `find_prior_text` and
     //! `find_prior_position` use the indexed `op_log.block_id` column
     //! (migration 0030) and uppercase-normalize the bound parameter so

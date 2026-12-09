@@ -839,7 +839,7 @@ pub async fn resolve_changed_page_ids(
     // recursion as soon as the page root is reached, so a page block seeded
     // directly resolves to itself at depth 0.
     //
-    // R27: the walk is depth-UNBOUNDED. Each batch keeps invariant #9
+    // The walk is depth-UNBOUNDED. Each batch keeps invariant #9
     // (`a.depth < 100` in the recursive arm) and additionally returns the
     // cap-boundary rows (`depth = 100`, non-page), which seed the NEXT
     // batch — so a block arbitrarily deep below its page (a merged sync
@@ -1344,7 +1344,7 @@ async fn begin_projection_tx(pool: &SqlitePool) -> Result<agaric_store::db::Writ
 /// it.  The engine stores `deleted_at` on the delete seed only, so the
 /// helper re-derives the SQL cascade from the seed timestamp (an
 /// ancestor check prevents a snapshot re-import from resurrecting a
-/// soft-deleted subtree, and — R9 — a live block whose post-merge
+/// soft-deleted subtree, and a live block whose post-merge
 /// parent chain crosses a tombstoned ancestor is swept into that
 /// ancestor's cohort, converging the concurrent delete-vs-move-in
 /// merge to the same SQL on every peer). Every `(id, deleted_at)`
@@ -1365,7 +1365,7 @@ async fn project_pass_c(
     // which would have put them in the set through `node_ids`), and their
     // ancestor chain is unchanged (they did not move — a move makes a block a
     // `struct_root`, never rank-only). So the two cases this helper exists for
-    // cannot apply to them: the descendant cascade and the R9 sweep are both
+    // cannot apply to them: the descendant cascade and the sweep are both
     // driven by an ANCESTOR whose own state changed, and that ancestor is a
     // full-projection member of `changed_blocks` whose call here cascades over
     // its whole subtree — these siblings included.
@@ -1710,7 +1710,7 @@ async fn commit_projection(
     Ok(())
 }
 
-/// R9: fan the Pass-C tombstones out to the ENGINE for every stamped
+/// Fan the Pass-C tombstones out to the ENGINE for every stamped
 /// block whose engine meta still says "live". The SQL cascade/sweep can
 /// legally reach blocks no peer ever wrote a delete op for (a block
 /// concurrently moved INTO the deleted subtree), and an engine-live /

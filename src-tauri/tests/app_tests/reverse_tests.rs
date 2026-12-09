@@ -454,7 +454,7 @@ async fn add_attachment_apply_then_reverse_round_trip_i_lifecycle_3() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn compute_reverse_restore_discards_deleted_at_ref() {
     let (pool, _dir) = test_pool().await;
-    // SQL-review `cascade_soft_delete` / `restore_block` now take
+    // `cascade_soft_delete` / `restore_block` now take
     // `&Materializer` so cache-invalidation dispatch is type-system-
     // enforced. The dispatched tasks are background fire-and-forget;
     // we don't await them here because this test only asserts the

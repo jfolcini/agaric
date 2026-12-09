@@ -256,7 +256,7 @@ pub(super) async fn compacted_floor_above(
 ///  1. **Missing snapshot** — the table is empty (e.g. the snapshot
 ///     scheduler was disabled in 8c2c5ddf) while the cursor advanced; the
 ///     engine boots empty. Reset the cursor to 0 → full replay rebuilds it.
-/// 2. **Stale snapshot (C2)** — a snapshot blob reflects ops
+/// 2. **Stale snapshot** — a snapshot blob reflects ops
 ///    only up to its `applied_through_seq` watermark, but a crash let the
 ///    cursor run ahead (snapshots are periodic, the cursor is per-op).
 ///    Reset the cursor down to `MIN(applied_through_seq)` so replay

@@ -118,7 +118,7 @@ async fn fg_apply_dropped_stays_zero_for_non_apply_task() {
 //   3. Returns `false` on total failure so the caller can preserve
 //      the surrounding metric semantics — `bg_dropped` /
 //      `fg_apply_dropped` continue to bump regardless of persist
-//      outcome (M1's "tasks gone total" must stay accurate).
+//      outcome (the "tasks gone total" metric must stay accurate).
 //
 // To simulate a deterministic persistence failure we drop the
 // `materializer_retry_queue` table from under the running
@@ -171,7 +171,7 @@ async fn record_failure_persist_error_is_metered() {
     assert_eq!(
         m.fg_apply_dropped_persisted.load(AtomicOrdering::Relaxed),
         0,
-        "+M1: persist-failure path must NOT bump fg_apply_dropped_persisted",
+        "persist-failure path must NOT bump fg_apply_dropped_persisted",
     );
 
     mat.shutdown();

@@ -33,7 +33,7 @@ async fn seed_page_with_block(
     content_block_id: &str,
     content: &str,
 ) {
-    // Page block — page_id == id by §5.3 invariant.
+    // Page block — page_id == id by the migration-0066 invariant.
     sqlx::query("INSERT INTO blocks (id, block_type, content, parent_id, position, page_id) VALUES (?, 'page', ?, NULL, NULL, ?)")
         .bind(page_id)
         .bind(page_title)

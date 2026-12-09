@@ -99,7 +99,7 @@ pub async fn build_recurrence_sibling_in_tx(
     // (pre-fix the `?` propagation flushed this through
     //   as `None`, and this caller created a sibling with no due date).
     // * 10 000-iteration cap exhausted without `current > today` (
-    //   H2 — pre-fix the loop returned a stale past date silently).
+    //   pre-fix the loop returned a stale past date silently).
     //
     // Both are `Err(AppError::Validation)` and propagate via `?` here so
     // The IMMEDIATE tx rolls back cleanly — same shape as the
@@ -505,7 +505,7 @@ async fn copy_repeat_bounds(
 ///     whatever value they wrote — the engine treats their seed
 ///     as a one-shot annotation, not a counter to advance. This
 ///     is the behaviour pinned by
-///     `tests_l99_l100::repeat_seq_not_incremented_without_repeat_count`.
+///     `repeat_validation_tests::repeat_seq_not_incremented_without_repeat_count`.
 ///
 /// Cross-references:
 ///   - `repeat`, `repeat-until`, `repeat-count`, `repeat-seq` and

@@ -505,7 +505,7 @@ async fn process_foreground_segment(
     metrics: &Arc<QueueMetrics>,
     loro: &Arc<crate::loro::shared::LoroState>,
 ) {
-    // (2026-04): the foreground segment used to bucket tasks
+    // The foreground segment used to bucket tasks
     // by `extract_block_id(task)` and dispatch each bucket in parallel
     // via `tokio::task::JoinSet`. That was unsafe for two reasons:
     //
@@ -1083,7 +1083,7 @@ async fn record_background_failure(
         // `kind.is_global()` above. `persisted` is the
         // structured signal but currently has no
         // additional consumer on the bg path; keeping
-        // the variable bind documents the M1 retry
+        // the variable bind documents the retry
         // outcome at the call site for future readers.
         let _ = persisted;
     } else {
@@ -1093,7 +1093,7 @@ async fn record_background_failure(
 }
 
 #[cfg(test)]
-mod m10_tests {
+mod no_retry_clone_tests {
     use super::*;
     use agaric_store::op_log::OpRecord;
 

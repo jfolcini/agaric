@@ -737,19 +737,19 @@ mod tests_rmcp;
 // Are gated `#[cfg(windows)]`. On Linux/macOS the module compiles
 // to nothing; the existing `serve_unix` path is unaffected.
 #[cfg(test)]
-mod tests_m83 {
+mod pipe_namespace_tests {
     // Compile-time signature checks. These run on every platform and
     // catch the case where a future refactor drops the threaded path
     // and reintroduces the constant fallback.
     //
     // The `SocketKind::Pipe` variant must carry both a `server` and a
     // `path: String` field — verified at compile time on Windows by
-    // the destructuring patterns in `tests_m83_windows::*` below. On
+    // the destructuring patterns in `pipe_namespace_windows_tests::*` below. On
     // unix this module collapses to the sanity checks that the public
     // surface still builds.
 
     #[cfg(windows)]
-    mod tests_m83_windows {
+    mod pipe_namespace_windows_tests {
         use crate::mcp::server::{PlaceholderRegistry, serve};
         use crate::mcp::test_support;
         use crate::mcp::{MCP_PIPE_PATH, McpLifecycle, SocketKind};

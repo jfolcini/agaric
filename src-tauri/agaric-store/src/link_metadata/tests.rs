@@ -990,7 +990,7 @@ async fn read_body_limited_returns_full_small_body() {
 //
 // Regression: a 404 page with `<title>Page not found</title>` (or any
 // other 4xx/5xx HTML body) used to be parsed as if it were the target
-// page's metadata, then cached. After M4, `fetch_metadata` returns
+// page's metadata, then cached. Now `fetch_metadata` returns
 // minimal metadata (no title, no description, no favicon) immediately
 // when the HTTP status is non-2xx — only `auth_required` is computed
 // (401/403) so the existing reauth UX keeps working. A 5xx or 429 is
@@ -1003,7 +1003,7 @@ async fn fetch_metadata_404_returns_minimal_metadata_without_parsing_body() {
     use wiremock::{Mock, MockServer, ResponseTemplate};
 
     let server = MockServer::start().await;
-    // 404 with an HTML body that, before M4, would have been parsed and
+    // 404 with an HTML body that, before the short-circuit, would have been parsed and
     // its `<title>` cached as the target page's title.
     Mock::given(method("GET"))
         .and(path("/missing"))
@@ -1106,7 +1106,7 @@ async fn fetch_metadata_transient_status_is_an_error() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn fetch_metadata_200_still_parses_body() {
-    // Regression guard: the M4 short-circuit must NOT affect 2xx.
+    // Regression guard: the non-2xx short-circuit must NOT affect 2xx.
     use wiremock::matchers::{method, path};
     use wiremock::{Mock, MockServer, ResponseTemplate};
 

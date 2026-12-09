@@ -4,7 +4,7 @@
 //! # Zero egress (hard invariant)
 //!
 //! Metric data points are serialized to a LOCAL FILE under
-//! `<log_dir>/metrics/` and nothing else, exactly like the M1 span + log
+//! `<log_dir>/metrics/` and nothing else, exactly like the span + log
 //! exporters. There is deliberately no network metric exporter anywhere in
 //! this crate (`opentelemetry-otlp` and every HTTP/gRPC exporter are
 //! intentionally absent from `Cargo.toml`). The app's "nothing leaves your
@@ -31,7 +31,7 @@
 //! (which are compile-time identifiers, not user data). The format below
 //! additionally routes every serialized value through
 //! `super::exporter::sanitize_inline` so no value can ever split or misalign
-//! a line — the same defense-in-depth the M1b log exporter applies.
+//! a line — the same defense-in-depth the log exporter applies.
 //!
 //! # Graceful degradation
 //!
@@ -53,7 +53,7 @@ use opentelemetry_sdk::metrics::exporter::PushMetricExporter;
 use super::exporter::{RollingFileSink, sanitize_inline};
 
 /// Subdirectory of the log directory that holds rotated metric data-point
-/// files (M6). Kept separate from `traces/` (spans), `otel-logs/` (M1b log
+/// files. Kept separate from `traces/` (spans), `otel-logs/` (log
 /// records), and the human-readable `agaric.log`, so each OTel signal is its
 /// own rotated, independently-degrading stream.
 const METRICS_SUBDIR: &str = "metrics";

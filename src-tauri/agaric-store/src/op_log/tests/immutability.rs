@@ -411,7 +411,7 @@ async fn pages_cache_link_and_content_counts_post_migration_0069() {
     //                          source is distinct so it does count)
     //     A_C3 -> PAGE_B      (A_C3 is a soft-deleted SOURCE — excluded
     // By `src.deleted_at IS NULL`
-    //                          D2 / migration 0070, so it does NOT count)
+    //                          migration 0070, so it does NOT count)
     //     B_C1 -> PAGE_A      (inbound to PAGE_A)
     //     B_C1 -> A_C1        (inbound, but A_C1.page_id = PAGE_A so this
     //                          contributes one DISTINCT source to PAGE_A)

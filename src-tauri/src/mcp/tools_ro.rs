@@ -2631,7 +2631,7 @@ mod tests;
 // against `query_only = ON` and surfaced as JSON-RPC `-32603`.
 // ---------------------------------------------------------------------------
 #[cfg(test)]
-mod tests_m82 {
+mod split_pool_tests {
     use super::*;
     use crate::commands::{create_page_in_space_inner, create_space_inner};
     use crate::db::init_pools;
@@ -2971,7 +2971,7 @@ mod tests_2719 {
 
     /// Combined-pool fixture (mirrors `tools_ro::tests::mk_tools()`) — the
     /// pool-split (reader `query_only=ON` vs writer) wiring is covered
-    /// separately by `tests_m82`; these tests are only about the window
+    /// separately by `split_pool_tests`; these tests are only about the window
     /// gate, so a single combined pool keeps the fixture minimal.
     async fn mk_tools(pool: &SqlitePool, mat: &Materializer) -> ReadOnlyTools {
         ReadOnlyTools::new(

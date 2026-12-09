@@ -282,7 +282,7 @@ async fn set_page_aliases_in_transaction() {
 }
 
 // #661 — the page-exists probe in `set_page_aliases_inner` must run
-// INSIDE the `BEGIN IMMEDIATE` transaction (the F01/F02/F03
+// INSIDE the `BEGIN IMMEDIATE` transaction (the
 // sibling-command pattern). Pre-fix the probe ran on the pool BEFORE the
 // tx opened, so a concurrent `delete_block` between the probe and the
 // write lock left aliases attached to a tombstoned page (TOCTOU). The
@@ -4824,7 +4824,7 @@ async fn apply_page_source_by_line_ids_of_the_wrong_length_is_refused() {
     );
 }
 
-/// D5 by id: a fence left open ends before the next line carrying an id, and
+/// #5160 D5 by id: a fence left open ends before the next line carrying an id, and
 /// the save warns; a bullet with no id before it is code.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn apply_page_source_by_line_ids_ends_an_open_fence_at_the_next_id() {
@@ -12542,7 +12542,7 @@ async fn import_links_the_page_whose_title_pads_the_name_6278() {
     mat.shutdown();
 }
 
-/// D12 — a folder import adopts the empty page an earlier file's link created,
+/// #5160 D12 — a folder import adopts the empty page an earlier file's link created,
 /// in either file order: one `B`, holding B's blocks, with A's link at it.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn import_adopts_the_empty_page_a_link_created_in_either_file_order() {
@@ -12610,7 +12610,7 @@ async fn import_merges_into_a_same_title_page_with_content() {
     mat.shutdown();
 }
 
-/// D12 — adoption goes by title, never by alias: an empty `Roadmap` aliased
+/// #5160 D12 — adoption goes by title, never by alias: an empty `Roadmap` aliased
 /// `Plan` is left alone, and `Plan.md` becomes a page titled `Plan`.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn import_does_not_adopt_an_empty_page_matched_only_by_alias() {
@@ -12639,7 +12639,7 @@ async fn import_does_not_adopt_an_empty_page_matched_only_by_alias() {
     mat.shutdown();
 }
 
-/// D12 — the title is matched case-folded, as a link is: `Roadmap.md` adopts
+/// #5160 D12 — the title is matched case-folded, as a link is: `Roadmap.md` adopts
 /// an empty `roadmap` (the placeholder a `[[roadmap]]` link makes), no twin,
 /// and `Über.md` an empty `über` (#6052).
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -12665,7 +12665,7 @@ async fn import_adopts_an_empty_page_whose_title_differs_only_in_case() {
     }
 }
 
-/// D12 — an adopted page's own aliases are not "used by another page": the
+/// #5160 D12 — an adopted page's own aliases are not "used by another page": the
 /// file's frontmatter repeats one without a warning, and adds the rest.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn import_into_an_adopted_page_keeps_its_aliases_without_warning() {
@@ -12693,7 +12693,7 @@ async fn import_into_an_adopted_page_keeps_its_aliases_without_warning() {
     mat.shutdown();
 }
 
-/// D10 — `[[A#B]]` is the page titled `A#B` first, whether it already exists or
+/// #5160 D10 — `[[A#B]]` is the page titled `A#B` first, whether it already exists or
 /// the same import creates it; no `A` is created and no anchor is dropped.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn import_resolves_a_title_holding_a_hash_to_that_page_first() {
@@ -14184,7 +14184,7 @@ async fn pasted(pool: &SqlitePool, mat: &Materializer, after: &BlockId, text: &s
     rows.last().and_then(|row| row.content.clone()).unwrap()
 }
 
-/// D10 — a link to a heading of another page is a ref to that heading's
+/// #5160 D10 — a link to a heading of another page is a ref to that heading's
 /// block, the heading compared as the same-file pass compares it (case and
 /// spacing folded), through import, paste and the source buffer. A block ref
 /// has no label, so a label is dropped with a warning.
@@ -14261,7 +14261,7 @@ async fn a_link_to_a_heading_of_another_page_is_a_ref_to_its_block() {
     mat.shutdown();
 }
 
-/// D10 — a heading link whose page holds two headings of that text refs the
+/// #5160 D10 — a heading link whose page holds two headings of that text refs the
 /// first in document order, as Obsidian resolves a repeated heading: depth
 /// first, so a heading nested third under an earlier block comes before a
 /// later top-level one made before it. A page holding none but a deleted one
@@ -14329,7 +14329,7 @@ async fn a_heading_link_is_to_the_first_matching_heading_in_document_order() {
 // #5160 P3 / D14 — a Logseq page's page properties and bookkeeping.
 // ======================================================================
 
-/// P3, D14 — a Logseq page imports as Logseq shows it. The property lines
+/// #5160 P3 / D14 — a Logseq page imports as Logseq shows it. The property lines
 /// before the first block are the page's properties, `alias::` its aliases
 /// and `tags::` its tags. A `((uuid))` to a block of the file refs that block
 /// once it exists, except in code, and one to no block of it is stripped
@@ -14422,7 +14422,7 @@ async fn a_logseq_page_imports_its_page_properties_and_bookkeeping() {
     mat.shutdown();
 }
 
-/// D10 — `[[Guide#^id]]` links Guide's block of that id, which is how an
+/// #5160 D10 — `[[Guide#^id]]` links Guide's block of that id, which is how an
 /// export writes a ref to another page's block, so the ref survives an export
 /// read back into the same space. An Obsidian `^name` is kept by no block
 /// after its own file's import, and a block of another page is not Guide's:
@@ -14487,7 +14487,7 @@ async fn a_block_id_anchor_links_that_block_of_the_page() {
     mat.shutdown();
 }
 
-/// D10 — a page titled with the whole link still wins over a heading of the
+/// #5160 D10 — a page titled with the whole link still wins over a heading of the
 /// page before the `#`.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_page_titled_with_the_whole_link_wins_over_a_heading() {
@@ -14518,7 +14518,7 @@ async fn a_page_titled_with_the_whole_link_wins_over_a_heading() {
     mat.shutdown();
 }
 
-/// D10 — an inline query naming `Issue #42` names the page `Issue`, though a
+/// #5160 D10 — an inline query naming `Issue #42` names the page `Issue`, though a
 /// link of that text refs `Issue`'s one `# 42` heading.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn an_inline_query_naming_an_anchored_page_remaps_to_the_page() {
@@ -14564,7 +14564,7 @@ async fn an_inline_query_naming_an_anchored_page_remaps_to_the_page() {
     mat.shutdown();
 }
 
-/// D9 — the labels one import drops, on links into another page and into the
+/// #5160 D9 — the labels one import drops, on links into another page and into the
 /// file itself, are counted in one warning.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn one_import_counts_the_labels_it_drops_in_one_warning() {
@@ -14593,11 +14593,11 @@ async fn one_import_counts_the_labels_it_drops_in_one_warning() {
     mat.shutdown();
 }
 
-/// D10 — in paste and Edit as Markdown, a link into the page being written
+/// #5160 D10 — in paste and Edit as Markdown, a link into the page being written
 /// refs its one heading of that text among the page's saved blocks, as a link
 /// into another page does, and one that names none links the page with the
 /// warning. Only import, whose blocks are not saved yet, reads the file. A
-/// label dropped with a link that became a block ref is warned of (D9).
+/// label dropped with a link that became a block ref is warned of (#5160 D9).
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_link_into_the_page_being_written_refs_its_saved_heading() {
     let (pool, _dir) = test_pool().await;
@@ -15696,7 +15696,7 @@ async fn export_import_round_trip_keeps_every_task_state() {
     const SRC: &str = "01AAAAAAAAAAAAAAAAAATASKRT";
     insert_block(&pool, SRC, "page", "Task Round Trip", None, Some(1)).await;
     assign_to_space(&pool, SRC, TEST_SPACE_ID).await;
-    // Each block's text is a task keyword a Logseq import would read (D7). A
+    // Each block's text is a task keyword a Logseq import would read (#5160 D7). A
     // Markdown file reads none (decision 1, #6277), so the export writes the
     // text as it is and the import keeps it.
     let states = [

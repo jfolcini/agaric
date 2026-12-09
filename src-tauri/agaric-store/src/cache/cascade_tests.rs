@@ -1,4 +1,4 @@
-//! H7 (sql-audit-2026-05-09): tests that prove the `ON DELETE CASCADE`
+//! Tests that prove the `ON DELETE CASCADE`
 //! / `ON DELETE SET NULL` foreign keys added by migration 0061 actually
 //! fire on a hard `DELETE FROM blocks` — without involving the Rust-side
 //! cascade in `commands/blocks/crud.rs`. These guard against future

@@ -28,7 +28,7 @@
 /// Sites 3 and 4 are literal SQL, so grepping for either constant name will
 /// NOT find them.
 ///
-/// A key matches its fold ([`fold_property_key`], D13), so `Space::` is
+/// A key matches its fold ([`fold_property_key`]), so `Space::` is
 /// reserved too. The recurrence rule (`repeat`, `repeat-until`,
 /// `repeat-count`) is not reserved: it is a property line on every surface, so
 /// Duplicate, copy → paste and Export → Import keep a repeating task

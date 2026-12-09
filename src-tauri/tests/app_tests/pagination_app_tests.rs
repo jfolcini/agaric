@@ -3,7 +3,7 @@
 //! S4b). These call the app-only command inner functions
 //! (`batch_resolve_inner`, `get_page_inner`) in `agaric_lib::commands`, which live
 //! above the store layer and cannot move down with the read module. Behaviour
-//! is unchanged from the pre-move `pagination/tests.rs::tests_p7`.
+//! is unchanged from the pre-move `pagination/tests.rs::space_scope_tests`.
 
 // ====================================================================
 // Phase 7 — cross-space link enforcement
@@ -30,7 +30,7 @@
 // surface, not a user-facing navigation entry-point). The umbrella
 // Design explicitly carves it out.
 
-mod tests_p7 {
+mod space_scope_tests {
     use agaric_core::error::AppError;
     use agaric_lib::commands::{batch_resolve_inner, get_page_inner};
     use agaric_store::space::{SpaceId, SpaceScope};
@@ -60,7 +60,7 @@ mod tests_p7 {
 
     /// Insert a block with optional parent and position.
     ///
-    /// SQL-review §5.3 — stamps `page_id` per post-migration-0066 invariant.
+    /// Stamps `page_id` per post-migration-0066 invariant.
     async fn insert_block(
         pool: &SqlitePool,
         id: &str,

@@ -65,8 +65,8 @@ async fn insert_block(
     parent_id: Option<&str>,
     position: Option<i64>,
 ) {
-    // `page_id = id` for page blocks per the §5.3 invariant (migration
-    // 0066); content blocks inherit page_id from their parent at write
+    // `page_id = id` for page blocks per the invariant migration
+    // 0066 set; content blocks inherit page_id from their parent at write
     // time in production, but this test fixture inlines the safe default.
     let page_id = if block_type == "page" {
         Some(id)
@@ -1576,14 +1576,14 @@ async fn partitioned_regex_alternation_matches_both() {
 
 #[tokio::test]
 async fn partitioned_nfc_query_matches_nfd_content() {
-    // / T1a — NFC normalisation guard.
+    // NFC normalisation guard.
     //
     // macOS volume content tends to be NFD-encoded (filename
     // decomposition; copy-paste from Safari can preserve NFD), and
     // typed queries on most platforms default to NFC. Without
     // normalisation, an NFC query for "café" misses the NFD content
     // "café" (the second one has the acute as a combining
-    // codepoint). With B3's index-time + query-time NFC normalisation,
+    // codepoint). With the index-time + query-time NFC normalisation,
     // both ends agree on the canonical form.
     //
     // Sanity: assert the two raw strings are NOT byte-equal before

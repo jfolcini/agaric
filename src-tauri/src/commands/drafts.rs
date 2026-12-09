@@ -332,7 +332,7 @@ pub async fn flush_all_drafts_inner(
     //    deterministic sequence — useful when correlating boot-recovery
     //    logs with op_log entries after the fact.
     //
-    //    Audit M3: cap the SELECT at `FLUSH_ALL_DRAFTS_CAP` rows. In
+    //    Cap the SELECT at `FLUSH_ALL_DRAFTS_CAP` rows. In
     //    pathological scenarios (e.g. ~10k unflushed drafts after a
     //    crash) the unbounded query would allocate the entire row set
     //    in one go on a boot-recovery path. We deliberately do NOT
@@ -504,7 +504,7 @@ pub async fn list_drafts_inner(pool: &sqlx::SqlitePool) -> Result<Vec<draft::Dra
 // ---------------------------------------------------------------------------
 
 #[cfg(test)]
-mod tests_h12 {
+mod draft_recovery_check_tests {
     use super::*;
     use crate::db::init_pool;
     use agaric_engine::draft;
@@ -657,9 +657,9 @@ mod tests_h12 {
         mat.shutdown();
     }
 
-    /// The other arm of the reorder: the oversized-content check now runs AFTER
-    /// the missing-or-deleted target check, so an oversized draft whose target is soft-deleted is reaped like any other
-    /// orphan instead of erroring on every flush forever. Its sibling above
+    /// The other arm of the reorder: the oversized-content check now runs AFTER the
+    /// missing-or-deleted target check, so an oversized draft whose target is soft-deleted is
+    /// reaped like any other orphan instead of erroring on every flush forever. Its sibling above
     /// pins that a LIVE oversized draft still errors and still survives.
     #[tokio::test]
     async fn flush_draft_reaps_an_oversized_draft_whose_target_is_soft_deleted() {
@@ -705,7 +705,7 @@ mod tests_h12 {
     /// (`ON DELETE CASCADE`). Before migration 0038 the draft would have
     /// outlived the block and surfaced as orphan noise during recovery.
     #[tokio::test]
-    async fn hard_delete_block_cascades_to_block_drafts_m93() {
+    async fn hard_delete_block_cascades_to_block_drafts() {
         let (pool, _dir) = test_pool().await;
         insert_live_block(&pool, LIVE_BLOCK).await;
         draft::save_draft(&pool, DEVICE, LIVE_BLOCK, "draft body")
@@ -789,7 +789,7 @@ mod tests_h12 {
         mat.shutdown();
     }
 
-    // -- Audit M3: hard cap on flush_all_drafts_inner ---------------------
+    // -- Hard cap on flush_all_drafts_inner ---------------------
     //
     // Seed `cap + 1` drafts on live blocks, run `flush_all_drafts_inner`,
     // and assert it flushed exactly `cap` rows — leaving the single

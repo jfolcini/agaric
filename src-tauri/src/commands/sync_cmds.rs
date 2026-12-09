@@ -789,7 +789,7 @@ mod relay_settings_tests {
 }
 
 #[cfg(test)]
-mod tests_m35 {
+mod peer_address_tests {
     //! `set_peer_address_inner` previously rejected hostnames despite
     //! advertising "host:port" semantics. The validator now accepts arbitrary
     //! `host:port` (host opaque, port a non-zero u16), so mDNS `*.local`

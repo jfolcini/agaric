@@ -379,11 +379,11 @@ impl StructuralFilterBuilder {
     }
 
     /// `priority:` membership filter routed through [`SearchProjection`]
-    /// (`compile_priority`, which delegates to the canonical A2
+    /// (`compile_priority`, which delegates to the canonical
     /// `PagesProjection` SQL over `b.priority`). Replaces the legacy
     /// `append_metadata_sql` emission of the `b.priority IN (…) / IS NULL`
     /// include clause and the `b.priority IS NULL OR … NOT IN (…)` exclude
-    /// clause. The A2 SQL is byte-shape-identical to the legacy
+    /// clause. That SQL is byte-shape-identical to the legacy
     /// `append_text_in_or_null` / `append_text_not_in_or_not_null` oracle, so
     /// this is a zero-behaviour-change cutover at the result level.
     ///
@@ -891,7 +891,7 @@ mod tests {
     // `SearchProjection` must emit byte-identical SQL + binds to the legacy
     // inline fragment, OR the predicate stays on the legacy path. These
     // tests prove which predicates are byte-identical (cut over) and which
-    // are NOT (excluded, kept legacy). Modeled on `backlink/tests::parity_p1`.
+    // are NOT (excluded, kept legacy). Modeled on `backlink/tests::complement_pushdown_parity`.
 
     /// Tag filtering is ROUTED through `SearchProjection` in
     /// `fts_fetch_rows` (`add_tags_via_projection`, #1320); the projection

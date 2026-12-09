@@ -1,7 +1,7 @@
 use super::*;
 
 // ======================================================================
-// + L9: `DeferredNotification.record` is `Arc<OpRecord>` and
+// `DeferredNotification.record` is `Arc<OpRecord>` and
 // the `enqueue_*_background` family on `CommandTx` accepts
 // `impl Into<Arc<OpRecord>>`. Together these let the producer wrap
 // once and the dispatch + post-commit borrow share the record by

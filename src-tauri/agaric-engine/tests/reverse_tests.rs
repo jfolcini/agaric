@@ -1943,7 +1943,7 @@ async fn reverse_delete_attachment_legacy_payload_without_filename_falls_back_to
 /// carried a non-empty delete-time `fs_path`, so nothing distinguished
 /// "empty is a sentinel" from "empty is a path".
 #[tokio::test]
-async fn reverse_delete_attachment_payload_without_fs_path_keeps_the_add_path_4655() {
+async fn reverse_delete_attachment_legacy_payload_without_fs_path_keeps_the_add_path_4655() {
     let (pool, _dir) = test_pool().await;
     let add = append_op(
         &pool,

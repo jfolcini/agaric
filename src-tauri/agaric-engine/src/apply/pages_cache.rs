@@ -429,7 +429,7 @@ async fn affected_pages_for_move(
             .await?
             .flatten();
     if old_parent_id != new_parent_id.as_deref() {
-        // E4: a MoveBlock CAN alter `page_id` AND `space_id`.
+        // A MoveBlock CAN alter `page_id` AND `space_id`.
         // `commands/blocks/move_ops.rs` re-derives BOTH for the moved
         // block + its descendants on a cross-page/cross-space reparent,
         // so the source page loses children and the destination page
@@ -600,7 +600,7 @@ pub async fn refresh_inbound_counts_after_reindex(
     pre: &[String],
 ) -> Result<(), AppError> {
     use std::collections::HashSet;
-    // SQL-review write txs must use `begin_immediate_logged` so
+    // Write txs must use `begin_immediate_logged` so
     // sync-burst contention serialises upfront with a `warn!` log
     // instead of stalling mid-tx under SQLite's default DEFERRED
     // isolation. Mirrors the convention in `apply_op` / `apply_op` batch.
@@ -709,7 +709,7 @@ pub enum PreOpState {
     /// a value the hook never read. The cohort fan-out takes its copies from
     /// [`ApplyEffects`], which is the only consumer those cohorts ever had.
     Deferred,
-    /// MoveBlock (E4). Captured BEFORE the projection reparents the block
+    /// MoveBlock. Captured BEFORE the projection reparents the block
     /// so the count hook can refresh BOTH the source page (the block's
     /// `page_id` at move time) and the destination page (derived post-move
     /// from the new parent chain). A cross-page reparent recomputes

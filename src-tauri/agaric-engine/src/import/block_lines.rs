@@ -37,13 +37,13 @@ pub(super) fn unescape_code_line(text: &str) -> &str {
 pub(super) struct BulletBody<'a> {
     /// The `listStyle` the list marker(s) imply.
     list_style: Option<&'static str>,
-    /// The `todo_state` of a checkbox after them (D6) or, on import, of a
-    /// task keyword (D7).
+    /// The `todo_state` of a checkbox after them or, on import, of a
+    /// task keyword.
     todo_state: Option<&'static str>,
     /// Whether a checkbox was written: only such a task line carries Tasks
     /// fields (#6277 D2).
     checkbox: bool,
-    /// The `priority` letter of an Org `[#A]` cookie, on import (D7).
+    /// The `priority` letter of an Org `[#A]` cookie, on import.
     priority: Option<&'static str>,
     pub(super) text: &'a str,
 }
@@ -221,7 +221,7 @@ pub(super) fn is_bullet_line(trimmed: &str) -> bool {
 }
 
 /// A bullet's text: `rest`, what follows its marker, past the one space or
-/// tab after it. Further spacing is the text's (D18).
+/// tab after it. Further spacing is the text's.
 pub(super) fn bullet_text(rest: &str) -> &str {
     rest.strip_prefix([' ', '\t']).unwrap_or(rest)
 }
@@ -261,7 +261,7 @@ enum Kind {
     Bullet,
     Paragraph,
     /// A heading read outside any list item, with its level: it owns the
-    /// blocks after it until the next heading of its level or higher (D16).
+    /// blocks after it until the next heading of its level or higher.
     Heading(usize),
     /// A fence, a thematic break, or a heading inside a list item or in a
     /// Document buffer: a block no line continues lazily and that owns only
@@ -298,7 +298,7 @@ struct Fence {
 struct Scan<'a> {
     mode: ParseMode,
     /// Text from outside Agaric (an import or a paste): an unterminated fence
-    /// ends with its list item, as CommonMark reads it (D5).
+    /// ends with its list item, as CommonMark reads it.
     foreign: bool,
     /// A file import, which reads a block's `attachments::` line ([`file_reads`]).
     file: bool,
@@ -418,7 +418,7 @@ impl<'a> Scan<'a> {
         }
     }
 
-    /// Close an open fence the line ends without a closing fence (D5): in
+    /// Close an open fence the line ends without a closing fence: in
     /// foreign text, a line left of the fence's column has left the list item
     /// that holds it (CommonMark); in a source buffer, a line carrying a
     /// block's id starts that block, and the save warns, naming the fence.
@@ -449,8 +449,8 @@ impl<'a> Scan<'a> {
         }
     }
 
-    /// Read a Logseq/Org planning line continuing the innermost open block
-    /// (D7): `SCHEDULED: <date>` and `DEADLINE: <date>` become its scheduled
+    /// Read a Logseq/Org planning line continuing the innermost open block:
+    /// `SCHEDULED: <date>` and `DEADLINE: <date>` become its scheduled
     /// and due dates, a repeater its `repeat`. A line the grammar cannot read
     /// in full stays text, counted for one warning, as are the warning periods
     /// a read line drops.
@@ -562,7 +562,7 @@ impl<'a> Scan<'a> {
     }
 
     /// A bullet: a block under the innermost open block whose text starts at
-    /// or left of its marker (S7). The marker(s) become its `listStyle`
+    /// or left of its marker. The marker(s) become its `listStyle`
     /// (#4552), a checkbox or, on import, a task keyword its `todo_state`, an
     /// Org `[#A]` its `priority` ([`bullet_body`]), the Tasks fields a
     /// checkbox task's line ends with its dates, priority and rule
@@ -949,7 +949,7 @@ pub(super) fn continuation_line_is_ambiguous(line: &str) -> bool {
 }
 
 /// `true` when `line`, a continuation line, reads as a `SCHEDULED:` /
-/// `DEADLINE:` planning line under the outline reading (D7), which removes the
+/// `DEADLINE:` planning line under the outline reading, which removes the
 /// backslash Agaric's old export wrote before one, as with
 /// [`needs_task_syntax_escape`]. The Document reading reads none. Injective as
 /// [`continuation_line_is_ambiguous`] is.

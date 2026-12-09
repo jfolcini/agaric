@@ -950,7 +950,7 @@ pub async fn list_projected_agenda_on_the_fly(
 ) -> Result<PageResponse<ActiveProjectedAgendaEntry>, AppError> {
     let rows = fetch_repeating_blocks(pool, range_end, space_id).await?;
 
-    // M1 (Batch 2): build the projected-entry set in a `BTreeMap` keyed by
+    // Build the projected-entry set in a `BTreeMap` keyed by
     // `(projected_date, block_id, source)` so the container itself enforces
     // the `ORDER BY projected_date ASC, block_id ASC, source ASC` invariant
     // the cache path applies in SQL. Source is part of the key because

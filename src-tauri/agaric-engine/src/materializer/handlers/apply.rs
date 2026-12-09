@@ -81,7 +81,7 @@ pub(super) async fn apply_op_with_mode(
     // no-op), so this adds an `Instant::now()` + a no-op record on the hot path.
     let _apply_timer = OpApplyTimer::start();
 
-    // SQL-review route through `begin_immediate_logged` so
+    // Route through `begin_immediate_logged` so
     // sync-burst contention surfaces as upfront serialised wait (with
     // a `warn!` if slow) instead of mid-tx `busy_timeout` stalls
     // under SQLite's default DEFERRED isolation.

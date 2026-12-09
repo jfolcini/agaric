@@ -28,7 +28,7 @@ fn test_ctx_agent() -> ActorContext {
     }
 }
 
-/// +C2: create a fresh space and return its ULID. Every rw
+/// Create a fresh space and return its ULID. Every rw
 /// tool now requires a `space_id` argument, so the per-test fixture
 /// seeds at least one real space block (with `is_space = 'true'`) so
 /// the helper's `validate_block_in_space` lookup has something to

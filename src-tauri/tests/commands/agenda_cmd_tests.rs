@@ -2693,9 +2693,9 @@ async fn list_undated_tasks_disjointness_feat3p4() {
 /// fallback picks it up. Caller is responsible for seeding the space
 /// block + the `space` ref property if the test needs space scoping.
 ///
-/// SQL-review §5.3 — stamps `page_id = id` so the post-migration-0066
+/// Stamps `page_id = id` so the post-migration-0066
 /// space filter (`b.page_id IN (...)`) resolves through the direct
-/// space-property write the caller does afterwards. Pre-§5.3 the
+/// space-property write the caller does afterwards. Pre-migration-0066 the
 /// COALESCE wrapper fell back to `b.id` implicitly.
 async fn seed_repeating_task(pool: &sqlx::SqlitePool, id: &str, due_date: &str) {
     sqlx::query(
@@ -4451,7 +4451,7 @@ async fn malformed_repeat_until_is_warned_and_skipped() {
 }
 
 // ======================================================================
-// Batch 2 / M1 — list_projected_agenda fallback ordering + cursor.
+// list_projected_agenda fallback ordering + cursor.
 //
 // These tests target the on-the-fly fallback (`list_projected_agenda_on_the_fly`)
 // directly, which is where the previous Rust-side `entries.sort_by(...)` +

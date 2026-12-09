@@ -49,7 +49,7 @@ async fn mk_tools() -> (ReadOnlyTools, Materializer, TempDir) {
     // `init_pool` returns a single combined pool, so reuse it
     // for both the reader and writer slots in this fixture. The
     // production wiring uses split `init_pools` semantics; the
-    // dedicated `tests_m82` block below exercises that path.
+    // dedicated `split_pool_tests` block below exercises that path.
     let tools = ReadOnlyTools::new(
         pool.clone(),
         pool,

@@ -6696,7 +6696,7 @@ mod tests {
         );
     }
 
-    /// SQL-review (migration 0063): the single-column
+    /// Migration 0063: the single-column
     /// `idx_materializer_retry_queue_next` from migrations 0028 / 0044
     /// is replaced by the covering index
     /// `idx_materializer_retry_queue_due (next_attempt_at, block_id,

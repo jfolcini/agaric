@@ -2133,8 +2133,8 @@ mod tests {
     /// Before this, `list_peer_refs` (`WHERE peer_id != ''`) and
     /// `get_peer_ref_by_endpoint_id` (no such filter) disagreed about what this row
     /// means: invisible to the device list and to unpair, and yet the thing the
-    /// responder's unpaired-device gate resolves the authenticated key to — which is what makes the
-    /// #855 passphrase proof unnecessary for the rest of that session.
+    /// responder's unpaired-device gate resolves the authenticated key to — which is what
+    /// makes the #855 passphrase proof unnecessary for the rest of that session.
     #[tokio::test]
     async fn a_row_with_no_device_id_is_invisible_to_the_lookup_that_authorizes_it() {
         let (pool, _dir) = test_pool().await;

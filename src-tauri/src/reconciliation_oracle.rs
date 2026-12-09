@@ -395,7 +395,7 @@ async fn read_pages_cache_page_ids(pool: &SqlitePool) -> Result<BTreeSet<String>
 
 /// Derive every block's owning page STRUCTURALLY, from `parent_id` alone.
 ///
-/// The specification (`cache::page_id::DESIRED_PAGE_ID_SQL` + its R27
+/// The specification (`cache::page_id::DESIRED_PAGE_ID_SQL` + its
 /// fixpoint extension, transcribed — not called, and not re-expressed as a
 /// recursive CTE):
 ///
@@ -559,7 +559,7 @@ pub struct PageCounts {
 /// Both count rules above read the denormalised `blocks.page_id` column, and
 /// so does the maintenance UPDATE. On its own that would put page ownership
 /// outside what this artefact can falsify: if `page_id` drifts from the
-/// `parent_id` tree (the E4 shape — a cross-page move whose re-derivation is
+/// `parent_id` tree (a cross-page move whose re-derivation is
 /// missed), the UPDATE and this rebuild read the same drifted column and
 /// agree.
 ///

@@ -2241,7 +2241,7 @@ mod tests {
     }
 
     // -----------------------------------------------------------------------
-    // 12. F02: normalize_block_ids — now a no-op since BlockId auto-normalizes
+    // 12. normalize_block_ids — now a no-op since BlockId auto-normalizes
     // -----------------------------------------------------------------------
 
     #[test]
@@ -2309,7 +2309,7 @@ mod tests {
     }
 
     // -----------------------------------------------------------------------
-    // 13. F04: validate_set_property
+    // 13. validate_set_property
     // -----------------------------------------------------------------------
 
     #[test]
@@ -2580,7 +2580,7 @@ mod tests {
     }
 
     // -----------------------------------------------------------------------
-    // 14. F09: OpType Display/FromStr exhaustive
+    // 14. OpType Display/FromStr exhaustive
     // -----------------------------------------------------------------------
 
     #[test]
@@ -2615,7 +2615,7 @@ mod tests {
     }
 
     // -----------------------------------------------------------------------
-    // 15. F24: validate_set_property rejects NaN / Infinity
+    // 15. validate_set_property rejects NaN / Infinity
     // -----------------------------------------------------------------------
 
     #[test]

@@ -16,7 +16,7 @@ use agaric_store::op_log::OpRecord;
 ///
 /// **Test/bench-only primitive — not a production path.** As of #386/#1656
 /// this function has no production callers: the live delete path is
-/// `commands::blocks::crud::delete_block_inner`, which (as of R27) routes
+/// `commands::blocks::crud::delete_block_inner`, which routes
 /// through `loro::projection::project_delete_block_to_sql`'s
 /// depth-UNBOUNDED batched walk
 /// (`agaric_store::block_descendants::collect_subtree_ids_unbounded`), NOT
@@ -47,7 +47,7 @@ use agaric_store::op_log::OpRecord;
 /// triage has a log record of the seed block_id, the cascade size, and
 /// the timestamp.
 ///
-/// SQL-review takes `materializer: &Materializer` so the test-only
+/// Takes `materializer: &Materializer` so the test-only
 /// cache-rebuild fan-out is wired through the type system rather than left
 /// to each test caller. The fan-out is routed through the canonical
 /// `delete_block` op-type dispatch (a synthesized minimal [`OpRecord`]
@@ -93,7 +93,7 @@ pub async fn cascade_soft_delete(
         );
     }
 
-    // SQL-review + route the cache-rebuild fan-out through
+    // Route the cache-rebuild fan-out through
     // the canonical `delete_block` op-type dispatch. Enqueueing a
     // synthesized minimal `OpRecord` on the `CommandTx` means
     // `commit_and_dispatch` fires *exactly* the task set
@@ -148,7 +148,7 @@ mod tests {
     use crate::db::init_pool;
     use tempfile::TempDir;
 
-    /// SQL-review regression: `cascade_soft_delete` MUST dispatch
+    /// Regression: `cascade_soft_delete` MUST dispatch
     /// the cache-rebuild fan-out itself so the type system enforces it
     /// (no caller-by-caller convention).
     ///
@@ -236,7 +236,7 @@ mod tests {
         .unwrap();
 
         // Soft-delete via the primitive. The function dispatches the
-        // Cache-rebuild fan-out itself (SQL-review).
+        // Cache-rebuild fan-out itself.
         let (_ts, count) = cascade_soft_delete(&pool, &mat, "m3-test-device", page_id)
             .await
             .unwrap();
@@ -258,7 +258,7 @@ mod tests {
                 .unwrap();
         assert_eq!(
             post_count, 0,
-            "SQL-review pages_cache must reflect the soft-delete after \
+            "pages_cache must reflect the soft-delete after \
              flush_background — proving cascade_soft_delete dispatched \
              RebuildPagesCache itself (no caller dispatched on its behalf)."
         );

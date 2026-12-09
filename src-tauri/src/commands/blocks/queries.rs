@@ -48,7 +48,7 @@ fn validate_list_blocks_filters(
         ));
     }
 
-    // F06 / limit-clamp-followup Phase 1: reject limits outside `[1, 100]`
+    // limit-clamp-followup Phase 1: reject limits outside `[1, 100]`
     // Loudly. Silent clamp was the root: callers asking for >100
     // got truncated to 100 with no signal.  Strict validation surfaces
     // The contract violation at the IPC boundary so a future fails
@@ -768,7 +768,7 @@ mod tests {
     }
 
     /// Insert a soft-deleted page block at the top level. `page_id = id`
-    /// per the §5.3 backfill in migration 0066.
+    /// per the backfill in migration 0066.
     async fn insert_deleted_page(pool: &SqlitePool, id: &str, deleted_at: i64) {
         sqlx::query(
             "INSERT INTO blocks (id, block_type, content, parent_id, position, deleted_at, page_id) \

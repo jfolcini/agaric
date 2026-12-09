@@ -43,7 +43,7 @@
 //!    The same corpus carries the #4233 CONVERGENCE pin on the delete cascade's
 //!    REACH: a live block under an already-tombstoned child must get the same
 //!    `deleted_at` from both interpreters. Divergence here is not a documented
-//!    trade — it decides whether R9's Pass C sweep can still heal the row.
+//!    trade — it decides whether the Pass C sweep can still heal the row.
 //!
 //! ## How the two arms stay byte-aligned on op ordering / timestamps
 //!

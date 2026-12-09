@@ -1472,10 +1472,6 @@ async fn rebuild_all_caches_populates_all_three() {
     );
 }
 
-// ====================================================================
-// Audit findings: F03, F04, F05, F23
-// ====================================================================
-
 #[tokio::test]
 async fn tags_cache_usage_excludes_deleted_tagged_blocks() {
     let (pool, _dir) = test_pool().await;

@@ -1039,7 +1039,7 @@ pub(super) enum PropertyWrite {
     /// buffer: a `ref`-declared value is the raw id, and options the key has
     /// since retired or narrowed must not make the copy fail.
     Copy,
-    /// Pasted text, read as an import reads a file (D11).
+    /// Pasted text, read as an import reads a file (#5160 D11).
     Paste,
     /// A buffer save writes what the user typed: a value its definition
     /// refuses refuses the save, naming the line.

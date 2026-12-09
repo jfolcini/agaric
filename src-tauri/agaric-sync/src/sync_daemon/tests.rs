@@ -4700,7 +4700,7 @@ async fn daemon_branch_b_dispatches_all_peers_in_round() {
                     && sched.failure_count("REMOTE_PEER_2") >= 1
             },
             BRANCH_DISPATCH_DEADLINE,
-            "branch_b_l61: both peers failure_count >= 1",
+            "branch_b: both peers failure_count >= 1",
         )
         .await;
     }
@@ -4727,7 +4727,7 @@ async fn daemon_branch_b_dispatches_all_peers_in_round() {
                 .is_none_or(tokio::task::JoinHandle::is_finished)
         },
         BRANCH_SHUTDOWN_DEADLINE,
-        "branch_b_l61: handle.is_finished()",
+        "branch_b: handle.is_finished()",
     )
     .await;
     mat.shutdown();

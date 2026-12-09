@@ -140,7 +140,7 @@ async fn apply_records_in_one_tx(
     mode: ApplyMode,
     state: &crate::loro::shared::LoroState,
 ) -> Result<Vec<ApplyEffects>, AppError> {
-    // SQL-review route through `begin_immediate_logged`
+    // Route through `begin_immediate_logged`
     // so sync-burst contention surfaces as upfront serialised
     // wait (with a `warn!` if slow) instead of mid-tx
     // `busy_timeout` stalls under SQLite's default DEFERRED

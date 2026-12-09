@@ -178,6 +178,6 @@ pub(crate) fn extract_attachment_id_from_payload(payload_json: &str) -> Option<S
 //
 // Connection scoping is achieved via transactional discipline rather than
 // physical schema scoping (SQLite forbids triggers from referencing temp
-// tables, so the originally-proposed `temp.` prefix originally proposed for it cannot work).
+// tables, so the originally-proposed `temp.` prefix cannot work).
 // Because BEGIN IMMEDIATE serialises writers and the sentinel is DELETEd
 // before commit, sibling connections never observe the sentinel as present.

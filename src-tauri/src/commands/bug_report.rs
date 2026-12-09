@@ -474,7 +474,7 @@ const RECENT_ERRORS_CAP: usize = 20;
 /// OpenTelemetry signal subdirectories (relative to `<log_dir>`) whose live
 /// file is folded into the bug-report bundle by
 /// [`read_logs_for_report_inner`]. Written by the off-by-default
-/// observability stack (M1/M1b/M6): `traces/` holds backend + frontend
+/// observability stack: `traces/` holds backend + frontend
 /// interaction spans, `otel-logs/` the span-correlated log bridge, and
 /// `metrics/` the periodic metrics dump. Each is a daily-rotated
 /// [`tracing_appender::rolling`] sink mirroring `agaric.log`'s convention,
@@ -1357,7 +1357,7 @@ fn newest_otel_file(subdir: &Path) -> Option<PathBuf> {
 }
 
 /// Bundle of optional redaction inputs threaded through
-/// [`redact_line`] and [`redact_log`]. Grew organically as the allow-list scrub was added
+/// [`redact_line`] and [`redact_log`]. Grew organically as the allow-list scrub added
 /// peer-device scrubs; gluing the parameters into a single context kept
 /// the call sites from sprouting another argument every time the
 /// redaction allow-list expanded.

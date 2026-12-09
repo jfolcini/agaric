@@ -1,6 +1,6 @@
 //! Ingest of frontend-produced spans into the local trace sink (#2110, M3b).
 //!
-//! The frontend tracer (M3b/M4) produces W3C/OTLP-shaped interaction spans and
+//! The frontend tracer produces W3C/OTLP-shaped interaction spans and
 //! ships them to the backend over a single Tauri command
 //! (`crate::commands::observability::ingest_otel_spans`, in the app crate). This
 //! module owns the
@@ -30,7 +30,7 @@
 //!
 //! This writes whatever the frontend sends. Keeping content, query strings, tag
 //! names, and property values OUT of frontend span names + attributes is the
-//! FRONTEND's responsibility (enforced by the M4 frontend guard), exactly as the
+//! FRONTEND's responsibility (enforced by the frontend guard), exactly as the
 //! backend [`super::exporter`] trusts its `#[instrument]` instrumentation sites:
 //! by the time a span reaches this code the PII decision has already been made.
 //! Values are routed through [`super::exporter::sanitize_inline`] only for line
@@ -87,7 +87,7 @@ fn cap_field(s: String) -> String {
 /// 16); `start_unix_millis` / `end_unix_millis` are epoch-millisecond `f64`s
 /// (matching `performance.timeOrigin + performance.now()` on the frontend).
 /// `attributes` is a flat key/value list the frontend chose to attach — it is
-/// the frontend's job (M4 guard) to keep PII out of these.
+/// the frontend's job (frontend guard) to keep PII out of these.
 #[derive(Debug, Clone, serde::Deserialize, specta::Type)]
 pub struct FrontendSpan {
     /// W3C trace id (32 lowercase hex chars). The join key with backend spans.
@@ -119,7 +119,7 @@ pub struct FrontendSpanAttr {
     /// Attribute key (an opaque label — never content).
     pub key: String,
     /// Attribute value (opaque — ids/counts/enums only; PII is the frontend's
-    /// responsibility, enforced by the M4 guard).
+    /// responsibility, enforced by the frontend guard).
     pub value: String,
 }
 

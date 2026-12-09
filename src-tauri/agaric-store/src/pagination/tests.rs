@@ -20,7 +20,7 @@ const FIXED_DELETED_AT: &str = "2025-01-15T00:00:00+00:00";
 
 /// Insert a block with optional parent and position.
 ///
-/// SQL-review §5.3 — stamps `page_id` per post-migration-0066 invariant.
+/// Stamps `page_id` per post-migration-0066 invariant.
 async fn insert_block(
     pool: &SqlitePool,
     id: &str,
@@ -5673,7 +5673,7 @@ async fn list_trash_filters_by_space() {
 // is ignored — the existing recursive CTE already scopes to a single
 // space because every page belongs to exactly one space.
 
-mod tests_p8 {
+mod space_scoped_history_tests {
     use super::super::*;
     use super::{
         SPACE_A_ID, SPACE_B_ID, assign_to_space, insert_block, insert_op_log_entry,
@@ -6989,11 +6989,11 @@ async fn list_unfinished_tasks_exhaustive_walk_no_dupes_or_gaps() {
 }
 
 // ====================================================================
-// SQL-review §5.3 — migration 0066 (COALESCE-removal backfill)
+// Migration 0066 (COALESCE-removal backfill)
 // ====================================================================
 //
 // NOTE: the plan body named this migration 0065; the page-link roll-up cache claimed 0065
-// first (`0065_page_link_cache.sql`), so §5.3 bumped to 0066.
+// first (`0065_page_link_cache.sql`), so this one bumped to 0066.
 
 #[tokio::test]
 async fn blocks_page_id_for_pages_post_migration_0066() {
@@ -7085,7 +7085,7 @@ async fn space_filter_does_not_scan_blocks_post_section_5_3() {
         });
         assert!(
             !bad,
-            "post-§5.3 space-filter SQL ({label}) must not fall back to a \
+            "post-migration-0066 space-filter SQL ({label}) must not fall back to a \
              full SCAN of `blocks`. Got plan:\n{plan_text}"
         );
     }
@@ -7160,7 +7160,7 @@ async fn space_filter_pre_and_post_section_5_3_match() {
     .unwrap();
 
     // Pre-migration phrasing routed space membership through the owning page's
-    // `block_properties(key='space')` row; post-§5.3 / #534 it reads the
+    // `block_properties(key='space')` row; post-migration-0066 / #534 it reads the
     // denormalised `blocks.space_id` column. Both must yield the same id set.
     let pre: Vec<String> = sqlx::query_scalar(
         "SELECT id FROM blocks b \
@@ -7176,7 +7176,7 @@ async fn space_filter_pre_and_post_section_5_3_match() {
 
     assert_eq!(
         post, pre,
-        "post-§5.3 `b.space_id = ?` must match the pre-migration \
+        "post-migration-0066 `b.space_id = ?` must match the pre-migration \
          `COALESCE(b.page_id, b.id) IN (space pages)` id set (correctness guard)."
     );
     assert!(post.iter().any(|id| id == PAGE_IN_X));

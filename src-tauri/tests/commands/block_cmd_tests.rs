@@ -7481,8 +7481,8 @@ async fn save_and_flush_draft() {
     let (pool, _dir) = test_pool().await;
     let mat = Materializer::new(pool.clone());
 
-    // Missing-or-deleted target check precondition: target block must exist + not be soft-deleted for the
-    // flush to actually emit an edit_block op. Without this row, flush_draft_inner
+    // Missing-or-deleted target check precondition: target block must exist + not be soft-deleted
+    // for the flush to actually emit an edit_block op. Without this row, flush_draft_inner
     // (correctly) drops the orphan draft and returns Ok with zero ops appended.
     sqlx::query(
         "INSERT INTO blocks (id, block_type, content, parent_id, position) \

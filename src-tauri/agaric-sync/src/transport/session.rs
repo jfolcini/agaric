@@ -419,7 +419,7 @@ mod tests {
     /// `DeviceId` from the protocol, and `SyncComplete` deliberately fails rather than
     /// write a `peer_id = ""` row. In production the daemon supplies this from the peer
     /// identity it authenticated — under the port, from the QUIC-authenticated
-    /// `EndpointId` (D3). Supplying it here is modelling that, not bypassing it.
+    /// `EndpointId` (plan #3464 D3). Supplying it here is modelling that, not bypassing it.
     fn orchestrator(
         pool: &SqlitePool,
         device_id: &str,

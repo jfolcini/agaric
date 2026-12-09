@@ -97,7 +97,7 @@ pub(crate) async fn handle_recurrence_in_tx(
 }
 
 #[cfg(test)]
-mod tests_h17_m77 {
+mod counter_toctou_tests {
     //! Tests for the TOCTOU on counters and
     //! silent error swallowing in [`handle_recurrence`].
     //!
@@ -176,7 +176,7 @@ mod tests_h17_m77 {
         // Note: the previous vehicle (a corrupt `repeat-until` value
         // like `"not-a-date"`) no longer reaches the copy step because
         // Stops the recurrence early on a malformed
-        // `repeat-until` (covered in `tests_l99_l100`). We pick a
+        // `repeat-until` (covered in `repeat_validation_tests`). We pick a
         // different corrupt vehicle here so this test continues to
         // Exercise the propagation path independently.
         let (pool, _dir) = test_pool().await;
@@ -474,7 +474,7 @@ mod tests_h17_m77 {
 }
 
 #[cfg(test)]
-mod tests_l99_l100 {
+mod repeat_validation_tests {
     //! Tests for items (`repeat-seq` is gated on
     //! `repeat-count`) and (`repeat-until` lex-compare must
     //! validate ISO date shape) in [`handle_recurrence`].
@@ -519,7 +519,7 @@ mod tests_l99_l100 {
 
     /// Find TODO siblings (the recurrence-created sibling has todo_state=TODO,
     /// distinct from the original's DONE state). Mirrors the helper in
-    /// `tests_h17_m77` so each test module is self-contained.
+    /// `counter_toctou_tests` so each test module is self-contained.
     async fn find_todo_siblings(pool: &SqlitePool, original_id: &str) -> Vec<BlockRow> {
         sqlx::query_as!(
             BlockRow,

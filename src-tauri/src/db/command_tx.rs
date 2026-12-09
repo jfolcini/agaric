@@ -212,7 +212,7 @@ async fn check_space_guard(conn: &mut sqlx::SqliteConnection) -> Result<(), AppE
 /// follow the `_or_warn` convention — logged by
 /// `Materializer::dispatch_commit`, never propagated to the caller.
 ///
-/// + L9: the inner `OpRecord` is held as `Arc<OpRecord>` so
+/// The inner `OpRecord` is held as `Arc<OpRecord>` so
 ///   command sites that need both the dispatch queue and another
 ///   post-commit borrow can share one record via refcount
 ///   instead of deep-cloning. The enqueue methods accept

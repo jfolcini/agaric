@@ -636,7 +636,7 @@ pub async fn update_projected_agenda_block_with_today(
 // ---------------------------------------------------------------------------
 
 #[cfg(test)]
-mod l26_tests {
+mod local_timezone_tests {
     use super::*;
 
     /// Sanity regression for.

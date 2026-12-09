@@ -1052,7 +1052,7 @@ fn init_logging<R: tauri::Runtime>(app: &tauri::App<R>, app_data_dir: &std::path
     // default is not paid for. `MDNS_DEBUG_BY_DEFAULT` carries the full
     // argument, including why the other three ways of scoping it were rejected.
     //
-    // The cost where it IS on, stated plainly because the M2b note below is
+    // The cost where it IS on, stated plainly because the note below is
     // about exactly this: a `debug` directive on ANY target raises the
     // registry's global max level to DEBUG, so `debug!` callsites elsewhere in
     // `agaric` start evaluating their (per-layer, rejecting) filter instead of
@@ -1133,7 +1133,7 @@ fn init_logging<R: tauri::Runtime>(app: &tauri::App<R>, app_data_dir: &std::path
         .unwrap_or_else(|_| EnvFilter::new("agaric=debug,frontend=info"));
 
     // The file appender emits JSON-per-line so
-    // the redaction policy pipeline (`bug_report::redact_line`)
+    // the deny-list redaction pipeline (`bug_report::redact_line`)
     // engages on `agaric.log` content. The stderr layer stays in the
     // human-readable text format for live dev debugging — only the
     // bug-report bundle (built from `agaric.log`) needs the JSON
@@ -1161,7 +1161,7 @@ fn init_logging<R: tauri::Runtime>(app: &tauri::App<R>, app_data_dir: &std::path
     // byte-identical to before.
     let obs_config = agaric_observability::ObservabilityConfig::from_env();
     // #2878 — wire the materializer's process-global counter readers into the
-    // observability crate so its M6 observable counters can surface them without
+    // observability crate so its observable counters can surface them without
     // that leaf crate depending up on the materializer.
     let obs = agaric_observability::init(
         &log_dir,
@@ -1181,7 +1181,7 @@ fn init_logging<R: tauri::Runtime>(app: &tauri::App<R>, app_data_dir: &std::path
     // added first. The stderr + file layers each carry their own filter.
     // `Option::then` attaches the OTel layers (with the debug filter) ONLY when
     // they exist — when disabled this is `None`, a no-op that leaves the
-    // registry's max level at `info` so debug callsites stay free (M2b).
+    // registry's max level at `info` so debug callsites stay free.
     let otel_layers = obs_enabled.then(|| obs.layers.with_filter(otel_filter));
     tracing_subscriber::registry()
         .with(otel_layers)

@@ -41,8 +41,8 @@ async fn insert_block(
     parent_id: Option<&str>,
     position: Option<i64>,
 ) {
-    // `page_id = id` for page blocks per the §5.3 invariant (migration
-    // 0066); content blocks inherit page_id from their parent at write
+    // `page_id = id` for page blocks per the invariant migration
+    // 0066 set; content blocks inherit page_id from their parent at write
     // time in production, but this test fixture inlines the safe default.
     let page_id = if block_type == "page" {
         Some(id)
@@ -1676,7 +1676,7 @@ async fn search_multiple_terms_matches() {
 }
 
 // ======================================================================
-// F09: SQL injection / FTS5 operator injection tests
+// SQL injection / FTS5 operator injection tests
 // ======================================================================
 
 #[tokio::test]
@@ -1813,7 +1813,7 @@ async fn search_fts5_operators_are_sanitized() {
 }
 
 // ======================================================================
-// F10: Special FTS5 characters (*, +, -, etc.)
+// Special FTS5 characters (*, +, -, etc.)
 // ======================================================================
 
 #[tokio::test]
@@ -1964,7 +1964,7 @@ fn strip_with_maps_handles_strike_and_highlight() {
 }
 
 // ======================================================================
-// F12: Search excludes deleted blocks (verifies JOIN filter)
+// Search excludes deleted blocks (verifies JOIN filter)
 // ======================================================================
 
 #[tokio::test]
@@ -2024,7 +2024,7 @@ async fn search_excludes_soft_deleted_blocks_after_index() {
 }
 
 // ======================================================================
-// F13: Search pagination with MAX_SEARCH_RESULTS cap
+// Search pagination with MAX_SEARCH_RESULTS cap
 // ======================================================================
 
 #[tokio::test]
@@ -7375,7 +7375,7 @@ async fn filter_only_mode_independent_case_sensitive_toggle() {
 /// `block_type == "page"`; the blocks partition contains ALL matching;
 /// each partition's `has_more` comes from the `limit + 1` probe.
 #[tokio::test]
-async fn filter_only_partitioned_filter_only_partitions_and_has_more() {
+async fn filter_only_partitioned_partitions_and_has_more() {
     let (pool, _dir) = test_pool().await;
 
     filter_only_seed_tag(&pool).await;
@@ -7738,7 +7738,7 @@ async fn seed_page_glob_equivalence_fixture(
     // them. We return the BLOCK ids (what the SELECT yields).
     let mut block_ids: Vec<(&'static str, &'static str)> = Vec::new();
     for (i, (page_id, title)) in pages.iter().enumerate() {
-        // The page block itself (page_id == id per the §5.3 invariant).
+        // The page block itself (page_id == id per the migration-0066 invariant).
         insert_block(
             pool,
             page_id,
@@ -8133,7 +8133,7 @@ async fn b2_block_type_none_is_noop() {
 }
 
 /// Due-date predicate matrix. Each `DatePredicate` variant compiles to the
-/// canonical A2 SQL over `b.due_date`, result-equivalent to the legacy
+/// canonical `PagesProjection` SQL over `b.due_date`, result-equivalent to the legacy
 /// `append_date_predicate` fragment (guarded `IS NOT NULL`; `On` = exact
 /// `=`; `IsNull` matches the unset rows).
 #[tokio::test]

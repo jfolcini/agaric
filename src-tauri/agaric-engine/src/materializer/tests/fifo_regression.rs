@@ -1,7 +1,7 @@
 use super::*;
 
 // ======================================================================
-// (2026-04) — foreground FIFO regression tests
+// Foreground FIFO regression tests
 // ======================================================================
 //
 // These tests pin the post-fix contract: the foreground segment runs

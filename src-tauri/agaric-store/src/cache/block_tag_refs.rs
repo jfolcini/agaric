@@ -601,7 +601,7 @@ async fn rebuild_block_tag_refs_cache_impl(
 //
 // These tests are intentionally local to this file rather than appended
 // To `cache/tests.rs` so that sibling subagents (agenda /
-// projected_agenda) can append their own `_m19*` tests without merge
+// projected_agenda) can append their own rebuild tests without merge
 // contention against this slice. The fixtures here are deliberately
 // minimal — broader coverage (cross-cache UNION semantics, idempotency,
 // etc.) lives in `cache/tests.rs`.

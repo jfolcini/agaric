@@ -508,7 +508,7 @@ async fn recovery_flushes_unflushed_draft_as_edit_op() {
     let (pool, _dir) = test_pool().await;
     let mat = Materializer::new(pool.clone());
 
-    // F07: recovery now checks that the block exists before recovering a draft
+    // Recovery now checks that the block exists before recovering a draft
     sqlx::query(
         "INSERT INTO blocks (id, block_type, content, position) VALUES (?, 'content', ?, 0)",
     )
@@ -576,7 +576,7 @@ async fn recovery_skips_already_flushed_draft_without_duplicate() {
     let (pool, _dir) = test_pool().await;
     let mat = Materializer::new(pool.clone());
 
-    // F07: recovery now checks that the block exists before recovering a draft
+    // Recovery now checks that the block exists before recovering a draft
     sqlx::query(
         "INSERT INTO blocks (id, block_type, content, position) VALUES (?, 'content', ?, 0)",
     )
