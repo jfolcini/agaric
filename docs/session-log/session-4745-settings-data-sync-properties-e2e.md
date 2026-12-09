@@ -1,6 +1,6 @@
-# Session 4721 — e2e coverage of the Settings Data, Sync and Properties controls
+# Session 4745 — e2e coverage of the Settings Data, Sync and Properties controls
 
-The second of two PRs for the settings area of #7343 (session 4720 has the first). This one covers Settings › Data (import buttons, the running import and its result, the merge and restore dialogs, the Markdown mirror and adopting a folder, the daily snapshot), Sync & devices with the pairing dialog, and Settings › Properties.
+The second of two PRs for the settings area of #7343 (session 4720 has the first, #7354). This one covers Settings › Data (import buttons, the running import and its result, the merge and restore dialogs, the Markdown mirror and adopting a folder, the daily snapshot), Sync & devices with the pairing dialog, and Settings › Properties.
 
 ## A defect the coverage found
 
