@@ -125,13 +125,13 @@ export const shortcuts: Record<string, string> = {
   'keyboard.slashCommandMenu': 'Slash command menu',
 
   // Translators: Journal section (the dated journal view): step back / forward by the period on
-  // screen (a day, week or month), jump to today, and add a first block to an empty daily
-  // page. emptyDaily is a condition: when that day's journal page has no blocks yet.
+  // screen (a day, week or month), jump to today, and add a first block to a day's page.
+  // emptyDaily is a condition: on a day that has no journal page yet.
   'keyboard.previousDayWeekMonth': 'Previous day / week / month',
   'keyboard.nextDayWeekMonth': 'Next day / week / month',
   'keyboard.goToToday': 'Go to today',
   'keyboard.createJournalBlock': 'Create block in daily journal',
-  'keyboard.condition.emptyDaily': 'When daily page is empty',
+  'keyboard.condition.emptyDaily': 'On a day with no page yet',
 
   // Translators: Block selection section: selecting several blocks at once, while none is being
   // edited. "Range select" = select every block between two clicks; "markdown outline" =
