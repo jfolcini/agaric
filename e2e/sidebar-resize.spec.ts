@@ -44,7 +44,7 @@ test('a dragged sidebar width is the width the next launch opens at @settings', 
 
 const sidebar = (page: Page) => page.locator('[data-slot="sidebar"]')
 
-test('a click on the rail collapses and expands the sidebar, and a double-click resets its width @settings', async ({
+test('a click on the rail collapses and expands the sidebar, and a double-click leaves its width alone @settings', async ({
   page,
 }) => {
   await waitForBoot(page)
@@ -68,14 +68,14 @@ test('a click on the rail collapses and expands the sidebar, and a double-click 
   await page.mouse.move(x + DRAG_PX, y, { steps: 6 })
   await page.mouse.up()
   await expect.poll(() => sidebarWidth(page)).toBe(startWidth + DRAG_PX)
+
+  // A double-click resets nothing (#7343): its clicks toggle, and a drag sets the width.
+  await rail.dispatchEvent('dblclick')
   await rail.click()
   await expect(sidebar(page)).toHaveAttribute('data-state', 'collapsed')
-
-  // A user's double-click cannot reach the reset today (#7343): its first click
-  // toggles the sidebar and slides the rail out from under the second.
-  await rail.dispatchEvent('dblclick')
+  await rail.click()
   await expect(sidebar(page)).toHaveAttribute('data-state', 'expanded')
-  await expect.poll(() => sidebarWidth(page)).toBe(startWidth)
+  await expect.poll(() => sidebarWidth(page)).toBe(startWidth + DRAG_PX)
 })
 
 test('Ctrl+B folds the sidebar to its rail, whose space badge cycles the spaces @settings @spaces', async ({

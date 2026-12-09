@@ -6,9 +6,9 @@ Issue #7343 inventoried every control without an end-to-end test; this session t
 
 - **The palette lost the keyboard after its row action menu closed.** A choice that keeps the palette open (copy a link, bookmark, remove from recents), or Escape on the menu, unmounted the focused menu button, and Tab, the arrows and Enter did nothing until the input was clicked. `closeActionMenu` in `CommandPalette.tsx` refocuses the input. Red first: the `toBeFocused()` on the palette input in `palette-modes.spec.ts` › "a block hit's menu copies its block link and opens its page" failed on `main`.
 
-## Found, not fixed
+## Double-click on the rail, dropped
 
-- **Double-clicking the sidebar rail collapses the sidebar instead of resetting its width.** The first click's pointerup toggles the sidebar (`use-sidebar-rail-drag.ts`) and the rail slides away before the second click. A fix chooses between click-to-toggle and double-click-to-reset, so it went to the issue. The rail test sends the `dblclick` event alone and says why.
+A real double-click on the sidebar rail collapsed the sidebar instead of resetting its width: the first click's pointerup toggles it, and the rail slides away before the second click. The maintainer chose to drop double-click-to-reset (#7343): a click toggles, and a drag sets the width. `onDoubleClick` is gone from `use-sidebar-rail-drag.ts`, `SidebarRail` and the hook's vitest. The rail test's last assertion now says the opposite: after a `dblclick`, a collapse and an expand bring back the dragged width, not the default. It is red (224 for 344) with the old handler restored.
 
 ## Rows and the mutation that turned each test red
 
@@ -32,7 +32,7 @@ Palette, mock lane (`palette-desktop.spec.ts`, `palette-modes.spec.ts`, `read-al
 
 Sidebar, tabs and sheets:
 
-- Rail click and double-click (`sidebar-resize.spec.ts`, mock): the click branch's `toggleSidebar()` and the double-click's width reset removed; red at `data-state` and at the width.
+- Rail click (`sidebar-resize.spec.ts`, mock): the click branch's `toggleSidebar()` removed; red at `data-state`. Its double-click half is in the section above.
 - Ctrl+B and the collapsed space badge (mock): `toggleSidebar()` removed from the key handler, `setCurrentSpace` removed from the badge; red at `data-state` and at the badge's name.
 - Sidebar Bookmarks remove action and fold header (`bookmarked-pages.spec.ts`, bridge): the row's `onRemove` emptied, the fold state read from `useState` instead of the preference; red at the sidebar rows and at `aria-expanded` on the next launch.
 - Tab close x (`tab-reorder.spec.ts`, mock): the close-x selector renamed; red at the tab strip.

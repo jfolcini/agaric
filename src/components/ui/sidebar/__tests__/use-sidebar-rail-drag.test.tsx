@@ -2,7 +2,6 @@
  * Tests for useSidebarRailDrag hook.
  *
  * Validates:
- *  - `onDoubleClick` resets width and opens.
  *  - `onPointerDown` with no movement is treated as a click → toggle.
  *  - `onPointerDown` with horizontal drag past 2-px hysteresis sets
  *    isResizing=true and updates width.
@@ -50,18 +49,6 @@ describe('useSidebarRailDrag', () => {
   afterEach(() => {
     document.documentElement.style.cursor = ''
     document.body.style.userSelect = ''
-  })
-
-  it('onDoubleClick resets width to default and opens', () => {
-    const opts = defaultOptions()
-    const { result } = renderHook(() => useSidebarRailDrag(opts))
-
-    act(() => {
-      result.current.onDoubleClick()
-    })
-
-    expect(opts.setSidebarWidth).toHaveBeenCalledWith(224)
-    expect(opts.setOpen).toHaveBeenCalledWith(true)
   })
 
   it('pointerdown with no movement is treated as a click → toggleSidebar', () => {
