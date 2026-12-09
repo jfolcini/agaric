@@ -57,7 +57,7 @@ to select the destination space. An agent limited to some spaces is refused any 
 against mistakes and is not isolation. See [Agent Access → Space scoping](../features/agent-access.md#space-scoping) for
 the full contract and the gaps it accepts.
 
-The MCP `search` tool takes `parent_id`, `tag_ids`, and `space_id` as **top-level** arguments (alongside `query`, `cursor`, `limit`) — `space_id` is required, the other two are optional. Everything else is carried by an optional structured `filter` arg that mirrors the user-facing `SearchFilter` minus those three already-top-level slots: `include_page_globs`, `exclude_page_globs`, `state_filter`, `priority_filter`, `excluded_state_filter`, `excluded_priority_filter`, `due_filter`, `scheduled_filter`, `property_filters`, `excluded_property_filters`, `block_type_filter`, `case_sensitive`, `whole_word`, `is_regex`, `last_edited`. (`SearchFilterArgs` in `src-tauri/src/mcp/tools_ro.rs` is `deny_unknown_fields`, so passing `parent_id`/`tag_ids`/`space_id` *inside* `filter` is rejected.) Inline filter syntax (`tag:` / `state:` / `prop:`…) is **not** re-parsed from `query` at the MCP boundary — agents pass structured arguments. Omitting `filter` preserves the prior query-string-only behaviour. Its `tag_ids` also match inline `#tag` references and inherited tags (`SearchFilter::tags_match_inline_and_inherited`), which the app's search does only for an `under:#tag` query.
+The MCP `search` tool takes `parent_id`, `tag_ids`, and `space_id` as **top-level** arguments (alongside `query`, `cursor`, `limit`) — `space_id` is required, the other two are optional. Everything else is carried by an optional structured `filter` arg that mirrors the user-facing `SearchFilter` minus those three already-top-level slots: `include_page_globs`, `exclude_page_globs`, `state_filter`, `priority_filter`, `excluded_state_filter`, `excluded_priority_filter`, `due_filter`, `scheduled_filter`, `property_filters`, `excluded_property_filters`, `block_type_filter`, `case_sensitive`, `whole_word`, `is_regex`, `last_edited`. (`SearchFilterArgs` in `src-tauri/src/mcp/tools_ro.rs` is `deny_unknown_fields`, so passing `parent_id`/`tag_ids`/`space_id` *inside* `filter` is rejected.) Inline filter syntax (`tag:` / `state:` / `prop:`…) is **not** re-parsed from `query` at the MCP boundary — agents pass structured arguments. Its `tag_ids` also match inline `#tag` references and inherited tags (`SearchFilter::tags_match_inline_and_inherited`), which the app's search does only for an `under:#tag` query.
 
 Block rows in every tool result leave out their null fields (`to_tool_result` in `handler_utils.rs`); other objects keep theirs, because some tools document a null.
 
@@ -68,10 +68,7 @@ Task-locals carry the agent identity through every IPC. The name is the agent's,
 - **PII redaction** in logs (the agent name never leaks into telemetry).
 - **`op_log.origin`** column gets stamped `agent:<name>` so user vs agent edits are distinguishable in History view + Activity Feed. Agent ops are revertable like any other op.
 - **Activity feed emission** — every tool call writes a field-filtered summary to the in-memory ring
-  buffer. Summaries may contain structural counts, dates, property keys, non-text property values
-  (number / date / bool), and eight-character ULID/reference prefixes. They never contain block
-  content, page titles, tag display names, search query strings, or text property values
-  (`value_text`).
+  buffer ([Activity feed](#activity-feed)).
 
 ### Lifecycle
 
@@ -81,7 +78,7 @@ Task-locals carry the agent identity through every IPC. The name is the agent's,
 
 `useMcpActivityFeed` consumes a bounded ring buffer of recent tool invocations. The field-filtering
 contract is explicit: summaries may contain structural counts, dates, property keys,
-number/date/bool property values, and shortened ULID/reference prefixes. They never contain block
+number/date/bool property values, and eight-character ULID/reference prefixes. They never contain block
 content, page titles, tag display names, search query strings, or `value_text`. Each entry also
 carries the tool name, operation references, and an `Ok`/`Err` result (errors are clipped); the
 feed is per-device, not persisted, and bounded so old entries roll off.
@@ -92,11 +89,11 @@ feed is per-device, not persisted, and bounded so old entries roll off.
 
 ### Threat model carve-out
 
-Single-user, local-only, kernel-rooted trust. Agent tokens keep each agent to its mode and spaces, against an agent's mistakes; they are not secrets kept from an attacker (anyone who can read `notes.db` reads every note). No rate limits. No per-agent budgets. If an attacker is the user on the user's box, they already have all the access they need; MCP doesn't widen the attack surface.
+Agent tokens keep each agent to its mode and spaces, against an agent's mistakes; they are not secrets kept from an attacker (anyone who can read `notes.db` reads every note). No rate limits, no per-agent budgets.
 
 ### rmcp framing
 
-The migration to the official Rust MCP SDK (`rmcp`) is **complete and unconditional** — there is no feature flag. `rmcp` is a hard dependency (the former `mcp_rmcp_spike` Cargo feature has been retired) and `RmcpAdapter` (`src-tauri/src/mcp/rmcp_adapter.rs`, one per connection, over the registry its agent's mode picks) is the sole production dispatcher for `tools/list` and `tools/call`. The hand-rolled JSON-RPC framing that used to live in `src-tauri/src/mcp/server.rs` has been deleted; that module now owns only the connection lifecycle (accept loop, token handshake, H-2 enable/disable gate, disconnect grace period). Canonical, code-level rules for the framing layer live in [`src-tauri/src/mcp/AGENTS.md`](../../src-tauri/src/mcp/AGENTS.md) — that is the authoritative reference; do not reintroduce hand-rolled framing.
+`RmcpAdapter` (`src-tauri/src/mcp/rmcp_adapter.rs`, one per connection, over the registry its agent's mode picks) dispatches `tools/list` and `tools/call` through the official Rust MCP SDK (`rmcp`). `src-tauri/src/mcp/server.rs` owns only the connection lifecycle (accept loop, token handshake, enable/disable gate, disconnect grace period). The framing rules live in [`src-tauri/src/mcp/AGENTS.md`](../../src-tauri/src/mcp/AGENTS.md).
 
 ## `agaric://` deep links
 
