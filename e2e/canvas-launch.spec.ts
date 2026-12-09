@@ -1,4 +1,4 @@
-import type { Locator, Page } from '@playwright/test'
+import { devices, type Locator, type Page } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
@@ -6,6 +6,7 @@ import {
   expect,
   ipc,
   openPage,
+  openPageMobile,
   reopenPage,
   settleBackend,
   test,
@@ -16,7 +17,8 @@ import {
  * #7214 slice 4 — the page header menu's *Canvas* row turns a page into a canvas and back. Turning
  * it on writes the marker and lays the top-level blocks out in the canvas's grid, in one undo
  * step; turning it off removes only the marker, so the layout is kept for the next time. Ctrl+E
- * toggles between the canvas and the outline. The real backend stores the marker and the rects,
+ * toggles between the canvas and the outline; a touch phone, which has no switch, goes between them
+ * through *Page actions*. The real backend stores the marker and the rects,
  * so each test reads them back after leaving the page and returning.
  */
 
@@ -211,5 +213,45 @@ test.describe('Turning a page into a canvas (#7214) @canvas @pages @editor', () 
     await page.keyboard.press('Control+e')
     await expect(cards(page)).toHaveText(TEXTS)
     await expect(viewSwitch(page).getByRole('radio', { name: 'Canvas' })).toBeChecked()
+  })
+})
+
+test.describe('A canvas page on a touch phone (#7214) @canvas @pages @mobile', () => {
+  const iPhone13 = devices['iPhone 13']
+  test.use({
+    viewport: iPhone13.viewport,
+    hasTouch: iPhone13.hasTouch,
+    isMobile: iPhone13.isMobile,
+    deviceScaleFactor: iPhone13.deviceScaleFactor,
+    userAgent: iPhone13.userAgent,
+  })
+
+  test.beforeEach(async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await waitForBoot(page)
+  })
+
+  test('Page actions shows the outline with Edit as blocks and the canvas again with View as canvas', async ({
+    page,
+  }) => {
+    const { pageId } = await seedPage(page)
+    await openPageMobile(page, BOARD)
+    const pageAction = async (role: 'menuitem' | 'menuitemcheckbox', name: string) => {
+      await page.getByRole('button', { name: 'Page actions', exact: true }).tap()
+      await page.getByRole(role, { name, exact: true }).tap()
+    }
+    await expect(viewSwitch(page)).toHaveCount(0)
+
+    await pageAction('menuitemcheckbox', 'Canvas')
+    await expect(cards(page)).toHaveText(TEXTS)
+    await expect.poll(() => storedMarker(page, pageId)).toBe('true')
+
+    await pageAction('menuitem', 'Edit as blocks')
+    await expect(viewport(page)).toHaveCount(0)
+    await expect(outlineRows(page)).toHaveText(TEXTS)
+
+    await pageAction('menuitem', 'View as canvas')
+    await expect(viewport(page)).toBeVisible()
+    await expect(cards(page)).toHaveText(TEXTS)
   })
 })

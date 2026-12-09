@@ -7,9 +7,11 @@ import {
   activePopover,
   activeSheet,
   expect,
+  ipc,
   navigateToView,
   openPage,
   reopenPage,
+  settleBackend,
   test,
   waitForBoot,
 } from './helpers'
@@ -19,7 +21,8 @@ import {
  * on the tag's page under "Properties for tagged blocks", a key is an empty
  * row "from #work" in the drawer of a block tagged `work`, written once
  * filled; "Set on tagged blocks" sets a value on every block tagged `work`
- * that lacks it, and the toast's Undo takes the whole set back.
+ * that lacks it, and the toast's Undo takes the whole set back. Its two boxes
+ * reach a block tagged with a nested tag and replace a value a block holds.
  *
  * `work` is on Projects' two blocks and the first Meetings block (attached)
  * and on a Getting Started block (inline); `effort` is a select of the seed's
@@ -123,5 +126,58 @@ test.describe('A tag names the properties of its blocks @pages @editor', () => {
     await expect(blockRow(page, PROJ_1).getByText('Effort:2h')).toHaveCount(0)
     await expect.poll(() => effortOf(page, PROJ_1)).toBeNull()
     await expect.poll(() => effortOf(page, SEED_IDS.BLOCK_MTG_1)).toBeNull()
+  })
+
+  test('with both boxes checked, a block under a nested tag gets the value and a held one is replaced', async ({
+    page,
+  }) => {
+    const scope = { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL }
+    await ipc(page, 'set_property', { blockId: PROJ_1, key: 'effort', value: { value_text: '1h' } })
+    const sub = await ipc<{ id: string }>(page, 'create_block', {
+      blockType: 'tag',
+      content: 'work/sub',
+      parentId: null,
+      index: null,
+      scope,
+      blockId: null,
+    })
+    const pageId = await ipc<string>(page, 'create_page_in_space', {
+      parentId: null,
+      content: 'Nested tag page',
+      spaceId: SEED_IDS.SPACE_PERSONAL,
+    })
+    const nested = await ipc<{ id: string }>(page, 'create_block', {
+      blockType: 'content',
+      content: 'Tagged work/sub',
+      parentId: pageId,
+      index: null,
+      scope,
+      blockId: null,
+    })
+    await ipc(page, 'add_tag', { blockId: nested.id, tagId: sub.id })
+    await settleBackend(page)
+
+    const section = await offerEffortOnWork(page)
+    const form = section.getByTestId('set-on-tagged-blocks')
+    await pickOption(page, form, 'effort', '2h')
+    await form.getByRole('checkbox', { name: 'Also blocks tagged with nested tags' }).click()
+    await form.getByRole('checkbox', { name: 'Overwrite existing values' }).click()
+    await form.getByRole('button', { name: 'Set on tagged blocks…', exact: true }).click()
+
+    const dialog = activeAlertDialog(page)
+    await expect(
+      dialog.getByText('Blocks that will get it: 4. Values that will change: 1.'),
+    ).toBeVisible()
+    await dialog.getByRole('button', { name: 'Set', exact: true }).click()
+    await expect(
+      page.locator('[data-sonner-toast]', { hasText: 'effort set on tagged blocks: 5' }),
+    ).toBeVisible()
+
+    await reopenPage(page, 'Projects')
+    await expect(blockRow(page, PROJ_1).getByTestId('property-chip')).toContainText(['Effort:2h'])
+    await openPage(page, 'Nested tag page')
+    await expect(blockRow(page, nested.id).getByTestId('property-chip')).toContainText([
+      'Effort:2h',
+    ])
   })
 })

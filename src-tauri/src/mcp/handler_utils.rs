@@ -154,20 +154,31 @@ pub(crate) async fn resolve_id_arg(
 /// ([`crate::db::validate_block_in_space`]). The check and the write then share one
 /// `BEGIN IMMEDIATE`, so no other write lands between them (#5402).
 ///
-/// Fails open unless the write opens a `CommandTx` in the same task, so a new
-/// guarded tool must join the list in
-/// `each_write_tool_opens_one_command_transaction_5402` (`tools_rw/tests.rs`).
-pub(crate) fn with_space_guard<F: std::future::Future>(
+/// A write that returns `Ok` without opening a `CommandTx` in this task never
+/// ran the check, so it fails with [`AppError::Internal`]. Its write has
+/// already landed by then: this flags the miss for the tests that walk every
+/// tool, it does not undo it.
+pub(crate) fn with_space_guard<T, F: std::future::Future<Output = Result<T, AppError>>>(
     space_id: &str,
     block_ids: Vec<String>,
     write: F,
-) -> impl std::future::Future<Output = F::Output> {
+) -> impl std::future::Future<Output = Result<T, AppError>> {
+    let must_check = !block_ids.is_empty();
     let guard = crate::db::SpaceGuard {
         space_id: space_id.to_owned(),
         block_ids,
+        checked: std::cell::Cell::new(false),
     };
     // Boxed: the `*_inner` write futures are large (`clippy::large_futures`).
-    Box::pin(crate::db::SPACE_GUARD.scope(guard, write))
+    Box::pin(crate::db::SPACE_GUARD.scope(guard, async move {
+        let written = write.await?;
+        if must_check && !crate::db::SPACE_GUARD.with(|guard| guard.checked.get()) {
+            return Err(AppError::Internal(
+                "the write opened no transaction to check its space in".into(),
+            ));
+        }
+        Ok(written)
+    }))
 }
 
 /// Who wrote one op, and the block it targets.
@@ -576,5 +587,24 @@ mod tests {
         .await
         .expect("a block of the guard's space is allowed, and the refusal released the writer");
         allowed.rollback().await.unwrap();
+    }
+
+    /// A guard with blocks to check fails a write that never opened a
+    /// `CommandTx` in its task, where the check runs; with none, it has
+    /// nothing to check.
+    #[tokio::test]
+    async fn space_guard_fails_a_write_that_skipped_its_check() {
+        let unchecked = with_space_guard("SPACE", vec!["BLOCK".to_owned()], async {
+            Ok::<_, AppError>(())
+        })
+        .await;
+        assert!(
+            matches!(unchecked, Err(AppError::Internal(_))),
+            "got {unchecked:?}"
+        );
+
+        with_space_guard("SPACE", Vec::new(), async { Ok::<_, AppError>(()) })
+            .await
+            .expect("no block to check");
     }
 }

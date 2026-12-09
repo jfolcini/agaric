@@ -1,3 +1,6 @@
+import { devices, type Page } from '@playwright/test'
+
+import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   activeAlertDialog,
   clearInvokeCalls,
@@ -5,8 +8,11 @@ import {
   expect,
   getInvokeCalls,
   installIpcRecorder,
+  ipc,
   navigateToView,
   openPage,
+  openPageMobile,
+  settleBackend,
   test,
   waitForBoot,
 } from './helpers'
@@ -19,7 +25,7 @@ import {
  * selection' describe covers row selection but never fires a batch action.
  * This file covers the remaining #2706 surface: multi-select batch
  * restore/purge, "Restore all" / "Empty trash", and the debounced trash
- * search filter.
+ * search filter. On a phone, Restore all and Empty trash sit in a ⋮ menu.
  *
  * Unlike the History-view gap (#2705), the mock backs ALL of these flows
  * with real state mutation — `restore_blocks_by_ids` /
@@ -290,5 +296,55 @@ test.describe('Trash search @pages', () => {
     await page.getByTestId('trash-clear-filter-btn').click()
     await expect(filterInput).toHaveValue('')
     await expect(rows).toHaveCount(2)
+  })
+})
+
+test.describe('Trash ⋮ menu on a phone @pages @mobile', () => {
+  test.use({
+    viewport: { width: 412, height: 915 },
+    userAgent: devices['Pixel 7'].userAgent,
+    isMobile: true,
+    hasTouch: true,
+  })
+
+  /** Trash two of Getting Started's blocks, then open the Trash and its ⋮ menu's `item`. */
+  async function trashTwoAndPick(page: Page, item: string): Promise<void> {
+    await waitForBoot(page)
+    for (const blockId of [SEED_IDS.BLOCK_GS_1, SEED_IDS.BLOCK_GS_3]) {
+      await ipc(page, 'delete_block', { blockId })
+    }
+    await settleBackend(page)
+    await navigateToView(page, 'Trash')
+    await expect(page.getByTestId('trash-item')).toHaveCount(2)
+    await page.getByRole('button', { name: 'More Trash options', exact: true }).tap()
+    await page.getByTestId('trash-more-menu').getByRole('button', { name: item }).tap()
+  }
+
+  const emptyTrash = (page: Page) =>
+    page.getByText('Nothing in trash. Deleted items will appear here.')
+  const blocks = (page: Page) => page.locator('[data-testid="sortable-block"]')
+
+  test('Restore all brings every trashed block back to its page', async ({ page }) => {
+    await trashTwoAndPick(page, 'Restore all')
+    const dialog = page.getByRole('dialog', { name: 'Restore all items?' })
+    await expect(dialog).toBeVisible()
+    await dialog.getByRole('button', { name: 'Restore', exact: true }).tap()
+    await expect(emptyTrash(page)).toBeVisible()
+
+    await openPageMobile(page, 'Getting Started')
+    await expect(blocks(page)).toHaveCount(GETTING_STARTED_BLOCKS)
+  })
+
+  test('Empty trash deletes every trashed block for good', async ({ page }) => {
+    await trashTwoAndPick(page, 'Empty trash')
+    const dialog = page.getByRole('dialog', { name: 'Empty trash?' })
+    await expect(dialog).toBeVisible()
+    await dialog.getByRole('button', { name: 'Yes, delete', exact: true }).tap()
+    await expect(emptyTrash(page)).toBeVisible()
+
+    await openPageMobile(page, 'Getting Started')
+    await expect(blocks(page)).toHaveCount(GETTING_STARTED_BLOCKS - 2)
+    await navigateToView(page, 'Trash')
+    await expect(emptyTrash(page)).toBeVisible()
   })
 })

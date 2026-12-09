@@ -16,7 +16,11 @@
 
 import { useMemo } from 'react'
 
-import { notifyUndo, warnIfBlocked } from '@/components/block-tree/use-block-slash-commands/helpers'
+import {
+  notifyUndo,
+  openFamily,
+  warnIfBlocked,
+} from '@/components/block-tree/use-block-slash-commands/helpers'
 import type {
   SlashCommandContext,
   SlashHandlerTables,
@@ -317,6 +321,8 @@ export function useSlashCommandProperty(): SlashHandlerTables {
         'priority-low': (ctx) => handlePriority(ctx, '3'),
         assignee: (ctx) => handleAssigneeOrLocation(ctx),
         location: (ctx) => handleAssigneeOrLocation(ctx),
+        effort: openFamily,
+        repeat: openFamily,
         attach: (ctx) => handleAttach(ctx),
         voice: (ctx) => ctx.openVoiceNoteRecorder(ctx.blockId),
         meeting: (ctx) => ctx.openMeetingDialog(ctx.blockId),
