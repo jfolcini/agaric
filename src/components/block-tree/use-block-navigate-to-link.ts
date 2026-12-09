@@ -115,7 +115,7 @@ export function useBlockNavigateToLink({
         // foreign target simply does not come back (`b.space_id = ?`), which is
         // the same drop-out the picker paths already rely on. Fail closed when
         // the space store has not hydrated — mirrors the resolve store's
-        // preload-guard policy, since an unverifiable target must not be trusted.
+        // fail-closed preload guard, since an unverifiable target must not be trusted.
         const inActiveSpace =
           resolvedInSpace != null && unwrap(resolvedInSpace).some((r) => r.id === targetId)
         if (!inActiveSpace) {

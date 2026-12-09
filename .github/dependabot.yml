@@ -5,9 +5,9 @@ version: 2
 #   1. github-actions  — SHA-pinned action references in `.github/workflows/`
 #                        and `.github/actions/*`
 #                        (workflows pin to a 40-char commit SHA + a `# vX`
-#                        comment; without this entry SHA-pinning becomes "pin once and
-#                        forget", which is almost worse than tag-floating
-#                        because security fixes never reach us).
+#                        comment; without this entry SHA-pinning becomes
+#                        "pin once and forget", which is almost worse than
+#                        tag-floating because security fixes never reach us).
 #   2. npm            — `package.json` / `package-lock.json` at the repo root.
 #   3. cargo          — `src-tauri/Cargo.toml` / `Cargo.lock` (Tauri workspace)
 #                        and the separate `src-tauri/fuzz` workspace.

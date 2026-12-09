@@ -1468,7 +1468,7 @@ describe('EditableBlock', () => {
       expect(callOrder).toEqual(['splitBlock', 'setFocused'])
     })
 
-    it('content is preserved after blur (not stale/empty) — regression', () => {
+    it('content is preserved after blur (not stale/empty)', () => {
       // Simulate: block has content, user arrows away, blur fires.
       // After blur, edit() must have been called so the store has the latest text.
       const mockUnmount = vi.fn(() => 'ArrowRight content')
