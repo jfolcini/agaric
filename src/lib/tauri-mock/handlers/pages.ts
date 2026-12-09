@@ -218,9 +218,9 @@ function pushAnchoredDocumentBlock(
  * matter ({@link renderFrontMatter}), then every live content descendant,
  * depth-first in sibling order, each with its `^ID`. A plain block is its own
  * paragraph, a bullet block `- x`, a numbered one `N. x` by its place in its
- * run, a task `- [ ] x`, which shows no list style (D3); a blank line goes
- * between blocks but neighbouring marked ones (D1). A plain block under
- * another, or opening the buffer with `---`, is a `+` item (D4). Its task
+ * run, a task `- [ ] x`, which shows no list style; a blank line goes
+ * between blocks but neighbouring marked ones. A plain block under
+ * another, or opening the buffer with `---`, is a `+` item. Its task
  * state outside the checkbox alphabet, its priority and dates and its other
  * properties follow as `key:: value` lines at its text's column. Like the
  * backend, a nested page and what is under it are left out; unlike it, no id
@@ -2054,7 +2054,7 @@ export const pagesHandlers = {
   // and `key:: value` lines as the backend does: `listStyle`, the task state
   // and each property, by key, a task's hidden list style going with an edit
   // to it (`planMarkWrites`); a merge forks a block whose property both sides
-  // changed. Not modelled: a key folded to its definition (D13), a `key::`
+  // changed. Not modelled: a key folded to its definition, a `key::`
   // line with no value for a key the block does not hold (kept as text
   // there), a number or boolean its definition refuses, and the page's own
   // `key:: value` lines after its front matter.

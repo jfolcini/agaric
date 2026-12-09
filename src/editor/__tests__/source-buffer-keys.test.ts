@@ -336,7 +336,7 @@ describe('cycling a task', () => {
       seen.push(lines(ed)[1] as Line)
     }
 
-    // A task has no list style (D3), so the block comes back plain, a `+` item under its list item.
+    // A task has no list style, so the block comes back plain, a `+` item under its list item.
     expect(seen).toEqual([
       ['  - [ ] foo', B],
       ['  - [/] foo', B],

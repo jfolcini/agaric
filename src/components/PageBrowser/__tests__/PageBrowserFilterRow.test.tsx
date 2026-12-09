@@ -70,7 +70,7 @@ describe('pageFilterSummary', () => {
     ['Tag', { type: 'Tag', tag: 'urgent' }, 'tag: urgent'],
     ['Priority', { type: 'Priority', values: ['A'], is_null: false, exclude: false }, 'priority A'],
     ['Space', { type: 'Space', space_id: 's-1' }, 'this space'],
-    // PathGlob — both exclude values (D24 ships the path-exclude toggle, so the
+    // PathGlob — both exclude values (the path-exclude toggle ships, so the
     // Pages popover emits exclude=true too).
     [
       'PathGlob exclude=false',
@@ -96,7 +96,7 @@ describe('pageFilterSummary', () => {
     ],
     // HasProperty — every predicate arm, incl. the `=`/`≠` glyph distinction
     // and a Ref-valued Eq (the summary renders Ref values too, even though the
-    // Pages UI only emits Text — D26).
+    // Pages UI only emits Text).
     [
       'HasProperty Exists',
       { type: 'HasProperty', key: 'status', predicate: { type: 'Exists' } },
@@ -384,7 +384,7 @@ describe('HasProperty chip renderer — exhaustive over ALL_PROPERTY_OPS', () =>
 })
 
 describe('pageFilterChipInfo', () => {
-  // D24: the boolean Pages facets carry a long-form description surfaced as the
+  // The boolean Pages facets carry a long-form description surfaced as the
   // chip's ⓘ; value-bearing facets have none.
   it('returns the long-form description for the boolean Pages facets', () => {
     expect(pageFilterChipInfo({ type: 'Orphan' }, t)).toBe(
@@ -470,7 +470,7 @@ describe('PageBrowserFilterRow', () => {
     expect(screen.getByText('Many filters can slow the view.')).toBeInTheDocument()
   })
 
-  // --- D12: clear-all control ---
+  // --- Clear-all control ---
   it('renders the clear-all control when filters are present and onClearAll is given', () => {
     render(
       <PageBrowserFilterRow

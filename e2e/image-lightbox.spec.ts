@@ -22,7 +22,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { attachFile, expect, expect44, openPage, test, waitForBoot } from './helpers'
+import { attachFile, expect, expect44, openPage, reopenPage, test, waitForBoot } from './helpers'
 
 const BLOCK_GS_1 = '0000000000000000000B10CK01'
 
@@ -256,6 +256,55 @@ test.describe('ImageLightbox (zoom/pan viewer) @attachments', () => {
     // exercise Radix's outside-click dismissal.
     await page.locator('[data-slot="dialog-overlay"]').click({ position: { x: 5, y: 5 } })
     await expect(dialog).toBeHidden()
+  })
+})
+
+test.describe('An image attachment’s size and caption @attachments @pages', () => {
+  test('Toggle resize toolbar opens and closes it from the keyboard, and each size and a caption stay after leaving the page', async ({
+    page,
+  }) => {
+    await waitForBoot(page)
+    await attachFile(page, BLOCK_GS_1, 'photo.png', 'image/png', PNG_120)
+    await openPage(page, 'Getting Started')
+    const image = page.getByRole('group', { name: 'Toggle resize toolbar' })
+    const sizes = page.getByRole('toolbar', { name: 'Image size' })
+    await expect(image).toBeVisible({ timeout: 10_000 })
+
+    await image.focus()
+    await expect(sizes).toBeVisible()
+    await page.keyboard.press('Enter')
+    await expect(sizes).toBeHidden()
+    await page.keyboard.press('Enter')
+    await expect(sizes).toBeVisible()
+
+    for (const [size, width] of [
+      ['Small (25%)', 25],
+      ['Medium (50%)', 50],
+      ['Large (75%)', 75],
+      ['Full (100%)', 100],
+    ] as const) {
+      await image.focus()
+      await sizes.getByRole('button', { name: size }).click()
+      await expect(image).toHaveCSS('max-width', `${width}%`)
+
+      await reopenPage(page, 'Getting Started')
+      await expect(image).toHaveCSS('max-width', `${width}%`)
+      await image.focus()
+      await expect(sizes.getByRole('button', { name: size })).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      )
+    }
+
+    const caption = image.getByRole('textbox', { name: 'Image caption' })
+    await caption.fill('An orange square')
+    await caption.press('Enter')
+    await expect(caption).not.toBeFocused()
+    await expect(image.locator('img')).toHaveAttribute('alt', 'An orange square')
+
+    await reopenPage(page, 'Getting Started')
+    await expect(caption).toHaveValue('An orange square')
+    await expect(image.locator('img')).toHaveAttribute('alt', 'An orange square')
   })
 })
 

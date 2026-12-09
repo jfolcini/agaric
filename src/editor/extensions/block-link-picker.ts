@@ -8,10 +8,10 @@
  *
  * Both resolve to ULID, never writing [[title]] to storage. A `|label` after
  * the name is stored on the link (#5160 D9) unless it is the page's own title,
- * and a `#anchor` names the page titled with the whole text when one exists
- * (D10), else the page before the `#`: typing `[[Page#Heading]]` never creates
- * `Page#Heading` (N6). A page titled with the text up to a later `|`, or with
- * all of it, wins over the first `|` (D10): `[[A | B]]` links `A | B`.
+ * and a `#anchor` names the page titled with the whole text when one exists,
+ * else the page before the `#`: typing `[[Page#Heading]]` never creates
+ * `Page#Heading`. A page titled with the text up to a later `|`, or with
+ * all of it, wins over the first `|`: `[[A | B]]` links `A | B`.
  *
  * Typed as `![[` (Obsidian's embed syntax) in an otherwise empty paragraph,
  * the same popup writes the pick as the embed `{{embed [[ULID]]}}` rather
@@ -113,7 +113,7 @@ export function parseTypedLink(inner: string): TypedLink | null {
 }
 
 /**
- * The page an anchored link `name` falls back to (D10, N6): the text before
+ * The page an anchored link `name` falls back to: the text before
  * its first `#` when an anchor holding no `|` follows it, else `''`.
  */
 function anchorBase(name: string): string {
@@ -255,7 +255,7 @@ function typedBodyAt(editor: Editor, range: { from: number; to: number }): strin
 }
 
 /**
- * The page a link name names among the `items` it is searched for (D10): the
+ * The page a link name names among the `items` it is searched for: the
  * page titled with the whole name, else, when an anchor holding no `|` follows
  * its first `#`, the page before the `#`, with that anchor, which is never
  * minted into a title (N6).

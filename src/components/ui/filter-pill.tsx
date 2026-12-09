@@ -39,7 +39,7 @@ export function FilterPill({
   groupAriaLabel,
   ...rest
 }: FilterPillProps): React.ReactElement {
-  // E6 — a long tag/path/property value must not stretch the pill to an
+  // A long tag/path/property value must not stretch the pill to an
   // unbounded width (which wraps the chip to its own line and can push
   // Add-filter / Clear-all off-screen on narrow viewports). Cap the pill and
   // truncate the label.

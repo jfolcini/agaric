@@ -98,7 +98,7 @@ describe('PageBlockStore', () => {
   beforeEach(() => {
     store = createPageBlockStore('PAGE_1')
     mockGlobalBlockState = { focusedBlockId: null, selectedBlockIds: [] }
-    // FE-H-22 — `load()` now early-returns when `currentSpaceId` is
+    // `load()` early-returns when `currentSpaceId` is
     // null/undefined (pre-bootstrap). Seed the space store so the
     // existing post-bootstrap load tests still drive the IPC path.
     // The pre-bootstrap no-op contract is exercised in its own test.
@@ -1035,7 +1035,7 @@ describe('PageBlockStore', () => {
       expect(await store.getState().moveBlocks(['A', 'B'], 'PAGE_1', 1)).toBe(false)
 
       // No reconciling reload — nothing was applied optimistically, so the
-      // pre-move state is still in place (R26: no snapshot restore either).
+      // pre-move state is still in place (no snapshot restore either).
       expect(reloaded()).toBe(false)
       expect(store.getState().blocks.map((b) => b.id)).toEqual(['A', 'B'])
       expect(store.getState().blocks.find((b) => b.id === 'A')?.parent_id).toBe('PAGE_1')
@@ -1043,14 +1043,14 @@ describe('PageBlockStore', () => {
       expect(vi.mocked(toast.error)).toHaveBeenCalled()
     })
 
-    // R26 — moveBlocks applies NO optimistic update before the IPC, and the
+    // moveBlocks applies NO optimistic update before the IPC, and the
     // batch is all-or-nothing backend-side, so a failed batch has NOTHING to
     // roll back. The old catch handler restored a wholesale pre-move
     // blocks/blocksById snapshot, clobbering any concurrent write (edit echo
     // adoption, a sync-triggered load()) that landed while the IPC was in
     // flight — diverging the store from the DB until the next load(). The
     // commit-time state must survive a batch failure untouched.
-    it('does not clobber a concurrent mid-flight write when the batch fails (R26)', async () => {
+    it('does not clobber a concurrent mid-flight write when the batch fails', async () => {
       store.setState({
         blocks: [
           makeBlock({ id: 'A', position: 1, parent_id: 'PAGE_1', depth: 0 }),

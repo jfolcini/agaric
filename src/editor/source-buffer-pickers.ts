@@ -60,7 +60,7 @@ export function tagText(name: string, before: string, after: string): string {
 /**
  * The `[[…]]` a picked page is written as: its full title (an alias item's
  * alias, which the save reads back as its page), with the label typed after a
- * `|` (D9); a create item's typed text as it is.
+ * `|`; a create item's typed text as it is.
  */
 export function pageLinkText(item: PickerItem, typed: string): string {
   if (item.isCreate) return `[[${typed.trim()}]]`

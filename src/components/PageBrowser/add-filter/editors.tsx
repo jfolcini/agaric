@@ -39,9 +39,9 @@ import { useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'
 
 /**
- * Editor for the `PathGlob` facet. Mirrors `InlineValueEditor`'s UX (D21 —
- * autoFocus + Enter-to-apply, D14 — Apply gated on a non-blank pattern) but
- * adds the D24 "Exclude" toggle so the user can emit `PathGlob{exclude:true}`
+ * Editor for the `PathGlob` facet. Mirrors `InlineValueEditor`'s UX (autoFocus +
+ * Enter-to-apply, Apply gated on a non-blank pattern) but
+ * adds the "Exclude" toggle so the user can emit `PathGlob{exclude:true}`
  * ("not path:"); previously only `exclude:false` was reachable.
  */
 export function PathEditor({
@@ -106,11 +106,11 @@ export function PathEditor({
 }
 
 /**
- * Editor for the `HasProperty` facet. Mirrors `InlineValueEditor`'s UX (D21):
+ * Editor for the `HasProperty` facet. Mirrors `InlineValueEditor`'s UX:
  * the key field `autoFocus`es and Enter applies from any input. The key is
- * always required (D14).
+ * always required.
  *
- * D24 — a predicate op selector offers `is` (Eq), `is not` (Ne), `exists`
+ * A predicate op selector offers `is` (Eq), `is not` (Ne), `exists`
  * (Exists) and `doesn't exist` (NotExists). For Eq/Ne the value input is shown
  * and required; for Exists/NotExists the value input is hidden and Apply is
  * enabled on a non-empty key alone. The predicate shape is built by the
@@ -158,7 +158,7 @@ export function PropertyEditor({
   // stays syntactically non-blank but is not a value the engine can bind as
   // an `f64`, so Apply must stay disabled until it resolves to one.
   const numericValueOk = valueKind !== 'Num' || Number.isFinite(Number(propValue.trim()))
-  // D14/D24: key always required; value required (and, for Num, numeric) only
+  // Key always required; value required (and, for Num, numeric) only
   // for the unary (value-bearing) operators.
   const canApply =
     propKey.trim().length > 0 && (!needsValue || (propValue.trim().length > 0 && numericValueOk))
@@ -230,7 +230,7 @@ export function PropertyEditor({
 
 /**
  * #1280 D2 — shared Back/Apply footer for the advanced facet editors. Mirrors
- * the inline editors' footer (D14 — Apply gated/disabled when the editor's
+ * the inline editors' footer (Apply gated/disabled when the editor's
  * required input is incomplete).
  */
 export function EditorFooter({

@@ -1,4 +1,20 @@
-import { expect, navigateToView, openSettingsTab, test, waitForBoot } from './helpers'
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+
+import { SEED_IDS } from '../src/lib/tauri-mock/seed'
+import {
+  attachFile,
+  expect,
+  ipc,
+  mirrorFile,
+  mirrorText,
+  navigateToView,
+  openSettingsTab,
+  startMirror,
+  test,
+  waitForBoot,
+} from './helpers'
 
 /**
  * Settings › Data › Markdown mirror (#5363): choosing a folder turns the
@@ -216,6 +232,81 @@ test.describe('Settings › Data: which spaces are mirrored @settings @markdown'
       await navigateToView(page, 'Journal')
       await openMirrorCard(page)
       await expect(work).toBeChecked()
+    },
+  )
+})
+
+test.describe('Settings › Data: copying attachments into the folder @settings @markdown', () => {
+  let folder = ''
+
+  test.beforeEach(async ({ page }) => {
+    folder = mkdtempSync(path.join(os.tmpdir(), 'agaric-mirror-copies-'))
+    await waitForBoot(page)
+  })
+
+  test.afterEach(() => {
+    rmSync(folder, { recursive: true, force: true })
+  })
+
+  test(
+    'copies an attachment beside its page only while the switch is on',
+    { tag: '@real-only' },
+    async ({ page }) => {
+      const title = 'Attachment copy page'
+      await startMirror(page, folder)
+      const pageId = await ipc<string>(page, 'create_page_in_space', {
+        parentId: null,
+        content: title,
+        spaceId: SEED_IDS.SPACE_PERSONAL,
+      })
+      const { id: blockId } = await ipc<{ id: string }>(page, 'create_block', {
+        blockType: 'content',
+        content: 'read the paper',
+        parentId: pageId,
+        index: null,
+        scope: { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL },
+        blockId: null,
+      })
+      const { id } = await attachFile(page, blockId, 'paper.txt', 'text/plain', 'attached bytes')
+      await ipc(page, 'edit_block', {
+        blockId,
+        toText: `read [paper](attachment:${id})`,
+        baseText: null,
+      })
+      const linkedTo = `[paper](attachment:${id})`
+      await expect.poll(() => mirrorText(folder, title), { timeout: 30_000 }).toContain(linkedTo)
+      const copy = path.join(
+        path.dirname(mirrorFile(folder, title) ?? ''),
+        'assets',
+        id,
+        'paper.txt',
+      )
+      expect(existsSync(copy)).toBe(false)
+
+      await openMirrorCard(page)
+      const copyFiles = page.getByRole('switch', { name: 'Copy attachments into the folder' })
+      await expect(copyFiles).not.toBeChecked()
+      await copyFiles.click()
+      await expect(copyFiles).toBeChecked()
+      await expect
+        .poll(() => (existsSync(copy) ? readFileSync(copy, 'utf8') : null), { timeout: 30_000 })
+        .toBe('attached bytes')
+      await expect
+        .poll(() => mirrorText(folder, title), { timeout: 30_000 })
+        .toContain(`[paper](assets/${id}/paper.txt)`)
+
+      await navigateToView(page, 'Journal')
+      await openMirrorCard(page)
+      await expect(copyFiles).toBeChecked()
+
+      await copyFiles.click()
+      await expect(copyFiles).not.toBeChecked()
+      await expect.poll(() => existsSync(copy), { timeout: 30_000 }).toBe(false)
+      await expect.poll(() => mirrorText(folder, title), { timeout: 30_000 }).toContain(linkedTo)
+
+      await navigateToView(page, 'Journal')
+      await openMirrorCard(page)
+      await expect(copyFiles).not.toBeChecked()
     },
   )
 })

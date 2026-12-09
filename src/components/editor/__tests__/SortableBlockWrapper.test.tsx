@@ -471,7 +471,7 @@ describe('SortableBlockWrapper', () => {
   it('previews projected depth on the dragged row even when hovering a DIFFERENT block (B3, #217)', () => {
     // The active drag row used to keep its original depth while the cursor was
     // over another block — only the drop indicator hinted at the landing depth.
-    // B3 makes the lifted row itself reflect `projected.depth` so the indent is
+    // The drag depth preview makes the lifted row itself reflect `projected.depth` so the indent is
     // legible during the drag, regardless of which block is the over-target.
     const block = makeBlock({ id: 'BLK001', depth: 0 })
     renderInList(

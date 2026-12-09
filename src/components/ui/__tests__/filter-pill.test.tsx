@@ -112,9 +112,9 @@ describe('FilterPill', () => {
     expect(onRemove).not.toHaveBeenCalled()
   })
 
-  // -- E6: long-value truncation ----------------------------------------------
+  // -- Long-value truncation ----------------------------------------------
 
-  it('E6: caps the pill width and truncates a long label', () => {
+  it('caps the pill width and truncates a long label', () => {
     const longLabel = `path: ${'Projects/Sub'.repeat(20)}`
     const { container } = render(<FilterPill {...defaultProps} label={longLabel} />)
 
@@ -130,14 +130,14 @@ describe('FilterPill', () => {
     expect(labelSpan.className).toContain('truncate')
   })
 
-  it('E6: the label is a TruncatedText carrying the full value', () => {
+  it('the label is a TruncatedText carrying the full value', () => {
     const longLabel = `tag: ${'verylongtag'.repeat(8)}`
     render(<FilterPill {...defaultProps} label={longLabel} />)
 
     expect(screen.getByText(longLabel)).toHaveAttribute('data-slot', 'truncated-text')
   })
 
-  it('E6: the remove button stays shrink-0 so only the label clips', () => {
+  it('the remove button stays shrink-0 so only the label clips', () => {
     render(<FilterPill {...defaultProps} />)
 
     const removeBtn = screen.getByRole('button', { name: 'Remove filter status = TODO' })

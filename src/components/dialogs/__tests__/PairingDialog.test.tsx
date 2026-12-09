@@ -1230,7 +1230,7 @@ describe('PairingDialog', () => {
   })
 
   // -----------------------------------------------------------------------
-  // Error path tests for all invoke calls (#T-6)
+  // Error path tests for all invoke calls
   // -----------------------------------------------------------------------
 
   it('shows error when listPeerRefs fails during host init', async () => {
