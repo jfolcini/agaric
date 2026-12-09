@@ -1037,8 +1037,8 @@ async fn drive_edit_block_fan_out(pool: &SqlitePool, block_id: &str, hint: Optio
 /// `enqueue_edit_background(record, "tag")`, i.e. `block_type_hint =
 /// Some("tag")`. The UNDO goes through `revert_ops_inner` (and the two other
 /// revert sites in `commands/history.rs`), which enqueue the reverse op via the
-/// UNHINTED `CommandTx::enqueue_background` → `Materializer::dispatch_background`
-/// → `enqueue_background_tasks(record, None, None)`. Remote replay and boot
+/// UNHINTED `CommandTx::enqueue_background` → `Materializer::dispatch_commit`
+/// → `collect_fan_out(record, None, None, ..)`. Remote replay and boot
 /// take the same unhinted path; inbound sync enqueues its own reference
 /// reindex (#5241, pinned below).
 ///

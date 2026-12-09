@@ -706,6 +706,10 @@ impl Materializer {
         )
     }
 
+    /// Enqueue `record`'s background fan-out one task at a time. Test-only:
+    /// a production loop of these over a batch overflows the bounded queue
+    /// (#6771), so production commits go through [`Self::dispatch_commit`].
+    #[cfg(any(test, feature = "test-util"))]
     pub fn dispatch_background(&self, record: &OpRecord) -> Result<(), AppError> {
         self.enqueue_background_tasks(record, None, None)
     }
@@ -723,16 +727,9 @@ impl Materializer {
         }));
     }
 
-    /// Dispatch background cache rebuild tasks for `record`, logging a `warn`
-    /// on failure instead of propagating the error.
-    ///
-    /// Centralises the 17+ identical call sites across `commands/**` that all
-    /// fire-and-forget background work after a successful op-log append. The
-    /// convention is deliberate: background task enqueue failures (queue
-    /// closed, serialization failure) should not unwind the command handler
-    /// because the op itself has already been durably written to the op log.
-    /// Callers that need propagation should use [`Self::dispatch_background`]
-    /// directly.
+    /// [`Self::dispatch_background`], logging a `warn` on failure instead of
+    /// propagating the error. Test-only, like it.
+    #[cfg(any(test, feature = "test-util"))]
     pub fn dispatch_background_or_warn(&self, record: &OpRecord) {
         if let Err(e) = self.dispatch_background(record) {
             tracing::warn!(
@@ -1251,8 +1248,8 @@ impl Materializer {
     /// completion, so every bg task runs against fully-committed `blocks`
     /// rows. The extra round-trip is fine in practice because
     /// `dispatch_op` is only used by test code and one snapshot-transfer
-    /// helper — production paths use `dispatch_background_or_warn` after
-    /// the command handler has already committed the op itself.
+    /// helper — production paths use `dispatch_commit` after the command
+    /// handler has already committed the op itself.
     pub async fn dispatch_op(&self, record: &OpRecord) -> Result<(), AppError> {
         self.enqueue_foreground(MaterializeTask::ApplyOp(Arc::new(record.clone())))
             .await?;
@@ -1277,17 +1274,15 @@ impl Materializer {
 
     /// Dispatch the background fan-out of every op one commit wrote.
     ///
-    /// A commit of one op enqueues its tasks one at a time, as
-    /// [`Self::dispatch_background`] does, which leaves the ordinary write's
-    /// queue depth and high-water mark as they were. A commit of several sends them as
-    /// one [`MaterializeTask::CommitFanOut`]: enqueued singly, a batch command
-    /// at its cap offers the channel several times its capacity before the
-    /// consumer has run, and the surplus is shed to the retry queue, where it
-    /// waits out the sweeper's minute with the blocks missing from search and
-    /// the agenda.
+    /// A commit of one op enqueues its tasks one at a time, which leaves the
+    /// ordinary write's queue depth and high-water mark as they were. A commit
+    /// of several sends them as one [`MaterializeTask::CommitFanOut`]: enqueued
+    /// singly, a batch command at its cap offers the channel several times its
+    /// capacity before the consumer has run, and the surplus is shed to the
+    /// retry queue, where it waits out the sweeper's minute with the blocks
+    /// missing from search and the agenda.
     ///
-    /// A failure is logged and not returned, as in
-    /// [`Self::dispatch_background_or_warn`]: the ops have committed.
+    /// A failure is logged and not returned: the ops have committed.
     pub fn dispatch_commit(&self, ops: &[CommitOp<'_>]) {
         let mut tasks = Vec::new();
         for op in ops {

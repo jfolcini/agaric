@@ -988,7 +988,7 @@ impl SyncOrchestrator {
         // short-circuits when the import changed nothing — see
         // `enqueue_inbound_sync_rebuilds`. Non-fatal: a queue-closed error must not
         // unwind the sync session — the projection already committed — so log + continue
-        // (mirrors `dispatch_background_or_warn`).
+        // (mirrors `Materializer::dispatch_commit`).
         if let Err(e) = self
             .host
             .enqueue_inbound_sync_rebuilds(changed_blocks, &[])

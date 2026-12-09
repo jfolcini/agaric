@@ -1533,7 +1533,7 @@ stages = ["manual"]
 # grandfathered, so the ratchet only back-pressures NEW ones. Regenerate the
 # baseline with `node scripts/check-table-ownership.mjs --update-baseline`.
 # Ownership is aggregate, so the guard rescans the whole tree regardless of
-# which files changed. Ownership map/rules: src-tauri/migrations/AGENTS.md.
+# which files changed. Ownership map: OWNER in scripts/check-table-ownership.mjs.
 # WHY: a crate writing a table it does not own breaks the ownership boundary — #2895
 [[repos.hooks]]
 id = "check-table-ownership"
