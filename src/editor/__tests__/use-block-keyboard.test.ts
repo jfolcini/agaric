@@ -1005,7 +1005,7 @@ describe('handleBlockKeyDown', () => {
     })
   })
 
-  describe('arrow keys suppressed when suggestion popup is visible (B-22)', () => {
+  describe('arrow keys suppressed when suggestion popup is visible', () => {
     afterEach(() => {
       // Clean up any popup elements added to the DOM
       document.querySelectorAll('.suggestion-popup').forEach((el) => {

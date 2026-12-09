@@ -35,7 +35,7 @@ import { dispatch } from '@/lib/tauri-mock/handlers'
 import { opLog, properties, spacePropertyDefs, seedBlocks, SEED_IDS } from '@/lib/tauri-mock/seed'
 
 // Wrap `reportIpcError` in a spy that delegates to the real implementation.
-// Lets FE-H-17 partial-failure assertions inspect call arguments while
+// Lets partial-failure assertions inspect call arguments while
 // existing tests that rely on the real toast/logger side-effects keep passing.
 vi.mock('@/lib/report-ipc-error', async () => {
   const actual =
@@ -854,7 +854,7 @@ describe('PagePropertyTable error handling', () => {
     })
   })
 
-  it('FE-H-17: partial failure (listPropertyDefs rejects) renders properties and reports failure', async () => {
+  it('partial failure (listPropertyDefs rejects) renders properties and reports failure', async () => {
     // get_properties succeeds, list_property_defs rejects — the table should
     // still render the property row from the successful side and surface the
     // defs failure via reportIpcError instead of failing the whole load.
@@ -873,7 +873,7 @@ describe('PagePropertyTable error handling', () => {
     })
 
     // (b) reportIpcError was called for the listPropertyDefs failure with the
-    // module/messageKey/context expected by FE-H-17.
+    // module/messageKey/context expected.
     expect(mockedReportIpcError).toHaveBeenCalledWith(
       'PagePropertyTable',
       'pageProperty.loadFailed',

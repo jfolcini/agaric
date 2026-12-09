@@ -1,5 +1,5 @@
 /**
- * TestBlockActionsOverride — test escape hatch for SortableBlock + descendants (D-1).
+ * TestBlockActionsOverride — test escape hatch for SortableBlock + descendants.
  *
  * Production code wires per-block action callbacks and reference resolvers
  * via `BlockActionsProvider` / `BlockResolversProvider` at the BlockTree
@@ -8,7 +8,7 @@
  * BlockContextMenu / EditableBlock) reads from those contexts.
  *
  * Tests that mount `SortableBlock` standalone used to drill 14 action
- * callbacks + 4 resolvers as props. With the props gone (D-1), tests
+ * callbacks + 4 resolvers as props. With the props gone, tests
  * publish overrides through this wrapper so the same callback gating
  * keeps working without re-introducing the prop chain:
  *
@@ -21,7 +21,7 @@
  * ```
  *
  * Both bags are optional. Omitting `actions` publishes an empty object
- * (matches the pre-D-1 "no callbacks wired" behaviour); omitting
+ * (matches the old "no callbacks wired" behaviour); omitting
  * `resolvers` skips the resolver provider entirely (`useBlockResolvers()`
  * returns `null`, matching production code that calls without resolvers
  * available).

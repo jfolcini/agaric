@@ -7,22 +7,37 @@ use agaric_engine::apply::kernel::ChunkAccumulator;
 use agaric_engine::materializer::CommitOp;
 use agaric_store::op::OpType;
 
+/// A step of a write that [`record_write_steps`] records.
 #[cfg(test)]
-tokio::task_local! {
-    static COMMAND_TX_OPENS: std::cell::Cell<usize>;
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum WriteStep {
+    /// [`CommandTx::begin_immediate`] opened a transaction.
+    OpenTx,
+    /// [`validate_block_in_space`] checked a block's space.
+    SpaceCheck,
 }
 
-/// `future`'s output, and how many [`CommandTx`]s it opened.
 #[cfg(test)]
-pub(crate) async fn count_command_tx_opens<F: std::future::Future>(
+tokio::task_local! {
+    static WRITE_STEPS: std::cell::RefCell<Vec<WriteStep>>;
+}
+
+/// `future`'s output, and the [`WriteStep`]s it took, in order.
+#[cfg(test)]
+pub(crate) async fn record_write_steps<F: std::future::Future>(
     future: F,
-) -> (F::Output, usize) {
-    COMMAND_TX_OPENS
-        .scope(std::cell::Cell::new(0), async {
+) -> (F::Output, Vec<WriteStep>) {
+    WRITE_STEPS
+        .scope(std::cell::RefCell::new(Vec::new()), async {
             let output = future.await;
-            (output, COMMAND_TX_OPENS.with(std::cell::Cell::get))
+            (output, WRITE_STEPS.with(std::cell::RefCell::take))
         })
         .await
+}
+
+#[cfg(test)]
+fn record_write_step(step: WriteStep) {
+    let _ = WRITE_STEPS.try_with(|steps| steps.borrow_mut().push(step));
 }
 
 /// Validate that `block_id`'s owning page lives in
@@ -57,6 +72,8 @@ pub(crate) async fn validate_block_in_space<'e, E>(
 where
     E: sqlx::Executor<'e, Database = sqlx::Sqlite>,
 {
+    #[cfg(test)]
+    record_write_step(WriteStep::SpaceCheck);
     // #1666: the compile-time-checked `query_scalar!` macro is used so a
     // future `blocks.space_id` / `blocks.page_id` schema change breaks
     // the build here rather than silently altering this security guard.
@@ -107,6 +124,9 @@ where
 pub(crate) struct SpaceGuard {
     pub(crate) space_id: String,
     pub(crate) block_ids: Vec<String>,
+    /// Whether [`check_space_guard`] passed; a guard it never ran on fails the
+    /// write.
+    pub(crate) checked: std::cell::Cell<bool>,
 }
 
 tokio::task_local! {
@@ -141,6 +161,7 @@ async fn check_space_guard(conn: &mut sqlx::SqliteConnection) -> Result<(), AppE
     for block_id in &block_ids {
         validate_block_in_space(&mut *conn, block_id, &space_id).await?;
     }
+    SPACE_GUARD.with(|guard| guard.checked.set(true));
     Ok(())
 }
 
@@ -353,7 +374,7 @@ impl CommandTx {
     pub async fn begin_immediate(pool: &SqlitePool, label: &'static str) -> Result<Self, AppError> {
         let mut inner = begin_immediate_logged(pool, label).await?;
         #[cfg(test)]
-        let _ = COMMAND_TX_OPENS.try_with(|count| count.set(count.get() + 1));
+        record_write_step(WriteStep::OpenTx);
         check_space_guard(&mut inner).await?;
         Ok(Self {
             inner: Some(inner),

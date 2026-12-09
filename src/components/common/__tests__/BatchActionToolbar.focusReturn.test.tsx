@@ -9,8 +9,8 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useRef, useState } from 'react'
 import { describe, expect, it } from 'vitest'
+import { axe } from 'vitest-axe'
 
-import { axe } from '@/__tests__/helpers/axe'
 import { BatchActionToolbar } from '@/components/common/BatchActionToolbar'
 
 /** `listIsTabStop`: Pages and Trash tab to the list itself, History to its cursor row. */

@@ -7,8 +7,8 @@
 import { invoke } from '@tauri-apps/api/core'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { axe } from 'vitest-axe'
 
-import { axe } from '@/__tests__/helpers/axe'
 import { answerInvokeFromMock, stubInvoke } from '@/__tests__/helpers/invoke'
 import { QueryResult } from '@/components/query/QueryResult'
 import { t } from '@/lib/i18n'

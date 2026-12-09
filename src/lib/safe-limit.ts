@@ -36,7 +36,7 @@
  * a coordinated change rather than a silent drift):
  *
  *   - `listBlocks`              → 100  (`list_blocks_inner`)
- *   - `searchBlocks`            → 100  (`search_blocks_inner`; SQL-A1
+ *   - `searchBlocks`            → 100  (`search_blocks_inner`; it
  *                                       hard-rejects `> MAX_SEARCH_RESULTS`
  *                                       even though `PageRequest::new` would
  *                                       accept up to 200)
@@ -70,7 +70,7 @@ export const LIST_BLOCKS_MAX = 100
 
 /**
  * Backend cap for `search_blocks_inner`. Although `PageRequest::new`
- * accepts up to {@link PAGINATION_MAX}, SQL-A1 rejects any
+ * accepts up to {@link PAGINATION_MAX}, it rejects any
  * `search_blocks` limit above `MAX_SEARCH_RESULTS` (the FTS scan
  * ceiling), so the effective cap is 100.
  */
@@ -85,7 +85,7 @@ export const SEARCH_BLOCKS_MAX = 100
  * `query_by_tags`, `filtered_blocks_query`).
  *
  * NOTE: `search_blocks` is NOT in this group — it routes through
- * `PageRequest::new` (1..=200) but then SQL-A1 hard-rejects any limit
+ * `PageRequest::new` (1..=200) but then the backend hard-rejects any limit
  * above `MAX_SEARCH_RESULTS` (100). Use {@link searchBlocksLimit}.
  */
 export const PAGINATION_MAX = 200

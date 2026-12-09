@@ -180,16 +180,6 @@ export function validationCode(err: unknown): ValidationCode | null {
   return isValidation(err) ? (err.code ?? null) : null
 }
 
-/**
- * The backend's own words for a refusal because a live page or tag of the
- * space already holds the name (`DuplicatePageTitle`), or `null` for any other
- * failure. The refusal names the title and is fixed by renaming one of the
- * two, so it is shown as written; every other failure keeps its caller's copy.
- */
-export function takenNameReason(err: unknown): string | null {
-  return isValidation(err) && err.code === 'DuplicatePageTitle' ? err.message : null
-}
-
 /** The kinds every command fails with while the disk or the database does (#6554). */
 export type StorageFailureKind = Extract<
   AppErrorKind,

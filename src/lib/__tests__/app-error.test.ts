@@ -20,9 +20,9 @@ import {
   isPoolBusy,
   isValidation,
   retryOnPoolBusy,
-  takenNameReason,
   validationCode,
 } from '@/lib/app-error'
+import { takenNameReason } from '@/lib/error-display'
 import { ValidationCode } from '@/lib/search-query/validation-codes'
 
 describe('isAppError', () => {

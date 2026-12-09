@@ -30,7 +30,7 @@
 import type { ExternalToast } from 'sonner'
 import { toast } from 'sonner'
 
-import { formatErrorForDisplay } from '@/lib/error-display'
+import { type ErrorOrCopy, formatErrorForDisplay } from '@/lib/error-display'
 import { t } from '@/lib/i18n'
 
 /** Message accepted by `notify` family methods. Strings only (i18n callers must call `t()` first). */
@@ -40,15 +40,10 @@ type NotifyMessage = string | number
 type OptionalOpts = [ExternalToast?]
 
 /**
- * `notify.error` accepts a pre-built string/number, an `Error`, or a
- * caught `unknown` (e.g. an IPC `AppError` object). Strings and numbers
- * render verbatim — that's the common `notify.error(t('…'))` case.
- * Errors and structured `AppError` values are run through
- * {@link formatErrorForDisplay}, so the debug-mode toggle is honoured at
- * this single chokepoint (#1987): off shows a clean message plus any
- * `(err: <id>)` correlation code; on additionally appends the raw
- * `kind`. The original value is logged via `console.error` for the
- * devtools regardless of mode.
+ * `notify.error(t('…'))` shows the copy; `notify.error(err)` shows the error
+ * through {@link formatErrorForDisplay}, so the debug-mode toggle is honoured at
+ * this single chokepoint (#1987). An `Error` is also logged via `console.error`
+ * for the devtools.
  *
  * Dedup: pass `{ id: 'category-id' }` to collapse rapid identical
  * errors from a recurring source (sync loops, IPC failures, auto-
@@ -60,16 +55,9 @@ type OptionalOpts = [ExternalToast?]
  * `notify.retry` below for the action-bearing variant with the same
  * dedup contract.
  */
-function notifyError(messageOrError: unknown, ...rest: OptionalOpts): string | number {
-  // Pre-built human strings/numbers render verbatim — no code/kind to
-  // surface, and existing call sites pass already-translated copy.
-  if (typeof messageOrError === 'string' || typeof messageOrError === 'number') {
-    return toast.error(String(messageOrError), ...rest)
-  }
-  // Structured Error / IPC AppError: log the raw value at full fidelity,
-  // then show the debug-aware formatted message.
-  if (messageOrError instanceof Error) console.error(messageOrError)
-  return toast.error(formatErrorForDisplay(messageOrError), ...rest)
+function notifyError<E>(errorOrCopy: ErrorOrCopy<E>, ...rest: OptionalOpts): string | number {
+  if (errorOrCopy instanceof Error) console.error(errorOrCopy)
+  return toast.error(formatErrorForDisplay(errorOrCopy), ...rest)
 }
 
 /** Default callable: `notify('plain message', opts?)` mirrors `toast('plain message', opts?)`. */
@@ -83,7 +71,7 @@ function notifyDefault(message: NotifyMessage, ...rest: OptionalOpts): string | 
  * upload retries). Wraps `notify.error` with an `action` shaped the
  * same way across every call site:
  *
- *   notify.retry('Sync failed', () => syncNow())
+ *   notify.retry(t('device.syncFailed'), () => syncNow())
  *   notify.retry(err, () => syncNow(), { id: 'sync-retry' })
  *
  * The `id` is auto-set to `'retry'` when the caller omits one so
@@ -95,14 +83,14 @@ function notifyDefault(message: NotifyMessage, ...rest: OptionalOpts): string | 
  * module load); pass `opts.action.label` to override with a more
  * specific i18n string.
  */
-function notifyRetry(
-  messageOrError: string | number | Error,
+function notifyRetry<E>(
+  errorOrCopy: ErrorOrCopy<E>,
   onRetry: () => void,
   opts?: Omit<ExternalToast, 'action'> & { action?: { label?: string } },
 ): string | number {
   const { action: actionOverride, id, ...rest } = opts ?? {}
   const label = actionOverride?.label ?? t('action.retry')
-  return methods.error(messageOrError, {
+  return methods.error(errorOrCopy, {
     id: id ?? 'retry',
     action: { label, onClick: onRetry },
     ...rest,
@@ -135,7 +123,7 @@ interface NotifyMethods {
 //
 // Deduplication note: sonner natively dedupes by the `id` field on
 // `ExternalToast`. To collapse repeated errors (e.g., sync-loop noise)
-// pass a stable `id` in the opts: `notify.error('Sync failed', { id:
+// pass a stable `id` in the opts: `notify.error(t('device.syncFailed'), { id:
 // 'sync-error' })`. The `notify.retry(...)` helper below auto-sets a
 // generic `id` so the common retry pattern dedupes by default.
 const methods: NotifyMethods = {

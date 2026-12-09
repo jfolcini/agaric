@@ -1814,9 +1814,12 @@ async fn handle_set_page_aliases(
         &space_id,
     )
     .await?;
-    validate_block_in_space(pool, &page_id, &space_id).await?;
-    let aliases =
-        set_page_aliases_inner(pool, device_id, materializer, &page_id, args.aliases).await?;
+    let aliases = with_space_guard(
+        &space_id,
+        vec![page_id.clone()],
+        set_page_aliases_inner(pool, device_id, materializer, &page_id, args.aliases),
+    )
+    .await?;
     emit_blocks_changed_for(pool, emitter, BlockId::from_trusted(&page_id)).await;
     to_tool_result(&json!({ "page_id": page_id, "aliases": aliases }))
 }

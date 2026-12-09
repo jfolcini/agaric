@@ -2,7 +2,7 @@
 # ─────────────────────────────────────────────────────────────────────
 # Test file naming convention check.
 #
-# Per src/__tests__/AGENTS.md § Test layout:
+# Conventions:
 #   - Vitest files use .test.ts / .test.tsx
 #   - Playwright files use .spec.ts
 #   - Property-based tests insert .property before .test
@@ -27,7 +27,7 @@
 # to the naming rule.
 #
 # Rust tests (`*_tests.rs`, `tests.rs`, etc.) are out of scope; the
-# rule comes from the frontend test doc and only applies to .ts/.tsx.
+# rule only applies to .ts/.tsx.
 #
 # Usage: scripts/check-test-file-naming.sh
 # Exit:  0 = clean, 1 = at least one violation.
@@ -41,7 +41,7 @@ violations=0
 
 emit() {
   if [ "$violations" -eq 0 ]; then
-    echo "ERROR: test file naming convention violations (see src/__tests__/AGENTS.md § Test layout):"
+    echo "ERROR: test file naming convention violations:"
   fi
   echo "  $1"
   violations=$((violations + 1))
@@ -69,8 +69,9 @@ done < <(find e2e -type f -name "*.spec.tsx" 2>/dev/null)
 
 if [ "$violations" -gt 0 ]; then
   echo ""
-  echo "Convention: Vitest → .test.ts / .test.tsx (under src/)"
+  echo "Convention: Vitest → .test.ts / .test.tsx (under src/; property-based: .property.test.ts)"
   echo "            Playwright → .spec.ts (under e2e/)"
+  echo "            WebdriverIO → .e2e.ts (under e2e-tauri/)"
   echo "Rename the offending file(s) to match the runner that owns them."
   exit 1
 fi

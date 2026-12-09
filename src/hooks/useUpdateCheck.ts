@@ -53,6 +53,7 @@ import { useEffect, useSyncExternalStore } from 'react'
 import { isPluginUnavailable, unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
 import { RELEASES_URL } from '@/lib/config'
+import { formatErrorForDisplay } from '@/lib/error-display'
 import { i18n } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
@@ -250,8 +251,12 @@ async function performInstall(update: { downloadAndInstall: () => Promise<void> 
     if (typeof localStorage !== 'undefined') {
       removePreference(PREFERENCES.lastUpdateCheck)
     }
-    const message = err instanceof Error ? err.message : i18n.t('help.updateInstallFailedToast')
-    notify.error(`${i18n.t('help.updateInstallFailedToast')}: ${message}`)
+    notify.error(
+      // The updater plugin rejects with its reason as a bare string.
+      err instanceof Error || typeof err === 'string'
+        ? i18n.t('help.updateInstallFailedReason', { reason: formatErrorForDisplay<unknown>(err) })
+        : i18n.t('help.updateInstallFailedToast'),
+    )
   }
 }
 
@@ -329,7 +334,8 @@ async function runUpdateCheckInner(silentOnNoUpdate: boolean): Promise<void> {
   } catch (err) {
     // Capture the failure on the status card instead of swallowing it — a
     // silent boot-time failure is exactly what left users with no signal.
-    const message = err instanceof Error ? err.message : i18n.t('help.updateInstallFailedToast')
+    const message =
+      err instanceof Error ? formatErrorForDisplay(err) : i18n.t('help.updateInstallFailedToast')
     setUpdateStatus({
       ...currentStatus,
       status: 'error',

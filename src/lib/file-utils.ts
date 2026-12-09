@@ -96,7 +96,7 @@ function isMimeAllowed(mimeType: string): boolean {
 export function isAttachmentAllowed(
   mimeType: string,
   sizeBytes: number,
-): { ok: true } | { ok: false; reason: string; i18nContext: Record<string, string> } {
+): { ok: true } | { ok: false; reason: string; i18nContext: { type?: string; size?: string } } {
   if (!isMimeAllowed(mimeType)) {
     return {
       ok: false,

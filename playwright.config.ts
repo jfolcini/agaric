@@ -2,9 +2,7 @@ import { existsSync } from 'node:fs'
 
 import { chromium, defineConfig, devices } from '@playwright/test'
 
-// Parallel worktrees set `PW_PORT` so each one tests its own bundle: with the
-// default port and `reuseExistingServer`, a second worktree would silently run
-// against the first one's server.
+// Parallel worktrees set `PW_PORT` so each one tests its own bundle.
 const PORT = process.env['PW_PORT'] ?? '5173'
 const ORIGIN = `http://localhost:${PORT}`
 
@@ -25,6 +23,7 @@ const useCloudChromium = !existsSync(chromium.executablePath()) && existsSync(CL
 const REAL_BACKEND = process.env['AGARIC_E2E_BRIDGE'] !== undefined
 const REAL_BACKEND_SPECS = [
   'advanced-query-board.spec.ts',
+  'advanced-query-facets.spec.ts',
   'advanced-query-group.spec.ts',
   'advanced-query-happy-paths.spec.ts',
   'advanced-query-saved-views.spec.ts',
@@ -147,7 +146,9 @@ const REAL_BACKEND_SPECS = [
   'page-mode-toolbar.spec.ts',
   'page-mode.spec.ts',
   'page-source-edit.spec.ts',
+  'pages-batch-actions.spec.ts',
   'pages-browser-happy-paths.spec.ts',
+  'pages-filter-facets.spec.ts',
   'pages-header-routes.spec.ts',
   'pages-list-local-write.spec.ts',
   'pages-reopen.spec.ts',
@@ -358,11 +359,11 @@ export default defineConfig({
     url: ORIGIN,
     // #1458: bound server readiness. The build (~30-60s) + preview boot must
     // finish well within this; 180s absorbs a cold CI build + a slow mirror
-    // without letting a wedged build hang the run indefinitely. Locally,
-    // `reuseExistingServer` skips the rebuild when a preview is already up.
+    // without letting a wedged build hang the run indefinitely.
     timeout: 180_000,
-    // Local: reuse an already-running server (dev OR preview) for a fast
-    // edit/run loop. CI: always start fresh (and thus always builds).
-    reuseExistingServer: !process.env['CI'],
+    // A server already on the port fails the run unless `PW_REUSE=1`: reusing
+    // it silently tested whatever bundle it was serving (a stale build, another
+    // worktree's).
+    reuseExistingServer: process.env['PW_REUSE'] === '1',
   },
 })

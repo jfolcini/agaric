@@ -537,11 +537,11 @@ describe(' Phase 1 — SearchPanel page grouping', () => {
     expect(results).toHaveNoViolations()
   })
 
-  // FE-A8 — `resetKey={debouncedQuery}` wires the query-change signal into
+  // `resetKey={debouncedQuery}` wires the query-change signal into
   // `useListKeyboardNavigation`: a plain `itemCount` change (Load-More
   // append) must CLAMP the existing focus rather than snap it back to row 0,
   // while a NEW query resets focus to the first row.
-  it('FE-A8 — keeps result focus across Load-More and resets it on a new query', async () => {
+  it('keeps result focus across Load-More and resets it on a new query', async () => {
     const user = userEvent.setup()
     mockedInvoke.mockImplementation(async (cmd: string, args?: unknown) => {
       if (cmd === 'search_blocks') {
@@ -590,7 +590,7 @@ describe(' Phase 1 — SearchPanel page grouping', () => {
     })
 
     // Load-More appends B3/B4 (itemCount 2 → 4, query unchanged). Focus must
-    // be RETAINED on B2, not reset to B1 (the pre-FE-A8 regression).
+    // be RETAINED on B2, not reset to B1 (the pre-`resetKey` regression).
     await user.click(await screen.findByRole('button', { name: /Load more/i }))
     await waitFor(() => {
       expect(screen.queryByRole('button', { name: /Load more/i })).not.toBeInTheDocument()

@@ -21,7 +21,7 @@
  * `aria-activedescendant`, and the `<ul>` is a `role="listbox"` of
  * `role="option"` rows with ArrowUp/Down/Enter/Escape navigation.
  *
- * FE-A20 — the tag fetch is debounced *and* sequence-guarded: each
+ * The tag fetch is debounced *and* sequence-guarded: each
  * request bumps a ref counter and a stale (superseded) response is
  * dropped, so out-of-order IPC replies can never paint old suggestions.
  */
@@ -108,7 +108,7 @@ export function FilterHelperPopover({
   const [tagLoading, setTagLoading] = useState(false)
   const [activeIndex, setActiveIndex] = useState(-1)
 
-  // FE-A20 — latest-wins sequence guard: every fetch bumps the counter and
+  // Latest-wins sequence guard: every fetch bumps the counter and
   // only the most-recently-issued request is allowed to commit its result,
   // so an out-of-order/superseded IPC reply is dropped.
   const requestSeq = useRef(0)
@@ -151,7 +151,7 @@ export function FilterHelperPopover({
                   requireActiveScope(spaceId),
                 ),
               )
-        // Drop superseded responses (FE-A20).
+        // Drop superseded responses.
         if (seq !== requestSeq.current) return
         setTagSuggestions(tags)
         setActiveIndex(-1)

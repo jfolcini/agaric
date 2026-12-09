@@ -1,5 +1,5 @@
 /**
- * Tests for LoadMoreButton component (R-3).
+ * Tests for LoadMoreButton component.
  *
  * Validates:
  *  1. Renders button when hasMore=true

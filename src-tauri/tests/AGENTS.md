@@ -35,12 +35,11 @@ cargo insta review                                    # accept / reject
 
 Selectors that silently run nothing or the wrong set:
 
-- `cargo nextest run 'test(x)'` without `-E` is a name-substring filter for the literal `test(x)` and matches zero tests.
+- A filter that matches zero tests exits 0 under `cargo test` and `--no-tests=pass`: `'test(x)'` without `-E` is a name-substring filter for the literal `test(x)`, and a test file not declared with `mod` in its `main.rs` (or parent module) is never compiled.
 - `cargo test` filters are substrings: `integration_tests` also selects `command_integration_tests`.
-- A test file not declared with `mod` in its `main.rs` (or parent module) is never compiled, so its filter matches zero tests.
 - Read the reported test count, not the exit code. When the only failures are the tests you just wrote, suspect a stale binary from an OOM-killed build: compare the count against the source, then `cargo clean -p <crate>` and rerun before touching code.
 
-nextest kills a test at 2x30 s unless `src-tauri/.config/nextest.toml` overrides it. A test slow by construction (scale seeding, replaying every fixture) gets an override there with its reason; a terminated first try that passes on retry is already at the edge under load. The local `default` profile retries once and the `ci` profile never (`retries` in that file), so a green local run can hold a test marked `FLAKY`: treat a pass on retry as a bug to fix. A seed helper that runs once per seeded row uses a keyed statement: `WHERE ?1 IS NULL OR page_id = ?1` cannot use the primary key, so seeding goes quadratic.
+nextest kills a test at 2x30 s unless `src-tauri/.config/nextest.toml` overrides it. A test slow by construction (scale seeding, replaying every fixture) gets an override there with its reason; a test terminated only under load is already at the edge. A seed helper that runs once per seeded row uses a keyed statement: `WHERE ?1 IS NULL OR page_id = ?1` cannot use the primary key, so seeding goes quadratic.
 
 ## Process-global state
 
@@ -128,25 +127,11 @@ Tests and fresh vaults have no `sqlite_stat1` (only `maintenance.rs`'s periodic 
 - A test that holds the write lock so a contender fails busy opens its transaction with `pool.begin_with("BEGIN IMMEDIATE")`: through `begin_immediate_logged` the contender queues for its turn instead of failing.
 - A fixture that stamps from `now_ms()` and code that re-reads the clock disagree by a tick, so an arm at exactly a window's edge flakes; unless the clock is injectable, pin the edge a second either side.
 - `FxHashSet` iteration order is unstable: use `BTreeSet` or sort before comparing.
-- After changing a proptest generator, run it at volume (about 20000 cases, a few times). `PROPTEST_CASES` is ignored by a `with_cases(N)` or `cases: N` config, so raise the constant locally. Delete any `proptest-regressions/*.txt` seed that recorded a mutant rather than a real defect. A seed replays only from `<crate>/proptest-regressions/`, at the source file's path below the directory holding `lib.rs` or `main.rs`; a seed file anywhere else is silently never read.
+- After changing a proptest generator, run it at volume (about 20000 cases, a few times). `PROPTEST_CASES` is ignored by a `with_cases(N)` or `cases: N` config, so raise the constant locally. Delete any `proptest-regressions/*.txt` seed that recorded a mutant rather than a real defect.
 
 ## Snapshot testing (insta)
 
 Snapshots live in a `snapshots/` directory beside the tests; a new snapshot-testing module gets its own.
-
-Redact non-deterministic fields:
-
-```rust
-insta::assert_yaml_snapshot!(resp, {
-    ".id" => "[ULID]",
-    ".deleted_at" => "[TIMESTAMP]",
-    ".hash" => "[HASH]",
-    ".next_cursor" => "[CURSOR]",
-    "[].hash" => "[HASH]",          // array element redaction
-});
-```
-
-Deterministic values need no redaction: the `snapshot-redaction` hook allowlists values that appear verbatim in a `.rs` file.
 
 Named snapshots in loops: `insta::assert_yaml_snapshot!(format!("op_payload_json_{tag}"), value)`.
 

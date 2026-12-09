@@ -49,21 +49,13 @@ The name is that of the agent whose token the connection presented; `clientInfo`
 
 An RW write tells open views to reload through `view_notify.rs`. A tool that touches no page (`create_tag`) names the block itself in `blocks:changed`: the frontend reads an empty page set as "reload every mounted page".
 
-## JSON-RPC error codes
-
-`app_error_to_rmcp` is the single `AppError → wire` mapping; keep its three arms in sync with this list:
-
-- `AppError::NotFound` → `-32001` (`JSONRPC_RESOURCE_NOT_FOUND`): the tool or resource named in the arguments doesn't exist, the connection's token names no agent, or its agent was revoked. rmcp's `-32601` means the JSON-RPC method doesn't exist.
-- `AppError::Validation`, `AppError::InvalidOperation` and `AppError::Ulid` → `-32602`, keeping the agent-actionable `Display` message. A malformed ULID is a bad argument, not a server fault (#3301), and so is a space the agent may not use.
-- Everything else → `-32603` with the generic `INTERNAL_ERROR_WIRE_MESSAGE`; the real chain goes to `tracing::error!(target: "mcp", …)`. Internal variants embed sqlx / OS detail that must not reach a client, so never put `err.to_string()` on the catch-all arm.
-
 ## Disconnect grace period
 
 When `mcp_disconnect_all` fires mid-call, `run_connection` gives the in-flight call `MCP_DISCONNECT_GRACE_PERIOD` so the reply and activity entry can land before the stream drops. Don't lower it below the slowest tool's p95 latency.
 
 ## Agents
 
-`agaric-mcp` writes `AGARIC-TOKEN <token>` (`TOKEN_PREAMBLE`) before any MCP byte; `handle_connection` answers a missing or unknown token with one JSON-RPC error and closes. `dispatch_tool_call` reloads the agent on every call (`ConnectedAgent::authorize`) and refuses a space outside its list; an argument that names a space joins `SPACE_ARGS`, which `space_args_cover_every_tool_schema_5667` enforces. `last_used_ms` is stamped at most once per `LAST_USED_RESOLUTION_MS`.
+`agaric-mcp` writes `AGARIC-TOKEN <token>` (`TOKEN_PREAMBLE`) before any MCP byte; `handle_connection` answers a missing or unknown token with one JSON-RPC error and closes. `dispatch_tool_call` reloads the agent on every call (`ConnectedAgent::authorize`) and refuses a space outside its list. `last_used_ms` is stamped at most once per `LAST_USED_RESOLUTION_MS`.
 
 ## Read-only vs read-write
 
@@ -78,8 +70,6 @@ A read tool that needs to write belongs in `tools_rw.rs`; do not add a mutation 
 ### Space scoping
 
 Every tool requires `space_id` except `list_spaces` (`list_property_defs` takes one too: property definitions are per space, and an agent's space limits apply), and confines the call to that space: listings return its rows, and a tool that addresses a block or page by id rejects a target in another space (`validate_block_in_space`, or `get_page_inner` for `get_page`). An agent sees and uses only its spaces; this guards against mistakes and is not isolation: rendered Markdown writes a linked page of another space as its id, and history can still show a title or an id from another space. The accepted gaps are listed in `docs/features/agent-access.md` and pinned by `agents/tests.rs`'s `gap_*` tests.
-
-An RW tool checks inside its own write transaction through `with_space_guard` (`handler_utils.rs`), never a separate transaction before it. The guard fails open unless the write opens a `CommandTx` in the same task, so a new guarded tool joins `each_write_tool_opens_one_command_transaction_5402`.
 
 A change to what a tool requires or returns updates, in the same PR, its `list_tools` description, the mode's `instructions()` primer (`mod.rs`), `docs/features/agent-access.md`, `docs/architecture/integrations.md` and `docs/architecture/threat-model.md`. Grep them for the old wording.
 

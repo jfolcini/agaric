@@ -43,11 +43,12 @@ import { useTrashBreadcrumbs } from '@/hooks/useTrashBreadcrumbs'
 import { useTrashDescendantCounts } from '@/hooks/useTrashDescendantCounts'
 import { useTrashFilter } from '@/hooks/useTrashFilter'
 import { useTrashListShortcuts } from '@/hooks/useTrashListShortcuts'
-import { isInvalidOperation, takenNameReason, unwrap } from '@/lib/app-error'
+import { isInvalidOperation, unwrap } from '@/lib/app-error'
 import type { BlockRow, PageResponse } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
 import { resolveStoreTitle } from '@/lib/block-title'
 import { PAGINATION_LIMIT } from '@/lib/constants'
+import { takenNameReason } from '@/lib/error-display'
 import { recordGraphStructureChange } from '@/lib/graph-structure-events'
 import {
   PartialPurgeError,

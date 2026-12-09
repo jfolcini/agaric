@@ -393,7 +393,7 @@ function EditableBlockInner({
   // Auto-mount the roving editor when focus is set externally (e.g. via
   // PageEditor's t('action.addBlock') button or Enter-to-create) without going
   // through handleFocus.  Flushes the previous block's changes first to
-  // prevent data loss — same unmount-save logic as handleFocus (H-11).
+  // prevent data loss — same unmount-save logic as handleFocus.
   useEffect(() => {
     const re = rovingEditorRef.current
     if (isFocused && re.activeBlockId !== blockId) {

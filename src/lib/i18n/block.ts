@@ -245,6 +245,8 @@ export const block: Record<string, string> = {
   'status.sqlOnlyFallbackLabel': 'Writes the sync engine missed',
   'status.fanoutDroppedLabel': 'Cascades the sync engine missed',
 
+  // Translators: Settings › App health, StatusPanel: shown when the app's health could not be read.
+  'status.loadFailed': 'Failed to load status',
   // Translators: Settings › App health, StatusPanel: warning lines with their smaller hint lines.
   // {{count}} = number of errors or of pending rebuilds; "cache" = data derived from your notes.
   'status.foregroundErrorsMessage_one': '{{count}} foreground error',

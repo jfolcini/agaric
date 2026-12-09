@@ -59,7 +59,7 @@ describe('BlockLinkPicker', () => {
   })
 })
 
-describe('BlockLinkPicker input rule (H-13)', () => {
+describe('BlockLinkPicker input rule', () => {
   it('registers an input rule via addInputRules', () => {
     // Configure the extension with mock options
     const ext = BlockLinkPicker.configure({

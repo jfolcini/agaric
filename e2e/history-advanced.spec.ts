@@ -3,6 +3,8 @@ import type { Page } from '@playwright/test'
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   activeAlertDialog,
+  attachFile,
+  clearConsoleErrors,
   clearInvokeCalls,
   expect,
   focusBlock,
@@ -13,6 +15,7 @@ import {
   openPage,
   replaceEditorText,
   saveBlock,
+  settleBackend,
   test,
   waitForBoot,
 } from './helpers'
@@ -217,6 +220,163 @@ test.describe('HistoryView — filter bar @pages', () => {
     await expect(createBadges.first()).toBeVisible()
   })
 })
+
+/**
+ * Each op type option of the History filter, by its label, but Purge: History reads the active
+ * space, which the backend matches through the op's block row, and a purge deletes that row.
+ */
+const OP_TYPE_OPTIONS = [
+  ['Edit', 'edit_block'],
+  ['Create', 'create_block'],
+  ['Delete', 'delete_block'],
+  ['Move', 'move_block'],
+  ['Add tag', 'add_tag'],
+  ['Remove tag', 'remove_tag'],
+  ['Add alias', 'add_page_alias'],
+  ['Remove alias', 'remove_page_alias'],
+  ['Set property', 'set_property'],
+  ['Delete property', 'delete_property'],
+  ['Property definition', 'set_property_def'],
+  ['Property renamed', 'rename_property_key'],
+  ['Property option renamed', 'rename_property_option'],
+  ['Properties rewritten', 'rewrite_properties'],
+  ['Add attachment', 'add_attachment'],
+  ['Remove attachment', 'delete_attachment'],
+  ['Rename attachment', 'rename_attachment'],
+  ['Restore', 'restore_block'],
+] as const
+
+/** Append at least one op of every type in `OP_TYPE_OPTIONS` to Personal, through the real commands. */
+async function appendOneOpOfEachType(page: Page): Promise<void> {
+  const spaceId = SEED_IDS.SPACE_PERSONAL
+  const pageId = await ipc<string>(page, 'create_page_in_space', {
+    parentId: null,
+    content: 'Op Types',
+    spaceId,
+  })
+  const child = async (content: string): Promise<string> =>
+    (
+      await ipc<{ id: string }>(page, 'create_block', {
+        blockType: 'content',
+        content,
+        parentId: pageId,
+        index: null,
+        scope: { kind: 'active', space_id: spaceId },
+        blockId: null,
+      })
+    ).id
+  const block = await child('op target')
+  await ipc(page, 'edit_block', { blockId: block, toText: 'op target edited' })
+  const moved = await child('op moved')
+  await ipc(page, 'move_block', { blockId: moved, newParentId: pageId, newIndex: 0 })
+  const restored = await child('op restored')
+  const { deleted_at } = await ipc<{ deleted_at: number }>(page, 'delete_block', {
+    blockId: restored,
+  })
+  await ipc(page, 'restore_block', { blockId: restored, deletedAtRef: deleted_at })
+  await ipc(page, 'add_tag', { blockId: block, tagId: SEED_IDS.TAG_WORK })
+  await ipc(page, 'remove_tag', { blockId: block, tagId: SEED_IDS.TAG_WORK })
+  await ipc(page, 'set_page_aliases', { pageId, aliases: ['op alias'] })
+  await ipc(page, 'set_page_aliases', { pageId, aliases: [] })
+  const def = (key: string, valueType: string, options: string | null) =>
+    ipc(page, 'create_property_def', {
+      spaceId,
+      key,
+      valueType,
+      options,
+      multiple: null,
+      description: null,
+    })
+  await def('op_note', 'text', null)
+  await ipc(page, 'set_property', { blockId: block, key: 'op_note', value: { value_text: 'x' } })
+  await ipc(page, 'delete_property', { blockId: block, key: 'op_note' })
+  await ipc(page, 'rename_property_key', { spaceId, oldKey: 'op_note', newKey: 'op_remark' })
+  await def('op_stage', 'select', '["draft","final"]')
+  await ipc(page, 'rename_property_option', {
+    spaceId,
+    key: 'op_stage',
+    oldOption: 'draft',
+    newOption: 'sketch',
+  })
+  await def('op_from', 'text', null)
+  await def('op_into', 'text', null)
+  const acknowledged = await ipc(page, 'preview_property_merge', {
+    spaceId,
+    fromKey: 'op_from',
+    intoKey: 'op_into',
+  })
+  await ipc(page, 'merge_property_key', {
+    spaceId,
+    fromKey: 'op_from',
+    intoKey: 'op_into',
+    acknowledged,
+  })
+  const kept = await attachFile(page, block, 'kept.txt', 'text/plain', 'kept')
+  await ipc(page, 'rename_attachment', { attachmentId: kept.id, newFilename: 'renamed.txt' })
+  const removed = await attachFile(page, block, 'removed.txt', 'text/plain', 'removed')
+  await ipc(page, 'delete_attachment', { attachmentId: removed.id })
+  await settleBackend(page)
+}
+
+test('each op type option lists only that type, and All types brings the others back @pages', async ({
+  page,
+}) => {
+  await waitForBoot(page)
+  await appendOneOpOfEachType(page)
+  await navigateToView(page, 'History')
+
+  const badges = '[data-history-item] [data-testid="history-type-badge"]'
+  const pick = async (label: string) => {
+    await page.getByRole('combobox', { name: 'Filter by operation type' }).click()
+    await page
+      .locator('[data-slot="select-content"]')
+      .getByRole('option', { name: label, exact: true })
+      .click()
+  }
+  for (const [label, opType] of OP_TYPE_OPTIONS) {
+    await test.step(label, async () => {
+      await pick(label)
+      await expect(page.locator(`${badges}:not([data-op-type="${opType}"])`)).toHaveCount(0)
+      await expect(page.locator(badges).first()).toHaveAttribute('data-op-type', opType)
+    })
+  }
+
+  // The list is virtualized, so only its newest rows are read: the last ops appended.
+  await pick('All types')
+  for (const [i, opType] of [
+    'delete_attachment',
+    'add_attachment',
+    'rename_attachment',
+  ].entries()) {
+    await expect(page.locator(badges).nth(i)).toHaveAttribute('data-op-type', opType)
+  }
+})
+
+test(
+  'Retry after a failed load lists the history @pages',
+  { tag: '@mock-only' },
+  async ({ page }) => {
+    await waitForBoot(page)
+    await page.evaluate(() => {
+      ;(
+        window as unknown as { __injectMockError: (cmd: string, error: unknown) => void }
+      ).__injectMockError('list_page_history', { kind: 'database', message: 'disk I/O error' })
+    })
+    await navigateToView(page, 'History')
+    const banner = page.getByRole('alert').filter({ hasText: 'Failed to load history' })
+    await expect(banner).toBeVisible()
+    await expect(page.locator('[data-history-item]')).toHaveCount(0)
+
+    await page.evaluate(() => {
+      ;(window as unknown as { __clearMockErrors: () => void }).__clearMockErrors()
+    })
+    await banner.getByRole('button', { name: 'Retry' }).click()
+    await expect(banner).toHaveCount(0)
+    await expect(page.locator('[data-history-item]').first()).toBeVisible()
+    // The failed load is logged with `logger.error`, as the error path must be.
+    clearConsoleErrors(page)
+  },
+)
 
 test.describe('HistoryView — op log compaction @pages @editor', () => {
   test.beforeEach(async ({ page }) => {

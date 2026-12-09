@@ -12,28 +12,24 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import { spaceMoveFailureMessage, useSpaceMove } from '@/hooks/useSpaceMove'
+import type { UiCopy } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 
 const CAP =
   'undoing this move would take 1201 steps, its pages and the 1200 property values it removes, more than one undo can take; move fewer pages'
 
+const FALLBACK = 'Failed to move page' as UiCopy
+
 describe('spaceMoveFailureMessage', () => {
   it("shows a validation refusal's own reason", () => {
-    expect(
-      spaceMoveFailureMessage({ kind: 'validation', message: CAP }, 'Failed to move page'),
-    ).toBe(CAP)
+    expect(spaceMoveFailureMessage({ kind: 'validation', message: CAP }, FALLBACK)).toBe(CAP)
   })
 
   it('falls back for any other failure', () => {
-    expect(spaceMoveFailureMessage(new Error('write failed'), 'Failed to move page')).toBe(
-      'Failed to move page',
+    expect(spaceMoveFailureMessage(new Error('write failed'), FALLBACK)).toBe(FALLBACK)
+    expect(spaceMoveFailureMessage({ kind: 'database', message: 'disk I/O error' }, FALLBACK)).toBe(
+      FALLBACK,
     )
-    expect(
-      spaceMoveFailureMessage(
-        { kind: 'database', message: 'disk I/O error' },
-        'Failed to move page',
-      ),
-    ).toBe('Failed to move page')
   })
 })
 

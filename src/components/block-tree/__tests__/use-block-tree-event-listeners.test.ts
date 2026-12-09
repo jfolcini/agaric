@@ -98,7 +98,7 @@ const mockedInvoke = vi.mocked(invoke)
  *
  * #2468 — `edit_block` resolves a `WithOps` envelope whose `op_refs` the
  * `applyContentEdit` undo-ref capture reads. `get_property` is here because
- * cycling a task to DONE fires the F-37 `blocked_by` dependency check.
+ * cycling a task to DONE fires the `blocked_by` dependency warning.
  */
 function stubListenerInvoke(overrides: TypedInvokeHandlers = {}): void {
   stubInvoke(mockedInvoke, {
@@ -176,7 +176,7 @@ describe('useBlockTreeEventListeners', () => {
 
       // The bus is a no-op when nothing is focused, so the async handler never
       // runs. Flush one microtask for defensive determinism, then assert
-      // absence of the side effect (TEST-FE-1).
+      // absence of the side effect.
       await Promise.resolve()
 
       const callsForSetPriority = mockedInvoke.mock.calls.filter(

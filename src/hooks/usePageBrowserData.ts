@@ -335,6 +335,16 @@ export function usePageBrowserData({
     )
   }, [])
 
+  // Reset the retained total when the query basis changes (space / sort /
+  // chip set) so a stale count never lingers against a fresh result set
+  // before the new first page resolves. Declared before the adopt effect:
+  // both run on mount, and a return to a cached list fetches nothing, so the
+  // adopt effect never fires again to undo a reset that ran after it.
+  useEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect -- clears the retained count when the query basis (space, sort, filter chips) changes, so a stale total never outlives its result set; see #4407
+    setDisplayTotalCount(undefined)
+  }, [currentSpaceId, sortOption, wireFiltersKey])
+
   // + D20 — locally-retained total for the count chip.
   //
   // D6 (FE half): the backend now computes `total_count` only on the
@@ -357,7 +367,7 @@ export function usePageBrowserData({
   // keeps `data` continuously defined across a basis change, so when the new
   // basis carries the SAME total (a sort switch never changes the count) the
   // derived `totalCount` never changes value. Keyed on `[totalCount]` only,
-  // the adopt effect would then never re-fire after the reset effect below
+  // the adopt effect would then never re-fire after the reset effect above
   // blanked `displayTotalCount`, permanently hiding the chip. A failed refetch
   // retains the cached page (including its pre-delete total), so success is
   // part of the gate too: an error must not re-adopt that stale total over the
@@ -368,13 +378,6 @@ export function usePageBrowserData({
       setDisplayTotalCount(totalCount)
     }
   }, [isError, isFetching, totalCount])
-  // Reset the retained total when the query basis changes (space / sort /
-  // chip set) so a stale count never lingers against a fresh result set
-  // before the new first page resolves.
-  useEffect(() => {
-    // oxlint-disable-next-line react/set-state-in-effect -- clears the retained count when the query basis (space, sort, filter chips) changes, so a stale total never outlives its result set; see #4407
-    setDisplayTotalCount(undefined)
-  }, [currentSpaceId, sortOption, wireFiltersKey])
 
   // `usePageDelete`'s updater is typed against `BlockRow[]`. The two row
   // shapes share every field the deletion path reads (`id`), so we cast at

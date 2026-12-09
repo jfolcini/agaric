@@ -16,6 +16,7 @@ import { format } from 'date-fns'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { useAppKeyboardShortcuts } from '@/hooks/useAppKeyboardShortcuts'
+import type { UiCopy } from '@/lib/i18n'
 import { OPEN_NEW_PAGE_DIALOG_EVENT } from '@/lib/overlay-events'
 import { useJournalStore } from '@/stores/journal'
 import { useNavigationStore } from '@/stores/navigation'
@@ -40,7 +41,7 @@ vi.mock('@/lib/bindings', async (importOriginal) => {
   }
 })
 
-const t = (key: string): string => key
+const t = (key: string) => key as UiCopy
 
 beforeEach(() => {
   vi.clearAllMocks()

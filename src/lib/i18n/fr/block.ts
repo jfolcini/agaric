@@ -138,6 +138,7 @@ export const block: Record<string, string> = {
   'status.backgroundDispatchedLabel': 'Tâches d’arrière-plan exécutées',
   'status.sqlOnlyFallbackLabel': 'Écritures manquées par le moteur de synchronisation',
   'status.fanoutDroppedLabel': 'Cascades manquées par le moteur de synchronisation',
+  'status.loadFailed': 'Impossible de charger l’état',
   'status.foregroundErrorsMessage_one': '{{count}} erreur de premier plan',
   'status.foregroundErrorsMessage_other': '{{count}} erreurs de premier plan',
   'status.backgroundErrorsMessage_one': '{{count}} erreur d’arrière-plan',

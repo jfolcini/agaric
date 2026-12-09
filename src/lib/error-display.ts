@@ -4,9 +4,9 @@
  * (toast or inline banner), honouring the debug-mode toggle (#1987).
  *
  * Behaviour:
- * - **Plain strings/numbers pass through untouched.** Most call sites
- *   already hand `notify.error` a translated human string (`t('…')`);
- *   those must render verbatim regardless of debug mode.
+ * - **Translated copy passes through untouched**: a caller's `t('…')` renders
+ *   verbatim regardless of debug mode. Any other string is refused by the
+ *   type ({@link ErrorOrCopy}); one thrown at runtime renders verbatim.
  * - **A coded validation error, or a sanitized internal error, renders its
  *   translated sentence** ({@link translatedErrorSentence}), because the
  *   backend writes its messages in English. The internal sentence keeps the
@@ -25,8 +25,8 @@
  * per-call-site discipline.
  */
 
-import { isAppError, type ValidationCode } from '@/lib/app-error'
-import { t } from '@/lib/i18n'
+import { isAppError, isValidation, type ValidationCode } from '@/lib/app-error'
+import { t, type UiCopy } from '@/lib/i18n'
 import { PREFERENCES, readPreference } from '@/lib/preferences'
 
 /**
@@ -101,6 +101,14 @@ function stripErrorPrefix(message: string): string {
   return message
 }
 
+/**
+ * Translated copy (`t('…')`), or a caught error. Any other string is a type
+ * error: a raw `err.message` skips the translation of a coded error and keeps
+ * the bridge's `Validation error: ` prefix the mock leaves out, and
+ * `String(err)` reads "[object Object]" for an IPC `AppError`.
+ */
+export type ErrorOrCopy<E> = E & (Extract<E, string | number> extends UiCopy ? unknown : UiCopy)
+
 export interface FormatErrorOptions {
   /**
    * Override the debug flag (tests, or callers that already read it).
@@ -115,10 +123,18 @@ export interface FormatErrorOptions {
    * `"[object Object]"`. Ignored for strings/numbers (rendered verbatim)
    * and for real `Error` / IPC `AppError` values (which carry a message).
    */
-  fallback?: string
+  fallback?: UiCopy
 }
 
-export function formatErrorForDisplay(err: unknown, opts: FormatErrorOptions = {}): string {
+export function formatErrorForDisplay<E>(
+  err: ErrorOrCopy<E>,
+  opts: FormatErrorOptions = {},
+): UiCopy {
+  // The one place a backend or runtime message becomes copy.
+  return formatError(err, opts) as UiCopy
+}
+
+function formatError(err: unknown, opts: FormatErrorOptions): string {
   // Pre-built human strings/numbers render verbatim.
   if (typeof err === 'string' || typeof err === 'number') return String(err)
 
@@ -143,4 +159,14 @@ export function formatErrorForDisplay(err: unknown, opts: FormatErrorOptions = {
   if (sentence !== null) return debug ? `${sentence} · ${base} · code: ${kind}` : sentence
   if (!debug || !kind) return base
   return `${base} · code: ${kind}`
+}
+
+/**
+ * The backend's own words for a refusal because a live page or tag of the
+ * space already holds the name (`DuplicatePageTitle`), or `null` for any other
+ * failure. The refusal names the title and is fixed by renaming one of the
+ * two, so it is shown as written; every other failure keeps its caller's copy.
+ */
+export function takenNameReason(err: unknown): UiCopy | null {
+  return isValidation(err) && err.code === 'DuplicatePageTitle' ? formatErrorForDisplay(err) : null
 }
