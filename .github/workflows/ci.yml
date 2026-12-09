@@ -1,7 +1,8 @@
 name: CI
 
 on:
-  # Push to main is the post-merge sanity check (linux smoke + android).
+  # Push to main is the safety net: every test, the bundle builds and the
+  # WebdriverIO lane, on every run that tests (ordered above `untested`).
   # Feature-branch CI runs through the pull_request trigger below — this
   # keeps GitHub from dispatching two parallel workflow runs on the same
   # SHA every time a feature branch is pushed while its PR is open, and
@@ -16,14 +17,11 @@ on:
   pull_request:
     branches: [main]
 
-# A newer push cancels the superseded run of the same ref, `main` included:
-# only the newest head is interesting. On `main` that is safe because every
-# run there takes the full set (`_validate.yml`'s `detect-changes`), so the
-# newest run covers every commit before it. `debounce` holds a `main` run for
-# 15 minutes before anything heavy starts, so a merge that lands inside that
-# window cancels it for free.
+# A newer push to a PR cancels its superseded run: a stale head is worth
+# nothing. On `main` the group is the run's own, so this cancels nothing there;
+# how `main` runs order themselves is above `untested`.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: true
 
 # Default to read-only for the workflow's GITHUB_TOKEN. Individual jobs do
@@ -46,22 +44,86 @@ env:
 
 jobs:
   # ---------------------------------------------------------------------------
-  # Wait out the next merge. On a push to `main`, the `ci-main-debounce`
-  # environment's wait timer (15 minutes, Settings → Environments) holds this
-  # job, and every heavy job waits on it, so a newer merge cancels the run
-  # (`concurrency` above) before it spends a runner on work the newer run
-  # repeats. Without the environment's protection rules the job just runs. On
-  # a PR it is skipped, and the jobs after it keep running through their `if:`.
+  # `main` runs every test, and a run that starts testing finishes. Three jobs
+  # order the runs:
+  #   - `debounce` holds a run 15 minutes (the `ci-main-debounce` environment's
+  #     wait timer, Settings → Environments) before it takes a runner, and a
+  #     newer run's debounce cancels it (their shared group cancels in
+  #     progress), so merges landing close together are tested once.
+  #   - `untested` counts the merges no run has started testing, this one
+  #     included (`scripts/ci-untested-merges.mjs`, which holds the cap). At the
+  #     cap, `debounce-capped` takes `debounce`'s place without the wait, so
+  #     merges landing under 15 minutes apart cannot starve `main`; it still
+  #     cancels an older run's debounce.
+  #   - `validate` holds the `ci-main-tests` group and never cancels: the next
+  #     run's `validate` waits for this one's. GitHub keeps one waiting run per
+  #     group, the newest, and it covers every merge before it, because a
+  #     `main` run takes the full set (`_validate.yml`'s `detect-changes`). The
+  #     jobs after `validate` hold no group and overlap the next run's
+  #     `validate`; nothing cancels them.
+  # A job that its `if:` skips takes a group of its own run: GitHub does not
+  # document whether a skipped job enters its group, and in the shared one it
+  # would cancel another run's debounce or replace its waiting `validate`.
+  # On a PR all three skip, and the jobs after them run through explicit `if:`s:
+  # the implicit `success()` would read the skipped jobs and skip them too.
   # ---------------------------------------------------------------------------
-  debounce:
+  untested:
     # `refs/heads/main` is only ever a push here: PR runs carry `refs/pull/N/merge`.
     if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      capped: ${{ steps.count.outputs.capped }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+
+      - id: count
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/ci-untested-merges.mjs
+
+  debounce:
+    needs: untested
+    if: needs.untested.outputs.capped == 'false'
     environment: ci-main-debounce
+    concurrency:
+      group: >-
+        ${{ needs.untested.outputs.capped == 'false' && 'ci-main-debounce'
+        || format('ci-idle-debounce-{0}', github.run_id) }}
+      cancel-in-progress: true
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     permissions: {}
     steps:
-      - run: echo "No newer merge in the wait; starting the full set."
+      - run: echo "No newer merge in the wait; joining the test queue."
+
+  debounce-capped:
+    needs: untested
+    # An `untested` that failed leaves `capped` empty: test rather than wait.
+    if: >-
+      ${{ !cancelled() && github.ref == 'refs/heads/main'
+      && needs.untested.outputs.capped != 'false' }}
+    concurrency:
+      group: >-
+        ${{ github.ref == 'refs/heads/main' && needs.untested.outputs.capped != 'false'
+        && 'ci-main-debounce' || format('ci-idle-capped-{0}', github.run_id) }}
+      cancel-in-progress: true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    permissions: {}
+    steps:
+      - run: echo "Untested merges reached the cap; joining the test queue without the wait."
 
   # ---------------------------------------------------------------------------
   # Lint, format, audit, type-check, test — the same checks `prek run
@@ -72,9 +134,17 @@ jobs:
   # docs-only PRs still benefit from.
   # ---------------------------------------------------------------------------
   validate:
-    needs: debounce
-    # Runs after a skipped `debounce` (a PR) too; a cancelled one is a newer merge.
-    if: ${{ !failure() && !cancelled() }}
+    needs: [debounce, debounce-capped]
+    if: >-
+      ${{ !cancelled() && (github.event_name == 'pull_request'
+      || needs.debounce.result == 'success' || needs.debounce-capped.result == 'success') }}
+    # A PR's run, which skips both debounce jobs, gets a group of its own: the
+    # workflow's group already cancels it.
+    concurrency:
+      group: >-
+        ${{ (needs.debounce.result == 'success' || needs.debounce-capped.result == 'success')
+        && 'ci-main-tests' || format('ci-idle-tests-{0}', github.run_id) }}
+      cancel-in-progress: false
     # `actions: write` is for _validate.yml's stop-after-* jobs alone; its
     # other jobs keep its own read-only `permissions:`.
     permissions:
@@ -116,7 +186,7 @@ jobs:
   build:
     needs: validate
     # `needs.validate.result`, not the implicit `success()`: that one also reads
-    # `debounce`, which a PR skips.
+    # the debounce jobs, which a PR skips.
     if: ${{ !cancelled() && needs.validate.result == 'success' && needs.validate.outputs.desktop == 'true' }}
     # PEND-41 R1 — observed Linux wall-clock 24.3 min (run 25966040732,
     # 2026-05-16, n=1). +50% headroom + round up → 50.
@@ -269,7 +339,7 @@ jobs:
   # ---------------------------------------------------------------------------
   android-build:
     needs: validate
-    # As `build`: the implicit `success()` would read the skipped `debounce`.
+    # As `build`: the implicit `success()` would read the skipped debounce jobs.
     if: ${{ !cancelled() && needs.validate.result == 'success' && needs.validate.outputs.android == 'true' }}
     runs-on: ubuntu-24.04
     # PEND-41 R1 — observed wall-clock 27.8 min (run 25966040732, 2026-05-16,
@@ -581,28 +651,17 @@ jobs:
         run: df -h /
 
   # ---------------------------------------------------------------------------
-  # Keep the real-backend lane's runtime `.deb` cache warm. A PR's lane run
-  # restores it but cannot save it (#5853), and its key moves with the runner
-  # image, so without this a PR can meet a key no nightly run has saved yet and
-  # download from the mirror, where a slow one stalls the lane. A hit stops at
-  # the probe.
+  # Every WebdriverIO spec, on every `main` run that tests. A PR runs the lane
+  # through `e2e-tauri-weekly.yml`'s own `pull_request` trigger, over the specs
+  # its diff needs. After `validate` like the bundle builds, so it never starts
+  # in a run a newer one superseded, and beside them it adds no wall time.
+  # Its jobs also save the lane's apt and `.deb` caches on a miss, which every
+  # PR's run restores.
   # ---------------------------------------------------------------------------
-  e2e-tauri-apt-cache:
-    needs: debounce
-    # `refs/heads/main` is only ever a push here: PR runs carry `refs/pull/N/merge`.
-    if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-24.04
-    # apt on a slow mirror.
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Install and save the runtime packages on a miss
-        uses: ./.github/actions/e2e-tauri-runtime
-        with:
-          warm-only: 'true'
+  e2e-tauri:
+    needs: validate
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.validate.result == 'success' }}
+    uses: ./.github/workflows/e2e-tauri-weekly.yml
 
   # ---------------------------------------------------------------------------
   # Prune superseded Rust cache generations (#5853). A `Cargo.lock` change
@@ -612,15 +671,16 @@ jobs:
   # this keeps each family's newest `refs/heads/main` entry and deletes the
   # rest, including any PR-scoped copy: every Rust family is main-only
   # (`save-if`), so a PR copy is readable by nobody else. Runs on every main
-  # run that is not cancelled, docs-only ones included, because `_validate.yml` does not export
-  # which Rust lanes ran; a run with nothing to prune takes seconds.
+  # run that tested, because `_validate.yml` does not export which Rust lanes
+  # ran; a run with nothing to prune takes seconds.
   # ---------------------------------------------------------------------------
   cache-prune:
     needs: [validate, build, android-build]
     # `refs/heads/main` is only ever a push here: PR runs carry `refs/pull/N/merge`.
-    # Not `always()`: a run a newer merge cancels in `debounce` must not start
-    # a runner, and the newer run prunes.
-    if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
+    # Not on a run a newer one superseded before it tested: the newer run prunes.
+    if: >-
+      ${{ !cancelled() && github.ref == 'refs/heads/main'
+      && needs.validate.result != 'skipped' && needs.validate.result != 'cancelled' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:

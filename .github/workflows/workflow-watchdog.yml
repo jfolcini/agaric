@@ -21,13 +21,13 @@
 #                  ("the checking machinery ran and said no")
 #
 # Question 2 is why this workflow also closes the other half of #3374: before
-# it, `e2e-tauri-weekly`, `codeql`, `scorecard` and `branch-protection-assert`
-# had no failure notification path at all — a red run was visible only to
-# whoever opened the Actions tab. `branch-protection-assert` is the alarming
-# one: its silent failure means the ruleset keeping unreviewed code off `main`
-# may have drifted, with nobody told.
+# it, `codeql`, `scorecard` and `branch-protection-assert` had no failure
+# notification path at all — a red run was visible only to whoever opened the
+# Actions tab. `branch-protection-assert` is the alarming one: its silent
+# failure means the ruleset keeping unreviewed code off `main` may have
+# drifted, with nobody told.
 #
-# The trade this makes versus adding a reporter job to each of those four
+# The trade this makes versus adding a reporter job to each of those three
 # workflows: notification is delayed to this workflow's next tick (≤24h)
 # instead of firing at the end of the failing run, and the granularity is the
 # whole run rather than the individual job. In exchange, the report does not
@@ -203,7 +203,7 @@ jobs:
             "" \
             "Run: $RUN_URL" \
             "" \
-            "Open that run, then check by hand that \`branch-protection-assert\`, \`codeql\`, \`scorecard\`, \`e2e-tauri-weekly\` and \`scheduled-deep-checks\` have all run recently and green, and that \`ci\` is green on the latest \`main\` commit.")"
+            "Open that run, then check by hand that \`branch-protection-assert\`, \`codeql\`, \`scorecard\` and \`scheduled-deep-checks\` have all run recently and green, and that \`ci\` is green on the latest \`main\` commit.")"
           number="$(gh issue list --repo "$TARGET_REPO" \
             --search "in:title \"$title\"" --state all \
             --json number,title,state --limit 20 \

@@ -585,6 +585,7 @@ jobs:
           scripts/next-session-log.test.mjs
           scripts/merge-ready.test.mjs
           scripts/appimage-xdg-open.test.mjs
+          scripts/ci-untested-merges.test.mjs
           || { cat "$RUNNER_TEMP/node-test.log"; exit 1; }
 
       - name: Classify dependency changes (advisory gating)

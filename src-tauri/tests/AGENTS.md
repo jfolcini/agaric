@@ -127,7 +127,7 @@ Tests and fresh vaults have no `sqlite_stat1` (only `maintenance.rs`'s periodic 
 - A test that holds the write lock so a contender fails busy opens its transaction with `pool.begin_with("BEGIN IMMEDIATE")`: through `begin_immediate_logged` the contender queues for its turn instead of failing.
 - A fixture that stamps from `now_ms()` and code that re-reads the clock disagree by a tick, so an arm at exactly a window's edge flakes; unless the clock is injectable, pin the edge a second either side.
 - `FxHashSet` iteration order is unstable: use `BTreeSet` or sort before comparing.
-- After changing a proptest generator, run it at volume (about 20000 cases, a few times). `PROPTEST_CASES` is ignored by a `with_cases(N)` or `cases: N` config, so raise the constant locally. Delete any `proptest-regressions/*.txt` seed that recorded a mutant rather than a real defect. A seed replays only from `<crate>/proptest-regressions/`, at the source file's path below the directory holding `lib.rs` or `main.rs`; a seed file anywhere else is silently never read.
+- After changing a proptest generator, run it at volume (about 20000 cases, a few times). `PROPTEST_CASES` is ignored by a `with_cases(N)` or `cases: N` config, so raise the constant locally. Delete any `proptest-regressions/*.txt` seed that recorded a mutant rather than a real defect.
 
 ## Snapshot testing (insta)
 

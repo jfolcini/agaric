@@ -1,4 +1,5 @@
-import { expect, openPage, test, waitForBoot } from './helpers'
+import { SEED_IDS } from '../src/lib/tauri-mock/seed'
+import { expect, ipc, openPage, settleBackend, test, waitForBoot } from './helpers'
 
 /**
  * E2E — Unlinked References "Link it" flow (#2711).
@@ -28,7 +29,8 @@ import { expect, openPage, test, waitForBoot } from './helpers'
  * chip after "Link it" (the text rewrite happened) and the occurrence leaving
  * Unlinked (the panel's optimistic removal). That the Linked References panel
  * then shows the new link, from the backend's change feed, is asserted on the
- * bridge by `link-it-linked-refs.spec.ts`.
+ * bridge by `link-it-linked-refs.spec.ts`. A row's text opens its block on
+ * its page.
  */
 
 async function addBlock(page: import('@playwright/test').Page, text: string) {
@@ -158,4 +160,30 @@ test.describe('Unlinked references — page-scoped panel reset @pages', () => {
     await unlinked.locator('.unlinked-references-header').click()
     await expect(row).toBeVisible()
   })
+})
+
+test('a row opens its block on its page, the cursor in it @pages', async ({ page }) => {
+  await waitForBoot(page)
+  const mention = 'Getting Started is where new teammates begin.'
+  const { id } = await ipc<{ id: string }>(page, 'create_block', {
+    blockType: 'content',
+    content: mention,
+    parentId: SEED_IDS.PAGE_MEETINGS,
+    index: null,
+    scope: { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL },
+    blockId: null,
+  })
+  await settleBackend(page)
+  await openPage(page, 'Getting Started')
+
+  const unlinked = page.getByTestId('unlinked-references')
+  await unlinked.locator('.unlinked-references-header').click()
+  await unlinked.getByRole('button', { name: mention, exact: true }).click()
+
+  await expect(page.locator('[aria-label="Page title"]')).toHaveText('Meetings')
+  await expect(
+    page.locator(
+      `[data-testid="sortable-block"][data-block-id="${id}"] [data-testid="block-editor"]`,
+    ),
+  ).toBeVisible()
 })

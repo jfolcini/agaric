@@ -7,12 +7,14 @@
 import type { InvokeArgs } from '@tauri-apps/api/core'
 import { invoke } from '@tauri-apps/api/core'
 import { renderHook } from '@testing-library/react'
+import type { Editor } from '@tiptap/react'
 import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { makeBlockRow } from '@/__tests__/fixtures'
 import { makeSyntheticCtx } from '@/components/block-tree/use-block-slash-commands/__tests__/test-utils'
 import { useSlashCommandStructural } from '@/components/block-tree/use-block-slash-commands/useSlashCommandStructural'
+import { openSlashPicker } from '@/editor/extensions/slash-command'
 import { serialize } from '@/editor/markdown-serializer'
 import { registerActiveDraftFlush } from '@/lib/active-draft-flush'
 import type { PropertyRow } from '@/lib/bindings'
@@ -23,6 +25,7 @@ import { useSpaceStore } from '@/stores/space'
 import { useUndoStore } from '@/stores/undo'
 
 vi.mock('@/lib/announcer', () => ({ announce: vi.fn() }))
+vi.mock('@/editor/extensions/slash-command', () => ({ openSlashPicker: vi.fn() }))
 vi.mock('@/lib/logger', () => ({
   logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }))
@@ -39,6 +42,7 @@ vi.mock('@/lib/list-style', async (importOriginal) => {
 })
 
 const mockedInvoke = vi.mocked(invoke)
+const mockedOpenSlashPicker = vi.mocked(openSlashPicker)
 const mockedSetListStyle = vi.mocked(setListStyle)
 const originalOnNewAction = useUndoStore.getState().onNewAction
 
@@ -640,11 +644,14 @@ describe('useSlashCommandStructural — turn into (#264)', () => {
     })
   })
 
-  it('the bare /turn parent is a no-op (no edit)', async () => {
+  it('the bare /turn parent opens the menu on its family, and edits nothing', async () => {
     const { result } = renderHook(() => useSlashCommandStructural())
     const { ctx, pageStore } = makeSyntheticCtx()
+    const editor = {} as Editor
+    ctx.rovingEditor = { ...ctx.rovingEditor, editor }
     setContent(pageStore, 'hello world')
     await result.current.exact['turn']?.(ctx, { id: 'turn', label: 'Turn into' })
+    expect(mockedOpenSlashPicker).toHaveBeenCalledWith(editor, 'turn')
     expect(mockedInvoke).not.toHaveBeenCalledWith(
       'edit_block',
       expect.objectContaining({ blockId: 'BLOCK_1' }),

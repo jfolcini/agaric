@@ -496,6 +496,67 @@ test.describe('Repeating tasks (#5366, #5734, #5735, #5736) @journal @editor', (
   )
 })
 
+// #7343: Agenda mode's projected occurrences page past the first window, and each opens its task.
+test.describe('Projected occurrences in Agenda mode (#7343) @journal', () => {
+  test.beforeEach(async ({ page }) => {
+    await waitForBoot(page)
+  })
+
+  test(
+    'Load more projected occurrences lists the ones past the first page',
+    { tag: '@real-only' },
+    async ({ page }) => {
+      // Twenty daily tasks project six days each; a page holds 100.
+      await seedTasks(
+        page,
+        'Projected paging page',
+        Array.from({ length: 20 }, (_, i) => ({
+          task: `projected paging ${i + 1}`,
+          due: localDay(0),
+          repeat: 'daily',
+        })),
+      )
+      await navigateToView(page, 'Journal')
+      await page.getByRole('tab', { name: 'Agenda view' }).click()
+      const entries = page.getByTestId('agenda-view').getByTestId('projected-entry')
+      const loadMore = page.getByRole('button', {
+        name: 'Load more projected occurrences',
+        exact: true,
+      })
+      await expect(entries).toHaveCount(100)
+
+      await loadMore.click()
+      await expect(entries).toHaveCount(120)
+      await expect(loadMore).toHaveCount(0)
+    },
+  )
+
+  test(
+    'clicking a projected entry opens its task’s page',
+    { tag: '@real-only' },
+    async ({ page }) => {
+      const {
+        ids: [taskId],
+      } = await seedTasks(page, 'Projected click page', [
+        { task: 'water the plants', due: localDay(0), repeat: 'daily' },
+      ])
+      await navigateToView(page, 'Journal')
+      await page.getByRole('tab', { name: 'Agenda view' }).click()
+      await page
+        .getByTestId('agenda-view')
+        .getByTestId('projected-entry')
+        .filter({ hasText: 'water the plants' })
+        .first()
+        .click()
+
+      await expect(page.locator('[aria-label="Page title"]')).toHaveText('Projected click page')
+      const task = page.locator(`[data-block-id="${taskId}"] [contenteditable="true"]`)
+      await expect(task).toBeFocused()
+      await expect(task).toHaveText('water the plants')
+    },
+  )
+})
+
 // #6532: the row's text is one truncated line, and what clips it must not clip the chips' touch area.
 test.describe('Repeating tasks on a phone (#6532) @journal @mobile', () => {
   test.use({ viewport: { width: 360, height: 780 }, hasTouch: true, isMobile: true })
