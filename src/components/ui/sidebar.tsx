@@ -299,7 +299,7 @@ const SidebarRail = ({ ref, className, ...props }: React.ComponentProps<'button'
   const { t } = useTranslation()
   const { toggleSidebar, setSidebarWidth, sidebarWidth, setIsResizing, setOpen, open } =
     useSidebar()
-  const { onPointerDown, onDoubleClick } = useSidebarRailDrag({
+  const { onPointerDown } = useSidebarRailDrag({
     open,
     sidebarWidth,
     setSidebarWidth,
@@ -316,7 +316,6 @@ const SidebarRail = ({ ref, className, ...props }: React.ComponentProps<'button'
       aria-label={t('sidebar.toggleSidebar')}
       tabIndex={-1}
       onPointerDown={onPointerDown}
-      onDoubleClick={onDoubleClick}
       className={cn(
         // The rail is a drag-to-resize handle and is only meaningful on
         // fine-pointer (mouse) input. On touch, the sidebar is a Sheet

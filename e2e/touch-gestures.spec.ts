@@ -22,11 +22,13 @@
 
 import { devices } from '@playwright/test'
 
+import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   clearInvokeCalls,
   expect,
   getInvokeCalls,
   installIpcRecorder,
+  ipc,
   openPageMobile,
   test,
   touchLongPress,
@@ -147,6 +149,42 @@ test.describe('Touch gestures (iPhone viewport) @editor @mobile', () => {
     await expect
       .poll(async () => (await getInvokeCalls(page, 'delete_block')).length)
       .toBeGreaterThan(0)
+  })
+
+  // (e) — a right swipe past the indent threshold nests the block under the one above; a short
+  // left swipe takes it out again; a longer left swipe reveals Delete, which a tap runs.
+  test('swipe right indents, a short swipe left outdents, and the revealed Delete deletes', async ({
+    page,
+  }) => {
+    const [gs1, gs2] = (await blockIds(page)) as [string, string]
+    const row = `[data-testid="sortable-block"][data-block-id="${gs2}"]`
+    const parentOf = async (blockId: string) =>
+      (await ipc<{ parent_id: string | null }>(page, 'get_block', { blockId })).parent_id
+    const pageId = await parentOf(gs1)
+
+    // Past INDENT_THRESHOLD right; inside the OUTDENT_THRESHOLD..OUTDENT_MAX band left
+    // (`use-block-swipe-actions.ts`).
+    await touchSwipe(page, row, 80)
+    await expect.poll(() => parentOf(gs2)).toBe(gs1)
+    await touchSwipe(page, row, -80)
+    await expect.poll(() => parentOf(gs2)).toBe(pageId)
+
+    // Past OUTDENT_MAX and short of AUTO_DELETE_THRESHOLD: Delete is revealed.
+    await touchSwipe(page, row, -150)
+    await page
+      .getByTestId('swipe-delete-action')
+      .getByRole('button', { name: 'Delete block' })
+      .tap()
+    await expect
+      .poll(async () =>
+        (
+          await ipc<{ items: Array<{ id: string }> }>(page, 'list_blocks', {
+            request: { parentId: pageId, limit: 100 },
+            scope: { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL },
+          })
+        ).items.map((b) => b.id),
+      )
+      .not.toContain(gs2)
   })
 
   // (d) — History and Delete moved off the gutter (2026-06-20) into the

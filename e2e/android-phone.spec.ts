@@ -187,8 +187,12 @@ test.describe('Android phone @mobile @settings @markdown @journal', () => {
   test('a pressed Sync refused for this older version offers the releases page, which opens', async ({
     page,
   }) => {
+    // Paused, so the sync the app starts on open cannot add a session of its own; sonner
+    // renders on a timer, so the clock is run once the error is raised.
+    await page.clock.install()
     await waitForBoot(page)
     await pairOnePeer(page)
+    await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000)
     const [peer] = await ipc<Array<{ peer_id: string }>>(page, 'list_peer_refs', undefined)
     await keepSyncChannels(page)
     await installIpcRecorder(page)
@@ -204,6 +208,7 @@ test.describe('Android phone @mobile @settings @markdown @journal', () => {
       code: 'engine_format_mismatch',
       peer_is_older: false,
     })
+    await page.clock.runFor(100)
     const toast = page.locator('[data-sonner-toast]', {
       hasText: 'runs a newer version of Agaric. Update Agaric on this device',
     })

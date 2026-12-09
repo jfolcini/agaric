@@ -402,11 +402,14 @@ export function EmojiPicker({ onSelect, className, autoFocusSearch = true }: Emo
 
   // Current group pinned at the top of the scroll viewport (sticky header).
   // Derived from the first visible row's nearest preceding header; suppressed
-  // while searching (search results are a single unlabeled section).
+  // while searching (search results are a single unlabeled section). The first
+  // virtual item is an overscan row above the viewport, so the first visible row
+  // is the first one ending below the scroll top.
   const virtualItems = virtualizer.getVirtualItems()
   let activeGroup: string | null = null
   if (query.trim() === '') {
-    const firstVisible = virtualItems[0]?.index ?? 0
+    const scrollTop = virtualizer.scrollOffset ?? 0
+    const firstVisible = virtualItems.find((item) => item.end > scrollTop)?.index ?? 0
     for (let i = Math.min(firstVisible, rows.length - 1); i >= 0; i--) {
       const row = rows[i]
       if (row?.kind === 'header') {

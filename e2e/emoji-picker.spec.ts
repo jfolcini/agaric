@@ -168,3 +168,50 @@ test.describe('Inline emoji picker — `:` trigger (#130) @editor', () => {
     await expect(page.locator('[data-testid="suggestion-popup"]')).toHaveCount(0)
   })
 })
+
+test.describe('Browse-grid picker: categories and skin tone (#7343) @editor', () => {
+  test.beforeEach(async ({ page }) => {
+    await waitForBoot(page)
+    await openPage(page, 'Getting Started')
+  })
+
+  async function openPicker(page: Page): Promise<Locator> {
+    await caretBetweenWords(page)
+    await page.keyboard.type('/emoji', { delay: 30 })
+    await page.getByRole('option', { name: /^EMOJI — Insert emoji from picker/ }).click()
+    const picker = activeDialog(page)
+    await expect(picker.getByRole('grid')).toBeVisible()
+    return picker
+  }
+
+  test('a category tab jumps the grid to that category, whose emoji then inserts', async ({
+    page,
+  }) => {
+    const picker = await openPicker(page)
+    const grapes = picker.getByRole('gridcell', { name: 'grapes', exact: true })
+    await expect(grapes).not.toBeInViewport()
+
+    const tab = picker.getByRole('tab', { name: 'Food & drink', exact: true })
+    await tab.click()
+    await expect(grapes).toBeInViewport()
+    // The tab and the pinned label name the category jumped to, not the one above it.
+    await expect(tab).toHaveAttribute('aria-selected', 'true')
+    await expect(picker.getByTestId('emoji-sticky-group')).toHaveText('Food & drink')
+    await grapes.click()
+
+    await expectPersisted(page, 'Alpha \u{1F347}Omega')
+  })
+
+  test('a skin tone picked applies to the emoji inserted', async ({ page }) => {
+    const picker = await openPicker(page)
+    const medium = picker
+      .getByRole('radiogroup', { name: 'Skin tone', exact: true })
+      .getByRole('radio', { name: 'Medium', exact: true })
+    await medium.click()
+    await expect(medium).toHaveAttribute('aria-checked', 'true')
+    await picker.getByRole('searchbox', { name: 'Search emoji', exact: true }).fill('thumbsup')
+    await picker.getByRole('gridcell', { name: 'thumbsup', exact: true }).click()
+
+    await expectPersisted(page, 'Alpha \u{1F44D}\u{1F3FD}Omega')
+  })
+})
