@@ -2546,8 +2546,10 @@ else
   # full Rust suite here even after the classifier learned to attribute it.
   unrec_ci="$CI_PATH_RE"
   # The generated Android project: only CI's `android-build` reads it, so it
-  # runs no local suite.
-  unrec_android='^src-tauri/gen/android/'
+  # runs no local suite. Read from the classifier, not copied; an unreadable
+  # pattern matches nothing, so such a path fails closed.
+  unrec_android="$(sed -n "s/^android_only_re='\(.*\)'$/\1/p" "$REPO_ROOT/scripts/classify-changes.sh")"
+  [ -n "$unrec_android" ] || unrec_android='^$'
   while IFS= read -r f; do
     [ -z "$f" ] && continue
     if [[ "$f" =~ $unrec_docs || "$f" =~ $unrec_fe || "$f" =~ $unrec_be || "$f" =~ $unrec_ci || "$f" =~ $unrec_android ]]; then
