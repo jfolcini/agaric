@@ -6484,9 +6484,9 @@ mod global_history_keyset_5424 {
     }
 
     /// #7343: an op whose block is gone and whose space no purge records is
-    /// listed in every space, not hidden: a purge from before the payload
-    /// carried a space, and a block purged as another's descendant, which
-    /// has no purge op of its own.
+    /// listed in every space, not hidden: the root of a purge from before the
+    /// payload carried a space, and a block purged with it, which that purge
+    /// records no `descendants` to name.
     #[tokio::test]
     async fn global_history_lists_ops_of_a_purge_without_a_space_in_every_space_7343() {
         let (pool, _dir) = test_pool().await;
@@ -6738,6 +6738,7 @@ mod global_history_keyset_5424 {
                         // descendants.
                         let count = |line: &str| lines.iter().filter(|l| l.contains(line)).count();
                         assert_eq!(count("LIST SUBQUERY"), 1, "{label}: {lines:#?}");
+                        assert_eq!(count("CORRELATED LIST SUBQUERY"), 0, "{label}: {lines:#?}");
                         assert_eq!(
                             count("SEARCH purge USING INDEX idx_op_log_purge_ops (op_type=?)"),
                             2,
@@ -6988,6 +6989,11 @@ mod page_history_plan_4335 {
             assert_eq!(
                 count("MATERIALIZE purged_blocks"),
                 1,
+                "analyzed={analyzed}: {lines:#?}"
+            );
+            assert_eq!(
+                count("CORRELATED LIST SUBQUERY"),
+                0,
                 "analyzed={analyzed}: {lines:#?}"
             );
         }
