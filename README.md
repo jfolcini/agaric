@@ -64,7 +64,7 @@ Someone who thinks in outlines, keeps a daily journal, tracks tasks beside their
 
 **Journal.** One page per day, made from your journal template, shown as a day, a week, a month, a continuous stream, or an agenda of tasks.
 
-**Tasks.** A block can be `TODO`, `DOING`, `DONE` or `CANCELLED` (`Ctrl+Enter` cycles), with a priority, due and scheduled dates, and a repeat rule. The Agenda filters, sorts and groups tasks and lists the future occurrences of repeating ones. On desktop, an optional reminder notifies you of tasks on their due date while the app is running.
+**Tasks.** A block can be `TODO`, `DOING`, `DONE` or `CANCELLED` (`Ctrl+Enter` cycles), with a priority, due and scheduled dates, and a repeat rule. The Agenda filters, sorts and groups tasks and lists the future occurrences of repeating ones. An optional reminder notifies you of tasks on their due date while the app is running, on desktop and on Android.
 
 **Properties.** Typed values on any block or page: text, number, date, date and time, select, reference, boolean, URL. Definitions belong to a space and can be renamed, merged and retyped.
 
