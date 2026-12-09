@@ -114,9 +114,13 @@ async function keepSyncChannelsByPeer(page: import('@playwright/test').Page) {
     const invoke = w.__TAURI_INTERNALS__.invoke
     w.__peerChannels = []
     w.__TAURI_INTERNALS__.invoke = (cmd, args, opts) => {
-      if (cmd === 'start_sync') {
-        w.__peerChannels?.push(args as { peerId: string; progress: { onmessage?: () => void } })
+      // The scheduled sync also calls start_sync; only a press on Sync passes userInitiated.
+      const sync = args as {
+        peerId: string
+        userInitiated?: boolean
+        progress: { onmessage?: () => void }
       }
+      if (cmd === 'start_sync' && sync.userInitiated === true) w.__peerChannels?.push(sync)
       return invoke(cmd, args, opts)
     }
   })
