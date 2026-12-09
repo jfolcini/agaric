@@ -163,9 +163,7 @@ Before writing frontend code, check those four places for an existing primitive,
 - A list that hears Enter / Space at the document returns early on `pressesFocusedControl` (`src/hooks/useListKeyboardNavigation.ts`), or the key on a button in the view opens the cursor's row instead of pressing the button.
 - Searchable pickers and filter inputs debounce IPC with `useDebouncedCallback` at 300 ms; `cancel()` before the non-search path.
 - Test a key with `isInternalPropertyKey` (`src/lib/block-utils.ts`), never against `INTERNAL_PROPERTY_KEYS`: canvas connector keys are a prefix family the list cannot hold. Import `NON_DELETABLE_PROPERTIES` (`src/lib/property-save-utils.ts`, mirrors `is_builtin_property_key` in Rust); never redeclare either inline.
-- React 19: `ref` is a normal prop (`ref?: React.Ref<T>`); the `no-legacy-react-apis` hook rejects the legacy forms.
 - No `instanceof` against `@tiptap/pm/*` classes in app code (ProseMirror can be loaded twice); duck-type (`'node' in selection`).
-- IPC `limit:` takes `safeLimit(n, max)` or a named cap (invariant 10); `src/__tests__/limit-literal-guard.test.ts` rejects a literal.
 - Do not weaken strict settings. An `oxlint-disable` or `@ts-ignore` needs a reason comment and the narrowest scope.
 - Hook filenames: kebab-case in `src/editor/`, camelCase in `src/hooks/`.
 

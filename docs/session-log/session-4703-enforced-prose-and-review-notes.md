@@ -10,21 +10,21 @@ Two maintainer decisions, shipped together because both only change agent docs.
 
 ## Prose already enforced
 
-Part of #7341's cleanup. A subagent checked each enforcing check before changing the prose:
+Part of #7341's cleanup. The maintainer's rule: once a check enforces a rule where the mistake is made, its failure message is the documentation, so the prose goes. A pointer to the check is prose too. A line stays only for what nothing can enforce, such as which command to run.
 
-- **Root `AGENTS.md`:**
-  - the `typecheck` and `nextest` bullets point at their in-file explanations;
-  - the React 19 bullet points at `no-legacy-react-apis`, and the `limit:` bullet at `limit-literal-guard.test.ts`;
-  - patterns 6 and 8 point at clippy;
-  - the stale `INTERNAL_PROPERTY_KEYS` bullet now uses `isInternalPropertyKey` (#7215).
-- **`.github/AGENTS.md`:** DCO points at the `dco-signoff` hook and the `dco` check; SHA pins, checkout credentials and permissions name the zizmor audits that enforce them.
+- **Deleted, because a commit-time check enforces each one and names the fix:**
+  - the React 19 bullet (`no-legacy-react-apis`, whose message now says what to write instead);
+  - DCO (`dco-signoff` signs merge commits too, and the `dco` check rejects the rest);
+  - SHA pins, checkout credentials and permissions (zizmor's `unpinned-uses`, `ref-version-mismatch`, `artipacked` and `excessive-permissions` audits).
+- **Deleted as duplicates:** the `limit:` bullet, which invariant 10 already states.
+- **Shortened:** the `typecheck` and `nextest` bullets stay, because nothing stops the wrong command. They point at their in-file explanations.
+- **Fixed:** the stale `INTERNAL_PROPERTY_KEYS` bullet now uses `isInternalPropertyKey` (#7215).
 - **`check-workflow-liveness.mjs`:** the comment no longer claims a prek hook runs it; the daily watchdog does.
 - **`src/stores/AGENTS.md`:** rule 4 is gone, because `undo.ts` refuses to coalesce into an in-flight undo itself.
 - **`src/components/__tests__/AGENTS.md`:** item 9 is gone, because the generated bindings make `undefined` for an `Option` a tsc error.
-- **`src-tauri/src/mcp/AGENTS.md`:** the copied error-code list became a pointer to `app_error_to_rmcp` and its two tests.
+- **`src-tauri/src/mcp/AGENTS.md`:** the copied error-code list became a pointer to `app_error_to_rmcp` and its two tests. The pointer goes once the match has no wildcard arm, so the compiler asks for each new variant's code; that is #7341's MCP item.
 - **batch-issues § 6 and § 7:** push with `scripts/push.sh`, and merge after `just merge-ready`, which checks what the removed bullets described.
-
-I restored one instruction the trim had dropped: every checkout sets `persist-credentials: false`, and top-level `permissions` are read-only.
+- **Left for a Rust PR:** patterns 6 and 8 are enforced by clippy, but the `Cargo.toml` lint comments cite them by number. Deleting them here would put Rust files in a docs PR and run the Rust CI lanes, so they go with #7341's clippy PR, which edits those comments anyway.
 
 ## Checks
 
