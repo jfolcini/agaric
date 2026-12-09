@@ -26,8 +26,6 @@ beforeEach(() => {
 })
 ```
 
-Import `axe` from [`src/__tests__/helpers/axe.ts`](../../__tests__/helpers/axe.ts), not `vitest-axe`; the wrapper disables the `aria-hidden-focus` rule that Radix focus-guard sentinels trip.
-
 ## Querying
 
 Prefer `getByRole`, then `getByText`, `getByPlaceholderText`, `getByTestId` (mocked sub-components only); `queryBy*` for absence. Scope with `within()` when a role/text appears twice (nav labels render in both sidebar and header): `within(document.querySelector('[data-slot="sidebar"]') as HTMLElement).getByText('Journal')`.
