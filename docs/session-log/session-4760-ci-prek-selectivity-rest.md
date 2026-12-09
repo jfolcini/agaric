@@ -14,6 +14,7 @@ Issue #7370's top five shipped in #7380 (session 4745). The maintainer asked for
 - **L7**: the skip list keeps `tsc` whenever `ci` is set, since `tsconfig.scripts-js.json` checks `scripts/**/*.mjs`.
 - **L9**: Phase D2 and `cargo-doc-links` key on `RS_LIB_RE`, the library sources and the manifests.
 - **L10**: `RS_SCRIPT_RE`, `HOOK_OWNER_RS_RE` and the test-file-naming arm of `HOOK_OWNER_TS_RE` are gone, with their self-test checks. `prek run unsafe-allowlist` and `prek run test-file-naming` on their own scripts both report "no files to check"; `axe-presence` reads its script and keeps its route.
+- **L8 follow-up** (#7380's bot note): the verify reads `android_only_re` from the classifier instead of a copy. An unreadable pattern matches nothing, so such a path fails closed. Shown with the flags harness: the path runs no local suite, and with the classifier variable renamed it fails closed.
 - **L11**: `tsc-root-files` runs on a TS file, a tsconfig or the guard instead of always. A deletion cannot create either violation it checks. Dropping a project means editing `tsconfig.json`, which triggers it.
 
 ## Red first and falsification
