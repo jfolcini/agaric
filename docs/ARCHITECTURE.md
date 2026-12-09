@@ -8,7 +8,7 @@ How the system is built. Companion to:
 - [`docs/FEATURE-MAP.md`](FEATURE-MAP.md) — what users can do
 - [`docs/BUILD.md`](BUILD.md) — build / test / release
 - `AGENTS.md` — architectural invariants (root)
-- `docs/session-log/` — chronological history (one file per session: `session-NNN-<slug>.md`; sessions 1 – 800 in two archive files)
+- `docs/session-log/` — chronological history (one file per session: `session-NNN-<slug>.md`; older sessions in `sessions-NNNN-NNNN.md` archives)
 
 ## Map
 
@@ -43,9 +43,9 @@ How the system is built. Companion to:
 1. **Local-first.** SQLite on disk; no cloud, no accounts.
 2. **Event-sourced, in three layers.** Every state change is an append-only op log entry: the typed history. The Loro engine is the merge truth, and the SQLite tables are the view derived from it (`AGENTS.md` invariant 2).
 3. **CRDT convergence.** The Loro engine fans out every op into per-space CRDT state. Concurrent edits converge automatically; no merge dialog, no conflict UI. One honest boundary: character-level merge applies to edits *committed as ops*, and in-progress typing stays frontend-local until it commits (principle 4). See [`architecture/editor-and-content.md`](architecture/editor-and-content.md) § FE / BE authority boundary.
-4. **Roving editor, one per mounted tree.** Exactly one block hosts a mounted TipTap editor surface at a time — focus is global — and everything else renders static. The `Editor` objects behind it are per `BlockTree`, not per app: the journal week and stream views mount one tree (and one lazily-constructed editor) per day — the month view is a calendar grid and mounts none — so app-level code reaches the live editor through the focus-published registry `src/editor/active-editor.ts`. See [`architecture/editor-and-content.md`](architecture/editor-and-content.md) § Roving-editor invariant.
+4. **Roving editor, one per mounted tree** (`AGENTS.md` invariant 4). Exactly one block hosts a mounted TipTap editor surface at a time and everything else renders static; app-level code reaches the live editor through `src/editor/active-editor.ts`. See [`architecture/editor-and-content.md`](architecture/editor-and-content.md) § Roving-editor invariant.
 5. **Type-safe IPC.** Every Tauri command flows through specta-generated TypeScript. The `agaric_commands!` macro is the single source of truth — handler and bindings cannot drift.
-6. **Per-space partitioning.** The native, indexed `blocks.space_id` column (migration 0086, #533) is the sole source of truth for space membership — with a `spaces` registry FK (0089), and `space` forbidden as a `block_properties` key (0088 `key_not_reserved` CHECK). An `is_space = 'true'` property still marks a space's own page. Lists, search, agenda, backlinks, history, journals all scope to the active space via the `b.space_id = ?N` filter.
+6. **Per-space partitioning.** The native, indexed `blocks.space_id` column (migration 0086) is the sole source of truth for space membership — with a `spaces` registry FK (0089), and `space` forbidden as a `block_properties` key (0088 `key_not_reserved` CHECK). An `is_space = 'true'` property still marks a space's own page. Lists, search, agenda, backlinks, history, journals all scope to the active space via the `b.space_id = ?N` filter.
 7. **Offline-first sync.** Local writes commit immediately; sync converges peers over local WiFi via Loro CRDT messages over QUIC (iroh), with each peer named by a handshake-authenticated ed25519 `EndpointId`.
 8. **Tokens, not literals.** OKLCH semantic tokens, i18n for every visible string, 44 px touch floor — see `docs/UX.md`.
 
@@ -71,10 +71,10 @@ The Rust side is a Cargo workspace rooted at `src-tauri/`. Its members (see `[wo
 | `diagnostics` | Read-only DB inspection binaries, kept out of the app crate so `tauri-bundler` doesn't scan them |
 | `tests` — `agaric-tests` | The app crate's integration-test binaries (`app_tests`, `commands`, `command_integration`); dev-depends on `agaric` with `test-util`, and nothing depends on it |
 
-> **Compaction lives in `agaric-sync` but is not sync code.** `compact_op_log` (`src-tauri/agaric-sync/src/snapshot/`) is reached only through the user-facing `compact_op_log_cmd` (`src-tauri/src/commands/compaction.rs`, registered in `src-tauri/src/lib.rs`) and the 24 h maintenance tick — never from the protocol. So the carve-out to invariant #1 ("the op log is append-only *except compaction*") is exercised from `agaric-sync`, not from `agaric-store`, whose own `op_log/bypass.rs` holds only the row-deletion primitive (`prune`) that path calls. The module keeps its `snapshot/` name from the zstd-CBOR blob it used to build; #4699 deleted the blob and everything that read it. Details in [`architecture/crdt-and-recovery.md`](architecture/crdt-and-recovery.md).
+> **Compaction lives in `agaric-sync` but is not sync code.** `compact_op_log` (`src-tauri/agaric-sync/src/snapshot/`) is reached only through the user-facing `compact_op_log_cmd` (`src-tauri/src/commands/compaction.rs`, registered in `src-tauri/src/lib.rs`) and the 24 h maintenance tick — never from the protocol. So the carve-out to invariant #1 ("the op log is append-only *except compaction*") is exercised from `agaric-sync`, not from `agaric-store`, whose own `op_log/bypass.rs` holds only the row-deletion primitive (`prune`) that path calls. The `snapshot/` name is historical. Details in [`architecture/crdt-and-recovery.md`](architecture/crdt-and-recovery.md).
 
 - **Schema / migrations**: `src-tauri/migrations/*.sql` (auto-run; `sqlx` compile-time validated; offline cache in `src-tauri/.sqlx/`, shared by every workspace crate).
 - **Frontend code**: `src/` (components, editor, hooks, stores, lib).
-- **Bindings**: `src/lib/bindings.ts` (specta-generated; checked in; CI fails on drift). Every frontend call site calls `commands.*` on it directly (#2927 retired the hand-written wrapper layer); the handful of helpers that carry real logic live in `src/lib/ipc-helpers.ts`.
+- **Bindings**: `src/lib/bindings.ts` (specta-generated; checked in; CI fails on drift). Every frontend call site calls `commands.*` on it directly; the handful of helpers that carry real logic live in `src/lib/ipc-helpers.ts`.
 - **Tests**: Rust unit + integration tests are colocated under `src-tauri/` as `#[cfg(test)] mod tests`, `*/tests.rs`, `integration_tests.rs`, and `tests/command_integration/` — see [`src-tauri/tests/AGENTS.md`](../src-tauri/tests/AGENTS.md) for the layering. Frontend tests live in `src/**/__tests__/`, e2e specs in `e2e/`.
 - **Backlog**: tracked on the GitHub issue tracker.
