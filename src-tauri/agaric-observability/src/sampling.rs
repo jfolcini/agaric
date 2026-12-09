@@ -1,7 +1,7 @@
 //! Runtime-adjustable head sampler (#2110, M5).
 //!
-//! The M1 tracer provider installed a *fixed* `ParentBased(TraceIdRatioBased)`
-//! sampler — the ratio was frozen at provider-build time. M5 needs a single
+//! The earlier tracer provider installed a *fixed* `ParentBased(TraceIdRatioBased)`
+//! sampler — the ratio was frozen at provider-build time. Tracing needs a single
 //! **runtime** toggle between full-tracing and sampling that applies to the
 //! whole app, so this replaces it with [`RuntimeSampler`]: identical
 //! `ParentBased(TraceIdRatioBased(ratio))` semantics, except `ratio` is read

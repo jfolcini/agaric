@@ -347,7 +347,7 @@ fn snapshot_id_alias_is_interchangeable_with_block_id() {
     );
 }
 
-// --- F01: Deserialization normalization ---
+// --- Deserialization normalization ---
 
 #[test]
 fn deserialize_normalizes_lowercase_to_uppercase() {

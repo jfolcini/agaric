@@ -397,7 +397,7 @@ proptest! {
     #![proptest_config(ProptestConfig::with_cases(CASES))]
 
     /// #5691 G1 — the page's own Document buffer, saved by its line ids, writes
-    /// nothing, a task whose list style the buffer hides (D3) among the blocks
+    /// nothing, a task whose list style the buffer hides among the blocks
     /// the generator writes, under the page's front matter (#5363).
     #[test]
     fn saving_a_pages_own_document_by_its_line_ids_writes_nothing(
@@ -444,7 +444,7 @@ proptest! {
     }
 }
 
-/// D3 — a task with a list style shows as a task in a Document buffer. Saved
+/// A task with a list style shows as a task in a Document buffer. Saved
 /// unedited, it keeps the style it hides; edited, in its text or its
 /// checkbox, it loses it.
 #[test]
@@ -509,7 +509,7 @@ fn a_tasks_hidden_list_style_goes_only_with_an_edit() {
     });
 }
 
-/// D3 — a property line the save changes, removes or adds on a task is an edit
+/// A property line the save changes, removes or adds on a task is an edit
 /// of the block too, and takes the style the buffer hides with it.
 #[test]
 fn a_tasks_hidden_list_style_goes_with_an_edit_to_its_property_lines() {

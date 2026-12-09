@@ -15,7 +15,7 @@
 //! re-applies the ops after the last pass. Cursor-advancing apply is owned by the
 //! materializer (sync / boot replay via `dispatch_op`). After commit, the
 //! command enqueues background cache work (tags, pages, agenda,
-//! block_links) which the materializer fans out via `dispatch_background()`.
+//! block_links) which the materializer fans out via `dispatch_commit()`.
 //!
 //! All commands return `Result<T, AppError>` — `AppError` already implements
 //! `Serialize` for Tauri 2 command error propagation.

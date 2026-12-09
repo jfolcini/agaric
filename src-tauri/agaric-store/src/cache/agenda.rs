@@ -74,7 +74,7 @@ async fn apply_agenda_diff(
 /// in exactly one place.
 ///
 /// Sources, in order (first-wins on PK `(date, block_id)` after
-/// the sort-merge dedup pass — M-19b):
+/// the sort-merge dedup pass):
 /// 1. `block_properties` rows whose `value_date` is a day (ten characters;
 ///    a `datetime` property's instant, #6758, is no agenda date) →
 ///    `source = 'property:<key>'`, `prio = 0`. The lifecycle timestamps
@@ -99,7 +99,7 @@ async fn apply_agenda_diff(
 ///   - duplicate `(date, block_id)` rows produced by multiple sources
 ///     are adjacent with the lowest-priority (= highest-precedence)
 ///     row first; the merge loop drops the rest. This preserves the
-///     pre-M-19b first-source-wins property without requiring a
+///     pre-sort-merge first-source-wins property without requiring a
 ///     `HashMap` materialisation.
 ///
 /// The `prio` column is exposed in the outer `SELECT` because SQLite's
@@ -216,7 +216,7 @@ const CURRENT_AGENDA_OF_SQL: &str = "SELECT date, block_id, source FROM agenda_c
      WHERE block_id IN (SELECT value FROM json_each(?1)) ORDER BY date ASC, block_id ASC";
 
 // ---------------------------------------------------------------------------
-// Sort-merge rebuild core (M-19b)
+// Sort-merge rebuild core
 // ---------------------------------------------------------------------------
 
 /// A desired-agenda row stream — `(date, block_id, source, prio)` as
@@ -530,12 +530,12 @@ pub async fn rewrite_agenda_cache_once(
 }
 
 // ---------------------------------------------------------------------------
-// M-19b sort-merge tests
+// Sort-merge rebuild tests
 // ---------------------------------------------------------------------------
 
 #[cfg(test)]
 mod tests {
-    //! Tests are scoped to this file (M-19b) so the parent
+    //! Tests are scoped to this file so the parent
     //! `cache::tests` module — which sibling subagents may be appending
     //! to in parallel for `block_tag_refs.rs` and
     //! `projected_agenda.rs` — is not touched. Helpers below are
@@ -676,9 +676,9 @@ mod tests {
 
     /// Mixed-source fixture (~200 rows across all four sources) — the
     /// sort-merge stream rebuild must produce the identical output set
-    /// to the pre-M-19b HashMap path.
+    /// to the pre-sort-merge HashMap path.
     #[tokio::test]
-    async fn rebuild_streams_without_full_hashmap_materialization_m19b() {
+    async fn rebuild_streams_without_full_hashmap_materialization() {
         let (pool, _dir) = test_pool().await;
         let mut expected = seed_mixed_fixture(&pool).await;
         expected.sort();
@@ -751,7 +751,7 @@ mod tests {
     /// changes on the second pass. Exercises the `Ordering::Equal` arm
     /// of the merge with no source drift.
     #[tokio::test]
-    async fn rebuild_with_no_changes_is_idempotent_m19b() {
+    async fn rebuild_with_no_changes_is_idempotent() {
         let (pool, _dir) = test_pool().await;
         seed_mixed_fixture(&pool).await;
 
@@ -773,7 +773,7 @@ mod tests {
     /// **exactly** those 20 rows — 10 source updates + 5 inserts + 5
     /// deletes — and nothing else.
     #[tokio::test]
-    async fn rebuild_diffs_correctly_when_subset_of_rows_changed_m19b() {
+    async fn rebuild_diffs_correctly_when_subset_of_rows_changed() {
         let (pool, _dir) = test_pool().await;
 
         // Seed: 100 blocks via `property:due` for distinct dates.
@@ -885,7 +885,7 @@ mod tests {
     /// `ORDER BY date, block_id, prio` puts the higher-precedence row
     /// (lower `prio`) first; the merge loop drops the rest.
     #[tokio::test]
-    async fn rebuild_handles_duplicate_date_block_keys_via_dedup_m19b() {
+    async fn rebuild_handles_duplicate_date_block_keys_via_dedup() {
         let (pool, _dir) = test_pool().await;
 
         // Same block: property AND scheduled_date column on the same date.
@@ -934,7 +934,7 @@ mod tests {
     /// — the cache must be completely cleared. Exercises the
     /// "desired exhausted, drain current" path of the merge.
     #[tokio::test]
-    async fn rebuild_with_empty_source_data_clears_cache_m19b() {
+    async fn rebuild_with_empty_source_data_clears_cache() {
         let (pool, _dir) = test_pool().await;
         seed_mixed_fixture(&pool).await;
         rebuild_agenda_cache(&pool).await.unwrap();
@@ -1085,7 +1085,7 @@ mod tests {
                                 // (e.g. property → column). Emit DELETE +
                                 // INSERT, equivalent to UPDATE source under a
                                 // PK of `(date, block_id)`. Counts as a single
-                                // logical change to match pre-M-19b
+                                // logical change to match pre-sort-merge
                                 // `to_update.len()` semantics.
                                 if d_source != c_source {
                                     deletes.push((c_date.clone(), c_block.clone()));
@@ -1115,7 +1115,7 @@ mod tests {
         }
 
         pub(super) async fn rebuild_agenda_cache_impl(pool: &SqlitePool) -> Result<u64, AppError> {
-            // M-19b: three independent connections — two readers (desired +
+            // Three independent connections — two readers (desired +
             // current state streams) plus one writer for the diff transaction.
             // Distinct connections are required so the streams' mutable borrows
             // don't conflict and the writer can flush mid-stream. The original

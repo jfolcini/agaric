@@ -28,7 +28,7 @@ async fn payload_column_excludes_op_type_tag() {
     );
 }
 
-// ── F-01: ULID normalization before serialization ────────────────
+// ── ULID normalization before serialization ──────────────────────
 
 /// Verify that `append_local_op_in_tx` normalizes lowercase ULIDs in
 /// payloads to uppercase before serialization and hashing.
@@ -135,7 +135,7 @@ async fn normalized_and_unnormalized_ulid_produce_same_hash() {
 /// Uses the JSON deserialization path because `BlockId::from_trusted`
 /// only accepts already-uppercased input by contract.
 #[tokio::test]
-async fn attachment_id_normalization_lowercase_and_uppercase_produce_same_hash_m1() {
+async fn attachment_id_normalization_lowercase_and_uppercase_produce_same_hash() {
     let lower_id = "01arz3ndektsv4rrffq69g5fav";
     let upper_id = "01ARZ3NDEKTSV4RRFFQ69G5FAV";
     let block_upper = "01BX5ZZKBKACTAV9WEVGEMMVRZ";
@@ -178,7 +178,7 @@ async fn attachment_id_normalization_lowercase_and_uppercase_produce_same_hash_m
     );
 }
 
-// ── F-02: validate_set_property enforcement ────────────────────────
+// ── validate_set_property enforcement ────────────────────────────
 
 /// Verify that appending a SetProperty op with zero value fields is
 /// rejected at the op_log layer.

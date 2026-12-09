@@ -110,14 +110,14 @@ pub(crate) fn validate_new_attachment(
     mime_type: &str,
     size_bytes: i64,
 ) -> Result<String, AppError> {
-    // F-11 validation: size limit.
+    // Validation: size limit.
     if size_bytes > MAX_ATTACHMENT_SIZE {
         return Err(AppError::validation(format!(
             "attachment size {size_bytes} bytes exceeds maximum {MAX_ATTACHMENT_SIZE} bytes (50 MB)"
         )));
     }
 
-    // F-11 validation: MIME type allow-list.
+    // Validation: MIME type allow-list.
     if !is_mime_allowed(mime_type) {
         return Err(AppError::validation(format!(
             "MIME type '{mime_type}' is not allowed; permitted: {}",

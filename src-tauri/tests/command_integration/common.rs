@@ -34,7 +34,7 @@ pub fn test_materializer(pool: &SqlitePool) -> Materializer {
 
 /// Insert a block directly into the blocks table (bypasses command layer).
 ///
-/// SQL-review §5.3 — stamps `page_id` per post-migration-0066 invariant.
+/// Stamps `page_id` per post-migration-0066 invariant.
 pub async fn insert_block(
     pool: &SqlitePool,
     id: &str,
@@ -117,7 +117,7 @@ pub async fn assign_to_test_space(pool: &SqlitePool, block_id: &str) {
 /// (so cross-space tests still work).
 pub async fn assign_all_to_test_space(pool: &SqlitePool) {
     ensure_test_space(pool).await;
-    // SQL-review §5.3 — stamp page_id on any block that's still NULL,
+    // Stamp page_id on any block that's still NULL,
     // so the `space_id` derivation below resolves to the owning page.
     sqlx::query("UPDATE blocks SET page_id = id WHERE page_id IS NULL")
         .execute(pool)

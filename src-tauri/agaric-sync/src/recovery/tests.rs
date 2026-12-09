@@ -18,7 +18,7 @@ use tempfile::TempDir;
 /// — the explicit "second-call returns Err" test calls the production
 /// function directly to exercise the unguarded path.
 ///
-/// C-2b: the wrapper builds a per-call `Materializer` against the same
+/// The wrapper builds a per-call `Materializer` against the same
 /// pool so the replay step inside `recover_at_boot` has a real
 /// foreground queue to drain. Tests that don't need to inspect the
 /// replay path get the same observable behaviour as before — a fresh
@@ -203,7 +203,7 @@ async fn unflushed_draft_gets_recovered_as_synthetic_edit_block() {
     let device_id = "dev-1";
     let block_id = "block-A";
 
-    // Create a block row so recovery doesn't skip it (F07)
+    // Create a block row so recovery doesn't skip it
     insert_test_block(&pool, block_id, "old content").await;
 
     // Create a draft with no corresponding op in op_log
@@ -555,7 +555,7 @@ async fn already_flushed_draft_just_gets_deleted() {
     let device_id = "dev-1";
     let block_id = "block-B";
 
-    // Create a block row so recovery doesn't skip it (F07)
+    // Create a block row so recovery doesn't skip it
     insert_test_block(&pool, block_id, "some content").await;
 
     // Insert a draft with a known-old timestamp so that the edit_block op's
@@ -831,11 +831,11 @@ async fn recovery_with_no_drafts_returns_empty_report() {
 // `recovery_when_op_log_is_empty_draft_for_never_created_block` was deleted
 // In / migration 0038: `block_drafts.block_id` now has a FK to
 // `blocks(id) ON DELETE CASCADE`, so the "draft exists for a block id with
-// no `blocks` row" precondition is schema-impossible. The recovery F07
+// no `blocks` row" precondition is schema-impossible. The recovery
 // orphan-skip code path remains load-bearing for the *soft-deleted* branch
 // — covered by `draft_for_soft_deleted_block_is_skipped_and_cleaned_up`
 // below — and the FK invariant itself is asserted by
-// `commands::drafts::tests_h12::cannot_save_draft_for_nonexistent_block_m93`.
+// `commands::drafts::draft_recovery_check_tests::cannot_save_draft_for_nonexistent_block`.
 
 // === 3. prev_edit linkage ===
 
@@ -845,7 +845,7 @@ async fn recovered_draft_uses_prev_edit_from_existing_op() {
     let device_id = "dev-1";
     let block_id = "block-C";
 
-    // Create a block row so recovery doesn't skip it (F07)
+    // Create a block row so recovery doesn't skip it
     insert_test_block(&pool, block_id, "initial").await;
 
     // Create a block first (this will be the prev_edit reference)
@@ -898,7 +898,7 @@ async fn prev_edit_uses_latest_op_when_both_create_and_edit_exist() {
     let device_id = "dev-1";
     let block_id = "block-D";
 
-    // Create a block row so recovery doesn't skip it (F07)
+    // Create a block row so recovery doesn't skip it
     insert_test_block(&pool, block_id, "initial").await;
 
     // 1. create_block (seq 1)
@@ -994,7 +994,7 @@ async fn recovery_with_mixed_flushed_and_unflushed_drafts() {
     let (pool, _dir) = test_pool().await;
     let device_id = "dev-1";
 
-    // Block rows for both drafts (F07)
+    // Block rows for both drafts
     insert_test_block(&pool, "block-unflushed", "old unflushed").await;
     insert_test_block(&pool, "block-flushed", "flushed content").await;
 
@@ -1264,7 +1264,7 @@ async fn recover_at_boot_records_errors_when_draft_processing_fails() {
     );
 }
 
-// === 8. blocks.content consistency after recovery (F06) ===
+// === 8. blocks.content consistency after recovery ===
 
 #[tokio::test]
 async fn recovery_updates_blocks_content_for_unflushed_draft() {
@@ -1289,7 +1289,7 @@ async fn recovery_updates_blocks_content_for_unflushed_draft() {
 
     assert_eq!(report.drafts_recovered, vec![block_id]);
 
-    // F06: Verify blocks.content was updated to the draft's content
+    // Verify blocks.content was updated to the draft's content
     let row: String = sqlx::query_scalar!("SELECT content FROM blocks WHERE id = ?", block_id)
         .fetch_one(&pool)
         .await
@@ -1374,7 +1374,7 @@ async fn recovery_leaves_blocks_content_unchanged_for_already_flushed_draft() {
     );
 }
 
-// === 9. Edge cases: soft-deleted and orphaned blocks (F07, F08, F12) ===
+// === 9. Edge cases: soft-deleted and orphaned blocks ===
 
 #[tokio::test]
 async fn draft_for_soft_deleted_block_is_skipped_and_cleaned_up() {
@@ -1423,7 +1423,7 @@ async fn draft_for_soft_deleted_block_is_skipped_and_cleaned_up() {
 // See note above `recovery_when_op_log_is_empty_draft_for_never_created_block`
 // (deleted at the same time) for the full rationale.
 
-// === 9b. Edge cases: parent chain validation (F08) ===
+// === 9b. Edge cases: parent chain validation ===
 
 #[tokio::test]
 async fn draft_with_deleted_parent_is_skipped() {
@@ -1802,7 +1802,7 @@ async fn find_prev_edit_prefers_local_device_head_when_multiple_heads_exist() {
 /// recover); it is a defensive DAG-frontier heuristic, so we assert
 /// reproducibility, not causal correctness.
 #[tokio::test]
-async fn find_prev_edit_multi_head_no_local_tiebreak_is_deterministic_m6() {
+async fn find_prev_edit_multi_head_no_local_tiebreak_is_deterministic() {
     let (pool, _dir) = test_pool().await;
     let dev_a = "device-A";
     let dev_b = "device-B";
@@ -1932,7 +1932,7 @@ async fn refresh_caches_for_recovered_drafts_updates_fts_for_recovered_blocks() 
     );
 
     // Run recovery — appends synthetic edit_block, updates blocks.content,
-    // but (by design, see F04 note in draft_recovery.rs) does NOT update
+    // but (by design, see the materializer note in draft_recovery.rs) does NOT update
     // FTS. So at this point the FTS index is stale.
     let report = recover_at_boot_test(&pool, device_id).await.unwrap();
     assert_eq!(
@@ -2202,7 +2202,7 @@ async fn cache_refresh_enqueues_rebuilds_when_page_block_recovered_i_lifecycle_5
 /// populate the `block_id` column (except for `delete_attachment`, which
 /// has no block_id). The draft-recovery query paths depend on this.
 #[tokio::test]
-async fn perf26_local_append_populates_block_id_column() {
+async fn local_append_populates_block_id_column() {
     let (pool, _dir) = test_pool().await;
 
     let bid = BlockId::test_id("BLKPERF26A");
@@ -2235,7 +2235,7 @@ async fn perf26_local_append_populates_block_id_column() {
 /// no `block_id` field. The indexed column must be NULL for that variant so
 /// block-scoped queries don't accidentally match it.
 #[tokio::test]
-async fn perf26_delete_attachment_stores_null_block_id() {
+async fn delete_attachment_stores_null_block_id() {
     use agaric_store::op::{AddAttachmentPayload, DeleteAttachmentPayload};
 
     let (pool, _dir) = test_pool().await;
@@ -2300,7 +2300,7 @@ async fn perf26_delete_attachment_stores_null_block_id() {
 /// column and only find ops for the target block — not ops for other
 /// blocks that happen to have overlapping prefixes in their JSON payload.
 #[tokio::test]
-async fn perf26_draft_recovery_filters_to_target_block_only() {
+async fn draft_recovery_filters_to_target_block_only() {
     let (pool, _dir) = test_pool().await;
     let device_id = "dev-perf26c";
 
@@ -2386,8 +2386,8 @@ async fn perf26_draft_recovery_filters_to_target_block_only() {
 /// "recovery", and reasoned that the 42.3s was "proportional, unavoidable
 /// production work". That reasoning was sound but the premise was wrong.
 /// The 42.3s was NOT this test's subject: it was Step 1.5 boot replay
-/// (C-2b, added in 16b12af55 *after* this fixture landed) draining the 10K
-/// ops that the fixture's own seeding left unmaterialized — a shape
+/// (the boot-time op-log replay, added in 16b12af55 *after* this fixture landed)
+/// draining the 10K ops that the fixture's own seeding left unmaterialized — a shape
 /// production never has, since production materializes ops as it creates
 /// them. The seeding block below now marks those ops materialized, so
 /// replay drains nothing and `recover_elapsed` is draft recovery again.
@@ -2413,7 +2413,7 @@ async fn perf26_draft_recovery_filters_to_target_block_only() {
 /// only has teeth once the planner has statistics — see the `ANALYZE` and
 /// its comment inline below, which is load-bearing, not incidental.
 #[tokio::test]
-async fn perf26_draft_recovery_at_10k_ops() {
+async fn draft_recovery_at_10k_ops() {
     let (pool, _dir) = test_pool().await;
     let device_id = "dev-perf26scale";
 
@@ -2484,7 +2484,7 @@ async fn perf26_draft_recovery_at_10k_ops() {
     //
     // `append_local_op_in_tx` writes `op_log` rows without materializing
     // them, so without this the 10K seeded ops are all "unmaterialized" and
-    // `recover_at_boot`'s Step 1.5 (C-2b op-log replay, added in 16b12af55
+    // `recover_at_boot`'s Step 1.5 (boot-time op-log replay, added in 16b12af55
     // *after* this fixture was written) drives every one of them through the
     // full Materializer/Loro apply pipeline before draft recovery is even
     // reached. Measured: 551ms to insert vs 39.0s to "recover" — 98.6% of
@@ -2656,7 +2656,7 @@ async fn perf26_draft_recovery_at_10k_ops() {
     );
 
     eprintln!(
-        "perf26_draft_recovery_at_10k_ops: \
+        "draft_recovery_at_10k_ops: \
          inserted 10K ops in {insert_elapsed:?}, recovered in {recover_elapsed:?}"
     );
 }
@@ -2718,7 +2718,7 @@ fn collapse_tolerates_crlf() {
     );
 }
 
-/// Drift guard for the duplicated SQL in `perf26_draft_recovery_at_10k_ops`.
+/// Drift guard for the duplicated SQL in `draft_recovery_at_10k_ops`.
 ///
 /// That test runs `EXPLAIN QUERY PLAN` over its own copy of
 /// `recover_single_draft`'s supersession-check query. sqlx's compile-time
@@ -2738,7 +2738,7 @@ fn draft_recovery_supersession_sql_is_in_sync() {
     assert!(
         collapse(include_str!("draft_recovery.rs")).contains(SUPERSESSION_SQL),
         "the supersession-check query in draft_recovery.rs changed; update the \
-         EXPLAIN QUERY PLAN copy in perf26_draft_recovery_at_10k_ops (and this \
+         EXPLAIN QUERY PLAN copy in draft_recovery_at_10k_ops (and this \
          guard) to match, or that plan assertion silently stops describing \
          production"
     );
@@ -2746,7 +2746,7 @@ fn draft_recovery_supersession_sql_is_in_sync() {
     assert!(
         collapse(include_str!("tests.rs"))
             .contains(&format!("EXPLAIN QUERY PLAN {SUPERSESSION_SQL}")),
-        "the EXPLAIN QUERY PLAN copy in perf26_draft_recovery_at_10k_ops no \
+        "the EXPLAIN QUERY PLAN copy in draft_recovery_at_10k_ops no \
          longer matches draft_recovery.rs's supersession-check query"
     );
 }
@@ -2809,7 +2809,7 @@ async fn find_prev_edit_create_fallback_seeks_block_created_index_6522() {
 /// migration 0038 added a FK from `block_drafts.block_id` to
 /// `blocks(id) ON DELETE CASCADE`, so each draft now needs a real
 /// parent block — the historical "no `blocks` rows so everything lands
-/// in the F07 already-flushed bucket" shape can't be staged anymore.
+/// in the already-flushed bucket" shape can't be staged anymore.
 /// The drafts are unflushed (FAR_FUTURE timestamps would over-complicate
 /// per-draft recovery), so they end up in the recovered bucket; the
 /// chunking guarantee under test is unchanged.
@@ -2859,7 +2859,7 @@ async fn recover_at_boot_handles_more_than_999_drafts() {
 }
 
 // =====================================================================
-// C-2b — boot-time op-log replay path for unmaterialized ops
+// Boot-time op-log replay path for unmaterialized ops
 // =====================================================================
 //
 // These tests cover three layers:
@@ -2902,9 +2902,9 @@ async fn set_cursor(pool: &SqlitePool, seq: i64) {
     .unwrap();
 }
 
-/// C-2b — single-op apply: cursor goes from 0 to record.seq.
+/// Single-op apply: cursor goes from 0 to record.seq.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn apply_advances_cursor_atomic_c2b() {
+async fn apply_advances_cursor_atomic() {
     let (pool, _dir) = test_pool().await;
     let mat = Materializer::new(pool.clone());
 
@@ -2940,9 +2940,9 @@ async fn apply_advances_cursor_atomic_c2b() {
     mat.shutdown();
 }
 
-/// C-2b — batch apply: cursor advances to the highest seq in the batch.
+/// Batch apply: cursor advances to the highest seq in the batch.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn batch_apply_advances_cursor_to_max_c2b() {
+async fn batch_apply_advances_cursor_to_max() {
     let (pool, _dir) = test_pool().await;
     let mat = Materializer::new(pool.clone());
 
@@ -2981,9 +2981,9 @@ async fn batch_apply_advances_cursor_to_max_c2b() {
     mat.shutdown();
 }
 
-/// C-2b — a batch where one op fails rolls back the cursor advance.
+/// A batch where one op fails rolls back the cursor advance.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn batch_apply_with_failure_does_not_advance_cursor_c2b() {
+async fn batch_apply_with_failure_does_not_advance_cursor() {
     let (pool, _dir) = test_pool().await;
     let mat = Materializer::new(pool.clone());
 
@@ -3049,9 +3049,9 @@ async fn batch_apply_with_failure_does_not_advance_cursor_c2b() {
     mat.shutdown();
 }
 
-/// C-2b — replay walks every op past the cursor and applies each one.
+/// Replay walks every op past the cursor and applies each one.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn replay_walks_unmaterialized_ops_c2b() {
+async fn replay_walks_unmaterialized_ops() {
     let (pool, _dir) = test_pool().await;
     let mat = Materializer::new(pool.clone());
     let device_id = "dev-c2b-replay";
@@ -3393,9 +3393,9 @@ async fn replay_rejects_multi_device_op_log_412() {
     mat.shutdown();
 }
 
-/// C-2b — running replay twice in succession is idempotent.
+/// Running replay twice in succession is idempotent.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn replay_is_idempotent_c2b() {
+async fn replay_is_idempotent() {
     let (pool, _dir) = test_pool().await;
     let mat = Materializer::new(pool.clone());
     let device_id = "dev-c2b-idem";
@@ -3435,9 +3435,9 @@ async fn replay_is_idempotent_c2b() {
     mat.shutdown();
 }
 
-/// C-2b — replay against a fresh DB (no ops past the cursor) is a no-op.
+/// Replay against a fresh DB (no ops past the cursor) is a no-op.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn replay_empty_op_log_is_noop_c2b() {
+async fn replay_empty_op_log_is_noop() {
     let (pool, _dir) = test_pool().await;
     let mat = Materializer::new(pool.clone());
 
@@ -3715,7 +3715,7 @@ async fn apply_like_a_command_at(
         .await
         .unwrap();
     tx.commit().await.unwrap();
-    mat.dispatch_background_or_warn(&record);
+    mat.dispatch_background(&record).unwrap();
     record
 }
 
@@ -4484,7 +4484,10 @@ async fn replay_over_an_engine_ahead_of_the_cursor_keeps_an_outdented_block_thro
         &pool,
         &boot,
         device_id,
-        OpPayload::PurgeBlock(PurgeBlockPayload { block_id: id(C90) }),
+        OpPayload::PurgeBlock(PurgeBlockPayload {
+            block_id: id(C90),
+            space_id: None,
+        }),
     )
     .await;
     boot.flush_background().await.unwrap();
@@ -4606,7 +4609,10 @@ async fn crash_tail_delete_then_purge_reaches_the_engine_5647() {
         OpPayload::DeleteBlock(DeleteBlockPayload {
             block_id: x.clone(),
         }),
-        OpPayload::PurgeBlock(PurgeBlockPayload { block_id: x }),
+        OpPayload::PurgeBlock(PurgeBlockPayload {
+            block_id: x,
+            space_id: None,
+        }),
     ] {
         apply_like_a_command(&pool, &session, device_id, op).await;
     }
@@ -5197,6 +5203,7 @@ async fn delete_then_purge_meters_no_fallback_5418() {
     append_local_op(&pool, device_id, delete).await.unwrap();
     let purge = OpPayload::PurgeBlock(PurgeBlockPayload {
         block_id: BlockId::test_id("D5418P"),
+        space_id: None,
     });
     append_local_op(&pool, device_id, purge).await.unwrap();
 
@@ -5319,11 +5326,11 @@ async fn create_after_restore_matches_per_op_oracle_5418() {
     );
 }
 
-/// C-2b — `recover_at_boot` runs replay (step 1.5) before draft
+/// `recover_at_boot` runs replay (step 1.5) before draft
 /// recovery (step 2). After the call, replayed ops are applied AND the
 /// draft recovery has run.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn recover_at_boot_includes_replay_step_c2b() {
+async fn recover_at_boot_includes_replay_step() {
     let (pool, _dir) = test_pool().await;
     let device_id = "dev-c2b-boot";
 
@@ -5395,11 +5402,11 @@ async fn recover_at_boot_includes_replay_step_c2b() {
     );
 }
 
-/// C-2b — a "second crash" mid-replay must not double-apply ops on the
+/// A "second crash" mid-replay must not double-apply ops on the
 /// next boot. Simulated by running replay, dropping the materializer,
 /// then running replay again on the same DB.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn replay_progress_marker_survives_second_crash_c2b() {
+async fn replay_progress_marker_survives_second_crash() {
     let (pool, _dir) = test_pool().await;
     let device_id = "dev-c2b-crash";
 
@@ -6039,7 +6046,7 @@ async fn end_of_replay_reproject_continues_past_poisoned_group_2541() {
 
 // === #1255: degraded-boot signal ===
 //
-// When the C-2b op-log replay fails wholesale, `recover_at_boot` must no
+// When the boot-time op-log replay fails wholesale, `recover_at_boot` must no
 // longer swallow it into a `warn`-and-continue with no signal. It records
 // the abort in `RecoveryReport::replay_errors`, and `replay_failed()` /
 // `to_status()` expose a durable, user-visible signal (the

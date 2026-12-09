@@ -2,7 +2,7 @@ use super::*;
 use crate::loro::shared::LoroState;
 
 // ======================================================================
-// B-62: BatchApplyOps atomicity — if last op fails, none persist
+// BatchApplyOps atomicity — if last op fails, none persist
 // ======================================================================
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -93,7 +93,7 @@ async fn batch_apply_ops_all_succeed_commits() {
 }
 
 // ======================================================================
-// B-63: purge cleans page_aliases and projected_agenda_cache
+// purge cleans page_aliases and projected_agenda_cache
 // ======================================================================
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -124,6 +124,7 @@ async fn purge_handler_cleans_page_aliases() {
         &pool,
         OpPayload::PurgeBlock(PurgeBlockPayload {
             block_id: BlockId::test_id("PURGE_PA_1"),
+            space_id: None,
         }),
     )
     .await;
@@ -182,6 +183,7 @@ async fn purge_handler_cleans_projected_agenda_cache() {
         &pool,
         OpPayload::PurgeBlock(PurgeBlockPayload {
             block_id: BlockId::test_id("PURGE_PAC_1"),
+            space_id: None,
         }),
     )
     .await;
@@ -289,6 +291,7 @@ async fn purge_handler_cascades_through_100_block_tree_and_cleans_temp_table() {
         &pool,
         OpPayload::PurgeBlock(PurgeBlockPayload {
             block_id: BlockId::test_id(root_id),
+            space_id: None,
         }),
     )
     .await;
@@ -344,6 +347,7 @@ async fn purge_handler_runs_cleanly_when_invoked_consecutively() {
             &pool,
             OpPayload::PurgeBlock(PurgeBlockPayload {
                 block_id: BlockId::test_id(&root_id),
+                space_id: None,
             }),
         )
         .await;
@@ -409,6 +413,7 @@ async fn purge_cascade_consumes_subtree_deeper_than_depth_cap() {
         &mut conn,
         &PurgeBlockPayload {
             block_id: BlockId::test_id("PURGE_DEEP"),
+            space_id: None,
         },
     )
     .await

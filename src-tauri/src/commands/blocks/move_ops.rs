@@ -394,7 +394,7 @@ pub(crate) async fn move_block_in_tx(
     // `COALESCE(page_id, parent_id, id)`, so an UNCHANGED-but-NULL `page_id`
     // (a reparent inside a page-less subtree) still moves the key and must NOT
     // take the fast path. Keeping the rule next to the arm that consumes it
-    // also means the reconciliation oracle's B6 driver audits the SAME
+    // also means the reconciliation oracle's driver audits the SAME
     // function production calls, rather than a mirror of it.
     let same_page = crate::materializer::move_same_page_hint(
         old_page_id.as_deref(),
@@ -410,7 +410,7 @@ pub(crate) async fn move_block_in_tx(
     tx.enqueue_move_background(op_record, same_page);
 
     // 7. Return response. `new_position` is the provisional 1-based dense rank;
-    // the frontend uses optimistic local splices (R5) and re-reads on navigation.
+    // the frontend uses optimistic local splices and re-reads on navigation.
     Ok(MoveResponse {
         block_id,
         new_parent_id,

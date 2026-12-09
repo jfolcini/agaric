@@ -168,7 +168,7 @@ ULIDs are normalised to uppercase Crockford-Base32 in the preimage (and in every
 | `edit_block` | Replaces a block's content. |
 | `delete_block` | Soft-deletes a block (and descendants — cascade is always-on). |
 | `restore_block` | Reverses a soft delete. |
-| `purge_block` | Hard delete; non-reversible. |
+| `purge_block` | Hard delete; non-reversible. Records the block's space (`space_id`, omitted when it has none), which History lists the purge and the block's earlier ops under once the row is gone. |
 | `move_block` | Reparents or repositions. |
 | `set_property` | Sets a typed property value. |
 | `delete_property` | Removes a property. |

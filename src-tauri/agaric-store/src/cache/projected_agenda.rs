@@ -12,14 +12,14 @@ const REBUILD_CHUNK: usize = MAX_SQL_PARAMS / 3; // 333
 
 /// Buffer-flush threshold for the chunk-flush rebuild path.
 ///
-/// The pre-M-19 rebuild buffered every projection for every repeating
+/// The pre-chunk-flush rebuild buffered every projection for every repeating
 /// block (up to `repeating_blocks × 365-day horizon ≈ tens of thousands
 /// of entries`) into a single `Vec<(String, String, String)>` before
 /// flushing to the DB. Peak Rust-heap was `O(repeating_blocks × horizon)`
 /// — ~18MB on a 1000-block × 365-day vault, larger on Android where the
 /// Memory ceiling is tighter.
 ///
-/// The post-M-19 rebuild appends per-block projections into a working
+/// The chunk-flush rebuild appends per-block projections into a working
 /// buffer and flushes the buffer to the DB once it crosses
 /// `CHUNK_SIZE` entries, then clears the buffer and continues with the
 /// next block. Peak buffer memory is `CHUNK_SIZE + max-projections-per-block`
@@ -80,7 +80,7 @@ pub const HORIZON_DAYS: i64 = HORIZON_OCCURRENCES as i64 - 1;
 pub const BACKWARD_WINDOW_DAYS: i64 = 90;
 
 // ---------------------------------------------------------------------------
-// rebuild_projected_agenda_cache (P-16)
+// rebuild_projected_agenda_cache
 // ---------------------------------------------------------------------------
 
 /// Row returned by the repeating-blocks query inside the cache rebuild.
@@ -636,7 +636,7 @@ pub async fn update_projected_agenda_block_with_today(
 // ---------------------------------------------------------------------------
 
 #[cfg(test)]
-mod l26_tests {
+mod local_timezone_tests {
     use super::*;
 
     /// Sanity regression for.
@@ -690,7 +690,7 @@ mod l26_tests {
 }
 
 // ---------------------------------------------------------------------------
-// M-19c — chunk-flush rebuild regression suite
+// Chunk-flush rebuild regression suite
 // ---------------------------------------------------------------------------
 //
 // Lives in its own `mod tests` (per-file isolated, see CHUNK_SIZE
@@ -771,7 +771,7 @@ mod tests {
     /// two full chunk boundaries.  Asserts the exact post-rebuild row count
     /// so a chunk-boundary off-by-one cannot slip through.
     #[tokio::test]
-    async fn rebuild_chunk_flushes_correctly_at_boundary_m19c() {
+    async fn rebuild_chunk_flushes_correctly_at_boundary() {
         let (pool, _dir) = test_pool().await;
         let today = chrono::Local::now().date_naive();
         let due = today.format("%Y-%m-%d").to_string();
@@ -804,7 +804,7 @@ mod tests {
     /// up-front DELETE in the chunk-flush path correctly clears stale
     /// entries when the new desired state is empty.
     #[tokio::test]
-    async fn rebuild_with_no_repeating_blocks_clears_cache_m19c() {
+    async fn rebuild_with_no_repeating_blocks_clears_cache() {
         let (pool, _dir) = test_pool().await;
         let today = chrono::Local::now().date_naive();
         let due = today.format("%Y-%m-%d").to_string();
@@ -847,7 +847,7 @@ mod tests {
     /// `Transaction` Drop guard rolls back the implicit `BEGIN`, and
     /// the pre-seeded row survives.
     #[tokio::test]
-    async fn rebuild_is_atomic_on_failure_m19c() {
+    async fn rebuild_is_atomic_on_failure() {
         let (pool, _dir) = test_pool().await;
         let today = chrono::Local::now().date_naive();
         let due = today.format("%Y-%m-%d").to_string();
@@ -932,7 +932,7 @@ mod tests {
     /// `(projected_date, block_id, source)` ordering — first row dated
     /// today+1, last row dated today+HORIZON_OCCURRENCES.
     #[tokio::test]
-    async fn rebuild_with_full_horizon_completes_under_chunk_flush_m19c() {
+    async fn rebuild_with_full_horizon_completes_under_chunk_flush() {
         let (pool, _dir) = test_pool().await;
         let today = chrono::Local::now().date_naive();
         let due = today.format("%Y-%m-%d").to_string();
@@ -1145,7 +1145,7 @@ mod tests {
     /// guaranteed-complete horizon (`today + HORIZON_DAYS`) in
     /// `projected_agenda_horizon`.
     #[tokio::test]
-    async fn rebuild_caps_at_horizon_occurrences_and_records_horizon_m19c() {
+    async fn rebuild_caps_at_horizon_occurrences_and_records_horizon() {
         let (pool, _dir) = test_pool().await;
         let today = chrono::Local::now().date_naive();
         let due = today.format("%Y-%m-%d").to_string();

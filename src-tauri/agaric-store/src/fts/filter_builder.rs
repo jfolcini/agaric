@@ -50,7 +50,7 @@ use crate::space::SpaceId;
 /// the `DISTINCT` semantics. Order is preserved so the placeholder/bind indices
 /// stay deterministic.
 ///
-/// SQL-A6 — each id is normalised to its canonical UPPERCASE ULID form BEFORE
+/// Each id is normalised to its canonical UPPERCASE ULID form BEFORE
 /// entering the dedup set (and the normalised form is what gets bound).
 /// `block_tags.tag_id` stores the canonical uppercase Crockford-base32 ULID
 /// (`BlockId`/`ActiveBlockId` both normalise via `to_ascii_uppercase`), so a
@@ -379,11 +379,11 @@ impl StructuralFilterBuilder {
     }
 
     /// `priority:` membership filter routed through [`SearchProjection`]
-    /// (`compile_priority`, which delegates to the canonical A2
+    /// (`compile_priority`, which delegates to the canonical
     /// `PagesProjection` SQL over `b.priority`). Replaces the legacy
     /// `append_metadata_sql` emission of the `b.priority IN (…) / IS NULL`
     /// include clause and the `b.priority IS NULL OR … NOT IN (…)` exclude
-    /// clause. The A2 SQL is byte-shape-identical to the legacy
+    /// clause. That SQL is byte-shape-identical to the legacy
     /// `append_text_in_or_null` / `append_text_not_in_or_not_null` oracle, so
     /// this is a zero-behaviour-change cutover at the result level.
     ///
@@ -455,7 +455,7 @@ impl StructuralFilterBuilder {
     /// Shared body for the include / exclude property splices: build the
     /// typed [`PropertyPredicate`], compile via the projection, splice.
     fn add_property_predicate(&mut self, prefix: &str, pf: &SearchPropertyFilter, exclude: bool) {
-        // BE-8: bind the trimmed key so a whitespace-padded `prop:` key (which
+        // Bind the trimmed key so a whitespace-padded `prop:` key (which
         // the empty-key guard already trims before its is-empty check) matches
         // the stored, un-padded key instead of silently matching nothing. This
         // preserves the legacy `append_property_match` key-trim behaviour.
@@ -891,7 +891,7 @@ mod tests {
     // `SearchProjection` must emit byte-identical SQL + binds to the legacy
     // inline fragment, OR the predicate stays on the legacy path. These
     // tests prove which predicates are byte-identical (cut over) and which
-    // are NOT (excluded, kept legacy). Modeled on `backlink/tests::parity_p1`.
+    // are NOT (excluded, kept legacy). Modeled on `backlink/tests::complement_pushdown_parity`.
 
     /// Tag filtering is ROUTED through `SearchProjection` in
     /// `fts_fetch_rows` (`add_tags_via_projection`, #1320); the projection
@@ -1114,7 +1114,7 @@ mod tests {
         );
     }
 
-    /// BE-8 — a whitespace-padded `prop:` key binds as its TRIMMED form (the
+    /// A whitespace-padded `prop:` key binds as its TRIMMED form (the
     /// key-trim moved from the deleted `append_property_match` into
     /// `add_property_predicate`).
     #[test]

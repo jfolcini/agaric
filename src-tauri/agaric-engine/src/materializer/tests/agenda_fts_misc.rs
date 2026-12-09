@@ -1,7 +1,7 @@
 use super::*;
 
 // ======================================================================
-// + L9: `DeferredNotification.record` is `Arc<OpRecord>` and
+// `DeferredNotification.record` is `Arc<OpRecord>` and
 // the `enqueue_*_background` family on `CommandTx` accepts
 // `impl Into<Arc<OpRecord>>`. Together these let the producer wrap
 // once and the dispatch + post-commit borrow share the record by
@@ -538,88 +538,18 @@ async fn adaptive_fts_threshold_large_corpus() {
 }
 
 // ──────────────────────────────────────────────────────────────────────
-// Dispatch_background_or_warn
+// Dispatch_commit's failure warn
 // ──────────────────────────────────────────────────────────────────────
 
-#[tokio::test]
-async fn dispatch_background_or_warn_succeeds_when_queue_open() {
-    // Happy path: on a running materializer the helper must dispatch the
-    // record's background cache tasks without surfacing any error. It
-    // returns `()` so the assertion is that the parallel `dispatch_background`
-    // call on an equivalent record returns `Ok` — if that path is exercised
-    // cleanly, the helper's `Ok` arm is covered.
-    let (pool, _dir) = test_pool().await;
-    let mat = Materializer::new(pool.clone());
-    let record = make_op_record(
-        &pool,
-        OpPayload::EditBlock(EditBlockPayload {
-            block_id: BlockId::test_id("BLK_OR_WARN"),
-            to_text: "new content".into(),
-            prev_edit: None,
-            prior_text: None,
-        }),
-    )
-    .await;
-
-    // Sanity: plain dispatch must succeed on an open materializer.
-    assert!(
-        mat.dispatch_background(&record).is_ok(),
-        "plain dispatch_background must succeed so the helper's Ok arm is exercised"
-    );
-
-    // The helper must also run to completion without panic.
-    mat.dispatch_background_or_warn(&record);
-
-    mat.shutdown();
-}
-
-#[tokio::test]
-async fn dispatch_background_or_warn_swallows_error_after_shutdown() {
-    // Error path: once the materializer is shut down the background queue
-    // is closed, so `dispatch_background` returns `Err(Channel(..))`. The
-    // `_or_warn` helper must log that error at warn level and return
-    // normally — it is explicitly fire-and-forget and must never unwind
-    // the caller.
-    let (pool, _dir) = test_pool().await;
-    let mat = Materializer::new(pool);
-    mat.shutdown();
-    tokio::time::sleep(Duration::from_millis(100)).await;
-
-    // Use a fake record so we do not need the op log. The helper only
-    // reads `record.op_type` and `record.payload` for dispatch routing.
-    let record = fake_op_record("edit_block", r#"{"block_id":"SHUTDOWN_TARGET"}"#);
-
-    // Confirm the underlying dispatch does error so we're exercising
-    // the branch that invokes `tracing::warn!`…
-    assert!(
-        mat.dispatch_background(&record).is_err(),
-        "dispatch_background is expected to fail after shutdown so the helper's warn branch is exercised"
-    );
-    // …and confirm the helper itself does not panic or propagate.
-    mat.dispatch_background_or_warn(&record);
-}
-
-#[tokio::test]
-async fn dispatch_background_or_warn_handles_unknown_op_type_gracefully() {
-    // The inner dispatch emits its own warn for an unknown op_type and
-    // returns `Ok(())`. The helper should still be callable and must not
-    // log a second warn or panic. Exercises the `Ok` arm directly.
-    let (pool, _dir) = test_pool().await;
-    let mat = Materializer::new(pool);
-    let record = fake_op_record("not_a_real_op", "{}");
-    mat.dispatch_background_or_warn(&record);
-    mat.shutdown();
-}
-
-/// `dispatch_background_or_warn`'s `tracing::warn!` must include
+/// `dispatch_commit`'s `tracing::warn!` must include
 /// `seq` and `device_id` so triage on the user's own device can find
 /// the offending row in `op_log` (mirrors the `dedup.rs` parse-error
-/// pattern). With a malformed `create_block` payload `enqueue_background_tasks`
+/// pattern). With a malformed `create_block` payload `collect_fan_out`
 /// returns `Err` from the inner `serde_json::from_str::<CreateBlockHint>`
 /// — exercising the warn branch — and the captured log output must
 /// surface both fields.
 #[tokio::test]
-async fn dispatch_background_or_warn_logs_seq_and_device_id_on_serde_error() {
+async fn dispatch_commit_logs_seq_and_device_id_on_serde_error() {
     use tracing_subscriber::layer::SubscriberExt;
 
     /// Thread-safe buffered writer for in-process log capture (mirrors
@@ -659,8 +589,8 @@ async fn dispatch_background_or_warn_logs_seq_and_device_id_on_serde_error() {
     let _guard = tracing::subscriber::set_default(subscriber);
 
     // A `create_block` op with malformed JSON payload trips the
-    // `serde_json::from_str::<CreateBlockHint>(&record.payload)?` at
-    // `dispatch.rs:111` and surfaces an `Err` to `dispatch_background_or_warn`.
+    // `serde_json::from_str::<CreateBlockHint>(&record.payload)?` in
+    // `collect_fan_out` and surfaces an `Err` to `dispatch_commit`.
     let record = fake_op_record("create_block", "{not valid json");
 
     // Sanity: confirm the inner dispatch actually errors so the warn
@@ -669,7 +599,11 @@ async fn dispatch_background_or_warn_logs_seq_and_device_id_on_serde_error() {
         mat.dispatch_background(&record).is_err(),
         "malformed create_block payload must trip serde and return Err so the warn arm is exercised"
     );
-    mat.dispatch_background_or_warn(&record);
+    mat.dispatch_commit(&[CommitOp {
+        record: &record,
+        block_type: None,
+        move_same_page: None,
+    }]);
 
     let contents = {
         let bytes = writer.0.lock().unwrap();
@@ -837,6 +771,7 @@ async fn dispatch_purge_block_enqueues_full_cache_rebuild_plus_fts_removal() {
         &pool,
         OpPayload::PurgeBlock(PurgeBlockPayload {
             block_id: BlockId::test_id("blk-m39-p"),
+            space_id: None,
         }),
     )
     .await;
@@ -894,6 +829,7 @@ async fn apply_op_purge_block_removes_block_tag_inherited_when_block_is_tag() {
         &pool,
         OpPayload::PurgeBlock(PurgeBlockPayload {
             block_id: BlockId::test_id("M_BUG46_TAG"),
+            space_id: None,
         }),
     )
     .await;
@@ -1037,8 +973,8 @@ async fn drive_edit_block_fan_out(pool: &SqlitePool, block_id: &str, hint: Optio
 /// `enqueue_edit_background(record, "tag")`, i.e. `block_type_hint =
 /// Some("tag")`. The UNDO goes through `revert_ops_inner` (and the two other
 /// revert sites in `commands/history.rs`), which enqueue the reverse op via the
-/// UNHINTED `CommandTx::enqueue_background` → `Materializer::dispatch_background`
-/// → `enqueue_background_tasks(record, None, None)`. Remote replay and boot
+/// UNHINTED `CommandTx::enqueue_background` → `Materializer::dispatch_commit`
+/// → `collect_fan_out(record, None, None, ..)`. Remote replay and boot
 /// take the same unhinted path; inbound sync enqueues its own reference
 /// reindex (#5241, pinned below).
 ///
@@ -1344,6 +1280,7 @@ async fn an_applied_purge_strips_the_target_from_the_ref_6843() {
         &pool,
         OpPayload::PurgeBlock(PurgeBlockPayload {
             block_id: BlockId::test_id(root),
+            space_id: None,
         }),
     )
     .await;

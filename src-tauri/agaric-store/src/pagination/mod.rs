@@ -738,7 +738,7 @@ impl Cursor {
 
     /// Cursor keyed on `(deleted_at, id)` — used by `list_trash` and
     /// `list_agenda_range` (which reuses `deleted_at` as the
-    /// agenda-cache `date` carrier per the H-8 fix in `agenda.rs`).
+    /// agenda-cache `date` carrier, see `agenda.rs`).
     #[must_use]
     pub fn for_id_and_deleted_at(id: String, deleted_at: Option<String>) -> Self {
         Self {
@@ -813,7 +813,7 @@ impl Cursor {
     ///
     /// The triple is three *strings* and `Cursor` has only two String slots,
     /// so — per this type's "reuse the existing slots rather than adding new
-    /// fields" convention — `deleted_at` carries `projected_date` (the H-8
+    /// fields" convention — `deleted_at` carries `projected_date` (the
     /// date-carrier convention `list_agenda_range` already uses) and `id`
     /// carries `block_id` and `source` joined by `CURSOR_PART_SEP`. The
     /// packing is transport-only: [`Cursor::projected_agenda_key`] splits the

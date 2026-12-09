@@ -41,8 +41,8 @@ async fn insert_block(
     parent_id: Option<&str>,
     position: Option<i64>,
 ) {
-    // `page_id = id` for page blocks per the §5.3 invariant (migration
-    // 0066); content blocks inherit page_id from their parent at write
+    // `page_id = id` for page blocks per the invariant migration
+    // 0066 set; content blocks inherit page_id from their parent at write
     // time in production, but this test fixture inlines the safe default.
     let page_id = if block_type == "page" {
         Some(id)
@@ -1676,7 +1676,7 @@ async fn search_multiple_terms_matches() {
 }
 
 // ======================================================================
-// F09: SQL injection / FTS5 operator injection tests
+// SQL injection / FTS5 operator injection tests
 // ======================================================================
 
 #[tokio::test]
@@ -1813,7 +1813,7 @@ async fn search_fts5_operators_are_sanitized() {
 }
 
 // ======================================================================
-// F10: Special FTS5 characters (*, +, -, etc.)
+// Special FTS5 characters (*, +, -, etc.)
 // ======================================================================
 
 #[tokio::test]
@@ -1964,7 +1964,7 @@ fn strip_with_maps_handles_strike_and_highlight() {
 }
 
 // ======================================================================
-// F12: Search excludes deleted blocks (verifies JOIN filter)
+// Search excludes deleted blocks (verifies JOIN filter)
 // ======================================================================
 
 #[tokio::test]
@@ -2024,7 +2024,7 @@ async fn search_excludes_soft_deleted_blocks_after_index() {
 }
 
 // ======================================================================
-// F13: Search pagination with MAX_SEARCH_RESULTS cap
+// Search pagination with MAX_SEARCH_RESULTS cap
 // ======================================================================
 
 #[tokio::test]
@@ -5890,7 +5890,7 @@ async fn regex_duplicate_tag_ids_do_not_zero_out_all_tags_filter() {
     );
 }
 
-/// SQL-A6 — a MIXED-CASE duplicate tag id must dedup so the
+/// A MIXED-CASE duplicate tag id must dedup so the
 /// "ALL tags" predicate still matches. `block_tags.tag_id` stores the
 /// canonical UPPERCASE ULID; before normalising the dedup set, the same
 /// id arriving once lower-case and once upper-case survived byte-exact
@@ -5954,7 +5954,7 @@ async fn regex_mixed_case_duplicate_tag_ids_dedup_so_all_tags_predicate_matches(
     );
 }
 
-/// SQL-A6 — same mixed-case dedup guarantee on the FTS path.
+/// Same mixed-case dedup guarantee on the FTS path.
 #[tokio::test]
 async fn fts_mixed_case_duplicate_tag_ids_dedup_so_all_tags_predicate_matches() {
     let (pool, _dir) = test_pool().await;
@@ -6005,7 +6005,7 @@ async fn fts_mixed_case_duplicate_tag_ids_dedup_so_all_tags_predicate_matches() 
     );
 }
 
-/// SQL-A4 — an over-long RAW regex pattern is rejected up
+/// An over-long RAW regex pattern is rejected up
 /// front (before NFC-normalise / compile) with a validation error,
 /// mirroring the FTS path's `MAX_QUERY_LEN` guard. The raw guard fires
 /// at `MAX_QUERY_LEN` bytes, well below the `MAX_PATTERN_LEN` (1 KiB)
@@ -6254,7 +6254,7 @@ async fn seed_case_toggle_corpus(pool: &SqlitePool, count: u32) -> Vec<String> {
     survivors
 }
 
-/// BE-A10 (1) — SQL-A3 cursor pagination: full pages, no under-fill, no
+/// Cursor pagination: full pages, no under-fill, no
 /// dropped rows, no duplicates across pages.
 ///
 /// Seed 20 blocks; 10 survive the case-sensitive post-filter, 10 drop.
@@ -6368,7 +6368,7 @@ async fn be_a10_sqla3_cursor_pagination_full_pages_no_drops_no_dupes() {
     );
 }
 
-/// BE-A10 (2) — SQL-A3 boundary: survivors exactly == `limit` →
+/// Boundary: survivors exactly == `limit` →
 /// `has_more == false` and `next_cursor == None`.
 ///
 /// Seed 6 blocks (3 survivors, 3 drops) and request `limit = 3`. The
@@ -6428,7 +6428,7 @@ async fn be_a10_sqla3_boundary_survivors_equal_limit_no_more() {
     );
 }
 
-/// BE-A10 (2b) — SQL-A3 multi-window fill: when survivors are SPARSER than
+/// Multi-window fill: when survivors are SPARSER than
 /// the candidate window, a single page must scan SUCCESSIVE windows to
 /// fill (or exhaust). Seeds 250 candidates (all FTS-match `cat`) but only
 /// two case-sensitive survivors at indices 120 and 245 — past the first
@@ -6503,7 +6503,7 @@ async fn be_a10_sqla3_multi_window_fill_finds_sparse_survivors() {
     );
 }
 
-/// BE-A10 (3) — FTS plain `has_more` correct at exactly
+/// FTS plain `has_more` correct at exactly
 /// `limit == MAX_SEARCH_RESULTS`.
 ///
 /// Seed `MAX_SEARCH_RESULTS + 1` matching blocks and request a page of
@@ -6657,14 +6657,14 @@ async fn be_a10_post_filter_max_windows_bound_stops_without_hanging() {
 }
 
 // ======================================================================
-// NEW-3 — filter-only search (blank free-text + structural
+// Filter-only search (blank free-text + structural
 // filters). A blank query bypasses FTS/regex entirely and runs a
 // recency-ordered (`id DESC`) structural scan; with NO filter it stays
 // empty (never the whole DB). Mode-independent.
 // ======================================================================
 
 /// Default (all-off) toggles — the common case for these tests.
-fn new3_toggles_off() -> SearchToggles {
+fn filter_only_toggles_off() -> SearchToggles {
     SearchToggles {
         case_sensitive: false,
         whole_word: false,
@@ -6674,13 +6674,13 @@ fn new3_toggles_off() -> SearchToggles {
 
 /// Seed the `TAG_ULID` tag as a `tag`-typed block so `block_tags.tag_id`'s
 /// FK to `blocks(id)` is satisfied. Call once per test before tagging.
-async fn new3_seed_tag(pool: &SqlitePool) {
+async fn filter_only_seed_tag(pool: &SqlitePool) {
     insert_block(pool, TAG_ULID, "tag", "urgent", None, None).await;
 }
 
 /// Tag a block via a direct `block_tags` row (canonical UPPERCASE id).
-/// Requires the tag block to already exist (see [`new3_seed_tag`]).
-async fn new3_tag_block(pool: &SqlitePool, block_id: &str, tag_id: &str) {
+/// Requires the tag block to already exist (see [`filter_only_seed_tag`]).
+async fn filter_only_tag_block(pool: &SqlitePool, block_id: &str, tag_id: &str) {
     sqlx::query("INSERT INTO block_tags (block_id, tag_id) VALUES (?, ?)")
         .bind(block_id)
         .bind(tag_id)
@@ -6689,13 +6689,13 @@ async fn new3_tag_block(pool: &SqlitePool, block_id: &str, tag_id: &str) {
         .unwrap();
 }
 
-/// NEW-3 (1) — filter-only by tag: a blank query plus one tag filter
+/// Filter-only by tag: a blank query plus one tag filter
 /// returns ONLY blocks carrying that tag; an untagged block is excluded.
 #[tokio::test]
-async fn new3_filter_only_by_tag_returns_tagged_excludes_untagged() {
+async fn filter_only_by_tag_returns_tagged_excludes_untagged() {
     let (pool, _dir) = test_pool().await;
 
-    new3_seed_tag(&pool).await;
+    filter_only_seed_tag(&pool).await;
     let tagged_a = pt_block_id(0);
     let tagged_b = pt_block_id(1);
     let untagged = pt_block_id(2);
@@ -6710,8 +6710,8 @@ async fn new3_filter_only_by_tag_returns_tagged_excludes_untagged() {
         Some(2),
     )
     .await;
-    new3_tag_block(&pool, &tagged_a, TAG_ULID).await;
-    new3_tag_block(&pool, &tagged_b, TAG_ULID).await;
+    filter_only_tag_block(&pool, &tagged_a, TAG_ULID).await;
+    filter_only_tag_block(&pool, &tagged_b, TAG_ULID).await;
 
     let page = PageRequest::new(None, Some(50)).unwrap();
     let tags = vec![TAG_ULID.to_string()];
@@ -6724,7 +6724,7 @@ async fn new3_filter_only_by_tag_returns_tagged_excludes_untagged() {
         &SearchScope::AllSpaces,
         &[],
         &[],
-        new3_toggles_off(),
+        filter_only_toggles_off(),
         None,
         &crate::fts::metadata_filter::MetadataPredicates::default(),
         None,
@@ -6759,10 +6759,10 @@ async fn new3_filter_only_by_tag_returns_tagged_excludes_untagged() {
 /// structural match and was silently invisible. This is the reproduction
 /// (pre-fix the block is dropped) AND the fix proof (post-fix it is returned).
 #[tokio::test]
-async fn new3_filter_only_includes_null_content_block_674() {
+async fn filter_only_includes_null_content_block_674() {
     let (pool, _dir) = test_pool().await;
 
-    new3_seed_tag(&pool).await;
+    filter_only_seed_tag(&pool).await;
     let tagged_text = pt_block_id(0);
     let tagged_null = pt_block_id(1);
     insert_block(&pool, &tagged_text, "content", "has text", None, Some(0)).await;
@@ -6770,8 +6770,8 @@ async fn new3_filter_only_includes_null_content_block_674() {
     // that nonetheless carries a tag). It satisfies the tag filter but the
     // inherited `content IS NOT NULL` clause used to hide it.
     insert_block_with_null_content(&pool, &tagged_null, "content").await;
-    new3_tag_block(&pool, &tagged_text, TAG_ULID).await;
-    new3_tag_block(&pool, &tagged_null, TAG_ULID).await;
+    filter_only_tag_block(&pool, &tagged_text, TAG_ULID).await;
+    filter_only_tag_block(&pool, &tagged_null, TAG_ULID).await;
 
     let page = PageRequest::new(None, Some(50)).unwrap();
     let tags = vec![TAG_ULID.to_string()];
@@ -6784,7 +6784,7 @@ async fn new3_filter_only_includes_null_content_block_674() {
         &SearchScope::AllSpaces,
         &[],
         &[],
-        new3_toggles_off(),
+        filter_only_toggles_off(),
         None,
         &crate::fts::metadata_filter::MetadataPredicates::default(),
         None,
@@ -6804,9 +6804,9 @@ async fn new3_filter_only_includes_null_content_block_674() {
     assert_eq!(ids.len(), 2, "exactly the two tagged blocks (got {ids:?})");
 }
 
-/// NEW-3 (2) — blank query + NO filter → empty (preserved), cursor path.
+/// Blank query + NO filter → empty (preserved), cursor path.
 #[tokio::test]
-async fn new3_empty_query_no_filter_returns_empty_cursor() {
+async fn filter_only_empty_query_no_filter_returns_empty_cursor() {
     let (pool, _dir) = test_pool().await;
     insert_block(&pool, BLOCK_A, "content", "anything at all", None, Some(0)).await;
 
@@ -6820,7 +6820,7 @@ async fn new3_empty_query_no_filter_returns_empty_cursor() {
         &fts_spaces(&["01HQSPACE0000000000000SP01"]), // the scope is NOT a user filter
         &[],
         &[],
-        new3_toggles_off(),
+        filter_only_toggles_off(),
         None,
         &crate::fts::metadata_filter::MetadataPredicates::default(),
         None,
@@ -6836,10 +6836,10 @@ async fn new3_empty_query_no_filter_returns_empty_cursor() {
     assert!(result.next_cursor.is_none(), "empty result emits no cursor");
 }
 
-/// NEW-3 (2b) — blank query + NO filter → two empty partitions
+/// Blank query + NO filter → two empty partitions
 /// (preserved), partitioned path. The scope supplied is not a filter.
 #[tokio::test]
-async fn new3_empty_query_no_filter_returns_empty_partitioned() {
+async fn filter_only_empty_query_no_filter_returns_empty_partitioned() {
     let (pool, _dir) = test_pool().await;
     insert_block(&pool, BLOCK_A, "page", "some page", None, Some(0)).await;
     insert_block(&pool, BLOCK_B, "content", "some block", None, Some(1)).await;
@@ -6854,7 +6854,7 @@ async fn new3_empty_query_no_filter_returns_empty_partitioned() {
         &fts_spaces(&["01HQSPACE0000000000000SP01"]),
         &[],
         &[],
-        new3_toggles_off(),
+        filter_only_toggles_off(),
         &crate::fts::metadata_filter::MetadataPredicates::default(),
         None,
     )
@@ -6870,15 +6870,15 @@ async fn new3_empty_query_no_filter_returns_empty_partitioned() {
     assert!(!scan.blocks_has_more);
 }
 
-/// NEW-3 (3) — cursor pagination across multiple pages: no dropped rows,
+/// Cursor pagination across multiple pages: no dropped rows,
 /// no duplicates; the union of pages equals the full filtered set;
 /// `has_more` is true until the last page then false; `next_cursor` is
 /// present iff `has_more`.
 #[tokio::test]
-async fn new3_cursor_pagination_no_drops_no_dupes() {
+async fn filter_only_cursor_pagination_no_drops_no_dupes() {
     let (pool, _dir) = test_pool().await;
 
-    new3_seed_tag(&pool).await;
+    filter_only_seed_tag(&pool).await;
     // 10 tagged blocks (the full filtered set) + 1 untagged decoy.
     let total = 10u32;
     let mut expected: Vec<String> = Vec::new();
@@ -6893,7 +6893,7 @@ async fn new3_cursor_pagination_no_drops_no_dupes() {
             Some(i64::from(index)),
         )
         .await;
-        new3_tag_block(&pool, &id, TAG_ULID).await;
+        filter_only_tag_block(&pool, &id, TAG_ULID).await;
         expected.push(id);
     }
     insert_block(&pool, &pt_block_id(99), "content", "decoy", None, Some(99)).await;
@@ -6916,7 +6916,7 @@ async fn new3_cursor_pagination_no_drops_no_dupes() {
             &SearchScope::AllSpaces,
             &[],
             &[],
-            new3_toggles_off(),
+            filter_only_toggles_off(),
             None,
             &crate::fts::metadata_filter::MetadataPredicates::default(),
             None,
@@ -6978,10 +6978,10 @@ async fn new3_cursor_pagination_no_drops_no_dupes() {
     );
 }
 
-/// NEW-3 (3b) — exact-multiple boundary: when the filtered set size is an
+/// Exact-multiple boundary: when the filtered set size is an
 /// exact multiple of the page limit, the final FULL page must report
 /// `has_more == false` and emit NO cursor. This is the case the
-/// `new3_cursor_pagination_no_drops_no_dupes` fixture (10 rows / limit 3,
+/// `filter_only_cursor_pagination_no_drops_no_dupes` fixture (10 rows / limit 3,
 /// final page = 1 row) never exercises: there the DB only ever returns
 /// the `limit + 1` probe (so `rows.len() > limit` cleanly separates more
 /// vs. done) or a short final page. Here the final page's query returns
@@ -6990,10 +6990,10 @@ async fn new3_cursor_pagination_no_drops_no_dupes() {
 /// off-by-one `>=` mutation: `>=` would spuriously flag `has_more` on the
 /// last full page, emit a cursor, and yield a phantom empty page.
 #[tokio::test]
-async fn new3_cursor_exact_multiple_final_full_page_has_no_more() {
+async fn filter_only_cursor_exact_multiple_final_full_page_has_no_more() {
     let (pool, _dir) = test_pool().await;
 
-    new3_seed_tag(&pool).await;
+    filter_only_seed_tag(&pool).await;
     // 6 tagged rows, page limit 3 → two FULL pages, exact multiple.
     let total = 6u32;
     let mut expected: Vec<String> = Vec::new();
@@ -7008,7 +7008,7 @@ async fn new3_cursor_exact_multiple_final_full_page_has_no_more() {
             Some(i64::from(index)),
         )
         .await;
-        new3_tag_block(&pool, &id, TAG_ULID).await;
+        filter_only_tag_block(&pool, &id, TAG_ULID).await;
         expected.push(id);
     }
     expected.sort();
@@ -7027,7 +7027,7 @@ async fn new3_cursor_exact_multiple_final_full_page_has_no_more() {
         &SearchScope::AllSpaces,
         &[],
         &[],
-        new3_toggles_off(),
+        filter_only_toggles_off(),
         None,
         &crate::fts::metadata_filter::MetadataPredicates::default(),
         None,
@@ -7050,7 +7050,7 @@ async fn new3_cursor_exact_multiple_final_full_page_has_no_more() {
         &SearchScope::AllSpaces,
         &[],
         &[],
-        new3_toggles_off(),
+        filter_only_toggles_off(),
         None,
         &crate::fts::metadata_filter::MetadataPredicates::default(),
         None,
@@ -7085,12 +7085,12 @@ async fn new3_cursor_exact_multiple_final_full_page_has_no_more() {
     );
 }
 
-/// NEW-3 (4) — ordering is `id DESC` (most-recent ULID first). `pt_block_id`
+/// Ordering is `id DESC` (most-recent ULID first). `pt_block_id`
 /// zero-pads, so higher index == lexicographically larger == more recent.
 #[tokio::test]
-async fn new3_ordering_is_id_desc() {
+async fn filter_only_ordering_is_id_desc() {
     let (pool, _dir) = test_pool().await;
-    new3_seed_tag(&pool).await;
+    filter_only_seed_tag(&pool).await;
     let total = 5u32;
     for index in 0..total {
         let id = pt_block_id(index);
@@ -7103,7 +7103,7 @@ async fn new3_ordering_is_id_desc() {
             Some(i64::from(index)),
         )
         .await;
-        new3_tag_block(&pool, &id, TAG_ULID).await;
+        filter_only_tag_block(&pool, &id, TAG_ULID).await;
     }
 
     let page = PageRequest::new(None, Some(50)).unwrap();
@@ -7117,7 +7117,7 @@ async fn new3_ordering_is_id_desc() {
         &SearchScope::AllSpaces,
         &[],
         &[],
-        new3_toggles_off(),
+        filter_only_toggles_off(),
         None,
         &crate::fts::metadata_filter::MetadataPredicates::default(),
         None,
@@ -7135,10 +7135,10 @@ async fn new3_ordering_is_id_desc() {
     );
 }
 
-/// NEW-3 (5a) — respects `parent_id`: blank query + parent filter returns
+/// Respects `parent_id`: blank query + parent filter returns
 /// only children of that parent.
 #[tokio::test]
-async fn new3_respects_parent_id() {
+async fn filter_only_respects_parent_id() {
     let (pool, _dir) = test_pool().await;
     let parent = pt_block_id(0);
     let child_a = pt_block_id(1);
@@ -7175,7 +7175,7 @@ async fn new3_respects_parent_id() {
         &SearchScope::AllSpaces,
         &[],
         &[],
-        new3_toggles_off(),
+        filter_only_toggles_off(),
         None,
         &crate::fts::metadata_filter::MetadataPredicates::default(),
         None,
@@ -7191,10 +7191,10 @@ async fn new3_respects_parent_id() {
     assert!(!ids.contains(parent.as_str()), "the parent itself excluded");
 }
 
-/// NEW-3 (5b) — respects `block_type_filter`: blank query + `block_type =
+/// Respects `block_type_filter`: blank query + `block_type =
 /// 'page'` returns only page-typed blocks.
 #[tokio::test]
-async fn new3_respects_block_type_filter() {
+async fn filter_only_respects_block_type_filter() {
     let (pool, _dir) = test_pool().await;
     let pg = pt_block_id(0);
     let blk = pt_block_id(1);
@@ -7211,7 +7211,7 @@ async fn new3_respects_block_type_filter() {
         &SearchScope::AllSpaces,
         &[],
         &[],
-        new3_toggles_off(),
+        filter_only_toggles_off(),
         Some("page"),
         &crate::fts::metadata_filter::MetadataPredicates::default(),
         None,
@@ -7223,11 +7223,11 @@ async fn new3_respects_block_type_filter() {
     assert_eq!(ids, vec![pg.as_str()], "only the page-typed block returns");
 }
 
-/// NEW-3 (5c) — respects a metadata predicate (`state:` / `todo_state`):
+/// Respects a metadata predicate (`state:` / `todo_state`):
 /// blank query + a `state_values` filter returns only blocks in that
 /// todo_state.
 #[tokio::test]
-async fn new3_respects_metadata_state_predicate() {
+async fn filter_only_respects_metadata_state_predicate() {
     let (pool, _dir) = test_pool().await;
     let todo = pt_block_id(0);
     let done = pt_block_id(1);
@@ -7268,7 +7268,7 @@ async fn new3_respects_metadata_state_predicate() {
         &SearchScope::AllSpaces,
         &[],
         &[],
-        new3_toggles_off(),
+        filter_only_toggles_off(),
         None,
         &metadata,
         None,
@@ -7284,19 +7284,19 @@ async fn new3_respects_metadata_state_predicate() {
     );
 }
 
-/// NEW-3 (6a) — mode-independence: blank query + tag filter with
+/// Mode-independence: blank query + tag filter with
 /// `is_regex = true` returns the filtered set (NOT empty). With no
 /// pattern there is nothing for the regex engine to match, so the
 /// structural scan runs regardless of the toggle.
 #[tokio::test]
-async fn new3_mode_independent_regex_toggle() {
+async fn filter_only_mode_independent_regex_toggle() {
     let (pool, _dir) = test_pool().await;
-    new3_seed_tag(&pool).await;
+    filter_only_seed_tag(&pool).await;
     let tagged = pt_block_id(0);
     let untagged = pt_block_id(1);
     insert_block(&pool, &tagged, "content", "tagged row", None, Some(0)).await;
     insert_block(&pool, &untagged, "content", "plain row", None, Some(1)).await;
-    new3_tag_block(&pool, &tagged, TAG_ULID).await;
+    filter_only_tag_block(&pool, &tagged, TAG_ULID).await;
 
     let page = PageRequest::new(None, Some(50)).unwrap();
     let tags = vec![TAG_ULID.to_string()];
@@ -7329,16 +7329,16 @@ async fn new3_mode_independent_regex_toggle() {
     );
 }
 
-/// NEW-3 (6b) — mode-independence: same with `case_sensitive = true`.
+/// Mode-independence: same with `case_sensitive = true`.
 #[tokio::test]
-async fn new3_mode_independent_case_sensitive_toggle() {
+async fn filter_only_mode_independent_case_sensitive_toggle() {
     let (pool, _dir) = test_pool().await;
-    new3_seed_tag(&pool).await;
+    filter_only_seed_tag(&pool).await;
     let tagged = pt_block_id(0);
     let untagged = pt_block_id(1);
     insert_block(&pool, &tagged, "content", "tagged row", None, Some(0)).await;
     insert_block(&pool, &untagged, "content", "plain row", None, Some(1)).await;
-    new3_tag_block(&pool, &tagged, TAG_ULID).await;
+    filter_only_tag_block(&pool, &tagged, TAG_ULID).await;
 
     let page = PageRequest::new(None, Some(50)).unwrap();
     let tags = vec![TAG_ULID.to_string()];
@@ -7371,14 +7371,14 @@ async fn new3_mode_independent_case_sensitive_toggle() {
     );
 }
 
-/// NEW-3 (7) — partitioned filter-only: the pages partition contains ONLY
+/// Partitioned filter-only: the pages partition contains ONLY
 /// `block_type == "page"`; the blocks partition contains ALL matching;
 /// each partition's `has_more` comes from the `limit + 1` probe.
 #[tokio::test]
-async fn new3_partitioned_filter_only_partitions_and_has_more() {
+async fn filter_only_partitioned_partitions_and_has_more() {
     let (pool, _dir) = test_pool().await;
 
-    new3_seed_tag(&pool).await;
+    filter_only_seed_tag(&pool).await;
     // 3 tagged pages + 4 tagged content blocks + 1 untagged decoy block.
     let mut page_ids: Vec<String> = Vec::new();
     for index in 0..3u32 {
@@ -7392,7 +7392,7 @@ async fn new3_partitioned_filter_only_partitions_and_has_more() {
             Some(i64::from(index)),
         )
         .await;
-        new3_tag_block(&pool, &id, TAG_ULID).await;
+        filter_only_tag_block(&pool, &id, TAG_ULID).await;
         page_ids.push(id);
     }
     let mut content_ids: Vec<String> = Vec::new();
@@ -7407,7 +7407,7 @@ async fn new3_partitioned_filter_only_partitions_and_has_more() {
             Some(i64::from(index)),
         )
         .await;
-        new3_tag_block(&pool, &id, TAG_ULID).await;
+        filter_only_tag_block(&pool, &id, TAG_ULID).await;
         content_ids.push(id);
     }
     insert_block(&pool, &pt_block_id(99), "content", "decoy", None, Some(99)).await;
@@ -7424,7 +7424,7 @@ async fn new3_partitioned_filter_only_partitions_and_has_more() {
         &SearchScope::AllSpaces,
         &[],
         &[],
-        new3_toggles_off(),
+        filter_only_toggles_off(),
         &crate::fts::metadata_filter::MetadataPredicates::default(),
         None,
     )
@@ -7469,13 +7469,13 @@ async fn new3_partitioned_filter_only_partitions_and_has_more() {
     );
 }
 
-/// NEW-3 (7b) — partitioned filter-only `has_more` probe on the BLOCKS
+/// Partitioned filter-only `has_more` probe on the BLOCKS
 /// partition: with more matching blocks than `block_limit`, the limit+1
 /// probe flips `blocks_has_more` true and truncates to the limit.
 #[tokio::test]
-async fn new3_partitioned_blocks_has_more_probe() {
+async fn filter_only_partitioned_blocks_has_more_probe() {
     let (pool, _dir) = test_pool().await;
-    new3_seed_tag(&pool).await;
+    filter_only_seed_tag(&pool).await;
     let total = 5u32;
     for index in 0..total {
         let id = pt_block_id(index);
@@ -7488,7 +7488,7 @@ async fn new3_partitioned_blocks_has_more_probe() {
             Some(i64::from(index)),
         )
         .await;
-        new3_tag_block(&pool, &id, TAG_ULID).await;
+        filter_only_tag_block(&pool, &id, TAG_ULID).await;
     }
 
     let tags = vec![TAG_ULID.to_string()];
@@ -7502,7 +7502,7 @@ async fn new3_partitioned_blocks_has_more_probe() {
         &SearchScope::AllSpaces,
         &[],
         &[],
-        new3_toggles_off(),
+        filter_only_toggles_off(),
         &crate::fts::metadata_filter::MetadataPredicates::default(),
         None,
     )
@@ -7738,7 +7738,7 @@ async fn seed_page_glob_equivalence_fixture(
     // them. We return the BLOCK ids (what the SELECT yields).
     let mut block_ids: Vec<(&'static str, &'static str)> = Vec::new();
     for (i, (page_id, title)) in pages.iter().enumerate() {
-        // The page block itself (page_id == id per the §5.3 invariant).
+        // The page block itself (page_id == id per the migration-0066 invariant).
         insert_block(
             pool,
             page_id,
@@ -8133,7 +8133,7 @@ async fn b2_block_type_none_is_noop() {
 }
 
 /// Due-date predicate matrix. Each `DatePredicate` variant compiles to the
-/// canonical A2 SQL over `b.due_date`, result-equivalent to the legacy
+/// canonical `PagesProjection` SQL over `b.due_date`, result-equivalent to the legacy
 /// `append_date_predicate` fragment (guarded `IS NOT NULL`; `On` = exact
 /// `=`; `IsNull` matches the unset rows).
 #[tokio::test]
@@ -9065,7 +9065,7 @@ async fn seed_nested_tags(pool: &SqlitePool) {
     ]) {
         insert_block(pool, tag_id, "tag", name, None, None).await;
         insert_block(pool, block, "content", name, None, Some(position)).await;
-        new3_tag_block(pool, block, tag_id).await;
+        filter_only_tag_block(pool, block, tag_id).await;
     }
     sqlx::query("UPDATE blocks SET deleted_at = 1 WHERE id = '01HQNEST000000000000TRASHED'")
         .execute(pool)
@@ -9097,7 +9097,7 @@ async fn nested_tag_search_for(
         &SearchScope::AllSpaces,
         &[],
         &[],
-        new3_toggles_off(),
+        filter_only_toggles_off(),
         None,
         &metadata,
         None,
@@ -9291,7 +9291,7 @@ async fn excluded_tags_drop_their_blocks_and_nested_tags_on_every_surface() {
     let tags = vec![NEST_PARENT.to_owned()];
     let regex = SearchToggles {
         is_regex: true,
-        ..new3_toggles_off()
+        ..filter_only_toggles_off()
     };
     let mut ids: Vec<String> = search_with_toggles(
         &pool,
@@ -9326,7 +9326,7 @@ async fn excluded_tags_drop_their_blocks_and_nested_tags_on_every_surface() {
         &SearchScope::AllSpaces,
         &[],
         &[],
-        new3_toggles_off(),
+        filter_only_toggles_off(),
         &not(&[NEST_WEB]),
         None,
     )

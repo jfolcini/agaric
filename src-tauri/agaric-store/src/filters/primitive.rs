@@ -530,7 +530,7 @@ impl WhereClause {
         }
     }
 
-    /// D18 — reads the explicit boolean flag instead of substring-matching
+    /// Reads the explicit boolean flag instead of substring-matching
     /// the SQL text.
     pub fn is_unsupported(&self) -> bool {
         self.unsupported
@@ -1175,7 +1175,7 @@ fn in_or_null(column: &str, values: &[String], is_null: bool, exclude: bool) -> 
 /// compare already matches the whole day. This is
 /// the one shape that DEVIATES from `BacklinkProjection::compile_due_date`'s
 /// guard-less `b.col = ?`: the legacy FTS oracle guards `IS NOT NULL`, and
-/// matching that oracle is the contract for the Search-path B2 cutover.
+/// matching that oracle is the contract for the Search-path cutover.
 fn pages_date_predicate(predicate: &DatePredicate, column: &str) -> WhereClause {
     match predicate {
         DatePredicate::IsNull => WhereClause::new(format!("{column} IS NULL"), Vec::new()),
@@ -1404,7 +1404,7 @@ impl Projection for PagesProjection {
         // Range exclude it and OlderThan includes it.
         compile_last_edited_against(spec, "pc.last_edited_ms")
     }
-    /// D17 — **intentionally redundant on the Pages surface.** The Pages
+    /// **Intentionally redundant on the Pages surface.** The Pages
     /// IPC (`commands::pages::list_pages_with_metadata_inner`) is already
     /// space-scoped: its base SELECT filters `pc.space_id = ?1` (the page's
     /// `blocks.space_id`, mirrored onto `pages_cache` by migration 0124)
@@ -1419,7 +1419,7 @@ impl Projection for PagesProjection {
     /// (Search is not pre-scoped the way Pages is), and a saved view built
     /// on one surface must round-trip to the other without dropping
     /// primitives. Compiling it here keeps the Pages projection a total
-    /// implementation of the shared vocabulary. T-B3's `Space` test
+    /// implementation of the shared vocabulary. The `Space` test
     /// asserts this fragment is emitted (not `unsupported()`).
     fn compile_space(&self, space_id: &str, alias: &str) -> WhereClause {
         WhereClause::new(
@@ -1453,7 +1453,7 @@ impl Projection for PagesProjection {
         // identical to the LEGACY FTS metadata oracle
         // (`fts::metadata_filter::append_text_in_or_null` /
         // `append_text_not_in_or_not_null`, column `b.todo_state`) so
-        // routing the Search metadata path through this projection (B2) is a
+        // routing the Search metadata path through this projection is a
         // zero-behaviour-change cutover.
         //
         // INCLUDE (`!exclude`) — `append_text_in_or_null`:
@@ -1574,7 +1574,7 @@ impl Projection for PagesProjection {
         // moot — the edge no longer reaches a live block) and excludes
         // same-page edges (`tgt.page_id != b.id` — a link from one block on
         // the page to another block on the same page is internal navigation,
-        // not an outbound link to elsewhere). This mirrors the inbound D2
+        // not an outbound link to elsewhere). This mirrors the inbound-count
         // fix, which already excludes same-page / deleted-source edges from
         // `pc.inbound_link_count`. Purged targets need no handling: the
         // `block_links` FK cascades on delete, so an edge to a purged block
@@ -2046,7 +2046,7 @@ mod tests {
     /// cover the full bucket vocabulary so no new variant is needed.
     /// See the doc comment on `LastEditedSpec` for the chip-token map.
     #[test]
-    fn last_edited_spec_covers_pend58_bucket_vocabulary() {
+    fn last_edited_spec_covers_bucket_vocabulary() {
         let p = PagesProjection;
         // `today` → Rolling { days: 1 }
         let today = p.compile(&FilterPrimitive::LastEdited {

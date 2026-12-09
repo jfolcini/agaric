@@ -93,7 +93,7 @@ pub async fn recompute_pages_cache_counts_for_pages(
     // once per imported CreateBlock op.
     #[cfg(any(test, feature = "test-util"))]
     recompute_call_spy::bump();
-    // B-C2 (issue #108): dedupe the touched set and apply both counts
+    // Issue #108: dedupe the touched set and apply both counts
     // in one statement, replacing the per-page loop. The correlated
     // subqueries reference the outer UPDATE's `pages_cache.page_id`
     // (one row at a time), so a multi-row UPDATE is semantically
@@ -429,7 +429,7 @@ async fn affected_pages_for_move(
             .await?
             .flatten();
     if old_parent_id != new_parent_id.as_deref() {
-        // E4: a MoveBlock CAN alter `page_id` AND `space_id`.
+        // A MoveBlock CAN alter `page_id` AND `space_id`.
         // `commands/blocks/move_ops.rs` re-derives BOTH for the moved
         // block + its descendants on a cross-page/cross-space reparent,
         // so the source page loses children and the destination page
@@ -506,7 +506,7 @@ pub async fn resolve_owning_page(
     block_id: &str,
     parent_hint: Option<&str>,
 ) -> Result<Option<String>, AppError> {
-    // B-I1 (issue #108): collapse the per-row ancestor walk into the
+    // Issue #108: collapse the per-row ancestor walk into the
     // canonical `ancestors_cte_standard!()` CTE — one round-trip
     // (or two, with the `parent_hint` fallback) instead of one per
     // depth-step. Depth-cap 100 (invariant #9) is preserved by the
@@ -525,7 +525,7 @@ pub async fn resolve_owning_page(
     Ok(None)
 }
 
-/// Issue #108 (B-I1) helper: walk ancestors of `seed` via the canonical
+/// Issue #108 helper: walk ancestors of `seed` via the canonical
 /// recursive CTE and return the id of the nearest `block_type = 'page'`
 /// ancestor (or the seed itself if it is a page). `None` when the seed
 /// row doesn't exist or no page-typed ancestor is reachable within the
@@ -600,7 +600,7 @@ pub async fn refresh_inbound_counts_after_reindex(
     pre: &[String],
 ) -> Result<(), AppError> {
     use std::collections::HashSet;
-    // SQL-review write txs must use `begin_immediate_logged` so
+    // Write txs must use `begin_immediate_logged` so
     // sync-burst contention serialises upfront with a `warn!` log
     // instead of stalling mid-tx under SQLite's default DEFERRED
     // isolation. Mirrors the convention in `apply_op` / `apply_op` batch.
@@ -709,7 +709,7 @@ pub enum PreOpState {
     /// a value the hook never read. The cohort fan-out takes its copies from
     /// [`ApplyEffects`], which is the only consumer those cohorts ever had.
     Deferred,
-    /// MoveBlock (E4). Captured BEFORE the projection reparents the block
+    /// MoveBlock. Captured BEFORE the projection reparents the block
     /// so the count hook can refresh BOTH the source page (the block's
     /// `page_id` at move time) and the destination page (derived post-move
     /// from the new parent chain). A cross-page reparent recomputes

@@ -335,7 +335,7 @@ macro_rules! with_computed_page_counts {
 /// The correlated-subquery shape is the exact one used by the per-op
 /// `crate::materializer::recompute_pages_cache_counts_for_pages`
 /// (the single source of truth for the two columns) —
-/// the `rebuild_pages_cache_recomputes_counts_c2` parity test in
+/// the `rebuild_pages_cache_recomputes_counts` parity test in
 /// `cache/tests.rs` asserts these values equal the per-op recompute.
 ///
 /// After a snapshot/sync RESET (which wipes `pages_cache` then
@@ -783,7 +783,7 @@ mod tests {
     /// 100 pages → rebuild → some add, some remove, some update →
     /// rebuild → assert cache reflects new source state.
     #[tokio::test]
-    async fn rebuild_pages_cache_incremental_parity_m2() {
+    async fn rebuild_pages_cache_incremental_parity() {
         let (pool, _dir) = test_pool().await;
 
         // Seed: 100 pages.
@@ -847,7 +847,7 @@ mod tests {
 
     /// Rebuild on unchanged source produces zero diff ops.
     #[tokio::test]
-    async fn rebuild_pages_cache_idempotent_m2() {
+    async fn rebuild_pages_cache_idempotent() {
         let (pool, _dir) = test_pool().await;
         for i in 0..50 {
             insert_page(&pool, &format!("IDEM{i:04}"), &format!("t{i}")).await;

@@ -15,7 +15,7 @@
 //!   Restore/Delete cascade fan-out + cohort collectors.
 //! - `loro_apply`: engine-routed `apply_*_via_loro` + the SQL purge cascade.
 //! - `sql_only`: the `apply_*_sql_only` projection fallbacks.
-//! - `attachments`: attachment apply handlers + orphan-cleanup (C-3c).
+//! - `attachments`: attachment apply handlers + orphan-cleanup.
 
 // #2621 (THE INVERSION): the apply kernel moved DOWN into `agaric-engine`; the
 // submodule files below are now thin re-export shims (plus the app-side

@@ -13,8 +13,8 @@
 //!
 //! ## Scope (structural + full-text)
 //!
-//! The C1 engine was structural-only; later fast-follows added **full-text
-//! composition**, **grouping**, and now **aggregation** (C4) — global
+//! The first engine was structural-only; later fast-follows added **full-text
+//! composition**, **grouping**, and now **aggregation** — global
 //! `count` / `sum` / `avg` / `min` / `max` over the full match set and, when
 //! `group_by` is set, per-group. The wire shapes reserve forward-compat slots
 //! so further extensions stay non-breaking:
@@ -29,7 +29,7 @@
 //! * [`AdvancedQueryRequest`] carries `fulltext`, `group_by`, AND now
 //!   `aggregates`. When `group_by` is `Some`, the response's `groups` field
 //!   carries per-bucket counts + a bounded member preview and `rows` is
-//!   empty; when `None`, the engine is byte-for-byte the flat C1+FTS engine
+//!   empty; when `None`, the engine is byte-for-byte the flat structural+FTS engine
 //!   (`groups` empty). Requested `aggregates` are computed GLOBALLY (over the
 //!   full match set, on the first page only) into
 //!   [`AdvancedQueryResponse::aggregates`] and — when grouping — PER-GROUP into
@@ -107,7 +107,7 @@ pub struct AdvancedQueryRequest {
     /// given. A term under three characters is a substring of the block's
     /// indexed text, as in search; a text of only such terms has no `MATCH`,
     /// so no score, and a `Relevance` sort key orders nothing. When `None`,
-    /// the query is purely structural (full backward compat with the C1
+    /// the query is purely structural (full backward compat with the structural-only
     /// engine) and [`SortSource::Relevance`] is rejected.
     #[serde(default)]
     pub fulltext: Option<String>,
@@ -140,7 +140,7 @@ fn default_filter() -> FilterExpr {
 
 /// A grouping directive: bucket the matched rows by ONE dimension.
 ///
-/// C4 will extend this with per-group aggregates; for now it carries only
+/// A later change will extend this with per-group aggregates; for now it carries only
 /// the [`GroupKey`].
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]

@@ -572,6 +572,7 @@ jobs:
           scripts/check-baseline-paths.test.mjs
           scripts/ci-capacity-report.test.mjs
           scripts/session-log-guards.test.mjs
+          scripts/check-migrations-immutable.test.mjs
           scripts/pins.test.mjs
           scripts/heavy-lock.test.mjs
           scripts/prune-advisory-waivers.test.mjs

@@ -1,7 +1,7 @@
 use super::*;
 
 // ============================================================================
-// C-3c — orphaned attachments GC tests
+// Orphaned attachments GC tests
 // ============================================================================
 
 /// Helper: insert a row into `attachments` for the GC test.
@@ -33,7 +33,7 @@ async fn insert_attachment_row(
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn cleanup_orphaned_attachments_dir_missing_is_noop() {
-    // C-3c safety check: no `attachments/` subdirectory under
+    // safety check: no `attachments/` subdirectory under
     // `app_data_dir` → handler returns Ok and touches nothing.
     let (pool, dir) = test_pool().await;
     crate::materializer::cleanup_orphaned_attachments(&pool, None, dir.path())
@@ -47,7 +47,7 @@ async fn cleanup_orphaned_attachments_dir_missing_is_noop() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn cleanup_orphaned_attachments_dir_empty_is_noop() {
-    // C-3c safety check: empty `attachments/` → no-op.
+    // safety check: empty `attachments/` → no-op.
     let (pool, dir) = test_pool().await;
     let attachments = dir.path().join("attachments");
     tokio::fs::create_dir_all(&attachments).await.unwrap();
@@ -62,7 +62,7 @@ async fn cleanup_orphaned_attachments_dir_empty_is_noop() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn cleanup_orphaned_attachments_all_referenced_keeps_files() {
-    // C-3c happy path: every file in `attachments/` has a matching
+    // happy path: every file in `attachments/` has a matching
     // row in the `attachments` table → no files removed.
     let (pool, dir) = test_pool().await;
     let attachments = dir.path().join("attachments");
@@ -91,7 +91,7 @@ async fn cleanup_orphaned_attachments_all_referenced_keeps_files() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn cleanup_orphaned_attachments_all_orphaned_are_removed() {
-    // C-3c reconciliation path: 3 files on disk, 0 rows referencing
+    // reconciliation path: 3 files on disk, 0 rows referencing
     // them → all 3 unlinked.
     let (pool, dir) = test_pool().await;
     let attachments = dir.path().join("attachments");
@@ -118,7 +118,7 @@ async fn cleanup_orphaned_attachments_all_orphaned_are_removed() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn cleanup_orphaned_attachments_mixed_referenced_and_orphaned() {
-    // C-3c mixed case: 2 referenced files + 1 orphan → only the
+    // mixed case: 2 referenced files + 1 orphan → only the
     // orphan unlinked, references untouched.
     let (pool, dir) = test_pool().await;
     let attachments = dir.path().join("attachments");
@@ -199,7 +199,7 @@ async fn cleanup_orphaned_attachments_uses_read_pool() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn cleanup_orphaned_attachments_subdir_walk() {
-    // C-3c subdirectory walk: a file under `attachments/sub/` must be
+    // subdirectory walk: a file under `attachments/sub/` must be
     // Walked into and removed if unreferenced. large-vault
     // layouts may organize attachments into subdirectories.
     let (pool, dir) = test_pool().await;
@@ -498,7 +498,7 @@ async fn cleanup_orphaned_attachments_never_unlinks_bytes_a_live_blob_row_maps_3
 #[cfg(unix)]
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn cleanup_orphaned_attachments_unlink_error_is_non_fatal() {
-    // C-3c robustness: when an unlink fails (e.g. parent directory is
+    // robustness: when an unlink fails (e.g. parent directory is
     // read-only), the GC pass must still complete Ok and continue
     // processing other files. Skipped on Windows because Unix-style
     // chmod doesn't translate to a "remove blocked" semantic there.

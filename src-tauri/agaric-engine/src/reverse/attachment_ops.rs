@@ -214,7 +214,7 @@ pub async fn reverse_add_attachment(
 ///
 /// Empty only. `fs_path` is `#[serde(default)]` on
 /// [`agaric_store::op::DeleteAttachmentPayload`] for op-log rows written
-/// before C-3, which deserialize to `""`; those keep the original payload's
+/// they recorded `fs_path`, which deserialize to `""`; those keep the original payload's
 /// path, which is all that was ever recorded for them.
 ///
 /// One other "is it stale too?" case resolves to *no worse than the
@@ -225,14 +225,14 @@ pub async fn reverse_add_attachment(
 ///   calls `reject_replicated_targets` first, and every other undo/redo
 ///   target query filters `is_replicated = 0` (#2481/#2549).
 ///
-/// # Residual: a LEGACY pre-C-3 delete of a repointed row false-refuses
+/// # Residual: a LEGACY delete (no `fs_path`) of a repointed row false-refuses
 ///
 /// "All that was ever recorded for them" is accurate but incomplete: for a
 /// legacy delete it is also a REFUSAL CASE, structurally identical to the
 /// redo residual below, and it deserves saying out loud rather than being
 /// left as a fallback footnote.
 ///
-/// A `delete_attachment` op written before C-3 carries no `fs_path` at all,
+/// A `delete_attachment` op written before it recorded `fs_path` carries none,
 /// so this function has nothing to adopt and the reverse is reconstructed
 /// from the ORIGINAL `add_attachment` payload — the pre-#3706-review
 /// behaviour, for exactly the ops that predate the fix. If one of the three
@@ -245,9 +245,9 @@ pub async fn reverse_add_attachment(
 /// point, and equally not closable from inside this function: the
 /// information was never written. Closing it would mean reading the live row
 /// — but for a legacy delete the row is already gone by undo time, so there
-/// is nothing to read; the only real fix is the delete-time capture that C-3
-/// added, which by definition cannot apply retroactively. The exposure
-/// therefore shrinks on its own as pre-C-3 ops age out of op-log retention.
+/// is nothing to read; the only real fix is the delete-time `fs_path`
+/// capture, which by definition cannot apply retroactively. The exposure
+/// therefore shrinks on its own as such ops age out of op-log retention.
 /// Strictly better than pre-#3706 either way (which would have committed a
 /// row over the reclaimed path instead of refusing), but a false refusal, not
 /// a fixed path.
@@ -416,9 +416,8 @@ pub(super) fn adopt_delete_time_state(
 ///
 /// The lookup predicate is
 /// `op_type = 'add_attachment' AND attachment_id = ?1`, served by the
-/// partial index `idx_op_log_attachment_id` (migration 0064 / SQL-review
-/// B-4). This is O(log N) on the number of attachment ops, mirroring the
-/// `block_id` denormalisation done for the block-scoped reverse-op
+/// partial index `idx_op_log_attachment_id` (migration 0064). This is O(log N) on the number of
+/// attachment ops, mirroring the `block_id` denormalisation done for the block-scoped reverse-op
 /// lookups in `block_ops` and `property_ops` (migration 0030).
 pub async fn reverse_delete_attachment(
     pool: &SqlitePool,
@@ -432,7 +431,7 @@ pub async fn reverse_delete_attachment(
     // shape used by `block_ops::find_prior_text`,
     // `block_ops::find_prior_position`, and
     // `property_ops::find_prior_property`. Reads the native indexed
-    // `op_log.attachment_id` column (migration 0064 / SQL-review B-4)
+    // `op_log.attachment_id` column (migration 0064)
     // — the partial index `idx_op_log_attachment_id` covers the
     // `WHERE attachment_id IS NOT NULL` subset, so `add_attachment`
     // and `delete_attachment` rows are O(log N) lookups.

@@ -1,6 +1,7 @@
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   clearConsoleErrors,
+  emitMockEvent,
   expect,
   focusBlockById,
   getConsoleErrors,
@@ -94,11 +95,13 @@ test.describe('Done panel @journal', () => {
         return invoke(cmd, args, ...rest)
       }
     })
-    // A property change makes the panel read again; that read is the one that fails.
-    await ipc(page, 'set_property', {
-      blockId: SEED_IDS.PAGE_PROJECTS,
-      key: 'effort',
-      value: { value_text: '1d' },
+    // A property-change event makes the panel read again; that read is the one that fails. The
+    // event, not a write: a write's change feed sends a second invalidation once the background
+    // queue settles, and when that lands after the flag drops, its read succeeds and takes the
+    // Retry button away before the click.
+    await emitMockEvent(page, 'block:properties-changed', {
+      block_id: SEED_IDS.PAGE_PROJECTS,
+      changed_keys: ['effort'],
     })
     const done = page.locator('#journal-done-panel')
     await expect(done.getByRole('alert')).toHaveText(/Failed to load completed items\./)
