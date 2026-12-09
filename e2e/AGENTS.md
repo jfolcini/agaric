@@ -58,7 +58,6 @@ Every PR whose diff reaches them runs specs this way, in `_validate.yml`'s `brid
 
 Root rule: [AGENTS.md § Testing invariants](../AGENTS.md#testing-invariants-anti-drift). A Playwright green proves nothing about backend parity; the conformance harness does.
 
-- [`conformance-coverage.test.ts`](../src/lib/tauri-mock/__tests__/conformance-coverage.test.ts) fails a new mutating command unless it gains a fixture in `conformance/fixtures/` or a `NO_FIXTURE_ALLOWLIST` waiver with a written reason (stale or read-only waivers also fail).
 - A new mock handler test is a conformance fixture unless its header says why it cannot be.
 - Write the fixture (seed + ops + optional `scenarios` tags) without `expected`, and let the backend author it: the recipe is in [`src-tauri/tests/AGENTS.md` § Conformance fixtures](../src-tauri/tests/AGENTS.md#conformance-fixtures). Red `conformance.test.ts` means the mock diverges: fix the handler under `src/lib/tauri-mock/handlers/`, never the backend. A divergence unsafe to mirror becomes a `.skip` with a `// DRIFT(#763)` comment plus an issue, unless a decision says the mock never mirrors it: #5071 keeps the markdown grammar in Rust only (`markdown_imports`, and the render steps in `QUERY_STEPS_BACKEND_ONLY`).
 - The mock refuses the commands it leaves to the backend (`real-backend-stubs.test.ts` lists them: meetings, History's reverts and diffs, compaction), so a spec that drives one goes on `REAL_BACKEND_SPECS`.
