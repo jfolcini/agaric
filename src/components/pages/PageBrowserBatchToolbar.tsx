@@ -263,9 +263,7 @@ export function PageBrowserBatchToolbar({
     // rendered at click time, and freezes it for the duration of the await.
     setBusy(true)
     try {
-      const { deleted_count: count, affected_page_ids: cascadedPageIds } = unwrap(
-        await commands.deleteBlocksByIds(ids),
-      )
+      const { affected_page_ids: cascadedPageIds } = unwrap(await commands.deleteBlocksByIds(ids))
       // #4007 — drop every trashed page from the `[[` picker's name cache;
       // it is filled once per space and has no other delete signal.
       // #4008 review note 3 — one event per id is O(ids x listeners x pages)
@@ -303,6 +301,8 @@ export function PageBrowserBatchToolbar({
       useTabsStore.getState().removePages([...ids, ...cascadedPageIds])
       onClearSelection()
       onMutated()
+      // Pages, not `deleted_count`: that counts every block the cascade trashed.
+      const count = new Set([...ids, ...cascadedPageIds]).size
       notify.success(t('pageBrowser.batch.trashed', { count }), {
         action: {
           label: t('action.undo'),
