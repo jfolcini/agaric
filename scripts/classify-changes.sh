@@ -303,10 +303,11 @@ ui_unbundled_re='^src/(lib/tauri-mock/|test-setup\.ts$)|/__tests__/'
 # module-level data, which the coverage map does not record, and they hold the
 # accessible names every area's specs select by.
 pw_unpickable_re='^src/lib/i18n/'
-# Files outside the frontend set that the Playwright job reads:
-# `e2e/interface-zoom.spec.ts` sizes its viewport from `tauri.conf.json`, and
-# the job sets up through the `playwright-setup` composite.
-pw_reads_re='^(src-tauri/tauri\.conf\.json$|\.github/actions/playwright-setup/)'
+# Files the Playwright job reads, whatever else routes them:
+# `e2e/interface-zoom.spec.ts` sizes its viewport from `tauri.conf.json`, the
+# job sets up through the `playwright-setup` composite, and the three scripts
+# pick and deal the specs it runs.
+pw_reads_re='^(src-tauri/tauri\.conf\.json$|\.github/actions/playwright-setup/|scripts/(e2e-related\.sh|e2e-coverage-map\.mjs|playwright-shard\.mjs)$)'
 
 # Single pass, no `break`: every path must be inspected. A docs path sets
 # `docs` and nothing else: no suite, build or lane reads
