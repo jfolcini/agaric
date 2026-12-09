@@ -9,10 +9,12 @@ import JSZip from 'jszip'
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   attachFile,
+  clearConsoleErrors,
   closePageProperties,
   confirmEach,
   expect,
   focusBlockById,
+  getConsoleErrors,
   importFile,
   importFolder,
   ipc,
@@ -929,6 +931,11 @@ test.describe('Bibliography import @markdown', { tag: '@real-only' }, () => {
     await expect(
       page.locator('[data-sonner-toast]').filter({ hasText: 'Failed to import refs.json' }),
     ).toContainText('Failed to import refs.json: CSL-JSON must be an array of entry objects')
+    // The refusal is logged as every failed import is.
+    expect(getConsoleErrors(page)).toEqual([
+      expect.stringContaining('bibliography import failed: refs.json'),
+    ])
+    clearConsoleErrors(page)
   })
 })
 

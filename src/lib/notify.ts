@@ -71,7 +71,7 @@ function notifyDefault(message: NotifyMessage, ...rest: OptionalOpts): string | 
  * upload retries). Wraps `notify.error` with an `action` shaped the
  * same way across every call site:
  *
- *   notify.retry(t('sync.failed'), () => syncNow())
+ *   notify.retry(t('device.syncFailed'), () => syncNow())
  *   notify.retry(err, () => syncNow(), { id: 'sync-retry' })
  *
  * The `id` is auto-set to `'retry'` when the caller omits one so
@@ -123,7 +123,7 @@ interface NotifyMethods {
 //
 // Deduplication note: sonner natively dedupes by the `id` field on
 // `ExternalToast`. To collapse repeated errors (e.g., sync-loop noise)
-// pass a stable `id` in the opts: `notify.error(t('sync.failed'), { id:
+// pass a stable `id` in the opts: `notify.error(t('device.syncFailed'), { id:
 // 'sync-error' })`. The `notify.retry(...)` helper below auto-sets a
 // generic `id` so the common retry pattern dedupes by default.
 const methods: NotifyMethods = {
