@@ -1,6 +1,6 @@
-# Session 4728 — e2e coverage of the Pages, page header, Trash and references controls
+# Session 4743 — e2e coverage of the Pages, page header, Trash and references controls
 
-Issue #7343 asks for end-to-end coverage of every control a user can operate. This is the first of two PRs for the journal-pages area: the Pages browser, the page header, Trash, the references panels and the Advanced query facets. Session 4729 covers the Journal, Agenda and History.
+Issue #7343 asks for end-to-end coverage of every control a user can operate. This is the first of two PRs for the journal-pages area: the Pages browser, the page header, Trash, the references panels and the Advanced query facets. Session 4744 covers the Journal, Agenda and History.
 
 ## Premise check
 
