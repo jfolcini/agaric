@@ -1,4 +1,4 @@
-# Session 4743 — legacy item IDs out of src-tauri
+# Session 4751 — legacy item IDs out of src-tauri
 
 The maintainer asked for every mention of the pre-GitHub tracking-list IDs (`PEND-37`, `C-2b`, `S-5`, `M-19b`, `NEW-3`, `SQL-A3`, …) to go, except in session logs. This PR covers `src-tauri/`; everything else is the frontend PR, so each runs only its own CI lanes.
 
