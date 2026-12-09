@@ -134,14 +134,14 @@ async function pickStdin(root) {
   }
 }
 
-const isMainModule =
-  !!process.argv[1] && realpathSync(import.meta.filename) === realpathSync(process.argv[1])
 function printUnknown(root) {
   const map = JSON.parse(readFileSync(path.join(root, MAP), 'utf8'))
   const onDisk = { specs: globSync('e2e/*.spec.ts', { cwd: root }).toSorted() }
   console.log(unknownSpecs(map, onDisk).join(' '))
 }
 
+const isMainModule =
+  !!process.argv[1] && realpathSync(import.meta.filename) === realpathSync(process.argv[1])
 function lacks(olderPath) {
   const read = (file) => JSON.parse(readFileSync(file, 'utf8'))
   const unknown = unknownSpecs(read(olderPath), read(path.join(ROOT, MAP)))
