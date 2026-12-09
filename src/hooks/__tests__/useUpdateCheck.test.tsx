@@ -328,7 +328,7 @@ describe('install flow', () => {
 
   // #7341 — the updater plugin rejects with a bare string, which read
   // "Update install failed: Update install failed".
-  it('shows the generic copy once when the install rejects with a non-Error', async () => {
+  it("names the updater's reason when the install rejects with a bare string", async () => {
     const downloadAndInstall = vi.fn(() => Promise.reject('signature mismatch'))
     mockCheck.mockResolvedValueOnce({ version: '1.2.3', downloadAndInstall })
 
@@ -338,7 +338,9 @@ describe('install flow', () => {
     const action = (opts as unknown as { action: { onClick: () => void } }).action
     action.onClick()
 
-    await waitFor(() => expect(notify.error).toHaveBeenCalledWith('Update install failed'))
+    await waitFor(() =>
+      expect(notify.error).toHaveBeenCalledWith('Update install failed: signature mismatch'),
+    )
   })
 
   it('aborts the install when flushAllDrafts rejects (mid-edit safety)', async () => {

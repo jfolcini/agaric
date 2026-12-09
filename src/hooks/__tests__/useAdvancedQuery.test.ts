@@ -188,7 +188,16 @@ describe('useAdvancedQuery — a rejected query', () => {
     })
   })
 
-  it('shows the generic copy for an IPC refusal', async () => {
+  it('translates a coded validation refusal by its code', async () => {
+    mockedRun.mockRejectedValue({ kind: 'validation', code: 'InvalidFilter', message: 'bad key' })
+    const { result } = renderHook(() => useAdvancedQuery({ filters: [] }))
+
+    await waitFor(() => {
+      expect(result.current.error).toBe(t('pageBrowser.filter.invalidFilter'))
+    })
+  })
+
+  it('shows the generic copy for a storage failure', async () => {
     mockedRun.mockRejectedValue({ kind: 'database', message: 'Database error: locked' })
     const { result } = renderHook(() => useAdvancedQuery({ filters: [] }))
 
