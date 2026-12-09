@@ -1,6 +1,6 @@
 name: OpenSSF Scorecard
 
-# PEND-41 R10 — OpenSSF Scorecard supply-chain audit.
+# OpenSSF Scorecard supply-chain audit.
 #
 # Why these triggers: weekly only, never per push (slots are the scarce
 # resource, `.github/AGENTS.md` § Runner slots). The score lags a change by up

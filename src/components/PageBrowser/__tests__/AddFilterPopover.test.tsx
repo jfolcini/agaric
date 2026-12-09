@@ -1,12 +1,12 @@
 /**
- * Phase 4 + (D24) — AddFilterPopover tests.
+ * Phase 4 — AddFilterPopover tests.
  *
  * This suite exercises the REAL component: the Radix Popover is NOT
  * mocked here (it was in the original Phase-4 test). We open the popover by
  * clicking the trigger and assert against the portalled content, so the
  * focus-restore-on-close, reset-on-onOpenChange(false), the predicate emit
- * paths (Eq/Ne/Exists/NotExists), the D24 path-exclude toggle, and the
- * D14 (Apply disabled when required input empty) / D21 (autoFocus + Enter)
+ * paths (Eq/Ne/Exists/NotExists), the path-exclude toggle, and the
+ * Apply-disabled-when-required-input-empty / autoFocus + Enter
  * behaviour are all covered end-to-end.
  */
 
@@ -78,7 +78,7 @@ describe('AddFilterPopover', () => {
     ).toBeInTheDocument()
   })
 
-  // E19 — the value-bearing facets (Tag / Page path / Has property /
+  // The value-bearing facets (Tag / Page path / Has property /
   // Last-edited / Priority) carry short descriptions too, not just the three
   // boolean facets.
   it('renders the helper descriptions for the value-bearing facets', async () => {
@@ -157,7 +157,7 @@ describe('AddFilterPopover', () => {
     })
   })
 
-  // E1 — the offered Priority values are `PRIORITY_LEVELS`, NOT a hardcoded
+  // The offered Priority values are `PRIORITY_LEVELS`, NOT a hardcoded
   // `A/B/C`; a level button emits that exact string so the backend
   // `b.priority = ?` match succeeds.
   it('offers exactly the priority levels 1/2/3', async () => {
@@ -250,7 +250,7 @@ describe('AddFilterPopover', () => {
     })
   })
 
-  // D24: the path-exclude toggle emits PathGlob{exclude:true} ("not path:").
+  // The path-exclude toggle emits PathGlob{exclude:true} ("not path:").
   it('emits a PathGlob primitive (exclude=true) when the Exclude toggle is on', async () => {
     const user = userEvent.setup()
     const onAddFilter = vi.fn<(f: FilterPrimitive) => void>()
@@ -269,7 +269,7 @@ describe('AddFilterPopover', () => {
     })
   })
 
-  // D24: the default op is Eq; key + value → Eq with a Text payload.
+  // The default op is Eq; key + value → Eq with a Text payload.
   it('emits HasProperty with an Eq predicate when a value is given (default op)', async () => {
     const user = userEvent.setup()
     const onAddFilter = vi.fn<(f: FilterPrimitive) => void>()
@@ -288,7 +288,7 @@ describe('AddFilterPopover', () => {
     })
   })
 
-  // D24: selecting "is not" emits an Ne predicate.
+  // Selecting "is not" emits an Ne predicate.
   it('emits HasProperty with an Ne predicate when "is not" is chosen', async () => {
     const user = userEvent.setup()
     const onAddFilter = vi.fn<(f: FilterPrimitive) => void>()
@@ -308,7 +308,7 @@ describe('AddFilterPopover', () => {
     })
   })
 
-  // D24: "exists" hides the value input and emits an Exists predicate on the
+  // "exists" hides the value input and emits an Exists predicate on the
   // key alone (Apply enabled with no value).
   it('emits HasProperty with an Exists predicate and hides the value input', async () => {
     const user = userEvent.setup()
@@ -333,7 +333,7 @@ describe('AddFilterPopover', () => {
     })
   })
 
-  // D24: "doesn't exist" emits a NotExists predicate, value input hidden.
+  // "doesn't exist" emits a NotExists predicate, value input hidden.
   it('emits HasProperty with a NotExists predicate (value input hidden)', async () => {
     const user = userEvent.setup()
     const onAddFilter = vi.fn<(f: FilterPrimitive) => void>()
@@ -406,7 +406,7 @@ describe('AddFilterPopover', () => {
     expect(screen.getByText('Filters')).toBeInTheDocument()
   })
 
-  // --- D14: Apply disabled while the required input is empty ---
+  // --- Apply disabled while the required input is empty ---
   it('disables Apply while the path input is empty and enables it once filled', async () => {
     const user = userEvent.setup()
     render(<AddFilterPopover onAddFilter={vi.fn()} />)
@@ -422,7 +422,7 @@ describe('AddFilterPopover', () => {
     expect(apply).toHaveAttribute('aria-disabled', 'false')
   })
 
-  it('does not emit on Enter while the path input is empty (D14)', async () => {
+  it('does not emit on Enter while the path input is empty', async () => {
     const user = userEvent.setup()
     const onAddFilter = vi.fn<(f: FilterPrimitive) => void>()
     render(<AddFilterPopover onAddFilter={onAddFilter} />)
@@ -435,7 +435,7 @@ describe('AddFilterPopover', () => {
     expect(onAddFilter).not.toHaveBeenCalled()
   })
 
-  it('disables Apply in the property editor while the key is empty (D14)', async () => {
+  it('disables Apply in the property editor while the key is empty', async () => {
     const user = userEvent.setup()
     render(<AddFilterPopover onAddFilter={vi.fn()} />)
     await openPopover(user)
@@ -451,8 +451,8 @@ describe('AddFilterPopover', () => {
     expect(apply).toBeEnabled()
   })
 
-  // D24: for Eq/Ne the value is required too — key alone keeps Apply disabled.
-  it('keeps Apply disabled for Eq while the value is empty (D24)', async () => {
+  // For Eq/Ne the value is required too — key alone keeps Apply disabled.
+  it('keeps Apply disabled for Eq while the value is empty', async () => {
     const user = userEvent.setup()
     render(<AddFilterPopover onAddFilter={vi.fn()} />)
     await openPopover(user)
@@ -466,8 +466,8 @@ describe('AddFilterPopover', () => {
     expect(apply).toBeEnabled()
   })
 
-  // --- D21: HasProperty editor autoFocus + Enter-to-apply ---
-  it('autofocuses the property key input when the editor opens (D21)', async () => {
+  // --- HasProperty editor autoFocus + Enter-to-apply ---
+  it('autofocuses the property key input when the editor opens', async () => {
     const user = userEvent.setup()
     render(<AddFilterPopover onAddFilter={vi.fn()} />)
     await openPopover(user)
@@ -476,7 +476,7 @@ describe('AddFilterPopover', () => {
     expect(screen.getByLabelText('Property key')).toHaveFocus()
   })
 
-  it('applies the property filter on Enter from the value input (D21)', async () => {
+  it('applies the property filter on Enter from the value input', async () => {
     const user = userEvent.setup()
     const onAddFilter = vi.fn<(f: FilterPrimitive) => void>()
     render(<AddFilterPopover onAddFilter={onAddFilter} />)
@@ -493,7 +493,7 @@ describe('AddFilterPopover', () => {
     })
   })
 
-  it('does not emit on Enter in the property editor while the key is empty (D14)', async () => {
+  it('does not emit on Enter in the property editor while the key is empty', async () => {
     const user = userEvent.setup()
     const onAddFilter = vi.fn<(f: FilterPrimitive) => void>()
     render(<AddFilterPopover onAddFilter={onAddFilter} />)

@@ -9,13 +9,13 @@
  *     created; where several pages hold the name, the lowest id does
  *     (#6278);
  *   - a `[[Page#anchor]]` token is the page titled `Page#anchor` when one
- *     exists (D10), else its page; the block anchors the backend resolves to
+ *     exists, else its page; the block anchors the backend resolves to
  *     `((ULID))` refs are not modelled;
  *   - a `[[Page|label]]` token keeps its label as `[[id|label]]` unless the
- *     label is the page's title (D9);
+ *     label is the page's title;
  *   - a body holding a `|` reads as the first of its readings (whole, then
  *     each prefix before a `|`, longest first) that names a page, else splits
- *     on its first `|` (D10);
+ *     on its first `|`;
  *   - a tag is the smallest-id tag of the same normalised name, else created.
  *
  * Created pages come first, in name order, a page under `Tag/` after the tag

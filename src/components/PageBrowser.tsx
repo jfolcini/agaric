@@ -389,7 +389,7 @@ export function PageBrowser({ onPageSelect }: PageBrowserProps): React.ReactElem
     },
   })
 
-  // P1-F1 — append the settled result count to the pending filter
+  // Append the settled result count to the pending filter
   // announcement once the refetch finishes (#1263).
   useFilterAnnouncementSettle({
     loading,
@@ -571,7 +571,7 @@ export function PageBrowser({ onPageSelect }: PageBrowserProps): React.ReactElem
   // rows. Drives both the body branch and the grid-role suppression.
   const showNoMatch = isFiltering && filteredPages.length === 0
 
-  // E13 — keep the free-text count chip basis-consistent. The text box
+  // Keep the free-text count chip basis-consistent. The text box
   // narrows only the LOADED set client-side, so its numerator
   // (`matchedPageCount`) is loaded-basis. Pairing it with the server
   // filtered total (`displayTotalCount`) would skew "X of Y matching"
@@ -595,11 +595,11 @@ export function PageBrowser({ onPageSelect }: PageBrowserProps): React.ReactElem
             onFilterTextChange={setFilterText}
             sortOption={sortOption}
             onSortChange={setSortOption}
-            // E13 — basis-consistent denominator: server total normally,
+            // Basis-consistent denominator: server total normally,
             // loaded distinct count when a text query is active (the text
             // box only narrows loaded pages, so a server total there skews).
             totalCount={headerTotalCount}
-            // E7 — the count-chip numerator is the DISTINCT matched-page
+            // The count-chip numerator is the DISTINCT matched-page
             // count, not the grouped-row count (`filteredPages` under-counts
             // namespaced subtrees and double-counts starred+namespaced pages).
             filteredCount={matchedPageCount}
@@ -786,7 +786,7 @@ export function PageBrowser({ onPageSelect }: PageBrowserProps): React.ReactElem
         {loadMoreAnnouncement}
       </output>
 
-      {/* P1-F1 — polite announcement of compound-filter add/remove plus the
+      {/* Polite announcement of compound-filter add/remove plus the
           settled result count, so screen-reader users hear the central
           chip interaction (which silently refetches the list). */}
       <output className="sr-only" aria-live="polite" data-testid="filter-announcement">

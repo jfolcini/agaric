@@ -1053,7 +1053,7 @@ export function parseParagraph(
 /**
  * The first block-level production that matches at `lines[i]`, or `null` when
  * only the paragraph fallback would. A line that matches here interrupts the
- * paragraph before it (D2); one that does not is a line of that paragraph.
+ * paragraph before it; one that does not is a line of that paragraph.
  */
 function matchBlockProduction(
   lines: readonly string[],

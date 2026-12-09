@@ -12,7 +12,7 @@
  * already-shaped [`FrontendSpan`] records and only enforces the backend's two
  * hard caps defensively: ≤512 spans per IPC call (chunked) and ≤64 attributes
  * per span (truncated). Everything PII-relevant is the producer's job, enforced
- * by the M4 guard.
+ * by the interaction-name registry.
  */
 
 import type { FrontendSpan } from '@/lib/bindings'

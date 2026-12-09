@@ -67,7 +67,7 @@ function priorityRow(args: Record<string, unknown>): CommandReturns['set_priorit
 
 /**
  * The three commands this hook can fire, each answering what its binding
- * declares; a test overrides the one it is about. `get_property` is the F-37
+ * declares; a test overrides the one it is about. `get_property` is the
  * `blocked_by` probe that runs when a task cycles to DONE, and answers "no
  * such property" unless a test says otherwise.
  */
@@ -582,12 +582,12 @@ describe('useBlockProperties undo notifications', () => {
 })
 
 // ---------------------------------------------------------------------------
-// F-37: dependency warning when cycling to DONE on a blocked task
+// Dependency warning when cycling to DONE on a blocked task
 // ---------------------------------------------------------------------------
 
 const mockedToastWarning = vi.mocked(toast.warning)
 
-describe('useBlockProperties handleToggleTodo F-37 dependency warning', () => {
+describe('useBlockProperties handleToggleTodo dependency warning', () => {
   /**
    * Route both `set_todo_state` and `get_property` IPC calls. The
    * gutter-cycle path fires the dependency check fire-and-forget after

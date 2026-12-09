@@ -8,7 +8,7 @@
  *    `InvalidFilter` toast path.
  *  - `useInfiniteQuery` wiring (pages / loading / hasMore / loadMore /
  *    reload / totalCount).
- * The locally-retained `displayTotalCount` (+ D20): adopts
+ * The locally-retained `displayTotalCount`: adopts
  *    the hook's first-page total, ignores cursor-page `null`s, resets on a
  *    query-basis change, and decrements on an optimistic delete.
  *  - The delete flow via `usePageDelete`, with the count-decrementing
@@ -71,7 +71,7 @@ async function withCursorRecovery<T>(
 }
 
 /**
- * E18 — the backend can reject a malformed / disallowed compound filter
+ * The backend can reject a malformed / disallowed compound filter
  * with an `InvalidFilter`-coded validation error (#2251 — a structured
  * `code` field, formerly an `InvalidFilter:` message prefix). Without
  * explicit recognition this falls through to the generic
@@ -200,7 +200,7 @@ export function usePageBrowserData({
               .then(unwrap),
           pageParam,
         ).catch((err: unknown) => {
-          // E18 — a malformed/disallowed compound filter rejects with an
+          // A malformed/disallowed compound filter rejects with an
           // `InvalidFilter`-coded error. Surface a specific toast (the
           // offending filter, not the list, is the problem) and re-throw a
           // cancellation-shaped error, which `isError` leaves out, so the
@@ -345,20 +345,20 @@ export function usePageBrowserData({
     setDisplayTotalCount(undefined)
   }, [currentSpaceId, sortOption, wireFiltersKey])
 
-  // + D20 — locally-retained total for the count chip.
+  // Locally-retained total for the count chip.
   //
-  // D6 (FE half): the backend now computes `total_count` only on the
+  // The backend now computes `total_count` only on the
   // first page (`req.after.is_none()`) and returns `null` on cursor
   // pages. `usePaginatedQuery` is last-write-wins, so a cursor page would
   // blank the hook's `totalCount`. We retain the first-page value here
   // and only overwrite it when the hook reports a fresh number, so the
   // chip keeps showing the total across load-more.
   //
-  // D20: the chip must also drop by one on an optimistic delete (the
+  // The chip must also drop by one on an optimistic delete (the
   // delete path mutates `pages` directly, never re-running the COUNT), so
   // this is local mutable state rather than a pure mirror of the hook.
   // Adopt the hook's total only when it is a real number, and only once a
-  // fetch has SETTLED (`!isFetching`). A cursor page returning `null` (D6)
+  // fetch has SETTLED (`!isFetching`). A cursor page returning `null`
   // leaves `totalCount` `undefined`; ignoring that keeps the retained
   // first-page value on screen.
   //
@@ -394,7 +394,7 @@ export function usePageBrowserData({
   // means a failed delete, which leaves `pages` unchanged, also leaves
   // the count unchanged.
   //
-  // E15 — a commit-synced snapshot of `pages` so `setPagesForDelete` can
+  // A commit-synced snapshot of `pages` so `setPagesForDelete` can
   // compute the array delta WITHOUT reading `prev` from inside a
   // cache updater. Keeping the delta math (and the dependent
   // `setDisplayTotalCount`) outside the updater makes the path idempotent
@@ -405,7 +405,7 @@ export function usePageBrowserData({
   })
   const setPagesForDelete = useCallback(
     (updater: (prev: BlockRow[]) => BlockRow[]) => {
-      // E15 — the count decrement must NOT live inside the cache
+      // The count decrement must NOT live inside the cache
       // updater: React StrictMode (dev) double-invokes a `useState`
       // updater to surface impurity, and a nested `setDisplayTotalCount`
       // is a side effect, so it would fire — and decrement — twice.

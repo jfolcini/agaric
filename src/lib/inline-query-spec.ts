@@ -1,6 +1,5 @@
 /**
- * Structured payload for inline `{{query …}}` blocks (P2 — inline-query
- * unification).
+ * Structured payload for inline `{{query …}}` blocks.
  *
  * Historically an inline query block stored a legacy flat text grammar after the
  * `{{query ` marker (`tag:work`, `property:k=v`, `type:backlinks target:…`),

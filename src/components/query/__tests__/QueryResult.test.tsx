@@ -661,7 +661,7 @@ describe('QueryResult – table mode', () => {
   ) {
     mockedInvoke.mockImplementation(async (cmd: string) => {
       // `type:tag` reroutes through the rich `run_advanced_query` engine
-      // (P2). The tag-prefix resolution IPC returns no exact matches; the
+      // The tag-prefix resolution IPC returns no exact matches; the
       // rows below are what the rich engine yields for this query.
       if (cmd === 'list_tags_by_prefix') return []
       if (cmd === 'run_advanced_query') {
@@ -1165,7 +1165,7 @@ describe('QueryResult – table mode', () => {
 describe('QueryResult – multi-filter (filtered)', () => {
   // Shorthand `property:key=value` and `tag:prefix` syntax (and their AND
   // combinations) now reroute through the rich `run_advanced_query` engine
-  // (P2). The parsed `type: 'filtered'` shape is translated to a single
+  // The parsed `type: 'filtered'` shape is translated to a single
   // `And` `FilterExpr`; the legacy `filtered_blocks_query` IPC no longer
   // fires for faithfully-translatable shapes.
   it('single property shorthand filter dispatches to run_advanced_query', async () => {

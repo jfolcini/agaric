@@ -1,5 +1,5 @@
 /**
- * GraphView — force-directed graph of page relationships (F-33).
+ * GraphView — force-directed graph of page relationships.
  *
  * Nodes = pages, edges = [[links]] between pages.
  *

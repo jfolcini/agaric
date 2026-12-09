@@ -4,7 +4,7 @@
  * (`LinkMatches::find` in markdown.rs): the full title under `nameKey`, then
  * an alias, else create; where several pages hold the name, the lowest id
  * (#6278). Before this the rule compared the namespace LEAF, so typing the full
- * title of an existing `Project/Roadmap` created a twin (E10).
+ * title of an existing `Project/Roadmap` created a twin.
  */
 
 import { readFileSync } from 'node:fs'
