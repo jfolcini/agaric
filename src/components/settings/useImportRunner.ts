@@ -276,18 +276,14 @@ export function useImportRunner(): UseImportRunner {
 
   // #1927 — navigate to a just-imported page. The run result keeps only the
   // page title (`navTitle`), so resolve the title→id through
-  // `resolvePageByAlias` (a page's title is one of its aliases), scoped to
-  // the target space, then reuse the app's `navigateToPage` action. No-op
-  // if the title can't be resolved (e.g. the page was renamed out from
-  // under us) — the import itself already succeeded.
+  // `resolvePageTitle`, scoped to the target space, then reuse the app's
+  // `navigateToPage` action. No-op if no page holds the title (e.g. the page
+  // was renamed out from under us) — the import itself already succeeded.
   const goToImportedPage = useCallback(
     async (title: string, spaceId: string) => {
       try {
-        const hit = unwrap(await commands.resolvePageByAlias(title, requireActiveScope(spaceId)))
-        if (hit) {
-          const [pageId, resolvedTitle] = hit
-          navigateToPage(pageId, resolvedTitle ?? title)
-        }
+        const hit = unwrap(await commands.resolvePageTitle(title, requireActiveScope(spaceId)))
+        if (hit.page_id !== null) navigateToPage(hit.page_id, hit.title)
       } catch (err) {
         logger.error(
           'DataSettingsTab',

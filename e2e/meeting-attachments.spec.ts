@@ -124,6 +124,30 @@ test.describe('/meeting makes a meeting page linked from the block @attachments 
   })
 })
 
+test.describe('The new meeting toast’s Undo takes the meeting back @attachments @pages @editor', () => {
+  test('the meeting page and its link are gone, after leaving the page too', async ({ page }) => {
+    const day = await today(page)
+    const title = `Standup ${day}`
+    const dialog = await openMeetingDialog(page)
+    await dialog.getByLabel('Title').fill('Standup')
+    await dialog.getByRole('button', { name: 'Create meeting' }).click()
+    await expect(dialog).toBeHidden()
+    const block = page.locator(`li[data-block-id="${BLOCK_GS_1}"]`)
+    await expect(block.getByText(title, { exact: true })).toBeVisible()
+    expect(await meetingPage(page, title)).not.toBeNull()
+
+    const toast = page.locator('[data-sonner-toast][data-front="true"]')
+    await expect(toast).toContainText(`Created "${title}"`)
+    await toast.getByRole('button', { name: 'Undo' }).click()
+
+    await expect.poll(() => meetingPage(page, title)).toBeNull()
+    await expect(block.getByText(title, { exact: true })).toHaveCount(0)
+    await reopenPage(page, 'Getting Started')
+    await expect(block).toBeVisible()
+    await expect(block.getByText(title, { exact: true })).toHaveCount(0)
+  })
+})
+
 test.describe('New meeting from the palette links the meeting from today’s journal @attachments @pages @search @editor @journal', () => {
   test('the open journal shows the link, and the dialog remembers the template', async ({
     page,

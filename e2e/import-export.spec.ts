@@ -521,6 +521,124 @@ test.describe('Evernote links between notes @markdown', () => {
   })
 })
 
+test.describe('Import run and result controls @markdown @settings', () => {
+  test.beforeEach(async ({ page }) => {
+    await waitForBoot(page)
+  })
+
+  async function personalTitles(page: Page): Promise<(string | null)[]> {
+    const pages = await ipc<{ content: string | null }[]>(page, 'list_all_pages_in_space', {
+      scope: { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL },
+      tagIds: null,
+    })
+    return pages.map(({ content }) => content)
+  }
+
+  test('Cancel stops the run between files, keeping the pages imported before it', async ({
+    page,
+  }) => {
+    await navigateToDataSettings(page)
+    // Hold the second file's import until Cancel is pressed, so the run is mid-way.
+    await page.evaluate(() => {
+      type Invoke = (cmd: string, args?: unknown, options?: unknown) => Promise<unknown>
+      const w = window as unknown as {
+        __TAURI_INTERNALS__: { invoke: Invoke }
+        releaseImport?: () => void
+      }
+      const real = w.__TAURI_INTERNALS__.invoke
+      let imports = 0
+      w.__TAURI_INTERNALS__.invoke = (cmd, args, options) => {
+        if (cmd === 'import_markdown' && ++imports === 2) {
+          return new Promise<void>((resolve) => {
+            w.releaseImport = resolve
+          }).then(() => real(cmd, args, options))
+        }
+        return real(cmd, args, options)
+      }
+    })
+    await page.getByTestId('import-file-input').setInputFiles(
+      ['cancel-a', 'cancel-b', 'cancel-c'].map((title) => ({
+        name: `${title}.md`,
+        mimeType: 'text/markdown',
+        buffer: Buffer.from(`- ${title}-body\n`),
+      })),
+    )
+    await expect(page.getByTestId('import-progress')).toContainText('Importing file 2 of 3')
+    await page.getByRole('button', { name: 'Cancel', exact: true }).click()
+    await page.evaluate(() => (window as unknown as { releaseImport: () => void }).releaseImport())
+    await expect(page.getByTestId('import-result-cancelled')).toHaveText(
+      'Import cancelled — 2 files imported.',
+    )
+
+    const titles = await personalTitles(page)
+    expect(titles).toEqual(expect.arrayContaining(['cancel-a', 'cancel-b']))
+    expect(titles).not.toContain('cancel-c')
+  })
+
+  test('Show all lists every warning, Show less the first five, and View opens the page', async ({
+    page,
+  }) => {
+    const lines = Array.from({ length: 6 }, (_, i) => `- warn-${i}\n  repeat:: never-${i}\n`)
+    await importFile(
+      page,
+      'import-file-input',
+      'warn-list.md',
+      lines.join(''),
+      'Imported “warn-list”',
+    )
+    await expect(page.getByTestId('import-warnings-heading')).toHaveText('6 warnings')
+    await page.getByTestId('import-result-details').locator('summary').click()
+    const items = page.getByTestId('import-warning-item')
+    await expect(items).toHaveCount(5)
+    await page.getByRole('button', { name: 'Show all', exact: true }).click()
+    await expect(items).toHaveCount(6)
+    await page.getByRole('button', { name: 'Show less', exact: true }).click()
+    await expect(items).toHaveCount(5)
+
+    await page
+      .getByTestId('import-result')
+      .getByRole('button', { name: 'View', exact: true })
+      .click()
+    await expect(page.locator('[aria-label="Page title"]')).toHaveText('warn-list')
+    await expect(rowOf(page, 'warn-0')).toBeVisible()
+  })
+
+  test('Cancel in the restore dialog creates no space and imports nothing', async ({ page }) => {
+    const root = path.join(mkdtempSync(path.join(os.tmpdir(), 'pw-vault-cancel-')), 'Vault')
+    const files: Record<string, string> = {
+      'Personal/.agaric/space.json': JSON.stringify({
+        name: 'Personal',
+        propertyDefinitions: [],
+        titles: {},
+      }),
+      'Personal/vc-roadmap.md': '- from the vault\n',
+      'vc_space/.agaric/space.json': JSON.stringify({
+        name: 'vc/space',
+        propertyDefinitions: [],
+        titles: {},
+      }),
+      'vc_space/vc-trip.md': '- go\n',
+    }
+    for (const [name, text] of Object.entries(files)) {
+      mkdirSync(path.dirname(path.join(root, name)), { recursive: true })
+      writeFileSync(path.join(root, name), text)
+    }
+
+    await navigateToDataSettings(page)
+    await page.getByTestId('import-folder-input').setInputFiles(root)
+    const dialog = page.getByTestId('import-vault-dialog')
+    await expect(dialog).toContainText('vc/space: created')
+    await dialog.getByRole('button', { name: 'Cancel', exact: true }).click()
+    await expect(dialog).toBeHidden()
+    // The buttons are disabled until the run ends, so a restore would have written by now.
+    await expect(page.getByRole('button', { name: 'Choose files', exact: true })).toBeEnabled()
+
+    const spaces = await ipc<{ name: string }[]>(page, 'list_spaces', undefined)
+    expect(spaces.map(({ name }) => name).toSorted()).toEqual(['Personal', 'Work'])
+    expect(await personalTitles(page)).not.toContain('vc-roadmap')
+  })
+})
+
 // ===========================================================================
 // 2c. What only the real importer stores. The mock's `import_markdown` is a
 // declared approximation (flat, no nesting, links, task keywords, properties or
