@@ -88,10 +88,14 @@ afterEach(async () => {
   })
 })
 
+/** Waits for the loaded settings to be applied, not just requested: a change made before then saves the defaults. */
 async function renderLoaded() {
   const result = render(<NotificationsTab />)
   await waitFor(() => {
     expect(mockGetSettings).toHaveBeenCalledTimes(1)
+  })
+  await act(async () => {
+    await mockGetSettings.mock.results[0]?.value
   })
   return result
 }
