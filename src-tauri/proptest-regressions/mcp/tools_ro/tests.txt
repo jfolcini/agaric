@@ -5,4 +5,3 @@
 # It is recommended to check this file in to source control so that
 # everyone who runs the test benefits from these saved cases.
 cc 55ff2d064326227ea4353b7c8544ef15a1522c175b91ab1acd2fe61870d06ab4 # shrinks to query = "A"
-cc 0da88dad7fd071f5f063387f435d16531c9e054e8b8b2956b8e991c61bfb0a05 # shrinks to query = "A"
