@@ -32,7 +32,7 @@ version: 2
 # `lint-and-build` (npm) and the cargo stack groups all group majors too.
 #
 # Only a group that says otherwise narrows the range. Two do, and they
-# are the `*` catch-alls named `minor-and-patch`: a major matching no
+# are the `*` catch-all groups named `minor-and-patch`: a major matching no
 # earlier pattern falls out of them and lands as its own PR. That is the
 # review isolation this file actually buys — for unlisted deps, not for
 # everything.
