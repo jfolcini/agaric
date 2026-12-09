@@ -7,7 +7,7 @@ description: Work the GitHub backlog in batches — pick an issue (plan-labelled
 
 Plan → build (parallel) → test → review → log → commit → PR → next batch. Reconcile open PRs at batch boundaries, never by polling.
 
-The bar for everything below is `AGENTS.md` § How we work. Three deletions and a one-line fix is a good batch; a framework is not. Every PR the loop opens follows [agaric-pr](../agaric-pr/SKILL.md), from claim to merge; this skill adds the orchestration. One item shipped in one session is [ship-issue](../ship-issue/SKILL.md).
+The bar for everything below is `AGENTS.md` § How we work. Three deletions and a one-line fix is a good batch; a framework is not. Every PR the loop opens follows [agaric-pr](../agaric-pr/SKILL.md), from claim to merge; this skill adds the orchestration. One item shipped in one session is [ship-issue](../ship-issue/SKILL.md); an idea not yet a `plan` issue is [design-feature](../design-feature/SKILL.md).
 
 References, loaded only when needed:
 
