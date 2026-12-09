@@ -1,11 +1,14 @@
 import type { Page } from '@playwright/test'
 
+import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   activeDialog,
   expect,
+  ipc,
   navigateToView,
   openPropertySheet,
   openSettingsTab,
+  seedSearchBlocks,
   test,
   waitForBoot,
 } from './helpers'
@@ -168,5 +171,86 @@ test.describe("Values that don't fit a property @settings @editor", () => {
         exact: true,
       }),
     ).toBeVisible()
+  })
+})
+
+test.describe("Days that don't fit a datetime property @settings @editor", () => {
+  // Berlin is UTC+1 in November, so 09:30 there is 08:30Z.
+  test.use({ timezoneId: 'Europe/Berlin' })
+
+  test('Set all to this time gives every day that time; Cancel and Back write nothing', async ({
+    page,
+  }) => {
+    await ipc(page, 'create_property_def', {
+      spaceId: SEED_IDS.SPACE_PERSONAL,
+      key: 'launch',
+      valueType: 'date',
+      options: null,
+      multiple: null,
+    })
+    const ids = await seedSearchBlocks(page, [
+      { content: 'Launch one', parentId: '00000000000000000000PAGE05' },
+      { content: 'Launch two', parentId: '00000000000000000000PAGE05' },
+    ])
+    const days = ['2026-11-14', '2026-11-20']
+    for (const [i, blockId] of ids.entries()) {
+      await ipc(page, 'set_property', {
+        blockId,
+        key: 'launch',
+        value: { value_date: days[i] },
+      })
+    }
+    // A day under a datetime key is kept as text, a datetime as a date.
+    const stored = () =>
+      Promise.all(
+        ids.map(async (blockId) => {
+          const row = await ipc<{ value_text: string | null; value_date: string | null } | null>(
+            page,
+            'get_property',
+            { blockId, key: 'launch' },
+          )
+          return row?.value_date ?? row?.value_text
+        }),
+      )
+    await navigateToView(page, 'Journal')
+    await openProperties(page)
+
+    const sheet = await openPropertySheet(page, 'launch')
+    await sheet.getByRole('button', { name: 'Change type…' }).click()
+    const dialog = activeDialog(page)
+    await dialog.getByRole('combobox', { name: 'New type' }).click()
+    await page.getByRole('option', { name: 'datetime', exact: true }).click()
+    await expect(dialog.getByRole('tab', { name: "Don't fit (2)", selected: true })).toBeVisible()
+    await dialog.getByRole('button', { name: 'Change type', exact: true }).click()
+    await expect(activeDialog(page)).toHaveCount(0)
+
+    const badge = panel(page).getByTestId('property-unfit-launch')
+    await badge.click()
+    const review = dialog.getByText("2 values don't fit.")
+    await expect(review).toBeVisible()
+    await dialog.getByRole('button', { name: 'Cancel', exact: true }).click()
+    await expect(activeDialog(page)).toHaveCount(0)
+    await expect(badge).toHaveText("2 don't fit")
+
+    await badge.click()
+    await dialog.getByRole('button', { name: 'Convert…', exact: true }).click()
+    await dialog.getByRole('button', { name: 'Back', exact: true }).click()
+    await expect(review).toBeVisible()
+    await dialog.getByRole('button', { name: 'Move to…', exact: true }).click()
+    await dialog.getByRole('button', { name: 'Back', exact: true }).click()
+    await expect(review).toBeVisible()
+    expect(await stored()).toEqual(days)
+
+    await dialog.getByRole('button', { name: 'Convert…', exact: true }).click()
+    await dialog.getByLabel('Time for every day', { exact: true }).fill('09:30')
+    await dialog.getByRole('button', { name: 'Set all 2 to this time', exact: true }).click()
+    await dialog.getByRole('button', { name: 'Convert 2', exact: true }).click()
+    await expect(activeDialog(page)).toHaveCount(0)
+    await expect.poll(stored).toEqual(['2026-11-14T08:30Z', '2026-11-20T08:30Z'])
+
+    await navigateToView(page, 'Journal')
+    await openProperties(page)
+    await expect(panel(page).getByTestId('property-usage-launch')).toHaveText('2 uses')
+    await expect(badge).toHaveCount(0)
   })
 })
