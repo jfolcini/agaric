@@ -692,6 +692,51 @@ describe('classify-changes.sh', () => {
     expect(classify(['mutation-accepted.tsv'])).toEqual(CI_ONLY)
   })
 
+  // Read only by `lint`'s hooks and node tests, or by the release and publish workflows.
+  it.each([
+    '.nsprc',
+    'osv-scanner.toml',
+    '.oxlintrc.json',
+    '.oxfmtrc.json',
+    '_typos.toml',
+    '.mcp.json',
+    'components.json',
+    'packaging/aur/agaric-bin/PKGBUILD',
+    'packaging/flathub/io.github.jfolcini.Agaric.yml',
+  ])('%s alone is ci: no suite', (path) => {
+    expect(classify([path])).toEqual(CI_ONLY)
+  })
+
+  // `scripts/fix-appimage-icons.sh` copies it into the AppImage.
+  it('the Flathub metainfo is ci and builds the Linux bundle', () => {
+    expect(classify(['packaging/flathub/io.github.jfolcini.Agaric.metainfo.xml'])).toEqual({
+      ...CI_ONLY,
+      desktop: 'true',
+    })
+  })
+
+  // Vitest tests read them; no spec, build or Rust suite does.
+  it.each(['stryker.config.mjs', 'stryker.modules.mjs', 'stryker.vitest.config.mjs'])(
+    '%s runs vitest alone',
+    (path) => {
+      expect(classify([path])).toEqual({
+        ...DOCS_ONLY,
+        docs_only: 'false',
+        docs: 'false',
+        frontend: 'true',
+        vitest: 'true',
+      })
+    },
+  )
+
+  // The generated Android project is read by `android-build` alone.
+  it.each([
+    'src-tauri/gen/android/gradle/verification-metadata.xml',
+    'src-tauri/gen/android/app/build.gradle.kts',
+  ])('%s builds the APK and runs no Rust suite', (path) => {
+    expect(classify([path])).toEqual({ ...CI_ONLY, android: 'true' })
+  })
+
   it('justfile next to a manifest keeps the manifest backend', () => {
     expect(classify(['justfile', 'src-tauri/Cargo.toml'])).toMatchObject({
       backend: 'true',
@@ -1015,6 +1060,71 @@ describe('classify-changes.sh', () => {
     it('a missing base (schedule, dispatch, a new branch) runs the full set', () => {
       withRepo((dir, env) => {
         expect(classifyEvent(dir, { ...env, EVENT_NAME: 'schedule' })).toEqual(FULL_SET)
+      })
+    })
+
+    describe('an npm manifest change on a PR', () => {
+      const manifest = (dompurify: string, tauri: string) =>
+        `${JSON.stringify({ dependencies: { '@tauri-apps/api': tauri, dompurify } }, null, 2)}\n`
+      // The smoke lane stays on: it runs WebdriverIO, whose npm dependencies share the lockfile.
+      const BUNDLES_OFF = { desktop: 'false', android: 'false', real_backend: 'true' }
+      const BUNDLES_ON = { desktop: 'true', android: 'true', real_backend: 'true' }
+
+      function prAfter(
+        files: Record<string, string>,
+        check: (out: Record<string, string>) => void,
+      ) {
+        withRepo((dir, env) => {
+          const git = (...args: string[]) =>
+            spawnSync('git', args, { cwd: dir, env, encoding: 'utf8' }).stdout
+          for (const name of ['package.json', 'package-lock.json']) {
+            writeFileSync(join(dir, name), manifest('3.0.0', '2.12.0'))
+          }
+          git('add', '-A')
+          git('commit', '-qm', 'manifests')
+          const base = git('rev-parse', 'HEAD').trim()
+          for (const [name, body] of Object.entries(files)) {
+            mkdirSync(join(dir, name, '..'), { recursive: true })
+            writeFileSync(join(dir, name), body)
+          }
+          git('add', '-A')
+          git('commit', '-qm', 'bump')
+          check(
+            classifyEvent(dir, {
+              ...env,
+              EVENT_NAME: 'pull_request',
+              PR_BASE_SHA: base,
+              PR_HEAD_SHA: 'HEAD',
+            }),
+          )
+        })
+      }
+
+      it('that moves no @tauri-apps package builds no bundle, and still runs the smoke lane', () => {
+        const bumped = manifest('3.1.0', '2.12.0')
+        prAfter({ 'package.json': bumped, 'package-lock.json': bumped }, (out) => {
+          expect(out).toMatchObject({
+            ...BUNDLES_OFF,
+            frontend: 'true',
+            vitest: 'true',
+            playwright: 'true',
+          })
+        })
+      })
+
+      it('that moves an @tauri-apps package, in either file, builds both bundles', () => {
+        prAfter({ 'package-lock.json': manifest('3.0.0', '2.13.0') }, (out) => {
+          expect(out).toMatchObject(BUNDLES_ON)
+        })
+      })
+
+      it('next to a bundle path still builds both bundles', () => {
+        prAfter(
+          { 'package.json': manifest('3.1.0', '2.12.0'), 'src-tauri/tauri.conf.json': '{}\n' },
+          (out) => {
+            expect(out).toMatchObject(BUNDLES_ON)
+          },
+        )
       })
     })
 
