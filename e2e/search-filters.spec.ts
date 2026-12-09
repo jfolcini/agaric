@@ -5,6 +5,8 @@
  * and tags combined by AND, OR and `not-tag:`.
  */
 
+import type { Page } from '@playwright/test'
+
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   expect,
@@ -138,7 +140,7 @@ type Seed = Omit<SearchSeed, 'content'>
 
 /** Seed `keep` and `drop` blocks that all hold `MARK`; `<token> MARK` must render exactly `keep`. */
 async function expectFilterKeeps(
-  page: import('@playwright/test').Page,
+  page: Page,
   token: string,
   keep: Seed[],
   drop: Seed[],
@@ -257,13 +259,13 @@ test.describe('Structured DSL filters narrow the results @search', () => {
 // ===========================================================================
 
 /** Open Add filter and pick `category` from its menu. */
-async function openFilterForm(page: import('@playwright/test').Page, category: string) {
+async function openFilterForm(page: Page, category: string) {
   await page.getByTestId('add-filter-button').click()
   await page.getByTestId('filter-helper-menu').getByText(category, { exact: true }).click()
 }
 
 /** Pick `option` from the Select labelled `label` inside the open Add filter popover. */
-async function pickInForm(page: import('@playwright/test').Page, label: string, option: string) {
+async function pickInForm(page: Page, label: string, option: string) {
   await page.getByRole('combobox', { name: label, exact: true }).click()
   await page
     .locator('[data-slot="select-content"]')
@@ -277,7 +279,7 @@ async function pickInForm(page: import('@playwright/test').Page, label: string, 
  * the form's `chip` must show and the results must be exactly `keep`, as typing `chip mark` gives.
  */
 async function expectFormKeeps(
-  page: import('@playwright/test').Page,
+  page: Page,
   { mark, chip, keep, drop }: { mark: string; chip: string; keep: Seed[]; drop: Seed[] },
   build: () => Promise<void>,
 ): Promise<void> {
@@ -410,7 +412,7 @@ test.describe('Add filter forms build the typed token (#7343) @search', () => {
 // ===========================================================================
 
 /** Create a tag in the Personal space; returns its id. */
-async function createTag(page: import('@playwright/test').Page, name: string): Promise<string> {
+async function createTag(page: Page, name: string): Promise<string> {
   const { id } = await ipc<{ id: string }>(page, 'create_block', {
     blockType: 'tag',
     content: name,
@@ -427,7 +429,7 @@ async function createTag(page: import('@playwright/test').Page, name: string): P
  * `<prefix>b/child` (a tag nested under `<prefix>b`), and neither; returns
  * their ids by those names.
  */
-async function seedTagCombinations(page: import('@playwright/test').Page, prefix: string) {
+async function seedTagCombinations(page: Page, prefix: string) {
   const a = await createTag(page, `${prefix}a`)
   const b = await createTag(page, `${prefix}b`)
   const child = await createTag(page, `${prefix}b/child`)

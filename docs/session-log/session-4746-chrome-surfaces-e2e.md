@@ -1,6 +1,6 @@
 # Session 4746 — e2e coverage of filter forms, canvas, media, toasts and dialogs (#7343)
 
-Issue #7343 inventoried every control without an end-to-end test; this session took the rest of the `chrome` area after session 4745: the report's scenarios S3 and S8 to S12 and its graph rows. Each row was re-checked against `main` before building; each new test was shown red by breaking the code it covers.
+Issue #7343 inventoried every control without an end-to-end test; this session took the rest of the `chrome` area after session 4750: the report's scenarios S3 and S8 to S12 and its graph rows. Each row was re-checked against `main` before building; each new test was shown red by breaking the code it covers.
 
 ## Fixed
 

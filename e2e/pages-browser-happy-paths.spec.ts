@@ -7,6 +7,7 @@ import {
   clearConsoleErrors,
   createPageFromPagesView,
   expect,
+  failNext,
   getConsoleErrors,
   navigateToView,
   openAddFilter,
@@ -306,20 +307,7 @@ test('a page deleted from the list comes back on Undo, and a failed delete goes 
   await expect(grid(page).getByText('Projects', { exact: true })).toBeVisible()
 
   // The first delete fails; the confirm stays open, and Retry deletes once it is closed.
-  await page.evaluate(() => {
-    const internals = (
-      window as unknown as {
-        __TAURI_INTERNALS__: { invoke: (c: string, a?: unknown) => Promise<unknown> }
-      }
-    ).__TAURI_INTERNALS__
-    const invoke = internals.invoke
-    let failed = false
-    internals.invoke = (c, a) => {
-      if (c !== 'delete_block' || failed) return invoke(c, a)
-      failed = true
-      return Promise.reject({ kind: 'database', message: 'database is locked' })
-    }
-  })
+  await failNext(page, 'delete_block', 'database is locked')
   await deleteRow('Meetings')
   await confirm.getByRole('button', { name: 'Delete', exact: true }).click()
   const failed = toast(page, 'Failed to delete page')
