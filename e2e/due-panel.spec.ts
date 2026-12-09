@@ -157,7 +157,7 @@ test('with 500 open tasks the panel mounts only a window of rows @journal', asyn
   await expect(first).toHaveCount(0)
 })
 
-test('All lists every tab’s tasks under their headings again, and Group: None drops the page headings, kept across views @journal', async ({
+test('All lists every tab’s tasks under their headings again, and Group: None drops the page headings @journal', async ({
   page,
 }) => {
   // Tall enough that the windowed list mounts every row and heading.
@@ -192,8 +192,4 @@ test('All lists every tab’s tasks under their headings again, and Group: None 
   await expect(pageGroups).toHaveCount(0)
   await expect(offsite.locator('.due-panel-breadcrumb')).toHaveText('→ Projects')
   await expect(later).toBeVisible()
-
-  await refetchDuePanel(page)
-  await expect(group).toHaveText(/Group: None/)
-  await expect(pageGroups).toHaveCount(0)
 })

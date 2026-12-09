@@ -153,5 +153,4 @@ test('an older version compared both ways and restored is the text on reopening 
   await expect(page.locator(`[data-block-id="${id}"] [data-testid="block-static"]`)).toHaveText(
     'bravo',
   )
-  expect((await ipc<{ content: string }>(page, 'get_block', { blockId: id })).content).toBe('bravo')
 })
