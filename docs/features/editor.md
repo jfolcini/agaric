@@ -491,7 +491,7 @@ Code: `src/hooks/useDebouncedContentCommit.ts`, `src-tauri/agaric-engine/src/edi
 
 ### Instant block edits
 
-Structural block edits (create, remove, reorder, indent and dedent, move) apply instantly and and roll back if the save fails.
+Structural block edits (create, remove, reorder, indent and dedent, move) apply instantly and roll back if the save fails.
 
 Code: `src/lib/block-id.ts`, `src/stores/page-blocks-reducers.ts`, `src/stores/page-blocks-move.ts`
 

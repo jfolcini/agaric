@@ -96,7 +96,7 @@ const FENCE_RE = /^(`{3,}|~{3,})/
  * `> `, or `1. ` marker, a later pattern in the chain could match again
  * against the block's own leftover text and strip a SECOND, coincidental
  * "marker" that was never structural, silently losing those characters
- * (#4552 slice 1; `docs/architecture/list-ergonomics.md:181-188`).
+ * (#4552 slice 1; `docs/architecture/list-ergonomics.md` § Markdown round-trip).
  */
 export function stripBlockMarker(line: string): string {
   if (CALLOUT_RE.test(line)) return line.replace(CALLOUT_RE, '')

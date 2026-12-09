@@ -597,7 +597,7 @@ describe('WelcomeModal', () => {
       }
     })
 
-    // UX.md:113 — "Error states must include a way to retry or recover."
+    // docs/UX.md § Conventional patterns — "Error states must include a way to retry or recover."
     it('the sample-pages failure toast carries a working Retry action', async () => {
       const user = userEvent.setup()
 
