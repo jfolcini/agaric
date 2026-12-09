@@ -126,22 +126,30 @@ test.describe('Search history @search @spaces', () => {
   })
 
   test('Delete on the highlighted row removes that entry', async ({ page }) => {
-    await submit(page, 'keep-me')
-    await submit(page, 'delete-me')
+    await submit(page, 'oldest')
+    await submit(page, 'middle')
+    await submit(page, 'newest')
     const dropdown = await openHistoryDropdown(page)
     const input = page.getByPlaceholder('Search blocks...')
 
     await input.press('ArrowUp')
-    await expect(input).toHaveValue('delete-me')
+    await input.press('ArrowUp')
+    await input.press('ArrowUp')
+    await input.press('ArrowDown')
+    await expect(input).toHaveValue('middle')
+    await expect(dropdown.getByTestId('search-history-entry-1')).toHaveAttribute(
+      'aria-selected',
+      'true',
+    )
     await input.press('Delete')
     await expect(input).toHaveValue('')
-    await expect(dropdown.getByTestId('search-history-entry-0')).toHaveText(/keep-me/)
 
     await navigateToView(page, 'Pages')
     await navigateToView(page, 'Search')
     const reopened = await openHistoryDropdown(page)
-    await expect(reopened.getByTestId('search-history-entry-0')).toHaveText(/keep-me/)
-    await expect(reopened.getByTestId('search-history-entry-1')).toHaveCount(0)
+    await expect(reopened.getByTestId('search-history-entry-0')).toHaveText(/newest/)
+    await expect(reopened.getByTestId('search-history-entry-1')).toHaveText(/oldest/)
+    await expect(reopened.getByTestId('search-history-entry-2')).toHaveCount(0)
   })
 
   test('disable toggle stops recording new submissions; enable resumes', async ({ page }) => {
