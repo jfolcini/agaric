@@ -1,15 +1,9 @@
 name: e2e-tauri runtime packages
 description: >-
   Install what the real-backend specs run (`e2e-tauri-weekly.yml`'s `specs`
-  job), from a `.deb` cache when one exists. `ci.yml`'s
-  `e2e-tauri-apt-cache` job runs this on every main push so the key stays warm;
-  the specs job restores it, and falls back to the mirror on a miss.
-
-inputs:
-  warm-only:
-    description: "`apt-install`'s `warm-only`."
-    required: false
-    default: 'false'
+  job), from a `.deb` cache when one exists. A `main` run saves it on a miss
+  (`ci.yml` runs the lane on every run that tests) and every PR's run restores
+  it; a miss falls back to the mirror.
 
 runs:
   using: composite
@@ -35,7 +29,6 @@ runs:
       uses: ./.github/actions/apt-install
       with:
         cache: 'true'
-        warm-only: ${{ inputs.warm-only }}
         packages: >-
           webkit2gtk-driver
           xvfb

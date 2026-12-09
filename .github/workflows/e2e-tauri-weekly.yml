@@ -1,8 +1,9 @@
 # =============================================================================
 # The real-binary smoke lane: WebdriverIO + tauri-driver (#155, #6926)
 # =============================================================================
-# It runs nightly, on every release tag, and on a PR whose diff touches what
-# only the binary shows or the UI its specs drive (`real_backend` in
+# It runs every spec on each `main` run that tests (`ci.yml`'s `e2e-tauri`
+# job) and on every release tag, and on a PR whose diff touches what only the
+# binary shows or the UI its specs drive (`real_backend` in
 # `scripts/classify-changes.sh`). On every PR its `e2e-tauri-gate` job
 # reports, as a required status-check context (#4671), pinned with `dco` and
 # `validate / validate-all` by `branch-protection-assert.yml`. It stays a
@@ -27,20 +28,13 @@
 # `REAL_BACKEND_SPECS`, which `_validate.yml`'s `bridge-specs` runs per PR.
 # =============================================================================
 
-# The display name drops "weekly", which stopped being true here. The FILENAME
-# does not: `check-workflow-liveness.mjs` keys its watchdog entry on it.
+# The display name drops "weekly", which stopped being true here.
 name: e2e-tauri
 
 on:
-  schedule:
-    # Nightly, 02:43 UTC — off-peak and a non-:00 minute so this heavy job
-    # does not pile onto the top-of-hour cron rush on GitHub's shared runners.
-    #
-    # Deliberately staggered ahead of scheduled-deep-checks (daily 04:17), so
-    # this lane drains before that far heavier one starts. Running both on the
-    # same minute made the two heaviest lanes contend for the same runner pool.
-    # Keep these two crons apart when changing either. See #3168.
-    - cron: '43 2 * * *'
+  # No cron: `main` runs the whole lane several times a day, so drift in the
+  # floating apt packages, WebKitGTK or the runner image shows on the next
+  # merge's run, and a day without merges has nothing for it to break.
   workflow_dispatch: {}
   # Every PR to main, with no `paths:` filter: a `paths`-skipped workflow
   # produces no check run at all, and a required context that never reports
@@ -48,15 +42,15 @@ on:
   # runs; `gate` always reports.
   pull_request:
     branches: [main]
-  # `release.yml`'s `e2e-tauri` job.
+  # `ci.yml`'s and `release.yml`'s `e2e-tauri` jobs.
   workflow_call: {}
 
-# Per-REF, so a new push supersedes only that PR's own in-flight run: PR runs
-# carry `refs/pull/<n>/merge` and cron runs `refs/heads/main`, disjoint groups.
-# Under `workflow_call` the context is the caller's, so `github.workflow` is
-# `Release` there: a dispatch on a release tag cannot cancel the release's run.
+# A new push supersedes only that PR's own in-flight run. Any other run is in a
+# group of its own (under `workflow_call` the run id is the caller's), so a
+# `main` run that started testing is never cancelled by the next one, and a
+# dispatch cannot cancel a release's run.
 concurrency:
-  group: e2e-tauri-weekly-${{ github.workflow }}-${{ github.ref }}
+  group: e2e-tauri-weekly-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: true
 
 permissions:
@@ -73,8 +67,8 @@ jobs:
   # Is this diff relevant to the lane? `scripts/classify-changes.sh`'s
   # `real_backend`: does the change touch what only the binary shows (its
   # classes are listed beside `real_backend_re`), or UI one of its specs is
-  # tagged for? Everything else is the bridge's per PR. Schedule, dispatch and
-  # `release.yml`'s call (a tag push) have no diff and run every spec. When no
+  # tagged for? Everything else is the bridge's per PR. Dispatch and the
+  # callers (a push to `main` or a tag) pass no diff and run every spec. When no
   # path needs the whole lane, `real_backend_specs` lists the changed specs
   # still on disk and those tagged with a UI path's areas, and the run step
   # passes just those (#5853); helpers, `wdio.conf.ts` or any other lane path

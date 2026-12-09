@@ -444,6 +444,37 @@ test.describe('page mode block menu (#5972) @editor @pages @journal', () => {
     }
   })
 
+  test('the selection’s other task state rows: TODO, DOING, and Clear task state', async ({
+    page,
+  }) => {
+    const { ids } = await seedRows(page, 'Menu bulk rows', [
+      [0, 'top'],
+      [0, 'one'],
+      [0, 'two'],
+      [0, 'last'],
+    ])
+    await openInPageMode(page, 'Menu bulk rows', 4)
+    const states = async () =>
+      await Promise.all(
+        ids.map(
+          async (id) =>
+            (await ipc<{ todo_state: string | null }>(page, 'get_block', { blockId: id }))
+              .todo_state,
+        ),
+      )
+
+    for (const [name, state] of [
+      ['Set task state to TODO', 'TODO'],
+      ['Set task state to DOING', 'DOING'],
+      ['Clear task state', null],
+    ] as const) {
+      await selectBlocks(page, 1, 2)
+      await rightClick(page, ids[1])
+      await pick(page, name)
+      await expect.poll(states).toEqual([null, state, state, null])
+    }
+  })
+
   test('a typed word not saved yet is saved before the row runs, and an empty block’s menu has no reference to copy', async ({
     page,
   }) => {

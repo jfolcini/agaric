@@ -293,6 +293,37 @@ test.describe('the rarer inserts @editor', () => {
     await expect(table.locator('tr').first().locator('th, td')).toHaveCount(2)
   })
 
+  test('Insert query in More opens the query builder, whose query is stored in the block', async ({
+    page,
+  }) => {
+    await waitForBoot(page)
+    await openPage(page, 'Getting Started')
+    await focusBlockById(page, BLOCK_GS_1)
+    await page.keyboard.press('Control+a')
+    await page.keyboard.press('Delete')
+
+    await pressInMore(page, 'Insert query')
+    await page.getByLabel('Tag prefix').fill('work')
+    await page.getByRole('button', { name: 'Insert query', exact: true }).click()
+
+    await expect
+      .poll(
+        async () =>
+          (await ipc<{ content: string | null }>(page, 'get_block', { blockId: BLOCK_GS_1 }))
+            .content,
+      )
+      .toBe('{{query type:tag expr:work}}')
+    const result = page
+      .locator(`[data-testid="sortable-block"][data-block-id="${BLOCK_GS_1}"]`)
+      .getByTestId('query-result')
+    // Editing another block leaves this one, which then renders its query.
+    await focusBlockById(page, '0000000000000000000B10CK02')
+    await expect(result).toBeVisible()
+    await saveBlock(page, 'Escape')
+    await reopenPage(page, 'Getting Started')
+    await expect(result).toBeVisible()
+  })
+
   test('the Date menu’s rows show their shortcuts', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await waitForBoot(page)
@@ -491,6 +522,43 @@ test.describe('Image resize / align toolbar (#1170) @editor @attachments', () =>
     const preset = toolbar.getByTestId('image-resize-50')
     await preset.click()
     await expect(preset).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  test('each size and alignment preset is stored on the block, and the last kept on return', async ({
+    page,
+  }) => {
+    for (const [name, key, value] of [
+      ['Large (75%)', 'image_width', '75'],
+      ['Full (100%)', 'image_width', '100'],
+      ['Small (25%)', 'image_width', '25'],
+      ['Align center', 'image_alignment', 'center'],
+      ['Align right', 'image_alignment', 'right'],
+    ] as const) {
+      const toolbar = await revealImageToolbar(page)
+      await toolbar.getByRole('button', { name, exact: true }).click()
+      await expect
+        .poll(
+          async () =>
+            (
+              await ipc<{ value_text: string | null } | null>(page, 'get_property', {
+                blockId: BLOCK_GS_1,
+                key,
+              })
+            )?.value_text,
+        )
+        .toBe(value)
+    }
+
+    await reopenPage(page, 'Getting Started')
+    await expect(page.getByTestId('attachment-section').first()).toHaveAttribute(
+      'data-alignment',
+      'right',
+    )
+    const toolbar = await revealImageToolbar(page)
+    await expect(toolbar.getByRole('button', { name: 'Small (25%)', exact: true })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
   })
 
   test('an alignment marks itself pressed (image_alignment change)', async ({ page }) => {
