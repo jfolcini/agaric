@@ -1159,10 +1159,12 @@ const META_ROW_MATCHERS: Record<string, MetaRowMatcher> = {
   Space: (r, f) => ownerSpaceOf({ id: r.id, page_id: r.pageId }) === f['space_id'],
   Created: (r, f) => createdInRange(r.id, f['after'], f['before']),
   LinkedFrom: (r, f) => {
-    // A `block_links` row from `source` to this block; the table keeps a
-    // trashed source's rows, so its content still counts.
-    const source = blocks.get(f['source'] as string)
-    return source !== undefined && linksTo(source, r.id)
+    // A link to this block held by any live block on the `source` page, its
+    // title row included (`compile_linked_from`).
+    const source = f['source'] as string
+    return [...blocks.values()].some(
+      (b) => b['page_id'] === source && b['deleted_at'] == null && linksTo(b, r.id),
+    )
   },
   HasParentMatching: (r, f) => {
     // `EXISTS (SELECT 1 FROM blocks p WHERE p.id = b.parent_id AND <matcher on p>)`:

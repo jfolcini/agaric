@@ -1323,7 +1323,8 @@ fn tool_desc_query() -> ToolDescription {
                                     predicate}, State {values}, Priority {values}, BlockType \
                                     {values, exclude}, DueDate {predicate}, Scheduled \
                                     {predicate}, Created {after?, before?}, LastEdited {spec}, \
-                                    LinksTo {target}, LinkedFrom {source}, ChildOf {parent}, \
+                                    LinksTo {target}, LinkedFrom {source} (a page: links held \
+                                    by any block on it), ChildOf {parent}, \
                                     HasParentMatching {matcher: <where>}, PathGlob {pattern, \
                                     exclude} (blocks on a page whose lower-case title matches the \
                                     GLOB). \

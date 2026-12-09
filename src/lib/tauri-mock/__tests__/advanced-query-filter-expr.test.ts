@@ -287,6 +287,15 @@ describe('run_advanced_query — Not over every leaf it admits (#6054 D2)', () =
     )
   })
 
+  it('LinkedFrom a page matches what a live block on it links to, not a trashed one (#7343)', () => {
+    const TRASHED = id('P4')
+    const trashed = makeBlock(TRASHED, 'content', `see [[${PARENT}]]`, PAGE, 2)
+    trashed['page_id'] = PAGE
+    trashed['deleted_at'] = '2026-01-01T00:00:00Z'
+    blocks.set(TRASHED, trashed)
+    expect(runIds(leaf({ type: 'LinkedFrom', source: PAGE }))).toEqual([CHILD])
+  })
+
   it('refuses a leaf the surface does not admit, under a Not and inside a matcher', () => {
     const invalidFilter = expect.objectContaining({ kind: 'validation', code: 'InvalidFilter' })
     expect(() => runIds(not(leaf({ type: 'Regex', pattern: 'x' })))).toThrow(invalidFilter)

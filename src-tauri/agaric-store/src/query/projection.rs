@@ -173,12 +173,13 @@ impl Projection for QueryProjection {
         )
     }
     fn compile_linked_from(&self, source: &str, alias: &str) -> WhereClause {
-        // Inbound: some block `source` authored a link whose target is this
-        // block. Inverse of `links-to`; concrete-id form.
+        // Inbound from the page `source`. A link is stored against the block
+        // that holds it, so any live block on the page counts, its title row
+        // included: the page scoping `PagesProjection::compile_orphan` uses.
         WhereClause::new(
             format!(
-                "EXISTS (SELECT 1 FROM block_links l \
-                 WHERE l.target_id = {alias}.id AND l.source_id = ?)"
+                "EXISTS (SELECT 1 FROM block_links l JOIN blocks src ON src.id = l.source_id \
+                 WHERE l.target_id = {alias}.id AND src.page_id = ? AND src.deleted_at IS NULL)"
             ),
             vec![Bind::Text(source.to_string())],
         )
