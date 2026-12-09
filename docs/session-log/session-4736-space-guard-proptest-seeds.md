@@ -1,4 +1,4 @@
-# Session 4709 — the MCP space guard fails closed, and stale proptest seeds fail a test
+# Session 4736 — the MCP space guard fails closed, and stale proptest seeds fail a test
 
 Two Tier 2 items of #7341, each replacing a prose rule with a check.
 
@@ -12,6 +12,8 @@ Two Tier 2 items of #7341, each replacing a prose rule with a check.
 - the JSON-RPC error-code section in `src-tauri/src/mcp/AGENTS.md`. `app_error_to_rmcp` now lists every `AppError` variant with no wildcard, so the compiler asks a new variant for its code.
 
 The walk test's two assertion messages now say what to do.
+
+Merging `main` conflicted with #7342, which had turned the error-code section into a pointer to its tests. The conflict was resolved by deleting the section, per the ruling. The log moved from 4709 to 4736 because main's max had passed 4709.
 
 Trap: the pre-push verify's MCP smoke phase needs `cargo build --bin agaric-mcp` first. Otherwise every `stub_binary_*` test fails with that hint, and the push is refused.
 
