@@ -2447,10 +2447,10 @@ export type FilterPrimitive =
  */
 { type: "LinksTo"; target: string } | 
 /**
- *  #1455 — block has an INBOUND link FROM the concrete `source` block id
- *  (inverse of [`FilterPrimitive::LinksTo`]): `EXISTS (SELECT 1 FROM block_links l WHERE
- *  l.target_id = b.id AND l.source_id = ?)`. The richer FilterExpr-source
- *  form is a follow-up; this leaf takes a concrete id.
+ *  #1455 — block has an INBOUND link FROM the page `source`: a link held
+ *  by any live block on that page, its title row included (links are
+ *  stored against the block that holds them). The richer FilterExpr-source
+ *  form is a follow-up; this leaf takes a concrete page id.
  */
 { type: "LinkedFrom"; source: string } | 
 /**
