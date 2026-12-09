@@ -44,6 +44,10 @@ Sidebar, tabs and sheets:
 
 The independent review also found the Ctrl+B test flaky under three workers: a space switch moves focus into the new journal a moment later, after the test had moved it off, so the next Ctrl+B became Bold. The test now waits for that focus before moving it. Five repeats with three workers passed.
 
+## A flake from #7375, fixed here
+
+`android-phone.spec.ts` › "a pressed Sync refused for this older version offers the releases page, which opens" (added by #7375) failed once on CI: two sync sessions where one was pressed. The app starts a sync two seconds after it opens (`useSyncTrigger`); when pairing finished inside that window, that sync's session landed after `keepSyncChannels`. A probe that waited 2.5 s after `keepSyncChannels` reproduced the red exactly (`syncChannelCount` received 2). The test now pauses the page clock after pairing, as the Retry-sync test does, and runs it once for the toast; the assertion itself is unchanged. With the fix the probe stays green, ten repeats on three workers pass, and emptying the toast's `openUrl` turns it red at the opener call.
+
 ## Dropped
 
 - SidebarTrigger primitive: covered through the phone trigger, `mobile-drawer.spec.ts` › "the drawer opens from the header button, not from a left-edge swipe".
