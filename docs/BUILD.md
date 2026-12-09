@@ -52,7 +52,7 @@ A few specifics for that environment:
 
 Nearly every hook in `prek.toml` is `language = "system"` — it shells out to a binary that must already be on PATH, or your first `git commit` aborts. `scripts/setup-hooks.sh` (run by `npm run setup` / `just install-hooks`) installs that toolchain, mirroring CI's install set in `.github/workflows/_validate.yml` so the local gate matches CI:
 
-- **Cargo tools** (prebuilt through `cargo-binstall`; where its `api.github.com` lookup is blocked, as in a cloud session, the same prebuilt tarball fetched by its release URL; `cargo install --locked` only when both fail): `prek`, `cargo-deny`, `cargo-machete`, `sqruff`, `typos-cli`, `zizmor`, `taplo-cli`, `just`, `lychee`, and `sqlx-cli` (with `--no-default-features --features rustls,sqlite`). `cargo-nextest` is never compiled: binstall without its compile fallback, else upstream's prebuilt tarball (`https://get.nexte.st/latest/<platform>`).
+- **Cargo tools** (prebuilt through `cargo-binstall`; where its `api.github.com` lookup is blocked, as in a cloud session, the same prebuilt tarball fetched by its release URL; `cargo install --locked` only when both fail): `prek`, `cargo-deny`, `cargo-machete`, `sqruff`, `typos-cli`, `zizmor`, `taplo-cli`, `just`, `lychee`, and `sqlx-cli` (with `--no-default-features --features rustls,sqlite`). `cargo-nextest` is never compiled: binstall without its compile fallback, else upstream's release tarball, checked against its `pins.txt` sha256.
   - `zizmor` and `prek` also fall back to their PyPI wheels (`uv tool install "<tool>==<pinned>"`, symlinked into `~/.cargo/bin`): cargo-quickinstall carries no `prek` build, and a source build of `zizmor` needs a newer rustc than `rust-toolchain.toml` pins. The script installs a pinned `uv` from its verified release tarball for that.
 - **Pinned release binaries**, verified against the sha256 digests in `pins.txt`: `shellcheck` and `shfmt`, at the versions CI's `lint` job installs from the same file. A differing copy already on PATH, such as one from `apt` or `brew`, is replaced in `~/.cargo/bin`. `shfmt` reads its options from `.editorconfig`.
 - **Platform package manager** (`brew` on macOS, `apt`/`dnf`/`pacman` on Linux): `go` and `python3` — prek *builds* three hooks from pinned upstream repos rather than calling a host binary (`gitleaks` and `actionlint` via its Go backend, `conventional-pre-commit` via its Python backend).
@@ -159,7 +159,7 @@ Keep a `bacon` window open next to the editor. Defaults are sensible; optional `
 
 ### Speed up Rust builds (Linux)
 
-The link step is the long pole of incremental Rust compiles on this codebase, not codegen. Two things address that, and **`scripts/setup.sh` now wires both automatically** — you no longer copy anything by hand:
+The link step is the long pole of incremental Rust compiles on this codebase, not codegen. Two things address that, and **`scripts/setup.sh` wires both automatically**:
 
 1. **The mold linker.** `mold` is the project linker, as in CI. `setup.sh` (and `seed-worktree.sh` for a `git worktree add` checkout, whose gitignored `.cargo/config.toml` is otherwise absent) writes `.cargo/config.toml` on a Linux host, selecting `mold`; it falls back to `lld` only when mold is not installed. Install mold first:
 
@@ -182,7 +182,7 @@ The active `.cargo/config.toml` is gitignored, so it never leaks into the tree �
 
 ```bash
 npx vitest run                                   # frontend
-cd src-tauri && cargo nextest run --workspace    # backend (bare form is package-scoped only, #3212)
+cd src-tauri && cargo nextest run --workspace    # backend (bare form is package-scoped only)
 npx playwright test                              # e2e (chromium)
 PW_PORT=5557 npx playwright test                 # e2e on its own port: one per git worktree, so each tests its own bundle
 npx vitest --changed origin/main                 # while iterating: the tests the branch can reach, committed or not
@@ -222,7 +222,7 @@ cargo bench --features test-util --bench interactive_slo  # warm latency mean bu
 - **E2E** specs cover smoke flows, editor lifecycle, keyboard navigation, sync round-trip, and view dispatches. Specs live in `e2e/`. The real-backend lane (`e2e-tauri/`) also needs WebKitGTK's driver, Xvfb, D-Bus and a window manager; its recipe is in [`e2e-tauri/AGENTS.md`](../e2e-tauri/AGENTS.md#running).
 - **Bench gates**: the product target is ≤200 ms p95 for interactive commands at 100K blocks; `interactive_slo` supports it by enforcing an accumulated mean against the per-command budgets defined in that bench, not by measuring per-call p95. It runs warm in the scheduled `bench-slo` lane. The sharded `bench-smoke` lane **smoke-runs every non-SLO bench once** (`--test`) so a drifted seed/fixture fails CI instead of rotting silently (#978 — validates fixtures, not perf); `interactive_slo` is deliberately excluded because cold `--test` timings can trip its budgets falsely. Run either lane by dispatching `scheduled-deep-checks.yml` rather than building the release bench graph locally; see `src-tauri/benches/AGENTS.md`.
 
-### Mutation testing (nightly)
+### Mutation testing (weekly)
 
 ```bash
 npm run mutation                             # every module
@@ -230,21 +230,21 @@ npm run mutation -- tokenize filters-model   # only named modules
 npm run mutation -- --group 2/4              # group 2 of 4, modules dealt round-robin
 ```
 
-`#886` — [StrykerJS](https://stryker-mutator.io/) mutation testing over the frontend modules `stryker.modules.mjs` lists. It mutates each source line (flip a `&&` to `||`, drop a branch, swap a string literal, …) and checks whether the test suite actually notices; a "survived" mutant is a gap in assertion *strength*, not line coverage — coverage can be high while the tests never distinguish the mutated behaviour from the original.
+[StrykerJS](https://stryker-mutator.io/) mutation testing over the frontend modules `stryker.modules.mjs` lists. It mutates each source line (flip a `&&` to `||`, drop a branch, swap a string literal, …) and checks whether the test suite notices; a "survived" mutant is a gap in assertion *strength*, not line coverage.
 
-`#5101` — on vitest 5 the runner's per-mutant test filter matched nothing and every mutant was reported survived. `stryker.vitest.config.mjs` carries the shim that widens that filter; delete it once [stryker-js#6214](https://github.com/stryker-mutator/stryker-js/pull/6214) ships and the two Stryker packages move past it.
+`stryker.vitest.config.mjs` carries a shim that widens the runner's per-mutant test filter, which on vitest 5 matched nothing and reported every mutant survived; delete it once [stryker-js#6214](https://github.com/stryker-mutator/stryker-js/pull/6214) ships and the two Stryker packages move past it.
 
-Each module runs in its own Stryker invocation, scoped to run ONLY that module's own test file(s) — `stryker.modules.mjs` holds the mapping, and `stryker.config.mjs` / `stryker.vitest.config.mjs` explain why (vitest's default "related" test-selection resolves through barrel re-exports like `search-query/index.ts` and drags in a large set of unrelated component tests otherwise). Reports land in `reports/mutation/<module>/mutation.html` (gitignored).
+Each module runs in its own Stryker invocation, scoped to run ONLY that module's own test file(s) — `stryker.modules.mjs` holds the mapping, and `stryker.config.mjs` / `stryker.vitest.config.mjs` explain why (vitest's default "related" test-selection resolves through barrel re-exports like `search-query/index.ts` and drags in unrelated component tests). Reports land in `reports/mutation/<module>/mutation.html` (gitignored).
 
-`#3350` — the module set is chosen by RISK, not by convenience: code that reorders or renumbers the user's blocks, parses untrusted input, or rewrites text. A survivor in `page-blocks-move` means the tests would not notice the outline being silently scrambled; a survivor in a presentational helper means very little, which is why presentational code is not enrolled. Every candidate is MEASURED before enrolment (mutant count from `npx stryker run --dryRunOnly`, wall-clock and survivor count from a real single-module run) and the modules that were measured and *rejected* are listed, with their numbers and the reason, at the bottom of `stryker.modules.mjs`. Read that list before adding one more.
+The module set is chosen by RISK: code that reorders or renumbers the user's blocks, parses untrusted input, or rewrites text. Presentational code is not enrolled. Every candidate is measured before enrolment (mutant count from `npx stryker run --dryRunOnly`, wall-clock and survivors from a real single-module run), and the modules measured and *rejected* are listed, with their numbers and the reason, at the bottom of `stryker.modules.mjs`. Read that list before adding one more.
 
-A module may set `setup: true` to load `src/test-setup.ts` (needed by anything tested through the global Tauri IPC mock). It is per-module and not the default: it roughly quadruples the per-mutant test-run cost, which is most of what the rejected list is about.
+A module may set `setup: true` to load `src/test-setup.ts` (needed by anything tested through the global Tauri IPC mock). It is per-module and not the default: it multiplies the per-mutant test-run cost, which is most of what the rejected list is about.
 
-`#3350` also adds a **diff-scoped per-PR lane** (`.github/workflows/mutation-pr.yml`). `scripts/select-mutation-modules.mjs` maps the PR's diff onto the enrolled modules, the lane mutates only those (capped, so a repo-wide rename cannot turn it into the full sweep), and posts one sticky, non-blocking PR comment. It is not a required check and must never become one: equivalent mutants are undecidable in general and can never be killed, so a mutation gate carries permanent unactionable red. Its purpose is attribution — a survivor reported on the PR that caused it, while the author is still in context — not enforcement. A mutant recorded as equivalent in `mutation-accepted.tsv` is left out of the comment, as the weekly filer leaves it out of the tracking issue. Most PRs select nothing and the lane does nothing.
+A **diff-scoped per-PR lane** (`.github/workflows/mutation-pr.yml`) maps the PR's diff onto the enrolled modules (`scripts/select-mutation-modules.mjs`), mutates only those (capped), and posts one sticky, non-blocking PR comment. It is not a required check and must never become one: equivalent mutants are undecidable and can never be killed, so a mutation gate carries permanent unactionable red. Its purpose is attribution, a survivor reported on the PR that caused it. A mutant recorded as equivalent in `mutation-accepted.tsv` is left out of the comment, as the weekly filer leaves it out of the tracking issue.
 
-This is a **nightly-only, non-gating** lane (`.github/workflows/scheduled-deep-checks.yml`: one `mutants-frontend` job per module group, `--group k/n`, and `mutants-frontend-merge` over their union, #5915) — surviving mutants are triage signal for occasional audits, not a merge gate. See issue #886 for the full evaluation and rationale.
+The full sweep is a **weekly, non-gating** lane (`.github/workflows/scheduled-deep-checks.yml`: one `mutants-frontend` job per module group, `--group k/n`, and `mutants-frontend-merge` over their union) — surviving mutants are triage signal, not a merge gate.
 
-Non-gating on *score* is not the same as unable to fail. `#3330` — each group runs `run-mutation.mjs || true`, so a total Stryker crash or a module that silently dropped out used to be indistinguishable from a perfect run. The `Lane-liveness guard` step (`scripts/check-mutation-reports.mjs`, deliberately outside the `|| true`, mirroring the Rust lane's `Zero-coverage guard`) now fails `mutants-frontend-merge` when the reports directory is missing, when any module in `stryker.modules.mjs` produced no/invalid `mutation.json`, when the total mutant count is zero, or when a module counted mutants and not one was killed (#5101). Complementing it, `scripts/check-stryker-modules.mjs` (prek hook `stryker-modules-paths`, manual stage so it runs in CI, plus `src/__tests__/check-stryker-modules.test.ts` in the gating suite) fails when a path declared in `stryker.modules.mjs` no longer exists — a moved source file used to quietly turn a module into a `_no report_` row, and a test file that was never wired into `tests[]` made the lane re-report already-killed mutants as survivors (#3142: 78 reported, 22 real). Since `#3350` the same guard also rejects an unrecognised key in a module entry (a misspelled `setup` fails open, so the module quietly runs without its setup file) and asserts that every enrolled path is matched by the per-PR lane's `on.pull_request.paths` filter — a module enrolled under a tree that filter does not name would make the diff-scoped lane silently never fire, with no failing job and no run to inspect.
+Non-gating on *score* is not the same as unable to fail. Each group runs `run-mutation.mjs || true`, so the `Lane-liveness guard` step (`scripts/check-mutation-reports.mjs`, outside the `|| true`) fails `mutants-frontend-merge` when the reports directory is missing, a module in `stryker.modules.mjs` produced no or an invalid `mutation.json`, the total mutant count is zero, or a module counted mutants and killed none. `scripts/check-stryker-modules.mjs` (prek hook `stryker-modules-paths`, manual stage so CI runs it, plus `src/__tests__/check-stryker-modules.test.ts`) fails when a path declared in `stryker.modules.mjs` no longer exists, a module entry carries an unrecognised key (a misspelled `setup` fails open), or an enrolled path is not matched by the per-PR lane's `on.pull_request.paths` filter, which would make that lane silently never fire.
 
 ## Pre-commit & CI
 
@@ -257,7 +257,7 @@ The `prek.toml` file is the single source of truth for hooks. CI invokes the sam
 
 ### Pre-commit vs pre-push split
 
-Pre-commit (every `git commit`): fast hooks only, staged-file-scoped — oxlint, oxfmt, tsc, cargo fmt (auto-fix), markdownlint, md-link-targets, zizmor, sqruff, taplo, typos, snapshot redaction, IPC error-path, axe-presence, and so on. Per-commit overhead stays sub-30 s on a warm cache. A guard whose whole-tree scan takes over 500 ms of CPU is staged `manual` instead: CI's `lint` job runs it, and `prek run --hook-stage manual --all-files` runs it locally.
+Pre-commit (every `git commit`): fast hooks only, staged-file-scoped — oxlint, oxfmt, tsc, cargo fmt (auto-fix), markdownlint, md-link-targets, zizmor, sqruff, taplo, typos, snapshot redaction, IPC error-path, axe-presence, and so on. A guard whose whole-tree scan takes over 500 ms of CPU is staged `manual` instead: CI's `lint` job runs it, and `prek run --hook-stage manual --all-files` runs it locally.
 
 **`cargo-clippy`, `cargo-fmt --check`, `cargo-doc-links`, `knip`, `npm-audit`, and `lychee` are staged `pre-push` in `prek.toml`, and the related vitest and nextest runs are verifier phases, not pre-commit** — they're either too slow (clippy compiles the whole workspace + all targets; a change to `agaric-core` selects every crate's tests), too whole-repo (knip is a whole-repo dead-code scan), or too network-dependent (lychee, npm-audit hit external endpoints) for the commit path. `cargo-fmt --check` is the odd one out: it's a read-only backstop re-verification for the case where the pre-commit `cargo-fmt` auto-fixer was bypassed (`--no-verify`, or hooks not yet installed). Each runs once per push: as its own pre-push hook on a raw `git push`, or in Phase A2 of the verifier below under `scripts/push.sh`, before any test phase.
 
@@ -292,7 +292,7 @@ Pre-push (every `git push`): one chokepoint hook — `verify-ci-equivalent` — 
 
 ### Release pre-flight
 
-Pre-push does NOT run `cargo tauri build` (5-10 min wall clock per push is too slow for daily cadence). `scripts/release.sh` (see [Releasing](#releasing) below) runs this check for you, but you can also run it standalone:
+Pre-push does NOT run `cargo tauri build`: a full bundle build per push is too slow. `scripts/release.sh` (see [Releasing](#releasing) below) runs this check for you, but you can also run it standalone:
 
 ```bash
 scripts/verify-release-build.sh                   # local-OS bundle build + path probes
@@ -347,12 +347,12 @@ scripts/release.sh <new-version>          # e.g. scripts/release.sh 0.2.1
 4. **Bump + tag + push** — runs `scripts/bump-version.sh` to bump every version manifest in lockstep (`package.json`, `package-lock.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`, `src-tauri/fuzz/Cargo.lock`, `src-tauri/tauri.conf.json` — the script's `Files updated:` header is the authoritative list), GPG-sign the commit + annotated tag, and push `main` + the tag.
 5. The pushed tag triggers `.github/workflows/release.yml`, which builds every platform, attaches the artifacts to a **draft** GitHub Release, and — only if every terminal job succeeded — publishes it in a final `publish-release` job. A partial or failed release stays a draft for you to inspect on the [Releases page](https://github.com/jfolcini/agaric/releases).
 
-> **`src-tauri/fuzz/Cargo.lock` is not only a release concern.** A *version bump* is handled for you (step 4 above). But `src-tauri/fuzz` is its own workspace that path-depends on `agaric`, `agaric-store`, `agaric-sync` and `agaric-engine`, so its lock also resolves every requirement declared in the parent manifests: **adding or changing a dependency requirement in any `src-tauri/**/Cargo.toml` invalidates `src-tauri/fuzz/Cargo.lock` too**, and `_validate.yml`'s `verify-lockfiles` job (#4142) reds on every such PR until it is regenerated — even when the diff never touches `src-tauri/fuzz`. No parent-workspace cargo command reaches it, so refreshing `src-tauri/Cargo.lock` alone does not fix it. Regenerate in the same commit with `cd src-tauri/fuzz && cargo metadata --format-version 1 >/dev/null` (any cargo command *without* `--locked` rewrites the lock conservatively, keeping every pin that still satisfies the manifests; `cargo metadata` is the cheapest — it runs no build). **Do not use `cargo generate-lockfile` or a bare `cargo update` there:** they re-resolve the whole graph to the newest compatible versions and lift deliberate holds — measured on this lock, 882 packages relocked in one go. Dependabot cannot do this for you: its `/src-tauri/fuzz` entry is `lockfile-only` by design (#3432), so a `/src-tauri` bump that edits a manifest reds here and needs the one-command fix by hand. See [AGENTS.md § Coupled Dependency Updates](../AGENTS.md#coupled-dependency-updates).
+> **`src-tauri/fuzz/Cargo.lock` is not only a release concern.** A *version bump* is handled for you (step 4 above). But `src-tauri/fuzz` is its own workspace that path-depends on `agaric`, `agaric-store`, `agaric-sync` and `agaric-engine`, so its lock also resolves every requirement declared in the parent manifests: **adding or changing a dependency requirement in any `src-tauri/**/Cargo.toml` invalidates `src-tauri/fuzz/Cargo.lock` too**, and `_validate.yml`'s `verify-lockfiles` job (#4142) reds on every such PR until it is regenerated — even when the diff never touches `src-tauri/fuzz`. No parent-workspace cargo command reaches it, so refreshing `src-tauri/Cargo.lock` alone does not fix it. Regenerate in the same commit with `cd src-tauri/fuzz && cargo metadata --format-version 1 >/dev/null` (any cargo command *without* `--locked` rewrites the lock conservatively, keeping every pin that still satisfies the manifests; `cargo metadata` is the cheapest — it runs no build). **Do not use `cargo generate-lockfile` or a bare `cargo update` there:** they re-resolve the whole graph to the newest compatible versions and lift deliberate holds. Dependabot cannot do this for you: its `/src-tauri/fuzz` entry is `lockfile-only` by design (#3432), so a `/src-tauri` bump that edits a manifest reds here and needs the one-command fix by hand. See [AGENTS.md § Coupled Dependency Updates](../AGENTS.md#coupled-dependency-updates).
 
 Useful flags (see `scripts/release.sh --help`):
 
 - `--dry-run` — bump + commit + tag locally but don't push (review with `git show <tag>`).
-- `--skip-verify-build` — skip the ~5-10 min local bundle build (rely on CI).
+- `--skip-verify-build` — skip the local bundle build (rely on CI).
 - `-y` / `--yes` — skip the confirmation prompt.
 
 **An engine-format bump** (`ENGINE_FORMAT_VERSION`) stops sync with every older build, so desktop and Android must ship it in the same release: never publish by hand a draft whose Android job failed.
@@ -369,14 +369,15 @@ Useful flags (see `scripts/release.sh --help`):
 ### What `release.yml` does on tag push
 
 1. **`verify-version`** — fail-fast if the tag's version doesn't match the manifests (it's the first job; the bump already happened locally).
-2. **`validate`** — same gate as CI (`prek run --all-files`).
+2. **`validate`** — the `_validate.yml` gate CI runs.
 3. **`e2e-tauri`** — the real-backend WebdriverIO lane (`e2e-tauri-weekly.yml`) over every spec, beside the builds; a red run blocks `publish-release`.
 4. **`build-and-release`** — Linux + Windows + macOS (x86_64 + aarch64) desktop bundles, uploaded to a draft Release created up front. Per-platform steps also `cargo tauri signer sign` the updater payloads, in isolated steps whose env holds only the signing secret.
 5. **`android-launch-smoke`** — builds a release-profile x86_64 APK (`android-launch-smoke.yml`), launches it on an emulator and fails on a dead process or a crash in logcat, then runs `scripts/android-e2e-safe-area.mjs` and `scripts/android-e2e-persist.mjs` (a typed block survives `am force-stop`); the nightly lane runs the same workflow.
 6. **`android-build-and-release`** — the signed APK, built once the launch smoke is green. Without the keystore secret the job fails, so the release stays a draft.
 7. **Provenance + SBOMs** — each artifact gets a Sigstore bundle (`*.sigstore.json` — signature) and an in-toto SLSA statement (`*.intoto.jsonl` — provenance, what OpenSSF Scorecard's Signed-Releases provenance probe matches), plus, per platform, SPDX + CycloneDX SBOMs and an OpenVEX document written from that SBOM (`.github/actions/syft-sbom`): see SECURITY.md § Mitigations, "SBOM and OpenVEX".
 8. **`generate-latest-json`** — re-verifies every updater `.sig` with `minisign` against the pubkey pinned in `tauri.conf.json` (#2971), then stitches the `latest.json` the in-app updater fetches.
-9. **`publish-release`** — flips the draft to published and marks it Latest, gated on *every* terminal job above reporting success.
+9. **`finalize-release-notes`** — writes the draft's final notes: the changelog and a recipe for verifying the SLSA provenance.
+10. **`publish-release`** — flips the draft to published and marks it Latest, gated on *every* terminal job above reporting success.
 
 ### If a release tag fails at `verify-version`
 
@@ -585,7 +586,7 @@ Run after touching any `sqlx::query!` / `sqlx::query_as!` call. Commit the regen
 cd src-tauri && cargo test --lib -- specta_tests --ignored
 ```
 
-Run after touching any `#[tauri::command]` signature or any `specta::Type` derive. Commit the regenerated `src/lib/bindings.ts` alongside the Rust change. CI fails on drift via the `ts_bindings_up_to_date` Rust test, part of the `cargo nextest run` suite (not a standalone prek hook).
+Run after touching any `#[tauri::command]` signature or any `specta::Type` derive. Commit the regenerated `src/lib/bindings.ts` alongside the Rust change. CI fails on drift via the `ts_bindings_up_to_date` Rust test in its `cargo nextest run` suite.
 
 ## Troubleshooting
 
