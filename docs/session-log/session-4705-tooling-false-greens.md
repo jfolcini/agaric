@@ -7,9 +7,10 @@ Part of #7341, Tier 1: each item replaces a prose warning with a tool that now f
 - **nextest retries.** `profile.default` now has `retries = 0`, as `profile.ci` already did. The weekly `bench-perf-gates` lane passes no `--profile`, so its perf gates were retried in CI, and a local run could report a race as `FLAKY` and still pass.
 - **Playwright server reuse** is opt-in with `PW_REUSE=1`. Before, a run attached to whatever already listened on `PW_PORT`, such as a stale `vite preview` from a dead agent or another worktree's bundle, and tested that bundle.
 - **Unused `.sqlx` entries.** `scripts/clippy-sqlx-check.sh` fails on a committed entry that no query produces; it used to only warn. Today's tree has none: 823 generated, 823 committed.
+  Pre-push Phase E fails on sqlx-cli's "potentially unused queries" warning, so it no longer passes what CI fails.
 - **knip on e2e code.** knip now scans `e2e/` and `e2e-tauri/`:
   - `ui-review` and the `.e2e.ts` smoke specs are entries;
-  - 26 unused exports and their dead locals are deleted from `e2e-tauri/helpers.ts`;
+  - the 16 unused exports knip flags in `e2e-tauri/helpers.ts` are deleted, with the 10 exports and the locals only they used;
   - the "knip scans only `src/`" sentence is gone.
 
 ## Docs trimmed to match

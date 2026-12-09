@@ -77,8 +77,6 @@ GitHub GraphQL returns 403 from a Claude Code cloud session, so every `gh pr` an
 
 A worktree's `node_modules` is a symlink to the main checkout's (`scripts/seed-worktree.sh`), which lags after a lockfile change: run `npm ci` in the main checkout. Before chasing a typecheck or Playwright red outside your diff, reproduce it on a clean `origin/main` worktree.
 
-A server left on your `PW_PORT` (a dead agent's `vite preview`, still serving its old bundle) fails the run as port in use unless `PW_REUSE=1`, which tests that bundle: kill the PID from `lsof -ti :$PW_PORT` instead.
-
 ## Guards keyed on paths
 
 Removing the last file of a kind (the last `.py`) trips a fail-closed "found zero" wiring check and leaves dead extension lists: grep `scripts/` and `prek.toml` for the extension first.
