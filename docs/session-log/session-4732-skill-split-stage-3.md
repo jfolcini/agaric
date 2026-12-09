@@ -1,4 +1,4 @@
-# Session 4728 — skill split, stage 3
+# Session 4732 — skill split, stage 3
 
 Set out to slim `batch-issues` onto `agaric-pr` as an orchestrator of subsessions. This is stage 3 of the split the maintainer approved on 2026-12-09, after stage 1 (#7350). Every rule `agaric-pr`, `ship-issue` or `review-branch` already holds is gone from `batch-issues` or is a pointer. What remains is orchestration: briefing builders, coordination, model selection, the subagent path and reconciling PRs. `references/` moved under `agaric-pr`, since no open PR touched it.
 
@@ -14,6 +14,8 @@ Set out to slim `batch-issues` onto `agaric-pr` as an orchestrator of subsession
 ## Dogfooding `ship-issue`
 
 - Step 3 (red): moving `references/` before repointing made `prek run md-link-targets --all-files` red on the three `agaric-pr` links, as predicted. The session-log README's path was a code span the hook cannot see, so a grep found it (step 4, siblings and stale copies).
+
+- The brief assigned session log 4728, and another session's PR merged a 4728 first. The guard would have refused this log on its next commit, so `next-session-log.mjs --rename` moved it to 4732. This is the overtaken-number case the session-log reference now describes.
 
 ## Review
 
