@@ -669,6 +669,14 @@ describe('classify-changes.sh', () => {
 
   // This file runs the classifier, which sources the area lib; only the vitest shards run it.
   // Only the vitest tests read these scripts; no spec does.
+  // `vite.config.ts` imports it, and Playwright's web server serves that build.
+  it('the vendor chunk groups the Vite build reads run the Playwright lane', () => {
+    expect(classify(['scripts/vendor-chunk-groups.ts'])).toMatchObject({
+      playwright: 'true',
+      playwright_specs: '',
+    })
+  })
+
   it.each(['scripts/check-store-layering.mjs', 'scripts/lib/js-scanner.mjs'])(
     '%s runs vitest and no Playwright',
     (path) => {

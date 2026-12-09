@@ -334,15 +334,18 @@ ui_unbundled_re='^src/(lib/tauri-mock/|test-setup\.ts$)|/__tests__/'
 # the accessible names specs select by, and the shortcut catalog the chords
 # they press.
 pw_unpickable_re='^src/lib/(i18n/|keyboard-config)'
-# The scripts and Rust files `frontend_re` routes for their vitest tests: no
-# spec reads them, so they run no Playwright unless `pw_reads_re` names them.
+# The scripts and Rust files `frontend_re` routes for their vitest tests: they
+# run no Playwright unless `pw_reads_re` names them, as it does each one a
+# spec, the Vite build or the pick reads.
 vitest_only_re='^(scripts/|src-tauri/)'
 # Files the Playwright job reads, whatever else routes them:
 # `e2e/interface-zoom.spec.ts` sizes its viewport from `tauri.conf.json`, the
-# job sets up through the `playwright-setup` composite, and these scripts pick
-# and deal the specs it runs: this classifier, `e2e-related.sh` with the area
-# lib it sources, and the coverage map and shard dealer.
-pw_reads_re='^(src-tauri/tauri\.conf\.json$|\.github/actions/playwright-setup/|scripts/(classify-changes\.sh|e2e-related\.sh|lib/e2e-areas\.sh|e2e-coverage-map\.mjs|playwright-shard\.mjs)$)'
+# job sets up through the `playwright-setup` composite, its web server serves
+# the Vite build that `vite.config.ts` splits with `vendor-chunk-groups.ts`,
+# and these scripts pick and deal the specs it runs: this classifier,
+# `e2e-related.sh` with the area lib it sources, and the coverage map and
+# shard dealer.
+pw_reads_re='^(src-tauri/tauri\.conf\.json$|\.github/actions/playwright-setup/|scripts/(vendor-chunk-groups\.ts|classify-changes\.sh|e2e-related\.sh|lib/e2e-areas\.sh|e2e-coverage-map\.mjs|playwright-shard\.mjs)$)'
 
 # Single pass, no `break`: every path must be inspected. A docs path sets
 # `docs` and nothing else: no suite, build or lane reads
