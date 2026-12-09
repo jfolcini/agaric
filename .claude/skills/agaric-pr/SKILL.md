@@ -6,7 +6,7 @@ user-invocable: false
 
 # Agaric PR rules
 
-One place for each rule a PR follows, whichever workflow drives it. `AGENTS.md` sets the standards; this file adds what the PR workflow needs on top. [pitfalls](../batch-issues/references/pitfalls.md) holds the recovery for each trap named here and the `gh api` form of every command in a cloud session, where `gh pr` and `gh issue` fail.
+One place for each rule a PR follows, whichever workflow drives it. `AGENTS.md` sets the standards; this file adds what the PR workflow needs on top. [pitfalls](references/pitfalls.md) holds the recovery for each trap named here and the `gh api` form of every command in a cloud session, where `gh pr` and `gh issue` fail.
 
 ## Premise check
 
@@ -50,12 +50,12 @@ A fix is done when `git diff` shows it and the same shape has been grepped acros
 
 ## Session log
 
-One log per PR, written when you commit it, in the shape [session-log](../batch-issues/references/session-log.md) gives; `node scripts/next-session-log.mjs` prints its number unless a brief assigned one.
+One log per PR, written when you commit it, in the shape [session-log](references/session-log.md) gives; `node scripts/next-session-log.mjs` prints its number unless a brief assigned one.
 
 ## Commit and push
 
 - Stage by path (`git add -A -- <paths>`). Confirm HEAD advanced (`git log --oneline -1`): a hook abort can be masked. Read the failing hook and fix its cause.
-- After a Rust change, regenerate codegen before committing ([codegen-and-sql](../batch-issues/references/codegen-and-sql.md)).
+- After a Rust change, regenerate codegen before committing ([codegen-and-sql](references/codegen-and-sql.md)).
 - Push with `scripts/push.sh` (`-u origin <branch>` the first time). For a push it cannot confirm landed (a tag, several refspecs, a delete), compare `git ls-remote origin <branch>` with `git rev-parse HEAD` yourself. Also skip the pre-push verify (`SKIP_CI_VERIFY`, `AGENTS.md` § Build Commands) when the box is already running a heavy build: CI is the gate.
 - Branch from a current `origin/main`. After the first push, merge `main` in only when § Merge's overlap rule says so: every push is another full CI run. A clean merge can still bring new callers of what you removed or changed: `git diff <old-base> origin/main -S<symbol>`.
 - Push a rebased branch with `scripts/push.sh --force-with-lease`: its verify reads the branch's own diff. A raw `git push`, or `SKIP_CI_VERIFY`, leaves prek's pre-push hooks reading every `main` commit since your last push; to skip the verify on such a branch, push with `--no-verify` and say so.
