@@ -38,9 +38,9 @@ set -euo pipefail
 #   ci           any .github/, scripts/, .claude/, packaging/, prek.toml,
 #                .taplo.toml, lychee.toml, .gitleaks.toml, justfile,
 #                .editorconfig, .vscode/, the root lint configs (`ci_re`), and
-#                the generated Android project. `_validate.yml` and the composites its jobs run
-#                through also set every `_validate.yml` lane
-#                (`validate_lanes_re`).
+#                the generated Android project. `_validate.yml` and the
+#                composites its jobs run through also set every
+#                `_validate.yml` lane (`validate_lanes_re`).
 #   desktop      a dependency or Linux-bundle path: `ci.yml`'s `build`.
 #   android      a dependency, Android-package or Android-only Rust path:
 #                `ci.yml`'s `android-build`.
@@ -230,10 +230,10 @@ android_only_re='^src-tauri/gen/android/'
 # cross-compile without breaking a suite: the dependency graph (the manifests
 # and lockfiles; npm's only when they move a Tauri package, `npm_inert`), the
 # Tauri config, capabilities, icons and build script, the bundling scripts, the
-# metainfo the AppImage copies, and the workflow and composites that run them, and for
-# Android its generated project and the Rust files that compile only there.
-# Ordinary Rust source, a `cfg(target_os = "android")` block in a shared file
-# included, is left to `main`: the PR failures these jobs caught were
+# metainfo the AppImage copies, and the workflow and composites that run
+# them, and for Android its generated project and the Rust files that compile
+# only there. Ordinary Rust source, a `cfg(target_os = "android")` block in a
+# shared file included, is left to `main`: the PR failures these jobs caught were
 # dependency bumps, and no source change failed only here. A member
 # crate's manifest moves `Cargo.lock` whenever it changes what resolves; the
 # two that declare Android-only dependencies are named for Android.
@@ -254,8 +254,8 @@ validate_lanes_routed_re='^\.github/actions/(playwright-setup|sqlx-offline-check
 # rest (#6926); a UI path runs just the specs tagged for it (`ui_re` below).
 # By class: the capabilities, `tauri.conf.json` and the build script
 # that compiles them in; the Tauri and plugin stack's manifests (Cargo's
-# whatever moved, npm's only when a Tauri package moved); the sync crate and the app's sync glue, with
-# the second device's binary; MCP, in-app and the `agaric-mcp` sidecar; the
+# whatever moved, npm's only when a Tauri package moved); the sync crate and
+# the app's sync glue, with the second device's binary; MCP, in-app and the `agaric-mcp` sidecar; the
 # mirror; boot (`lib.rs`, `app_paths.rs`, recovery, snapshot restore); the
 # main-thread emit, whose deadlock needs the real runtime's webview lock; the
 # maintenance daemon and its notifier; the AppImage launcher env; media
