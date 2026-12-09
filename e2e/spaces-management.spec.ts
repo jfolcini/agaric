@@ -410,17 +410,10 @@ test.describe('Spaces — create form and the single-space hint @spaces @setting
     await expect.poll(names).toEqual(['Amber room', 'Enter room', 'Personal', 'Work'])
 
     await navigateToView(page, 'Journal')
-    const reopened = await openSpacesSettings(page)
-    const reopenedRows = reopened.locator('[data-slot="space-manage-row"]')
-    await expect
-      .poll(() =>
-        reopenedRows
-          .getByRole('textbox', { name: 'Rename space' })
-          .evaluateAll((inputs) => inputs.map((input) => (input as HTMLInputElement).value)),
-      )
-      .toEqual(['Amber room', 'Enter room', 'Personal', 'Work'])
+    await openSpacesSettings(page)
+    await expect.poll(names).toEqual(['Amber room', 'Enter room', 'Personal', 'Work'])
     await expect(
-      reopenedRows.first().getByRole('button', { name: 'Use amber accent', exact: true }),
+      rows.first().getByRole('button', { name: 'Use amber accent', exact: true }),
     ).toHaveAttribute('aria-pressed', 'true')
 
     await switchToSpace(page, 'Amber room')
