@@ -2150,15 +2150,12 @@ describe('JournalPage', () => {
       // never written into). Only LinkedReferences is gated on
       // pageId because backlinks into a non-existent page are
       // semantically empty.
-      const todayStr = formatDate(new Date())
-
       // Today's journal mount-effect would auto-create a page; pin
       // the probe to "page exists" via mockJournalPages but use a
       // currentDate that has no page, so the displayed entry has
       // pageId=null.
       const pastDate = subDays(new Date(), 5)
       useJournalStore.setState({ mode: 'daily', currentDate: pastDate })
-      void todayStr // clarity: only the displayed date matters
       mockEmptyResponses()
 
       renderJournal()

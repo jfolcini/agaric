@@ -42,7 +42,7 @@ vi.mock('@tiptap/react/menus', () => ({
   BubbleMenu: ({
     children,
     shouldShow,
-    role,
+    role: _role,
     'aria-label': ariaLabel,
     'aria-controls': ariaControls,
     className,
@@ -84,7 +84,6 @@ vi.mock('@tiptap/react/menus', () => ({
     // here lets oxlint's a11y checker see that aria-label is valid.
     // The `role` prop from the unit under test is asserted in dedicated
     // tests via screen.getByRole('toolbar', { name: t('toolbar.selectionFormatting') }).
-    void role
     return (
       <div
         role="toolbar"
