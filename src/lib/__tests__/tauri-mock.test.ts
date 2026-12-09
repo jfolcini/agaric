@@ -4418,8 +4418,6 @@ describe('scope-filter parity', () => {
       scope: { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL },
     })
     expect(resolved).toBeNull()
-    // Reference the foreign block to keep the linter happy (unused-var).
-    void foreignBlockId
   })
 })
 

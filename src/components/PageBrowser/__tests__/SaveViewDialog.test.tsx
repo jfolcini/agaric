@@ -47,14 +47,9 @@ describe('SaveViewDialog', () => {
 
   it('resets the input across a close/reopen cycle', () => {
     const { rerender } = render(<SaveViewDialog open onOpenChange={vi.fn()} onConfirm={vi.fn()} />)
-    const input = screen.getByRole('textbox', { name: /name/i })
-    // Directly set a value via fireEvent-equivalent (userEvent used below
-    // in the interaction tests) — here we only need to exercise state, so
-    // typing via userEvent keeps this consistent with the rest of the file.
     rerender(<SaveViewDialog open={false} onOpenChange={vi.fn()} onConfirm={vi.fn()} />)
     rerender(<SaveViewDialog open onOpenChange={vi.fn()} onConfirm={vi.fn()} />)
     expect(screen.getByRole('textbox', { name: /name/i })).toHaveValue('')
-    void input
   })
 
   it('enables Save once a non-empty name is typed and calls onConfirm with the trimmed name', async () => {

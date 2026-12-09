@@ -134,11 +134,10 @@ class RecordingSpan implements Span {
     return !this.ended
   }
 
-  recordException(exception: unknown): void {
+  recordException(_exception: unknown): void {
     // Surface the failure as an error status; the message is NOT exported
     // (PII discipline — exception text may carry content). Errors always count.
     this.statusCode = SpanStatusCode.ERROR
-    void exception
   }
 
   end(_endTime?: TimeInput): void {
@@ -182,7 +181,7 @@ class FrontendTracer implements Tracer {
     this.exporter = exporter
   }
 
-  startSpan(name: string, options?: SpanOptions, ctx?: Context): Span {
+  startSpan(name: string, _options?: SpanOptions, ctx?: Context): Span {
     const parentCtx = trace.getSpan(ctx ?? otelContext.active())?.spanContext()
     const parentSampled = isValidSampled(parentCtx)
 
@@ -207,7 +206,6 @@ class FrontendTracer implements Tracer {
       // Non-recording: API helper wraps a context without allocating a recorder.
       return trace.wrapSpanContext(newCtx)
     }
-    void options
     return new RecordingSpan(newCtx, parentSpanId, name, this.exporter)
   }
 

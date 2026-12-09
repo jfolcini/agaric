@@ -491,7 +491,9 @@ describe('CanvasView new cards: ending the edit', () => {
     const pageStore = getPageStore(pageId)
 
     cleanup()
-    await act(async () => void (await pageStore?.getState().edit(id, '')))
+    await act(async () => {
+      await pageStore?.getState().edit(id, '')
+    })
     await landed()
 
     expect(storedBlocks(pageId).map((b) => b.id)).toEqual([alpha, beta, id])

@@ -123,7 +123,7 @@ test.describe('Keyboard fundamentals @editor', () => {
   test('Tab indents the block under the previous sibling', async ({ page }) => {
     await openPage(page, PAGE)
     const ids = await blockIds(page)
-    const [gs1, gs2, gs3] = ids
+    const [, gs2, gs3] = ids
     expect(gs3).toBeTruthy()
 
     await focusBlock(page, 2) // GS_3
@@ -134,7 +134,6 @@ test.describe('Keyboard fundamentals @editor', () => {
     const move = await lastCall(page, 'move_block')
     expect(move?.['newParentId']).toBe(gs2) // becomes a child of GS_2
     expect(move?.['newIndex']).toBe(0)
-    void gs1
   })
 
   test('Shift+Tab dedents the block back to the root level', async ({ page }) => {

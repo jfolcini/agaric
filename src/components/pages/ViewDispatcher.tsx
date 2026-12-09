@@ -303,12 +303,11 @@ export function ViewDispatcher({
     }
     default: {
       // #1577: make the switch exhaustive over the `View` union. If a new
-      // `View` member is added without a dispatcher case, this assignment
+      // `View` member is added without a dispatcher case, this check
       // becomes a COMPILE error (the value is no longer `never`), forcing a
       // case to be wired up. At runtime we still render a recoverable
       // fallback instead of `return null` (which painted a blank region).
-      const _exhaustive: never = currentView
-      void _exhaustive
+      currentView satisfies never
       return <JournalFallback />
     }
   }
