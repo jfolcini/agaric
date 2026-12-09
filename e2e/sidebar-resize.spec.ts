@@ -71,8 +71,8 @@ test('a click on the rail collapses and expands the sidebar, and a double-click 
   await rail.click()
   await expect(sidebar(page)).toHaveAttribute('data-state', 'collapsed')
 
-  // The double-click alone: a mouse's first click toggles the sidebar and
-  // slides the rail out from under its second.
+  // A user's double-click cannot reach the reset today (#7343): its first click
+  // toggles the sidebar and slides the rail out from under the second.
   await rail.dispatchEvent('dblclick')
   await expect(sidebar(page)).toHaveAttribute('data-state', 'expanded')
   await expect.poll(() => sidebarWidth(page)).toBe(startWidth)
@@ -93,7 +93,10 @@ test('Ctrl+B folds the sidebar to its rail, whose space badge cycles the spaces 
   await badge.click()
   await expect(badge).toHaveAccessibleName('Work space — click to switch')
   await expect(badge).toHaveAttribute('data-space-id', SEED_IDS.SPACE_WORK)
-  // The switch lands the focus in the new space's journal: leave it again.
+  // The switch lands the focus in the new space's journal, after the click
+  // resolves: wait for it, then leave it again.
+  const editor = page.locator('[data-testid="block-editor"] [contenteditable="true"]')
+  await expect(editor).toBeFocused()
   await page.locator('header').first().click()
 
   await page.keyboard.press('Control+b')
@@ -104,6 +107,7 @@ test('Ctrl+B folds the sidebar to its rail, whose space badge cycles the spaces 
 
   // Two spaces: the next after the last is the first.
   await page.keyboard.press('Control+b')
+  await expect(sidebar(page)).toHaveAttribute('data-state', 'collapsed')
   await badge.click()
   await expect(badge).toHaveAttribute('data-space-id', SEED_IDS.SPACE_PERSONAL)
 })

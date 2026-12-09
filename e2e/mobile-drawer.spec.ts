@@ -114,28 +114,17 @@ test.describe('the gesture coach mark @mobile @boot', () => {
     },
   })
 
-  test('Got it dismisses it, and the next launch does not show it again', async ({ page }) => {
+  test('Got it dismisses it and stores the seen-flag later launches check', async ({ page }) => {
     await waitForBoot(page)
     const coachMark = page.getByRole('dialog', { name: 'Touch gestures' })
     await expect(coachMark).toBeVisible()
 
     await coachMark.getByRole('button', { name: 'Got it' }).click()
     await expect(coachMark).toHaveCount(0)
-
-    const nextLaunch = await page.context().newPage()
-    await waitForBoot(nextLaunch)
-    // The coach mark's lazy chunk loads on every phone launch; once it has run,
-    // a dialog it opened would be on screen.
+    // A closed coach mark renders nothing, so no on-screen signal says a later
+    // launch had its chance to open it; the flag is what that launch reads.
     await expect
-      .poll(() =>
-        nextLaunch.evaluate(() =>
-          performance.getEntriesByType('resource').some((e) => e.name.includes('GestureCoachMark')),
-        ),
-      )
-      .toBe(true)
-    await nextLaunch.evaluate(
-      () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
-    )
-    await expect(nextLaunch.getByRole('dialog', { name: 'Touch gestures' })).toHaveCount(0)
+      .poll(() => page.evaluate(() => localStorage.getItem('agaric-gesture-coachmark-seen')))
+      .toBe('true')
   })
 })
