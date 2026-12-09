@@ -7,7 +7,15 @@
 import type { StoreApi } from 'zustand'
 
 import { retryOnPoolBusy, unwrap } from '@/lib/app-error'
-import type { BlockRow, OpRef, PageSourceReport, PasteInput, PasteSplice } from '@/lib/bindings'
+import type {
+  BlockRow,
+  MoveResponse,
+  OpRef,
+  PageSourceReport,
+  PasteInput,
+  PasteSplice,
+  WithOps,
+} from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
 import { newBlockId } from '@/lib/block-id'
 import {
@@ -39,6 +47,7 @@ import {
   reconcileProvisionalMoveSuccess,
   rollbackProvisionalMove,
 } from '@/stores/page-blocks-move'
+import { createOptimisticWrite } from '@/stores/page-blocks-optimistic'
 import type {
   DeleteBlockOptions,
   PageBlockState,
@@ -128,6 +137,9 @@ function siblingOf(block: FlatBlock, id: string, content: string): FlatBlock {
 
 type PageBlockSet = StoreApi<PageBlockState>['setState']
 
+/** What `move_block` answers. */
+type MoveAnswer = WithOps<MoveResponse>
+
 /**
  * Per-store dependencies. `set` is the raw initializer `set`, which keeps
  * `blocksById` itself and bypasses the `augmentBlocksUpdate` wrap on
@@ -139,7 +151,7 @@ interface ReducerDeps {
   splitInProgress: Set<string>
   heldBlocks: Map<string, Promise<void>>
   hold: (ids: readonly string[]) => () => void
-  enqueueMove: <T>(blockId: string, run: () => Promise<T>) => Promise<T>
+  holdLoads: PageBlockState['holdLoads']
 }
 
 export function createReducers({
@@ -148,9 +160,10 @@ export function createReducers({
   splitInProgress,
   heldBlocks,
   hold,
-  enqueueMove,
+  holdLoads,
 }: ReducerDeps): Pick<
   PageBlockState,
+  | 'optimisticWrite'
   | 'createBelow'
   | 'edit'
   | 'whenEditsSettle'
@@ -171,6 +184,8 @@ export function createReducers({
   | 'applyPageSource'
   | 'appendBlock'
 > {
+  const optimisticWrite = createOptimisticWrite({ set, get, holdLoads })
+
   /** How many `edit`s of each block have not answered yet. */
   const editsInFlight = new Map<string, number>()
   /** What waits for each block's `edit`s to answer (`whenEditsSettle`). */
@@ -219,6 +234,8 @@ export function createReducers({
   }
 
   return {
+    optimisticWrite,
+
     createBelow: async (afterBlockId: string, content = '', newId = newBlockId(), firstChild) => {
       const { blocks, rootParentId } = get()
       const idx = blocks.findIndex((b) => b.id === afterBlockId)
@@ -606,80 +623,73 @@ export function createReducers({
     },
 
     reorder: (blockId: string, newIndex: number) =>
-      enqueueMove(blockId, async (): Promise<void> => {
-        const { blocks, rootParentId } = get()
+      optimisticWrite<MoveAnswer, void>(blockId, ({ blocks, rootParentId }) => {
         const block = blocks.find((b) => b.id === blockId)
-        if (!block) return
+        if (!block) return { skip: undefined }
         const parentId = block.parent_id
 
         // `newIndex` is a slot among the block's other siblings, `siblingSlot`
         // counts self; at the block's own slot the two agree, so equality means
         // a no-op (#928).
         const currentSlot = siblingSlot(blocks, block)
-        if (newIndex === currentSlot) return
+        if (newIndex === currentSlot) return { skip: undefined }
 
-        // A same-parent reorder splices locally before the IPC, without a
-        // load() (#404); the rank heals on resolve.
-        const handle = applyProvisionalMove(set, blockId, (state) => {
-          const cur = state.blocks
-          const curBlock = cur.find((b) => b.id === blockId) as FlatBlock
-          const descendants = getDragDescendants(cur, blockId)
-          const movedSet = new Set([blockId, ...descendants])
-          const movedItems = cur.filter((b) => movedSet.has(b.id))
-          const remaining = cur.filter((b) => !movedSet.has(b.id))
-          // One id-to-index map for the repeated anchor lookups (#2041).
-          const remainingIndex = buildIndexById(remaining)
+        return {
+          // A same-parent reorder splices locally before the IPC, without a
+          // load() (#404); the rank heals on resolve.
+          splice: (state) => {
+            const cur = state.blocks
+            const curBlock = cur.find((b) => b.id === blockId) as FlatBlock
+            const descendants = getDragDescendants(cur, blockId)
+            const movedSet = new Set([blockId, ...descendants])
+            const movedItems = cur.filter((b) => movedSet.has(b.id))
+            const remaining = cur.filter((b) => !movedSet.has(b.id))
+            // One id-to-index map for the repeated anchor lookups (#2041).
+            const remainingIndex = buildIndexById(remaining)
 
-          // The flat index of the `newIndex`-th sibling, or past the last
-          // sibling's subtree.
-          const siblingsRemaining = remaining.filter(
-            (b) => (b.parent_id ?? null) === (parentId ?? null) && b.depth === curBlock.depth,
-          )
-          let insertAt: number
-          if (newIndex >= siblingsRemaining.length) {
-            const lastSib = siblingsRemaining.at(-1)
-            if (lastSib) {
-              const lastSibDesc = getDragDescendants(remaining, lastSib.id, remainingIndex)
-              insertAt = (remainingIndex.get(lastSib.id) ?? -1) + 1
-              while (
-                insertAt < remaining.length &&
-                lastSibDesc.has((remaining[insertAt] as FlatBlock).id)
-              ) {
-                insertAt++
+            // The flat index of the `newIndex`-th sibling, or past the last
+            // sibling's subtree.
+            const siblingsRemaining = remaining.filter(
+              (b) => (b.parent_id ?? null) === (parentId ?? null) && b.depth === curBlock.depth,
+            )
+            let insertAt: number
+            if (newIndex >= siblingsRemaining.length) {
+              const lastSib = siblingsRemaining.at(-1)
+              if (lastSib) {
+                const lastSibDesc = getDragDescendants(remaining, lastSib.id, remainingIndex)
+                insertAt = (remainingIndex.get(lastSib.id) ?? -1) + 1
+                while (
+                  insertAt < remaining.length &&
+                  lastSibDesc.has((remaining[insertAt] as FlatBlock).id)
+                ) {
+                  insertAt++
+                }
+              } else {
+                // No siblings left: right after the parent, or first at root.
+                insertAt = parentId == null ? 0 : (remainingIndex.get(parentId) ?? -1) + 1
               }
             } else {
-              // No siblings left: right after the parent, or first at root.
-              insertAt = parentId == null ? 0 : (remainingIndex.get(parentId) ?? -1) + 1
+              const anchor = siblingsRemaining[newIndex] as FlatBlock
+              insertAt = remainingIndex.get(anchor.id) ?? -1
             }
-          } else {
-            const anchor = siblingsRemaining[newIndex] as FlatBlock
-            insertAt = remainingIndex.get(anchor.id) ?? -1
-          }
 
-          const newBlocks = [...remaining]
-          newBlocks.splice(insertAt, 0, ...movedItems)
-          // Only order changed: nothing to touch in the Map.
-          return { blocks: newBlocks, touchedIds: [] }
-        })
-
-        try {
-          const resp = await retryOnPoolBusy(() =>
-            commands.moveBlock(blockId, parentId, newIndex).then(unwrap),
-          )
-
-          // A different parent echoed means the guess was wrong: reload.
-          if ((resp.new_parent_id ?? null) !== (parentId ?? null)) {
-            await get().load()
+            const newBlocks = [...remaining]
+            newBlocks.splice(insertAt, 0, ...movedItems)
+            // Only order changed: nothing to touch in the Map.
+            return { blocks: newBlocks, touchedIds: [] }
+          },
+          send: () =>
+            retryOnPoolBusy(() => commands.moveBlock(blockId, parentId, newIndex).then(unwrap)),
+          commit: async (resp, spliced) => {
+            // A different parent echoed means the guess was wrong: reload.
+            if ((resp.new_parent_id ?? null) !== (parentId ?? null)) await get().load()
+            else await reconcileProvisionalMoveSuccess(set, get, spliced, resp.new_position)
             notifyUndoNewAction(rootParentId, resp.op_refs)
-            return
-          }
-
-          await reconcileProvisionalMoveSuccess(set, get, handle, resp.new_position)
-          notifyUndoNewAction(rootParentId, resp.op_refs)
-        } catch (err) {
-          await rollbackProvisionalMove(set, get, handle)
-          logger.error('page-blocks', 'Failed to reorder block', { blockId }, err)
-          notify.error(i18n.t('error.reorderBlockFailed'))
+          },
+          failed: (err) => {
+            logger.error('page-blocks', 'Failed to reorder block', { blockId }, err)
+            notify.error(i18n.t('error.reorderBlockFailed'))
+          },
         }
       }),
 
@@ -836,107 +846,94 @@ export function createReducers({
       }
     },
 
-    // Movers queue per block (`enqueueMove`, #774).
     indent: (blockId: string) =>
-      enqueueMove(blockId, async (): Promise<boolean> => {
-        const { blocks, rootParentId } = get()
+      optimisticWrite<MoveAnswer, boolean>(blockId, ({ blocks, rootParentId }) => {
         // One id-to-index map for both lookups (#2041).
         const blocksIndex = buildIndexById(blocks)
         const idx = blocksIndex.get(blockId) ?? -1
-        if (idx <= 0) return false
+        if (idx <= 0) return { skip: false }
         const block = blocks[idx]
         const prevSibling = findPrevSiblingAt(blocks, idx)
-        if (!block || !prevSibling) return false
+        if (!block || !prevSibling) return { skip: false }
 
         // Refuse, not just IPC-reject, an indent past `MAX_BLOCK_DEPTH` (#928).
         if (indentTooDeep(blocks, blockId, prevSibling, blocksIndex)) {
           // A toast, so sighted users see why Tab did nothing; deduped across
           // key repeat (#976).
           notify.error(i18n.t('error.maxNestingReached'), { id: 'max-nesting-reached' })
-          return false
+          return { skip: false }
         }
 
         // Indent appends: the slot is the previous sibling's child count.
         const prevChildCount = blocks.filter((b) => (b.parent_id ?? null) === prevSibling.id).length
 
-        // `computeIndentedBlocks` gives the block `position: 1`, so indent
-        // heals no position on resolve.
-        const handle = applyProvisionalMove(set, blockId, (state) => {
-          const cur = state.blocks
-          const curPrev = cur.find((b) => b.id === prevSibling.id) as FlatBlock
-          const newBlocks = computeIndentedBlocks(cur, blockId, curPrev)
-          const descendantIds = getDragDescendants(cur, blockId)
-          return { blocks: newBlocks, touchedIds: [blockId, ...descendantIds] }
-        })
-
-        try {
-          const resp = await retryOnPoolBusy(() =>
-            commands.moveBlock(blockId, prevSibling.id, prevChildCount).then(unwrap),
-          )
-
-          // A different parent echoed means the splice diverged: reload.
-          if (resp.new_parent_id !== prevSibling.id) {
-            await get().load()
+        return {
+          splice: (state) => {
+            const cur = state.blocks
+            const curPrev = cur.find((b) => b.id === prevSibling.id) as FlatBlock
+            const newBlocks = computeIndentedBlocks(cur, blockId, curPrev)
+            const descendantIds = getDragDescendants(cur, blockId)
+            return { blocks: newBlocks, touchedIds: [blockId, ...descendantIds] }
+          },
+          send: () =>
+            retryOnPoolBusy(() =>
+              commands.moveBlock(blockId, prevSibling.id, prevChildCount).then(unwrap),
+            ),
+          commit: async (resp, spliced) => {
+            // A different parent echoed means the splice diverged: reload.
+            if (resp.new_parent_id !== prevSibling.id) await get().load()
+            // `computeIndentedBlocks` gives the block `position: 1`, so indent
+            // heals no position.
+            else await reconcileProvisionalMoveSuccess(set, get, spliced, null)
             notifyUndoNewAction(rootParentId, resp.op_refs)
             return true
-          }
-          await reconcileProvisionalMoveSuccess(set, get, handle, null)
-          notifyUndoNewAction(rootParentId, resp.op_refs)
-          return true
-        } catch (err) {
-          await rollbackProvisionalMove(set, get, handle)
-          logger.error('page-blocks', 'Failed to indent block', { blockId }, err)
-          notify.error(i18n.t('error.indentBlockFailed'))
-          return false
+          },
+          failed: (err) => {
+            logger.error('page-blocks', 'Failed to indent block', { blockId }, err)
+            notify.error(i18n.t('error.indentBlockFailed'))
+            return false
+          },
         }
       }),
 
     dedent: (blockId: string) =>
-      enqueueMove(blockId, async (): Promise<boolean> => {
-        const { blocks, blocksById, rootParentId } = get()
+      optimisticWrite<MoveAnswer, boolean>(blockId, ({ blocks, blocksById, rootParentId }) => {
         const block = blocksById.get(blockId)
-        if (!block?.parent_id) return false
+        if (!block?.parent_id) return { skip: false }
 
         const parent = blocksById.get(block.parent_id)
-        if (!parent) return false
+        if (!parent) return { skip: false }
 
         const newParentId = parent.parent_id
         // Dedent lands right after the parent among the grandparent's children.
         const newIndex = siblingSlot(blocks, parent) + 1
 
-        const handle = applyProvisionalMove(set, blockId, (state) => {
-          const next = computeDedentedBlocks(state.blocks, blockId, parent.id, newParentId)
-          return { blocks: next, touchedIds: [blockId, ...getDragDescendants(next, blockId)] }
-        })
-
-        try {
-          const resp = await retryOnPoolBusy(() =>
-            commands.moveBlock(blockId, newParentId, newIndex).then(unwrap),
-          )
-
-          // A different parent echoed means the splice diverged: reload.
-          if ((resp.new_parent_id ?? null) !== (newParentId ?? null)) {
-            await get().load()
+        return {
+          splice: (state) => {
+            const next = computeDedentedBlocks(state.blocks, blockId, parent.id, newParentId)
+            return { blocks: next, touchedIds: [blockId, ...getDragDescendants(next, blockId)] }
+          },
+          send: () =>
+            retryOnPoolBusy(() => commands.moveBlock(blockId, newParentId, newIndex).then(unwrap)),
+          commit: async (resp, spliced) => {
+            // A different parent echoed means the splice diverged: reload.
+            if ((resp.new_parent_id ?? null) !== (newParentId ?? null)) await get().load()
+            else await reconcileProvisionalMoveSuccess(set, get, spliced, resp.new_position)
             notifyUndoNewAction(rootParentId, resp.op_refs)
             return true
-          }
-
-          await reconcileProvisionalMoveSuccess(set, get, handle, resp.new_position)
-          notifyUndoNewAction(rootParentId, resp.op_refs)
-          return true
-        } catch (err) {
-          await rollbackProvisionalMove(set, get, handle)
-          logger.error('page-blocks', 'Failed to dedent block', { blockId }, err)
-          notify.error(i18n.t('error.dedentBlockFailed'))
-          return false
+          },
+          failed: (err) => {
+            logger.error('page-blocks', 'Failed to dedent block', { blockId }, err)
+            notify.error(i18n.t('error.dedentBlockFailed'))
+            return false
+          },
         }
       }),
 
     moveUp: (blockId: string) =>
-      enqueueMove(blockId, async (): Promise<boolean> => {
-        const { blocks, blocksById, rootParentId } = get()
+      optimisticWrite<MoveAnswer, boolean>(blockId, ({ blocks, blocksById, rootParentId }) => {
         const block = blocksById.get(blockId)
-        if (!block) return false
+        if (!block) return { skip: false }
 
         const parentId = block.parent_id
 
@@ -944,28 +941,34 @@ export function createReducers({
           (b) => (b.parent_id ?? null) === (parentId ?? null) && b.depth === block.depth,
         )
         const sibIndex = siblings.findIndex((b) => b.id === blockId)
-        if (sibIndex < 0) return false
+        if (sibIndex < 0) return { skip: false }
+
+        const failed = (err: unknown) => {
+          logger.error('page-blocks', 'Failed to move block up', { blockId }, err)
+          notify.error(i18n.t('error.moveBlockUpFailed'))
+          return false
+        }
 
         // A first child pops out to just before its parent (#922); a first
         // child at root has nowhere to go.
         if (sibIndex === 0) {
-          if (parentId == null) return false
+          if (parentId == null) return { skip: false }
           const parent = blocksById.get(parentId)
-          if (!parent) return false
+          if (!parent) return { skip: false }
           // Cross-parent: move, then reload.
           const newParentId = parent.parent_id ?? null
           const newIndex = siblingSlot(blocks, parent)
-          try {
-            const resp = await retryOnPoolBusy(() =>
-              commands.moveBlock(blockId, newParentId, newIndex).then(unwrap),
-            )
-            await get().load()
-            notifyUndoNewAction(rootParentId, resp.op_refs)
-            return true
-          } catch (err) {
-            logger.error('page-blocks', 'Failed to move block up', { blockId }, err)
-            notify.error(i18n.t('error.moveBlockUpFailed'))
-            return false
+          return {
+            send: () =>
+              retryOnPoolBusy(() =>
+                commands.moveBlock(blockId, newParentId, newIndex).then(unwrap),
+              ),
+            commit: async (resp: MoveAnswer) => {
+              await get().load()
+              notifyUndoNewAction(rootParentId, resp.op_refs)
+              return true
+            },
+            failed,
           }
         }
 
@@ -973,46 +976,37 @@ export function createReducers({
         // Swap with the previous sibling.
         const newIndex = sibIndex - 1
 
-        const handle = applyProvisionalMove(set, blockId, (state) => {
-          const cur = state.blocks
-          const movedDescendants = getDragDescendants(cur, blockId)
-          const movedSet = new Set([blockId, ...movedDescendants])
-          const movedItems = cur.filter((b) => movedSet.has(b.id))
-          const remaining = cur.filter((b) => !movedSet.has(b.id))
-          // A block's descendants follow it in the flat array, so its index is
-          // already before the whole subtree.
-          const insertAt = remaining.findIndex((b) => b.id === prevSibling.id)
-          const newBlocks = [...remaining]
-          newBlocks.splice(insertAt, 0, ...movedItems)
-          // Only order changed: nothing to touch in the Map.
-          return { blocks: newBlocks, touchedIds: [] }
-        })
-
-        try {
-          const resp = await retryOnPoolBusy(() =>
-            commands.moveBlock(blockId, parentId, newIndex).then(unwrap),
-          )
-
-          if ((resp.new_parent_id ?? null) !== (parentId ?? null)) {
-            await get().load()
-          } else {
-            await reconcileProvisionalMoveSuccess(set, get, handle, resp.new_position)
-          }
-          notifyUndoNewAction(rootParentId, resp.op_refs)
-          return true
-        } catch (err) {
-          await rollbackProvisionalMove(set, get, handle)
-          logger.error('page-blocks', 'Failed to move block up', { blockId }, err)
-          notify.error(i18n.t('error.moveBlockUpFailed'))
-          return false
+        return {
+          splice: (state) => {
+            const cur = state.blocks
+            const movedDescendants = getDragDescendants(cur, blockId)
+            const movedSet = new Set([blockId, ...movedDescendants])
+            const movedItems = cur.filter((b) => movedSet.has(b.id))
+            const remaining = cur.filter((b) => !movedSet.has(b.id))
+            // A block's descendants follow it in the flat array, so its index
+            // is already before the whole subtree.
+            const insertAt = remaining.findIndex((b) => b.id === prevSibling.id)
+            const newBlocks = [...remaining]
+            newBlocks.splice(insertAt, 0, ...movedItems)
+            // Only order changed: nothing to touch in the Map.
+            return { blocks: newBlocks, touchedIds: [] }
+          },
+          send: () =>
+            retryOnPoolBusy(() => commands.moveBlock(blockId, parentId, newIndex).then(unwrap)),
+          commit: async (resp, spliced) => {
+            if ((resp.new_parent_id ?? null) !== (parentId ?? null)) await get().load()
+            else await reconcileProvisionalMoveSuccess(set, get, spliced, resp.new_position)
+            notifyUndoNewAction(rootParentId, resp.op_refs)
+            return true
+          },
+          failed,
         }
       }),
 
     moveDown: (blockId: string) =>
-      enqueueMove(blockId, async (): Promise<boolean> => {
-        const { blocks, blocksById, rootParentId } = get()
+      optimisticWrite<MoveAnswer, boolean>(blockId, ({ blocks, blocksById, rootParentId }) => {
         const block = blocksById.get(blockId)
-        if (!block) return false
+        if (!block) return { skip: false }
 
         const parentId = block.parent_id
 
@@ -1020,28 +1014,34 @@ export function createReducers({
           (b) => (b.parent_id ?? null) === (parentId ?? null) && b.depth === block.depth,
         )
         const sibIndex = siblings.findIndex((b) => b.id === blockId)
-        if (sibIndex < 0) return false
+        if (sibIndex < 0) return { skip: false }
+
+        const failed = (err: unknown) => {
+          logger.error('page-blocks', 'Failed to move block down', { blockId }, err)
+          notify.error(i18n.t('error.moveBlockDownFailed'))
+          return false
+        }
 
         // A last child pops out to just after its parent (#922); a last child
         // at root has nowhere to go.
         if (sibIndex >= siblings.length - 1) {
-          if (parentId == null) return false
+          if (parentId == null) return { skip: false }
           const parent = blocksById.get(parentId)
-          if (!parent) return false
+          if (!parent) return { skip: false }
           // Cross-parent: move, then reload.
           const newParentId = parent.parent_id ?? null
           const newIndex = siblingSlot(blocks, parent) + 1
-          try {
-            const resp = await retryOnPoolBusy(() =>
-              commands.moveBlock(blockId, newParentId, newIndex).then(unwrap),
-            )
-            await get().load()
-            notifyUndoNewAction(rootParentId, resp.op_refs)
-            return true
-          } catch (err) {
-            logger.error('page-blocks', 'Failed to move block down', { blockId }, err)
-            notify.error(i18n.t('error.moveBlockDownFailed'))
-            return false
+          return {
+            send: () =>
+              retryOnPoolBusy(() =>
+                commands.moveBlock(blockId, newParentId, newIndex).then(unwrap),
+              ),
+            commit: async (resp: MoveAnswer) => {
+              await get().load()
+              notifyUndoNewAction(rootParentId, resp.op_refs)
+              return true
+            },
+            failed,
           }
         }
 
@@ -1050,45 +1050,37 @@ export function createReducers({
         // slides there, so landing after it is `sibIndex + 1`.
         const newIndex = sibIndex + 1
 
-        const handle = applyProvisionalMove(set, blockId, (state) => {
-          const cur = state.blocks
-          // Re-insert after the next sibling's subtree.
-          const movedDescendants = getDragDescendants(cur, blockId)
-          const movedSet = new Set([blockId, ...movedDescendants])
-          const movedItems = cur.filter((b) => movedSet.has(b.id))
-          const remaining = cur.filter((b) => !movedSet.has(b.id))
-          const remainingIndex = buildIndexById(remaining)
-          const nextDescendants = getDragDescendants(remaining, nextSibling.id, remainingIndex)
-          let insertAt = (remainingIndex.get(nextSibling.id) ?? -1) + 1
-          while (
-            insertAt < remaining.length &&
-            nextDescendants.has((remaining[insertAt] as FlatBlock).id)
-          ) {
-            insertAt++
-          }
-          const newBlocks = [...remaining]
-          newBlocks.splice(insertAt, 0, ...movedItems)
-          // Only order changed: nothing to touch in the Map.
-          return { blocks: newBlocks, touchedIds: [] }
-        })
-
-        try {
-          const resp = await retryOnPoolBusy(() =>
-            commands.moveBlock(blockId, parentId, newIndex).then(unwrap),
-          )
-
-          if ((resp.new_parent_id ?? null) !== (parentId ?? null)) {
-            await get().load()
-          } else {
-            await reconcileProvisionalMoveSuccess(set, get, handle, resp.new_position)
-          }
-          notifyUndoNewAction(rootParentId, resp.op_refs)
-          return true
-        } catch (err) {
-          await rollbackProvisionalMove(set, get, handle)
-          logger.error('page-blocks', 'Failed to move block down', { blockId }, err)
-          notify.error(i18n.t('error.moveBlockDownFailed'))
-          return false
+        return {
+          splice: (state) => {
+            const cur = state.blocks
+            // Re-insert after the next sibling's subtree.
+            const movedDescendants = getDragDescendants(cur, blockId)
+            const movedSet = new Set([blockId, ...movedDescendants])
+            const movedItems = cur.filter((b) => movedSet.has(b.id))
+            const remaining = cur.filter((b) => !movedSet.has(b.id))
+            const remainingIndex = buildIndexById(remaining)
+            const nextDescendants = getDragDescendants(remaining, nextSibling.id, remainingIndex)
+            let insertAt = (remainingIndex.get(nextSibling.id) ?? -1) + 1
+            while (
+              insertAt < remaining.length &&
+              nextDescendants.has((remaining[insertAt] as FlatBlock).id)
+            ) {
+              insertAt++
+            }
+            const newBlocks = [...remaining]
+            newBlocks.splice(insertAt, 0, ...movedItems)
+            // Only order changed: nothing to touch in the Map.
+            return { blocks: newBlocks, touchedIds: [] }
+          },
+          send: () =>
+            retryOnPoolBusy(() => commands.moveBlock(blockId, parentId, newIndex).then(unwrap)),
+          commit: async (resp, spliced) => {
+            if ((resp.new_parent_id ?? null) !== (parentId ?? null)) await get().load()
+            else await reconcileProvisionalMoveSuccess(set, get, spliced, resp.new_position)
+            notifyUndoNewAction(rootParentId, resp.op_refs)
+            return true
+          },
+          failed,
         }
       }),
 

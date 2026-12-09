@@ -647,6 +647,40 @@ describe('PageBlockStore', () => {
         expectMapMatchesArray(store.getState())
       })
 
+      it('moveUp: a reload whose snapshot was read before the move does not put the block back', async () => {
+        const row = (id: string, position: number) =>
+          makeBlock({ id, position, parent_id: 'PAGE_1', depth: 0 })
+        store.setState({ blocks: [row('A', 0), row('B', 1)] })
+        // The order the backend holds, which a page read answers with as it is called.
+        const backend = ['A', 'B']
+        const firstRead = deferred<void>()
+        const move = deferred<CommandReturns['move_block']>()
+        let reads = 0
+        stubInvoke(mockedInvoke, {
+          move_block: () => move.promise,
+          load_page_subtree: async () => {
+            reads++
+            const read = subtreeResp(backend.map((id, i) => row(id, i)))
+            if (reads === 1) await firstRead.promise
+            return read
+          },
+        })
+
+        // A reload (a sync, an undo) has read [A, B] and is on its way back.
+        const load = store.getState().load()
+        const moved = store.getState().moveUp('B')
+        backend.reverse()
+        move.resolve(moveResp('B', 'PAGE_1', 0))
+        await expect(moved).resolves.toBe(true)
+
+        // Its snapshot lands after the move committed.
+        firstRead.resolve()
+        await load
+
+        expect(store.getState().blocks.map((b) => b.id)).toEqual(['B', 'A'])
+        expect(reads).toBe(2)
+      })
+
       it('trap#1/ABA — moveUp: position heal writes only the moved block, never corrupts array order', async () => {
         // Backend echoes a dense rank (1) differing from the stale provisional
         // position (2). The heal must update ONLY B's position, leaving array

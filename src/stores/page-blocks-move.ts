@@ -192,8 +192,8 @@ export function mergedTree(
  * authoritative); `touchedIds` names the objects the splice re-allocated, empty
  * for a same-parent swap.
  *
- * Call it inside `enqueueMove`, with no await before it, so a queued second
- * press computes against this applied state (#774).
+ * `optimisticWrite` calls it in the block's queue; any other caller calls it
+ * before its first await, so the next press computes against this state.
  */
 export function applyProvisionalMove(
   set: MoveSet,

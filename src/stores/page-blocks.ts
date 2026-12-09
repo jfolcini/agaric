@@ -29,7 +29,6 @@ import { stopReading } from '@/lib/speech/read-aloud'
 import { buildFlatTree } from '@/lib/tree-utils'
 import { useBlockStore } from '@/stores/blocks'
 import { buildBlocksById, reuseUnchangedBlocks } from '@/stores/page-blocks-map'
-import { createOptimisticWrite } from '@/stores/page-blocks-optimistic'
 import { createReducers } from '@/stores/page-blocks-reducers'
 import type { PageBlockState } from '@/stores/page-blocks-types'
 import { useRecentPagesStore } from '@/stores/recent-pages'
@@ -252,30 +251,6 @@ export function createPageBlockStore(pageId: string): StoreApi<PageBlockState> {
   }
 
   /**
-   * Per-block mover queue (#774). Movers read their target slot from `get()`
-   * before the `move_block` await, so two quick presses would compute both
-   * requests from one snapshot and move one slot. Chaining each block's movers
-   * makes the second read the state after the first. Moves of different
-   * blocks stay concurrent; movers never throw, so a failed move does not
-   * strand the queue.
-   */
-  const moverQueue = new Map<string, Promise<unknown>>()
-  function enqueueMove<T>(blockId: string, run: () => Promise<T>): Promise<T> {
-    const prev = moverQueue.get(blockId)
-    // With nothing in flight, run synchronously: a mover dispatches its IPC
-    // and applies its provisional splice before its first await, and a lone
-    // move must not wait a microtask. Chain only behind a settling predecessor,
-    // so the queued press computes against the predecessor's applied move.
-    const next: Promise<T> = prev ? prev.then(run, run) : run()
-    // Drop the tail once it settles, so an idle block retains no promise.
-    moverQueue.set(blockId, next)
-    void next.finally(() => {
-      if (moverQueue.get(blockId) === next) moverQueue.delete(blockId)
-    })
-    return next
-  }
-
-  /**
    * Load generation (#753): two overlapping `load()`s for the same page (a
    * sync reload racing the mount load) must not let the staler snapshot win.
    * Each load claims a generation and discards its result if a newer one began.
@@ -295,7 +270,6 @@ export function createPageBlockStore(pageId: string): StoreApi<PageBlockState> {
     getBlockById: (id: string) => get().blocksById.get(id),
 
     holdLoads,
-    optimisticWrite: createOptimisticWrite({ set, get, holdLoads }),
 
     load: async () => {
       // No active space yet: fail closed rather than send an empty space id,
@@ -438,8 +412,8 @@ export function createPageBlockStore(pageId: string): StoreApi<PageBlockState> {
     },
 
     // Mutation reducers close over this store's `set`/`get`, the split guard,
-    // `heldBlocks` with its `hold` and the mover queue.
-    ...createReducers({ set, get, splitInProgress, heldBlocks, hold, enqueueMove }),
+    // `heldBlocks` with its `hold`, and `holdLoads`.
+    ...createReducers({ set, get, splitInProgress, heldBlocks, hold, holdLoads }),
   }))
 
   // External `setState` (tests, ad-hoc callers) derives `blocksById` from

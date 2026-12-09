@@ -341,7 +341,7 @@ export const useUndoStore = create<UndoStore>((set, get) => {
       }
       return run()
     }
-    // With nothing in flight, run at once, as `enqueueMove` (`page-blocks.ts`) does.
+    // With nothing in flight, run at once, as `optimisticWrite` (`page-blocks-optimistic.ts`) does.
     const next = queue.tail ? queue.tail.then(runUnlessLeft, runUnlessLeft) : run()
     queue.tail = next
     historyQueues.set(pageId, queue)
