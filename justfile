@@ -160,7 +160,7 @@ clippy:
 # Every pre-commit-stage prek hook over the whole tree. Not all of CI's validate job: pre-push and manual hooks (clippy, knip, lychee, npm-audit, …) and the sqlx lanes are not run. Needs the prek host binaries (typos-cli, shellcheck, …).
 [group('verify')]
 check: _require-npm
-    scripts/heavy-lock.sh prek run --all-files
+    prek run --all-files
 
 # Frontend inner loop: typecheck, oxlint, then the tests your uncommitted work can break.
 [group('verify')]

@@ -9,7 +9,7 @@ Two items from #7341: two prose rules that code can enforce.
 - `scripts/heavy-lock.sh <command>` runs the command under `flock -o` on `/tmp/agaric-heavy.lock`. `-o` keeps a daemon the command leaves behind from holding the lock. Without `flock` (stock macOS) it warns and runs unlocked.
 - `AGARIC_HEAVY_LOCK` names another lock file. The batch skill's per-lane locks are now this variable, so lanes still build in parallel and a recipe inside a lane does not also wait on a global lock.
 - The wrapper exports `AGARIC_HEAVY_LOCK_HELD`. A nested call under the same lock runs at once instead of waiting on its parent, so `check-be` → `clippy`, the verify → its pre-push hooks, and a builder's `bash -c` chain → `just gen-sqlx` cannot deadlock.
-- Callers: `verify-ci-equivalent.sh` re-execs itself under the lock after its skip exits, so a skipped push does not wait. The `just` recipes that compile the workspace (`test-be`, `test-be-related`, `test-be-release`, `test-doc`, `clippy`, `check`, `gen-bindings`, `ipc-check`, `gen-sqlx`) take it. So do the pre-push `cargo-clippy` and `cargo-doc-links` hooks, which a raw `git push` or a `SKIP_CI_VERIFY` push runs outside the verify.
+- Callers: `verify-ci-equivalent.sh` re-execs itself under the lock after its skip exits, so a skipped push does not wait. The `just` recipes that compile the workspace (`test-be`, `test-be-related`, `test-be-release`, `test-doc`, `clippy`, `gen-bindings`, `ipc-check`, `gen-sqlx`) take it. So do the pre-push `cargo-clippy` and `cargo-doc-links` hooks, which a raw `git push` or a `SKIP_CI_VERIFY` push runs outside the verify.
 - The `AGENTS.md` sentence and the skill's lock paragraph now point at the script.
 
 ## tsconfig coverage
