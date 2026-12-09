@@ -33,8 +33,11 @@ set -euo pipefail
 #   backend      any src-tauri/, *.rs, Cargo.*, migrations, .sqlx/.
 #   rust_tests   any backend path but the ones only `lint` reads
 #                (`rust_lint_only_re`), and any `src/lib/tauri-mock/` path,
-#                which the Rust conformance fuzz runs: drives cargo-tests,
-#                cargo-coverage and mcp-tests.
+#                which the Rust conformance fuzz runs, and the conformance
+#                fixtures: drives cargo-tests and cargo-coverage.
+#   rust_build   a backend path a build compiles: neither test-only
+#                (`test_only_re`) nor lint-only. Drives mcp-tests and, with
+#                the Playwright lane run whole, the bridge.
 #   ci           any .github/, scripts/, .claude/, packaging/, prek.toml,
 #                .taplo.toml, lychee.toml, .gitleaks.toml, justfile,
 #                .editorconfig, .vscode/, the root lint configs (`ci_re`), and
@@ -60,10 +63,10 @@ set -euo pipefail
 #                shard for the whole lane, the pick's share of them otherwise.
 #   bridge       the bridge lane (`bridge-build`, `bridge-specs`), which runs
 #                the specs `REAL_BACKEND_SPECS` lists in `playwright.config.ts`
-#                on the real commands: a Rust change, the Playwright lane run
+#                on the real commands: `rust_build`, the Playwright lane run
 #                whole, or a spec of `playwright_specs` that the list names.
 #   bridge_specs  when non-empty, that lane runs only these: the listed specs
-#                among `playwright_specs`. A Rust change runs the lane whole.
+#                among `playwright_specs`. A Rust build path runs the lane whole.
 #   bridge_shards  its shard matrix, as `playwright_shards`.
 #   real_backend the real-binary smoke lane: a path whose failure only the
 #                binary shows (`real_backend_re`), the lane's own specs, or a
@@ -83,7 +86,7 @@ emit() {
     "vitest_e2e_tauri=$vitest_e2e_tauri" "playwright=$playwright" \
     "playwright_specs=$playwright_specs" "playwright_shards=$playwright_shards" \
     "bridge=$bridge" "bridge_specs=$bridge_specs" "bridge_shards=$bridge_shards" \
-    "real_backend=$real_backend" "real_backend_specs=$real_backend_specs"
+    "real_backend=$real_backend" "real_backend_specs=$real_backend_specs" "rust_build=$rust_build"
 }
 
 # The shards a whole e2e lane is cut into; a pick takes its share of them.
@@ -94,7 +97,8 @@ shard_matrix() { printf '[%s]' "$(seq -s ', ' 1 "$1")"; }
 # The "run everything" classification, then exit 0.
 full_suite() {
   echo "$1" >&2
-  docs_only=false docs=true frontend=true backend=true rust_tests=true ci=true desktop=true
+  docs_only=false docs=true frontend=true backend=true rust_tests=true rust_build=true ci=true
+  desktop=true
   android=true
   vitest=true vitest_e2e_tauri=false playwright=true playwright_specs='' bridge=true
   playwright_shards=$(shard_matrix "$E2E_SHARDS") bridge_specs='' bridge_shards=$playwright_shards
@@ -330,11 +334,15 @@ ui_unbundled_re='^src/(lib/tauri-mock/|test-setup\.ts$)|/__tests__/'
 # the accessible names specs select by, and the shortcut catalog the chords
 # they press.
 pw_unpickable_re='^src/lib/(i18n/|keyboard-config)'
+# The scripts and Rust files `frontend_re` routes for their vitest tests: no
+# spec reads them, so they run no Playwright unless `pw_reads_re` names them.
+vitest_only_re='^(scripts/|src-tauri/)'
 # Files the Playwright job reads, whatever else routes them:
 # `e2e/interface-zoom.spec.ts` sizes its viewport from `tauri.conf.json`, the
-# job sets up through the `playwright-setup` composite, and the three scripts
-# pick and deal the specs it runs.
-pw_reads_re='^(src-tauri/tauri\.conf\.json$|\.github/actions/playwright-setup/|scripts/(e2e-related\.sh|e2e-coverage-map\.mjs|playwright-shard\.mjs)$)'
+# job sets up through the `playwright-setup` composite, and these scripts pick
+# and deal the specs it runs: this classifier, `e2e-related.sh` with the area
+# lib it sources, and the coverage map and shard dealer.
+pw_reads_re='^(src-tauri/tauri\.conf\.json$|\.github/actions/playwright-setup/|scripts/(classify-changes\.sh|e2e-related\.sh|lib/e2e-areas\.sh|e2e-coverage-map\.mjs|playwright-shard\.mjs)$)'
 
 # Single pass, no `break`: every path must be inspected. A docs path sets
 # `docs` and nothing else: no suite, build or lane reads
@@ -362,6 +370,7 @@ docs=false
 frontend=false
 backend=false
 rust_tests=false
+rust_build=false
 ci=false
 desktop=false
 android=false
@@ -409,6 +418,7 @@ for f in "${changed[@]}"; do
     backend=true
     matched_cat=true
     if [[ ! "$f" =~ $rust_lint_only_re ]]; then rust_tests=true; fi
+    if [ "$test_only" = "false" ]; then rust_build=true; fi
   fi
   # The Rust conformance fuzz drives the mock through node (#6567), so a mock
   # change can redden a Rust test.
@@ -421,6 +431,7 @@ for f in "${changed[@]}"; do
     frontend=true
     backend=true
     rust_tests=true
+    rust_build=true
     vitest_full=true
     pw_full=true
   fi
@@ -450,10 +461,11 @@ for f in "${changed[@]}"; do
       vitest_full=true
       # A UI file the app bundles runs the specs picked for it below. Any
       # other frontend path (a config, the lockfile, the mock, shared test
-      # code) runs the lane whole.
+      # code) runs the lane whole, but for the scripts and Rust files only
+      # vitest tests read (`vitest_only_re`).
       if [[ "$f" =~ $ui_re ]] && [[ ! "$f" =~ $ui_unbundled_re ]] && [[ ! "$f" =~ $pw_unpickable_re ]]; then
         pw_ui+=("$f")
-      else
+      elif [[ ! "$f" =~ $vitest_only_re ]]; then
         pw_full=true
       fi
     fi
@@ -465,11 +477,22 @@ for f in "${changed[@]}"; do
       real_areas+=(${AREAS_OF[@]+"${AREAS_OF[@]}"})
     fi
   fi
+  # Read by the vitest and Rust conformance tests and by Playwright specs; the
+  # binary never reads a fixture, so no build and no smoke lane.
+  if [[ "$f" =~ ^conformance/ ]]; then
+    frontend=true
+    backend=true
+    rust_tests=true
+    vitest_full=true
+    pw_full=true
+    matched_cat=true
+  fi
   if [ "$matched_cat" = "false" ]; then
     echo "Unrecognized non-docs path: $f → pinning frontend=backend=rust_tests=ci=true, every lane whole (fail-closed)." >&2
     frontend=true
     backend=true
     rust_tests=true
+    rust_build=true
     ci=true
     vitest_full=true
     pw_full=true
@@ -536,7 +559,7 @@ fi
 bridge=false
 bridge_specs=''
 bridge_shards=$(shard_matrix "$E2E_SHARDS")
-if [ "$rust_tests" = "true" ] || [ "$pw_full" = "true" ]; then
+if [ "$rust_build" = "true" ] || [ "$pw_full" = "true" ]; then
   bridge=true
 elif [ "${#pw_specs[@]}" -gt 0 ]; then
   if listed=$(bash "$(dirname "$0")/real-backend-specs.sh" playwright.config.ts); then

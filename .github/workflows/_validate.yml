@@ -46,7 +46,7 @@ name: Validate (prek-equivalent)
 #   - bridge-build / bridge-specs — the `bridge` bin, then the listed specs
 #                        on the real commands, sharded 3 ways (or the listed
 #                        specs of the pick, as above); gated on the
-#                        classifier's `bridge` (a Rust change, the whole
+#                        classifier's `bridge` (a Rust build path, the whole
 #                        Playwright lane, or a picked spec the list names).
 #   - cargo-tests     — backend `cargo nextest` + llvm-cov instrumentation,
 #                        one job; gated on the classifier's
@@ -61,7 +61,8 @@ name: Validate (prek-equivalent)
 #                        coverage drop beyond tolerance — this job gates the
 #                        merge like its siblings.
 #   - mcp-tests       — `agaric-mcp` sidecar release build + UDS smoke +
-#                        externalBin verify; gated on `rust_tests`.
+#                        externalBin verify; gated on `rust_build`: a Rust
+#                        path a build compiles, not a test-only one.
 #   - validate-all    — a trivial aggregate so branch-protection rules have
 #                        one stable check name to depend on (the required
 #                        context is `validate / validate-all`); fail-closed
@@ -156,6 +157,7 @@ jobs:
       frontend: ${{ steps.classify.outputs.frontend }}
       backend: ${{ steps.classify.outputs.backend }}
       rust_tests: ${{ steps.classify.outputs.rust_tests }}
+      rust_build: ${{ steps.classify.outputs.rust_build }}
       ci: ${{ steps.classify.outputs.ci }}
       desktop: ${{ steps.classify.outputs.desktop }}
       android: ${{ steps.classify.outputs.android }}
@@ -302,11 +304,10 @@ jobs:
     # classifier is also fail-closed, so an unrecognized path (e.g. a
     # `rust-toolchain.toml` bump, which CAN change resolution through the
     # MSRV-aware resolver) pins backend=true and runs this too.
-    # Also OR-ed on `ci`: this job's body is ~150 lines of shell that nothing
-    # else runs, so gating on `backend` alone would leave a PR editing that
-    # shell — this file — with the job SKIPPED, and `validate-all` accepts the
-    # skip via `be_skip_ok`. OR-ing on `ci` makes it self-exercising.
-    if: needs.detect-changes.outputs.backend == 'true' || needs.detect-changes.outputs.ci == 'true'
+    # A PR editing this job's shell, in this file, runs it too: the classifier
+    # sets every lane, `backend` included, for `_validate.yml`
+    # (`validate_lanes_re`).
+    if: needs.detect-changes.outputs.backend == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -1900,10 +1901,10 @@ jobs:
   # ---------------------------------------------------------------------------
   mcp-tests:
     needs: detect-changes
-    # Run the MCP sidecar build + UDS smoke iff the diff touches a backend file
-    # a Rust test can see (same `rust_tests` output as cargo-tests).
+    # Run the MCP sidecar build + UDS smoke iff the diff touches a Rust path a
+    # build compiles (`rust_build`): it builds no test target and no mock.
     # Fail-closed classifier — see detect-changes.
-    if: needs.detect-changes.outputs.rust_tests == 'true'
+    if: needs.detect-changes.outputs.rust_build == 'true'
     runs-on: ubuntu-24.04
     # MCP build + smoke is much lighter than the full nextest+llvm-cov
     # run on cargo-tests: one dev-profile compile of `src-tauri` shared by
@@ -2026,6 +2027,7 @@ jobs:
           PLAYWRIGHT: ${{ needs.detect-changes.outputs.playwright }}
           BACKEND: ${{ needs.detect-changes.outputs.backend }}
           RUST_TESTS: ${{ needs.detect-changes.outputs.rust_tests }}
+          RUST_BUILD: ${{ needs.detect-changes.outputs.rust_build }}
           BRIDGE: ${{ needs.detect-changes.outputs.bridge }}
         run: |
           set -euo pipefail
@@ -2068,6 +2070,7 @@ jobs:
           playwright="true"
           backend="true"
           rust_tests="true"
+          rust_build="true"
           bridge="true"
           category() {
             case "$2" in
@@ -2082,11 +2085,12 @@ jobs:
             category playwright "$PLAYWRIGHT"
             category backend "$BACKEND"
             category rust_tests "$RUST_TESTS"
+            category rust_build "$RUST_BUILD"
             category bridge "$BRIDGE"
           else
-            gate_fail "detect-changes did not succeed (result=$classifier) — failing gate (fail-closed); pinning vitest=vitest_e2e_tauri=playwright=backend=rust_tests=bridge=true, docs_only=false."
+            gate_fail "detect-changes did not succeed (result=$classifier) — failing gate (fail-closed); pinning vitest=vitest_e2e_tauri=playwright=backend=rust_tests=rust_build=bridge=true, docs_only=false."
           fi
-          echo "resolved: docs_only=$docs_only vitest=$vitest vitest_e2e_tauri=$vitest_e2e_tauri playwright=$playwright backend=$backend rust_tests=$rust_tests bridge=$bridge"
+          echo "resolved: docs_only=$docs_only vitest=$vitest vitest_e2e_tauri=$vitest_e2e_tauri playwright=$playwright backend=$backend rust_tests=$rust_tests rust_build=$rust_build bridge=$bridge"
 
           # ---- Per-category acceptance --------------------------------------
           # lint is CROSS-CUTTING: it runs on any non-docs change, so its skip
@@ -2115,7 +2119,8 @@ jobs:
           rt_skip_ok="false"; if [ "$rust_tests" != "true" ]; then rt_skip_ok="true"; fi
           check_job cargo-tests "$rt_skip_ok"
           check_job cargo-coverage "$rt_skip_ok"
-          check_job mcp-tests "$rt_skip_ok"
+          rb_skip_ok="false"; if [ "$rust_build" != "true" ]; then rb_skip_ok="true"; fi
+          check_job mcp-tests "$rb_skip_ok"
           # #4142: the Cargo.lock graph check is gated on the `backend`
           # category (both lockfiles and every Cargo.toml live under
           # src-tauri/), so it takes that category's skip rule.
