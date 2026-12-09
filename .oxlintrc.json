@@ -279,7 +279,15 @@
         "eslint/no-console": "off",
         "eslint/no-restricted-imports": "off",
         // Tests pass a component's own `title` prop to fixtures; the rule guards app code.
-        "react/forbid-component-props": "off"
+        "react/forbid-component-props": "off",
+        "eslint/no-restricted-properties": [
+          "error",
+          {
+            "object": "Storage",
+            "property": "prototype",
+            "message": "happy-dom copies a Storage method onto the instance on first access, so a prototype spy goes dead: spy window.localStorage instead (#4891). A jsdom-pinned file, where only the prototype spy works, disables this rule with that reason."
+          }
+        ]
       }
     },
     {

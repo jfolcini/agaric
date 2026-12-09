@@ -343,6 +343,66 @@ test.describe('Sidebar bookmark reorder @pages @mobile', () => {
   })
 })
 
+/**
+ * The sidebar row's own remove action unbookmarks the page (the property goes,
+ * so every surface reads it as unbookmarked), and the section's header folds
+ * it away, a device preference the next launch keeps.
+ */
+test.describe('Sidebar Bookmarks section @pages', () => {
+  test.beforeEach(async ({ page }) => {
+    await waitForBoot(page)
+    await bookmarkSeedPages(page)
+  })
+
+  test('a row’s remove action unbookmarks the page everywhere', async ({ page }) => {
+    const rows = sidebarBookmarkRows(page)
+    await expect(rows).toHaveText(['Quick Notes', 'Projects', 'Meetings'])
+
+    // Scoped: the page header and the Pages rows carry remove buttons too.
+    await page
+      .getByTestId('sidebar-bookmarks')
+      .getByRole('button', { name: 'Remove Projects from bookmarks', exact: true })
+      .click()
+
+    await expect(rows).toHaveText(['Quick Notes', 'Meetings'])
+    // The action is not the row: the page does not open.
+    await expect(page.getByTestId('journal-header')).toBeVisible()
+    await expect.poll(() => storedBookmarkOrder(page)).toEqual(['Quick Notes', 'Meetings'])
+
+    await openPagesView(page)
+    await expect(page.locator('[data-page-item]:has-text("Projects")')).toHaveAttribute(
+      'data-starred',
+      'false',
+    )
+    await openPage(page, 'Projects')
+    await expect(page.getByRole('button', { name: 'Bookmark this page' })).toBeVisible()
+    await expect(rows).toHaveText(['Quick Notes', 'Meetings'])
+  })
+
+  test('the header folds the section away, and the next launch opens it folded', async ({
+    page,
+  }) => {
+    const header = page.getByTestId('sidebar-bookmarks-toggle')
+    const rows = sidebarBookmarkRows(page)
+    await expect(rows).toHaveCount(3)
+
+    await header.click()
+    await expect(header).toHaveAttribute('aria-expanded', 'false')
+    await expect(rows).toHaveCount(0)
+
+    const nextLaunch = await page.context().newPage()
+    await waitForBoot(nextLaunch)
+    const nextHeader = nextLaunch.getByTestId('sidebar-bookmarks-toggle')
+    await expect(nextHeader).toHaveAttribute('aria-expanded', 'false')
+    await nextHeader.click()
+    await expect(sidebarBookmarkRows(nextLaunch)).toHaveText([
+      'Quick Notes',
+      'Projects',
+      'Meetings',
+    ])
+  })
+})
+
 test.describe('Sidebar bookmark reorder on touch (iPhone viewport) @pages @mobile', () => {
   const iPhone13 = devices['iPhone 13']
   test.use({

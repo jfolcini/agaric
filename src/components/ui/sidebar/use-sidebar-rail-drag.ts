@@ -1,7 +1,5 @@
 import * as React from 'react'
 
-import { SIDEBAR_WIDTH_DEFAULT } from '@/components/ui/sidebar/use-sidebar-state'
-
 /**
  * Pointer-drag resize handler for `SidebarRail`.
  *
@@ -15,9 +13,6 @@ import { SIDEBAR_WIDTH_DEFAULT } from '@/components/ui/sidebar/use-sidebar-state
  *   - Unmount during a drag must detach the `document`-level
  *     listeners (pointerup never fires in that case), so we track the
  *     active handles in a ref and clean them up in the unmount effect.
- *
- * The hook also exposes an `onDoubleClick` helper that resets the width
- * to the default and forces the sidebar open.
  */
 
 const SIDEBAR_WIDTH_ICON_PX = 48 // 3rem at 16px base
@@ -33,7 +28,6 @@ export interface UseSidebarRailDragOptions {
 
 export interface UseSidebarRailDragReturn {
   onPointerDown: (event: React.PointerEvent) => void
-  onDoubleClick: () => void
 }
 
 export function useSidebarRailDrag({
@@ -82,11 +76,6 @@ export function useSidebarRailDrag({
       originalGlobalStylesRef.current = null
     }
   }, [])
-
-  const onDoubleClick = React.useCallback(() => {
-    setSidebarWidth(SIDEBAR_WIDTH_DEFAULT)
-    setOpen(true)
-  }, [setSidebarWidth, setOpen])
 
   const onPointerDown = React.useCallback(
     (e: React.PointerEvent) => {
@@ -170,5 +159,5 @@ export function useSidebarRailDrag({
   // If the rail unmounts mid-drag, clean up the still-active drag.
   React.useEffect(() => teardownDrag, [teardownDrag])
 
-  return { onPointerDown, onDoubleClick }
+  return { onPointerDown }
 }
