@@ -377,6 +377,7 @@ if (violations.length > 0) {
   console.error('      ".created_at"  => "[TIMESTAMP]",')
   console.error('      ".hash"        => "[HASH]",')
   console.error('      ".next_cursor" => "[CURSOR]",')
+  console.error('      "[].hash"      => "[HASH]",   // array element')
   console.error('  });')
   console.error('')
   console.error('If the value is genuinely a deterministic fixture (declared as a const')

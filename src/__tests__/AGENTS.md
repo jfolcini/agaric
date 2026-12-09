@@ -64,6 +64,8 @@ src/
 └── lib/__tests__/        # Utility + wrapper tests.
 ```
 
+Property-based Vitest tests end `.property.test.ts` and WebdriverIO specs `.e2e.ts`; a file named otherwise never runs, and no check catches it.
+
 ## Shared setup (`src/test-setup.ts`)
 
 - **Global module mocks:** `@tauri-apps/api/core` (`invoke`, `Channel`, `addPluginListener`), `@tauri-apps/plugin-clipboard-manager`, `sonner`, `@/components/ui/select`, and a `TooltipProvider`-wrapping `@/components/ui/tooltip`. The `invoke` mock sits below both `@/lib/bindings` and the `@/lib/ipc-helpers` floor, so it intercepts every IPC call.
