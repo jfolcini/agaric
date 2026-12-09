@@ -395,8 +395,7 @@ jobs:
 
       - name: Clean-compile clippy over the whole workspace
         working-directory: src-tauri
-        # `--workspace`: lint every member, incl. agaric-diagnostics (the
-        # per-PR hook omits it, so those bins are otherwise never linted).
+        # `--workspace`: lint every member.
         # `-D warnings`: any lint is a failure. Cold build → no cache masking.
         # The `bridge` bin (#6529) sits behind `required-features`, which
         # `--all-targets` skips, so it is linted by name.
