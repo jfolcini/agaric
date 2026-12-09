@@ -8,6 +8,8 @@ Set out to add `design-feature`, the step before an issue exists: it turns a mai
 - The interview defers to AskUserQuestion's own schema for its limits instead of copying the numbers, which would rot.
 - Questions only building can answer go under *Left to building*, not *open questions*: `agaric-pr` § Premise check treats a `plan` issue as ready only once its open questions are answered.
 
+- After stage 1 merged (#7350), `ship-issue` and `batch-issues` each gained one line pointing an idea with no issue yet at `design-feature`.
+
 ## Validation against #7214
 
 A subagent read #7214, its comments, the PRs that built it (#7215 to #7313) with their reviews and commits, and the canvas session logs; I re-checked the quotes the fixes below rest on. Each finding, and what changed:

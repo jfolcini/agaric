@@ -7,7 +7,7 @@ argument-hint: <issue-number | brief>
 
 # Ship an issue
 
-The item is `$ARGUMENTS`: one item, one PR, built here rather than by subagents. Read [agaric-pr](../agaric-pr/SKILL.md) now; each step names the section it follows. Work the steps in order, and finish each on its done condition before starting the next.
+The item is `$ARGUMENTS`: one item, one PR, built here rather than by subagents. Read [agaric-pr](../agaric-pr/SKILL.md) now; each step names the section it follows. Work the steps in order, and finish each on its done condition before starting the next. An idea that needs design before it has an issue goes to [design-feature](../design-feature/SKILL.md) first.
 
 1. **Claim.** agaric-pr § Premise check, then § Claiming. Done when the item is claimed (by its issue, or by its paths when it has none) and each of its named symbols, counts and prescribed fixes has been checked against the code; or its false premise is reported, as a comment on the issue when there is one, and you stop.
 2. **Branch.** `git fetch origin main && git switch -c claude/<issue>-<slug> origin/main`, or the session's designated branch if it has one. Work stacked on an unmerged branch cuts from that branch instead, and that branch is its base for the build and the review; its PR waits until that branch has merged, then opens against `main`. Done when `git merge-base HEAD <base>` equals `git rev-parse <base>` for the base you just fetched (`origin/main` unless stacked).
