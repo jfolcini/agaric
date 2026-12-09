@@ -18,7 +18,7 @@ A subagent read #7214, its comments, the PRs that built it (#7215 to #7313) with
 - **Once Tab walked the cards, the toolbars had no keyboard path** (#7273, blocking), and the first answer, Alt+F10, is owned by GNOME. Step 3: walk each flow by mouse, keyboard, touch and screen reader before the last round.
 - **Fit on Shift+1 became `1`** (`match.ts` reads Shift+1 as `!`, #7228). **`WithOps<()>` binds to `never`** (#7230). **`markdown_paste.rs` was a reader the PageRead table missed** (#7224). **"Open in outline" clashed with the headings sheet's name** (#7279). **The tablet hold menu re-solved what `use-block-touch-long-press.ts` already solves** (#7312). Step 2 now lists readers and writers, the bindings, precedents and locale strings.
 - **The caps rose from 1,000 to 5,000 mid-build, which left the plan's figures wrong** (session 4654). Step 5: cite limits by their constant's name.
-- **Builders kept the plan current** ("Merged in #N", deviations, moved slices), but nothing asked them to. **The plan said the last slice closes it, but #7308 said `Refs`, and the issue was closed by hand.** Step 5: the plan states both conventions for its slice PRs.
+- **Builders kept the plan current** ("Merged in #N", deviations, moved slices), but nothing asked them to. **The plan said the last slice closes it, but #7311, which completed slice 13, and #7312 after it both said `Refs`, and the issue was closed by hand.** Step 5: the plan states both conventions for its slice PRs.
 - **The spike (#7212) came first, and its caveats became risks R1 and R2.** Kept: step 2's spike for a choice that turns on a measurement.
 - **The adversarial check at a pinned commit, with *verified* markers**, is claimed in #7214. No session log confirms how it ran. Kept as step 4's second half.
 - **Only building could show these:** the abandon rule's undo (#7246, three rounds, then #7278), the caret race (#7257), stripped list markers and multi-line paste (3a), and the view-switch save race (#7265). The skill stops at these on purpose.
@@ -33,3 +33,6 @@ The skill is silent on these, and the docs listed by each are where they belong:
 ## Checks run
 
 - Red for skill text, as `ship-issue` step 3 gives it: a broken link in the staged skill made `prek run md-link-targets` report `../agaric-pr/SKIL.md`; restored on exit.
+- A reviewer subsession ran `/review-branch` against the stage-1 base and reproduced the red. It also passed `prek run --files` and `--hook-stage manual` over both files, and confirmed each quote above through `gh api`. It made two findings, both fixed:
+  - **Step 5 stated the rule-to-slice check three times.** The duplicate clause is gone.
+  - **This log blamed #7308 for the missing `Closes`.** The slice PRs that merged after it, #7311 and #7312, said `Refs` too.
