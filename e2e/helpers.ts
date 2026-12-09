@@ -1370,17 +1370,26 @@ export async function reopenPage(page: Page, title: string) {
 }
 
 /**
- * Click into a static block's bottom-right padding (`px-3 py-1`) to enter edit
- * mode. The box centre is a tag or page chip on a block like GS_4 once the
+ * Click into a static block's right padding, level with its last line, to enter
+ * edit mode. The box centre is a tag or page chip on a block like GS_4 once the
  * reading width (#5332) narrows the box, and a chip click navigates instead.
- * The caret goes where the click lands (#6562), so this corner leaves it at
- * the end of the text. The corner is measured once, so the block must have
- * finished rendering: one that shrinks before the click is missed.
+ * The caret goes where the click lands (#6562), so this point leaves it at the
+ * end of the text. The point is measured from the box's top, not its bottom: a
+ * chips row that renders after the measure drops the box's bottom padding
+ * (`index.css`, `:has(+ .block-metadata-row)`) and then covers the old bottom
+ * edge, but the text stays put.
  */
 async function clickIntoStaticBlock(block: Locator): Promise<void> {
   const box = await block.boundingBox()
   if (!box) throw new Error('clickIntoStaticBlock: the block has no layout box')
-  await block.click({ position: { x: box.width - 6, y: box.height - 2 } })
+  const y = await block.evaluate((el) => {
+    const range = document.createRange()
+    range.selectNodeContents(el)
+    const last = [...range.getClientRects()].at(-1)
+    const top = el.getBoundingClientRect().top
+    return last ? last.bottom - top - 2 : el.getBoundingClientRect().height / 2
+  })
+  await block.click({ position: { x: box.width - 6, y } })
 }
 
 /** Click a block to enter edit mode and wait for the TipTap editor. */
