@@ -1,4 +1,4 @@
-# Session 4726 — legacy item IDs out of the frontend, e2e, docs and CI
+# Session 4728 — legacy item IDs out of the frontend, e2e, docs and CI
 
 The maintainer asked for every mention of the pre-GitHub tracking-list IDs (`PEND-37`, `FEAT-4f`, `FE-H-22`, `H-12a`, `S-5`, `E2E-A9`, …) to go, except in session logs. This PR covers everything outside `src-tauri/`; the Rust side is its own PR so each runs only its own CI lanes.
 
