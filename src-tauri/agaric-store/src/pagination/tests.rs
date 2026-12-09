@@ -6484,9 +6484,9 @@ mod global_history_keyset_5424 {
     }
 
     /// #7343: an op whose block is gone and whose space no purge records is
-    /// listed in every space, not hidden: a purge from before the payload
-    /// carried a space, and a block purged as another's descendant, which
-    /// has no purge op of its own.
+    /// listed in every space, not hidden: the root of a purge from before the
+    /// payload carried a space, and a block purged with it, which that purge
+    /// records no `descendants` to name.
     #[tokio::test]
     async fn global_history_lists_ops_of_a_purge_without_a_space_in_every_space_7343() {
         let (pool, _dir) = test_pool().await;
@@ -6738,6 +6738,7 @@ mod global_history_keyset_5424 {
                         // descendants.
                         let count = |line: &str| lines.iter().filter(|l| l.contains(line)).count();
                         assert_eq!(count("LIST SUBQUERY"), 1, "{label}: {lines:#?}");
+                        assert_eq!(count("CORRELATED LIST SUBQUERY"), 0, "{label}: {lines:#?}");
                         assert_eq!(
                             count("SEARCH purge USING INDEX idx_op_log_purge_ops (op_type=?)"),
                             2,
@@ -6861,10 +6862,21 @@ mod page_history_plan_4335 {
              UNION ALL \
              SELECT b.id, pb.depth + 1 FROM blocks b JOIN page_blocks pb ON b.parent_id = pb.id \
              WHERE pb.depth < 100 \
+         ), \
+         purged_blocks(id) AS ( \
+             SELECT purge.block_id FROM op_log purge \
+             WHERE purge.op_type = 'purge_block' \
+             AND json_extract(purge.payload, '$.page_id') = ?1 \
+             UNION ALL \
+             SELECT descendant.value \
+             FROM op_log purge, json_each(purge.payload, '$.descendants') descendant \
+             WHERE purge.op_type = 'purge_block' \
+             AND json_extract(purge.payload, '$.page_id') = ?1 \
          )";
     const PAGE_HISTORY_FROM: &str = "FROM op_log ol \
          WHERE ( \
              ol.block_id IN (SELECT id FROM page_blocks) \
+             OR ol.block_id IN (SELECT id FROM purged_blocks) \
              OR ( \
                  ol.op_type IN ('delete_attachment', 'rename_attachment') \
                  AND ( \
@@ -6895,7 +6907,9 @@ mod page_history_plan_4335 {
 
     /// Migration 0135: the block arm seeks `idx_op_log_block_created` and the
     /// attachment arm `idx_op_log_attachment_ops`, so no step reads the whole
-    /// log, with planner statistics and without.
+    /// log, with planner statistics and without. #7394: the blocks purged from
+    /// the page are read from the purge ops alone, root and descendants
+    /// (`idx_op_log_purge_ops`, migration 0138).
     #[tokio::test]
     async fn page_history_plan_seeks_the_attachment_ops_index_4335() {
         let squash = |s: &str| -> String {
@@ -6961,6 +6975,26 @@ mod page_history_plan_4335 {
             assert!(
                 !lines.iter().any(|l| l.starts_with("SCAN ol")),
                 "analyzed={analyzed}: the log is scanned in {lines:#?}"
+            );
+            let count = |line: &str| lines.iter().filter(|l| l.contains(line)).count();
+            assert_eq!(
+                count("SEARCH purge USING INDEX idx_op_log_purge_ops (op_type=?)"),
+                2,
+                "analyzed={analyzed}: {lines:#?}"
+            );
+            assert!(
+                !lines.iter().any(|l| l == "SCAN purge"),
+                "analyzed={analyzed}: the purge ops are scanned in {lines:#?}"
+            );
+            assert_eq!(
+                count("MATERIALIZE purged_blocks"),
+                1,
+                "analyzed={analyzed}: {lines:#?}"
+            );
+            assert_eq!(
+                count("CORRELATED LIST SUBQUERY"),
+                0,
+                "analyzed={analyzed}: {lines:#?}"
             );
         }
     }

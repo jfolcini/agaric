@@ -4488,6 +4488,7 @@ async fn replay_over_an_engine_ahead_of_the_cursor_keeps_an_outdented_block_thro
             block_id: id(C90),
             space_id: None,
             descendants: Vec::new(),
+            page_id: None,
         }),
     )
     .await;
@@ -4614,6 +4615,7 @@ async fn crash_tail_delete_then_purge_reaches_the_engine_5647() {
             block_id: x,
             space_id: None,
             descendants: Vec::new(),
+            page_id: None,
         }),
     ] {
         apply_like_a_command(&pool, &session, device_id, op).await;
@@ -5207,6 +5209,7 @@ async fn delete_then_purge_meters_no_fallback_5418() {
         block_id: BlockId::test_id("D5418P"),
         space_id: None,
         descendants: Vec::new(),
+        page_id: None,
     });
     append_local_op(&pool, device_id, purge).await.unwrap();
 

@@ -1931,6 +1931,7 @@ mod tests {
             block_id: BlockId::from_trusted(SPACE_PURGE_2910),
             space_id: None,
             descendants: Vec::new(),
+            page_id: None,
         };
         let mut tx = pool.begin().await.expect("begin");
         apply_purge_block_via_loro(&mut tx, &state, "device-1", &payload, false)
@@ -1986,6 +1987,7 @@ mod tests {
             block_id: BlockId::from_trusted(SPACE_PURGE_2910),
             space_id: None,
             descendants: Vec::new(),
+            page_id: None,
         };
         let mut tx = pool.begin().await.expect("begin");
         apply_purge_block_via_loro(&mut tx, &state, "device-1", &payload, false)
@@ -2029,6 +2031,7 @@ mod tests {
             block_id: BlockId::from_trusted(SPACE_PURGE_2910),
             space_id: None,
             descendants: Vec::new(),
+            page_id: None,
         };
         let mut tx = pool.begin().await.expect("begin");
         apply_purge_block_via_loro(&mut tx, &state, "device-1", &payload, false)
@@ -2165,6 +2168,7 @@ mod tests {
             block_id: BlockId::from_trusted(SPACE_PURGE_2910),
             space_id: None,
             descendants: Vec::new(),
+            page_id: None,
         };
         let mut tx = agaric_store::db::begin_immediate_logged(&pool, "test_purge")
             .await

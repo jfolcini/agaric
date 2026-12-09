@@ -147,7 +147,7 @@ Opened from Settings › Data › *Open edit history*.
   There is no user-vs-agent or date-range filter.
 - **Purged blocks** keep their history: a purge is listed in the space its block was in, with the earlier operations of that block and of the blocks purged with it.
   Operations of a purge made before purges recorded this are listed in every space.
-  A page's own history leaves out a block purged from it.
+  A page's own history lists them too, for a block purged from that page; a purge made before purges recorded their page is left out of it.
   A purged block's operations cannot be reverted: reverting one is refused, and *Restore to here* skips them.
 - **Multi-select** + **batch revert** — selecting a set of ops and pressing Enter reverts them all, newest first.
 - **Diff toggle**: word-level diff for edits.

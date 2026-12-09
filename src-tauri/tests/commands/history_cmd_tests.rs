@@ -1470,6 +1470,139 @@ async fn history_lists_a_purge_and_the_purged_blocks_ops_in_its_space_7343() {
     }
 }
 
+/// #7394: each purge command records the page its root sat on, and that
+/// page's own History then lists the purge and the earlier ops of the root and
+/// of the blocks purged with it, and nothing purged off another page. A purged
+/// page records none: it sat on itself.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_pages_history_lists_a_block_purged_from_it_7394() {
+    for variant in ["purge_block", "purge_blocks_by_ids", "purge_all_deleted"] {
+        let (pool, _dir) = test_pool().await;
+        let mat = Materializer::new(pool.clone());
+        let page = space_page(&pool, &mat).await;
+        // A title of its own each: one the space holds answers with that page.
+        let mut other_pages = Vec::new();
+        for title in ["Purged whole", "Purged from elsewhere"] {
+            other_pages.push(
+                create_page_in_space_inner(
+                    &pool,
+                    DEV,
+                    &mat,
+                    None,
+                    title.into(),
+                    TEST_SPACE_ID.into(),
+                )
+                .await
+                .unwrap(),
+            );
+        }
+        let [other_page, third_page] = other_pages.try_into().unwrap();
+        let doomed = append_child(&pool, &mat, &page, "doomed").await;
+        let under = append_child(&pool, &mat, &doomed, "under").await;
+        let elsewhere = append_child(&pool, &mat, &third_page, "elsewhere").await;
+        for root in [&doomed, &other_page, &elsewhere] {
+            delete_block_inner(&pool, DEV, &mat, root.clone())
+                .await
+                .unwrap();
+        }
+
+        match variant {
+            "purge_block" => {
+                for root in [&doomed, &other_page, &elsewhere] {
+                    purge_block_inner(&pool, DEV, &mat, root.clone())
+                        .await
+                        .unwrap();
+                }
+            }
+            "purge_blocks_by_ids" => {
+                purge_blocks_by_ids_inner(
+                    &pool,
+                    DEV,
+                    &mat,
+                    vec![doomed.clone(), other_page.clone(), elsewhere.clone()],
+                )
+                .await
+                .unwrap();
+            }
+            _ => {
+                purge_all_deleted_inner(&pool, DEV, &mat).await.unwrap();
+            }
+        }
+
+        let history_of = |op_type: Option<&'static str>| {
+            let pool = pool.clone();
+            let page = page.clone();
+            async move {
+                list_page_history_inner(
+                    &pool,
+                    page.as_str().to_owned(),
+                    op_type.map(str::to_owned),
+                    &SpaceScope::Active(SpaceId::from_trusted(TEST_SPACE_ID)),
+                    None,
+                    Some(50),
+                )
+                .await
+                .unwrap()
+                .items
+                .into_iter()
+                .map(|e| {
+                    let payload: serde_json::Value = serde_json::from_str(&e.payload).unwrap();
+                    (e.op_type, payload)
+                })
+                .collect::<Vec<_>>()
+            }
+        };
+        let ops_of = |listed: &[(String, serde_json::Value)], block: &BlockId| -> Vec<String> {
+            listed
+                .iter()
+                .filter(|(_, payload)| payload["block_id"] == block.as_str())
+                .map(|(op_type, _)| op_type.clone())
+                .collect()
+        };
+
+        let listed = history_of(None).await;
+        assert_eq!(
+            ops_of(&listed, &doomed),
+            ["purge_block", "delete_block", "create_block"],
+            "{variant}: the page's History lists the purge and the root's earlier ops"
+        );
+        assert_eq!(
+            ops_of(&listed, &under),
+            ["create_block"],
+            "{variant}: and the ops of a block purged with it"
+        );
+        for off_page in [&other_page, &elsewhere] {
+            assert_eq!(
+                ops_of(&listed, off_page),
+                Vec::<String>::new(),
+                "{variant}: and nothing of a purge off another page"
+            );
+        }
+        let purges = history_of(Some("purge_block")).await;
+        assert_eq!(purges.len(), 1, "{variant}: History › Purge lists it");
+        assert_eq!(
+            purges[0].1["page_id"],
+            page.as_str(),
+            "{variant}: the op records the root's page"
+        );
+
+        let page_purge: String = sqlx::query_scalar(
+            "SELECT payload FROM op_log WHERE op_type = 'purge_block' AND block_id = ?",
+        )
+        .bind(other_page.as_str())
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        let page_purge: serde_json::Value = serde_json::from_str(&page_purge).unwrap();
+        assert_eq!(
+            page_purge.get("page_id"),
+            None,
+            "{variant}: a purged page records no page"
+        );
+        mat.shutdown();
+    }
+}
+
 /// #7343, sync: a peer's `purge_block` is stored as the bytes it sent and
 /// checked only against their hash, so a field this build does not know
 /// lands, as `space_id` lands on a build from before it. History reads the

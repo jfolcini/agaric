@@ -7,6 +7,7 @@ import {
   expect,
   ipc,
   navigateToView,
+  openPage,
   settleBackend,
   switchToSpace,
   test,
@@ -17,7 +18,8 @@ import {
  * A purge in History (#7343). `purge_block` deletes its subtree's rows, which is where History
  * read an op's space from, so History › Purge listed nothing and the purged blocks' earlier ops
  * left the list. The purge op now records the space and the blocks purged with its root, and
- * History reads them there.
+ * History reads them there. It records the root's page too (#7394), which the page's own History
+ * reads: its listing starts from the page's rows, and the purged block has none.
  */
 
 const BADGES = '[data-history-item] [data-testid="history-type-badge"]'
@@ -86,5 +88,49 @@ test.describe('History: a purge is listed in its space (#7343) @pages', () => {
     await navigateToView(page, 'History')
     await filterHistoryTo(page, 'Purge')
     await expect(page.locator(`${BADGES}[data-op-type="purge_block"]`)).toHaveCount(1)
+  })
+
+  test("a block purged from Trash stays in its page's own History (#7394)", async ({ page }) => {
+    const title = 'Purge page history'
+    const kept = 'kept block 7394'
+    const purged = 'purged block 7394'
+    const scope = { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL }
+    const pageId = await ipc<string>(page, 'create_page_in_space', {
+      parentId: null,
+      content: title,
+      spaceId: SEED_IDS.SPACE_PERSONAL,
+    })
+    const create = (content: string) =>
+      ipc<{ id: string }>(page, 'create_block', {
+        blockType: 'content',
+        content,
+        parentId: pageId,
+        index: null,
+        scope,
+        blockId: null,
+      })
+    await create(kept)
+    const doomed = await create(purged)
+    await ipc(page, 'delete_block', { blockId: doomed.id })
+    await settleBackend(page)
+
+    await navigateToView(page, 'Trash')
+    const trashed = page.getByTestId('trash-item').filter({ hasText: purged })
+    await trashed.getByTestId('trash-purge-btn').click()
+    await activeAlertDialog(page).getByRole('button', { name: 'Yes, delete', exact: true }).click()
+    await expect(trashed).toHaveCount(0)
+
+    await openPage(page, title)
+    await page.getByRole('button', { name: 'Page actions' }).click()
+    await page.getByRole('menuitem', { name: 'Page history' }).click()
+    await expect(page.getByText(`Changes to ${title}`)).toBeVisible()
+
+    const rows = page.locator('[data-history-item]')
+    await expect(rows.filter({ hasText: kept })).toHaveCount(1)
+    // The purged block's create is still listed, and so is its purge.
+    await expect(rows.filter({ hasText: purged })).toHaveCount(1)
+    await filterHistoryTo(page, 'Purge')
+    await expect(page.locator(`${BADGES}[data-op-type="purge_block"]`)).toHaveCount(1)
+    await expect(page.locator(`${BADGES}:not([data-op-type="purge_block"])`)).toHaveCount(0)
   })
 })

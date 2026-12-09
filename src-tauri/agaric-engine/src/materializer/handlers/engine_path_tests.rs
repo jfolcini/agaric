@@ -583,6 +583,7 @@ async fn apply_op_tx_purge_block_engine_path() {
         block_id: BlockId::from_trusted(BLOCK_ID),
         space_id: None,
         descendants: Vec::new(),
+        page_id: None,
     });
     let record = agaric_store::op_log::append_local_op(&pool, DEVICE_ID, payload)
         .await
@@ -691,6 +692,7 @@ async fn apply_op_tx_remote_purge_of_soft_deleted_block_clears_engine_tombstone_
         block_id: BlockId::from_trusted(BLOCK_ID),
         space_id: None,
         descendants: Vec::new(),
+        page_id: None,
     });
     let purge_record = agaric_store::op_log::append_local_op(&pool, DEVICE_ID, purge_payload)
         .await

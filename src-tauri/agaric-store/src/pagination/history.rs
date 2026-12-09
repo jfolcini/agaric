@@ -445,6 +445,14 @@ async fn global_history_after(
 /// One page's sheet: the ops against the page's own block subtree, plus the
 /// attachment ops the two probes documented on [`list_page_history`] attribute
 /// back to it.
+///
+/// #7394 — a purge deletes its subtree's rows, so the walk from the page's
+/// rows cannot reach a purged block. `purged_blocks` adds the blocks a
+/// `purge_block` records with this page (`PurgeBlockPayload::page_id`): its
+/// root, which carries the purge op itself, and the `descendants` purged with
+/// it. A purge written before that field records no page and stays out, as
+/// does a purged block's attachment delete or rename, whose arms resolve
+/// through a row.
 async fn list_single_page_history(
     pool: &SqlitePool,
     page_id: &str,
@@ -462,7 +470,10 @@ async fn list_single_page_history(
     // `op_type IN (...)` must keep implying or the plan falls back to reading
     // every op_log row. Every match is sorted before `LIMIT` applies, so the
     // cost follows the page's ops plus the vault's attachment ops.
-    // `enumerate_undo_group_in_tx` carries the same predicate and plan.
+    // `purged_blocks` reads the purge ops alone, by `idx_op_log_purge_ops`
+    // (migration 0138), once a statement.
+    // `enumerate_undo_group_in_tx` carries the same predicate and plan but for
+    // `purged_blocks`: undo keeps to the blocks the page still has.
     // `page_history_plan_seeks_the_attachment_ops_index_4335` pins the plan;
     // `interactive_slo`'s `list_page_history (dense|sparse page)` probes time
     // it on a log spread over many pages.
@@ -477,6 +488,16 @@ async fn list_single_page_history(
              UNION ALL \
              SELECT b.id, pb.depth + 1 FROM blocks b JOIN page_blocks pb ON b.parent_id = pb.id \
              WHERE pb.depth < 100 \
+         ), \
+         purged_blocks(id) AS ( \
+             SELECT purge.block_id FROM op_log purge \
+             WHERE purge.op_type = 'purge_block' \
+             AND json_extract(purge.payload, '$.page_id') = ?1 \
+             UNION ALL \
+             SELECT descendant.value \
+             FROM op_log purge, json_each(purge.payload, '$.descendants') descendant \
+             WHERE purge.op_type = 'purge_block' \
+             AND json_extract(purge.payload, '$.page_id') = ?1 \
          ) \
          SELECT ol.device_id, ol.seq, ol.op_type, ol.payload, ol.created_at, \
                 ol.is_replicated AS \"is_replicated!: bool\", \
@@ -484,6 +505,7 @@ async fn list_single_page_history(
          FROM op_log ol \
          WHERE ( \
              ol.block_id IN (SELECT id FROM page_blocks) \
+             OR ol.block_id IN (SELECT id FROM purged_blocks) \
              OR ( \
                  ol.op_type IN ('delete_attachment', 'rename_attachment') \
                  AND ( \

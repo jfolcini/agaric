@@ -289,6 +289,28 @@ function pageSubtreeIds(pageId: string): Set<string> {
   return ids
 }
 
+/**
+ * The backend's `purged_blocks` CTE (#7394): the blocks a purge records with
+ * this page, its root and the `descendants` purged with it. They have no row
+ * for {@link pageSubtreeIds} to walk to. History only: the undo group keeps to
+ * the live subtree, as `enumerate_undo_group_in_tx` does.
+ */
+function purgedFromPageIds(pageId: string): Set<string> {
+  const ids = new Set<string>()
+  for (const o of opLog) {
+    if (o.op_type !== 'purge_block') continue
+    const purge = JSON.parse(o.payload) as {
+      block_id: string
+      page_id?: string
+      descendants?: string[]
+    }
+    if (purge.page_id !== pageId) continue
+    ids.add(purge.block_id)
+    for (const id of purge.descendants ?? []) ids.add(id)
+  }
+  return ids
+}
+
 /** The `HistoryEntry` projection both queries `SELECT`, newest-first ordering
  *  left to {@link paginateKeyset}. */
 function historyEntries(keep: (entry: MockOpLogEntry) => boolean): Record<string, unknown>[] {
@@ -377,7 +399,10 @@ export const historyHandlers = {
     // only one of them: a real `page_id` scopes through the recursive
     // `page_blocks` CTE and IGNORES the space (a page is itself space-bound),
     // while `__all__` scopes through `blocks.space_id`.
-    const subtree = pageId === GLOBAL_HISTORY_PAGE_ID ? null : pageSubtreeIds(pageId)
+    const subtree =
+      pageId === GLOBAL_HISTORY_PAGE_ID
+        ? null
+        : new Set([...pageSubtreeIds(pageId), ...purgedFromPageIds(pageId)])
     const inScope =
       subtree === null
         ? (o: MockOpLogEntry) => inSpace(o, spaceId)
