@@ -2054,7 +2054,7 @@ jobs:
         #
         # The destination paths are emitted as the `apk` and `aab` step outputs
         # so the downstream attest + upload steps can reference the same files —
-        # The attestation work split this step into sign / attest / upload so the
+        # the attestation work split this step into sign / attest / upload so the
         # SLSA provenance attestation can land BEFORE the asset hits the
         # release.
         id: sign_apk
