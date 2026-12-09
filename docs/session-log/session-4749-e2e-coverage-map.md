@@ -1,6 +1,6 @@
-# Session 4736 — e2e specs picked by what they execute
+# Session 4749 — e2e specs picked by what they execute
 
-Issue #7340, part C: `scripts/e2e-related.sh` picked Playwright specs by area tag and ran a pick only when it was six specs or fewer, so in practice it ran nothing. This session replaced the tag pick for `src/` files with a map of what each spec executes, and removed the cap. The brief assigned log 4707; `main` had passed it, so this is 4736.
+Issue #7340, part C: `scripts/e2e-related.sh` picked Playwright specs by area tag and ran a pick only when it was six specs or fewer, so in practice it ran nothing. This session replaced the tag pick for `src/` files with a map of what each spec executes, and removed the cap. The brief assigned log 4707; `main` had passed it, so this is 4749.
 
 ## What shipped
 
