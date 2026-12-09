@@ -156,7 +156,7 @@ export function createMarkToggles(editor: Editor): ToolbarButtonConfig[] {
       action: () => editor.chain().focus().toggleHighlight().run(),
     },
     {
-      // #211 P2-5 — underline. Takes the bubble menu to 7 marks + Link,
+      // #211 — underline. Takes the bubble menu to 7 marks + Link,
       // within the ≤8-button calm-UI ceiling the issue adopts.
       icon: Underline,
       label: 'toolbar.underline',

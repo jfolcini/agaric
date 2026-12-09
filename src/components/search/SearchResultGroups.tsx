@@ -112,7 +112,7 @@ export function SearchResultGroups({
     return group.blocks.findIndex((b) => b.id === focusedRow.id)
   }
 
-  // FE-A7: roving `tabIndex`. Exactly one group must be in the tab order so
+  // Roving `tabIndex`. Exactly one group must be in the tab order so
   // the results region is reachable with Tab. Normally that is the group
   // owning the focused row. But immediately after a collapse `focusedRow`
   // can be `undefined` (the focused flat index now points past the shrunk

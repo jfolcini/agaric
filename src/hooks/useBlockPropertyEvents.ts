@@ -3,7 +3,7 @@
  * and exposes an invalidation counter that panels can depend on for refetching.
  *
  * The backend emits "block:properties-changed" with { block_id, changed_keys }
- * whenever a property command succeeds (F-39 Phase 1). This hook debounces
+ * whenever a property command succeeds. This hook debounces
  * rapid changes (150ms) and exposes a monotonic counter that triggers
  * useEffect re-runs in consumer components.
  *

@@ -1,7 +1,7 @@
 /**
  * useAliasResolution — supplements FTS results with `[[alias]]` matches.
  *
- * D-3 — extracted from `SearchPanel.tsx` (lines 193-228 of the
+ * Extracted from `SearchPanel.tsx` (lines 193-228 of the
  * original 672-line file). Behaviour-preserving lift: the effect body,
  * the cancellation-flag pattern, the `currentSpaceId` scoping
  *and the dedup-vs-results guard are all
@@ -143,7 +143,7 @@ export function useAliasResolution(
 /**
  * NOTE on imperative reset: the original `SearchPanel.handleInputChange`
  * called `setAliasMatch(null)` / `setAliasQuery('')` synchronously when
- * the user emptied the input. After the D-3 lift those imperative call
+ * the user emptied the input. After the lift those imperative call
  * sites are gone — the effect handles the clear-on-empty path AND the
  * derived-output guard above (`if (isEmpty) return …null`) preserves
  * synchronous suppression so there is no 1-frame stale-alias flash

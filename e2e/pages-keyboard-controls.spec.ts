@@ -216,3 +216,25 @@ test.describe('Pages keyboard affordances at rest @pages', () => {
     expect(await page.evaluate(() => document.activeElement?.matches(':focus-visible'))).toBe(true)
   })
 })
+
+test('Ctrl+A selects every page in the list, and Escape clears the selection @pages', async ({
+  page,
+}) => {
+  await waitForBoot(page)
+  await navigateToView(page, 'Pages')
+  const rows = page.getByRole('grid').locator('[data-page-item]')
+  await expect(rows).toHaveCount(5)
+  await page.getByRole('grid').focus()
+
+  await page.keyboard.press('ControlOrMeta+a')
+  await expect(page.getByRole('toolbar', { name: '5 selected', exact: true })).toBeVisible()
+  for (const checkbox of await rows.getByRole('checkbox').all()) {
+    await expect(checkbox).toBeChecked()
+  }
+
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('toolbar', { name: /selected$/ })).toHaveCount(0)
+  for (const checkbox of await rows.getByRole('checkbox').all()) {
+    await expect(checkbox).not.toBeChecked()
+  }
+})

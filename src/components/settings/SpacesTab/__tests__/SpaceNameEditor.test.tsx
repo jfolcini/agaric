@@ -1,5 +1,5 @@
 /**
- * Tests for SpaceNameEditor (D-2 extraction).
+ * Tests for SpaceNameEditor.
  *
  * Coverage:
  *  - Renders the input with the canonical name pre-filled.

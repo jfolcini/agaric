@@ -1,13 +1,20 @@
 import type { Page } from '@playwright/test'
 
+import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   activeAlertDialog,
   activeDialog,
   axeViolations,
+  emitMockEvent,
   expect,
   ipc,
+  navigateToView,
+  openPage,
+  openSettingsTab,
   readClipboard,
+  settleBackend,
   test,
+  waitForBoot,
 } from './helpers'
 
 /**
@@ -96,5 +103,115 @@ test.describe('Agents card @mcp', () => {
         args: ['--socket', status.socket_path, '--token', token],
       },
     ])
+  })
+})
+
+async function openAgentAccess(page: Page): Promise<void> {
+  await navigateToView(page, 'Settings')
+  await openSettingsTab(page, 'Agent access')
+  await expect(page.getByTestId('settings-panel-agent')).toBeVisible()
+}
+
+test.describe('Agent grants and agent undo @mcp @settings', () => {
+  test.beforeEach(async ({ page }) => {
+    await waitForBoot(page)
+  })
+
+  test('Cancel adds nothing; an agent granted one space read-only keeps that grant', async ({
+    page,
+  }) => {
+    await openAgentAccess(page)
+    const rows = page.getByTestId('mcp-agent-row')
+    const add = page.getByRole('button', { name: 'Add agent', exact: true })
+
+    await add.click()
+    let dialog = activeDialog(page)
+    await dialog.getByLabel('Name').fill('Scoped')
+    await dialog.getByRole('button', { name: 'Cancel', exact: true }).click()
+    await expect(page.getByTestId('create-agent-dialog')).toHaveCount(0)
+    await expect(rows).toHaveCount(0)
+
+    await add.click()
+    dialog = activeDialog(page)
+    await dialog.getByLabel('Name').fill('Scoped')
+    await dialog.getByRole('radio', { name: 'Read and write', exact: true }).click()
+    await dialog.getByRole('radio', { name: 'Read only', exact: true }).click()
+    await dialog.getByRole('checkbox', { name: 'All spaces, including new ones' }).click()
+    await expect(dialog.getByRole('button', { name: 'Add', exact: true })).toBeDisabled()
+    await dialog.getByRole('checkbox', { name: 'Work', exact: true }).click()
+    await dialog.getByRole('button', { name: 'Add', exact: true }).click()
+    await expect(rows).toHaveCount(1)
+
+    await navigateToView(page, 'Journal')
+    await openAgentAccess(page)
+    await expect(rows).toHaveCount(1)
+    await expect(rows).toContainText('Scoped')
+    await expect(rows).toContainText('Read only')
+    await expect(rows).toContainText('Work · Never used')
+    expect(
+      await ipc<Array<{ name: string; mode: string; space_ids: string[] | null }>>(
+        page,
+        'list_mcp_agents',
+        {},
+      ),
+    ).toEqual([
+      expect.objectContaining({
+        name: 'Scoped',
+        mode: 'read_only',
+        space_ids: [SEED_IDS.SPACE_WORK],
+      }),
+    ])
+  })
+
+  test("Undo on an agent's activity row reverts the edit it made", async ({ page }) => {
+    const pageId = await ipc<string>(page, 'create_page_in_space', {
+      parentId: null,
+      content: 'Agent Undo',
+      spaceId: SEED_IDS.SPACE_PERSONAL,
+    })
+    const block = await ipc<{ id: string }>(page, 'create_block', {
+      blockType: 'content',
+      content: 'Written by me',
+      parentId: pageId,
+      index: null,
+      scope: { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL },
+      blockId: null,
+    })
+    const edit = await ipc<{ op_refs: Array<{ device_id: string; seq: number }> }>(
+      page,
+      'edit_block',
+      { blockId: block.id, toText: 'Rewritten by an agent', baseText: null },
+    )
+    await settleBackend(page)
+
+    await openAgentAccess(page)
+    await emitMockEvent(page, 'mcp:activity', {
+      toolName: 'update_block_content',
+      summary: 'Updated a block in "Agent Undo"',
+      timestamp: new Date().toISOString(),
+      actorKind: 'agent',
+      agentName: 'claude',
+      result: { kind: 'ok' },
+      sessionId: 'session-undo',
+      opRef: edit.op_refs[0],
+    })
+    const undo = page.getByRole('button', { name: 'Undo this agent action', exact: true })
+    await undo.click()
+    await expect(page.getByText('Agent action undone', { exact: true })).toBeVisible()
+    await expect(undo).toHaveCount(0)
+
+    await openPage(page, 'Agent Undo')
+    await expect(page.locator('[data-testid="block-static"]')).toHaveText(['Written by me'])
+  })
+
+  test('Copy socket path copies the path the switch reveals', async ({ page }) => {
+    await openAgentAccess(page)
+    await page.getByRole('switch', { name: 'Let agents connect' }).click()
+    const socket = page.getByTestId('mcp-socket-path')
+    await expect(socket).toHaveText(/[/\\]mcp\.sock$/)
+
+    await page.getByRole('button', { name: 'Copy socket path', exact: true }).click()
+    await expect(page.getByText('Socket path copied', { exact: true })).toBeVisible()
+    expect(await readClipboard(page)).toBe(await socket.textContent())
   })
 })

@@ -10,7 +10,7 @@
  * Opened via the `focusSearch` shortcut (Ctrl+Shift+F by default, handled in
  * `useAppKeyboardShortcuts.ts`).
  *
- * D-3 — `./SearchPanel/useAliasResolution.ts` owns the `[[alias]]`
+ * `./SearchPanel/useAliasResolution.ts` owns the `[[alias]]`
  * resolution effect.
  *
  * Phase 3b — JSX presentation lifted into siblings:
@@ -274,7 +274,7 @@ export function SearchPanel(): React.ReactElement {
     setSearched(true)
   }, 300)
 
-  // FE-A18 — the results pipeline (AST→IPC projection, pagination,
+  // The results pipeline (AST→IPC projection, pagination,
   // breadcrumbs, grouping + collapse, roving keyboard nav, navigation) lives
   // in `useSearchResults`.
   // #6608 — while the replace row is open, the search fetches the candidates
@@ -321,7 +321,7 @@ export function SearchPanel(): React.ReactElement {
     reload,
   })
 
-  // D-3 / alias resolution runs against the free-text
+  // Alias resolution runs against the free-text
   // portion so a query like `[[Alpha]] tag:#x` resolves the alias correctly.
   const { aliasMatch, aliasQuery } = useAliasResolution(
     debouncedAst.freeText,
@@ -329,7 +329,7 @@ export function SearchPanel(): React.ReactElement {
     currentSpaceId,
   )
 
-  // FE-A18 — the search-history surface (per-space store wiring, recall
+  // The search-history surface (per-space store wiring, recall
   // cycling, recall/clear/remove/toggle handlers, listbox id) lives in
   // `useSearchHistoryControls`.
   const {
@@ -414,7 +414,7 @@ export function SearchPanel(): React.ReactElement {
   // mutually exclusive (history wants an empty query, autocomplete wants caret
   // content), so they share the input's combobox attrs.
   const expanded = autocomplete.open && autocomplete.ariaIds != null
-  // FE-A13 — ONE source of truth for whether the history dropdown is on
+  // ONE source of truth for whether the history dropdown is on
   // screen. The dropdown is shown while the input is focused + empty AND there
   // Is either history to recall OR recording is OFF (keeps the Enable
   // toggle + "history is off" footer reachable even with zero entries).
@@ -434,7 +434,7 @@ export function SearchPanel(): React.ReactElement {
     historyEntryCount: historyEntries.length,
     historyEnabled,
   })
-  // FE-A13 / the `role="listbox"` element (and its `historyListboxId`)
+  // The `role="listbox"` element (and its `historyListboxId`)
   // only renders when there are entries, so the combobox's `aria-expanded` /
   // `aria-controls` must track the LISTBOX, not the dropdown shell.
   const historyListboxVisible = historyDropdownVisible && historyEntries.length > 0
@@ -558,7 +558,7 @@ export function SearchPanel(): React.ReactElement {
     [cycling, setQueryAndCaret, historyEntries, handleRemoveHistory],
   )
 
-  // FE-A12 — chip / helper handlers. Each edits the filter tokens of
+  // Chip / helper handlers. Each edits the filter tokens of
   // the AST and re-serialises the canonical query string; they read the `ast`
   // memo (already `parse(query)`, recomputed on every `query` change and
   // current inside the same render's event handlers).
@@ -648,7 +648,7 @@ export function SearchPanel(): React.ReactElement {
         historyDropdown={
           <SearchHistoryDropdown
             entries={historyEntries}
-            // FE-A13 — the dropdown shell shares the `historyDropdownVisible`
+            // The dropdown shell shares the `historyDropdownVisible`
             // base with the input's aria attrs; the combobox's `aria-expanded`
             // / `aria-controls` additionally require entries
             // (`historyListboxVisible`) so they only reference a listbox that

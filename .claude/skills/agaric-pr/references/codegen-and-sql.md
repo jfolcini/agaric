@@ -6,8 +6,6 @@ Run after the matching Rust change and before committing.
 
 Any `query!` / `query_as!` / `query_scalar!` change, including a column-type override: `just gen-sqlx` (why not bare `cargo sqlx prepare`: the recipe's comment in `justfile`), then stage `src-tauri/.sqlx`, the only cache (every member and the fuzz workspace resolve from the workspace root's). A `FromRow` field change needs no regen. The regen needs a `dev.db` that matches the branch (`pitfalls.md`).
 
-Only pre-push Phase E and CI's `prepare --check` in `lint` catch a wrong-scope prune.
-
 To share SQL between `query!` sites, keep each macro's literal and add a test asserting the copies agree. Converting to runtime `sqlx::query` to share a `const` trades a compile-time check for a dynamic-SQL baseline entry.
 
 ## specta bindings

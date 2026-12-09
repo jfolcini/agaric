@@ -332,7 +332,7 @@ describe('shouldSplitOnBlur', () => {
   })
 })
 
-// -- unmount error boundary (B-12) -------------------------------------------
+// -- unmount error boundary -------------------------------------------
 // unmount() is a hook callback inside useRovingEditor. Testing the actual hook
 // requires a full React + TipTap environment, so we test the building blocks:
 // 1. computeContentDelta propagates serialize errors (proving the try-catch is needed)
@@ -620,12 +620,12 @@ describe('custom extension keyboard shortcuts', () => {
     expect(editor.isActive('highlight')).toBe(true)
   })
 
-  it('Underline registers the underline mark (#211 P2-5)', () => {
+  it('Underline registers the underline mark (#211)', () => {
     editor = createEditor([Underline])
     expect(editor.extensionManager.extensions.some((e) => e.name === 'underline')).toBe(true)
   })
 
-  it('Underline toggles underline via command and renders <u> (#211 P2-5)', () => {
+  it('Underline toggles underline via command and renders <u> (#211)', () => {
     editor = createEditor([Underline])
     editor.commands.setContent({
       type: 'doc',
@@ -640,7 +640,7 @@ describe('custom extension keyboard shortcuts', () => {
     expect(editor.isActive('underline')).toBe(false)
   })
 
-  it('Underline parses an existing <u> tag as the mark (#211 P2-5)', () => {
+  it('Underline parses an existing <u> tag as the mark (#211)', () => {
     editor = createEditor([Underline])
     editor.commands.setContent('<p><u>under</u></p>')
     editor.commands.selectAll()

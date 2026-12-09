@@ -683,7 +683,7 @@ describe('DuePanel', () => {
     })
   })
 
-  // 20. Panel returns null when all sources are empty (supersedes B-43)
+  // 20. Panel returns null when all sources are empty
   it('returns null when all data sources return empty', async () => {
     // All data sources return empty
     mockedListBlocks.mockResolvedValue(emptyResponse)

@@ -116,7 +116,7 @@ describe('serialize', () => {
       expect(serialize(doc(paragraph(highlight('important'))))).toBe('==important==')
     })
 
-    it('underline (#211 P2-5)', () => {
+    it('underline (#211)', () => {
       expect(serialize(doc(paragraph(underline('under'))))).toBe('<u>under</u>')
     })
 
@@ -603,7 +603,7 @@ describe('parse', () => {
       expect(parse('==important==')).toEqual(doc(paragraph(highlight('important'))))
     })
 
-    it('underline (#211 P2-5)', () => {
+    it('underline (#211)', () => {
       expect(parse('<u>under</u>')).toEqual(doc(paragraph(underline('under'))))
     })
 
@@ -620,7 +620,7 @@ describe('parse', () => {
       expect(parse('plain</u>')).toEqual(doc(paragraph(text('plain</u>'))))
     })
 
-    it('literal <u>…</u> in unmarked text survives doc→md→doc (#211 P2-5)', () => {
+    it('literal <u>…</u> in unmarked text survives doc→md→doc (#211)', () => {
       // Regression: without escaping the `<u>` token, plain text containing
       // literal angle-bracket markup re-parsed into a spurious underline mark.
       const original = doc(paragraph(text('see <u>tag</u> here')))

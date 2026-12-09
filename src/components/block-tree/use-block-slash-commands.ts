@@ -9,7 +9,7 @@
  *     `useSlashCommandTemplate` sub-hook)
  *   - checkbox-syntax TODO/DONE handler → `useCheckboxSyntax`
  *
- * D-4 — the per-category handlers themselves are split across four
+ * The per-category handlers themselves are split across four
  * sub-hooks under `./useBlockSlashCommands/`:
  *   - `useSlashCommandTemplate` — `/template` (+ picker state passthrough)
  *   - `useSlashCommandDate`     — `/date`, `/due`, `/schedule`, `/repeat-until`

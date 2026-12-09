@@ -1,6 +1,14 @@
 import type { Locator } from '@playwright/test'
 
-import { expect, focusBlock, openPage, test, waitForBoot } from './helpers'
+import {
+  expect,
+  expectViewLoaded,
+  focusBlock,
+  navigateToView,
+  openPage,
+  test,
+  waitForBoot,
+} from './helpers'
 
 /**
  * E2E tests for keyboard shortcuts.
@@ -623,6 +631,79 @@ test.describe('Global shortcuts @editor @journal @pages @search @settings', () =
     // i.e. "Quick reference").
     await expect(page.getByRole('heading', { name: 'Quick reference' })).toBeVisible()
   })
+
+  // #7343 — the chords that work without a catalog entry are listed, the filter
+  // narrows the rows, and the footer opens Settings › Keyboard.
+  test('the help sheet lists every working chord, filters, and opens Settings › Keyboard', async ({
+    page,
+  }) => {
+    await page.locator('header').first().click()
+    await page.keyboard.type('?')
+    const table = page.getByTestId('shortcuts-table')
+    await expect(table).toBeVisible()
+    const filter = page.getByRole('textbox', { name: 'Filter shortcuts', exact: true })
+    const rows = (text: string) => table.locator('tr').filter({ hasText: text })
+
+    await filter.fill('indent block')
+    await expect(rows('Indent block')).toHaveCount(2)
+    await expect(rows('Indent block').filter({ hasText: /^Tab/ })).toHaveCount(1)
+    await filter.fill('dedent block')
+    await expect(rows('Dedent block').filter({ hasText: /^Shift\+?Tab/ })).toHaveCount(1)
+    for (const description of [
+      'Paste as plain text',
+      'Preview the referenced block',
+      'Restore the selected items',
+      'Delete the selected items permanently',
+      'Open the result in a new tab',
+      'Run the Nth result',
+    ]) {
+      await filter.fill(description)
+      await expect(rows(description)).toHaveCount(1)
+    }
+    // Today's page is made on arrival; the chord is for any other day.
+    await filter.fill('Create block in daily journal')
+    await expect(rows('Create block in daily journal')).toContainText('On a day with no page yet')
+    // The chip goes whole; nothing re-expands it for editing.
+    await filter.fill('chip')
+    await expect(rows('Delete the whole chip')).toHaveCount(1)
+    await expect(rows('Re-expand')).toHaveCount(0)
+
+    await filter.fill('no such shortcut')
+    await expect(page.getByTestId('shortcuts-filter-empty')).toHaveText(
+      'No shortcuts match your filter',
+    )
+
+    await page.getByRole('button', { name: 'Customize in Settings', exact: true }).click()
+    await expect(table).toBeHidden()
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Settings')
+    await expect(page.getByTestId('keyboard-settings-tab')).toBeVisible()
+  })
+
+  // #7343 — `runLastCommand` shares Ctrl+. with the editor's `collapseExpand`
+  // (pressed above with a block focused); with no block focused the chord is the
+  // palette's: a cold start opens it in commands mode, then it re-runs the last.
+  test('Ctrl+. with no block focused opens the commands palette, then re-runs the last command', async ({
+    page,
+  }) => {
+    await navigateToView(page, 'Pages')
+    await expectViewLoaded(page, 'Pages')
+    // Off the list's filter box, where the chord stands down.
+    await page.getByRole('heading', { level: 1 }).click()
+    await page.keyboard.press('Control+Period')
+    const input = page.getByTestId('command-palette-input')
+    await expect(input).toBeFocused()
+    await expect(input).toHaveAttribute('placeholder', 'Run a command…')
+    await page.getByRole('option', { name: 'Open Trash' }).click()
+    await expectViewLoaded(page, 'Trash')
+    await expect(input).toBeHidden()
+
+    await navigateToView(page, 'Pages')
+    await expectViewLoaded(page, 'Pages')
+    await page.getByRole('heading', { level: 1 }).click()
+    await page.keyboard.press('Control+Period')
+    await expectViewLoaded(page, 'Trash')
+    await expect(input).toBeHidden()
+  })
 })
 
 // ===========================================================================
@@ -647,5 +728,55 @@ test.describe('Link shortcuts @editor', () => {
 
     await expect(page.getByTestId('link-edit-popover')).toBeVisible()
     await expect(page.getByPlaceholder('https://...')).toBeVisible()
+  })
+})
+
+// #7343 — `createJournalBlock`: today's page is made on arrival, so the chord
+// matters on another day with no page yet, where it is the keyboard's way to
+// start one.
+test.describe('Journal create-block chord @journal', () => {
+  test.beforeEach(async ({ page }) => {
+    await waitForBoot(page)
+  })
+
+  test('n and Enter on a day with no page yet start its page, kept after leaving', async ({
+    page,
+  }) => {
+    const heading = page.getByRole('heading', { level: 1 })
+    const editor = page.getByRole('textbox', { name: 'Block editor' })
+    const rows = page.locator('[data-testid="sortable-block"]')
+    const back = async () => {
+      await page.locator('header').first().click()
+      await page.keyboard.press('Alt+ArrowLeft')
+    }
+    const days: Array<{ text: string; title: string }> = []
+    for (const [key, text] of [
+      ['n', 'Backfilled with n'],
+      ['Enter', 'Backfilled with Enter'],
+    ] as const) {
+      const before = await heading.textContent()
+      await back()
+      await expect(heading).not.toHaveText(before ?? '')
+      await expect(rows).toHaveCount(0)
+      // Off any control, where Enter would press it instead.
+      await page.locator('header').first().click()
+      await page.keyboard.press(key)
+      await expect(editor).toBeFocused()
+      await page.keyboard.type(text)
+      await page.keyboard.press('Escape')
+      await expect(rows).toHaveCount(1)
+      days.push({ text, title: (await heading.textContent()) ?? '' })
+    }
+
+    await navigateToView(page, 'Pages')
+    await expectViewLoaded(page, 'Pages')
+    await navigateToView(page, 'Journal')
+    await page.locator('header').first().click()
+    await page.keyboard.press('Alt+t')
+    for (const { text, title } of days) {
+      await back()
+      await expect(heading).toHaveText(title)
+      await expect(rows).toHaveText([text])
+    }
   })
 })

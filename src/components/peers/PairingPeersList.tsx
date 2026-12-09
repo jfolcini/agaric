@@ -5,7 +5,7 @@
  * Unpair button. Renders nothing without peers: the Settings page that opens
  * the dialog already says there are none, and the list is here for #4297.
  *
- * Extracted from PairingDialog (#R-9).
+ * Extracted from PairingDialog.
  */
 
 import { Smartphone } from 'lucide-react'

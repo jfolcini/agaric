@@ -10,7 +10,7 @@
 // (5000+ line) SortableBlock.test.tsx.
 
 /**
- * Tests for SortableBlock's reschedule-by-drag row (#2770, F-32).
+ * Tests for SortableBlock's reschedule-by-drag row (#2770).
  *
  * `RescheduleDropZone` (#2708) has accepted a native HTML5
  * `application/x-block-reschedule` drag payload since it shipped, but

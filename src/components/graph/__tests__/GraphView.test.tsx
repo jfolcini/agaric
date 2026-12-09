@@ -1,5 +1,5 @@
 /**
- * Tests for GraphView component (F-33 +).
+ * Tests for GraphView component.
  *
  * Validates:
  *  - Shows loading skeleton on mount
@@ -1690,8 +1690,7 @@ describe('GraphView', () => {
       // Resolve pending promises after unmount and let the cancellation
       // microtask chain settle inside an `act(async)` boundary, instead
       // of a bare 0 ms `setTimeout` flush which AGENTS.md flags as a
-      // wall-clock wait that "the test cannot tell broken from slow"
-      // (TEST-FE-1).
+      // wall-clock wait that "the test cannot tell broken from slow".
       await act(async () => {
         resolveBlocks({
           items: [{ id: 'page-1', content: 'Page One', block_type: 'page' }],

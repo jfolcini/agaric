@@ -1,7 +1,7 @@
 /**
- * E2E — search-view filters: the Add filter builder (E2E-3), chip
- * lifecycle (E2E-4), each structured-DSL token narrowing the rendered
- * results (E2E-6), seeded with blocks the filter must keep and must drop,
+ * E2E — search-view filters: the Add filter builder, chip
+ * lifecycle, each structured-DSL token narrowing the rendered
+ * results, seeded with blocks the filter must keep and must drop,
  * and tags combined by AND, OR and `not-tag:`.
  */
 
@@ -20,10 +20,10 @@ import {
 } from './helpers'
 
 // ===========================================================================
-// E2E-3 — Add filter builder popover
+// Add filter builder popover
 // ===========================================================================
 
-test.describe('Filter helper popover (E2E-3) @search', () => {
+test.describe('Filter helper popover @search', () => {
   test.beforeEach(async ({ page }) => {
     await openSearchView(page)
   })
@@ -70,10 +70,10 @@ test.describe('Filter helper popover (E2E-3) @search', () => {
 })
 
 // ===========================================================================
-// E2E-4 — chip lifecycle
+// Chip lifecycle
 // ===========================================================================
 
-test.describe('Filter chip lifecycle (E2E-4) @search', () => {
+test.describe('Filter chip lifecycle @search', () => {
   test.beforeEach(async ({ page }) => {
     await openSearchView(page)
   })
@@ -126,7 +126,7 @@ test.describe('Filter chip lifecycle (E2E-4) @search', () => {
 })
 
 // ===========================================================================
-// E2E-6 — structured DSL filters narrow the rendered results
+// Structured DSL filters narrow the rendered results
 // ===========================================================================
 
 const MARK = 'quokka'
@@ -151,7 +151,7 @@ async function expectFilterKeeps(
   await expect.poll(() => searchResultIds(page)).toEqual(ids.slice(0, keep.length).toSorted())
 }
 
-test.describe('Structured DSL filters narrow the results (E2E-6) @search', () => {
+test.describe('Structured DSL filters narrow the results @search', () => {
   test.beforeEach(async ({ page }) => {
     await openSearchView(page)
   })
@@ -195,7 +195,7 @@ test.describe('Structured DSL filters narrow the results (E2E-6) @search', () =>
     )
   })
 
-  // E2E-A1 — negated filters keep the NULL bucket (`NOT IN` is NULL-inclusive).
+  // Negated filters keep the NULL bucket (`NOT IN` is NULL-inclusive).
   test('not-state: drops blocks in that state and keeps stateless ones', async ({ page }) => {
     await expectFilterKeeps(page, 'not-state:DONE', [{ todo: 'TODO' }, {}], [{ todo: 'DONE' }])
   })
@@ -215,7 +215,7 @@ test.describe('Structured DSL filters narrow the results (E2E-6) @search', () =>
     )
   })
 
-  // E2E-A2 — `scheduled:` parallels `due:`.
+  // `scheduled:` parallels `due:`.
   test('scheduled: bucket keeps blocks scheduled in it', async ({ page }) => {
     await expectFilterKeeps(page, 'scheduled:today', [{ scheduled: 0 }], [{ scheduled: 1 }, {}])
   })
@@ -229,7 +229,6 @@ test.describe('Structured DSL filters narrow the results (E2E-6) @search', () =>
     )
   })
 
-  // E2E-A11
   test('not-path: drops blocks on pages whose title matches the glob', async ({ page }) => {
     await expectFilterKeeps(page, 'not-path:Proj*', [{ parentId: PAGE_MEETINGS }], [{}])
   })
@@ -245,7 +244,7 @@ test.describe('Structured DSL filters narrow the results (E2E-6) @search', () =>
     )
   })
 
-  // E2E-A8 — a trailing `=` filters on key presence. The key has no
+  // A trailing `=` filters on key presence. The key has no
   // definition: a declared select such as `status` offers its options, and
   // Enter picks the first.
   test('prop: with an empty value keeps blocks that have the key', async ({ page }) => {

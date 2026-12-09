@@ -9,7 +9,7 @@ import {
 } from './helpers'
 
 /**
- * E2E tests for suggestion popup + keyboard interactions (T-1).
+ * E2E tests for suggestion popup + keyboard interactions.
  *
  * Verifies that Enter, Tab, Escape, and Backspace work correctly when a
  * suggestion popup is open.  These interactions were fixed in session 228

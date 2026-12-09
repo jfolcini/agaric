@@ -10,7 +10,7 @@
  * Radix Dialog provides: focus trap, Escape-to-close, focus-restore-to-trigger,
  * scroll-lock, outside-click dismissal, and proper ARIA semantics.
  *
- * Extracted from BlockTree.tsx for file organization (F-22).
+ * Extracted from BlockTree.tsx for file organization.
  * Refactored to Radix Dialog — removes the hand-rolled focus trap.
  * On a phone it is a bottom sheet (`useDialogOrSheet`), in thumb reach.
  */

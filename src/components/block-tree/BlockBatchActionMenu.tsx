@@ -9,7 +9,7 @@
  *   - Delete button with confirmation dialog
  *   - Clear selection button
  *
- * Extracted from BlockTree.tsx for file organization (F-22). Renamed from
+ * Extracted from BlockTree.tsx for file organization. Renamed from
  * `BlockContextMenu` to disambiguate from the floating long-press / right-click
  * menu in `src/components/editor/BlockContextMenu.tsx`.
  */

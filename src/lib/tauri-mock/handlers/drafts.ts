@@ -1,5 +1,5 @@
 /**
- * `block_drafts` — the autosave staging table (F-17, H-12).
+ * `block_drafts` — the autosave staging table.
  *
  * A draft is UNCOMMITTED text: `save_draft` writes one row and appends NO op,
  * so a draft is invisible to history until it is flushed. `flush_draft` is the
@@ -38,8 +38,8 @@ function draftsOldestFirst(): MockDraftRow[] {
 }
 
 /**
- * H-12a — the live target row, or `undefined` when the draft is orphaned. A
- * draft whose block was HARD-deleted went with it (the row CASCADEs), so this
+ * The missing-or-deleted target check: the live target row, or `undefined` when the draft is
+ * orphaned. A draft whose block was HARD-deleted went with it (the row CASCADEs), so this
  * catches the SOFT-deleted case.
  */
 function liveTarget(blockId: string): Record<string, unknown> | undefined {

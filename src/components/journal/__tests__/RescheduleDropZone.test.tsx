@@ -1,5 +1,5 @@
 /**
- * Tests for RescheduleDropZone component (F-32).
+ * Tests for RescheduleDropZone component.
  *
  * Validates:
  *  1. Renders children content

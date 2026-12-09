@@ -31,6 +31,7 @@
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
+  activeAlertDialog,
   clearConsoleErrors,
   createPageFromPagesView,
   expect,
@@ -361,6 +362,95 @@ test.describe('Spaces — rename, recolour, delete @spaces', () => {
     await expect(reopenedRows.getByRole('textbox', { name: 'Rename space' })).toHaveValue(
       'Personal',
     )
+  })
+})
+
+test.describe('Spaces — create form and the single-space hint @spaces @settings', () => {
+  test.beforeEach(async ({ page }) => {
+    await waitForBoot(page)
+  })
+
+  test('the create form discards on Escape and Cancel, needs a name, and creates with the picked accent', async ({
+    page,
+  }) => {
+    const panel = await openSpacesSettings(page)
+    const open = panel.getByRole('button', { name: 'Create new space', exact: true })
+    const nameInput = panel.getByRole('textbox', { name: 'New space name', exact: true })
+    const create = panel.getByRole('button', { name: 'Create', exact: true })
+    const rows = panel.locator('[data-slot="space-manage-row"]')
+    const names = () =>
+      rows
+        .getByRole('textbox', { name: 'Rename space' })
+        .evaluateAll((inputs) => inputs.map((input) => (input as HTMLInputElement).value))
+
+    await open.click()
+    await nameInput.fill('Scratch')
+    await nameInput.press('Escape')
+    await expect(nameInput).toHaveCount(0)
+    await open.click()
+    await expect(nameInput).toHaveValue('')
+    await nameInput.fill('Scratch')
+    await panel.getByRole('button', { name: 'Cancel', exact: true }).click()
+    await expect(nameInput).toHaveCount(0)
+    await expect(rows).toHaveCount(2)
+
+    await open.click()
+    await expect(create).toBeDisabled()
+    await nameInput.fill('   ')
+    await expect(create).toBeDisabled()
+    await nameInput.fill('Amber room')
+    // The create form follows the rows, so its swatches are the last ones.
+    await panel.getByRole('button', { name: 'Use amber accent', exact: true }).last().click()
+    await create.click()
+    await expect.poll(names).toEqual(['Amber room', 'Personal', 'Work'])
+
+    await open.click()
+    await nameInput.fill('Enter room')
+    await nameInput.press('Enter')
+    await expect.poll(names).toEqual(['Amber room', 'Enter room', 'Personal', 'Work'])
+
+    await navigateToView(page, 'Journal')
+    await openSpacesSettings(page)
+    await expect.poll(names).toEqual(['Amber room', 'Enter room', 'Personal', 'Work'])
+    await expect(
+      rows.first().getByRole('button', { name: 'Use amber accent', exact: true }),
+    ).toHaveAttribute('aria-pressed', 'true')
+
+    await switchToSpace(page, 'Amber room')
+    await expect(page.getByTestId('space-switcher-accent-dot')).toHaveAttribute(
+      'style',
+      /accent-amber/,
+    )
+  })
+
+  test('deleting down to one space: Cancel keeps it, then the switcher offers Create another space', async ({
+    page,
+  }) => {
+    const switcher = page.getByRole('combobox', { name: SWITCH_SPACE, exact: true })
+    const panel = await openSpacesSettings(page)
+    const rows = panel.locator('[data-slot="space-manage-row"]')
+    const workRow = rows.nth(1)
+    await expect(workRow.getByRole('textbox', { name: 'Rename space' })).toHaveValue('Work')
+
+    await workRow.getByRole('button', { name: 'Delete space', exact: true }).click()
+    await activeAlertDialog(page).getByRole('button', { name: 'Cancel', exact: true }).click()
+    await expect(page.getByRole('alertdialog')).toHaveCount(0)
+    await navigateToView(page, 'Journal')
+    await switcher.click()
+    await expect(page.getByRole('option', { name: 'Work', exact: true })).toBeVisible()
+    await expect(page.getByTestId('single-space-create-hint')).toHaveCount(0)
+    await page.keyboard.press('Escape')
+
+    await openSpacesSettings(page)
+    await workRow.getByRole('button', { name: 'Delete space', exact: true }).click()
+    await activeAlertDialog(page).getByRole('button', { name: 'Delete', exact: true }).click()
+    await expect(rows).toHaveCount(1)
+
+    await navigateToView(page, 'Journal')
+    await expect(panel).toHaveCount(0)
+    await selectSwitcherOption(page, 'Create another space…')
+    await expect(panel.getByRole('button', { name: 'Create new space', exact: true })).toBeVisible()
+    await expect(switcher).toHaveText('Personal')
   })
 })
 

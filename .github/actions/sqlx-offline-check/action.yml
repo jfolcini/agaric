@@ -20,8 +20,7 @@ inputs:
     description: >
       Args appended after `cargo sqlx prepare --check`. Defaults to
       `-- --tests` so query drift inside `#[cfg(test)]` modules is caught
-      too (matches the local pre-push hook + prek.toml MAINT-227 note;
-      caught 5 such drifts in session 679's PEND-18 work). This is a
+      too (matches the local pre-push hook). This is a
       whitespace-delimited argument list; individual values containing
       whitespace are unsupported.
     required: false

@@ -90,8 +90,8 @@ Some dependencies ship as a stack. Move the whole stack in one commit, or leave 
 
 - **Tauri:** `tauri`, `tauri-build`, every `tauri-plugin-*`, `@tauri-apps/api`, `@tauri-apps/cli`, every `@tauri-apps/plugin-*`. The Android toolchain pins (AGP, Gradle wrapper, KGP, `src-tauri/gen/android/buildSrc/`) belong to `tauri-cli`; regenerate with `cargo tauri android init`, never hand-edit. A bump that moves `wry` or `tao` can change Android JNI initialisation (`src-tauri/agaric-sync/src/android_context.rs`), which CI never runs: read upstream's Android changes and launch the APK before merging.
 - **pdfjs-dist:** re-vendor `public/pdf.worker.min.mjs` and bump the pin in `e2e/pdfjs-v6-smoke.spec.ts` (recipe in its header); a mismatch surfaces only as a bare `UnknownErrorException`.
-- **React:** `react`, `react-dom`, `@types/react*`, `@testing-library/react`, and every React peer (`@tiptap/react`, `@radix-ui/react-*`, `react-day-picker`, `react-i18next`, …).
-- **TipTap:** every `@tiptap/*` on one version line. **Radix:** every `@radix-ui/*` on one major. **StrykerJS:** `@stryker-mutator/core` and `@stryker-mutator/vitest-runner` pin each other exactly, so a split bump fails `npm ci`.
+- **React:** `react`, `react-dom`, `@types/react*`, `@testing-library/react`, and every React peer (`@tiptap/react`, `radix-ui`, `react-day-picker`, `react-i18next`, …).
+- **TipTap:** every `@tiptap/*` on one version line. **StrykerJS:** `@stryker-mutator/core` and `@stryker-mutator/vitest-runner` pin each other exactly, so a split bump fails `npm ci`.
 - **SQLx + `.sqlx/` cache:** bump the crate and run `just gen-sqlx` in the same commit.
 - **specta + tauri-specta:** same exact `=2.0.0-rc.*`; `ts_bindings_up_to_date` fails on drift.
 - **iroh:** `iroh`, `iroh-base`, `iroh-dns` at one exact `=` pin across `agaric-sync` and `agaric-store`; `iroh-mdns-address-lookup` is a caret range resolved against that pin, so re-resolve it in the same commit as any `iroh` bump (its `Endpoint` trait bounds compile only against one `iroh` line).
@@ -127,15 +127,12 @@ Each release artifact ships SBOMs and an OpenVEX document generated together (`.
 
 - `notes.db` under the app data dir; WAL mode; foreign keys on; pool of 2 writers + 4 readers.
 - Migrations in `src-tauri/migrations/`, auto-run on pool init, append-only. Rules: [`src-tauri/migrations/AGENTS.md`](src-tauri/migrations/AGENTS.md).
-- New tables are `STRICT` (FTS5 virtual tables excepted).
-- New timestamps are `<col>_ms INTEGER NOT NULL CHECK (<col>_ms >= 0)`, written from `crate::db::now_ms()`.
 
 ## Frontend Architecture
 
 - **State:** Zustand stores in `src/stores/`. `usePageBlockStore` is a per-page factory (`createPageBlockStore(pageId)` + `PageBlockContext`); `useBlockStore` holds focus and selection only.
 - **Editor:** one roving TipTap instance per mounted `BlockTree` (invariant 4) with the extensions in `src/editor/extensions/`. Serializer: `src/editor/markdown-serializer.ts`, no external deps.
 - **Logging:** `src/lib/logger.ts` writes to the console and, at `warn` and `error` only, to the Rust log; production drops `debug` and `info`, so a milestone that must reach the log calls `logFrontend` (`@/lib/ipc-helpers`). Never swallow errors silently; `.catch(() => {})` is banned, use `logger.warn` / `logger.error`.
-- **Style:** 2-space indent, single quotes, no semicolons, 100 columns (oxfmt).
 
 ## Frontend Development Guidelines
 
@@ -190,11 +187,7 @@ Components past ~500 lines: extract hooks first, then presentational sub-compone
 
 ## TypeScript Bindings (specta)
 
-`src/lib/bindings.ts` is generated from the Rust command surface. New code imports from `@/lib/bindings`; the few hand-written helpers live in `@/lib/ipc-helpers`. Regenerate after any command signature, arg/return type, or command-list change (the `ts_bindings_up_to_date` test fails on drift), including doc-comment-only changes:
-
-```bash
-cd src-tauri && cargo test --lib -- specta_tests --ignored     # or: just gen-bindings
-```
+`src/lib/bindings.ts` is generated from the Rust command surface.
 
 ## Pre-commit & CI
 
@@ -214,7 +207,7 @@ The hook list in `prek.toml` is capped (`scripts/check-hook-budget.mjs`). Adding
 4. It fails loudly: file, line, fix.
 5. It fails closed: an input it cannot parse, or a scan that could not look (empty selector, missing root, unreadable file), is a violation, never "found nothing".
 
-Every hook carries a `# WHY: <defect class> — <#issue>` line directly above it. Adding a guard means deleting or justifying every guard it overlaps. A self-test exists only for a guard that parses source with its own parser; anything else that needs tests gets a vitest file. A guard that has never fired on a real defect is a liability: delete it. Deleting a guard needs no justification beyond this section. Review of a guard PR stops once it catches its cited defect and fails closed; inputs only our own files produce are not findings.
+Adding a guard means deleting or justifying every guard it overlaps. A self-test exists only for a guard that parses source with its own parser; anything else that needs tests gets a vitest file. A guard that has never fired on a real defect is a liability: delete it. Deleting a guard needs no justification beyond this section. Review of a guard PR stops once it catches its cited defect and fails closed; inputs only our own files produce are not findings.
 
 ## Releases
 
@@ -224,7 +217,7 @@ Maintainer only, through `scripts/release.sh <version>`; the tag push publishes.
 
 ### Conventions
 
-- Every exported function: happy path + error path. Every component: render + interaction + `axe(container)`. Every component that calls IPC: a rejection-path test.
+- Every exported function: happy path + error path. Every component: render + interaction + `axe(container)`.
 - Rust tests in `#[cfg(test)] mod tests`; frontend in `__tests__/`. Details: [`src-tauri/tests/AGENTS.md`](src-tauri/tests/AGENTS.md), [`src/__tests__/AGENTS.md`](src/__tests__/AGENTS.md).
 - Doc-tests only for pure helpers reachable through a public path; never for anything needing a pool or Tauri state. `cargo test --doc` runs them (nextest does not).
 - Frameworks: vitest-axe, fast-check, insta. Benches: Criterion, run weekly by `scheduled-deep-checks.yml`, not per PR ([`src-tauri/benches/AGENTS.md`](src-tauri/benches/AGENTS.md)).
@@ -249,7 +242,7 @@ The same applies to prose: a comment or issue body that claims something was che
 The browser/e2e Tauri mock (`src/lib/tauri-mock/`) is a hand-maintained second implementation of the backend. These rules keep it, and the e2e estate built on it, honest:
 
 1. **Assert durable, re-queried effect, never call shape.** `expect(invoke).toHaveBeenCalledWith(…)` proves the frontend asked, not that anything persisted. Persist, re-query, assert the state.
-2. **The mock is a contract pinned by conformance fixtures.** Every state-mutating handler is driven by a `conformance/fixtures/*.json` fixture whose `expected` is authored by the backend and asserted by both sides (recipe: [`src-tauri/tests/AGENTS.md` § Conformance fixtures](src-tauri/tests/AGENTS.md#conformance-fixtures)). Read commands are pinned through `queries` steps the same way; `conformance-coverage.test.ts` fails a new command without a fixture or a reasoned waiver. Wiring: `conformance_query.rs` + the `WIRE` table in `conformance-query.ts`.
+2. **The mock is a contract pinned by conformance fixtures.** Every state-mutating handler is driven by a `conformance/fixtures/*.json` fixture whose `expected` is authored by the backend and asserted by both sides (recipe: [`src-tauri/tests/AGENTS.md` § Conformance fixtures](src-tauri/tests/AGENTS.md#conformance-fixtures)). Read commands are pinned through `queries` steps the same way. Wiring: `conformance_query.rs` + the `WIRE` table in `conformance-query.ts`.
 3. **A migration that touches a table the mock references updates the mock in the same PR.**
 4. **A bug that reached a user lands a spec on the real backend.** That is a Playwright spec on `REAL_BACKEND_SPECS` (the bridge, [`e2e/AGENTS.md`](e2e/AGENTS.md)), or, only when the real binary alone can show it, a test in an `e2e-tauri/` smoke spec ([`e2e-tauri/AGENTS.md`](e2e-tauri/AGENTS.md) lists the classes).
 5. **Every user-facing feature lands with an end-to-end spec of at least its happy path, in the lane that can show its failure.** A scenario the mock cannot show failing goes on the bridge, in a spec listed in `REAL_BACKEND_SPECS`, with the tests that need a mock hook tagged `@mock-only`. Such scenarios are a sequence of several IPC calls, a view the materializer keeps up to date (`agenda_cache`, `pages_cache`, `tags_cache`, FTS), bytes on disk, or a path the mock does not model. A scenario only the real binary can show goes in `e2e-tauri/`, as an `it` in an existing smoke spec where one fits. Those are boot or restart, a capability or ACL grant, CSP, a plugin, a daemon (sync, MCP, mirror, maintenance) or WebKitGTK behaviour. Everything else goes to `e2e/`. Persistence is checked by navigating away and back and re-querying, never by reloading; the spec is shown red once by breaking the code it covers. #5365 is the reference sweep.
@@ -317,7 +310,7 @@ Detail: [`docs/architecture/filters.md`](docs/architecture/filters.md). A `Filte
 | `docs/features/<area>.md` | When a user-facing feature is added or changed; the matching `docs/FEATURE-MAP.md` row only for a new area or a changed one-line summary |
 | `AGENTS.md` | Only with maintainer approval |
 
-Orchestration workflow: [the `batch-issues` skill](.claude/skills/batch-issues/SKILL.md).
+Workflows: one item as one PR, [the `ship-issue` skill](.claude/skills/ship-issue/SKILL.md); a sweep run by an orchestrator, [the `batch-issues` skill](.claude/skills/batch-issues/SKILL.md).
 
 <!-- code navigation -->
 ## Code Navigation

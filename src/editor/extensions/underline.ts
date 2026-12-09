@@ -1,5 +1,5 @@
 /**
- * TipTap extension: underline inline mark (#211 P2-5).
+ * TipTap extension: underline inline mark (#211).
  *
  * There is no idiomatic Markdown delimiter for underline, so the app stores
  * the mark as paired `<u>…</u>` HTML tags (see `markdown-parse.ts` /

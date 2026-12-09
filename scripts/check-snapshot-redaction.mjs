@@ -2,7 +2,7 @@
 // ─────────────────────────────────────────────────────────────────────
 // Snapshot-redaction check.
 //
-// Per src-tauri/tests/AGENTS.md § Snapshot testing (insta), snapshot tests must redact
+// Snapshot tests must redact
 // non-deterministic fields (ULIDs, timestamps, hashes, cursors) so the
 // snapshots stay stable across runs. Without redaction, every test
 // invocation produces a fresh ULID/timestamp/hash and the snapshot
@@ -371,14 +371,13 @@ if (violations.length > 0) {
     console.error(`    ${v.snippet}`)
   }
   console.error('')
-  console.error(
-    'Per src-tauri/tests/AGENTS.md § Snapshot testing (insta), redact non-deterministic fields:',
-  )
+  console.error('Redact non-deterministic fields:')
   console.error('  insta::assert_yaml_snapshot!(resp, {')
   console.error('      ".id"          => "[ULID]",')
   console.error('      ".created_at"  => "[TIMESTAMP]",')
   console.error('      ".hash"        => "[HASH]",')
   console.error('      ".next_cursor" => "[CURSOR]",')
+  console.error('      "[].hash"      => "[HASH]",   // array element')
   console.error('  });')
   console.error('')
   console.error('If the value is genuinely a deterministic fixture (declared as a const')

@@ -1,5 +1,5 @@
 /**
- * Tests for useBlockAutoCreateFirstBlock (H-9 / #752).
+ * Tests for useBlockAutoCreateFirstBlock (#752).
  *
  * Validates:
  * - Happy path: creates the first block, writes it to the store (including
