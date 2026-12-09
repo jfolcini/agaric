@@ -90,8 +90,8 @@ Some dependencies ship as a stack. Move the whole stack in one commit, or leave 
 
 - **Tauri:** `tauri`, `tauri-build`, every `tauri-plugin-*`, `@tauri-apps/api`, `@tauri-apps/cli`, every `@tauri-apps/plugin-*`. The Android toolchain pins (AGP, Gradle wrapper, KGP, `src-tauri/gen/android/buildSrc/`) belong to `tauri-cli`; regenerate with `cargo tauri android init`, never hand-edit. A bump that moves `wry` or `tao` can change Android JNI initialisation (`src-tauri/agaric-sync/src/android_context.rs`), which CI never runs: read upstream's Android changes and launch the APK before merging.
 - **pdfjs-dist:** re-vendor `public/pdf.worker.min.mjs` and bump the pin in `e2e/pdfjs-v6-smoke.spec.ts` (recipe in its header); a mismatch surfaces only as a bare `UnknownErrorException`.
-- **React:** `react`, `react-dom`, `@types/react*`, `@testing-library/react`, and every React peer (`@tiptap/react`, `@radix-ui/react-*`, `react-day-picker`, `react-i18next`, …).
-- **TipTap:** every `@tiptap/*` on one version line. **Radix:** every `@radix-ui/*` on one major. **StrykerJS:** `@stryker-mutator/core` and `@stryker-mutator/vitest-runner` pin each other exactly, so a split bump fails `npm ci`.
+- **React:** `react`, `react-dom`, `@types/react*`, `@testing-library/react`, and every React peer (`@tiptap/react`, `radix-ui`, `react-day-picker`, `react-i18next`, …).
+- **TipTap:** every `@tiptap/*` on one version line. **StrykerJS:** `@stryker-mutator/core` and `@stryker-mutator/vitest-runner` pin each other exactly, so a split bump fails `npm ci`.
 - **SQLx + `.sqlx/` cache:** bump the crate and run `just gen-sqlx` in the same commit.
 - **specta + tauri-specta:** same exact `=2.0.0-rc.*`; `ts_bindings_up_to_date` fails on drift.
 - **iroh:** `iroh`, `iroh-base`, `iroh-dns` at one exact `=` pin across `agaric-sync` and `agaric-store`; `iroh-mdns-address-lookup` is a caret range resolved against that pin, so re-resolve it in the same commit as any `iroh` bump (its `Endpoint` trait bounds compile only against one `iroh` line).
