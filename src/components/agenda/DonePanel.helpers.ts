@@ -16,7 +16,7 @@ export interface DoneBlockGroup {
 }
 
 // `filterDoneBlocks` retired. Its
-// (empty content) and B-74 (parent_id match) filters now live in SQL
+// (empty content) and parent_id-match filters now live in SQL
 // via `query_by_property`'s `content_non_empty` and
 // `exclude_parent_id` parameters, so cursor pagination /
 // `total_count` / t('donePanel.loadMore') stay consistent under filtering.

@@ -410,7 +410,7 @@ describe('PageBrowser', () => {
       await user.type(input, 'Failing Page{Enter}')
 
       expect(await screen.findByRole('alert')).toHaveTextContent(
-        t('pageBrowser.createFailed', { error: 'Error: Create failed' }),
+        t('pageBrowser.createFailed', { error: 'Create failed' }),
       )
       expect(screen.getByRole('dialog')).toBeInTheDocument()
       expect(onPageSelect).not.toHaveBeenCalled()

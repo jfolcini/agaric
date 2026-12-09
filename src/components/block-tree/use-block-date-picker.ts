@@ -173,7 +173,7 @@ async function writeScheduledDate(ctx: DateWriteContext, date: string | null): P
  */
 async function handleDateMode(ctx: DatePickContext): Promise<void> {
   try {
-    // / H-3b — date pages must own a `space` property to surface
+    // Date pages must own a `space` property to surface
     // in PageBrowser. The legacy `createBlock({ blockType: 'page' })`
     // path leaks pages without `space`, so route through the atomic
     // `createPageInSpace` helper using the active space from the store.

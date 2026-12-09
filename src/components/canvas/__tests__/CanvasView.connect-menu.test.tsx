@@ -9,8 +9,8 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { axe } from 'vitest-axe'
 
-import { axe } from '@/__tests__/helpers/axe'
 import {
   SCOPE,
   seedBlock,

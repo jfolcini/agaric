@@ -61,7 +61,7 @@ export interface PickerItem {
    * Keyboard catalog id whose *live* binding is rendered as a right-aligned
    * chord chip (picks up user rebinds via `getShortcutKeys`). Use for items
    * backed by the keyboard catalog — e.g. the `/strike` mark → `strikethrough`.
-   * Takes precedence over `keys` when both are set. #211 P0-5.
+   * Takes precedence over `keys` when both are set. #211.
    */
   shortcutId?: string
   /**
@@ -314,7 +314,7 @@ export const SuggestionList = ({
   // Right-aligned chord chips for a row's keyboard shortcut. Prefers the live
   // catalog binding (`shortcutId`, picks up rebinds); falls back to a static
   // `keys` string for marks with no catalog entry (Bold/Italic). Returns null
-  // when neither is set so non-mark rows keep their existing layout. #211 P0-5.
+  // when neither is set so non-mark rows keep their existing layout. #211.
   // Keyboard-only, like the footer (`useKeyboardHints`).
   const renderShortcut = (item: PickerItem) => {
     const keys = item.shortcutId ? getShortcutKeys(item.shortcutId) : (item.keys ?? '')

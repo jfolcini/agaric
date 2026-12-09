@@ -4,9 +4,9 @@ This directory holds the structured security reviews that the
 OpenSSF Best Practices Silver-tier [`security_review`](https://www.bestpractices.dev/en/criteria/2#2.security_review)
 criterion asks for. They are distinct from the **continuous-coverage
 tooling** (`cargo-deny`, `clippy`, `oxlint`, `gitleaks`,
-`zizmor`, OpenSSF Scorecard, CodeQL) — those run on every PR and
-score the project's posture; a review here looks at the same surface
-but with a maintainer's brain attached.
+`zizmor`, OpenSSF Scorecard, CodeQL), which run per PR or on a
+schedule; a review looks at the same surface with a maintainer's
+judgement attached.
 
 ## Cadence
 
@@ -19,19 +19,17 @@ The 12-month window is the Silver criterion's hard limit. The
 minor-cut trigger is the practical one — a minor bump usually means
 enough churn that the diff-sweep is non-trivial.
 
-A `prek.toml` hook warning when the latest `review-YYYY-MM-DD.md` is past
-the 12-month line is deliberately *not* pre-emptively added — add it only if
-the cadence actually drifts.
-
 ## Scope of each review
 
 1. **STRIDE walkthrough** of [`../architecture/threat-model.md`](../architecture/threat-model.md)
-   trust boundaries B1–B4. Each row: is the mitigation still
+   trust boundaries (B1–B6). Each row: is the mitigation still
    load-bearing? Has the threat changed shape? Any new sub-rows?
 2. **Diff-sweep** of code added since the prior review that touches
    any of:
    - IPC boundary (`src-tauri/src/commands/`)
-   - Sync transport (`src-tauri/src/sync_*`)
+   - Sync transport (`src-tauri/agaric-sync/`)
+   - Outbound fetches (`src-tauri/agaric-store/src/link_metadata/`,
+     `src-tauri/agaric-store/src/issue_status/`)
    - Updater (the `tauri-plugin-updater` integration in `src-tauri/src/lib.rs`)
    - MCP exposure (`src-tauri/src/mcp/`)
 3. **Findings disposition.** Each finding goes to one of:

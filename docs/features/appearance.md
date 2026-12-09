@@ -2,6 +2,7 @@
 
 How notes look: the text size, right-to-left text, printing, and your own stylesheet.
 Everything here is a per-device setting under Settings › Appearance and never syncs.
+The tab also holds *Theme* (Light, Dark, System, Solarized Light, Solarized Dark, Dracula, One Dark Pro), *Zoom* (desktop only), *Animations* (System, Full, Fast, Off) and *Tooltip delay* (Instant, Fast, Default).
 
 ## Note text size and headings
 
@@ -16,11 +17,11 @@ A block's text in a list (the agenda, the due and done panels, search results, l
 
 ## Right-to-left text
 
-A block's content runs in the direction of its first strong letter (#7040): its content root carries `dir="auto"` (the static render, an embedded block's row, the block's editor, and each page-mode block's text).
+A block's content runs in the direction of its first strong letter: its content root carries `dir="auto"` (the static render, an embedded block's row, the block's editor, and each page-mode block's text).
 An Arabic, Hebrew or Persian block sits on the right and mirrors through logical properties: a list's markers (`.1`, on the right, at rest and while edited), a numbered or bulleted block's marker, a quote's and a callout's bar, a callout's icon and label, and a table's column order, whose row handle, *Add column* and `Alt+Shift+←` / `→` follow it.
 Code stays left to right (`dir="ltr"`).
 A chip carries its own `dir="auto"`, so an English page title at the start does not turn a Hebrew block left to right.
-The task checkbox, the metadata chips under the text, the gutter and the rest of the app stay left to right, and an English block is laid out as before.
+The task checkbox, the metadata chips under the text, the gutter and the rest of the app stay left to right.
 
 Each paragraph inside a block still runs and aligns in its own direction (`unicode-bidi: plaintext`), so a block holding an Arabic and an English paragraph shows each on its side in its editor and in page mode (the static render runs a block's paragraphs on one line); the block's own direction, from its first letter, decides its markers and bars.
 Edit as Markdown runs each line in its own direction the same way, and block text in a row of search, the palette, the references and the agenda takes `bidi-plaintext`, so Arabic mixed with an English word or a link reads in order and a truncated line keeps its start.
@@ -43,7 +44,7 @@ Not yet run on WKWebView or WebView2: whether the dialog opens and offers PDF, a
 
 ## Custom CSS
 
-Settings › Appearance › *Custom CSS* takes a stylesheet of your own (#6558), written into one `<style>` element after the app's stylesheet (`src/hooks/useCustomCss.ts`), so your rule wins a tie.
+Settings › Appearance › *Custom CSS* takes a stylesheet of your own, written into one `<style>` element after the app's stylesheet (`src/hooks/useCustomCss.ts`), so your rule wins a tie.
 The switch beside it turns the stylesheet off; it is read before the stylesheet is applied.
 If a stylesheet hides the app, open `agaric://settings/safe-mode`: it turns the switch off and opens Settings › Appearance, with the stylesheet kept for you to fix.
 Android has no such link yet ([agent-access.md](agent-access.md#agaric-deep-links)).

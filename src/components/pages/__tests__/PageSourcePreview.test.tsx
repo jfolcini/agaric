@@ -5,8 +5,8 @@
 
 import { render, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest'
+import { axe } from 'vitest-axe'
 
-import { axe } from '@/__tests__/helpers/axe'
 import { emptyNewNames, PageSourcePreview, withNameIds } from '@/components/pages/PageSourcePreview'
 import { useResolveStore } from '@/stores/resolve'
 import { useSpaceStore } from '@/stores/space'

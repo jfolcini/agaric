@@ -65,3 +65,21 @@ export function cloneBlocksByIdWithout(
   for (const id of removedIds) next.delete(id)
   return next
 }
+
+/**
+ * `state` with `fields` set on one block, copying that slot and key only, so
+ * every other row keeps its object and skips its memoized render (#2200).
+ * Empty when the block is not there.
+ */
+export function withFields(
+  state: { blocks: FlatBlock[]; blocksById: Map<string, FlatBlock> },
+  blockId: string,
+  fields: Partial<FlatBlock>,
+): { blocks?: FlatBlock[]; blocksById?: Map<string, FlatBlock> } {
+  const idx = state.blocks.findIndex((b) => b.id === blockId)
+  if (idx < 0) return {}
+  const changed = { ...(state.blocks[idx] as FlatBlock), ...fields }
+  const blocks = state.blocks.slice()
+  blocks[idx] = changed
+  return { blocks, blocksById: cloneBlocksByIdWith(state.blocksById, [changed]) }
+}

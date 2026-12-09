@@ -1,8 +1,8 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
+import { axe } from 'vitest-axe'
 
-import { axe } from '@/__tests__/helpers/axe'
 import { SlashCommandReferenceSheet } from '@/components/editor/SlashCommandReferenceSheet'
 import { t } from '@/lib/i18n'
 

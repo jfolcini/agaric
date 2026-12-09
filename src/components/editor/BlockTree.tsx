@@ -7,7 +7,7 @@
  * - useBlockLinkResolve — `[[ULID]]` cache scan + batch resolve
  * - useBlockNavigateToLink — `handleNavigate` + `handleNavigateRef`
  * - useBlockFlush — editor flush + split + checkbox/todo persistence
- * - useBlockAutoCreateFirstBlock — H-9 first-block-on-empty-page effect
+ * - useBlockAutoCreateFirstBlock — first-block-on-empty-page effect
  * - useBlockTreeContextBags — memoised action + resolver bags
  * - useBlockDialogs — dialog state + open/close/act handlers (history,
  *   property drawer, query builder, emoji picker)
@@ -839,7 +839,7 @@ export function BlockTree({
     handleZoomIn(blockId)
   }, [handleZoomIn])
 
-  // ── H-9: Auto-create first block on empty pages ─────────────────────
+  // ── Auto-create first block on empty pages ─────────────────────
   useBlockAutoCreateFirstBlock({
     enabled: autoCreateFirstBlock,
     loading,
@@ -1001,7 +1001,7 @@ export function BlockTree({
   // (`beforeCollapse` is registered via `dispatch.on(...)` below, #752,
   // now that `handleFlush` is available.)
 
-  // ── B-14: Clear focus when zoom changes and focused block is outside view ──
+  // ── Clear focus when zoom changes and focused block is outside view ──
   useEffect(() => {
     if (zoomedBlockId === null) return // root view — all blocks visible
     const { focusedBlockId: fid } = useBlockStore.getState()

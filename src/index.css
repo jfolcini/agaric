@@ -1931,7 +1931,7 @@
 /* Highlight mark inside the editor. TipTap's stock Highlight extension
    renders a bare `<mark>` styled by the UA default (bright yellow, dark
    text) — illegible in dark mode and mismatched against the view-mode
-   highlight (RichContentRenderer/marks/text.tsx, #211 P0-2). #1096 routes
+   highlight (RichContentRenderer/marks/text.tsx, #211). #1096 routes
    BOTH the editor `<mark>` and the view-mode highlight through the
    fully-themed `--highlight` amber token (`bg-highlight`) instead of raw
    `bg-yellow-*` literals, so a highlight looks identical editing vs reading
@@ -3159,6 +3159,12 @@ body:has([data-slot='dialog-content'], [data-slot='alert-dialog-content']) [data
    the Animations setting and reduced motion reach them. A path is picked by its
    `d`, not its place: lucide reorders an icon's paths between versions, and a
    miss is only no motion. The svg shows what leaves its box. */
+/* The sidebar's icons move at half the pace of the rest, which in its rows read
+   as hurried: twice `:root`'s factor, from `--duration-moderate` because a
+   custom property that names itself is a cycle. */
+[data-sidebar='sidebar'] {
+  --duration-icon: calc(4 * var(--duration-moderate));
+}
 .lucide-trash,
 .lucide-external-link {
   overflow: visible;

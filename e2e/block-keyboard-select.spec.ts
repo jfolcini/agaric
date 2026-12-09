@@ -82,4 +82,25 @@ test.describe('Keyboard block multi-selection (#922) @editor', () => {
     await expect(selectedCheckboxes(blocks.nth(1))).toHaveCount(1)
     await expect(selectedCheckboxes(blocks.nth(2))).toHaveCount(0)
   })
+
+  test('Shift+Click selects the range from the last click, and Ctrl+Click adds one more', async ({
+    page,
+  }) => {
+    const blocks = page.locator('[data-testid="sortable-block"]')
+    const batchToolbar = page.getByTestId('batch-toolbar')
+    const staticOf = (i: number) => blocks.nth(i).locator('[data-testid="block-static"]')
+
+    await staticOf(0).click({ modifiers: ['Control'] })
+    await expect(selectedCheckboxes(blocks.nth(0))).toHaveCount(1)
+    await staticOf(2).click({ modifiers: ['Shift'] })
+    await expect(batchToolbar).toContainText('3 selected')
+    for (const [i, selected] of [1, 1, 1, 0, 0].entries()) {
+      await expect(selectedCheckboxes(blocks.nth(i))).toHaveCount(selected)
+    }
+
+    await staticOf(4).click({ modifiers: ['Control'] })
+    await expect(batchToolbar).toContainText('4 selected')
+    await expect(selectedCheckboxes(blocks.nth(3))).toHaveCount(0)
+    await expect(selectedCheckboxes(blocks.nth(4))).toHaveCount(1)
+  })
 })

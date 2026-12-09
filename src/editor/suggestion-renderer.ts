@@ -155,7 +155,7 @@ function placePopup(el: HTMLElement, anchor: SuggestionAnchor, side: SuggestionS
 /**
  * Remove all orphaned `.suggestion-popup` elements from `document.body`.
  * Called as a safety net during mount/unmount to prevent DOM accumulation
- * when the normal `onExit()` lifecycle is bypassed (B-77).
+ * when the normal `onExit()` lifecycle is bypassed.
  */
 export function cleanupOrphanedPopups(): number {
   const orphans = document.querySelectorAll('.suggestion-popup')
@@ -227,7 +227,7 @@ export function createSuggestionRenderer(
 
   /**
    * #727 — deactivate the Suggestion plugin by dispatching its `{ exit: true }`
-   * meta, the same signal the B-77 mount/unmount layers and the outside-click
+   * meta, the same signal the mount/unmount cleanup layers and the outside-click
    * handler use. Without it the plugin stays ACTIVE after the renderer/popup are
    * torn down: continued typing keeps extending the query against a null
    * renderer (the `onUpdate` "plugin state desync" warn this file anticipates).
@@ -362,7 +362,7 @@ export function createSuggestionRenderer(
         if (popup && !popup.contains(e.target as Node)) {
           logger.warn('SuggestionRenderer', 'outside click — deactivating plugin', { label })
           // Deactivate the Suggestion plugin so it doesn't stay stuck
-          // active with a null renderer (B-77 fix layer 1).
+          // active with a null renderer.
           closePopup({ dispatchExit: true })
         }
       }

@@ -15,7 +15,7 @@ This file covers the other views and the page editor.
 
 The list views (Pages, Search, Tags, Templates, Advanced Query, Trash and History) read in one capped, centred column (`max-w-list` in `src/index.css`, 960 px), their header with them, as a page reads in its narrower column.
 The page editor, the journal and Settings read in the reading column (`max-w-reading`, 736 px), centred.
-The journal's Month view and the Graph run full width (#7040).
+The journal's Month view and the Graph run full width.
 
 Every view titles itself in its content, with its actions on the title row.
 The desktop top bar names no view; a phone's header bar does.
@@ -77,7 +77,6 @@ A saved view keeps the list's sort and filters; like an Advanced Query saved vie
   Two devices can still each make the same title while apart; after they sync, one of them renames its newer page `Title (2)` ([Sync](sync.md#how-sync-runs)).
 - **Bookmarks**: bookmarked pages appear in a separate flat list above the tree.
   A bookmark is stored on its page, so your bookmarks, and their order in the sidebar's Bookmarks list, sync to your other devices.
-  Bookmarks a device held from before they synced move onto their pages the first time the app starts there, after the bookmarks already on that space's pages.
   Bookmarks reorder by dragging a row of the sidebar's list, or from the keyboard with Space, the arrow keys and Space again.
 
 To create a new page: the *New Page* button in the sidebar or in the Pages header, `Ctrl+N`, the palette's *Create new page*, or the palette's *Create page "…"*, offered when its search matches nothing.
@@ -91,8 +90,8 @@ A namespace folder's `+` opens the dialog with the namespace filled in and shows
 
 Browse every tag and the blocks that carry them.
 
-- **Tag list**: all tags in the active space, with usage counts and colour swatches.
-- **Per-tag page**: clicking a tag opens its dedicated page — the title is the tag, and every block referencing it is listed.
+- **Tag list**: all tags in the active space, nested by name, with usage counts and colour swatches.
+- **Per-tag page**: clicking a tag opens its page, with its notes and what carries it — see [tags-and-links.md](tags-and-links.md#tags).
 - **Boolean tag queries** live in Search: `tag:`, `under:`, `not-tag:` and `OR` — see [tags-and-links.md](tags-and-links.md#boolean-tag-queries).
 - **Rename / recolour** a tag from its tag page header.
 
@@ -151,7 +150,7 @@ Opened from Settings › Data › *Open edit history*.
   Use with care — it's a snapshot rollback.
 - **Vim keys**: `j` / `k` for next / previous; `Home` / `End` for first / last; `PageDown` / `PageUp` to page.
 - **Per-block history sheet**: from a block's toolbar → History — opens a sheet with only that block's edits.
-- **Compaction**: ops older than 90 days are pruned automatically, in a daily background pass when the app is idle (`op_log_compact` in `src-tauri/src/maintenance.rs`, which calls `compact_op_log_cmd_inner(pool, 90)`).
+- **Compaction**: ops older than 90 days are pruned automatically, in a daily background pass when the app is idle (`op_log_compact` in `src-tauri/src/maintenance.rs`).
   A card at the top of the whole log shows op-log stats and how many ops are eligible for compaction; *Compact* runs the same cleanup on demand.
 
 ## Templates
@@ -162,7 +161,7 @@ Pages tagged as templates.
   Below the templates, the first two placeholders a template can use (`<% today %>`, `<% time %>`) and a count of the rest; the ⓘ beside them lists all of them, each with what it fills in.
 - **Create** a template from the name field and its *Create template* button beside it; *Remove template status* on a row keeps the page.
 - **Insert a template**: in any block, type `/template` → **TemplatePicker** → pick.
-  The template's blocks land after the current block's last sibling, each with its task state, priority, dates and properties, all in one transaction: a failed insert lands nothing and says so, and one `Ctrl+Z` takes a whole insert back (#6530).
+  The template's blocks land after the current block's last sibling, each with its task state, priority, dates and properties, all in one transaction: a failed insert lands nothing and says so, and one `Ctrl+Z` takes a whole insert back.
 - **Toggle template status**: open the page → **PageHeaderMenu** kebab → *Toggle template*.
 - **Journal template**: the template page new daily pages in the space copy, nesting included; it carries a *Journal template* badge.
   Set it from the page kebab (*Set as journal template*) or Settings › General › *Journal template* — see [spaces.md](spaces.md).
@@ -193,8 +192,6 @@ A force-directed graph of pages and the links between them.
 - **Keyboard**: Tab enters the graph; the arrow keys move to the nearest node in that direction on screen, and typing moves to the next node whose name starts with what was typed; the node moved to pans into view.
   Space selects, Enter opens, and Escape clears the selection.
   The nodes are the options of a listbox, and a selection is announced.
-- **Web Worker**: the simulation runs in a worker so the main thread stays responsive on large graphs.
-  Falls back to the main thread if Web Workers are unavailable.
 - **Reduced motion**: the simulation honours `prefers-reduced-motion` and skips the layout animation.
 
 ## Status
@@ -205,9 +202,9 @@ Useful for diagnosing slowness.
 - **Materializer queue depth**: how far behind the read-side projection is (foreground and background queues).
 - **Op counts**: total ops; ops dispatched.
 - **Writes and cascades the sync engine missed**: changes saved to the database but not to the sync engine, which therefore never reach your other devices.
-  Both stay at zero; anything else is worth an integrity check (#6047).
+  Both stay at zero; anything else is worth an integrity check.
 - Polls the backend periodically.
-- A tap, click or Enter on a metric's label explains it (#6895).
+- A tap, click or Enter on a metric's label explains it.
 
 Once a device is paired, the aggregated sync state (overall state, last successful sync, peer count) is the first card of Settings › Sync & devices.
 It shows status only; to retry, use *Sync all* or a device's *Sync now* in the list below it.
@@ -216,7 +213,7 @@ It shows status only; to retry, use *Sync all* or a device's *Sync now* in the l
 
 Tabbed configuration view.
 On desktop the tabs sit in a vertical rail, bucketed into four groups, which stays in view while the panel scrolls; the title and the panel take the reading column on the journal's axis, the rail to their left.
-A phone opens on the same groups as a list of sections (#7040); tapping one shows it under its title, with an arrow back to the list, where Android's Back also goes.
+A phone opens on the same groups as a list of sections; tapping one shows it under its title, with an arrow back to the list, where Android's Back also goes.
 Each tab is named once, by the rail or the section title: panels carry no title of their own.
 No capture button shows on Settings, whose switches it would cover.
 Settings are rows, with the label and description on the left and the control on the right (stacked on a phone).
@@ -224,18 +221,15 @@ Settings are rows, with the label and description on the left and the control on
 - **Workspace**
   - **General** — language, week start, journal date format, launch-at-login (desktop).
     The journal date format names a journal page wherever a list or picker shows its title (the `[[` picker, the Agenda, Search, references, History and Advanced Query), not in the journal alone; a page stays stored, searched and matched as `YYYY-MM-DD`, and a link chip in a block's text keeps that title, as the text holds it.
-  - **Appearance** — theme (the palette's *Toggle theme* cycles auto / dark / light), font size, animations, tooltip delay.
-    Font size scales note text and its row controls (checkboxes, gutter icons, chips and inline icons), and a block's text wherever a list, an embed or a peek shows it, not the app chrome: the sidebar, headers, toolbars, settings and page names in navigation stay fixed.
+  - **Appearance** — theme (the palette's *Toggle theme* cycles it too), note text size, zoom (desktop), animations, tooltip delay and custom CSS (see [appearance.md](appearance.md)).
   - **Editor** — *Edit pages as* blocks or one page (see [editor.md](editor.md#page-mode)), the `:` emoji picker, *Tab indents blocks*, external images (the setting governs blocks as they render; while a block is being edited, the editor loads its external images whatever the setting), link previews on hover.
-  - **Keyboard** — the system-wide Quick Capture hotkey (desktop), then full shortcut customisation (see [keyboard.md](keyboard.md)).
+  - **Keyboard** — the system-wide Quick Capture hotkey (desktop), then full shortcut customisation (see [keyboard.md](keyboard.md)); on a touch device it shows once a hardware keyboard has been used.
   - **Tasks & reminders** (id `notifications`) — due-task reminders, written in the app's language, the reminder time, the OS permission and a test notification.
   - **Spaces** — the space this device opens in (*Open on launch*: last used or one space), and create, rename, recolour or delete spaces (see [spaces.md](spaces.md)).
     The SpaceSwitcher's *Manage spaces…* opens it.
-  - **Properties** — the property definitions of the space picked in *Definitions in* (the active space by default), with their type; create a definition, delete an unused one, edit a select key's options, and copy a definition to another space.
-    A built-in definition shows a lock and can't be edited or deleted.
-    The internal `is_space` definition is not listed.
+  - **Properties** — the property definitions of the space picked in *Definitions in* (the active space by default); see [properties.md](properties.md#where-to-manage-definitions).
 - **Integrations**
-  - **Agent access** — one switch for the MCP socket, which shows its path and connections while it is on, and the agents, each with its token, mode and spaces.
+  - **Agent access** (not on phones and tablets) — one switch for the MCP socket, which shows its path and connections while it is on, and the agents, each with its token, mode and spaces.
     The activity feed with SessionRevertControls is a separate card, shown whether or not access is on (see [agent-access.md](agent-access.md)).
   - **GitHub & GitLab** (id `integrations`) — the services whose links show an issue's or pull request's state (see [editor.md](editor.md#issue-and-pull-request-status)).
     GitHub needs a token, and a read-only one is enough: read access to your repositories, plus Projects for *Issue in progress*.
@@ -247,7 +241,7 @@ Settings are rows, with the label and description on the left and the control on
   - **Data** — import / export (see [import-export.md](import-export.md)), and *Open edit history*, which opens the History view.
 - **Help**
   - **About** (id `help`) — *Report a bug*, debug mode, show the welcome tour again, update check.
-    On Android, which does not update itself, Agaric looks once a day for a newer release, announces one with a toast whose button opens the releases page, and names it in this row (#6546).
+    On Android, which does not update itself, Agaric looks once a day for a newer release, announces one with a toast whose button opens the releases page, and names it in this row.
     A copy a store or package manager installed (Microsoft Store, Snap, Flathub, AUR, Google Play) has no update check: the row says updates come from there.
   - **App health** — the integrity check: *Run check* rebuilds every derived table from your notes, compares your notes with the sync engine's copy, and lists the rows that disagree.
     A bug report filed from Settings › About afterwards carries the result, until you leave Settings ([Diagnostics and bug report](#diagnostics-and-bug-report)).
@@ -255,26 +249,25 @@ Settings are rows, with the label and description on the left and the control on
     The tab's id is still `status`.
 
 Tabs are deep-linkable via `?settings=<tab>` (parsed inside the Settings view itself, no router involved) and via `agaric://settings/<tab>`.
-The retired `history` id opens Data.
 The last-used tab persists in `localStorage`; a phone left on its section list opens there again.
 
 ## Diagnostics and bug report
 
 *Report a bug* in Settings › About opens a bug-report dialog that shows the exact Markdown body before it is shared.
 The dialog copies the body, optionally saves a diagnostic ZIP, and opens a prefilled GitHub issue form.
-The body carries the materializer's retry backlog (#4854), and the op log's table and index bytes with the rows and payload bytes per op type (#6563).
+The body carries the materializer's retry backlog, and the op log's table and index bytes with the rows and payload bytes per op type.
 
-When the report is filed from Settings › About after a run of the **integrity check** in Settings › App health, the body also carries that run's reconciliation-oracle section (#4886, #5360).
+When the report is filed from Settings › About after a run of the **integrity check** in Settings › App health, the body also carries that run's reconciliation-oracle section.
 The check rebuilds every derived table from the base tables and compares it, the `spaces` registry included.
-It compares `blocks`, `attachments`, `block_tags`, `page_aliases`, `block_properties` and `property_definitions` with the Loro engine (#5628, #5608, #6207, #6206).
-It reports divergence *keys* only — ids, hashes and dates, never the diverging values, because the issue is public (#609).
+It compares `blocks`, `attachments`, `block_tags`, `page_aliases`, `block_properties` and `property_definitions` with the Loro engine.
+It reports divergence *keys* only — ids, hashes and dates, never the diverging values, because the issue is public.
 The check runs only when you press Run, once the materializer has drained its queued work; the bug-report dialog never runs it.
 Its result says in plain words which tables are out-of-date caches (rebuildable, with a **Rebuild caches** button), which rows disagree with the sync engine, and which blocks carry a non-standard id.
-It shows one truncated rebuilt-versus-stored pair per table, on screen only (#6488).
+It shows one truncated rebuilt-versus-stored pair per table, on screen only.
 
 A vault that will not open stops boot.
 On desktop a native dialog links [the recovery steps](../TROUBLESHOOTING.md#8-agaric-failed-to-start-the-vault-will-not-open) and offers *Open data folder* and *Copy details*, which copies the version, the platform, the error and that link.
-Android only logs the error (#6554).
+Android only logs the error.
 
 Code: `src/components/dialogs/BugReportDialog.tsx`, `src/lib/bug-report.ts`, `src-tauri/src/reconciliation_oracle.rs`, `src-tauri/src/lib.rs` (`show_boot_failure_dialog`).
 
@@ -350,8 +343,8 @@ Across the app an explanation, a help legend or the reason a control is disabled
 So do what blocks an agenda task, from its link icon, and a footnote no block defines, from its number ([editor.md](editor.md#markdown-surface)).
 A History entry's time swaps to the exact date and time on a tap or Enter.
 A broken `[[link]]` chip, in a block being edited or not, explains itself on a tap, with *Remove* inside ([spaces.md](spaces.md#cross-space-links)).
-A row's control that a mouse finds by hovering the row (the palette's Recent pages bookmark, a tag's or an attachment's actions) shows at rest on touch (#7040).
+A row's control that a mouse finds by hovering the row (the palette's Recent pages bookmark, a tag's or an attachment's actions) shows at rest on touch.
 
 An icon-only button names itself on a touch press-and-hold, and names its shortcut only where there is a keyboard.
 A finger's press on it acts on its release, never after a hold that showed the name.
-A cut or shortened line shows its full text on hover, and no other native hover title remains (#6895).
+A cut or shortened line shows its full text on hover, and no other native hover title remains.

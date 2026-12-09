@@ -1,7 +1,7 @@
 <!-- markdownlint-disable MD060 -->
 # Journal & Agenda
 
-The **Journal** is the default landing view and the only one mounted eagerly.
+The **Journal** is the default landing view.
 It is your daily writing surface and the home of the agenda.
 Reach it from the sidebar's calendar icon.
 
@@ -48,7 +48,7 @@ On a touch screen, swiping left over the days shows the next month and swiping r
 
 ## Due Panel (Daily mode)
 
-The Due Panel, headed *Tasks*, lists a day's open tasks (#7155).
+The Due Panel, headed *Tasks*, lists a day's open tasks.
 A day with none shows no panel, not even while the tasks load.
 
 - **Tabs**: on today's page and every later one, *All · Overdue · Today · This week · Later · No date*, each with its count, counted from that page's date; the header carries none.
@@ -78,7 +78,6 @@ It is called *Agenda* in its tab, its title and the sidebar row that opens it.
 The filters are chips; one *View ▾* button beside them opens *Group by* and *Sort by* (a bottom sheet on a phone).
 
 - **Default state filter** opens with TODO and DOING only — DONE / CANCELLED are hidden until you clear the filter.
-  This keeps "what's in flight" the first thing you see.
 - **Default grouping**: by page.
   Tasks without a page collect into a muted "No page" group at the end.
 - **Default sort**: by state (DOING → TODO → DONE → CANCELLED).
@@ -114,7 +113,7 @@ The status and priority filters apply to the task the occurrence repeats.
 Under a tag, property, completed-date or created-date filter, or an *Overdue*-only date filter, no occurrence is listed: nothing about an occurrence can answer those.
 An occurrence on its task's own date is left out, since the task itself is listed.
 
-The projection respects all three end-conditions:
+The projection respects the end conditions and the repeat mode:
 
 - **`repeat-until`** — stop at a date.
 - **`repeat-count`** — stop after N occurrences total.
@@ -123,8 +122,6 @@ The projection respects all three end-conditions:
   - **`.+`** (dot-plus / completion-based) — every occurrence anchors to *today*, not to the previous date.
     Use when "every week starting from when I completed the last one" matters more than the calendar.
   - **`++`** (plus-plus / skip-past-today) — like default, but advances past today first so stale occurrences don't pile up after a long absence.
-
-Projected entries deduplicate against the cached projection — the agenda you see is the same whether the cache is warm or cold.
 
 ## Date chips
 
@@ -144,7 +141,4 @@ Marking a repeating task DONE auto-rolls it to the next occurrence according to 
 
 ## Inline tasks in the editor
 
-In the editor (any block can be a task), `Ctrl+Enter` or `Ctrl+L` advances the **task state cycle**: none → TODO → DOING → DONE → CANCELLED → none.
-Completing a repeating task creates its next occurrence according to the repeat rule.
-`Ctrl+Shift+1` / `Ctrl+Shift+2` / `Ctrl+Shift+3` set P1 / P2 / P3 directly.
-Due and scheduled dates are set from the block toolbar; `Ctrl+Shift+D` inserts a plain date at the cursor.
+Any block can be a task: `Ctrl+Enter` or `Ctrl+L` cycles none → TODO → DOING → DONE → CANCELLED → none, and the priority and date keys are in [keyboard.md](keyboard.md#editor--block-operations).

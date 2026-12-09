@@ -29,7 +29,7 @@ async function splitHelloWorld(page: Page): Promise<void> {
   await expect(rows(page)).toHaveText(['hello', 'world'])
 }
 
-test.describe('the caret after a mid-block Enter @editor @pages', () => {
+test.describe('the caret after a mid-block Enter @editor', () => {
   test.beforeEach(async ({ page }) => {
     await waitForBoot(page)
     await navigateToView(page, 'Pages')

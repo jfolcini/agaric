@@ -66,7 +66,7 @@ async function answerUpdateCheck(page: Page, answer: Record<string, unknown> | n
   }, answer)
 }
 
-test.describe('Settings › Help @settings', () => {
+test.describe('Settings › Help @settings @sync @boot', () => {
   test.beforeEach(async ({ page }) => {
     await waitForBoot(page)
   })

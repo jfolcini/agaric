@@ -190,7 +190,7 @@ test.describe('Tag deletion @pages', () => {
 // 4. Tag insertion via @ picker
 // ===========================================================================
 
-test.describe('Tag insertion via @ picker @pages', () => {
+test.describe('Tag insertion via @ picker @pages @editor', () => {
   test.beforeEach(async ({ page }) => {
     await waitForBoot(page)
   })
@@ -273,7 +273,7 @@ test.describe('Tag insertion via @ picker @pages', () => {
 // 5. @ picker — create new tag & Tab autocomplete
 // ===========================================================================
 
-test.describe('@ picker — create new tag & Tab autocomplete @pages', () => {
+test.describe('@ picker — create new tag & Tab autocomplete @pages @editor', () => {
   test.beforeEach(async ({ page }) => {
     await waitForBoot(page)
     await openPage(page, 'Getting Started')

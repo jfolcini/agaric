@@ -705,9 +705,9 @@ describe('LinkEditPopover', () => {
     })
   })
 
-  // ── Selection restoration (B-70) ──────────────────────────────────────
+  // ── Selection restoration ──────────────────────────────────────
 
-  describe('selection restoration (B-70)', () => {
+  describe('selection restoration', () => {
     it('restores saved selection before applying link', () => {
       const mockInsertContentLocal = vi.fn(() => ({ run: mockRun }))
       const mockSetTextSelectionLocal = vi.fn(() => ({

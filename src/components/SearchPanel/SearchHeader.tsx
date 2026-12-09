@@ -49,7 +49,7 @@ export interface SearchHeaderProps {
   comboboxAttrs?: React.AriaAttributes & { role?: 'combobox' }
   /** open the search help dialog (the `?` toolbar button). */
   onHelpClick?: () => void
-  /** NEW-2 — when true, the input free-text is matched as a
+  /** When true, the input free-text is matched as a
    *  regular expression. Renders a regex-specific placeholder, a
    *  monospace input, and an sr-only hint wired via `aria-describedby`. */
   regexMode?: boolean

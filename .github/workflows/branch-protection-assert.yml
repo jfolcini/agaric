@@ -1,4 +1,4 @@
-# PEND-41 R30 — Asserts that the `main` branch ruleset hasn't drifted (e.g.
+# Asserts that the `main` branch ruleset hasn't drifted (e.g.
 # silently weakened via a UI toggle or `gh api` mistake). The spec mentions
 # classic branch-protection's "required status checks"; this repo uses a
 # ruleset instead, so we assert the set of *rule types* enforced on `main`.

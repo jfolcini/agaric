@@ -35,8 +35,9 @@
 import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { takenNameReason, unwrap } from '@/lib/app-error'
+import { unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
+import { takenNameReason } from '@/lib/error-display'
 import { recordGraphStructureChange } from '@/lib/graph-structure-events'
 import { logger } from '@/lib/logger'
 import { notifyPagesRemoved } from '@/lib/name-change-bus'

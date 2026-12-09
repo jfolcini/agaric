@@ -890,14 +890,14 @@ describe('StaticBlock', () => {
       expect(outer.getAttribute('aria-label')).toBeNull()
     })
 
-    it('staticblock_outer_div_has_no_role_after_maint162', () => {
+    it('staticblock_outer_div_has_no_role', () => {
       render(<StaticBlock blockId="B1" content="Hello world" onFocus={vi.fn()} />)
       // Contract: the wrapper is no longer a button; AT must not see it as one.
       expect(screen.getByTestId('block-static')?.getAttribute('role')).toBeNull()
       expect(screen.queryByRole('button', { name: 'Edit block' })).toBeNull()
     })
 
-    it('staticblock_axe_clean_after_maint162', async () => {
+    it('staticblock_axe_clean', async () => {
       const { container } = render(<StaticBlock blockId="B1" content="Hello" onFocus={vi.fn()} />)
       // No rule overrides — the passive container should pass axe cleanly.
       const results = await axe(container)

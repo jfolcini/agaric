@@ -24,7 +24,7 @@
  * render the same non-navigating broken chip.
  *
  * Fails closed when the space store has not hydrated, mirroring the resolve
- * store's FE-H-22 policy: an unverifiable target must not be trusted.
+ * store's fail-closed preload guard: an unverifiable target must not be trusted.
  */
 
 import { useEffect, useState } from 'react'
@@ -76,7 +76,7 @@ export function useEmbedTarget(targetId: string): EmbedTargetState {
       if (!cancelled) setResolved({ stamp, value })
     }
 
-    // FE-H-22 — fail closed during pre-bootstrap rather than resolving
+    // Fail closed during pre-bootstrap rather than resolving
     // against an unknown space. Nothing to settle: the stamp mismatch already
     // reads as `loading`.
     if (spaceId == null) {

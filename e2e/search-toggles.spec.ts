@@ -1,6 +1,5 @@
 /**
- * E2E — search-view toggles (E2E-1) + invalid-regex inline error
- * (E2E-2).
+ * E2E — search-view toggles + invalid-regex inline error
  *
  *   - clicking each toggle flips its `aria-pressed` and outlines it while pressed;
  *   - each toggle changes which seeded blocks the results render;
@@ -8,7 +7,7 @@
  *     are parsed out and applied as filters, only the free-text remainder is
  *     the regex pattern;
  *   - an invalid regex surfaces inline (`search-inline-error`) and a
- *     non-regex backend error renders the visible error state (E2E-2).
+ *     non-regex backend error renders the visible error state.
  */
 
 import {
@@ -43,7 +42,7 @@ interface MockErrorWindow extends Window {
   __clearMockErrors?: () => void
 }
 
-test.describe('Search toggles (E2E-1) @search', () => {
+test.describe('Search toggles @search', () => {
   /** Capitalised, lower-case TODO, and a longer word: each toggle drops a different one. */
   let capitalised: string
   let lowerTodo: string
@@ -131,7 +130,7 @@ test.describe('Search toggles (E2E-1) @search', () => {
   })
 })
 
-test.describe('Search backend-error surface (E2E-2) @search', () => {
+test.describe('Search backend-error surface @search', () => {
   test.afterEach(async ({ page }) => {
     await page.evaluate(() => {
       ;(window as unknown as MockErrorWindow).__clearMockErrors?.()
@@ -142,7 +141,7 @@ test.describe('Search backend-error surface (E2E-2) @search', () => {
     clearConsoleErrors(page)
   })
 
-  // E2E-2 / #2251 — an invalid regex surfaces inline. The injection is the
+  // #2251 — an invalid regex surfaces inline. The injection is the
   // structured `{ kind: 'validation', code: 'InvalidRegex' }` wire object a
   // real backend rejection carries, so the panel's code-discriminated
   // `regexError` lights up `search-inline-error` and the body error-state

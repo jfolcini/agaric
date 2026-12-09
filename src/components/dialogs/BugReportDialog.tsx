@@ -56,6 +56,7 @@ import {
 import { bugReportZipFilename, buildReportZip } from '@/lib/bug-report-zip'
 import { writeText } from '@/lib/clipboard'
 import { BUG_TRACKER } from '@/lib/config'
+import type { UiCopy } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { openUrl } from '@/lib/open-url'
@@ -104,7 +105,7 @@ export function BugReportDialog({
   const [previewFilename, setPreviewFilename] = useState<string | null>(null)
   const [previewContents, setPreviewContents] = useState<string | null>(null)
   const [previewLoading, setPreviewLoading] = useState<boolean>(false)
-  const [previewError, setPreviewError] = useState<string | null>(null)
+  const [previewError, setPreviewError] = useState<UiCopy | null>(null)
   const [showFullLog, setShowFullLog] = useState<boolean>(false)
 
   // Collect metadata via the shared useIpcCommand hook. The

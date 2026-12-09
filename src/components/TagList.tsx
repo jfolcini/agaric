@@ -31,7 +31,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { TruncatedText } from '@/components/ui/truncated-text'
 import { useTagColors } from '@/hooks/useTagColors'
-import { isConflict, unwrap, validationCode } from '@/lib/app-error'
+import { isConflict, isValidation, unwrap, validationCode } from '@/lib/app-error'
 import type { TagCacheRow } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
 import { createBlock } from '@/lib/ipc-helpers'
@@ -320,7 +320,7 @@ export function TagList({ onTagClick }: TagListProps): React.ReactElement {
           // #6755 — the tag's page would move onto another page's title.
           notify.error(t('tags.pageTitleTaken'))
         } else {
-          notify.error(`${t('tags.renameFailed')}: ${String(error)}`)
+          notify.error(isValidation(error) ? error : t('tags.renameFailed'))
         }
       }
     },

@@ -245,6 +245,8 @@ export const editor: Record<string, string> = {
   'pdfViewer.description': 'PDF-Anzeige für {{filename}}',
   'pdfViewer.loading': 'PDF wird geladen...',
   'pdfViewer.error': 'Fehler: {{error}}',
+  'pdfViewer.initFailed': 'Der PDF-Viewer konnte nicht geöffnet werden',
+  'pdfViewer.loadFailed': 'PDF konnte nicht geladen werden',
   'pdfViewer.pageIndicator': 'Seite {{current}} / {{total}}',
   'pdfViewer.highlight': 'Hervorheben',
   'pdfViewer.highlightLabel': 'Markierten Text hervorheben',

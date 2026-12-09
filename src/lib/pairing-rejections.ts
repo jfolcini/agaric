@@ -43,7 +43,7 @@
 export const PAIRING_PROOF_REQUIRED_MESSAGE = 'pairing passphrase proof required'
 
 /**
- * S-1's refusal: the key that dialled is bound to no peer and this device has
+ * The unpaired-device gate's refusal: the key that dialled is bound to no peer and this device has
  * no pairing window open.
  *
  * The ordinary answer to every stranger's probe on a healthy LAN — and also

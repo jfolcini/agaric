@@ -101,7 +101,7 @@ test('clicking a result opens its page with the block in view and focused @searc
   await expect(row.locator('[data-testid="block-editor"] [contenteditable="true"]')).toBeFocused()
 })
 
-test.describe('Command palette actions @search', () => {
+test.describe('Command palette actions @search @settings', () => {
   async function runPaletteCommand(page: Page, name: string): Promise<void> {
     await page.getByTestId('header-search-button').click()
     await page.getByTestId('command-palette-input').fill(`>${name}`)

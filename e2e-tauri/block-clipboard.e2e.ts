@@ -213,7 +213,7 @@ function hostLibraryPath(): string {
   return host.join(':')
 }
 
-describe('Agaric real-backend block clipboard (#5140 Phase 3b) @editor @settings @boot', () => {
+describe('Agaric real-backend block clipboard (#5140 Phase 3b) @editor @settings @markdown', () => {
   it('copies and pastes a TODO parent with its child and a code block, durably', async () => {
     await waitForAppReady()
     await openNewPage()

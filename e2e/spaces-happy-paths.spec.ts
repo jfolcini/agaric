@@ -57,7 +57,7 @@ async function closePalette(page: Page): Promise<void> {
   await expect(page.getByTestId('command-palette-input')).toBeHidden()
 }
 
-test('Open on launch keeps the chosen space, and falls back to Last used once a peer deletes it @spaces', async ({
+test('Open on launch keeps the chosen space, and falls back to Last used once a peer deletes it @spaces @sync', async ({
   page,
 }) => {
   const panel = await openSpacesSettings(page)
@@ -94,7 +94,7 @@ test('Open on launch keeps the chosen space, and falls back to Last used once a 
   await expect(openOnLaunch).toHaveText('Last used')
 })
 
-test('switching spaces restores each space its own tabs, recent pages and journal date @spaces', async ({
+test('switching spaces restores each space its own tabs, recent pages and journal date @spaces @journal @pages', async ({
   page,
 }) => {
   await expect(dateDisplay(page)).toBeVisible()
@@ -143,7 +143,9 @@ test('switching spaces restores each space its own tabs, recent pages and journa
 
 // The journal kept the day page it created in one space and showed it in the
 // next, so a block added there after a switch landed in the old space.
-test("a journal block added after a space switch is the new space's @spaces", async ({ page }) => {
+test("a journal block added after a space switch is the new space's @spaces @journal", async ({
+  page,
+}) => {
   const rows = page.locator('[data-testid="sortable-block"]')
   const lastEditor = () =>
     rows.last().locator('[data-testid="block-editor"] [contenteditable="true"]')
@@ -177,7 +179,7 @@ test("a journal block added after a space switch is the new space's @spaces", as
   await expect(line('personal line')).toHaveCount(0)
 })
 
-test('in the collapsed sidebar, the space badge switches to the next space @spaces', async ({
+test('in the collapsed sidebar, the space badge switches to the next space @spaces @pages', async ({
   page,
 }) => {
   await navigateToView(page, 'Pages')

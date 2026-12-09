@@ -31,7 +31,7 @@ async function left(el: Locator): Promise<number> {
   return Math.round((await el.boundingBox())?.x ?? Number.NaN)
 }
 
-test.describe('phone touch targets @mobile', () => {
+test.describe('phone touch targets @mobile @search @editor', () => {
   test.use({
     viewport: { width: 390, height: 844 },
     hasTouch: iPhone13.hasTouch,

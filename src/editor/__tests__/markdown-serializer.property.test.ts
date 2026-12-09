@@ -49,7 +49,7 @@ const NUM_RUNS = 500
  * all delimiter characters so fast-check explores edge cases with them.
  * `_ | ~ =` were added with #710 — the round-trip corruption family showed
  * the old alphabet couldn't catch underscore/pipe/strike/highlight bugs.
- * `< > u` were added with #898 so `<u>` / `</u>` underline tokens (#211 P2-5)
+ * `< > u` were added with #898 so `<u>` / `</u>` underline tokens (#211)
  * emerge from the single-char alphabet too.
  */
 const INTERESTING_CHARS = 'abcXY 012*`#[\\]()_|~=<>u'
@@ -281,7 +281,7 @@ const arbMarkdownString: fc.Arbitrary<string> = fc
         '\\|',
         '1. ',
         '2. ',
-        // #898 alphabet extension: underline storage tokens (#211 P2-5),
+        // #898 alphabet extension: underline storage tokens (#211),
         // multi-char escape / hard-break runs, and the strike/highlight escapes.
         '<u>',
         '</u>',

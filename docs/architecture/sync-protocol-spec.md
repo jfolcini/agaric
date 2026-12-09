@@ -59,28 +59,18 @@ Two payloads are **not** JSON. They are written as raw bytes on the same
 bi-stream, each after the JSON message that announces its length:
 
 - A `LoroSync`'s Loro bytes follow its `LoroSyncChunked` header frame
-  (`transport::session`, #5761) — see
+  (`transport::session`) — see
   [`SyncMessage::LoroSyncChunked`](#syncmessagelorosyncchunked). Snapshots and
   updates alike; the catch-up's snapshots are `LoroSync` messages too.
 - Attachment file bytes follow a `FileOffer`, copied through one fixed
   `BULK_COPY_BYTES` (5 MB) buffer (`transport::bulk`) — see
   [Binary-frame transfer](#binary-frame-transfer).
 
-**The chunking layer is gone (#3464).** The WebSocket transport capped a message
-at 10 MB, so `sync_daemon::wire` cut oversized payloads into binary frames and
-reassembled them. A QUIC stream has no message boundary and no length ceiling,
-so nothing is chunked any more. `OpLogBatchChunked` remains in the `SyncMessage`
-enum, rejected by the orchestrator, and **nothing produces it**; an oversized
-`OpLogBatch` travels as one inline frame. `LoroSyncChunked` is how every
-`LoroSync` travels.
-
-**zstd wire compression went with it (#3512).** It lived in the retired
-`sync_daemon::wire` module, deleted with the rest of the old transport
-(#3544). The `HeadExchange.wire_compression` capability that gated it was then
-**removed from the wire in #3543**, once it was established that no surviving
-code path read the received value — see
-[`SyncMessage::HeadExchange`](#syncmessageheadexchange) for the compatibility
-argument. `OpLogBatchChunked` keeps its `compressed: bool`, permanently `false`.
+**There is no chunking layer and no wire compression (#3512).** A QUIC stream
+has no message boundary and no length ceiling, so nothing is chunked.
+`OpLogBatchChunked` remains in the `SyncMessage` enum, rejected by the
+orchestrator, and **nothing produces it**; an oversized `OpLogBatch` travels as
+one inline frame. `LoroSyncChunked` is how every `LoroSync` travels.
 
 ### Transport limits
 
@@ -91,19 +81,19 @@ transport owns, in `src-tauri/agaric-sync/src/transport/`:
 | --- | --- | --- |
 | `SYNC_ALPN` | `agaric/sync/0` | The ALPN both ends negotiate (`transport/service.rs`). A mismatch fails the QUIC handshake before any application data moves; bumping it strands a device that has not upgraded. |
 | `transport::session::MAX_FRAME_SIZE` | 256 MB (= `MAX_LORO_SYNC_PAYLOAD_SIZE`) | Hard cap on one framed `SyncMessage`, checked on send and, on receive, **before** a buffer is allocated. |
-| `BINARY_FRAME_CHUNK_SIZE` | 5,000,000 bytes | Two jobs now. It is the receive buffer's growth step in `transport::session`, for a frame and for a `LoroSync`'s raw bytes alike — a buffer is reserved as bytes actually land, so a 4-byte prefix cannot commit 256 MB — and it is `BULK_COPY_BYTES`, the single fixed buffer bulk transfer copies through. |
-| `OP_LOG_BATCH_INLINE_MAX_BYTES` | 2,400,000 bytes | The threshold above which an `OpLogBatch` used to leave the inline frame for `OpLogBatchChunked` (#2593). It still gates whether an oversized batch is *skipped* when the peer lacks the capability, but the chunked frame it would have gated is no longer emitted. |
+| `BINARY_FRAME_CHUNK_SIZE` | 5,000,000 bytes | It is the receive buffer's growth step in `transport::session`, for a frame and for a `LoroSync`'s raw bytes alike — a buffer is reserved as bytes actually land, so a 4-byte prefix cannot commit 256 MB — and it is `BULK_COPY_BYTES`, the single fixed buffer bulk transfer copies through. |
+| `OP_LOG_BATCH_INLINE_MAX_BYTES` | 2,400,000 bytes | Above this, an `OpLogBatch` is *skipped* when the peer did not advertise `op_log_batch_chunked` (see [`OpLogBatch`](#syncmessageoplogbatch)). |
 | `MAX_OP_LOG_BATCH_PAYLOAD_SIZE` | 256 MB | Batches serialising larger than this are dropped from the reply entirely (state still converges via `LoroSync`). |
 | `MAX_LORO_SYNC_PAYLOAD_SIZE` | 256 MB | The crate's answer to "the largest protocol payload we will allocate for before we have seen the bytes": the most raw Loro bytes one `LoroSync` may announce, refused as a validation error before any read. `MAX_FRAME_SIZE` is deliberately this value rather than a new number. |
 | `HANDSHAKE_TIMEOUT` | 120 s | Per-`handle_message` budget, applied by `SessionLimits::dispatch` in `transport/driver.rs`. |
-| `transport::session::RECV_TIMEOUT` | 180 s | Per-awaited-message receive guard, applied by `recv_sync_message_within`. Carried across from `SyncConnection::RECV_TIMEOUT` by value, restated rather than imported because `sync_net` is retired. |
-| `transport::driver::RECV_TIMEOUT` (private) | 180 s | **A second, same-named constant** — this is the one that feeds `SessionLimits::recv`, i.e. the session driver's default. Same value and same provenance as `session::RECV_TIMEOUT`, but a different item: retuning one does not move the other. Disambiguated here because the name alone does not. |
+| `transport::session::RECV_TIMEOUT` | 180 s | Per-awaited-message receive guard, applied by `recv_sync_message_within`. |
+| `transport::driver::RECV_TIMEOUT` (private) | 180 s | **A second, same-named constant**: the one that feeds `SessionLimits::recv`, the session driver's default. Retuning one does not move the other. |
 | `CONNECTION_SETUP_TIMEOUT` | 10 s | Budget for the QUIC handshake alone (`transport/service.rs`), spent in a spawned `AdmittedConnection::establish` so one stalled peer costs one slot rather than the whole accept queue. |
 | `FIRST_FRAME_TIMEOUT` | 180 s | Budget for the peer's *first* frame, which it cannot send until `orch.start()` has read local heads and version vectors out of the database. Deliberately not the handshake budget. |
 | `CLOSE_WAIT` | 10 s | How long the side that wrote the final frame waits for the peer's close (`transport/driver.rs`). |
 | `BULK_IDLE_TIMEOUT` | 180 s | **Idle** bound on bulk transfer, reset per read (`transport/bulk.rs`) — not a bound on the whole transfer. |
-| `CONNECT_TIMEOUT` | 10 s | Whole-dial budget on the initiator. iroh races every candidate path, so one budget covers all of them — but UDP gives no `ECONNREFUSED`, so a dial to a departed peer now burns the full 10 s (#3515). |
-| `MAX_CONCURRENT_RESPONDER_SESSIONS` | 16 | Admission cap; over-capacity connections are refused, not queued. Sized against the 6-connection DB pool the sessions draw on, not against handshake cost. |
+| `CONNECT_TIMEOUT` | 10 s | Whole-dial budget on the initiator. iroh races every candidate path, so one budget covers all of them — but UDP gives no `ECONNREFUSED`, so a dial to a departed peer burns the full 10 s (#3515). |
+| `MAX_CONCURRENT_RESPONDER_SESSIONS` | 16 | Admission cap (`sync_constants.rs`); over-capacity connections are refused, not queued. Sized against the 6-connection DB pool the sessions draw on, not against handshake cost. |
 | `LORO_SYNC_PROTOCOL_VERSION` | 1 | Envelope version on `LoroSyncMessage` (`loro_sync_types.rs`); distinct from Loro's own payload format version. |
 
 ## Message types
@@ -125,8 +115,8 @@ HeadExchange { heads: Vec<DeviceHead>,
                sender_device_id: Option<String> }    // #[serde(default)]
 ```
 
-Every field after `heads` is `#[serde(default)]`, so a peer predating any of
-them deserializes the zero value and degrades to the older behaviour. The two
+Every field after `heads` is `#[serde(default)]`, so an absent field
+deserializes as the zero value. The two
 `bool`s are **additive capability advertisements** — see the variants they gate
 below.
 
@@ -145,15 +135,12 @@ sender's op log, computed by `operations::get_local_heads`.
 
 `loro_vvs` carries the initiator's per-space Loro version vectors so the
 responder can stream an incremental `LoroSyncMessage::Update` (the delta
-since the initiator's vv) instead of a full snapshot (#1230). It is
-`#[serde(default)]` for wire back-compat: an older initiator omits it and
-the responder falls back to a full `Snapshot` per space.
+since the initiator's vv) instead of a full snapshot (#1230). When it is absent the responder falls back to the persisted
+per-peer floor, then to a full `Snapshot` per space.
 
 `engine_format_version` advertises the sender's
 `loro::engine::ENGINE_FORMAT_VERSION` so the responder can reject an
-incompatible peer up front, before any raw-byte Loro merge (#2130). Also
-`#[serde(default)]`: a legacy peer deserializes as `0`, which falls through
-to the import-time format guards.
+incompatible peer up front, before any raw-byte Loro merge (#2130).
 
 The rejection emits `SyncEvent::Error` with `code: "engine_format_mismatch"`
 (#5728) and `peer_is_older` (#6523); `message` keeps the English "peer engine
@@ -163,46 +150,17 @@ device runs a newer version of Agaric; update Agaric on this device", or "…an
 older version…; update Agaric on the other device". The initiator maps those two
 fixed strings back to the same code, with `peer_is_older` from its own side, so
 both devices say which one to update: "Pixel 8 runs an older version of Agaric.
-Update Agaric on Pixel 8, then sync again." The two strings are wire text: a
-dialler from #6523 on matches them exactly, so rewording one reaches it as an
-uncoded failure. A build from before #6523 shows the frame's text as it stands. A responder from before #6523 ends the session
-without a frame; the initiator then codes a silent end right after its
-`HeadExchange`, from a peer it has synced with before, `handshake_unanswered`,
-which the frontend words as "could not start; if this repeats, check that both
-devices run the same version": a same-version peer that quits or loses its
-network right then ends the session the same way.
+Update Agaric on Pixel 8, then sync again." The two strings are wire text: the
+initiator matches them exactly, so rewording one reaches it as an uncoded
+failure. A responder that ends the session without a frame right after a
+`HeadExchange`, from a peer the initiator has synced with before, is coded
+`handshake_unanswered`, which the frontend words as "could not start; if this
+repeats, check that both devices run the same version".
 
-**Removed field: `wire_compression` (#2200, deleted in #3543).** It advertised
-that the sender could decompress zstd-compressed chunked `LoroSync` payloads.
-Compression lived in the chunking layer of the retired `sync_daemon::wire` module
-(deleted in #3544), which the QUIC transport has no counterpart for, so the flag
-became write-only: `start()` set it to `true` and the receiving orchestrator
-destructured it to `_`. #3543 removed it rather than leaving a protocol field
-that does nothing.
-
-Removing it is safe in both directions:
-
-- **This build meets a peer shipped between #2200 and #3543.** That peer still
-  sends `wire_compression: true`. `SyncMessage` carries no
-  `#[serde(deny_unknown_fields)]`, so serde ignores the extra key and the
-  `HeadExchange` parses normally.
-- **That peer meets this build.** This build omits the key; the peer's
-  `#[serde(default)]` yields `false`. On any build that could reach the QUIC
-  handshake, `false` changes nothing — the received value is discarded there too.
-- **A pre-cutover peer cannot be reached at all.** It speaks
-  WebSocket-over-mTLS and cannot complete an iroh QUIC handshake on
-  `transport::service::SYNC_ALPN`, so the old "`false` means stream me raw
-  bytes" semantics has no session in which to be observed.
-
-`op_log_batch_chunked` (#2593) was **not** removed with it, despite the two being
-introduced as mirror images. The chunked *encoding* it named is gone — nothing
-emits `OpLogBatchChunked` any more — but the flag still gates a live send
-decision, so unlike `wire_compression` its received value is read: a batch over
-`OP_LOG_BATCH_INLINE_MAX_BYTES` is skipped when the peer did not advertise the
-capability, and one over `MAX_OP_LOG_BATCH_PAYLOAD_SIZE` is skipped
-unconditionally. What the flag now promises is "I can survive a payload above the
-inline bound, however it arrives" rather than "I can decode chunked frames".
-State still converges via `LoroSync`; only the audit tail is dropped.
+`op_log_batch_chunked` (#2593) still gates a live send decision although
+nothing emits `OpLogBatchChunked`: it now promises "I can survive a payload
+above the inline bound, however it arrives" (see
+[`OpLogBatch`](#syncmessageoplogbatch)).
 
 `pairing_proof: Option<String>` (#855) is present only while the initiator is
 mid-pairing (its pending-pairing marker holds the proof). It is the
@@ -213,19 +171,13 @@ proof it stored when it armed/confirmed the pairing; the peer's
 handshake-authenticated `EndpointId` is bound to the row only after the session
 settles a device id.
 
-**The iroh cutover did not retire this field, and reading it as part of the old
-certificate defence is the mistake this area most invites.** The proof's job
-changed, not its necessity. Under the old stack it stopped an attacker who minted
-`CN=agaric-{victim}` from being pinned as the victim; under QUIC there is no CN to
-mint, but the handshake proves only *which key* dialled — anyone can generate a
-keypair — so without the proof the pairing window would admit, and bind, whichever
-endpoint happened to connect during it. Narrower job, same load.
+The handshake proves only *which key* dialled — anyone can generate a
+keypair — so without the proof the pairing window would admit, and bind,
+whichever endpoint happened to connect during it.
 
 It is `#[serde(default)]` (→ `None`): an already-paired peer
 omits it on every normal sync (the responder consults it only on the
-unpaired-pending-pairing path), and a peer predating the field can no longer
-complete a *first* pairing against a #855 responder — the intended security
-tightening, since pairing is a deliberate mutual act on current builds. The
+unpaired-pending-pairing path). The
 proof travels only over the QUIC channel's TLS 1.3 encryption; a full
 man-in-the-middle relay is out of the paired-device threat model
 (AGENTS.md §"Threat Model").
@@ -245,11 +197,8 @@ characters, trims, caps it at `MAX_DEVICE_NAME_CHARS`, and maps
 empty/whitespace-only to `None` — applied on send *and* again on receive, since
 nothing a well-behaved sender does can be assumed of a hostile one.
 
-It is `#[serde(default)]` (→ `None`) for the same wire back-compat reason as
-`pairing_proof`: a peer predating the field omits it and the responder simply
-keeps whatever name it already had, while a peer predating it that *receives*
-one ignores the unknown key (no `deny_unknown_fields`). `None` is also what a
-*current* peer sends when its OS reports no hostname that names it in
+When it is `None` the responder keeps whatever name it already had. `None` is
+what a peer sends when its OS reports no hostname that names it in
 particular — stock Android reports `localhost` for every device, so that value
 is filtered at the boot refresh (`identifying_hostname` in `lib.rs`) rather
 than advertised, and every consumer falls through to the truncated id.
@@ -263,36 +212,25 @@ names within a resync interval.
 **Privacy note.** `HeadExchange` is the opening frame, and during the pairing
 window a joiner dials *every* mDNS-discovered device on the LAN — so a hostname
 (which often embeds the user's real name) reaches devices that go on to reject
-the session. A real but marginal exposure, and not a new one: `pairing_proof`
-already travels the same frame to the same over-broad audience, and
-`sender_device_id` (#4380) now travels it too. That last one is a change of
-degree, not of kind — a v4 UUID is strictly less sensitive than the hostname
-above it, and it reaches exactly the same devices — but it is disclosed
-*unconditionally*, where before a fresh joiner with an empty op log advertised
-no device id at all (its `heads` carried none of its own).
+the session. A real but marginal exposure: `pairing_proof` and
+`sender_device_id` travel the same frame to the same over-broad audience, and a
+v4 UUID is less sensitive than the hostname.
 
 `sender_device_id: Option<String>` (#4380) is the device id the sender states
 for **itself**.
 
-Before it, the responder's only handle on an unpaired joiner's identity was
-"the first non-self entry in `heads`". Since #2481 a peer advertises the
-frontier of *every* device it holds, and `get_local_heads` emits them
-`ORDER BY device_id` — so that expression resolves to **the lowest-sorting
-device id in the joiner's op log**, which is the joiner's own id only by
-coincidence. Device ids are v4 UUIDs, so in a three-device vault the responder
-bound the joiner's endpoint key to another device's `peer_refs` row roughly
-half the time, with no attacker involved and an error rate of `(N-1)/N`. That
-bind is permanent: `bind_endpoint_id` writes only its own column, then refuses
-to re-point the key, and the user sees one device-list entry where two devices
-are involved.
+The responder binds the joiner's endpoint key to the `peer_refs` row this id
+names. It cannot read the joiner's identity off `heads`: a peer advertises the
+frontier of *every* device it holds, `ORDER BY device_id`, so the first
+non-self head is the joiner's own id only by coincidence, and the bind is
+permanent (`bind_endpoint_id` refuses to re-point a key).
 
 **It is a claim, not a credential.** Nothing signs it, and it grants a peer no
 reach it did not already have — `heads` is unauthenticated wire data too, so
 anything a hostile peer could state here it could equally have advertised as a
 head. The gates that make a claim harmless are unchanged and elsewhere: the
 passphrase proof of #855 to be admitted at all, `peer_is_bound_to_another_key`
-at the bind, and #4230/#4251's guard on the session's bookkeeping. What the field
-changes is the *honest* case, which is the one that was broken. There is no
+at the bind, and the guard on the session's bookkeeping. There is no
 useful cross-check against `heads`: a joiner that has replicated a peer's ops
 but authored none of its own legitimately advertises a frontier it is not in,
 so requiring membership would false-reject a real device.
@@ -302,58 +240,33 @@ than truncates — unlike `clamp_device_name`. A shortened name is still the sam
 name; a shortened id is a *different* id, naming a different row, which is the
 mis-bind this field exists to close.
 
-It is `#[serde(default)]` (→ `None`) for the same wire back-compat reason as
-`pairing_proof` and `device_name`, and the degradation is deliberate in both
-directions:
-
-- **A peer predating the field pairs with this build.** It omits the key; the
-  responder falls back to the heads-derived guess, and at the bind refuses
-  outright when the heads are *provably* ambiguous (more than one non-self
-  frontier), leaving the peer unbound rather than binding one at random. The
-  session still runs and the pairing window stays open — only a bind consumes
-  it — so the pair completes through the responder's own initiator pass, which
-  binds against the id the peer announced over mDNS. A single non-self head is
-  not refused: that is the ordinary two-device first pair, and it is
-  unambiguous. The residual is a pre-#4380 joiner that has never authored an op
-  and holds exactly one foreign frontier; the field closes it for any build
-  that has it.
-- **This build pairs with a peer predating the field.** That peer ignores the
-  unknown key (no `deny_unknown_fields`) and keeps its own behaviour.
+When it is `None`, the responder falls back to the heads-derived guess, and
+at the bind refuses outright when the heads are *provably* ambiguous (more than
+one non-self frontier), leaving the peer unbound rather than binding one at
+random. The session still runs and the pairing window stays open — only a bind
+consumes it — so the pair completes through the responder's own initiator pass,
+which binds against the id the peer announced over mDNS. A single non-self head
+is not refused: that is the ordinary two-device first pair, and it is
+unambiguous.
 
 Initiator-only, because `HeadExchange` is. The initiator needs no reverse
 direction: it dialled a peer it had already resolved to a `peer_id`, so it
 never had to guess.
 
-**`HeadExchange` carried no `device_id` when S-5 was keyed, and that is still
-why S-5 is keyed on `EndpointId` (#3511).**
-The responder cannot learn the peer's Agaric device id before the session runs:
-the certificate CN used to supply it unconditionally, and `get_local_heads` reads
-only `op_log`, so a fresh joiner with an empty log advertises no head of its own
-either. S-5's per-peer lock key was therefore **asymmetric during the pairing
-window** — the responder fell back to the endpoint id while the initiator used
-the device id — so an inbound and an outbound session with the same device could
-overlap until a binding existed.
-
-Resolved by keying **both roles on the peer's `EndpointId`**
-(`sync_daemon::peer_lock_key`), not by adding a `device_id` to the frame. A wire
-field would arrive *after* the connection is accepted, so the responder would
-still have to choose a key before it had one. #4380 later added
-`sender_device_id` for a different consumer and that reasoning is untouched:
-the lock still keys on `EndpointId`, because the *bind* runs after the session
-ends, where "arrives with the first frame" is early enough by a wide margin,
-and the lock does not.
-The `EndpointId` is the only identifier both roles hold unconditionally: the
-responder has it from the QUIC/TLS 1.3 handshake before any application byte, and
-the initiator must have it to dial at all. The trade-off is that an `EndpointId`
-is 1:1 with an *install*, so the lock now admits one concurrent session per
-install rather than per device id — confined to the lock; `device_id` remains the
-durable identity everything else is keyed on (#3529).
+**The per-peer lock is keyed on `EndpointId`, not on a device id (#3511, #3529).** The
+per-peer lock must be taken before the session runs, when the responder holds
+only the handshake-authenticated `EndpointId`; a wire field such as
+`sender_device_id` arrives with the first frame, after the connection is
+accepted. Both roles key on it (`sync_daemon::peer_lock_key`): the responder has
+it from the QUIC/TLS 1.3 handshake, and the initiator must have it to dial at
+all. An `EndpointId` is 1:1 with an *install*, so the lock admits one concurrent
+session per install; `device_id` remains the durable identity everything else is
+keyed on.
 
 **Frontier semantics — Loro VVs are the sole state-causality signal
 (#2502).** The op-log `heads` and the Loro `loro_vvs` answer different
-questions. Since #490-M1 no foreign op is applied from the op log, and per
-issue #2481 it carries *foreign* device records and frontiers as append-only
-audit metadata — so `heads` is an **audit/replication cursor** ("which of your op
+questions. No foreign op is applied from the op log; it carries *foreign*
+device records and frontiers as append-only audit metadata — so `heads` is an **audit/replication cursor** ("which of your op
 records do I already hold"), never a state-causality signal. All
 state-reset decisions are made from Loro VVs:
 
@@ -381,12 +294,9 @@ still holds ops of its own: the snapshot then forks its `(peer, counter)` space,
 snapshot that reuses op ids it holds with other content; Loro refuses the
 import and its session fails with `code: "peer_history_fork"` (#7065). After
 either failure the daemon dials that peer again only on a press on Sync, a
-pairing act or a restart, not on its backoff or its resync tick. #2502 retired the previous op-log-`(device_id, seq)` reset lookup
-entirely (it conflated the audit cursor with state causality and produced
-the #602 forever-backoff bug); `heads` retains one surviving,
-non-decision job — remote-device identification. The defensive
-`snapshot_covers_remote_heads` covering check went with the legacy CBOR
-sub-flow in #3487.
+pairing act or a restart, not on its backoff or its resync tick.
+`heads` makes no reset decision; besides the audit cursor its one other job is
+remote-device identification.
 
 **Persisted per-peer version vectors (`peer_refs.loro_vv_bytes`, #2502).**
 On session completion the streamer persists the peer's advertised
@@ -395,41 +305,9 @@ per-space `loro_vvs` (a serialized `Vec<SpaceVersionVector>`) to
 wire). On the next session, when the initiator advertises *no* vv for a
 space (an older peer, or the every-tick churn case), the streamer falls
 back to this persisted frontier as the incremental-`Update` export floor
-instead of shipping a full `Snapshot` — removing the last excuse for the
-full-snapshot churn (#610). A stale/ahead persisted floor is safe: the
+instead of shipping a full `Snapshot` (#610). A stale/ahead persisted floor is safe: the
 receiver's reachability gate catches an unbridgeable delta and falls back
 to a snapshot.
-
-**Cross-version compatibility (old peer ↔ new peer).** Nothing on the wire
-changed — `loro_vvs` was already `#[serde(default)]` and the persisted VV
-is local-only. An older peer that advertises no `loro_vvs` yields an empty
-peer-vv list, so the own-lineage reset check trivially returns "no reset"
-and the streamer proceeds normally (using its persisted floor if it has
-one); genuine state-divergence with that peer is still caught by the
-receiver-side reachability gate. New peer ↔ new peer additionally gets the
-handshake-time own-lineage check and the churn-cutting export floor.
-
-**Divergence within one device: op_log ahead of engine (#2475).** The
-dangerous divergence isn't heads-vs-VVs in flight between two devices —
-both frontiers on a healthy device already agree, because both are
-derived from the same locally-applied ops. It's **op_log vs. engine on
-one device**: the `sql_only` fallback path
-(`SqlOnlyFallbackReason`,
-`src-tauri/agaric-engine/src/apply/sql_only_fallback.rs`) writes an
-op's SQL projection without routing it through the per-space `LoroEngine`
-when the op's space hasn't resolved or the block is absent from that
-space's engine tree. A device that has taken this
-path has an op_log `seq` (and thus an advertised `heads` entry) ahead of
-what its own Loro engine — and therefore its own `loro_vvs` — can
-produce. That device cannot satisfy a peer's incremental-update request
-for the ops it claims to have: the peer's `from_vv`-reachability check
-sees a floor the device's own export can't back. The single-recovery-path
-design in this spec absorbs this into the same `ResetRequired` /
-`SnapshotFallbackRequested` machinery used for ordinary staleness (see
-[Snapshot-fallback flow](#snapshot-fallback-flow) and
-["Fate of the initiator's local state"](#fate-of-the-initiators-local-state-2474)
-above) — op_log-ahead-of-engine resolves via reset, the same as any other
-unbridgeable gap, not as a silently-diverging third state.
 
 ### `SyncMessage::LoroSync`
 
@@ -477,7 +355,7 @@ LoroSyncChunkedHeader (serde tag "kind", snake_case):
              from_vv: LoroVersionVector, size_bytes: u64 }
 ```
 
-**How every `LoroSync` travels (#5761).** `transport::session::send_sync_message`
+**How every `LoroSync` travels.** `transport::session::send_sync_message`
 writes a `LoroSync` as this frame, which is the `LoroSyncMessage` without its
 `bytes` (`LoroSyncChunkedHeader::split`), then the bytes themselves, raw, on the
 same stream; it refuses bytes over `MAX_LORO_SYNC_PAYLOAD_SIZE` before writing
@@ -496,11 +374,10 @@ docs, and `benches/groups/loro_wire_bench.rs` times one send and receive of a
 100K-block snapshot and of a one-edit update over loopback QUIC, and prints the
 peak heap of each.
 
-**Compatibility.** Engine format 5 (`ENGINE_FORMAT_VERSION`) marks the change.
-A format-4 peer would read this frame as an unsupported variant and the raw
-bytes after it as a frame, so the responder refuses it at `HeadExchange` with
-the `EngineFormatMismatch` code (#5728), which the frontend words as "update
-the older device" (#6523).
+**Compatibility.** A peer on an engine format from before this framing would
+read the raw bytes as a frame; `ENGINE_FORMAT_VERSION` moved with the change, so
+the responder refuses such a peer at `HeadExchange` with the
+`EngineFormatMismatch` code.
 
 ### `SyncMessage::SyncComplete`
 
@@ -552,32 +429,18 @@ puller, mirroring state sync); the reverse propagates when roles swap (#610). A
 streamer that receives an `OpLogBatch` (it should only send them) fails the
 session — the direction is enforced, not just conventional.
 
-`OpLogBatch` used to share `LoroSync`'s inline/chunked transport (#2593): a batch
-whose serialized records exceeded `OP_LOG_BATCH_INLINE_MAX_BYTES`
-(2,400,000 bytes) rode a
-[`SyncMessage::OpLogBatchChunked`](#syncmessageoplogbatchchunked) header + binary
-frames instead of an inline JSON frame, so a single op record larger than the
-inline bound — a sync-applied/imported op whose `payload` carries a large block
-`content`, bypassing the 256 KiB command-layer content cap — replicated its
-audit metadata rather than being dropped at the 10 MB frame cap. The routing
-lived in the retired `sync_daemon::wire`; since the cutover every `OpLogBatch`
-rides the plain inline shape on a QUIC frame, bounded only by the 256 MB
-`MAX_FRAME_SIZE`, and the orchestrator produces/consumes nothing else.
+Every `OpLogBatch` rides the plain inline shape on a QUIC frame, bounded only by
+the 256 MB `MAX_FRAME_SIZE`; a single record can exceed the inline bound when a
+sync-applied or imported op's `payload` carries a large block `content`.
 
-**The oversized batch is capability-gated (#2593).** Whether the streamer ships
-that oversized batch at all depends on the puller advertising
-`HeadExchange { op_log_batch_chunked: true }` — the additive capability that says
-"I can decode `OpLogBatchChunked`". A puller that advertised `op_log_replication`
-but NOT `op_log_batch_chunked` (a shipped #2481 build that knows `OpLogBatch` but
-not the chunked envelope) has the oversized batch **skipped with a warning** in
-`collect_op_batches_for_peer`, exactly as before #2593 — its state still syncs
-via `LoroSync`. This is essential: sending such a peer an `OpLogBatchChunked`
-frame it cannot deserialize would fault the session, and because the oversized
-record persists, every subsequent session too, breaking *all* state sync. A batch
-exceeding `MAX_OP_LOG_BATCH_PAYLOAD_SIZE` (256 MB) is skipped regardless of
-capability (unshippable even chunked). This once mirrored the #2200
-`wire_compression` capability gate; that flag was deleted in #3543 because
-nothing read it, whereas this one is still consulted on every send.
+**The oversized batch is capability-gated (#2593).** A batch over
+`OP_LOG_BATCH_INLINE_MAX_BYTES` ships only when the puller advertised
+`HeadExchange { op_log_batch_chunked: true }`; otherwise
+`collect_op_batches_for_peer` **skips it with a warning**, because a peer that
+cannot take it would fault the session — and, since the oversized record
+persists, every later session too, breaking *all* state sync. A batch over
+`MAX_OP_LOG_BATCH_PAYLOAD_SIZE` (256 MB) is skipped regardless. Either way state
+still converges via `LoroSync`; only the audit tail is lost.
 
 **Capability-gated (back-compat).** The streamer appends `OpLogBatch` only when
 the puller advertised `HeadExchange { op_log_replication: true }` — an older
@@ -593,24 +456,10 @@ becomes mandatory.
 OpLogBatchChunked { size_bytes: u64, is_last: bool, compressed: bool }   // streamer → puller
 ```
 
-**Retired by the QUIC cutover; nothing emits it.** It was the
-chunked-binary transport encoding of `OpLogBatch` (#2593): a batch whose
-`serde_json`-encoded `records` exceeded `OP_LOG_BATCH_INLINE_MAX_BYTES` travelled
-as this envelope (announcing `size_bytes` of follow-up binary frames,
-`compressed` set when the peer advertised the since-retired `wire_compression`
-capability and zstd shrank the payload) followed by the records' bytes. The
-producer and reassembler lived in
-`sync_daemon::wire`, deleted in #3544; the orchestrator still rejects the variant
-loudly if one arrives.
-
-**What survives is the *skip*, not the chunking.** `collect_op_batches_for_peer`
-still drops a batch over `MAX_OP_LOG_BATCH_PAYLOAD_SIZE` (256 MB) unconditionally,
-and still drops one over `OP_LOG_BATCH_INLINE_MAX_BYTES` when the peer did not
-advertise `op_log_batch_chunked`. In both cases the batch is skipped with a
-warning and **state still converges via `LoroSync`** — only the audit tail is
-lost. Under the current transport an oversized batch for a capable peer simply
-rides as a plain `OpLogBatch`, bounded by the 256 MB `MAX_FRAME_SIZE` rather than
-by a chunked header.
+**Nothing emits it.** It was the chunked encoding of an oversized `OpLogBatch`
+under the retired transport; the orchestrator rejects it if one arrives, and
+`compressed` is permanently `false`. The skip it once paired with survives on
+[`OpLogBatch`](#syncmessageoplogbatch).
 
 ### `SyncMessage::ResetRequired`
 
@@ -619,8 +468,9 @@ ResetRequired { reason: String }
 ```
 
 Terminal side-exit in place of `SyncComplete`. Issued when a delta replay is
-impossible — either the responder's op log was compacted past the
-initiator's advertised heads (`operations::check_reset_required`), or
+impossible — either the responder detects own-lineage loss from the
+initiator's advertised `loro_vvs` (`operations::check_reset_required`, see
+*Frontier semantics* under [`HeadExchange`](#syncmessageheadexchange)), or
 `apply_remote` returns `SnapshotFallbackRequested` (see
 [`SnapshotFallbackRequested`](#snapshotfallbackrequested)). Triggers the
 snapshot sub-flow; the per-session state machine accepts no further delta
@@ -630,9 +480,7 @@ messages after this point.
 
 There are none. The catch-up is a one-way stream of `LoroSync { Snapshot }`
 messages driven by `src-tauri/agaric-sync/src/sync_daemon/snapshot_transfer.rs`,
-with no control messages of its own. `SnapshotAccept` / `SnapshotReject`
-answered the CBOR `SnapshotOffer` deleted in #3487 and were themselves removed
-in #4699 (see § Wire compatibility below).
+with no control messages of its own.
 
 ### Attachment sub-flow variants
 
@@ -657,9 +505,7 @@ Error { message: String }
 
 Any side may send at any point to abort. The receiver transitions to
 `SyncState::Failed`; the connection closes and the daemon retries on the
-next scheduled tick. It is also used by the responder's snapshot covering
-check to fail loudly on a stale snapshot (see the path in
-`snapshot_transfer.rs`).
+next scheduled tick.
 
 ## State machine
 
@@ -707,8 +553,7 @@ Terminal classification (orchestrator predicates):
 - `is_succeeded()` — `true` only for `Complete`.
 - `is_terminal()` — `true` for `Complete`, `Failed(_)`, or `ResetRequired`.
 
-State validation lives in the `match (&self.state, &msg)` block at the top
-of `SyncOrchestrator::handle_message`. Notable rules:
+State validation lives in `SyncOrchestrator::validate_state_for_message`. Notable rules:
 
 - `Complete` / `Failed(_)` reject every message.
 - `Error` and `ResetRequired` are accepted in any state (protocol signals).
@@ -720,7 +565,7 @@ of `SyncOrchestrator::handle_message`. Notable rules:
 - `OpLogBatch` (#2481) is valid in `StreamingOps` / `ExchangingHeads` — the
   same states as `LoroSync`, since it rides the tail of the same stream — and
   is ingested by the dispatch body (`dag::insert_replicated_op`), unlike the
-  snapshot / file-transfer variants below.
+  file-transfer variants below.
 - The four file-transfer variants pass state validation but are rejected by
   the dispatch body — they are handled by the daemon-layer sub-flows, never the
   orchestrator. Implementation detail in
@@ -756,7 +601,7 @@ Initiator (puller)                         Responder (streamer)
    │             peer before this frame is dispatched; the FSM then gates
    │             engine_format_version, checks heads against
    │             expected_remote_id when one is set, and runs
-   │             check_reset_required on OWN-device heads)
+   │             check_reset_required on its own peer id in loro_vvs)
    │                                           │
    │      LoroSync { msg, is_last:false } ...  │  one per SpaceId:
    ◄──────────────────────────────────────────┤  incremental Update against
@@ -773,31 +618,26 @@ Initiator (puller)                         Responder (streamer)
    │              [ file-transfer phase ]      │  streamer does not (#610)
 ```
 
-(When the puller is an older peer that did not advertise `op_log_replication`,
-no `OpLogBatch` is appended and the last `LoroSync` carries `is_last:true`, the
-pre-#2481 shape.)
+(When the puller did not advertise `op_log_replication`, no `OpLogBatch` is
+appended and the last `LoroSync` carries `is_last:true`.)
 
 Mechanics worth pinning:
 
-- The initiator sends the session's only `HeadExchange`. The old B-34 check
-  — reject if the advertised `device_id` disagrees with the TLS certificate
-  CN — has no CN to check any more; its successor is `expected_remote_id`.
-  `handle_incoming_sync_inner` sets it **only** from a peer row already bound
+- The initiator sends the session's only `HeadExchange`. The responder checks it
+  against `expected_remote_id`. `handle_incoming_sync_inner` sets it **only** from a peer row already bound
   to the handshake-authenticated `EndpointId`, where it is authoritative, and
   the FSM then rejects a `HeadExchange` that disagrees with it. It is
-  deliberately *not* set from the heads-derived id: #2481 frontier
-  advertisement means the first non-self head is not reliably the peer's own
-  identity, so a mismatch would false-fail a legitimate multi-device peer.
-  With it unset — during the pairing window, or before a migrated install has
-  re-bound — the FSM falls back to the heads-derived id, which is what the old
-  cert-less path did.
+  deliberately *not* set from the heads-derived id: the first non-self head is
+  not reliably the peer's own identity, so a mismatch would false-fail a
+  legitimate multi-device peer. With it unset — during the pairing window, or
+  before a migrated install has re-bound — the FSM falls back to the
+  heads-derived id.
 - Authorization happens **before** the frame is dispatched, not before it is
   received. The responder's caller does `recv → authorize → dispatch`: it reads
-  the opening frame itself, checks S-1 / the #855 proof / S-5, and only then
+  the opening frame itself, checks the unpaired-device gate, the #855 proof and the per-peer lock, and only then
   hands the frame to `run_session` as `Role::Responder { opening }`. The driver
   never reads an opening frame of its own, so there is no path by which one
-  reaches `handle_message` unauthorized — which is what makes #3324's bug class
-  structurally unrepresentable rather than merely guarded. The order cannot be
+  reaches `handle_message` unauthorized. The order cannot be
   tightened further: the #855 proof rides *inside* `HeadExchange`, so for an
   unpaired peer there is nothing to authorize against until the frame arrives.
 - A first message that is not a `HeadExchange` is rejected outright before any
@@ -837,9 +677,10 @@ that reuses the previously bound key and the `peer_refs` bookmark:
   change trigger, or a periodic resync tick. A dial names the peer's bound
   `peer_refs.endpoint_id`; every address mDNS advertised goes into the
   `EndpointAddr` at once and iroh races them under a single `CONNECT_TIMEOUT`.
-  If mDNS cannot resolve the peer, the fallback needs the manual
+  If mDNS cannot resolve the peer, the fallback needs the cached
   `peer_refs.last_address` **and** a bound `endpoint_id` — an address without a
-  key resolves a peer nothing can dial. An announcement whose key disagrees with
+  key resolves a peer nothing can dial; with the internet fallback on, a bound
+  key alone suffices. An announcement whose key disagrees with
   the bound one is refused rather than re-bound.
 - The session itself is identical to the normal flow above: a fresh
   `HeadExchange` advertises the current frontier, and the delta is whatever
@@ -849,14 +690,13 @@ that reuses the previously bound key and the `peer_refs` bookmark:
 
 ### Snapshot-fallback flow
 
-As of **#2503** this catch-up is a **Loro-snapshot merge**, not a CBOR
-wipe-and-replace. When the responder cannot satisfy the initiator's heads with
-a delta replay, the session exits the delta loop in `ResetRequired` and hands
+This catch-up is a **Loro-snapshot merge**, not a wipe-and-replace (#2503).
+When the responder cannot satisfy the initiator's version vectors with a delta
+replay, the session exits the delta loop in `ResetRequired` and hands
 off to `snapshot_transfer.rs`. The responder ships its per-space `LoroDoc`
 snapshots (the engine's truth) and the initiator *merges* them into its own
 engine, then reprojects SQL from the merged state. The initiator's unsynced
-local content **survives** — the exact inversion of the pre-#2503 CBOR-wipe
-data-loss contract (#2474).
+local content **survives** (#2474).
 
 The initiator runs `try_receive_snapshot_catchup` (which dispatches on the
 first message); the responder runs `try_offer_loro_snapshot_catchup`.
@@ -888,9 +728,8 @@ Notes:
   `peer_vv = None`): `ResetRequired` means the initiator's VV is unreachable,
   so an incremental `Update` could not be applied — a full snapshot merges
   cleanly against any receiver state.
-- No covering check, `256 MB` cap or reject message is needed: a Loro merge
-  is monotonic (it never rolls the receiver back), so the CBOR-era guards are
-  gone from the production path — and, since #4699, gone from the tree.
+- No covering check or reject message is needed: a Loro merge is monotonic
+  (it never rolls the receiver back).
 - If the responder has no exportable space state, it sends a terminal
   `SyncComplete` and the session closes with no catch-up (a non-progress
   event; the next scheduled sync retries).
@@ -900,33 +739,15 @@ Notes:
 - No `op_log` wipe, no engine registry reload, no peer-epoch bump: the merge
   is applied against the live engines in place.
 
-#### Wire compatibility
-
-The catch-up is Loro-only in both directions. A responder always streams
-`LoroSync { Snapshot }`; `try_receive_snapshot_catchup` accepts that and
-nothing else.
-
-The pre-#2503 CBOR `SnapshotOffer` sub-flow that this replaced was deleted
-in #3487, receive side included. The accept-old branch it provided expired at the
-iroh cutover: `SYNC_ALPN` is negotiated before any application byte moves, so a
-build predating the port cannot open a session at all, never mind offer a CBOR
-snapshot. #4699 removed the `SnapshotAccept` / `SnapshotReject` wire variants
-that outlived it, along with the `apply_snapshot` restore they used to gate and
-the `MAX_SNAPSHOT_SIZE` cap that bounded the offer.
-
 #### Fate of the initiator's local state (#2474)
 
 The Loro-merge path is the only catch-up path, and it is **not** a reset: the
-initiator's unsynced local content is preserved by Loro's merge semantics and
-its history is re-pulled per #2481 phase 3.
-
-The destructive CBOR RESET this section used to document — `apply_snapshot`
-wiping `op_log` and the Loro sidecar so that content converged to the peer's
-snapshot while the local paper trail (page history, activity feed, undo/redo,
-per-op origin attribution) was destroyed — is gone with the code, in #4699. The
-one surviving way to lose that paper trail is op-log compaction past the
-90-day retention window, which is bounded, scheduled, and documented in
-[`crdt-and-recovery.md § Op-log compaction`](crdt-and-recovery.md).
+initiator's unsynced local content is preserved by Loro's merge semantics. A
+responder always streams `LoroSync { Snapshot }`;
+`try_receive_snapshot_catchup` accepts that and nothing else. The one way to
+lose local history (page history, activity feed, undo/redo, per-op origin
+attribution) is op-log compaction past its retention window (default 90 days),
+documented in [`crdt-and-recovery.md § Op-log compaction`](crdt-and-recovery.md).
 
 ## Version-vector format and exchange
 
@@ -939,8 +760,7 @@ How peers compare and request missing ops:
 - **Sender** (`loro_sync::prepare_outgoing`): with `peer_vv == None` it
   exports a full `Snapshot`; with `peer_vv == Some(vv)` it exports an
   `Update` covering ops since `vv` (`export_update_since`) and stamps
-  `from_vv = vv` onto the message. Incremental sync is wired (PR #1230):
-  the orchestrator drives `peer_vv` per space from the initiator's
+  `from_vv = vv` onto the message. The orchestrator drives `peer_vv` per space from the initiator's
   advertised version vectors. The initiator collects its per-space VVs
   (`collect_local_loro_vvs`) and ships them in `HeadExchange.loro_vvs`; the
   responder looks up each space's advertised vv and passes
@@ -974,7 +794,8 @@ in `loro_sync_types.rs` pins the constant and the serde round-trip shape.
 `apply_remote`:
 
 ```text
-ApplyOutcome::Imported { space_id: SpaceId, changed_blocks: Vec<BlockId> }
+ApplyOutcome::Imported { space_id: SpaceId, changed_blocks: Vec<BlockId>,
+                         changed_page_ids: Vec<String>, kept: Vec<KeptLocalText> }
 ApplyOutcome::SnapshotFallbackRequested { space_id: SpaceId, reason: String }
 ```
 
@@ -988,10 +809,9 @@ is side-effect-free.
 translates it into a `SyncMessage::ResetRequired { reason }` reply (with the
 space id folded into `reason`), transitioning the session to
 `SyncState::ResetRequired`. From there it is identical to the
-log-compacted-side-exit path: the daemon layer drives the snapshot catch-up
-sub-flow described in [Snapshot-fallback flow](#snapshot-fallback-flow). This
-keeps the unreachable-delta case and the compacted-log case on a single
-recovery path.
+own-lineage-loss path: the daemon layer drives the snapshot catch-up sub-flow
+described in [Snapshot-fallback flow](#snapshot-fallback-flow), so both cases
+share one recovery path.
 
 ## Attachment-transfer sub-protocol
 
@@ -1040,13 +860,9 @@ Mechanics:
   another attachment instead of requesting them, and it is what an offer is
   held to: a `blake3_hash` that differs from the row's hash is refused before
   any byte is read or a blob is linked (`file_offer.hash_mismatch`, no ACK;
-  the file phase ends and the next sync asks again). A row with no hash, from
-  an add before #5728, accepts the offer's own hash.
+  the file phase ends and the next sync asks again). A row with no hash accepts the offer's own hash.
 - Binary data rides the same QUIC stream as the JSON control messages, copied
-  through one `BULK_COPY_BYTES` (5 MB) buffer. A zero-length file sends **no bytes at all**: the old transport
-  sent one empty frame as a sentinel and QUIC has no counterpart, so both ends of
-  the bulk phase have to cross in the same commit. The zero-byte case is guarded
-  by reading the trailing marker off the same stream.
+  through one `BULK_COPY_BYTES` (5 MB) buffer. A zero-length file sends **no bytes at all**.
 - `FileReceived` is sent only after the file has been written and its hash
   verified.
 - `FileTransferComplete` concludes one half; a side with nothing to offer
@@ -1064,12 +880,11 @@ stream is a reliable, ordered, flow-controlled byte stream, so `send_bulk` copie
 the payload straight onto the same bi-stream the JSON control messages use, and
 `recv_bulk` reads exactly `size_bytes` back off it.
 
-What the layer still owes the protocol, and did not lose with the chunking:
+What the layer owes the protocol:
 
 - **It bounds before it trusts.** `total_size` comes from the peer and is checked
-  against a caller-supplied cap *before* any read. This is deliberately worded
-  like `transport::session`'s prefix refusal so one grep finds both; the two caps
-  look redundant and are not, because the session cap bounds a frame and this one
+  against a caller-supplied cap *before* any read. The two caps (this and
+  `transport::session`'s prefix refusal) look redundant and are not, because the session cap bounds a frame and this one
   bounds a declared transfer.
 - **Allocation is constant, not proportional.** Every read is sized from the fixed
   `BULK_COPY_BYTES` buffer's own length rather than from a constant, so an
@@ -1077,18 +892,14 @@ What the layer still owes the protocol, and did not lose with the chunking:
   pinned at the trait seam rather than by an allocator probe, which would not have
   caught it (an 8 GB `alloc_zeroed` is lazily mapped on an overcommitting kernel).
 - **Progress is cumulative and ticked per 5 MB buffer**, not per read: a QUIC
-  stream returning 64 KB at a time would otherwise turn one buffer into ~80 Tauri
-  events (82 measured when this was broken). A zero-size transfer still ticks once.
+  stream returning 64 KB at a time would otherwise turn one buffer into dozens of
+  Tauri events. A zero-size transfer still ticks once.
 - **`BULK_IDLE_TIMEOUT` (180 s) is an idle bound reset per read**, not a bound on
   the whole transfer — a cap-sized attachment does not have to fit in 180 s.
 
-One property was *lost* and is worth knowing: overrun is now structurally
-impossible to observe rather than detected. The loop never requests more than it
-is still owed, so a peer with surplus bytes is never given a buffer to put them
-in; the old receiver caught that after the fact and named the peer, whereas
-surplus now stays in the stream and corrupts the next frame's length prefix
-instead. Safer, diagnosed later — filed as #3489, which argues the check belongs
-in the session layer.
+Overrun is not detected: the loop never requests more than it is still owed,
+so a peer's surplus bytes stay in the stream and corrupt the next frame's length
+prefix instead of being named (#3489, declined).
 
 ## See also
 

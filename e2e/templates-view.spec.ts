@@ -1,6 +1,15 @@
 import { devices, type Locator, type Page } from '@playwright/test'
 
-import { activePopover, expect, navigateToView, openPage, test, waitForBoot } from './helpers'
+import { pageRow } from './domain'
+import {
+  activeAlertDialog,
+  activePopover,
+  expect,
+  navigateToView,
+  openPage,
+  test,
+  waitForBoot,
+} from './helpers'
 
 /**
  * The Templates view lists every template page with its first block as a
@@ -47,6 +56,100 @@ test('lists a journal template with its first block and the journal badge @edito
   await expect(meeting.getByText('Attendees', { exact: true })).toBeVisible()
   await expect(meeting).not.toContainText('##')
   await expect(meeting.getByText('Page template', { exact: true })).toBeVisible()
+})
+
+async function createTemplate(page: Page, name: string) {
+  await page.getByRole('textbox', { name: 'New template name' }).fill(name)
+  await page.getByRole('button', { name: 'Create template', exact: true }).click()
+}
+
+/** Leave Templates for Pages and come back, so the list is read from the backend again. */
+async function reopenTemplates(page: Page) {
+  await navigateToView(page, 'Pages')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Pages')
+  await navigateToView(page, 'Templates')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Templates')
+}
+
+test('creates a page template, refuses a title already taken, and keeps it after leaving @editor @pages', async ({
+  page,
+}) => {
+  await waitForBoot(page)
+  await navigateToView(page, 'Templates')
+
+  await createTemplate(page, 'Weekly Retro')
+  await expect(templateRow(page, 'Weekly Retro').getByText('Page template')).toBeVisible()
+  await expect(page.getByRole('textbox', { name: 'New template name' })).toHaveValue('')
+
+  await createTemplate(page, 'Weekly Retro')
+  await expect(
+    page.getByText('A page titled "Weekly Retro" already exists in this space'),
+  ).toBeVisible()
+  await expect(templateRow(page, 'Weekly Retro')).toHaveCount(1)
+
+  await reopenTemplates(page)
+  await expect(templateRow(page, 'Weekly Retro').getByText('Page template')).toBeVisible()
+
+  await page.getByRole('button', { name: 'Open template Weekly Retro', exact: true }).click()
+  await expect(page.locator('[aria-label="Page title"]')).toHaveText('Weekly Retro')
+})
+
+test('search narrows the templates to the matching titles, and clearing it lists them all @editor @pages', async ({
+  page,
+}) => {
+  await waitForBoot(page)
+  await navigateToView(page, 'Templates')
+  await createTemplate(page, 'Weekly Retro')
+  await expect(templateRow(page, 'Weekly Retro')).toBeVisible()
+  const rows = page.getByRole('button', { name: /^Open template / })
+  await expect(rows).toHaveCount(2)
+
+  const search = page.getByRole('textbox', { name: 'Search templates…' })
+  await search.fill('retro')
+  await expect(rows).toHaveText(['Weekly Retro'])
+
+  await search.fill('standup')
+  await expect(rows).toHaveCount(0)
+  await expect(page.getByText('No templates match your search (2 templates total).')).toBeVisible()
+
+  await page
+    .getByRole('region', { name: 'Templates' })
+    .getByRole('button', { name: 'Clear', exact: true })
+    .click()
+  await expect(search).toHaveValue('')
+  await expect(rows).toHaveCount(2)
+})
+
+test('removing a template asks first; Cancel keeps it, Confirm drops it from Templates but not from Pages @editor @pages', async ({
+  page,
+}) => {
+  await waitForBoot(page)
+  await navigateToView(page, 'Templates')
+  const name = 'Meeting Notes Template'
+  const remove = page.getByRole('button', {
+    name: `Remove template status from ${name}`,
+    exact: true,
+  })
+
+  await remove.click()
+  await activeAlertDialog(page).getByRole('button', { name: 'Cancel', exact: true }).click()
+  await expect(activeAlertDialog(page)).toHaveCount(0)
+  await reopenTemplates(page)
+  await expect(templateRow(page, name)).toBeVisible()
+
+  await remove.click()
+  const dialog = activeAlertDialog(page)
+  await expect(dialog).toContainText(`Remove template status from "${name}"?`)
+  await dialog.getByRole('button', { name: 'Confirm', exact: true }).click()
+  await expect(page.getByText(`Removed template status from ${name}`)).toBeVisible()
+  await expect(templateRow(page, name)).toHaveCount(0)
+
+  await reopenTemplates(page)
+  await expect(
+    page.getByText('No templates yet. Mark a page as a template to see it here.'),
+  ).toBeVisible()
+  await navigateToView(page, 'Pages')
+  await expect(pageRow(page, name)).toBeVisible()
 })
 
 // The Create button sat under the input at full width on a phone (#7040).

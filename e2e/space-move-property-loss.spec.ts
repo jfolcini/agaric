@@ -92,7 +92,7 @@ test('Cancel from the batch toolbar, worked by Enter, moves nothing and gives fo
   await expect(toolbar).toBeVisible()
 })
 
-test('the page header asks the same, and Cancel leaves the page where it was @spaces @editor', async ({
+test('the page header asks the same, and Cancel leaves the page where it was @spaces @editor @pages', async ({
   page,
 }) => {
   await openPage(page, 'Meetings')
@@ -117,7 +117,7 @@ test('the page header asks the same, and Cancel leaves the page where it was @sp
   await expect(chips(page).filter({ hasText: '@office' })).toBeVisible()
 })
 
-test('a property defined differently in the target is dropped once confirmed, and one undo moves the page back with it @spaces @editor', async ({
+test('a property defined differently in the target is dropped once confirmed, and one undo moves the page back with it @spaces @editor @pages', async ({
   page,
 }) => {
   // `level` is a number in Personal and text in Work, so the move drops the page's 42.

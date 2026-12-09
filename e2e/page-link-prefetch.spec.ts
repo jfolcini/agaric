@@ -23,7 +23,7 @@ test.beforeEach(async ({ page }) => {
   await waitForBoot(page)
 })
 
-test('a page link hovered before its task is ticked opens the page with the tick @journal @pages', async ({
+test('a page link hovered before its task is ticked opens the page with the tick @journal @pages @editor', async ({
   page,
 }) => {
   const [id] = await seedSearchBlocks(page, [{ content: TASK, todo: 'TODO', due: 0 }])

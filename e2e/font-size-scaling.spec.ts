@@ -93,7 +93,7 @@ async function width(locator: Locator): Promise<number> {
 }
 
 for (const [size, textPx] of Object.entries(TEXT_PX)) {
-  test.describe(`font size ${size} @settings @editor`, () => {
+  test.describe(`font size ${size} @settings @editor @journal @pages @search`, () => {
     test.use({ viewport: { width: 1440, height: 900 } })
 
     test.beforeEach(async ({ page }) => {

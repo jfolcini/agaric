@@ -93,7 +93,7 @@ async function expectOnlyOpenInNewTabMenu(page: Page) {
   await expect(page.locator('[role="menu"]')).toHaveCount(1)
 }
 
-test.describe('Background tabs @pages @mobile', () => {
+test.describe('Background tabs @pages @mobile @search', () => {
   test.beforeEach(async ({ page }) => {
     await waitForBoot(page)
   })

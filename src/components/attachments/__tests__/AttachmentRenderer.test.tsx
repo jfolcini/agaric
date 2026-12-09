@@ -228,7 +228,7 @@ describe('AttachmentRenderer', () => {
     expect(screen.getByTestId('image-resize-toolbar')).toBeInTheDocument()
   })
 
-  // ---- FIL-008 (#218 item 6): resize-hint badge ----
+  // ---- #218: resize-hint badge ----
 
   it('renders a faint resize-hint badge on images (discoverability cue)', async () => {
     render(<AttachmentRenderer {...baseProps} attachments={[makeAttachment()]} />)

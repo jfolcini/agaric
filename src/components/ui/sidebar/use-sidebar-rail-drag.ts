@@ -12,7 +12,7 @@ import { SIDEBAR_WIDTH_DEFAULT } from '@/components/ui/sidebar/use-sidebar-state
  *     widen smoothly from 0).
  *   - Dragging below `SIDEBAR_WIDTH_ICON_PX` after reaching it collapses the sidebar.
  *   - Pointerup that never moved is treated as a click → `toggleSidebar`.
- *   - FE-H-15: unmount during a drag must detach the `document`-level
+ *   - Unmount during a drag must detach the `document`-level
  *     listeners (pointerup never fires in that case), so we track the
  *     active handles in a ref and clean them up in the unmount effect.
  *
@@ -52,7 +52,7 @@ export function useSidebarRailDrag({
     wasCollapsed: false,
     hasReachedIconWidth: false,
   })
-  // FE-H-15: track the active drag's listener handles so an unmount mid-drag
+  // Track the active drag's listener handles so an unmount mid-drag
   // can detach them from `document` (the pointerup handler never fires in that
   // case, leaving stale listeners attached otherwise).
   const dragListenersRef = React.useRef<{
@@ -167,7 +167,7 @@ export function useSidebarRailDrag({
     [open, sidebarWidth, setSidebarWidth, toggleSidebar, setIsResizing, setOpen, teardownDrag],
   )
 
-  // FE-H-15: if the rail unmounts mid-drag, clean up the still-active drag.
+  // If the rail unmounts mid-drag, clean up the still-active drag.
   React.useEffect(() => teardownDrag, [teardownDrag])
 
   return { onPointerDown, onDoubleClick }

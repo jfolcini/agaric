@@ -60,7 +60,7 @@ async function openSlashList(page: import('@playwright/test').Page, query: strin
   return list
 }
 
-test.describe('Slash-command property pickers (#1169) @editor', () => {
+test.describe('Slash-command property pickers (#1169) @editor @journal', () => {
   test.beforeEach(async ({ page }) => {
     await waitForBoot(page)
     await openPage(page, 'Getting Started')
@@ -245,7 +245,7 @@ async function pickRepeat(page: Page, blockId: string, item: string): Promise<vo
 
 // The mock accepted the delete the backend refused as a system key, and the backend removed only
 // `repeat`, leaving the limit and the count, so a rule set again was born spent.
-test.describe('/repeat remove (#5160) @editor', () => {
+test.describe('/repeat remove (#5160) @editor @journal', () => {
   test.beforeEach(async ({ page }) => {
     await waitForBoot(page)
   })

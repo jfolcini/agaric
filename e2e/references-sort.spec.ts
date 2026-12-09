@@ -32,7 +32,7 @@ async function openReferences(page: Page) {
   return references
 }
 
-test.describe('References sort @pages', () => {
+test.describe('References sort @pages @search', () => {
   test.beforeEach(async ({ page }) => {
     await waitForBoot(page)
     await seedNotes(page)

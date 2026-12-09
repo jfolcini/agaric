@@ -102,7 +102,7 @@ The `specta_tests::ts_bindings_up_to_date` test fails:
 TypeScript bindings are stale — regenerate with: cd src-tauri && cargo test --lib -- specta_tests --ignored
 ```
 
-CI fails on the same drift via the `ts_bindings_up_to_date` Rust test itself, run as part of the `cargo nextest run` suite (not a standalone prek hook).
+CI runs the same test in its `cargo nextest run` suite.
 
 ### Cause
 
@@ -130,24 +130,20 @@ page / create tag) hangs forever and never completes.
 
 The default `#[tokio::test]` runs on a single-threaded executor. Materializer
 work runs as a background task that cannot make progress on a single thread, so
-the test deadlocks. Back-to-back writes can also contend on the SQLite write
-lock with the materializer's background consumer.
+the test deadlocks.
 
 ### Fix
 
-Use the multi-thread runtime, and `settle()` between materializer-triggering
-ops (per [`src-tauri/tests/AGENTS.md`](../src-tauri/tests/AGENTS.md)):
+Use the multi-thread runtime, and call the shared `settle(&mat)` between
+materializer-triggering ops and before any cache assertion (a fixed sleep races
+the consumer; see [`src-tauri/tests/AGENTS.md`](../src-tauri/tests/AGENTS.md)):
 
 ```rust
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn my_materializer_test() {
     // ... op that triggers the materializer ...
-    settle().await; // 50ms sleep before the next write
+    settle(&mat).await;
     // ... next write ...
-}
-
-async fn settle() {
-    tokio::time::sleep(std::time::Duration::from_millis(50)).await;
 }
 ```
 
@@ -155,35 +151,26 @@ async fn settle() {
 
 ### Symptom
 
-On a fresh clone, the first `cargo tauri dev` (or any sqlx operation that needs
-the database) fails because `dev.db` (under `src-tauri/`) is absent and no migrations have
-run.
+On a fresh clone, a Rust build (`cargo build`, `cargo tauri dev`) or any sqlx
+operation fails because `dev.db` (in `src-tauri/`) is absent.
 
 ### Cause
 
-`dev.db` is gitignored and created on demand. The app opens its pool with
-`create_if_missing(true)` and runs `sqlx::migrate!("./migrations")` on startup,
-so the database is materialized the first time the app runs — but it does not
-exist before then.
+The `.env` in `src-tauri/` sets `DATABASE_URL=sqlite:dev.db`, so the sqlx macros check
+their queries against that database at compile time. `dev.db` is gitignored,
+and the app never creates it: at runtime it opens `notes.db` in the app data
+folder.
 
 ### Fix
 
-Run the canonical provisioning script — it creates `dev.db` (under `src-tauri/`) and applies
-every migration, exactly as `scripts/setup.sh` and CI do (and what the pre-push
-verifier connects to via `DATABASE_URL=sqlite:dev.db`):
+Run the canonical provisioning script — it creates `dev.db` and
+applies every migration, exactly as `scripts/setup.sh` and CI do:
 
 ```bash
 scripts/setup-dev-db.sh
 ```
 
 It is idempotent — re-run it after pulling new migrations to refresh the schema.
-
-Alternatively, just launch the app once; it opens its pool with
-`create_if_missing(true)` and runs migrations on startup, materializing `dev.db`:
-
-```bash
-cargo tauri dev
-```
 
 ## 6. `sqlx prepare --check` fails with a stale-schema error, not a missing `dev.db`
 
@@ -240,9 +227,8 @@ Check for added large files.................................................Fail
 
 `prek.toml` runs the builtin `check-added-large-files` hook with
 `--maxkb=500`, blocking any newly added file larger than 500 KB. Only
-`docs/session-log/` is excluded. This is a guard against accidentally
-committing build artifacts, binaries, or large fixtures — not a hard storage
-limit, but a deliberate review checkpoint.
+`docs/session-log/` is excluded. It guards against accidentally committing
+build artifacts, binaries, or large fixtures.
 
 ### Fix
 
@@ -252,7 +238,9 @@ its path to the hook's `exclude` pattern in `prek.toml`:
 ```toml
 { id = "check-added-large-files", args = [
     "--maxkb=500",
-], exclude = "^docs/session-log/|^path/to/your/large-file$" },
+], exclude = "^docs/session-log/|^path/to/your/large-file$", stages = [
+    "pre-commit",
+] },
 ```
 
 Keep the exclusion as narrow as possible (a specific path, not a broad glob) so

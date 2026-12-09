@@ -1,6 +1,6 @@
 # Agaric and Obsidian: the feature matrix
 
-> **As of November 2026.** The row-by-row detail behind [Agaric and Obsidian](COMPARISON-OBSIDIAN.md), which is the page to read first. Agaric cells describe `main` and cite the code or the feature docs. Obsidian cells come from its help, site, changelog and roadmap; "core" means Obsidian with its core plugins and nothing from the community directory, and a claim that could not be confirmed there says **unverified**. Obsidian was not installed or run.
+> **As of December 2026.** The row-by-row detail behind [Agaric and Obsidian](COMPARISON-OBSIDIAN.md), which is the page to read first. Agaric cells describe `main` and cite the code or the feature docs. Obsidian cells come from its help, site, changelog (through 1.16.0) and roadmap; "core" means Obsidian with its core plugins and nothing from the community directory, and a claim that could not be confirmed there says **unverified**. Obsidian was not installed or run.
 
 **Status** is Agaric against Obsidian core in the same row:
 
@@ -26,7 +26,7 @@
 | Rename safety | Links are names; Obsidian rewrites them on a rename made inside the app (a setting, on by default) | Links are ids; a rename touches no other block | Better |
 | Multiple vaults | Any number of folders, each its own window and settings | Spaces inside one database, each with its own journal, tabs, recents and property definitions (`docs/features/spaces.md`); a page moves between spaces after a list of the property values the target defines differently, with one undo (#6081) | Design choice |
 | Exit | Nothing to export | Per-page copy or save as Markdown, **Export this space** / **Export all spaces** ZIPs with `assets/` and `.agaric/space.json` for property definitions (`docs/features/import-export.md`, #6277). On Android the ZIPs and *Save as Markdown file* save to Downloads (#6546). History, trash, saved queries and device-local state are not exported | Partial |
-| Non-note file types | `.base`, `.canvas`, images, audio, video, PDF open in the app | Attachments on blocks; images, audio and PDF render; no canvas or base file | Partial |
+| Non-note file types | `.base`, `.canvas`, images, audio, video, PDF open in the app | Attachments on blocks; images, audio and PDF render. A canvas is a page, not a file (§11); no base file | Partial |
 
 ## 2. Editor
 
@@ -79,7 +79,7 @@
 | Multi-value | List is a first-class type | A definition of any type but boolean can **hold several values**, so a list of text, of dates, a multi-select or a list of pages (#6741). A YAML list imports item for item under any key but `tags` / `aliases` / `attachments`, and exports as the same list (`docs/features/import-export.md`) | Done |
 | Typed references | No reference type; a link is text in a Text or List property | `ref` type, rename-safe, with a chip that opens the target | Better |
 | Enumerations | No select type among the types the help lists; that values autocomplete from use is **unverified** | `select` with options on the definition, option rename across the space | Better |
-| Schema | A property name has one type vault-wide; rename and retype from the Properties view | Definitions per space, synced; built-ins fixed and locked. Rename, merge and retype with a preview; a value the new type cannot hold is kept as text, marked wherever it shows, and can be removed, added to a select's options, converted or moved to another key; usage counts; *Copy to space…* (Settings › Properties, `docs/features/properties.md`, #6206) | Done |
+| Schema | A property name has one type vault-wide; rename and retype from the Properties view | Definitions per space, synced; built-ins fixed and locked. Rename, merge and retype with a preview; a value the new type cannot hold is kept as text, marked wherever it shows, and can be removed, added to a select's options, converted or moved to another key; usage counts; a description of what each key is for (#7307); *Copy to space…* (Settings › Properties, `docs/features/properties.md`, #6206) | Done |
 | Nested properties | Not supported in the UI (help says so) | Not supported | Tie |
 | **Database views** | **Bases** (core): table, cards, list and kanban layouts (map with the Maps plugin); filters, formulas, summaries, grouping; properties edited from the view; `.base` files or embedded code blocks; a Bases API for plugin layouts. Rows are **files** | **Advanced Query**: nested AND / OR / NOT, sort, grouping by any `GroupKey`, count/sum/avg/min/max, as a list or a board. Rows are **blocks**. An inline `{{query}}` table derives its columns until you pick and order them (`src/components/query/QueryColumnPicker.tsx`), and a cell edits its block's property or task state in place, with Undo (`src/components/query/QueryTableCell.tsx`, #6743); no computed columns. Saved views are pages of their space and sync (`docs/features/views.md`) | Partial |
 | Board view | Kanban layout in Bases (1.14): dragging a card to another column updates the grouped property; the community Kanban plugin | An Advanced Query board: results grouped by task state or a select property become columns, and dragging a card to another column, or its *Move to…* menu, sets the state or property, with Undo. No board on a `{{query}}` block, and none for other properties (`src/components/AdvancedQuery/QueryBoard.tsx`, #6542) | Partial |
@@ -92,7 +92,7 @@
 | --- | --- | --- | --- |
 | Inline tags | `#tag` in text or the `tags` property | `#[ULID]` chips; typed `#name` converts; `#[[multi word]]` reads as the existing tag of that name, else `multi-word`, and a new tag name holds no whitespace (#6334); same boundary rule as Obsidian on import | Done |
 | Nested tags | `#a/b` is a real hierarchy: `tag:a` matches `#a/b`, the Tags view nests them (help, *Tags*) | `/` nests by name: `tag:#a` matches `#a/b` in search, query blocks and the query builder, and the Tags view nests them (`docs/features/tags-and-links.md`); no filter for the one tag without its nested tags | Done |
-| Tag rename | Not in the *Tags* or *Tags view* help pages; the community Tag Wrangler plugin | Built in; chips hold the id, so one rename updates everything | Better vs core |
+| Tag rename | Core since 1.16: *Rename* and *Move to…* in the Tags view apply to the tag and its nested tags in every note, and a drag nests a tag (changelog) | Built in; chips hold the id, so one rename updates everything | Done |
 | A tag's page | Not in the *Tags* help page: clicking a tag searches for it | A tag's page lists what carries the tag and holds notes on it, kept as a page titled `Tag/name`; it also names the properties its blocks are offered and sets one on them all, with Undo (`docs/features/tags-and-links.md`, #6755) | Better vs core |
 | Boolean tag queries | Search operators | Search's `tag:` (AND), `OR` with parentheses and `not-tag:` | Done |
 | Inherited tags | A file's tags apply to the file | A tag on a block can apply to its descendants, opt-in with `under:` in search and in a typed query block (#6742); not in the query builder's form | Partial |
@@ -130,7 +130,7 @@
 | Agenda | Not in core; Tasks queries, or a Base over one-task-per-file notes | Journal Agenda mode with stackable filter dimensions, Due and Done panels (`docs/features/journal-and-agenda.md`) | Better vs core |
 | Interop with the Tasks plugin | N/A | Tasks' emoji date, priority, recurrence and done fields are read on import, paste, an *Edit as Markdown* save and MCP writes, and written on export, page copy, *Edit as Markdown*, the mirror and MCP page reads (`docs/features/import-export.md`, #6344) | Done |
 | Custom statuses | The community Tasks plugin's custom statuses (**unverified**) | A fixed set (`TASK_STATES` in `src/lib/task-states.ts`); no WAITING | Partial |
-| Reminders | Not in core | Desktop only, while the app runs, on `due_date` (`src-tauri/src/reminders.rs`, #4806). Nothing on Android | Partial |
+| Reminders | Not in core | Desktop and Android, while the app runs, on `due_date`, off by default (`src-tauri/src/reminders.rs`, #4806); on Android a high-importance channel shows a banner (#7305). Nothing with the app closed | Better vs core |
 | Time tracking | Plugins | None (#6745) | Gap |
 
 ## 9. Daily Notes and Journal
@@ -141,13 +141,13 @@
 | Views | One note at a time; the community Calendar plugin adds a month sidebar | Daily, Weekly, Monthly, Stream, Agenda (`JournalMode` in `src/stores/journal.ts`); the Daily day opens as a page does, in blocks or page mode, while Weekly and Stream edit in blocks (#6077) | Better |
 | Date format and location | Configurable Moment format; subfolders from the format | A fixed ISO identity (`YYYY-MM-DD`: stored, matched, sorted) with a display-format allowlist (`JOURNAL_DATE_FORMATS` in `src/lib/preferences.ts`) that names the day in the journal, pickers, Agenda, search and references (#6592). No folder to choose: a day is a row, not a file | Partial |
 | Periodic notes (week, month) | Plugins | Views over days, not notes of their own | Design choice |
-| Quick capture to today | Mobile Quick Capture (iOS 1.14; Android listed as active), CLI, URI | A global hotkey (`Ctrl+Alt+N`) and an `agaric://capture?text=` link on desktop, and MCP `capture` (`docs/features/agent-access.md`). On Android, text shared from another app opens Quick Capture (#6555); no Android deep link or widget | Partial |
+| Quick capture to today | Mobile Quick Capture (iOS 1.14; on Android a home-screen widget and Quick Settings tiles, 1.16), CLI, URI | A global hotkey (`Ctrl+Alt+N`) and an `agaric://capture?text=` link on desktop, and MCP `capture` (`docs/features/agent-access.md`). On Android, text shared from another app opens Quick Capture (#6555); no Android deep link or widget | Partial |
 
 ## 10. Templates
 
 | Capability | Obsidian | Agaric | Status |
 | --- | --- | --- | --- |
-| Core templates | A template folder; `{{title}}`, `{{date}}`, `{{time}}` with Moment formats | Template pages, a Templates view, two variable grammars (`{{date}}`, `{{time}}`, `{{title}}`, and `<% today %>` and kin) including `{{cursor}}`. A date or time takes a `:FORMAT` suffix in date-fns tokens or their Moment spellings, so an Obsidian `{{date:dddd, MMMM Do}}` works (`docs/features/spaces.md`, #6300) | Done |
+| Core templates | A template folder; `{{title}}`, `{{date}}`, `{{time}}` with Moment formats; since 1.16 a default template for every new blank note (changelog) | Template pages, a Templates view, two variable grammars (`{{date}}`, `{{time}}`, `{{title}}`, and `<% today %>` and kin) including `{{cursor}}`. A date or time takes a `:FORMAT` suffix in date-fns tokens or their Moment spellings, so an Obsidian `{{date:dddd, MMMM Do}}` works (`docs/features/spaces.md`, #6300). Only a new journal day gets a template by itself; a new page starts empty | Partial |
 | Scripting | The community **Templater** plugin (**unverified** in detail) | None | Gap |
 | Insert atomicity | N/A | `/template` copies task state, priority, dates and properties in one `create_blocks_batch` transaction, so a failed insert lands nothing and one undo takes the insert back (`insertTemplateBlocks` in `src/lib/template-utils.ts`, #6530); the journal template also copies in one | Done |
 | Unique note creator | Core plugin (timestamp-named notes) | None; ids are intrinsic | Design choice |
@@ -159,8 +159,8 @@
 | Global graph | Yes, with search filters, colour groups, forces, orphans toggle, time-lapse animation | Force-directed graph with a filter bar; the edge set is capped at `PAGE_LINKS_EDGE_CAP` (`src-tauri/src/commands/pages/links.rs`), and the view says when it is (`src/components/graph/GraphView.tsx`) | Partial |
 | Local graph | Yes, with depth | 1 or 2 hops, select-and-walk | Done |
 | Colour groups by query | Yes | None | Gap |
-| **Canvas** | Core: an infinite board of text cards, notes, media and web pages, with connections and groups, saved as open JSON Canvas | **None** | Gap |
-| Drawing | The community Excalidraw plugin | None | Gap |
+| **Canvas** | Core: an infinite board of text cards, notes, media and web pages, with connections and groups, saved as open JSON Canvas; 1.16 lists a canvas's outgoing links | **A page as a canvas** (#7214, `src/components/canvas/`, `docs/features/editor.md` § Canvas): its top-level blocks are cards on a board that pans and zooms, moved and resized freely, shaped and coloured, joined by connectors with a line style, arrow ends and a label, by drag or from the keyboard. A card is a block, so search, links, backlinks and sync see it, and a link in it is followed. A tablet finger edits; a touch phone views. A card is never another note, a file or a web page; no groups; not JSON Canvas: export and the mirror write a plain outline, and `.canvas` files are not imported | Partial |
+| Drawing | On mobile, core sketches with pen, marker and eraser, embedded as images (1.16); the community Excalidraw plugin | None | Gap |
 
 ## 12. Workspace, Windows and Navigation
 
@@ -201,7 +201,7 @@
 
 | Capability | Obsidian | Agaric | Status |
 | --- | --- | --- | --- |
-| Plugin API | A plugin API and a community directory; whether plugins run on mobile is **unverified** in the help | **None** | Gap |
+| Plugin API | A plugin API and a community directory, browsed from Settings on mobile too (1.16 mobile notes) | **None** | Gap |
 | What plugins add | Tasks, Dataview, Templater, Kanban, Excalidraw, Git, calendars, AI assistants, alternative sync | Whatever is built in | Gap |
 | Sandboxing | **None.** Restricted mode is all-or-nothing; "plugins will inherit Obsidian's access levels" | Not applicable: no third-party code runs | Design choice |
 | Review | Automated scans per version, a public scorecard, manual review for popular and flagged plugins (help, *Plugin security*) | Not applicable | Design choice |
@@ -212,7 +212,7 @@
 | Capability | Obsidian | Agaric | Status |
 | --- | --- | --- | --- |
 | iOS | App Store; widgets, Siri and Shortcuts, a Share Sheet, Quick Capture and voice capture (help, roadmap) | **None**, and none planned (#6739) | Gap |
-| Android | Google Play or direct APK; widgets (view note, new note, search, daily note) and a Quick Settings tile; Android Quick Capture is active on the roadmap | Signed APK, arm64 only, API 30+, **sideload only**; kept out of Android backup and device transfer, so a new phone is set up by pairing and an uninstall deletes the phone's notes (`README.md`); in the share sheet for text (#6555); no widget or Quick Settings tile | Partial |
+| Android | Google Play or direct APK; widgets (view note, new note, search, daily note, Quick Capture) and Quick Settings tiles, Quick Capture among them (1.16) | Signed APK, arm64 only, API 30+, **sideload only**; kept out of Android backup and device transfer, so a new phone is set up by pairing and an uninstall deletes the phone's notes (`README.md`); in the share sheet for text (#6555); no widget or Quick Settings tile | Partial |
 | Plugins on mobile | Yes (mobile page) | Not applicable | Gap |
 | Phone UI | Tabs, palette, a customisable toolbar | Bottom sheets and 44 px targets (`docs/FEATURE-MAP.md`), a toolbar above the keyboard on touch (`docs/features/editor.md`). An emulator launches a release APK at each release and nightly, not per PR (`.github/workflows/android-launch-smoke.yml`); no physical device in CI | Done |
 | Background sync | Not yet: "Background Sync on mobile" is active on the roadmap | Not yet: foreground only (`docs/architecture/sync-and-network.md`, #6740) | Tie |
@@ -306,9 +306,9 @@
 | Capability | Obsidian | Agaric | Status |
 | --- | --- | --- | --- |
 | Desktop | Windows, macOS (universal), Linux x86-64 and ARM64 | Linux x86-64, Windows x64, macOS x86-64 and aarch64 (`README.md`); no Linux ARM64 | Partial |
-| Packages | exe, dmg, AppImage, deb, Snap, Flatpak (community) | deb, rpm, AppImage, NSIS `-setup.exe`, MSI, dmg; a winget manifest and a Flathub manifest that builds from source are in the repository, neither submitted (#6660) | Done |
-| Code signing | Not checked (**unverified**) | Desktop bundles carry **no developer signature**: Gatekeeper and SmartScreen warn (`README.md`) | Gap |
-| Auto-update | Desktop in-app, with periodic installer updates; mobile through stores | Desktop in-app, minisign-verified (`tauri-plugin-updater` in `src-tauri/Cargo.toml`); on Android a newer release is announced once a day with a link to the releases page and installed by hand (#6546) | Partial |
+| Packages | exe, dmg, AppImage, deb, Snap, Flatpak (community) | deb, rpm, AppImage, NSIS `-setup.exe`, MSI, dmg; in the Snap Store and the Microsoft Store, and listed on AppImageHub; a winget manifest and Flathub's files are in the repository, neither submitted (`README.md`, `packaging/`) | Done |
+| Code signing | Not checked (**unverified**) | The GitHub installers carry **no developer signature**, only an ad-hoc one on macOS (`signingIdentity` in `src-tauri/tauri.conf.json`): Gatekeeper and SmartScreen warn (`README.md`). The Microsoft Store signs its copy | Gap |
+| Auto-update | Desktop in-app, with periodic installer updates; mobile through stores | Desktop in-app, minisign-verified (`tauri-plugin-updater` in `src-tauri/Cargo.toml`), and through the store for the Snap and Microsoft Store copies (`self_update_disabled` in `src-tauri/src/lib.rs`); on Android a newer release is announced once a day with a link to the releases page and installed by hand (#6546) | Partial |
 | Runtime | Electron | Tauri 2 with the system webview (WebKitGTK, WKWebView, WebView2) | Design choice |
 
 ## 26. Licence, Governance and Longevity
@@ -331,12 +331,12 @@ No points are awarded. Each line counts the rows of one section by the status Ag
 | 2. Editor | 1 | 11 | 7 | 2 |
 | 3. Linking and Transclusion | 0 | 5 | 6 | 0 |
 | 4. Properties and Bases | 3 | 5 | 3 | 0 |
-| 5. Tags | 2 | 3 | 1 | 0 |
+| 5. Tags | 1 | 4 | 1 | 0 |
 | 6. Search | 0 | 4 | 3 | 1 |
 | 7. Queries | 1 | 1 | 4 | 0 |
-| 8. Tasks and Agenda | 3 | 1 | 3 | 0 |
+| 8. Tasks and Agenda | 4 | 1 | 2 | 0 |
 | 9. Daily Notes and Journal | 1 | 1 | 2 | 1 |
-| 10. Templates | 0 | 2 | 1 | 1 |
+| 10. Templates | 0 | 1 | 2 | 1 |
 | 11. Graph and Canvas | 0 | 1 | 4 | 0 |
 | 12. Workspace, Windows and Navigation | 0 | 3 | 6 | 1 |
 | 13. Commands, Hotkeys and Vim | 0 | 2 | 4 | 0 |
@@ -358,5 +358,5 @@ No points are awarded. Each line counts the rows of one section by the status Ag
 
 How to read it:
 
-- **On breadth Obsidian core is well ahead.** Agaric is behind in most ranked rows, and several of its leads (tag rename, query granularity, task dates and recurrence, the agenda) are over core only: a popular community plugin answers each.
+- **On breadth Obsidian core is well ahead.** Agaric is behind in most ranked rows, and several of its leads (a tag's page, query granularity, task dates and recurrence, the agenda, reminders) are over core only: a popular community plugin answers most. Obsidian 1.16 brought tag rename into core, which ended one such lead.
 - **Agaric's leads are structural**: addressable blocks, properties on any block, a CRDT, an op log, the licence. **Obsidian's are reach and surface**: platforms, stores, views, plugins, sync on any network. A structural lead does not close a reach gap by itself.
