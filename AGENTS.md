@@ -15,7 +15,7 @@ Read this section first. It outranks everything below it and every nested `AGENT
 - **Work and code earn their keep.** A guard, test, abstraction, rule, comment, or issue exists because it prevents a real problem someone hit. If it does not, do not add it; if it already exists, delete it. This bar is for guards we write and maintain. A rule an existing linter provides (oxlint, clippy) may be turned on preventively when it encodes a best practice and its hits are real; turning it on means burning its infractions down to zero in the same PR.
 - **Do not engineer for speculative situations.** "Could happen" is not a defect. Fix what broke, not what might. Threat model: one user, their own devices, no adversaries (see [Threat Model](#threat-model)).
 - **No gold-plating.** No scope creep, no refactor-because-we-were-here, no second guard for the first guard, no observability for the observability, no helper for a one-off, no option nobody asked for.
-- **Reviews judge impact.** A finding needs a concrete failure and a named victim. Otherwise fix it if trivial, or let it go. Filing an issue is the last resort, not the default. Over-building is a finding too: a helper, option, abstraction, or paragraph the fix did not need is deleted, not defended. On an approved, green PR a non-blocking note never causes a push by itself: merge as it stands, then act on the notes in a follow-up PR that batches them across the PRs merged in that sweep. Every push to an approved branch is another review round; one follow-up for several PRs is one.
+- **Reviews judge impact.** A finding needs a concrete failure and a named victim. Otherwise fix it if trivial, or let it go. Filing an issue is the last resort, not the default. Over-building is a finding too: a helper, option, abstraction, or paragraph the fix did not need is deleted, not defended. A reviewer's non-blocking note is fixed in the same PR when it lands in the first minutes of that PR's CI run: the push replaces a run that has barely started, where a follow-up PR costs a whole one. A note that lands later, or on a PR already green and approved, never causes a push by itself: merge as it stands and log the note on the pending-notes issue (#7338), which a later sweep clears in one PR; a note that needs the maintainer's decision is asked there.
 - **Say it once.** A rule and its one reason, in the same breath. No war stories, no archaeology. An issue number is a pointer, not a justification.
 - **Names do the explaining.** A comment says why, never what; when the what needs a comment, rename.
 - **No figures that rot.** No line numbers, counts, or measurements in comments or docs unless a committed command regenerates them; name a symbol instead. Correcting a claim means fixing every copy of it.
@@ -55,8 +55,8 @@ scripts/push.sh                                  # push after a Rust change (run
 
 Four commands have a wrong-but-plausible form. Use the right one:
 
-- **`npm run typecheck`, never `npx tsc --noEmit`.** The root tsconfig is solution-style, and `--noEmit` without `-b` checks an empty program and exits 0 (#3805).
-- **`cargo nextest run --workspace`, never the bare form.** Bare `cargo nextest run` covers only the `agaric` package and silently skips every other workspace member (#3212); same for `cargo mutants --workspace`. `-p <crate>` is narrower still: it compiles no dependent crate and runs none of the boundary oracles in the app crate or `agaric-tests`, so a green `-p` run says nothing about consumers (#3443).
+- **`npm run typecheck`, never `npx tsc --noEmit`.** The root tsconfig is solution-style, so `--noEmit` checks an empty program and exits 0 (`tsconfig.json`, `//` field).
+- **`cargo nextest run --workspace`, never the bare form.** The bare form covers only the `agaric` package and skips every other member (`src-tauri/Cargo.toml`, comment under `[workspace]`); same for `cargo mutants --workspace`. `-p <crate>` skips the dependent crates and the boundary oracles in the app crate and `agaric-tests` (#3443).
 - **`just gen-sqlx`, never `cargo sqlx prepare`.** The bare form compiles only `agaric` and its deps and prunes every query it did not see from the cache (invariant 6).
 - **`scripts/push.sh` for anything touching `.rs`, not raw `git push`.** Raw push holds the connection open through the multi-minute pre-push verify and GitHub drops it. `SKIP_CI_VERIFY='<real reason>' git push` skips the verify when it would only repeat CI (docs, CI or tooling-only ranges, a re-push after a review nit, a merge of `origin/main` that only resolves conflicts, a range already run through the full suite); CI is the merge gate.
 
@@ -163,9 +163,7 @@ Before writing frontend code, check those four places for an existing primitive,
 - A list that hears Enter / Space at the document returns early on `pressesFocusedControl` (`src/hooks/useListKeyboardNavigation.ts`), or the key on a button in the view opens the cursor's row instead of pressing the button.
 - Searchable pickers and filter inputs debounce IPC with `useDebouncedCallback` at 300 ms; `cancel()` before the non-search path.
 - Test a key with `isInternalPropertyKey` (`src/lib/block-utils.ts`), never against `INTERNAL_PROPERTY_KEYS`: canvas connector keys are a prefix family the list cannot hold. Import `NON_DELETABLE_PROPERTIES` (`src/lib/property-save-utils.ts`, mirrors `is_builtin_property_key` in Rust); never redeclare either inline.
-- React 19: `ref` is a normal prop (`ref?: React.Ref<T>`); no `React.forwardRef`, no `React.ComponentRef`, no ambient `JSX.*`.
 - No `instanceof` against `@tiptap/pm/*` classes in app code (ProseMirror can be loaded twice); duck-type (`'node' in selection`).
-- No numeric `limit:` literals in IPC calls; use `safeLimit(n, max)` or a named cap (invariant 10).
 - Do not weaken strict settings. An `oxlint-disable` or `@ts-ignore` needs a reason comment and the narrowest scope.
 - Hook filenames: kebab-case in `src/editor/`, camelCase in `src/hooks/`.
 
@@ -187,9 +185,9 @@ Components past ~500 lines: extract hooks first, then presentational sub-compone
 3. Batch by `json_each()`, never N+1. Bulk inserts are chunked multi-row `INSERT … VALUES` under `MAX_SQL_PARAMS`.
 4. `total_count` is the post-filter count.
 5. An invariant on a write or sync path is `assert!` or `return Err`, active in every build; a violation that only shows in release is silent data corruption (#412, #3726). `debug_assert!` only where the check is measured as hot (`hash.rs`, #1600), and never with side effects, because release builds compile the body out. Sweep: #4638.
-6. A function stays under 70 code lines (`clippy::too_many_lines`, threshold in `src-tauri/clippy.toml`). Existing violators carry `#[expect(clippy::too_many_lines)]`, which fails the build once the function is split, so the count only goes down; test and bench code is exempt at the crate root. Sweep: #4639.
+6. A function stays under 70 code lines (`clippy::too_many_lines`, threshold in `src-tauri/clippy.toml`). Rationale and the `#[expect]` ratchet: `src-tauri/Cargo.toml` `[workspace.lints.clippy]`. Sweep: #4639.
 7. Release builds keep `overflow-checks` on, so a wrap aborts instead of corrupting. Arithmetic on a value decoded from a peer or a file uses `checked_*` and returns `AppError::Validation`; intended wrap says `wrapping_*`. Sweep: #4640.
-8. Slice user text on char boundaries (`char_indices`, `split_at_checked`), never by byte arithmetic: a mid-character index panics, and release builds abort on panic.
+8. Slice user text on char boundaries (`char_indices`, `split_at_checked`); `clippy::string_slice` denies byte-index slicing.
 
 ## TypeScript Bindings (specta)
 
