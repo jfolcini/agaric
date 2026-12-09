@@ -827,11 +827,17 @@ export function PaletteBody({
     }
   }
 
+  // The menu's buttons held focus; the input hears the palette's keys (Tab, arrows, Enter).
+  function closeActionMenu(): void {
+    setActionMenu(null)
+    inputRef.current?.focus()
+  }
+
   function handleActionMenuAction(actionId: string): void {
     if (actionMenu == null) return
     const { rowType, rowId } = actionMenu
     const newTab = actionId === 'open-new-tab'
-    setActionMenu(null)
+    closeActionMenu()
     if (rowType === 'recent') {
       handleRecentRowAction(actionId, rowId, newTab)
       return
@@ -1095,7 +1101,7 @@ export function PaletteBody({
           anchor={actionMenu.rect}
           actions={actionMenuActions}
           onAction={handleActionMenuAction}
-          onClose={() => setActionMenu(null)}
+          onClose={closeActionMenu}
         />
       )}
     </Command>
