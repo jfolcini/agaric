@@ -2418,8 +2418,9 @@ if [ -z "${PRE_PUSH_RANGE:-}" ] && merge_only_merges="$(merge_only_push)"; then
   exit 0
 fi
 
-if [ -z "${AGARIC_HEAVY_LOCK_HELD:-}" ]; then
-  exec bash "$REPO_ROOT/scripts/heavy-lock.sh" bash "$REPO_ROOT/scripts/verify-ci-equivalent.sh" "$@"
+if [ -z "${VERIFY_UNDER_HEAVY_LOCK:-}" ]; then
+  VERIFY_UNDER_HEAVY_LOCK=1 exec bash "$REPO_ROOT/scripts/heavy-lock.sh" \
+    bash "$REPO_ROOT/scripts/verify-ci-equivalent.sh" "$@"
 fi
 
 # ── Preflight: node dependencies (#3656) ───────────────────────────
