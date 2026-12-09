@@ -709,12 +709,9 @@ fn enable_mock_capture_devices_under_e2e_sandbox(app: &tauri::App) {
 /// `self_update_disabled` command (`src-tauri/src/commands/mod.rs`) both call
 /// this, so the two cannot drift.
 ///
-/// - Flatpak bind-mounts `/.flatpak-info` into every sandboxed process.
 /// - snapd sets `SNAP_NAME` to the running snap's name. Only ours counts: a
 ///   process started from another snap (a terminal in the VS Code snap)
 ///   inherits that snap's variables.
-/// - Distribution packages that repackage the release `.deb` (the AUR's
-///   `agaric-bin`) install the marker `/usr/share/agaric/no-self-update`.
 /// - Windows installs Microsoft Store (MSIX) packages under
 ///   `C:\Program Files\WindowsApps\<PackageFullName>\`.
 /// - On Android, Google Play records itself as the installer. A copy it
@@ -725,9 +722,7 @@ fn enable_mock_capture_devices_under_e2e_sandbox(app: &tauri::App) {
 fn self_update_disabled() -> bool {
     #[cfg(target_os = "linux")]
     {
-        std::path::Path::new("/.flatpak-info").exists()
-            || is_agaric_snap(std::env::var_os("SNAP_NAME").as_deref())
-            || std::path::Path::new("/usr/share/agaric/no-self-update").exists()
+        is_agaric_snap(std::env::var_os("SNAP_NAME").as_deref())
     }
     #[cfg(windows)]
     {
@@ -3168,7 +3163,7 @@ fn build_tauri_builder(single_instance_plugin: bool) -> tauri::Builder<tauri::Wr
     //
     // A copy a package manager or store installed registers no updater at
     // all (`self_update_disabled`). The check runs at runtime because the
-    // AUR package ships the release `.deb`'s binary unchanged.
+    // snap ships the release `.deb`'s binary unchanged.
     #[cfg(not(mobile))]
     {
         if !self_update_disabled() {

@@ -781,15 +781,15 @@ describe('classify-changes.sh', () => {
     '_typos.toml',
     '.mcp.json',
     'components.json',
-    'packaging/aur/agaric-bin/PKGBUILD',
-    'packaging/flathub/io.github.jfolcini.Agaric.yml',
+    'packaging/snap/snapcraft.yaml',
+    'packaging/appimagehub/screenshots/journal.png',
   ])('%s alone is ci: no suite', (path) => {
     expect(classify([path])).toEqual(CI_ONLY)
   })
 
   // `scripts/fix-appimage-icons.sh` copies it into the AppImage.
-  it('the Flathub metainfo is ci and builds the Linux bundle', () => {
-    expect(classify(['packaging/flathub/io.github.jfolcini.Agaric.metainfo.xml'])).toEqual({
+  it('the AppImage metainfo is ci and builds the Linux bundle', () => {
+    expect(classify(['packaging/appimagehub/io.github.jfolcini.Agaric.appdata.xml'])).toEqual({
       ...CI_ONLY,
       desktop: 'true',
     })

@@ -70,7 +70,7 @@ Every remote `uses:` is SHA-pinned to a commit, not a tag. Dependabot runs weekl
 
 **npm `overrides`.** Every entry in `package.json`'s `overrides` block is bounded (`^`, `~`, or a `$` reference to a root dependency), never `>=` with no ceiling, so a lockfile regeneration cannot silently cross an untested major.
 
-**License headers.** The repo-level `LICENSE` (GPL-3.0-or-later) is canonical; no per-file SPDX headers are enforced for new files. Revisit trigger: a downstream packager — Flathub, Homebrew tap, Nix — requires per-file SPDX for ingestion.
+**License headers.** The repo-level `LICENSE` (GPL-3.0-or-later) is canonical; no per-file SPDX headers are enforced for new files. Revisit trigger: a downstream packager — Homebrew tap, Nix — requires per-file SPDX for ingestion.
 
 ## SLSA provenance, Sigstore, and the unsigned-binary tradeoff
 

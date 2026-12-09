@@ -231,7 +231,7 @@ frontend_re='(^src/|^e2e/|\.(ts|tsx|js|jsx|css)$|^package(-lock)?\.json$|^(vite|
 # `.oxfmtrc.json`, `_typos.toml`) are read by `lint`'s hooks, which the shared
 # SKIP list keeps on whenever `ci` is set; `.mcp.json` and `components.json` by
 # editor tooling and `lint`'s node tests; `packaging/` by the release and
-# publish workflows, and its Flathub metainfo also by the Linux bundle
+# publish workflows, and the AppImage's metainfo also by the Linux bundle
 # (`desktop_re`). `.sqruff`, `.markdownlint-cli2.jsonc`, `.nvmrc`, `.npmrc` and
 # `pins.txt` stay fail-closed: the first two have hooks `ci` alone skips, the
 # rest change a toolchain.
@@ -258,7 +258,7 @@ android_only_re='^src-tauri/gen/android/'
 # two that declare Android-only dependencies are named for Android.
 # `scripts/check-android-trigger.mjs` asserts every literal path `android_re`
 # lists still exists, so it names each one plainly.
-desktop_re='^(packaging/flathub/[^/]*\.metainfo\.xml$|src-tauri/(Cargo\.(toml|lock)|tauri(\.[a-z]+)?\.conf\.json|build\.rs|\.cargo/config\.toml)$|src-tauri/(capabilities|icons)/|src-tauri/scripts/appimage-xdg-open\.sh$|\.cargo/config\.toml\.example$|scripts/(fix-appimage-icons\.sh|check-appimage-media-plugins\.sh|prepare-external-bins\.mjs|sbom\.mjs|generate-vex\.mjs)$|package(-lock)?\.json$|\.github/workflows/ci\.yml$|\.github/actions/)'
+desktop_re='^(packaging/appimagehub/[^/]*\.appdata\.xml$|src-tauri/(Cargo\.(toml|lock)|tauri(\.[a-z]+)?\.conf\.json|build\.rs|\.cargo/config\.toml)$|src-tauri/(capabilities|icons)/|src-tauri/scripts/appimage-xdg-open\.sh$|\.cargo/config\.toml\.example$|scripts/(fix-appimage-icons\.sh|check-appimage-media-plugins\.sh|prepare-external-bins\.mjs|sbom\.mjs|generate-vex\.mjs)$|package(-lock)?\.json$|\.github/workflows/ci\.yml$|\.github/actions/)'
 android_re='^(src-tauri/gen/android/|src-tauri/tauri\.android\.conf\.json$|src-tauri/tauri\.conf\.json$|src-tauri/Cargo\.(toml|lock)$|src-tauri/(agaric-store|agaric-sync)/Cargo\.toml$|src-tauri/build\.rs$|src-tauri/capabilities/|src-tauri/src/android_jni\.rs$|src-tauri/agaric-sync/src/android_context\.rs$|src-tauri/agaric-sync/src/sync_daemon/(android_multicast|android_network_block)\.rs$|scripts/patch-android-build\.sh$|scripts/check-android-so-alignment\.mjs$|scripts/(prepare-external-bins|sbom|generate-vex)\.mjs$|package\.json$|package-lock\.json$|\.github/workflows/ci\.yml$|\.github/actions/)'
 
 # A lane's own definition: `_validate.yml` and the composites its jobs run

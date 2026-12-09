@@ -1221,7 +1221,7 @@ export const common: Record<string, string> = {
     "Agaric does not update itself on Android. Once a day it looks for a newer version and tells you; install the newest APK from Agaric's GitHub releases page.",
   'help.updateOpenReleasesButton': 'Open releases page',
   // Translators: on a copy installed from an app store or a Linux package manager
-  // (Microsoft Store, Snap Store, Flathub, AUR, Google Play), replaces the description and the
+  // (Microsoft Store, Snap Store, Google Play), replaces the description and the
   // update button.
   'help.updatePackageManagedHint':
     'Updates come from the store or package manager you installed Agaric from.',

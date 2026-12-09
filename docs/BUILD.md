@@ -76,7 +76,7 @@ sudo apt install -y \
 
 WebKitGTK captures the camera and microphone through GStreamer plugins. The AppImage carries its own: `bundle.linux.appimage.bundleMediaFramework` copies the build machine's plugin directory into it, so the build machine needs the `gstreamer1.0-*` packages above, and CI fails an AppImage without the capture plugins (`scripts/check-appimage-media-plugins.sh`, #5718). The `.deb` uses the host's plugins: its WebKitGTK dependency brings `gstreamer1.0-plugins-base` and `gstreamer1.0-plugins-good`, but WebKitGTK finds cameras through PipeWire, so the camera also needs `gstreamer1.0-pipewire`, which the `.deb` does not declare.
 
-Plus Node 24 (see `.nvmrc`) and the Rust toolchain pinned in [`rust-toolchain.toml`](../rust-toolchain.toml) — `rustup` picks the pin up automatically inside the repo. The crates' `rust-version` is older, the Rust Flathub builds with (`src-tauri/Cargo.toml` says why).
+Plus Node 24 (see `.nvmrc`) and the Rust toolchain pinned in [`rust-toolchain.toml`](../rust-toolchain.toml) — `rustup` picks the pin up automatically inside the repo. The crates' `rust-version` is older (`src-tauri/Cargo.toml` says why).
 
 The canonical quickstart used throughout this repo — `scripts/setup.sh` and the `justfile` — invokes `cargo tauri dev` / `cargo tauri build`. That dispatches to a `cargo-tauri` binary, which `npm ci` does **not** provide, so install it with `cargo install tauri-cli --locked`. Keep it in step with the pinned `@tauri-apps/cli` devDependency (see `package.json` for the current pin) so the Rust and JS CLIs stay on the same Tauri stack ([AGENTS.md § coupled dependency stacks](../AGENTS.md)). The `npm ci`-installed `@tauri-apps/cli` also exposes an equivalent `npx tauri …` if you prefer to avoid the extra cargo install; `ci.yml`'s bundle builds use it.
 
@@ -362,9 +362,8 @@ Useful flags (see `scripts/release.sh --help`):
 ### After the release is published
 
 - **winget:** run `scripts/gen-winget-manifest.sh <version>`, commit `packaging/winget/`, and submit it ([`packaging/winget/README.md`](../packaging/winget/README.md)).
-- **Flathub:** nothing until the app is accepted there ([`packaging/flathub/README.md`](../packaging/flathub/README.md)); from then on, `scripts/bump-version.sh` has already updated the MetaInfo, and in `flathub/io.github.jfolcini.Agaric` the maintainer points the manifest at the new tag and commit and regenerates `cargo-sources.json` and `node-sources.json` with `just flathub-sources <tag> <dir>`.
 - **Microsoft Store:** nothing once it is set up ([Microsoft Store](#microsoft-store)).
-- **Snap Store, AUR:** nothing once they are set up ([Snap Store](#snap-store), [AUR](#aur)).
+- **Snap Store:** nothing once it is set up ([Snap Store](#snap-store)).
 
 ### What `release.yml` does on tag push
 
@@ -484,27 +483,6 @@ The snap declares no interface the store reviews by hand: a second launch reache
 From then on every release reaches `stable` with no step of yours. **The credentials expire** a year after `export-login` unless `--expires` gave another date (`snapcraft whoami` prints it when they are in `SNAPCRAFT_STORE_CREDENTIALS`). After that the release's *Publish snap* run fails at the upload and that release is not in the store: repeat step 3, then re-run the failed job.
 
 None of this has run in an installed snap yet. To check a build-only run's artifact, install it with `sudo snap install --dangerous`, connect `camera` and `audio-record`, and try a second launch (the first window should take focus), an `agaric://` link, pairing and syncing over the LAN, a QR scan, a voice note, a due-task notification, and launch at login, which `autostart:` hands to snapd. Two differences from the `.deb` are known. The data folder is `~/snap/agaric/current/.local/share/com.agaric.app`, so moving from the `.deb` or the AppImage means moving `~/.local/share/com.agaric.app` there before the first launch; a copy would leave two installs with one sync identity. And the MCP agent config names the bridge inside the snap's revision folder, which changes with every refresh.
-
-### AUR
-
-`packaging/aur/agaric-bin/` is the `agaric-bin` package. Its PKGBUILD installs the release's `.deb` as it is, the app's licence, and the empty file `/usr/share/agaric/no-self-update`, which keeps the app's updater off so that pacman alone updates it; `LICENSE` is the 0BSD licence the AUR asks of package sources. `.github/workflows/publish-aur.yml` sets the PKGBUILD's `pkgver` and `sha256sums` to the release, builds the package and writes `.SRCINFO` with makepkg in the `archlinux-base-devel` container `pins.txt` pins, and pushes `PKGBUILD`, `.SRCINFO` and `LICENSE` to `ssh://aur@aur.archlinux.org/agaric-bin.git`, accepting only the AUR host key pinned in the workflow.
-
-**When it runs.** As the snap's does: after every successful `release.yml` run, or by hand with `gh workflow run publish-aur.yml -f tag=<version>`, which builds the package and pushes it only with `-f publish=true`. Until the secret below exists, a release's run stops at a notice and a manual run builds only.
-
-One-time setup:
-
-1. Create an account at [aur.archlinux.org](https://aur.archlinux.org/register).
-2. Make a key for the workflow alone, add its public half under *My Account → SSH Public Key*, and store the private half as the repository secret `AUR_SSH_PRIVATE_KEY`:
-
-   ```bash
-   ssh-keygen -t ed25519 -N '' -C 'agaric publish-aur' -f aur-agaric
-   cat aur-agaric.pub          # paste into My Account
-   gh secret set AUR_SSH_PRIVATE_KEY < aur-agaric && rm aur-agaric aur-agaric.pub
-   ```
-
-3. Create the package from the current release: `gh workflow run publish-aur.yml -f tag=<version> -f publish=true`. The first push creates `agaric-bin` with your account as its maintainer; the AUR refuses it if someone else already holds the name.
-
-From then on every release is pushed with no step of yours. The key does not expire; once it is removed from the account, the push fails with `Permission denied (publickey)`. If the AUR ever changes its host key, the push fails host-key verification: check the new key's fingerprint against the list on [aur.archlinux.org](https://aur.archlinux.org) before replacing the pinned line. The AUR leaves automated updates the maintainer's responsibility: when the app links a new library, add its package to `depends` (`namcap -i` on the built package names a missing one).
 
 ### Google Play
 

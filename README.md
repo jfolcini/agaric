@@ -135,7 +135,7 @@ Download the installer for your system from [**GitHub Releases**](https://github
 | **macOS** | macOS 13 Ventura or later, with Safari's updates installed (Agaric draws with the system's WebKit, which they update), Apple Silicon or Intel | `.dmg` (`aarch64` or `x64`) |
 | **Android** | Android 11 (API 30) or later, 64-bit ARM (`arm64-v8a`) only | `.apk` |
 
-The desktop app updates itself from GitHub Releases. Agaric is also in the [Snap Store](https://snapcraft.io/agaric) (`sudo snap install agaric`) and the [Microsoft Store](https://apps.microsoft.com/detail/9PNX580F5GPB), whose copies update through their store, and [AppImageHub](https://appimage.github.io/Agaric/) lists the AppImage from GitHub Releases. A winget manifest is written but not submitted ([packaging/winget](packaging/winget/README.md)), and Flathub is not submitted either ([packaging/flathub](packaging/flathub/README.md)).
+The desktop app updates itself from GitHub Releases. Agaric is also in the [Snap Store](https://snapcraft.io/agaric) (`sudo snap install agaric`) and the [Microsoft Store](https://apps.microsoft.com/detail/9PNX580F5GPB), whose copies update through their store, and [AppImageHub](https://appimage.github.io/Agaric/) lists the AppImage from GitHub Releases. A winget manifest is written but not submitted ([packaging/winget](packaging/winget/README.md)).
 
 Desktop installers carry **no developer signature** ([docs/BUILD.md § Signing posture](docs/BUILD.md#signing-posture)), so the system warns on first launch:
 
