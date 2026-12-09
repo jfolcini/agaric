@@ -56,7 +56,7 @@ scripts/push.sh                                  # push after a Rust change (run
 Four commands have a wrong-but-plausible form. Use the right one:
 
 - **`npm run typecheck`, never `npx tsc --noEmit`.** The root tsconfig is solution-style, so `--noEmit` checks an empty program and exits 0 (`tsconfig.json`, `//` field).
-- **`cargo nextest run --workspace`, never the bare form.** The bare form covers only the `agaric` package and skips every other member; same for `cargo mutants --workspace`, and `-p <crate>` skips the dependent crates and the boundary oracles in the app crate and `agaric-tests` (`src-tauri/Cargo.toml`, comment under `[workspace]`).
+- **`cargo nextest run --workspace`, never the bare form.** The bare form covers only the `agaric` package and skips every other member (`src-tauri/Cargo.toml`, comment under `[workspace]`); same for `cargo mutants --workspace`. `-p <crate>` skips the dependent crates and the boundary oracles in the app crate and `agaric-tests` (#3443).
 - **`just gen-sqlx`, never `cargo sqlx prepare`.** The bare form compiles only `agaric` and its deps and prunes every query it did not see from the cache (invariant 6).
 - **`scripts/push.sh` for anything touching `.rs`, not raw `git push`.** Raw push holds the connection open through the multi-minute pre-push verify and GitHub drops it. `SKIP_CI_VERIFY='<real reason>' git push` skips the verify when it would only repeat CI (docs, CI or tooling-only ranges, a re-push after a review nit, a merge of `origin/main` that only resolves conflicts, a range already run through the full suite); CI is the merge gate.
 
