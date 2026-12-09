@@ -528,7 +528,7 @@ const BANNED_CLASSES = [
   },
 ]
 
-describe('the app source spells no banned class (#7040)', () => {
+describe('the app source spells no banned class', () => {
   it.each(BANNED_CLASSES)('no $spelling', ({ pattern, fix }) => {
     // A walk that found nothing would pass every pattern.
     expect(APP_SOURCES).toContain(join('components', 'ui', 'button.tsx'))

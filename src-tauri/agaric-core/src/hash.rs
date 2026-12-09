@@ -53,7 +53,7 @@
 #[must_use]
 #[expect(
     clippy::disallowed_macros,
-    reason = "hashing hot path (#1600); `dag::verify_remote_record_integrity` rejects a NUL byte in release"
+    reason = "a pure hash: release hashes the bytes it is given instead of aborting, and `dag::verify_remote_record_integrity` rejects a NUL from a peer first (#1600)"
 )]
 pub fn compute_op_hash(
     device_id: &str,

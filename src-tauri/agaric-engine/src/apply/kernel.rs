@@ -108,8 +108,7 @@ pub async fn apply_op_projected_with_mode(
         // ships.
         //
         // DEBUG only: the whole-log predicate below is a scan (~10 ms per
-        // applied op at 100K rows against ~20 µs for the point lookup), the
-        // AGENTS.md hot-check exemption.
+        // applied op at 100K rows against ~20 µs for the point lookup).
         #[cfg(debug_assertions)]
         #[expect(
             clippy::disallowed_macros,

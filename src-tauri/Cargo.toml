@@ -58,9 +58,9 @@ unsafe_code = "deny"
 # effect inside a `debug_assert!` is compiled out of release with it.
 string_slice = "deny"
 debug_assert_with_mut_call = "deny"
-# 70-code-line function ceiling; the threshold is `too-many-lines-threshold` in clippy.toml. Existing violators
-# carry `#[expect]`, which fails once the function is split, so the count only
-# goes down (#4639).
+# 70-code-line function ceiling; the threshold is `too-many-lines-threshold`
+# in clippy.toml. Existing violators carry `#[expect]`, which fails once the
+# function is split, so the count only goes down (#4639).
 too_many_lines = "warn"
 cast_possible_truncation = "warn"
 cast_sign_loss = "warn"

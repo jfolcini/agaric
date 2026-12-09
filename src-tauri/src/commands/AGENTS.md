@@ -9,6 +9,8 @@ specta implements `SpectaFn` up to ten arguments, `State` params included. Colla
 
 ## `CommandTx` for multi-row writes
 
+Any write touching more than one row goes through `CommandTx` (`src-tauri/src/db/command_tx.rs`), never a bare `pool.acquire()`.
+
 - A read that decides a write (exists? which ops to revert?) runs inside the tx; with two writers, a probe before `BEGIN IMMEDIATE` can be stale by commit.
 - File I/O (attachment bytes, export files) happens before BEGIN or after commit, never while holding the writer lock.
 - An op appended in the tx whose record is deliberately not dispatched (a create's follow-up space stamp) still goes through `tx.enqueue_without_dispatch`, or its page's `pages_cache.last_edited_ms` stays at the create and the integrity check reports the row diverged.
