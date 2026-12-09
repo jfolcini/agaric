@@ -133,20 +133,6 @@ Tests and fresh vaults have no `sqlite_stat1` (only `maintenance.rs`'s periodic 
 
 Snapshots live in a `snapshots/` directory beside the tests; a new snapshot-testing module gets its own.
 
-Redact non-deterministic fields:
-
-```rust
-insta::assert_yaml_snapshot!(resp, {
-    ".id" => "[ULID]",
-    ".deleted_at" => "[TIMESTAMP]",
-    ".hash" => "[HASH]",
-    ".next_cursor" => "[CURSOR]",
-    "[].hash" => "[HASH]",          // array element redaction
-});
-```
-
-Deterministic values need no redaction: the `snapshot-redaction` hook allowlists values that appear verbatim in a `.rs` file.
-
 Named snapshots in loops: `insta::assert_yaml_snapshot!(format!("op_payload_json_{tag}"), value)`.
 
 ## Conformance fixtures
