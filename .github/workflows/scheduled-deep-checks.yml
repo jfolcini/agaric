@@ -118,8 +118,8 @@ name: Scheduled deep checks
 #                    run of the mock lane and the bridge lane with coverage on
 #                    (`scripts/e2e-coverage-map.sh`), and uploads it as the
 #                    `e2e-coverage-map` artifact. Red: a spec failed in that
-#                    run, or the committed map would miss a spec the rebuilt
-#                    one picks; the summary lists those picks. Commit the
+#                    run, or the rebuilt map holds a spec the committed one
+#                    does not; the summary lists those specs. Commit the
 #                    artifact, or run `just e2e-coverage-map`. Weekly only.
 #   report-scheduled-failures — #3359: the NOTIFICATION path for this whole
 #                    workflow. Every lane above is non-blocking, so before
@@ -3467,7 +3467,7 @@ jobs:
           retention-days: 14
           if-no-files-found: error
 
-      - name: Fail when the committed map misses a spec the rebuilt one picks
+      - name: Fail when the rebuilt map holds a spec the committed one does not
         if: ${{ !cancelled() }}
         run: |
           set -euo pipefail

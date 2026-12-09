@@ -4,8 +4,8 @@ import {
   buildMap,
   decodePositions,
   encodePositions,
-  lackedPicks,
   pick,
+  unknownSpecs,
   // @ts-expect-error — no type declarations for the .mjs script.
 } from '../../scripts/e2e-coverage-map.mjs'
 
@@ -80,30 +80,15 @@ describe('pick', () => {
   })
 })
 
-describe('lackedPicks', () => {
-  const older = {
-    specs: ['e2e/a.spec.ts', 'e2e/b.spec.ts', 'e2e/c.spec.ts'],
-    files: { 'src/a.ts': '0', 'src/all.ts': '0-2', 'src/ab.ts': '0-1' },
-  }
+describe('unknownSpecs', () => {
+  const older = { specs: ['e2e/a.spec.ts', 'e2e/b.spec.ts'] }
 
-  it('names a spec that now runs a file the older map held without it', () => {
-    const newer = { ...older, files: { ...older.files, 'src/a.ts': '0 2' } }
-    expect(lackedPicks(older, newer)).toEqual([['src/a.ts', 'e2e/c.spec.ts']])
+  it('names the specs the newer map holds and the older one does not', () => {
+    const newer = { specs: ['e2e/0-new.spec.ts', 'e2e/a.spec.ts', 'e2e/z-new.spec.ts'] }
+    expect(unknownSpecs(older, newer)).toEqual(['e2e/0-new.spec.ts', 'e2e/z-new.spec.ts'])
   })
 
-  it('matches specs by name, so a spec inserted before the others is not a miss by position', () => {
-    const newer = {
-      specs: ['e2e/0-new.spec.ts', ...older.specs],
-      files: { 'src/a.ts': '1', 'src/ab.ts': '0-2' },
-    }
-    expect(lackedPicks(older, newer)).toEqual([['src/ab.ts', 'e2e/0-new.spec.ts']])
-  })
-
-  it('misses nothing for a file picked by tag or as the whole lane, or one that lost a spec', () => {
-    const newer = {
-      specs: [...older.specs, 'e2e/d.spec.ts'],
-      files: { 'src/new.ts': '3', 'src/all.ts': '0-3', 'src/ab.ts': '0' },
-    }
-    expect(lackedPicks(older, newer)).toEqual([])
+  it('names none when the newer map only lost a spec', () => {
+    expect(unknownSpecs(older, { specs: ['e2e/b.spec.ts'] })).toEqual([])
   })
 })

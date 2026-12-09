@@ -8,8 +8,8 @@
 //                                                   when every mapped spec runs it (the whole
 //                                                   lane), `<path>\t?` when the map lacks it
 //   node scripts/e2e-coverage-map.mjs lacks <older>  exits 1, listing them, when the map in
-//                                                   file <older> would miss a spec the
-//                                                   current one picks (the weekly lane)
+//                                                   file <older> does not hold a spec the
+//                                                   current one does (the weekly lane)
 //
 // <dir> is what a run with `E2E_COVERAGE_DIR=<dir>` leaves (`e2e/coverage.ts`): the mock lane
 // and the bridge lane into one directory, since the mock runs a `REAL_BACKEND_SPECS` spec only
@@ -91,21 +91,14 @@ export function pick(map, file, exists) {
 }
 
 /**
- * The picks `newer` makes that `older` would miss, `[file, spec]` each. A file `older` does not
- * hold is picked by tag, and one every spec of its ran picks the whole lane: neither misses.
- * @param {{ specs: string[], files: Record<string, string> }} older
- * @param {{ specs: string[], files: Record<string, string> }} newer
+ * The specs of `newer` that `older` does not hold: added since `older` was built, so no change
+ * picks them from it. Which specs ran a file is not compared: between two runs of the same tree a
+ * few specs gain or lose the editor's files, by whether it mounted before their last test ended.
+ * @param {{ specs: string[] }} older
+ * @param {{ specs: string[] }} newer
  */
-export function lackedPicks(older, newer) {
-  return Object.entries(newer.files).flatMap(([file, encoded]) => {
-    const had = older.files[file] === undefined ? [] : decodePositions(older.files[file])
-    if (had.length === 0 || had.length === older.specs.length) return []
-    const known = new Set(had.map((at) => older.specs[at]))
-    return decodePositions(encoded)
-      .map((at) => newer.specs[at])
-      .filter((spec) => !known.has(spec))
-      .map((spec) => [file, spec])
-  })
+export function unknownSpecs(older, newer) {
+  return newer.specs.filter((spec) => !older.specs.includes(spec))
 }
 
 function build(dir) {
@@ -143,17 +136,15 @@ const isMainModule =
   !!process.argv[1] && realpathSync(import.meta.filename) === realpathSync(process.argv[1])
 function lacks(olderPath) {
   const read = (file) => JSON.parse(readFileSync(file, 'utf8'))
-  const lacked = lackedPicks(read(olderPath), read(path.join(ROOT, MAP)))
-  if (lacked.length === 0) {
-    console.log(`${MAP} misses no pick of the rebuilt map.`)
+  const unknown = unknownSpecs(read(olderPath), read(path.join(ROOT, MAP)))
+  if (unknown.length === 0) {
+    console.log(`${MAP} holds every spec of the rebuilt map.`)
     return
   }
   console.log(
-    `${MAP} is stale: it would miss ${lacked.length} pick(s) of the rebuilt map. Commit the \`e2e-coverage-map\` artifact of this run, or run \`just e2e-coverage-map\`.\n`,
+    `${MAP} is stale: it does not hold ${unknown.length} spec(s) of the rebuilt map, so no change picks them. Commit the \`e2e-coverage-map\` artifact of this run, or run \`just e2e-coverage-map\`.\n`,
   )
-  for (const [file, spec] of lacked.slice(0, 50))
-    console.log(`- \`${file}\` now runs in \`${spec}\``)
-  if (lacked.length > 50) console.log(`- and ${lacked.length - 50} more`)
+  for (const spec of unknown) console.log(`- \`${spec}\``)
   process.exitCode = 1
 }
 
