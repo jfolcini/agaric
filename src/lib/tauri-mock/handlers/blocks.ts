@@ -113,7 +113,7 @@ const PURGE_DEPTH_SATURATION = 99
  *     is in the cohort instead.
  *   - `page_aliases` (page_id side).
  *   - `block_drafts` (block_id side, migration 0038; the backend pins it in
- *     `hard_delete_block_cascades_to_block_drafts_m93`). Invisible until #5057
+ *     `hard_delete_block_cascades_to_block_drafts`). Invisible until #5057
  *     gave the mock a real drafts store — before that `list_drafts` was
  *     hardcoded to `[]`, so a leaked row had nothing to leak into.
  */

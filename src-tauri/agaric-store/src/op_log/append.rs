@@ -213,7 +213,7 @@ async fn append_local_op_in_tx_with_provenance(
     // None for `delete_attachment` which targets an attachment_id only.
     let block_id: Option<&str> = op_payload.block_id();
 
-    // SQL-review B-4 / migration 0064: extract attachment_id for the
+    // Migration 0064: extract attachment_id for the
     // indexed column. Returns Some only for the two attachment-bearing
     // variants (`add_attachment` / `delete_attachment`); every other
     // variant yields None and the column is NULL (excluded by the

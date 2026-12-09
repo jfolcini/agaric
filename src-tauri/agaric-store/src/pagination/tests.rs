@@ -20,7 +20,7 @@ const FIXED_DELETED_AT: &str = "2025-01-15T00:00:00+00:00";
 
 /// Insert a block with optional parent and position.
 ///
-/// SQL-review §5.3 — stamps `page_id` per post-migration-0066 invariant.
+/// Stamps `page_id` per post-migration-0066 invariant.
 async fn insert_block(
     pool: &SqlitePool,
     id: &str,
@@ -191,7 +191,7 @@ fn cursor_projected_agenda_key_roundtrips_block_id_and_source() {
     assert_eq!(
         cursor.deleted_at.as_deref(),
         Some("2050-04-10"),
-        "the date belongs in the H-8 date-carrier slot"
+        "the date belongs in the agenda date-carrier slot"
     );
     let decoded = Cursor::decode(&cursor.encode().unwrap()).unwrap();
     assert_eq!(cursor, decoded);
@@ -644,7 +644,7 @@ async fn list_children_sentinel_positions_sort_after_positioned() {
         Some(2),
     )
     .await;
-    // P-18: Use sentinel value instead of NULL for tag-like blocks
+    // Use sentinel value instead of NULL for tag-like blocks
     insert_block(
         &pool,
         "TAG00001",
@@ -2561,8 +2561,8 @@ async fn list_agenda_range_exhaustive_walk_returns_all_items_once() {
 }
 
 #[tokio::test]
-async fn list_agenda_range_cursor_uses_ac_date_not_block_dates_h8() {
-    // H-8 regression: the cursor must encode `ac.date`, not
+async fn list_agenda_range_cursor_uses_ac_date_not_block_dates() {
+    // Regression: the cursor must encode `ac.date`, not
     // `b.due_date` / `b.scheduled_date`. When an agenda_cache row's
     // date comes from a non-column source (e.g. a property), the
     // cursor would otherwise drift and page 2 would skip or duplicate
@@ -2622,7 +2622,7 @@ async fn list_agenda_range_cursor_uses_ac_date_not_block_dates_h8() {
         cursor.deleted_at.as_deref(),
         Some("2025-03-11"),
         "cursor.deleted_at must encode ac.date, not b.due_date — \
-         this is the H-8 regression"
+         this is the cursor-date regression"
     );
     assert_eq!(
         cursor.id, "01J0000000000000000000000B",
@@ -3816,7 +3816,7 @@ async fn list_children_exactly_limit_items_returns_no_next_cursor() {
 // CTE oracle: verify optimized (no IFNULL) query matches original
 // ====================================================================
 
-/// Oracle: the old IFNULL-based list_children query (pre-P-18).
+/// Oracle: the old IFNULL-based list_children query (before the sentinel-value change).
 async fn list_children_ifnull_oracle(
     pool: &SqlitePool,
     parent_id: Option<&str>,
@@ -5673,7 +5673,7 @@ async fn list_trash_filters_by_space() {
 // is ignored — the existing recursive CTE already scopes to a single
 // space because every page belongs to exactly one space.
 
-mod tests_p8 {
+mod space_scoped_history_tests {
     use super::super::*;
     use super::{
         SPACE_A_ID, SPACE_B_ID, assign_to_space, insert_block, insert_op_log_entry,
@@ -6989,11 +6989,11 @@ async fn list_unfinished_tasks_exhaustive_walk_no_dupes_or_gaps() {
 }
 
 // ====================================================================
-// SQL-review §5.3 — migration 0066 (COALESCE-removal backfill)
+// Migration 0066 (COALESCE-removal backfill)
 // ====================================================================
 //
-// NOTE: the plan body named this migration 0065; H-2 claimed 0065 first
-// (`0065_page_link_cache.sql`), so §5.3 bumped to 0066.
+// NOTE: the plan body named this migration 0065; the page-link roll-up cache claimed 0065
+// first (`0065_page_link_cache.sql`), so this one bumped to 0066.
 
 #[tokio::test]
 async fn blocks_page_id_for_pages_post_migration_0066() {
@@ -7085,7 +7085,7 @@ async fn space_filter_does_not_scan_blocks_post_section_5_3() {
         });
         assert!(
             !bad,
-            "post-§5.3 space-filter SQL ({label}) must not fall back to a \
+            "post-migration-0066 space-filter SQL ({label}) must not fall back to a \
              full SCAN of `blocks`. Got plan:\n{plan_text}"
         );
     }
@@ -7160,7 +7160,7 @@ async fn space_filter_pre_and_post_section_5_3_match() {
     .unwrap();
 
     // Pre-migration phrasing routed space membership through the owning page's
-    // `block_properties(key='space')` row; post-§5.3 / #534 it reads the
+    // `block_properties(key='space')` row; post-migration-0066 / #534 it reads the
     // denormalised `blocks.space_id` column. Both must yield the same id set.
     let pre: Vec<String> = sqlx::query_scalar(
         "SELECT id FROM blocks b \
@@ -7176,7 +7176,7 @@ async fn space_filter_pre_and_post_section_5_3_match() {
 
     assert_eq!(
         post, pre,
-        "post-§5.3 `b.space_id = ?` must match the pre-migration \
+        "post-migration-0066 `b.space_id = ?` must match the pre-migration \
          `COALESCE(b.page_id, b.id) IN (space pages)` id set (correctness guard)."
     );
     assert!(post.iter().any(|id| id == PAGE_IN_X));

@@ -1755,7 +1755,7 @@ async fn restore_page_to_op_finds_delete_attachment_in_page_scope() {
         .unwrap();
     mat.flush_background().await.unwrap();
 
-    // PAGE-SCOPED restore (not __all__) — before B-59 fix, the
+    // PAGE-SCOPED restore (not __all__) — before the page-scoped restore fix, the
     // delete_attachment op was silently missed because it has
     // $.attachment_id instead of $.block_id.
     let result = restore_page_to_op_inner(
@@ -1774,7 +1774,7 @@ async fn restore_page_to_op_finds_delete_attachment_in_page_scope() {
     // discovered (counted as skipped) rather than silently missed.
     assert_eq!(
         result.non_reversible_skipped, 1,
-        "page-scoped restore should find the delete_attachment op (B-59 fix)"
+        "page-scoped restore should find the delete_attachment op"
     );
     assert_eq!(
         result.ops_reverted, 1,
@@ -2836,7 +2836,7 @@ async fn revert_delete_property_restores_value() {
 /// listings that was never GC'd. After undo the row must be GONE, not
 /// merely stamped with `deleted_at`.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn revert_add_attachment_hard_deletes_row_c7() {
+async fn revert_add_attachment_hard_deletes_row() {
     let (pool, _dir) = test_pool().await;
     let mat = Materializer::new(pool.clone());
 
@@ -4137,7 +4137,7 @@ async fn apply_reverse_remove_tag_on_nonexistent_is_idempotent() {
     )
     .await;
 
-    // RemoveTag is intentionally idempotent (B-64): deleting a nonexistent
+    // RemoveTag is intentionally idempotent: deleting a nonexistent
     // association is a harmless no-op, symmetric with AddTag's INSERT OR IGNORE.
     assert!(
         result.is_ok(),
@@ -4728,7 +4728,7 @@ async fn undo_set_space_restores_space_id_604() {
 // Per-page mode is space-bound by `page_id` already, so the scope is a
 // no-op there (ignored at the SQL bind site).
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn pend18_list_page_history_scope_parity() {
+async fn list_page_history_scope_parity() {
     let (pool, _dir) = test_pool().await;
     let mat = Materializer::new(pool.clone());
 
@@ -5043,7 +5043,7 @@ async fn undo_ops_are_flagged_is_undo_659() {
 
 const OTHER_DEV: &str = "test-device-OTHER";
 
-/// Toggle the H-13 append-only bypass sentinel so a test can rewrite
+/// Toggle the op-log immutability bypass sentinel so a test can rewrite
 /// `op_log.created_at` to carve deterministic grouping windows.
 async fn set_op_log_mutation_bypass(pool: &SqlitePool, on: bool) {
     let sql = if on {

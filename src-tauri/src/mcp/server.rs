@@ -6,7 +6,7 @@
 //!
 //! - [`serve`] / `serve_unix` / `serve_pipe` (the latter is
 //!   `#[cfg(windows)]`, so it is absent from a non-Windows doc build) — accept-loop with the
-//!   H-2 enable/disable gate and the disconnect signal.
+//!   MCP enable/disable gate and the disconnect signal.
 //! - `run_connection` — per-connection lifecycle wrapper threading
 //!   [`super::McpLifecycle`]'s connection counter and the disconnect grace
 //!   period.
@@ -264,7 +264,7 @@ where
 /// can kick every in-flight client at once. The accept loop itself
 /// also consults `lifecycle.enabled` on every iteration and races
 /// `accept().await` against the level-triggered `shutdown_signal` watch
-/// channel (#2824) so a `mcp_set_enabled(false)` (H-2) wakes the loop —
+/// channel (#2824) so a `mcp_set_enabled(false)` wakes the loop —
 /// even if the disable fired while the loop was mid-FFI — whereupon it
 /// observes the cleared gate and returns, releasing the listener so the
 /// OS port / socket file is freed and a subsequent re-enable can re-bind
@@ -286,7 +286,7 @@ where
     }
 }
 
-/// H-2: returns `true` when the lifecycle gate is closed and the accept
+/// Returns `true` when the lifecycle gate is closed and the accept
 /// loop should drop its listener and exit. `None` lifecycle (test /
 /// headless callers) is treated as "always enabled" so the loop runs
 /// until it is `abort()`ed.
@@ -331,12 +331,12 @@ where
     RO: ToolRegistry,
     RW: ToolRegistry,
 {
-    // #636 — consecutive accept-failure counter driving the M-53-style
+    // #636 — consecutive accept-failure counter driving the
     // exponential back-off. Reset to zero by every successful accept.
     let mut accept_failure_count: u32 = 0;
 
     loop {
-        // H-2: per-iteration gate. A `mcp_set_enabled(false)` clears
+        // Per-iteration gate. A `mcp_set_enabled(false)` clears
         // `enabled` and notifies, so we either short-circuit here on
         // the next pass or wake from the `select!` below and re-check
         // on the wrapped iteration. Either way we return cleanly and
@@ -410,7 +410,7 @@ where
             None => continue,
         };
 
-        // H-2: re-check the gate before spawning a handler. If the
+        // Re-check the gate before spawning a handler. If the
         // disconnect signal raced an in-flight `accept()` and won the
         // syscall but the user actually disabled the surface, drop the
         // freshly-accepted stream rather than leaking a connection
@@ -445,14 +445,14 @@ where
 {
     // The pipe path is threaded through from the bound listener
     // (captured on the `SocketKind::Pipe` variant) so each successor
-    // instance is created on the namespace that was bound (M-83).
+    // instance is created on the namespace that was bound.
     let pipe_path = pipe_path.as_str();
 
     // #636 — consecutive connect-failure counter; see `serve_unix`.
     let mut accept_failure_count: u32 = 0;
 
     loop {
-        // H-2: per-iteration gate. See `serve_unix` for the rationale.
+        // Per-iteration gate. See `serve_unix` for the rationale.
         if lifecycle_disabled(lifecycle.as_ref()) {
             tracing::info!(
                 target: "mcp",
@@ -511,7 +511,7 @@ where
             None => continue,
         }
 
-        // H-2: re-check the gate before handing the freshly-connected
+        // Re-check the gate before handing the freshly-connected
         // pipe instance to a handler.
         if lifecycle_disabled(lifecycle.as_ref()) {
             tracing::info!(
@@ -539,14 +539,14 @@ where
         // "enabled" -> Settings shows the toggle on, yet nothing is
         // listening). Mirrors the #636 hardening applied to `connect()`.
         //
-        // I-MCP-2: `first_pipe_instance(false)` — the initial bind in
+        // `first_pipe_instance(false)` — the initial bind in
         // `bind_socket` (`mcp/mod.rs`) claimed namespace ownership with
         // `first_pipe_instance(true)` as the per-process double-launch lock;
         // successors must NOT re-claim it (re-claiming would either fail
         // spuriously or, worse, race another instance into accepting a
         // connection meant for us).
         pipe = loop {
-            // H-2: honor a disable that arrived while we were retrying.
+            // Honor a disable that arrived while we were retrying.
             if lifecycle_disabled(lifecycle.as_ref()) {
                 tracing::info!(
                     target: "mcp",
@@ -728,7 +728,7 @@ mod tests_rmcp;
 //
 // `serve_pipe` previously hard-coded the successor pipe path to a
 // constant, which re-bound a second server's successor named-pipe
-// instances onto the first one's namespace (M-83). The fix threads the
+// instances onto the first one's namespace. The fix threads the
 // bound pipe path through the `SocketKind::Pipe { server, path }` variant
 // so the type system makes the correct path available to the accept loop.
 //
@@ -737,19 +737,19 @@ mod tests_rmcp;
 // Are gated `#[cfg(windows)]`. On Linux/macOS the module compiles
 // to nothing; the existing `serve_unix` path is unaffected.
 #[cfg(test)]
-mod tests_m83 {
+mod pipe_namespace_tests {
     // Compile-time signature checks. These run on every platform and
     // catch the case where a future refactor drops the threaded path
     // and reintroduces the constant fallback.
     //
     // The `SocketKind::Pipe` variant must carry both a `server` and a
     // `path: String` field — verified at compile time on Windows by
-    // the destructuring patterns in `tests_m83_windows::*` below. On
+    // the destructuring patterns in `pipe_namespace_windows_tests::*` below. On
     // unix this module collapses to the sanity checks that the public
     // surface still builds.
 
     #[cfg(windows)]
-    mod tests_m83_windows {
+    mod pipe_namespace_windows_tests {
         use crate::mcp::server::{PlaceholderRegistry, serve};
         use crate::mcp::test_support;
         use crate::mcp::{MCP_PIPE_PATH, McpLifecycle, SocketKind};
@@ -776,7 +776,7 @@ mod tests_m83 {
         /// the second connect failed: the successor was created on the
         /// constant's namespace instead.
         #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-        async fn m83_serve_pipe_uses_threaded_path_not_hardcoded_constant() {
+        async fn serve_pipe_uses_threaded_path_not_hardcoded_constant() {
             let pipe_path = unique_pipe_path("threaded");
 
             // Make sure the chosen path is genuinely distinct from the
@@ -856,7 +856,7 @@ mod tests_m83 {
         /// variant without anyone noticing because the heavy
         /// integration test above happens to still compile.
         #[test]
-        fn m83_socket_kind_pipe_carries_threaded_path() {
+        fn socket_kind_pipe_carries_threaded_path() {
             let path = r"\\.\pipe\agaric-mcp-m83-shape-check";
             let server = ServerOptions::new()
                 .first_pipe_instance(true)

@@ -248,7 +248,7 @@ pub(super) fn build_fts_fetch(
     // Optional tag_ids filter (ALL semantics).
     //
     // Dedupe + canonical-UPPERCASE-normalise the caller's `tag_ids` before
-    // binding via the shared `normalize_tag_ids` helper (SQL-A6). See that
+    // binding via the shared `normalize_tag_ids` helper. See that
     // helper's docs for why the normalisation matters (a mixed-case or
     // duplicate id would otherwise silently zero out the ALL-tags predicate).
     let active_tag_ids = crate::fts::filter_builder::normalize_tag_ids(tag_ids);

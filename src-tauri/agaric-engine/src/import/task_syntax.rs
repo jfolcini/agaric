@@ -167,7 +167,7 @@ const TASK_KEYWORDS: [(&str, &str); 12] = [
     ("CANCEL", "CANCELLED"),
 ];
 
-/// The Org priority cookies an import reads (D7) and the `priority` each is
+/// The Org priority cookies an import reads and the `priority` each is
 /// stored as: the letter, which the import command maps to the first, second
 /// or third option of the `priority` definition.
 const ORG_PRIORITIES: [(&str, &str); 3] = [("[#A]", "A"), ("[#B]", "B"), ("[#C]", "C")];
@@ -197,7 +197,7 @@ fn split_org_priority(text: &str) -> Option<(&'static str, &str)> {
 }
 
 /// `true` when `text`, a block's first line after its markers, reads as a
-/// task keyword or a priority cookie under the outline reading (D7), which
+/// task keyword or a priority cookie under the outline reading, which
 /// removes the backslash Agaric's old Logseq-style export wrote before one
 /// (decision 3, #6277: no writer writes it now). It looks past a leading run
 /// of backslashes, as [`needs_task_marker_escape`] does, so the escape is
@@ -239,7 +239,7 @@ pub(super) fn is_planning_line(trimmed: &str) -> bool {
     })
 }
 
-/// The properties a planning line writes (D7): `scheduled_date` for
+/// The properties a planning line writes: `scheduled_date` for
 /// `SCHEDULED:` and `due_date` for `DEADLINE:`, each from a `<YYYY-MM-DD …>`
 /// timestamp, and `repeat` for a repeater the timestamps carry. `None` when
 /// any part of the line is something else, so the line stays text. Each
@@ -337,7 +337,7 @@ pub(super) struct TaskFields {
 /// optional ` ^anchor`: each signifier and the text up to the next one is a
 /// field. One [`task_field`] reads leaves the text, with the one space before
 /// the first; any other stays, counted. A signifier after a `\` is text, the
-/// escape [`write_task_fields`] writes, which is removed (D3). With none
+/// escape [`write_task_fields`] writes, which is removed. With none
 /// read, the line is kept as written, less those escapes.
 pub(super) fn split_task_fields(line: &str, done: bool) -> TaskFields {
     let anchor_at = OBSIDIAN_BLOCK_ANCHOR_RE

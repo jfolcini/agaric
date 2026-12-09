@@ -1472,10 +1472,6 @@ async fn rebuild_all_caches_populates_all_three() {
     );
 }
 
-// ====================================================================
-// Audit findings: F03, F04, F05, F23
-// ====================================================================
-
 #[tokio::test]
 async fn tags_cache_usage_excludes_deleted_tagged_blocks() {
     let (pool, _dir) = test_pool().await;
@@ -1638,7 +1634,7 @@ async fn rebuild_agenda_cache_excludes_null_due_date_from_blocks_column() {
 }
 
 // ====================================================================
-// agenda_cache — DONE blocks must still appear (B-50)
+// agenda_cache — DONE blocks must still appear
 // ====================================================================
 
 #[tokio::test]
@@ -1732,7 +1728,7 @@ async fn projected_cache_excludes_done_blocks() {
 }
 
 // ====================================================================
-// reindex_block_links — ((ULID)) block references (F-4)
+// reindex_block_links — ((ULID)) block references
 // ====================================================================
 
 /// `((ULID))` block-reference tokens must be extracted and tracked in
@@ -2259,7 +2255,7 @@ async fn block_links_split_dangling_target_skipped() {
 }
 
 // ====================================================================
-// projected_agenda_cache (P-16) — CTE oracle test
+// projected_agenda_cache — CTE oracle test
 // ====================================================================
 
 /// Helper: insert a repeating block with a due_date and repeat property.
@@ -2720,7 +2716,7 @@ async fn projected_cache_done_blocks_excluded() {
 
 /// Forces the chunked `INSERT OR IGNORE` path in
 /// [`rebuild_projected_agenda_cache`] by creating enough projections to
-/// span multiple `MAX_SQL_PARAMS / 3 = 333`-row chunks. Pre-M-18 the
+/// span multiple `MAX_SQL_PARAMS / 3 = 333`-row chunks. Before chunked inserts the
 /// rebuild emitted one INSERT per row; this test asserts the post-fix
 /// chunked code lands every projection correctly.
 #[tokio::test]
@@ -2846,7 +2842,7 @@ async fn projected_agenda_cache_split_chunked_rebuild_handles_large_input() {
 }
 
 // ====================================================================
-// agenda_cache — source UPDATE path (T-12)
+// agenda_cache — source UPDATE path
 // ====================================================================
 
 /// The incremental rebuild has an UPDATE path for when a `(date, block_id)`
@@ -2970,7 +2966,7 @@ async fn agenda_cache_source_update_property_key_change() {
 /// Exercises the chunked DELETE / `INSERT OR IGNORE` path in
 /// [`rebuild_agenda_cache`] with a diff large enough to span multiple
 /// chunks (`MAX_SQL_PARAMS / 2 = 499` for DELETE,
-/// `MAX_SQL_PARAMS / 3 = 333` for INSERT). Pre-M-18 the rebuild emitted
+/// `MAX_SQL_PARAMS / 3 = 333` for INSERT). Before chunked inserts the rebuild emitted
 /// one statement per row — this test would still pass on the loop, but
 /// asserts the post-fix chunked path produces the same observable diff
 /// across two rebuilds (initial fill + mutation).
@@ -3907,7 +3903,7 @@ async fn page_id_split_chunked_rebuild_handles_large_input() {
 }
 
 // ====================================================================
-// page_link_cache (SQL-review §H-2)
+// page_link_cache
 // ====================================================================
 
 async fn seed_page_link_fixture(
@@ -4224,7 +4220,7 @@ async fn reindex_block_links_waits_for_competing_writer() {
 }
 
 // ---------------------------------------------------------------------------
-// Issue #108 B-C3: aggregate UPSERT + NOT EXISTS DELETE rewrite must
+// Issue #108: aggregate UPSERT + NOT EXISTS DELETE rewrite must
 // produce the same end state as the original per-target loop across the
 // full mix of {insert / update / delete} operations in one call.
 // ---------------------------------------------------------------------------
@@ -4336,7 +4332,7 @@ async fn reindex_page_link_cache_for_block_multi_target_full_lifecycle() {
 /// space-holding page is soft-deleted resolves to no space and is dropped
 /// (invariant #9).
 #[tokio::test]
-async fn reindex_block_links_cross_space_pushdown_preserves_soft_delete_p6() {
+async fn reindex_block_links_cross_space_pushdown_preserves_soft_delete() {
     let (pool, _dir) = test_pool().await;
 
     // Two space marker pages (the `value_ref` FK target).
@@ -4814,7 +4810,7 @@ async fn rebuild_block_tag_refs_cache_excludes_cross_space_375() {
 /// (link), reindexes, and asserts the `page_link_cache` source is the
 /// page id.
 #[tokio::test]
-async fn reindex_page_link_cache_rolls_up_to_owning_page_c9b() {
+async fn reindex_page_link_cache_rolls_up_to_owning_page() {
     let (pool, _dir) = test_pool().await;
 
     async fn insert_node(
@@ -4886,7 +4882,7 @@ async fn reindex_page_link_cache_rolls_up_to_owning_page_c9b() {
 /// the child count walks the tree, the inbound count is pinned with a
 /// literal too).
 #[tokio::test]
-async fn rebuild_pages_cache_recomputes_counts_c2() {
+async fn rebuild_pages_cache_recomputes_counts() {
     let (pool, _dir) = test_pool().await;
 
     // Helper: insert a block with an explicit page_id (the rebuild's

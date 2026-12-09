@@ -124,7 +124,7 @@ pub async fn list_page_links_inner_with_cap(
         _ => None,
     };
 
-    // SQL-review §H-2: read from the materialised `page_link_cache`
+    // Read from the materialised `page_link_cache`
     // (populated by `cache::reindex_page_link_cache_for_block` on every
     // `ReindexBlockLinks` task, and rebuilt en masse by
     // `RebuildPageLinkCache` on delete/restore/purge cascades) instead

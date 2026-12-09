@@ -1412,7 +1412,7 @@ impl SyncOrchestrator {
                 self.on_op_log_batch(records, is_last).await
             }
 
-            // ---- File transfer (F-14) ---------------------------------------
+            // ---- File transfer ---------------------------------------
             // File-transfer messages are read directly off the wire by
             // `sync_files::run_file_transfer_{initiator,responder}` after the
             // daemon-layer loop exits on `SyncState::Complete`. One reaching

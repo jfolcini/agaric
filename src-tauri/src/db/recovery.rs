@@ -1437,7 +1437,7 @@ struct ReplayDiagnostics {
 /// provably correct result). Read an entry as "verify this subtree", not as
 /// "this subtree is wrong".
 ///
-/// The engine's R27 walks (`collect_subtree_ids_unbounded`,
+/// The engine's walks (`collect_subtree_ids_unbounded`,
 /// `nearest_tombstoned_ancestor`) re-anchor past the cap and warn when they
 /// cross it. This replay's cascades cannot: they run before `sqlx::migrate!`,
 /// at whatever era `max_applied_migration` names, and the batched re-anchoring
@@ -1815,7 +1815,7 @@ enum CascadeReach {
     ///
     /// WHY the `NULL` matters, stated once for both arms and both their tests:
     /// on the disaster path `reproject_blocks_from_engine` (Pass C) drives every
-    /// block through R9's live-under-tombstone sweep. A `NULL` reads there as
+    /// block through the live-under-tombstone sweep. A `NULL` reads there as
     /// `(sql None, ancestor Some)`, so the sweep fires and stamps the NEAREST
     /// tombstoned ancestor's cohort — the converged-tree answer of #4188/#4204,
     /// where `deleted_at` is a function of the tree and not of replay order. A
@@ -2480,15 +2480,15 @@ async fn climb_to_tombstoned_ancestor(
     // #4112; this is the third interpreter of the same op (#2894)
     // and it must agree with them, or the rebuild diverges from the
     // table it is supposed to reconstruct. Nothing downstream heals
-    // it either: `reproject_block_deleted_at_from_engine`'s R9
+    // it either: `reproject_block_deleted_at_from_engine`'s
     // sweep resolves the same merge, but only over a sync import's
     // changed set, so a block nobody touches again stays orphaned.
     //
     // The rule (cascade-soft-delete the moved subtree at the
-    // nearest tombstoned ancestor's `deleted_at`) is R9's and
+    // nearest tombstoned ancestor's `deleted_at`) is the sweep's and
     // #4112's. Since #4233 the downward REACH of the two walks it
     // is built from agrees; what still differs is the DEPTH bound
-    // (R27 re-anchors past the cap, this replay stops at it and
+    // (the engine re-anchors past the cap, this replay stops at it and
     // REPORTS the truncation, #4232) — see
     // `sweep_move_under_tombstoned_ancestor`'s doc comment for why
     // sweeping is the only candidate behaviour that CONVERGES with
@@ -2850,8 +2850,8 @@ async fn sweep_under_ancestor(
         // REACH (#4233): `CascadeReach::Active` — see the variant's
         // doc for why, and why this arm and the `delete_block` arm
         // below must carry the SAME reach. The residual gap to the
-        // engine is depth only: its walk is unbounded (R27
-        // re-anchoring), this one stops at the depth-100 cap and
+        // engine is depth only: its walk is unbounded (it
+        // re-anchors), this one stops at the depth-100 cap and
         // REPORTS the truncation (#4232).
         // #4232/#4289: the sweep's own reach, answered off the
         // SAME walk the UPDATE below is keyed on — one enumeration
@@ -4749,7 +4749,7 @@ mod tests {
     ///
     /// `B > X(tombstoned) > Y(live)`, then `Move(B → P)` with `P` tombstoned.
     /// The sweep's walk is `CascadeReach::Active`: it stops AT `X` instead of
-    /// descending through it, so `Y` keeps its `NULL` and R9's Pass C sweep is
+    /// descending through it, so `Y` keeps its `NULL` and the Pass C sweep is
     /// still free to give it `X`'s cohort — the nearest tombstoned ancestor in
     /// the converged tree (#4188/#4204). The pre-#4233 standard walk reached
     /// `Y` and stamped it with `P`'s cohort instead, which the resurrection
@@ -5222,7 +5222,7 @@ mod tests {
     // ---------------------------------------------------------------------
     // #4232: every recursive cascade here stops dead at DESCENDANT_DEPTH_CAP.
     //
-    // The engine's R27 walks re-anchor past the cap and warn; these cannot (the
+    // The engine's walks re-anchor past the cap and warn; these cannot (the
     // batched walk is written against the head shape and this pass runs before
     // `sqlx::migrate!`). So the truncation stays and the SILENCE goes: each of
     // the five capped walks in this file now files a `CascadeTruncation`

@@ -239,7 +239,7 @@ fn validate_endpoint_id(endpoint_id: &str) -> Result<(), AppError> {
 /// This is the responder's identity lookup, and the direction matters: the QUIC
 /// handshake authenticates a **key**, and this answers which Agaric `DeviceId` — if any
 /// — that key was bound to at pairing. A key with no row is a peer this device has
-/// never paired with, which is the S-1 gate's whole input.
+/// never paired with, which is the unpaired-device gate's whole input.
 ///
 /// `endpoint_id` must be the canonical spelling; see `validate_endpoint_id`.
 ///
@@ -266,7 +266,7 @@ fn validate_endpoint_id(endpoint_id: &str) -> Result<(), AppError> {
 /// check — has always carried `WHERE peer_id != ''`. Without the same predicate here the
 /// two queries disagree about what a row *means*: a row whose `peer_id` is `''` would be
 /// invisible to everything a user can act on while still resolving at the responder's
-/// S-1 gate, and resolving there is what makes the #855 passphrase proof unnecessary.
+/// unpaired-device gate, and resolving there is what makes the #855 passphrase proof unnecessary.
 /// A row nobody can see must not be a row that authorizes a session. The predicate is
 /// repeated rather than assumed because the two queries have to agree by construction,
 /// not by every write path being careful.
@@ -1948,7 +1948,7 @@ mod tests {
 
         bind_endpoint_id(&pool, "peer-A", KEY_A).await.unwrap();
 
-        // This is the S-1 gate's input: a genuine, authenticated key that this
+        // This is the unpaired-device gate's input: a genuine, authenticated key that this
         // device has simply never paired with.
         let found = get_peer_ref_by_endpoint_id(&pool, KEY_B).await.unwrap();
         assert!(
@@ -2133,8 +2133,8 @@ mod tests {
     /// Before this, `list_peer_refs` (`WHERE peer_id != ''`) and
     /// `get_peer_ref_by_endpoint_id` (no such filter) disagreed about what this row
     /// means: invisible to the device list and to unpair, and yet the thing the
-    /// responder's S-1 gate resolves the authenticated key to — which is what makes the
-    /// #855 passphrase proof unnecessary for the rest of that session.
+    /// responder's unpaired-device gate resolves the authenticated key to — which is what
+    /// makes the #855 passphrase proof unnecessary for the rest of that session.
     #[tokio::test]
     async fn a_row_with_no_device_id_is_invisible_to_the_lookup_that_authorizes_it() {
         let (pool, _dir) = test_pool().await;
@@ -2166,7 +2166,7 @@ mod tests {
             "list_peer_refs must not surface the nameless row"
         );
 
-        // 2. What the responder's S-1 gate sees must be the same nothing. This is the
+        // 2. What the responder's unpaired-device gate sees must be the same nothing. This is the
         //    half that was missing: the key resolved to a peer the UI cannot show,
         //    cannot unpair, and cannot check `already_bound_elsewhere` against.
         let found = get_peer_ref_by_endpoint_id(&pool, KEY_A).await.unwrap();
@@ -2262,7 +2262,7 @@ mod tests {
     /// and migration 0107's column CHECK admits it. It is nonetheless not a compressed
     /// Edwards point: `EndpointId::from_str` decompresses, finds no `x` for that `y`,
     /// and refuses. Before this, the write path stored it happily and every consumer
-    /// that parsed it back — the S-5 lock probe, dial targeting — hit a value the
+    /// that parsed it back — the per-peer lock probe, dial targeting — hit a value the
     /// column had promised was a key.
     ///
     /// The two halves are asserted together on purpose. "the writer rejects it" is

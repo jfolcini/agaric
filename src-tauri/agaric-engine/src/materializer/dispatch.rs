@@ -94,7 +94,7 @@ pub const FULL_CACHE_REBUILD_TASKS: [MaterializeTask; 9] = [
     MaterializeTask::RebuildProjectedAgendaCache,
     MaterializeTask::RebuildTagInheritanceCache,
     MaterializeTask::RebuildPageIds,
-    // SQL-review §H-2: the page-level link roll-up cache feeds
+    // The page-link roll-up cache (`page_link_cache`) feeds
     // `list_page_links_inner`. Soft-delete / restore / purge cascades
     // can drop or re-introduce page edges (every block under the
     // deleted subtree had its `block_links` rows removed by the CASCADE

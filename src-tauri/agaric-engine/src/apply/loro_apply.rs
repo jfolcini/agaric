@@ -1571,7 +1571,7 @@ pub async fn apply_move_block_via_loro(
     }
     // #4112: a remote move can land a LIVE block under a TOMBSTONED ancestor —
     // the concurrent delete-on-A / move-on-B merge. Sweep it into that
-    // ancestor's trash cohort (the SAME R9 rule the snapshot-import path
+    // ancestor's trash cohort (the SAME rule the snapshot-import path
     // applies); see `sweep_move_under_tombstoned_ancestor` for why a sweep
     // rather than the local path's rejection is the convergent answer. The
     // `sql_only` arm runs the byte-identical tail, so the two arms cannot

@@ -113,7 +113,7 @@ fn count(counts: &mut HashMap<char, usize>, text: &str) {
 
 /// What each line of `input` may give up to the grammar: [`LINE_SYNTAX`],
 /// the `::` of a `key:: value` line or of a `key::` line clearing a
-/// property in a buffer (P7), and the `^` of an anchor. When an import
+/// property in a buffer, and the `^` of an anchor. When an import
 /// warns that it dropped property lines, every property-shaped line may
 /// go. Tabs stay tabs: every parser reads `-\t-` as the `- -` marker pair.
 fn consumable(input: &str, warnings: &[String]) -> HashMap<char, usize> {
@@ -145,7 +145,7 @@ fn consumable(input: &str, warnings: &[String]) -> HashMap<char, usize> {
 /// ([`consumable`]) or a warning names the loss. The soup never types a
 /// `listStyle` or `todo_state` key, so those properties are what a list
 /// marker or a checkbox stands for and are not counted. A marker the
-/// grammar reads where the writer meant text, such as S5's `- ` line in a
+/// grammar reads where the writer meant text, such as a `- ` line in a
 /// column-0 fence, is consumed by the grammar's own rule, so this cannot
 /// see it; the corpus snapshots pin that. The multisets are per document,
 /// not per line, so a character lost on one line goes unseen when the same

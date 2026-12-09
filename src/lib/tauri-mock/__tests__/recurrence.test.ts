@@ -2,7 +2,7 @@
  * The mock's port of the backend's recurrence date math (`../recurrence.ts`),
  * checked against the vectors the backend's own tests assert. Inputs and
  * expected outputs are copied from `src-tauri/agaric-engine/src/recurrence/mod.rs`
- * (`tests`), `src-tauri/agaric-engine/src/recurrence/parser.rs` (`tests_m80`,
+ * (`tests`), `src-tauri/agaric-engine/src/recurrence/parser.rs` (`yearly_recurrence_tests`,
  * `repeat_rule_validation_tests_3647`), `src-tauri/agaric-store/src/recurrence_math.rs`
  * (`repeat_rule_shape_tests`) and `src-tauri/src/recurrence/tests.rs`. Where
  * the Rust test reads `chrono::Local::now()`, this one passes a fixed `NOW`.

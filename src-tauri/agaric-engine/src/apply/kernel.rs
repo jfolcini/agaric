@@ -135,7 +135,7 @@ pub async fn apply_op_projected_with_mode(
                 record.device_id,
             );
         }
-        // C-2b: advance the cursor in the same tx so `apply + cursor` are
+        // Advance the cursor in the same tx so `apply + cursor` are
         // atomic. A crash before the caller commits rolls both back together;
         // the cursor never points ahead of materialised state.
         advance_apply_cursor(tx, record.seq).await?;
@@ -152,7 +152,7 @@ pub async fn apply_op_projected_with_mode(
     Ok(effects)
 }
 
-/// C-2b: advance the materializer apply cursor inside the apply tx so
+/// Advance the materializer apply cursor inside the apply tx so
 /// `apply + cursor` are atomic. The cursor is monotonic (`MAX`), so
 /// out-of-order replay attempts (or mixed-direction batches) are no-ops.
 ///
@@ -928,7 +928,7 @@ async fn apply_move_block_op(
     effects: &mut ApplyEffects,
 ) -> Result<PreOpState, AppError> {
     let p: MoveBlockPayload = serde_json::from_str(&record.payload)?;
-    // E4: capture the moved block's owning page BEFORE the
+    // Capture the moved block's owning page BEFORE the
     // projection reparents it. A cross-page reparent recomputes
     // `page_id` for the moved subtree, so the source page loses
     // descendants and the destination page gains them — both
@@ -1077,7 +1077,7 @@ async fn collect_cohort_deleted_at(
     // #1055: mirror `project_restore_block_to_sql`'s cohort-contiguous
     // walk exactly so the captured fanout set equals the rows the UPDATE
     // clears (the recursive arm descends only through same-cohort blocks).
-    // R27: the walk is depth-UNBOUNDED (batched capped CTEs, re-anchored at
+    // The walk is depth-UNBOUNDED (batched capped CTEs, re-anchored at
     // the depth-100 boundary) because the restore projection it mirrors now
     // walks unbounded too — a capped capture would restore the deep tail in
     // SQL while leaving it tombstoned in the engine.
@@ -1130,7 +1130,7 @@ pub async fn collect_delete_cohort(
     conn: &mut sqlx::SqliteConnection,
     p: &DeleteBlockPayload,
 ) -> Result<Vec<String>, AppError> {
-    // R27: depth-UNBOUNDED walk (batched capped CTEs, re-anchored at the
+    // Depth-UNBOUNDED walk (batched capped CTEs, re-anchored at the
     // depth-100 boundary) so the captured fan-out cohort matches the
     // now-unbounded SQL cascade (`project_delete_block_to_sql`). A capped
     // capture would leave every node past the cap engine-live while SQL
