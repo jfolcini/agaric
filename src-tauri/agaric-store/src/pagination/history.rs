@@ -277,7 +277,20 @@ pub async fn list_page_history(
 /// list materialised every block id of the space on every call. The
 /// `?N IS NULL` switches on the two filters stay: neither has an index to
 /// lose. A definition op (a definition write, a rename or a merge) belongs to
-/// the space its `block_id` names, whose block is in no space (#5841). `idx_op_log_created` holds `created_at`
+/// the space its `block_id` names, whose block is in no space (#5841).
+///
+/// #7343 — a purge deletes its subtree's rows, so an op whose block has no row
+/// is listed unless a `purge_block` of that block records another space
+/// (`PurgeBlockPayload::space_id`). That keeps a purge and its root's earlier
+/// ops in the root's space. Ops no purge records a space for are listed in
+/// every space, since hiding them is worse than repeating them: a purge
+/// written before the field, and a block purged as a descendant, which has no
+/// purge op of its own. The attachment arms still resolve through a row, so a
+/// purged block's attachment deletes and renames stay out. The purge probe
+/// runs only for a block with no row and reads that block's ops by
+/// `idx_op_log_block_created`.
+///
+/// `idx_op_log_created` holds `created_at`
 /// alone, so rows that share a millisecond still sort in a temp B-tree, one
 /// tie group at a time
 /// (`LAST 2 TERMS OF ORDER BY`). `pagination::tests::global_history_keyset_5424`
@@ -337,6 +350,15 @@ async fn global_history_first_page(
                         ) \
                     ) \
                 ) \
+                OR ( \
+                    ol.block_id IS NOT NULL \
+                    AND NOT EXISTS (SELECT 1 FROM blocks gone WHERE gone.id = ol.block_id) \
+                    AND NOT EXISTS ( \
+                        SELECT 1 FROM op_log purge \
+                        WHERE purge.block_id = ol.block_id AND purge.op_type = 'purge_block' \
+                        AND json_extract(purge.payload, '$.space_id') <> ?2 \
+                    ) \
+                ) \
             )) \
          ORDER BY ol.created_at DESC, ol.seq DESC, ol.device_id DESC \
          LIMIT ?3",
@@ -385,6 +407,15 @@ async fn global_history_after(
                                 AND sb.space_id = ?2 \
                             ) \
                         ) \
+                    ) \
+                ) \
+                OR ( \
+                    ol.block_id IS NOT NULL \
+                    AND NOT EXISTS (SELECT 1 FROM blocks gone WHERE gone.id = ol.block_id) \
+                    AND NOT EXISTS ( \
+                        SELECT 1 FROM op_log purge \
+                        WHERE purge.block_id = ol.block_id AND purge.op_type = 'purge_block' \
+                        AND json_extract(purge.payload, '$.space_id') <> ?2 \
                     ) \
                 ) \
             )) \

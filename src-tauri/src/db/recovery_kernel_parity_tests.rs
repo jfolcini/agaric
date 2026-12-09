@@ -420,6 +420,7 @@ async fn purge_via_kernel(
 ) {
     let payload = OpPayload::PurgeBlock(PurgeBlockPayload {
         block_id: BlockId::from_trusted(id),
+        space_id: None,
     });
     let record = agaric_store::op_log::append_local_op(pool, DEVICE_ID, payload)
         .await

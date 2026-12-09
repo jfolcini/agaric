@@ -206,6 +206,7 @@ async fn apply_op_purge() {
         &pool,
         OpPayload::PurgeBlock(PurgeBlockPayload {
             block_id: BlockId::test_id("APPLY_PURGE_1"),
+            space_id: None,
         }),
     )
     .await;
@@ -241,6 +242,7 @@ async fn apply_op_purge_records_sql_only_fallback() {
         &pool,
         OpPayload::PurgeBlock(PurgeBlockPayload {
             block_id: BlockId::test_id("APPLY_PURGE_FALLBACK_1"),
+            space_id: None,
         }),
     )
     .await;

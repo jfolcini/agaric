@@ -3242,6 +3242,7 @@ async fn a_local_purge_cascades_the_deferred_row_away_5712() {
             &mut conn,
             &agaric_store::op::PurgeBlockPayload {
                 block_id: agaric_core::ulid::BlockId::from_trusted(P_5712),
+                space_id: None,
             },
         )
         .await

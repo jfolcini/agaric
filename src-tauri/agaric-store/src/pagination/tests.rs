@@ -5942,7 +5942,8 @@ mod global_history_keyset_5424 {
 
     /// The `__all__` query before #5424: an OR-chain keyset behind a
     /// `?2 IS NULL` switch, and the space as an `IN` list. Kept as the oracle
-    /// the rewrite must agree with (AGENTS.md § Performance Conventions).
+    /// the rewrite must agree with (AGENTS.md § Performance Conventions). Its
+    /// last arm is #7343's, for a block with no row, spelled as `NOT IN` lists.
     const ORACLE_SQL: &str = "SELECT ol.device_id, ol.seq, ol.op_type, ol.payload, ol.created_at, \
                 ol.is_replicated, \
                 CASE WHEN ol.origin LIKE 'agent:%' THEN substr(ol.origin, 7) END AS agent \
@@ -5976,6 +5977,11 @@ mod global_history_keyset_5424 {
                         ) \
                     ) \
                 ) \
+                OR (ol.block_id NOT IN (SELECT id FROM blocks) \
+                    AND ol.block_id NOT IN ( \
+                        SELECT purge.block_id FROM op_log purge \
+                        WHERE purge.op_type = 'purge_block' \
+                        AND json_extract(purge.payload, '$.space_id') <> ?7)) \
             )) \
          ORDER BY ol.created_at DESC, ol.seq DESC, ol.device_id DESC \
          LIMIT ?5";
@@ -6223,11 +6229,12 @@ mod global_history_keyset_5424 {
             }
         }
         // Rows per (op_type, space), in loop order: the unfiltered walk sees
-        // the whole fixture, and every filter but the unknown space keeps rows.
+        // the whole fixture, and every space lists GHOST's ops, the unknown
+        // one nothing else (#7343).
         assert_eq!(
             counts,
             vec![
-                TOTAL_OPS, 77, 61, 0, 88, 30, 23, 0, 22, 22, 15, 0, 17, 4, 3, 0
+                TOTAL_OPS, 91, 75, 14, 88, 36, 29, 6, 22, 22, 15, 0, 17, 4, 3, 0
             ]
         );
     }
@@ -6323,6 +6330,145 @@ mod global_history_keyset_5424 {
         );
     }
 
+    async fn insert_purge(
+        pool: &SqlitePool,
+        device_id: &str,
+        seq: i64,
+        block_id: &str,
+        space_id: Option<&str>,
+        created_at: i64,
+    ) {
+        let mut payload = serde_json::json!({ "block_id": block_id });
+        if let Some(space_id) = space_id {
+            payload["space_id"] = space_id.into();
+        }
+        sqlx::query(
+            "INSERT INTO op_log (device_id, seq, hash, op_type, payload, created_at, block_id) \
+             VALUES (?, ?, 'h', 'purge_block', ?, ?, ?)",
+        )
+        .bind(device_id)
+        .bind(seq)
+        .bind(payload.to_string())
+        .bind(created_at)
+        .bind(block_id)
+        .execute(pool)
+        .await
+        .unwrap();
+    }
+
+    /// The `created_at` of every row the space's History lists, newest first,
+    /// read one row a page so every row after the first comes from the cursor
+    /// statement.
+    async fn listed(pool: &SqlitePool, op_type: Option<&str>, space: &str) -> Vec<i64> {
+        let mut cursor = None;
+        let mut times = Vec::new();
+        loop {
+            let page = PageRequest::new(cursor, Some(1)).unwrap();
+            let listed = list_page_history(pool, "__all__", op_type, Some(space), &page)
+                .await
+                .unwrap();
+            times.extend(listed.items.iter().map(|e| e.created_at));
+            if !listed.has_more {
+                return times;
+            }
+            cursor = listed.next_cursor;
+        }
+    }
+
+    /// #7343: a purge deletes the block's row, so its space is the one the
+    /// purge op records, and the block's earlier ops follow it there. The
+    /// purge is another device's, as a peer's purge of a block edited here is.
+    #[tokio::test]
+    async fn global_history_lists_a_purged_blocks_ops_in_the_space_its_purge_records_7343() {
+        let (pool, _dir) = test_pool().await;
+        insert_space_block(&pool, SPACE_A_ID, "A").await;
+        insert_space_block(&pool, SPACE_B_ID, "B").await;
+        insert_op(
+            &pool,
+            "dev-a",
+            1,
+            "create_block",
+            Some("GONE_A"),
+            None,
+            1_001,
+        )
+        .await;
+        insert_op(
+            &pool,
+            "dev-a",
+            2,
+            "delete_block",
+            Some("GONE_A"),
+            None,
+            1_002,
+        )
+        .await;
+        insert_purge(&pool, "dev-b", 1, "GONE_A", Some(SPACE_A_ID), 1_003).await;
+        insert_op(
+            &pool,
+            "dev-a",
+            3,
+            "create_block",
+            Some("GONE_B"),
+            None,
+            1_004,
+        )
+        .await;
+        insert_purge(&pool, "dev-a", 4, "GONE_B", Some(SPACE_B_ID), 1_005).await;
+
+        assert_eq!(
+            listed(&pool, Some("purge_block"), SPACE_A_ID).await,
+            vec![1_003],
+            "History › Purge in A: A's purge, not B's"
+        );
+        assert_eq!(
+            listed(&pool, None, SPACE_A_ID).await,
+            vec![1_003, 1_002, 1_001],
+            "A: the purge and the block's earlier ops"
+        );
+        assert_eq!(
+            listed(&pool, None, SPACE_B_ID).await,
+            vec![1_005, 1_004],
+            "B: its own purged block's ops only"
+        );
+    }
+
+    /// #7343: an op whose block is gone and whose space no purge records is
+    /// listed in every space, not hidden: a purge from before the payload
+    /// carried a space, and a block purged as another's descendant, which
+    /// has no purge op of its own.
+    #[tokio::test]
+    async fn global_history_lists_ops_of_a_purge_without_a_space_in_every_space_7343() {
+        let (pool, _dir) = test_pool().await;
+        insert_space_block(&pool, SPACE_A_ID, "A").await;
+        insert_space_block(&pool, SPACE_B_ID, "B").await;
+        insert_op(&pool, "dev-a", 1, "create_block", Some("OLD"), None, 1_001).await;
+        insert_op(
+            &pool,
+            "dev-a",
+            2,
+            "edit_block",
+            Some("OLD_CHILD"),
+            None,
+            1_002,
+        )
+        .await;
+        insert_purge(&pool, "dev-a", 3, "OLD", None, 1_003).await;
+
+        for space in [SPACE_A_ID, SPACE_B_ID] {
+            assert_eq!(
+                listed(&pool, None, space).await,
+                vec![1_003, 1_002, 1_001],
+                "space {space}"
+            );
+            assert_eq!(
+                listed(&pool, Some("purge_block"), space).await,
+                vec![1_003],
+                "History › Purge, space {space}"
+            );
+        }
+    }
+
     #[tokio::test]
     async fn global_history_rejects_cursor_without_integer_created_at_5424() {
         let (pool, _dir) = test_pool().await;
@@ -6381,6 +6527,15 @@ mod global_history_keyset_5424 {
                     ) \
                 ) \
             ) \
+            OR ( \
+                ol.block_id IS NOT NULL \
+                AND NOT EXISTS (SELECT 1 FROM blocks gone WHERE gone.id = ol.block_id) \
+                AND NOT EXISTS ( \
+                    SELECT 1 FROM op_log purge \
+                    WHERE purge.block_id = ol.block_id AND purge.op_type = 'purge_block' \
+                    AND json_extract(purge.payload, '$.space_id') <> ?2 \
+                ) \
+            ) \
         )) \
      ORDER BY ol.created_at DESC, ol.seq DESC, ol.device_id DESC \
      LIMIT ?3";
@@ -6412,6 +6567,15 @@ mod global_history_keyset_5424 {
                             AND sb.space_id = ?2 \
                         ) \
                     ) \
+                ) \
+            ) \
+            OR ( \
+                ol.block_id IS NOT NULL \
+                AND NOT EXISTS (SELECT 1 FROM blocks gone WHERE gone.id = ol.block_id) \
+                AND NOT EXISTS ( \
+                    SELECT 1 FROM op_log purge \
+                    WHERE purge.block_id = ol.block_id AND purge.op_type = 'purge_block' \
+                    AND json_extract(purge.payload, '$.space_id') <> ?2 \
                 ) \
             ) \
         )) \
@@ -6510,6 +6674,13 @@ mod global_history_keyset_5424 {
                         );
                         assert!(
                             !lines.iter().any(|l| l.contains("LIST SUBQUERY")),
+                            "{label}: {lines:#?}"
+                        );
+                        // #7343: the purge probe seeks the walked row's block.
+                        assert!(
+                            space.is_none()
+                                || lines.iter().any(|l| l
+                                    == "SEARCH purge USING INDEX idx_op_log_block_created (block_id=?)"),
                             "{label}: {lines:#?}"
                         );
                     }

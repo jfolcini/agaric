@@ -225,6 +225,12 @@ pub struct RestoreBlockPayload {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PurgeBlockPayload {
     pub block_id: BlockId,
+    /// The space the block was in, which History lists the purge and the
+    /// block's earlier ops under: the purge deletes the row that held it
+    /// (#7343). `None` for a block in no space and on ops written before the
+    /// field existed; omitted then, so those ops keep their hash.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub space_id: Option<BlockId>,
 }
 
 /// Payload for the `move_block` op — reparents a block under a new parent at a
@@ -1175,6 +1181,7 @@ mod tests {
             }),
             OpPayload::PurgeBlock(PurgeBlockPayload {
                 block_id: BlockId::from_string(TEST_BID).unwrap(),
+                space_id: None,
             }),
             OpPayload::MoveBlock(MoveBlockPayload {
                 block_id: BlockId::from_string(TEST_BID).unwrap(),
