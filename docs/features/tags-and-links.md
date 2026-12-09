@@ -9,8 +9,8 @@ Inline references store the target's ULID and resolve its display name when rend
 Tags are first-class entities — each tag is a record with its own page in the **Tags** view.
 
 - **Inline insertion**: type `@` or `#` inside the editor to open the **AtTagPicker**.
-  Pick an existing tag or create a new one; the *Create* row comes last, as in the `[[` picker, so `Enter` on a partial name takes the existing tag it starts (#7040).
-  The `@` query ends at a space unless an existing tag's name goes on with it, and a query holding a space offers no *Create* row, so `meet @ 5pm` or `@alice about it` stays text and Enter splits the block (#6530).
+  Pick an existing tag or create a new one; the *Create* row comes last, as in the `[[` picker, so `Enter` on a partial name takes the existing tag it starts.
+  The `@` query ends at a space unless an existing tag's name goes on with it, and a query holding a space offers no *Create* row, so `meet @ 5pm` or `@alice about it` stays text and Enter splits the block.
 - **Typed tags**: `#project` followed by a character that ends a name (a space, or punctuation other than `-`, `_` and `/`) becomes the tag `project` without picking (the existing tag of that name in any case, else a new one), and that character stays after it; `#[[multi word]]` becomes the existing tag `multi word`, else the tag `multi-word`.
   A `#project` still text when the block is saved (the picker dismissed, the caret moved away, the block left with Enter or a click) becomes the tag then.
   Typing reads tags by the rule import and paste use, Obsidian's: a tag starts the text or follows whitespace, and its name needs a non-digit.
@@ -53,7 +53,6 @@ Tags are first-class entities — each tag is a record with its own page in the 
   Nothing is written to the block: tagging one `projects/website` does not attach `projects`, and a tag's own page lists and counts only the blocks carrying that exact tag.
 - **Tag colour**: assign a colour in the Tags view; the chip uses it everywhere.
   The colour is the tag's `color` property, so it syncs to your other devices and survives a reinstall.
-  A colour set by an older version that never reached the property still shows on the device that set it.
 - **Usage count**: the Tags view shows how many pages and blocks carry each tag, attached or written inline: the rows the tag's own page lists.
   A template page and the blocks on it are not counted, as that page leaves them out.
 - **Rename**: edit the title in the Tags view → tag page header, or rename the tag's notes page within `Tag/`: `Tag/old` to `Tag/new` renames the tag to `new`.
@@ -62,7 +61,7 @@ Tags are first-class entities — each tag is a record with its own page in the 
   When another page or tag already holds the new name, the rename is refused and says to rename or delete that one first.
 - **No whitespace in a new name**: creating a tag in the Tags view, or renaming one there or by its page title, to a name holding a space is refused with a message to use `-` (`deep-work`), since Obsidian's `#tag` ends at a space; a picker's *Create* row (`@`, `#`, the page header's) offers the dashed name instead.
   An imported or pasted `#[[multi word]]` naming no tag becomes `multi-word`, and the import or paste names it in its warnings.
-  A tag named with a space before this rule keeps working, `#[[…]]` still reads it, and the export writes it as `#[[name]]` until it is renamed.
+  An existing tag whose name holds a space keeps working, `#[[…]]` still reads it, and the export writes it as `#[[name]]` until it is renamed.
 
 ## Boolean tag queries
 
@@ -104,7 +103,6 @@ The page header shows inherited tags as dashed, italic chips; a `tag:` search do
   Other touch devices keep the chip's tooltip.
 - **Reference count**: a block that a `((ref))` or a block embed points at shows how many blocks on other pages do, beside its chips: always in block mode, and in page mode on the block the pointer, the cursor or the focus is in, as its property chips show.
   Activating it zooms the block, where its incoming links list (the journal's week and stream views show no references, so there it only zooms); in page mode the page switches to block mode first, as page mode has no zoom.
-  A page's counts come in one read when it opens.
   Page links count in the Incoming links header instead.
 - **Preview a page link**: hold **Ctrl** (**Cmd** on macOS) while hovering a `[[…]]` chip, or press it with the pointer already resting there, and the same popover shows the page's title and its first few top-level blocks, with **Open**, as Obsidian's page preview does in its editor.
   A plain hover opens nothing, nor does a quick tap of **Ctrl** or a shortcut such as **Ctrl + B** typed with the pointer there, which also closes an open preview; it has no keyboard chord, and touch devices do not show it.
@@ -171,10 +169,8 @@ Where a `((block reference))` shows a title chip, an embed renders the target bl
 
 ## Cross-space links
 
-A link whose target is in a different space **does not navigate** — it renders as a broken-link chip whose popover, opened by a tap or click, explains it and offers *Remove link* (`Ctrl+Z` restores it; a labelled link keeps its label as text).
-To follow such a target, **switch space** first.
-See [spaces.md](spaces.md) → *Cross-space links* for the full rule.
-A link whose target was deleted renders and explains itself the same way, with the same *Remove link* and `Ctrl+Z`.
+A link whose target is in a different space, or was deleted, **does not navigate**: it renders as a broken-link chip whose popover explains it and offers *Remove link* ([spaces.md](spaces.md#cross-space-links)).
+To follow a target in another space, **switch space** first.
 
 ## References
 
@@ -268,9 +264,9 @@ The content and page cells stay links, and a key the app keeps itself (`created_
 
 ## Tag references in property values
 
-A property of type *ref* can point at a tag as well as a page (e.g. a custom `area` key holding `@ops`).
+A property of type *ref* holds a block id, so it can point at a tag as well as a page, though the page picker offers pages only.
 Tag references resolve like page links: rename-safe, click-to-navigate.
-Note the built-in `assignee` and `location` keys are plain text, not refs.
+The default `assignee` and `location` keys are plain text, not refs.
 
 ## Pitfalls to know
 
@@ -279,14 +275,8 @@ Note the built-in `assignee` and `location` keys are plain text, not refs.
   Two devices that each create `#project` while apart merge the two after they sync: the device that made the newer tag moves every chip and inline reference to the older one and deletes the newer, and a device that is gone, or a block of another space holding or naming the newer tag, leaves both tags in place ([Sync](sync.md#how-sync-runs)).
 - **A tag filter cannot ask for one tag without the tags nested under it.**
   `tag:#projects` always includes `projects/website`.
-  The tag's own page lists the blocks carrying exactly that tag.
-- **A block reference is a link, not a copy.**
-  The `((…))` chip carries the target's title and nothing else — no children, no live content.
-  To pull a block's actual content onto another page, use an **embed**.
 - **Incoming mentions are case-insensitive substring matches.**
   They can be noisy if a page title is a common word.
   Use page aliases (or rename) to disambiguate.
 - **Backlink filters are local to the section.**
   Incoming links and Incoming mentions have independent filter state.
-- **Picker can't find a page from another space.**
-  Switch space first (intentional — see [spaces.md](spaces.md)).
