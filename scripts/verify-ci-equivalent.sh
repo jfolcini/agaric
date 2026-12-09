@@ -2883,6 +2883,16 @@ if [ "$HAS_MCP" = "1" ]; then
   echo ""
   echo "→ Phase F: MCP UDS smoke + externalBin verify (MCP paths touched)"
 
+  # The smoke runs the built `agaric-mcp` bridge, so the release build goes first.
+  extbin_log="$(mktemp -t pre-push-extbin.XXXXXX)"
+  if ! node scripts/prepare-external-bins.mjs >"$extbin_log" 2>&1; then
+    echo "  ✗ prepare-external-bins.mjs (release) failed"
+    tail -100 "$extbin_log" | sed 's/^/      /'
+    rm -f "$extbin_log"
+    exit 1
+  fi
+  rm -f "$extbin_log"
+
   smoke_log="$(mktemp -t pre-push-mcp-smoke.XXXXXX)"
   if ! (cd src-tauri && cargo nextest run --lib --features ci-smoke --profile ci \
     -E 'test(stub_binary_)') >"$smoke_log" 2>&1; then
@@ -2893,15 +2903,6 @@ if [ "$HAS_MCP" = "1" ]; then
   fi
   rm -f "$smoke_log"
   echo "  ✓ MCP UDS smoke"
-
-  extbin_log="$(mktemp -t pre-push-extbin.XXXXXX)"
-  if ! node scripts/prepare-external-bins.mjs >"$extbin_log" 2>&1; then
-    echo "  ✗ prepare-external-bins.mjs (release) failed"
-    tail -100 "$extbin_log" | sed 's/^/      /'
-    rm -f "$extbin_log"
-    exit 1
-  fi
-  rm -f "$extbin_log"
 
   if ! src-tauri/target/release/agaric-mcp --version >/dev/null 2>&1; then
     echo "  ✗ agaric-mcp --version failed"

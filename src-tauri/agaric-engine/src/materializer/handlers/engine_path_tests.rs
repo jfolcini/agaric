@@ -582,6 +582,7 @@ async fn apply_op_tx_purge_block_engine_path() {
     let payload = OpPayload::PurgeBlock(PurgeBlockPayload {
         block_id: BlockId::from_trusted(BLOCK_ID),
         space_id: None,
+        descendants: Vec::new(),
     });
     let record = agaric_store::op_log::append_local_op(&pool, DEVICE_ID, payload)
         .await
@@ -689,6 +690,7 @@ async fn apply_op_tx_remote_purge_of_soft_deleted_block_clears_engine_tombstone_
     let purge_payload = OpPayload::PurgeBlock(PurgeBlockPayload {
         block_id: BlockId::from_trusted(BLOCK_ID),
         space_id: None,
+        descendants: Vec::new(),
     });
     let purge_record = agaric_store::op_log::append_local_op(&pool, DEVICE_ID, purge_payload)
         .await

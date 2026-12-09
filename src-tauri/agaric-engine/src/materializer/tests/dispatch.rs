@@ -179,6 +179,7 @@ async fn dispatch_op_purge_block() {
         OpPayload::PurgeBlock(PurgeBlockPayload {
             block_id: BlockId::test_id("blk-p"),
             space_id: None,
+            descendants: Vec::new(),
         }),
     )
     .await;

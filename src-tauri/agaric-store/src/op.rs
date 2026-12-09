@@ -231,6 +231,11 @@ pub struct PurgeBlockPayload {
     /// field existed; omitted then, so those ops keep their hash.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub space_id: Option<BlockId>,
+    /// The blocks purged with `block_id`, in id order: they get no purge op of
+    /// their own, so History places their ops by this list (#7343). Omitted
+    /// when empty, as on ops written before the field existed.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub descendants: Vec<BlockId>,
 }
 
 /// Payload for the `move_block` op — reparents a block under a new parent at a
@@ -1182,6 +1187,7 @@ mod tests {
             OpPayload::PurgeBlock(PurgeBlockPayload {
                 block_id: BlockId::from_string(TEST_BID).unwrap(),
                 space_id: None,
+                descendants: Vec::new(),
             }),
             OpPayload::MoveBlock(MoveBlockPayload {
                 block_id: BlockId::from_string(TEST_BID).unwrap(),

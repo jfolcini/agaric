@@ -243,11 +243,16 @@ function inSpace(entry: MockOpLogEntry, spaceId: string): boolean {
   const block = blocks.get(blockId)
   if (block !== undefined) return ownerSpaceOf(block) === spaceId
   // #7343 — a block with no row was purged: its ops are listed in every space
-  // unless its purge records another one.
+  // unless a purge records another one for it, as its root or a descendant.
   return !opLog.some((o) => {
-    if (o.op_type !== 'purge_block' || opBlockId(o) !== blockId) return false
-    const purgedFrom = (JSON.parse(o.payload) as { space_id?: string }).space_id
-    return purgedFrom !== undefined && purgedFrom !== spaceId
+    if (o.op_type !== 'purge_block') return false
+    const purge = JSON.parse(o.payload) as {
+      block_id: string
+      space_id?: string
+      descendants?: string[]
+    }
+    if (purge.space_id === undefined || purge.space_id === spaceId) return false
+    return purge.block_id === blockId || (purge.descendants ?? []).includes(blockId)
   })
 }
 

@@ -772,6 +772,7 @@ async fn dispatch_purge_block_enqueues_full_cache_rebuild_plus_fts_removal() {
         OpPayload::PurgeBlock(PurgeBlockPayload {
             block_id: BlockId::test_id("blk-m39-p"),
             space_id: None,
+            descendants: Vec::new(),
         }),
     )
     .await;
@@ -830,6 +831,7 @@ async fn apply_op_purge_block_removes_block_tag_inherited_when_block_is_tag() {
         OpPayload::PurgeBlock(PurgeBlockPayload {
             block_id: BlockId::test_id("M_BUG46_TAG"),
             space_id: None,
+            descendants: Vec::new(),
         }),
     )
     .await;
@@ -1281,6 +1283,7 @@ async fn an_applied_purge_strips_the_target_from_the_ref_6843() {
         OpPayload::PurgeBlock(PurgeBlockPayload {
             block_id: BlockId::test_id(root),
             space_id: None,
+            descendants: Vec::new(),
         }),
     )
     .await;

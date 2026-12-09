@@ -233,6 +233,7 @@ mod engine_apply_unit_tests {
         OpPayload::PurgeBlock(PurgeBlockPayload {
             block_id: BlockId::from_trusted(block_id),
             space_id: None,
+            descendants: Vec::new(),
         })
     }
 

@@ -280,15 +280,15 @@ pub async fn list_page_history(
 /// the space its `block_id` names, whose block is in no space (#5841).
 ///
 /// #7343 — a purge deletes its subtree's rows, so an op whose block has no row
-/// is listed unless a `purge_block` of that block records another space
-/// (`PurgeBlockPayload::space_id`). That keeps a purge and its root's earlier
-/// ops in the root's space. Ops no purge records a space for are listed in
-/// every space, since hiding them is worse than repeating them: a purge
-/// written before the field, and a block purged as a descendant, which has no
-/// purge op of its own. The attachment arms still resolve through a row, so a
-/// purged block's attachment deletes and renames stay out. The purge probe
-/// runs only for a block with no row and reads that block's ops by
-/// `idx_op_log_block_created`.
+/// is listed unless a `purge_block` records another space for that block: as
+/// its root, or among the `descendants` purged with it
+/// (`PurgeBlockPayload`). That keeps a purge and its subtree's earlier ops in
+/// the root's space. An op no purge records a space for is listed in every
+/// space, since hiding it is worse than repeating it: one from a purge
+/// written before those fields. The attachment arms still resolve through a
+/// row, so a purged block's attachment deletes and renames stay out. The list
+/// of blocks purged from other spaces is built once a statement, from the
+/// purge ops alone (`idx_op_log_purge_ops`, migration 0138).
 ///
 /// `idx_op_log_created` holds `created_at`
 /// alone, so rows that share a millisecond still sort in a temp B-tree, one
@@ -353,9 +353,14 @@ async fn global_history_first_page(
                 OR ( \
                     ol.block_id IS NOT NULL \
                     AND NOT EXISTS (SELECT 1 FROM blocks gone WHERE gone.id = ol.block_id) \
-                    AND NOT EXISTS ( \
-                        SELECT 1 FROM op_log purge \
-                        WHERE purge.block_id = ol.block_id AND purge.op_type = 'purge_block' \
+                    AND ol.block_id NOT IN ( \
+                        SELECT purge.block_id FROM op_log purge \
+                        WHERE purge.op_type = 'purge_block' \
+                        AND json_extract(purge.payload, '$.space_id') <> ?2 \
+                        UNION ALL \
+                        SELECT descendant.value \
+                        FROM op_log purge, json_each(purge.payload, '$.descendants') descendant \
+                        WHERE purge.op_type = 'purge_block' \
                         AND json_extract(purge.payload, '$.space_id') <> ?2 \
                     ) \
                 ) \
@@ -412,9 +417,14 @@ async fn global_history_after(
                 OR ( \
                     ol.block_id IS NOT NULL \
                     AND NOT EXISTS (SELECT 1 FROM blocks gone WHERE gone.id = ol.block_id) \
-                    AND NOT EXISTS ( \
-                        SELECT 1 FROM op_log purge \
-                        WHERE purge.block_id = ol.block_id AND purge.op_type = 'purge_block' \
+                    AND ol.block_id NOT IN ( \
+                        SELECT purge.block_id FROM op_log purge \
+                        WHERE purge.op_type = 'purge_block' \
+                        AND json_extract(purge.payload, '$.space_id') <> ?2 \
+                        UNION ALL \
+                        SELECT descendant.value \
+                        FROM op_log purge, json_each(purge.payload, '$.descendants') descendant \
+                        WHERE purge.op_type = 'purge_block' \
                         AND json_extract(purge.payload, '$.space_id') <> ?2 \
                     ) \
                 ) \

@@ -103,3 +103,28 @@ test.describe('a touch tablet keeps the pinned sidebar @mobile', () => {
     await expect(page.getByTestId('mobile-sidebar-trigger')).toHaveCount(0)
   })
 })
+
+// #1422 — the first phone launch explains the touch gestures once. The config
+// presets the seen-flag for every other spec; this one starts without it.
+test.describe('the gesture coach mark @mobile @boot', () => {
+  test.use({
+    storageState: async ({ baseURL }, provide) => {
+      const localStorage = [{ name: 'agaric-onboarding-done', value: 'true' }]
+      await provide({ cookies: [], origins: [{ origin: baseURL ?? '', localStorage }] })
+    },
+  })
+
+  test('Got it dismisses it and stores the seen-flag later launches check', async ({ page }) => {
+    await waitForBoot(page)
+    const coachMark = page.getByRole('dialog', { name: 'Touch gestures' })
+    await expect(coachMark).toBeVisible()
+
+    await coachMark.getByRole('button', { name: 'Got it' }).click()
+    await expect(coachMark).toHaveCount(0)
+    // A closed coach mark renders nothing, so no on-screen signal says a later
+    // launch had its chance to open it; the flag is what that launch reads.
+    await expect
+      .poll(() => page.evaluate(() => localStorage.getItem('agaric-gesture-coachmark-seen')))
+      .toBe('true')
+  })
+})

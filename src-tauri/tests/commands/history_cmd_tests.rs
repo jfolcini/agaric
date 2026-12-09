@@ -1391,6 +1391,12 @@ async fn history_lists_a_purge_and_the_purged_blocks_ops_in_its_space_7343() {
         let page = space_page(&pool, &mat).await;
         ensure_test_space_b(&pool).await;
         let doomed = append_child(&pool, &mat, &page, "doomed").await;
+        // Made in an order the subtree walk does not return sorted: `under_b`
+        // is older than `under_a`, and the walk reaches `a`'s children first.
+        let a = append_child(&pool, &mat, &doomed, "a").await;
+        let b = append_child(&pool, &mat, &doomed, "b").await;
+        let under_b = append_child(&pool, &mat, &b, "under b").await;
+        let under_a = append_child(&pool, &mat, &a, "under a").await;
         delete_block_inner(&pool, DEV, &mat, doomed.clone())
             .await
             .unwrap();
@@ -1422,6 +1428,27 @@ async fn history_lists_a_purge_and_the_purged_blocks_ops_in_its_space_7343() {
             purges[0].1["space_id"], TEST_SPACE_ID,
             "{variant}: the op records the block's space"
         );
+        assert_eq!(
+            purges[0].1["descendants"],
+            serde_json::json!([a.as_str(), b.as_str(), under_b.as_str(), under_a.as_str()]),
+            "{variant}: and the blocks purged with it, in id order"
+        );
+        for descendant in [&a, &under_a] {
+            assert_eq!(
+                history_of_block_in_space(&pool, TEST_SPACE_ID, None, descendant)
+                    .await
+                    .len(),
+                1,
+                "{variant}: a descendant's create stays in its space's History"
+            );
+            assert_eq!(
+                history_of_block_in_space(&pool, TEST_SPACE_B_ID, None, descendant)
+                    .await
+                    .len(),
+                0,
+                "{variant}: and out of another space's"
+            );
+        }
         let op_types: Vec<String> = history_of_block_in_space(&pool, TEST_SPACE_ID, None, &doomed)
             .await
             .into_iter()

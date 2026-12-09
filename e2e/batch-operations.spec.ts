@@ -137,6 +137,48 @@ test.describe('Batch block operations @editor', () => {
   // 4. Ctrl+A selects all blocks
   // =========================================================================
 
+  test('a row’s checkbox adds it to the selection; the bar’s DOING, DONE and Clear set every selected block, and Clear selection ends it', async ({
+    page,
+  }) => {
+    const blocks = page.locator('[data-testid="sortable-block"]')
+    const batchToolbar = page.getByTestId('batch-toolbar')
+    const ids = [SEED_IDS.BLOCK_GS_1, SEED_IDS.BLOCK_GS_3]
+    const states = () =>
+      Promise.all(
+        ids.map(
+          async (blockId) =>
+            (await ipc<{ todo_state: string | null }>(page, 'get_block', { blockId })).todo_state,
+        ),
+      )
+    const selectFirstAndThird = async () => {
+      await blocks
+        .nth(0)
+        .locator('[data-testid="block-static"]')
+        .click({ modifiers: ['Control'], position: { x: 6, y: 6 } })
+      // One selected block brings no bar (#6547), but every row its checkbox.
+      await expect(selectedCheckboxes(blocks.nth(0))).toHaveCount(1)
+      await blocks.nth(2).getByRole('checkbox', { name: 'Select block' }).click()
+      await expect(batchToolbar).toContainText('2')
+    }
+
+    // Each state ends the selection.
+    for (const [name, state] of [
+      ['DOING', 'DOING'],
+      ['DONE', 'DONE'],
+      ['Clear', null],
+    ] as const) {
+      await selectFirstAndThird()
+      await batchToolbar.getByRole('button', { name, exact: true }).click()
+      await expect.poll(states).toEqual([state, state])
+      await expect(batchToolbar).toHaveCount(0)
+    }
+
+    await selectFirstAndThird()
+    await batchToolbar.getByRole('button', { name: 'Clear selection', exact: true }).click()
+    await expect(batchToolbar).toHaveCount(0)
+    await expect(selectedCheckboxes(page)).toHaveCount(0)
+  })
+
   test('Ctrl+A selects all blocks when no block is focused', async ({ page }) => {
     const blocks = page.locator('[data-testid="sortable-block"]')
     const blockCount = await blocks.count()
