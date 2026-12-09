@@ -22,12 +22,13 @@ import { useCallback, useRef, useState } from 'react'
 import { invalidateDerivedCaches } from '@/hooks/derived-caches'
 import { unwrap } from '@/lib/app-error'
 import { type ImportAnchor, type ImportMerge, commands } from '@/lib/bindings'
+import { formatErrorForDisplay } from '@/lib/error-display'
 import { t } from '@/lib/i18n'
 import { importMarkdown } from '@/lib/ipc-helpers'
 import { logger } from '@/lib/logger'
 import { PREFERENCES, writePreference } from '@/lib/preferences'
 import { requireActiveScope } from '@/lib/space-scope'
-import { type ImportUnit, importErrorReason } from '@/lib/vault-import'
+import { type ImportUnit } from '@/lib/vault-import'
 import { notifyUndoNewAction } from '@/stores/page-blocks-reducers'
 import { useResolveStore } from '@/stores/resolve'
 import { useTabsStore } from '@/stores/tabs'
@@ -191,7 +192,7 @@ async function linkImported(
     return unwrap(await commands.linkImportAnchors(spaceId, anchors, deferred))
   } catch (err) {
     logger.error('DataSettingsTab', 'linking the imported notes failed', undefined, err)
-    return [t('data.importLinkingFailed', { reason: importErrorReason(err) })]
+    return [t('data.importLinkingFailed', { reason: formatErrorForDisplay(err) })]
   }
 }
 
@@ -275,18 +276,14 @@ export function useImportRunner(): UseImportRunner {
 
   // #1927 — navigate to a just-imported page. The run result keeps only the
   // page title (`navTitle`), so resolve the title→id through
-  // `resolvePageByAlias` (a page's title is one of its aliases), scoped to
-  // the target space, then reuse the app's `navigateToPage` action. No-op
-  // if the title can't be resolved (e.g. the page was renamed out from
-  // under us) — the import itself already succeeded.
+  // `resolvePageTitle`, scoped to the target space, then reuse the app's
+  // `navigateToPage` action. No-op if no page holds the title (e.g. the page
+  // was renamed out from under us) — the import itself already succeeded.
   const goToImportedPage = useCallback(
     async (title: string, spaceId: string) => {
       try {
-        const hit = unwrap(await commands.resolvePageByAlias(title, requireActiveScope(spaceId)))
-        if (hit) {
-          const [pageId, resolvedTitle] = hit
-          navigateToPage(pageId, resolvedTitle ?? title)
-        }
+        const hit = unwrap(await commands.resolvePageTitle(title, requireActiveScope(spaceId)))
+        if (hit.page_id !== null) navigateToPage(hit.page_id, hit.title)
       } catch (err) {
         logger.error(
           'DataSettingsTab',
@@ -345,7 +342,7 @@ export function useImportRunner(): UseImportRunner {
           undefined,
           err,
         )
-        allWarnings.push(t('data.importMergeCheckFailed', { reason: importErrorReason(err) }))
+        allWarnings.push(t('data.importMergeCheckFailed', { reason: formatErrorForDisplay(err) }))
         cancelled = true
       }
 
@@ -437,7 +434,7 @@ export function useImportRunner(): UseImportRunner {
               { fileName: unit.name },
               err,
             )
-            failedFiles.push({ name: unit.name, reason: importErrorReason(err) })
+            failedFiles.push({ name: unit.name, reason: formatErrorForDisplay(err) })
           }
           // Count bytes regardless of success — the user has waited on this unit
           // either way, so the secondary line reflects forward progress.

@@ -10,7 +10,7 @@
  * - Mod-k keyboard shortcut: dispatches a custom DOM event so the React
  *   FormattingToolbar can open the link edit popover.
  * - Paste-to-link: pasting a bare URL with empty selection inserts a linked
- *   text node instead of plain text (F-40).
+ *   text node instead of plain text.
  * - A link to an attachment, `[label](attachment:<id>)`, keeps its href, which
  *   TipTap's scheme allow-list would blank, and Ctrl/Cmd+Click downloads it.
  *

@@ -1,4 +1,4 @@
-# sqruff — SQL lint for src-tauri/migrations/*.sql (MAINT-88).
+# sqruff — SQL lint for src-tauri/migrations/*.sql.
 #
 # Scope: SQLite DDL migrations only. Inline `sqlx::query!` strings in Rust are
 # NOT linted (default sqruff does not extract inline SQL, and sqlx compile-time

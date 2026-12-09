@@ -10,6 +10,7 @@ import { refreshIntegrations } from '@/hooks/useIssueStatus'
 import { unwrap } from '@/lib/app-error'
 import { commands, type Integration, type IntegrationProvider } from '@/lib/bindings'
 import { formatErrorForDisplay } from '@/lib/error-display'
+import type { UiCopy } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 
 export const INTEGRATIONS_LOG_MODULE = 'IntegrationsTab'
@@ -38,7 +39,7 @@ export function connectedLabel(integration: Integration, t: TFunction): string {
 /** Saves one entry; the backend's reason for refusing it is kept for the form that sent it. */
 export function useSaveIntegration(provider: IntegrationProvider) {
   const [pending, setPending] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<UiCopy | null>(null)
 
   const save = async (host: string, token: string | null): Promise<boolean> => {
     setPending(true)

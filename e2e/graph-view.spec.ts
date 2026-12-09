@@ -4,7 +4,7 @@ import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import { expect, navigateToView, openPage, settleBackend, test, waitForBoot } from './helpers'
 
 /**
- * E2E tests for the GraphView component (F-33).
+ * E2E tests for the GraphView component.
  *
  * The tauri-mock seeds several pages with [[link]] references between them,
  * so the graph should render nodes (pages) and edges (links).

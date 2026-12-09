@@ -13,8 +13,8 @@
 import { act, fireEvent, render } from '@testing-library/react'
 import { Plugin } from '@tiptap/pm/state'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { axe } from 'vitest-axe'
 
-import { axe } from '@/__tests__/helpers/axe'
 import {
   BlockGutterControls,
   GUTTER_BUTTON_BASE,

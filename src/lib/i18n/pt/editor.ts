@@ -243,6 +243,8 @@ export const editor: Record<string, string> = {
   'pdfViewer.description': 'Visualizador de PDF de {{filename}}',
   'pdfViewer.loading': 'Carregando PDF...',
   'pdfViewer.error': 'Erro: {{error}}',
+  'pdfViewer.initFailed': 'Não foi possível abrir o visualizador de PDF',
+  'pdfViewer.loadFailed': 'Não foi possível carregar o PDF',
   'pdfViewer.pageIndicator': 'Página {{current}} / {{total}}',
   'pdfViewer.highlight': 'Realçar',
   'pdfViewer.highlightLabel': 'Realçar o texto selecionado',

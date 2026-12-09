@@ -112,7 +112,7 @@ describe('SearchPanel toggles', () => {
     fireEvent.click(regexButton)
     expect(regexButton).toHaveAttribute('aria-pressed', 'true')
 
-    // NEW-2 — flipping regex mode swaps in the regex placeholder.
+    // Flipping regex mode swaps in the regex placeholder.
     const input = screen.getByPlaceholderText(t('search.searchPlaceholderRegex'))
     typeAndSubmit(input, '^TODO')
 
@@ -262,9 +262,9 @@ describe('SearchPanel toggles', () => {
   })
 })
 
-// NEW-2 — a visual + a11y cue that the input free-text is matched
+// A visual + a11y cue that the input free-text is matched
 // as a regular expression when regex mode is on.
-describe('SearchPanel regex-mode input cue (NEW-2)', () => {
+describe('SearchPanel regex-mode input cue', () => {
   it('off by default: normal placeholder, no font-mono, no regex hint', () => {
     stubInvoke()
     render(<SearchPanel />)
@@ -497,7 +497,7 @@ describe('SearchPanel invalid-regex announcement', () => {
   })
 })
 
-describe('SearchPanel history dropdown aria parity (FE-A13)', () => {
+describe('SearchPanel history dropdown aria parity', () => {
   it('does not advertise a listbox when history is disabled+empty (no dangling aria-controls)', async () => {
     // Recording OFF + zero entries: the dropdown shell is still shown (so
     // the Enable toggle stays reachable) but it renders NO `role="listbox"`

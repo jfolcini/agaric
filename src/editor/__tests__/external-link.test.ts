@@ -1,5 +1,5 @@
 /**
- * Tests for the ExternalLink extension (F-40):
+ * Tests for the ExternalLink extension:
  * - isValidHttpUrl pure function
  * - Paste-to-link behavior (bare URL -> linked text when selection is empty)
  * Link metadata prefetch on paste
@@ -127,7 +127,7 @@ function simulatePaste(editor: Editor, text: string): boolean {
   return false
 }
 
-describe('ExternalLink paste-to-link (F-40)', () => {
+describe('ExternalLink paste-to-link', () => {
   let editor: Editor
 
   afterEach(() => {
@@ -199,7 +199,7 @@ describe('ExternalLink paste-to-link (F-40)', () => {
     expect(handled).toBe(false)
   })
 
-  it('cursor after paste does not carry the link mark (B-69)', () => {
+  it('cursor after paste does not carry the link mark', () => {
     editor = createEditor()
     simulatePaste(editor, 'https://example.com')
 
@@ -209,7 +209,7 @@ describe('ExternalLink paste-to-link (F-40)', () => {
     expect(hasLinkMark).toBe(false)
   })
 
-  it('text typed after pasting a URL does not get the link mark (B-69)', () => {
+  it('text typed after pasting a URL does not get the link mark', () => {
     editor = createEditor()
     simulatePaste(editor, 'https://example.com')
 
@@ -241,7 +241,7 @@ describe('ExternalLink paste-to-link (F-40)', () => {
   })
 })
 
-describe('ExternalLink Ctrl+K shortcut (B-70)', () => {
+describe('ExternalLink Ctrl+K shortcut', () => {
   interface ShortcutContext {
     editor: unknown
     options: unknown

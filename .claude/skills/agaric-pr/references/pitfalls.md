@@ -1,4 +1,4 @@
-# Batch-issues — pitfalls
+# PR pitfalls
 
 Each entry is a failure that happened, with the recovery. Read the one you are about to risk.
 
@@ -52,14 +52,12 @@ GitHub GraphQL returns 403 from a Claude Code cloud session, so every `gh pr` an
 - Checks: `gh api "$R/commits/<head sha>/check-runs?per_page=100" --jq '.check_runs[] | [.name, .status, .conclusion, .id] | @tsv'`, with the sha from `gh api $R/pulls/<n> --jq .head.sha`. `dco` and `validate-all` are both check runs.
 - Failed log: `gh api $R/actions/jobs/<id>/logs`, with the failed row's `id` from the checks query.
 - Issue with comments: `gh api $R/issues/<n> --jq .body`, then `gh api "$R/issues/<n>/comments?per_page=100" --jq '.[].body'`.
-- Review bodies: `gh api "$R/pulls/<n>/reviews?per_page=100" --jq '.[].body'`.
-- Open a PR: `gh api $R/pulls -f base=main -f head=<branch> -f title='<title>' -F body=@"$file"`.
-- Merge: a draft first goes ready with `gh api -X POST $R/pulls/<n>/ccr/ready_for_review`, then `gh api -X PUT $R/pulls/<n>/merge -f merge_method=squash -f sha=<head you checked>`, so a push that lands after your check is refused instead of merged unseen. Leave the head branch: the repo deletes it on merge, and the proxy refuses a ref delete with 403.
+- Ready a draft: `gh api -X POST $R/pulls/<n>/ccr/ready_for_review`.
+- After a merge, leave the head branch: the repo deletes it on merge, and the proxy refuses a ref delete with 403.
 
 ## Lint and format
 
 - `oxfmt --write` reflows JSX and detaches an `oxlint-disable-next-line` from the line it covered. Use a `/* oxlint-disable rule -- reason */ … /* oxlint-enable rule */` pair, and re-run `npm run lint` after formatting, never bare `npx oxlint`: only the `--type-aware` run sees a floating `act()` or a stale dependency array.
-- Never `oxfmt --write .` or `npm run format`: it reformats all TOML in a style taplo rejects. Format only your files.
 - A new `npm audit` or `cargo deny` advisory reds `main` and every PR that changes a dependency manifest; other PRs only warn (`DEPS_CHANGED` in `_validate.yml`). Take the patched release in its own PR off `origin/main`, through `npm update <pkg> --min-release-age=0 --package-lock-only` when it is younger than `.npmrc`'s `min-release-age`. A dated `.nsprc` waiver (both ids when npm serves the GHSA under two, then `node scripts/sync-audit-from-deny.mjs`) is only for a dev-only package with no fix.
 - A rules-config change and its linter version bump land in one commit; oxlint rejects a config naming rules it does not know.
 - Swapping `<div role="status">` for `<output>` removes the literal attribute a test may query. Grep the tests for `[role=` / `toHaveAttribute('role'` first, and run the full suite for a11y sweeps.
@@ -67,7 +65,7 @@ GitHub GraphQL returns 403 from a Claude Code cloud session, so every `gh pr` an
 
 ## Rust and sqlx
 
-- The pre-push clippy runs sqlx online against `dev.db`, so the DB must match the branch's migrations. When switching between migration-divergent branches: `cd src-tauri && set -a && . ./.env && set +a && sqlx database drop -y && sqlx database create && sqlx migrate run --source migrations`.
+- Every build compiles its queries against `dev.db` (`src-tauri/.env`), so after switching between migration-divergent branches a missing column or table is a stale `dev.db`: `cd src-tauri && set -a && . ./.env && set +a && sqlx database drop -y && sqlx database create && sqlx migrate run --source migrations`.
 - Before migrating a timestamp or enum column, grep the column name for cross-table `> ?` / `< ?` predicates and for values copied between columns; migrate a coupled cluster in one PR. Backfill with `CAST(ROUND((julianday(col) - 2440587.5) * 86400000.0) AS INTEGER)`, NULL-guarded.
 - Bumping a ratchet baseline (`dynamic-sql-baseline.txt`, `table-ownership-baseline.txt`) is a last resort. "The safe construct can't express this" is usually an arity problem: N fixed-arity `query_scalar!` call sites beat one dynamic call. If you do bump, say what you tried.
 - Broken rustdoc intra-doc links red the push (`cargo-doc-links` hook), and so does a `pub` item's doc linking a private or `pub(in …)` one: write that name as a plain code span. Neither clippy nor nextest sees either. When the error names no location, `cargo doc --message-format=json` does. Links in a `mod x;` declaration resolve in the parent's scope.
@@ -77,8 +75,6 @@ GitHub GraphQL returns 403 from a Claude Code cloud session, so every `gh pr` an
 ## Baseline reds in a worktree
 
 A worktree's `node_modules` is a symlink to the main checkout's (`scripts/seed-worktree.sh`), which lags after a lockfile change: run `npm ci` in the main checkout. A branch that changes `package-lock.json` gets its own install (`rm node_modules && npm ci` in the worktree), or vitest and Playwright load `main`'s packages. Before chasing a typecheck or Playwright red outside your diff, reproduce it on a clean `origin/main` worktree.
-
-A dead agent's `vite preview` on its `PW_PORT` keeps serving the bundle it was built from, and Playwright's `reuseExistingServer` uses it, so a rebased branch's specs run against pre-rebase code. Before trusting a run on a reused port, check `lsof -i :$PW_PORT` or `ss -ltnp`, and kill a server whose cwd or start time predates your build.
 
 ## Guards keyed on paths
 

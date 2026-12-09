@@ -45,6 +45,25 @@ import { shortcuts } from '@/lib/i18n/shortcuts'
 import { sync } from '@/lib/i18n/sync'
 import { toolbar } from '@/lib/i18n/toolbar'
 
+declare const uiCopyBrand: unique symbol
+
+/**
+ * Text written for the user: what `t()` returns, and what
+ * `formatErrorForDisplay` makes of a caught error. Error surfaces (`notify.error`,
+ * `ListErrorState`) take this or the error itself, never a bare `string`, so a
+ * raw `err.message` or `String(err)` cannot reach one.
+ */
+export type UiCopy = string & { readonly [uiCopyBrand]: true }
+
+declare module 'i18next' {
+  interface CustomTypeOptions {
+    // Mirrors the runtime option below; without it the types split a flat
+    // `journal.today` key into a path and fall back to a bare `string`.
+    keySeparator: false
+    resources: { translation: Record<string, UiCopy> }
+  }
+}
+
 const translation: Record<string, string> = {
   ...common,
   ...errors,

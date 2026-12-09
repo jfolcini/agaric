@@ -2,7 +2,7 @@
  * SpaceDeleteButton — delete-space affordance with emptiness gate +
  * confirmation ConfirmDialog.
  *
- * Extracted from `SpaceRowEditor` (D-2). Renders both the
+ * Extracted from `SpaceRowEditor`. Renders both the
  * Trash icon button (with an ⓘ beside it giving the reason when the gate
  * Blocks) and the inline-blocked hint paragraph. The
  * Parent owns the emptiness probe and passes the

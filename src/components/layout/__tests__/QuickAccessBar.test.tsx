@@ -614,6 +614,7 @@ describe('QuickAccessBar', () => {
       } finally {
         if (origScrollWidth)
           Object.defineProperty(HTMLElement.prototype, 'scrollWidth', origScrollWidth)
+        else Reflect.deleteProperty(HTMLElement.prototype, 'scrollWidth')
         if (origClientWidth)
           Object.defineProperty(HTMLElement.prototype, 'clientWidth', origClientWidth)
       }
@@ -670,6 +671,7 @@ describe('QuickAccessBar', () => {
       } finally {
         if (origScrollWidth)
           Object.defineProperty(HTMLElement.prototype, 'scrollWidth', origScrollWidth)
+        else Reflect.deleteProperty(HTMLElement.prototype, 'scrollWidth')
         if (origClientWidth)
           Object.defineProperty(HTMLElement.prototype, 'clientWidth', origClientWidth)
       }

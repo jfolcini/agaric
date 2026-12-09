@@ -2,7 +2,16 @@ import type { Locator, Page } from '@playwright/test'
 import { devices } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
-import { expect, ipc, openPage, openPageMobile, reopenPage, test, waitForBoot } from './helpers'
+import {
+  expect,
+  ipc,
+  openPage,
+  openPageMobile,
+  reopenPage,
+  settleBackend,
+  test,
+  waitForBoot,
+} from './helpers'
 
 /**
  * Page actions → Add alias leaves focus in the new-alias input, so the user
@@ -125,6 +134,38 @@ test('Ctrl+Z removes the alias just added, and the page keeps only the other one
   await reopenPage(page, PAGE)
   await expect(badge('Kept')).toBeVisible()
   await expect(badge('Undone')).toHaveCount(0)
+})
+
+test('Edit shows a remove button on each alias; one removed and Done keep the other @pages', async ({
+  page,
+}) => {
+  await waitForBoot(page)
+  await ipc(page, 'set_page_aliases', {
+    pageId: SEED_IDS.PAGE_QUICK_NOTES,
+    aliases: ['Kept', 'Dropped'],
+  })
+  await settleBackend(page)
+  await openPage(page, PAGE)
+  const badge = (alias: string) => page.locator('[data-slot="badge"]').filter({ hasText: alias })
+  const remove = (alias: string) =>
+    page.getByRole('button', { name: `Remove alias ${alias}`, exact: true })
+  await expect(badge('Dropped')).toBeVisible()
+  await expect(remove('Dropped')).toHaveCount(0)
+
+  await page.getByRole('button', { name: 'Edit', exact: true }).click()
+  await expect(aliasInput(page)).toBeFocused()
+  await remove('Dropped').click()
+  await expect(badge('Dropped')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Done', exact: true }).click()
+  await expect(aliasInput(page)).toHaveCount(0)
+  await expect(remove('Kept')).toHaveCount(0)
+
+  await reopenPage(page, PAGE)
+  await expect(badge('Kept')).toBeVisible()
+  await expect(badge('Dropped')).toHaveCount(0)
+  expect(await ipc(page, 'get_page_aliases', { pageId: SEED_IDS.PAGE_QUICK_NOTES })).toEqual([
+    'Kept',
+  ])
 })
 
 test(

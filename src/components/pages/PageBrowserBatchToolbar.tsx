@@ -60,9 +60,10 @@ import {
 } from '@/components/ui/select'
 import { spaceMoveFailureMessage, useSpaceMove } from '@/hooks/useSpaceMove'
 import { useStarredPages } from '@/hooks/useStarredPages'
-import { takenNameReason, unwrap } from '@/lib/app-error'
+import { unwrap } from '@/lib/app-error'
 import type { TagCacheRow } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
+import { takenNameReason } from '@/lib/error-display'
 import { recordGraphStructureChange } from '@/lib/graph-structure-events'
 import { logger } from '@/lib/logger'
 import { notifyPagesRemoved } from '@/lib/name-change-bus'
@@ -231,7 +232,7 @@ export function PageBrowserBatchToolbar({
   // `usePageDeleteAction.handleUndo` uses; it cascade-restores each root's
   // subtree, which is exactly what `deleteBlocksByIds` cascaded away.
   const handleUndoTrash = useCallback(
-    (ids: string[], spaceId: string | null) => {
+    (ids: string[], spaceId: string | null, count: number) => {
       commands
         .restoreBlocksByIds(ids)
         .then(unwrap)
@@ -240,7 +241,7 @@ export function PageBrowserBatchToolbar({
           // #5246 — the chips the trash struck through go live again.
           void useResolveStore.getState().refreshDeleted(spaceId)
           recordGraphStructureChange()
-          notify.success(t('pageBrowser.batch.trashUndone', { count: ids.length }))
+          notify.success(t('pageBrowser.batch.trashUndone', { count }))
         })
         .catch((err: unknown) => {
           logger.error('PageBrowserBatchToolbar', 'bulk trash undo failed', { ids }, err)
@@ -263,9 +264,7 @@ export function PageBrowserBatchToolbar({
     // rendered at click time, and freezes it for the duration of the await.
     setBusy(true)
     try {
-      const { deleted_count: count, affected_page_ids: cascadedPageIds } = unwrap(
-        await commands.deleteBlocksByIds(ids),
-      )
+      const { affected_page_ids: cascadedPageIds } = unwrap(await commands.deleteBlocksByIds(ids))
       // #4007 — drop every trashed page from the `[[` picker's name cache;
       // it is filled once per space and has no other delete signal.
       // #4008 review note 3 — one event per id is O(ids x listeners x pages)
@@ -303,10 +302,12 @@ export function PageBrowserBatchToolbar({
       useTabsStore.getState().removePages([...ids, ...cascadedPageIds])
       onClearSelection()
       onMutated()
+      // Pages, not `deleted_count`: that counts every block the cascade trashed.
+      const count = new Set([...ids, ...cascadedPageIds]).size
       notify.success(t('pageBrowser.batch.trashed', { count }), {
         action: {
           label: t('action.undo'),
-          onClick: () => handleUndoTrash(ids, currentSpaceId),
+          onClick: () => handleUndoTrash(ids, currentSpaceId, count),
         },
       })
     } catch (err) {

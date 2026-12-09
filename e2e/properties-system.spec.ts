@@ -693,3 +693,121 @@ test.describe('Property definitions view usage count @editor @settings', () => {
     await expect(panel.getByTestId('property-usage-stage')).toHaveText('1 use')
   })
 })
+
+// ===========================================================================
+// 8. Date and URL definitions, and a select's option order (#7343)
+// ===========================================================================
+
+test.describe('Property definitions made and edited in Settings @settings @editor', () => {
+  const MTG_1 = '0000000000000000000B10CK17'
+
+  test.beforeEach(async ({ page }) => {
+    await waitForBoot(page)
+  })
+
+  async function openPropertiesSettings(page: Page) {
+    await navigateToView(page, 'Settings')
+    await openSettingsTab(page, 'Properties')
+    return page.getByTestId('settings-panel-properties')
+  }
+
+  async function storedOptions(page: Page, key: string): Promise<unknown> {
+    const def = await ipc<{ options: string | null }>(page, 'get_property_def', {
+      spaceId: SEED_IDS.SPACE_PERSONAL,
+      key,
+    })
+    return def.options === null ? null : JSON.parse(def.options)
+  }
+
+  function heldValue(page: Page, blockId: string, key: string) {
+    return ipc<{ value_text: string | null; value_date: string | null } | null>(
+      page,
+      'get_property',
+      { blockId, key },
+    )
+  }
+
+  test("a date and a url definition are offered in a page's Properties with their editors", async ({
+    page,
+  }) => {
+    let panel = await openPropertiesSettings(page)
+    for (const [key, type] of [
+      ['launch', 'date'],
+      ['homepage', 'url'],
+    ] as const) {
+      await panel.getByRole('textbox', { name: 'Property key' }).fill(key)
+      await chooseSelectOption(page, 'Type', type)
+      await panel.getByRole('button', { name: 'Create', exact: true }).click()
+    }
+    const typeOf = (name: string) =>
+      panel.locator('ul > li', { hasText: name }).getByText(/^(text|date|url)$/)
+    await expect(typeOf('Launch')).toHaveText('date')
+    await expect(typeOf('Homepage')).toHaveText('url')
+
+    await navigateToView(page, 'Journal')
+    panel = await openPropertiesSettings(page)
+    await expect(typeOf('Launch')).toHaveText('date')
+    await expect(typeOf('Homepage')).toHaveText('url')
+
+    await openPage(page, 'Quick Notes')
+    const properties = await openPagePropertiesFromMenu(page)
+    const add = async (name: string) => {
+      await properties.getByRole('button', { name: 'Add property', exact: true }).click()
+      await activePopover(page).getByRole('button', { name, exact: true }).click()
+    }
+    await add('Launch date')
+    const date = page.getByRole('textbox', { name: 'launch value', exact: true })
+    await expect(date).toHaveAttribute('placeholder', 'today, +3d, Apr 15, 2025-04-15')
+    await date.fill('2026-11-14')
+    await date.press('Enter')
+    await expect
+      .poll(async () => (await heldValue(page, QUICK_NOTES, 'launch'))?.value_date)
+      .toBe('2026-11-14')
+
+    await add('Homepage url')
+    const url = page.getByRole('textbox', { name: 'homepage value', exact: true })
+    await url.fill('https://example.com')
+    await url.press('Enter')
+    await expect
+      .poll(async () => (await heldValue(page, QUICK_NOTES, 'homepage'))?.value_text)
+      .toBe('https://example.com')
+  })
+
+  test("a select's options move up and down in its sheet; Cancel and Cancel rename write nothing", async ({
+    page,
+  }) => {
+    await openPropertiesSettings(page)
+    let sheet = await openPropertySheet(page, 'project')
+    const move = (option: string, way: 'up' | 'down') =>
+      sheet.getByRole('button', { name: `Move option ${option} ${way}`, exact: true }).click()
+    await move('gamma', 'up')
+    await move('alpha', 'down')
+    await sheet.getByRole('button', { name: 'Cancel', exact: true }).click()
+    await expect(sheet).toBeHidden()
+    expect(await storedOptions(page, 'project')).toEqual(['alpha', 'beta', 'gamma'])
+
+    sheet = await openPropertySheet(page, 'project')
+    await sheet.getByRole('button', { name: 'Rename option beta', exact: true }).click()
+    await sheet.getByRole('textbox', { name: 'New name for beta', exact: true }).fill('bravo')
+    await sheet.getByRole('button', { name: 'Cancel rename', exact: true }).click()
+    await expect(
+      sheet.getByRole('button', { name: 'Rename option beta', exact: true }),
+    ).toBeVisible()
+    expect(await storedOptions(page, 'project')).toEqual(['alpha', 'beta', 'gamma'])
+
+    await move('gamma', 'up')
+    await move('alpha', 'down')
+    await sheet.getByRole('button', { name: 'Save', exact: true }).click()
+    await expect(sheet).toBeHidden()
+    await expect.poll(() => storedOptions(page, 'project')).toEqual(['gamma', 'alpha', 'beta'])
+
+    await openPage(page, 'Meetings')
+    await page
+      .locator(`[data-testid="sortable-block"][data-block-id="${MTG_1}"]`)
+      .getByRole('button', { name: 'Project: alpha', exact: true })
+      .click()
+    await expect(
+      page.getByRole('listbox', { name: 'Edit property' }).getByRole('option'),
+    ).toHaveText(['gamma', 'alpha', 'beta'])
+  })
+})

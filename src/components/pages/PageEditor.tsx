@@ -172,7 +172,7 @@ function PageEditorInner({ pageId, title, onNavigateToPage }: PageEditorProps): 
   )
 
   // useLayoutEffect fires synchronously after DOM commit but before paint,
-  // eliminating the visible scroll jump that occurred with useEffect + rAF (B-76).
+  // eliminating the visible scroll jump that occurred with useEffect + rAF.
   //
   // #3276 — the target row can be hidden under a collapsed ancestor or sit
   // past BlockTree's mount cap, so it may not exist in the DOM on the first
@@ -205,7 +205,7 @@ function PageEditorInner({ pageId, title, onNavigateToPage }: PageEditorProps): 
     setFocused(selectedBlockId)
 
     // Fast path (unchanged from before #3276): the row is already mounted,
-    // so scroll/clear synchronously before paint — no round-trip, no B-76
+    // so scroll/clear synchronously before paint — no round-trip, no
     // flash, and nothing for `onRevealSettled` to do.
     const immediateEl = document.querySelector(`[data-block-id="${selectedBlockId}"]`)
     if (immediateEl) {

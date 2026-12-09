@@ -19,6 +19,8 @@ import {
 import { SCROLL_ONLY_WHEN_WIDER, ScrollArea } from '@/components/ui/scroll-area'
 import { Spinner } from '@/components/ui/spinner'
 import { useTheme } from '@/hooks/useTheme'
+import { formatErrorForDisplay } from '@/lib/error-display'
+import type { UiCopy } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 
 /**
@@ -110,7 +112,7 @@ export function MermaidDiagram({ code }: MermaidDiagramProps): React.ReactElemen
   // the new theme's. `isDark` also distinguishes the two sides of 'auto'.
   const { theme, isDark } = useTheme()
   const [svg, setSvg] = useState<string | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<UiCopy | null>(null)
   const [loading, setLoading] = useState(true)
   const uniqueId = useId()
   const renderId = `mermaid-${uniqueId.replace(/:/g, '-')}`
@@ -149,7 +151,7 @@ export function MermaidDiagram({ code }: MermaidDiagramProps): React.ReactElemen
       })
       .catch((err: unknown) => {
         if (!cancelledRef.current) {
-          setError(err instanceof Error ? err.message : String(err))
+          setError(formatErrorForDisplay(err))
           setLoading(false)
         }
       })

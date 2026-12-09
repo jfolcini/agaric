@@ -1,7 +1,7 @@
 /**
  * useAgendaPreferences — localStorage persistence for agenda groupBy/sortBy.
  *
- * Extracted from AgendaView.tsx (R-13). Migrated to the shared
+ * Extracted from AgendaView.tsx. Migrated to the shared
  * `useLocalStoragePreference` hook in.
  */
 

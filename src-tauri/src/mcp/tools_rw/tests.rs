@@ -3878,22 +3878,31 @@ async fn a_lowercase_ulid_argument_is_still_the_id_5397() {
 // One transaction per write (#5402)
 // -------------------------------------------------------------------
 
-/// `name`'s result, and how many `CommandTx`s the call opened.
-async fn command_txs_of(tools: &ReadWriteTools, name: &str, args: Value) -> (Value, usize) {
-    let (result, opened) =
-        crate::db::count_command_tx_opens(Box::pin(tools.call_tool(name, args, &test_ctx_agent())))
+/// The write tools that address no existing block, so have no space to check.
+const NO_TARGET: [&str; 3] = [TOOL_CREATE_PAGE, TOOL_CREATE_TAG, TOOL_CAPTURE];
+
+/// Calls `name` and records the transactions it opened and the space checks it
+/// ran, in order, under its name; returns its result.
+async fn record_steps(
+    steps: &mut std::collections::BTreeMap<&'static str, Vec<crate::db::WriteStep>>,
+    tools: &ReadWriteTools,
+    name: &'static str,
+    args: Value,
+) -> Value {
+    let (result, taken) =
+        crate::db::record_write_steps(Box::pin(tools.call_tool(name, args, &test_ctx_agent())))
             .await;
-    (
-        result.unwrap_or_else(|e| panic!("{name} must succeed: {e:?}")),
-        opened,
-    )
+    steps.insert(name, taken);
+    result.unwrap_or_else(|e| panic!("{name} must succeed: {e:?}"))
 }
 
-/// Every write tool that addresses an existing block checks its space inside
-/// the write's own transaction, so a call opens exactly one; a `batch` checks
-/// each op's in its one transaction.
+/// Every write tool `list_tools` lists opens one transaction and, unless it
+/// addresses no existing block, checks its targets' space inside it; a `batch`
+/// checks each op's in its one transaction.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn each_write_tool_opens_one_command_transaction_5402() {
+async fn each_write_tool_checks_its_space_inside_its_one_transaction_5402() {
+    use crate::db::WriteStep;
+
     let (tools, mat, pool, space, _dir) = mk_tools().await;
     let target_space = mk_space(&pool, "target").await;
     let page = mk_page(&pool, &mat, &space, "P").await;
@@ -3904,62 +3913,66 @@ async fn each_write_tool_opens_one_command_transaction_5402() {
     let tag = mk_tag_in(&pool, &mat, &space).await;
     settle(&mat).await;
 
-    let mut opened = Vec::new();
-    let (appended, n) = command_txs_of(
+    let mut steps = std::collections::BTreeMap::new();
+    let appended = record_steps(
+        &mut steps,
         &tools,
         "append_block",
         json!({ "parent_id": page, "content": "a", "space_id": space }),
     )
     .await;
-    opened.push(("append_block", n));
-    let deleted_at = {
-        let calls = [
-            (
-                "append_markdown",
-                json!({ "parent_id": page, "markdown": "- m", "space_id": space }),
-            ),
-            (
-                "update_block_content",
-                json!({ "block_id": block, "content": "y", "space_id": space }),
-            ),
-            (
-                "set_property",
-                json!({ "block_id": block, "key": "assignee", "value_text": "alice", "space_id": space }),
-            ),
-            (
-                "delete_property",
-                json!({ "block_id": block, "key": "assignee", "space_id": space }),
-            ),
-            (
-                "add_tag",
-                json!({ "block_id": block, "tag_id": tag, "space_id": space }),
-            ),
-            (
-                "remove_tag",
-                json!({ "block_id": block, "tag_id": tag, "space_id": space }),
-            ),
-            (
-                "move_blocks",
-                json!({ "block_ids": [block], "parent_id": other_page, "space_id": space }),
-            ),
-            (
-                "delete_block",
-                json!({ "block_id": block, "space_id": space }),
-            ),
-        ];
-        let mut last = Value::Null;
-        for (name, args) in calls {
-            let (result, n) = command_txs_of(&tools, name, args).await;
-            opened.push((name, n));
-            last = result;
-        }
-        last["deleted_at"].clone()
-    };
+    let calls = [
+        (
+            "append_markdown",
+            json!({ "parent_id": page, "markdown": "- m", "space_id": space }),
+        ),
+        (
+            "update_block_content",
+            json!({ "block_id": block, "content": "y", "space_id": space }),
+        ),
+        (
+            "set_property",
+            json!({ "block_id": block, "key": "assignee", "value_text": "alice", "space_id": space }),
+        ),
+        (
+            "delete_property",
+            json!({ "block_id": block, "key": "assignee", "space_id": space }),
+        ),
+        (
+            "add_tag",
+            json!({ "block_id": block, "tag_id": tag, "space_id": space }),
+        ),
+        (
+            "remove_tag",
+            json!({ "block_id": block, "tag_id": tag, "space_id": space }),
+        ),
+        (
+            "move_blocks",
+            json!({ "block_ids": [block], "parent_id": other_page, "space_id": space }),
+        ),
+        (
+            "set_page_aliases",
+            json!({ "page_id": page, "aliases": ["alias"], "space_id": space }),
+        ),
+        ("create_page", json!({ "title": "New", "space_id": space })),
+        ("create_tag", json!({ "name": "fresh", "space_id": space })),
+        ("capture", json!({ "content": "c", "space_id": space })),
+    ];
+    for (name, args) in calls {
+        record_steps(&mut steps, &tools, name, args).await;
+    }
+    let deleted = record_steps(
+        &mut steps,
+        &tools,
+        "delete_block",
+        json!({ "block_id": block, "space_id": space }),
+    )
+    .await;
     let op_ref = create_op_ref(&pool, appended["id"].as_str().unwrap()).await;
     let calls = [
         (
             "restore_block",
-            json!({ "block_id": block, "deleted_at": deleted_at, "space_id": space }),
+            json!({ "block_id": block, "deleted_at": deleted["deleted_at"], "space_id": space }),
         ),
         ("undo", json!({ "op_refs": [op_ref], "space_id": space })),
         (
@@ -3981,12 +3994,12 @@ async fn each_write_tool_opens_one_command_transaction_5402() {
         ),
     ];
     for (name, args) in calls {
-        let (_, n) = command_txs_of(&tools, name, args).await;
-        opened.push((name, n));
+        record_steps(&mut steps, &tools, name, args).await;
     }
     settle(&mat).await;
     let base = read_markdown(&pool, &mat, &page, &space).await;
-    let (_, n) = command_txs_of(
+    record_steps(
+        &mut steps,
         &tools,
         "edit_page_markdown",
         json!({
@@ -3997,9 +4010,9 @@ async fn each_write_tool_opens_one_command_transaction_5402() {
         }),
     )
     .await;
-    opened.push(("edit_page_markdown", n));
     let outside = TempDir::new().unwrap();
-    let (_, n) = command_txs_of(
+    record_steps(
+        &mut steps,
         &tools,
         "attach_file",
         json!({
@@ -4009,8 +4022,8 @@ async fn each_write_tool_opens_one_command_transaction_5402() {
         }),
     )
     .await;
-    opened.push(("attach_file", n));
-    let (_, n) = command_txs_of(
+    record_steps(
+        &mut steps,
         &tools,
         "add_meeting",
         json!({
@@ -4020,29 +4033,59 @@ async fn each_write_tool_opens_one_command_transaction_5402() {
         }),
     )
     .await;
-    opened.push(("add_meeting", n));
 
+    let reads: Vec<String> = tools_ro::list_tool_descriptions()
+        .into_iter()
+        .map(|tool| tool.name)
+        .collect();
+    let writes: Vec<String> = tools
+        .list_tools()
+        .into_iter()
+        .map(|tool| tool.name)
+        .filter(|name| !reads.contains(name))
+        .collect();
+    let mut untested: Vec<&String> = writes
+        .iter()
+        .filter(|name| !steps.contains_key(name.as_str()))
+        .collect();
+    untested.sort();
     assert_eq!(
-        opened,
-        [
-            ("append_block", 1),
-            ("append_markdown", 1),
-            ("update_block_content", 1),
-            ("set_property", 1),
-            ("delete_property", 1),
-            ("add_tag", 1),
-            ("remove_tag", 1),
-            ("move_blocks", 1),
-            ("delete_block", 1),
-            ("restore_block", 1),
-            ("undo", 1),
-            ("move_page_to_space", 1),
-            ("batch", 1),
-            ("edit_page_markdown", 1),
-            ("attach_file", 1),
-            ("add_meeting", 1),
-        ],
-        "each write opens one transaction, its space check inside it"
+        untested,
+        Vec::<&String>::new(),
+        "a write tool this test does not call: add a call above, and list it in NO_TARGET \
+         if it addresses no existing block"
+    );
+    assert_eq!(
+        steps.len(),
+        writes.len(),
+        "a call here to a tool `list_tools` does not list"
+    );
+    for name in NO_TARGET {
+        assert!(
+            writes.iter().any(|write| write == name),
+            "{name} is not a write tool"
+        );
+    }
+
+    let wrong: Vec<(&str, &Vec<WriteStep>)> = steps
+        .iter()
+        .filter(|&(name, taken)| {
+            let checks_space = !NO_TARGET.contains(name);
+            match taken.split_first() {
+                Some((WriteStep::OpenTx, rest)) => {
+                    rest.contains(&WriteStep::OpenTx)
+                        || rest.contains(&WriteStep::SpaceCheck) != checks_space
+                }
+                _ => true,
+            }
+        })
+        .map(|(name, taken)| (*name, taken))
+        .collect();
+    assert_eq!(
+        wrong,
+        [],
+        "each write opens one transaction, and checks its targets' space inside it: wrap the \
+         write in `with_space_guard`, or list a tool with no target block in NO_TARGET"
     );
 }
 

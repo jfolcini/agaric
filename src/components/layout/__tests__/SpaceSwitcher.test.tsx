@@ -22,8 +22,8 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { axe } from 'vitest-axe'
 
-import { axe } from '@/__tests__/helpers/axe'
 import { SpaceSwitcher } from '@/components/layout/SpaceSwitcher'
 import type { SpaceRow } from '@/lib/bindings'
 import { __resetPlatformCacheForTests } from '@/lib/platform'

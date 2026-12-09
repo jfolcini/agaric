@@ -1,6 +1,13 @@
 import type { Page } from '@playwright/test'
 
-import { expect, navigateToView, seedSearchBlocks, test, waitForBoot } from './helpers'
+import {
+  activePopover,
+  expect,
+  navigateToView,
+  seedSearchBlocks,
+  test,
+  waitForBoot,
+} from './helpers'
 
 /**
  * #5735: the Due panel's tabs on today's page and another day's list (#7155),
@@ -148,4 +155,41 @@ test('with 500 open tasks the panel mounts only a window of rows @journal', asyn
   })
   await expect(row('Agenda load item 500')).toHaveCount(1)
   await expect(first).toHaveCount(0)
+})
+
+test('All lists every tab’s tasks under their headings again, and Group: None drops the page headings @journal', async ({
+  page,
+}) => {
+  // Tall enough that the windowed list mounts every row and heading.
+  await page.setViewportSize({ width: 1280, height: 1400 })
+  await seedSearchBlocks(page, [
+    { content: 'Plan the offsite', todo: 'TODO', due: 2 },
+    { content: 'Book the venue', todo: 'TODO', due: 9 },
+  ])
+  await refetchDuePanel(page)
+
+  const panel = page.getByTestId('due-panel')
+  const rows = panel.getByTestId('due-panel-item')
+  const offsite = rows.filter({ hasText: 'Plan the offsite' })
+  const later = panel.getByRole('heading', { name: 'Later', exact: true })
+  await panel.getByRole('tab', { name: /^Later \d+$/ }).click()
+  await expect(offsite).toHaveCount(0)
+  await expect(later).toHaveCount(0)
+  await panel.getByRole('tab', { name: /^All \d+$/ }).click()
+  await expect(offsite).toHaveCount(1)
+  await expect(rows.filter({ hasText: 'Book the venue' })).toHaveCount(1)
+  await expect(panel.getByRole('heading', { name: 'This week', exact: true })).toBeVisible()
+  await expect(later).toBeVisible()
+
+  const group = panel.getByTestId('due-panel-group')
+  const pageGroups = panel.getByTestId('due-panel-page-group')
+  await group.click()
+  await activePopover(page).getByRole('button', { name: 'Page', exact: true }).click()
+  await expect(pageGroups.first()).toBeVisible()
+  await group.click()
+  await activePopover(page).getByRole('button', { name: 'None', exact: true }).click()
+  await expect(group).toHaveText(/Group: None/)
+  await expect(pageGroups).toHaveCount(0)
+  await expect(offsite.locator('.due-panel-breadcrumb')).toHaveText('→ Projects')
+  await expect(later).toBeVisible()
 })

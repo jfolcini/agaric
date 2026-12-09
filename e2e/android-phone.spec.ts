@@ -1,6 +1,22 @@
 import { devices, type Page } from '@playwright/test'
 
-import { expect, navigateMobile, openSettingsTab, test, waitForBoot } from './helpers'
+import { RELEASES_URL } from '../src/lib/config'
+import {
+  emitMockEvent,
+  expect,
+  getInvokeCalls,
+  installIpcRecorder,
+  ipc,
+  keepSyncChannels,
+  navigateMobile,
+  openMobileSidebar,
+  openSettingsTab,
+  pairOnePeer,
+  syncButton,
+  syncChannelCount,
+  test,
+  waitForBoot,
+} from './helpers'
 
 /**
  * E2E — what the app does only on an Android phone, on the mock: the frontend
@@ -151,5 +167,49 @@ test.describe('Android phone @mobile @settings @markdown @journal', () => {
     await expect(
       page.locator('[data-sonner-toast]', { hasText: 'Agaric 99.0.0 is available' }),
     ).toHaveCount(0)
+  })
+
+  // Opening the page is the OS opener's; what the app does is hand it the releases page.
+  test('Open releases page on the launch notice hands the releases page to the opener', async ({
+    page,
+  }) => {
+    await page.addInitScript(() => localStorage.setItem('__mockNewerRelease', '99.0.0'))
+    await waitForBoot(page)
+    await installIpcRecorder(page)
+
+    const toast = page.locator('[data-sonner-toast]', { hasText: 'Agaric 99.0.0 is available' })
+    await toast.getByRole('button', { name: 'Open releases page', exact: true }).click()
+    await expect
+      .poll(() => getInvokeCalls(page, 'plugin:opener|open_url'))
+      .toEqual([expect.objectContaining({ url: RELEASES_URL })])
+  })
+
+  test('a pressed Sync refused for this older version offers the releases page, which opens', async ({
+    page,
+  }) => {
+    await waitForBoot(page)
+    await pairOnePeer(page)
+    const [peer] = await ipc<Array<{ peer_id: string }>>(page, 'list_peer_refs', undefined)
+    await keepSyncChannels(page)
+    await installIpcRecorder(page)
+
+    await openMobileSidebar(page)
+    await syncButton(page).click()
+    await expect.poll(() => syncChannelCount(page)).toBe(1)
+    await page.keyboard.press('Escape')
+    await emitMockEvent(page, 'sync:error', {
+      type: 'error',
+      remote_device_id: peer?.peer_id,
+      message: 'engine format mismatch',
+      code: 'engine_format_mismatch',
+      peer_is_older: false,
+    })
+    const toast = page.locator('[data-sonner-toast]', {
+      hasText: 'runs a newer version of Agaric. Update Agaric on this device',
+    })
+    await toast.getByRole('button', { name: 'Open releases page', exact: true }).click()
+    await expect
+      .poll(() => getInvokeCalls(page, 'plugin:opener|open_url'))
+      .toEqual([expect.objectContaining({ url: RELEASES_URL })])
   })
 })

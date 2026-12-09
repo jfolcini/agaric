@@ -67,9 +67,11 @@ describe('useBibliographyImport (IPC error path)', () => {
   it('surfaces the rejection as an error toast, resets the input, and releases importing', async () => {
     // The IPC AppError wire shape: { kind, message } — Validation failures
     // carry real text the user should see (#1935).
+    // The bridge's wire shape: an uncoded validation message keeps its
+    // `Validation error: ` prefix, which the toast must not show (#7341).
     mockImportBibliography.mockRejectedValueOnce({
       kind: 'validation',
-      message: 'unbalanced braces at line 3',
+      message: 'Validation error: unbalanced braces at line 3',
     })
 
     const setImporting = vi.fn()

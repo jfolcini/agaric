@@ -37,7 +37,7 @@ import { requireActiveScope } from '@/lib/space-scope'
 import { resolveTitles } from '@/stores/resolve-titles'
 import { useSpaceStore } from '@/stores/space'
 
-// ── ULID reference extraction (B-53) ──────────────────────────────────
+// ── ULID reference extraction ──────────────────────────────────
 /** Matches [[ULID]] (labelled or not, #5160 D9), #[ULID], and ((ULID)) refs inside block content. */
 const ULID_REF_RE = /(?:\[\[|#\[|\(\()([0-9A-Z]{26})(?:\\?\|[^\]\n]*)?(?:\]\]|\]|\)\))/g
 

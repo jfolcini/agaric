@@ -49,7 +49,7 @@ vi.mock('@tanstack/react-virtual', () =>
   }),
 )
 
-// FE-A5: spy on the PAGE-level `Element.prototype.scrollIntoView` (jsdom
+// Spy on the PAGE-level `Element.prototype.scrollIntoView` (jsdom
 // stubs it to a no-op in test-setup; we replace it with a recording spy so
 // the active-row page scroll is observable). Restored after each test.
 let scrollIntoViewSpy: ReturnType<typeof vi.spyOn>
@@ -304,11 +304,11 @@ describe('SearchResultGroups (virtualized)', () => {
     expect(container).toBeEmptyDOMElement()
   })
 
-  // FE-A7 — exactly one listbox must stay in the tab order so the results
+  // Exactly one listbox must stay in the tab order so the results
   // region is reachable with Tab. When `focusedRow` is undefined (e.g. right
   // after a collapse leaves the focused flat index past the shrunk list),
   // the FIRST expanded group must fall back to `tabIndex=0`.
-  describe('FE-A7: results region stays tabbable', () => {
+  describe('results region stays tabbable', () => {
     it('keeps the first expanded group tabbable when focusedRow is undefined', () => {
       setup({
         groups: [
@@ -316,7 +316,7 @@ describe('SearchResultGroups (virtualized)', () => {
           { pageId: 'PAGE_B', title: 'Beta', rows: [makeRow({ id: 'B1', page_id: 'PAGE_B' })] },
         ],
         // flatRows length is 2; an out-of-range focusedIndex => focusedRow
-        // is undefined (the post-collapse window described in FE-A7).
+        // is undefined (the post-collapse window described above).
         focusedIndex: 99,
       })
       const lbA = screen.getByTestId('search-result-group-PAGE_A')
@@ -359,11 +359,11 @@ describe('SearchResultGroups (virtualized)', () => {
     })
   })
 
-  // FE-A5 — per-group `scrollToIndex` only scrolls within the group's own
+  // Per-group `scrollToIndex` only scrolls within the group's own
   // overflow container; the active row can still be below the page fold.
   // A page-level `scrollIntoView({ block: 'nearest' })` must run on the
   // active row element when the active row changes.
-  describe('FE-A5: page-level scrollIntoView on the active row', () => {
+  describe('page-level scrollIntoView on the active row', () => {
     it('calls scrollIntoView on the active row element when a row is focused', () => {
       setup({
         groups: [
@@ -597,7 +597,7 @@ describe('SearchResultGroups (virtualized)', () => {
         { pageId: 'PAGE_A', title: 'Alpha', rows: [makeRow({ id: 'A1', page_id: 'PAGE_A' })] },
         { pageId: 'PAGE_B', title: 'Beta', rows: [makeRow({ id: 'B1', page_id: 'PAGE_B' })] },
       ],
-      focusedIndex: 99, // focusedRow undefined → FE-A7 fallback engaged
+      focusedIndex: 99, // focusedRow undefined → tab-order fallback engaged
     })
     await waitFor(
       async () => {

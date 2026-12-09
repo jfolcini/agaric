@@ -12,10 +12,9 @@
 //      outage, whole-run cancellation before it is scheduled) nothing reports."
 //
 // Every in-workflow reporter has that hole, by construction: a workflow cannot
-// report its own non-existence. And four more scheduled workflows had no
-// reporter at all — `e2e-tauri-weekly`, `codeql`, `scorecard` and
-// `branch-protection-assert`, the last of which guards the control that keeps
-// unreviewed code off `main`.
+// report its own non-existence. And three more scheduled workflows had no
+// reporter at all — `codeql`, `scorecard` and `branch-protection-assert`, the
+// last of which guards the control that keeps unreviewed code off `main`.
 //
 // This script is the out-of-band observer. It runs from a SEPARATE workflow on
 // a SEPARATE cron and asks GitHub's own runs API, per watched workflow:
@@ -133,8 +132,8 @@ const HOUR_MS = 3600 * 1000
  * Every workflow in this repo with an `on: schedule:` trigger, plus the window
  * its cron implies. `findUnwatchedWorkflows` asserts this list and the
  * `.github/workflows` directory agree in BOTH directions, so adding a cron to
- * a new workflow (or deleting a watched one) fails the prek hook rather than
- * quietly leaving it unobserved. Plus the one PUSH-watched entry below, which
+ * a new workflow (or deleting a watched one) fails the daily watchdog run
+ * rather than quietly leaving it unobserved. Plus the one PUSH-watched entry below, which
  * has no cron and therefore sits outside that equality (see its comment).
  *
  * How `maxAgeHours` was derived — the watchdog itself runs DAILY at 19:37 UTC,
@@ -149,7 +148,6 @@ const HOUR_MS = 3600 * 1000
  *     codeql                    n=11  min 1.85h  median 3.49h  MAX 4.99h
  *     scorecard                 n=11  min 2.67h  median 3.93h  MAX 5.77h
  *     scheduled-deep-checks     n= 7  min 3.15h  median 4.38h  MAX 6.25h
- *     e2e-tauri-weekly          n= 1                           MAX 5.22h
  *
  * So a window must clear ~6.5h of lag on the WATCHED run and however much the
  * watchdog's own tick is late (bounded by its own 44h self-watch below).
@@ -171,9 +169,6 @@ const HOUR_MS = 3600 * 1000
  *     watchdog's own last 15 ticks landed 22:45–02:21. A healthy age is then
  *     at most ~21.4h and one skipped day reads at least ~34.0h, so the same 30h
  *     as `branch-protection-assert` fires on a single skip.
- *   * `e2e-tauri-weekly` (nightly 02:43 since #6926): with the same lag and
- *     watchdog ticks, a healthy age is at most ~23.0h and one skipped night
- *     reads at least ~35.5h, so 30h fires on a single skip.
  *   * The weekly lanes (Mon 06:00 / Tue 06:00):
  *     healthy age peaks at ~161h on the Sunday tick before the next run, ~167h
  *     with the watchdog's own lag. One skipped week reads ~185h at the Monday
@@ -244,12 +239,6 @@ export const WATCHED = Object.freeze([
     periodHours: 168,
     maxAgeHours: 200,
     why: 'weekly Tue 06:00 UTC',
-  }),
-  Object.freeze({
-    workflow: 'e2e-tauri-weekly.yml',
-    periodHours: 24,
-    maxAgeHours: 30,
-    why: 'nightly 02:43 UTC',
   }),
   Object.freeze({
     workflow: 'scheduled-deep-checks.yml',
@@ -533,11 +522,12 @@ export function newestCompletedRunId({ runs, workflow, excludeRunId }) {
  * per concurrency group and cancels the older pending one when a newer trigger
  * queues, so a superseded run concludes `cancelled` by design and the newer
  * run is the verdict (#3388). That applies to every lane whose group is keyed
- * by ref — `ci.yml` on a PR ref, `codeql.yml`, `scorecard.yml` — but no longer
- * to `ci.yml` on `main`, whose group is keyed per commit precisely so merges
- * cannot evict each other's verdicts. A cancelled run with nothing newer is
- * still judged as cancelled: nothing followed it. Shared by `classifyWorkflow`
- * and `newestCompletedRunId` so the two cannot disagree.
+ * by ref — `ci.yml` on a PR ref, `codeql.yml`, `scorecard.yml` — and to
+ * `ci.yml` on `main`, where a newer merge supersedes a run still in its
+ * debounce or waiting for the test queue, and covers its merges. A cancelled
+ * run with nothing newer is still judged as cancelled: nothing followed it.
+ * Shared by `classifyWorkflow` and `newestCompletedRunId` so the two cannot
+ * disagree.
  */
 function judgedRun(ordered) {
   return ordered.find(

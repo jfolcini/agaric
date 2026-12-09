@@ -1,9 +1,11 @@
 /**
- * E2E — search-view filters: the Add filter builder (E2E-3), chip
- * lifecycle (E2E-4), each structured-DSL token narrowing the rendered
- * results (E2E-6), seeded with blocks the filter must keep and must drop,
+ * E2E — search-view filters: the Add filter builder, chip
+ * lifecycle, each structured-DSL token narrowing the rendered
+ * results, seeded with blocks the filter must keep and must drop,
  * and tags combined by AND, OR and `not-tag:`.
  */
+
+import type { Page } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
@@ -20,10 +22,10 @@ import {
 } from './helpers'
 
 // ===========================================================================
-// E2E-3 — Add filter builder popover
+// Add filter builder popover
 // ===========================================================================
 
-test.describe('Filter helper popover (E2E-3) @search', () => {
+test.describe('Filter helper popover @search', () => {
   test.beforeEach(async ({ page }) => {
     await openSearchView(page)
   })
@@ -70,10 +72,10 @@ test.describe('Filter helper popover (E2E-3) @search', () => {
 })
 
 // ===========================================================================
-// E2E-4 — chip lifecycle
+// Chip lifecycle
 // ===========================================================================
 
-test.describe('Filter chip lifecycle (E2E-4) @search', () => {
+test.describe('Filter chip lifecycle @search', () => {
   test.beforeEach(async ({ page }) => {
     await openSearchView(page)
   })
@@ -126,7 +128,7 @@ test.describe('Filter chip lifecycle (E2E-4) @search', () => {
 })
 
 // ===========================================================================
-// E2E-6 — structured DSL filters narrow the rendered results
+// Structured DSL filters narrow the rendered results
 // ===========================================================================
 
 const MARK = 'quokka'
@@ -138,7 +140,7 @@ type Seed = Omit<SearchSeed, 'content'>
 
 /** Seed `keep` and `drop` blocks that all hold `MARK`; `<token> MARK` must render exactly `keep`. */
 async function expectFilterKeeps(
-  page: import('@playwright/test').Page,
+  page: Page,
   token: string,
   keep: Seed[],
   drop: Seed[],
@@ -151,7 +153,7 @@ async function expectFilterKeeps(
   await expect.poll(() => searchResultIds(page)).toEqual(ids.slice(0, keep.length).toSorted())
 }
 
-test.describe('Structured DSL filters narrow the results (E2E-6) @search', () => {
+test.describe('Structured DSL filters narrow the results @search', () => {
   test.beforeEach(async ({ page }) => {
     await openSearchView(page)
   })
@@ -195,7 +197,7 @@ test.describe('Structured DSL filters narrow the results (E2E-6) @search', () =>
     )
   })
 
-  // E2E-A1 — negated filters keep the NULL bucket (`NOT IN` is NULL-inclusive).
+  // Negated filters keep the NULL bucket (`NOT IN` is NULL-inclusive).
   test('not-state: drops blocks in that state and keeps stateless ones', async ({ page }) => {
     await expectFilterKeeps(page, 'not-state:DONE', [{ todo: 'TODO' }, {}], [{ todo: 'DONE' }])
   })
@@ -215,7 +217,7 @@ test.describe('Structured DSL filters narrow the results (E2E-6) @search', () =>
     )
   })
 
-  // E2E-A2 — `scheduled:` parallels `due:`.
+  // `scheduled:` parallels `due:`.
   test('scheduled: bucket keeps blocks scheduled in it', async ({ page }) => {
     await expectFilterKeeps(page, 'scheduled:today', [{ scheduled: 0 }], [{ scheduled: 1 }, {}])
   })
@@ -229,7 +231,6 @@ test.describe('Structured DSL filters narrow the results (E2E-6) @search', () =>
     )
   })
 
-  // E2E-A11
   test('not-path: drops blocks on pages whose title matches the glob', async ({ page }) => {
     await expectFilterKeeps(page, 'not-path:Proj*', [{ parentId: PAGE_MEETINGS }], [{}])
   })
@@ -245,7 +246,7 @@ test.describe('Structured DSL filters narrow the results (E2E-6) @search', () =>
     )
   })
 
-  // E2E-A8 — a trailing `=` filters on key presence. The key has no
+  // A trailing `=` filters on key presence. The key has no
   // definition: a declared select such as `status` offers its options, and
   // Enter picks the first.
   test('prop: with an empty value keeps blocks that have the key', async ({ page }) => {
@@ -254,11 +255,164 @@ test.describe('Structured DSL filters narrow the results (E2E-6) @search', () =>
 })
 
 // ===========================================================================
+// The Add filter forms build the token the typed DSL gives (#7343)
+// ===========================================================================
+
+/** Open Add filter and pick `category` from its menu. */
+async function openFilterForm(page: Page, category: string) {
+  await page.getByTestId('add-filter-button').click()
+  await page.getByTestId('filter-helper-menu').getByText(category, { exact: true }).click()
+}
+
+/** Pick `option` from the Select labelled `label` inside the open Add filter popover. */
+async function pickInForm(page: Page, label: string, option: string) {
+  await page.getByRole('combobox', { name: label, exact: true }).click()
+  await page
+    .locator('[data-slot="select-content"]')
+    .getByRole('option', { name: option, exact: true })
+    .click()
+  await expect(page.getByRole('combobox', { name: label, exact: true })).toHaveText(option)
+}
+
+/**
+ * Seed `keep` and `drop` blocks holding `mark`, type `mark`, run `build` (an Add filter form);
+ * the form's `chip` must show and the results must be exactly `keep`, as typing `chip mark` gives.
+ */
+async function expectFormKeeps(
+  page: Page,
+  { mark, chip, keep, drop }: { mark: string; chip: string; keep: Seed[]; drop: Seed[] },
+  build: () => Promise<void>,
+): Promise<void> {
+  const ids = await seedSearchBlocks(
+    page,
+    [...keep, ...drop].map((seed, i) => Object.assign({ content: `${mark} ${i}` }, seed)),
+  )
+  const kept = ids.slice(0, keep.length).toSorted()
+  await page.getByRole('combobox', { name: 'Search blocks' }).fill(mark)
+  await build()
+  await expect(page.getByTestId('filter-helper-menu')).toBeHidden()
+  await expect(page.getByTestId('filter-chip-bar')).toContainText(chip)
+  await expect.poll(() => searchResultIds(page)).toEqual(kept)
+  await expectSearchListed(page, `${chip} ${mark}`, kept)
+}
+
+test.describe('Add filter forms build the typed token (#7343) @search', () => {
+  test.beforeEach(async ({ page }) => {
+    await openSearchView(page)
+  })
+
+  test('State: Back returns to the menu, and Exclude DONE narrows like not-state:DONE', async ({
+    page,
+  }) => {
+    await openFilterForm(page, 'State')
+    const form = page.getByTestId('state-filter-form')
+    await expect(form).toBeVisible()
+    await form.getByRole('button', { name: 'Back' }).click()
+    await expect(form).toBeHidden()
+    await expect(page.getByTestId('filter-helper-menu')).toBeVisible()
+    await page.keyboard.press('Escape')
+
+    await expectFormKeeps(
+      page,
+      {
+        mark: 'wombat',
+        chip: 'not-state:DONE',
+        keep: [{ todo: 'TODO' }, {}],
+        drop: [{ todo: 'DONE' }],
+      },
+      async () => {
+        await openFilterForm(page, 'State')
+        await form.getByRole('radio', { name: 'Exclude' }).click()
+        await pickInForm(page, 'State value', 'DONE')
+        await form.getByRole('button', { name: 'Add' }).click()
+      },
+    )
+  })
+
+  test('Priority: 2 narrows like priority:2', async ({ page }) => {
+    const form = page.getByTestId('priority-filter-form')
+    await expectFormKeeps(
+      page,
+      {
+        mark: 'numbat',
+        chip: 'priority:2',
+        keep: [{ priority: '2' }],
+        drop: [{ priority: '1' }, {}],
+      },
+      async () => {
+        await openFilterForm(page, 'Priority')
+        await pickInForm(page, 'Priority value', '2')
+        await form.getByRole('button', { name: 'Add' }).click()
+      },
+    )
+  })
+
+  test('Due date takes a named range and Scheduled date a comparison, each from the shape Select', async ({
+    page,
+  }) => {
+    const form = page.getByTestId('date-filter-form')
+    await openFilterForm(page, 'Due date')
+    await form.getByRole('button', { name: 'Back' }).click()
+    await expect(page.getByTestId('filter-helper-menu')).toBeVisible()
+    await page.keyboard.press('Escape')
+
+    await expectFormKeeps(
+      page,
+      { mark: 'bilby', chip: 'due:yesterday', keep: [{ due: -1 }], drop: [{ due: 0 }, {}] },
+      async () => {
+        await openFilterForm(page, 'Due date')
+        await pickInForm(page, 'Date filter shape', 'Comparison')
+        await expect(form.getByRole('combobox', { name: 'Comparison operator' })).toBeVisible()
+        await pickInForm(page, 'Date filter shape', 'Named range')
+        await pickInForm(page, 'Named date range', 'yesterday')
+        await form.getByRole('button', { name: 'Add' }).click()
+      },
+    )
+
+    await expectFormKeeps(
+      page,
+      {
+        mark: 'potoroo',
+        chip: 'scheduled:<2026-01-01',
+        keep: [{ scheduled: '2025-12-31' }],
+        drop: [{ scheduled: '2026-01-01' }, {}],
+      },
+      async () => {
+        await openFilterForm(page, 'Scheduled date')
+        await pickInForm(page, 'Date filter shape', 'Comparison')
+        await pickInForm(page, 'Comparison operator', '<')
+        await form.getByLabel('Date', { exact: true }).fill('2026-01-01')
+        await form.getByRole('button', { name: 'Add' }).click()
+      },
+    )
+  })
+
+  test('Property: key and value narrow like prop:key=value', async ({ page }) => {
+    const form = page.getByTestId('prop-filter-form')
+    await expectFormKeeps(
+      page,
+      {
+        mark: 'quoll',
+        chip: 'prop:project=alpha',
+        keep: [{ props: { project: 'alpha' } }],
+        drop: [{ props: { project: 'beta' } }, {}],
+      },
+      async () => {
+        await openFilterForm(page, 'Property')
+        await form.getByRole('textbox', { name: 'Property key' }).fill('project')
+        await form.getByRole('textbox', { name: 'Property value' }).fill('alpha')
+        await form.getByRole('button', { name: 'Add' }).click()
+      },
+    )
+  })
+})
+
+// ===========================================================================
 // Tags combined: AND, OR and not-tag:, filter-only
 // ===========================================================================
 
 /** Create a tag in the Personal space; returns its id. */
-async function createTag(page: import('@playwright/test').Page, name: string): Promise<string> {
+async function createTag(page: Page, name: string): Promise<string> {
   const { id } = await ipc<{ id: string }>(page, 'create_block', {
     blockType: 'tag',
     content: name,
@@ -275,7 +429,7 @@ async function createTag(page: import('@playwright/test').Page, name: string): P
  * `<prefix>b/child` (a tag nested under `<prefix>b`), and neither; returns
  * their ids by those names.
  */
-async function seedTagCombinations(page: import('@playwright/test').Page, prefix: string) {
+async function seedTagCombinations(page: Page, prefix: string) {
   const a = await createTag(page, `${prefix}a`)
   const b = await createTag(page, `${prefix}b`)
   const child = await createTag(page, `${prefix}b/child`)

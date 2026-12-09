@@ -32,6 +32,52 @@ export interface RemoveManyResult {
   opRefs: OpRef[]
 }
 
+/** What the resolve path needs to heal or roll back a provisional move. */
+export interface ProvisionalMoveHandle {
+  /** The moved block's id. */
+  blockId: string
+  /** `blocks`/`blocksById` before the splice: the exact rollback target. */
+  prevBlocks: FlatBlock[]
+  prevById: Map<string, FlatBlock>
+  /** The `blocks` the splice produced, for the reference-equality checks. */
+  provBlocks: FlatBlock[]
+  /** The moved block's flat index and parent after the splice. */
+  provIndex: number
+  provParent: string | null
+}
+
+/** A page after a structural write, with the ids of the blocks it re-allocated. */
+export interface SplicedBlocks {
+  blocks: FlatBlock[]
+  touchedIds: Iterable<string>
+}
+
+/**
+ * One write of `PageBlockState.optimisticWrite`: what shows before the command
+ * answers, the command, and what follows its answer.
+ *
+ * `patch` sets fields of the block; a refused command puts back what they
+ * replaced while the block still holds them. `splice` rearranges the page; a
+ * refused command puts the page back whole if nothing else wrote it since,
+ * and reloads it otherwise. With neither, nothing shows before the answer.
+ */
+export type OptimisticWrite<Answer, Result> = {
+  /** The command. A rejection rolls the write back, then runs `failed`. */
+  send: () => Promise<Answer>
+  /** After the rollback: what to tell the user, and the write's result. */
+  failed: (err: unknown) => Result | Promise<Result>
+} & (
+  | {
+      patch?: Partial<FlatBlock>
+      /** After the answer, with loads released: it may load. */
+      commit: (answer: Answer) => Result | Promise<Result>
+    }
+  | {
+      splice: (state: PageBlockState) => SplicedBlocks
+      commit: (answer: Answer, spliced: ProvisionalMoveHandle) => Result | Promise<Result>
+    }
+)
+
 export interface PageBlockState {
   /** Ordered flat-tree of blocks for this page (depth-annotated). */
   blocks: FlatBlock[]
@@ -76,12 +122,25 @@ export interface PageBlockState {
   getBlockById: (id: string) => FlatBlock | undefined
 
   /**
-   * Make `load()` wait until the returned function is called, for an
-   * optimistic write whose command is in flight: a snapshot read before the
-   * command commits would revert the write, and a load that began before this
-   * call reads again (#6972).
+   * Make `load()` wait until the returned function is called, for a write
+   * `optimisticWrite` does not fit (a row appended once its create answers, a
+   * bulk write) while its command is in flight: a snapshot read before the
+   * command commits would lack or revert it, and a load that began before
+   * this call reads again (#6972).
    */
   holdLoads: () => () => void
+
+  /**
+   * An optimistic write to block `blockId`. Writes to one block run one at a
+   * time (#774), and `plan` runs when its turn comes, on the state the write
+   * before it left: it returns the write, or `{ skip }` with the result when
+   * there is nothing to send. Loads wait from the write until its command
+   * answers (#6972).
+   */
+  optimisticWrite: <Answer, Result>(
+    blockId: string,
+    plan: (state: PageBlockState) => OptimisticWrite<Answer, Result> | { skip: Result },
+  ) => Promise<Result>
 
   /** Load the full block subtree from the backend. */
   load: () => Promise<void>

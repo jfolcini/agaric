@@ -3,6 +3,7 @@ import {
   expect,
   ipc,
   navigateToView,
+  openPage,
   seedSearchBlocks,
   test,
   waitForBoot,
@@ -57,5 +58,55 @@ test.describe('Space presses the focused control in the Trash view @pages', () =
 
     await page.keyboard.press('Escape')
     await expect(row(1)).toHaveAttribute('aria-selected', 'false')
+  })
+})
+
+/**
+ * The batch toolbar's chords (`useTrashListShortcuts`): Shift+R restores the
+ * selection, Shift+Delete asks before purging it. The seeded blocks live on Projects.
+ */
+const TRASH_EMPTY = 'Nothing in trash. Deleted items will appear here.'
+
+test.describe('Trash batch chords @pages', () => {
+  test.beforeEach(async ({ page }) => {
+    await waitForBoot(page)
+    const ids = await seedSearchBlocks(page, [
+      { content: 'Trashed one' },
+      { content: 'Trashed two' },
+    ])
+    for (const blockId of ids) await ipc(page, 'delete_block', { blockId })
+    await navigateToView(page, 'Trash')
+    await expect(page.getByTestId('trash-item')).toHaveCount(2)
+    const grid = page.getByRole('grid', { name: 'Trash items' })
+    await grid.focus()
+    await page.keyboard.press('Space')
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('Space')
+    await expect(page.getByText('2 selected')).toBeVisible()
+  })
+
+  test('Shift+R restores the selected rows to their page', async ({ page }) => {
+    await page.keyboard.press('Shift+R')
+    await expect(page.getByTestId('trash-item')).toHaveCount(0)
+
+    await openPage(page, 'Projects')
+    await expect(page.getByText('Trashed one', { exact: true })).toBeVisible()
+    await expect(page.getByText('Trashed two', { exact: true })).toBeVisible()
+    await navigateToView(page, 'Trash')
+    await expect(page.getByText(TRASH_EMPTY)).toBeVisible()
+  })
+
+  test('Shift+Delete asks, then purges the selected rows for good', async ({ page }) => {
+    await page.keyboard.press('Shift+Delete')
+    const dialog = activeAlertDialog(page)
+    await expect(dialog.getByText('Permanently delete 2 items?')).toBeVisible()
+    await dialog.getByRole('button', { name: 'Yes, delete', exact: true }).click()
+    await expect(page.getByTestId('trash-item')).toHaveCount(0)
+
+    await openPage(page, 'Projects')
+    await expect(page.getByTestId('sortable-block').first()).toBeVisible()
+    await expect(page.getByText('Trashed one', { exact: true })).toHaveCount(0)
+    await navigateToView(page, 'Trash')
+    await expect(page.getByText(TRASH_EMPTY)).toBeVisible()
   })
 })

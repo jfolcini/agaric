@@ -43,8 +43,8 @@ vi.mock('@/lib/attachment-utils', async (importOriginal) => ({
 const mockImportMarkdown = vi.fn()
 const mockImportBibliography = vi.fn()
 // #1927 — post-import navigation resolves the imported page's title to an
-// id via `resolvePageByAlias`, then calls `useTabsStore.navigateToPage`.
-const mockResolvePageByAlias = vi.fn()
+// id via `resolvePageTitle`, then calls `useTabsStore.navigateToPage`.
+const mockResolvePageTitle = vi.fn()
 
 vi.mock('@/lib/ipc-helpers', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/ipc-helpers')>()
@@ -65,9 +65,9 @@ vi.mock('@/lib/bindings', async () => {
         status: 'ok',
         data: await mockImportBibliography(...args),
       }),
-      resolvePageByAlias: async (...args: unknown[]) => ({
+      resolvePageTitle: async (...args: unknown[]) => ({
         status: 'ok',
-        data: await mockResolvePageByAlias(...args),
+        data: await mockResolvePageTitle(...args),
       }),
     },
   }
@@ -114,7 +114,7 @@ beforeEach(() => {
   // into the next test — reset the implementation queue explicitly.
   mockImportMarkdown.mockReset()
   mockImportBibliography.mockReset()
-  mockResolvePageByAlias.mockReset()
+  mockResolvePageTitle.mockReset()
   useSpaceStore.setState({
     currentSpaceId: DEFAULT_TEST_SPACE.id,
     availableSpaces: [DEFAULT_TEST_SPACE],
@@ -1475,7 +1475,7 @@ describe('DataTab', () => {
       deferred: [],
       warnings: [],
     })
-    mockResolvePageByAlias.mockResolvedValueOnce(['PAGE_ULID', 'My Imported Page'])
+    mockResolvePageTitle.mockResolvedValueOnce({ title: 'My Imported Page', page_id: 'PAGE_ULID' })
 
     render(<DataTab />)
 
@@ -1491,8 +1491,8 @@ describe('DataTab', () => {
     await user.click(viewBtn)
 
     await waitFor(() => {
-      // Resolves the title (an alias) → id, scoped to the target space …
-      expect(mockResolvePageByAlias).toHaveBeenCalledWith('My Imported Page', {
+      // Resolves the title → id, scoped to the target space …
+      expect(mockResolvePageTitle).toHaveBeenCalledWith('My Imported Page', {
         kind: 'active',
         space_id: DEFAULT_TEST_SPACE.id,
       })

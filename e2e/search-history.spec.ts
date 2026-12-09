@@ -1,5 +1,5 @@
 /**
- * E2E — search history (E2E-5).
+ * E2E — search history.
  *
  * The focus/caret/mousedown interplay around the history dropdown is
  * browser-specific and only surfaces against a real DOM, so it's the highest-
@@ -69,7 +69,7 @@ async function openHistoryDropdown(page: import('@playwright/test').Page) {
   return dropdown
 }
 
-test.describe('Search history (E2E-5) @search @spaces', () => {
+test.describe('Search history @search @spaces', () => {
   test.beforeEach(async ({ page }) => {
     await openSearchView(page)
   })
@@ -165,7 +165,7 @@ test.describe('Search history (E2E-5) @search @spaces', () => {
 })
 
 // ---------------------------------------------------------------------------
-// E2E-A10 — history is space-scoped.
+// History is space-scoped.
 //
 // `useSearchHistoryStore` partitions submissions by `currentSpaceId`
 // (`bySpace[spaceKey(spaceId)]`); the dropdown only ever renders the active
@@ -184,7 +184,7 @@ test.describe('Search history (E2E-5) @search @spaces', () => {
 // must be installed via `addInitScript` BEFORE boot so it lands before the
 // store hydrates.
 // ---------------------------------------------------------------------------
-test.describe('Search history — per-space isolation (E2E-A10) @search @spaces', () => {
+test.describe('Search history — per-space isolation @search @spaces', () => {
   const FOREIGN_SPACE = 'SPACE_OTHER'
   const FOREIGN_ENTRY = 'foreign-space-query'
 

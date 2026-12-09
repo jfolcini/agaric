@@ -876,7 +876,7 @@ export function useBlockResolve(): UseBlockResolveReturn {
     } catch (err) {
       // Never reject — the TipTap Suggestion plugin has no error handling
       // for async items callbacks.  A rejection silently prevents the popup
-      // from opening (H-10 / H-11).
+      // from opening.
       const durationMs = Math.round(performance.now() - t0)
       logger.error('useBlockResolve', 'searchTags failed', { query, durationMs }, err)
       return []
@@ -908,7 +908,7 @@ export function useBlockResolve(): UseBlockResolveReturn {
     } catch (err) {
       // Never reject — the TipTap Suggestion plugin has no error handling
       // for async items callbacks.  A rejection silently prevents the popup
-      // from opening (H-10 / H-11).
+      // from opening.
       const durationMs = Math.round(performance.now() - t0)
       logger.error('useBlockResolve', 'searchPages failed', { query, durationMs }, err)
       return []

@@ -1,6 +1,6 @@
 /**
  * E2E — search results: grouping + click-through + keyboard nav
- * (E2E-8) and the alias-match card (E2E-9).
+ * and the alias-match card.
  *
  * The mock `search_blocks` handler returns raw seed blocks with NO
  * `snippet` / `match_offsets` fields, so `SearchResultBlockRow` falls back to
@@ -34,7 +34,7 @@ async function runSearch(page: import('@playwright/test').Page, query: string) {
   return region
 }
 
-test.describe('Search results — grouping + interaction (E2E-8) @search', () => {
+test.describe('Search results — grouping + interaction @search', () => {
   test.beforeEach(async ({ page }) => {
     await openSearchView(page)
   })
@@ -102,7 +102,7 @@ test.describe('Search results — grouping + interaction (E2E-8) @search', () =>
     ).toBeVisible()
   })
 
-  // E2E-A3 — Load-More / pagination.
+  // Load-More / pagination.
   //
   // The product paginates results via cursor + `PAGINATION_LIMIT` (50) and
   // renders a "Load more" button (`LoadMoreButton`) only while
@@ -222,7 +222,7 @@ test.describe('Tall search group — scroll geometry via ::before spacer (#737) 
   )
 })
 
-test.describe('Search alias-match card (E2E-9) @search', () => {
+test.describe('Search alias-match card @search', () => {
   test.beforeEach(async ({ page }) => {
     await openSearchView(page)
   })

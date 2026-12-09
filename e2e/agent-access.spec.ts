@@ -1,4 +1,15 @@
-import { clearConsoleErrors, expect, getInvokeCalls, installIpcRecorder, test } from './helpers'
+import {
+  activeAlertDialog,
+  clearConsoleErrors,
+  emitMockEvent,
+  expect,
+  getInvokeCalls,
+  installIpcRecorder,
+  ipc,
+  openPage,
+  settleBackend,
+  test,
+} from './helpers'
 
 /**
  * E2E — Settings → Agent access (MCP) tab. (#2686)
@@ -94,5 +105,60 @@ test.describe('Agent access settings tab @mcp @settings', () => {
     await expect(page.locator('[data-testid="mcp-activity-feed"]')).toHaveCount(0)
     await expect(page.locator('[data-testid="mcp-activity-row"]')).toHaveCount(0)
     await expect(page.locator('[data-testid="mcp-activity-session-header"]')).toHaveCount(0)
+  })
+
+  // The MCP server does not run behind the bridge, so the spec writes the agent's two
+  // edits through the real commands and reports them as the server would.
+  test('Revert session undoes every edit of the session once confirmed, and Cancel undoes none', async ({
+    page,
+  }) => {
+    const block = '0000000000000000000B10CK03'
+    const original = (await ipc<{ content: string }>(page, 'get_block', { blockId: block })).content
+    const refs: Array<{ device_id: string; seq: number }> = []
+    for (const text of ['Agent draft', 'Agent final']) {
+      const edited = await ipc<{ op_refs: Array<{ device_id: string; seq: number }> }>(
+        page,
+        'edit_block',
+        { blockId: block, toText: text, baseText: null },
+      )
+      refs.push(...edited.op_refs)
+    }
+    await settleBackend(page)
+    for (const [i, opRef] of refs.entries()) {
+      await emitMockEvent(page, 'mcp:activity', {
+        toolName: 'update_block_content',
+        summary: `Edited a block in "Getting Started" (${i + 1})`,
+        timestamp: new Date(Date.now() + i * 1000).toISOString(),
+        actorKind: 'agent',
+        agentName: 'claude',
+        result: { kind: 'ok' },
+        sessionId: 'session-revert',
+        opRef,
+      })
+    }
+    const revert = page.getByRole('button', { name: 'Revert this agent session (2 actions)' })
+    const confirm = activeAlertDialog(page)
+
+    await revert.click()
+    await expect(confirm).toContainText('This will undo 2 agent actions in this session.')
+    await confirm.getByRole('button', { name: 'Cancel', exact: true }).click()
+    await expect(confirm).toHaveCount(0)
+    await expect
+      .poll(
+        async () => (await ipc<{ content: string }>(page, 'get_block', { blockId: block })).content,
+      )
+      .toBe('Agent final')
+
+    await revert.click()
+    await confirm.getByRole('button', { name: 'Revert session', exact: true }).click()
+    await expect(
+      page.locator('[data-sonner-toast]').filter({ hasText: 'Session reverted (2 actions)' }),
+    ).toBeVisible()
+    await expect(page.locator('[data-testid="mcp-activity-session-header"]')).toHaveCount(0)
+
+    await openPage(page, 'Getting Started')
+    await expect(
+      page.locator(`[data-block-id="${block}"] [data-testid="block-static"]`),
+    ).toHaveText(original)
   })
 })

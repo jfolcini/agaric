@@ -1,5 +1,5 @@
 /**
- * Tests for CollapsiblePanelHeader component (R-15).
+ * Tests for CollapsiblePanelHeader component.
  *
  * Validates:
  *  1. Renders children text

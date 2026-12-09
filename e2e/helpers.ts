@@ -2359,3 +2359,24 @@ export async function runPaletteCommand(page: Page, label: string): Promise<void
 }
 
 export const pageTitle = (page: Page) => page.locator('[aria-label="Page title"]')
+
+/** Make the next call to `cmd` fail, as a backend error would; later calls go through. */
+export function failNext(page: Page, cmd: string, message: string): Promise<void> {
+  return page.evaluate(
+    ({ c, m }) => {
+      const internals = (
+        window as unknown as {
+          __TAURI_INTERNALS__: { invoke: (c: string, a?: unknown, o?: unknown) => Promise<unknown> }
+        }
+      ).__TAURI_INTERNALS__
+      const invoke = internals.invoke
+      let failed = false
+      internals.invoke = (called, args, opts) => {
+        if (called !== c || failed) return invoke(called, args, opts)
+        failed = true
+        return Promise.reject({ kind: 'database', message: m })
+      }
+    },
+    { c: cmd, m: message },
+  )
+}
