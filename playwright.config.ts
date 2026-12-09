@@ -23,6 +23,7 @@ const useCloudChromium = !existsSync(chromium.executablePath()) && existsSync(CL
 const REAL_BACKEND = process.env['AGARIC_E2E_BRIDGE'] !== undefined
 const REAL_BACKEND_SPECS = [
   'advanced-query-board.spec.ts',
+  'advanced-query-facets.spec.ts',
   'advanced-query-group.spec.ts',
   'advanced-query-happy-paths.spec.ts',
   'advanced-query-saved-views.spec.ts',
@@ -145,6 +146,7 @@ const REAL_BACKEND_SPECS = [
   'page-mode-toolbar.spec.ts',
   'page-mode.spec.ts',
   'page-source-edit.spec.ts',
+  'pages-batch-actions.spec.ts',
   'pages-browser-happy-paths.spec.ts',
   'pages-header-routes.spec.ts',
   'pages-list-local-write.spec.ts',

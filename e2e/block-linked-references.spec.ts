@@ -16,8 +16,12 @@
  * `targetId`), so it belongs in this mock-backed lane; the backend half —
  * `list_backlinks_grouped` answering for a block id, and the `kind` filter —
  * is pinned by `conformance/fixtures/block_ref_kind.json`.
+ *
+ * The panel's header folds it; a group's page title opens that page, and a
+ * row opens its block on its page, the cursor in it.
  */
 
+import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   activeMenu,
   activeSuggestionList,
@@ -88,5 +92,40 @@ test.describe('Linked references follow the zoom @editor @pages', () => {
       .click()
     await expect(references).toContainText('These notes complement the')
     await expect(references).not.toContainText('Jot down quick thoughts')
+  })
+})
+
+test.describe('Linked references open what they list @editor @pages', () => {
+  test('the header folds the panel, a group title opens its page, a row its block', async ({
+    page,
+  }) => {
+    await waitForBoot(page)
+    await openPage(page, 'Getting Started')
+    const references = page.locator(REFERENCES)
+    const row = references.locator(`[data-backlink-item="${SEED_IDS.BLOCK_QN_1}"]`)
+    const title = page.locator('[aria-label="Page title"]')
+    await expect(row).toBeVisible()
+
+    const header = references.locator('.linked-references-header')
+    await header.click()
+    await expect(header).toHaveAttribute('aria-expanded', 'false')
+    await expect(row).toHaveCount(0)
+    await header.click()
+    await expect(row).toBeVisible()
+
+    await references.getByRole('link', { name: 'Quick Notes', exact: true }).click()
+    await expect(title).toHaveText('Quick Notes')
+
+    // Back through Quick Notes' own link to Getting Started.
+    await page.locator('[data-testid="block-link-chip"]', { hasText: 'Getting Started' }).click()
+    await expect(title).toHaveText('Getting Started')
+    // On the row's padding: its text holds a link chip to this page.
+    await row.click({ position: { x: 2, y: 2 } })
+    await expect(title).toHaveText('Quick Notes')
+    await expect(
+      page.locator(
+        `[data-testid="sortable-block"][data-block-id="${SEED_IDS.BLOCK_QN_1}"] [data-testid="block-editor"]`,
+      ),
+    ).toBeVisible()
   })
 })
