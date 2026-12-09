@@ -256,9 +256,9 @@ export interface DocumentBlock {
   content: string
   /** `content` with the Tasks fields read out of its task line still in it, as written. */
   contentAsWritten: string
-  /** The style its list marker gives: `-` and `*` a bullet, `N.` and `N)` numbered (D2). */
+  /** The style its list marker gives: `-` and `*` a bullet, `N.` and `N)` numbered. */
   listStyle: 'bullet' | 'ordered' | null
-  /** The state its checkbox gives; a task has no list style (D3). */
+  /** The state its checkbox gives; a task has no list style. */
   todoState: TodoState | null
   /**
    * The Tasks fields its task line ends with (#6277 D2), then its `key:: value`
@@ -275,8 +275,8 @@ export interface DocumentReading {
   blocks: DocumentBlock[]
   /**
    * Tasks signifiers kept as text, counted (#6277 D2), then one per fence a
-   * line carrying an id ended (D5), or, for a paste, the front matter it
-   * dropped (E4).
+   * line carrying an id ended, or, for a paste, the front matter it
+   * dropped.
    */
   warnings: string[]
 }
@@ -559,7 +559,7 @@ class Scan {
 
   /**
    * A fence left open ends before a foreign line left of the list item holding
-   * it (CommonMark), or before a line carrying an id, with a warning (D5).
+   * it (CommonMark), or before a line carrying an id, with a warning.
    */
   private endFenceBefore(trimmed: string, indent: number, number: number): void {
     if (this.fence === null) return
@@ -649,7 +649,7 @@ class Scan {
     this.open.push({ index: this.blocks.length - 1, marker, content: column, kind })
   }
 
-  /** A fence or a break is never continued: it starts a block wherever it stands (D1). */
+  /** A fence or a break is never continued: it starts a block wherever it stands. */
   private continues(trimmed: string, indent: number): boolean {
     const top = this.open.at(-1)
     if (top === undefined || top.kind === 'verbatim') return false
@@ -747,9 +747,9 @@ function unescapeCodeLine(text: string): string {
  * block's `^ID` written in it.
  * A blank line separates blocks, but neighbouring list lines need none; a
  * paragraph's lines run to the next blank line; a heading, a fence and a
- * break start a block wherever they stand (D1 as amended), and a heading or a
- * break is a block of one line that owns nothing (D7); a line holding only
- * `\` is an empty block, or inside a block an empty line (D4). The front
+ * break start a block wherever they stand, and a heading or a
+ * break is a block of one line that owns nothing; a line holding only
+ * `\` is an empty block, or inside a block an empty line. The front
  * matter and the page's `key:: value` lines after it are no block's. With no
  * ids beside the lines, `isId` tells which `^word` is one.
  */
@@ -874,10 +874,10 @@ export class DocumentLayout {
   /**
    * `place`: a block at `depth`, its `listMarker` (`- `, `N. ` or nothing) and
    * its task state. A blank line goes before it unless it and the block before
-   * both open with a marker (D1). A state in the checkbox alphabet makes it a
-   * task, `- [ ] `, whatever its list marker (D3), and another state leaves it
+   * both open with a marker. A state in the checkbox alphabet makes it a
+   * task, `- [ ] `, whatever its list marker, and another state leaves it
    * none. A plain block is bare at the top, but a `+` item under any block,
-   * where an indented bare line would continue a list block (D4) and read as
+   * where an indented bare line would continue a list block and read as
    * code to other tools past four columns (decision 2, #6277), and where
    * `opensMisread`, a first block an import would misread bare: one opening
    * the buffer with `---`, which would open front matter, or a file with `# `,

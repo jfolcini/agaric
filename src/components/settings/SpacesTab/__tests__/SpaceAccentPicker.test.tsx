@@ -1,5 +1,5 @@
 /**
- * Tests for SpaceAccentPicker (D-2 extraction).
+ * Tests for SpaceAccentPicker.
  *
  * Coverage:
  * Renders all 6 swatches with palette tokens (contract).

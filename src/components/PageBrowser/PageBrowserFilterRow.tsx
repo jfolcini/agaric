@@ -121,7 +121,7 @@ function hasPropertySummary(
   const chip = PROPERTY_OP_CHIP[predicate.type]
   const op = 'glyph' in chip ? chip.glyph : t(chip.labelKey)
   // The operand is `predicate.value.value` for every `PropertyValue` variant
-  // (D26 — no per-variant ternary needed); only `Ref` needs resolving.
+  // (no per-variant ternary needed); only `Ref` needs resolving.
   const value =
     predicate.value.type === 'Ref' && refResolver
       ? refResolver(predicate.value.value)
@@ -201,7 +201,7 @@ function pathGlobSummary(
   t: TFunction,
 ): string {
   if (isExcludeJournalPagesFilter(filter)) return t('pageBrowser.filter.facetExcludeJournalPages')
-  // D24 ships the path-exclude toggle, so the Pages popover emits both the
+  // The path-exclude toggle ships, so the Pages popover emits both the
   // `exclude: false` ("path") and `exclude: true` ("not path") variants.
   return filter.exclude
     ? t('pageBrowser.filter.summaryPathExclude', { pattern: filter.pattern })

@@ -3,9 +3,9 @@
  *
  * Validates:
  *  - When setTodoState rejects, the .catch arm logs via `logger.error` AND
- *    surfaces a toast (no silent catch — FE-H-8).
+ *    surfaces a toast (no silent catch).
  *  - When setTodoState rejects, the optimistic `todo_state` mutation is
- *    reverted to the prior value (FE-H-7).
+ *    reverted to the prior value.
  */
 
 import { invoke } from '@tauri-apps/api/core'
@@ -154,7 +154,7 @@ describe('useCheckboxSyntax', () => {
     expect(mockedToastError).toHaveBeenCalledWith('blockTree.setTaskStateFailed')
   })
 
-  it('reverts the optimistic todo_state mutation when setTodoState rejects (FE-H-7)', async () => {
+  it('reverts the optimistic todo_state mutation when setTodoState rejects', async () => {
     mockedSetTodoState.mockRejectedValue(new Error('ipc failed'))
 
     const initialBlocks = [makeBlock({ id: 'B1', todo_state: 'TODO' })]

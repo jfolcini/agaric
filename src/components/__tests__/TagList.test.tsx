@@ -1014,7 +1014,7 @@ describe('TagList', () => {
     })
   })
 
-  describe('long tag name overflow (TG-12)', () => {
+  describe('long tag name overflow', () => {
     it('truncates long tag names', async () => {
       const longName = 'a'.repeat(200)
       stubTags([makeTag('T1', longName)])
@@ -1026,7 +1026,7 @@ describe('TagList', () => {
     })
   })
 
-  describe('tag name validation (TG-4)', () => {
+  describe('tag name validation', () => {
     it('rejects tag names over 100 characters', async () => {
       const user = userEvent.setup()
       stubTags([])

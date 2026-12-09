@@ -90,7 +90,7 @@ export interface GroupedRowsResult {
   hasStarred: boolean
   hasPages: boolean
   /**
-   * E7 — the count of DISTINCT matched pages. `filteredPages` is the
+   * The count of DISTINCT matched pages. `filteredPages` is the
    * grouped-row array, not a flat page list: a namespace subtree
    * collapses to a single `tree-page` row (under-count) and a
    * starred+namespaced page appears once under `Starred` and again
@@ -225,7 +225,7 @@ export function buildMultiPageBranch(
     pageIndexToRowIndex: idMap,
     hasStarred: starredFiltered.length > 0,
     hasPages: topLevelUnits.length > 0,
-    // E7 — `filteredPages` is the distinct matched-page set the
+    // `filteredPages` is the distinct matched-page set the
     // grouping consumed: one entry per page, before namespace collapse
     // and before the starred+namespaced duplication. That is the
     // honest "matching pages" count. #4709 — it stays the right basis

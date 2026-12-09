@@ -380,7 +380,7 @@ jobs:
       - name: Install npm dependencies
         run: npm ci
 
-      - name: Prepare externalBin placeholder (FEAT-4f)
+      - name: Prepare externalBin placeholder
         # Tauri's build.rs validates externalBin paths on every cargo
         # invocation, including the clippy compile below.
         run: node scripts/prepare-external-bins.mjs --placeholder-only
@@ -479,7 +479,7 @@ jobs:
       - name: Install npm dependencies
         run: npm ci
 
-      - name: Prepare externalBin placeholder (FEAT-4f)
+      - name: Prepare externalBin placeholder
         # Tauri's build.rs validates externalBin paths on every cargo
         # invocation, including the `cargo bench` build below.
         run: node scripts/prepare-external-bins.mjs --placeholder-only
@@ -779,7 +779,7 @@ jobs:
       - name: Install npm dependencies
         run: npm ci
 
-      - name: Prepare externalBin placeholder (FEAT-4f)
+      - name: Prepare externalBin placeholder
         # Tauri's build.rs validates externalBin paths on every cargo
         # invocation, including `cargo bench` below.
         run: node scripts/prepare-external-bins.mjs --placeholder-only
@@ -976,7 +976,7 @@ jobs:
       - name: Install npm dependencies
         run: npm ci
 
-      - name: Prepare externalBin placeholder (FEAT-4f)
+      - name: Prepare externalBin placeholder
         # Tauri's build.rs validates externalBin paths on every cargo
         # invocation, including nextest below.
         run: node scripts/prepare-external-bins.mjs --placeholder-only
@@ -1228,7 +1228,7 @@ jobs:
       - name: Install npm dependencies
         run: npm ci
 
-      - name: Prepare externalBin placeholder (FEAT-4f)
+      - name: Prepare externalBin placeholder
         run: node scripts/prepare-external-bins.mjs --placeholder-only
 
       - name: Install cargo-mutants + cargo-nextest via prebuilt binary
@@ -2399,7 +2399,7 @@ jobs:
       - name: Install npm dependencies
         run: npm ci
 
-      - name: Prepare externalBin placeholder (FEAT-4f)
+      - name: Prepare externalBin placeholder
         run: node scripts/prepare-external-bins.mjs --placeholder-only
 
       - name: Install cargo-fuzz
@@ -3089,7 +3089,7 @@ jobs:
         # tree in the repo's shared cache quota for this lane alone.
         uses: ./.github/actions/toolchain
 
-      - name: Prepare externalBin placeholder (FEAT-4f)
+      - name: Prepare externalBin placeholder
         # Tauri's build.rs validates externalBin paths on every cargo
         # invocation (clippy hook, sqlx prepare, cargo doc).
         run: node scripts/prepare-external-bins.mjs --placeholder-only
@@ -3309,7 +3309,7 @@ jobs:
         # tree in the repo's shared cache quota for this lane alone.
         uses: ./.github/actions/toolchain
 
-      - name: Prepare externalBin placeholder (FEAT-4f)
+      - name: Prepare externalBin placeholder
         # Tauri's build.rs validates externalBin paths on every cargo
         # invocation (nextest, doc-tests).
         run: node scripts/prepare-external-bins.mjs --placeholder-only

@@ -1,5 +1,5 @@
 /**
- * Unit coverage for the legacy → `FilterExpr` translator (P2 reroute). The
+ * Unit coverage for the legacy → `FilterExpr` translator. The
  * legacy↔rich RESULT equivalence is proven separately by
  * `hooks/__tests__/inline-query-equivalence.test.ts`; this pins the structural
  * mapping and the conservative fallback `reasons` (the cases that must stay on

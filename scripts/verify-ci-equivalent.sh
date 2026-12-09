@@ -73,7 +73,7 @@
 #     before — run `scripts/verify-release-build.sh` manually for the
 #     bundle pre-flight.
 #
-# Skip override (CI-R16): set `SKIP_CI_VERIFY` to a short, descriptive
+# Skip override: set `SKIP_CI_VERIFY` to a short, descriptive
 # REASON to short-circuit the hook, e.g.
 #   SKIP_CI_VERIFY='docs typo, no source change' git push
 # A bare truthy flag (`SKIP_CI_VERIFY=1`) is REJECTED — the escape hatch
@@ -2380,7 +2380,7 @@ db.close()
   exit 0
 fi
 
-# ── Bypass guard (CI-R16) ──────────────────────────────────────────
+# ── Bypass guard ──────────────────────────────────────────────────
 # Reject a bare truthy flag; require an explicit, self-documenting reason
 # of at least 8 characters. The reason is echoed so the skip leaves a
 # trace in the push output rather than being silent.

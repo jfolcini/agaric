@@ -238,7 +238,7 @@ describe('LinkPreviewTooltip', () => {
         ...SAMPLE_METADATA,
         url: 'https://gone.example.com',
         // Even if a title leaked through (e.g. cached from before the
-        // M4 short-circuit), the not_found flag must take precedence
+        // not-found short-circuit), the not_found flag must take precedence
         // and the title must NOT be rendered.
         title: 'Stale Cached Title',
         favicon_url: 'https://gone.example.com/favicon.ico',

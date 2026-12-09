@@ -1646,7 +1646,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # Pull the action output into env: rather than inlining the
           # ${{ }} expression in the `run:` body — defuses zizmor's
-          # template-injection rule by construction (R18 pattern).
+          # template-injection rule by construction.
           BUNDLE_SRC: ${{ steps.attest_linux.outputs.bundle-path }}
           TARGET: ${{ matrix.target }}
         shell: bash
