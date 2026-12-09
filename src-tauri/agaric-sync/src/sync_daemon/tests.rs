@@ -8866,6 +8866,7 @@ async fn issue2129_move_restore_purge_converge_over_real_loopback_tls() {
         OpPayload::PurgeBlock(PurgeBlockPayload {
             block_id: agaric_core::ulid::BlockId::from_trusted(BLOCK_E),
             space_id: None,
+            descendants: Vec::new(),
         }),
         ts,
     )
@@ -15343,6 +15344,7 @@ async fn a_synced_purge_of_a_contested_alias_holder_hands_it_to_the_other_claima
             OpPayload::PurgeBlock(PurgeBlockPayload {
                 block_id: low,
                 space_id: None,
+                descendants: Vec::new(),
             }),
             1_736_942_400_400,
         ),

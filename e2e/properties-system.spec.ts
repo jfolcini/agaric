@@ -735,9 +735,12 @@ test.describe('Property definitions made and edited in Settings @settings @edito
       ['launch', 'date'],
       ['homepage', 'url'],
     ] as const) {
-      await panel.getByRole('textbox', { name: 'Property key' }).fill(key)
+      const keyField = panel.getByRole('textbox', { name: 'Property key' })
+      await keyField.fill(key)
       await chooseSelectOption(page, 'Type', type)
       await panel.getByRole('button', { name: 'Create', exact: true }).click()
+      // The form resets once the create returns; a fill before then is wiped.
+      await expect(keyField).toHaveValue('')
     }
     const typeOf = (name: string) =>
       panel.locator('ul > li', { hasText: name }).getByText(/^(text|date|url)$/)

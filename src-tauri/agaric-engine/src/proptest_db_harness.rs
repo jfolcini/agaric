@@ -588,6 +588,7 @@ impl ChainModel {
                 Some(OpPayload::PurgeBlock(PurgeBlockPayload {
                     block_id: BlockId::from_trusted(&target),
                     space_id: None,
+                    descendants: Vec::new(),
                 }))
             }
             OpKind::Move {

@@ -13,17 +13,19 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { dispatch } from '@/lib/tauri-mock/handlers'
 import { SEED_IDS, pushOp, seedBlocks } from '@/lib/tauri-mock/seed'
 
-/** The block ids of the purges History › Purge lists in `spaceId`. */
-function purgesListedIn(spaceId: string): string[] {
+/** The block ids of the `opType` ops History lists in `spaceId`, newest first. */
+function listedIn(spaceId: string, opType: string): string[] {
   const page = dispatch('list_page_history', {
     pageId: '__all__',
-    opTypeFilter: 'purge_block',
+    opTypeFilter: opType,
     scope: { kind: 'active', space_id: spaceId },
     cursor: null,
     limit: 50,
   }) as { items: { payload: string }[] }
   return page.items.map((item) => (JSON.parse(item.payload) as { block_id: string }).block_id)
 }
+
+const purgesListedIn = (spaceId: string) => listedIn(spaceId, 'purge_block')
 
 describe('History › Purge by space (#7343)', () => {
   beforeEach(() => {
@@ -41,6 +43,28 @@ describe('History › Purge by space (#7343)', () => {
 
     expect(purgesListedIn(SEED_IDS.SPACE_PERSONAL)).toEqual([pageId])
     expect(purgesListedIn(SEED_IDS.SPACE_WORK)).toEqual([])
+  })
+
+  it("lists the ops of a block purged with its page in the page's space and in no other", () => {
+    const pageId = dispatch('create_page_in_space', {
+      parentId: null,
+      content: 'Purged with a child',
+      spaceId: SEED_IDS.SPACE_PERSONAL,
+    }) as string
+    const child = dispatch('create_block', {
+      blockType: 'content',
+      content: 'purged child',
+      parentId: pageId,
+      index: null,
+      scope: { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL },
+      blockId: null,
+    }) as { id: string }
+    dispatch('edit_block', { blockId: child.id, toText: 'purged child, edited' })
+    dispatch('delete_block', { blockId: pageId })
+    dispatch('purge_block', { blockId: pageId })
+
+    expect(listedIn(SEED_IDS.SPACE_PERSONAL, 'edit_block')).toContain(child.id)
+    expect(listedIn(SEED_IDS.SPACE_WORK, 'edit_block')).not.toContain(child.id)
   })
 
   it('lists a purge that records no space in every space', () => {

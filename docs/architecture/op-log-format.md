@@ -150,7 +150,8 @@ client must produce the identical canonical form:
   `create_block.position` / `create_block.index` and `move_block.new_index`
   (the sibling-slot fields), `add_attachment.content_hash`,
   `delete_property.prior`, `set_property.prior`, `move_block.prior` and
-  `edit_block.prior_text`, `purge_block.space_id`, and `value_list` wherever
+  `edit_block.prior_text`, `purge_block.space_id`, `purge_block.descendants`
+  (when empty), and `value_list` wherever
   a property value is
   carried and a definition's `description`, are **omitted entirely** when
   `None`, as a
@@ -162,11 +163,11 @@ client must produce the identical canonical form:
   (`delete_attachment`), `content_hash` (`add_attachment`), `prior`
   (`delete_property`, `set_property`, `move_block`) or `prior_text`
   (`edit_block`) deserializes to `None` / `""` / `None` / `None` / `None`
-  respectively, a missing `value_list`, `multiple`, `description` or
-  `space_id` (`purge_block`) to
-  `None` / `false` / `None` / `None`, and an omitted `content_hash`, `prior`,
-  `prior_text`, `value_list`, `multiple`, `description` or `space_id`
-  re-serializes to
+  respectively, a missing `value_list`, `multiple`, `description`,
+  `space_id` or `descendants` (`purge_block`) to
+  `None` / `false` / `None` / `None` / empty, and an omitted `content_hash`,
+  `prior`, `prior_text`, `value_list`, `multiple`, `description`, `space_id`
+  or `descendants` re-serializes to
   the text the op's hash was computed over.
 - **All ULID fields must be uppercase Crockford Base32** before
   serialization. The local writer calls `OpPayload::normalize_block_ids()`
