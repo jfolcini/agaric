@@ -15,10 +15,10 @@
  */
 
 import { appendFileSync, mkdirSync } from 'node:fs'
+import { SourceMap } from 'node:module'
 import path from 'node:path'
 
 import type { BrowserContext, Page, TestInfo } from '@playwright/test'
-import { SourceMapConsumer } from 'source-map-js'
 
 export const COVERAGE_DIR = process.env['E2E_COVERAGE_DIR']
 
@@ -34,7 +34,7 @@ async function loadSourceAt(url: string, text: string): Promise<SourceAt> {
   const res = await fetch(`${url}.map`)
   // A chunk of re-exports has no map, and the preview server answers with the app shell.
   if (!res.ok || !(res.headers.get('content-type') ?? '').includes('json')) return () => null
-  const consumer = new SourceMapConsumer(await res.json())
+  const sourceMap = new SourceMap(await res.json())
   const lineStarts = [0]
   for (let i = text.indexOf('\n'); i !== -1; i = text.indexOf('\n', i + 1)) lineStarts.push(i + 1)
   const chunkDir = path.posix.dirname(new URL(url).pathname)
@@ -46,11 +46,9 @@ async function loadSourceAt(url: string, text: string): Promise<SourceAt> {
       if ((lineStarts[mid] ?? 0) <= offset) lo = mid
       else hi = mid - 1
     }
-    const { source } = consumer.originalPositionFor({
-      line: lo + 1,
-      column: offset - (lineStarts[lo] ?? 0),
-    })
-    if (source === null) return null
+    const entry = sourceMap.findEntry(lo, offset - (lineStarts[lo] ?? 0))
+    const source = 'originalSource' in entry ? entry.originalSource : undefined
+    if (source === undefined) return null
     // Sources are relative to the chunk, which the server serves from the build root.
     const file = path.posix.join(chunkDir, source).slice(1)
     return file.startsWith('src/') ? file : null
