@@ -34,8 +34,7 @@ Built-in dates (`due_date`, `scheduled_date`, `meeting_date`, …) stay dates: t
 - **Files.**
   Export, the mirror and *Edit as Markdown* write the moment in local time with its offset, `start:: 2026-11-14T09:30+01:00`, also in front matter, so the file names the exact moment wherever it is read.
   An imported value is a date and time only under a key the space declares Date & time: a value with no zone is read in the importing device's zone, one with an offset or `Z` is converted, and seconds are dropped (an import warns when they were not `:00`).
-  Under an undeclared key it stays text, as before.
-  Obsidian's documentation shows its *Date & time* property without a zone (`2020-08-21T10:30:00`) and says nothing of offsets, so whether Obsidian reads an exported value with an offset as a date and time is not documented.
+  Under an undeclared key it stays text.
 - **Searching.**
   A day alone means that whole day in your device's time zone: `prop:start=2026-11-14` matches any time that day.
   This holds everywhere a property filter takes a day: Search, query blocks (the older `{{query property:…}}` form too), the query builder, the Pages view's filters and the References panel's property filter.
@@ -59,11 +58,11 @@ A key with no definition takes any value, a list of text or numbers too, as an i
   `authors:: Ann, Bob` typed in a block, or written in *Edit as Markdown*, sets a key that holds several values to the items `Ann` and `Bob`.
   An item that holds a comma is written in double quotes, `"Doe, Jane"`, and a page link's comma, `[[Smith, John]]`, does not split.
   An item the key's type cannot take keeps the whole line as text.
-  Under a key of one value the line is one value, as before.
+  Under a key of one value the line is one value.
 - **Copies.**
   Duplicate, a template and a key renamed from its chip carry the list, under a key with no definition too.
 - **Files.**
-  A page's list is a YAML list in its front matter, `authors: ["Smith, John", "Doe, Jane"]`, in an export, the mirror's file and *Edit as Markdown*, and a YAML list in an imported file's front matter is a list item for item, under any key but `tags`, `aliases` and `attachments`; under a key of one value its items are joined by commas, as before.
+  A page's list is a YAML list in its front matter, `authors: ["Smith, John", "Doe, Jane"]`, in an export, the mirror's file and *Edit as Markdown*, and a YAML list in an imported file's front matter is a list item for item, under any key but `tags`, `aliases` and `attachments`; under a key of one value its items are joined by commas.
   A block's list is its `key::` line.
   A line under a key with no definition stays text, since nothing on it says it is a list; Duplicate and a template still copy a list such a key holds as the list.
   A bibliography import's `authors` is a list of text, one item per author.
@@ -88,13 +87,8 @@ Their definitions are fixed: the same in every vault, they can't be edited or de
 
 The repeat properties below, the list style (`listStyle`: bullet / ordered) and the space keys (`space`, `is_space`) are built in too.
 
-A block that holds a priority level or task state from before these options were fixed keeps it, and an out-of-range priority shows a neutral badge and sorts after the three levels.
+A block that holds a priority level or task state outside these options keeps it, and an out-of-range priority shows a neutral badge and sorts after the three levels.
 Writing such a value again is refused.
-
-A space that defined `meeting_date` itself before it was built in sees the built-in Date instead; a value it holds that is not a date shows among the values that don't fit.
-
-A new vault also starts with a few ordinary definitions you can edit or delete: `status`, `url`, `effort`, `assignee` and `location`.
-The `due` definition, which duplicated `due_date`, is gone from every vault; a value a block holds under `due` stays, as an undeclared property.
 
 ## Repeat properties (recurring tasks)
 
@@ -179,7 +173,7 @@ When a property value changes, downstream surfaces (DuePanel, DonePanel, LinkedR
 Definitions belong to a space: each space declares its own keys, and a key's type in one space says nothing about it in another.
 They sync with the space to your other devices; when two devices change the same key before they sync, the later change wins.
 A value a block already holds under a key whose type changes on another device is read again under the new type once it arrives.
-A new space starts with the built-ins plus editable `status` (select: active, paused, done, archived), `url`, `effort`, `assignee` and `location`; it does not copy another space's definitions.
+A new space starts with the built-ins plus editable `status` (select: active, paused, done, archived), `url`, `effort` (select: 15m to 1d), `assignee` and `location`; it does not copy another space's definitions.
 
 **Settings → Properties** lists the property definitions of the space picked in its *Definitions in* selector (the active space by default), each with its type and how many of that space's blocks use it (blocks in the Trash left out).
 From there you can create a definition.

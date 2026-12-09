@@ -16,11 +16,11 @@ There's an in-app activity feed so you can watch (and revert) what an agent does
 - **Run one tool from a script** with `agaric-mcp call` (see [From a script](#from-a-script)).
 - **Open Agaric from another app** via the `agaric://` deep-link scheme.
 - **Capture quickly into Agaric** via the global Quick Capture hotkey (works even when the app is in the background) — see [editor.md](editor.md) and [keyboard.md](keyboard.md) — or an `agaric://capture?text=…` link from a bookmarklet, a launcher or a script.
-  On Android, Agaric is in the share sheet for text: sharing a link or a paragraph from another app opens Quick Capture holding it, and nothing is saved until you press *Capture* (images and files are not accepted; #6555).
+  On Android, Agaric is in the share sheet for text: sharing a link or a paragraph from another app opens Quick Capture holding it, and nothing is saved until you press *Capture* (images and files are not accepted).
 
 ## How agents connect
 
-Agaric runs a local MCP server when MCP is enabled: a Unix domain socket (Linux / macOS) or a Windows named pipe — never an open TCP port.
+Agaric runs a local MCP server when MCP is enabled: a Unix domain socket (Linux / macOS) or a Windows named pipe — never an open TCP port, so two computers cannot share one Agaric's MCP (pair them via [sync.md](sync.md) instead).
 Agents connect through the stdio bridge (`agaric-mcp`) bundled with the app, which presents an agent's token before anything else:
 
 ```json
@@ -35,7 +35,7 @@ Agents connect through the stdio bridge (`agaric-mcp`) bundled with the app, whi
 ```
 
 Settings → Agent access makes that entry for you: add an agent, then use its row's *Copy Claude Desktop config* or *Copy Claude Code command* (`claude mcp add -s user <name> -- "<bridge>" --socket "<path>" --token <token>`).
-`<bridge>` is the full path of the `agaric-mcp` that ships beside the app; from an AppImage it is the copy each start keeps at `<app data dir>/bin/agaric-mcp`, outside the AppImage file, so the entry survives moving or updating it; that start also links `~/.local/bin/agaric-mcp` to the copy when nothing else is there, and the tab names any other `agaric-mcp` it finds there, which it leaves alone (#6980).
+`<bridge>` is the full path of the `agaric-mcp` that ships beside the app; from an AppImage it is the copy each start keeps at `<app data dir>/bin/agaric-mcp`, outside the AppImage file, so the entry survives moving or updating it; that start also links `~/.local/bin/agaric-mcp` to the copy when nothing else is there, and the tab names any other `agaric-mcp` it finds there, which it leaves alone.
 Until a copy exists, `<bridge>` is the AppImage file followed by `agaric-mcp`, which the app hands over to the bridge inside it.
 Cursor and Continue use the same command and arguments under their own MCP config keys.
 While the switch is on, the tab shows the socket's path and its connection count, with *Disconnect all* while any agent is connected.
@@ -54,12 +54,6 @@ Each agent has:
 A connection without a token, or with one no agent holds, is refused with an error naming Settings → Agent access, and closed.
 Revoking an agent refuses its next call, even on a connection that is still open.
 To change an agent's access, revoke it and add a new one.
-
-**Upgrading from the two sockets.**
-Before agents, a read-only and a read-write socket each had a switch and a config entry (`agaric-ro`, `agaric-rw`).
-Those entries stop working: add one agent per client and replace that client's entries with the agent's.
-Access that was on stays on.
-A copy of `agaric-mcp` from before agents rejects `--token`, so replace any copy you made (say, on your `PATH`) with the one that ships with the app ([README § Using Agaric with MCP clients](../../README.md#using-agaric-with-mcp-clients)).
 
 ## From a script
 
@@ -243,7 +237,7 @@ They never include block content, page titles, tag display names, search query s
 If you decide an agent's last batch of edits was a mistake, hit **Revert session** in the **SessionRevertControls**.
 It unwinds the agent's ops in reverse — specifically the ones still in the activity feed's 100-entry window, so it reverts exactly what you can see.
 The revert is itself recorded in the op log, so you can undo it if you change your mind: select its entries in the History view and choose **Revert selected**.
-For a longer session, use the History view.
+For a subset, or for ops that have scrolled out, use the History view.
 
 ## `agaric://` deep links
 
@@ -269,23 +263,15 @@ Newlines, `[[links]]` and `#tags` arrive as plain text, as if typed.
 If Quick Capture is already open, the text goes below what you typed.
 A text longer than a block can hold, or a malformed escape (a `%` not followed by two hex digits, or bytes that are not UTF-8), opens nothing; the first says so in a toast.
 
-On **Android** no link opens the app yet: the scheme is not registered there (#6555).
+On **Android** no link opens the app yet: the scheme is not registered there.
 
 ## Pitfalls to know
 
-- **MCP listens locally only.**
-  It's never exposed over the network.
-  Two computers can't share one Agaric's MCP — pair them via [sync.md](sync.md) instead.
-- **An agent's spaces are a guard against mistakes, not isolation.**
-  A link or a move can show it a title or an id from another space; see [What a limited agent can still see](#what-a-limited-agent-can-still-see).
-- **Reverting a session is coarse, and bounded by the feed.**
-  It reverts every agent op still in the 100-entry activity window — not a surgical subset, and not ops that have already scrolled out.
-  Use the History view for either of those.
 - **Reverting a session can be too large to run.**
   It sends every op of every action in one revert, which is capped at `MAX_REVERT_OPS` (`src-tauri/src/commands/history.rs`), so a session holding large `append_markdown` calls can exceed it.
   Undo those entries one by one instead.
-- **The activity feed is bounded and in-memory.**
-  It holds 100 entries and doesn't survive a restart.
+- **The activity feed is in memory.**
+  It doesn't survive a restart.
   For a long-term record, the History view is the source of truth; it badges each agent op with the agent's name.
 - **Quick Capture goes to the active space.**
   If you switch spaces and capture, it lands in the new space.
