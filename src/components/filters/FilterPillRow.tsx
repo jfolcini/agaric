@@ -17,13 +17,12 @@ import type { BacklinkFilter, CompareOp } from '@/lib/bindings'
 // ---------------------------------------------------------------------------
 
 /**
- * Filter object augmented with a frontend-only `_addId` React key
- * (; resolves FE-L-14).
+ * Filter object augmented with a frontend-only `_addId` React key.
  *
  * `BacklinkFilterBuilder` stamps every newly-added filter with a monotonic
  * `_addId`; we use it as the React `key` on each pill `<li>` to give
  * structurally-identical filters distinct identities. This is the "stable
- * per-filter UUID at creation time" fix called for by FE-L-14, propagated
+ * per-filter UUID at creation time" fix, propagated
  * through the type so `FilterPillRow` can rely on it instead of `key={index}`.
  * The field is invisible to the Rust IPC contract (serde silently drops
  * unknown fields).
@@ -175,7 +174,7 @@ export function FilterPillRow({
         const summary = filterSummary(filter, tagResolver, t, pageResolver)
         return (
           // `_addId` is a stable per-filter key stamped at creation
-          // (FE-L-14) — see `FilterWithKey` above.
+          // — see `FilterWithKey` above.
           <li key={filter._addId} className="contents">
             <FilterPill
               label={summary}

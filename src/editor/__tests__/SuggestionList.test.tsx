@@ -993,9 +993,9 @@ describe('SuggestionList', () => {
     expect(list.className).toContain('coarse:text-base')
   })
 
-  // -- #211 P0-5: per-row keyboard shortcut chips -----------------------------
+  // -- #211: per-row keyboard shortcut chips -----------------------------
 
-  describe('per-row keyboard shortcut (#211 P0-5)', () => {
+  describe('per-row keyboard shortcut (#211)', () => {
     const originalPlatform = navigator.platform
     function setPlatform(value: string): void {
       Object.defineProperty(navigator, 'platform', { value, configurable: true })
@@ -1036,7 +1036,7 @@ describe('SuggestionList', () => {
       (platform, mod, shift) => {
         setPlatform(platform)
         const command = vi.fn()
-        // `strikethrough` defaults to Ctrl + Shift + S in the catalog (#211 P2-11).
+        // `strikethrough` defaults to Ctrl + Shift + S in the catalog (#211).
         render(
           <SuggestionList
             items={[{ id: 'strike', label: 'STRIKE', shortcutId: 'strikethrough' }]}

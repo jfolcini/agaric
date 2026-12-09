@@ -586,12 +586,12 @@ function SortableBlockInner({
 }: SortableBlockProps): React.ReactElement {
   const { t } = useTranslation()
 
-  // ── Action / resolver resolution (+ D-1) ───────
+  // ── Action / resolver resolution ───────
   // Production and tests both wire callbacks via BlockActionsProvider /
   // BlockResolversProvider — production at the BlockTree boundary,
   // tests via the `<TestBlockActionsOverride>` wrapper. SortableBlock
-  // no longer accepts these as props (D-1 dropped 14 action + 4
-  // resolver props from the interface).
+  // no longer accepts these as props (14 action + 4
+  // resolver props were dropped from the interface).
   const actions = useBlockActions()
   const {
     onNavigate,
@@ -779,7 +779,7 @@ function SortableBlockInner({
   // #1349: stable id for the sr-only swipe-gesture description (per block).
   const swipeRowDescId = `swipe-row-desc-${blockId}`
 
-  // #2770 — F-32 reschedule-by-drag, reachable from a real row. Only the
+  // #2770 — reschedule-by-drag, reachable from a real row. Only the
   // ROW ITSELF (this component's outer element, below) becomes a native
   // HTML5 drag source, and only inside `WeeklyView`'s
   // `RescheduleDragSourceProvider` (default `false` everywhere else —

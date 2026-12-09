@@ -346,8 +346,19 @@ export const shortcuts: Record<string, string> = {
   'keyboard.priority2': 'Set priority 2 (medium)',
   'keyboard.priority3': 'Set priority 3 (low)',
   'keyboard.linkPopover': 'Insert/edit link',
-  'keyboard.backspaceChip': 'Re-expand chip for editing',
+  'keyboard.backspaceChip': 'Delete the whole chip',
   'keyboard.condition.afterChip': 'When cursor is after a chip',
+  'keyboard.pastePlainText': 'Paste as plain text',
+  'keyboard.condition.tabIndents': 'When Tab indents blocks is on',
+  'keyboard.peekBlockRef': 'Preview the referenced block',
+  'keyboard.condition.blockRefFocused': 'When a block reference has focus',
+  'keyboard.trashRestoreSelected': 'Restore the selected items',
+  'keyboard.trashPurgeSelected': 'Delete the selected items permanently',
+  'keyboard.condition.trashSelection': 'In Trash, with items selected',
+  'keyboard.paletteOpenInNewTab': 'Open the result in a new tab',
+  'keyboard.paletteRunNthRow': 'Run the Nth result',
+  'keyboard.condition.inPalette': 'In the command palette',
+  'keyboard.condition.paletteEmptyQuery': 'In the command palette, before typing',
 
   // Translators: Suggestion popup section (SuggestionList: the pop-up list shown while typing
   // after @, [[ or /): close it, type a space into its search text without closing it, or fill

@@ -13,8 +13,8 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
+import { axe } from 'vitest-axe'
 
-import { axe } from '@/__tests__/helpers/axe'
 import type { RenderContext } from '@/components/RichContentRenderer/context'
 import { renderBlockRef } from '@/components/RichContentRenderer/marks/blockRef'
 import type { BlockRefNode } from '@/editor/types'

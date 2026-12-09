@@ -61,6 +61,7 @@ import { unwrap } from '@/lib/app-error'
 import type { PairingInfo, PeerRef, ScannedPeerCandidate } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
 import { formatErrorForDisplay } from '@/lib/error-display'
+import type { UiCopy } from '@/lib/i18n'
 import { notify } from '@/lib/notify'
 // #3628/#3715 — the three commands that write this device's pending-pairing
 // marker, wrapped at their definitions in the device-scoped queue that orders
@@ -178,7 +179,7 @@ export function PairingDialog({
   const [peers, setPeers] = useState<PeerRef[]>([])
   const [loading, setLoading] = useState(false)
   const [pairLoading, setPairLoading] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<UiCopy | null>(null)
   const [unpairPeerId, setUnpairPeerId] = useState<string | null>(null)
   const [countdown, setCountdown] = useState<number | null>(null)
   const [entryMode, setEntryMode] = useState<'manual' | 'scan'>('manual')
@@ -339,7 +340,7 @@ export function PairingDialog({
     onError: (err) => {
       setError(
         t('pairing.startFailed', {
-          message: String(err instanceof Error ? err.message : err),
+          message: formatErrorForDisplay(err),
         }),
       )
     },
@@ -360,7 +361,7 @@ export function PairingDialog({
     onError: (err) => {
       setError(
         t('pairing.startFailed', {
-          message: String(err instanceof Error ? err.message : err),
+          message: formatErrorForDisplay(err),
         }),
       )
     },
@@ -1076,7 +1077,7 @@ export function PairingDialog({
     onError: (err) => {
       setError(
         t('pairing.unpairFailed', {
-          message: String(err instanceof Error ? err.message : err),
+          message: formatErrorForDisplay(err),
         }),
       )
     },

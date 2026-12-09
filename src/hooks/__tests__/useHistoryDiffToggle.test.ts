@@ -280,7 +280,7 @@ describe('useHistoryDiffToggle', () => {
     expect(result.current.handleToggleDiff).toBe(initialCallback)
   })
 
-  it('FE-H-9: logs warning when computeEditDiff rejects', async () => {
+  it('logs warning when computeEditDiff rejects', async () => {
     const rejection = new Error('compute failed')
     mockedComputeEditDiff.mockRejectedValue(rejection)
 

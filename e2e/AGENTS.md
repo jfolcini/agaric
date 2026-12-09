@@ -19,11 +19,9 @@ npm run test:e2e:ui                           # Playwright UI mode
 npm run typecheck:e2e                         # tsc for this directory only
 ```
 
-`e2e/**/*.ts` belongs to [`tsconfig.e2e.json`](../tsconfig.e2e.json), so `tsc -b` covers it at `src/` strictness. A new sibling TypeScript directory must be claimed by a tsconfig project (check with `npx tsc -p <cfg> --listFiles | grep -c "/<dir>/"`); the editor type-checks files no gate does.
-
 ### One run per port
 
-`reuseExistingServer` is on locally, so Playwright attaches to whatever already listens on its port: a leftover `npm run dev` or older `vite preview` means testing the wrong bundle, and a concurrent run shares or kills the first one's server. Give each worktree its own port (`PW_PORT=5557 npx playwright test …`), and one run at a time per worktree on any port: each run's web server rebuilds the worktree's `dist/` under the other's. Before a run, kill the PID from `lsof -ti :$PW_PORT`, never `pkill -f`, which also matches unrelated shells.
+`PW_REUSE=1` runs against a server already on the port, and so tests whatever bundle it serves. Give each worktree its own port (`PW_PORT=5557 npx playwright test …`), and one run at a time per worktree on any port: each run's web server rebuilds the worktree's `dist/` under the other's. Before a run, kill the PID from `lsof -ti :$PW_PORT`, never `pkill -f`, which also matches unrelated shells.
 
 In CI, `scripts/classify-changes.sh` picks the lanes: a diff of only `e2e/*.spec.ts` runs just those specs on one leg (`playwright_specs`), a diff of only vitest tests or `e2e-tauri/` files runs no Playwright, and any other frontend change, like the weekly full suite, runs every shard.
 
@@ -60,7 +58,6 @@ Every PR whose diff reaches them runs specs this way, in `_validate.yml`'s `brid
 
 Root rule: [AGENTS.md § Testing invariants](../AGENTS.md#testing-invariants-anti-drift). A Playwright green proves nothing about backend parity; the conformance harness does.
 
-- [`conformance-coverage.test.ts`](../src/lib/tauri-mock/__tests__/conformance-coverage.test.ts) fails a new mutating command unless it gains a fixture in `conformance/fixtures/` or a `NO_FIXTURE_ALLOWLIST` waiver with a written reason (stale or read-only waivers also fail).
 - A new mock handler test is a conformance fixture unless its header says why it cannot be.
 - Write the fixture (seed + ops + optional `scenarios` tags) without `expected`, and let the backend author it: the recipe is in [`src-tauri/tests/AGENTS.md` § Conformance fixtures](../src-tauri/tests/AGENTS.md#conformance-fixtures). Red `conformance.test.ts` means the mock diverges: fix the handler under `src/lib/tauri-mock/handlers/`, never the backend. A divergence unsafe to mirror becomes a `.skip` with a `// DRIFT(#763)` comment plus an issue, unless a decision says the mock never mirrors it: #5071 keeps the markdown grammar in Rust only (`markdown_imports`, and the render steps in `QUERY_STEPS_BACKEND_ONLY`).
 - The mock refuses the commands it leaves to the backend (`real-backend-stubs.test.ts` lists them: meetings, History's reverts and diffs, compaction), so a spec that drives one goes on `REAL_BACKEND_SPECS`.

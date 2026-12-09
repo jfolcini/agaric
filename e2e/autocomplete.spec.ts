@@ -81,7 +81,7 @@ test.describe('Autocomplete @editor @search', () => {
     await expect(input).toBeFocused()
   })
 
-  // ── E2E-10 — dynamic autocomplete sources ──────────────────
+  // ── dynamic autocomplete sources ──────────────────────────
   //
   // The `state:` happy path above covers the static source. These cover the
   // three *dynamic* sources the audit flagged as untested e2e: tag names via
@@ -141,7 +141,7 @@ test.describe('Autocomplete @editor @search', () => {
     await expect(page.getByTestId('autocomplete-item-Journal/2026-*')).toBeVisible()
   })
 
-  // ── E2E-A7 — static value anchors beyond `state:` ──────────
+  // ── Static value anchors beyond `state:` ──────────
   //
   // `priority:`, `due:`, and `scheduled:` share the same static-projection
   // path as `state:` but expose distinct vocabularies (numeric priority

@@ -95,17 +95,6 @@
 //   - Settings › Data's markdown import (`importMarkdownPage`):
 //     `[data-testid="import-file-input"]` and `[data-testid="import-result"]`
 //     (ImportSection.tsx), whose summary reads `Imported “<title>”: N blocks`.
-//   - Repeating tasks (`taskRows`, `occurrenceIn`, `cycleTaskTo`,
-//     `pickRepeatCommand`): a `[data-testid="sortable-block"]` row per
-//     occurrence, its `[data-testid="task-marker"]` checkbox named
-//     `Task: <STATE>. Click to cycle.` (`block.taskCycle`), and the slash
-//     menu's `REPEAT …` items (slash-commands.ts).
-//   - A property chip's accessible name, `<Key>: <value>`
-//     (`property.selectValue`, PropertyChip.tsx), the slash item
-//     "LOCATION Office — Office" (slash-commands.ts) and its toast "Set
-//     location to Office" (`blockTree.setLocationMessage`).
-//   - A page alias in the page header (`aliasBadge`): a `[data-slot="badge"]`
-//     holding the alias (PageAliasSection.tsx).
 // ---------------------------------------------------------------------------
 
 import { execFileSync } from 'node:child_process'
@@ -558,55 +547,6 @@ export async function ctrlClick(element: ReturnType<typeof $>): Promise<void> {
 }
 
 /**
- * Open `element`'s context menu by sending it the `contextmenu` event a
- * right-click sends. A WebDriver right-click is not that: WebKitWebDriver
- * releases the right button as the left one (`mouseup` and `click` with
- * `button` 0), so on a static block it also focuses the block, and the editor
- * that mounts takes focus a moment later, closing any popover opened since
- * (the property drawer's "Add property" picker, #5881).
- */
-export async function openContextMenu(element: ReturnType<typeof $>): Promise<void> {
-  await element.waitForDisplayed({ timeout: ACTION_TIMEOUT })
-  await browser.execute(
-    (target: HTMLElement) => {
-      const { left, top, width, height } = target.getBoundingClientRect()
-      target.dispatchEvent(
-        new MouseEvent('contextmenu', {
-          bubbles: true,
-          cancelable: true,
-          button: 2,
-          buttons: 2,
-          clientX: left + width / 2,
-          clientY: top + height / 2,
-        }),
-      )
-    },
-    await element.getElement(),
-  )
-}
-
-/**
- * Open block `id`'s property drawer from its row's context menu, and wait for
- * the sheet to finish sliding in. WebDriver clicks a centre it computed before
- * the slide moved on, so a click on the moving sheet lands beside its target
- * and does nothing: the Close button never closed the drawer, and "Add
- * property" opened no picker.
- */
-export async function openPropertyDrawer(id: string): Promise<void> {
-  await openContextMenu($(`[data-testid="sortable-block"][data-block-id="${id}"]`))
-  const item = $('[role="menuitem"]*=Properties')
-  await item.waitForClickable({ timeout: ACTION_TIMEOUT })
-  await item.click()
-  const drawer = $('[role="dialog"]*=Block properties')
-  await drawer.waitForDisplayed({ timeout: ACTION_TIMEOUT })
-  const sheet = await drawer.getElement()
-  await browser.waitUntil(
-    () => browser.execute((el: HTMLElement) => el.getAnimations().length === 0, sheet),
-    { timeout: ACTION_TIMEOUT, timeoutMsg: 'the Block properties sheet never finished sliding in' },
-  )
-}
-
-/**
  * Put the focused roving editor's caret at the end of its last text block,
  * through the editor's own selection. Not the End key: 20 ms after taking
  * focus ProseMirror writes its selection back over a caret it has not yet
@@ -817,78 +757,6 @@ export async function openDataTab(): Promise<void> {
   await $('[data-testid="settings-panel-data"]').waitForDisplayed({ timeout: NAV_TIMEOUT })
 }
 
-/** Wait until the Data tab's result region (ImportSection.tsx) reads `summary`. */
-export async function waitForImportResult(summary: string): Promise<void> {
-  const result = $('[data-testid="import-result"]')
-  await result.waitForDisplayed({ timeout: ACTION_TIMEOUT })
-  let text = ''
-  await browser
-    .waitUntil(
-      async () => {
-        text = await result.getText()
-        return text.includes(summary)
-      },
-      { timeout: ACTION_TIMEOUT },
-    )
-    .catch(() => {
-      throw new Error(
-        `the import result reads ${JSON.stringify(text)}, not ${JSON.stringify(summary)}`,
-      )
-    })
-}
-
-/**
- * Pick the folder `folder` holding `files` (keyed by their paths inside it) in
- * the Data tab's folder-pick input `inputTestId` and wait until the result
- * region reads `summary`; with `confirm`, first confirm each dialog the import
- * asks in turn with that button: the pages it updates (#6277 G5), the spaces a
- * whole-vault pick restores (#6554).
- * The desktop button opens the system's folder dialog, which WebDriver cannot
- * answer, so the spec feeds the hidden input, the phone's path, which shares
- * everything from the file list on. WebKitWebDriver cannot pick a folder there
- * either (Send Keys with a directory hands the input the directory itself as
- * one File), so the input's FileList is set in the page, each File carrying
- * the `webkitRelativePath` a folder pick gives.
- */
-export async function importFolder(
-  inputTestId: string,
-  folder: string,
-  files: Record<string, Buffer>,
-  summary: string,
-  confirm?: string | readonly string[],
-): Promise<void> {
-  await openDataTab()
-  await $(`[data-testid="${inputTestId}"]`).waitForExist({ timeout: ACTION_TIMEOUT })
-  const entries = Object.entries(files).map(([rel, bytes]) => ({
-    name: rel.slice(rel.lastIndexOf('/') + 1),
-    rel: `${folder}/${rel}`,
-    b64: bytes.toString('base64'),
-  }))
-  await browser.execute(
-    (testId: string, list: Array<{ name: string; rel: string; b64: string }>) => {
-      const input = document.querySelector<HTMLInputElement>(`[data-testid="${testId}"]`)
-      if (input === null) throw new Error(`no import input ${testId}`)
-      const picked = new DataTransfer()
-      for (const { name, rel, b64 } of list) {
-        const file = new File([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], name)
-        Object.defineProperty(file, 'webkitRelativePath', { value: rel })
-        picked.items.add(file)
-      }
-      input.files = picked.files
-      if (input.files?.[0]?.webkitRelativePath !== list[0]?.rel) {
-        throw new Error('the input lost the files or their relative paths')
-      }
-      input.dispatchEvent(new Event('change', { bubbles: true }))
-    },
-    inputTestId,
-    entries,
-  )
-  for (const label of typeof confirm === 'string' ? [confirm] : (confirm ?? [])) {
-    await confirmDialog(label)
-  }
-  await waitForImportResult(summary)
-}
-
 /**
  * Re-open a page from the Pages view by its exact title. The title is the
  * `span.page-browser-item-title` inside the row's `button.page-browser-item`
@@ -908,14 +776,6 @@ export async function reopenPageByTitle(title: string): Promise<void> {
   await $('[aria-label="Page title"]').waitForDisplayed({ timeout: NAV_TIMEOUT })
 }
 
-/** How many rows of the Pages list carry exactly `title`. */
-export async function pagesTitled(title: string): Promise<number> {
-  await navigateTo('Pages')
-  const rows = `.//span[contains(@class, "page-browser-item-title")][normalize-space(.)="${title}"]`
-  await $(rows).waitForDisplayed({ timeout: NAV_TIMEOUT })
-  return $$(rows).length
-}
-
 /**
  * The Pages entry titled exactly `title`: a namespaced page is a leaf of the
  * namespace tree (PageTreeItem.tsx), a flat one a PageRow; both carry the
@@ -923,23 +783,6 @@ export async function pagesTitled(title: string): Promise<number> {
  */
 export function pageEntryTitled(title: string) {
   return $(`span[data-page-title="${title}"]`)
-}
-
-/**
- * The full title a page-link chip names: its native `title` when the chip shows
- * a namespaced leaf or a label, else its text, which is then the full title
- * (`RichContentRenderer/marks/blockLink.tsx`, #6895). Read in the page: the
- * driver's `getText()` returns only rendered text, so a chip scrolled out of view
- * reads as empty, and its `getAttribute` reports a missing title as `''`, not
- * `null`. An element command, so the chip is looked up again on every poll.
- */
-export async function linkChipTarget(chip: ReturnType<typeof $>): Promise<string> {
-  return chip.execute((el) => el.getAttribute('title') ?? el.textContent ?? '')
-}
-
-/** The page header's badge of `alias`. */
-export function aliasBadge(alias: string): string {
-  return `//*[@data-slot="badge"][normalize-space(.)="${alias}"]`
 }
 
 /** Open the page titled exactly `title` from the Pages view, a namespace leaf included. */
@@ -1242,145 +1085,6 @@ export async function expectImageRendered(id: string, when: string): Promise<num
   return seen[0]?.width ?? 0
 }
 
-const PAGE_SOURCE = '[data-testid="page-source-editor"]'
-
-/** A line of the source buffer: its text and the block id it carries (#5160 A). */
-export interface SourceLine {
-  text: string
-  id: string | null
-}
-
-/** The open source buffer's lines. */
-export async function pageSourceLines(): Promise<SourceLine[]> {
-  return browser.execute(
-    (selector: string) =>
-      [...document.querySelectorAll(`${selector} [data-source-line]`)].map((line) => ({
-        text: line.textContent ?? '',
-        id: line.getAttribute('data-block-id'),
-      })),
-    PAGE_SOURCE,
-  )
-}
-
-/** The open source buffer's text, as Save sends it. */
-export async function pageSourceText(): Promise<string> {
-  return (await pageSourceLines()).map((line) => line.text).join('\n')
-}
-
-/**
- * The page kebab's "Edit as Markdown" (#5140): the source editor, once its
- * buffer holds every one of `markers`.
- */
-export async function openPageSource(markers: string[]) {
-  const kebab = $('button[aria-label="Page actions"]')
-  await kebab.waitForClickable({ timeout: ACTION_TIMEOUT })
-  await kebab.click()
-  // The menu reaches down to the toasts in the bottom-right corner.
-  await clickUncovered($('[role="menuitem"]*=Edit as Markdown'), 'the "Edit as Markdown" item')
-  const source = $(PAGE_SOURCE)
-  await browser.waitUntil(
-    async () => {
-      const text = await pageSourceText()
-      return markers.every((marker) => text.includes(marker))
-    },
-    { timeout: ACTION_TIMEOUT, timeoutMsg: `the source editor never held ${markers.join(', ')}` },
-  )
-  return source
-}
-
-/**
- * Replace the source buffer with `lines`, each under the id it gives, in one
- * edit, as lines cut from the buffer paste back. Typed keys lose repeated
- * characters in this WebView (see `typeMarkerVerified`).
- */
-export async function setPageSourceLines(lines: SourceLine[]): Promise<void> {
-  await browser.execute(
-    (selector: string, next: SourceLine[]) => {
-      // TipTap keeps its editor on the editable element.
-      const dom = document.querySelector<
-        HTMLElement & { editor?: { commands: { setContent: (content: unknown) => boolean } } }
-      >(selector)
-      if (dom?.editor === undefined) throw new Error('setPageSourceLines: no source editor')
-      dom.editor.commands.setContent({
-        type: 'doc',
-        content: next.map(({ text, id }) =>
-          text === ''
-            ? { type: 'line', attrs: { blockId: id } }
-            : { type: 'line', attrs: { blockId: id }, content: [{ type: 'text', text }] },
-        ),
-      })
-    },
-    PAGE_SOURCE,
-    lines,
-  )
-}
-
-/** A place in the source buffer: `offset` characters into line `line`, both counted from 0. */
-export interface SourceSpot {
-  line: number
-  offset: number
-}
-
-/**
- * Select `from` to `to` in the source buffer and send it a `type` clipboard
- * event holding `data`, which the buffer's own cut, copy and paste handlers
- * take; resolves to what the clipboard holds after. A plain `Event` carries a
- * stand-in for the system clipboard, which WebKitGTK may refuse on a
- * constructed `ClipboardEvent` (see `pasteFileIntoFocusedBlock`).
- */
-export async function pageSourceClipboard(
-  type: 'cut' | 'copy' | 'paste',
-  from: SourceSpot,
-  to: SourceSpot = from,
-  data: Record<string, string> = {},
-): Promise<Record<string, string>> {
-  return browser.execute(
-    (
-      selector: string,
-      kind: string,
-      start: SourceSpot,
-      end: SourceSpot,
-      held: Record<string, string>,
-    ) => {
-      const dom = document.querySelector<
-        HTMLElement & {
-          editor?: {
-            state: { doc: { child: (index: number) => { nodeSize: number } } }
-            commands: { setTextSelection: (range: { from: number; to: number }) => boolean }
-          }
-        }
-      >(selector)
-      if (dom?.editor === undefined) throw new Error('pageSourceClipboard: no source editor')
-      const { doc } = dom.editor.state
-      const at = ({ line, offset }: SourceSpot): number => {
-        let pos = 1
-        for (let i = 0; i < line; i += 1) pos += doc.child(i).nodeSize
-        return pos + offset
-      }
-      dom.editor.commands.setTextSelection({ from: at(start), to: at(end) })
-      const store = new Map(Object.entries(held))
-      const clipboardData = {
-        getData: (format: string) => store.get(format) ?? '',
-        setData: (format: string, value: string) => {
-          store.set(format, value)
-        },
-        clearData: () => {
-          store.clear()
-        },
-      }
-      const event = new Event(kind, { bubbles: true, cancelable: true })
-      Object.defineProperty(event, 'clipboardData', { value: clipboardData })
-      dom.dispatchEvent(event)
-      return Object.fromEntries(store)
-    },
-    PAGE_SOURCE,
-    type,
-    from,
-    to,
-    data,
-  )
-}
-
 /**
  * Close every toast and wait until each has left the page. In the lane's
  * 1024×768 window the toasts sit in the bottom-right corner, at the source
@@ -1446,21 +1150,6 @@ export async function clickUncovered(element: ReturnType<typeof $>, what: string
 }
 
 /**
- * Click the source editor's button whose text holds `name` (Save reads
- * `Save (2 changes)` once the buffer changed; Save and Cancel sit beside the
- * Edit / Preview / Changes tabs, not inside them) with no toast over it
- * (`clickUncovered`), then move the pointer away from the toasts' corner. The
- * "Markdown saved" toast slides in under a pointer left there, WebKit reports
- * that as the pointer entering it, and sonner then expands the stack and holds
- * every toast open over the rest of the spec.
- */
-export async function clickPageSourceButton(name: string): Promise<void> {
-  const button = $(PAGE_SOURCE).$('./ancestor::*[@data-slot="tabs"]/..').$(`button*=${name}`)
-  await clickUncovered(button, `the source editor's ${name} button`)
-  await browser.action('pointer').move({ x: 2, y: 2, origin: 'viewport' }).perform()
-}
-
-/**
  * Open the Settings tab `tab` (its `SettingsTab` id), ready once its panel
  * shows. Leaving Settings and calling this again remounts the panel, so it
  * re-reads what the tab displays.
@@ -1516,127 +1205,6 @@ export async function importMarkdownPage(title: string, markdown: string): Promi
     timeoutMsg: `the import result never named ${title}`,
   })
   return result.getText()
-}
-
-/**
- * Import `markdown` as the page `title` of a Logseq graph, a folder holding
- * `logseq/config.edn`, which the front end sends as `LogseqOrg`, read as an
- * outline: a lone `.md` file reads as Markdown, where a `TODO` keyword or an
- * `[#A]` cookie is text (#6277 decision 1). Resolves to the import summary
- * once it names the page.
- */
-export async function importLogseqPage(title: string, markdown: string): Promise<string> {
-  await importFolder(
-    'import-folder-input',
-    `${title}-graph`,
-    {
-      'logseq/config.edn': Buffer.from('{:file/name-format :triple-lowbar}\n'),
-      [`pages/${title}.md`]: Buffer.from(markdown),
-    },
-    `Imported “${title}”`,
-  )
-  return $('[data-testid="import-result"]').getText()
-}
-
-/** The rows of the open page whose text holds `task`, one per occurrence of a repeating task. */
-export function taskRows(task: string) {
-  return $$(`[data-testid="sortable-block"]*=${task}`).getElements()
-}
-
-/** The id of the occurrence of `task` whose task checkbox reads `state`. */
-export async function occurrenceIn(task: string, state: string): Promise<string> {
-  let id: string | null = null
-  await browser.waitUntil(
-    async () => {
-      for (const row of await taskRows(task)) {
-        const marker = row.$('[data-testid="task-marker"]')
-        if (!(await marker.isExisting())) continue
-        if (((await marker.getAttribute('aria-label')) ?? '').startsWith(`Task: ${state}.`)) {
-          id = await row.getAttribute('data-block-id')
-          return true
-        }
-      }
-      return false
-    },
-    { timeout: NAV_TIMEOUT, timeoutMsg: `no occurrence of the task reads ${state}` },
-  )
-  if (id === null) throw new Error(`no occurrence of the task reads ${state}`)
-  return id
-}
-
-/** Click the task checkbox of block `id` until it reports `state`. */
-export async function cycleTaskTo(id: string, state: string): Promise<void> {
-  const marker = $(`[data-block-id="${id}"] [data-testid="task-marker"]`)
-  await marker.waitForExist({ timeout: NAV_TIMEOUT })
-  for (let click = 0; click < 5; click++) {
-    const label = (await marker.getAttribute('aria-label')) ?? ''
-    if (label.startsWith(`Task: ${state}.`)) return
-    await marker.moveTo()
-    await marker.click()
-    await browser.waitUntil(async () => (await marker.getAttribute('aria-label')) !== label, {
-      timeout: ACTION_TIMEOUT,
-      timeoutMsg: `the task checkbox stayed at ${JSON.stringify(label)}`,
-    })
-  }
-  throw new Error(`the task checkbox never reached ${state}`)
-}
-
-/**
- * Type `/repeat` into the focused editor and pick `label`. One key per call:
- * WebKit coalesces identical adjacent keys sent together. A space ends the
- * slash query, so the item is clicked by its label.
- */
-export async function pickRepeatCommand(label: string): Promise<void> {
-  for (const ch of '/repeat') await browser.keys([ch])
-  const item = $(`[data-testid="suggestion-item"]*=${label}`)
-  await item.waitForClickable({ timeout: ACTION_TIMEOUT })
-  await item.click()
-}
-
-const SEARCH_INPUT = '[aria-label="Search blocks"]'
-
-/**
- * Replace the search field's text with `query` and submit it. Emptying the
- * field first drops the query, so the same text asked again is a new ask.
- */
-async function search(query: string): Promise<void> {
-  await $(SEARCH_INPUT).click()
-  await browser.keys(['Control', 'a'])
-  await browser.keys(['Delete'])
-  await typeInputVerified(SEARCH_INPUT, query)
-  await browser.keys(['Enter'])
-}
-
-/** The block ids of the listed results (SearchResultBlockRow.tsx), read once. */
-function resultIds(): Promise<string[]> {
-  return browser.execute(() =>
-    [...document.querySelectorAll('[data-testid^="search-result-row-"]')].map(
-      (row) => row.getAttribute('data-testid')?.slice('search-result-row-'.length) ?? '',
-    ),
-  )
-}
-
-/** Search `word` until its results satisfy `holds`, asking again each time. */
-export async function waitForResults(
-  word: string,
-  holds: (ids: string[]) => boolean,
-  what: string,
-): Promise<void> {
-  let seen: string[] = []
-  await search(word)
-  await browser
-    .waitUntil(
-      async () => {
-        seen = await resultIds()
-        if (holds(seen)) return true
-        await search(word)
-        return false
-      },
-      { timeout: ACTION_TIMEOUT, interval: 3_000 },
-    )
-    .catch(() => {
-      throw new Error(`${what}; the results held ${JSON.stringify(seen)}`)
-    })
 }
 
 /** Call the real backend as another surface does. */
@@ -1827,84 +1395,4 @@ export async function defaultSpaceId(client: McpClient): Promise<string> {
   const id = spaces.find((space) => space.is_default)?.id
   if (id === undefined) throw new Error('list_spaces returned no default space')
   return id
-}
-
-/** The Trash row whose content is the page title `title`. */
-export function trashRow(title: string): string {
-  return `//*[@data-testid="trash-item"][.//*[contains(@class, "trash-item-text")][normalize-space(.)="${title}"]]`
-}
-
-/** Click Restore on page `title`'s Trash row and wait for the row to leave. */
-export async function restoreFromTrash(title: string): Promise<void> {
-  const row = $(trashRow(title))
-  await row.waitForDisplayed({ timeout: NAV_TIMEOUT, timeoutMsg: `Trash does not list ${title}` })
-  const restore = row.$('[data-testid="trash-restore-btn"]')
-  await restore.waitForClickable({ timeout: ACTION_TIMEOUT })
-  await restore.click()
-  await row.waitForExist({ reverse: true, timeout: ACTION_TIMEOUT })
-}
-
-/** Open the page kebab's `item`. */
-export async function pageAction(item: string, submenu?: string): Promise<void> {
-  const kebab = $('button[aria-label="Page actions"]')
-  await kebab.waitForClickable({ timeout: ACTION_TIMEOUT })
-  await kebab.click()
-  // The menu's last rows reach the toast corner of the lane's window, where a
-  // toast from the step before takes a plain click.
-  if (submenu !== undefined) {
-    await clickUncovered($('[role="menu"]').$(`[role="menuitem"]=${submenu}`), submenu)
-  }
-  await clickUncovered($('[role="menu"]').$(`[role="menuitem"]*=${item}`), item)
-}
-
-/**
- * The open page's Copy as Markdown, read off the clipboard. A sentinel goes
- * on the clipboard first, so an earlier export's toast and text are not taken
- * for this one's.
- */
-export async function exportOpenPage(): Promise<string> {
-  const sentinel = runScopedMarker('wdio-rt-sentinel')
-  await invoke('plugin:clipboard-manager|write_text', { text: sentinel })
-  await pageAction('Copy as Markdown', 'Export')
-  let text = sentinel
-  await browser
-    .waitUntil(
-      async () => {
-        text = await clipboardText()
-        return text !== sentinel
-      },
-      { timeout: ACTION_TIMEOUT },
-    )
-    .catch(() => {
-      throw new Error('Copy as Markdown never put the page on the clipboard')
-    })
-  return text
-}
-
-/**
- * The items the open page's Properties table shows for the list under `key`
- * (#6741), once it shows `count` of them.
- */
-export async function propertyListItems(key: string, count: number): Promise<string[]> {
-  let items: string[] = []
-  await browser
-    .waitUntil(
-      async () => {
-        items = await browser.execute(
-          (name: string) =>
-            [
-              ...document.querySelectorAll(
-                `fieldset[aria-label="${name} value"] [data-slot="badge"] .truncate`,
-              ),
-            ].map((item) => item.textContent ?? ''),
-          key,
-        )
-        return items.length === count
-      },
-      { timeout: NAV_TIMEOUT },
-    )
-    .catch(() => {
-      throw new Error(`${key} shows the items ${JSON.stringify(items)}, not ${count}`)
-    })
-  return items
 }

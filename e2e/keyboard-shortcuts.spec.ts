@@ -1,6 +1,14 @@
 import type { Locator } from '@playwright/test'
 
-import { expect, focusBlock, openPage, test, waitForBoot } from './helpers'
+import {
+  expect,
+  expectViewLoaded,
+  focusBlock,
+  navigateToView,
+  openPage,
+  test,
+  waitForBoot,
+} from './helpers'
 
 /**
  * E2E tests for keyboard shortcuts.
@@ -622,6 +630,76 @@ test.describe('Global shortcuts @editor @journal @pages @search @settings', () =
     // Also verify the sheet title (SheetTitle renders `shortcuts.title`,
     // i.e. "Quick reference").
     await expect(page.getByRole('heading', { name: 'Quick reference' })).toBeVisible()
+  })
+
+  // #7343 — the chords that work without a catalog entry are listed, the filter
+  // narrows the rows, and the footer opens Settings › Keyboard.
+  test('the help sheet lists every working chord, filters, and opens Settings › Keyboard', async ({
+    page,
+  }) => {
+    await page.locator('header').first().click()
+    await page.keyboard.type('?')
+    const table = page.getByTestId('shortcuts-table')
+    await expect(table).toBeVisible()
+    const filter = page.getByRole('textbox', { name: 'Filter shortcuts', exact: true })
+    const rows = (text: string) => table.locator('tr').filter({ hasText: text })
+
+    await filter.fill('indent block')
+    await expect(rows('Indent block')).toHaveCount(2)
+    await expect(rows('Indent block').filter({ hasText: /^Tab/ })).toHaveCount(1)
+    await filter.fill('dedent block')
+    await expect(rows('Dedent block').filter({ hasText: /^Shift\+?Tab/ })).toHaveCount(1)
+    for (const description of [
+      'Paste as plain text',
+      'Preview the referenced block',
+      'Restore the selected items',
+      'Delete the selected items permanently',
+      'Open the result in a new tab',
+      'Run the Nth result',
+    ]) {
+      await filter.fill(description)
+      await expect(rows(description)).toHaveCount(1)
+    }
+    // The chip goes whole; nothing re-expands it for editing.
+    await filter.fill('chip')
+    await expect(rows('Delete the whole chip')).toHaveCount(1)
+    await expect(rows('Re-expand')).toHaveCount(0)
+
+    await filter.fill('no such shortcut')
+    await expect(page.getByTestId('shortcuts-filter-empty')).toHaveText(
+      'No shortcuts match your filter',
+    )
+
+    await page.getByRole('button', { name: 'Customize in Settings', exact: true }).click()
+    await expect(table).toBeHidden()
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Settings')
+    await expect(page.getByTestId('keyboard-settings-tab')).toBeVisible()
+  })
+
+  // #7343 — `runLastCommand` shares Ctrl+. with the editor's `collapseExpand`
+  // (pressed above with a block focused); with no block focused the chord is the
+  // palette's: a cold start opens it in commands mode, then it re-runs the last.
+  test('Ctrl+. with no block focused opens the commands palette, then re-runs the last command', async ({
+    page,
+  }) => {
+    await navigateToView(page, 'Pages')
+    await expectViewLoaded(page, 'Pages')
+    // Off the list's filter box, where the chord stands down.
+    await page.getByRole('heading', { level: 1 }).click()
+    await page.keyboard.press('Control+Period')
+    const input = page.getByTestId('command-palette-input')
+    await expect(input).toBeFocused()
+    await expect(input).toHaveAttribute('placeholder', 'Run a command…')
+    await page.getByRole('option', { name: 'Open Trash' }).click()
+    await expectViewLoaded(page, 'Trash')
+    await expect(input).toBeHidden()
+
+    await navigateToView(page, 'Pages')
+    await expectViewLoaded(page, 'Pages')
+    await page.getByRole('heading', { level: 1 }).click()
+    await page.keyboard.press('Control+Period')
+    await expectViewLoaded(page, 'Trash')
+    await expect(input).toBeHidden()
   })
 })
 

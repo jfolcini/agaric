@@ -10,7 +10,7 @@
  *  - No active block: blur with no active block is ignored
  *  - New-block early persist: saves typed content for empty originalMarkdown
  *  - discardDraft is called after successful unmount with changes
- *  - B-56: internal portals (inside editor wrapper) do not prevent save
+ *  - internal portals (inside editor wrapper) do not prevent save
  */
 
 import { act, render, renderHook } from '@testing-library/react'
@@ -83,7 +83,7 @@ vi.mock('@/lib/bindings', async () => {
 })
 
 /**
- * Historical overlay class/attribute selectors. Pre--L-3 these were
+ * Historical overlay class/attribute selectors. Before `data-editor-portal` these were
  * the literal contents of the now-retired `EDITOR_PORTAL_SELECTORS` array
  * in the hook itself. Today the hook checks `[data-editor-portal]` only;
  * this list survives in the test as documentation that every known portal
@@ -588,7 +588,7 @@ describe('useEditorBlur', () => {
       expect(mockUnmount).not.toHaveBeenCalled()
     })
 
-    it('skips early-persist when content needs splitting (B-65)', () => {
+    it('skips early-persist when content needs splitting', () => {
       const multiParagraph = 'line one\n\nline two'
       mockShouldSplitOnBlur.mockReturnValue(true)
 
@@ -896,7 +896,7 @@ describe('useEditorBlur', () => {
      * blur event, and by the time it returns the browser has already moved
      * focus and React is about to swap the editor row for a `StaticBlock`. A
      * store update that is still QUEUED at that moment is applied against the
-     * post-blur tree — the B-5/B-6 stale-content bug.
+     * post-blur tree — the stale-content bug.
      *
      * The pre-existing `call ordering` tests above assert `edit` runs before
      * `setFocused`, which is true with or without `flushSync` — the calls are
@@ -1012,7 +1012,7 @@ describe('useEditorBlur', () => {
     /**
      * Helper that builds an overlay element carrying its historical class /
      * attribute marker (e.g. `.suggestion-popup`) AND the canonical
-     * `data-editor-portal` attribute that the post--L-3 hook checks.
+     * `data-editor-portal` attribute that the current hook checks.
      * The dual marking matches what production overlay components do today.
      */
     function buildPortalElement(selector: string): HTMLElement {
@@ -1194,7 +1194,7 @@ describe('useEditorBlur', () => {
       expect(mockEdit).toHaveBeenCalledWith('B1', 'changed', { baseText: 'existing content' })
     })
 
-    it('skips portals nested inside the wrapper even when visible (B-56 invariant)', () => {
+    it('skips portals nested inside the wrapper even when visible', () => {
       const mockUnmount = vi.fn<() => string | null>(() => 'changed')
       const mockEdit = vi.fn()
 
@@ -1278,9 +1278,9 @@ describe('useEditorBlur', () => {
     })
   })
 
-  // -- B-56: internal vs external portals ---------------------------------
+  // -- internal vs external portals ---------------------------------
 
-  describe('B-56: internal vs external portals', () => {
+  describe('internal vs external portals', () => {
     it('visible portal INSIDE editor wrapper does not prevent save', () => {
       const mockUnmount = vi.fn<() => string | null>(() => 'saved content')
       const mockEdit = vi.fn()
@@ -1367,7 +1367,7 @@ describe('useEditorBlur', () => {
       expect(mockEdit).not.toHaveBeenCalled()
     })
 
-    it('clicking outside with only internal portal visible triggers save (B-56 scenario)', () => {
+    it('clicking outside with only internal portal visible triggers save', () => {
       const mockUnmount = vi.fn<() => string | null>(() => 'edited text')
       const mockEdit = vi.fn()
       const mockDiscardDraft = vi.fn()
@@ -1394,7 +1394,7 @@ describe('useEditorBlur', () => {
       wrapper.setAttribute('data-testid', 'editor-wrapper')
       document.body.append(wrapper)
 
-      // Formatting toolbar is visible INSIDE the wrapper (the B-56 trigger)
+      // Formatting toolbar is visible INSIDE the wrapper (the blur-holding case)
       const toolbar = document.createElement('div')
       toolbar.classList.add('formatting-toolbar')
       toolbar.setAttribute('data-editor-portal', '')
@@ -1410,7 +1410,7 @@ describe('useEditorBlur', () => {
         result.current.handleBlur(makeFocusEvent(sidebar, wrapper))
       })
 
-      // B-56 fix: internal toolbar should NOT prevent save
+      // Internal toolbar should NOT prevent save
       expect(mockUnmount).toHaveBeenCalledOnce()
       expect(mockEdit).toHaveBeenCalledWith('B1', 'edited text', { baseText: 'existing content' })
       expect(mockDiscardDraft).toHaveBeenCalledOnce()

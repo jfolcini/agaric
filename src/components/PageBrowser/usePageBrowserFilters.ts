@@ -10,9 +10,8 @@
  *  - The `tag:` chip resolver (resolves a tag id to its human-readable
  *    name via the resolve cache).
  *  - The free-text filter input, seeded from the navigation handoff slot
- * And the per-render alias resolution (B-2
- *    stale-fetch guard).
- *  - The add/remove/clear screen-reader announcement *prefix* (P1-F1).
+ *  - The per-render alias resolution (stale-fetch guard).
+ *  - The add/remove/clear screen-reader announcement *prefix*.
  *    The settled result-count suffix is appended by
  *    `useFilterAnnouncementSettle`, which needs the post-grouping count
  *    and so runs later in `PageBrowser`.
@@ -59,7 +58,7 @@ interface UsePageBrowserFiltersResult {
   setFilterAnnouncement: Dispatch<SetStateAction<string>>
   /** Holds the announcement prefix awaiting its settled result-count suffix. */
   filterAnnouncePrefixRef: React.RefObject<string>
-  /** Armed when a prefix awaits its result-count suffix (P1-F1). */
+  /** Armed when a prefix awaits its result-count suffix. */
   filterAnnouncePendingRef: React.RefObject<boolean>
 }
 
@@ -143,7 +142,7 @@ export function usePageBrowserFilters(currentSpaceId: string | null): UsePageBro
     setPendingPageBrowserFilter(null)
   }, [pendingFilter, setPendingPageBrowserFilter])
 
-  // P1-F1 — polite live-region copy for compound-filter changes. The
+  // Polite live-region copy for compound-filter changes. The
   // prefix (e.g. "Filter added: Orphan.") is set synchronously when a
   // chip is added/removed; the result count ("23 results.") is appended
   // once the refetch settles, producing "Filter added: Orphan. 23
@@ -155,14 +154,14 @@ export function usePageBrowserFilters(currentSpaceId: string | null): UsePageBro
   // pre-existing filters doesn't fire a spurious "filter added" announcement.
   const prevFiltersRef = useRef<PageFilterWithKey[]>(filters)
   const [aliasMatchId, setAliasMatchId] = useState<string | null>(null)
-  // B-2: monotonic request id for alias resolution. When the user
+  // Monotonic request id for alias resolution. When the user
   // types fast, the older `resolvePageByAlias` promise can resolve after the
   // newer one and overwrite `aliasMatchId` with stale data; the request-id
-  // Pattern (mirrors `useQueryExecution` post-) discards results from
+  // Pattern (mirrors `useQueryExecution`) discards results from
   // any but the most recent in-flight request.
   const aliasReqIdRef = useRef(0)
 
-  // Alias resolution for filter (B-2: stale-fetch guard via
+  // Alias resolution for filter (stale-fetch guard via
   // request-id ref so an older promise resolving after a newer one cannot
   // overwrite `aliasMatchId` with stale data).
   useEffect(() => {
@@ -194,7 +193,7 @@ export function usePageBrowserFilters(currentSpaceId: string | null): UsePageBro
       })
   }, [filterText, currentSpaceId])
 
-  // P1-F1 — announce compound-filter add/remove to screen readers. Diff
+  // Announce compound-filter add/remove to screen readers. Diff
   // the current chip set against the previous one (chips carry a unique
   // `_addId`, so add vs remove and the affected label are unambiguous),
   // emit the polite prefix immediately, and arm a flag so the result
@@ -264,7 +263,7 @@ interface UseFilterAnnouncementSettleParams {
 }
 
 /**
- * P1-F1 — append the settled result count to the pending filter
+ * Append the settled result count to the pending filter
  * announcement once the refetch finishes (loading falls back to false).
  * Split from `usePageBrowserFilters` because it needs the post-grouping
  * `matchedPageCount`, which is derived after the data query; keeping it a

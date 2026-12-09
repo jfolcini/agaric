@@ -119,7 +119,7 @@ describe('PageBlockStore', () => {
   beforeEach(() => {
     store = createPageBlockStore('PAGE_1')
     mockGlobalBlockState = { focusedBlockId: null, selectedBlockIds: [] }
-    // FE-H-22 — `load()` now early-returns when `currentSpaceId` is
+    // `load()` now early-returns when `currentSpaceId` is
     // null/undefined (pre-bootstrap). Seed the space store so the
     // existing post-bootstrap load tests still drive the IPC path.
     // The pre-bootstrap no-op contract is exercised in its own test.
@@ -469,7 +469,7 @@ describe('PageBlockStore', () => {
       expect(result.find((b) => b.id === 'B')?.content).toBe('new B from backend')
     })
 
-    it('FE-H-22 — skips IPC entirely when currentSpaceId is null (pre-bootstrap)', async () => {
+    it('skips IPC entirely when currentSpaceId is null (pre-bootstrap)', async () => {
       // Pre-bootstrap state: the space store has not hydrated yet.
       // Earlier code would forward `?? ''` to the page-load IPC and
       // rely on the backend treating `''` as a no-match SQL filter.

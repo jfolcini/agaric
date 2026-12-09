@@ -65,7 +65,7 @@ export function DonePanel({
   //
   // `excludeParentId` and `contentNonEmpty` are passed straight to the backend so
   // cursor pagination, `has_more`, and the header count reflect the visible
-  // (post-filter) set rather than the raw page (B-74). `queryByProperty` takes no
+  // (post-filter) set rather than the raw page. `queryByProperty` takes no
   // AbortSignal, so — as before migration — none is forwarded.
   const {
     data,

@@ -6,8 +6,8 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { axe } from 'vitest-axe'
 
-import { axe } from '@/__tests__/helpers/axe'
 import { UnfitValueMark } from '@/components/properties/UnfitValueMark'
 import { t } from '@/lib/i18n'
 import { useNavigationStore } from '@/stores/navigation'

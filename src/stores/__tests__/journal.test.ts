@@ -173,7 +173,7 @@ describe('journal store', () => {
     expect(state.scrollToPanel).toBeNull()
   })
 
-  // -- parseISODate (FE-L-6: reject wrap-around invalid dates) --
+  // -- parseISODate (reject wrap-around invalid dates) --
   it('parseISODate rejects out-of-range components (2026-13-45)', () => {
     expect(parseISODate('2026-13-45')).toBeNull()
   })

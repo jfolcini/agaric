@@ -4,7 +4,7 @@
  * Shows the QR code SVG from the backend, the passphrase text, a countdown
  * timer, and a session-expired retry button.
  *
- * Extracted from PairingDialog (#R-9).
+ * Extracted from PairingDialog.
  */
 
 import { Copy } from 'lucide-react'

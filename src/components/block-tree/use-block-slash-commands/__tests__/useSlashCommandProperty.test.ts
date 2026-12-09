@@ -70,7 +70,7 @@ function stubPropertySlashInvoke(overrides: TypedInvokeHandlers = {}): void {
     }),
     set_priority: (args) =>
       makeBlockRow({ id: args['blockId'] as string, priority: args['level'] as string | null }),
-    // The F-37 `blocked_by` probe /done fires; "no such property" by default.
+    // The `blocked_by` probe /done fires; "no such property" by default.
     get_property: () => null,
     get_batch_properties: () => ({}),
     ...overrides,
@@ -109,7 +109,7 @@ describe('useSlashCommandProperty — TODO state', () => {
     })
   })
 
-  it('warns about unresolved dependencies on /done (F-37)', async () => {
+  it('warns about unresolved dependencies on /done', async () => {
     stubPropertySlashInvoke({
       get_property: (args) => ({
         key: args['key'] as string,
@@ -124,7 +124,7 @@ describe('useSlashCommandProperty — TODO state', () => {
     const { ctx } = makeSyntheticCtx()
 
     await result.current.exact['done']?.(ctx, { id: 'done', label: 'DONE' })
-    // F-37 dependency check is fire-and-forget (Promise.then). Wait a tick.
+    // The dependency check is fire-and-forget (Promise.then). Wait a tick.
     await new Promise((resolve) => setTimeout(resolve, 0))
 
     expect(vi.mocked(toast.warning)).toHaveBeenCalledWith(

@@ -396,7 +396,7 @@ fn space_args_cover_every_tool_schema_5667() {
         for key in &named {
             assert!(
                 SPACE_ARGS.contains(&key.as_str()),
-                "{}: `{key}` names a space the gate does not read",
+                "{}: `{key}` names a space the gate does not read: add it to `SPACE_ARGS` in `mcp/agents.rs`",
                 tool.name,
             );
             assert!(

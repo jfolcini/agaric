@@ -273,6 +273,7 @@ export function onceLeakMessage(found: readonly OnceLeak[]): string {
     '(src/__tests__/helpers/invoke.ts), which keys on the command name so an incidental ' +
     'call cannot steal the slot;\n' +
     '  - the queue is meant to be left dirty -> `mockReset()` the mock in `beforeEach` ' +
-    '(re-seeding its default), as `BlockPropertyEditor.test.tsx` does.'
+    '(re-seeding its default), as `BlockPropertyEditor.test.tsx` does; `vi.restoreAllMocks()` ' +
+    'skips `vi.fn()` mocks and drains nothing.'
   )
 }

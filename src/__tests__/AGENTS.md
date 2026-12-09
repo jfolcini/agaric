@@ -15,7 +15,7 @@
 
 **Environment.** Default is happy-dom (`test.environment` in [`vitest.config.ts`](../../vitest.config.ts)). Opt a file into jsdom with a top-of-file `// @vitest-environment jsdom` only for behavior happy-dom does not match. A test that passes in one environment and fails in the other: the environment is the first suspect.
 
-**Stub a DOM method with a spy you restore yourself, never by assignment.** happy-dom shares its element classes between the windows `vmForks` gives each file, so `Element.prototype.scrollIntoView = vi.fn()` stays on for every later file in the worker; `vi.spyOn(Element.prototype, …).mockImplementation(…)` with `mockRestore()` when the test ends does not. Storage is spied on the instance, not `Storage.prototype`: under happy-dom, `vi.spyOn(window.localStorage, 'setItem')` always intercepts; a `Storage.prototype` spy intercepts only if nothing has touched that method yet, because happy-dom copies each prototype method onto the instance on first access. `vi.restoreAllMocks()` does not reach an instance spy, so call `spy.mockRestore()` in a `finally`, or a throwing `localStorage` leaks into every later test in the file. A file pinned to jsdom is the mirror image (there the instance spy is inert): it uses the prototype spy and says in its header that the pin is load-bearing.
+Storage is spied on the instance, not `Storage.prototype`: under happy-dom, `vi.spyOn(window.localStorage, 'setItem')` always intercepts; a `Storage.prototype` spy intercepts only if nothing has touched that method yet, because happy-dom copies each prototype method onto the instance on first access. `vi.restoreAllMocks()` does not reach an instance spy, so call `spy.mockRestore()` in a `finally`, or a throwing `localStorage` leaks into every later test in the file. A file pinned to jsdom is the mirror image (there the instance spy is inert): it uses the prototype spy and says in its header that the pin is load-bearing.
 
 **A zero-call assertion needs a positive control.** `not.toHaveBeenCalled()` passes just as well behind a dead spy or before a debounce fires, and a throwing `mockImplementation` that never reaches the code under test leaves the swallow-and-warn path unexercised. Assert `toHaveBeenCalled()` in a sibling case, or temporarily invert to `toHaveBeenCalledTimes(99)` and read the observed count (before `mockRestore()`, which clears it). **Run the whole file, never `-t` filtered**: a filtered run skips the earlier test whose write froze the binding, so the spy is live under the filter and dead in CI.
 
@@ -55,7 +55,7 @@ Run `test:e2e-android` ([`scripts/android-e2e-safe-area.mjs`](../../scripts/andr
 src/
 ├── __tests__/            # This file. Root-level smoke/guard tests + shared test assets.
 │   ├── fixtures/index.ts # Shared factories (makeBlock, makeBlockRow, makePropertyRow, withOps, makeHistoryEntry, …); add missing ones here, not locally.
-│   ├── helpers/          # axe wrapper, mockInvokeCommands, once-residue guard.
+│   ├── helpers/          # mockInvokeCommands, once-residue and prototype-residue guards.
 │   └── mocks/            # Shared vi.mock implementations (sonner, ui-select, react-virtual).
 ├── components/__tests__/ # See AGENTS.md in this folder.
 ├── editor/__tests__/     # Editor logic + extensions.
@@ -64,20 +64,16 @@ src/
 └── lib/__tests__/        # Utility + wrapper tests.
 ```
 
-Suffixes route files to runners, and the `test-file-naming` prek hook rejects a wrong one: Vitest `.test.ts(x)` (property-based `.property.test.ts`), Playwright `.spec.ts`, WebdriverIO `.e2e.ts`.
-
 ## Shared setup (`src/test-setup.ts`)
 
 - **Global module mocks:** `@tauri-apps/api/core` (`invoke`, `Channel`, `addPluginListener`), `@tauri-apps/plugin-clipboard-manager`, `sonner`, `@/components/ui/select`, and a `TooltipProvider`-wrapping `@/components/ui/tooltip`. The `invoke` mock sits below both `@/lib/bindings` and the `@/lib/ipc-helpers` floor, so it intercepts every IPC call.
 - **Polyfills:** `ResizeObserver`, `IntersectionObserver`, `DOMMatrix`, `matchMedia`, `scrollIntoView`, `Element` / `Range` client rects (TipTap positioning), canvas `getContext`.
 - **Per-test cleanup:** RTL `cleanup()`, the singleton TanStack Query cache, and `window.visualViewport` (a leaked mock breaks every later Radix Popover/Tooltip mount in the worker).
-- **Strict IPC stubs.** An `invoke` the test never stubbed rejects and fails the test in `afterEach`, naming the command (an unstubbed `undefined` would read as success through `unwrap`). Stub with [`mockInvokeCommands`](helpers/invoke.ts) or `stubInvoke`: `vi.mocked(invoke).mockImplementation(mockInvokeCommands({ list_pages: () => … }))`; suites that render page rows pass `{ fallback: pageRowInvokeFallback }`. Annotate a literal fixture with its generated type so `tsc` catches a missing field. A positional `mockResolvedValueOnce` queue drains in call order regardless of command, so incidental IPC (e.g. `PageRow`'s hover-intent `load_page_subtree` prefetch) steals the slot; use it only in single-call tests.
+- **Strict IPC stubs.** Stub with [`mockInvokeCommands`](helpers/invoke.ts) or `stubInvoke`: `vi.mocked(invoke).mockImplementation(mockInvokeCommands({ list_pages: () => … }))`; suites that render page rows pass `{ fallback: pageRowInvokeFallback }`. Annotate a literal fixture with its generated type so `tsc` catches a missing field. A positional `mockResolvedValueOnce` queue drains in call order regardless of command, so incidental IPC (e.g. `PageRow`'s hover-intent `load_page_subtree` prefetch) steals the slot; use it only in single-call tests.
 - A helper that `src/test-setup.ts` imports must not value-import a module setup mocks (use `import type`, or take the caller's `vi.mocked(invoke)`): the cycle hangs every vitest file silently. It imports named subpaths, never a barrel (`date-fns/locale/es`, not `date-fns/locale`): every test file pays the barrel's load at start.
 - **No per-file `vi.mock('@tauri-apps/api/core', …)`** — it replaces the strict mock wholesale. The `strict-invoke-optout` prek hook ([`scripts/check-strict-invoke-optout.mjs`](../../scripts/check-strict-invoke-optout.mjs)) fails on any such mock. If you must re-mock the module (e.g. to add `convertFileSrc`), build `invoke` as `ignoreUnsetOptions(vi.fn(strictInvokeFallback))` in an `async` factory, as `src/test-setup.ts` does.
 - **An `async` `vi.mock` factory returns spies made in `vi.hoisted`:** vitest caches the factory's result only once its promise settles, so a lazy import can run it again and get fresh, unstubbed `vi.fn()`s.
 - **A new or dropped IPC call.** A new one rejects in every suite that renders its component or stubs its loader's commands (the resolve store, a tag or property preload); grep those suites and stub it in the same PR, or read through a command they already answer. Either one on a view's open path re-pins `e2e/perf.spec.ts`'s call set ([`e2e/AGENTS.md` § Performance runs](../../e2e/AGENTS.md#performance-runs)).
-- **Cross-test `*Once` leak guard.** `vi.clearAllMocks()` does not drain queued `*Once` values, so an unconsumed one is handed to the next test. [`helpers/once-residue.ts`](helpers/once-residue.ts) fails the consuming test, naming the one that queued it. Drain with `mockReset()` / `mockRestore()` or `vi.resetAllMocks()` — not `vi.restoreAllMocks()`, which skips `vi.fn()` mocks. `mockReset()` keeps the shared `invoke` mock's `strictInvokeFallback`; a bare `vi.fn()` needs a re-seed.
-- **Radix accessible-description guard (#1505).** Rendering a Radix Dialog / Sheet / AlertDialog without a description fails the test in `afterEach`. Add a `Description` (`sr-only` is fine) or pass `aria-describedby={undefined}`.
 
 Changing `src/lib/tauri-mock/`: [`e2e/AGENTS.md` § The mock is a contract](../../e2e/AGENTS.md#the-mock-is-a-contract-not-a-convenience).
 

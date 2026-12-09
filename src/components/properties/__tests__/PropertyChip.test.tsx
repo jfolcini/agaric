@@ -303,7 +303,7 @@ describe('PropertyChip', () => {
     expect(keyLabel?.querySelector('svg')).toBeNull()
   })
 
-  it('wrapper always has aria-label summarising the chip (B-19)', () => {
+  it('wrapper always has aria-label summarising the chip', () => {
     // Non-interactive chip — the group label still describes the key/value
     // pair for assistive tech that walks groupings.
     const { container: nonInteractive } = render(<PropertyChip propKey="effort" value="2h" />)

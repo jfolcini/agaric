@@ -602,6 +602,29 @@ describe('TagList', () => {
       })
     })
 
+    // #7341 — the toast read "Failed to rename tag: [object Object]" for any
+    // IPC refusal; an uncoded one now says why, without the bridge's prefix.
+    it("shows the backend's reason when it refuses the rename uncoded", async () => {
+      const user = userEvent.setup()
+      stubTags([makeTag('T1', 'refused-tag')], {
+        edit_block: () =>
+          Promise.reject({ kind: 'validation', message: 'Validation error: name too long' }),
+      })
+
+      render(<TagList />)
+
+      const tag = await screen.findByText('refused-tag')
+      await user.click(findRenameButton(tag.closest('li') as HTMLElement))
+      const input = await screen.findByDisplayValue('refused-tag')
+      await user.clear(input)
+      await user.type(input, 'renamed-tag')
+      await user.click(screen.getByRole('button', { name: /Save/i }))
+
+      await waitFor(() => {
+        expect(mockedToastError).toHaveBeenCalledWith('name too long')
+      })
+    })
+
     it('prevents renaming to an existing tag name', async () => {
       const user = userEvent.setup()
       stubTags([makeTag('T1', 'first-tag'), makeTag('T2', 'second-tag')])

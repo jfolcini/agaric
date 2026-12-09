@@ -13,9 +13,9 @@ import userEvent from '@testing-library/user-event'
 import type { Editor } from '@tiptap/core'
 import type React from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { axe } from 'vitest-axe'
 
 import { makeBlock } from '@/__tests__/fixtures'
-import { axe } from '@/__tests__/helpers/axe'
 import { ViewToolbarSlot } from '@/components/FormattingToolbar/view-toolbar'
 import { setActiveEditor } from '@/editor/active-editor'
 import {

@@ -12,8 +12,8 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import userEvent from '@testing-library/user-event'
 import { useState, type ReactElement } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { axe } from 'vitest-axe'
 
-import { axe } from '@/__tests__/helpers/axe'
 import { mockInvokeCommands, type TypedInvokeHandler } from '@/__tests__/helpers/invoke'
 import { invalidateDomains } from '@/hooks/derived-caches'
 import type { BlockRow, PageResponse } from '@/lib/bindings'

@@ -875,13 +875,13 @@ describe('UnlinkedReferences', () => {
     expect(screen.getByText('block 1')).toBeInTheDocument()
   })
 
-  // FE-L-13: cursor-append must not mutate the prior group object.
+  // Cursor-append must not mutate the prior group object.
   // The no-cursor branch does `setGroups(respGroups)`, so the page-1 response's
   // group object is the very same reference React keeps as `prev`. After a
   // cursor-append targeting the same page_id, that captured reference's
   // `.blocks` must still hold the original array (length unchanged) — otherwise
   // we are mutating shared state.
-  it('cursor-append does not mutate prior group object (FE-L-13)', async () => {
+  it('cursor-append does not mutate prior group object', async () => {
     const user = userEvent.setup()
     const priorGroup = makeGroup('P1', 'Page One', [{ id: 'B1', content: 'block 1' }])
     const priorBlocks = priorGroup.blocks

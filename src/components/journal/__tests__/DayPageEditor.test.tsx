@@ -63,8 +63,9 @@ vi.mock('@/components/pages/PagePropertyTable', () => ({
     ) : null,
 }))
 
+import { axe } from 'vitest-axe'
+
 import { makeBlock } from '@/__tests__/fixtures'
-import { axe } from '@/__tests__/helpers/axe'
 import type { TypedInvokeHandlers } from '@/__tests__/helpers/invoke'
 import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import { DayHeader, DayPageEditor } from '@/components/journal/DayPageEditor'

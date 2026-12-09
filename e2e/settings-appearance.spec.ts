@@ -14,6 +14,7 @@ import {
   chooseSelectOption,
   expect,
   navigateToView,
+  openPage,
   openSettingsTab,
   test,
   waitForBoot,
@@ -31,6 +32,40 @@ async function openAppearance(page: Page): Promise<void> {
 function bodyBackground(page: Page): Promise<string> {
   return page.evaluate(() => getComputedStyle(document.body).backgroundColor)
 }
+
+/** The theme classes on `<html>`, sorted: `useTheme` owns exactly these. */
+function themeClasses(page: Page): Promise<string> {
+  return page.evaluate(() =>
+    [...document.documentElement.classList]
+      .filter((c) => c === 'dark' || c.startsWith('theme-'))
+      .toSorted()
+      .join(' '),
+  )
+}
+
+function inlineMotionScale(page: Page): Promise<string> {
+  return page.evaluate(() => document.documentElement.style.getPropertyValue('--motion-scale'))
+}
+
+function transitionDuration(page: Page): Promise<string> {
+  return page
+    .getByTestId('header-search-button')
+    .evaluate((el) => getComputedStyle(el).transitionDuration)
+}
+
+/** Park the pointer off any trigger and outlast Radix's skip-delay window under a paused clock. */
+async function parkPointer(page: Page): Promise<void> {
+  await page.getByRole('heading', { level: 1 }).hover()
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000)
+}
+
+const THEMES = [
+  { option: 'Solarized Light', classes: 'theme-solarized-light' },
+  { option: 'Solarized Dark', classes: 'dark theme-solarized-dark' },
+  { option: 'Dracula', classes: 'dark theme-dracula' },
+  { option: 'One Dark Pro', classes: 'dark theme-one-dark-pro' },
+  { option: 'Light', classes: '' },
+] as const
 
 test.describe('Settings › Appearance @settings @search', () => {
   test.beforeEach(async ({ page }) => {
@@ -113,6 +148,114 @@ test.describe('Settings › Appearance @settings @search', () => {
     await page.clock.runFor(100)
     await expect(tooltip).toHaveCount(0)
     // Past 150 ms, still short of the 300 ms default.
+    await page.clock.runFor(100)
+    await expect(tooltip).toContainText('Find in page')
+  })
+
+  test('every theme option applies its classes, System follows the OS, and the pick is kept', async ({
+    page,
+  }) => {
+    await openAppearance(page)
+    await chooseSelectOption(page, 'Theme', 'Dark')
+    await expect.poll(() => themeClasses(page)).toBe('dark')
+    let previous = await bodyBackground(page)
+
+    for (const { option, classes } of THEMES) {
+      await chooseSelectOption(page, 'Theme', option)
+      await expect.poll(() => themeClasses(page)).toBe(classes)
+      await expect.poll(() => bodyBackground(page)).not.toBe(previous)
+      previous = await bodyBackground(page)
+    }
+
+    await page.emulateMedia({ colorScheme: 'dark' })
+    await chooseSelectOption(page, 'Theme', 'System')
+    await expect.poll(() => themeClasses(page)).toBe('dark')
+    await page.emulateMedia({ colorScheme: 'light' })
+    await expect.poll(() => themeClasses(page)).toBe('')
+
+    await navigateToView(page, 'Journal')
+    await page.emulateMedia({ colorScheme: 'dark' })
+    await expect.poll(() => themeClasses(page)).toBe('dark')
+    await openAppearance(page)
+    await expect(page.getByRole('combobox', { name: 'Theme' })).toHaveText('System')
+  })
+
+  test('Note text size resizes block text and is kept after leaving Settings', async ({ page }) => {
+    const blockText = page
+      .locator('[data-testid="sortable-block"]', { hasText: 'Fix login bug' })
+      .getByTestId('block-static')
+    const textSize = () => blockText.evaluate((el) => getComputedStyle(el).fontSize)
+
+    for (const { option, px } of [
+      { option: 'Large', px: '18px' },
+      { option: 'Small', px: '14px' },
+      { option: 'Medium', px: '16px' },
+    ]) {
+      await openAppearance(page)
+      await chooseSelectOption(page, 'Note text size', option)
+      await openPage(page, 'Projects')
+      await expect.poll(textSize).toBe(px)
+    }
+
+    await openAppearance(page)
+    await chooseSelectOption(page, 'Note text size', 'Small')
+    await navigateToView(page, 'Journal')
+    await openAppearance(page)
+    await expect(page.getByRole('combobox', { name: 'Note text size' })).toHaveText('Small')
+  })
+
+  test('Animations Fast and Full retime transitions; System follows reduced motion', async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    const html = page.locator('html')
+    await openAppearance(page)
+
+    await chooseSelectOption(page, 'Animations', 'Full')
+    await expect(html).toHaveAttribute('data-motion', 'full')
+    await expect.poll(() => transitionDuration(page)).toBe('0.15s')
+
+    await chooseSelectOption(page, 'Animations', 'Fast')
+    await expect(html).not.toHaveAttribute('data-motion')
+    await expect.poll(() => inlineMotionScale(page)).toBe('0.5')
+
+    await chooseSelectOption(page, 'Animations', 'System')
+    await expect.poll(() => inlineMotionScale(page)).toBe('')
+    await expect(html).not.toHaveAttribute('data-motion')
+
+    await navigateToView(page, 'Journal')
+    await expect.poll(() => transitionDuration(page)).toBe('0s')
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await expect.poll(() => transitionDuration(page)).toBe('0.15s')
+    await openAppearance(page)
+    await expect(page.getByRole('combobox', { name: 'Animations' })).toHaveText('System')
+
+    await chooseSelectOption(page, 'Animations', 'Fast')
+    await navigateToView(page, 'Journal')
+    await expect.poll(() => transitionDuration(page)).toBe('0.075s')
+  })
+
+  test('Tooltip delay Instant opens a tooltip at once; Default waits 300 ms', async ({ page }) => {
+    await page.clock.install()
+    const tooltip = page.getByRole('tooltip')
+    const search = page.getByTestId('header-search-button')
+
+    await openAppearance(page)
+    await chooseSelectOption(page, 'Tooltip delay', 'Instant')
+    await navigateToView(page, 'Journal')
+    await parkPointer(page)
+    await search.hover()
+    // A zero-delay timer still needs one tick of the paused clock to fire.
+    await page.clock.runFor(1)
+    await expect(tooltip).toContainText('Find in page')
+
+    await openAppearance(page)
+    await chooseSelectOption(page, 'Tooltip delay', 'Default')
+    await navigateToView(page, 'Journal')
+    await parkPointer(page)
+    await search.hover()
+    await page.clock.runFor(250)
+    await expect(tooltip).toHaveCount(0)
     await page.clock.runFor(100)
     await expect(tooltip).toContainText('Find in page')
   })

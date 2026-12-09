@@ -3,6 +3,7 @@ import type { TFunction } from 'i18next'
 import { unwrap, validationCode } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
 import { formatErrorForDisplay } from '@/lib/error-display'
+import type { UiCopy } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 import { ValidationCode } from '@/lib/search-query/validation-codes'
 
@@ -18,7 +19,7 @@ import { ValidationCode } from '@/lib/search-query/validation-codes'
  * uninformed as the silent misbehaviour the validation replaced. Callers show
  * this string when it is non-null.
  */
-export function invalidRepeatRuleMessage(err: unknown): string | null {
+export function invalidRepeatRuleMessage(err: unknown): UiCopy | null {
   return validationCode(err) === ValidationCode.InvalidRepeatRule
     ? formatErrorForDisplay(err)
     : null

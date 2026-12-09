@@ -11,8 +11,8 @@ import { invoke } from '@tauri-apps/api/core'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { axe } from 'vitest-axe'
 
-import { axe } from '@/__tests__/helpers/axe'
 import { emptyPage } from '@/__tests__/fixtures'
 import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
 
@@ -25,8 +25,6 @@ beforeEach(() => {
   mockedInvoke.mockImplementation(mockInvokeCommands({ list_pages: () => [emptyPage] }))
 })
 ```
-
-Import `axe` from [`src/__tests__/helpers/axe.ts`](../../__tests__/helpers/axe.ts), not `vitest-axe`; the wrapper disables the `aria-hidden-focus` rule that Radix focus-guard sentinels trip.
 
 ## Querying
 
@@ -54,17 +52,6 @@ Reference sites: `useGraphSimulation.test.ts` (act, worker), `SearchPanel.test.t
 
 ## Accessibility — every file gets an axe audit
 
-Required by the `axe-presence` prek hook, including in a file split off an existing one:
-
-```tsx
-it('has no a11y violations', async () => {
-  const { container } = render(<MyComponent />)
-  await waitFor(async () => {
-    expect(await axe(container)).toHaveNoViolations()
-  })
-})
-```
-
 One audit per distinct visual state (focused / unfocused, open / closed). axe cannot see focus loss: every dialog, menu, or popover test that closes it (confirm, cancel, Escape) asserts `document.activeElement` is back on the trigger. A dialog opened from a store or a shortcut has no `Dialog.Trigger`, so Radix returns focus to `<body>`: handle `onCloseAutoFocus` and focus the captured opener while focus is still on `<body>`, so a close that navigated keeps its focus (`CommandPalette.tsx`). The vitest DOM does not reproduce Radix's close-time focus, so pin it with `toBeFocused()` in Playwright.
 
 Informative text never fades through `opacity-*` or a `/NN` alpha on its colour token: `text-muted-foreground` already sits near 4.5:1. The vitest DOM computes no colour, so only an axe run in Playwright measures it (`e2e/closed-task-contrast.spec.ts`).
@@ -73,7 +60,7 @@ Informative text never fades through `opacity-*` or a `/NN` alpha on its colour 
 
 ### Tauri IPC
 
-Stub per command with `mockInvokeCommands` ([root § Shared setup](../../__tests__/AGENTS.md#shared-setup-srctest-setupts)). The `ipc-error-path-coverage` prek hook requires every test file for a component that invokes Tauri to carry at least one `mockRejectedValue*` / `Promise.reject` / `throw` test.
+Stub per command with `mockInvokeCommands` ([root § Shared setup](../../__tests__/AGENTS.md#shared-setup-srctest-setupts)).
 
 ### Component mocks
 
@@ -94,7 +81,7 @@ The test DOM gives the scroll container zero height, so the real `useVirtualizer
 
 ### Toast (sonner) and Radix Select
 
-Both are mocked globally. To assert on toasts, `vi.mocked(toast.error)` from a direct `sonner` import (tests may; production code goes through `@/lib/notify`, enforced by `no-direct-sonner-import`). A per-file `vi.mock` of either overrides the shared one.
+Both are mocked globally. To assert on toasts, `vi.mocked(toast.error)` from a direct `sonner` import (tests may). A per-file `vi.mock` of either overrides the shared one.
 
 ## Changing components
 
@@ -116,8 +103,7 @@ Production-code rules pinned by tests here; each fixed a shipped bug. Optimistic
 6. **Blur splitting uses `shouldSplitOnBlur()`**, not `content.includes('\n')` — code blocks contain newlines. `useEditorBlur`'s early-persist path checks it too, or `edit()` and `splitBlock()` both run.
 7. **Editor-area overlays carry `data-editor-portal=""`** on their outermost portal element (`EDITOR_PORTAL_SELECTOR`, `src/editor/editor-portal.ts`), or clicking them fires `handleBlur`.
 8. **`Dialog` for modals with text inputs; `AlertDialog` only for confirm/cancel** — its focus trap makes input `autoFocus` unreliable.
-9. **`null`, not `undefined`, for Rust `Option<T>` args.** `commands.*` passes what you give it; only a few `@/lib/ipc-helpers` wrappers (`createBlock`) normalize with `?? null`.
-10. **Fetched state carries the key it was fetched for** (space, page, date range) and is compared in render. `JournalPage` and the page property table stay mounted across a switch, so state that does not carry its key renders, or acts on, the old key's data in the first render after a switch. Test the switch while mounted.
-11. **A `BlockTree` listener runs once per mounted tree**, and the journal week and stream views mount one per day. Subscribe only to ids the tree's page store owns; a clipboard or selection handler acts only in the tree that owns the selection anchor; context-bag handlers read changing values from refs. Test with two trees mounted, and pin per-row render counts (`src/components/editor/__tests__/BlockTree.focus-renders.test.tsx`).
-12. **A block's page is `block.page_id`, never `parent_id`.** A content block's parent is a block, which `load_page_subtree` accepts and answers with an empty subtree. Fixtures give every content block a `page_id`.
-13. **A control that belongs to one block (a chip, a `+N` badge) calls its `BlockActions` callback with its own id** (`onShowProperties(blockId)`, `onOpenDatePicker(blockId, mode)`), never a command-bus event (`dispatchBlockCommand`), which acts on the focused block. Test it on a block other than the one being edited.
+9. **Fetched state carries the key it was fetched for** (space, page, date range) and is compared in render. `JournalPage` and the page property table stay mounted across a switch, so state that does not carry its key renders, or acts on, the old key's data in the first render after a switch. Test the switch while mounted.
+10. **A `BlockTree` listener runs once per mounted tree**, and the journal week and stream views mount one per day. Subscribe only to ids the tree's page store owns; a clipboard or selection handler acts only in the tree that owns the selection anchor; context-bag handlers read changing values from refs. Test with two trees mounted, and pin per-row render counts (`src/components/editor/__tests__/BlockTree.focus-renders.test.tsx`).
+11. **A block's page is `block.page_id`, never `parent_id`.** A content block's parent is a block, which `load_page_subtree` accepts and answers with an empty subtree. Fixtures give every content block a `page_id`.
+12. **A control that belongs to one block (a chip, a `+N` badge) calls its `BlockActions` callback with its own id** (`onShowProperties(blockId)`, `onOpenDatePicker(blockId, mode)`), never a command-bus event (`dispatchBlockCommand`), which acts on the focused block. Test it on a block other than the one being edited.

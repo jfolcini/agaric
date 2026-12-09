@@ -1434,7 +1434,7 @@ describe('BlockTree task cycling', () => {
     // Fire Ctrl+Enter keydown — handler synchronously short-circuits when
     // no block is focused. Wrap the dispatch in act(async) so React work
     // and any chained microtasks flush deterministically before asserting
-    // absence of the negative side effect (TEST-FE-1).
+    // absence of the negative side effect.
     await act(async () => {
       const event = new KeyboardEvent('keydown', {
         key: 'Enter',
@@ -3948,7 +3948,7 @@ describe('BlockTree handleMergeWithPrev', () => {
 
     // Handler short-circuits sync on first block. Wrap in act(async) so
     // any chained microtask settles before asserting absence of the IPC
-    // calls (TEST-FE-1).
+    // calls.
     await act(async () => {
       ;(capturedBlockKeyboardOpts?.['onMergeWithPrev'] as () => void)?.()
     })
@@ -4379,7 +4379,7 @@ describe('BlockTree handleIndent / handleDedent', () => {
 
     // Indent on first block is a sync no-op. Wrap in act(async) so any
     // chained microtask settles before asserting move_block was not
-    // dispatched (TEST-FE-1).
+    // dispatched.
     await act(async () => {
       ;(capturedBlockKeyboardOpts?.['onIndent'] as () => void)?.()
     })
@@ -4403,7 +4403,7 @@ describe('BlockTree handleIndent / handleDedent', () => {
 
     // Dedent on a root-level block is a sync no-op (already at root).
     // Wrap in act(async) so any chained microtask settles before asserting
-    // move_block was not dispatched (TEST-FE-1).
+    // move_block was not dispatched.
     await act(async () => {
       ;(capturedBlockKeyboardOpts?.['onDedent'] as () => void)?.()
     })
@@ -4525,7 +4525,7 @@ describe('BlockTree priority keyboard shortcuts', () => {
 
     // #1250 — the focus-keyed command bus is a no-op when no block is
     // focused. Wrap in act(async) so any chained microtask settles before
-    // asserting set_priority was not invoked (TEST-FE-1).
+    // asserting set_priority was not invoked.
     await act(async () => {
       dispatchBlockCommand('SET_PRIORITY_1')
     })
@@ -4578,7 +4578,7 @@ describe('BlockTree handleDatePick date format', () => {
     stubBlockTree({
       get_journal_page_by_date: () => null,
       resolve_page_title: (args) => ({ title: args['title'] as string, page_id: null }),
-      // H-3b: date pages route through `createPageInSpace` so they own a
+      // Date pages route through `createPageInSpace` so they own a
       // `space` property and surface in PageBrowser.
       create_page_in_space: () => 'DATE_PAGE_1',
     })
@@ -4650,7 +4650,7 @@ describe('BlockTree handleDatePick date format', () => {
     // Positive signal: handleDateMode awaits `get_journal_page_by_date`
     // (page lookup) before deciding whether to create. Wait for it,
     // then assert the create_block path was NOT taken because the page
-    // already exists (TEST-FE-1).
+    // already exists.
     await waitFor(() => {
       expect(mockedInvoke).toHaveBeenCalledWith(
         'get_journal_page_by_date',
@@ -4821,7 +4821,7 @@ describe('BlockTree link/tag/code slash commands', () => {
 })
 
 // =========================================================================
-// Attach slash command tests (F-9)
+// Attach slash command tests
 // =========================================================================
 
 describe('BlockTree /attach slash command', () => {
@@ -5047,7 +5047,7 @@ describe('BlockTree /attach slash command', () => {
 })
 
 // =========================================================================
-// guessMimeType unit tests (F-9)
+// guessMimeType unit tests
 // =========================================================================
 
 describe('guessMimeType', () => {
@@ -5540,8 +5540,7 @@ describe('BlockTree Enter creates new sibling block', () => {
     // Now change focus away from the non-empty just-created block. The
     // cleanup useEffect runs synchronously after commit; wrap the focus
     // change in act(async) so React commits + chained microtasks settle
-    // deterministically before asserting absence of delete_block
-    // (TEST-FE-1).
+    // deterministically before asserting absence of delete_block.
     await act(async () => {
       useBlockStore.setState({ focusedBlockId: 'A' })
     })
@@ -7188,9 +7187,9 @@ describe('BlockTree container mousedown', () => {
   })
 })
 
-// ── H-9: Auto-create first block on empty pages ───────────────────────
+// ── Auto-create first block on empty pages ───────────────────────
 
-describe('H-9: auto-create first block on empty page', () => {
+describe('auto-create first block on empty page', () => {
   it('calls create_block when page loads with zero blocks', async () => {
     const newBlock = makeBlock({
       id: 'NEW_BLOCK_1',
@@ -7221,7 +7220,7 @@ describe('H-9: auto-create first block on empty page', () => {
       parent_id: 'PAGE_1',
     })
 
-    // B-2 fix: store now starts with loading: true, so the auto-create
+    // The store now starts with loading: true, so the auto-create
     // effect waits for load() to finish. Return the newBlock from
     // list_blocks so both paths converge on the same final state.
     stubBlockTree({
@@ -7237,7 +7236,7 @@ describe('H-9: auto-create first block on empty page', () => {
     })
 
     // Wait for the create_block .then chain to commit the new block into
-    // the store and focus it (positive observable end state, TEST-FE-1).
+    // the store and focus it (positive observable end state).
     await waitFor(() => {
       expect(pageStore.getState().blocks).toHaveLength(1)
       expect(useBlockStore.getState().focusedBlockId).toBe('NEW_BLOCK_1')
@@ -7284,7 +7283,7 @@ describe('H-9: auto-create first block on empty page', () => {
     // immediately on mount.  Once that has fired we know the
     // auto-create effect has had a chance to evaluate its guard and
     // short-circuit on `loading=true` — at which point we can safely
-    // assert that `create_block` was NOT dispatched (TEST-FE-1).
+    // assert that `create_block` was NOT dispatched.
     await waitFor(() => {
       expect(mockedInvoke).toHaveBeenCalledWith('load_page_subtree', expect.anything())
     })
@@ -7337,7 +7336,7 @@ describe('H-9: auto-create first block on empty page', () => {
     // it re-runs synchronously — so once `loading=false` is observed and
     // microtasks have been flushed via act(async), any auto-create call
     // would already have been dispatched. Then assert absence of the
-    // negative side effect (TEST-FE-1).
+    // negative side effect.
     await waitFor(() => {
       expect(pageStore.getState().loading).toBe(false)
     })
@@ -7403,10 +7402,10 @@ describe('H-9: auto-create first block on empty page', () => {
 })
 
 // =========================================================================
-// B-7: Whitespace click saves edits when editor is DOM-unfocused
+// Whitespace click saves edits when editor is DOM-unfocused
 // =========================================================================
 
-describe('B-7: whitespace click saves edits when DOM-unfocused', () => {
+describe('whitespace click saves edits when DOM-unfocused', () => {
   beforeEach(() => {
     mockedInvoke.mockReset()
     stubBlockTree()
@@ -7446,10 +7445,10 @@ describe('B-7: whitespace click saves edits when DOM-unfocused', () => {
 })
 
 // =========================================================================
-// B-8: Unfocused-Escape saves edits instead of discarding
+// Unfocused-Escape saves edits instead of discarding
 // =========================================================================
 
-describe('B-8: unfocused Escape saves edits', () => {
+describe('unfocused Escape saves edits', () => {
   beforeEach(() => {
     mockedInvoke.mockReset()
     stubBlockTree()
@@ -7487,10 +7486,10 @@ describe('B-8: unfocused Escape saves edits', () => {
 })
 
 // =========================================================================
-// B-14: Zoom clears focus on block outside visible subtree
+// Zoom clears focus on block outside visible subtree
 // =========================================================================
 
-describe('B-14: zoom clears focus on invisible block', () => {
+describe('zoom clears focus on invisible block', () => {
   beforeEach(() => {
     mockedInvoke.mockReset()
     stubBlockTree()
