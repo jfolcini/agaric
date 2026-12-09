@@ -162,10 +162,10 @@ jobs:
   # Path-gated on `validate.outputs.desktop == 'true'` (the classifier is
   # `scripts/classify-changes.sh`, run by `_validate.yml` and riding out as a
   # `workflow_call` output). On a PR only dependency and bundle paths pay the
-  # ~24 min runner slot: the Cargo and npm manifests and lockfiles, the Tauri
-  # config, capabilities, icons and build script, the bundling scripts, this
-  # workflow and its composites. Ordinary Rust source is the suites' job; a
-  # `main` run builds every time.
+  # ~24 min runner slot: the Cargo manifests and lockfiles, npm's when they
+  # move a `@tauri-apps/` package, the Tauri config, capabilities, icons and
+  # build script, the bundling scripts, this workflow and its composites.
+  # Ordinary Rust source is the suites' job; a `main` run builds every time.
   #
   # If a Tauri / wry / cargo-tauri bump breaks a non-Linux target, the
   # tag-push release will surface it — the solo maintainer tagging the

@@ -6,9 +6,9 @@
 //   node scripts/lib/sqlx-query-range.mjs <base> <head>
 //
 // Runs when the range touches a path the cache depends on (`.sqlx/`, `.sql`,
-// a Cargo manifest or lockfile, `sqlx.toml`), when any `macro_rules!` at
-// <head> wraps a query macro, or when a `.rs` hunk overlaps a query macro's
-// lines before or after the change. Misses a `cfg` / `mod` / feature edit
+// a Cargo manifest or lockfile, `sqlx.toml`), or when a `.rs` hunk overlaps,
+// before or after the change, a query macro, a `macro_rules!` whose body holds
+// one, or a call of such a wrapper defined at <head>. Misses a `cfg` / `mod` / feature edit
 // that newly compiles an unchanged query; CI's `lint` job is the gate.
 
 import { execFileSync } from 'node:child_process'
@@ -56,36 +56,43 @@ function lineOf(text) {
   }
 }
 
-// Each query macro in `text` as { start, end, name }, 1-based inclusive lines.
-function queryMacros(text) {
+// Each query macro in `text` as { start, end, name }, 1-based inclusive lines,
+// and each `macro_rules!` wrapping one, and each call of a `wrappers` name.
+function queryMacros(text, wrappers = []) {
   const code = stripRustComments(text)
   const line = lineOf(code)
   const macros = []
-  for (const match of code.matchAll(MACRO_RE)) {
+  const span = (match, name) => {
     const open = match.index + match[0].length - 1
     macros.push({
       start: line(match.index),
       end: line(Math.max(open, closeOffset(code, open) - 1)),
-      name: match[0].slice(0, -1).replace(/\s+/g, ''),
+      name: name ?? match[0].slice(0, -1).replace(/\s+/g, ''),
     })
+  }
+  for (const match of code.matchAll(MACRO_RE)) span(match)
+  for (const match of code.matchAll(MACRO_RULES_RE)) {
+    if (wrapsQuery(code, match)) span(match, `macro_rules! ${match[1]}`)
+  }
+  if (wrappers.length > 0) {
+    for (const match of code.matchAll(
+      new RegExp(`\\b(?:${wrappers.join('|')})\\s*!\\s*[([{]`, 'g'),
+    )) {
+      span(match)
+    }
   }
   return macros
 }
 
-/** `[[startLine, endLine]]` of every query macro in Rust `text`, 1-based. */
+/** `[[startLine, endLine]]` of every query macro and wrapper in Rust `text`, 1-based. */
 export function querySpans(text) {
   return queryMacros(text).map(({ start, end }) => [start, end])
 }
 
-/** The name of the first `macro_rules!` in `text` whose body holds a query macro, or null. */
-function wrapperMacro(text) {
-  const code = stripRustComments(text)
-  for (const match of code.matchAll(MACRO_RULES_RE)) {
-    const open = match.index + match[0].length - 1
-    const body = code.slice(open, closeOffset(code, open))
-    if (new RegExp(MACRO_RE.source).test(body)) return match[1]
-  }
-  return null
+// Does the `macro_rules!` `match` in stripped `code` hold a query macro?
+function wrapsQuery(code, match) {
+  const open = match.index + match[0].length - 1
+  return new RegExp(MACRO_RE.source).test(code.slice(open, closeOffset(code, open)))
 }
 
 /**
@@ -96,12 +103,11 @@ function wrapperMacro(text) {
  * @param {{oldPath: string|null, newPath: string|null, oldText: string|null,
  *   newText: string|null, hunks: {oldStart: number, oldCount: number,
  *   newStart: number, newCount: number}[]}[]} range.files the `.rs` diff sections.
- * @param {string|null} range.wrapper a `macro_rules!` at head that wraps a query macro.
+ * @param {string[]} range.wrappers the `macro_rules!` names at head that wrap a query macro.
  */
-export function decide({ paths, files, wrapper }) {
+export function decide({ paths, files, wrappers }) {
   const trigger = paths.find((path) => PATH_TRIGGERS.some((re) => re.test(path)))
   if (trigger !== undefined) return `run: ${trigger} changed`
-  if (wrapper) return `run: wrapper macro ${wrapper}`
   for (const file of files) {
     /** @type {[string | null, string | null, 'newStart' | 'oldStart', 'newCount' | 'oldCount', string][]} */
     const sides = [
@@ -110,7 +116,7 @@ export function decide({ paths, files, wrapper }) {
     ]
     for (const [path, text, startKey, countKey, when] of sides) {
       if (text === null) continue
-      const macros = queryMacros(text)
+      const macros = queryMacros(text, wrappers)
       for (const hunk of file.hunks) {
         if (hunk[countKey] === 0) continue
         const first = hunk[startKey]
@@ -272,26 +278,30 @@ export function rangeVerdict(base, head, git = gitRunner()) {
   }
   // `parsePatch` normalised both paths and the loop above filled both texts.
   const files = /** @type {Parameters<typeof decide>[0]['files']} */ (sections)
-  return decide({ paths, files, wrapper: findWrapper(head, git) })
+  return decide({ paths, files, wrappers: findWrappers(head, git) })
 }
 
-function findWrapper(head, git) {
+// A wrapper defined only at <base> needs no name: the range deletes or renames
+// its definition, a hunk inside its `macro_rules!` span.
+function findWrappers(head, git) {
   let listed
   try {
     listed = git(['grep', '--no-color', '-lF', 'macro_rules!', head, '--', 'src-tauri/*.rs'])
   } catch (error) {
     // `git grep` exits 1 when nothing matches.
     const failure = /** @type {{ status?: number, stdout?: unknown }} */ (error)
-    if (failure.status === 1 && failure.stdout === '') return null
+    if (failure.status === 1 && failure.stdout === '') return []
     throw error
   }
+  const names = []
   for (const entry of listed.split('\n').filter(Boolean)) {
     // Each line is `<head>:<path>`.
-    const path = entry.slice(head.length + 1)
-    const name = wrapperMacro(git(['show', `${head}:${path}`]))
-    if (name !== null) return `${name} (${path})`
+    const code = stripRustComments(git(['show', `${head}:${entry.slice(head.length + 1)}`]))
+    for (const match of code.matchAll(MACRO_RULES_RE)) {
+      if (wrapsQuery(code, match)) names.push(match[1])
+    }
   }
-  return null
+  return names
 }
 
 const isMainModule =
