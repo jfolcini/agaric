@@ -1,4 +1,4 @@
-# Session 4752 — "Linked from" a page matches links from any block on it
+# Session 4758 — "Linked from" a page matches links from any block on it
 
 Fixes item 2 of the journal-pages findings on #7343 (comment 7541112830): the advanced query's *Linked from* facet offers pages, but `QueryProjection::compile_linked_from` compiled to `l.source_id = <page id>`, and `block_links` stores a link against the block that holds it, so only a link typed in the page's title row matched.
 
