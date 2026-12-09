@@ -1,53 +1,16 @@
 # `src-tauri/src/commands/` — Tauri command handlers
 
-## The `_inner` / Tauri-wrapper split
+## Past ten command arguments
 
-Every command is two functions:
-
-1. **`*_inner`** — the logic. Takes `&SqlitePool` (not `State`), returns `Result<T, AppError>`, no `#[tauri::command]`. Tested from `src-tauri/tests/commands/`.
-2. **`*`** — thin wrapper with `#[tauri::command] #[specta::specta]`. Resolves `State`, delegates, ends with `.map_err(sanitize_internal_error)`. No business logic.
-
-```rust
-pub async fn delete_block_inner(
-    pool: &SqlitePool,
-    device_id: &str,
-    materializer: &Materializer,
-    block_id: BlockId,
-) -> Result<(), AppError> { /* logic */ }
-
-#[tauri::command]
-#[specta::specta]
-pub async fn delete_block(
-    ctx: tauri::State<'_, WriteCtx>,
-    block_id: String,
-) -> Result<(), AppError> {
-    delete_block_inner(ctx.pool(), ctx.device_id(), ctx.materializer(), BlockId::from_trusted(&block_id))
-        .await
-        .map_err(sanitize_internal_error)
-}
-```
-
-## `tauri-specta` 10-argument ceiling
-
-`State<'_, T>` params are absent from `bindings.ts` but still count toward the limit: rustc rejects a command with more than 10 arguments (specta implements `SpectaFn` up to ten).
-
-Fix by collapsing, never by `#[allow(clippy::too_many_arguments)]`:
+specta implements `SpectaFn` up to ten arguments, `State` params included. Collapse them:
 
 - Write commands take one `ctx: State<'_, WriteCtx>` (`src-tauri/src/db/pool.rs`) instead of `pool` + `device_id` + `materializer`; `ctx.pool()` / `ctx.device_id()` / `ctx.materializer()` return exactly what an `*_inner` expects. Read-only commands take `pool: State<'_, ReadPool>` and pass `&pool.0`.
 - Still too many: bundle user args into a request struct with `#[serde(default)]` on every optional field so new fields stay wire-compatible. Precedents: `SearchFilter`, `ListBlocksRequest`, `QueryByPropertyRequest`, `ListPagesWithMetadataFilter`.
 
 ## `CommandTx` for multi-row writes
 
-Any write touching more than one row goes through `CommandTx` (`src-tauri/src/db/command_tx.rs`), never a bare `pool.acquire()`:
+Any write touching more than one row goes through `CommandTx` (`src-tauri/src/db/command_tx.rs`), never a bare `pool.acquire()`.
 
-```rust
-let mut tx = CommandTx::begin_immediate(pool, "command_label").await?;
-// all writes ride the tx
-tx.commit_and_dispatch(&materializer).await?;
-```
-
-- `BEGIN IMMEDIATE` takes the writer lock up front, so a tx cannot deadlock escalating from a read; `commit_and_dispatch` commits once, then hands pending `BatchApplyOps` to the materializer.
-- A dropped future (Tauri cancels IPC futures) rolls the tx back.
 - A read that decides a write (exists? which ops to revert?) runs inside the tx; with two writers, a probe before `BEGIN IMMEDIATE` can be stale by commit.
 - File I/O (attachment bytes, export files) happens before BEGIN or after commit, never while holding the writer lock.
 - An op appended in the tx whose record is deliberately not dispatched (a create's follow-up space stamp) still goes through `tx.enqueue_without_dispatch`, or its page's `pages_cache.last_edited_ms` stays at the create and the integrity check reports the row diverged.
@@ -69,7 +32,7 @@ Every bulk command over a list of block ids (`restore_blocks_by_ids_inner`, `set
 3. Normalise ids to uppercase (`BlockId::from_trusted` or the appropriate parser).
 4. Resolve in one query via `json_each(?1)`, never an N+1 loop.
 5. Exactly one `CommandTx::begin_immediate` per logical bulk op. Never chunk: one user action = one tx = one op-log seq range = one activity-feed entry.
-6. A fix to the single-item path is a fix to its bulk twin, and the reverse: they re-implement each other's SQL and drift. Keep the pair's entry in `scripts/bulk-equivalence-baseline.json` (the `bulk-equivalence` hook) and its scenario in `src-tauri/src/bulk_equivalence/`.
+6. A fix to the single-item path is a fix to its bulk twin, and the reverse: they re-implement each other's SQL and drift.
 
 ## `OpRef` chains via `LAST_APPEND`
 
@@ -85,7 +48,7 @@ AppError::validation_coded(ValidationCode::InvalidRegex, reason) // frontend mus
 assert_eq!(err.validation_code(), Some(ValidationCode::InvalidGlob)); // tests
 ```
 
-`message` carries only the human-readable reason; never format a code into it. **Adding a variant:** add it in Rust, regenerate bindings, add the mirror entry in `src/lib/search-query/validation-codes.ts` (pinned by `satisfies`, so a miss fails `tsc`), and document it in `docs/architecture/search.md` if search-facing.
+`message` carries only the human-readable reason; never format a code into it. A search-facing variant is documented in `docs/architecture/search.md`.
 
 ## One op, several interpreters
 
@@ -98,7 +61,6 @@ assert_eq!(err.validation_code(), Some(ValidationCode::InvalidGlob)); // tests
 - Merged op-log rows order by `(created_at, seq, device_id)`. `seq` is per device, so ordering by it ranks a busy device's old ops above another device's new ones.
 - Created and last-edited times come from `ulid_created_ms_sql` / `last_edited_ms_sql` (`src-tauri/agaric-store/src/filters/primitive.rs`), never `MIN`/`MAX` over `op_log` alone: compaction deletes old ops.
 - An "empty" or "equal" predicate evaluated in both TS and SQL must agree. JS `.trim()` strips all Unicode whitespace; SQLite `TRIM(x)` strips only U+0020. Test a newline and an NBSP.
-- Emit events and channel sends through `crate::main_thread` (`emit`, `UiChannel`). An emit off the main thread deadlocks against an in-flight IPC; `clippy.toml` bans the direct calls, so never `#[expect]` that lint outside `main_thread.rs`.
 - An engine write that lands after COMMIT (the delete, restore and purge fan-outs) is listed in `op_log_head`'s doc (`src-tauri/agaric-engine/src/loro/snapshot.rs`). A new one joins that list, or runs only at boot before the periodic pass starts: a snapshot pass that reads the head between the commit and the engine write moves the cursor past an op the engine never got, and a crash then loses it.
 - Derived-row changes owe the checklist in [`src-tauri/agaric-engine/src/materializer/AGENTS.md`](../../agaric-engine/src/materializer/AGENTS.md).
 
@@ -136,23 +98,7 @@ The Tauri wrapper is not unit-tested.
 
 ## Add a new command
 
-1. Write `*_inner(...)` in the domain module (block CRUD: `src-tauri/src/commands/blocks/crud.rs`; properties: `src-tauri/src/commands/properties.rs`). Instrument it with `#[instrument(skip(...), err(level = "info"))]`, never a bare `err`: the IPC boundary already logs internal failures at ERROR, and a caller's `NotFound` or `Validation` is not a bug. A field of an argument or return type takes no serde codec attribute (`deserialize_with`, `skip_serializing_if`): specta splits every type holding one into `_Serialize` and `_Deserialize` twins in `bindings.ts`. Use a newtype with its own impls (`Base64Bytes`), or send `None` as `null`. A command whose only payload is its op refs returns a named struct (`CanvasWriteOps`), never `WithOps<()>`: specta binds `()` as `null`, and `WithOps<null>` is `never` in TypeScript.
-2. Write the wrapper in the same module:
-
-   ```rust
-   #[tauri::command]
-   #[specta::specta]
-   pub async fn my_command(
-       ctx: State<'_, WriteCtx>,
-       block_ids: Vec<BlockId>,
-   ) -> Result<i64, AppError> {
-       my_command_inner(ctx.pool(), ctx.device_id(), ctx.materializer(), block_ids)
-           .await
-           .map_err(sanitize_internal_error)
-   }
-   ```
-
-3. Register it in the `agaric_commands!` macro in `src-tauri/src/lib.rs`, the only registration point (both `run()` and the specta export expand it).
-4. Regenerate `src/lib/bindings.ts` (`just gen-bindings`; `just ipc-check` chains it with the conformance regeneration and its format pass, the mock tests and the typecheck).
-5. Call it via `@/lib/bindings` (`commands.myCommand(...)` returns `{ status: 'ok' | 'error' }`; unwrap at the call site). Only logic the generated binding cannot express goes in `src/lib/ipc-helpers.ts`.
-6. After a `query!`-family change, `just gen-sqlx` needs `DATABASE_URL` pointing at a migrated DB (`src-tauri/.env.example`).
+1. Write `*_inner(...)` in the domain module (block CRUD: `src-tauri/src/commands/blocks/crud.rs`; properties: `src-tauri/src/commands/properties.rs`) and its wrapper beside it. A field of an argument type takes no `deserialize_with`: `bindings.ts` holds one TS type per Rust type (`.disable_serde_phases()` in `src-tauri/src/lib.rs`), the field's Rust type rather than its wire shape, so the binding is silently wrong. Use a newtype with its own impls (`Base64Bytes`). A `skip_serializing_if` field takes `#[specta(optional)]` beside it (`PropertyRow::value_list`). A command whose only payload is its op refs returns a named struct (`CanvasWriteOps`), never `WithOps<()>`: specta binds `()` as `null`, and `WithOps<null>` is `never` in TypeScript.
+2. Register it in `agaric_commands!` (`src-tauri/src/lib.rs`).
+3. Call it via `@/lib/bindings` (`commands.myCommand(...)` returns `{ status: 'ok' | 'error' }`; unwrap at the call site). Only logic the generated binding cannot express goes in `src/lib/ipc-helpers.ts`.
+4. After a `query!`-family change, `just gen-sqlx` needs `DATABASE_URL` pointing at a migrated DB (`src-tauri/.env.example`).
