@@ -2,7 +2,7 @@ use super::*;
 use crate::loro::shared::LoroState;
 
 // ======================================================================
-// B-62: BatchApplyOps atomicity — if last op fails, none persist
+// BatchApplyOps atomicity — if last op fails, none persist
 // ======================================================================
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -93,7 +93,7 @@ async fn batch_apply_ops_all_succeed_commits() {
 }
 
 // ======================================================================
-// B-63: purge cleans page_aliases and projected_agenda_cache
+// purge cleans page_aliases and projected_agenda_cache
 // ======================================================================
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

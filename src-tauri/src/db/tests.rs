@@ -736,7 +736,7 @@ async fn block_links_source_lookup_uses_pk_autoindex() {
 }
 
 // ======================================================================
-// P-7: Write pool allows two connections
+// Write pool allows two connections
 // ======================================================================
 
 #[tokio::test]

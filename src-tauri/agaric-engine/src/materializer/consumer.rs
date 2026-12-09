@@ -505,11 +505,11 @@ async fn process_foreground_segment(
     metrics: &Arc<QueueMetrics>,
     loro: &Arc<crate::loro::shared::LoroState>,
 ) {
-    // H-5 / H-6 (2026-04): the foreground segment used to bucket tasks
+    // (2026-04): the foreground segment used to bucket tasks
     // by `extract_block_id(task)` and dispatch each bucket in parallel
     // via `tokio::task::JoinSet`. That was unsafe for two reasons:
     //
-    //   H-5: a `CreateBlock` cascade — parent op + immediate child op in
+    //   The parent/child race: a `CreateBlock` cascade — parent op + immediate child op in
     //        the same segment — split into two buckets (key = parent.id
     //        vs. key = child.id). The buckets ran concurrently; if the
     //        child bucket's apply raced ahead of the parent bucket's
@@ -518,7 +518,7 @@ async fn process_foreground_segment(
     //        consumer retries once after a 100 ms backoff, but the race
     //        is reproducible under normal sync replay.
     //
-    //   H-6: `BatchApplyOps` used only `records[0].block_id` as its
+    //   The batch-grouping race: `BatchApplyOps` used only `records[0].block_id` as its
     //        grouping key, so a batch whose first record targeted `X`
     //        but whose remaining records touched `Y, Z, …` could run in
     //        parallel with an independent `ApplyOp` for one of those
@@ -702,7 +702,7 @@ async fn record_foreground_failure(
     metrics: &Arc<QueueMetrics>,
 ) {
     metrics.fg_errors.fetch_add(1, Ordering::Relaxed);
-    // C-2a: defense-in-depth observability for
+    // Defense-in-depth observability for
     // materializer divergence. `ApplyOp` / `BatchApplyOps` tasks
     // that exhaust the foreground retry are otherwise dropped
     // silently — `fg_errors` alone lumps every fg failure
@@ -1128,7 +1128,7 @@ mod m10_tests {
     ///      shares pointer identity with the original via `Arc::ptr_eq`.
     ///   3. Dropping either clone decrements the refcount; nothing leaks.
     #[test]
-    fn batch_apply_ops_no_retry_does_not_deep_clone_m10() {
+    fn batch_apply_ops_no_retry_does_not_deep_clone() {
         let records = Arc::new(vec![
             make_op_record(1),
             make_op_record(2),
@@ -1151,7 +1151,7 @@ mod m10_tests {
         // The critical property: cloning the task (as
         // `consumer.rs::process_single_foreground_task` L~154 and
         // `consumer.rs::run_background` L~232/L~250 do on every retry
-        // prep — including the no-retry happy path, pre-M-10) must NOT
+        // prep — including the no-retry happy path) must NOT
         // deep-clone the inner Vec. It is a refcount bump.
         let task_clone = task.clone();
         match &task_clone {

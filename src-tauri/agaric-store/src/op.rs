@@ -595,8 +595,8 @@ pub struct AddAttachmentPayload {
 /// `fs_path` carries the on-disk path (relative to `app_data_dir`) of the
 /// attachment file at the time of deletion so the local apply step can
 /// unlink it. Marked `#[serde(default)]` so op-log entries written before
-/// C-3 (which had no `fs_path`) still deserialize — they yield `fs_path
-/// = ""` and will be reconciled by the C-3c GC pass.
+/// `fs_path` was recorded still deserialize — they yield `fs_path
+/// = ""` and will be reconciled by the orphan-attachment GC.
 ///
 /// `filename` carries the display name the row held at the time of deletion,
 /// for the same reason `fs_path` does: `rename_attachment` is a first-class op,
@@ -760,8 +760,8 @@ impl OpPayload {
     /// variant identifies its target by `block_id` and returns `None` here.
     ///
     /// Used by `op_log::append_local_op_in_tx` to populate the indexed
-    /// `op_log.attachment_id` column added by migration 0064
-    /// (SQL-review B-4), so reverse-attachment lookups are O(log N)
+    /// `op_log.attachment_id` column added by migration 0064,
+    /// so reverse-attachment lookups are O(log N)
     /// rather than scanning every `add_attachment` row.
     pub fn attachment_id(&self) -> Option<&str> {
         match self {
@@ -1630,10 +1630,10 @@ mod tests {
         }
     }
 
-    /// C-3a backwards-compat: pre-existing op-log rows for `delete_attachment`
+    /// Backwards-compat: pre-existing op-log rows for `delete_attachment`
     /// were written without an `fs_path` field. Those entries must continue to
-    /// deserialize, with `fs_path` defaulting to the empty string. The C-3c
-    /// GC pass is responsible for reconciling such rows against on-disk state.
+    /// deserialize, with `fs_path` defaulting to the empty string. The orphan-attachment
+    /// GC is responsible for reconciling such rows against on-disk state.
     #[test]
     fn delete_attachment_payload_legacy_json_deserializes_without_fs_path() {
         let legacy = r#"{"attachment_id":"ATT-LEGACY"}"#;
@@ -1660,7 +1660,7 @@ mod tests {
         }
     }
 
-    /// #4262 backwards-compat, the same shape as the C-3a `fs_path` test
+    /// #4262 backwards-compat, the same shape as the legacy `fs_path` test
     /// above: op-log rows for `delete_attachment` written before #4262 carry
     /// no `filename`. Those entries must keep deserializing, with `filename`
     /// defaulting to the empty string — the sentinel
@@ -1670,7 +1670,7 @@ mod tests {
     /// the ops that predate the fix).
     #[test]
     fn delete_attachment_payload_legacy_json_deserializes_without_filename() {
-        // The pre-#4262 shape: `fs_path` present (C-3 added it), `filename`
+        // The pre-#4262 shape: `fs_path` present (delete-time capture added it), `filename`
         // absent. This is the JSON actually sitting in op logs today.
         let legacy = r#"{"attachment_id":"ATT-LEGACY-3","fs_path":"attachments/photo.png"}"#;
         let parsed: DeleteAttachmentPayload = serde_json::from_str(legacy)

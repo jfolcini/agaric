@@ -602,7 +602,7 @@ pub async fn start_sync<R: tauri::Runtime>(
         }),
     );
     // #3550: the read pool is here so the busy probe can resolve the peer's bound
-    // `endpoint_id` and take the S-5 key the daemon actually locks under. Read
+    // `endpoint_id` and take the per-peer lock key the daemon actually locks under. Read
     // rather than write — this only ever `SELECT`s a `peer_refs` row.
     start_sync_inner(
         &pool.0,
@@ -818,7 +818,7 @@ mod tests_m35 {
     }
 
     #[test]
-    fn m35_accepts_valid_host_port_forms() {
+    fn accepts_valid_host_port_forms() {
         // Includes the formats the previous SocketAddr validator accepted
         // (IPv4:port, [IPv6]:port) plus DNS / mDNS hostnames that the old
         // validator wrongly rejected.
@@ -836,7 +836,7 @@ mod tests_m35 {
     }
 
     #[test]
-    fn m35_rejects_malformed_addresses() {
+    fn rejects_malformed_addresses() {
         // Empty / no port, empty host, empty port, non-numeric port,
         // zero port, out-of-range ports, negative ports.
         let cases = [
@@ -855,7 +855,7 @@ mod tests_m35 {
     }
 
     #[test]
-    fn m35_error_message_mentions_hostname_guidance() {
+    fn error_message_mentions_hostname_guidance() {
         // The error should steer the user toward "host may be a hostname",
         // not the old "Expected host:port" wording that misled callers into
         // thinking only IP literals were allowed.

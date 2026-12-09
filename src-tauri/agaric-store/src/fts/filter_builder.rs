@@ -50,7 +50,7 @@ use crate::space::SpaceId;
 /// the `DISTINCT` semantics. Order is preserved so the placeholder/bind indices
 /// stay deterministic.
 ///
-/// SQL-A6 — each id is normalised to its canonical UPPERCASE ULID form BEFORE
+/// Each id is normalised to its canonical UPPERCASE ULID form BEFORE
 /// entering the dedup set (and the normalised form is what gets bound).
 /// `block_tags.tag_id` stores the canonical uppercase Crockford-base32 ULID
 /// (`BlockId`/`ActiveBlockId` both normalise via `to_ascii_uppercase`), so a
@@ -455,7 +455,7 @@ impl StructuralFilterBuilder {
     /// Shared body for the include / exclude property splices: build the
     /// typed [`PropertyPredicate`], compile via the projection, splice.
     fn add_property_predicate(&mut self, prefix: &str, pf: &SearchPropertyFilter, exclude: bool) {
-        // BE-8: bind the trimmed key so a whitespace-padded `prop:` key (which
+        // Bind the trimmed key so a whitespace-padded `prop:` key (which
         // the empty-key guard already trims before its is-empty check) matches
         // the stored, un-padded key instead of silently matching nothing. This
         // preserves the legacy `append_property_match` key-trim behaviour.
@@ -1114,7 +1114,7 @@ mod tests {
         );
     }
 
-    /// BE-8 — a whitespace-padded `prop:` key binds as its TRIMMED form (the
+    /// A whitespace-padded `prop:` key binds as its TRIMMED form (the
     /// key-trim moved from the deleted `append_property_match` into
     /// `add_property_predicate`).
     #[test]

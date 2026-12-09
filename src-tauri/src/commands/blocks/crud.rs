@@ -1468,7 +1468,7 @@ pub async fn delete_blocks_by_ids_inner(
     .fetch_all(&mut **tx)
     .await?;
 
-    // P-4 — sweep inherited tag rows for every root. Per-root call
+    // Sweep inherited tag rows for every root. Per-root call
     // (the helper takes a single seed); the SQL it emits is bounded
     // by the same depth-100 invariant.
     for (root, _root_block_type) in &live_roots {
@@ -1969,7 +1969,7 @@ pub async fn restore_block_inner(
             .await?;
     }
 
-    // P-4: Recompute inherited tags for restored subtree
+    // Recompute inherited tags for restored subtree
     agaric_store::tag_inheritance::recompute_subtree_inheritance(&mut tx, &inheritance_root)
         .await?;
 
@@ -3268,7 +3268,7 @@ pub async fn purge_blocks_by_ids_inner(
 /// Delete (or clear) a property on a block inside an existing transaction.
 ///
 /// Sibling of [`set_property_in_tx`] for the recurrence/timestamp paths in
-/// [`set_todo_state_inner`] (H-4) that need to clear `created_at` /
+/// [`set_todo_state_inner`] that need to clear `created_at` /
 /// `completed_at` as part of a multi-op atomic state transition. Unlike
 /// [`delete_property_core`](super::super::delete_property_core) (which opens
 /// its own `BEGIN IMMEDIATE` and dispatches background work on commit), this

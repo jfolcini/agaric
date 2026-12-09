@@ -32,7 +32,8 @@ pub const DEFAULT_RETENTION_DAYS: u64 = 90;
 /// `MAX(seq) WHERE is_replicated = 0`. Runs inside [`compact_op_log`]'s purge
 /// transaction.
 ///
-/// A cursor pointing past the end of the log is the H-4 impossible state.
+/// A cursor pointing past the end of the log is the impossible state the
+/// replay-cursor sanity check flags.
 /// Compaction used to reset only the log: a vault whose newest op predates the
 /// retention window is purged to zero rows while the cursor still holds e.g.
 /// 50_000, and the next boot's `read_apply_cursor` (`recovery/replay.rs`) logs
@@ -87,7 +88,7 @@ async fn clamp_apply_cursor_to_surviving_max(conn: &mut SqliteConnection) -> Res
             surviving_max_seq = surviving_max,
             "compaction: clamped materializer_apply_cursor down to the surviving \
              MAX(op_log.seq) (#3310); the purge removed every op the cursor \
-             pointed at, and a cursor past the end of the log is the H-4 \
+             pointed at, and a cursor past the end of the log is an \
              impossible state the boot clamp exists to flag"
         );
     }
@@ -114,7 +115,7 @@ async fn clamp_apply_cursor_to_surviving_max(conn: &mut SqliteConnection) -> Res
 /// **Cursor symmetry (#3310)**: the write transaction also runs
 /// `clamp_apply_cursor_to_surviving_max`, without which purging a vault whose
 /// newest op predates the retention window leaves `cursor >> MAX(seq)` — the
-/// H-4 impossible state.
+/// impossible state the replay-cursor sanity check flags.
 ///
 /// The returned count is the **actual** number of rows the per-device DELETE
 /// affected, which the phase-2 frontier guard can legitimately make smaller
@@ -161,7 +162,7 @@ pub async fn compact_op_log(
     // Purge old ops: bounded by BOTH the time cutoff AND the phase-1
     // frontier, so ops written after the read phase are never deleted.
     //
-    // H-13: the BEFORE DELETE trigger on op_log (migration 0036) would ABORT
+    // The BEFORE DELETE trigger on op_log (migration 0036) would ABORT
     // every per-device DELETE below without the mutation-bypass sentinel.
     // #2895 slice 4: `op_log::prune` ENCAPSULATES the enable → delete →
     // disable bracket per call, so this loop can't forget it — each DELETE

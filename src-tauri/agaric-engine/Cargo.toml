@@ -24,7 +24,7 @@ publish = false
 # feature); `materializer::handlers::import_scaling_tests`, the spy's original
 # consumer (#2621, wave E1), lives in this crate since #4502.
 # It also compiles `proptest_db_harness` (#4499 phase 1), which the app's
-# B2-B4 proptests and this crate's `tests/reverse_proptest_b1.rs` share, so
+# materializer proptests (#1683) and this crate's `tests/reverse_proptest_b1.rs` share, so
 # `proptest` is an optional normal dependency the feature turns on: the lib
 # rlib a test binary links is built without this package's dev-dependencies.
 test-util = ["dep:proptest"]

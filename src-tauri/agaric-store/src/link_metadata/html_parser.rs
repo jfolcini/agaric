@@ -171,7 +171,7 @@ fn extract_title_tag(html: &str) -> Option<String> {
     }
 }
 
-/// (f) / 08-MISC-010 — iterate every `<tag …>` element in `html`,
+/// Iterate every `<tag …>` element in `html`,
 /// calling `f` with the **lowercased** element string (suitable for
 /// predicate matching) and the **original-case** element string (suitable
 /// for attribute-value extraction). The first `Some(value)` returned by

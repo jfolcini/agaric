@@ -36,7 +36,7 @@ use crate::loro::shared::LoroState;
 /// responsible for committing and for dispatching the returned op records as
 /// background work.
 ///
-/// # Concurrency (H-17)
+/// # Concurrency
 ///
 /// The caller is expected to open a `BEGIN IMMEDIATE` transaction so the
 /// property/counter reads below and the sibling creation all run inside a

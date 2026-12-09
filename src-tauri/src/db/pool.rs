@@ -540,7 +540,7 @@ async fn open_read_pool(db_path: &Path) -> Result<SqlitePool, agaric_core::error
 /// pre-pool-split behaviour, retained because the vast majority of
 /// tests and benches don't need a `query_only` reader pool to
 /// exercise their unit under test.  Tests that *do* need to verify
-/// behaviour under split-pool wiring (e.g. M-82-style pool-mismatch
+/// behaviour under split-pool wiring (e.g. pool-mismatch
 /// regressions, MCP read-only tooling) must call [`init_pools`]
 /// instead — see the `tools_ro::tests_m82` module for a worked
 /// example.

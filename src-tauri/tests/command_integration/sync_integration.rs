@@ -268,7 +268,7 @@ async fn pairing_start_then_cancel_clears_session() {
 /// passphrase against it can never match — which is why two-device pairing never
 /// worked.
 ///
-/// The half worth keeping is the H-1 property that a confirm must not conjure a
+/// The half worth keeping is the property that a confirm must not conjure a
 /// `peer_ref` for an arbitrary string. That is asserted below and is unchanged:
 /// the real peer arrives via TOFU on the first authenticated connection (#855),
 /// gated on the proof this call arms.

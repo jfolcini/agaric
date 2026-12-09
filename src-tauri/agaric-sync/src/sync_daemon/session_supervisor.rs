@@ -24,7 +24,7 @@
 //! * **File-transfer orchestration** — after the per-session state
 //!   machine reaches [`SyncState::Complete`], this layer hands control
 //!   to [`crate::sync_files`] for the bidirectional attachment
-//!   transfer phase (F-14).
+//!   transfer phase.
 //! * **Event emission** — bridges [`crate::sync_events::SyncEventSink`]
 //!   into the per-session [`SyncOrchestrator`] and surfaces
 //!   daemon-level lifecycle events (mDNS disabled, connection
@@ -388,7 +388,7 @@ async fn bring_up_endpoint(
         &ctx.cancel,
     );
 
-    // 2. LAN discovery over mDNS (graceful fallback — BUG-38, session-log session 406).
+    // 2. LAN discovery over mDNS (graceful fallback).
     //
     // Installed on the bound endpoint, not in the builder, so `lan_only`'s
     // `clear_address_lookup()` keeps meaning "nothing a preset installed"; the `mdns`
@@ -1199,7 +1199,7 @@ pub struct SyncSessionContext<'a> {
 }
 
 // ---------------------------------------------------------------------------
-// CancelGuard — cancel-flag ownership scope guard (S-11 / #637 / #2537)
+// CancelGuard — cancel-flag ownership scope guard (#637 / #2537)
 // ---------------------------------------------------------------------------
 
 /// Scope guard that clears the shared cancel flag on Drop, but ONLY when the
@@ -2413,7 +2413,7 @@ fn session_failure_report(
 /// should read as "this path knows nothing about mDNS" rather than silently
 /// meaning it. See `diagnose_dial_timeout`.
 ///
-/// The `_cancel_guard` (a Drop scope guard, S-11) clears the flag on
+/// The `_cancel_guard` (a Drop scope guard) clears the flag on
 /// Drop — but only when this task dialled and thus *owns* the cancel
 /// (#637), and no sibling owner is still live (#5739). Early-exit paths
 /// return with `owns == false` and deliberately leave the shared flag
@@ -2451,8 +2451,8 @@ pub async fn try_sync_with_peer(
     // from a `peer_refs` row, and nothing stops a future caller synthesising another.
     // An empty id carried through a session ends up as the `peer_id` of a row that
     // `list_peer_refs` filters out (`WHERE peer_id != ''`) — present enough to
-    // authorize an inbound session at S-1, absent from the device list and from
-    // unpair.
+    // authorize an inbound session at the unpaired-device gate, absent from the device list and
+    // from unpair.
     //
     // Placed before the backoff gate, the per-peer lock and the "connecting" event, so
     // nothing is recorded against a name that does not exist; and before
@@ -2525,7 +2525,7 @@ pub async fn try_sync_with_peer(
         return false;
     };
 
-    // 4. The pinned-identity check, which replaces the B-33 cert-hash pin.
+    // 4. The pinned-identity check, which replaces the cert-hash pin.
     //
     //    If we have already bound a key to this peer and the announcement carries a
     //    different one, refuse. Under the old stack this was a hash compared against a
@@ -2735,7 +2735,7 @@ async fn run_snapshot_catchup(
     }
 }
 
-/// The file transfer phase (F-14).
+/// The file transfer phase.
 ///
 /// After the op-sync completes, transfer missing attachment files.
 /// The initiator requests first, then responds to the responder's request.

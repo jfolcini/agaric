@@ -1,6 +1,6 @@
 // Test and bench bodies are exempt from the 70-code-line ceiling (AGENTS.md item 6).
 #![allow(clippy::too_many_lines)]
-//! B1 property tests for [`compute_reverse`] (TEST-PROPTEST-B, #150).
+//! Property tests for [`compute_reverse`] (#150).
 //!
 //! Three property families, all driven by the shared seeded-DB harness
 //! (`agaric_engine::proptest_db_harness`):
@@ -561,7 +561,7 @@ async fn purge_block_is_rejected_not_mis_reversed() {
 }
 
 // ---------------------------------------------------------------------------
-// BUG-PROPTEST-B1 regression pin (found by `compute_reverse_obeys_inverse_law`).
+// Regression pin (found by `compute_reverse_obeys_inverse_law`).
 //
 // `reverse::reverse_set_property` computes the prior value of a
 // `set_property` op by walking back to the most-recent *`set_property`*
@@ -577,7 +577,7 @@ async fn purge_block_is_rejected_not_mis_reversed() {
 // the old value instead of removing it.
 //
 // This is a real production correctness bug in the undo engine, NOT a
-// test artefact. Per the TEST-PROPTEST-B task constraint ("if B1 reveals
+// test artefact. Per the task constraint ("if the property test reveals
 // a production bug, do not fix it here — report it"), this test is
 // `#[ignore]`d so the suite stays green; it documents the exact minimal
 // reproducer for the follow-up fix issue. Un-`#[ignore]` it (and

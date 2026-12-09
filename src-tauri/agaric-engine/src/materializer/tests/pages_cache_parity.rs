@@ -515,7 +515,7 @@ async fn mixed_fixture_full_lifecycle() {
     assert_parity(&pool, "after purge NEW1").await;
 }
 
-/// T-B6 — same-page (and self) edges must NOT count toward
+/// Same-page (and self) edges must NOT count toward
 /// `inbound_link_count`. A block on page P linking to another block on
 /// the same page P is a same-page reference; the canonical backlink
 /// query (`backlink/grouped.rs`) excludes it via `src.page_id != P`, so

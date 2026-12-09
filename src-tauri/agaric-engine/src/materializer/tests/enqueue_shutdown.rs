@@ -448,7 +448,7 @@ async fn shutdown_when_full() {
 /// the flag with a 1s budget, well under the 60s sleep it would
 /// otherwise have to wait out.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn shutdown_aborts_in_flight_tasks_m12() {
+async fn shutdown_aborts_in_flight_tasks() {
     use std::sync::atomic::AtomicBool;
 
     struct DropFlag(StdArc<AtomicBool>);

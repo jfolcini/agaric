@@ -153,7 +153,7 @@ where
 /// Fetch metadata for a URL (HTTP fetch + store in cache).
 /// Returns cached metadata if fresh (< 7 days), otherwise fetches from network.
 ///
-/// **H-15:** Split-pool routing — the cache lookup runs against the
+/// **Split-pool routing:** the cache lookup runs against the
 /// `read_pool` so the network-bound HTTP fetch never holds a connection
 /// from the writer pool. The `write_pool` is acquired only for the final
 /// `upsert` after a fresh fetch, keeping write contention with the
@@ -256,7 +256,7 @@ mod tests {
         (pool, dir)
     }
 
-    /// Split read/write pool fixture — H-15 verification.
+    /// Split read/write pool fixture.
     ///
     /// Mirrors the production `init_pools` configuration so the
     /// `query_only` pragma on the read pool is enforced. Tests that
@@ -419,7 +419,7 @@ mod tests {
     }
 
     // ==================================================================
-    // H-15 split-pool routing tests
+    // Split-pool routing tests
     //
     // These tests verify that `fetch_link_metadata_inner` correctly routes
     // its DB operations across separate read/write pools so the network-

@@ -452,7 +452,7 @@ async fn add_attachment_apply_then_reverse_round_trip_i_lifecycle_3() {
 /// Architectural Stability), the `assert_ne!` below will need to flip
 /// to `assert_eq!`, and the doc comment must be updated in lockstep.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn compute_reverse_restore_discards_deleted_at_ref_m71() {
+async fn compute_reverse_restore_discards_deleted_at_ref() {
     let (pool, _dir) = test_pool().await;
     // SQL-review `cascade_soft_delete` / `restore_block` now take
     // `&Materializer` so cache-invalidation dispatch is type-system-
@@ -736,7 +736,7 @@ async fn revert_ops_appends_reverse_op_without_mutating_original() {
 /// SQL bind limit. The refs need no seeding: the cap is checked up
 /// front, ahead of the first query.
 #[tokio::test]
-async fn revert_ops_rejects_batch_over_max_revert_ops_c5() {
+async fn revert_ops_rejects_batch_over_max_revert_ops() {
     use agaric_lib::commands::history::MAX_REVERT_OPS;
     use agaric_lib::commands::revert_ops_inner;
     use agaric_lib::materializer::Materializer;
@@ -761,7 +761,7 @@ async fn revert_ops_rejects_batch_over_max_revert_ops_c5() {
 }
 
 // ======================================================================
-// SQL-review B-3 — parity: batched vs. per-op reverse computation
+// Parity: batched vs. per-op reverse computation
 // ======================================================================
 
 /// #2549 (explicit revert, end-to-end, BATCH path): a full `revert_ops_inner`

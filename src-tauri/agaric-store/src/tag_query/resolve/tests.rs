@@ -1405,7 +1405,7 @@ async fn resolve_tag_inherited_explicit_still_propagates() {
 // row sets even when the underlying futures complete out of order.
 // ======================================================================
 
-/// Sequential reference: hand-rolled equivalent of the pre-L-85
+/// Sequential reference: hand-rolled equivalent of the previous
 /// `resolve_expr` And/Or arms. Mirrors the original for-await loop so
 /// we can compare it against the new concurrent implementation.
 fn resolve_expr_sequential<'a>(

@@ -192,7 +192,7 @@ pub(crate) enum RetryKind {
     SetBlockPageId,
     /// Mirror of [`MaterializeTask::RebuildBlockTagRefsCache`].
     RebuildBlockTagRefsCache,
-    /// Mirror of [`MaterializeTask::RebuildPageLinkCache`] (SQL-review §H-2).
+    /// Mirror of [`MaterializeTask::RebuildPageLinkCache`] (the page-link roll-up cache).
     RebuildPageLinkCache,
     // --- Foreground apply-op ---
     /// Mirror of a failed [`MaterializeTask::ApplyOp`] task whose

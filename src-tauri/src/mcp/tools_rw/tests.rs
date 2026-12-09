@@ -1679,7 +1679,7 @@ async fn append_block_populates_last_append_inside_scope() {
 /// All ops must succeed; final block count must match exactly; no FK
 /// violations on the agent-tag join.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn concurrent_rw_clients_serialize_correctly_l124() {
+async fn concurrent_rw_clients_serialize_correctly() {
     use std::sync::Arc;
 
     let (tools, mat, pool, space, _dir) = mk_tools().await;

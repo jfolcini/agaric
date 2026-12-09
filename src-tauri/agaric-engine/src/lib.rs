@@ -151,9 +151,9 @@ pub mod reverse;
 /// stay app-side as `materializer_app_tests`.
 pub mod materializer;
 
-/// TEST-PROPTEST-B (#150): shared seeded-DB proptest fixture harness —
+/// #150: shared seeded-DB proptest fixture harness —
 /// random valid block trees + op chains over a real pool. Reused by
-/// `tests/reverse_proptest_b1.rs` here and by the app crate's B2-B4
-/// proptests, hence `test-util` rather than `cfg(test)`.
+/// `tests/reverse_proptest_b1.rs` here and by the app crate's
+/// materializer proptests (#1683), hence `test-util` rather than `cfg(test)`.
 #[cfg(any(test, feature = "test-util"))]
 pub mod proptest_db_harness;

@@ -1,4 +1,4 @@
-//! C-2b: boot-time op-log replay for unmaterialized ops.
+//! Boot-time op-log replay for unmaterialized ops.
 //!
 //! Runs on a boot that built its engines from the snapshots alone: the first
 //! after an update from a build that saved no engine rows, and any that cannot
@@ -78,7 +78,7 @@ pub struct ReplayReport {
 /// Migration `0040` seeds the row at boot, so this lookup always
 /// returns a value (defaulting to 0 on a fresh install).
 ///
-/// # SQL-review H-4 — boot-time sanity check
+/// # Boot-time sanity check
 ///
 /// The cursor advance path (`materializer/handlers.rs::advance_apply_cursor`)
 /// is gated by `MAX(materialized_through_seq, ?)` and only ever bumps the
@@ -134,7 +134,7 @@ async fn read_apply_cursor(pool: &SqlitePool) -> Result<i64, AppError> {
     .await?;
     let cursor = row.seq;
 
-    // SQL-review H-4: sanity-check against MAX(op_log.seq). The op_log
+    // Sanity-check against MAX(op_log.seq). The op_log
     // is append-only per AGENTS.md invariant #1, so MAX(seq) is the
     // strict upper bound for any legitimate cursor value.
     //
@@ -1092,7 +1092,7 @@ mod tests {
         );
     }
 
-    /// SQL-review H-4: when the cursor row stores a `materialized_through_seq`
+    /// When the cursor row stores a `materialized_through_seq`
     /// value greater than `MAX(op_log.seq)` (which the apply path
     /// guarantees can never happen by `MAX(materialized_through_seq, ?)`
     /// semantics, but could arise from a hand-edit / partial restore /

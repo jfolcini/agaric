@@ -144,8 +144,8 @@ pub(crate) fn extract_block_id_from_payload(payload_json: &str) -> Option<String
 /// Extract the `attachment_id` from a serialized payload JSON string.
 ///
 /// Populates the indexed
-/// `op_log.attachment_id` column (added in migration 0064, SQL-review
-/// B-4) when the caller only has the payload as a JSON string rather
+/// `op_log.attachment_id` column (added in migration 0064)
+/// when the caller only has the payload as a JSON string rather
 /// than a typed [`OpPayload`].
 ///
 /// Returns `None` if the payload has no `attachment_id` field (every
@@ -162,7 +162,7 @@ pub(crate) fn extract_attachment_id_from_payload(payload_json: &str) -> Option<S
 }
 
 // ---------------------------------------------------------------------------
-// Op log immutability bypass (H-13)
+// Op log immutability bypass
 // ---------------------------------------------------------------------------
 //
 // Migration 0036 installs BEFORE UPDATE / BEFORE DELETE triggers on `op_log`
@@ -178,6 +178,6 @@ pub(crate) fn extract_attachment_id_from_payload(payload_json: &str) -> Option<S
 //
 // Connection scoping is achieved via transactional discipline rather than
 // physical schema scoping (SQLite forbids triggers from referencing temp
-// tables, so the originally-proposed `temp.` prefix from H-13 cannot work).
+// tables, so the originally-proposed `temp.` prefix originally proposed for it cannot work).
 // Because BEGIN IMMEDIATE serialises writers and the sentinel is DELETEd
 // before commit, sibling connections never observe the sentinel as present.

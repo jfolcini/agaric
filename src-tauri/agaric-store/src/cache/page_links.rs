@@ -1,5 +1,4 @@
-//! `page_link_cache` — derived-state cache for page-level link edges
-//! (SQL-review §H-2).
+//! `page_link_cache` — derived-state cache for page-level link edges.
 //!
 //! Each row holds a `(source_page_id, target_page_id, edge_count)`
 //! tuple: the number of distinct `block_links` rows whose source rolls
@@ -312,7 +311,7 @@ async fn recompute_rows_for_rollup_key(
 ) -> Result<(), AppError> {
     let touched_targets = read_touched_targets_for_rollup_key(conn, source_page).await?;
 
-    // B-C3 (issue #108): collapse the per-target COUNT + UPSERT/DELETE
+    // Issue #108: collapse the per-target COUNT + UPSERT/DELETE
     // loop into two statements regardless of K. The aggregate UPSERT
     // covers every touched target with a non-zero edge_count; targets
     // that no longer have any live edges don't appear in the GROUP BY

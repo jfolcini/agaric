@@ -93,7 +93,7 @@ pub async fn recompute_pages_cache_counts_for_pages(
     // once per imported CreateBlock op.
     #[cfg(any(test, feature = "test-util"))]
     recompute_call_spy::bump();
-    // B-C2 (issue #108): dedupe the touched set and apply both counts
+    // Issue #108: dedupe the touched set and apply both counts
     // in one statement, replacing the per-page loop. The correlated
     // subqueries reference the outer UPDATE's `pages_cache.page_id`
     // (one row at a time), so a multi-row UPDATE is semantically
@@ -506,7 +506,7 @@ pub async fn resolve_owning_page(
     block_id: &str,
     parent_hint: Option<&str>,
 ) -> Result<Option<String>, AppError> {
-    // B-I1 (issue #108): collapse the per-row ancestor walk into the
+    // Issue #108: collapse the per-row ancestor walk into the
     // canonical `ancestors_cte_standard!()` CTE — one round-trip
     // (or two, with the `parent_hint` fallback) instead of one per
     // depth-step. Depth-cap 100 (invariant #9) is preserved by the
@@ -525,7 +525,7 @@ pub async fn resolve_owning_page(
     Ok(None)
 }
 
-/// Issue #108 (B-I1) helper: walk ancestors of `seed` via the canonical
+/// Issue #108 helper: walk ancestors of `seed` via the canonical
 /// recursive CTE and return the id of the nearest `block_type = 'page'`
 /// ancestor (or the seed itself if it is a page). `None` when the seed
 /// row doesn't exist or no page-typed ancestor is reachable within the

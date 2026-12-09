@@ -855,7 +855,7 @@ async fn filter_has_tag_prefix_no_match() {
 // ======================================================================
 
 #[tokio::test]
-async fn maint143_inline_ref_union_shared_leaf_sql() {
+async fn inline_ref_union_shared_leaf_sql() {
     let (pool, _dir) = test_pool().await;
     setup_backlinks(&pool).await;
     insert_block(&pool, "TAG_UX_EX", "tag", "ux-explicit").await;
@@ -1717,7 +1717,7 @@ async fn pagination_cursor_works() {
 /// I-Search-18: pagination cursor works for `Created { Desc }`.
 ///
 /// Mirrors `pagination_cursor_works` but with descending creation-order
-/// sort. Guards against the upstream H-10 regression where
+/// sort. Guards against the upstream descending-sort cursor regression where
 /// `binary_search_by` on a descending slice silently emptied every page
 /// past page 1 (now fixed via `partition_point` in `query.rs`).
 #[tokio::test]
@@ -1882,7 +1882,7 @@ async fn pagination_total_count_correct_with_filters() {
 }
 
 // ======================================================================
-// H-10 — Created { Desc } cursor pagination must not silently empty
+// Created { Desc } cursor pagination must not silently empty
 // after page 1.
 //
 // Regression: prior to the fix, `eval_backlink_query` used
@@ -1971,7 +1971,7 @@ async fn eval_backlink_query_created_desc_page_2_returns_remaining_results() {
     assert_eq!(
         resp2.items.len(),
         10,
-        "page 2 must return the next 10 items, not be empty (H-10)"
+        "page 2 must return the next 10 items, not be empty"
     );
     let page2_actual: Vec<&str> = resp2.items.iter().map(|b| b.id.as_str()).collect();
     assert_eq!(
@@ -2016,7 +2016,7 @@ async fn eval_backlink_query_created_desc_page_3_returns_remaining_results() {
     assert_eq!(
         actual3,
         desc_all[20..30].to_vec(),
-        "page 3 must return desc[20..30], not be empty (H-10)"
+        "page 3 must return desc[20..30], not be empty"
     );
     assert!(!resp3.has_more, "page 3 is the last page");
     assert!(resp3.next_cursor.is_none(), "no cursor on last page");
@@ -2024,7 +2024,7 @@ async fn eval_backlink_query_created_desc_page_3_returns_remaining_results() {
 
 #[tokio::test]
 async fn eval_backlink_query_created_asc_pagination_unchanged() {
-    // Regression guard: the H-10 fix swaps `binary_search_by` for
+    // Regression guard: the descending-cursor fix swaps `binary_search_by` for
     // `partition_point`. The Asc path must still walk the full pagination
     // sequence in lex order — this test pins that behaviour so we cannot
     // accidentally regress the formerly-working Asc direction while
@@ -4391,7 +4391,7 @@ async fn eval_grouped_with_filter_still_reduces_count_2201() {
 }
 
 // ======================================================================
-// H-11 — eval_backlink_query_grouped: total_count / filtered_count must
+// eval_backlink_query_grouped: total_count / filtered_count must
 // be computed AFTER self-reference + orphan filtering.
 //
 // Regression: pre-fix `total_count` was set to `base_ids.len()` *before*
@@ -4472,7 +4472,7 @@ async fn eval_backlink_query_grouped_total_count_excludes_self_references() {
 
     assert_eq!(
         resp.total_count, 2,
-        "total_count must exclude self-references (H-11)"
+        "total_count must exclude self-references"
     );
     assert_eq!(
         resp.filtered_count, 2,
@@ -4532,7 +4532,7 @@ async fn eval_backlink_query_grouped_total_count_excludes_orphan_source_blocks()
 
     assert_eq!(
         resp.total_count, 1,
-        "total_count must exclude orphan source blocks (H-11)"
+        "total_count must exclude orphan source blocks"
     );
     assert_eq!(resp.filtered_count, 1);
     assert_eq!(resp.groups.len(), 1, "only the PAGE_A group is rendered");
@@ -5545,7 +5545,7 @@ async fn eval_unlinked_refs_mixed_linked_and_unlinked() {
 }
 
 // ======================================================================
-// B-71 — Unlinked references should consider page aliases
+// Unlinked references should consider page aliases
 // ======================================================================
 
 /// Insert a page alias row.

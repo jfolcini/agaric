@@ -1,14 +1,14 @@
 use super::*;
 use crate::loro::shared::LoroState;
 
-/// H-5 / H-6 (2026-04) regression guard: two `ApplyOp` tasks targeting
+/// (2026-04) regression guard: two `ApplyOp` tasks targeting
 /// *different* block_ids are now processed strictly FIFO (no JoinSet
 /// bucketing). This test pins that both blocks see their edits in the
 /// order the ops were enqueued and that `fg_processed` advances twice.
 ///
 /// Historically this test was named `parallel_groups` and relied on the
 /// JoinSet parallel-group dispatch to run the two ops concurrently.
-/// That dispatch path was deleted for H-5 / H-6 because SQLite
+/// That dispatch path was deleted because SQLite
 /// serialises writes at the engine level (single writer in WAL mode),
 /// so parallel buckets bought no throughput while creating FK-ordering
 /// and bucketing-key hazards.

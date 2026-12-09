@@ -641,7 +641,7 @@ fn op_transfer_and_op_record_remain_structurally_identical_i_sync_4() {
 /// so a sync'd record's `block_id` sidecar is `None`: whatever needs its
 /// block reads it from `payload`, as the audit ingest does (#6048).
 #[test]
-fn op_transfer_from_leaves_block_id_unpopulated_l13() {
+fn op_transfer_from_leaves_block_id_unpopulated() {
     let payload = r#"{"block_id":"BLK_L13_RX","block_type":"content","content":"hi","parent_id":null,"position":0}"#;
     let transfer = OpTransfer {
         device_id: "remote-dev".into(),
@@ -1707,7 +1707,7 @@ async fn failed_state_skips_file_transfer_i_sync_3() {
 /// session to the cert CN and proceeds. (Pre-#2481 this rejected with a "peer
 /// device_id mismatch"; that guard false-rejected multi-device advertisements.
 /// A peer presenting a cert for an unpaired device is still blocked — by the
-/// daemon's S-1 unpaired-device gate, not this per-session core.)
+/// daemon's unpaired-device gate, not this per-session core.)
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn orchestrator_uses_cert_cn_identity_over_advertised_heads_2481() {
     let (pool, _dir) = test_pool().await;

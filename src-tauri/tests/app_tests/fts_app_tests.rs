@@ -2218,7 +2218,7 @@ async fn rapid_fire_burst_pattern_does_not_starve_pool() {
     );
 }
 
-/// BE-A4 — the regex branch of the partitioned scan now
+/// The regex branch of the partitioned scan now
 /// honours the cancellation token. A pre-cancelled token must short-
 /// circuit the regex dispatch with `AppError::Cancelled` rather than
 /// running the two parallel scans to completion. The existing
@@ -2307,7 +2307,7 @@ async fn partitioned_has_more_is_true_at_exactly_the_cap() {
     );
 }
 
-/// BE-2 — the partitioned command rejects an over-limit
+/// The partitioned command rejects an over-limit
 /// request (mirrors the cursor path's `PageRequest::new` reject contract)
 /// instead of silently capping it.
 #[tokio::test]
@@ -2348,7 +2348,7 @@ async fn partitioned_over_limit_is_rejected() {
     );
 }
 
-/// BE-2 — limits at exactly the cap are accepted (boundary).
+/// Limits at exactly the cap are accepted (boundary).
 #[tokio::test]
 async fn partitioned_limits_at_exactly_the_cap_are_accepted() {
     let (pool, _dir) = test_pool().await;
@@ -2369,7 +2369,7 @@ async fn partitioned_limits_at_exactly_the_cap_are_accepted() {
     );
 }
 
-/// BE-6 — fail-fast: an invalid regex routed through the
+/// Fail-fast: an invalid regex routed through the
 /// partitioned inner surfaces a validation error (not a partial / empty
 /// response). Exercises the command-layer error envelope.
 #[tokio::test]
@@ -2396,7 +2396,7 @@ async fn partitioned_invalid_regex_fails_fast_with_validation() {
     );
 }
 
-/// BE-6 — cancellation envelope: a pre-cancelled token makes
+/// Cancellation envelope: a pre-cancelled token makes
 /// the partitioned inner return `AppError::Cancelled` rather than running
 /// the scan to completion.
 #[tokio::test]
@@ -2424,7 +2424,7 @@ async fn partitioned_pre_cancelled_token_returns_cancelled() {
     );
 }
 
-/// BE-8 — an empty `prop:` key is rejected at the command
+/// An empty `prop:` key is rejected at the command
 /// layer (mirrors `query_by_property_inner`'s contract) instead of
 /// composing a `bp.key = ''` clause that silently matches nothing.
 #[tokio::test]
@@ -2454,7 +2454,7 @@ async fn search_empty_property_key_is_rejected() {
     );
 }
 
-/// BE-9 — `space_id: Some("")` is the "match nothing"
+/// `space_id: Some("")` is the "match nothing"
 /// space-isolation invariant. A search scoped to the empty space must
 /// return zero rows even when matching content exists in real spaces.
 #[tokio::test]
@@ -2493,12 +2493,12 @@ async fn search_empty_space_id_matches_nothing() {
     );
 }
 
-/// BE-A10 (4) — SQL-A2: partitioned REGEX search with exactly
+/// Partitioned REGEX search with exactly
 /// `MAX_SEARCH_RESULTS + 1` matching rows → `has_more == true` and
 /// `<= MAX_SEARCH_RESULTS` returned.
 ///
 /// The partitioned regex caller passes a `limit + 1` PROBE to
-/// `regex_mode_query`, whose clamp is `MAX_SEARCH_RESULTS + 1` (SQL-A2).
+/// `regex_mode_query`, whose clamp is `MAX_SEARCH_RESULTS + 1`.
 /// At `block_limit == MAX_SEARCH_RESULTS` the probe is `MAX_SEARCH_RESULTS
 /// + 1`, so the (cap+1)-th survivor is seen and `has_more` flips true —
 /// the bug the previous `clamp(1, 100)` masked.
@@ -2542,11 +2542,11 @@ async fn be_a10_sqla2_partitioned_regex_has_more_at_cap() {
     );
     assert!(
         resp.blocks.has_more,
-        "SQL-A2: has_more must be true with MAX_SEARCH_RESULTS + 1 matching rows at the cap"
+        "has_more must be true with MAX_SEARCH_RESULTS + 1 matching rows at the cap"
     );
 }
 
-/// BE-A10 (5) — SQL-A1: cursor `search_blocks_inner` rejects
+/// Cursor `search_blocks_inner` rejects
 /// `limit > MAX_SEARCH_RESULTS` with `AppError::Validation`, while
 /// `limit == MAX_SEARCH_RESULTS` and the default (`None`) limit succeed.
 #[tokio::test]
@@ -2556,7 +2556,7 @@ async fn be_a10_sqla1_cursor_rejects_over_cap_limit() {
     rebuild_fts_index(&pool).await.unwrap();
 
     // limit = MAX_SEARCH_RESULTS + 1 (101) — accepted by PageRequest::new
-    // (<= MAX_PAGE_SIZE = 200) but rejected by the SQL-A1 guard.
+    // (<= MAX_PAGE_SIZE = 200) but rejected by the search-limit guard.
     let over = MAX_SEARCH_RESULTS + 1;
     let err = agaric_lib::commands::queries::search_blocks_inner(
         &pool,
@@ -2595,7 +2595,7 @@ async fn be_a10_sqla1_cursor_rejects_over_cap_limit() {
     );
 
     // Default (None) limit = DEFAULT_PAGE_SIZE (50) <= MAX_SEARCH_RESULTS —
-    // accepted. Guards the None/default path against the SQL-A1 reject.
+    // accepted. Guards the None/default path against the search-limit reject.
     let ok_default = agaric_lib::commands::queries::search_blocks_inner(
         &pool,
         "sqla1".to_string(),

@@ -277,7 +277,7 @@ pub(crate) fn reverse_move_to(block_id: BlockId, prior: BlockPlacement) -> OpPay
 // an op_log payload (wire-format) extension and out of scope under
 // AGENTS.md "Architectural Stability" — op payload extensions
 // require explicit user approval. The pinning test
-// `compute_reverse_restore_discards_deleted_at_ref_m71` in
+// `compute_reverse_restore_discards_deleted_at_ref` in
 // `reverse/tests.rs` makes this asymmetry loud rather than silent;
 // flipping that assertion is the signal that the trade-off has been
 // renegotiated.

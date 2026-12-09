@@ -776,7 +776,7 @@ async fn commit_chunk_and_reopen(
         e
     })?;
     counters.chunks_committed += 1;
-    // #1932 (OBS-LOG-05) — per-chunk durability signal so a partial
+    // #1932: per-chunk durability signal so a partial
     // import is observable in the log.
     tracing::debug!(
         page = %page_title,
@@ -1260,7 +1260,7 @@ pub(super) fn finish(
         });
     }
 
-    // #1932 (OBS-LOG-02) — log every collected diagnostic at WARN. Until now
+    // #1932: log every collected diagnostic at WARN. Until now
     // warnings lived only in the returned struct (frontend toast), so once the
     // import dialog was dismissed there was no record that, e.g., blocks were
     // flattened or a property/block-ref was dropped. Logging them makes every

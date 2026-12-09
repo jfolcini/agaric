@@ -2337,7 +2337,7 @@ async fn list_undated_tasks_pagination() {
 // List_projected_agenda cursor pagination
 // ======================================================================
 //
-// Pre-M-25 the inner returned a flat `Vec<ProjectedAgendaEntry>` clamped
+// Previously the inner returned a flat `Vec<ProjectedAgendaEntry>` clamped
 // to 500 entries with no escape hatch — entries beyond the cap were
 // Silently dropped. changes the return type to a cursor-paginated
 // `PageResponse` so callers can page past the cap, matching AGENTS.md
@@ -2405,7 +2405,7 @@ async fn seed_daily_repeating_block(
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn list_projected_agenda_returns_next_cursor_when_capped_m25() {
+async fn list_projected_agenda_returns_next_cursor_when_capped() {
     let (pool, _dir) = test_pool().await;
     let mat = Materializer::new(pool.clone());
 
@@ -2442,7 +2442,7 @@ async fn list_projected_agenda_returns_next_cursor_when_capped_m25() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn list_projected_agenda_walks_pages_correctly_m25() {
+async fn list_projected_agenda_walks_pages_correctly() {
     let (pool, _dir) = test_pool().await;
     let mat = Materializer::new(pool.clone());
 

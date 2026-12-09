@@ -1,4 +1,4 @@
-// B-3 batch builder uses `i as i64` / `i as usize` to round-trip its
+// The batch builder uses `i as i64` / `i as usize` to round-trip its
 // per-op input-position index between Rust `usize` (Vec index) and
 // SQLite `INTEGER`. Batch sizes are bounded by the caller
 // (`MAX_REVERT_OPS` in `commands::history`, C5/#344) so the casts
@@ -10,7 +10,7 @@
     clippy::cast_sign_loss
 )]
 
-//! Batched reverse-op computation — SQL-review B-3.
+//! Batched reverse-op computation.
 //!
 //! `compute_reverse` (the single-op entry point in `super`) runs three
 //! sequential queries per op: one `get_op_by_seq` plus a per-op-type
@@ -70,7 +70,7 @@
 //!     candidate) and `revert_ops_restores_local_content_over_replicated_prior_2549`.
 //!   * `ORDER BY created_at DESC, seq DESC` on `fetch_prior_text_batch` —
 //!     the parity oracle (B3_BLK1 has two local candidates) and
-//!     `compute_reverse_batch_chunks_large_edit_batch_c5`.
+//!     `compute_reverse_batch_chunks_large_edit_batch`.
 //!   * the `, device_id DESC` tie-break (#382) —
 //!     `reverse_*_tie_breaks_on_device_id_3646` in `super::tests`, one per
 //!     copy. Each seeds two op_log rows from different devices colliding on
@@ -837,7 +837,7 @@ async fn fetch_prior_attachment_batch(
 /// Deliberately NOT filtered on `deleted_at IS NULL`: nothing in production
 /// writes `attachments.deleted_at` today, and the single-op kernel's
 /// `SELECT ... WHERE id = ?` does not filter either. The two must observe the
-/// same row or the B-3 parity oracle is comparing different questions.
+/// same row or the batched-vs-single parity oracle is comparing different questions.
 async fn fetch_live_attachment_state_batch(
     conn: &mut SqliteConnection,
     ops: &[OpRecord],

@@ -1418,7 +1418,7 @@ impl Projection for PagesProjection {
     /// (Search is not pre-scoped the way Pages is), and a saved view built
     /// on one surface must round-trip to the other without dropping
     /// primitives. Compiling it here keeps the Pages projection a total
-    /// implementation of the shared vocabulary. T-B3's `Space` test
+    /// implementation of the shared vocabulary. The `Space` test
     /// asserts this fragment is emitted (not `unsupported()`).
     fn compile_space(&self, space_id: &str, alias: &str) -> WhereClause {
         WhereClause::new(
@@ -2045,7 +2045,7 @@ mod tests {
     /// cover the full bucket vocabulary so no new variant is needed.
     /// See the doc comment on `LastEditedSpec` for the chip-token map.
     #[test]
-    fn last_edited_spec_covers_pend58_bucket_vocabulary() {
+    fn last_edited_spec_covers_bucket_vocabulary() {
         let p = PagesProjection;
         // `today` → Rolling { days: 1 }
         let today = p.compile(&FilterPrimitive::LastEdited {

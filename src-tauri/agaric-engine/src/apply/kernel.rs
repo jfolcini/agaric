@@ -135,7 +135,7 @@ pub async fn apply_op_projected_with_mode(
                 record.device_id,
             );
         }
-        // C-2b: advance the cursor in the same tx so `apply + cursor` are
+        // Advance the cursor in the same tx so `apply + cursor` are
         // atomic. A crash before the caller commits rolls both back together;
         // the cursor never points ahead of materialised state.
         advance_apply_cursor(tx, record.seq).await?;
@@ -152,7 +152,7 @@ pub async fn apply_op_projected_with_mode(
     Ok(effects)
 }
 
-/// C-2b: advance the materializer apply cursor inside the apply tx so
+/// Advance the materializer apply cursor inside the apply tx so
 /// `apply + cursor` are atomic. The cursor is monotonic (`MAX`), so
 /// out-of-order replay attempts (or mixed-direction batches) are no-ops.
 ///

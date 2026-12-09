@@ -289,7 +289,7 @@ pub fn prepare_metadata_with_today(
         out.scheduled = Some(resolve_date_filter(df, today)?);
     }
 
-    // BE-8 — reject an empty `prop:` key, matching the
+    // Reject an empty `prop:` key, matching the
     // dedicated `query_by_property_inner` command's contract ("property
     // key must not be empty"). Without this, an empty key produced a
     // `bp.key = ''` clause that silently matches nothing — a confusing
@@ -490,7 +490,7 @@ mod tests {
 
     // #properties-typed-always — `parse_prop_value_rejects_non_finite_numbers`
     // and `property_key_is_trimmed_before_binding` were RETIRED here: the value
-    // typing (incl. the #383 non-finite-rejection) and the BE-8 key-trim now
+    // typing (incl. the #383 non-finite-rejection) and the key-trim now
     // live in `crate::fts::filter_builder` (`infer_property_value` /
     // `add_property_predicate`) and are covered by the typed parity tests
     // there. This module no longer emits property SQL or owns `MetaBind`.
@@ -823,7 +823,7 @@ mod tests {
         assert_eq!(m.property_excludes[0].key, "archived");
     }
 
-    /// BE-8 — an empty (or whitespace-only) `prop:` key is
+    /// An empty (or whitespace-only) `prop:` key is
     /// rejected, matching `query_by_property_inner`'s contract.
     #[test]
     fn empty_property_key_is_rejected() {

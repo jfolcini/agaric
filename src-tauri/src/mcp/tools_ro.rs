@@ -2729,7 +2729,7 @@ mod tests_m82 {
             )
             .await;
 
-        let value = result.expect("journal_for_date must succeed for a missing date when wired with the writer pool — pre-M-82 this surfaced SQLITE_READONLY as JSON-RPC -32603");
+        let value = result.expect("journal_for_date must succeed for a missing date when wired with the writer pool — before the split-pool fix this surfaced SQLITE_READONLY as JSON-RPC -32603");
 
         // Verify the response shape matches a fresh journal page (a
         // `page` block whose `content` is the requested date).

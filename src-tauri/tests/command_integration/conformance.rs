@@ -4216,7 +4216,7 @@ async fn local_delete_restore_tombstones_cohort_no_phantom_1257() {
     );
 
     // (a) ENGINE — WITHOUT any boot replay, the engine tombstones the WHOLE
-    //     cohort: parent, child AND grandchild. Pre-PR-5 only SQL was deleted
+    //     cohort: parent, child AND grandchild. Previously only SQL was deleted
     //     and the engine kept all three LIVE, so this would FAIL on C and G.
     {
         let space = SpaceId::from_trusted(TEST_SPACE_ID);
@@ -4907,7 +4907,7 @@ async fn batched_move_undo_group_redo_undo_roundtrip_engine_2274() {
     );
 
     // ── Ctrl+Z again: the two REDO ops form the next group ───────────────
-    // Push the redo ops 10 s later (H-13 bypass sentinel) so the second
+    // Push the redo ops 10 s later (op-log immutability bypass sentinel) so the second
     // grouped undo cannot chain past them into the original move ops (which
     // are still is_undo = 0 in the stream).
     sqlx::query("INSERT INTO _op_log_mutation_allowed (token) VALUES (1)")
@@ -5280,7 +5280,7 @@ async fn undo_group_cross_parent_swap_restores_exact_layout_2305() {
     .into_string();
     settle(&mat).await;
 
-    // Backdate the OTHER_DEV creates 10 s (H-13 bypass sentinel) so the
+    // Backdate the OTHER_DEV creates 10 s (op-log immutability bypass sentinel) so the
     // cross-device `(created_at, seq, device_id)` prior lookup is unambiguous,
     // matching `move_blocks_batch_undo_restores_exact_original_layout_2305`.
     sqlx::query("INSERT INTO _op_log_mutation_allowed (token) VALUES (1)")

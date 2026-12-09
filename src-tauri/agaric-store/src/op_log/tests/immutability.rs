@@ -1,10 +1,10 @@
-//! Immutability-trigger (H-13) and compaction-bypass tests.
+//! Immutability-trigger and compaction-bypass tests.
 //!
 //! Split out of the former `op_log/mod.rs` `#[cfg(test)] mod tests` block (#1659).
 
 use super::*;
 
-// ── Immutability triggers (H-13) ────────────────────────────────────
+// ── Immutability triggers ───────────────────────────────────────────
 
 /// Migration 0036 installs BEFORE UPDATE / BEFORE DELETE triggers on
 /// `op_log` that ABORT with the documented message unless the
@@ -13,7 +13,7 @@ use super::*;
 /// outside the compaction code path.
 ///
 /// Was previously `op_log_update_not_blocked_by_schema` — documented
-/// the gap (no enforcement). H-13 closed that gap; the assertion is
+/// the gap (no enforcement). The immutability triggers closed that gap; the assertion is
 /// inverted accordingly.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn op_log_update_blocked_by_trigger() {
@@ -29,18 +29,18 @@ async fn op_log_update_blocked_by_trigger() {
     .await
     .unwrap();
 
-    // Attempt UPDATE — must ABORT with the H-13 trigger message.
+    // Attempt UPDATE — must ABORT with the immutability-trigger message.
     let update_result =
         sqlx::query("UPDATE op_log SET payload = '{}' WHERE device_id = ? AND seq = 1")
             .bind(TEST_DEVICE)
             .execute(&pool)
             .await;
 
-    let update_err = update_result.expect_err("bare UPDATE on op_log must ABORT (H-13)");
+    let update_err = update_result.expect_err("bare UPDATE on op_log must ABORT");
     let update_msg = format!("{update_err:?}");
     assert!(
         update_msg.contains("op_log is append-only"),
-        "UPDATE should abort with H-13 trigger message, got: {update_msg}"
+        "UPDATE should abort with immutability-trigger message, got: {update_msg}"
     );
     assert!(
         update_msg.contains("UPDATE forbidden outside compaction"),
@@ -61,17 +61,17 @@ async fn op_log_update_blocked_by_trigger() {
         "row payload must be untouched after aborted UPDATE"
     );
 
-    // Attempt DELETE — must ABORT with the H-13 trigger message.
+    // Attempt DELETE — must ABORT with the immutability-trigger message.
     let delete_result = sqlx::query("DELETE FROM op_log WHERE device_id = ? AND seq = 1")
         .bind(TEST_DEVICE)
         .execute(&pool)
         .await;
 
-    let delete_err = delete_result.expect_err("bare DELETE on op_log must ABORT (H-13)");
+    let delete_err = delete_result.expect_err("bare DELETE on op_log must ABORT");
     let delete_msg = format!("{delete_err:?}");
     assert!(
         delete_msg.contains("op_log is append-only"),
-        "DELETE should abort with H-13 trigger message, got: {delete_msg}"
+        "DELETE should abort with immutability-trigger message, got: {delete_msg}"
     );
     assert!(
         delete_msg.contains("DELETE forbidden outside compaction"),
@@ -154,7 +154,7 @@ async fn compaction_path_with_bypass_succeeds() {
 }
 
 /// #2895 slice 4: `op_log::prune` (compaction) must likewise self-bracket the
-/// H-13 bypass per call — a per-device prune loop succeeds without any manual
+/// op-log immutability bypass per call — a per-device prune loop succeeds without any manual
 /// enable/disable, deletes only rows at-or-below the frontier, and leaves the
 /// bypass DISABLED.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -205,7 +205,7 @@ async fn prune_encapsulates_bypass_and_respects_seq_bound() {
 /// sentinel via a SELECT, and (b) once A commits with the sentinel
 /// cleared, observe a bare UPDATE still aborting.
 ///
-/// This is the H-13 connection-isolation guarantee: WAL semantics
+/// This is the connection-isolation guarantee: WAL semantics
 /// ensure the sentinel is invisible across connections while it lives
 /// only as a pending write inside A's tx.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -249,7 +249,7 @@ async fn compaction_bypass_does_not_leak_to_sibling_connection() {
     tx_a.commit().await.unwrap();
 
     // Connection B (post-A-commit): a bare UPDATE on op_log must
-    // still ABORT with the H-13 trigger message — proving the
+    // still ABORT with the immutability-trigger message — proving the
     // bypass A briefly held did not leak past A's tx boundary.
     let result = sqlx::query("UPDATE op_log SET payload = '{}' WHERE device_id = ? AND seq = 1")
         .bind(TEST_DEVICE)
@@ -259,7 +259,7 @@ async fn compaction_bypass_does_not_leak_to_sibling_connection() {
     let msg = format!("{err:?}");
     assert!(
         msg.contains("op_log is append-only"),
-        "sibling UPDATE should abort with H-13 trigger message, got: {msg}"
+        "sibling UPDATE should abort with immutability-trigger message, got: {msg}"
     );
 }
 
@@ -305,7 +305,7 @@ async fn op_log_block_id_indexes_post_migration_0048() {
     );
 }
 
-/// SQL-review H-2 / migration 0065: the `page_link_cache` table and
+/// Migration 0065: the `page_link_cache` table and
 /// its companion `idx_page_link_cache_target` secondary index must
 /// exist after migrations run. This pins the schema contract that
 /// `commands::pages::list_page_links_inner` and
@@ -578,7 +578,7 @@ async fn pages_cache_link_and_content_counts_post_migration_0069() {
     }
 }
 
-/// SQL-review B-4 / migration 0064: the native `attachment_id`
+/// Migration 0064: the native `attachment_id`
 /// column and its partial index `idx_op_log_attachment_id` must
 /// exist after migrations run. This pins the schema contract that
 /// `reverse::attachment_ops::reverse_delete_attachment` relies on

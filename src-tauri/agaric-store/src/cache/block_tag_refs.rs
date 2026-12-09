@@ -416,7 +416,7 @@ fn push_desired_pairs(
 /// with a pair on which the whole desired state and the whole cache disagree,
 /// in id order.
 ///
-/// Streams the sources (M-19a), so it holds the pairs and the tag map but
+/// Streams the sources, so it holds the pairs and the tag map but
 /// never every block's content.
 async fn sources_with_stale_tag_refs(read_pool: &SqlitePool) -> Result<Vec<String>, AppError> {
     let mut conn = read_pool.acquire().await?;
@@ -506,7 +506,7 @@ async fn rederive_tag_refs_of(
 /// ordering is not strictly required, but matches the apply-style of
 /// the agenda / pages / tags caches).
 ///
-/// `INSERT OR IGNORE` matches the pre-M-2 split-variant shape (the
+/// `INSERT OR IGNORE` matches the earlier split-variant shape (the
 /// single-pool variant used plain `INSERT`, but our diff filter
 /// guarantees no PK collision so the two forms are equivalent here).
 async fn apply_block_tag_refs_diff(
@@ -596,7 +596,7 @@ async fn rebuild_block_tag_refs_cache_impl(
 }
 
 // ---------------------------------------------------------------------------
-// M-19a — streaming-rebuild correctness tests
+// Streaming-rebuild correctness tests
 // ---------------------------------------------------------------------------
 //
 // These tests are intentionally local to this file rather than appended
@@ -657,10 +657,10 @@ mod tests {
         format!("{core:0>26}")
     }
 
-    // ----- M-19a tests -----------------------------------------------------
+    // ----- streaming-rebuild tests -----------------------------------------
 
     #[tokio::test]
-    async fn rebuild_streams_rows_without_full_vec_materialization_m19a() {
+    async fn rebuild_streams_rows_without_full_vec_materialization() {
         let (pool, _dir) = test_pool().await;
 
         // Three real tag blocks; every source block references one or
@@ -711,7 +711,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn rebuild_with_no_blocks_emits_zero_rows_m19a() {
+    async fn rebuild_with_no_blocks_emits_zero_rows() {
         let (pool, _dir) = test_pool().await;
 
         let inserted = rebuild_block_tag_refs_cache_impl(&pool, &pool)
@@ -727,7 +727,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn rebuild_dedupes_repeated_refs_in_same_block_m19a() {
+    async fn rebuild_dedupes_repeated_refs_in_same_block() {
         let (pool, _dir) = test_pool().await;
 
         let tag_x = ulid_like("TAGXX", 0);
@@ -752,7 +752,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn rebuild_skips_deleted_blocks_m19a() {
+    async fn rebuild_skips_deleted_blocks() {
         let (pool, _dir) = test_pool().await;
 
         let tag = ulid_like("TAGEE", 0);
@@ -798,7 +798,7 @@ mod tests {
     /// rebuild → assert cache reflects new source state and that only
     /// the diff is touched.
     #[tokio::test]
-    async fn rebuild_block_tag_refs_incremental_parity_m2() {
+    async fn rebuild_block_tag_refs_incremental_parity() {
         let (pool, _dir) = test_pool().await;
 
         // 5 real tag blocks.
@@ -901,7 +901,7 @@ mod tests {
 
     /// Rebuild on unchanged source produces zero diff ops.
     #[tokio::test]
-    async fn rebuild_block_tag_refs_idempotent_m2() {
+    async fn rebuild_block_tag_refs_idempotent() {
         let (pool, _dir) = test_pool().await;
 
         let tag = ulid_like("TAGID", 0);
@@ -1078,7 +1078,7 @@ mod tests {
             // plus a writer tx. Distinct connections required so the streams'
             // mutable borrows don't conflict. Snapshot consistency across the
             // three is not required: same stale-while-revalidate semantics as
-            // `rebuild_agenda_cache_impl` (M-19b).
+            // `rebuild_agenda_cache_impl`.
             let mut desired_conn = pool.acquire().await?;
             let mut current_conn = pool.acquire().await?;
             let mut tx =

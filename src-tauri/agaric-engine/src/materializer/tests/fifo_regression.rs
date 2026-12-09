@@ -1,7 +1,7 @@
 use super::*;
 
 // ======================================================================
-// H-5 / H-6 (2026-04) — foreground FIFO regression tests
+// (2026-04) — foreground FIFO regression tests
 // ======================================================================
 //
 // These tests pin the post-fix contract: the foreground segment runs
@@ -18,7 +18,7 @@ use super::*;
 // removed (SQLite serialises writes anyway, so the "parallelism"
 // bought no throughput while introducing real hazards).
 
-/// H-5 regression: a parent-create op followed by a child-create op
+/// Parent/child race regression: a parent-create op followed by a child-create op
 /// whose `parent_id` references the parent must both land cleanly when
 /// enqueued as two distinct `ApplyOp` tasks back-to-back. Pre-fix,
 /// these would have been routed to different buckets (key = parent.id
@@ -26,7 +26,7 @@ use super::*;
 /// window where the child's INSERT could hit SQLite's FK check before
 /// the parent's INSERT committed.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn h5_parent_and_child_create_both_land_under_strict_fifo() {
+async fn parent_and_child_create_both_land_under_strict_fifo() {
     let (pool, _dir) = test_pool().await;
     let mat = Materializer::new(pool.clone());
 
@@ -109,7 +109,7 @@ async fn h5_parent_and_child_create_both_land_under_strict_fifo() {
     );
 }
 
-/// H-6 regression: a `BatchApplyOps` containing multiple block_ids
+/// Batch-grouping race regression: a `BatchApplyOps` containing multiple block_ids
 /// followed by an independent `ApplyOp` targeting one of the batch's
 /// non-first block_ids must serialize correctly — the edit must land
 /// AFTER the batch's create, producing the edited content.
@@ -120,7 +120,7 @@ async fn h5_parent_and_child_create_both_land_under_strict_fifo() {
 /// reach `Y` before the batch had inserted the `Y` row, dropping the
 /// edit (UPDATE affects 0 rows) or erroring (depending on op type).
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn h6_batch_and_concurrent_apply_op_serialize_in_fifo() {
+async fn batch_and_concurrent_apply_op_serialize_in_fifo() {
     let (pool, _dir) = test_pool().await;
     let mat = Materializer::new(pool.clone());
 
@@ -213,7 +213,7 @@ async fn h6_batch_and_concurrent_apply_op_serialize_in_fifo() {
 // thin on a handful of failure / saturation / dispatch-edge code paths.
 // The four tests below pin those uncovered behaviors as regression
 // seats. They document current behavior — including the deliberately
-// "drop on permanent failure" foreground apply contract from C-2a/b —
+// "drop on permanent failure" foreground apply contract of the in-memory retry —
 // rather than introducing new behavior. See the per-test comments for
 // the exact contract being locked down.
 // ──────────────────────────────────────────────────────────────────────
@@ -223,7 +223,7 @@ async fn h6_batch_and_concurrent_apply_op_serialize_in_fifo() {
 /// retry exhausts, but the op_log row remains populated because
 /// `append_local_op` committed before the apply attempt ran.
 ///
-/// This is the regression seat for the eventual C-2b boot-replay fix:
+/// This is the regression seat for the eventual boot-time op-log replay fix:
 /// any future patch that adds boot-time replay of dropped applies
 /// must keep the op_log entry available so the replay sweep can
 /// re-attempt the op once its FK dependency lands. Today the apply is
@@ -231,7 +231,7 @@ async fn h6_batch_and_concurrent_apply_op_serialize_in_fifo() {
 /// surfaced in logs and `StatusInfo` only — sync replay is the
 /// long-term recovery mechanism.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn apply_op_permanent_failure_leaves_op_log_populated_l15() {
+async fn apply_op_permanent_failure_leaves_op_log_populated() {
     let (pool, _dir) = test_pool().await;
     let mat = Materializer::new(pool.clone());
 
@@ -268,7 +268,7 @@ async fn apply_op_permanent_failure_leaves_op_log_populated_l15() {
         .unwrap();
     assert_eq!(
         oplog_count, 1,
-        "op_log row must remain populated after a permanent apply failure (regression seat for C-2b boot-replay)"
+        "op_log row must remain populated after a permanent apply failure (regression seat for boot-time replay)"
     );
 
     // 2. The corresponding row in `blocks` is NOT created — the FK
@@ -287,7 +287,7 @@ async fn apply_op_permanent_failure_leaves_op_log_populated_l15() {
     );
 
     // 3. The drop-on-permanent-failure metric incremented — this is
-    //    the operator-visible signal in `StatusInfo` until C-2b lands.
+    //    the operator-visible signal in `StatusInfo` until the boot-time op-log replay lands.
     let m = mat.metrics();
     assert_eq!(
         m.fg_apply_dropped.load(AtomicOrdering::Relaxed),
@@ -318,7 +318,7 @@ async fn apply_op_permanent_failure_leaves_op_log_populated_l15() {
 /// machine. This is the batch-level analogue of `H5_PARENT/H5_CHILD`
 /// which exercises two distinct `ApplyOp` tasks.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn apply_op_parent_child_same_batch_fk_ordering_l15() {
+async fn apply_op_parent_child_same_batch_fk_ordering() {
     let (pool, _dir) = test_pool().await;
     let mat = Materializer::new(pool.clone());
 
@@ -413,7 +413,7 @@ async fn apply_op_parent_child_same_batch_fk_ordering_l15() {
 /// channel fills at `BACKGROUND_CAPACITY` and every subsequent send
 /// lands in the Full arm deterministically.
 #[tokio::test]
-async fn try_enqueue_background_actually_drops_when_full_l15() {
+async fn try_enqueue_background_actually_drops_when_full() {
     let (pool, _dir) = test_pool().await;
     let mat = Materializer::new(pool);
 

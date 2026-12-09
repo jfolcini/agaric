@@ -18,7 +18,7 @@ use agaric_store::pagination::NULL_POSITION_SENTINEL;
 /// Returns `Ok(true)` if a sibling was created, `Ok(false)` if recurrence
 /// was skipped (no repeat rule, end condition met, etc.).
 ///
-/// # Concurrency (H-17)
+/// # Concurrency
 ///
 /// All property/counter reads run inside a single `BEGIN IMMEDIATE`
 /// transaction so the read-then-increment chain is serialized against
@@ -36,7 +36,7 @@ use agaric_store::pagination::NULL_POSITION_SENTINEL;
 /// dispatched materializer tasks. Validation failures (e.g. a corrupt
 /// `repeat-until` value that can't round-trip through
 /// `set_property_in_tx`) surface to the caller instead of being hidden.
-#[allow(dead_code)] // H-4: production path now uses handle_recurrence_in_tx.
+#[allow(dead_code)] // production path now uses handle_recurrence_in_tx.
 pub(crate) async fn handle_recurrence(
     pool: &SqlitePool,
     device_id: &str,
@@ -44,7 +44,7 @@ pub(crate) async fn handle_recurrence(
     block_id: &str,
 ) -> Result<bool, agaric_core::error::AppError> {
     let state = std::sync::Arc::clone(materializer.loro_state());
-    // H-17: open BEGIN IMMEDIATE up front so every property read below
+    // Open BEGIN IMMEDIATE up front so every property read below
     // and the sibling creation/property writes downstream all run inside
     // the same serialized write transaction. Two concurrent DONE clicks
     // on the same recurring block now queue at the SQLite write lock
@@ -65,7 +65,7 @@ pub(crate) async fn handle_recurrence(
 
 /// Inner-tx variant of [`handle_recurrence`] for callers that already hold
 /// a `CommandTx` and need the recurrence-sibling creation to run inside the
-/// same write transaction (H-4: `set_todo_state_inner` wraps the state
+/// same write transaction (`set_todo_state_inner` wraps the state
 /// change + timestamp writes + recurrence sibling creation in one tx so a
 /// crash mid-sequence cannot leave a recurring task stuck).
 ///
@@ -98,8 +98,8 @@ pub(crate) async fn handle_recurrence_in_tx(
 
 #[cfg(test)]
 mod tests_h17_m77 {
-    //! Tests for items H-17 (TOCTOU on counters) and
-    //! (silent error swallowing) in [`handle_recurrence`].
+    //! Tests for the TOCTOU on counters and
+    //! silent error swallowing in [`handle_recurrence`].
     //!
     //! `handle_recurrence_propagates_set_property_error` exercises:
     //!   we plant a corrupt `repeat-until` value directly into
@@ -109,7 +109,7 @@ mod tests_h17_m77 {
     //!   validation. Pre-fix, the failure was warn-logged and the
     //!   sibling/op_log entries committed anyway; post-fix the IMMEDIATE
     //!   tx rolls back and the caller sees the error.
-    //! - `handle_recurrence_atomic_under_concurrent_done` exercises H-17:
+    //! - `handle_recurrence_atomic_under_concurrent_done` exercises the TOCTOU fix:
     //!   two concurrent `handle_recurrence` calls now serialize on the
     //!   IMMEDIATE write lock. The test asserts atomicity (every sibling
     //!   that exists is fully formed) and that no two siblings share a
@@ -163,7 +163,7 @@ mod tests_h17_m77 {
         // committed. Post-fix the error propagates via `?`, the
         // IMMEDIATE tx rolls back, and the caller sees the Err.
         //
-        // Vehicle (post-L-100): a whitespace-only `repeat` value
+        // Vehicle (with the `repeat` validator): a whitespace-only `repeat` value
         // Planted directly into `block_properties`, bypassing the
         // empty/whitespace guard in `set_property_inner`. The
         // recurrence flow reads `repeat = " "`, `shift_date(due, " ")`
@@ -283,7 +283,7 @@ mod tests_h17_m77 {
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn handle_recurrence_atomic_under_concurrent_done() {
-        // H-17: two `handle_recurrence` calls running concurrently against
+        // Two `handle_recurrence` calls running concurrently against
         // the same recurring block must serialize on the IMMEDIATE write
         // lock. Each transaction either commits a fully-formed sibling
         // (with all expected properties) or rolls back entirely — no
@@ -418,7 +418,7 @@ mod tests_h17_m77 {
             siblings.len(),
         );
 
-        // Atomicity invariant (H-17 +): every committed sibling has
+        // Atomicity invariant: every committed sibling has
         // the full set of recurrence properties — IMMEDIATE rollback
         // means we never observe a half-formed sibling.
         for sibling in &siblings {
@@ -657,8 +657,8 @@ mod tests_l99_l100 {
     async fn repeat_until_valid_iso_date_stops_recurrence_when_past() {
         // With a valid ISO `repeat-until` strictly less than the
         // shifted reference date, recurrence must stop (Ok(false)) and
-        // not create a sibling. This is the unmodified pre-L-100
-        // behaviour for valid input — the new validator must not
+        // not create a sibling. This is the unmodified behaviour from before the `repeat`
+        // validator for valid input — the new validator must not
         // regress it.
         let (pool, _dir) = test_pool().await;
         let mat = Materializer::new(pool.clone());
@@ -763,7 +763,7 @@ mod tests_l99_l100 {
         let created = handle_recurrence(&pool, DEV, &mat, &id).await.unwrap();
         assert!(
             !created,
-            "malformed `repeat-until` (timestamp suffix) must stop recurrence post-L-100"
+            "malformed `repeat-until` (timestamp suffix) must stop recurrence once `repeat` is validated"
         );
 
         let siblings = find_todo_siblings(&pool, &id).await;

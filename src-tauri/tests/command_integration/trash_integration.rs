@@ -4,7 +4,7 @@ use agaric_lib::soft_delete;
 use agaric_store::op_log;
 
 // ======================================================================
-// restore_all_deleted_inner — happy paths (B-46)
+// restore_all_deleted_inner — happy paths
 // ======================================================================
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -238,7 +238,7 @@ async fn restore_all_deleted_synchronously_refreshes_page_id() {
 }
 
 // ======================================================================
-// purge_all_deleted_inner — happy paths (B-46)
+// purge_all_deleted_inner — happy paths
 // ======================================================================
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

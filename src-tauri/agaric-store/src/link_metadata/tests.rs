@@ -898,7 +898,7 @@ fn resolve_url_does_not_mangle_cannot_be_a_base_payloads() {
 // ======================================================================
 // Read_body_limited tests
 //
-// Pre-L-90, `read_body_limited` materialized the entire response body via
+// Previously, `read_body_limited` materialized the entire response body via
 // `response.bytes().await?` before truncating to `MAX_BODY_SIZE`. A
 // misbehaving server that streamed gigabytes of data would OOM the
 // process. The streaming implementation accumulates chunks until

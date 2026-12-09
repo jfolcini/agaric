@@ -311,7 +311,7 @@ async fn compact_stale_read_seq_guard() {
     let cutoff_str: i64 = 1_735_689_600_000; // all ops are before this
 
     // Execute the same per-device DELETE that compact_op_log phase 2 uses.
-    // H-13: enable the op_log mutation bypass for the duration of this tx,
+    // Enable the op_log mutation bypass for the duration of this tx,
     // mirroring the production compaction path.
     let mut tx = pool.begin_with("BEGIN IMMEDIATE").await.unwrap();
     agaric_store::op_log::enable_op_log_mutation_bypass(&mut tx)
@@ -364,7 +364,7 @@ async fn compact_stale_read_seq_guard() {
 /// bytes on the next tick. With the blob gone there is nothing expensive to
 /// preserve, and one transaction is both simpler and stricter.
 #[tokio::test]
-async fn compact_op_log_rolls_back_on_injected_delete_failure_l109() {
+async fn compact_op_log_rolls_back_on_injected_delete_failure() {
     let (pool, _dir) = test_pool().await;
     let device_id = "dev-l109";
 
@@ -380,7 +380,7 @@ async fn compact_op_log_rolls_back_on_injected_delete_failure_l109() {
     assert_eq!(ops_before, 1, "should start with 1 op");
 
     // Install an AFTER DELETE trigger on op_log that unconditionally aborts.
-    // The H-13 BEFORE-DELETE bypass mechanism (sentinel row in
+    // The BEFORE-DELETE bypass mechanism (sentinel row in
     // `_op_log_mutation_allowed`) is checked by the production trigger from
     // migration 0036; this AFTER trigger is independent and will fire even
     // when the bypass is enabled, which is exactly what we want to inject
@@ -428,9 +428,9 @@ async fn compact_op_log_rolls_back_on_injected_delete_failure_l109() {
 //
 // `compact_op_log` used to reset only the log, so a vault whose newest op
 // predated the retention window was purged to zero rows while
-// the cursor still held the pre-purge frontier — the H-4 impossible state,
-// reported by `recovery::replay::read_apply_cursor` at the NEXT boot as
-// "impossible-state corruption" on a perfectly healthy vault.
+// the cursor still held the pre-purge frontier — the impossible state the
+// replay-cursor sanity check flags, reported by `recovery::replay::read_apply_cursor` at
+// the NEXT boot as "impossible-state corruption" on a perfectly healthy vault.
 //
 // These tests drive the REAL boot path (`replay_unmaterialized_ops`, whose
 // first act is `read_apply_cursor`) and assert on the warn line it actually

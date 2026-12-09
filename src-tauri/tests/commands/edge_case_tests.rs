@@ -6,7 +6,7 @@ use agaric_lib::soft_delete;
 // ======================================================================
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn f11_concurrent_edits_do_not_corrupt() {
+async fn concurrent_edits_do_not_corrupt() {
     let (pool, _dir) = test_pool().await;
     let mat = Materializer::new(pool.clone());
 
@@ -71,7 +71,7 @@ async fn f11_concurrent_edits_do_not_corrupt() {
 // ======================================================================
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn f12_purge_already_purged_block_returns_not_found() {
+async fn purge_already_purged_block_returns_not_found() {
     let (pool, _dir) = test_pool().await;
     let mat = Materializer::new(pool.clone());
 
@@ -104,7 +104,7 @@ async fn f12_purge_already_purged_block_returns_not_found() {
 // ======================================================================
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn f13_empty_block_type_returns_validation_error() {
+async fn empty_block_type_returns_validation_error() {
     let (pool, _dir) = test_pool().await;
     let mat = Materializer::new(pool.clone());
 
@@ -118,7 +118,7 @@ async fn f13_empty_block_type_returns_validation_error() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn f13_disallowed_block_type_string_rejected() {
+async fn disallowed_block_type_string_rejected() {
     let (pool, _dir) = test_pool().await;
     let mat = Materializer::new(pool.clone());
 
@@ -153,7 +153,7 @@ async fn f13_disallowed_block_type_string_rejected() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn f13_case_sensitive_block_type_returns_validation_error() {
+async fn case_sensitive_block_type_returns_validation_error() {
     let (pool, _dir) = test_pool().await;
     let mat = Materializer::new(pool.clone());
 
@@ -180,7 +180,7 @@ async fn f13_case_sensitive_block_type_returns_validation_error() {
 // ======================================================================
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn f14_page_size_zero_rejected_with_validation_error() {
+async fn page_size_zero_rejected_with_validation_error() {
     // limit-clamp-followup Phase 1: silent clamp of `limit=0` to `1`
     // was replaced with a loud `AppError::Validation`.  The original
     // F14 contract (clamp to safe range) is preserved as a refusal
@@ -215,7 +215,7 @@ async fn f14_page_size_zero_rejected_with_validation_error() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn f14_page_size_negative_rejected_with_validation_error() {
+async fn page_size_negative_rejected_with_validation_error() {
     let (pool, _dir) = test_pool().await;
 
     insert_block(&pool, "PS_N1", "content", "a", None, Some(1)).await;
@@ -246,7 +246,7 @@ async fn f14_page_size_negative_rejected_with_validation_error() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn f14_page_size_1000_rejected_with_validation_error() {
+async fn page_size_1000_rejected_with_validation_error() {
     let (pool, _dir) = test_pool().await;
 
     insert_block(&pool, "PS_L1", "content", "a", None, Some(1)).await;
@@ -277,7 +277,7 @@ async fn f14_page_size_1000_rejected_with_validation_error() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn f14_page_size_none_uses_default() {
+async fn page_size_none_uses_default() {
     let (pool, _dir) = test_pool().await;
 
     insert_block(&pool, "PS_D1", "content", "a", None, Some(1)).await;
@@ -308,7 +308,7 @@ async fn f14_page_size_none_uses_default() {
 }
 
 // ======================================================================
-// Frontend logging commands (F-19)
+// Frontend logging commands
 // ======================================================================
 
 #[tokio::test]

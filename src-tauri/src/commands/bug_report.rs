@@ -51,13 +51,13 @@ use crate::log_dir_for_app_data;
 use agaric_core::error::AppError;
 
 // =====================================================================
-// REDACTION POLICY (H-9b)
+// REDACTION POLICY
 // =====================================================================
 //
 // Bug-report redaction is **deny-by-default at the field-value level**.
 // Anything that does not match a member of [`SAFE_TOKEN_PATTERNS`] is
 // replaced with `[REDACTED:<tag>]` ([`redacted_value_marker`]). This is the
-// inverse of H-9a, which scrubbed SPECIFIC values (`$HOME`, `device_id`, peer
+// inverse of the allow-list scrub, which scrubbed SPECIFIC values (`$HOME`, `device_id`, peer
 // IDs) and let everything else through.
 //
 // **Two formats, declared not sniffed** (#3317). Every file in the bundle
@@ -67,7 +67,7 @@ use agaric_core::error::AppError;
 // record per line. Both branches are deny-by-default at the field-value
 // level; they differ only in how a line is split into fields. Dispatching on
 // "does this line parse as JSON?" — as this pipeline used to — silently gave
-// the OTel files the H-9a allow-list, which passes all text verbatim.
+// the OTel files the allow-list scrub, which passes all text verbatim.
 //
 // **Pipeline** (per [`redact_line`], the `TracingLog` format):
 //   1. If the line parses as JSON (i.e. structured `tracing` JSON output),
@@ -82,7 +82,7 @@ use agaric_core::error::AppError;
 //   3. If the line does NOT parse as JSON (older rolled
 //      `agaric.log.YYYY-MM-DD` files written before tracing switched to
 //      structured output, or any non-JSON tail handed to redact_log),
-//      fall back to the legacy H-9a allow-list ([`apply_allow_list`]):
+//      fall back to the legacy allow-list scrub ([`apply_allow_list`]):
 //      replace `$HOME`, `device_id`, peer-device IDs, and
 //      any email-shaped substring. This branch is documented as a
 //      defense-in-depth fallback rather than the primary path.
@@ -91,7 +91,7 @@ use agaric_core::error::AppError;
 // in `lib.rs::run` is JSON-per-line — the file appender layer calls
 // `.json()` (`fmt::layer().json().with_writer(non_blocking).with_ansi(false)`).
 // That means today every `agaric.log` line takes the JSON deny-list
-// branch (step 1/2 above); the H-9a allow-list is now the
+// branch (step 1/2 above); the allow-list scrub is now the
 // defense-in-depth fallback for older rolled text files only. The
 // stderr layer stays human-readable for live dev debugging and never
 // reaches the redaction pipeline.
@@ -323,7 +323,7 @@ fn is_safe_token(s: &str) -> bool {
     SAFE_TOKEN_REGEXES.iter().any(|re| re.is_match(s))
 }
 
-/// H-9a — generic email regex: stray emails in error messages, tracing
+/// Generic email regex: stray emails in error messages, tracing
 /// fields, or third-party log lines all collapse to the generic
 /// `[EMAIL]` placeholder.
 ///
@@ -332,7 +332,7 @@ fn is_safe_token(s: &str) -> bool {
 /// addresses, mailing lists) are caught without trying to be RFC 5322
 /// compliant. Compiled once via [`LazyLock`] — the regex is hot-path.
 ///
-/// H-9b: still consulted on the unstructured-fallback branch as defense-
+/// Still consulted on the unstructured-fallback branch as defense-
 /// in-depth. JSON-format lines route through the deny-list pipeline,
 /// which subsumes this check (free-text values are redacted wholesale).
 static EMAIL_REGEX: LazyLock<Regex> = LazyLock::new(|| {
@@ -497,7 +497,7 @@ const OTEL_SUBDIRS: &[&str] = &["traces", "otel-logs", "metrics"];
 /// 2026-04-28T10:23:46.234567Z  WARN  agaric::sync_files: ...
 /// ```
 ///
-/// Or, in JSON format (active on disk after H-9b-activation):
+/// Or, in JSON format (active on disk after the JSON-format activation):
 ///
 /// ```text
 /// {"timestamp":"2026-04-28T10:23:45.123456Z","level":"ERROR","fields":{"message":"..."},"target":"agaric::module"}
@@ -534,7 +534,7 @@ fn is_error_or_warn_line(line: &str) -> bool {
     if text_prefix.contains(" ERROR ") || text_prefix.contains(" WARN ") {
         return true;
     }
-    // JSON format (post-H-9b-activation `agaric.log`). The `level` key
+    // JSON format (post-activation `agaric.log`). The `level` key
     // appears around byte 44–58 of a typical line — outside the 40-byte
     // window above. Use a slightly larger window. The `"level":"X"`
     // substring is specific enough that body false-positives are
@@ -1357,7 +1357,7 @@ fn newest_otel_file(subdir: &Path) -> Option<PathBuf> {
 }
 
 /// Bundle of optional redaction inputs threaded through
-/// [`redact_line`] and [`redact_log`]. Grew organically as H-9a added
+/// [`redact_line`] and [`redact_log`]. Grew organically as the allow-list scrub was added
 /// peer-device scrubs; gluing the parameters into a single context kept
 /// the call sites from sprouting another argument every time the
 /// redaction allow-list expanded.
@@ -1376,9 +1376,9 @@ struct RedactionContext<'a> {
     peer_device_ids: &'a [String],
 }
 
-/// H-9b — JSON deny-list pipeline. Returns `Some(redacted_line)` if
+/// JSON deny-list pipeline. Returns `Some(redacted_line)` if
 /// `line` parses as a JSON object; returns `None` to signal the caller
-/// should take the H-9a allow-list fallback (text-format / older rolled
+/// should take the allow-list scrub fallback (text-format / older rolled
 /// files).
 ///
 /// Bytes-of-`{` test runs first so the cost of routing every text-format
@@ -1512,7 +1512,7 @@ impl Redactor {
             needles.push(id);
             replacements.push("[REDACTED_DEVICE_ID]");
         }
-        // H-9a (2): every known peer device ID — the local `device_id` is
+        // Every known peer device ID — the local `device_id` is
         // already covered above, but cross-device sync logs reference peer IDs
         // verbatim and must be scrubbed independently.
         for peer in ctx.peer_device_ids {
@@ -1542,7 +1542,7 @@ impl Redactor {
     }
 }
 
-/// H-9a fallback: legacy allow-list scrubs for non-JSON lines.
+/// Allow-list scrub fallback: legacy allow-list scrubs for non-JSON lines.
 ///
 /// Replaces specific known-bad values (`$HOME`, `device_id`,
 /// peer device IDs) and falls back to a generic email regex. This branch
@@ -1555,12 +1555,12 @@ impl Redactor {
 ///
 /// **NOT** the primary path. The deny-list pipeline (`redact_json_line`)
 /// is the safety contract going forward; this function is preserved as
-/// defense-in-depth so the H-9a guarantees are not lost on legacy input.
+/// defense-in-depth so the allow-list scrub guarantees are not lost on legacy input.
 ///
 /// Takes a pre-built [`Redactor`] so the [`AhoCorasick`] matcher is
 /// constructed once per `redact_log` call rather than once per line.
 fn apply_allow_list(line: &str, redactor: &Redactor) -> String {
-    // H-9a (1)/(2): single-pass static-needle scrub via Aho-Corasick.
+    // Single-pass static-needle scrub via Aho-Corasick.
     let after_static = if let Some(matcher) = &redactor.matcher {
         let mut dst = String::with_capacity(line.len());
         matcher.replace_all_with(line, &mut dst, |mat, _matched, dst| {
@@ -1573,7 +1573,7 @@ fn apply_allow_list(line: &str, redactor: &Redactor) -> String {
     } else {
         line.to_string()
     };
-    // H-9a (3): generic email catch-all. Runs LAST so any earlier
+    // Generic email catch-all. Runs LAST so any earlier
     // static-needle markers are preserved verbatim (a marker does not
     // match the email shape, so it is not re-rewritten by this pass).
     if EMAIL_REGEX.is_match(&after_static) {
@@ -1599,7 +1599,7 @@ fn cap_line_length(out: String) -> String {
     })
 }
 
-/// Redact a single log line via the H-9b deny-list pipeline.
+/// Redact a single log line via the deny-list pipeline.
 ///
 /// 1. **JSON path:** if `line` parses as a JSON object (the structured
 ///    `tracing` JSON layer's per-line emission), every leaf string VALUE
@@ -1609,12 +1609,12 @@ fn cap_line_length(out: String) -> String {
 ///    are preserved verbatim.
 /// 2. **Fallback path:** if `line` is not JSON (older rolled files, the
 ///    truncation marker line, non-JSON test fixtures), apply the legacy
-///    H-9a allow-list ([`apply_allow_list`]) as defense-in-depth so the
-///    H-9a guarantees are not lost on legacy input.
+///    allow-list scrub ([`apply_allow_list`]) as defense-in-depth so the
+///    allow-list scrub guarantees are not lost on legacy input.
 /// 3. **Length cap:** the result is truncated to [`MAX_LINE_BYTES`] with
 ///    a `…[truncated N chars]` marker on overflow.
 ///
-/// Public signature unchanged from H-9a: in-file unit tests keep
+/// Public signature unchanged from before the deny-list pipeline: in-file unit tests keep
 /// working without edit by going through the convenience wrapper.
 ///
 /// Builds a [`Redactor`] per call. The production hot path
@@ -1644,7 +1644,7 @@ fn redact_line(line: &str, ctx: &RedactionContext<'_>) -> String {
 enum LineFormat {
     /// `agaric.log` and its rolled `agaric.log.YYYY-MM-DD` siblings: JSON per
     /// line today, plain `tracing` text in files written before the format
-    /// switch. Dispatches JSON → [`redact_json_line`], else the legacy H-9a
+    /// switch. Dispatches JSON → [`redact_json_line`], else the legacy allow-list scrub
     /// [`apply_allow_list`] fallback.
     TracingLog,
     /// The OpenTelemetry signal files under [`OTEL_SUBDIRS`] — `traces/`,
@@ -1664,8 +1664,8 @@ fn redact_line_with_redactor(line: &str, redactor: &Redactor, format: LineFormat
             }
             cap_line_length(apply_allow_list(line, redactor))
         }
-        // The H-9a static-needle + email pass still runs AFTER the deny-list,
-        // so the OTel branch keeps every H-9a guarantee on top of its own:
+        // The allow-list scrub static-needle + email pass still runs AFTER the deny-list,
+        // so the OTel branch keeps every allow-list scrub guarantee on top of its own:
         // a `device_id=<ULID>` value is a "safe token" by shape and would
         // otherwise survive the deny-list, but the needle pass rewrites it.
         // Markers (`[REDACTED:<tag>]`) match no needle, so this cannot double-rewrite.
@@ -1884,7 +1884,7 @@ fn is_truncation_marker_line(line: &str) -> bool {
 
 /// Apply line-by-line redaction to an entire log file's contents.
 ///
-/// H-9b: each line is dispatched independently — a bundle can mix JSON
+/// Each line is dispatched independently — a bundle can mix JSON
 /// (today's log, after the format switch) and text (older rolled files)
 /// without confusing the pipeline.
 ///
@@ -2113,7 +2113,7 @@ fn otel_signal_entries(
 /// cap, optionally applies redaction, and returns them newest-first (the
 /// order `apply_bundle_cap` needs to trim the oldest first).
 ///
-/// H-9a — `peer_device_ids` extends the redaction allow-list with a PII
+/// `peer_device_ids` extends the redaction allow-list with a PII
 /// vector that crosses the trust boundary when a bug-report ZIP is
 /// uploaded to a public GitHub issue. It is only consulted when
 /// `redact == true`; pass `&[]` if the value is unknown (e.g. the user
@@ -2205,7 +2205,7 @@ fn apply_bundle_cap(entries: Vec<LogFileEntry>) -> Vec<LogFileEntry> {
     kept
 }
 
-/// H-9a — fetch the redaction allow-list inputs that live in SQLite.
+/// Fetch the redaction allow-list inputs that live in SQLite.
 ///
 /// Returns `peer_device_ids`: every `peer_id` from `peer_refs`. The
 /// user-prompt referred to the column as `device_id`; the actual schema
@@ -2976,12 +2976,12 @@ mod tests {
         assert!(!is_error_or_warn_line(""));
     }
 
-    /// H-9b-activation: the helper must also detect the JSON-format level
+    /// JSON-format activation: the helper must also detect the JSON-format level
     /// produced by `tracing_subscriber::fmt::layer().json()` (the production
     /// file appender post-activation). Both no-whitespace and single-space
     /// JSON shapes are accepted defensively.
     #[test]
-    fn is_error_or_warn_line_matches_json_levels_h9b_activation() {
+    fn is_error_or_warn_line_matches_json_levels() {
         // No-whitespace JSON (the default tracing-subscriber JSON shape).
         assert!(is_error_or_warn_line(
             r#"{"timestamp":"2026-04-28T10:23:45.123456Z","level":"ERROR","fields":{"message":"failed to apply op"},"target":"agaric::commands"}"#
@@ -2998,12 +2998,12 @@ mod tests {
         ));
     }
 
-    /// H-9b-activation: a JSON line whose level is INFO/DEBUG/TRACE must
+    /// JSON-format activation: a JSON line whose level is INFO/DEBUG/TRACE must
     /// NOT be classified as an error/warn line, even if the body
     /// (`fields.message` or nested data) happens to contain the
     /// substring `ERROR` or `WARN`.
     #[test]
-    fn is_error_or_warn_line_rejects_json_body_match_h9b_activation() {
+    fn is_error_or_warn_line_rejects_json_body_match() {
         // INFO line whose `message` contains the word "ERROR" — must NOT match.
         let info_with_error_in_message = r#"{"timestamp":"2026-04-28T10:23:45.123456Z","level":"INFO","fields":{"message":"completed without ERROR"},"target":"agaric::module"}"#;
         assert!(
@@ -4553,7 +4553,7 @@ mod tests {
 
     /// #609 — redaction must be applied even when the optional redaction
     /// inputs are unknown (`None` / `&[]`): JSON-format lines still take
-    /// the H-9b deny-list path, so free-text PII the needle list never
+    /// the deny-list path, so free-text PII the needle list never
     /// knew about (a name, an arbitrary path) collapses to `[REDACTED:<tag>]`
     /// while safe tokens (timestamp, level, target) survive.
     #[test]
@@ -5119,10 +5119,10 @@ mod tests {
             traces.contents
         );
         // #3317 — deny-by-default now fires FIRST: an attribute value that is
-        // not a safe token never reaches the H-9a needle pass, so the path
+        // not a safe token never reaches the allow-list needle pass, so the path
         // collapses whole rather than surviving as `~/notes.db`. That is
         // strictly stronger; the needle pass still covers safe-token-shaped
-        // identifiers (see `otel_branch_keeps_the_h9a_needle_scrubs`).
+        // identifiers (see `otel_branch_keeps_the_allow_list_needle_scrubs`).
         assert!(
             mask_tags(&traces.contents).contains("path=[REDACTED:TAG]"),
             "a filesystem path attribute must be denied by default, got: {}",
@@ -5384,9 +5384,9 @@ mod tests {
         assert_eq!(out, line);
     }
 
-    // -- H-9a redaction extensions ---------------------------------------
+    // -- allow-list scrub redaction extensions ---------------------------------------
 
-    /// H-9a (1) — an account email in a log line is scrubbed by the
+    /// An account email in a log line is scrubbed by the
     /// generic catch-all regex: the original literal must not survive
     /// and the `[EMAIL]` marker must be present.
     #[test]
@@ -5403,7 +5403,7 @@ mod tests {
         );
     }
 
-    /// H-9a (2) — every known peer device ID from `peer_refs` must be
+    /// Every known peer device ID from `peer_refs` must be
     /// scrubbed, regardless of how many appear on a line.
     #[test]
     fn redact_line_replaces_peer_device_ids() {
@@ -5437,7 +5437,7 @@ mod tests {
         );
     }
 
-    /// H-9a (3) — the catch-all email regex must scrub stray emails
+    /// The catch-all email regex must scrub stray emails
     /// (e.g. an upstream library logging a support address, an error
     /// message echoing a third party's email).
     #[test]
@@ -5455,7 +5455,7 @@ mod tests {
         );
     }
 
-    /// H-9a — multiple distinct emails on the same line must all be
+    /// Multiple distinct emails on the same line must all be
     /// scrubbed by the catch-all regex (`replace_all`, not `replace`).
     #[test]
     fn redact_line_email_regex_handles_multiple_emails_in_one_line() {
@@ -5476,7 +5476,7 @@ mod tests {
         );
     }
 
-    /// H-9a — a line with no PII must pass through unchanged. Guards
+    /// A line with no PII must pass through unchanged. Guards
     /// against false-positive regex matches (e.g. tracing fields with `@`
     /// signs that are not emails — `attr@key=value` style).
     #[test]
@@ -5496,18 +5496,18 @@ mod tests {
         );
     }
 
-    // -- H-9b deny-list pipeline -----------------------------------------
+    // -- deny-list pipeline -----------------------------------------
     //
     // The tests below exercise the JSON deny-list path. They feed
     // structured `tracing` JSON-shape lines and assert per-token
     // behaviour (safe tokens preserved, everything else redacted, the
-    // `message` whitelist exception). The H-9a allow-list tests above
+    // `message` whitelist exception). The allow-list scrub tests above
     // exercise the fallback path on text-format input.
 
-    /// H-9b — `is_safe_token` accepts every documented token class.
+    /// `is_safe_token` accepts every documented token class.
     /// One positive sample per [`SAFE_TOKEN_PATTERNS`] entry.
     #[test]
-    fn h9b_is_safe_token_accepts_each_class() {
+    fn is_safe_token_accepts_each_class() {
         // ULID
         assert!(is_safe_token("01HZQK7M5N6PQRSTVWXYZABCDE"));
         // Op_log seq / integer
@@ -5554,10 +5554,10 @@ mod tests {
         assert!(is_safe_token("x86_64"));
     }
 
-    /// H-9b — `is_safe_token` rejects PII-shaped strings, free text,
+    /// `is_safe_token` rejects PII-shaped strings, free text,
     /// and any value that doesn't match a documented token class.
     #[test]
-    fn h9b_is_safe_token_rejects_pii_shapes() {
+    fn is_safe_token_rejects_pii_shapes() {
         // Bare lowercase first names (ALICE/BOB/etc. as single words).
         assert!(!is_safe_token("alice"));
         assert!(!is_safe_token("bob"));
@@ -5589,10 +5589,10 @@ mod tests {
         assert!(!is_safe_token("foo.rs:42"));
     }
 
-    /// H-9b — happy path: a JSON line whose values are ALL safe tokens
+    /// Happy path: a JSON line whose values are ALL safe tokens
     /// must round-trip through `redact_line` with every value preserved.
     #[test]
-    fn h9b_redact_line_json_preserves_safe_tokens() {
+    fn redact_line_json_preserves_safe_tokens() {
         let line = r#"{"timestamp":"2026-04-28T10:23:45.123456Z","level":"INFO","fields":{"message":"compaction starting","seq":42},"target":"agaric::snapshot::create"}"#;
         let out = redact_line(line, &RedactionContext::default());
         assert!(
@@ -5621,10 +5621,10 @@ mod tests {
         );
     }
 
-    /// H-9b — non-safe values are redacted at the field-VALUE level.
+    /// Non-safe values are redacted at the field-VALUE level.
     /// The structural skeleton (keys, levels, target) is preserved.
     #[test]
-    fn h9b_redact_line_json_redacts_unsafe_values() {
+    fn redact_line_json_redacts_unsafe_values() {
         let line = r#"{"timestamp":"2026-04-28T10:23:45Z","level":"WARN","fields":{"message":"the user typed something private","note":"alice's secret notes"},"target":"agaric::frontend"}"#;
         let out = redact_line(line, &RedactionContext::default());
         // Skeleton preserved.
@@ -5649,11 +5649,11 @@ mod tests {
         );
     }
 
-    /// H-9b — the `message` field gets the `STABLE_MESSAGES` whitelist
+    /// The `message` field gets the `STABLE_MESSAGES` whitelist
     /// exception. A literal stable diagnostic survives; a non-stable
     /// message in the same field DOES NOT.
     #[test]
-    fn h9b_redact_line_json_message_whitelist_exception() {
+    fn redact_line_json_message_whitelist_exception() {
         // Whitelisted message survives.
         let stable = r#"{"timestamp":"2026-04-28T10:23:45Z","level":"WARN","fields":{"message":"failed to bootstrap spaces — aborting boot"},"target":"agaric::lib"}"#;
         let out = redact_line(stable, &RedactionContext::default());
@@ -5679,11 +5679,11 @@ mod tests {
         );
     }
 
-    /// H-9b — JSON numbers, booleans, and null are inherently safe and
+    /// JSON numbers, booleans, and null are inherently safe and
     /// pass through unchanged. They are not user-typed strings and
     /// therefore not PII-shape vectors.
     #[test]
-    fn h9b_redact_line_json_primitives_preserved() {
+    fn redact_line_json_primitives_preserved() {
         let line = r#"{"timestamp":"2026-04-28T10:23:45Z","level":"INFO","fields":{"message":"compaction starting","count":1234567890,"ok":true,"hint":null,"ratio":-3}}"#;
         let out = redact_line(line, &RedactionContext::default());
         assert!(out.contains(r#""count":1234567890"#));
@@ -5692,11 +5692,11 @@ mod tests {
         assert!(out.contains(r#""ratio":-3"#));
     }
 
-    /// H-9b — nested objects + arrays are walked recursively. A safe
+    /// Nested objects + arrays are walked recursively. A safe
     /// token deep in the tree survives; a non-safe sibling is redacted
     /// independently.
     #[test]
-    fn h9b_redact_line_json_recursive() {
+    fn redact_line_json_recursive() {
         let line = r#"{"timestamp":"2026-04-28T10:23:45Z","level":"INFO","fields":{"message":"compaction starting"},"target":"agaric::lib","spans":[{"name":"agaric::sync","peer":"01HZQK7M5N6PQRSTVWXYZABCDE","note":"some private text"}]}"#;
         let out = redact_line(line, &RedactionContext::default());
         // ULID inside spans[].peer must survive.
@@ -5720,11 +5720,11 @@ mod tests {
         );
     }
 
-    /// H-9b — the JSON `fields` object's keys are ALWAYS preserved
+    /// The JSON `fields` object's keys are ALWAYS preserved
     /// verbatim. Field key NAMES are part of the structural skeleton
     /// the user reads to follow the flow of events; they are not PII.
     #[test]
-    fn h9b_redact_line_json_keys_never_redacted() {
+    fn redact_line_json_keys_never_redacted() {
         let line = r#"{"timestamp":"2026-04-28T10:23:45Z","level":"INFO","fields":{"message":"compaction starting","weird_field_name_users_dont_typically_use":"alice"},"target":"agaric::lib"}"#;
         let out = redact_line(line, &RedactionContext::default());
         // The unusual KEY is preserved.
@@ -5739,19 +5739,19 @@ mod tests {
         );
     }
 
-    /// H-9b — non-JSON input (text format, blank lines, truncation
-    /// markers) takes the H-9a allow-list fallback. This matches the
-    /// pre-H-9b behaviour exactly so older rolled `agaric.log.YYYY-MM-DD`
+    /// Non-JSON input (text format, blank lines, truncation
+    /// markers) takes the allow-list scrub fallback. This matches the
+    /// pre-deny-list behaviour exactly so older rolled `agaric.log.YYYY-MM-DD`
     /// files do not regress.
     #[test]
-    fn h9b_redact_line_non_json_takes_allowlist_fallback() {
+    fn redact_line_non_json_takes_allowlist_fallback() {
         // Truncation marker line — must pass through the cap helper
         // unchanged (no JSON parse, no allow-list match).
         let marker = "…[truncated 1024 bytes of older content]";
         let out = redact_line(marker, &RedactionContext::default());
         assert_eq!(out, marker, "truncation marker must round-trip: {out}");
 
-        // Text-format line with $HOME — H-9a fallback scrubs to `~`.
+        // Text-format line with $HOME — allow-list fallback scrubs to `~`.
         let line = "2025-01-01 INFO path=/home/alice/code/agaric/notes.db";
         let out = redact_line(
             line,
@@ -5762,12 +5762,12 @@ mod tests {
         );
         assert!(
             !out.contains("/home/alice"),
-            "H-9a `$HOME` scrub must run on text fallback: {out}"
+            "allow-list `$HOME` scrub must run on text fallback: {out}"
         );
         assert!(out.contains('~'), "tilde replacement: {out}");
     }
 
-    /// H-9b — property test: random alphanumeric / PII-shaped strings
+    /// Property test: random alphanumeric / PII-shaped strings
     /// fed into a JSON log line's free-text fields collapse to
     /// `[REDACTED:<tag>]`. Verifies the safety contract: no value outside the
     /// safe-token set survives.
@@ -5775,7 +5775,7 @@ mod tests {
     /// `proptest` is a workspace dev-dep (per `src-tauri/Cargo.toml`)
     /// so this is a true property test, not just a hardcoded sweep.
     #[test]
-    fn h9b_property_pii_shapes_are_redacted() {
+    fn property_pii_shapes_are_redacted() {
         use proptest::prelude::*;
         let mut runner = proptest::test_runner::TestRunner::default();
 
@@ -5825,10 +5825,10 @@ mod tests {
             .expect("property must hold for every PII-shape input");
     }
 
-    /// H-9b — property test: known-safe tokens fed as field values are
+    /// Property test: known-safe tokens fed as field values are
     /// preserved verbatim by the deny-list pipeline.
     #[test]
-    fn h9b_property_safe_tokens_preserved() {
+    fn property_safe_tokens_preserved() {
         use proptest::prelude::*;
         let mut runner = proptest::test_runner::TestRunner::default();
 
@@ -5873,12 +5873,12 @@ mod tests {
             .expect("property must hold for every safe-token input");
     }
 
-    /// H-9b — `redact_log` mixes JSON and text-format lines in one
+    /// `redact_log` mixes JSON and text-format lines in one
     /// bundle without confusing the dispatcher. Today's `agaric.log`
     /// (post-format-switch JSON) and yesterday's rolled file (text
     /// format) appear in the same bundle for a 7-day-window export.
     #[test]
-    fn h9b_redact_log_mixed_format_dispatch() {
+    fn redact_log_mixed_format_dispatch() {
         let contents = concat!(
             r#"{"timestamp":"2026-04-28T10:23:45Z","level":"INFO","fields":{"message":"compaction starting"},"target":"agaric::lib"}"#,
             "\n",
@@ -5950,12 +5950,12 @@ mod tests {
         );
     }
 
-    /// H-9b — field VALUES that LOOK structured but contain a non-safe
+    /// Field VALUES that LOOK structured but contain a non-safe
     /// substring (e.g. an email embedded in a 'note' string) are
     /// redacted as a single unit. The deny-list does NOT do partial
     /// substring substitution — it's a whole-value check.
     #[test]
-    fn h9b_redact_line_json_no_partial_substring_substitution() {
+    fn redact_line_json_no_partial_substring_substitution() {
         let line = r#"{"timestamp":"2026-04-28T10:23:45Z","level":"INFO","fields":{"message":"compaction starting","note":"contact: alice@example.com please"}}"#;
         let out = redact_line(line, &RedactionContext::default());
         // The whole `note` value is replaced (not just the email
@@ -6289,11 +6289,11 @@ mod tests {
         );
     }
 
-    /// H-9a is not lost on this branch: the static needles (home path, device
+    /// The allow-list scrub is not lost on this branch: the static needles (home path, device
     /// id, peer ids) and the email catch-all still run after the deny-list, so
     /// an identifier that IS a safe token by shape is still scrubbed.
     #[test]
-    fn otel_branch_keeps_the_h9a_needle_scrubs() {
+    fn otel_branch_keeps_the_allow_list_needle_scrubs() {
         const DEV: &str = "01ARZ3NDEKTSV4RRFFQ69G5FAV";
         let line = format!(
             "end=2026-08-09T10:23:45.123Z\tname=sync.try_sync_with_peer\ttrace=-\tspan=-\t\

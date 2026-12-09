@@ -7,7 +7,7 @@
 //! relationship to the `MAX_BLOCK_DEPTH` product invariant.
 //!
 //! `tag_inheritance` walks the block tree to maintain the
-//! `block_tag_inherited` cache (P-4). It needs four flavours of recursive
+//! `block_tag_inherited` cache. It needs four flavours of recursive
 //! walk that are similar enough to share macros, but different enough that
 //! `block_descendants.rs` (which only knows about descendant walks of
 //! `blocks`) cannot host them:

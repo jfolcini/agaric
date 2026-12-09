@@ -3,7 +3,7 @@
 //! Wire-level integration coverage (grace period, protocol-
 //! error responses) lives in the sibling `tests_rmcp.rs` and drives a
 //! real rmcp client. This file is purely for the bits that the rmcp
-//! adapter does not own: the H-2 enable/disable gate on the accept
+//! adapter does not own: the MCP enable/disable gate on the accept
 //! loop and the `McpLifecycle::shutdown` helper.
 
 use super::*;
@@ -19,9 +19,9 @@ fn placeholder_server() -> Arc<McpServer<PlaceholderRegistry, PlaceholderRegistr
 }
 
 // ──────────────────────────────────────────────────────────────────────
-// H-2 — `mcp_set_enabled(false)` actually closes the accept loop
+// `mcp_set_enabled(false)` actually closes the accept loop
 //
-// Before H-2 the disable path called `notify_waiters()` only, which
+// Before the enable/disable gate the disable path called `notify_waiters()` only, which
 // is edge-triggered: any client that arrived after the notify
 // registered a fresh waiter and proceeded normally, so the listener
 // stayed open until app restart. The fix is a level-triggered
@@ -54,7 +54,7 @@ async fn wait_for_task_running_false(
 #[cfg(unix)]
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn shutdown_closes_accept_loop_and_drops_listener() {
-    // H-2 acceptance test: enable, prove a connection succeeds,
+    // Acceptance test: enable, prove a connection succeeds,
     // disable via `lifecycle.shutdown()`, then assert a fresh
     // connection attempt fails because the listener was dropped.
     use super::super::McpLifecycle;
@@ -131,7 +131,7 @@ async fn shutdown_closes_accept_loop_and_drops_listener() {
 #[cfg(unix)]
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn re_enable_rebinds_listener_after_shutdown() {
-    // H-2 acceptance test: enable, disable, re-enable, assert a
+    // Acceptance test: enable, disable, re-enable, assert a
     // fresh connection succeeds against the second listener. The
     // production re-enable flow is "set marker, spawn fresh task,
     // task resets the gate before bind"; here we drive the same
@@ -224,10 +224,10 @@ async fn re_enable_rebinds_listener_after_shutdown() {
 #[cfg(unix)]
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn shutdown_during_active_connection_blocks_new_connects() {
-    // H-2 acceptance test: an in-flight connection is mid-handshake
+    // Acceptance test: an in-flight connection is mid-handshake
     // when `shutdown()` fires. The existing per-connection
     // `select!` drops the in-flight stream as before;
-    // the H-2 addition is that NO new connection succeeds after
+    // the gate addition is that NO new connection succeeds after
     // the shutdown observes the gate.
     use super::super::McpLifecycle;
     use tokio::net::{UnixListener, UnixStream};
@@ -287,12 +287,12 @@ async fn shutdown_during_active_connection_blocks_new_connects() {
     // so the test is clean.
     drop(inflight);
 
-    // After shutdown, no new connection succeeds — H-2 invariant.
+    // After shutdown, no new connection succeeds — the gate invariant.
     // Removing the socket file makes the assertion deterministic
     // (ENOENT) rather than relying on the kernel's reclaim of the
     // closed listening fd (ECONNREFUSED), which has a small race
     // window on heavily-loaded runtimes. Either error is fine for
-    // the H-2 contract; ENOENT is just easier to reproduce.
+    // the gate contract; ENOENT is just easier to reproduce.
     let _ = std::fs::remove_file(&path);
     let post_shutdown = UnixStream::connect(&path).await;
     assert!(
@@ -403,7 +403,7 @@ async fn accept_error_does_not_kill_serve_loop_636() {
 #[test]
 fn lifecycle_shutdown_clears_enabled_and_fires_signal() {
     // Unit-level coverage for the `McpLifecycle::shutdown` helper
-    // that H-2 added: it must (1) clear the `enabled` gate so the
+    // that the gate added: it must (1) clear the `enabled` gate so the
     // accept loop's per-iteration check observes the disable, and
     // (2) fire `disconnect_signal.notify_waiters()` so any task
     // currently parked in `select!` wakes immediately.

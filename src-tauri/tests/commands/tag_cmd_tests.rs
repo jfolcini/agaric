@@ -449,7 +449,7 @@ async fn list_tags_by_prefix_inner_respects_limit() {
 /// Uses `insert_tag_cache` directly so we control the row count exactly
 /// — avoids the materializer-driven create_block path which would
 /// also touch op_log + block_tags and slow the test.
-async fn seed_m85_tags(pool: &SqlitePool, count: usize) -> Vec<String> {
+async fn seed_paginated_tags(pool: &SqlitePool, count: usize) -> Vec<String> {
     let mut ids = Vec::with_capacity(count);
     for i in 0..count {
         // Stable ASCII-letter suffix so ordering is bytes-lex == numeric.
@@ -465,11 +465,11 @@ async fn seed_m85_tags(pool: &SqlitePool, count: usize) -> Vec<String> {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn list_tags_returns_next_cursor_when_capped_m85() {
+async fn list_tags_returns_next_cursor_when_capped() {
     let (pool, _dir) = test_pool().await;
     // Seed 8 tag rows; with limit=5 the first page must overflow and
     // surface a cursor.
-    seed_m85_tags(&pool, 8).await;
+    seed_paginated_tags(&pool, 8).await;
 
     let page = list_tags_inner(&pool, TEST_SPACE_ID, None, Some(5))
         .await
@@ -491,10 +491,10 @@ async fn list_tags_returns_next_cursor_when_capped_m85() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn list_tags_walks_pages_correctly_m85() {
+async fn list_tags_walks_pages_correctly() {
     let (pool, _dir) = test_pool().await;
     // Seed exactly 10 rows; with limit=4 we expect three pages: 4 + 4 + 2.
-    let ids = seed_m85_tags(&pool, 10).await;
+    let ids = seed_paginated_tags(&pool, 10).await;
 
     let mut walked: Vec<String> = Vec::new();
     let mut cursor: Option<String> = None;
@@ -549,9 +549,9 @@ async fn list_tags_walks_pages_correctly_m85() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn list_tags_with_no_cursor_returns_first_page_m85() {
+async fn list_tags_with_no_cursor_returns_first_page() {
     let (pool, _dir) = test_pool().await;
-    let ids = seed_m85_tags(&pool, 3).await;
+    let ids = seed_paginated_tags(&pool, 3).await;
 
     let page = list_tags_inner(&pool, TEST_SPACE_ID, None, None)
         .await
@@ -569,7 +569,7 @@ async fn list_tags_with_no_cursor_returns_first_page_m85() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn list_tags_empty_result_returns_no_cursor_m85() {
+async fn list_tags_empty_result_returns_no_cursor() {
     let (pool, _dir) = test_pool().await;
     // No tags seeded — the result must be empty with no cursor and
     // `has_more = false`.
@@ -588,7 +588,7 @@ async fn list_tags_empty_result_returns_no_cursor_m85() {
 // Asserts that `query_by_tags_inner` honours the `&SpaceScope` boundary:
 // each space sees only its own block.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn pend18_query_by_tags_scope_parity() {
+async fn query_by_tags_scope_parity() {
     use agaric_store::space::{SpaceId, SpaceScope};
     let (pool, _dir) = test_pool().await;
 

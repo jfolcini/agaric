@@ -419,7 +419,7 @@ fn cached_rows_to_projected_page(
 /// `has_more` is `true` — pass `next_cursor` back as the `cursor` arg to
 /// Fetch the next page (AGENTS.md invariant #3).
 ///
-/// **Cursor encoding** (extends `list_agenda_range`'s H-8 convention):
+/// **Cursor encoding** (extends `list_agenda_range`'s convention):
 /// the cursor is keyed on `(projected_date, block_id, source)` — the same
 /// composite that the SQL `ORDER BY` uses, and the same triple migration
 /// 0104's covering index sorts on — packed by

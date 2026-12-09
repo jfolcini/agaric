@@ -1651,7 +1651,7 @@ async fn thin_commands_survive_delete_property_cycle() {
 /// Helper: clear the seeded rows and seed `count` deterministic
 /// property defs (`m85_def_<NNN>`) so the keyset ordering is
 /// predictable. The built-ins (#5841) still interleave with them.
-async fn seed_m85_property_defs(pool: &sqlx::SqlitePool, count: usize) -> Vec<String> {
+async fn seed_paginated_property_defs(pool: &sqlx::SqlitePool, count: usize) -> Vec<String> {
     sqlx::query("DELETE FROM property_definitions")
         .execute(pool)
         .await
@@ -1668,11 +1668,11 @@ async fn seed_m85_property_defs(pool: &sqlx::SqlitePool, count: usize) -> Vec<St
 }
 
 #[tokio::test]
-async fn list_property_defs_returns_next_cursor_when_capped_m85() {
+async fn list_property_defs_returns_next_cursor_when_capped() {
     let (pool, _dir) = test_pool().await;
     // Seed 8 defs; with limit=5 the first page must overflow and
     // surface a cursor.
-    seed_m85_property_defs(&pool, 8).await;
+    seed_paginated_property_defs(&pool, 8).await;
 
     let page = list_property_defs_inner(&pool, TEST_SPACE_ID, None, Some(5))
         .await
@@ -1694,11 +1694,11 @@ async fn list_property_defs_returns_next_cursor_when_capped_m85() {
 }
 
 #[tokio::test]
-async fn list_property_defs_walks_pages_correctly_m85() {
+async fn list_property_defs_walks_pages_correctly() {
     let (pool, _dir) = test_pool().await;
     // Seed exactly 10 defs; with the built-ins in between, limit=4 walks
     // several pages that mix both.
-    let mut keys = seed_m85_property_defs(&pool, 10).await;
+    let mut keys = seed_paginated_property_defs(&pool, 10).await;
     keys.extend(
         agaric_store::op::BUILTIN_PROPERTY_DEFS
             .iter()
@@ -1756,9 +1756,9 @@ async fn list_property_defs_walks_pages_correctly_m85() {
 }
 
 #[tokio::test]
-async fn list_property_defs_with_no_cursor_returns_first_page_m85() {
+async fn list_property_defs_with_no_cursor_returns_first_page() {
     let (pool, _dir) = test_pool().await;
-    let keys = seed_m85_property_defs(&pool, 3).await;
+    let keys = seed_paginated_property_defs(&pool, 3).await;
 
     let page = list_property_defs_inner(&pool, TEST_SPACE_ID, None, None)
         .await

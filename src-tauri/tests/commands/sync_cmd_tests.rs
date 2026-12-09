@@ -934,7 +934,7 @@ async fn sync_start_sync_after_backoff_reset_succeeds() {
 // again — reddens the first two:
 //
 //   * `..._reports_busy_...`   — the collision arm, reached for real by
-//                                pre-holding the daemon's own S-5 key.
+//                                pre-holding the daemon's own per-peer lock key.
 //   * `..._probes_the_key_the_daemon_locks_under` — pins WHICH key, so a probe
 //                                that collides under some other spelling (e.g.
 //                                the device id) does not count as passing. Its
@@ -956,7 +956,7 @@ async fn sync_start_sync_after_backoff_reset_succeeds() {
 // different property from detecting a duplicate derivation.
 // ======================================================================
 
-/// Bind a freshly-generated iroh identity to `peer_id` and return the S-5 lock
+/// Bind a freshly-generated iroh identity to `peer_id` and return the per-peer lock
 /// key the daemon would take for it.
 ///
 /// The key is derived with the production helper rather than by re-spelling the
@@ -980,16 +980,16 @@ async fn sync_start_sync_reports_busy_while_the_daemon_holds_the_peer_lock() {
     let scheduler = SyncScheduler::new();
     let lock_key = bind_peer_and_lock_key(&pool, "peer-1").await;
 
-    // Stand in for a daemon mid-session: hold S-5 under exactly the key
+    // Stand in for a daemon mid-session: hold the per-peer lock under exactly the key
     // `try_sync_with_peer` / `handle_incoming_sync` take it under.
     let _daemon_session = scheduler
         .try_lock_peer(&lock_key)
-        .expect("the daemon's S-5 lock must be free before the test takes it");
+        .expect("the daemon's per-peer lock must be free before the test takes it");
 
     let result = start_sync_inner(&pool, &scheduler, "device-local", "peer-1".into(), true).await;
 
     let err = result.expect_err(
-        "start_sync must refuse while the daemon holds the S-5 lock for this peer's endpoint id",
+        "start_sync must refuse while the daemon holds the per-peer lock for this peer's endpoint id",
     );
     assert!(
         matches!(err, AppError::InvalidOperation(ref m)
@@ -1028,7 +1028,7 @@ async fn sync_start_sync_probes_the_key_the_daemon_locks_under() {
     // it and dropped it, so it does not leak an acquisition into the daemon.
     assert!(
         scheduler.try_lock_peer(&lock_key).is_some(),
-        "the probe must release the S-5 lock before returning"
+        "the probe must release the per-peer lock before returning"
     );
 }
 

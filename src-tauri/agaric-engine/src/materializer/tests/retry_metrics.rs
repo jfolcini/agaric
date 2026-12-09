@@ -9,7 +9,7 @@ use super::*;
 async fn fg_apply_dropped_bumps_when_apply_op_retry_exhausts() {
     let (pool, _dir) = test_pool().await;
     let mat = Materializer::new(pool.clone());
-    // C-2a: A `create_block` with an empty payload deterministically fails
+    // A `create_block` with an empty payload deterministically fails
     // `serde_json::from_str::<CreateBlockPayload>` inside `apply_op_tx`,
     // so both the first attempt and the 100ms retry land on Ok(Err(_)).
     // That is exactly the retry-exhaust path we want to observe.
@@ -38,7 +38,7 @@ async fn fg_apply_dropped_bumps_when_apply_op_retry_exhausts() {
 async fn fg_apply_dropped_bumps_once_per_failed_batch() {
     let (pool, _dir) = test_pool().await;
     let mat = Materializer::new(pool.clone());
-    // C-2a: A 2-element batch where the first op deterministically fails
+    // A 2-element batch where the first op deterministically fails
     // payload deserialization. The whole batch is dropped together
     // (apply_op_tx returns Err inside the outer transaction, which is
     // rolled back). Per the spec, fg_apply_dropped must increment
@@ -73,7 +73,7 @@ async fn fg_apply_dropped_bumps_once_per_failed_batch() {
 async fn fg_apply_dropped_stays_zero_for_non_apply_task() {
     let (pool, _dir) = test_pool().await;
     let mat = Materializer::new(pool.clone());
-    // C-2a (negative case): a non-Apply task — `UpdateFtsBlock` for a
+    // Negative case: a non-Apply task — `UpdateFtsBlock` for a
     // block that doesn't exist — must never bump `fg_apply_dropped`.
     // This task is routed to the background queue, where the existing
     // Retry/persist semantics apply unchanged. The point of
@@ -128,7 +128,7 @@ async fn fg_apply_dropped_stays_zero_for_non_apply_task() {
 // against a missing table — both attempts fail, both increment.
 // ──────────────────────────────────────────────────────────────────────
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn record_failure_persist_error_is_metered_pend24_m1() {
+async fn record_failure_persist_error_is_metered() {
     let (pool, _dir) = test_pool().await;
     let mat = Materializer::new(pool.clone());
 

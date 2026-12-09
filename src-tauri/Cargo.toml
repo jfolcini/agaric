@@ -564,7 +564,7 @@ panic = "unwind"
 inherits = "test"
 debug = "none"
 
-# Dev-build link-time trim (PEND-37, local dev speed). The link step is the
+# Dev-build link-time trim (local dev speed). The link step is the
 # long pole of incremental compiles on this graph (see docs/BUILD.md §"Speed
 # up Rust builds" — 200K LOC + the Tauri/sqlx/Loro/OTel/rustls/reqwest tree);
 # the default dev profile emits full `debug = 2` debuginfo for EVERY crate,

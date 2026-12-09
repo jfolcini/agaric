@@ -9074,7 +9074,7 @@ async fn import_markdown_progress_failure_emits_no_complete() {
     mat.shutdown();
 }
 
-/// P-19: Verify that `import_markdown_inner` runs all block + property
+/// Verify that `import_markdown_inner` runs all block + property
 /// writes inside a single transaction by checking that:
 /// 1. All blocks are present in the DB after a successful import.
 /// 2. All properties are persisted correctly.
@@ -9223,7 +9223,7 @@ async fn import_markdown_single_transaction() {
 /// the line stays text in its block, one warning names it, and the rest of
 /// the file imports.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn import_markdown_keeps_a_refused_value_as_text_l30() {
+async fn import_markdown_keeps_a_refused_value_as_text() {
     let (pool, _dir) = test_pool().await;
     let mat = Materializer::new(pool.clone());
     ensure_test_space(&pool).await;
@@ -9743,7 +9743,7 @@ async fn resolve_page_by_alias_active_scope_excludes_other_spaces() {
 }
 
 // ======================================================================
-// list_page_links (F-33)
+// list_page_links
 // ======================================================================
 
 /// [`assign_all_to_test_space`] for a graph fixture whose links are already
@@ -10213,7 +10213,7 @@ async fn list_page_links_excludes_links_with_deleted_parent_page() {
 // CTE oracle: verify optimized list_page_links query matches the original
 // ======================================================================
 
-/// Original (pre-P-15) query preserved as a correctness oracle.
+/// Original (pre-optimization) query preserved as a correctness oracle.
 /// Runs the old SQL and returns sorted results for comparison.
 async fn list_page_links_oracle(pool: &SqlitePool) -> Vec<PageLink> {
     let mut rows = sqlx::query_as::<_, PageLink>(
@@ -10401,7 +10401,7 @@ async fn list_page_links_optimized_matches_oracle() {
 
     assert_eq!(
         optimized, oracle,
-        "P-15 optimized query must match original oracle.\n  optimized: {optimized:?}\n  oracle:    {oracle:?}"
+        "optimized query must match original oracle.\n  optimized: {optimized:?}\n  oracle:    {oracle:?}"
     );
 
     // Sanity: we should have some links
@@ -10416,7 +10416,7 @@ async fn list_page_links_optimized_matches_oracle() {
 // Fixtures span two spaces with intra-space and cross-space links; each
 // space's view keeps only its own within-space edge.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn list_page_links_inner_drops_cross_space_edges_pend18() {
+async fn list_page_links_inner_drops_cross_space_edges() {
     let (pool, _dir) = test_pool().await;
     ensure_test_space(&pool).await;
     ensure_test_space_b(&pool).await;

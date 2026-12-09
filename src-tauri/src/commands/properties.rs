@@ -479,7 +479,7 @@ pub(crate) async fn write_todo_timestamp_transitions_in_tx(
 /// sibling block is created with TODO state and the dates shifted forward
 /// by the recurrence interval.
 ///
-/// # Atomicity (H-4)
+/// # Atomicity
 ///
 /// All writes — the state-change op, the `created_at`/`completed_at`
 /// timestamp writes, and the recurrence-sibling creation — run inside
@@ -495,11 +495,11 @@ pub async fn set_todo_state_inner(
     block_id: ActiveBlockId,
     state: Option<String>,
 ) -> Result<ActiveBlockRow, AppError> {
-    // H-4: open one IMMEDIATE tx covering every write below — the
+    // Open one IMMEDIATE tx covering every write below — the
     // state change, the `created_at`/`completed_at` timestamp writes,
     // and the recurrence-sibling creation. A pre-fix crash mid-sequence
     // could leave a `done` state with no `completed_at` and no
-    // next-occurrence sibling (H-4).
+    // next-occurrence sibling.
     let mut tx = CommandTx::begin_immediate(pool, "set_todo_state").await?;
     // #2604 — rollback-safe engine apply (rewind on tx abort).
     tx.arm_engine_rollback(materializer.loro_state());
@@ -736,7 +736,7 @@ pub(crate) async fn resolve_prior_task_states_batch(
 /// "mark done" / "mark TODO" multi-select gestures. The whole batch
 /// runs in a single `BEGIN IMMEDIATE` transaction so a crash mid-batch
 /// either commits every state change or none of them — same all-or-
-/// nothing semantics as the single-row path (H-4 / invariant #2).
+/// nothing semantics as the single-row path (invariant #2).
 ///
 /// `state` validation matches `set_todo_state_inner` (1-50 chars, one of
 /// the built-in task states).
