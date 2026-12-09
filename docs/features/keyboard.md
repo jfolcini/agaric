@@ -135,6 +135,7 @@ The global shortcuts follow Obsidian's.
 | `Alt+←` | Previous day / week / month |
 | `Alt+→` | Next day / week / month |
 | `Alt+T` | Jump to today |
+| `n` / `Enter` (on a day with no page yet) | Start that day's page with a first block; today's page is made when the journal opens |
 
 ## Canvas (when the canvas has focus)
 
