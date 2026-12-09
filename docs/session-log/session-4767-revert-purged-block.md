@@ -16,4 +16,8 @@ Set out to stop `revert_ops` reporting success for an op whose block was purged.
 
 **Edited tests:** two tests in `tests/app_tests/reverse_tests.rs` (`revert_ops_returns_results_newest_first_by_created_at_desc_seq_desc`, `revert_ops_appends_reverse_op_without_mutating_original`) reverted `set_property` ops on blocks with no row. They pin ordering and append-only behaviour, not reverting an op on a missing block, so they now seed the row. Their assertions are unchanged.
 
+**Review (review-branch session):**
+- Mock drift: the mock's undo and redo still treated an op of a purged block as a silent success. Fixed in this PR: `applyRevertForOp` (`src/lib/tauri-mock/revert.ts`) refuses with `non_reversible` when the op's block or page has no row. The mock's `revert_ops` and restore already answer on the real backend only. `revert.test.ts`'s "no-op when target block is missing" pinned the old behaviour, so it now expects the refusal. A new conformance fixture, `undo_of_purged_block`, is authored by the backend: undoing a purged block's delete or edit is refused and appends nothing. Removing the mock refusal turns its two mock checks red ("declares expect_error non_reversible but the command SUCCEEDED").
+- Docs: `docs/features/views.md` now says a purged block's operations cannot be reverted and that *Restore to here* skips them. Fixed.
+
 **Ran:** full `cargo nextest run --workspace` (8678 passed), `just clippy`, the redo, undo/redo and #7388 filters after the extraction (161 passed), and the bridge spec.

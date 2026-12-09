@@ -215,13 +215,13 @@ describe('applyRevertForOp', () => {
     expect(blocks.size).toBe(1)
   })
 
-  it('is a no-op when target block is missing from the map', () => {
-    // Empty map — block referenced in payload does not exist.
+  // #7388 — a block with no row was purged, and the backend refuses its ops.
+  it('refuses as non_reversible when the target block is missing from the map', () => {
     const op = makeOp('edit_block', { block_id: 'MISSING', from_text: 'old' })
 
     expect(() => {
       applyRevertForOp(op, blocks)
-    }).not.toThrow()
+    }).toThrow(expect.objectContaining({ kind: 'non_reversible' }))
 
     expect(blocks.size).toBe(0)
   })

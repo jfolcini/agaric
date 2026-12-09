@@ -1,0 +1,136 @@
+{
+  "description": "#7388 — a purged block's row never comes back, so undoing one of its ops is refused as `non_reversible` and appends nothing. Before, the undo of its `delete_block` answered success and appended a `restore_block` that changed nothing, and the undo of its `edit_block` failed with `not_found`. Purges a SEED block so the engine-path create-guard does not assert on a block purge removed from the engine tree.",
+  "expected": {
+    "block_tags": [],
+    "blocks": [
+      {
+        "block_type": "page",
+        "content": "Home",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B1",
+        "page_id": "B1",
+        "parent_id": null,
+        "position": 1,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "survivor",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B3",
+        "page_id": "B1",
+        "parent_id": "B1",
+        "position": 2,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      }
+    ],
+    "op_log_digest": {
+      "count": 3,
+      "ops": [
+        {
+          "op_type": "edit_block"
+        },
+        {
+          "op_type": "delete_block"
+        },
+        {
+          "op_type": "purge_block"
+        }
+      ]
+    },
+    "page_links": [],
+    "properties": []
+  },
+  "expected_ops": [
+    {
+      "code": null,
+      "error": "non_reversible",
+      "name": "undo_the_delete_of_the_purged_block",
+      "returns": []
+    },
+    {
+      "code": null,
+      "error": "non_reversible",
+      "name": "undo_the_edit_of_the_purged_block",
+      "returns": []
+    }
+  ],
+  "name": "undo_of_purged_block",
+  "ops": [
+    {
+      "args": {
+        "blockId": "S2",
+        "toText": "doomed, edited"
+      },
+      "command": "edit_block",
+      "comment": "O1 — an op of the block before it is purged."
+    },
+    {
+      "args": {
+        "blockId": "S2"
+      },
+      "command": "delete_block",
+      "comment": "O2"
+    },
+    {
+      "args": {
+        "blockId": "S2"
+      },
+      "command": "purge_block",
+      "comment": "O3 — S2's row is gone."
+    },
+    {
+      "args": {
+        "opRef": "O2"
+      },
+      "command": "undo_op",
+      "comment": "Refused: the restore would change nothing.",
+      "expect_error": "non_reversible",
+      "name": "undo_the_delete_of_the_purged_block",
+      "via": "command"
+    },
+    {
+      "args": {
+        "opRef": "O1"
+      },
+      "command": "undo_op",
+      "comment": "Refused the same way, not with `not_found`.",
+      "expect_error": "non_reversible",
+      "name": "undo_the_edit_of_the_purged_block",
+      "via": "command"
+    }
+  ],
+  "seed": {
+    "blocks": [
+      {
+        "block_type": "page",
+        "content": "Home",
+        "id": "S1",
+        "parent_id": null,
+        "position": 1
+      },
+      {
+        "block_type": "content",
+        "content": "doomed",
+        "id": "S2",
+        "parent_id": "S1",
+        "position": 1
+      },
+      {
+        "block_type": "content",
+        "content": "survivor",
+        "id": "S3",
+        "parent_id": "S1",
+        "position": 2
+      }
+    ],
+    "properties": [],
+    "tags": []
+  }
+}
