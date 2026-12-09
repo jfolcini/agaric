@@ -81,6 +81,6 @@ Merging is this workflow's step; the ruleset needs no human approval.
 When it does not pass:
 
 - **A PR file changed on `main`:** `git merge --signoff origin/main` (or rebase), push, merge once green again.
-- **`main` is red:** fixing `main` comes first, in a small PR off `origin/main`.
+- **`main` is red:** fixing `main` comes first, in a small PR off `origin/main`. That fix PR merges with only its `main CI` line failing, once its own run passes the job that is red on `main`; its body names that run.
 - **CI is red:** read the failed job's log and push a fix. A failure the diff cannot have caused gets at most one re-run of the failed jobs, after the run completes (`POST actions/runs/<id>/rerun-failed-jobs`), beside a root-cause fix started at once.
 - **CI is running:** leave it, and batch the round's fixes into one push; each push restarts `validate-all`.

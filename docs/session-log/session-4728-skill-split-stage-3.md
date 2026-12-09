@@ -15,6 +15,14 @@ Set out to slim `batch-issues` onto `agaric-pr` as an orchestrator of subsession
 
 - Step 3 (red): moving `references/` before repointing made `prek run md-link-targets --all-files` red on the three `agaric-pr` links, as predicted. The session-log README's path was a code span the hook cannot see, so a grep found it (step 4, siblings and stale copies).
 
+## Review
+
+A `review-branch` subsession reviewed the pushed branch against the brief. It confirmed the false-premise claim about `next-session-log.mjs` and found three problems, all fixed:
+
+- The exception that lets a fix for a red `main` merge lived only in `batch-issues`. A `ship-issue` builder reads `agaric-pr` § Merge and never `batch-issues`, so its fix PR would stall. The exception moved into § Merge's "`main` is red" bullet.
+- The header of `scripts/next-session-log.mjs` still advised asking for a number at commit time, the opposite of the new reference. It now gives both cases.
+- § Subagent builders stopped at launching the reviewer. A subagent runs no git, so the orchestrator writes the log and takes `ship-issue` steps 7–10 itself; the section now says so.
+
 ## Checks run
 
 - `prek run --files` over every changed file.
