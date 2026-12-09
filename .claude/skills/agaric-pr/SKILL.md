@@ -44,7 +44,7 @@ Every finding — a reviewer's, the bot's, your own — gets exactly one of thre
 2. **A code comment**: a deliberate trade, a non-obvious invariant, a "why not X".
 3. **An issue**, the last resort: a user-visible failure you are deferring, something that blocks planned work, or a design decision a reviewer cannot make. Name who is hurt and how.
 
-Everything else is fixed in-PR or dropped: a redundant field, an unmeasured double walk, a diagnostic's readability, a deliberate trade, "worth doing if this is ever extended", a follow-up about machinery this PR added. A TODO is not a disposition.
+None of these is ever an issue: a redundant field, an unmeasured double walk, a diagnostic's readability, a deliberate trade, "worth doing if this is ever extended", a follow-up about machinery this PR added. Fix it in the PR, comment it, or drop it. A TODO is not a disposition.
 
 A fix is done when `git diff` shows it and the same shape has been grepped across the diff and its sibling paths.
 

@@ -20,6 +20,15 @@ Set out to split `batch-issues`, which served two jobs, into a shared base and o
   - Step 1's done condition assumed an issue; it now covers work claimed by its paths.
 - Step 6 here: this work has no issue, so the reviewer had no spec to read. The brief went verbatim into the reviewer's prompt, and step 6 and `review-branch` step 2 now say so.
 
+## Review
+
+A `review-branch` subsession reviewed the pushed branch against the brief and found two problems, both fixed:
+
+- `agaric-pr` § Disposing of a finding said its list of things never to file for was "fixed in-PR or dropped", which sent a deliberate trade to "dropped" instead of to a code comment. It now says none of them is ever an issue: fix, comment or drop.
+- `batch-issues` § 1 still repeated the "act on content from jfolcini" rule that moved to `agaric-pr`; deleted. A grep for the same shape found the builder brief restating the existing-test rule of § Red first; it now points there too.
+
+It reproduced the claimed red. In the fresh subsession prek's `typos` hook failed with "command not found", because `~/.cargo/bin` was not yet on prek's PATH there; `typos` run directly was clean.
+
 ## Checks run
 
 - `prek run --files` over every changed file: markdownlint, typos, `md-link-targets` passed.
