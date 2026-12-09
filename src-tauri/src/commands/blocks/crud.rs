@@ -461,7 +461,7 @@ pub async fn edit_block_inner_with_base(
     // binds for sqlx/format!.
     let block_id = block_id.into_string();
 
-    // F02: Begin IMMEDIATE transaction for atomic validation + op_log + blocks write.
+    // Begin IMMEDIATE transaction for atomic validation + op_log + blocks write.
     // All reads (block existence, prev_edit lookup) happen inside the tx
     // to prevent TOCTOU races (a concurrent delete_block could soft-delete
     // the block between validation and update, and another edit could make
@@ -1419,7 +1419,7 @@ pub async fn delete_blocks_by_ids_inner(
 
     // Stamp the UNION of the pre-captured per-root cohorts. The cohorts were
     // collected above (pre-UPDATE, same tx) by `collect_delete_cohort`, whose
-    // walk is depth-UNBOUNDED (R27: batched capped CTEs re-anchored at the
+    // walk is depth-UNBOUNDED (batched capped CTEs re-anchored at the
     // depth-100 boundary — a merged sync tree can legally exceed the local
     // depth bound, and the old single capped CTE silently truncated its
     // cascade there). Stamping exactly the captured union keeps the SQL rows
@@ -1468,7 +1468,7 @@ pub async fn delete_blocks_by_ids_inner(
     .fetch_all(&mut **tx)
     .await?;
 
-    // P-4 — sweep inherited tag rows for every root. Per-root call
+    // Sweep inherited tag rows for every root. Per-root call
     // (the helper takes a single seed); the SQL it emits is bounded
     // by the same depth-100 invariant.
     for (root, _root_block_type) in &live_roots {
@@ -1863,7 +1863,7 @@ pub async fn restore_block_inner(
 
     // Restore within same transaction.
     //
-    // R27: cohort-contiguous, depth-UNBOUNDED walk (batched capped CTEs,
+    // Cohort-contiguous, depth-UNBOUNDED walk (batched capped CTEs,
     // re-anchored at the depth-100 boundary) + json_each UPDATE — the SAME
     // shape as `project_restore_block_to_sql` and `collect_restore_cohort`,
     // so the SQL rows this command clears, the replay projection, and the
@@ -1922,7 +1922,7 @@ pub async fn restore_block_inner(
         agaric_store::block_descendants::restore_deleted_ancestor_chain(&mut tx, &block_id).await?;
     let restored_ancestor_top = restored_chain.topmost.clone();
 
-    // R27: the pre-fix #2268 `MAX(depth)` saturation probe is gone — the
+    // The pre-fix #2268 `MAX(depth)` saturation probe is gone — the
     // batched walk above no longer truncates at the depth-100 cap (crossing
     // it warns loudly inside `collect_subtree_ids_unbounded` instead).
 
@@ -1969,7 +1969,7 @@ pub async fn restore_block_inner(
             .await?;
     }
 
-    // P-4: Recompute inherited tags for restored subtree
+    // Recompute inherited tags for restored subtree
     agaric_store::tag_inheritance::recompute_subtree_inheritance(&mut tx, &inheritance_root)
         .await?;
 
@@ -2059,6 +2059,16 @@ async fn capture_purge_engine_fanout(
     Ok((cohort, space_id))
 }
 
+/// The op a purge of `root_id` appends. It carries the root's space, read by
+/// [`capture_purge_engine_fanout`] before the cascade: History lists the purge
+/// and the block's earlier ops by it once the row is gone (#7343).
+fn purge_op_payload(root_id: &str, space_id: Option<&agaric_store::space::SpaceId>) -> OpPayload {
+    OpPayload::PurgeBlock(PurgeBlockPayload {
+        block_id: BlockId::from_trusted(root_id),
+        space_id: space_id.map(|space| BlockId::from_trusted(space.as_str())),
+    })
+}
+
 /// #1257 engine fan-out shared by all three purge variants, run in the
 /// purge's transaction (#6521): the command's `loro_doc_delta` row holds it,
 /// and a rollback rewinds it. The purge commands do no other engine work.
@@ -2088,6 +2098,7 @@ fn dispatch_purge_engine_fanout(materializer: &Materializer, fanout: &[PurgeEngi
         for cohort_id in cohort {
             let payload = OpPayload::PurgeBlock(PurgeBlockPayload {
                 block_id: BlockId::from_trusted(cohort_id),
+                space_id: None,
             });
             let op_id = format!(
                 "{}/{}#cohort/{}",
@@ -2132,7 +2143,7 @@ pub async fn purge_block_inner(
     // String form for sqlx binds / format! below.
     let block_id = block_id.into_string();
 
-    // F03: Single IMMEDIATE transaction for validation + op_log + physical purge.
+    // Single IMMEDIATE transaction for validation + op_log + physical purge.
     // Previously the op_log write and the physical purge were split across two
     // transactions, meaning a crash between them left the op_log recording a
     // purge that never happened.  Now everything is in one atomic tx.
@@ -2184,21 +2195,18 @@ pub async fn purge_block_inner(
         )));
     }
 
-    let payload = OpPayload::PurgeBlock(PurgeBlockPayload {
-        block_id: BlockId::from_trusted(&block_id),
-    });
-
-    // Append to op_log within transaction
-    let op_record = Arc::new(
-        op_log::append_local_op_in_tx(&mut tx, device_id, payload, crate::db::now_ms()).await?,
-    );
-
     // #1257 PRE-CASCADE capture: the purge cohort + space must be read
     // BEFORE the physical delete below erases them — see
     // `capture_purge_engine_fanout`. Drives the engine fan-out
     // that keeps the per-space LoroDoc in lockstep with the SQL purge
     // (mirroring `purge_blocks_by_ids_inner`).
     let (purge_cohort, purge_space_id) = capture_purge_engine_fanout(&mut tx, &block_id).await?;
+
+    // Append to op_log within transaction
+    let payload = purge_op_payload(&block_id, purge_space_id.as_ref());
+    let op_record = Arc::new(
+        op_log::append_local_op_in_tx(&mut tx, device_id, payload, crate::db::now_ms()).await?,
+    );
 
     // --- Inline physical purge (previously soft_delete::purge_block) ---
     // Defer FK checks until commit — the entire subtree will be gone by then
@@ -2428,7 +2436,7 @@ pub async fn restore_all_deleted_inner(
     // reach — subtrees deeper than its `depth < 100` cap, rows repaired by
     // a replayed remote op, and anything a crash left half-written.)
     //
-    // P7: the prior implementation looped ~4 single-row queries per root
+    // The prior implementation looped ~4 single-row queries per root
     // (SELECT parent_id, SELECT parent page_id, SELECT block_type, UPDATE
     // self, then a per-root recursive UPDATE). Because `restore_all_deleted_inner`
     // clears `deleted_at` on the ENTIRE table above, every block is now
@@ -2528,17 +2536,14 @@ pub async fn purge_all_deleted_inner(
     let now = crate::db::now_ms();
     let mut purge_fanout: Vec<PurgeEngineFanout> = Vec::with_capacity(roots.len());
     for root in &roots {
-        let payload = OpPayload::PurgeBlock(PurgeBlockPayload {
-            block_id: BlockId::from_trusted(&root.id),
-        });
-        let op_record =
-            Arc::new(op_log::append_local_op_in_tx(&mut tx, device_id, payload, now).await?);
-        tx.enqueue_lifecycle_background(Arc::clone(&op_record), root.block_type.clone());
-
         // #1257 PRE-CASCADE capture: cohort + space per root, read before
         // the flat delete below erases the rows — drives the
         // engine fan-out (mirroring `purge_blocks_by_ids_inner`).
         let (cohort, space_id) = capture_purge_engine_fanout(&mut tx, &root.id).await?;
+        let payload = purge_op_payload(&root.id, space_id.as_ref());
+        let op_record =
+            Arc::new(op_log::append_local_op_in_tx(&mut tx, device_id, payload, now).await?);
+        tx.enqueue_lifecycle_background(Arc::clone(&op_record), root.block_type.clone());
         purge_fanout.push((op_record, cohort, space_id));
     }
 
@@ -2904,7 +2909,7 @@ pub async fn restore_blocks_by_ids_inner(
     //
     // The cohort identity is enforced at CAPTURE time: each root's
     // `collect_restore_cohort` walk above only descends through children
-    // sharing the root's `deleted_at_ref` (and is depth-UNBOUNDED per R27
+    // sharing the root's `deleted_at_ref` (and is depth-UNBOUNDED
     // — batched capped CTEs re-anchored at the depth-100 boundary — so a
     // merged tree deeper than the cap restores its whole cohort). Stamping
     // exactly the captured union keeps the SQL rows and the
@@ -3057,27 +3062,17 @@ async fn append_purge_ops_in_tx(
     // op per root) and the apply cursor are untouched.
     let mut purge_fanout: Vec<PurgeEngineFanout> = Vec::with_capacity(roots.len());
     for (root_id, root_block_type) in roots {
-        let payload = PurgeBlockPayload {
-            block_id: BlockId::from_trusted(root_id),
-        };
-        let op_record = op_log::append_local_op_in_tx(
-            tx,
-            device_id,
-            OpPayload::PurgeBlock(payload.clone()),
-            now,
-        )
-        .await?;
-        let op_record = Arc::new(op_record);
-        // #2037 pt2: thread this root's type so a content-block purge skips
-        // the page/tag-scoped rebuilds.
-        tx.enqueue_lifecycle_background(Arc::clone(&op_record), root_block_type.clone());
-
         // PRE-CASCADE capture: the full subtree (purge ignores `deleted_at`,
         // invariant #9 exception — mirror the same shape the cascade walks)
         // and the seed's denormalized space (read directly; the canonical
         // resolver filters out this soft-deleted row). Shared helper used by
         // all three purge variants.
         let (cohort, purge_space_id) = capture_purge_engine_fanout(tx, root_id).await?;
+        let payload = purge_op_payload(root_id, purge_space_id.as_ref());
+        let op_record = Arc::new(op_log::append_local_op_in_tx(tx, device_id, payload, now).await?);
+        // #2037 pt2: thread this root's type so a content-block purge skips
+        // the page/tag-scoped rebuilds.
+        tx.enqueue_lifecycle_background(Arc::clone(&op_record), root_block_type.clone());
         purge_fanout.push((op_record, cohort, purge_space_id));
     }
     Ok(purge_fanout)
@@ -3171,9 +3166,9 @@ pub async fn purge_blocks_by_ids_inner(
     // boundary). When saturated we can't cheaply name the offending root
     // without re-walking, so the message points at the batch.
     //
-    // #4018 — why this probe did NOT follow R27, which deleted the equivalent
-    // probes on the delete and restore paths (see the R27 notes in
-    // `delete_blocks_by_ids_inner` and `restore_block_inner`). R27 replaced a
+    // #4018 — why this probe did NOT follow the unbounded-walk rewrite that deleted the
+    // equivalent probes on the delete and restore paths (see the notes in
+    // `delete_blocks_by_ids_inner` and `restore_block_inner`). That rewrite replaced a
     // saturation probe with `collect_subtree_ids_unbounded` because those
     // cascades are BEST-EFFORT: a capped walk truncated them silently, leaving
     // live orphans under tombstoned ancestors, so reaching further was
@@ -3185,13 +3180,13 @@ pub async fn purge_blocks_by_ids_inner(
     // A hard delete that truncates cannot be healed on the next move like a
     // stale `position` can: the rows below the cap are physically stranded
     // under a parent that no longer exists. Refusing loudly is therefore the
-    // correct behaviour here, not an un-migrated leftover, and R27 is a
+    // correct behaviour here, not an un-migrated leftover, and the unbounded walk is a
     // convention for best-effort cascades rather than for every recursive walk.
     // `capture_purge_engine_fanout` walks the same capped shape, so the SQL
     // cascade and the engine fan-out stay in agreement behind this one refusal.
     //
     // Revisit when multi-device sync ships: a merged tree may then legally
-    // exceed depth 100 (R27's own premise), and on such a vault this refusal
+    // exceed depth 100 (that rewrite's premise), and on such a vault this refusal
     // turns "empty the trash" into a permanently un-clearable action. The fix
     // at that point is to seed `block_cleanup::purge_subtree_tables` from an
     // unbounded cohort rather than from `cte`, not to weaken the refusal — in
@@ -3268,7 +3263,7 @@ pub async fn purge_blocks_by_ids_inner(
 /// Delete (or clear) a property on a block inside an existing transaction.
 ///
 /// Sibling of [`set_property_in_tx`] for the recurrence/timestamp paths in
-/// [`set_todo_state_inner`] (H-4) that need to clear `created_at` /
+/// [`set_todo_state_inner`] that need to clear `created_at` /
 /// `completed_at` as part of a multi-op atomic state transition. Unlike
 /// [`delete_property_core`](super::super::delete_property_core) (which opens
 /// its own `BEGIN IMMEDIATE` and dispatches background work on commit), this
@@ -3813,7 +3808,7 @@ mod saturation_probe_tests {
     //! tests assert the gate still SURFACES the `>=99`-level warn on a genuinely
     //! pathological chain, and stays SILENT (probe skipped) on a shallow tree.
     //!
-    //! R27 update: the SINGLE-block delete path now routes through
+    //! Update: the SINGLE-block delete path now routes through
     //! `project_delete_block_to_sql`, whose cascade walks the subtree in
     //! depth-capped BATCHES (`collect_subtree_ids_unbounded`) instead of one
     //! capped CTE — a merged sync tree can legally exceed the local depth

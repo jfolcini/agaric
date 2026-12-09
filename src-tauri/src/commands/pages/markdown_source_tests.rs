@@ -176,7 +176,7 @@ fn arb_line() -> impl Strategy<Value = String> {
         "", "- ", "-", "1. ", "* ", "+ ", "1) ", "-\t", "# ", "## ", "[ ] ", "[x] ", "[/] ",
         "[-] ", "\\", "\\- ", "\\* ", "\\## ", "\\[ ] ", "  ",
     ];
-    // A planning line, which only an import reads (D7), bare and escaped.
+    // A planning line, which only an import reads, bare and escaped.
     const PLANNING: [&str; 2] = ["SCHEDULED", "\\DEADLINE"];
     prop_oneof![
         4 => (proptest::sample::select(&PREFIXES[..]), arb_prose())
@@ -527,7 +527,7 @@ fn a_last_line_the_anchor_makes_property_shaped_reads_back_as_text() {
     assert!(block.properties.is_empty(), "md:\n{md}");
 }
 
-/// Only an import reads a planning line (D7), so the buffer and a copy write
+/// Only an import reads a planning line, so the buffer and a copy write
 /// one, and a `\SCHEDULED:` the user typed, as the text it is.
 #[test]
 fn a_planning_line_is_written_as_text_in_the_buffer_and_a_copy() {

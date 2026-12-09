@@ -5,7 +5,7 @@
 //!   `service.version = <crate version>` (no host/user/PII identifiers),
 //! - a **`BatchSpanProcessor`** wrapping the file exporter, so span export
 //!   happens on a background worker and never blocks the command hot path,
-//! - OPTIONALLY (M8), when `config.endpoint` is `Some` — i.e. the user opted in
+//! - OPTIONALLY, when `config.endpoint` is `Some` — i.e. the user opted in
 //!   via a loopback `AGARIC_OTEL_ENDPOINT` — a SECOND `BatchSpanProcessor`
 //!   wrapping the opt-in OTLP/HTTP exporter (see `super::otlp`). Spans then
 //!   fan out to BOTH the local file and the loopback collector; the file sink
@@ -14,7 +14,7 @@
 //! - a `ParentBased(TraceIdRatioBased(ratio))` sampler driven by
 //!   [`ObservabilityConfig::sampling_ratio`], shared by both processors.
 //!
-//! [`build_logger_provider`] (M1b) owns the same resource + a
+//! [`build_logger_provider`] owns the same resource + a
 //! **`BatchLogProcessor`** wrapping the file log exporter; the OTel logs bridge
 //! feeds it `tracing` events as span-correlated `LogRecord`s.
 //!
@@ -42,7 +42,7 @@ const TRACER_SCOPE: &str = "agaric";
 /// `service.version = <crate version>` and nothing else — no host name, user,
 /// or other PII identifier. Built identically for all signals so a span, its
 /// correlated logs, and the metrics emitted in the same run agree on the
-/// resource. `pub(super)` so the M6 metrics provider
+/// resource. `pub(super)` so the metrics provider
 /// ([`super::metrics::build_meter_provider`]) reuses the *exact* same resource
 /// rather than duplicating it.
 pub(super) fn resource() -> Resource {
@@ -63,7 +63,7 @@ pub(super) fn resource() -> Resource {
 /// `exporter` is generic over `SpanExporter` so the file exporter (or any
 /// future swap) drops in unchanged.
 ///
-/// M8 — when `config.endpoint` is `Some(ep)` (the user opted into the
+/// When `config.endpoint` is `Some(ep)` (the user opted into the
 /// loopback-validated OTLP collector), a SECOND `BatchSpanProcessor` wrapping
 /// the opt-in OTLP exporter is added so spans fan out to BOTH sinks. The OTLP
 /// exporter is built via `super::otlp::build_otlp_span_exporter`; if it
@@ -89,7 +89,7 @@ where
         // zero-egress sink.
         .with_batch_exporter(exporter);
 
-    // M8 — additive, opt-in loopback OTLP egress. `config.endpoint` is `Some`
+    // Additive, opt-in loopback OTLP egress. `config.endpoint` is `Some`
     // only when the user set a loopback-validated `AGARIC_OTEL_ENDPOINT`
     // (see `config::validate_loopback_endpoint`). A failed build leaves the
     // provider file-only.
@@ -102,7 +102,7 @@ where
     builder.build()
 }
 
-/// Build an `SdkLoggerProvider` from an owned log `exporter` (M1b).
+/// Build an `SdkLoggerProvider` from an owned log `exporter`.
 ///
 /// Uses `with_batch_exporter` (the dedicated-worker `BatchLogProcessor`) so log
 /// export happens off the hot path, with the same `resource` as the tracer

@@ -736,7 +736,7 @@ async fn block_links_source_lookup_uses_pk_autoindex() {
 }
 
 // ======================================================================
-// P-7: Write pool allows two connections
+// Write pool allows two connections
 // ======================================================================
 
 #[tokio::test]
@@ -984,7 +984,7 @@ use agaric_store::op_log::OpRecord;
 /// Build a non-roundtrippable but structurally-valid `OpRecord` for
 /// tests that only care about whether dispatch *fires* (the
 /// materializer's internal payload parse will fail and emit a
-/// `warn`, which is exactly what `dispatch_background_or_warn`
+/// `warn`, which is exactly what `Materializer::dispatch_commit`
 /// promises to do). No real op-log row is written.
 fn fake_op_record(device_id: &str, seq: i64, op_type: &str) -> OpRecord {
     OpRecord {
@@ -4144,8 +4144,8 @@ async fn blocks_deleted_at_ms_backfill_handles_null_and_value_376() {
 // Issue #606 — blocks rebuilds cascade-wipe AUTHORITATIVE satellites.
 //
 // `page_aliases.page_id` (0061) and `block_drafts.block_id` (0038) carry
-// `REFERENCES blocks(id) ON DELETE CASCADE`. Unlike attachments /
-// properties / tags, NEITHER re-materializes from the op log at boot:
+// `REFERENCES blocks(id) ON DELETE CASCADE`. NEITHER re-materializes at
+// boot (nor, since #616, do attachments / properties / tags):
 // page_aliases is an engine projection only disaster recovery reprojects
 // (it had no op_log entries before #5387) and block_drafts is
 // device-local. So the `DROP TABLE blocks` in each shipped rebuild
@@ -4300,9 +4300,9 @@ async fn legacy_satellite_counts(pool: &SqlitePool, block_id: &str) -> (i64, i64
 /// it binds `block_drafts.draft_anchor_seq`/`draft_anchor_device`, which 0092
 /// adds (#3438 — this said "available after 0089", which is the wrong boundary).
 /// Register through the canonical `is_space` property trigger and assert the
-/// precondition before stamping the member. The fixture performs no later
-/// property writes: the rebuild DROP cascade removes this derived property,
-/// so it cannot re-fire the trigger and heal a lost registry row afterward.
+/// precondition before stamping the member. It also gives the member one row
+/// in every other child the rebuild must restore (attachments, page_opens,
+/// sync_deferred_purges, block_tags) — `child_rows_606` reads them back.
 async fn seed_registered_space_with_member_and_satellites(
     pool: &SqlitePool,
     space_id: &str,
@@ -4378,6 +4378,53 @@ async fn seed_registered_space_with_member_and_satellites(
     .execute(pool)
     .await
     .unwrap();
+    sqlx::query(
+        "INSERT INTO attachments \
+             (id, block_id, mime_type, filename, size_bytes, fs_path, created_at) \
+             VALUES ('ATT606', ?, 'text/plain', 'a.txt', 1, 'attachments/ATT606.txt', 1755259200000)",
+    )
+    .bind(member_id)
+    .execute(pool)
+    .await
+    .unwrap();
+    sqlx::query("INSERT INTO page_opens (page_id, opened_ms) VALUES (?, 1755259200000)")
+        .bind(member_id)
+        .execute(pool)
+        .await
+        .unwrap();
+    sqlx::query("INSERT INTO sync_deferred_purges (block_id) VALUES (?)")
+        .bind(member_id)
+        .execute(pool)
+        .await
+        .unwrap();
+    sqlx::query("INSERT INTO block_tags (block_id, tag_id) VALUES (?, ?)")
+        .bind(member_id)
+        .bind(space_id)
+        .execute(pool)
+        .await
+        .unwrap();
+}
+
+/// The seeded rows of the children a post-0089 rebuild restores, in the order
+/// is_space property, attachment, page open, deferred purge, tag.
+async fn child_rows_606(pool: &SqlitePool, space_id: &str, member_id: &str) -> [i64; 5] {
+    let (property, attachment, open, purge, tag): (i64, i64, i64, i64, i64) = sqlx::query_as(
+        "SELECT \
+             (SELECT COUNT(*) FROM block_properties \
+               WHERE block_id = ?1 AND key = 'is_space' AND value_text = 'true'), \
+             (SELECT COUNT(*) FROM attachments \
+               WHERE block_id = ?2 AND fs_path = 'attachments/ATT606.txt'), \
+             (SELECT COUNT(*) FROM page_opens \
+               WHERE page_id = ?2 AND opened_ms = 1755259200000), \
+             (SELECT COUNT(*) FROM sync_deferred_purges WHERE block_id = ?2), \
+             (SELECT COUNT(*) FROM block_tags WHERE block_id = ?2 AND tag_id = ?1)",
+    )
+    .bind(space_id)
+    .bind(member_id)
+    .fetch_one(pool)
+    .await
+    .unwrap();
+    [property, attachment, open, purge, tag]
 }
 
 /// Assert exact registry ownership, member linkage, and satellite payload.
@@ -4454,6 +4501,12 @@ async fn assert_registered_space_state(
             Some("DEV606ANCHOR".to_string())
         )),
         "{stage}: the exact draft payload, anchor seq, and anchor device must survive"
+    );
+
+    assert_eq!(
+        child_rows_606(pool, space_id, member_id).await,
+        [1, 1, 1, 1, 1],
+        "{stage}: the is_space property, attachment, page open, deferred purge and tag must survive"
     );
 }
 
@@ -4546,9 +4599,10 @@ async fn future_blocks_rebuild_migrations_must_preserve_authoritative_state_606(
              pins the initial spaces backfill and membership preservation"
     );
 
-    // Every post-0089 rebuild must preserve all authoritative state. The
-    // fixture writes the canonical property only before the rebuild; no
-    // post-migration write can re-fire the trigger to heal a lost row.
+    // Every post-0089 rebuild must preserve all authoritative state. Its
+    // restore of the canonical property re-fires the is_space trigger, which
+    // would heal a missing registry restore here; `migrations-rebuild-cascade`
+    // is what rejects that omission.
     for rebuild in rebuilds
         .iter()
         .copied()
@@ -4725,6 +4779,11 @@ async fn agents_md_table_rebuild_recipe_preserves_authoritative_state_606() {
              -- 1. Snapshot every authoritative row and membership.\n\
              CREATE TEMP TABLE _keep_page_aliases AS SELECT * FROM page_aliases;\n\
              CREATE TEMP TABLE _keep_block_drafts AS SELECT * FROM block_drafts;\n\
+             CREATE TEMP TABLE _keep_attachments AS SELECT * FROM attachments;\n\
+             CREATE TEMP TABLE _keep_page_opens AS SELECT * FROM page_opens;\n\
+             CREATE TEMP TABLE _keep_sync_deferred_purges AS SELECT * FROM sync_deferred_purges;\n\
+             CREATE TEMP TABLE _keep_block_properties AS SELECT * FROM block_properties;\n\
+             CREATE TEMP TABLE _keep_block_tags AS SELECT * FROM block_tags;\n\
              CREATE TEMP TABLE _keep_spaces AS SELECT * FROM spaces;\n\
              CREATE TEMP TABLE _keep_block_spaces AS\n\
                  SELECT id AS block_id, space_id FROM blocks WHERE space_id IS NOT NULL;\n\
@@ -4745,8 +4804,18 @@ async fn agents_md_table_rebuild_recipe_preserves_authoritative_state_606() {
               WHERE id IN (SELECT block_id FROM _keep_block_spaces);\n\
              INSERT INTO page_aliases SELECT * FROM _keep_page_aliases;\n\
              INSERT INTO block_drafts SELECT * FROM _keep_block_drafts;\n\
+             INSERT INTO attachments SELECT * FROM _keep_attachments;\n\
+             INSERT INTO page_opens SELECT * FROM _keep_page_opens;\n\
+             INSERT INTO sync_deferred_purges SELECT * FROM _keep_sync_deferred_purges;\n\
+             INSERT INTO block_properties SELECT * FROM _keep_block_properties;\n\
+             INSERT INTO block_tags SELECT * FROM _keep_block_tags;\n\
              DROP TABLE _keep_page_aliases;\n\
              DROP TABLE _keep_block_drafts;\n\
+             DROP TABLE _keep_attachments;\n\
+             DROP TABLE _keep_page_opens;\n\
+             DROP TABLE _keep_sync_deferred_purges;\n\
+             DROP TABLE _keep_block_properties;\n\
+             DROP TABLE _keep_block_tags;\n\
              DROP TABLE _keep_spaces;\n\
              DROP TABLE _keep_block_spaces;"
     );

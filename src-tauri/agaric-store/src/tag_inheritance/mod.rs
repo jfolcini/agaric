@@ -1,4 +1,4 @@
-//! Incremental maintenance of the `block_tag_inherited` cache table (P-4).
+//! Incremental maintenance of the `block_tag_inherited` cache table.
 //!
 //! The table stores inherited tag relationships: when a block has a tag in
 //! `block_tags`, all its non-deleted descendants inherit that tag. This module

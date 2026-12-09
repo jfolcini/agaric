@@ -5,7 +5,7 @@
 //! [`crate::provider`]. It is added to the existing registry
 //! chain in `init_logging` alongside the stderr and JSON-file layers.
 //!
-//! # Filtering (M1a behaviour)
+//! # Filtering
 //!
 //! This layer carries no per-layer filter, so it inherits the registry's
 //! global `EnvFilter` (the same `RUST_LOG` / `agaric=info` filter the log
@@ -13,7 +13,7 @@
 //! be logged. Because the default filter is `agaric=info`, the instrumented
 //! commands are annotated at `level = "info"` so they pass it.
 //!
-//! Future refinement (not M1a): attach a dedicated per-layer filter here
+//! Future refinement: attach a dedicated per-layer filter here
 //! (`.with_filter(...)`) so OTel can capture sub-`info` spans independently of
 //! what is logged to stderr/file — useful for deep tracing without flooding
 //! the human-readable logs.
@@ -33,7 +33,7 @@ use super::provider::tracer;
 ///
 /// The layer keeps `tracing-opentelemetry`'s default `context_activation`,
 /// which attaches each span's OTel context as *current* on enter. That is what
-/// lets the M1b logs bridge ([`build_logs_layer`]) correlate a `tracing` event
+/// lets the logs bridge ([`build_logs_layer`]) correlate a `tracing` event
 /// to the span it fired inside: the SDK logger reads the active span from the
 /// current OTel context, which this layer — not the bridge — populates.
 pub fn build_trace_layer(provider: &SdkTracerProvider) -> Box<dyn Layer<Registry> + Send + Sync> {
@@ -42,8 +42,7 @@ pub fn build_trace_layer(provider: &SdkTracerProvider) -> Box<dyn Layer<Registry
         .boxed()
 }
 
-/// Build the boxed OpenTelemetry **logs** bridge layer for the global registry
-/// (M1b).
+/// Build the boxed OpenTelemetry **logs** bridge layer for the global registry.
 ///
 /// `OpenTelemetryTracingBridge` turns each `tracing` event that passes the
 /// registry's `EnvFilter` into an OTel `LogRecord` emitted through `provider`.

@@ -31,7 +31,7 @@ fail-fast = false
 retries = 0
 # Generous per-test timeout (DB-backed tests may be slow on cold cache)
 slow-timeout = { period = "30s", terminate-after = 2 }
-# PEND-41 R25 — wait this long for subprocess cleanup before flagging a leak.
+# Wait this long for subprocess cleanup before flagging a leak.
 # sync_daemon tests spawn TCP listeners that occasionally need a moment to
 # release sockets; 30s is generous enough to avoid false-positive leak reports.
 leak-timeout = "30s"
@@ -83,7 +83,7 @@ setup = "iroh-no-proxy-windows"
 #   * apply_reproject_proptest::{b2,b3,b4} (#1683) — drive dozens of generated
 #     op-chains through the full engine→SQL reprojection pipeline (a Loro engine +
 #     DB pools per case).
-#   (#3612 dropped perf26_draft_recovery_at_10k_ops from this list. Its ~50s was
+#   (#3612 dropped draft_recovery_at_10k_ops from this list. Its ~50s was
 #   never its own subject: the fixture seeded 10K ops via `append_local_op_in_tx`,
 #   which does not materialize them, so `recover_at_boot`'s Step 1.5 boot replay
 #   drained all 10K through the Materializer/Loro apply pipeline before draft
@@ -243,7 +243,7 @@ final-status-level = "flaky"
 # move_sync_proptest (#5712), mirror_round_trip (#5363), and
 # duplicate_block_over_one_undo_of_ops_is_refused_and_writes_nothing, which
 # writes up to `MAX_BATCH_BLOCK_IDS` ops.
-# (perf26_draft_recovery dropped in #3612 — see the default-profile note above:
+# (draft_recovery_at_10k_ops dropped in #3612 — see the default-profile note above:
 # it runs in ~0.7s now, so even a 3× coverage build stays far under 30s.)
 [[profile.ci.overrides]]
 filter = 'test(/apply_reproject_proptest::/) | test(/replay_streams_all_rows_across_multiple_chunks_1574/) | test(/a_snapshot_past_the_old_frame_cap_syncs_over_quic_5761/) | test(/n_way_concurrent_mixed_streams_all_to_all_converges/) | test(/move_sync_proptest::/) | test(/mirror_round_trip::/) | test(/duplicate_block_over_one_undo_of_ops_is_refused_and_writes_nothing/)'

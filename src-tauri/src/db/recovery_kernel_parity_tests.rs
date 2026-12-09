@@ -43,7 +43,7 @@
 //!    The same corpus carries the #4233 CONVERGENCE pin on the delete cascade's
 //!    REACH: a live block under an already-tombstoned child must get the same
 //!    `deleted_at` from both interpreters. Divergence here is not a documented
-//!    trade — it decides whether R9's Pass C sweep can still heal the row.
+//!    trade — it decides whether the Pass C sweep can still heal the row.
 //!
 //! ## How the two arms stay byte-aligned on op ordering / timestamps
 //!
@@ -420,6 +420,7 @@ async fn purge_via_kernel(
 ) {
     let payload = OpPayload::PurgeBlock(PurgeBlockPayload {
         block_id: BlockId::from_trusted(id),
+        space_id: None,
     });
     let record = agaric_store::op_log::append_local_op(pool, DEVICE_ID, payload)
         .await

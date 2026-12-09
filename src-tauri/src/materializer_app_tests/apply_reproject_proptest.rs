@@ -275,12 +275,12 @@ async fn seed_page_via_engine(
 ///   path lives in `engine_path_tests::\
 ///   apply_op_tx_remote_purge_of_soft_deleted_block_clears_engine_tombstone_2868`;
 ///   engine-layer purge mechanics in `loro::engine_proptest`'s `Purge` arm;
-///   plus the B1 NonReversible classification.
+///   plus the NonReversible classification.
 /// * `AddAttachment` / `DeleteAttachment` — attachment apply writes the
 ///   `attachments` table + touches the filesystem (`fs_path`) and does not
 ///   affect `parent_id` / `position` / `block_links` / `block_properties`, so it
 ///   is orthogonal to the reprojection pipeline these tests target. Attachment
-///   coverage lives in the B1 inverse-law property.
+///   coverage lives in the inverse-law property.
 /// * `SetProperty(space)` (#4679) — a page-group space migration prunes the
 ///   group from one per-space engine and re-seeds it into another
 ///   (`apply_set_property_via_loro`'s #2907 arm), while B2's rank check and
@@ -329,7 +329,7 @@ fn prepare_chain(payloads: Vec<OpPayload>) -> Vec<OpPayload> {
 /// **#4679:** every `SetProperty(space)` is re-targeted onto [`PAGE_ID`]. The
 /// harness draws its target from the live CONTENT blocks, but production only
 /// accepts the `space` key on a page or a top-level tag
-/// (`set_property_in_tx`'s R17 guard) and projects it as a whole-page-group
+/// (`set_property_in_tx`'s `space` guard) and projects it as a whole-page-group
 /// `blocks.space_id` write — so the page is the one target that makes the op
 /// something production can produce. The `value_ref` is left as generated:
 /// one of the two registered spaces, so the chain migrates the page group
@@ -360,7 +360,7 @@ fn prepare_chain_b5(payloads: Vec<OpPayload>) -> Vec<OpPayload> {
             // null the whole page group's space and trip B5's own zero
             // `sql_only_fallback` guard on the next op. Dropping it is what is
             // left, and it costs nothing: production can never emit this pair.
-            // The R17 guard means the command layer only ever writes `space` on
+            // The `space` guard means the command layer only ever writes `space` on
             // a page, so a `DeleteProperty(space)` on a CONTENT block is a
             // shape only the generator can build — and one the new
             // `blocks.space_id` artefact correctly reports, because
@@ -1081,7 +1081,7 @@ proptest! {
     /// chain driven through the production apply path, the derived state must
     /// equal an independent from-base rebuild.
     ///
-    /// This is the T3 gate: `pages_cache`'s two aggregate columns are
+    /// This is the reconciliation gate: `pages_cache`'s two aggregate columns are
     /// hand-maintained per `PreOpState` arm, and until now nothing recomputed
     /// them from `blocks` + `block_links` and diffed the result. The oracle
     /// (`crate::reconciliation_oracle`) folds both columns in Rust over raw row

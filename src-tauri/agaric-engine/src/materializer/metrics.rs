@@ -64,7 +64,7 @@ pub struct QueueMetrics {
     /// folded in rather than counted separately.
     pub bg_errors: AtomicU64,
     /// Foreground `ApplyOp` / `BatchApplyOps` tasks dropped after the
-    /// 100ms in-memory retry exhausted (C-2a).
+    /// 100ms in-memory retry exhausted.
     ///
     /// The foreground queue intentionally retries failing apply tasks
     /// only once before dropping them — the assumption is that a
@@ -402,7 +402,7 @@ pub struct StatusInfo {
     /// that only debug/test builds can reach.
     pub bg_errors: u64,
     /// Foreground `ApplyOp` / `BatchApplyOps` tasks dropped after the
-    /// 100ms in-memory retry exhausted (C-2a). Surfaces
+    /// 100ms in-memory retry exhausted. Surfaces
     /// silent materializer divergence: a non-zero value means an
     /// apply-op landed in the op log but never reached the
     /// materialized `blocks` table on this run. Pair with the

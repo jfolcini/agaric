@@ -61,7 +61,7 @@ pub use search::sanitize_fts_query;
 // answer a term under the trigram floor with the search path's predicate.
 pub(crate) use filter_builder::shown_text_contains;
 pub(crate) use search::{ParsedQuery, parse_query};
-// BE-2 — the partitioned IPC command validates its
+// The partitioned IPC command validates its
 // `page_limit` / `block_limit` against this ceiling and rejects an
 // over-limit request (the cursor path rejects via `PageRequest::new`).
 // `pub` (widened from `pub(crate)` in #2621, wave S4d) so the relocated

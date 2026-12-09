@@ -212,7 +212,7 @@ fn partitions_from_probe_windows(
     // must be measured against the *clamped* limit; otherwise an
     // over-cap `limit` (e.g. 200) would compare a ≤ 101-row result
     // against 200 and never report `has_more`. The command layer
-    // (`search_blocks_partitioned_inner`, BE-2) now rejects over-cap
+    // (`search_blocks_partitioned_inner`) now rejects over-cap
     // limits up front, but this helper is also called directly in tests,
     // so the clamp keeps the probe self-consistent.
     let max_results_usize = usize::try_from(MAX_SEARCH_RESULTS).unwrap_or(usize::MAX);

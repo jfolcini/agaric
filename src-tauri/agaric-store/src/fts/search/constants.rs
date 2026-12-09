@@ -59,7 +59,7 @@ pub(crate) const FTS_QUERY_WARN_MS: u128 = 1_000;
 /// Phase 1 — also used by `search_fts_partitioned` as the
 /// ceiling on the combined `page_limit + block_limit` fetch.
 ///
-/// BE-2 — re-exported via `crate::fts` so the partitioned IPC
+/// Re-exported via `crate::fts` so the partitioned IPC
 /// command can validate `page_limit` / `block_limit` against the same
 /// ceiling and **reject** (not silently cap) an over-limit request,
 /// matching the cursor path's `PageRequest::new` contract.

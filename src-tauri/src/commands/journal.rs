@@ -743,7 +743,7 @@ pub async fn list_journal_days_inner(
 ///
 /// This replaces the frontend pattern of calling `listBlocks({
 /// block_type: 'page', limit: 500 })` and scanning a JS Map — which broke
-/// when the backend clamped `limit` to 100 (F06) and newer pages fell
+/// when the backend clamped `limit` to 100 and newer pages fell
 /// off the end of the result set.
 ///
 /// The query is backed by `idx_blocks_journal_date` (migration 0047), a

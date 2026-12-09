@@ -16,7 +16,7 @@
 //! **test/bench-only primitives with no production callers**, backed by a
 //! single-shot, depth-100-capped CTE. Production moved on: the single-block
 //! delete/restore commands now walk the subtree depth-UNBOUNDED in batches
-//! (`agaric_store::block_descendants::collect_subtree_ids_unbounded`, R27)
+//! (`agaric_store::block_descendants::collect_subtree_ids_unbounded`)
 //! and restore additionally walks UPWARD to reconnect a block restored
 //! under a still-tombstoned parent (`restore_deleted_ancestor_chain`,
 //! #1884) — neither of which the retired primitives ever did. So the old
@@ -47,7 +47,7 @@
 //! `delete_restore_convergence_tests`. (The same is true of the `_r27`
 //! unit tests this file mirrors.)
 //!
-//! **Scope note.** TREE_LEN stays capped at 20 (unchanged) — the R27
+//! **Scope note.** TREE_LEN stays capped at 20 (unchanged) — the
 //! batched-walk re-anchoring at the depth-100 boundary is NOT separately
 //! exercised here (it would require trees far deeper than the #333
 //! SLOW-test budget this file already fought to stay under). That reach is

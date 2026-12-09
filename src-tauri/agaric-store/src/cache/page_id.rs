@@ -52,7 +52,7 @@ struct PageIdDiff {
     /// cycle members that currently carry a stale value).
     to_null: Vec<String>,
     /// Number of blocks whose `page_id` was resolved past the depth-100
-    /// ancestor-CTE cap by the iterative extension (R27). Non-zero only
+    /// ancestor-CTE cap by the iterative extension. Non-zero only
     /// for pathologically deep (merged-sync) trees; surfaced as a warn.
     extended: u64,
 }
@@ -61,7 +61,7 @@ struct PageIdDiff {
 /// current `blocks.page_id` column, reading everything from `conn`.
 ///
 /// Desired state is derived exactly as the old full-rewrite did — the
-/// within-cap ancestor CTE ([`DESIRED_PAGE_ID_SQL`]) plus the R27 iterative
+/// within-cap ancestor CTE ([`DESIRED_PAGE_ID_SQL`]) plus the iterative
 /// extension for blocks deeper than `DESCENDANT_DEPTH_CAP` — but into an
 /// in-memory map instead of an inline `blocks` UPDATE. The returned
 /// [`PageIdDiff`] therefore reaches a state byte-identical to the old
@@ -79,7 +79,7 @@ async fn compute_page_id_diff(conn: &mut SqliteConnection) -> Result<PageIdDiff,
         .await?;
     let mut desired: HashMap<String, String> = pairs.into_iter().collect();
 
-    // R27 extension: blocks deeper than the depth-100 cap resolved no page
+    // Extension: blocks deeper than the depth-100 cap resolved no page
     // ancestor within the CTE. Copy the parent's already-resolved page_id
     // one level further down, iterating to a fixpoint — the exact monotone
     // fill the old `extend_page_ids_below_depth_cap` did in SQL, but on the
@@ -186,7 +186,7 @@ async fn apply_page_id_diff(tx: &mut SqliteConnection, diff: &PageIdDiff) -> Res
     Ok(written)
 }
 
-/// Emit the R27 depth-cap-crossing warn (LOUD, never a silent NULL) when
+/// Emit the depth-cap-crossing warn (LOUD, never a silent NULL) when
 /// the extension resolved any block past the depth-100 ancestor-CTE cap.
 fn warn_if_extended(extended: u64) {
     if extended > 0 {
@@ -202,7 +202,7 @@ fn warn_if_extended(extended: u64) {
 /// Diff-based rebuild of `page_id` for all blocks (#2668).
 ///
 /// Computes the desired `block_id → page_id` mapping (the recursive
-/// ancestor walk plus the R27 depth-cap extension), diffs it against the
+/// ancestor walk plus the depth-cap extension), diffs it against the
 /// live `blocks.page_id` column, and writes ONLY the rows whose value
 /// changed. The final cache state is byte-identical to the pre-#2668
 /// full-rewrite; an up-to-date vault writes zero `blocks` rows.
@@ -990,7 +990,7 @@ mod tests {
         );
     }
 
-    /// R27: a merged (sync-composed) tree can legally exceed the depth-100
+    /// A merged (sync-composed) tree can legally exceed the depth-100
     /// ancestor-CTE cap. The full rebuild must keep deriving `page_id` for
     /// blocks more than 100 parent-steps below their page (pre-fix they
     /// resolved no page ancestor and were left/reset to NULL — invisible to
@@ -1045,7 +1045,7 @@ mod tests {
         );
     }
 
-    /// R27 (split variant): the read/write-split rebuild NULL-resets every
+    /// Split variant: the read/write-split rebuild NULL-resets every
     /// `page_id` before re-stamping — it must not destroy a deep block's
     /// previously-correct value (pre-fix, blocks below the depth-100 cap
     /// were reset to NULL and never re-stamped).

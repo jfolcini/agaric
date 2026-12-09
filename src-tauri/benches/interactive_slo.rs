@@ -1396,7 +1396,7 @@ fn bench_list_blocks(c: &mut Criterion) {
 
 /// `batch_resolve` — resolve 50 ids in a 100K DB. Budget: 1 ms.
 ///
-/// SQL-review Phase 4 (commit `4a4128fd`) tightened the space filter
+/// Commit `4a4128fd` tightened the space filter
 /// from `COALESCE(b.page_id, b.id) IN (...)` to `b.page_id IN (...)`,
 /// matching the invariant migration 0066 backfilled. The fixture must
 /// therefore set `page_id` to a non-NULL page that carries the `space`
@@ -4545,7 +4545,7 @@ fn bench_list_page_links(c: &mut Criterion) {
     let pool = rt.block_on(fresh_pool(&dir, "slo_page_links"));
     rt.block_on(seed_pages_with_links(&pool, FIXTURE_SIZE));
     rt.block_on(assign_all_to_slo_space(&pool));
-    // SQL-review §H-2: the fixture seeds `block_links` directly,
+    // The fixture seeds `block_links` directly,
     // bypassing the materializer's per-`ReindexBlockLinks` rollup. Run
     // a single `rebuild_page_link_cache` so the read path can hit the
     // cache (the production hot path is populated incrementally; this

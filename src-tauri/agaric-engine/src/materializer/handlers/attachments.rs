@@ -1,5 +1,5 @@
 //! Attachment apply handlers and the orphaned-attachment cleanup
-//! reconciliation (C-3c).
+//! reconciliation.
 
 use super::*;
 
@@ -12,7 +12,7 @@ use super::*;
 /// Maximum number of attachment files inspected per batch before
 /// yielding the runtime. Bounding the chunk size prevents a vault with
 /// thousands of attachments from blocking the materializer for seconds
-/// at a time (C-3c).
+/// at a time.
 pub(super) const CLEANUP_BATCH_SIZE: usize = 1000;
 
 /// Inter-batch yield duration in milliseconds. Combined with
@@ -109,8 +109,9 @@ pub const DELETED_ATTACHMENT_RETENTION_MS: i64 = 7 * 24 * 60 * 60 * 1000;
 /// `DeleteAttachmentPayload::fs_path` is captured from the LIVE row inside the
 /// delete's own transaction, and `reverse::attachment_ops` reconstructs the
 /// undo's `add_attachment` from that same field, so this is byte-for-byte the
-/// path the undo will stat. Ops predating C-3 carry no `fs_path` (`NULL` here)
-/// and legacy ones carry `""`; neither names anything, so both are dropped.
+/// path the undo will stat. `delete_attachment` ops written before they
+/// recorded `fs_path` carry none (`NULL` here) and legacy ones carry `""`;
+/// neither names anything, so both are dropped.
 ///
 /// Read on the WRITE pool rather than the reader: a read replica that lagged
 /// the writer would omit a delete that just committed, and the cost of being
@@ -227,14 +228,14 @@ async fn gc_race_rendezvous(relative_str: &str) {
     }
 }
 
-/// C-3c — reconcile the `attachments/` directory under
+/// Reconcile the `attachments/` directory under
 /// `app_data_dir` against the rows of the `attachments` table.
 ///
 /// For every file under `<app_data_dir>/attachments/` (recursively),
 /// we check whether the file's relative path is referenced by any row
 /// in the `attachments` table. Files with no referencing row are
-/// orphans (left behind by the historical leak before C-3a/b shipped,
-/// or by any future code path that drops `fs_path` from a payload)
+/// orphans (left behind by the historical leak before delete-time `fs_path`
+/// capture and unlinking shipped, or by any future code path that drops `fs_path` from a payload)
 /// and are unlinked.
 ///
 /// Concurrency / TOCTOU (#2032): this GC runs as a background JoinSet

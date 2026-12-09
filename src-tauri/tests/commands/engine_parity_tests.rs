@@ -8,13 +8,13 @@
 //! state:
 //!
 //! * a mid-batch rejection in `move_blocks_batch` / `create_blocks_batch`
-//!   must not leave earlier ops applied in the engine (R2/R22);
+//!   must not leave earlier ops applied in the engine;
 //! * `purge_block` / `purge_all_deleted_inner` must drop the purged subtree
-//!   from the engine like `purge_blocks_by_ids` does (R10/R24, #1257);
+//!   from the engine like `purge_blocks_by_ids` does (#1257);
 //! * a create rejected by cross-space validation must not leave a
-//!   phantom committed block in the engine (R25);
+//!   phantom committed block in the engine;
 //! * the reserved `space` key must not be stampable onto a content block
-//!   (R17 — pages and top-level tags are the only authoritative
+//!   (pages and top-level tags are the only authoritative
 //!   `space_id` holders).
 //!
 //! Every fixture seeds SQL rows AND the per-space engine identically
@@ -98,7 +98,7 @@ async fn sql_parent(pool: &SqlitePool, id: &str) -> Option<String> {
 }
 
 // ======================================================================
-// R2/R22 — move_blocks_batch: mid-batch rejection must not leave the
+// move_blocks_batch: mid-batch rejection must not leave the
 // engine ahead of the rolled-back tx
 // ======================================================================
 
@@ -150,7 +150,7 @@ async fn move_blocks_batch_mid_batch_cycle_leaves_engine_in_lockstep_with_sql() 
 
     // … and the ENGINE must agree with it: before the fix, move 0 had
     // already committed A → B1 into the shared LoroDoc, which the tx drop
-    // could not undo (R2/R22).
+    // could not undo.
     assert_eq!(
         engine_parent(&mat, TEST_SPACE_ID, "MB_A").as_deref(),
         Some("MB_P"),
@@ -268,7 +268,7 @@ async fn create_blocks_batch_failing_nested_typed_property_leaves_engine_in_lock
 }
 
 // ======================================================================
-// R10/R24 — single purge_block / purge_all_deleted_inner must drop the purged
+// #1257 — single purge_block / purge_all_deleted_inner must drop the purged
 // subtree from the engine (like purge_blocks_by_ids does, #1257)
 // ======================================================================
 
@@ -311,7 +311,7 @@ async fn purge_block_drops_purged_subtree_from_loro_engine() {
             .unwrap();
     assert_eq!(sql_rows, 0, "purged rows must be physically deleted");
 
-    // REGRESSION (R10/R24): the engine must drop the purged subtree too,
+    // REGRESSION (#1257): the engine must drop the purged subtree too,
     // exactly as the batch `purge_blocks_by_ids` path does — otherwise the
     // subtree stays alive in the CRDT and resurrects over sync.
     assert!(
@@ -361,7 +361,7 @@ async fn purge_all_deleted_drops_purged_subtrees_from_loro_engine() {
         .expect("empty trash");
     assert_eq!(resp.affected_count, 3, "C, C1 and D purged");
 
-    // REGRESSION (R10/R24): 'Empty trash' must drop every purged subtree
+    // REGRESSION (#1257): 'Empty trash' must drop every purged subtree
     // from the engine, mirroring the by-ids batch path.
     for id in ["PA_C", "PA_C1", "PA_D"] {
         assert!(
@@ -373,7 +373,7 @@ async fn purge_all_deleted_drops_purged_subtrees_from_loro_engine() {
 }
 
 // ======================================================================
-// R25 — a create rejected by cross-space validation must not leave a
+// A create rejected by cross-space validation must not leave a
 // phantom committed block in the engine
 // ======================================================================
 
@@ -420,7 +420,7 @@ async fn rejected_cross_space_create_leaves_no_phantom_block_in_engine() {
             .unwrap();
     assert_eq!(sql_children, 0, "no SQL child rows survive the rejection");
 
-    // REGRESSION (R25): before the fix, the block was committed into the
+    // REGRESSION: before the fix, the block was committed into the
     // LoroDoc BEFORE the cross-space validation ran, leaving a phantom
     // node that exports over sync while op_log + SQL rolled back.
     assert!(
@@ -430,7 +430,7 @@ async fn rejected_cross_space_create_leaves_no_phantom_block_in_engine() {
 }
 
 // ======================================================================
-// R17 — reserved 'space' key must be rejected on non-page blocks
+// Reserved 'space' key must be rejected on non-page blocks
 // ======================================================================
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

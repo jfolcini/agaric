@@ -164,7 +164,7 @@ impl agents::McpAgentMode {
 /// - `task_running`: set `true` while the accept loop owns the socket.
 ///   `mcp_set_enabled` consults this to decide whether a re-spawn is
 ///   needed after the marker file is toggled on.
-/// - `enabled`: H-2 gate consulted by the accept loop on every iteration
+/// - `enabled`: the MCP enable/disable gate consulted by the accept loop on every iteration
 ///   *and* immediately after each accepted socket. Set to `false` by
 ///   [`shutdown`] (called from `mcp_set_enabled(false)`) to make the
 ///   accept loop drop its listener and return cleanly. Reset to `true`
@@ -199,7 +199,7 @@ pub struct McpLifecycle {
     pub shutdown_signal: Arc<tokio::sync::watch::Sender<bool>>,
     pub active_connections: Arc<AtomicUsize>,
     pub task_running: Arc<std::sync::atomic::AtomicBool>,
-    /// H-2 gate consulted by the accept loop. Defaults to `true` so a
+    /// The MCP enable/disable gate consulted by the accept loop. Defaults to `true` so a
     /// freshly-constructed lifecycle is ready to serve. `mcp_set_enabled(false)`
     /// flips this to `false` via [`shutdown`](McpLifecycle::shutdown);
     /// `spawn_mcp_task_with_server` restores it to `true` before each
@@ -258,7 +258,7 @@ impl McpLifecycle {
         self.disconnect_signal.notify_waiters();
     }
 
-    /// H-2: tear the accept loop down cleanly.
+    /// Tear the accept loop down cleanly.
     ///
     /// Stores `false` into [`enabled`] so the loop's per-iteration gate
     /// observes the disable, then wakes the accept loop **two ways**:
@@ -468,7 +468,7 @@ pub enum SocketKind {
     ///
     /// The bound `path` is captured on the variant so the accept loop
     /// creates each successor instance on the same pipe namespace it
-    /// bound on (M-83), including a test's own pipe.
+    /// bound on, including a test's own pipe.
     #[cfg(windows)]
     Pipe {
         server: tokio::net::windows::named_pipe::NamedPipeServer,
@@ -988,7 +988,7 @@ pub fn spawn_mcp_task_with_server<RO, RW>(
 {
     let server = Arc::new(server);
     tauri::async_runtime::spawn(async move {
-        // H-2: a previous disable cleared `enabled` to `false` and left
+        // A previous disable cleared `enabled` to `false` and left
         // it that way (so the prior accept loop observed the gate and
         // exited). Reset before binding so the fresh accept loop is
         // not torn down on its first iteration. Done before bind so a

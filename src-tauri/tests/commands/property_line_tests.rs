@@ -315,9 +315,9 @@ async fn apply_page_source_folds_a_key_to_its_canonical_spelling() {
 }
 
 /// A key its block already holds as written names that property, whatever it
-/// folds to (D13): a save that leaves such a line alone leaves the property
+/// folds to (#5160 D13): a save that leaves such a line alone leaves the property
 /// alone, and one that edits its value keeps its key. Keys were stored as
-/// typed before D13, so an older `Priority` or `due-date` is a property of
+/// typed before #5160 D13, so an older `Priority` or `due-date` is a property of
 /// its own.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn apply_page_source_leaves_a_key_held_in_another_spelling_as_it_is() {
@@ -357,7 +357,7 @@ async fn apply_page_source_leaves_a_key_held_in_another_spelling_as_it_is() {
 }
 
 /// A key that folds to two definitions names neither: it stays as typed
-/// (D13), so `Due-Date::` with a `due-date` definition beside `due_date` is a
+/// (#5160 D13), so `Due-Date::` with a `due-date` definition beside `due_date` is a
 /// property of its own, not a guess between them.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn import_markdown_keeps_a_key_two_definitions_fold_to_as_typed() {
@@ -391,7 +391,7 @@ async fn import_markdown_keeps_a_key_two_definitions_fold_to_as_typed() {
 }
 
 /// A `repeat` rule the recurrence engine cannot read is refused as any other
-/// refused value is (P4, D11): Edit as Markdown refuses the save naming the
+/// refused value is (#5160 P4, D11): Edit as Markdown refuses the save naming the
 /// line, and an import keeps the line as text with a warning.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_repeat_rule_the_engine_cannot_read_is_refused() {
@@ -427,7 +427,7 @@ async fn a_repeat_rule_the_engine_cannot_read_is_refused() {
 }
 
 /// A ref value written as a block id names a live block of the anchor's space
-/// (D11): a block copied with a ref into another space and pasted there keeps
+/// (#5160 D11): a block copied with a ref into another space and pasted there keeps
 /// that line as text with a warning, and the rest of the paste goes through.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn paste_blocks_keeps_a_ref_id_of_another_space_as_text() {
@@ -476,7 +476,7 @@ async fn paste_blocks_keeps_a_ref_id_of_another_space_as_text() {
     assert_eq!(dup_storage(&pool, copy).await, [NO_COLUMNS]);
 }
 
-/// An import reads keys as the buffer does (D13).
+/// An import reads keys as the buffer does (#5160 D13).
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn import_markdown_folds_a_key_to_its_canonical_spelling() {
     let (pool, dir) = test_pool().await;
@@ -795,7 +795,7 @@ const NO_COLUMNS: &str = "columns todo=None priority=None scheduled=None due=Non
 const BULLET_ROW: &str = r#"listStyle text=Some("bullet") num=None date=None ref=None bool=None"#;
 
 /// A front-matter value its definition refuses is skipped with a warning
-/// naming it (D11): front matter has no block to keep it in as text, and the
+/// naming it (#5160 D11): front matter has no block to keep it in as text, and the
 /// rest of the file imports.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn import_markdown_skips_a_refused_front_matter_value_with_a_warning() {

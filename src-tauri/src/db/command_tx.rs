@@ -176,7 +176,7 @@ async fn check_space_guard(conn: &mut sqlx::SqliteConnection) -> Result<(), AppE
 /// let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
 /// // ... work ...
 /// tx.commit().await?;
-/// materializer.dispatch_background_or_warn(&op_record);
+/// materializer.dispatch_commit(&[op]);
 /// ```
 ///
 /// That pattern recurs across the command layer, pairing each mutation with
@@ -187,7 +187,7 @@ async fn check_space_guard(conn: &mut sqlx::SqliteConnection) -> Result<(), AppE
 ///    `tx.commit().await?` can expose the not-yet-committed op-record to
 ///    the materializer. A follow-up commit failure then leaves the
 ///    materializer chasing an op that never lands.
-/// 2. **Missing dispatch.** Forgetting the `dispatch_background_or_warn`
+/// 2. **Missing dispatch.** Forgetting the `dispatch_commit`
 ///    call leaves caches (`tags_cache`, `pages_cache`, FTS, block_links,
 ///    block_tag_inherited) stale until the next touch.
 ///
@@ -233,7 +233,7 @@ async fn check_space_guard(conn: &mut sqlx::SqliteConnection) -> Result<(), AppE
 /// follow the `_or_warn` convention — logged by
 /// `Materializer::dispatch_commit`, never propagated to the caller.
 ///
-/// + L9: the inner `OpRecord` is held as `Arc<OpRecord>` so
+/// The inner `OpRecord` is held as `Arc<OpRecord>` so
 ///   command sites that need both the dispatch queue and another
 ///   post-commit borrow can share one record via refcount
 ///   instead of deep-cloning. The enqueue methods accept

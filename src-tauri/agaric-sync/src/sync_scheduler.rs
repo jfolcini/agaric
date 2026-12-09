@@ -2137,7 +2137,7 @@ mod tests {
     /// Test helper: build a `PeerRef` with only the two fields
     /// `peers_due_for_resync` reads (`peer_id`, `synced_at`); the rest
     /// default to None / 0. Keeps the resync tests as terse as the
-    /// pre-L-76 tuple form they replaced.
+    /// earlier tuple form they replaced.
     fn pr(peer_id: &str, synced_at: Option<i64>) -> PeerRef {
         PeerRef {
             peer_id: peer_id.to_string(),

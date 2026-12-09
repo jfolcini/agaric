@@ -9,8 +9,8 @@ pub struct ParsedBlock {
     pub content: String,
     pub depth: usize,
     /// The block's `key:: value` lines and the properties its markers stand
-    /// for: `listStyle`, `todo_state` (a checkbox on every surface, D6; a task
-    /// keyword on import, D7), the Tasks fields a checkbox task's line ends
+    /// for: `listStyle`, `todo_state` (a checkbox on every surface; a task
+    /// keyword on import), the Tasks fields a checkbox task's line ends
     /// with on every surface (#6277 D2), and on import `priority` as an Org
     /// letter (`A`–`C`) and the `scheduled_date` / `due_date` / `repeat` of a
     /// planning line. Later entries win.

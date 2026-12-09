@@ -247,8 +247,8 @@ pub async fn settle_pages_cache_rows(pool: &SqlitePool) -> Result<(), AppError> 
 ///
 /// This is the artefact the `pages_cache` count rebuild used to have to
 /// ASSUME. Both count rules read `blocks.page_id` as page ownership and so
-/// does the incremental UPDATE they audit, so ownership drift — the E4 shape,
-/// a cross-page move whose re-derivation is missed — used to be invisible:
+/// does the incremental UPDATE they audit, so ownership drift,
+/// a cross-page move whose re-derivation is missed, used to be invisible:
 /// both sides read the same drifted column and agreed. Auditing the column
 /// against the tree it is a cache of is what turns that shared input from an
 /// assumption into a checked fact.

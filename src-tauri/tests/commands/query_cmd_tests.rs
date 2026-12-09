@@ -3332,7 +3332,7 @@ async fn list_page_links_disjointness_feat3p4() {
 /// the contract that wrapping the membership lookup in a `WITH
 /// space_members AS (...)` CTE doesn't change result-set semantics.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn list_page_links_cte_parity_with_inlined_subquery_pend20f() {
+async fn list_page_links_cte_parity_with_inlined_subquery() {
     let (pool, _dir) = test_pool().await;
     ensure_test_space(&pool).await;
     ensure_test_space_b(&pool).await;
@@ -3420,7 +3420,7 @@ async fn list_page_links_cte_parity_with_inlined_subquery_pend20f() {
 // Asserts that `query_by_property_inner` honours the `&SpaceScope`
 // boundary: `Active(SpaceId)` returns only the named space's subset.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn pend18_query_by_property_scope_parity() {
+async fn query_by_property_scope_parity() {
     let (pool, _dir) = test_pool().await;
 
     ensure_test_space(&pool).await;

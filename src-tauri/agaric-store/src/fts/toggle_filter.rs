@@ -215,7 +215,7 @@ pub async fn search_with_toggles(
     // (full content); the MCP `search` tool passes `Some(SEARCH_SNIPPET_CAP)`.
     snippet_len: Option<usize>,
 ) -> Result<PageResponse<SearchBlockRow>, AppError> {
-    // NEW-3 — a blank free-text query has nothing for FTS5
+    // A blank free-text query has nothing for FTS5
     // MATCH (cannot express "match all") or the regex engine (an empty
     // pattern matches everything) to act on, so dispatch BEFORE the
     // mode branch: with at least one STRUCTURAL filter, return the
@@ -576,7 +576,7 @@ pub async fn search_with_toggles_partitioned(
     metadata: &MetadataPredicates,
     cancel: Option<crate::cancellation::CancellationToken>,
 ) -> Result<super::search::FtsPartitionedScan, AppError> {
-    // NEW-3 — blank free-text query dispatch (mode-independent),
+    // Blank free-text query dispatch (mode-independent),
     // mirroring `search_with_toggles`. This path has NO `block_type_filter`
     // param (partitioning handles block_type), so it is excluded from
     // `has_filters`; `scope` is always supplied and excluded
@@ -856,7 +856,7 @@ pub(crate) fn byte_to_utf16_offsets(
 /// escaped), NFC-normalised, under the `case_sensitive` / `whole_word`
 /// flags. The literal-mode sibling is [`compose_literal_pattern`].
 fn compose_regex_pattern(query: &str, toggles: SearchToggles) -> Result<String, AppError> {
-    // SQL-A4 — reject an over-long RAW pattern up front,
+    // Reject an over-long RAW pattern up front,
     // BEFORE the NFC-normalise + regex-compile walk. Mirrors the FTS
     // path's `MAX_QUERY_LEN` guard (`search_fts` / `search_fts_partitioned`)
     // so a pathological multi-megabyte raw input is rejected before we
@@ -1059,7 +1059,7 @@ async fn regex_mode_query(
     // candidate set is bounded by `REGEX_PRE_FILTER_CAP`); the
     // `next_cursor` field returns `None`.
     //
-    // SQL-A2 — the upper clamp is `MAX_SEARCH_RESULTS + 1`,
+    // The upper clamp is `MAX_SEARCH_RESULTS + 1`,
     // NOT `MAX_SEARCH_RESULTS`. The partitioned regex caller
     // (`search_with_toggles_partitioned`) passes a `limit + 1` PROBE
     // (`probe_limit_i64`) so it can detect overflow against its own
@@ -1070,7 +1070,7 @@ async fn regex_mode_query(
     // Allowing one extra row through lets the probe see the (cap+1)th
     // match. The cursor regex path (via `search_with_toggles`) is still
     // capped at `MAX_SEARCH_RESULTS`: its `page.limit` is the validated
-    // user limit, which SQL-A1 rejects above 100, so the clamp never
+    // user limit, which `search_blocks_inner` rejects above 100, so the clamp never
     // lifts it past the cap there.
     let limit = page.limit.clamp(1, super::search::MAX_SEARCH_RESULTS + 1);
 
@@ -1205,7 +1205,7 @@ struct StructuralFilterInputs<'a> {
 /// block_type) onto `fb`, in the exact order both toggle builders emitted it.
 ///
 /// Tag ids are deduped/UPPERCASE-normalised via
-/// [`super::filter_builder::normalize_tag_ids`] (SQL-A6). `filter_only_scan`
+/// [`super::filter_builder::normalize_tag_ids`]. `filter_only_scan`
 /// appends its extra `after_id` keyset predicate itself, after this call, so
 /// the assembled SQL stays byte-identical to the previous hand-inlined form.
 fn apply_structural_filters(
@@ -1249,7 +1249,7 @@ fn apply_structural_filters(
     fb.add_block_type_via_projection(prefix, inputs.block_type_filter);
 }
 
-/// NEW-3 — filter-only structural scan (NO free-text pattern).
+/// Filter-only structural scan (NO free-text pattern).
 ///
 /// A blank query has nothing for FTS5 MATCH (which cannot express
 /// "match all") or the regex engine (an empty pattern matches every
@@ -1363,7 +1363,7 @@ async fn filter_only_scan(
     Ok(out)
 }
 
-/// NEW-3 — cursor-paginated filter-only page (mode-independent;
+/// Cursor-paginated filter-only page (mode-independent;
 /// no free-text pattern). Drives [`filter_only_scan`] with a `limit + 1`
 /// overflow probe and emits an id-DESC `next_cursor` so the palette /
 /// search view can page through the structurally-filtered set without
@@ -1426,7 +1426,7 @@ pub(crate) async fn fts_fetch_filter_only_page(
     })
 }
 
-/// NEW-3 — partitioned filter-only scan (mode-independent; no
+/// Partitioned filter-only scan (mode-independent; no
 /// free-text pattern). Mirrors [`search_with_toggles_partitioned`]'s two
 /// partitions: a pages partition (`block_type = 'page'`) and an
 /// unrestricted blocks partition, each with a `limit + 1` overflow probe

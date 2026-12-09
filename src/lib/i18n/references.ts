@@ -1230,7 +1230,7 @@ export const references: Record<string, string> = {
   // Translators: Search help dialog, Tips section, about the search history dropdown. Keep <kbd>
   // and <strong> tags; ↑ / ↓ are arrow keys.
   'search.help.tips.recall':
-    '<strong>Recall recent queries with</strong> <kbd>↑</kbd> / <kbd>↓</kbd> when the input is empty.',
+    '<strong>Recall recent queries with</strong> <kbd>↑</kbd> / <kbd>↓</kbd> when the input is empty; <kbd>Delete</kbd> removes the recalled query from the history.',
   'search.help.tips.dedupe':
     'History dedupes — re-submitting the same query moves it to the front.',
   'search.help.tips.perSpace': 'Per-space partitioning — recall stays inside the current space.',

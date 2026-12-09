@@ -1,4 +1,4 @@
-//! Per-op incremental updates to the `block_tag_inherited` cache table (P-4).
+//! Per-op incremental updates to the `block_tag_inherited` cache table.
 //!
 //! These helpers are the building blocks dispatched by
 //! [`super::apply_op_tag_inheritance`] and are also called directly from a

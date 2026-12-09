@@ -1,7 +1,7 @@
 //! W3C trace-context extraction at the IPC boundary (issue #2110, M3).
 //!
 //! The frontend tracer injects a W3C `traceparent` (and optional `tracestate`)
-//! HTTP header into every Tauri `invoke` (see the `invoke` shim in M3b). This
+//! HTTP header into every Tauri `invoke` (see the `invoke` shim in the frontend tracer). This
 //! module turns those headers back into an [`opentelemetry::Context`] so the
 //! invoke wrapper in `lib.rs` can re-parent the per-request span onto the
 //! frontend's trace — making the backend command + subsystem spans children of
@@ -9,7 +9,7 @@
 //!
 //! Extraction is read-only and never panics: a missing or malformed
 //! `traceparent` yields `None` and the command simply starts a fresh root
-//! trace, exactly as before M3.
+//! trace, exactly as before extraction was added.
 
 use opentelemetry::propagation::{Extractor, TextMapPropagator};
 use opentelemetry::trace::TraceContextExt as _;
