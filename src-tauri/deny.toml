@@ -26,7 +26,6 @@ unsound = "all"
 unmaintained = "all"
 ignore = [
     # Tauri transitive unmaintained crates
-    { id = "RUSTSEC-2024-0370", reason = "Tauri transitive dep: proc-macro-error" },
     { id = "RUSTSEC-2024-0436", reason = "Tauri transitive dep: paste (via serde_with, specta)" },
     # zbus 5.x folded zvariant, zvariant_derive and zbus_names into itself; the
     # standalone crates are marked unmaintained. zbus 5.14 reaches us through
@@ -35,9 +34,6 @@ ignore = [
     { id = "RUSTSEC-2026-0370", reason = "Tauri transitive dep: zvariant (via zbus 5.14; folded into zbus upstream)" },
     { id = "RUSTSEC-2026-0371", reason = "Tauri transitive dep: zbus_names (via zbus 5.14; folded into zbus upstream)" },
     { id = "RUSTSEC-2026-0372", reason = "Tauri transitive dep: zvariant_derive (via zbus 5.14; folded into zbus upstream)" },
-    # glib 0.18 is the GTK3 binding wry uses on Linux; the fix (0.20) needs
-    # Tauri's move off GTK3.
-    { id = "RUSTSEC-2024-0429", reason = "glib 0.18.5 VariantStrIter is unsound; glib 0.18 is the GTK3 binding wry needs on Linux, the fix (0.20) waits on Tauri leaving GTK3, and Agaric never iterates a GVariant string array" },
     # quick-xml <0.41 quadratic duplicate-attribute check (DoS-class, needs
     # attacker-controlled XML). Two remaining lock entries, both transitive
     # pins we cannot bump: quick-xml 0.39 (wayland-scanner ^0.39, its sole

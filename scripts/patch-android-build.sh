@@ -103,8 +103,8 @@ fi
 
 distribution_url="$(sed -n 's/^distributionUrl=//p' "$WRAPPER")"
 case "$distribution_url" in
-  'https\://services.gradle.org/distributions/gradle-9.6.1-bin.zip')
-    gradle_sha256="9c0f7faeeb306cb14e4279a3e084ca6b596894089a0638e68a07c945a32c9e14"
+  'https\://services.gradle.org/distributions/gradle-9.9.2-bin.zip')
+    gradle_sha256="971fcd7150ca4ba04852c0b2ca0d2d0ab9468e14b03473eab19528809914c76b"
     ;;
   *)
     echo "error: no pinned checksum for $WRAPPER distributionUrl '$distribution_url'." >&2

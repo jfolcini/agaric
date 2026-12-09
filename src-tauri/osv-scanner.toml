@@ -4,9 +4,6 @@
 # lockfile in this directory. The reason for each waiver lives in src-tauri/deny.toml.
 
 [[IgnoredVulns]]
-id = "RUSTSEC-2024-0370"
-
-[[IgnoredVulns]]
 id = "RUSTSEC-2024-0436"
 
 [[IgnoredVulns]]
@@ -17,9 +14,6 @@ id = "RUSTSEC-2026-0371"
 
 [[IgnoredVulns]]
 id = "RUSTSEC-2026-0372"
-
-[[IgnoredVulns]]
-id = "RUSTSEC-2024-0429"
 
 [[IgnoredVulns]]
 id = "RUSTSEC-2026-0194"
