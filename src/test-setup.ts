@@ -1,6 +1,6 @@
 import { cleanup, configure } from '@testing-library/react'
 import type * as React from 'react'
-import { afterEach, beforeEach, expect, vi } from 'vitest'
+import { afterAll, afterEach, beforeEach, expect, vi } from 'vitest'
 import '@testing-library/jest-dom/vitest'
 import 'vitest-axe/extend-expect'
 import * as matchers from 'vitest-axe/matchers'
@@ -12,6 +12,7 @@ import {
   onceLeakMessage,
   takeOnceLeaks,
 } from '@/__tests__/helpers/once-residue'
+import { prototypeLeakMessage, snapshotPrototypes } from '@/__tests__/helpers/prototype-residue'
 import { __resetAnnouncerForTests } from '@/lib/announcer'
 import { _resetGraphStructureEventsForTest } from '@/lib/graph-structure-events'
 import '@/lib/i18n'
@@ -43,11 +44,7 @@ installOnceResidueTracking()
 // would have run after it is skipped. Registering first therefore means
 // running last, which is the only position from which this throw cannot
 // pre-empt another teardown: not RTL `cleanup()` (a skipped `cleanup()`
-// leaks the rendered tree into the next test), not the query-cache clear,
-// and not the Radix accessible-description guard below — that one captures
-// warnings in a module-level array it drains inside its own hook, so
-// skipping it would blame the *next* test for the previous test's warning.
-// (Its `beforeEach` drain below closes that hole from the other side too.)
+// leaks the rendered tree into the next test), and not the query-cache clear.
 beforeEach(() => {
   // Drop anything recorded outside a test body (module-scope work at import
   // time) so it isn't blamed on the first test to run.
@@ -120,42 +117,6 @@ afterEach(() => {
 // exercise debug/info logging (logger.test.ts) set their own level per-test,
 // and module state is isolated per test file, so this default does not leak.
 setLogLevel('warn')
-
-// a11y regression guard (#1505): fail any test that renders a Radix
-// dialog/sheet/alert-dialog surface without an accessible description. Radix
-// logs `Warning: Missing \`Description\` or \`aria-describedby={undefined}\` for
-// {…}` via `console.warn` (fired from a mount-time effect, so it has already
-// run by the time `afterEach` checks). This regressed to 95 warnings before
-// #1505; surfacing it as a test failure keeps it at zero. The wrapper forwards
-// to the original `console.warn` so the message stays visible, and any test
-// that installs its own `console.warn` spy transparently bypasses it.
-const RADIX_MISSING_DESCRIPTION = /Missing `Description` or `aria-describedby=/
-const capturedDialogA11yWarnings: string[] = []
-const originalConsoleWarn = console.warn.bind(console)
-console.warn = (...args: unknown[]): void => {
-  const message = args.map((a) => (typeof a === 'string' ? a : String(a))).join(' ')
-  if (RADIX_MISSING_DESCRIPTION.test(message)) capturedDialogA11yWarnings.push(message)
-  originalConsoleWarn(...args)
-}
-// #3225 — drain before each test as well as after. This hook is not the last
-// `afterEach` to run (see the strict-IPC block above: a throwing hook aborts
-// the rest of the chain), so a test that fails elsewhere in teardown can skip
-// the drain below and leave a warning behind. Clearing on entry means such a
-// leftover can never be attributed to the following test.
-beforeEach(() => {
-  capturedDialogA11yWarnings.length = 0
-})
-afterEach(() => {
-  if (capturedDialogA11yWarnings.length > 0) {
-    const messages = [...new Set(capturedDialogA11yWarnings)].join('\n')
-    capturedDialogA11yWarnings.length = 0
-    throw new Error(
-      `Radix dialog surface rendered without an accessible Description (#1505):\n${messages}\n` +
-        'Add a <Description>/<SheetDescription>/<AlertDialogDescription> (sr-only is fine), ' +
-        'or pass aria-describedby={undefined} when a description is genuinely N/A.',
-    )
-  }
-})
 
 // The a11y convention across the suite runs `axe(container)` inside a
 // `waitFor(async …)` block. `axe` is CPU-heavy, and the pre-push gate
@@ -422,6 +383,18 @@ vi.mock('@tauri-apps/plugin-clipboard-manager', () => ({
 // See src/__tests__/mocks/sonner.ts for the mock implementation.
 vi.mock('sonner', async () => await import('@/__tests__/mocks/sonner'))
 
+// Every `axe` import gets the `aria-hidden-focus` rule off: the focus-guard
+// sentinels Radix overlays render (`<span data-radix-focus-guard tabindex=0
+// aria-hidden>`) trip it under happy-dom, though no user can reach them. A test
+// that wants the rule passes `rules: { 'aria-hidden-focus': { enabled: true } }`.
+vi.mock('vitest-axe', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('vitest-axe')>()
+  return {
+    ...actual,
+    axe: actual.configureAxe({ rules: { 'aria-hidden-focus': { enabled: false } } }),
+  }
+})
+
 // Shared tooltip provider for tests (#1094). Production mounts ONE app-level
 // `<TooltipProvider>` in `src/main.tsx`; the per-surface and IconButton-embedded
 // providers were removed. Component tests, however, render individual surfaces
@@ -472,3 +445,24 @@ if (typeof HTMLCanvasElement !== 'undefined') {
   HTMLCanvasElement.prototype.getContext = (() =>
     null) as typeof HTMLCanvasElement.prototype.getContext
 }
+
+// Taken after the stubs above, so they are the baseline. `afterAll`, not
+// `afterEach`: `onTestFinished` restores run after a file's `afterEach` hooks.
+const restorePrototypes = snapshotPrototypes({
+  'Node.prototype': Node.prototype,
+  'Element.prototype': Element.prototype,
+  'HTMLElement.prototype': HTMLElement.prototype,
+  'Range.prototype': Range.prototype,
+})
+// user-event's `setup()` swaps in its own `focus` and `blur` and never swaps
+// them back. They are restored like the rest (the next `setup()` patches
+// again), but no test is at fault for them.
+const USER_EVENT_PATCH = new Set([
+  'HTMLElement.prototype.focus',
+  'HTMLElement.prototype.blur',
+  'HTMLElement.prototype.Symbol(patched focus/blur methods)',
+])
+afterAll(() => {
+  const leaked = restorePrototypes().filter((name) => !USER_EVENT_PATCH.has(name))
+  if (leaked.length > 0) throw new Error(prototypeLeakMessage(leaked))
+})

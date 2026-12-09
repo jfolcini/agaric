@@ -44,7 +44,7 @@ function recordIpcFromLoad(): void {
   })
 }
 
-test('boot sends each startup query once and skips closed panels (#5439) @boot', async ({
+test('boot sends each startup query once and skips closed panels (#5439) @boot @spaces @editor @pages', async ({
   page,
 }) => {
   await page.addInitScript(recordIpcFromLoad)

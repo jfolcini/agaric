@@ -54,7 +54,7 @@ describe('useTrashCount', () => {
     expect(result.current).toBe(138)
   })
 
-  // IPC error-path (AGENTS.md § Testing › Conventions / check-ipc-error-path.mjs). A
+  // IPC error-path (check-ipc-error-path.mjs). A
   // rejected `countTrash` leaves the badge at 0, with no toast or banner: a
   // zero badge is preferable to crashing the App shell over a count.
   it('returns 0 (no crash) when count_trash rejects', async () => {

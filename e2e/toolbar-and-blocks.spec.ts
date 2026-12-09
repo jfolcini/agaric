@@ -506,7 +506,7 @@ test.describe('Date button @editor', () => {
 // 6. Block interactions
 // ===========================================================================
 
-test.describe('Block interactions @editor', () => {
+test.describe('Block interactions @editor @journal', () => {
   test.beforeEach(async ({ page }) => {
     await waitForBoot(page)
   })

@@ -272,7 +272,7 @@ describe('list button — content is bare, no in-block list node (#2999, superse
 // text and strip a second, purely coincidental "marker" that was never
 // structural — silently losing those literal characters. A block's text is
 // legitimately allowed to start with `- ` or `1. ` once its real marker is
-// gone (`list-ergonomics.md:181-188`).
+// gone (`docs/architecture/list-ergonomics.md` § Markdown round-trip).
 describe('#4552 slice 1: only the real (first) marker is stripped', () => {
   it('a heading titled with a literal ordered-list prefix keeps its text intact', () => {
     expect(stripBlockMarker('# 1. groceries')).toBe('1. groceries')

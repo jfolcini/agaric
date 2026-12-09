@@ -11,7 +11,7 @@
  * instead of a separate properties cache.
  */
 
-import { useCallback, useRef } from 'react'
+import { useCallback } from 'react'
 import type { StoreApi } from 'zustand'
 
 import { announce } from '@/lib/announcer'
@@ -40,45 +40,6 @@ export interface UseBlockPropertiesReturn {
   getTodoState: (blockId: string) => string | null
   handleToggleTodo: (blockId: string) => Promise<void>
   handleTogglePriority: (blockId: string) => Promise<void>
-}
-
-/**
- * #2922 — per-block toggle serialization queue. Mirrors the `enqueueMove`
- * queue in `src/stores/page-blocks.ts` (#774): a rapid Space,Space on a TODO
- * gutter used to fire two independent, concurrent Tauri calls (TODO→DOING,
- * DOING→DONE) with no guaranteed completion order — the second write could
- * land before the first, and a failed first call's optimistic-revert could
- * snap the UI back after the second call had already landed a newer state in
- * the DB.
- *
- * `enqueue(blockId, run)` chains each block's toggles into a single promise
- * per block id, so a queued second press's `run` starts only after the first
- * press's `run` (IPC + optimistic update/revert) has fully settled. Because
- * `run` captures its `current`/`nextState` snapshot from the store at the
- * time it actually executes (not when it was enqueued), the second press
- * always cycles from the state the first press settled to.
- *
- * Keyed by block id — toggles on DIFFERENT blocks stay concurrent. The chain
- * swallows a predecessor rejection (each toggle owns its own try/catch and
- * never throws) before running the next link, so one failed toggle does not
- * strand the queue. Todo and priority toggles use separate queue instances
- * (call `useToggleQueue()` once per property) since they mutate independent
- * fields and don't need to serialize against each other.
- */
-function useToggleQueue() {
-  const queueRef = useRef<Map<string, Promise<unknown>>>(undefined)
-  queueRef.current ??= new Map()
-
-  return useCallback(<T>(blockId: string, run: () => Promise<T>): Promise<T> => {
-    const queue = queueRef.current as Map<string, Promise<unknown>>
-    const prev = queue.get(blockId)
-    const next: Promise<T> = prev ? prev.then(run, run) : run()
-    queue.set(blockId, next)
-    void next.finally(() => {
-      if (queue.get(blockId) === next) queue.delete(blockId)
-    })
-    return next
-  }, [])
 }
 
 /**
@@ -197,8 +158,6 @@ export function useBlockProperties(
   clearLists: (ids: string[]) => Promise<OpRef[]> | OpRef[] = clearListStyles,
 ): UseBlockPropertiesReturn {
   const pageStore = usePageBlockStoreApi()
-  const enqueueTodoToggle = useToggleQueue()
-  const enqueuePriorityToggle = useToggleQueue()
 
   /** Get the current todo state for a block from the block store. */
   const getTodoState = useCallback(
@@ -210,97 +169,70 @@ export function useBlockProperties(
   /** Cycle through task states: none -> TODO -> DOING -> DONE -> CANCELLED -> none. */
   const handleToggleTodo = useCallback(
     (blockId: string) =>
-      enqueueTodoToggle(blockId, async () => {
-        const current = pageStore.getState().blocksById.get(blockId)?.todo_state ?? null
+      pageStore.getState().optimisticWrite(blockId, (state) => {
+        const current = state.blocksById.get(blockId)?.todo_state ?? null
         const nextState = nextTaskState(current)
+        return {
+          patch: { todo_state: nextState },
+          send: async () => unwrap(await commands.setTodoState(blockId, nextState)).op_refs,
+          failed: () => {
+            notify.error(i18n.t('blockTree.setTaskStateFailed'))
+          },
+          commit: async (stateRefs: OpRef[]) => {
+            // Only once the state is written: a refused write clears nothing.
+            const refs =
+              current === null && nextState !== null
+                ? [...stateRefs, ...(await clearLists([blockId]))]
+                : stateRefs
+            const { rootParentId } = pageStore.getState()
+            if (rootParentId) useUndoStore.getState().onNewAction(rootParentId, refs)
 
-        // Optimistic update (before IPC) to prevent race on rapid toggles. A
-        // reload meanwhile (another task's repeat, a sync) waits for the write.
-        const release = pageStore.getState().holdLoads()
-        pageStore.setState((s) => ({
-          blocks: s.blocks.map((b) => (b.id === blockId ? { ...b, todo_state: nextState } : b)),
-        }))
+            // F-37: warn when completing a task that has unresolved dependencies
+            if (nextState === 'DONE') warnIfBlocked(blockId)
 
-        let refs: OpRef[]
-        try {
-          refs = unwrap(await commands.setTodoState(blockId, nextState)).op_refs
-        } catch {
-          // #2922 — only revert if nothing newer has superseded this call's
-          // write. `enqueueTodoToggle` already prevents another queued
-          // toggle on this block from starting while this IPC is in flight,
-          // but an external write (sync echo, undo, concurrent editor) can
-          // still land on the block during the await — don't clobber it by
-          // reverting to a now-stale `current`.
-          const live = pageStore.getState().blocksById.get(blockId)?.todo_state ?? null
-          if (live === nextState) {
-            pageStore.setState((s) => ({
-              blocks: s.blocks.map((b) => (b.id === blockId ? { ...b, todo_state: current } : b)),
-            }))
-          }
-          notify.error(i18n.t('blockTree.setTaskStateFailed'))
-          return
-        } finally {
-          // Before this toggle's own repeat reload, which would wait on it.
-          release()
+            announce(
+              i18n.t('announce.taskState', {
+                state: nextState ? stateLabel(nextState) : 'none',
+              }),
+            )
+            if (nextState === 'DONE') await reloadIfRepeating(blockId, pageStore)
+          },
         }
-
-        // Only once the state is written: a refused write clears nothing.
-        if (current === null && nextState !== null) {
-          refs = [...refs, ...(await clearLists([blockId]))]
-        }
-        const { rootParentId } = pageStore.getState()
-        if (rootParentId) useUndoStore.getState().onNewAction(rootParentId, refs)
-
-        // F-37: warn when completing a task that has unresolved dependencies
-        if (nextState === 'DONE') warnIfBlocked(blockId)
-
-        announce(
-          i18n.t('announce.taskState', {
-            state: nextState ? stateLabel(nextState) : 'none',
-          }),
-        )
-        if (nextState === 'DONE') await reloadIfRepeating(blockId, pageStore)
       }),
-    [pageStore, enqueueTodoToggle, clearLists],
+    [pageStore, clearLists],
   )
 
   /** Cycle through the priority levels: `PRIORITY_CYCLE`. */
   const handleTogglePriority = useCallback(
     (blockId: string) =>
-      enqueuePriorityToggle(blockId, async () => {
-        const current = pageStore.getState().blocksById.get(blockId)?.priority ?? null
-        const nextState = nextPriority(current)
+      pageStore.getState().optimisticWrite(blockId, (state) => {
+        const nextState = nextPriority(state.blocksById.get(blockId)?.priority ?? null)
+        return {
+          patch: { priority: nextState },
+          send: async () => {
+            unwrap(await commands.setPriority(blockId, nextState))
+          },
+          failed: () => {
+            notify.error(i18n.t('blockTree.setPriorityFailed'))
+          },
+          commit: () => {
+            const { rootParentId } = pageStore.getState()
+            if (rootParentId) useUndoStore.getState().onNewAction(rootParentId)
 
-        // Optimistic update (before IPC) to prevent race on rapid toggles
-        pageStore.setState((s) => ({
-          blocks: s.blocks.map((b) => (b.id === blockId ? { ...b, priority: nextState } : b)),
-        }))
-
-        try {
-          unwrap(await commands.setPriority(blockId, nextState))
-          const { rootParentId } = pageStore.getState()
-          if (rootParentId) useUndoStore.getState().onNewAction(rootParentId)
-        } catch {
-          // #2922 — see the matching guard in handleToggleTodo: only revert
-          // if nothing newer has superseded this call's write.
-          const live = pageStore.getState().blocksById.get(blockId)?.priority ?? null
-          if (live === nextState) {
-            pageStore.setState((s) => ({
-              blocks: s.blocks.map((b) => (b.id === blockId ? { ...b, priority: current } : b)),
-            }))
-          }
-          notify.error(i18n.t('blockTree.setPriorityFailed'))
-          return
+            const PRIORITY_LABELS: Record<string, string> = {
+              '1': 'High',
+              '2': 'Medium',
+              '3': 'Low',
+            }
+            announce(
+              i18n.t('announce.prioritySet', {
+                level: nextState ? (PRIORITY_LABELS[nextState] ?? nextState) : 'none',
+              }),
+            )
+          },
         }
-
-        const PRIORITY_LABELS: Record<string, string> = { '1': 'High', '2': 'Medium', '3': 'Low' }
-        announce(
-          i18n.t('announce.prioritySet', {
-            level: nextState ? (PRIORITY_LABELS[nextState] ?? nextState) : 'none',
-          }),
-        )
       }),
-    [pageStore, enqueuePriorityToggle],
+    [pageStore],
   )
 
   return {

@@ -185,7 +185,7 @@ async function expectOnLiveCopy(page: Page, newest: string, first: string): Prom
   expect(meta.filename).toBe('report (annotated) (annotated).pdf')
 }
 
-test.describe('A PDF highlight or comment becomes a block that links back to its page (#6629) @attachments', () => {
+test.describe('A PDF highlight or comment becomes a block that links back to its page (#6629) @attachments @editor', () => {
   test.beforeEach(async ({ page }) => {
     await waitForBoot(page)
     await seedPdf(page)

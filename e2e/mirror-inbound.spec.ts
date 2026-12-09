@@ -29,7 +29,7 @@ const TITLE = 'Inbound page'
 const LINE = 'inbound line'
 
 test(
-  'reads a file edited outside into its page, keeps the file, and one Ctrl+Z reverts it @markdown',
+  'reads a file edited outside into its page, keeps the file, and one Ctrl+Z reverts it @markdown @editor',
   {
     tag: '@real-only',
   },

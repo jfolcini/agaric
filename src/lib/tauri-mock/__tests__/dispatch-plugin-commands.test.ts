@@ -14,7 +14,7 @@
  *    does not;
  *  - modeled `plugin:*` commands (PLUGIN_HANDLERS) resolve without warning;
  *  - unknown NON-plugin commands keep the warn-and-return-`null` drift
- *    signal (FE-H-13, asserted in `handlers-drift.test.ts`).
+ *    signal (asserted in `handlers-drift.test.ts`).
  */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'

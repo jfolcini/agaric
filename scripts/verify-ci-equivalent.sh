@@ -2418,6 +2418,11 @@ if [ -z "${PRE_PUSH_RANGE:-}" ] && merge_only_merges="$(merge_only_push)"; then
   exit 0
 fi
 
+if [ -z "${VERIFY_UNDER_HEAVY_LOCK:-}" ]; then
+  VERIFY_UNDER_HEAVY_LOCK=1 exec bash "$REPO_ROOT/scripts/heavy-lock.sh" \
+    bash "$REPO_ROOT/scripts/verify-ci-equivalent.sh" "$@"
+fi
+
 # ── Preflight: node dependencies (#3656) ───────────────────────────
 # Before Phase A, not after five of its hooks have gone red for reasons
 # none of them can name. Costs a stat; saves the diagnosis.
@@ -2808,7 +2813,9 @@ fi
 
 # ── Phase E: cargo sqlx prepare --check (only if a query can change) ─
 #
-# Checks the same `src-tauri/.sqlx` cache as CI's `scripts/clippy-sqlx-check.sh`.
+# Checks the same `src-tauri/.sqlx` cache as CI's `scripts/clippy-sqlx-check.sh`,
+# which fails on a committed entry no query produces where sqlx-cli only warns
+# "potentially unused queries", so the warning fails here too.
 # `--workspace` on both sides, as in `just gen-sqlx`: without it only the
 # `agaric` package and its deps compile, so member test queries and the
 # `diagnostics` bins go unchecked.
@@ -2852,7 +2859,7 @@ if [ "$HAS_RS" = "1" ] && [ "$SQLX_SKIPPED" = "0" ]; then
       && DATABASE_URL="sqlite:$root_db" cargo sqlx database create \
       && DATABASE_URL="sqlite:$root_db" cargo sqlx migrate run \
       && DATABASE_URL="sqlite:$root_db" cargo sqlx prepare --workspace --check -- --workspace --tests
-  ) >"$sqlx_log" 2>&1; then
+  ) >"$sqlx_log" 2>&1 || grep -q 'potentially unused queries' "$sqlx_log"; then
     echo "  ✗ sqlx prepare check failed"
     tail -100 "$sqlx_log" | sed 's/^/      /'
     rm -f "$sqlx_log"

@@ -17,8 +17,8 @@ import { invoke } from '@tauri-apps/api/core'
 import { act, fireEvent, within } from '@testing-library/react'
 import type { Editor } from '@tiptap/core'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { axe } from 'vitest-axe'
 
-import { axe } from '@/__tests__/helpers/axe'
 import {
   blockId,
   caret,

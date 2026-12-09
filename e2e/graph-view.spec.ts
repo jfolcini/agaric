@@ -4,7 +4,7 @@ import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import { expect, navigateToView, openPage, settleBackend, test, waitForBoot } from './helpers'
 
 /**
- * E2E tests for the GraphView component (F-33).
+ * E2E tests for the GraphView component.
  *
  * The tauri-mock seeds several pages with [[link]] references between them,
  * so the graph should render nodes (pages) and edges (links).
@@ -25,7 +25,7 @@ function localDateStr(d: Date): string {
   return `${y}-${m}-${day}`
 }
 
-test.describe('Graph view @graph', () => {
+test.describe('Graph view @graph @pages', () => {
   // GraphView initial render legitimately goes through a d3 worker
   // Startup path that can exceed the 3s global `expect` timeout on
   // cold tests. Use `test.slow()` at the suite level instead of sprinkling

@@ -76,7 +76,7 @@ async function comeBack(page: Page): Promise<void> {
   await expect(panel(page).getByTestId('property-usage-project')).toBeVisible()
 }
 
-test.describe("Values that don't fit a property @settings", () => {
+test.describe("Values that don't fit a property @settings @editor", () => {
   test("Remove takes them off, and the toast's Undo puts them back", async ({ page }) => {
     await dropBeta(page)
     const dialog = await openUnfit(page)

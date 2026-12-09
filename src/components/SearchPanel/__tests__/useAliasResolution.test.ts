@@ -1,5 +1,5 @@
 /**
- * Tests for useAliasResolution (D-3).
+ * Tests for useAliasResolution.
  *
  * Validates:
  *  - Empty/whitespace query returns null + ''.

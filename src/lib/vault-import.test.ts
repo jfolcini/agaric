@@ -21,7 +21,6 @@ import {
   collectVaultFiles,
   enexNotesToUnits,
   type ImportUnit,
-  importErrorReason,
   indexVaultFiles,
   inferBibliographyFormat,
   isNotionPick,
@@ -116,20 +115,6 @@ describe('inferBibliographyFormat', () => {
     expect(inferBibliographyFormat('notes.md')).toBeNull()
     expect(inferBibliographyFormat('archive.enex')).toBeNull()
     expect(inferBibliographyFormat('noext')).toBeNull()
-  })
-})
-
-describe('importErrorReason', () => {
-  it('prefers the AppError wire-shape message (Validation carries real text)', () => {
-    expect(
-      importErrorReason({ kind: 'validation', message: 'space_id does not refer to a live space' }),
-    ).toBe('space_id does not refer to a live space')
-  })
-
-  it('falls back to Error.message, then String() for non-IPC throws', () => {
-    expect(importErrorReason(new Error('boom'))).toBe('boom')
-    expect(importErrorReason('plain string')).toBe('plain string')
-    expect(importErrorReason(42)).toBe('42')
   })
 })
 

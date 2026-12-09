@@ -1,5 +1,5 @@
 /**
- * Tests for DependencyIndicator component (F-37).
+ * Tests for DependencyIndicator component.
  *
  * Validates:
  *  1. Shows Link2 icon when block has `blocked_by` property

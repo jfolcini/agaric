@@ -2,8 +2,7 @@
 // ─────────────────────────────────────────────────────────────────────
 // STRICT tables policy check.
 //
-// Enforces the AGENTS.md invariant under "Database":
-// every new `CREATE TABLE` in a SQLite migration must use STRICT mode.
+// Every new `CREATE TABLE` in a SQLite migration must use STRICT mode.
 // Existing pre-policy migrations (0001..0041) are skipped via a
 // migration-number floor — they're immutable per the existing
 // `migrations-immutable` hook and will not be retrofitted.
@@ -116,7 +115,7 @@ for (const file of files) {
       // Line number of the CREATE keyword.
       const line = src.slice(0, startIdx).split('\n').length
       console.error(
-        `ERROR: ${file} line ${line}: CREATE TABLE ${tableName} must use STRICT mode (see AGENTS.md § Database)`,
+        `ERROR: ${file} line ${line}: CREATE TABLE ${tableName} must use STRICT mode: end the definition with \`) STRICT;\` (SQLite otherwise coerces column types silently)`,
       )
       failed = true
     }

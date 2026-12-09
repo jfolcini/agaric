@@ -82,7 +82,7 @@ async function titleGeometry(page: Page, view: TopLevelView): Promise<Box> {
   return box(header, `${view} header`)
 }
 
-test.describe('the view shell at 1440 px @pages @journal @settings @graph @search', () => {
+test.describe('the view shell at 1440 px @pages @journal @settings @graph @search @editor', () => {
   test.use({ viewport: { width: 1440, height: 900 } })
 
   test('the list views share one 960 px column and one title edge', async ({ page }) => {
@@ -165,7 +165,7 @@ test('Settings stays centred on a wide window @settings', async ({ page }) => {
   await expectCentred(page, settings, 'Settings')
 })
 
-test.describe('the view shell on a phone @mobile @pages @settings @graph @search', () => {
+test.describe('the view shell on a phone @mobile @pages @settings @graph @search @editor', () => {
   test.use({
     viewport: { width: 412, height: 915 },
     userAgent: devices['Pixel 7'].userAgent,

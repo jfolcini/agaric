@@ -15,7 +15,7 @@ Customisations persist in local storage and propagate live to other open tabs / 
 
 ## What's not rebindable
 
-- The **picker triggers** — `[[`, `@`, `((`, `{{`, `/`, `::`, `:` — are part of the editor's character grammar, not shortcuts.
+- The **picker triggers** — `[[`, `#`, `@`, `((`, `{{`, `/`, `::`, `:` — are part of the editor's character grammar, not shortcuts.
   They can't be moved.
 - A set of **structural** bindings always keeps a binding and offers no Record button: `Enter` (save block), `Escape` (leave the block), `Backspace` (merge / delete), `Shift+Enter`, the arrow-key block navigation and selection chords, `Ctrl+B` / `Ctrl+I`, and the History list's `j` / `k` / range-select.
 
@@ -48,8 +48,9 @@ Customisations persist in local storage and propagate live to other open tabs / 
 | `Ctrl+Shift+J` | Duplicate block and its subtree, with its task state, priority, dates, list style and properties |
 | `Ctrl+Shift+V` | Paste as plain text: the clipboard's lines go into the block as they are, with no blocks made and no markdown read |
 | `Ctrl+Shift+L` | Turn block into another type |
-| `Ctrl+Backspace` (on empty block) | Delete the block |
+| `Backspace` (on empty block) | Delete the block |
 | `Alt+Enter` (on or beside a page link or block reference) | Follow the link, as a click does; in blocks and in page mode |
+| `Alt+↓` (on a focused block reference) | Open its peek |
 
 ## Formatting marks
 
@@ -108,6 +109,7 @@ The global shortcuts follow Obsidian's.
 | `Ctrl+K` | Open the command palette (outside the editor); the header Search button opens the same palette |
 | `Ctrl+O` | Open the quick switcher: the palette's page search, inside the editor too |
 | `Ctrl+P` | Open the palette's commands, inside the editor too |
+| `Ctrl+.` | Run the last palette command again, or open the palette's commands before there is one; in the editor the chord collapses the block instead |
 | `Ctrl+Alt+←` / `Ctrl+Alt+→` | Back / forward, as the header's arrows. The mouse's back and forward buttons do the same, for desktops that keep `Ctrl+Alt+←/→` for workspaces |
 | `?` | Open the **Keyboard Shortcuts** panel |
 | `Escape` | Close all overlays; clear selection |
@@ -116,6 +118,8 @@ The global shortcuts follow Obsidian's.
 | `Ctrl+N` | Open the **New page** dialog (type a title, Enter creates; a blank title makes an Untitled page) |
 | `Ctrl+T` | Open in new tab (desktop) |
 | `Ctrl+Enter` (in the command palette) | Open the highlighted page in a background tab (desktop), as `Ctrl+click` on it does |
+| `1` … `9` (in the command palette, before typing) | Run the Nth row |
+| `Backspace` (in the palette's commands, before typing) | Back to the palette's page search |
 | `Ctrl+W` | Close active tab (desktop) |
 | `Ctrl+Shift+T` | Reopen the last closed tab, on its pages and at its place (desktop; each window keeps its recently closed tabs for the session) |
 | `Ctrl+1` … `Ctrl+8` / `Ctrl+9` | Select the Nth tab / the last tab (desktop) |
@@ -131,6 +135,7 @@ The global shortcuts follow Obsidian's.
 | `Alt+←` | Previous day / week / month |
 | `Alt+→` | Next day / week / month |
 | `Alt+T` | Jump to today |
+| `n` / `Enter` (on a day with no page yet) | Start that day's page with a first block; today's page is made when the journal opens |
 
 ## Canvas (when the canvas has focus)
 
@@ -161,6 +166,7 @@ The global shortcuts follow Obsidian's.
 | `Shift+Click` | Range-select |
 | `Ctrl+Click` | Toggle a single item in / out of the selection |
 | `Ctrl+A` | Select all visible |
+| `Shift+R` / `Shift+Delete` or `Shift+Backspace` | Restore / permanently delete the selected items (Trash; deleting asks first, and so does restoring more than five) |
 
 ## Picker popups (when visible)
 
@@ -171,12 +177,8 @@ The global shortcuts follow Obsidian's.
 | `Esc` | Close the picker without inserting |
 | `Backspace` (after a chip) | Delete the whole chip in one keystroke (retype the trigger to reopen the picker) |
 
-The picker captures these keys *before* the block-keyboard handler sees them; that's deliberate.
-
 ## Customisation rules
 
 - Bindings live under the `agaric-keyboard-shortcuts` local-storage key; clearing site data resets to defaults.
 - The same shortcut can't be assigned to two actions in the same scope.
   Chords bound in *disjoint* scopes (`Ctrl+B`, `Ctrl+K`) are not conflicts and aren't flagged.
-- The structural bindings listed above always have a binding and can't be recorded over.
-- Changes propagate to other open tabs immediately via a `storage` event.

@@ -2,7 +2,7 @@
  * searchFilterParams — the IPC filter-param bundle SearchPanel hands to
  * `searchBlocks`.
  *
- * FE-A18 — extracted from `SearchPanel.tsx` so the AST→IPC
+ * Extracted from `SearchPanel.tsx` so the AST→IPC
  * projection lives next to the other search-query plumbing instead of
  * inline in the orchestrator. Pure (no React).
  *

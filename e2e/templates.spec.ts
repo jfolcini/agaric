@@ -349,7 +349,7 @@ async function pickJournalTemplate(
   await expect(page.locator('[aria-label="Page title"]')).toHaveText(name)
 }
 
-test.describe('Journal template setting @editor @pages @settings', () => {
+test.describe('Journal template setting @editor @pages @settings @journal', () => {
   const SPACE_SCOPE = { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL }
   const BLOCK_TMPL_ATTENDEES = '0000000000000000000B10CK20'
   const NESTED = 'Nested under attendees'

@@ -6,12 +6,8 @@ it requires a second `DROP` migration that itself becomes permanent. Schema
 churn is therefore not free — it leaves a trail of dead migrations, back-compat
 handling, and code that read or wrote the now-defunct fields.
 
-This document records real cases of that churn and the forward-looking rule
-each one teaches. The goal is not migration archaeology; it is to avoid
-repeating the same mistakes the next time we are tempted to extend the schema.
-
-Related reading: [`AGENTS.md`](../../AGENTS.md) and
-[data and events](./data-and-events.md).
+This document records real cases of that churn and the rule each one teaches;
+check the three rules before adding schema.
 
 ## Case 1: Conflict-tracking columns (#549)
 
@@ -79,15 +75,3 @@ them as temporary/untracked tables created at runtime, and clean them up before
 the work merges. A diagnostic that lands in the production schema and is later
 removed pays the full append-only churn cost for something that was never meant
 to outlive the investigation.
-
-## Checklist before adding schema
-
-- **CRDT check:** Will Loro/CRDT make this obsolete? Convergence/conflict state
-  on `blocks` is almost always redundant under the CRDT model — do not persist
-  it.
-- **No speculation:** Add the column or table only for concrete, imminent use,
-  in the same change set that reads and writes it. No "we'll need it later"
-  fields.
-- **Diagnostics stay out of prod schema:** Observability/diagnostic tables get a
-  `_diag_*` prefix or stay temporary/untracked, and are cleaned up before merge
-  — never shipped and then dropped.

@@ -96,7 +96,7 @@ The Tauri wrapper is not unit-tested.
 
 ## Add a new command
 
-1. Write `*_inner(...)` in the domain module (block CRUD: `src-tauri/src/commands/blocks/crud.rs`; properties: `src-tauri/src/commands/properties.rs`) and its wrapper beside it. A field of an argument type takes no `deserialize_with`: `bindings.ts` holds one TS type per Rust type (`.disable_serde_phases()` in `src-tauri/src/lib.rs`), the field's Rust type rather than its wire shape, so the binding is silently wrong. Use a newtype with its own impls (`Base64Bytes`). A `skip_serializing_if` field takes `#[specta(optional)]` beside it (`PropertyRow::value_list`).
+1. Write `*_inner(...)` in the domain module (block CRUD: `src-tauri/src/commands/blocks/crud.rs`; properties: `src-tauri/src/commands/properties.rs`) and its wrapper beside it. A field of an argument type takes no `deserialize_with`: `bindings.ts` holds one TS type per Rust type (`.disable_serde_phases()` in `src-tauri/src/lib.rs`), the field's Rust type rather than its wire shape, so the binding is silently wrong. Use a newtype with its own impls (`Base64Bytes`). A `skip_serializing_if` field takes `#[specta(optional)]` beside it (`PropertyRow::value_list`). A command whose only payload is its op refs returns a named struct (`CanvasWriteOps`), never `WithOps<()>`: specta binds `()` as `null`, and `WithOps<null>` is `never` in TypeScript.
 2. Register it in `agaric_commands!` (`src-tauri/src/lib.rs`).
 3. Call it via `@/lib/bindings` (`commands.myCommand(...)` returns `{ status: 'ok' | 'error' }`; unwrap at the call site). Only logic the generated binding cannot express goes in `src/lib/ipc-helpers.ts`.
 4. After a `query!`-family change, `just gen-sqlx` needs `DATABASE_URL` pointing at a migrated DB (`src-tauri/.env.example`).

@@ -321,7 +321,7 @@ beforeEach(() => {
     tabs: [{ id: '0', pageStack: [{ pageId: 'PAGE_1', title: 'My Page' }], label: 'My Page' }],
     activeTabIndex: 0,
   })
-  // FE-H-22: page-blocks `load()` now early-returns when `currentSpaceId`
+  // Page-blocks `load()` now early-returns when `currentSpaceId`
   // is null. Seed a non-null space so existing tests keep driving the
   // IPC path.
   useSpaceStore.setState({ currentSpaceId: TEST_SPACE_ID })
@@ -1151,7 +1151,7 @@ describe('PageEditor source mode (#5140)', () => {
   })
 })
 
-describe('PageEditor date-page panels (B-1)', () => {
+describe('PageEditor date-page panels', () => {
   it('renders DuePanel and DonePanel for date-formatted page title', () => {
     render(<PageEditor pageId="PAGE_DATE" title="2026-04-06" />)
 

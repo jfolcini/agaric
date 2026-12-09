@@ -415,6 +415,8 @@ export const editor: Record<string, string> = {
   'pdfViewer.description': 'PDF viewer for {{filename}}',
   'pdfViewer.loading': 'Loading PDF...',
   'pdfViewer.error': 'Error: {{error}}',
+  'pdfViewer.initFailed': 'Failed to open the PDF viewer',
+  'pdfViewer.loadFailed': 'Failed to load PDF',
   'pdfViewer.pageIndicator': 'Page {{current}} / {{total}}',
 
   // Translators: PDF viewer toolbar for marking up the PDF. highlight, comment and save are short

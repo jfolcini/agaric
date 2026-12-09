@@ -112,7 +112,7 @@ export function PagePropertyTable({
     }
   }
 
-  // FE-H-17: a failed slice falls back to an empty array so the user still
+  // A failed slice falls back to an empty array so the user still
   // sees the half that loaded.
   useEffect(() => {
     if (!storedRowsError) return

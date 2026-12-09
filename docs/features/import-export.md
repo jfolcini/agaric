@@ -57,13 +57,13 @@ In the desktop app the folder and Obsidian vault buttons open the system's folde
   Typed, pasted, in Edit as Markdown or in a Markdown file, `TODO`, `[#A]` and a planning line stay text, and an export writes them as the text they are.
   On a task line, one with a checkbox, the Obsidian Tasks fields at the end of its first line, before any `^anchor`, are read on every surface, imported, pasted, saved from Edit as Markdown or appended by an agent: `📅 2026-10-05` → the due date, `⏳ 2026-10-01` → the scheduled date, `🔺` or `⏫` → the first priority level, `🔼` the second, `🔽` or `⏬` the third, `🔁 every day`, `every 2 weeks` and the like (days, weeks, months, years) → `repeat` (`+1d`, `+2w`), with `when done` → the `.+` form, and on a done task `✅ 2026-10-03` → its completion date.
   Any other signifier (`🛫`, `➕`, a recurrence the rule cannot express, `✅` on a task not done) and one whose value does not parse stay text and are counted in the warnings; off a task line every signifier is text.
-  Every surface also writes them (#6277 D3): a checkbox task's export, copy, Edit as Markdown buffer and agent read put its priority level (`⏫`, `🔼`, `🔽`), its rule (`🔁 every week`, `… when done`), its scheduled and due dates and, done, its completion date at the end of its first line, before its `^anchor`, in that order, as the Tasks plugin writes them; a rule Tasks cannot express (`++1d`, `daily`) or one with a `repeat-until` or `repeat-count` stays `repeat*::` lines, a value no signifier reads back as (a priority outside the levels) stays its `key::` line, and a block with no checkbox keeps its `key::` lines.
+  Every surface also writes them: a checkbox task's export, copy, Edit as Markdown buffer and agent read put its priority level (`⏫`, `🔼`, `🔽`), its rule (`🔁 every week`, `… when done`), its scheduled and due dates and, done, its completion date at the end of its first line, before its `^anchor`, in that order, as the Tasks plugin writes them; a rule Tasks cannot express (`++1d`, `daily`) or one with a `repeat-until` or `repeat-count` stays `repeat*::` lines, a value no signifier reads back as (a priority outside the levels) stays its `key::` line, and a block with no checkbox keeps its `key::` lines.
   A task whose own text holds a signifier that would read as something else is written with a `\` before each of its signifiers, which every reader removes, so it reads back as the text it is.
 - **Logseq bookkeeping:** in a page of a Logseq graph or an `.org` file only, a block's `id:: <uuid>` line is its anchor, so a `((uuid))` reference to it anywhere in the same file, or on a folder import in any file of the folder, becomes a reference to the imported block, and `{{embed ((uuid))}}` an embed of it; a `((uuid))` to a block of no file imported with it is stripped and counted in the warnings.
   `collapsed:: true` folds the block on the device that imported it (collapse is a per-device layout), `heading:: true` makes the block a heading one level below its outline level, as Logseq shows it (`heading:: 2` an h2), and a `:LOGBOOK:` clock drawer is dropped, counted in one warning.
   None of these lines stays a property.
   On any file import, Logseq's image size map (`![a](pic.png){:width 300}`, `{:height 53, :width 42}`) becomes its alt's size (`![a|300](pic.png)`, `|42x53`), for an attached or a remote image alike.
-- **Logseq queries** (#6754): in a page of a Logseq graph, a block whose first line is one `{{query …}}` simple query (a bullet, or an unindented line), outside a code fence, becomes a query block ([SEARCH.md](../SEARCH.md#filter-syntax)) when every clause has a filter, and otherwise stays as a code block (`logseq-query`) opening with `Logseq query, not translated:` and holding the macro as written, all counted in one warning.
+- **Logseq queries**: in a page of a Logseq graph, a block whose first line is one `{{query …}}` simple query (a bullet, or an unindented line), outside a code fence, becomes a query block ([SEARCH.md](../SEARCH.md#filter-syntax)) when every clause has a filter, and otherwise stays as a code block (`logseq-query`) opening with `Logseq query, not translated:` and holding the macro as written, all counted in one warning.
   `(task …)` and `(todo …)` read as `state:` (the keywords fold as a task import folds them), `(priority A)` as `priority:1` (`B`, `C`: `2`, `3`), `(page-tags x)` as `tag:#x`, `[[x]]` as `under:#x` only when the graph makes `x` a tag (a `#x`, `#[[x]]` or `tags::` item in any of its files; `under:` sees an inline `#x`, which an import stores as a reference, and a block that only links `[[x]]` is not matched), `(property k v)` and `(page-property k v)` as `prop:k=v`, `(page x)` as the page of exactly that title, `"text"` as a phrase, `(and …)` as the filters side by side, `(or …)` as `OR` and `(not …)` of a task, priority, page or property as its `not-` form (De Morgan through `and` and `or`).
   The search cannot hold `under:` and `tag:` in one AND run, so a `[[x]]` and-ed with a `(page-tags y)` is kept too (in different `or` branches they may sit together).
   A query with no equivalent is kept: `(between …)` (Logseq reads the journal day, which no filter does), a `[[page]]` that is no tag, `(not [[x]])`, `(namespace …)`, `(sort-by …)`, `(sample …)`, a property that is a native column (`priority`, `due-date`) or valued by a page, a title with a glob character, and two clauses of one `and` that the search would OR (two `(task …)`, two `(page …)`).
@@ -71,14 +71,12 @@ In the desktop app the folder and Obsidian vault buttons open the system's folde
   Advanced queries (`#+BEGIN_QUERY`) are not macros and stay text.
 - **Logseq and Org blocks:** in a page of a Logseq graph or an `.org` file, a `#+BEGIN_X` … `#+END_X` block inside a block's text, outside a code fence, is read when X is one of Logseq's admonitions (`NOTE`, `TIP`, `IMPORTANT`, `CAUTION`, `WARNING`, `PINNED`), as a `> [!X]` callout of its lines, or `QUOTE`, as a `>` quote of them; the keyword and the kind are read ignoring case, as Org reads them.
   Any other kind (`SRC`, `EXAMPLE`, a custom one) and a block with no `#+END_X` stay text as written.
-- **Highlight and math from other tools** (#6033): an Obsidian coloured highlight (`==🔴x==`) is Agaric's own form and keeps its colour (#6759); Logseq's `^^x^^` highlight is stored as `==x==`, LaTeX's `\(x\)` as `$x$`, and GitHub's ```` ```math ```` fence as a `$$` block.
+- **Highlight and math from other tools**: an Obsidian coloured highlight (`==🔴x==`) is Agaric's own form and keeps its colour; Logseq's `^^x^^` highlight is stored as `==x==`, LaTeX's `\(x\)` as `$x$`, and GitHub's ```` ```math ```` fence as a `$$` block.
   A `\[x\]` is math only when its text holds a LaTeX command (`\frac`, `\alpha`): a `$$` block when it is the whole block, else `$x$`; Logseq's `\[x^2\]` and the bracketed text `[x]` stay text.
   Code, the name or label of a `[[…]]` link and an escaped form (`\^^`, `\\(`) stay as written.
   A paste, every MCP content write and *Edit as Markdown* (each block the save changes or creates) read them the same way.
   Outside math, a link's address and an image's alt, the editor writes none of these forms: it stores a literal `^^` that could pair as `\^\^`.
-  Text stored before that escape existed reads its `^^` pair as Logseq's highlight, and a code block of language `math` reads as math, once a paste or an *Edit as Markdown* save writes the block again.
-  An earlier import stored `\(x\)` as written, which the editor shows and saves as `(x)`: a block edited since has lost the math (re-import the file to get it back), and one never edited converts with the rest.
-- **Obsidian comments** (#6751): a block that is one `%%…%%` comment, on one line or across lines, is stored as a `> [!comment]` callout of its text, on import as when pasted, saved from *Edit as Markdown* or written by an agent; Obsidian hides it, Agaric keeps it marked as an aside in the quietest callout style.
+- **Obsidian comments**: a block that is one `%%…%%` comment, on one line or across lines, is stored as a `> [!comment]` callout of its text, on import as when pasted, saved from *Edit as Markdown* or written by an agent; Obsidian hides it, Agaric keeps it marked as an aside in the quietest callout style.
   A comment inside a sentence (`text %%aside%% more`) stays text with its markers, since a callout is a block, and one import warning counts those; a comment pasted into a block's text stays text too.
   A comment holding a blank line is read as its paragraphs, none of them a whole comment, so it stays text.
   Code keeps it.
@@ -88,24 +86,24 @@ In the desktop app the folder and Obsidian vault buttons open the system's folde
   A page is titled by its file name alone, never its folder: `___` is a namespace `/` (`a___b.md` is `a/b`; in the legacy file-name format, a config without `:file/name-format :triple-lowbar`, a `.` is), and every `%XX` is decoded (`What%3F.md` is `What?`); a leading `title::` line names the page instead.
   A journal whose file name is a day in the config's `:journal/file-name-format` (default `yyyy_MM_dd`) is that day's journal page, `YYYY-MM-DD`, and a `[[link]]` outside a code fence that names it by its title in `:journal/page-title-format` (an older graph's `:date-formatter`; default `MMM do, yyyy`: `[[Oct 21st, 2026]]`) links that page; a title format date-fns cannot write leaves those links as written, with a warning in the app log.
   The graph's `logseq/` folder (config, `bak/` and `version-files/` copies) is not imported.
-  A Markdown page under `pages/` whose title (its `title::`, else its file name) the graph makes a tag, by a `#x`, `#[[x]]` or `tags::` item in any of its files, is that tag's page (#6755): `pages/project.md` with a `#project` anywhere in the graph imports as `Tag/project`, the notes the tag shows, and `a___b.md` with a `#a/b` as `Tag/a/b`; the graph's `[[project]]` links, in any file and in a property value, link `Tag/project`, but a `#[[project]]` stays the tag and a `tags::` or `alias::` item stays a name, and a `(page project)` query asks for `Tag/project`.
+  A Markdown page under `pages/` whose title (its `title::`, else its file name) the graph makes a tag, by a `#x`, `#[[x]]` or `tags::` item in any of its files, is that tag's page: `pages/project.md` with a `#project` anywhere in the graph imports as `Tag/project`, the notes the tag shows, and `a___b.md` with a `#a/b` as `Tag/a/b`; the graph's `[[project]]` links, in any file and in a property value, link `Tag/project`, but a `#[[project]]` stays the tag and a `tags::` or `alias::` item stays a name, and a `(page project)` query asks for `Tag/project`.
   A page the graph does not make a tag keeps its title, and so does an Org page (`pages/project.org`), whose `#+TITLE` is read only as it converts.
   No other tool-specific syntax is interpreted, apart from a Notion export's below.
-- **A page under `Tag/` brings its tag** (#6755): a page an import makes titled `Tag/x`, from a file of any format (a Markdown, Org, Logseq or Notion file, a folder's note, an Evernote note of a file `Tag.enex`, a Joplin note of a notebook `Tag`), from a `[[Tag/x]]` link that names no page, from a ref value naming a note of the folder, or from a bibliography entry, also makes the tag `x` of the space in the same transaction, so the tag's page never lands without its tag; where the space has the tag `x` (in any case), the page is its page.
+- **A page under `Tag/` brings its tag**: a page an import makes titled `Tag/x`, from a file of any format (a Markdown, Org, Logseq or Notion file, a folder's note, an Evernote note of a file `Tag.enex`, a Joplin note of a notebook `Tag`), from a `[[Tag/x]]` link that names no page, from a ref value naming a note of the folder, or from a bibliography entry, also makes the tag `x` of the space in the same transaction, so the tag's page never lands without its tag; where the space has the tag `x` (in any case), the page is its page.
   Typing, a paste, *Edit as Markdown* and an agent's write make a `[[Tag/x]]` link's page the same way ([tags-and-links.md](tags-and-links.md)).
-  A name a new tag cannot take, one holding whitespace, is dashed: `Tag/deep work.md` imports as the page `Tag/deep-work` with the tag `deep-work`, and a warning says so, unless the space already has a page `Tag/deep work` or a tag `deep work` from before the rule, whose title is kept.
+  A name a new tag cannot take, one holding whitespace, is dashed: `Tag/deep work.md` imports as the page `Tag/deep-work` with the tag `deep-work`, and a warning says so, unless the space already has a page `Tag/deep work` or a tag `deep work`, whose title is kept.
   A file whose title names an existing page `Tag/x` updates it in place, as below, bringing back its tag if it was deleted; the pages the import lists before it runs name it under the title it imports as (`Tag/deep-work`).
 - Imports land in the **active space**.
   To import into a specific space, switch first.
   The one exception is a whole-vault pick, below.
-- **Whole-vault restore** (#6554): a folder pick of an unzipped *Export all spaces* ZIP, a folder whose every top-level entry but `.agaric/` and hidden files such as `.DS_Store` is a folder holding its own `.agaric/space.json`, restores each space.
+- **Whole-vault restore**: a folder pick of an unzipped *Export all spaces* ZIP, a folder whose every top-level entry but `.agaric/` and hidden files such as `.DS_Store` is a folder holding its own `.agaric/space.json`, restores each space.
   One confirmation lists the spaces first, each marked as imported into (a live space of exactly that name exists) or created; declining writes nothing.
   Each space folder then imports into its space as a pick of that folder alone would, its definitions and recorded titles first, so a space of the same name is imported into, not duplicated (two exported spaces that share a name go to two spaces), and its pages a file's title names are updated after the usual question, which names the space and is asked for every space before any page is written; declining one cancels the whole restore, and the spaces already created stay, empty.
   The active space stays as it is, and one summary covers every space, with no page to view.
   A space that cannot be created is a failure in the summary; the others still import.
   History, block ids and the Trash are not restored.
-  Any other folder, a single space's export among them, imports into the active space as before; so does the Obsidian vault button's pick, which shares the folder import.
-- **Re-import** (#6277 decision 7, G5): a Markdown file, a folder's note, an Evernote or Joplin note, or a Logseq or Org file, whose title names a page of the space with content updates that page in place, as an *Edit as Markdown* save of the file does: a line whose `^id` anchor names one of the page's blocks, or that pairs with one by its text, updates that block, a new line adds a block, and a block the file no longer holds goes to the Trash.
+  Any other folder, a single space's export among them, imports into the active space; so does the Obsidian vault button's pick, which shares the folder import.
+- **Re-import**: a Markdown file, a folder's note, an Evernote or Joplin note, or a Logseq or Org file, whose title names a page of the space with content updates that page in place, as an *Edit as Markdown* save of the file does: a line whose `^id` anchor names one of the page's blocks, or that pairs with one by its text, updates that block, a new line adds a block, and a block the file no longer holds goes to the Trash.
   First the file is read as an import reads it: a link to another note of a folder is that note's page, a file it names that the page already holds (the same name and bytes, as an export's `assets/<id>/<name>` is) is that attachment, its `attachments::` lines and front matter name the files of a block and of the page, an Obsidian `^name` marker comes out of its block's text and the file's `#^name` links become refs to that block, and its `template:` front matter sets the page's template flag, or clears it when `false` (a file without the key leaves the flag as it is); a file the page does not hold yet is attached as an import attaches it.
   A Logseq or Org file is read as an outline, as on import, and its blocks are written as the page's buffer writes them before they pair: a `((uuid))` ref or an Org `id:` link to one of its blocks becomes a ref to the block its line pairs with, and the blocks its `collapsed::` lines fold are folded again.
   Before it runs, the import lists the pages it will update and asks to go on.
@@ -173,7 +171,7 @@ Each entry becomes a **reference page** in the active space:
 - **Re-import is idempotent:** entries whose `citation-key` (or, as a fallback, non-empty `doi`) already exists in the space are skipped and counted.
 - **BibTeX is a documented subset** (`src-tauri/agaric-engine/src/bibliography.rs`): brace-bodied entries with `{…}` / `"…"` / bare-integer values; `@comment` / `@preamble` / `@string` are skipped with a warning (no macro expansion, no `#` concatenation); `journal` falls back to biblatex `journaltitle`, then `booktitle`, and `year` to the leading four-digit year of `date`; LaTeX decoding covers only the common escapes, dashes, `~` (a space), case-protection braces (dropped), and the accent commands (`\'e`, `\v{c}`, `\'{\i}`, …) — anything else stays literal with a per-entry warning.
   Unbalanced braces or an unterminated quote fail the import with the entry's line number.
-- Authors and journals land as text, not linkable `ref` pages; a live citation picker is a possible follow-up.
+- Authors and journals land as text, not linkable `ref` pages.
 
 ## Export
 
@@ -184,17 +182,15 @@ In the **PageHeaderMenu** kebab → *Export* → *Copy as Markdown* (or `Ctrl+Sh
 
 Every file save in the app (this one, the exports below, the bug-report ZIP, a diagram's SVG, an attachment) goes through `saveBlob` (`src/lib/attachment-utils.ts`).
 On Linux and Windows the webview downloads the file.
-On macOS, where WKWebView cancels a download the app registers no handler for, and on Android, whose WebView handles no `blob:` download, the `save_to_downloads` command writes it into Downloads, numbering a taken name (`notes (1).md`) rather than overwriting: on macOS straight to the folder, on Android through `MediaStore.Downloads` (#6546), where the Files app shows it.
-Android has no download UI of its own, so there the save toasts the name the file was saved under, and the caller adds no success toast of its own.
-The success toast follows the save.
-Not yet run on a Mac: the check is on #6514 (#6652).
+On macOS and Android Agaric writes it into Downloads itself, numbering a taken name (`notes (1).md`) rather than overwriting; on Android the Files app shows it, and a toast names the file it was saved under.
+Not yet run on a Mac: the check is on #6514.
 
 - Emits the page's content as Markdown, laid out as the *Edit as Markdown* buffer is (a plain block a paragraph, a list block its marker, a task `- [ ]`, a plain child a `+` item), but for a first block opening with a `#` heading, also a `+` item, which an import would otherwise take for the title, so a Markdown import reads it back as the page's blocks; a block ends in its `^id` only when something addresses it (below) or it leaves a code fence open, whose end that line marks.
 - A YAML front-matter block opens the file, where Obsidian and GitHub read it, and carries the page's properties (todo state, dates, tags, custom properties, and `template` on a template page, so a re-import is a template again); the `# Title` line follows it.
   Each block's properties follow the block as `key:: value` lines, a repeating task's rule (`repeat`, `repeat-until`, `repeat-count`) included, so a re-import keeps it repeating, and a value with a line break or surrounding spaces is written quoted, so it reads back whole.
   A ref-typed value is written as a link to its page, `owner: "[[Title]]"` in the front matter and `owner:: [[Title]]` on a block's line, and as its target's id when that is not a live page.
-  A list (#6741) is a YAML list in the front matter, `authors: ["Smith, John", "Doe, Jane"]`, and one `authors:: "Smith, John", "Doe, Jane"` line on a block, which imports back as that list under a key that holds one.
-  A date and time (#6758) is written in local time with its offset, `start:: 2026-11-14T09:30+01:00`, so it names the same moment wherever it is read; it imports back as that moment under a key the space declares Date & time ([properties.md](properties.md#date-and-time)).
+  A list is a YAML list in the front matter, `authors: ["Smith, John", "Doe, Jane"]`, and one `authors:: "Smith, John", "Doe, Jane"` line on a block, which imports back as that list under a key that holds one.
+  A date and time is written in local time with its offset, `start:: 2026-11-14T09:30+01:00`, so it names the same moment wherever it is read; it imports back as that moment under a key the space declares Date & time ([properties.md](properties.md#date-and-time)).
 - Inline `[[links]]` and `#tags` are written as their textual equivalents (`[[Title|label]]` for a labelled link), and both round-trip: re-importing the file resolves them back into page references and tags.
   A tag whose bare form would not read back as the same tag (`C++`, `v1.2`, `Q&A`, `42`, a name with spaces, or one written after anything but whitespace, as in `[#work]` or `(#work)`) is written as `#[[name]]`; a name with spaces re-imports as that tag where the space has it, else dashed, with a warning.
 - A block reference is written as an Obsidian link: to a heading whose text no other heading of its page shares and holds no link or markup syntax or `:`, and that no ref-typed property value or attachment addresses, by that text (`[[Page#Heading]]`), else as a block link (`[[Page#^id]]`, `[[#^id]]` on its own page); an embed block as an Obsidian embed (`![[Page]]`, `![[Page#Heading]]`, `![[Page#^id]]`, `![[#^id]]`); *Edit as Markdown*, block copy and the Markdown mirror write them so too wherever the link reads back as the same page or block, a block copy naming the page of a reference to its own page (`[[Page#^id]]`), and keep the id (`((id))`) where it would not, as for a block of another space or a deleted one.
@@ -217,7 +213,7 @@ Two rows: **Export this space** and **Export all spaces** (the whole vault, one 
 - Each file carries the same YAML front-matter as per-page export.
 - Attachments — inline images and block-scoped files alike — are written into an `assets/` folder, each at `assets/<id>/<name>`, and the Markdown links are rewritten to relative paths, so they resolve in other tools, and a folder import of the unzipped export attaches them again under their own names.
   A file a block's text does not link is written as an `attachments::` line under that block, and a page's own as `attachments:` in its front matter; a folder import attaches each to that block or page again, rather than making a block of it.
-- A folder import of the unzipped export keeps a template page a template, a done task's completion date, and each file on its block or page (#6277 G3).
+- A folder import of the unzipped export keeps a template page a template, a done task's completion date, and each file on its block or page.
 - What a file cannot carry goes in the space's `.agaric/space.json`: the space's property definitions (key, type, options, and whether it holds several values), and the title of each page whose file name could not spell it (`a:b` is filed as `a_b.md`; a duplicate title gets a suffix).
   *Export this space* writes it only when there is either; *Export all spaces* writes one in every space folder, also naming the space, which is how a pick of the whole unzipped ZIP restores each space (above).
   A folder import of the unzipped space folder reads it first: it creates each definition the space lacks before any page imports, so number, date, select and ref values come back typed, and titles those files as recorded.
@@ -248,7 +244,7 @@ Logseq graphs, like Evernote, Joplin and Org files, are import-only: they come i
   A copy you change in the folder is never written over or removed: the page goes on linking it, and Settings lists it under *Changed outside Agaric; not read in yet*.
 - The folder must be empty or one this device's mirror created; hidden files, such as a `.git` folder or `.DS_Store`, do not count.
   A folder another device mirrors to, a non-empty folder Agaric did not create, and the app's own data folder are refused, with the reason shown and the way out: choose an empty folder, since each device mirrors to a folder of its own.
-- *Open a folder of notes…* keeps an Obsidian vault or a folder of Markdown files where it is (#6540).
+- *Open a folder of notes…* keeps an Obsidian vault or a folder of Markdown files where it is.
   The folder is picked once; its notes are imported into a new space named after it, as the folder import reads them, then a preview lists, file by file, the lines Agaric would write in its own form once their block is changed in Agaric, and the files it leaves alone (attachments, other formats, notes the import did not take).
   Confirmed, the folder becomes that space's mirror folder in place: no file is rewritten, moved or added, and nothing is written for a page until it changes.
   A block changed in Agaric rewrites only its own lines; a page renamed in Agaric renames its file in its own folder, moving it only when the part of the title before its last `/` changes; a page deleted in Agaric sends its file to the system trash; a file edited, renamed or deleted outside Agaric is read as in a space's folder, and many changed at once ask first.
@@ -285,7 +281,7 @@ Logseq graphs, like Evernote, Joplin and Org files, are import-only: they come i
   Renaming a note in Obsidian rewrites every file that links to it, so a well-linked note asks too; turn off *Ask before reading in many changes* to read such changes in unasked, which also ends a question already shown.
 - The mirror never empties the vault: while the folder is missing, its marker is gone, or it holds nothing but its marker (an unmounted drive, a folder emptied by hand), it pauses, writing and reading nothing, and Settings says why.
   A folder whose `.agaric-mirror` marker is gone resumes once the file is put back; one whose marker names another device, as when two devices mirror to one synced folder, does not resume: choose an empty folder for this device.
-  It pauses the same way after a [daily snapshot is restored](#daily-snapshot-settings--data), until its folder is chosen again, and reading back is turned off: a file that differs from its page is then left as it is and listed, and none is removed (#6744).
+  It pauses the same way after a [daily snapshot is restored](#daily-snapshot-settings--data), until its folder is chosen again, and reading back is turned off: a file that differs from its page is then left as it is and listed, and none is removed.
   Choosing a folder that holds nothing but its marker again is the way out: every page is written there as new, and none is trashed.
   A space whose folder is gone keeps its pages, which are written again.
   With *Read changes back* off, a deleted or renamed file is left as it is and listed among the files that changed, and is read in as that delete or rename when reading back is turned on.
@@ -303,10 +299,10 @@ Each is one complete database file holding everything saved up to that moment; a
 A day when the disk has less free space than the database takes no snapshot, and the log says so.
 A snapshot that cannot be written (a full or read-only disk) is logged, its partial file is removed, and the next day or the next launch tries again; Agaric runs either way.
 
-The Data tab's *Daily snapshot* row says when the last one was taken; on desktop its *Open folder* button opens the data folder (#6554).
+The Data tab's *Daily snapshot* row says when the last one was taken; on desktop its *Open folder* button opens the data folder.
 On Android the folder is private to the app.
 
-**Restoring one (#6744).**
+**Restoring one.**
 The row's *Restore…* lists the snapshots by when each was taken and, once you confirm, restarts Agaric.
 As it starts, before it opens the database, it puts the chosen snapshot in place of your notes.
 The notes it replaced are kept beside the database as `notes.db.pre-restore-<time>`, with their `-wal` and `-shm`, and the files attached since the snapshot are moved to `notes.db.pre-restore-<time>.attachments/`; both are deleted 30 days after the restore (`KEPT_FOR` in `src-tauri/src/db/snapshot_restore.rs`).
@@ -323,7 +319,7 @@ Turning *Read changes back* on again lists the files that would be read in and a
 
 **Do not put a snapshot back by hand on a device that has synced.**
 Copying one over `notes.db` skips the new sync identity.
-The paired devices then hold later edits of this device than the copy has, and what it writes next takes their place: its sync fails for good, or completes with no error while those edits are lost and what it writes after that can overwrite the paired devices' copy of them (#6524).
+The paired devices then hold later edits of this device than the copy has, and what it writes next takes their place: its sync fails for good, or completes with no error while those edits are lost and what it writes after that can overwrite the paired devices' copy of them.
 By hand is for a vault that will not start ([Troubleshooting](../TROUBLESHOOTING.md#8-agaric-failed-to-start-the-vault-will-not-open)), and what is safe there on a synced device is an export imported again ([Export-as-ZIP](#export-as-zip-settings--data)): it writes new blocks under the device's current identity.
 
 The backups taken before an update changes the database (`notes.db.pre-migration-<time>`) sit in the same folder and are kept and deleted on their own.
@@ -333,17 +329,13 @@ When Agaric will not start, [Troubleshooting](../TROUBLESHOOTING.md#8-agaric-fai
 
 - **The first edit of an imported block writes it in Agaric's spelling.**
   Opening and leaving a block changes nothing, but a block edited is saved as the editor writes Markdown: `_x_` as `*x*`, `* item` as `- item`, a `~~~` fence with backticks, `<url>` as the bare URL, a link or image title quoted `'…'` or `(…)` as `"…"`, and an ordered list's numbers counted on from its first (`5.` / `9.` as `5.` / `6.`).
-  A link's and an image's title, and the number a list starts at, are kept (#6530).
+  A link's and an image's title, and the number a list starts at, are kept.
 
 - **Imports don't merge by ULID.**
-  Two devices that each import the same Markdown set end up with two parallel pages.
-  Sync converges them via CRDT, but the page titles will collide.
+  Two devices that each import the same Markdown set end up with two parallel pages: after they sync, one device renames its newer pages `Title (2)` ([sync.md](sync.md#how-sync-runs)).
   Plan imports on one device, then sync.
 - **Malformed YAML front-matter lines are skipped, not fatal.**
   A front-matter line that isn't a valid `key: value` scalar is ignored; the page and the rest of its front-matter still import.
   The skipped lines are surfaced (not silently swallowed) in the summary's warning count as `N frontmatter line(s) [...] ignored`, so there's no need to re-run the import.
-  An array (`[a, "b, c"]`, or `- item` lines under a key) is imported as a list, item for item, under any key but `tags`, `aliases` and `attachments` (#6741); under a key declared to hold one value its items are joined with a comma and space into that value.
-  Only a `{…}` mapping, or a `- item` under no key, is skipped, with a warning.
-- **Export doesn't have to be per-space.**
-  *Export all spaces* covers the whole vault in one ZIP — no need to switch spaces and export repeatedly — and a folder pick of it unzipped restores every space.
+  A `{…}` mapping, or a `- item` under no key, is skipped, with a warning; lists import as described under Properties above.
 - **Export does not include device-local state** (drafts, recent-pages, sidebar width, keyboard customisations).

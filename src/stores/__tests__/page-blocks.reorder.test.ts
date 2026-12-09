@@ -352,7 +352,7 @@ describe('PageBlockStore', () => {
     it('#2916 — reorder now serializes behind a queued moveUp on the same block (no interleave)', async () => {
       // #774's per-block mover queue lists moveUp/moveDown/indent/dedent/
       // reorder as serialized sibling-slot movers, but `reorder` was not
-      // actually routed through `enqueueMove` — a DnD reorder could race a
+      // actually routed through the queue (`optimisticWrite`) — a DnD reorder could race a
       // queued keyboard mover on the SAME block. Fire moveUp('B') then
       // reorder('B', ...) back-to-back, WITHOUT awaiting the first: if
       // reorder is properly queued, its `move_block` IPC (and the target-slot
@@ -376,8 +376,8 @@ describe('PageBlockStore', () => {
       const p1 = store.getState().moveUp('B')
       const p2 = store.getState().reorder('B', 3)
 
-      // Only moveUp's IPC has fired. If `reorder` were NOT wrapped in
-      // `enqueueMove`, its body would run synchronously right here too,
+      // Only moveUp's IPC has fired. If `reorder` were NOT queued by
+      // `optimisticWrite`, its body would run synchronously right here too,
       // issuing a SECOND `move_block` call in this same turn (computed off
       // the pre-moveUp-settle snapshot) — this assertion is what catches
       // that regression.

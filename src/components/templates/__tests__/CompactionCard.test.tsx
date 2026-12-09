@@ -345,7 +345,7 @@ describe('CompactionCard', () => {
     })
   })
 
-  it('FE-H-10: logs warning when fetchStatus rejects', async () => {
+  it('logs warning when fetchStatus rejects', async () => {
     const err = new Error('load failed')
     stubCompaction({ get_compaction_status: () => Promise.reject(err) })
 
@@ -368,7 +368,7 @@ describe('CompactionCard', () => {
     expect(toast.error).toHaveBeenCalledWith('Failed to load compaction status')
   })
 
-  it('FE-H-10: logs error when handleCompact rejects', async () => {
+  it('logs error when handleCompact rejects', async () => {
     const err = new Error('compact failed')
     const user = userEvent.setup()
     stubCompaction({ compact_op_log_cmd: () => Promise.reject(err) })

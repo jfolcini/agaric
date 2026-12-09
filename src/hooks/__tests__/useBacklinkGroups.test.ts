@@ -6,7 +6,7 @@
  *  - happy path (first page: groups, totalCount, has_more)
  *  - load-more (appends + merges by page_id; totalCount stays first-page value)
  *  - error path (isError true, no throw to the caller)
- *  - invalidationKey change triggers a refetch (F-39)
+ *  - invalidationKey change triggers a refetch
  *
  * The client is passed explicitly to `useInfiniteQuery` inside the hook, so no
  * `QueryClientProvider` wrapper is needed here.
@@ -189,7 +189,7 @@ describe('useBacklinkGroups', () => {
     expect(result.current.loading).toBe(false)
   })
 
-  it('invalidationKey change triggers a refetch (F-39)', async () => {
+  it('invalidationKey change triggers a refetch', async () => {
     const resp = {
       groups: [makeGroup('P1', 'Page One', [{ id: 'B1', content: 'block 1' }])],
       next_cursor: null,
@@ -224,7 +224,7 @@ describe('useBacklinkGroups', () => {
     })
   })
 
-  // #4962 — the F-39 test above asserts only that a second IPC fires, which was
+  // #4962 — the test above asserts only that a second IPC fires, which was
   // just as true when the counter sat in the query key. This pins the
   // difference: the refetch happens IN PLACE, so a TODO ticked on some other
   // page no longer drops the panel to a skeleton and loses its Load-more pages.

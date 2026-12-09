@@ -73,7 +73,7 @@ async function openFromPageList(page: Page, title: string): Promise<void> {
 
 const embedOf = (id: string) => `{{embed ((${id}))}}`
 
-test.describe('embed render states @editor', () => {
+test.describe('embed render states @editor @pages', () => {
   test.beforeEach(async ({ page }) => {
     await waitForBoot(page)
   })

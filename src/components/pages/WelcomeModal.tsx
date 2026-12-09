@@ -145,7 +145,7 @@ async function ensureSamplePage(
  * to the content that was just created.
  */
 async function createSamplePages(t: TFunction): Promise<string> {
-  // H-3b — onboarding sample pages must land with a `space`
+  // Onboarding sample pages must land with a `space`
   // ref property so they show up in the PageBrowser. At first boot
   // the bootstrap has just seeded Personal + Work; the active space
   // is whichever one the SpaceStore reconciled to (Personal by
@@ -222,8 +222,8 @@ export function WelcomeModal() {
       handleDismiss()
     } catch (err) {
       logger.error('WelcomeModal', 'Failed to create sample pages', undefined, err)
-      // UX.md:113 — error states must offer a way to retry or recover. The
-      // retry is safe to press repeatedly: `createSamplePages` reuses any
+      // docs/UX.md § Conventional patterns — error states must offer a way to retry or
+      // recover. The retry is safe to press repeatedly: `createSamplePages` reuses any
       // page/blocks a failed attempt already left behind.
       notify.retry(t('welcome.samplePagesFailed'), () => {
         retryCreateRef.current()

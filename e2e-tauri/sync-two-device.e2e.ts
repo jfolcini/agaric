@@ -657,7 +657,7 @@ interface Paired {
   peerBlockId: string
 }
 
-describe('Agaric real-backend two-device sync (#5365) @sync @editor @pages @settings @markdown', () => {
+describe('Agaric real-backend two-device sync (#5365) @sync @editor @pages @settings @markdown @journal @search @attachments', () => {
   let peer: SyncPeer | undefined
   let paired: Paired | undefined
 

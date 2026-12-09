@@ -17,18 +17,19 @@ that snapshot to SQL. The SQL COMMIT happens **afterwards**, in the caller
 `CommandTx::commit_and_dispatch`).
 
 So a COMMIT failure — or a crash — **between** the engine apply and the SQL
-COMMIT leaves the **engine ahead of committed SQL**. The reconciliation net is
-asymmetric (pinned by #2603's crash-injection test):
+COMMIT leaves the **engine ahead of committed SQL**. Without a rollback, the
+reconciliation net is asymmetric (pinned by
+`remote_op_commit_failure_leaves_engine_ahead_then_reproject_converges_2603`):
 
 - **LOCAL** ops (`advance_cursor = false`) self-heal on boot replay until a
-  snapshot pass moves the cursor past them (#5418) — the op is in the local
+  snapshot pass moves the cursor past them — the op is in the local
   `op_log`, replayed idempotently.
 - **REMOTE** ops (`advance_cursor = true`) reach the local `op_log` only as
-  audit records (`is_replicated = 1`, #2481), which boot replay skips, so it
-  can't see them; the only net is the #2504 disaster-recovery
+  audit records (`is_replicated = 1`), which boot replay skips, so it
+  can't see them; the only net is the disaster-recovery
   `reproject_blocks_from_engine`.
 
-The #2604 goal: make the engine apply **transactional-by-construction** so that
+The goal: make the engine apply **transactional-by-construction** so that
 no engine-ahead-of-SQL state is reachable, eliminating the divergence axis
 rather than papering over it with replay.
 
@@ -54,7 +55,7 @@ engine only once the caller's SQL tx commits (discard on abort).
 
 Fork the per-space doc, apply the op to the fork, read back from the fork,
 export the promotable delta; on COMMIT import the delta into the canonical doc,
-on abort drop the fork. This is option (b) from the issue.
+on abort drop the fork.
 
 `fork_staging` (`src-tauri/agaric-engine/src/loro/engine/staging.rs`) is the
 building block. Two problems surface immediately:
@@ -62,7 +63,7 @@ building block. Two problems surface immediately:
 - **Cost.** `LoroDoc::fork` is documented **O(n) in time and space**. A fork per
   write op is therefore linear in the per-space doc size — the exact thing the
   benchmark below quantifies against the interactive SLO.
-- **Peer identity (subtle, not in the issue).** `fork` "duplicates the document
+- **Peer identity.** `fork` "duplicates the document
   with a **different** PeerID". An op applied to a foreign-peer fork is credited
   to a throwaway peer; importing its delta into the canonical doc would inject an
   op under a peer id that is **not this device's**, breaking the
@@ -81,8 +82,7 @@ Loro has no public "truncate ops after a frontier", and `checkout` detaches the
 doc (forking history on the next forward op). The realistic revert primitives
 are its native `UndoManager`, or capturing a small inverse and replaying it —
 both carry their own correctness questions (interaction with remote ops already
-merged, with the movable-tree CRDT, with the fractional index), which is why the
-issue flags it as a fallback to *evaluate*, not a settled answer.
+merged, with the movable-tree CRDT, with the fractional index).
 
 ### (C) Per-op snapshot restore point
 
@@ -93,7 +93,7 @@ ceiling.
 ## Measurements
 
 Bench: `src-tauri/benches/groups/engine_checkpoint_bench.rs` (a `mod` of the
-consolidated `engine_bench` binary, #2879). It is the source of truth for the
+`engine_bench` binary). It is the source of truth for the
 figures; re-run it for hardware-specific numbers rather than trusting any
 transcribed table:
 
@@ -173,8 +173,7 @@ The primitives wire into the tx lifecycle via a per-tx **revert log** on
   armed — captures the touched space's `checkpoint_frontiers()` (first-touch per
   space) into the log alongside the exact engine `Arc`. The `BEGIN IMMEDIATE`
   write lock serialises writers, so at most one tx mutates the engines at a time,
-  making a single un-keyed in-flight log race-free (design-Q *Concurrency*
-  resolved). The log records only through `for_space_recording`; readers go
+  making a single un-keyed in-flight log race-free. The log records only through `for_space_recording`; readers go
   through `for_space` or, on the sync paths, `with_engine`, neither of which
   records, so an armed log never records a concurrent reader.
 - **Commit / abort hooks.** The tx owner arms a `RevertScope` after
@@ -189,22 +188,20 @@ The primitives wire into the tx lifecycle via a per-tx **revert log** on
   `RevertScope`'s `Drop` is a panic-only safety-net for an unwind
   between arming and detaching. Together these cover the commit-failure,
   mid-apply-error, and panic paths.
-- **Cursor interaction (design-Q).** Unchanged: an apply advances the cursor
+- **Cursor interaction.** Unchanged: an apply advances the cursor
   only inside the committed tx (`advance_apply_cursor`), so a reverted engine and
   a rolled-back cursor stay consistent by construction. The snapshot pass moves
-  it past LOCAL ops only after it has persisted their engine state (#5418).
+  it past LOCAL ops only after it has persisted their engine state.
 
 ### Status
 
-- **REMOTE / single-op path (`apply_op`) — DONE.** This is the path
-  #2603 pins and the one that does NOT self-heal at runtime (only a
-  `reproject_blocks_from_engine` recovery pass reconciled it before). `apply_op`
-  now arms a `RevertScope` around the apply+commit; a rolled-back tx rewinds the
+- **REMOTE / single-op path (`apply_op`) — DONE.** This is the path that
+  does NOT self-heal at runtime. `apply_op` arms a `RevertScope` around the apply+commit; a rolled-back tx rewinds the
   engine in lock-step. Test:
   `remote_op_abort_under_revert_scope_rewinds_engine_no_divergence_2604` — the
-  same injection as the #2603 test, asserting *no divergence* and that the
+  same injection as the `_2603` test, asserting *no divergence* and that the
   rewound engine stays usable (re-apply + commit converges, no reprojection). The
-  #2603 test is retained: it documents the raw (unwired) primitive behaviour.
+  `_2603` test stays: it documents the raw (unwired) primitive behaviour.
 - **LOCAL command path (`CommandTx`) — DONE.** The owner is `CommandTx`, which
   commits internally and can touch multiple spaces in one tx, so the arm/detach
   live in `CommandTx` itself: `CommandTx::arm_engine_rollback(state)` arms
@@ -222,6 +219,3 @@ The primitives wire into the tx lifecycle via a per-tx **revert log** on
   armed `CommandTx` rewinds the in-place apply) and
   `local_command_tx_commit_keeps_engine_and_projects_sql_2604` (commit keeps the
   op and lands the SQL projection).
-- **Backstop.** Boot-replay reconciliation stays as the belt to these suspenders
-  until the transactional apply has soaked; retiring it is a later, separate
-  decision (#2603's test still guards it).

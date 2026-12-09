@@ -58,7 +58,7 @@ export function ExportSection(): React.ReactElement {
             ? t('data.exportSkippedAttachments', { count: skippedAttachments })
             : null,
         ]
-          .filter((d): d is string => d !== null)
+          .filter((d) => d !== null)
           .join('; ')
         notify.warning(t('data.exportPartial', { detail: details }))
       } else if (!isAndroid()) {
@@ -98,7 +98,7 @@ export function ExportSection(): React.ReactElement {
               ? t('data.exportSkippedAttachments', { count: skippedAttachments })
               : null,
           ]
-            .filter((d): d is string => d !== null)
+            .filter((d) => d !== null)
             .join('; ')
           notify.warning(t('data.exportPartial', { detail: details }))
         } else if (!isAndroid()) {

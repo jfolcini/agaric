@@ -3,7 +3,7 @@
  *
  * Coverage:
  * Every visible string renders via `t()` (no hardcoded English).
- *  - FE-A20: out-of-order `listTagsByPrefix` responses never paint stale
+ *  - out-of-order `listTagsByPrefix` responses never paint stale
  *    suggestions (latest-wins sequence guard) + debounce coalescing.
  * The tag picker is an ARIA combobox/listbox — role/aria attrs,
  *    ArrowUp/Down to move the active option, Enter to select, Escape to
@@ -144,14 +144,14 @@ describe('FilterHelperPopover — i18n', () => {
 })
 
 // ---------------------------------------------------------------------------
-// FE-A20 — race / out-of-order guard
+// Race / out-of-order guard
 // ---------------------------------------------------------------------------
 
-describe('FilterHelperPopover — tag fetch race guard (FE-A20)', () => {
+describe('FilterHelperPopover — tag fetch race guard', () => {
   it('drops a slow earlier response when a later one already resolved', async () => {
     // The un-debounced open prefill ('') resolves LATE; the debounced typed
     // query ('x') resolves FIRST. The stale prefill must not overwrite the
-    // newer typed result (FE-A20 latest-wins sequence guard).
+    // newer typed result (latest-wins sequence guard).
     const user = userEvent.setup()
 
     let resolveSlow: (rows: TagCacheRow[]) => void = () => {}

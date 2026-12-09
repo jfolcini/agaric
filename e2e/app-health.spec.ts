@@ -58,7 +58,7 @@ async function runIntegrityCheck(page: Page): Promise<{ blocks: number; date: st
   return { blocks: Number(match?.[1]), date: match?.[2] ?? '' }
 }
 
-test.describe('App health on a real vault (#5741, #5740) @boot @settings', () => {
+test.describe('App health on a real vault (#5741, #5740) @boot @settings @markdown @editor @attachments', () => {
   test.beforeEach(async ({ page }) => {
     await waitForBoot(page)
   })

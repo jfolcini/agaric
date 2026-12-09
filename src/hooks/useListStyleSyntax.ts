@@ -12,6 +12,7 @@
 import { useCallback, useRef } from 'react'
 import type { StoreApi } from 'zustand'
 
+import type { UiCopy } from '@/lib/i18n'
 import { setListStyle } from '@/lib/list-style'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
@@ -20,7 +21,7 @@ import { notifyUndoNewAction } from '@/stores/page-blocks-reducers'
 
 export interface UseListStyleSyntaxParams {
   focusedBlockId: string | null
-  t: (key: string) => string
+  t: (key: string) => UiCopy
   pageStore: StoreApi<PageBlockState>
 }
 

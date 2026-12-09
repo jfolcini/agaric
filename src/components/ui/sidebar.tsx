@@ -170,7 +170,7 @@ const Sidebar = ({
     // No left-edge swipe: on Android gesture navigation that is system Back.
     //
     // `collapsible="icon"` used to render a persistent 48-px icon rail here
-    // *in addition* to this Sheet (UX-231). That rail existed because the
+    // *in addition* to this Sheet. That rail existed because the
     // app header shipped no hamburger at all, making it the only mobile nav
     // affordance. The header now renders one, which retires the rail's
     // reason to exist: at a 360-px viewport it was charging 48 px — 13% of

@@ -26,7 +26,7 @@
 import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query'
 import { useCallback, useMemo } from 'react'
 
-import { unwrap } from '@/lib/app-error'
+import { isValidation, unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
 import type {
   AdvancedQueryRequest,
@@ -39,7 +39,8 @@ import type {
   QueryGroup,
   SortKey,
 } from '@/lib/bindings'
-import { t } from '@/lib/i18n'
+import { formatErrorForDisplay } from '@/lib/error-display'
+import { t, type UiCopy } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 import { queryClient } from '@/lib/query-client'
 import { requireActiveScope } from '@/lib/space-scope'
@@ -400,9 +401,12 @@ export function useAdvancedQuery(options: UseAdvancedQueryOptions): UseAdvancedQ
   // surfaced — mirrors the old `if (!isLoadMore) setError(...)`. With
   // `keepPreviousData` retaining prior pages, "no pages yet" is no longer a
   // reliable initial-load signal, so key off `isFetchNextPageError` instead.
-  let error: string | null = null
+  let error: UiCopy | null = null
   if (queryError != null && !isFetchNextPageError) {
-    error = queryError instanceof Error ? queryError.message : t('query.failed')
+    error =
+      queryError instanceof Error || isValidation(queryError)
+        ? formatErrorForDisplay(queryError)
+        : t('query.failed')
   }
 
   const handleLoadMore = useCallback(() => {

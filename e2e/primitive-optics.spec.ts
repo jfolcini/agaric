@@ -50,7 +50,7 @@ function leadingIconInset(el: Locator) {
   })
 }
 
-test.describe('Shared primitives on a dark desktop @pages @editor', () => {
+test.describe('Shared primitives on a dark desktop @pages @editor @journal', () => {
   test.use({ viewport: { width: 1440, height: 900 }, colorScheme: 'dark' })
 
   test.beforeEach(async ({ page }) => {

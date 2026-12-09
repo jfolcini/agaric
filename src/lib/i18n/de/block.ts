@@ -135,6 +135,7 @@ export const block: Record<string, string> = {
   'status.backgroundDispatchedLabel': 'Im Hintergrund verarbeitet',
   'status.sqlOnlyFallbackLabel': 'Von der Sync-Engine verpasste Schreibvorgänge',
   'status.fanoutDroppedLabel': 'Von der Sync-Engine verpasste Kaskaden',
+  'status.loadFailed': 'Status konnte nicht geladen werden',
   'status.foregroundErrorsMessage_one': '{{count}} Fehler im Vordergrund',
   'status.foregroundErrorsMessage_other': '{{count}} Fehler im Vordergrund',
   'status.backgroundErrorsMessage_one': '{{count}} Fehler im Hintergrund',

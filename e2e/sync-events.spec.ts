@@ -97,7 +97,7 @@ async function pairOneDevice(page: Page): Promise<string> {
 
 // #6523 — what the sync status says when sync stops or waits, on the device
 // that reads the backend's coded error.
-test.describe('sync says why it waits or stops (#6523) @sync', () => {
+test.describe('sync says why it waits or stops (#6523) @sync @journal', () => {
   test.beforeEach(async ({ page }) => {
     await page.clock.install()
     await page.goto('/')

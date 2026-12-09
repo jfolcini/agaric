@@ -5,8 +5,8 @@
  */
 import { act, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
+import { axe } from 'vitest-axe'
 
-import { axe } from '@/__tests__/helpers/axe'
 import { BlockTreeDialogs } from '@/components/editor/BlockTreeDialogs'
 
 vi.mock('@/components/dialogs/QueryBuilderModal', () => ({

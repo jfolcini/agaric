@@ -31,7 +31,7 @@ function panel(page: Page) {
   return page.locator('[data-testid="settings-panel-properties"]')
 }
 
-test.describe('Rename and merge a property key @settings', () => {
+test.describe('Rename and merge a property key @settings @editor', () => {
   test('a rename moves the definition and its values to the new key', async ({ page }) => {
     await openProperties(page)
     const row = panel(page).getByRole('button', { name: 'Edit property context', exact: true })

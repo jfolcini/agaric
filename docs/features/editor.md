@@ -45,12 +45,12 @@ Type, paste, or use the toolbar:
 | Underline | `Ctrl+U` (stored as `<u>…</u>`) |
 | Heading levels | `Ctrl+Alt+1` … `Ctrl+Alt+6`, toolbar → Heading popover, or slash menu (`/h1` … `/h6`) |
 | Blockquote | Toolbar, or slash menu (`/quote`) |
-| Code block | Toolbar (with language picker), or slash menu (`/code`) |
+| Code block | `Ctrl+Shift+C`, toolbar (with language picker), or slash menu (`/code`) |
 | Divider | Slash menu (`/divider`) |
 | Callout | Slash menu (`/callout`); types: tip / note / info / warning / error. Stored as `> [!TYPE] title`. Obsidian's types and aliases and GitHub's and GitLab's alerts (`[!faq]`, `[!IMPORTANT]`, `[!bug]`, …) show in the nearest of those five styles, and any other type, hyphenated ones such as `[!my-type]` too, as a note; the type is kept as typed. `[!comment]`, which an Obsidian `%%comment%%` block becomes on import or paste ([import-export.md](import-export.md)), shows as a note, the quietest of the five. A `-` after the type (`> [!faq]- Why?`) shows the callout folded to its title, a `+` open, each with a toggle to open or fold it, and a change of callout type keeps the `-` or `+`; folding is not saved, and the block being edited, and page mode, show the callout whole. A callout is a card tinted in its style's colours, headed by the style's icon and name, in blocks, while edited and in page mode; a quote is a plain bar on the left |
 | Ordered / unordered list | Toolbar, or markdown shortcut (`1.`, `-`). A task is the third kind of list: it shows its checkbox, never a bullet or a number. Making a block a task (the task button, `Ctrl+Enter`, `/todo` and its siblings, the block menu, the batch toolbar, a typed checkbox) takes its bullet or number off, and making a task bulleted or numbered (the toolbar, `/bullet-list`, `/numbered-list`, *Turn into*, the block menu, a typed `-` or `1.`) takes its task state off; cycling a task back to no state brings no list style back. A task between two numbered blocks ends their run. One page-level `Ctrl+Z` takes back a change of kind (a list block made a heading, a callout, a quote, code or a task; a task made bulleted or numbered) together with the kind it took off |
 | Footnote | `[^label]` typed converts on its `]` (one `Ctrl+Z` gives the text back); a block whose text starts with `[^label]:` and a space defines it. A reference shows as a superscript number, 1, 2, 3 in the order labels are first referenced on the page, and a definition shows the same number as its marker (a definition nothing refers to shows its label as written); clicking a reference focuses its definition. A reference nothing on the page defines is muted and underlined with dots; outside the block being edited a click, tap or Enter on it says so. In a block the numbers follow the saved text, so a reference typed into the block being edited shows its label until you leave the block; page mode renumbers as you type. The stored text keeps the label as written |
-| Table | Slash menu (`/table` opens a size grid at the caret, starting at 3×3: arrows resize it, Enter inserts). A cell holds text: a quote, list, heading or code marker typed or pasted there stays text, as its Markdown row can store nothing else (#6530). With the cursor in a table, in blocks and in page mode, a handle on its row (on the table's left edge, or its right edge in a right-to-left table) and one on its column (on the top edge) open that row's or column's operations: insert before or after, move, sort the rows by the column (ascending or descending) and delete; dragging a handle moves the row or column where it is dropped, with the mouse or a finger, and `Alt+Shift+↑` / `↓` / `←` / `→` move it from the keyboard. *Add row* under the last row and *Add column* after the last column (on the left in a right-to-left table) add one at the end; there `Alt+Shift+←` moves a column towards the end too. The toolbar's *Table* menu and page mode's table bubble list the same operations. The header row stays first: it neither moves nor is sorted. A sort compares numbers as numbers and ISO dates (`2026-11-12`) as dates when every non-empty cell of the column is one, otherwise text, in the language's order with digits by value; empty cells go last and tied rows keep their order. It rewrites the rows once (a Markdown table stores no sort order), and one `Ctrl+Z` takes back a sort or a move (#6607). A table is drawn as the code block is, with rounded corners, a frame in the border colour and lighter rules between its cells |
+| Table | Slash menu (`/table` opens a size grid at the caret, starting at 3×3: arrows resize it, Enter inserts). A cell holds text: a quote, list, heading or code marker typed or pasted there stays text, as its Markdown row can store nothing else. With the cursor in a table, in blocks and in page mode, a handle on its row (on the table's left edge, or its right edge in a right-to-left table) and one on its column (on the top edge) open that row's or column's operations: insert before or after, move, sort the rows by the column (ascending or descending) and delete; dragging a handle moves the row or column where it is dropped, with the mouse or a finger, and `Alt+Shift+↑` / `↓` / `←` / `→` move it from the keyboard. *Add row* under the last row and *Add column* after the last column (on the left in a right-to-left table) add one at the end; there `Alt+Shift+←` moves a column towards the end too. The toolbar's *Table* menu and page mode's table bubble list the same operations. The header row stays first: it neither moves nor is sorted. A sort compares numbers as numbers and ISO dates (`2026-11-12`) as dates when every non-empty cell of the column is one, otherwise text, in the language's order with digits by value; empty cells go last and tied rows keep their order. It rewrites the rows once (a Markdown table stores no sort order), and one `Ctrl+Z` takes back a sort or a move. A table is drawn as the code block is, with rounded corners, a frame in the border colour and lighter rules between its cells |
 | Task | A checkbox and a space typed at the start of the block, with or without a `-` and a space before it: `[ ]` TODO, `[/]` DOING, `[x]` or `[X]` DONE, `[-]` CANCELLED. The marker disappears and the block takes the state; `Ctrl+Enter`, the checkbox and the toolbar cycle it from there. `TODO` stays a word |
 
 Markdown shortcuts trigger as you type (`#`, `##`, ``` ` ```, `**bold**`, `_italic_`, `~~strike~~`, `==highlight==`, `[text](url)`, `1.`, `-`, `>`, `[ ]`, `[/]`, `[x]`, `[-]`).
@@ -125,7 +125,7 @@ A state is refreshed about every half hour, and offline a link keeps its last kn
 | Set a due / scheduled date | Toolbar (no default keyboard binding) |
 | Cycle task state | `Ctrl+Enter` or `Ctrl+L` |
 | Multi-select adjacent blocks | `Shift+Click`, `Ctrl+Click`, `Ctrl+A` (within page); on a link or block reference, `Shift+Click` opens its page in the [side pane](views.md#side-pane) instead. From two selected blocks the batch toolbar sets their task state or priority or deletes them; one selected block acts through its block menu |
-| Delete block | Toolbar → *Delete*, the block menu's *Delete* or the batch toolbar's (each toast offers *Undo*, as a swipe's does, the batch's bringing back every block it deleted), or `Ctrl+Backspace` on an empty block |
+| Delete block | Toolbar → *Delete*, the block menu's *Delete* or the batch toolbar's (each toast offers *Undo*, as a swipe's does, the batch's bringing back every block it deleted), or `Backspace` on an empty block |
 | Drag to reorder | Drag the gutter handle; on touch, hold a block, then drag it |
 | Block menu (touch) | Hold a block and let go |
 | Swipe-to-delete (touch) | Swipe left on a block |
@@ -376,13 +376,13 @@ The journal's day has no Markdown mode, so no link.
   A `key:: value` line (on its own line, `Shift+Enter`) leaves the text once its property is written; one the backend refuses stays text, with a notice, and a line whose key the block held as text before you edited it stays text.
   A tag is the existing tag of that name in any case, else a new one.
   Undo takes back the typing it came from; a chip that undo leaves behind (typing paused between undo groups) is deleted like any other.
-- **A page of more blocks than `PAGE_MODE_BLOCK_CAP` opens in blocks**, and *Page* in the switch says why in its tooltip, as a phone's *Edit as page* row does under its label (#5743).
+- **A page of more blocks than `PAGE_MODE_BLOCK_CAP` opens in blocks**, and *Page* in the switch says why in its tooltip, as a phone's *Edit as page* row does under its label.
   A page that grows past it while open in page mode goes back to blocks, with a notice.
   Page mode draws every block, so a key costs more the longer the page; `scripts/measure-page-mode-webkit.mjs` measures it against block mode on WebKitGTK, Linux's webview.
 
 ## Canvas
 
-A page can be a canvas: a board on which each of its top-level blocks is a card, placed freely and joined to other cards by connectors (#7214).
+A page can be a canvas: a board on which each of its top-level blocks is a card, placed freely and joined to other cards by connectors.
 Every card stays a block, so search, tags, links, backlinks, the agenda, history and sync see it as one.
 
 - **Turning a page into a canvas**: the page header's *Page actions* menu has a checkable *Canvas* row, on any page but a journal day or a tag.
@@ -422,13 +422,13 @@ Every card stays a block, so search, tags, links, backlinks, the agenda, history
   An upload shows a progress toast, and a rejected file a rejection toast.
 - **Paste** images directly into a block.
 - **Click** an image in the editor to open the **ImageLightbox** (full-screen viewer with zoom, pan and keyboard navigation).
-- **Any inline image folds** to a labelled chip, and stays folded across surfaces and reloads (#4711).
+- **Any inline image folds** to a labelled chip, and stays folded across surfaces and reloads.
 - **Drag the corner handle** of an image to resize it in the editor, or, with the handle focused, use the arrow keys; `Home` or a double-click on the handle restores the natural size.
-  The width is stored as Obsidian's alt suffix, `![alt|300](url)`, so it syncs and images from an imported vault render at their size (#4712).
+  The width is stored as Obsidian's alt suffix, `![alt|300](url)`, so it syncs and images from an imported vault render at their size.
 - **Select** an image in the text (click it, or arrow onto it), in blocks and in page mode, for its bubble: *Edit alt text* writes the alt into the image's Markdown, keeping its `|width` (`![alt|300](src)`, as typed in *Edit as Markdown*), *Open image … in full screen* opens it in the ImageLightbox (not offered for a web image the external-image setting withholds), and *Remove image* deletes it.
 - **PDF attachments** open in the **PdfViewerDialog**, whose *Highlight* and *Comment* annotate the PDF and *Save* stores the annotated copy in its place: the block's links to the PDF move to the copy, and the original is deleted once they have.
   A link to it copied into another block still names the original.
-- **A PDF highlight or comment becomes a block** (#1452, #6629).
+- **A PDF highlight or comment becomes a block**.
   *Save* adds a child of the block that owns the PDF for each new highlight and each new pinned comment: its text is the highlighted passage or the comment, and its source chip (`report.pdf · p. 12`) opens the reader on that page.
   It is a normal block, so search finds it and it can be tagged, linked or made a task; deleting it leaves the PDF alone, and Undo right after the save takes it back.
   Each later *Save* moves every such block, in whatever page or space it now is, to the newer copy before the original is deleted.
@@ -436,15 +436,15 @@ Every card stays a block, so search, tags, links, backlinks, the agenda, history
 - **Audio attachments** play inline.
   `/voice` records a voice note from the microphone and attaches it to the block; recording stops on its own just before the 50 MB attachment limit.
   It records through `MediaRecorder` where that records WebM or MP4, and elsewhere, as on WebKitGTK, as Ogg Opus from an `AudioWorklet`, WebCodecs `AudioEncoder` and an in-repo Ogg writer.
-  `/voice` is not offered where neither works (#5364, #5730).
+  `/voice` is not offered where neither works.
 - **`/meeting`** opens the *New meeting* dialog: a title (*Meeting* when blank), a date (the journal day the block is on, else today), a template of the space, and the recording's audio, transcript and summary, each optional, the summary written as page content or attached as a `.summary.md`.
   It makes the page `<title> <YYYY-MM-DD>`, tagged `#meeting` with the `meeting_date` property, puts the files on its recording block and links the page at the end of the block the command ran in, in one transaction, so the toast's Undo takes the whole meeting back.
   It is not offered in page mode.
   *New meeting* in the command palette opens the same dialog, dated today, and links the meeting from that day's journal.
-  The dialog opens on the template the last meeting in the space was made from on this device (#5364).
+  The dialog opens on the template the last meeting in the space was made from on this device.
   A template's block reading `<% recording %>` becomes the meeting's recording block; `/template` leaves that block out and keeps its children.
 - **A recording** is a block's audio with its `<name>.transcript.md` and `<name>.summary.md` attachments (suffixes in any case).
-  The block shows the player first, then the summary open, then the transcript closed, then its other attachments (#5410).
+  The block shows the player first, then the summary open, then the transcript closed, then its other attachments.
   It draws them as one card: the app's own player (play, seek bar, time, speed, download), then the summary and the transcript, each section folding and downloading from its header.
   A block with one audio pairs any transcript and summary with it; a block with several pairs them by name (`rec.ogg` with `rec.transcript.md`); a block with no audio shows them as plain Markdown previews.
   An audio the webview cannot play shows as its file chip, so it can still be downloaded.
@@ -475,7 +475,7 @@ The block being spoken is highlighted.
 A toast offers Stop, and closing the toast stops too; *Stop reading aloud* in the palette, navigating away or closing the page also ends it.
 Voice and rate are the OS's; on macOS and Windows, with no voice installed, a toast points to the OS speech settings.
 Android speaks through `TextToSpeech` (`SpeechPlugin.kt`) and hides *Read aloud* until its engine starts with an installed voice.
-*Read aloud* is hidden on Linux, which has no engine (#5745).
+*Read aloud* is hidden on Linux, which has no engine.
 
 Code: `src/lib/speech/`, `src/hooks/useReadAloud.ts`, `src-tauri/src/commands/speech.rs`
 
@@ -483,31 +483,29 @@ Code: `src/lib/speech/`, `src/hooks/useReadAloud.ts`, `src-tauri/src/commands/sp
 
 ### Typing commits while you type
 
-Typing commits to the op log on a short idle debounce, not only when you leave the block, so two devices editing the same block interleave through the `LoroText` character CRDT instead of one blur overwriting the other (#2600).
-A per-block undo coalesce key keeps those commits a single `Ctrl+Z`.
-A commit, on idle or on blur, from an editor that has not shown a peer's edit to the block keeps that edit unless the two changed the same text, and so does page mode's save of a block: `edit_block` takes the text the editor started from and replays its change on the current text (#6533).
+Typing commits to the op log on a short idle debounce, not only when you leave the block, so two devices editing the same block interleave through the `LoroText` character CRDT instead of one blur overwriting the other.
+Those commits undo as a single `Ctrl+Z`.
+A commit, on idle or on blur, from an editor that has not shown a peer's edit to the block keeps that edit unless the two changed the same text, and so does page mode's save of a block: `edit_block` takes the text the editor started from and replays its change on the current text.
 
 Code: `src/hooks/useDebouncedContentCommit.ts`, `src-tauri/agaric-engine/src/edit_rebase.rs`
 
 ### Instant block edits
 
-Structural block edits (create, remove, reorder, indent and dedent, move) apply instantly and confirm or roll back on the IPC result (#2849).
-New blocks carry a client-generated ULID, so focus and selection never relocate to a server-assigned id.
+Structural block edits (create, remove, reorder, indent and dedent, move) apply instantly and roll back if the save fails.
 
 Code: `src/lib/block-id.ts`, `src/stores/page-blocks-reducers.ts`, `src/stores/page-blocks-move.ts`
 
 ### Empty blocks tidy away
 
 A block left blank and carrying nothing (no children, no task state or dates, no properties, tags or attachments, and unreferenced) is removed when you leave it, and never the last block of a page.
-Blocks already stored that way are soft-deleted into Trash by a cursor-gated boot sweep, so they are recoverable (#4729).
+Blocks already stored that way go to the Trash at startup, so they are recoverable.
 Neither delete takes a slot on the undo stack: `Ctrl+Z` stays yours.
 
 Code: `src/stores/empty-block-cleanup.ts`, `src-tauri/agaric-engine/src/empty_blocks.rs`
 
 ### Page-open prefetch
 
-Hovering or focusing a page link, or a Pages-list row scrolling into reach, warms that page's block subtree before the click lands, hiding the load round-trip (#2850).
-It is a one-shot speculative handoff with a short TTL, not a persistent cache, that `load()` consumes while running every existing guard unchanged.
+Hovering or focusing a page link, or a Pages-list row scrolling into reach, warms that page's block subtree before the click lands, so the page opens without waiting.
 
 Code: `src/lib/prefetch-page-subtree.ts`, `src/hooks/usePagePrefetchIntent.ts`
 
@@ -515,7 +513,7 @@ Code: `src/lib/prefetch-page-subtree.ts`, `src/hooks/usePagePrefetchIntent.ts`
 
 Mermaid diagrams and display math scroll rather than shrink past legibility.
 Diagrams take their colours from the theme tokens.
-Both open in a zoomable full-screen viewer with *Copy source*, and diagrams also with *Download SVG* (#5638).
+Both open in a zoomable full-screen viewer with *Copy source*, and diagrams also with *Download SVG*.
 
 Code: `src/components/rendering/`
 
@@ -542,8 +540,6 @@ Shown as a table, its columns are picked and ordered, and the choice is kept in 
 
 ## Pitfalls to know
 
-- **The editor focuses one block at a time.**
-  Clicking a different block flushes the current one's content before unmounting; if you bind a custom UI to "the focused block", be aware that the focused block changes on click.
 - **Markdown shortcuts don't trigger after the cursor moves to a non-start position.**
   `#` at the start of an empty block becomes a heading; mid-paragraph it stays literal.
 - **`Ctrl+Z` inside the editor undoes typing, then the page.**

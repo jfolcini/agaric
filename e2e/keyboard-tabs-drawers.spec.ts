@@ -35,7 +35,7 @@ import { expect, focusBlock, openPage, test, waitForBoot } from './helpers'
 // is exactly what surfaces the bar from a fresh single-tab boot.
 // ===========================================================================
 
-test.describe('Tab management shortcuts @editor @pages', () => {
+test.describe('Tab management shortcuts @editor @pages @settings', () => {
   test.beforeEach(async ({ page }) => {
     await waitForBoot(page)
   })
@@ -166,7 +166,7 @@ test.describe('Tab management shortcuts @editor @pages', () => {
 // first, then asserts the corresponding surface becomes visible.
 // ===========================================================================
 
-test.describe('Block drawer shortcuts @editor @pages', () => {
+test.describe('Block drawer shortcuts @editor @pages @settings', () => {
   test.beforeEach(async ({ page }) => {
     await waitForBoot(page)
   })
@@ -218,5 +218,66 @@ test.describe('Block drawer shortcuts @editor @pages', () => {
 
     // The date picker popup is visible (data-testid="date-picker-popup").
     await expect(page.getByTestId('date-picker-popup')).toBeVisible()
+  })
+})
+
+// #7343 — the rest of the tab strip from the keyboard: Ctrl+digit selects a
+// tab, and a focused tab takes arrows, Home, End, Delete and Backspace.
+test.describe('Tab strip keys @pages', () => {
+  test.beforeEach(async ({ page }) => {
+    await waitForBoot(page)
+  })
+
+  test('Ctrl+1 and Ctrl+3 … Ctrl+8 switch to that tab', async ({ page }) => {
+    await openPage(page, 'Getting Started')
+    for (let i = 0; i < 7; i++) await page.keyboard.press('Control+t')
+    const tabs = page.getByRole('tab')
+    await expect(tabs).toHaveCount(8)
+    await expect(tabs.nth(7)).toHaveAttribute('aria-selected', 'true')
+
+    // Ctrl+2 and Ctrl+9 are pressed in `obsidian-keymap.spec.ts`.
+    for (const n of [1, 3, 4, 5, 6, 7, 8]) {
+      await page.keyboard.press(`Control+${n}`)
+      await expect(tabs.nth(n - 1)).toHaveAttribute('aria-selected', 'true')
+      await expect(tabs.and(page.locator('[aria-selected="true"]'))).toHaveCount(1)
+    }
+  })
+
+  test('a focused tab moves with the arrows, Home and End, and Delete or Backspace closes it', async ({
+    page,
+  }) => {
+    const titles = ['Getting Started', 'Quick Notes', 'Projects']
+    await openPage(page, titles[0] as string)
+    for (const title of titles.slice(1)) {
+      await page.keyboard.press('Control+t')
+      await openPage(page, title)
+    }
+    const tabs = page.getByRole('tab')
+    await expect(tabs).toHaveText(titles)
+    const pageTitle = page.locator('[aria-label="Page title"]')
+    const expectActive = async (i: number) => {
+      await expect(tabs.nth(i)).toHaveAttribute('aria-selected', 'true')
+      await expect(tabs.nth(i)).toBeFocused()
+      await expect(pageTitle).toHaveText(titles[i] as string)
+    }
+
+    await tabs.nth(0).click()
+    await expectActive(0)
+    await page.keyboard.press('ArrowRight')
+    await expectActive(1)
+    await page.keyboard.press('End')
+    await expectActive(2)
+    await page.keyboard.press('Home')
+    await expectActive(0)
+    await page.keyboard.press('ArrowLeft')
+    await expectActive(2)
+
+    await page.keyboard.press('Delete')
+    await expect(tabs).toHaveText(titles.slice(0, 2))
+    await tabs.nth(0).click()
+    await page.keyboard.press('Backspace')
+    // One tab left, so the strip hides; its page is the one showing.
+    await expect(tabs).toHaveCount(0)
+    await expect(pageTitle).toHaveText('Quick Notes')
   })
 })

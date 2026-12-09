@@ -183,7 +183,7 @@ async function selectBlocks(page: Page, from: number, to: number): Promise<void>
   )
 }
 
-test.describe('page mode block menu (#5972) @editor @pages', () => {
+test.describe('page mode block menu (#5972) @editor @pages @journal', () => {
   test.beforeEach(async ({ page }) => {
     await waitForBoot(page)
   })

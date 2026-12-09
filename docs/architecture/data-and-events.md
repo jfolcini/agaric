@@ -89,22 +89,19 @@ The numeric pipeline is `f64` end-to-end: SQL `value_num REAL` ↔ `PropertyValu
 There is deliberately **no `value_int` arm**.
 The consequence is that an integer-valued property (count, ordinal, priority) round-trips as `3.0` rather than `3`, and an integer above 2⁵³ would lose precision in the IEEE-754 double.
 
-This is an accepted, *documented* tradeoff (#587), not an oversight:
+This is an accepted tradeoff, not an oversight:
 
 - It is **unreachable with real payloads** today — every numeric property in use (priority levels, date-as-epoch-ms) is far below 2⁵³, so no value is actually mis-stored.
 - Adding a `value_int` arm is **not a DB-only migration**.
   The same `f64` cast exists at the engine layer (`PropertyValue::Num(f64)` persisted as `LoroValue::Double`), so a faithful fix would need a matching `PropertyValue::Int` / `LoroValue::I64` variant threaded through `to_loro`/`from_loro` and the SQL projection in lock-step — otherwise the fidelity loss just moves one layer down.
-  Touching only the column would be a false fix.
 
 If a property type is ever introduced that is *semantically* a large exact integer (IDs, byte counts > 2⁵³, monotonic counters), revisit this as a coordinated three-layer change (column arm + `PropertyValue` variant + engine persistence) — not before.
-Until then `REAL` is sufficient and this note exists so the gap is not re-litigated as a bug.
 
 ## Concurrent edits
 
 Convergence is CRDT-based: every op is **eventually** applied into the per-space `LoroEngine` (`src-tauri/agaric-engine/src/loro/`), and the engine resolves concurrent writes deterministically — same op inputs produce identical state on every replica.
-The legacy three-way merge / `is_conflict` model is gone.
 
-Both apply paths funnel through **one collapsed entry point**, `apply_op_projected` (`src-tauri/agaric-engine/src/apply/kernel.rs`; the #2250/#2325 convergence): it re-derives the payload from the appended op record and runs the same engine-apply + SQL projection on both.
+Both apply paths funnel through **one entry point**, `apply_op_projected` (`src-tauri/agaric-engine/src/apply/kernel.rs`): it re-derives the payload from the appended op record and runs the same engine-apply + SQL projection on both.
 The paths differ **only** in the `advance_cursor` flag.
 The **cursor-advancing path** (`apply_op` / `BatchApplyOps`, reached by boot replay and remote/sync import) passes `true` — engine-apply and cursor advance share the transaction.
 The **live local command path** passes `false` from inside its own `CommandTx`: the engine is applied and the SQL row projected synchronously in the command's transaction, then `commit_and_dispatch` fires background cache rebuilds.
@@ -115,8 +112,8 @@ The `sql_only` fallback survives for two structural triggers only — `SpaceUnre
 
 ## Database
 
-SQLite, WAL mode, FK on, `synchronous=NORMAL`, `busy_timeout=5000`, `wal_autocheckpoint=5000` pages, `journal_size_limit=52428800` (50 MB WAL cap), `cache_size=-65536` (64 MB), `mmap_size=268435456` (256 MB), `temp_store=MEMORY`.
-Set per-connection on both pools in `src-tauri/src/db/pool.rs`.
+SQLite, WAL mode, FK on, `synchronous=NORMAL`, `busy_timeout=5000`, `wal_autocheckpoint=5000` pages, `journal_size_limit=52428800` (50 MB WAL cap), `cache_size` and `mmap_size` per platform (`CACHE_SIZE_PRAGMA`, `MMAP_SIZE_PRAGMA`: smaller on Android, where the page cache is per-connection heap), `temp_store=MEMORY`.
+Set per-connection on both pools by `base_connect_options` (`src-tauri/agaric-store/src/db/mod.rs`); `init_pools` (`src-tauri/src/db/pool.rs`) builds the pools.
 
 **Durability.**
 Under `synchronous=NORMAL` a commit is written to the WAL and not synced, so an app crash loses nothing, and a power cut or an OS crash can roll back the commits made since the last checkpoint.
@@ -126,27 +123,27 @@ That commit syncs the WAL file, which holds every commit the database file does 
 The pools stay on `NORMAL`.
 Where the barrier sits: [`sync-and-network.md` § Durable before send](sync-and-network.md#durable-before-send).
 
-**Pool architecture:** type-safe `WritePool` (2 connections) + `ReadPool` (4 connections).
+**Pool architecture:** type-safe `WritePool` (2 connections) + `ReadPool` (4 connections, `PRAGMA query_only = ON`, so a write through it fails).
 The newtypes prevent accidentally reading through the write pool or vice versa.
 Cache rebuilds use the read pool until the final DELETE+INSERT batch, which acquires a write connection.
 
 **Migrations:** `src-tauri/migrations/*.sql`, versioned SQL, auto-run on boot.
 `sqlx::query!` / `query_as!` macros validate every query at compile time; the offline cache is `.sqlx/` (committed; CI fails on stale via `sqlx-prepare-check`).
 
-**Triggers:** an append-only enforcement trigger on `op_log` (with a sentinel bypass for compaction).
-The `block_type` enum is enforced at the SQL layer by the `block_type_valid` CHECK constraint on `blocks` (migration `0085_blocks_block_type_check.sql`, which replaced the original migration-0005 BEFORE INSERT/UPDATE triggers — a CHECK survives table rebuilds automatically).
-Cache tables are rebuilt by the materializer, not by triggers — kept simple to avoid Sql-side hidden state.
+**Triggers:** append-only enforcement triggers on `op_log` (`op_log_no_update` / `op_log_no_delete`, bypassed for compaction by a sentinel row in `_op_log_mutation_allowed`).
+The `block_type` enum is enforced by the `block_type_valid` CHECK constraint on `blocks` (migration `0085_blocks_block_type_check.sql`), not a trigger, because a CHECK survives table rebuilds automatically.
+Cache tables are rebuilt by the materializer, not by triggers — kept simple to avoid SQL-side hidden state.
 
 ## Op log
 
 Append-only.
-Composite primary key `(device_id, seq)` where `seq` is the device-local monotonic counter (`COALESCE(MAX(seq), 0) + 1 WHERE device_id = ?`).
+Composite primary key `(device_id, seq)` where `seq` is the device-local monotonic counter: `COALESCE(MAX(seq), 0) + 1 WHERE device_id = ?`, floored by the durable per-device high-water mark in `app_settings` so a wiped log never re-mints an address a peer already holds (`next_seq_for_device`, `src-tauri/agaric-store/src/op_log/high_water.rs`).
 Per-device counters mean two peers can produce `seq = 5` independently without collision; renumbering would break the hash chain.
 
-**Three truths (#2481).**
+**Three truths.**
 The op log is **globally-replicated audit truth**, the Loro engine is **state truth**, and SQL is **query truth**.
-Own-device ops are dual-written to the log *and* applied to state (below); since #2481 phase 1, *foreign*-device ops also land in the log — streamed as `SyncMessage::OpLogBatch` after the Loro deltas, hash-verified, stored with `is_replicated = 1` — but purely as **audit metadata for cross-device History/attribution, never applied to state** (every state path filters `is_replicated = 0`).
-State converges only through Loro CRDT sync; the replicated log cannot be a cross-device state-rebuild source (op replay is order-dependent and non-convergent — the pre-Loro problem the cutover deleted).
+Own-device ops are dual-written to the log *and* applied to state (below); *foreign*-device ops also land in the log — streamed as `SyncMessage::OpLogBatch` after the Loro deltas, hash-verified, stored with `is_replicated = 1` — but purely as **audit metadata for cross-device History/attribution, never applied to state** (every state path filters `is_replicated = 0`).
+State converges only through Loro CRDT sync; the replicated log cannot be a cross-device state-rebuild source, because op replay is order-dependent and non-convergent.
 
 | Layer | Authoritative for | Rebuilt from |
 | --- | --- | --- |
@@ -302,7 +299,7 @@ A restore, a move between spaces, an incoming op and the name-tie repair (`edit_
 An undeclared key takes a list of text or number items, as it takes any value shape, but a key the app keeps for itself (`is_internal_property_key`) does not (`validate_list_value`), except `tag_properties` (#6755), which takes only a list of property keys that are neither built in nor internal.
 Front matter writes a list, and a text under a key that holds one, as a YAML flow sequence (`render_frontmatter`, `yaml_flow_sequence`), in an export, the mirror's file and the buffer alike.
 A front matter YAML list reads as a list (`frontmatter_values` gives its items' `write_property_list` text, so an item holding a comma stays one): `PropertyLines::note_list` marks that `(key, text)` pair, and `PropertyLines::read` writes it as a list of text under an undeclared key, as a list under a key that holds one, and joined by `", "` under a key of one value or a key the app keeps.
-A block's `key::` line carries nothing that says it is a list, so under an undeclared key it stays text; Duplicate and the journal and meeting template copies, which re-read the blocks' own rendering, mark each list the copied blocks hold the same way (`undeclared_lists`), so a copy keeps it.
+A block's `key::` line carries nothing that says it is a list, so under an undeclared key it stays text; Duplicate and the journal and meeting template copies, which re-read the blocks' own rendering, mark each list the copied blocks hold the same way (`held_lists`), so a copy keeps it.
 A bibliography import declares `authors` a list of text and writes one item per author, unless the space's own definition holds one value or the key stays undeclared, where it is one text joined by `"; "`.
 
 **Draft lifecycle.**
@@ -332,17 +329,16 @@ Apply-and-advance share one transaction → crash never advances the cursor past
 
 ### Queue architecture
 
-- **Foreground queue**: small bounded channel (capacity 256).
+- **Foreground queue**: small bounded channel (`FOREGROUND_CAPACITY`, 256).
   Used for synchronous-feeling user ops.
-- **Background queue**: larger bounded channel (capacity 1024).
+- **Background queue**: larger bounded channel (`BACKGROUND_CAPACITY`, 1024).
   Used for cache-rebuild fan-out, FTS reindex, agenda projection rebuild, attachment GC.
   A commit of several ops sends all their tasks in one slot (`MaterializeTask::CommitFanOut`, `Materializer::dispatch_commit`), which the consumer unpacks into its drain: sent one by one, a batch command at its cap offers the channel several times its capacity before the consumer runs, and the surplus is shed.
   So `background_queue_depth` and `bg_high_water` count a commit of several ops as one.
 - **Dedup**: identical tasks within a flush window collapse via per-task-discriminant hash sets.
-- **Panic isolation**: each attempt runs in its own spawned task, so under `panic = "unwind"` (debug/test) a panic in one task does not poison the queue and the next task drains.
-  **This does not hold for the shipped binary**: `[profile.release]` sets `panic = "abort"`, so a handler panic ends the process before the join can report it.
-  That is a deliberate, documented trade; #3382 removed the `fg_panics` / `bg_panics` counters that implied otherwise (a panic now counts on `fg_errors` / `bg_errors` wherever it is observable at all). #3295 resolved the follow-on question: the spawn-per-attempt machinery stays, because it carries the #665 cancellation contract independently of any panic behaviour and it does isolate panics in debug/test builds — but nothing in the release surface advertises a panic signal any more (the vestigial `RetryOutcome::panicked` flag went with the counters), and the `panic = "abort"` trade is now argued from the right evidence in the workspace-root `Cargo.toml` rather than from a first-party `catch_unwind` grep that could not see either dependency-side unwind recovery or this queue's own `JoinHandle`-based recovery.
-  **The release-side contract is therefore: a handler panic is a process abort, not an isolated task failure** — no in-process test can observe it, because Cargo ignores a profile's `panic` key for test targets.
+- **Panic isolation**: each attempt runs in its own spawned task, so under `panic = "unwind"` (debug/test) a panic in one task does not poison the queue and the next task drains; a panic counts on `fg_errors` / `bg_errors`.
+  **This does not hold for the shipped binary**: `[profile.release]` sets `panic = "abort"` (argued in the workspace-root `Cargo.toml`), so a handler panic is a process abort, not an isolated task failure — no in-process test can observe it, because Cargo ignores a profile's `panic` key for test targets.
+  The spawn-per-attempt machinery stays anyway, because it carries the cancellation contract independently of any panic behaviour.
 
 ### Retry semantics
 
@@ -350,10 +346,10 @@ Two-tier retry:
 
 - **In-memory**: foreground retries once at ~100 ms; background retries up to twice at 150 ms → 300 ms, and runs that schedule again while it ends on a busy writer (`AppError::is_write_contention`): a task queued behind a command has not failed.
 - **Persistent**: foreground apply path **persists exhausted ops** into `materializer_retry_queue` and warns; background global rebuilds (`RebuildTagsCache`, `RebuildPagesCache`, …) also persist using the `'__GLOBAL__'` sentinel for `block_id`.
-  Drained on the next boot.
+  A sweeper retries the rows on the backoff in § Per-cache staleness contract.
 
-`Barrier` and `Panic` tasks never retry.
-Truly non-retryable tasks (full FTS rebuild, FTS optimize, attachment GC) are silently counted on failure.
+`Barrier` tasks never retry.
+Tasks with no `RetryKind` (full FTS rebuild, FTS optimize, attachment GC) are only counted on failure.
 
 ### Materialized caches
 
@@ -371,10 +367,10 @@ Rebuilt by the materializer; never read-through:
 | `projected_agenda_cache` | Occurrences of repeating tasks, 90 days back through the horizon | repeat / date / todo-state property writes (one block's rows); `template`, lifecycle ops, cross-page moves and inbound sync (full) | Yes — `UpdateProjectedAgendaBlock` is a persisted per-block task, `RebuildProjectedAgendaCache` a persisted global one |
 | `fts_blocks` (FTS5 virtual table) | Tokenised block content for search | edit_block, materializer post-commit | Yes for incremental per-block reindex (`UpdateFtsBlock` is persisted); **no** for a full reindex — `RebuildFtsIndex` has no retry row. Its clear replaces the strip's version record with a rebuild mark in the same transaction, and only its last step writes the version back, so a rebuild that fails or is cut short after the clear is rerun by the next boot |
 
-**Rebuild order is load-bearing.**
-`rebuild_page_ids` MUST run before `rebuild_agenda_cache` / `rebuild_projected_agenda_cache` (the date-by-page joins depend on the denormalised column).
-`rebuild_block_tag_refs_cache` runs before `rebuild_tags_cache`.
-The materializer's task graph enforces this.
+**Rebuild order.**
+Some rebuilds read what others write (`RebuildAgendaCache` reads the `blocks.page_id` that `RebuildPageIds` fills; `RebuildTagsCache` counts the `block_tag_refs` rows `RebuildBlockTagRefsCache` writes).
+Each rebuild is its own transaction and the materializer is eventually consistent, so a rebuild that reads stale input only delays convergence by one drain; the dependency-correct order is `cache::rebuild_all_caches` (test-only).
+The one pair that cannot lean on that is tag refs before tags: `FULL_CACHE_REBUILD_TASKS` (`src-tauri/agaric-engine/src/materializer/dispatch.rs`) enqueues `RebuildBlockTagRefsCache` first, and `dedup_tasks` keeps enqueue order.
 
 **Versioned derivations (#6488).**
 A cache stores the output of a rule: the FTS strip, the link and tag-ref token regexes, the agenda projection, the Pages title sort key, the page-link roll-up.
@@ -392,7 +388,7 @@ So after a drop-then-persist event, a rebuild for any of the caches marked "Yes"
 `Materializer::settle_background` does not wait for the sweeper: after its flush it enqueues every shed task that left a retry row and flushes again, so the integrity check and the change feed read a settled vault.
 `flush_background` stays a barrier, because quit, boot, the snapshot pass and the end of a pull call it and must not wait on a backlog.
 Due is not the same as re-offered.
-A tick drains due rows until a pass sheds, so while the consumer stays saturated a row deep in the `next_attempt_at` order waits its turn at the sweeper's 64-per-tick cadence.
+A tick drains due rows until a pass sheds, so while the consumer stays saturated a row deep in the `next_attempt_at` order waits its turn at one `SWEEP_BATCH_LIMIT` batch per tick.
 Either way the row stays until a later unrelated mutation re-dispatches the same rebuild or the sweeper's own retry succeeds, and the sheds it collected meanwhile do not spend its give-up budget: the lease that finally dispatches it restarts `attempts` at 1.
 Two counters on `StatusInfo` track this: `bg_dropped` (total drop-then-persist events) and `bg_dropped_global` (the subset attributable to a global rebuild rather than a per-block reindex), both defined in `src-tauri/agaric-engine/src/materializer/metrics.rs` and surfaced by `get_status`.
 
@@ -418,102 +414,67 @@ A lagging search result for a block whose primary content is already up to date 
 The boundary to remember: **the content of a note is never stale; the indexes that help you find or count it can be.**
 Opening a page you just edited always shows the edit; searching for it, seeing it in the agenda, or seeing an updated backlink/count becomes due again within 5 min of each shed, or within 1 h while the rebuild keeps erroring; how soon a due row is re-offered depends on the drain keeping up.
 
-**Surfacing the bounded-staleness state (#2471).**
-The degraded state is now visible in Settings › App health.
-`StatusPanel.tsx` (`src/components/agenda/StatusPanel.tsx`) reads `StatusInfo.bg_dropped` alongside `retry_queue_pending` and, when **both** are non-zero (a drop happened *and* rows are still waiting in the retry queue), renders a bounded-staleness notice — "*N background cache rebuilds pending; search, agenda, and counts may be briefly stale*" — so a search silently missing a recent edit is no longer indistinguishable from the note not existing: the App health tab now carries the cue.
-This gates on `retry_queue_pending > 0` rather than `bg_dropped > 0` alone because `bg_dropped` is a monotonic since-boot counter (a past drop that has since flushed should not keep the notice lit), whereas `retry_queue_pending` reflects the live queue.
-
-Two smaller affordances from the issue remain **deferred follow-ups** (not built here) because each needs new plumbing rather than a field read: (a) a *manual "rebuild now"/flush* action — `Materializer::flush_background` exists but is only called from test code (e.g. `src-tauri/src/commands/journal.rs`), with no `#[tauri::command]` wrapper, so exposing it is new command + wiring work; and (b) an inline *search-results banner* while `fts_blocks` specifically has pending rebuilds — the Status-tab notice covers all caches uniformly, but a per-surface FTS banner would need the FTS-only pending count threaded to the search UI.
-Both are left as optional future affordances beyond the core #2471 contract-and-surfacing work.
+**Surfacing the bounded-staleness state.**
+`StatusPanel.tsx` (`src/components/agenda/StatusPanel.tsx`, Settings › App health) reads `StatusInfo.bg_dropped` alongside `retry_queue_pending` and, when **both** are non-zero (a drop happened *and* rows are still waiting in the retry queue), renders a notice that search, agenda and counts may be briefly stale, so a search missing a recent edit is distinguishable from the note not existing.
+It gates on `retry_queue_pending > 0` rather than `bg_dropped > 0` alone because `bg_dropped` is a monotonic since-boot counter (a past drop that has since flushed should not keep the notice lit), whereas `retry_queue_pending` reflects the live queue.
 
 ### Durable retry: correctness vs. staleness (#2509)
 
-Issue #2509 asked whether `materializer_retry_queue` still earns its keep now that primary-state apply is synchronous and in-transaction on every path (post-#2250/#2325) — i.e. whether the persistent tier could be retired in favor of "mark dirty, rebuild on next boot/idle tick."
-Reading `retry_queue.rs` end to end shows the queue carries **two structurally different payload classes**, and only one of them is the "derived cache" story above:
+Why `materializer_retry_queue` keeps its persistent tier although primary-state apply is synchronous and in-transaction on every path, instead of "mark dirty, rebuild on next boot/idle tick".
+The queue carries **two structurally different payload classes**, and only one of them is the "derived cache" story above:
 
 1. **Per-block / global cache-rebuild tasks** — every `RetryKind` except the one below (canonical list: `RetryKind` in `src-tauri/agaric-engine/src/materializer/retry_queue.rs`).
-   Per-entity kinds (`UpdateFtsBlock`, `ReindexBlockLinks`, `ReindexBlockTagRefs`, `RefreshTagUsageCount`, `SetBlockPageId`, `UpdateProjectedAgendaBlock`) persist under a real `block_id` / `tag_id`; global rebuilds (`RebuildTagsCache`, `RebuildPagesCache`, `RebuildAgendaCache`, …) persist under the `'__GLOBAL__'` sentinel, because SQLite STRICT mode forbids NULL in a PK column.
-   These are exactly the caches in the table above: idempotent to rebuild from primary state, and their persisted-retry loss is bounded by the documented backoff caps (5 min per shed, 1 h per failure).
+   Per-entity kinds persist under a real `block_id` / `tag_id`; global rebuilds persist under the `'__GLOBAL__'` sentinel, because SQLite STRICT mode forbids NULL in a PK column.
+   These are exactly the caches in the table above: idempotent to rebuild from primary state, and their staleness is bounded by the backoff caps (5 min per shed, 1 h per failure).
 2. **`ApplyOp` / `BatchApplyOps`** — a failed **primary-state application**, keyed by `(device_id, seq)` rather than a cache identity and persisted under the `'__APPLY_OP__'` sentinel.
-   This class is not a cache-staleness concern; it is a correctness backstop, for reasons that matter to any future "just drop it" proposal:
-   - `ApplyOp` tasks reach the foreground queue on **every replay boot** (see "Apply-cursor semantics": the first boot after an update from a build before #6521, and any boot that cannot use the saved engine rows), not just during pool-exhaustion storms: because the LOCAL command path applies with `apply_op_projected(advance_cursor=false)` (#1257 — it deliberately does not move the cursor), `materialized_through_seq` moves past local ops only when a snapshot pass persists the engines (#5418).
-     **That boot's replay therefore re-enqueues the local ops committed after the last pass** as `ReplayApplyOps` chunks of at most `REPLAY_CHUNK_SIZE` records, cut after every delete or restore because their descendant cohort reaches the engine only after commit (`src-tauri/agaric-sync/src/recovery/replay.rs`), each chunk applied and cursor-advanced in one transaction (#5418).
+   This class is a correctness backstop, not a cache-staleness concern:
+   - `ApplyOp` tasks reach the foreground queue on **every replay boot** (see "Apply-cursor semantics"): the local command path applies with `advance_cursor = false`, so `materialized_through_seq` moves past local ops only when a snapshot pass persists the engines.
+     That boot's replay re-enqueues the local ops committed after the last pass as `ReplayApplyOps` chunks of at most `REPLAY_CHUNK_SIZE` records, cut after every delete or restore because their descendant cohort reaches the engine only after commit (`src-tauri/agaric-sync/src/recovery/replay.rs`), each chunk applied and cursor-advanced in one transaction.
      A chunk that fails is re-applied one op at a time, so one bad op still lands in the retry queue on its own while its siblings apply.
    - `advance_apply_cursor` is `MAX(materialized_through_seq, seq)`.
      If op *N* exhausts its in-memory retry budget but op *N+1* in the same replay batch succeeds, the cursor jumps to *N+1* — and the next boot's `WHERE seq > cursor` query can **never see op *N* again**.
-     The persisted retry-queue row is the only remaining record that the op was never materialized (see the `#621` rationale inline in `retry_queue.rs`), and the `SupersededByPurge` / `SupersededByAncestorPurge` / `SupersededByEdit` guards there exist specifically to make a late, out-of-order re-apply of such a row safe rather than a data-resurrection bug.
+     The persisted row is the only remaining record that the op was never materialized, and the `SupersededByPurge` / `SupersededByAncestorPurge` / `SupersededByEdit` guards in `retry_queue.rs` make a late, out-of-order re-apply of such a row safe rather than a data-resurrection bug.
      Losing this class silently drops a user's write, not a cache entry.
-   - Live incoming sync does **not** go through this path at all — it applies via the CRDT-native `apply_remote` (`src-tauri/agaric-sync/src/sync_protocol/loro_sync.rs`), which imports the Loro update and reprojects to SQL directly, and writes no `ApplyOp` row.
+   - Live incoming sync does **not** go through this path — it applies via the CRDT-native `apply_remote` (`src-tauri/agaric-sync/src/sync_protocol/loro_sync.rs`), which imports the Loro update and reprojects to SQL directly, and writes no `ApplyOp` row.
      Its projection does seed class (1) rows, for the cache and FTS rebuilds it owes (`seed_inbound_sync_rebuilds_tx`), so a kill before they run leaves them to the sweeper.
      `ApplyOp`/`BatchApplyOps` persistence is exercised in production by a replay boot and draft recovery only.
-     While such an op is parked, boot keeps replaying: `recover_at_boot` leaves the saved-rows marker absent (`retry_queue::has_parked_apply_ops`, #6521).
-   - Distinct metrics exist for this class — `fg_apply_dropped` / `fg_apply_dropped_persisted` in `src-tauri/agaric-engine/src/materializer/metrics.rs`, separate from `bg_dropped` / `bg_dropped_global` above.
-     Neither is surfaced in the frontend; they are the counters to watch to answer "how often does this fire in the field."
+     While such an op is parked, boot keeps replaying: `recover_at_boot` leaves the saved-rows marker absent (`retry_queue::has_parked_apply_ops`).
+   - Its counters are `fg_apply_dropped` / `fg_apply_dropped_persisted` (`src-tauri/agaric-engine/src/materializer/metrics.rs`), separate from `bg_dropped` / `bg_dropped_global`; neither is surfaced in the frontend.
 
-Two premises the "just drop it" proposal rests on do not hold for class (1):
+Two premises of dropping class (1)'s persistent tier do not hold:
 
 - **"Boot reconciles it anyway."**
-  `recovery/cache_refresh.rs` only refreshes FTS/links/tags/pages caches for **draft-recovered block ids** — it is not a general boot-time cache reconciliation pass.
-  A background cache task that is shed (queue-full) or fails without being persisted has no automatic re-trigger besides an unrelated later mutation of the same block/tag/page.
-  Retiring the persistent tier would therefore trade the documented staleness bound (5 min per shed, 1 h per failure) for an *unbounded* one, not for "next boot fixes it."
+  Boot re-dispatches the index fan-out only of the local ops above the apply cursor, and `recovery/cache_refresh.rs` refreshes caches only for draft-recovered block ids; neither is a general cache reconciliation pass.
+  A cache task that is shed or fails without a persisted row has no re-trigger besides a later mutation of the same block, tag or page, so retiring the tier would trade the staleness bound for an *unbounded* one.
 - **"Rebuild order needs the queue."**
-  It does not: order dependencies (e.g. `page_ids` before agenda) are enforced by the materializer's **dispatch/dedup** layer.
-  That ordering is orthogonal to whether a *failed instance* of a rebuild gets a durable retry, so it is not on its own a reason to keep the persistent tier.
+  It does not (§ Rebuild order); ordering is orthogonal to whether a *failed instance* of a rebuild gets a durable retry.
 
-**Conclusion:** the persistent tier is not uniformly disposable.
-Class (2) is load-bearing for correctness and structurally exercised on every boot with un-replayed local ops; class (1) is durability/staleness machinery whose removal is not obviously safe today because no general "rebuild on next boot" path exists to fall back on.
+#### Instrumentation and the retirement gate
 
-#### Instrumentation (measure before removing)
+Every persistent enqueue funnels through `record_failure` → `QueueMetrics::note_persistent_enqueue`, surfacing four `StatusInfo` fields (`metrics.rs`, wired through `Materializer::status_with_sync`):
 
-So the retirement decision can be data-driven rather than by-inspection, every persistent enqueue funnels through `record_failure` → `QueueMetrics::note_persistent_enqueue(class, attempts, backoff)`, surfacing four `StatusInfo` fields (`src-tauri/agaric-engine/src/materializer/metrics.rs`, wired through `Materializer::status_with_sync`):
+- `retry_persist_apply_op` — reaches of the **correctness** class; expected to track boots with a nonempty prior session.
+- `retry_persist_cache` — reaches of the **pure-cache** class: the retirement gauge.
+- `retry_persist_cache_global` — the subset attributable to `'__GLOBAL__'` rebuilds (the most expensive to re-run).
+- `retry_persist_capped` — reaches that escalated to the 1 h backoff cap.
 
-- `retry_persist_apply_op` — reaches of the **correctness** class.
-  Expected to track boots with a nonempty prior session.
-  A value that scales with restarts *confirms* the class-(2) design rather than indicting it.
-- `retry_persist_cache` — reaches of the **pure-cache** class.
-  **This is the retirement gauge.**
-  If it stays ≈0 outside pool-exhaustion storms, class (1)'s persistent tier is guarding a failure mode that almost never happens.
-- `retry_persist_cache_global` — the subset attributable to `'__GLOBAL__'` rebuilds (the most expensive to re-run; distinguishes a per-block reindex backlog from a global-cache freshness gap).
-- `retry_persist_capped` — reaches that escalated to the 1h backoff-cap tier.
-  If this stays ≈0, no failure mode ever exercises the deep backoff schedule.
+Each counter is bumped on *every* reach (fresh INSERT and every escalating UPSERT), so they measure churn, not distinct rows; `persist_class` is also emitted on the `record_failure` warn line.
+Like `bg_dropped`, they are process-global monotonic counters, not surfaced in Settings › App health.
 
-Each counter is bumped on *every* reach (fresh INSERT and every escalating UPSERT), so they measure churn, not distinct rows; `persist_class` is also emitted on the `record_failure` warn line for per-event triage.
-Like `bg_dropped`, they are process-global monotonic counters and are not yet surfaced in Settings › App health.
-
-#### Recommendation (telemetry-gated)
-
-**Keep the persistent tier as-is; retire nothing until the counters say so.**
-
-1. **Class (2) (`ApplyOp`) — keep, design vindicated.**
-   Its loss is a dropped *user write*, not a stale cache, and it is exercised on *every* boot with un-replayed local ops, not just in storms.
-   Durable retry here protects something a boot rebuild structurally cannot (the `MAX`-cursor strand).
-   No plausible telemetry retires this.
-2. **Class (1) (the cache rebuilds) — a candidate for a simpler mark-dirty/boot-rebuild shape, blocked on two preconditions.**
-   The reduced shape would be: on cache-handler failure or shed, mark the affected entity dirty and rebuild on the next boot/idle tick — deleting the 1m→1h backoff schedule, the `(block_id, task_kind)` coalescing, and the `'__GLOBAL__'` sentinel machinery for these kinds only.
-   Safe **only if both**: (a) `retry_persist_cache` / `retry_persist_capped` show class-(1) reaches are ≈0 and effectively never escalate to the cap — otherwise the simpler shape trades a bounded staleness window for an unbounded one; **and** (b) a *general* boot/idle cache-reconciliation pass exists first, since `recovery/cache_refresh.rs` covers only draft-recovered block ids today.
+**Keep the persistent tier; retire nothing until the counters say so.**
+Class (2) stays regardless: durable retry protects something a boot rebuild structurally cannot (the `MAX`-cursor strand).
+Class (1) could shrink to mark-dirty-and-rebuild (deleting the 1 min → 1 h backoff, the `(block_id, task_kind)` coalescing and the `'__GLOBAL__'` sentinel for those kinds) only if both hold: `retry_persist_cache` / `retry_persist_capped` stay ≈0, and a general boot/idle cache-reconciliation pass exists first.
 
 ### Crash recovery (boot)
 
-Three steps, runs once per process (guarded by `AtomicBool`). #4699 removed a fourth that came first — the `log_snapshots WHERE status = 'pending'` sweep for a crash mid-blob-write; there is no blob and no two-phase write any more.
-
-1. **The ops past the apply cursor.**
-   With the engines built from their saved rows (#6521), nothing is applied: each of those ops gets its index fan-out dispatched again (#3298).
-   On a replay boot (see "Apply-cursor semantics"), **replay unmaterialized ops** (C-2b): walk `op_log WHERE seq > materializer_apply_cursor.materialized_through_seq`; enqueue what no saved snapshot holds through the foreground queue in chunks of at most `REPLAY_CHUNK_SIZE`, one transaction per chunk (#5418); drain via Barrier.
-2. **Reconcile drafts**: walk `block_drafts`; emit a synthetic `edit_block` op (never `create_block` — a draft for a missing/deleted block is dropped as orphan noise) iff no matching op supersedes it per the #1256 seq-anchor check (`draft_anchor_device`/`draft_anchor_seq` vs `op_log.seq`; see [crdt-and-recovery.md](crdt-and-recovery.md) § Crash recovery).
-3. Delete all draft rows.
-
-Followed by an explicit cache rebuild for any blocks resurrected by step 2.
-
-Per-draft errors are captured in a `RecoveryReport`; a single corrupt draft does not block boot.
+`recover_at_boot` runs once per process: the ops past the apply cursor (their index fan-out again, or a replay boot's re-apply), leftover `loro_sync_inbox` slots, then draft reconciliation.
+The steps and the draft supersession rule are in [crdt-and-recovery.md](crdt-and-recovery.md#crash-recovery).
 
 ## BE→FE change-notification contract
 
-The call direction (FE→BE) is documented via the `agaric_commands!` macro / `tauri-specta` bindings (`src/lib/bindings.ts`) — every invocation is a typed, awaited request/response.
-The reverse direction is undocumented as a contract: Rust emits ad hoc Tauri events (`AppHandle::emit`), the frontend subscribes with `listen()`, and nothing about ordering, delivery, or staleness is written down anywhere.
-This section is that contract (#2461).
-
-It is derived by (a) reading `src-tauri/agaric-sync/src/sync_events.rs` in full, (b) ripgrepping `\.emit\(|\.emit_all\(` across `src-tauri/src`, and (c) reading every frontend hook that calls `listen()` (directly or through the shared `useTauriEventListener` wrapper, `src/hooks/useTauriEventListener.ts`).
-The inventory below is broader than the one first proposed in #2461: two more broadcast events (`recovery:degraded`, `mcp:activity`) exist and are consumed on the frontend, and one of the issue's per-event claims ("1 listener" for `block:properties-changed`) does not match what the code currently does — it is called out inline.
+The call direction (FE→BE) is the `agaric_commands!` macro / `tauri-specta` bindings (`src/lib/bindings.ts`) — every invocation is a typed, awaited request/response.
+In the reverse direction Rust emits Tauri events (`AppHandle::emit`) and the frontend subscribes with `listen()` (directly or through `useTauriEventListener`, `src/hooks/useTauriEventListener.ts`).
+This section is that direction's contract: what is emitted, and what ordering, delivery and staleness a listener can rely on.
 
 ### Event registry
 
@@ -521,24 +482,30 @@ Every row below is a **broadcast** event: `AppHandle::emit(name, payload)` on th
 This is distinct from the per-invoke `tauri::ipc::Channel<T>` streams (`SyncProgressUpdate::Files` / `::Snapshot`, and the markdown-import `ImportProgressUpdate` channel in `src-tauri/src/commands/pages/markdown.rs`) that belong to one `invoke()` call and are not part of this contract.
 `start_sync`'s channel outlives its call: the command only wakes the daemon and returns, and the next initiator session with that peer streams on the channel registered last for it (`SyncScheduler::register_channel`).
 
-The payload types and names of `sync:complete`, `sync:error` and `blocks:changed` are generated into `src/lib/bindings.ts` (`SyncEvent`, `BlocksChangedEvent`, `EVENT_SYNC_COMPLETE` and its siblings, registered in `specta_builder`), so a field renamed in Rust fails `ts_bindings_up_to_date` and the frontend type check (#6539).
+The payload types and names of `sync:complete`, `sync:error`, `sync:local_text_kept` and `blocks:changed` are generated into `src/lib/bindings.ts` (`SyncEvent`, `BlocksChangedEvent`, `EVENT_SYNC_COMPLETE` and its siblings, registered in `specta_builder`), so a field renamed in Rust fails `ts_bindings_up_to_date` and the frontend type check.
 Every other event is typed by hand in its hook.
 
 | Event | Payload | Emitted when | FE consumer(s) | On receipt |
 | --- | --- | --- | --- | --- |
-| `sync:progress` (`EVENT_SYNC_PROGRESS`) | `SyncEvent::Progress { state, remote_device_id, ops_received, ops_sent }` | Per state transition of a **background/daemon-triggered** sync session — the raw `TauriEventSink` wired in `src-tauri/src/lib.rs` for the auto-sync daemon | **None.** `useSyncEvents.ts` dropped its `sync:progress` listener in the Phase 2 channel migration (see the file's own module doc). A sync this device starts (*Sync now*, *Sync all*, `useSyncTrigger`) reports progress over a per-invoke `Channel<SyncProgressUpdate>` instead, which the device row renders (#5842); only that channel carries attachment bytes, so a listener here could show a daemon session's op counts and never its attachment phase. | Dropped silently — nothing observes this event today. |
+| `sync:progress` (`EVENT_SYNC_PROGRESS`) | `SyncEvent::Progress { state, remote_device_id, ops_received, ops_sent }` | Per state transition of a **background/daemon-triggered** sync session — the raw `TauriEventSink` wired in `src-tauri/src/lib.rs` for the auto-sync daemon | **None.** A sync this device starts (*Sync now*, *Sync all*, `useSyncTrigger`) reports progress over a per-invoke `Channel<SyncProgressUpdate>` instead, which the device row renders (#5842); only that channel carries attachment bytes, so a listener here could show a daemon session's op counts and never its attachment phase. | Nothing observes it. |
 | `sync:complete` (`EVENT_SYNC_COMPLETE`) | `SyncEvent::Complete { remote_device_id, ops_received, ops_sent, changed_page_ids: Vec<String>, changed_blocks }` | Once per sync session, success | `src/hooks/useSyncEvents.ts` | Sets sync store to `idle` and moves *last synced*, with no toast (#6870). Unless `changed_blocks` is 0 it reloads: if `changed_page_ids` is non-empty (#1071 targeted invalidation), reload **only** the mounted page stores whose id is in the set, each keeping its undo and redo (a session appends only the peer's replicated ops, which the positional undo does not number, #6541), then run one resolve-cache preload and `invalidateDerivedCaches()` (`src/hooks/derived-caches.ts`); if the field is absent/empty (older peer, or the snapshot-catch-up path which reimports a whole space), fall back to reloading **every** mounted page store plus a full preload. |
 | `sync:error` (`EVENT_SYNC_ERROR`) | `SyncEvent::Error { message, remote_device_id, code, peer_is_older }`, `code` and `peer_is_older` omitted when unset | Sync session failed, the user cancelled it (`code: cancelled`, #5739), or the peer is away (`code: peer_away`, #6523) | `src/hooks/useSyncEvents.ts` | Sets sync store to `error`, and toasts only for a peer in `pressedSyncPeers`, a sync the user pressed (#6870). A `code` is worded by the frontend in place of `message` (`engine_format_mismatch` naming the older device by `peer_is_older`, #5728/#6523; `handshake_unanswered` and `own_history_fork`, #6523; `peer_history_fork`, #7065); `cancelled` and `peer_away` are not failures: the store goes `idle` or `waiting` (`setWaiting`), with no toast. No data reload. |
-| `sync:export_refused` (`EVENT_SYNC_EXPORT_REFUSED`) — **#6523** | `SyncEvent::ExportRefused { space_ids }` (serialize-only, so typed by hand in `src/hooks/useSyncExportRefused.ts`) | By an export round (`head_exchange_outgoing_loro`, or the snapshot catch-up offer) that the #1257 freshness gate made skip a space, with every space it skipped; and once, with an empty list, by the first round after it that skipped none (`loro_sync::export_refusal_report`) | `src/hooks/useSyncExportRefused.ts` | Replaces the sync store's `exportRefusedSpaces`, which the Sync & devices card and Settings › App health name in a warning. |
+| `sync:export_refused` (`EVENT_SYNC_EXPORT_REFUSED`) | `SyncEvent::ExportRefused { space_ids }` (serialize-only, so typed by hand in `src/hooks/useSyncExportRefused.ts`) | By an export round (`head_exchange_outgoing_loro`, or the snapshot catch-up offer) that the #1257 freshness gate made skip a space, with every space it skipped; and once, with an empty list, by the first round after it that skipped none (`loro_sync::export_refusal_report`) | `src/hooks/useSyncExportRefused.ts` | Replaces the sync store's `exportRefusedSpaces`, which the Sync & devices card and Settings › App health name in a warning. |
 | `sync:mdns_disabled` (`EVENT_SYNC_MDNS_DISABLED`) | `SyncEvent::MdnsDisabled { reason }` | mDNS peer discovery could not initialize (sandboxed platform) | `src/hooks/useMdnsStatus.ts` (mounted by `src/components/peers/DeviceManagement.tsx`), with a `getMdnsStatus()` backfill on mount for an emission that beat the listener | Shows the `mdns-disabled-hint` in the device list: an already-paired peer still syncs through its cached `last_address`, but no first pair is possible without mDNS. |
-| `block:properties-changed` (`EVENT_PROPERTY_CHANGED`) | `PropertyChangedEvent { block_id, changed_keys }` | After `set_property` / `set_property_batch` / `set_todo_state` / `set_todo_state_batch` / `set_priority` / `set_due_date` / `set_scheduled_date` / `delete_property` commits, one per block the caller named, built by `property_changed_events` (`src-tauri/src/commands/properties.rs`): a batch names every block it was handed, skipped or not, and `delete_property` names the keys it removed, none for a key the block lacked. A view that reads `agenda_cache` refetches again on the change feed's `blocks:changed`, which follows the write's rebuild (`properties` domain, #6545). The browser mock emits them as the command does, pinned by the conformance fixtures' `expected_ops[].events` (#6054); **and (#2505) after an MCP `set_property` or `delete_property` write commits**, via the RW tool's `ViewChangeEmitter` (`src-tauri/src/mcp/view_notify.rs`), with the byte-identical `{ block_id, changed_keys }` payload | **One module-level `listen()`** (`src/lib/property-change-dispatch.ts`, #2507) that fans the payload out to registered targets: `src/lib/block-property-events.ts` (150 ms-debounced invalidation counter, consumed via `useBlockPropertyEvents`), and the two read-path autocomplete caches `src/lib/property-keys-cache.ts` / `src/lib/property-values-cache.ts` — now backed by TanStack Query (`useQuery` over the shared `queryClient` in `src/lib/query-client.ts`, #2596), each registering a target that calls `queryClient.invalidateQueries`. | Keyed, payload-aware invalidation (#2507 / #2596), not a blanket clear: the value cache, keyed `['propValues', key, spaceId]`, evicts only the event's `changed_keys`, in every space (`invalidateQueries(['propValues', key])`), since the event names no space; the key cache, keyed `['propKeys', spaceId]`, invalidates each space whose key list lacks a `changed_keys` entry (skip-when-no-new-key, per space); the debounced counter still bumps wholesale. An edit touching only already-known keys no longer refetches the key/value caches. The flip side is in § Staleness rule below: because eviction is keyed, a *missed* emission is not repaired by "the next event" for those two caches. |
-| `blocks:changed` (`EVENT_BLOCKS_CHANGED`, `src-tauri/agaric-sync/src/sync_events.rs`) — **#2505, the out-of-band local-write signal** | `BlocksChangedEvent { changed_page_ids: Vec<String>, local_ops_appended: bool, domains: Option<Vec<ChangeDomain>>, local_command: bool }` — `changed_page_ids` carries the **identical** semantics as `SyncEvent::Complete`'s #1071 field (deduped owning-page ids for the write); `local_ops_appended` (#6541) says whether the write appended this device's own ops; `domains` (#6545) names the cache groups to refetch (`structure`, `properties`, `property_defs`, `names`, `attachments`; `null` means all); `local_command` (#6545) marks the change feed's event | After each MCP RW tool (`append_block` / `append_markdown` / `update_block_content` / `set_property` / `add_tag` / `create_page` / `delete_block` / `move_page_to_space` / `create_tag` / `delete_property` / `undo` / `capture` / `move_blocks` / `remove_tag` / `restore_block` / `batch` / `edit_page_markdown` / `set_page_aliases` / `attach_file`) commits, via the RW tool's `ViewChangeEmitter` (`src-tauri/src/mcp/view_notify.rs`); the owning-page set is resolved post-commit by the same `resolve_changed_page_ids` `parent_id`-chain walk the sync path uses (`src-tauri/agaric-sync/src/sync_protocol/loro_sync.rs`); `create_tag` sends the tag's own id instead, since no page owns a tag and the empty set would reload every page, and only once `tags_cache`, which the `#` picker refills from, holds the tag (#6049). Also by the Markdown mirror after it reads an edited file into its page (`src-tauri/src/mirror/ingest.rs`), and (#4781 / #5251) by `SpacePlacementSink` (`src-tauri/src/spaces/placement.rs`) after every inbound sync session that changed something, once the debounced post-sync cache rebuild has drained — with the session's `changed_page_ids` and `local_ops_appended: false`, or empty (full reload) and `true` when the session placed a space-less block or a post-sync repair (#6278) wrote something. Every other producer sends `true`. All of these send `domains: null` and `local_command: false`. The change feed (#6545, `src-tauri/src/change_feed.rs`) sends the event too, with `local_command: true`: one for the local commits (commands, MCP, the mirror, boot replay) recorded since its last, once `settle_background()` has run their rebuilds, with the `domains` of `domains_for_op` (`src-tauri/agaric-engine/src/materializer/dispatch.rs`) | `src/hooks/useSyncEvents.ts` (the same hook that owns `sync:complete`) | Routes through the **shared `reloadChangedPageStores` helper** — the exact `forEachPageStore` targeted-reload path `sync:complete` uses: reload only the mounted page stores whose id is in the set, re-anchoring their undo (#731) unless `local_ops_appended` is `false` (an absent field counts as `true`) (empty/absent set → reload every mounted store), then one resolve-cache preload and `invalidateDerivedCaches()` (`src/hooks/derived-caches.ts`), which drops the `[[` / `#` pickers' name caches among the rest. No toast, no ops counter. An event with `local_command: true` reloads no page store, as the stores already hold those writes: it drops only its `domains`' caches (`invalidateDomains`, `src/hooks/derived-caches.ts`), all of them when `domains` is `null` (#6545). |
-| `pages:renamed` (`EVENT_PAGES_RENAMED`, `src-tauri/src/repair/name_collisions.rs`) — **#6278** | `PageRenamed[]`, each `{ page_id, from, to }` (serialize-only, so typed by hand in `src/hooks/usePageRenameNotices.ts`) | By `SpacePlacementSink` after an inbound sync session, through `ViewChangeEmitter::emit_pages_renamed`, when this device's post-sync collision pass renamed pages it made that tied another page's name; after the session's `blocks:changed` | `src/hooks/usePageRenameNotices.ts` | One info toast that stays until dismissed, deduped by a fixed id: the rename's old and new title, or the count of several. |
+| `sync:endpoint_binding` (`EVENT_SYNC_ENDPOINT_BINDING`) | `SyncEvent::EndpointBinding` | The daemon is about to bind a sync endpoint, so what it reported about the previous one no longer holds; the reports that still apply are emitted again once the new endpoint is up | `src/hooks/useMdnsStatus.ts`, `src/hooks/useBindExposure.ts` | Each resets its state (mDNS healthy, no exposure). |
+| `sync:internet_facing_bind` (`EVENT_SYNC_INTERNET_FACING_BIND`) | `SyncEvent::InternetFacingBind { address, port }` | The sync endpoint bound a globally-routable address | `src/hooks/useBindExposure.ts` (mounted by `DeviceManagement.tsx`), with a `getBindExposureStatus()` backfill on mount, which delivers it on almost every boot since the bind precedes any listener | Shows the bound address in the device list, for the user to judge. |
+| `sync:network_blocked` (`EVENT_SYNC_NETWORK_BLOCKED`) | `SyncEvent::NetworkBlockedByOs { blocked, reason_key }` | The OS starts or stops blocking this app's traffic (Android's background firewall) | `src/hooks/useOsNetworkBlock.ts` (mounted by `PairingDialog.tsx`), with a mount-time query | Shows or clears the banner naming the block, by its i18n key. |
+| `sync:local_text_kept` (`EVENT_SYNC_LOCAL_TEXT_KEPT`) | `SyncEvent::LocalTextKept { page_titles }` | Once per import, when a synced purge would have taken blocks this device wrote that the purging device never received, and they were kept in the Trash instead (`agaric-engine/src/loro/engine/keep.rs`) | `src/hooks/useSyncLocalTextKept.ts` | One toast that stays until dismissed, naming or counting the kept pages, and opens the Trash. |
+| `block:properties-changed` (`EVENT_PROPERTY_CHANGED`) | `PropertyChangedEvent { block_id, changed_keys }` | After `set_property` / `set_property_batch` / `set_todo_state` / `set_todo_state_batch` / `set_priority` / `set_due_date` / `set_scheduled_date` / `delete_property` commits, one per block the caller named, built by `property_changed_events` (`src-tauri/src/commands/properties.rs`): a batch names every block it was handed, skipped or not, and `delete_property` names the keys it removed, none for a key the block lacked. A view that reads `agenda_cache` refetches again on the change feed's `blocks:changed`, which follows the write's rebuild (`properties` domain, #6545). The browser mock emits them as the command does, pinned by the conformance fixtures' `expected_ops[].events` (#6054); **and (#2505) after an MCP `set_property` or `delete_property` write commits**, via the RW tool's `ViewChangeEmitter` (`src-tauri/src/mcp/view_notify.rs`), with the byte-identical `{ block_id, changed_keys }` payload | **One module-level `listen()`** (`src/lib/property-change-dispatch.ts`) that fans the payload out to registered targets: `src/lib/block-property-events.ts` (150 ms-debounced invalidation counter, consumed via `useBlockPropertyEvents`), and the two read-path autocomplete caches `src/lib/property-keys-cache.ts` / `src/lib/property-values-cache.ts` — backed by TanStack Query (`useQuery` over the shared `queryClient` in `src/lib/query-client.ts`), each registering a target that calls `queryClient.invalidateQueries`. | Keyed, payload-aware invalidation, not a blanket clear: the value cache, keyed `['propValues', key, spaceId]`, evicts only the event's `changed_keys`, in every space (`invalidateQueries(['propValues', key])`), since the event names no space; the key cache, keyed `['propKeys', spaceId]`, invalidates each space whose key list lacks a `changed_keys` entry (skip-when-no-new-key, per space); the debounced counter still bumps wholesale. An edit touching only already-known keys does not refetch the key/value caches. The flip side is in § Staleness rule below: because eviction is keyed, a *missed* emission is not repaired by "the next event" for those two caches. |
+| `blocks:changed` (`EVENT_BLOCKS_CHANGED`, `src-tauri/agaric-sync/src/sync_events.rs`) — the out-of-band local-write signal | `BlocksChangedEvent { changed_page_ids: Vec<String>, local_ops_appended: bool, domains: Option<Vec<ChangeDomain>>, local_command: bool }` — `changed_page_ids` carries the **identical** semantics as `SyncEvent::Complete`'s #1071 field (deduped owning-page ids for the write); `local_ops_appended` (#6541) says whether the write appended this device's own ops; `domains` (#6545) names the cache groups to refetch (`structure`, `properties`, `property_defs`, `names`, `attachments`; `null` means all); `local_command` (#6545) marks the change feed's event | After each MCP read-write tool commits, via the RW tool's `ViewChangeEmitter` (`src-tauri/src/mcp/view_notify.rs`); the owning-page set is resolved post-commit by the same `resolve_changed_page_ids` `parent_id`-chain walk the sync path uses (`src-tauri/agaric-sync/src/sync_protocol/loro_sync.rs`); `create_tag` sends the tag's own id instead, since no page owns a tag and the empty set would reload every page, and only once `tags_cache`, which the `#` picker refills from, holds the tag (#6049). Also by the Markdown mirror after it reads an edited file into its page (`src-tauri/src/mirror/ingest.rs`), and (#4781 / #5251) by `SpacePlacementSink` (`src-tauri/src/spaces/placement.rs`) after every inbound sync session that changed something, once the debounced post-sync cache rebuild has drained — with the session's `changed_page_ids` and `local_ops_appended: false`, or empty (full reload) and `true` when the session placed a space-less block or a post-sync repair (#6278) wrote something. Every other producer sends `true`. All of these send `domains: null` and `local_command: false`. The change feed (#6545, `src-tauri/src/change_feed.rs`) sends the event too, with `local_command: true`: one for the local commits (commands, MCP, the mirror, boot replay) recorded since its last, once `settle_background()` has run their rebuilds, with the `domains` of `domains_for_op` (`src-tauri/agaric-engine/src/materializer/dispatch.rs`) | `src/hooks/useSyncEvents.ts` (the same hook that owns `sync:complete`) | Routes through the **shared `reloadChangedPageStores` helper** — the exact `forEachPageStore` targeted-reload path `sync:complete` uses: reload only the mounted page stores whose id is in the set, re-anchoring their undo (#731) unless `local_ops_appended` is `false` (an absent field counts as `true`) (empty/absent set → reload every mounted store), then one resolve-cache preload and `invalidateDerivedCaches()` (`src/hooks/derived-caches.ts`), which drops the `[[` / `#` pickers' name caches among the rest. No toast, no ops counter. An event with `local_command: true` reloads no page store, as the stores already hold those writes: it drops only its `domains`' caches (`invalidateDomains`, `src/hooks/derived-caches.ts`), all of them when `domains` is `null` (#6545). |
+| `pages:renamed` (`EVENT_PAGES_RENAMED`, `src-tauri/src/repair/name_collisions.rs`) | `PageRenamed[]`, each `{ page_id, from, to }` (serialize-only, so typed by hand in `src/hooks/usePageRenameNotices.ts`) | By `SpacePlacementSink` after an inbound sync session, through `ViewChangeEmitter::emit_pages_renamed`, when this device's post-sync collision pass renamed pages it made that tied another page's name; after the session's `blocks:changed` | `src/hooks/usePageRenameNotices.ts` | One info toast that stays until dismissed, deduped by a fixed id: the rename's old and new title, or the count of several. |
+| `mirror:ingested` (`EVENT_MIRROR_INGESTED`, `src-tauri/src/mirror/ingest.rs`) | `MirrorIngested { kind, page_id, path, op_refs, report }`, `kind` an `IngestKind` (`edited`, `created`, `renamed`, `trashed`); typed by hand | The Markdown mirror read a file into a page (§ Markdown mirror) | `src/hooks/useMirrorIngestEvents.ts`; `MirrorSection` | Puts the op refs on the page's undo stack and raises one toast (fixed id `mirror-read-back`) for pages created, renamed or trashed; `MirrorSection` reads the status again. |
+| `mirror:held` (`EVENT_MIRROR_HELD`, `src-tauri/src/mirror/mod.rs`) | The space folders whose reading back is held, empty once the hold ends | A tick's held folders differ from the ones it last told (§ Markdown mirror, mass changes) | `src/hooks/useMirrorIngestEvents.ts`; `MirrorSection` | One toast (fixed id `mirror-held`) that stays until closed and opens Settings › Data, dismissed on an empty list. |
 | `deeplink:navigate-to-block` / `deeplink:navigate-to-page` (`EVENT_NAVIGATE_TO_BLOCK` / `EVENT_NAVIGATE_TO_PAGE`) | `BlockNavigatePayload { id }` | `src-tauri/src/deeplink/mod.rs` parses an inbound `agaric://…` URL | `src/hooks/useDeepLinkRouter.ts` | Resolves the block/page and navigates. |
 | `deeplink:open-settings` (`EVENT_OPEN_SETTINGS`) | `OpenSettingsPayload { tab }` | Same deep-link router, `settings/<tab>` route | `src/hooks/useDeepLinkRouter.ts` | Sets the pending settings tab and opens the settings view. |
 | `deeplink:capture` (`EVENT_CAPTURE`) | `CapturePayload`, tagged by `kind`: `{ kind: "prefill", text }` or `{ kind: "tooLong" }` | Same deep-link router, `capture?text=…` route (#6555); `tooLong` when the decoded text is over `MAX_CONTENT_LENGTH` | `src/hooks/useAppDialogs.ts` (owns the Quick Capture dialog), through `handleCapturePayload` in `src/hooks/useDeepLinkRouter.ts` | Opens Quick Capture holding the text, below any text already typed; never saves. `tooLong` shows an error toast and opens nothing. |
-| `recovery:degraded` (`EVENT_RECOVERY_DEGRADED`, `src-tauri/agaric-sync/src/recovery/mod.rs`) — **not in #2461's original table** | `RecoveryStatus { degraded, replay_errors, sync_quarantined_this_boot }` | Once at boot, only if the C-2b op-log replay failed wholesale (`surface_recovery_status`, `src-tauri/src/lib.rs`) | `src/hooks/useRecoveryStatus.ts` | Shows a persistent (`duration: Infinity`) degraded-boot toast, deduped by a fixed id. The backfill alone also shows the sync-quarantine toast when `sync_quarantined_this_boot > 0` (#6057). |
-| `mcp:activity` (`MCP_ACTIVITY_EVENT`, `src-tauri/src/mcp/activity.rs`) — **not in #2461's original table** | `ActivityEntry { tool_name, summary, timestamp, actor_kind, agent_name?, result, session_id, op_ref?, additional_op_refs? }` (the two `?` fields are `skip_serializing_if`-omitted from the wire when absent/empty; `additional_op_refs` carries the rest of a multi-op call's refs and is absent when the call wrote one op) | After every completed MCP tool call (RO and RW), pushed to the in-memory ring buffer first and then emitted (`emit_activity`, `src-tauri/src/mcp/activity.rs`) | `src/hooks/useMcpActivityFeed.ts` (mounted only while the Agent Access settings tab is open) | Prepends the entry to a capped (100-entry) render buffer; on mount, `getMcpRecentActivity()` backfills it from the ring buffer. |
+| `recovery:degraded` (`EVENT_RECOVERY_DEGRADED`, `src-tauri/agaric-sync/src/recovery/mod.rs`) | `RecoveryStatus { degraded, replay_errors, sync_quarantined_this_boot }` | Once at boot, only if the boot-time op-log replay failed wholesale (`surface_recovery_status`, `src-tauri/src/lib.rs`) | `src/hooks/useRecoveryStatus.ts` | Shows a persistent (`duration: Infinity`) degraded-boot toast, deduped by a fixed id. The backfill alone also shows the sync-quarantine toast when `sync_quarantined_this_boot > 0` (#6057). |
+| `mcp:activity` (`MCP_ACTIVITY_EVENT`, `src-tauri/src/mcp/activity.rs`) | `ActivityEntry { tool_name, summary, timestamp, actor_kind, agent_name?, result, session_id, op_ref?, additional_op_refs? }` (the two `?` fields are `skip_serializing_if`-omitted from the wire when absent/empty; `additional_op_refs` carries the rest of a multi-op call's refs and is absent when the call wrote one op) | After every completed MCP tool call (RO and RW), pushed to the in-memory ring buffer first and then emitted (`emit_activity`, `src-tauri/src/mcp/activity.rs`) | `src/hooks/useMcpActivityFeed.ts` (mounted only while the Agent Access settings tab is open) | Prepends the entry to a capped (100-entry) render buffer; on mount, `getMcpRecentActivity()` backfills it from the ring buffer. |
 
 ### Delivery guarantees
 
@@ -552,7 +519,7 @@ Every other event is typed by hand in its hook.
      Per-page state lives in Zustand stores created by `PageBlockStoreProvider` (`src/stores/page-blocks.ts`) that call `load()` fresh each time a `BlockTree` mounts.
      Navigating away from a page and back re-fetches current state regardless of whether any event was missed while unmounted.
   2. **Explicit "emit + query-on-mount backfill".**
-     Used by `recovery:degraded` (`getRecoveryStatus()` on mount, `src/hooks/useRecoveryStatus.ts`), by the deep-link router's launch-URL case (`getCurrentDeepLink()` on mount, `src/hooks/useDeepLinkRouter.ts`), by `sync:mdns_disabled` (`getMdnsStatus()` on mount, `src/hooks/useMdnsStatus.ts`) and by `mcp:activity` (`getMcpRecentActivity()` on mount, `src/hooks/useMcpActivityFeed.ts`), because each can be emitted by the backend *before* the frontend listener has registered (boot / OS launch races, or a settings tab opened after the tool calls).
+     Used by `recovery:degraded` (`getRecoveryStatus()` on mount, `src/hooks/useRecoveryStatus.ts`), by the deep-link router's launch-URL case (`getCurrentDeepLink()` on mount, `src/hooks/useDeepLinkRouter.ts`), by `sync:mdns_disabled` (`getMdnsStatus()` on mount, `src/hooks/useMdnsStatus.ts`), by `sync:internet_facing_bind` (`getBindExposureStatus()`, `src/hooks/useBindExposure.ts`) and by `mcp:activity` (`getMcpRecentActivity()` on mount, `src/hooks/useMcpActivityFeed.ts`), because each can be emitted by the backend *before* the frontend listener has registered (boot / OS launch races, or a settings tab opened after the tool calls).
 - **No backfill wired for `sync:complete` or `block:properties-changed`.**
   A live emission missed while unmounted is gone.
 
@@ -568,32 +535,25 @@ What a missed event costs, and what eventually re-converges it:
 | `deeplink:*` | The OS-launch URL is lost | Backfill via `getCurrentDeepLink()`, unconditionally, for the launch case only — a deep link delivered while the app is already running and the listener is momentarily not yet attached has no backfill |
 | `mcp:activity` | The Agent Access activity feed under-reports recent tool calls | Backfill via `getMcpRecentActivity()` each time the Agent Access tab mounts, up to the ring buffer's capacity |
 | `sync:mdns_disabled` | The user gets no explanation for an empty peer list | Backfill via `getMdnsStatus()` each time the device list mounts |
+| `sync:internet_facing_bind`, `sync:endpoint_binding` | The exposure warning is missing, or stays after a rebind | Backfill via `getBindExposureStatus()` / `getMdnsStatus()` each time the device list mounts |
+| `sync:local_text_kept`, `mirror:ingested`, `mirror:held` | The toast is missing; a missed `mirror:ingested` also leaves its ops off the page's undo stack | Nothing; the Trash lists the kept pages first, and Settings › Data reads the mirror's status |
 | `sync:export_refused` | The warning naming a held-back space is missing, or stays after the space exports again | The next export round restates the refused spaces. A report is lost only before the listener attaches at startup, when the store is empty too, so a missed clearing report had nothing to clear |
 | `pages:renamed` | The user is not told that this device renamed a page of theirs | Nothing; History lists the rename. The boot pass renames before any listener exists, so its renames never toast |
 | `blocks:changed` | An open page displaying a block an MCP tool just wrote keeps rendering the pre-write content | Any **later** `blocks:changed` (or `sync:complete`) that includes the page, or navigating away and back (reload-on-mount) — fire-and-forget, no backfill, same as `sync:complete` |
 
-### Known gaps (#2461)
+### Granularity and scope
 
-1. **~~MCP RW writes have no propagation channel to open views.~~ RESOLVED (#2505).**
-   The decision was: reuse the pattern that already works rather than invent a channel.
-   Every MCP RW tool now emits a page-keyed **`blocks:changed`** event (`BlocksChangedEvent { changed_page_ids }`) post-commit, whose `changed_page_ids` payload is byte-identical to `SyncEvent::Complete`'s #1071 field; the frontend consumes it through the **same** `reloadChangedPageStores` targeted-reload path `sync:complete` already uses (`src/hooks/useSyncEvents.ts`) — no new event vocabulary on the FE, no new consumer machinery.
-   Property-touching writes (`set_property`, `delete_property`) *additionally* fire the existing `block:properties-changed` with the same `{ block_id, changed_keys }` payload local property commands emit, so the property-change dispatcher is untouched.
-   See the `blocks:changed` and `block:properties-changed` registry rows above.
-   **Scope decision (issue § Proposed shape point 3):** `blocks:changed` is deliberately the general **"out-of-band local write"** signal — one signal, one consumer — not an MCP special case; any future local write path outside a page store's own optimistic flow (deep-link-driven mutations, automations) should funnel through it rather than mint a new event.
-2. **`sync:complete` granularity is partially, not fully, resolved.** #1071 already threads `changed_page_ids` through `SyncEvent::Complete` so `useSyncEvents.ts` reloads only the touched page stores instead of every mounted store (see the registry row above) — this is more granular than #2461's description of "session-granular, can't reload selectively" suggests as still-open.
-   The MCP-write gap from (1) is now closed by `blocks:changed`, which shares that same targeted-reload path.
-   What remains genuinely unsettled: there is still no per-property or per-block reload channel — both `sync:complete` and `blocks:changed` are per-**page**.
-3. **Delivery guarantees were unstated.**
-   This section is that statement: fire-and-forget, no replay, reload-on-mount or an explicit backfill query as the only recovery mechanisms.
+- `blocks:changed` is deliberately the general **"out-of-band local write"** signal — one signal, one consumer — not an MCP special case: it reuses `sync:complete`'s `changed_page_ids` shape and `reloadChangedPageStores` path, and property writes additionally fire `block:properties-changed` with the payload local property commands emit. Any future local write path outside a page store's own optimistic flow (deep-link-driven mutations, automations) funnels through it rather than minting a new event.
+- Both `sync:complete` and `blocks:changed` are per-**page**: there is no per-property or per-block reload channel.
 
 ## Apply-cursor semantics
 
 `materialized_through_seq` (in `materializer_apply_cursor`) marks the local ops whose background index work is done.
 A kill takes the queue with it, so at boot every local op above the cursor gets its index fan-out dispatched again (#3298).
-Every apply path runs `apply_op_projected`, which applies the op to the SQL tables **and** the per-space `LoroEngine` inside one transaction (#2250/#2325).
+Every apply path runs `apply_op_projected`, which applies the op to the SQL tables **and** the per-space `LoroEngine` inside one transaction.
 REMOTE apply and a replay boot advance the cursor in that transaction; the live LOCAL command path does not.
 
-Local ops move the cursor with the compaction check (#5418, #6521).
+Local ops move the cursor with the compaction check.
 `loro::snapshot::compact_when_due` runs every five minutes, on exit and when a mobile OS suspends the app.
 Below the threshold it reads the local op-log head, drains the background queue and advances the cursor to the head; a replay boot rewinds a cursor above the lowest row stamp before it applies anything.
 When one space's `loro_doc_delta` rows reach `DELTA_COMPACTION_BYTES` it runs a snapshot pass instead.
@@ -609,7 +569,7 @@ With the `loro.boots_from_saved_rows` marker in `app_settings`, `rehydrate_regis
 So no op reaches an engine twice, which would land as a new write over whatever a peer wrote to the same block since, and what a sync import brought survives a kill from the moment its projection commits.
 
 **The replay boot.**
-Without the marker, boot is the one every build before #6521 ran: `rehydrate_registry` deletes every `loro_doc_delta` row and builds the engines from the snapshots alone, `heal_orphaned_apply_cursor` rewinds the cursor to `MIN(applied_through_seq)` when a row lags it, and `replay_unmaterialized_ops` applies the local ops above both the cursor and that lowest stamp, saving rows of its own.
+Without the marker, `rehydrate_registry` deletes every `loro_doc_delta` row and builds the engines from the snapshots alone, `heal_orphaned_apply_cursor` rewinds the cursor to `MIN(applied_through_seq)` when a row lags it, and `replay_unmaterialized_ops` applies the local ops above both the cursor and that lowest stamp, saving rows of its own.
 The rows of a pass carry one stamp, so together they hold every local op up to the lowest; the ops between the cursor and the stamp get their index fan-out and nothing else.
 Boot replays:
 
@@ -626,9 +586,7 @@ A replay boot loses from the engines what a peer sent since the last pass, which
 The stamps matter only to the replay boot, which needs every row to hold every local op up to its stamp.
 A boot from saved rows keeps that true by marking dirty each space it built from delta rows, so the next pass writes that space's row before any stamp moves over ops only a delta held.
 
-A replay restores local ops only, so before the saved rows a sync import was durable in the engine only once a pass had saved it.
-The pass at the end of the session left one window: a crash between an import's projection commit and the end of that pass booted with SQL ahead of the engine for that import (#6525).
-Before that pass existed, such a kill was routine, and a block this device then created under the lost import went to SQL only.
+Builds before the saved rows could lose a sync import from the engine on a kill, and a block this device then created under it went to SQL only (#6525).
 A one-time boot repair (`agaric_engine::repair::engine_missing_blocks`) hydrates the ones whose parent the engine holds.
 It leaves a peer's block the engine lacks to the next sync, since seeding it from SQL would make a second node beside the peer's; a local block under such a peer block stays SQL-only.
 
@@ -687,7 +645,7 @@ Writing files, it renders through the reader pool and adds nothing to `commit_an
   New files are read before the tick's ingests, so a link written with the note it names (Obsidian writes both) finds the page instead of creating an empty one.
 - **Renames and moves** (`renamed_from`, `ingest::rename`).
   A page whose file vanished is held for `MISSING_TICKS` ticks instead of being written again.
-  A new file is its file renamed when its settled bytes equal one of that page's shadow texts, or when its anchors mostly name that page's blocks, by its shadows' `line_ids` (#5363 Decide 4, as decided on 2026-11-11); a file several vanished pages match is a new page.
+  A new file is its file renamed when its settled bytes equal one of that page's shadow texts, or when its anchors mostly name that page's blocks, by its shadows' `line_ids`; a file several vanished pages match is a new page.
   A renamed file then becomes `move_blocks_to_space_inner` with nothing acknowledged when the file's space folder is another space's, then `edit_block_inner` to the title its path names.
   Both commands' op refs go in one `mirror:ingested` event; a refused rename undoes the move, and the file is listed as failed until it changes.
   A file outside every space's folder that `renamed_from` matches is refused the same way (`hold_outside_file`, matched every tick without settling, since nothing of it is read), so its page is held where it was.

@@ -99,7 +99,7 @@ async function settle(page: Page): Promise<Record<string, number>> {
 // sends one of each and the scroll none. Headroom over that one.
 const SCROLLED_MAX = 3
 
-test('opening and scrolling a 300-row page fetches its rows once (#5443) @pages', async ({
+test('opening and scrolling a 300-row page fetches its rows once (#5443) @pages @editor @attachments', async ({
   page,
 }) => {
   await waitForBoot(page)

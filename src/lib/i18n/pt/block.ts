@@ -135,6 +135,7 @@ export const block: Record<string, string> = {
   'status.backgroundDispatchedLabel': 'Despachadas em segundo plano',
   'status.sqlOnlyFallbackLabel': 'Gravações que o mecanismo de sincronização perdeu',
   'status.fanoutDroppedLabel': 'Cascatas que o mecanismo de sincronização perdeu',
+  'status.loadFailed': 'Não foi possível carregar o estado',
   'status.foregroundErrorsMessage_one': '{{count}} erro em primeiro plano',
   'status.foregroundErrorsMessage_other': '{{count}} erros em primeiro plano',
   'status.backgroundErrorsMessage_one': '{{count}} erro em segundo plano',

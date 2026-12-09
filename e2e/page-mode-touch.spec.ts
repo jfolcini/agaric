@@ -115,7 +115,7 @@ async function expectEditing(page: Page): Promise<void> {
   await expect(fab(page)).toBeHidden()
 }
 
-test.describe('page mode on a touch phone (#5691) @editor @pages @mobile', () => {
+test.describe('page mode on a touch phone (#5691) @editor @pages @mobile @journal', () => {
   test.use({
     viewport: iPhone13.viewport,
     hasTouch: iPhone13.hasTouch,

@@ -4,13 +4,13 @@ too-many-lines-threshold = 70
 # JS, and `emit` blocks holding Tauri's webview lock: off the main thread that
 # deadlocks against an in-flight IPC request. Route through `crate::main_thread`.
 disallowed-methods = [
-    { path = "tauri::Emitter::emit", reason = "use crate::main_thread::emit" },
-    { path = "tauri::Emitter::emit_to", reason = "use crate::main_thread::emit" },
-    { path = "tauri::Emitter::emit_filter", reason = "use crate::main_thread::emit" },
-    { path = "tauri::Emitter::emit_str", reason = "use crate::main_thread::emit" },
-    { path = "tauri::Emitter::emit_str_to", reason = "use crate::main_thread::emit" },
-    { path = "tauri::Emitter::emit_str_filter", reason = "use crate::main_thread::emit" },
-    { path = "tauri::ipc::Channel::send", reason = "use crate::main_thread::UiChannel" },
+    { path = "tauri::Emitter::emit", reason = "use crate::main_thread::emit, and never #[expect] this lint outside main_thread.rs" },
+    { path = "tauri::Emitter::emit_to", reason = "use crate::main_thread::emit, and never #[expect] this lint outside main_thread.rs" },
+    { path = "tauri::Emitter::emit_filter", reason = "use crate::main_thread::emit, and never #[expect] this lint outside main_thread.rs" },
+    { path = "tauri::Emitter::emit_str", reason = "use crate::main_thread::emit, and never #[expect] this lint outside main_thread.rs" },
+    { path = "tauri::Emitter::emit_str_to", reason = "use crate::main_thread::emit, and never #[expect] this lint outside main_thread.rs" },
+    { path = "tauri::Emitter::emit_str_filter", reason = "use crate::main_thread::emit, and never #[expect] this lint outside main_thread.rs" },
+    { path = "tauri::ipc::Channel::send", reason = "use crate::main_thread::UiChannel, and never #[expect] this lint outside main_thread.rs" },
 ]
 
 # A `debug_assert!` is compiled out of release, where a violated write or sync

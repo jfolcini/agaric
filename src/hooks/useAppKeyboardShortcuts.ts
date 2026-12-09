@@ -41,6 +41,7 @@ import { useEffect } from 'react'
 import { getPaletteCommand } from '@/hooks/palette-commands'
 import { changeInterfaceZoom } from '@/hooks/useInterfaceZoom'
 import { announce } from '@/lib/announcer'
+import type { UiCopy } from '@/lib/i18n'
 import { matchesShortcutBinding } from '@/lib/keyboard-config'
 import { notify } from '@/lib/notify'
 import { CLOSE_ALL_OVERLAYS_EVENT, openNewPageDialog } from '@/lib/overlay-events'
@@ -229,7 +230,7 @@ function trySelectTab(e: KeyboardEvent, state: ReturnType<typeof useTabsStore.ge
  * Extracted from the global-shortcuts handler so the main `useEffect`
  * dispatcher stays within oxlint's eslint/complexity budget.
  */
-function openInPageFindFromShortcut(t: (key: string) => string, replace = false): void {
+function openInPageFindFromShortcut(t: (key: string) => UiCopy, replace = false): void {
   const sel = typeof window !== 'undefined' ? window.getSelection?.() : null
   const selectedText = sel && !sel.isCollapsed ? sel.toString().trim() : ''
   const find = useInPageFindStore.getState()
@@ -252,7 +253,7 @@ function openInPageFindFromShortcut(t: (key: string) => string, replace = false)
  * `findInPage` (Ctrl+F by default) opens the in-page find toolbar;
  * `replaceInPage` (Ctrl+H) opens it with its replace row.
  */
-function tryFindInPage(e: KeyboardEvent, t: (key: string) => string): boolean {
+function tryFindInPage(e: KeyboardEvent, t: (key: string) => UiCopy): boolean {
   const replace = matchesShortcutBinding(e, 'replaceInPage')
   if (!replace && !matchesShortcutBinding(e, 'findInPage')) return false
   e.preventDefault()
@@ -285,7 +286,7 @@ function tryFocusSearch(e: KeyboardEvent): boolean {
  * change after an upgrade). Skipped when typing in a field so the editor's
  * TipTap `collapseExpand` chord on the same keys stays unaffected.
  */
-function tryRunLastCommand(e: KeyboardEvent, t: (key: string) => string): boolean {
+function tryRunLastCommand(e: KeyboardEvent, t: (key: string) => UiCopy): boolean {
   if (!matchesShortcutBinding(e, 'runLastCommand')) return false
   // Consume (no preventDefault) so the editor chord still fires while typing.
   if (isTypingInField(e.target as HTMLElement | null)) return true
@@ -397,7 +398,7 @@ function tryInterfaceZoom(e: KeyboardEvent): boolean {
 
 export interface UseAppKeyboardShortcutsParams {
   /** i18next translator. Single-key calls only inside this hook. */
-  readonly t: (key: string) => string
+  readonly t: (key: string) => UiCopy
   /** Suppresses the tab-management shortcuts on a touch phone (hidden TabBar). */
   readonly isTouchPhone: boolean
 }

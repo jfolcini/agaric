@@ -71,7 +71,7 @@ async function personalPagesTitled(page: Page, title: string): Promise<number> {
 const status = (page: Page) =>
   ipc<MirrorStatus & { paused: string | null }>(page, 'get_mirror_status', {})
 
-test.describe('Markdown mirror, renamed and moved files (#5363) @markdown @pages', () => {
+test.describe('Markdown mirror, renamed and moved files (#5363) @markdown @pages @spaces', () => {
   let folder = ''
 
   test.beforeEach(async ({ page }) => {

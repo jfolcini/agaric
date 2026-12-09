@@ -72,7 +72,7 @@ test.describe('Due date filtering @journal', () => {
 // 3. Task state changes in agenda
 // ===========================================================================
 
-test.describe('Task state changes in agenda @journal', () => {
+test.describe('Task state changes in agenda @journal @editor', () => {
   test.beforeEach(async ({ page }) => {
     await waitForBoot(page)
   })

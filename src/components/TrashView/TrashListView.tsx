@@ -36,6 +36,7 @@ import { listCardVariants } from '@/components/ui/list-item'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import type { RichContentCallbacks } from '@/hooks/useRichContentCallbacks'
 import type { BlockRow } from '@/lib/bindings'
+import type { UiCopy } from '@/lib/i18n'
 
 // Estimated row height in CSS px. A trash row is a `listRowVariants` row
 // with content + relative-date + optional breadcrumb; ~72px is the common
@@ -55,7 +56,7 @@ interface TrashListViewProps {
    * Without it, `list_trash` failing painted "Trash is empty", which a user
    * can reasonably read as "my deleted items were purged".
    */
-  loadError?: string | false | undefined
+  loadError?: UiCopy | false | undefined
   /** Re-run the failed trash load. Rendered as the error card's Retry. */
   onRetryLoad?: (() => void) | undefined
   debouncedFilter: string

@@ -87,7 +87,7 @@ function expectDescending([body, h1, h2, h3]: number[]): void {
   expect(h3, 'h3 > body').toBeGreaterThan(body as number)
 }
 
-test.describe('headings scale with the font-size setting @editor @pages', () => {
+test.describe('headings scale with the font-size setting @editor @pages @settings', () => {
   test.describe('at 390 px, Large', () => {
     test.use({ viewport: { width: 390, height: 844 } })
     test.beforeEach(async ({ page }) => {
