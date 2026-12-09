@@ -74,7 +74,7 @@ async function titlesInFolderSpace(page: Page, folder: string): Promise<Array<st
     scope: { kind: 'active', space_id: space?.id },
     tagIds: null,
   })
-  return pages.map((row) => row.content).toSorted()
+  return pages.map((row) => row.content ?? '').toSorted()
 }
 
 /** Open `folder` from Settings › Data, adopt it, and wait for the mirror's first pass there. */
