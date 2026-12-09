@@ -12,6 +12,8 @@ import { devices, type Page } from '@playwright/test'
 
 import {
   expect,
+  getInvokeCalls,
+  installIpcRecorder,
   navigateMobile,
   navigateToView,
   openSettingsTab,
@@ -138,6 +140,20 @@ test.describe('Settings on a phone @mobile @settings', () => {
         ).toBe(false)
       }
     }
+  })
+
+  // A phone has no updater, so About sends it to the releases page instead.
+  test('About opens the releases page', async ({ page }) => {
+    await waitForBoot(page)
+    await navigateMobile(page, 'Settings')
+    await openSettingsTab(page, 'About')
+    await installIpcRecorder(page)
+    await page.getByRole('button', { name: 'Open releases page', exact: true }).click()
+    await expect
+      .poll(async () =>
+        (await getInvokeCalls(page, 'plugin:opener|open_url')).map((call) => call['url']),
+      )
+      .toEqual(['https://github.com/jfolcini/agaric/releases/latest'])
   })
 })
 
