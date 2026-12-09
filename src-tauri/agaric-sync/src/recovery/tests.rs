@@ -2202,7 +2202,7 @@ async fn cache_refresh_enqueues_rebuilds_when_page_block_recovered_i_lifecycle_5
 /// populate the `block_id` column (except for `delete_attachment`, which
 /// has no block_id). The draft-recovery query paths depend on this.
 #[tokio::test]
-async fn perf26_local_append_populates_block_id_column() {
+async fn local_append_populates_block_id_column() {
     let (pool, _dir) = test_pool().await;
 
     let bid = BlockId::test_id("BLKPERF26A");
@@ -2235,7 +2235,7 @@ async fn perf26_local_append_populates_block_id_column() {
 /// no `block_id` field. The indexed column must be NULL for that variant so
 /// block-scoped queries don't accidentally match it.
 #[tokio::test]
-async fn perf26_delete_attachment_stores_null_block_id() {
+async fn delete_attachment_stores_null_block_id() {
     use agaric_store::op::{AddAttachmentPayload, DeleteAttachmentPayload};
 
     let (pool, _dir) = test_pool().await;
@@ -2300,7 +2300,7 @@ async fn perf26_delete_attachment_stores_null_block_id() {
 /// column and only find ops for the target block — not ops for other
 /// blocks that happen to have overlapping prefixes in their JSON payload.
 #[tokio::test]
-async fn perf26_draft_recovery_filters_to_target_block_only() {
+async fn draft_recovery_filters_to_target_block_only() {
     let (pool, _dir) = test_pool().await;
     let device_id = "dev-perf26c";
 
@@ -2413,7 +2413,7 @@ async fn perf26_draft_recovery_filters_to_target_block_only() {
 /// only has teeth once the planner has statistics — see the `ANALYZE` and
 /// its comment inline below, which is load-bearing, not incidental.
 #[tokio::test]
-async fn perf26_draft_recovery_at_10k_ops() {
+async fn draft_recovery_at_10k_ops() {
     let (pool, _dir) = test_pool().await;
     let device_id = "dev-perf26scale";
 
@@ -2656,7 +2656,7 @@ async fn perf26_draft_recovery_at_10k_ops() {
     );
 
     eprintln!(
-        "perf26_draft_recovery_at_10k_ops: \
+        "draft_recovery_at_10k_ops: \
          inserted 10K ops in {insert_elapsed:?}, recovered in {recover_elapsed:?}"
     );
 }
@@ -2718,7 +2718,7 @@ fn collapse_tolerates_crlf() {
     );
 }
 
-/// Drift guard for the duplicated SQL in `perf26_draft_recovery_at_10k_ops`.
+/// Drift guard for the duplicated SQL in `draft_recovery_at_10k_ops`.
 ///
 /// That test runs `EXPLAIN QUERY PLAN` over its own copy of
 /// `recover_single_draft`'s supersession-check query. sqlx's compile-time
@@ -2738,7 +2738,7 @@ fn draft_recovery_supersession_sql_is_in_sync() {
     assert!(
         collapse(include_str!("draft_recovery.rs")).contains(SUPERSESSION_SQL),
         "the supersession-check query in draft_recovery.rs changed; update the \
-         EXPLAIN QUERY PLAN copy in perf26_draft_recovery_at_10k_ops (and this \
+         EXPLAIN QUERY PLAN copy in draft_recovery_at_10k_ops (and this \
          guard) to match, or that plan assertion silently stops describing \
          production"
     );
@@ -2746,7 +2746,7 @@ fn draft_recovery_supersession_sql_is_in_sync() {
     assert!(
         collapse(include_str!("tests.rs"))
             .contains(&format!("EXPLAIN QUERY PLAN {SUPERSESSION_SQL}")),
-        "the EXPLAIN QUERY PLAN copy in perf26_draft_recovery_at_10k_ops no \
+        "the EXPLAIN QUERY PLAN copy in draft_recovery_at_10k_ops no \
          longer matches draft_recovery.rs's supersession-check query"
     );
 }
