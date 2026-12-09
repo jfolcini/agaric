@@ -28,15 +28,17 @@ set -euo pipefail
 #   docs_only    every path matches the docs allowlist (drives lint/docs-lint).
 #   docs         any docs path.
 #   frontend     any src/, e2e/, e2e-tauri/, *.ts/tsx/js/jsx/css, package*.json,
-#                vite/vitest/tailwind/postcss/tsconfig config, index.html.
+#                vite/vitest/tailwind/postcss/tsconfig config, index.html, the
+#                stryker configs.
 #   backend      any src-tauri/, *.rs, Cargo.*, migrations, .sqlx/.
 #   rust_tests   any backend path but the ones only `lint` reads
 #                (`rust_lint_only_re`), and any `src/lib/tauri-mock/` path,
 #                which the Rust conformance fuzz runs: drives cargo-tests,
 #                cargo-coverage and mcp-tests.
-#   ci           any .github/, scripts/, .claude/, prek.toml, .taplo.toml,
-#                lychee.toml, .gitleaks.toml, justfile, .editorconfig,
-#                .vscode/. `_validate.yml` and the composites its jobs run
+#   ci           any .github/, scripts/, .claude/, packaging/, prek.toml,
+#                .taplo.toml, lychee.toml, .gitleaks.toml, justfile,
+#                .editorconfig, .vscode/, the root lint configs (`ci_re`), and
+#                the generated Android project. `_validate.yml` and the composites its jobs run
 #                through also set every `_validate.yml` lane
 #                (`validate_lanes_re`).
 #   desktop      a dependency or Linux-bundle path: `ci.yml`'s `build`.
@@ -87,6 +89,7 @@ full_suite() {
   exit 0
 }
 
+npm_inert=false
 if [ "${1:-}" = "--stdin" ]; then
   diff_out="$(cat)"
 elif [ "$#" -ne 0 ]; then
@@ -124,6 +127,14 @@ else
   # a failed diff must fail closed, not vanish into a process substitution.
   if ! diff_out=$(git diff --no-renames --name-only "$base"..."$head"); then
     full_suite "::warning::git diff $base...$head failed: running the full set (fail-closed)."
+  fi
+  # An npm manifest change that moves no `@tauri-apps/` package cannot break a
+  # bundle or the binary that the suites, `vite build` included, would not.
+  # Only a PR gets here with a diff: `main` takes the full set above. A failed
+  # diff keeps the bundles on.
+  if npm_patch=$(git diff --no-renames "$base"..."$head" -- package.json package-lock.json) \
+    && ! grep -qE '^[-+].*@tauri-apps/' <<<"$npm_patch"; then
+    npm_inert=true
   fi
 fi
 
@@ -197,14 +208,29 @@ frontend_re='(^src/|^e2e/|\.(ts|tsx|js|jsx|css)$|^package(-lock)?\.json$|^(vite|
 # only for `frontend`; `.gitattributes` sets `eol=` on the shell scripts and
 # `-text` on test corpora.
 # `mutation-accepted.tsv` is read only by the mutation lanes' scripts, never by a validate lane.
-ci_re='(^\.github/|^scripts/|^\.claude/|^prek\.toml$|^\.taplo\.toml$|^lychee\.toml$|^\.gitleaks\.toml$|^justfile$|^\.editorconfig$|^\.vscode/|^mutation-accepted\.tsv$)'
+# The root lint configs (`.nsprc`, `osv-scanner.toml`, `.oxlintrc.json`,
+# `.oxfmtrc.json`, `_typos.toml`) are read by `lint`'s hooks, which the shared
+# SKIP list keeps on whenever `ci` is set; `.mcp.json` and `components.json` by
+# editor tooling and `lint`'s node tests; `packaging/` by the release and
+# publish workflows, and its Flathub metainfo also by the Linux bundle
+# (`desktop_re`). `.sqruff`, `.markdownlint-cli2.jsonc`, `.nvmrc`, `.npmrc` and
+# `pins.txt` stay fail-closed: the first two have hooks `ci` alone skips, the
+# rest change a toolchain.
+ci_re='(^\.github/|^scripts/|^\.claude/|^prek\.toml$|^\.taplo\.toml$|^lychee\.toml$|^\.gitleaks\.toml$|^justfile$|^\.editorconfig$|^\.vscode/|^mutation-accepted\.tsv$|^(\.nsprc|osv-scanner\.toml|\.oxlintrc\.json|\.oxfmtrc\.json|_typos\.toml|\.mcp\.json|components\.json)$|^packaging/)'
+# Read only by three vitest tests (`check-stryker-modules`, `run-mutation`,
+# `page-blocks.reorder`) and the mutation lanes, which key on them themselves.
+vitest_reads_re='^stryker\.(config|modules|vitest\.config)\.mjs$'
+# The generated Android project: read by `android-build` alone, though
+# `backend_re`'s `^src-tauri/` matches it.
+android_only_re='^src-tauri/gen/android/'
 
 # Bundle/packaging gates for `ci.yml`'s two build jobs on a PR (a `main` run
 # takes the full set, so `main` builds both every time). Logic correctness
 # lives in the suites above, so these name only what can break a bundle or a
 # cross-compile without breaking a suite: the dependency graph (the manifests
-# and lockfiles), the Tauri config, capabilities, icons and build script, the
-# bundling scripts and the workflow and composites that run them, and for
+# and lockfiles; npm's only when they move a Tauri package, `npm_inert`), the
+# Tauri config, capabilities, icons and build script, the bundling scripts, the
+# metainfo the AppImage copies, and the workflow and composites that run them, and for
 # Android its generated project and the Rust files that compile only there.
 # Ordinary Rust source, a `cfg(target_os = "android")` block in a shared file
 # included, is left to `main`: the PR failures these jobs caught were
@@ -213,7 +239,7 @@ ci_re='(^\.github/|^scripts/|^\.claude/|^prek\.toml$|^\.taplo\.toml$|^lychee\.to
 # two that declare Android-only dependencies are named for Android.
 # `scripts/check-android-trigger.mjs` asserts every literal path `android_re`
 # lists still exists, so it names each one plainly.
-desktop_re='^(src-tauri/(Cargo\.(toml|lock)|tauri(\.[a-z]+)?\.conf\.json|build\.rs|\.cargo/config\.toml)$|src-tauri/(capabilities|icons)/|src-tauri/scripts/appimage-xdg-open\.sh$|\.cargo/config\.toml\.example$|scripts/(fix-appimage-icons\.sh|check-appimage-media-plugins\.sh|prepare-external-bins\.mjs|sbom\.mjs|generate-vex\.mjs)$|package(-lock)?\.json$|\.github/workflows/ci\.yml$|\.github/actions/)'
+desktop_re='^(packaging/flathub/[^/]*\.metainfo\.xml$|src-tauri/(Cargo\.(toml|lock)|tauri(\.[a-z]+)?\.conf\.json|build\.rs|\.cargo/config\.toml)$|src-tauri/(capabilities|icons)/|src-tauri/scripts/appimage-xdg-open\.sh$|\.cargo/config\.toml\.example$|scripts/(fix-appimage-icons\.sh|check-appimage-media-plugins\.sh|prepare-external-bins\.mjs|sbom\.mjs|generate-vex\.mjs)$|package(-lock)?\.json$|\.github/workflows/ci\.yml$|\.github/actions/)'
 android_re='^(src-tauri/gen/android/|src-tauri/tauri\.android\.conf\.json$|src-tauri/tauri\.conf\.json$|src-tauri/Cargo\.(toml|lock)$|src-tauri/(agaric-store|agaric-sync)/Cargo\.toml$|src-tauri/build\.rs$|src-tauri/capabilities/|src-tauri/src/android_jni\.rs$|src-tauri/agaric-sync/src/android_context\.rs$|src-tauri/agaric-sync/src/sync_daemon/(android_multicast|android_network_block)\.rs$|scripts/patch-android-build\.sh$|scripts/check-android-so-alignment\.mjs$|scripts/(prepare-external-bins|sbom|generate-vex)\.mjs$|package\.json$|package-lock\.json$|\.github/workflows/ci\.yml$|\.github/actions/)'
 
 # A lane's own definition: `_validate.yml` and the composites its jobs run
@@ -227,8 +253,8 @@ validate_lanes_routed_re='^\.github/actions/(playwright-setup|sqlx-offline-check
 # for what the bridge lane cannot show, and nightly and on every tag over the
 # rest (#6926); a UI path runs just the specs tagged for it (`ui_re` below).
 # By class: the capabilities, `tauri.conf.json` and the build script
-# that compiles them in; the Tauri and plugin stack's manifests (a path cannot
-# see which dependency moved); the sync crate and the app's sync glue, with
+# that compiles them in; the Tauri and plugin stack's manifests (Cargo's
+# whatever moved, npm's only when a Tauri package moved); the sync crate and the app's sync glue, with
 # the second device's binary; MCP, in-app and the `agaric-mcp` sidecar; the
 # mirror; boot (`lib.rs`, `app_paths.rs`, recovery, snapshot restore); the
 # main-thread emit, whose deadlock needs the real runtime's webview lock; the
@@ -341,11 +367,21 @@ for f in "${changed[@]}"; do
   if [[ "$f" =~ $test_only_re ]]; then test_only=true; fi
   # A lint-only path builds nothing either, so the build gates treat it alike.
   if [[ "$f" =~ $rust_lint_only_re ]]; then test_only=true; fi
+  # So does an npm manifest that moves no Tauri package (`npm_inert` above).
+  if [ "$npm_inert" = "true" ] && [[ "$f" =~ ^package(-lock)?\.json$ ]]; then test_only=true; fi
   if [[ "$f" =~ $frontend_re ]]; then
     frontend=true
     matched_cat=true
   fi
-  if [[ "$f" =~ $backend_re ]]; then
+  if [[ "$f" =~ $vitest_reads_re ]]; then
+    frontend=true
+    vitest_full=true
+    matched_cat=true
+  fi
+  if [[ "$f" =~ $android_only_re ]]; then
+    ci=true
+    matched_cat=true
+  elif [[ "$f" =~ $backend_re ]]; then
     backend=true
     matched_cat=true
     if [[ ! "$f" =~ $rust_lint_only_re ]]; then rust_tests=true; fi

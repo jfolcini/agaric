@@ -648,7 +648,8 @@ jobs:
         # npm manifest: the verdict depends only on the lockfile and the
         # registry, so there a failure is the registry's (an `OK` body where an
         # attestation's JSON belongs, which sticks to the job and so to every
-        # retry in it).
+        # retry in it). A PR whose result would be advisory skips the step.
+        if: github.event_name != 'pull_request' || env.PROVENANCE_DEPS_CHANGED == 'true'
         continue-on-error: ${{ env.PROVENANCE_DEPS_CHANGED != 'true' }}
         run: bash scripts/npm-audit-retry.sh npm audit signatures
 
@@ -895,7 +896,8 @@ jobs:
       - name: Run npm-audit advisory scan (pre-push-staged hook)
         # ci/path-conditional-jobs: npm-audit is a Node/frontend advisory scan,
         # gated on frontend == 'true' — a backend/ci-only PR has no npm surface
-        # to audit (fail-closed: unrecognized paths pin frontend=true).
+        # to audit (fail-closed: unrecognized paths pin frontend=true) — or on
+        # a dependency change, so an `.nsprc`-only PR (`ci`) still audits.
         # npm-audit is staged `pre-push` in prek.toml (#1087: it hits the
         # registry advisory endpoint over the network, which doesn't belong on
         # the commit path), so the `prek run --all-files` above — which runs
@@ -904,7 +906,7 @@ jobs:
         # the docs-lint job) so the advisory vulnerability scan stays in CI.
         # `npm audit signatures` above is a different, provenance
         # check and does not cover advisories.
-        if: needs.detect-changes.outputs.frontend == 'true'
+        if: needs.detect-changes.outputs.frontend == 'true' || env.DEPS_CHANGED == 'true'
         # Advisory-only when no dependency manifest changed (see "Classify
         # dependency changes"): the step still runs and shows its findings.
         continue-on-error: ${{ env.DEPS_CHANGED != 'true' }}

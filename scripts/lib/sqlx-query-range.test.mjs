@@ -98,7 +98,7 @@ void test('an unbalanced ) inside a raw-string query does not end the span', () 
 `
   assert.deepEqual(querySpans(text), [[2, 5]])
   assert.equal(
-    decide({ paths: [RS], files: [editAt(text, 4)], wrapper: null }),
+    decide({ paths: [RS], files: [editAt(text, 4)], wrappers: [] }),
     `run: ${RS}:4 is inside sqlx::query!`,
   )
 })
@@ -114,7 +114,7 @@ void test('an edit outside every span, on a comment naming the macro, skips', ()
     decide({
       paths: [RS],
       files: [editAt(QUERY_FILE, 1, after), editAt(QUERY_FILE, 11), inserted],
-      wrapper: null,
+      wrappers: [],
     }),
     'skip',
   )
@@ -140,27 +140,49 @@ void test('{} and [] delimiters, an aliased path and a bare query! are all spans
   ])
 })
 
-void test('a macro_rules! wrapping a query macro always runs; one feeding runtime query( does not', () => {
+void test('a query-wrapping macro_rules! runs only when the range touches it or a call of it', () => {
   withRepo(({ commit, verdict }) => {
+    // Lines 1-5: feeds a runtime query(, so it wraps no query macro.
     const runtime = `macro_rules! ancestors {
     ($id:expr) => {
         sqlx::query(concat!("SELECT ", $id))
     };
 }
 `
-    const base = commit({ [RS]: QUERY_FILE, 'src-tauri/src/m.rs': runtime })
-    const unrelated = commit({ [RS]: replaceLine(QUERY_FILE, 11, 'fn two() { todo!() }') })
-    assert.equal(verdict(base, unrelated), 'skip')
-    commit({
-      'src-tauri/src/m.rs': `${runtime}macro_rules! fetch_one {
+    // Lines 6-10 of m.rs; line 7 is the matcher, outside the inner query!.
+    const wrapper = `macro_rules! fetch_one {
     ($pool:expr, $sql:literal) => {
         sqlx::query!($sql).fetch_one($pool)
     };
 }
-`,
+`
+    const caller = `fn one() {}
+async fn f(pool: &Pool) {
+    let row = fetch_one!(
+        pool,
+        "SELECT 1"
+    );
+}
+fn g() { let _ = ancestors!(1); }
+`
+    const M = 'src-tauri/src/m.rs'
+    const C = 'src-tauri/src/c.rs'
+    const base = commit({ [RS]: QUERY_FILE, [M]: runtime + wrapper, [C]: caller })
+    const unrelated = commit({ [RS]: replaceLine(QUERY_FILE, 1, 'fn one() { todo!() }') })
+    assert.equal(verdict(base, unrelated), 'skip')
+    const called = replaceLine(caller, 5, '        "SELECT 2"')
+    const call = commit({ [C]: called })
+    assert.equal(verdict(unrelated, call), `run: ${C}:5 is inside fetch_one!`)
+    const matcher = wrapper.replace('$sql:literal', '$sql:expr')
+    const def = commit({ [M]: runtime + matcher })
+    assert.equal(verdict(call, def), `run: ${M}:7 is inside macro_rules! fetch_one`)
+    const notWrapper = commit({
+      [M]: runtime.replace('"SELECT "', '"SELECT  "') + matcher,
+      [C]: replaceLine(called, 8, 'fn g() { let _ = ancestors!(2); }'),
     })
-    const head = commit({ [RS]: replaceLine(QUERY_FILE, 1, 'fn one() { todo!() }') })
-    assert.equal(verdict(`${head}^`, head), 'run: wrapper macro fetch_one (src-tauri/src/m.rs)')
+    assert.equal(verdict(def, notWrapper), 'skip')
+    const gone = commit({ [M]: runtime })
+    assert.equal(verdict(notWrapper, gone), `run: ${M}:8 before the change is inside sqlx::query!`)
   })
 })
 
@@ -181,7 +203,7 @@ void test('deleting a .sql file, a migration or a .sqlx entry runs', () => {
 
 void test('an sqlx bump in Cargo.lock or a member Cargo.toml runs', () => {
   for (const path of ['src-tauri/Cargo.lock', 'src-tauri/agaric-store/Cargo.toml']) {
-    assert.equal(decide({ paths: [path], files: [], wrapper: null }), `run: ${path} changed`)
+    assert.equal(decide({ paths: [path], files: [], wrappers: [] }), `run: ${path} changed`)
   }
 })
 
@@ -259,7 +281,7 @@ void test('an unterminated macro spans to the end of the file and runs', () => {
 `
   assert.deepEqual(querySpans(text), [[2, 4]])
   assert.equal(
-    decide({ paths: [RS], files: [editAt(text, 4)], wrapper: null }),
+    decide({ paths: [RS], files: [editAt(text, 4)], wrappers: [] }),
     `run: ${RS}:4 is inside sqlx::query!`,
   )
 })

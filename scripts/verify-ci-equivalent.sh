@@ -57,7 +57,8 @@
 #             Skipped for unrelated pushes — the release build is the
 #             slowest non-test step and most pushes don't touch MCP.
 #
-#   Phase G — warn-only `npm audit signatures`.
+#   Phase G — warn-only `npm audit signatures`, when the range moves an npm
+#             manifest.
 #
 # Skipped entirely: a push whose added commits are all merges of origin/main
 # (a catch-up or conflict-fix merge) has no change of its own to verify, and
@@ -258,7 +259,7 @@ MCP_PATH_RE='^src-tauri/src/mcp/.*\.rs$|^src-tauri/src/commands/mcp\.rs$|^src-ta
 # it — none of which derive from `CI_PATH_RE` automatically.
 #
 # Defined up here so `--self-test` below can drive it directly.
-CI_PATH_RE='^\.github/|^scripts/|^\.claude/|prek\.toml$|\.taplo\.toml$|lychee\.toml$|\.gitleaks\.toml$|^justfile$|^\.editorconfig$|^\.vscode/|^mutation-accepted\.tsv$'
+CI_PATH_RE='^\.github/|^scripts/|^\.claude/|prek\.toml$|\.taplo\.toml$|lychee\.toml$|\.gitleaks\.toml$|^justfile$|^\.editorconfig$|^\.vscode/|^mutation-accepted\.tsv$|^(\.nsprc|osv-scanner\.toml|\.oxlintrc\.json|\.oxfmtrc\.json|_typos\.toml|\.mcp\.json|components\.json)$|^packaging/'
 
 # Shell scripts the RUST phases depend on. These are CI-attributable for
 # Phase A purposes (shellcheck still runs), but a change to
@@ -2527,7 +2528,7 @@ else
   # ...and scripts whose only hook would otherwise be skipped (HOOK_OWNER_*).
   has_match "$HOOK_OWNER_RS_RE" && HAS_RS=1
   # Frontend: TS/JS/CSS sources, e2e specs, and the FE build/config surface.
-  has_match '^src/|^e2e/|\.(ts|tsx|js|jsx|css)$|package(-lock)?\.json$|(vite|vitest|tailwind|postcss)\.config\.|tsconfig.*\.json$|index\.html$' && HAS_TS=1
+  has_match '^src/|^e2e/|\.(ts|tsx|js|jsx|css)$|package(-lock)?\.json$|(vite|vitest|tailwind|postcss)\.config\.|tsconfig.*\.json$|index\.html$|^stryker\.(config|modules|vitest\.config)\.mjs$' && HAS_TS=1
   has_match "$HOOK_OWNER_TS_RE" && HAS_TS=1
   # CI/tooling: workflows plus the lint-tool configs the CI lint job keys on.
   has_match "$CI_PATH_RE" && HAS_CI=1
@@ -2574,7 +2575,7 @@ else
   # is NOT over-escalated to the full suite. A file matching none of these set
   # no flag → fail closed.
   unrec_docs='^(docs/|.*\.md$|LICENSE([.-].*)?$|NOTICE$|AUTHORS$|CHANGELOG$)'
-  unrec_fe='^src/|^e2e/|\.(ts|tsx|js|jsx|css)$|package(-lock)?\.json$|(vite|vitest|tailwind|postcss)\.config\.|tsconfig.*\.json$|index\.html$'
+  unrec_fe='^src/|^e2e/|\.(ts|tsx|js|jsx|css)$|package(-lock)?\.json$|(vite|vitest|tailwind|postcss)\.config\.|tsconfig.*\.json$|index\.html$|^stryker\.(config|modules|vitest\.config)\.mjs$'
   unrec_be='\.rs$|^src-tauri/Cargo\.(toml|lock)$|^src-tauri/migrations/.*\.sql$'
   # Reuse the SAME constant the classifier uses. This was a verbatim copy,
   # so narrowing or widening one arm silently left the other behind — and
@@ -2582,9 +2583,12 @@ else
   # path pins every suite. A shell-only change would have kept paying the
   # full Rust suite here even after the classifier learned to attribute it.
   unrec_ci="$CI_PATH_RE"
+  # The generated Android project: only CI's `android-build` reads it, so it
+  # runs no local suite.
+  unrec_android='^src-tauri/gen/android/'
   while IFS= read -r f; do
     [ -z "$f" ] && continue
-    if [[ "$f" =~ $unrec_docs || "$f" =~ $unrec_fe || "$f" =~ $unrec_be || "$f" =~ $unrec_ci ]]; then
+    if [[ "$f" =~ $unrec_docs || "$f" =~ $unrec_fe || "$f" =~ $unrec_be || "$f" =~ $unrec_ci || "$f" =~ $unrec_android ]]; then
       continue
     fi
     echo "→ Unrecognized non-docs path: $f → failing closed (frontend+backend+ci)."
@@ -2920,16 +2924,21 @@ fi
 
 # ── Phase G: warn-only npm audit signatures (do not block push) ────
 
-echo ""
-echo "→ Phase G: warn-only npm audit signatures (informational)"
+# Only when an npm manifest moved: the verdict reads nothing else, and a PR
+# that moves none ignores it too.
 
-npm_sig_log="$(mktemp -t pre-push-npm-sig.XXXXXX)"
-if npm audit signatures >"$npm_sig_log" 2>&1; then
-  echo "  ✓ npm audit signatures (all verified)"
-else
-  echo "  ⚠ npm audit signatures failed (warn-only here; CI blocks on it); see: npm audit signatures"
+if [ "$CHANGED_OK" = "0" ] || has_match '^package(-lock)?\.json$'; then
+  echo ""
+  echo "→ Phase G: warn-only npm audit signatures (informational)"
+
+  npm_sig_log="$(mktemp -t pre-push-npm-sig.XXXXXX)"
+  if npm audit signatures >"$npm_sig_log" 2>&1; then
+    echo "  ✓ npm audit signatures (all verified)"
+  else
+    echo "  ⚠ npm audit signatures failed (warn-only here; CI blocks on it); see: npm audit signatures"
+  fi
+  rm -f "$npm_sig_log"
 fi
-rm -f "$npm_sig_log"
 
 echo ""
 echo "✓ Pre-push verification PASSED."
