@@ -55,8 +55,8 @@ One log per PR, written when you commit it, in the shape [session-log](../batch-
 ## Commit and push
 
 - Stage by path (`git add -A -- <paths>`). Confirm HEAD advanced (`git log --oneline -1`): a hook abort can be masked. Read the failing hook and fix its cause.
-- After a Rust change, regenerate codegen ([codegen-and-sql](../batch-issues/references/codegen-and-sql.md)), then `SQLX_OFFLINE=true cargo check --workspace --all-targets`: a plain `cargo check` passes with a stale `.sqlx`, and `--tests` or nextest skip benches.
-- Push with `scripts/push.sh` (`-u origin <branch>` the first time): it skips the verify for a push that only merges `origin/main` and confirms the branch landed by comparing the remote ref with HEAD. Where it skips that check (a tag, several refspecs, a delete), compare `git ls-remote origin <branch>` with `git rev-parse HEAD` yourself. Also skip the pre-push verify (`SKIP_CI_VERIFY`, `AGENTS.md` § Build Commands) when the box is already running a heavy build: CI is the gate.
+- After a Rust change, regenerate codegen before committing ([codegen-and-sql](../batch-issues/references/codegen-and-sql.md)).
+- Push with `scripts/push.sh` (`-u origin <branch>` the first time). For a push it cannot confirm landed (a tag, several refspecs, a delete), compare `git ls-remote origin <branch>` with `git rev-parse HEAD` yourself. Also skip the pre-push verify (`SKIP_CI_VERIFY`, `AGENTS.md` § Build Commands) when the box is already running a heavy build: CI is the gate.
 - Branch from a current `origin/main`. After the first push, merge `main` in only when § Merge's overlap rule says so: every push is another full CI run. A clean merge can still bring new callers of what you removed or changed: `git diff <old-base> origin/main -S<symbol>`.
 - Push a rebased branch with `scripts/push.sh --force-with-lease`: its verify reads the branch's own diff. A raw `git push`, or `SKIP_CI_VERIFY`, leaves prek's pre-push hooks reading every `main` commit since your last push; to skip the verify on such a branch, push with `--no-verify` and say so.
 - Keep refactors and features in separate commits.
@@ -69,18 +69,18 @@ Open it ready for review: `gh api repos/jfolcini/agaric/pulls -f base=main -f he
 
 `agaric-reviewer` usually reviews within a couple of minutes of the PR opening; it skips a Markdown-only diff. Read it then, body and inline comments (`gh api repos/jfolcini/agaric/pulls/<n>/reviews`, `…/pulls/<n>/comments`): fix its notes and push once, while the first CI run is still young. One such round per PR. Of a note that lands after that window, a concrete failure gets a fix commit before the merge, and anything else goes on the pending-notes issue #7338 as one line, `- [ ] #<PR> <path> — <note> (<date>)`.
 
-After each push that answers the bot, add the `re-review` label (`gh api repos/jfolcini/agaric/issues/<n>/labels -f 'labels[]=re-review'`): a push alone does not re-run the review, and `just merge-ready` wants its approval on the current head.
+After each push that answers the bot, add the `re-review` label (`gh api repos/jfolcini/agaric/issues/<n>/labels -f 'labels[]=re-review'`): a push alone does not re-run the review.
 
 ## Merge
 
 Merging is this workflow's step; the ruleset needs no human approval.
 
-1. `just merge-ready <pr>` passes. It reads the required checks on the PR's head sha, the reviewer's approval, `mergeable_state`, whether a PR file changed on `main` since the base CI tested, and the last completed `main` run. Read CI through it. A stacked PR gets no CI and fails here (pitfalls).
+1. `just merge-ready <pr>` passes; read CI through it.
 2. `gh api -X PUT repos/jfolcini/agaric/pulls/<n>/merge -f merge_method=squash -f sha=<the head it checked>`, so a push after the check is refused instead of merged unseen.
 
 When it does not pass:
 
-- **A PR file changed on `main`:** `git merge --signoff origin/main` (or rebase), push, merge once green again. GitHub's "Update branch" writes a merge commit without `Signed-off-by`, which fails `dco`.
+- **A PR file changed on `main`:** `git merge --signoff origin/main` (or rebase), push, merge once green again.
 - **`main` is red:** fixing `main` comes first, in a small PR off `origin/main`.
 - **CI is red:** read the failed job's log and push a fix. A failure the diff cannot have caused gets at most one re-run of the failed jobs, after the run completes (`POST actions/runs/<id>/rerun-failed-jobs`), beside a root-cause fix started at once.
 - **CI is running:** leave it, and batch the round's fixes into one push; each push restarts `validate-all`.
