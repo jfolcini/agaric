@@ -124,7 +124,7 @@ The welcome modal offers *Pair a device* beside *Import notes*; on a phone it re
 >
 > **Two-way sync is verified.**
 > `e2e-tauri/sync-two-device.e2e.ts` pairs with a headless peer and syncs edits, properties, moves, concurrent edits to one block and images in both directions on every PR that touches code the real-backend lane covers (the required `e2e-tauri-gate`), and a Linux desktop and an Android phone sync both ways in daily use.
-> Behind a VPN that blocked the direct path, the internet fallback carried the sync (maintainer test), and it carries the two devices' daily sync across two networks ([`session-4577`](../session-log/session-4577-sync-across-networks.md)).
+> Behind a VPN that blocked the direct path, the internet fallback carried the sync (maintainer test), and it carries the two devices' daily sync across two networks ([`session-4577`](../session-log/sessions-4501-4600.md#session-4577--sync-across-two-networks-through-the-internet-fallback-works)).
 > A genuinely restrictive network has not been tried: the fabric carried multicast fine.
 > An isolated guest network, AP/client isolation and two subnets all remain untested.
 > The run is recorded in [`session-1345`](../session-log/sessions-1301-1400.md).
