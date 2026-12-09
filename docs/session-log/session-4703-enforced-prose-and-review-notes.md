@@ -24,7 +24,7 @@ Part of #7341's cleanup. The maintainer's rule: once a check enforces a rule whe
 - **`src/components/__tests__/AGENTS.md`:** item 9 is gone, because the generated bindings make `undefined` for an `Option` a tsc error.
 - **`src-tauri/src/mcp/AGENTS.md`:** the copied error-code list became a pointer to `app_error_to_rmcp` and its two tests. The pointer goes once the match has no wildcard arm, so the compiler asks for each new variant's code; that is #7341's MCP item.
 - **batch-issues § 6 and § 7:** push with `scripts/push.sh`, and merge after `just merge-ready`, which checks what the removed bullets described.
-- **Left for a Rust PR:** patterns 6 and 8 are enforced by clippy, but the `Cargo.toml` lint comments cite them by number. Deleting them here would put Rust files in a docs PR and run the Rust CI lanes, so they go with #7341's clippy PR, which edits those comments anyway.
+- **Shortened here, deleted in a Rust PR:** patterns 6 and 8 are enforced by clippy. This PR cuts each to the rule and a pointer to its lint, but the `Cargo.toml` lint comments cite them by number. Deleting them outright would put Rust files in a docs PR and run the Rust CI lanes, so the deletion goes with #7341's clippy PR, which edits those comments anyway.
 
 ## Checks
 
