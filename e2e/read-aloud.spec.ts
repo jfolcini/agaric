@@ -109,7 +109,6 @@ async function readBlockAloud(page: Page, blockId: string): Promise<void> {
   await activeMenu(page).getByRole('menuitem', { name: 'Read aloud' }).click()
 }
 
-/** Runs palette command `id` from the command palette (`Ctrl+P`, which the editor lets through). */
 test.describe('Read aloud @attachments @editor @pages @search', () => {
   test.beforeEach(async ({ page }) => {
     await installFakeSpeech(page, 'Webview')

@@ -1,6 +1,14 @@
 import type { Locator, Page } from '@playwright/test'
 
-import { dndClickGuardLifted, expect, navigateToView, openPage, test, waitForBoot } from './helpers'
+import {
+  dndClickGuardLifted,
+  expect,
+  navigateToView,
+  openPage,
+  pageTitle,
+  test,
+  waitForBoot,
+} from './helpers'
 
 /**
  * The tab strip (#5691): a middle click on a tab or a click on its x closes it,
@@ -63,7 +71,7 @@ test.describe('Tab strip: middle click and reorder (#5691) @pages', () => {
 
     await expect(tabs(page)).toHaveText(['Getting Started', 'Projects'])
     await expect(tabs(page).first()).toHaveAttribute('aria-selected', 'true')
-    await expect(page.locator('[aria-label="Page title"]')).toHaveText('Getting Started')
+    await expect(pageTitle(page)).toHaveText('Getting Started')
   })
 
   test('a drag moves a tab, and the order holds across views and a reload', async ({ page }) => {
