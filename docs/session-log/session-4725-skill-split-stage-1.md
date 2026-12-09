@@ -18,6 +18,7 @@ Set out to split `batch-issues`, which served two jobs, into a shared base and o
   - Stacked work: step 2's done condition and `review-branch` assumed `origin/main` as the base, so a reviewer of a stacked branch would review its parent too. `review-branch` takes `--base <branch>`, and step 2 says a stacked PR opens against `main` after its parent merges.
   - Step 4's done condition could not hold for a docs-only change; it now names step 3's stand-in check.
   - Step 1's done condition assumed an issue; it now covers work claimed by its paths.
+- Step 6 here: this work has no issue, so the reviewer had no spec to read. The brief went verbatim into the reviewer's prompt, and step 6 and `review-branch` step 2 now say so.
 
 ## Checks run
 
