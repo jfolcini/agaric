@@ -1,4 +1,4 @@
-# Batch-issues — pitfalls
+# PR pitfalls
 
 Each entry is a failure that happened, with the recovery. Read the one you are about to risk.
 
@@ -52,9 +52,8 @@ GitHub GraphQL returns 403 from a Claude Code cloud session, so every `gh pr` an
 - Checks: `gh api "$R/commits/<head sha>/check-runs?per_page=100" --jq '.check_runs[] | [.name, .status, .conclusion, .id] | @tsv'`, with the sha from `gh api $R/pulls/<n> --jq .head.sha`. `dco` and `validate-all` are both check runs.
 - Failed log: `gh api $R/actions/jobs/<id>/logs`, with the failed row's `id` from the checks query.
 - Issue with comments: `gh api $R/issues/<n> --jq .body`, then `gh api "$R/issues/<n>/comments?per_page=100" --jq '.[].body'`.
-- Review bodies: `gh api "$R/pulls/<n>/reviews?per_page=100" --jq '.[].body'`.
-- Open a PR: `gh api $R/pulls -f base=main -f head=<branch> -f title='<title>' -F body=@"$file"`.
-- Merge: a draft first goes ready with `gh api -X POST $R/pulls/<n>/ccr/ready_for_review`, then `gh api -X PUT $R/pulls/<n>/merge -f merge_method=squash -f sha=<head you checked>`, so a push that lands after your check is refused instead of merged unseen. Leave the head branch: the repo deletes it on merge, and the proxy refuses a ref delete with 403.
+- Ready a draft: `gh api -X POST $R/pulls/<n>/ccr/ready_for_review`.
+- After a merge, leave the head branch: the repo deletes it on merge, and the proxy refuses a ref delete with 403.
 
 ## Lint and format
 

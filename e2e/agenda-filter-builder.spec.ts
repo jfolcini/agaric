@@ -1,7 +1,15 @@
 import type { Locator, Page } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
-import { expect, ipc, openAddFilter, test, waitForBoot } from './helpers'
+import {
+  activePopover,
+  expect,
+  ipc,
+  openAddFilter,
+  settleBackend,
+  test,
+  waitForBoot,
+} from './helpers'
 
 /**
  * The Agenda filter builder narrows the rendered list by status, by priority
@@ -211,6 +219,121 @@ test.describe('Agenda date preset and property filter (#5735) @journal @search @
     await page.getByRole('button', { name: 'Remove Due date filter', exact: true }).click()
     await expect(page.getByRole('group', { name: 'Edit Status: TODO, DOING filter' })).toBeVisible()
     await expectListed(page, DEFAULT_LIST)
+  })
+})
+
+/**
+ * The Scheduled, Completed and Created date dimensions, each applied chip
+ * edited in its popover, and the no-match state's Clear all filters (#7343).
+ * Seed dates are relative to the run's day: Ship v2.0 release is scheduled
+ * today and Design new dashboard tomorrow; the backend stamps `created_at` on
+ * the open tasks and `completed_at` on the DONE ones with today, and the spec
+ * backdates one of each by 20 days, so Last 7 days leaves it out and Last 30
+ * days takes it in on any day.
+ */
+test.describe('Agenda date dimensions and the chip edit popover (#7343) @journal @search', () => {
+  const OPEN_TASKS = [
+    'Buy groceries',
+    'Review pull requests',
+    'Ship v2.0 release',
+    'Fix login bug',
+    'Design new dashboard',
+    'Submit report',
+  ]
+
+  test.beforeEach(async ({ page }) => {
+    await waitForBoot(page)
+  })
+
+  async function openClearedAgenda(page: Page): Promise<void> {
+    await page.getByRole('tab', { name: 'Agenda view' }).click()
+    await expect(page.getByTestId('agenda-filter-builder')).toBeVisible()
+    await clearAllFilters(page)
+    await expectListed(page, ALL_TASKS)
+  }
+
+  async function editChip(page: Page, chip: string): Promise<Locator> {
+    await page.getByRole('button', { name: `Edit ${chip} filter`, exact: true }).click()
+    const popover = activePopover(page)
+    await expect(popover).toBeVisible()
+    return popover
+  }
+
+  test('Scheduled date narrows the list, its chip edits the presets, and Remove in the popover restores the list', async ({
+    page,
+  }) => {
+    await openClearedAgenda(page)
+
+    await addFilter(page, 'Scheduled date', check('Today'))
+    await expectListed(page, ['Ship v2.0 release'])
+
+    const popover = await editChip(page, 'Scheduled date: Today')
+    await popover.getByRole('checkbox', { name: 'Next 7 days', exact: true }).check()
+    await popover.getByRole('checkbox', { name: 'Today', exact: true }).uncheck()
+    await expect(
+      page.getByRole('group', { name: 'Edit Scheduled date: Next 7 days filter' }),
+    ).toBeVisible()
+    await expectListed(page, ['Ship v2.0 release', 'Design new dashboard'])
+
+    await popover.getByRole('button', { name: 'Remove Scheduled date filter', exact: true }).click()
+    await expect(popover).toBeHidden()
+    await expect(
+      page.getByRole('list', { name: 'Applied filters' }).getByRole('group'),
+    ).toHaveCount(0)
+    await expectListed(page, ALL_TASKS)
+  })
+
+  test('Completed date and Created date take Last 7 days, and the chip widens them to Last 30 days', async ({
+    page,
+  }) => {
+    const past = new Date()
+    past.setDate(past.getDate() - 20)
+    const twentyDaysAgo = [
+      past.getFullYear(),
+      String(past.getMonth() + 1).padStart(2, '0'),
+      String(past.getDate()).padStart(2, '0'),
+    ].join('-')
+    for (const [blockId, key] of [
+      [SEED_IDS.BLOCK_DAILY_5, 'completed_at'],
+      [SEED_IDS.BLOCK_OVERDUE_1, 'created_at'],
+    ]) {
+      await ipc(page, 'set_property', { blockId, key, value: { value_date: twentyDaysAgo } })
+    }
+    await settleBackend(page)
+    await openClearedAgenda(page)
+
+    await addFilter(page, 'Completed date', check('Last 7 days'))
+    await expectListed(page, ['Update dependencies'])
+    const completed = await editChip(page, 'Completed date: Last 7 days')
+    await completed.getByRole('checkbox', { name: 'Last 30 days', exact: true }).check()
+    await expectListed(page, ['Update dependencies', 'Write documentation'])
+    await page.keyboard.press('Escape')
+    await expect(completed).toBeHidden()
+
+    await clearAllFilters(page)
+    await addFilter(page, 'Created date', check('Last 7 days'))
+    await expectListed(
+      page,
+      OPEN_TASKS.filter((task) => task !== 'Submit report'),
+    )
+    const created = await editChip(page, 'Created date: Last 7 days')
+    await created.getByRole('checkbox', { name: 'Last 30 days', exact: true }).check()
+    await expectListed(page, OPEN_TASKS)
+  })
+
+  test('a filter that matches nothing offers Clear all filters, which returns the default list', async ({
+    page,
+  }) => {
+    await openClearedAgenda(page)
+
+    await addFilter(page, 'Scheduled date', check('Overdue'))
+    const noMatch = page.getByRole('status').filter({ hasText: 'No blocks match your filters.' })
+    await expect(noMatch).toBeVisible()
+    await expect(page.getByTestId('agenda-results-item')).toHaveCount(0)
+
+    await noMatch.getByRole('button', { name: 'Clear all filters', exact: true }).click()
+    await expect(page.getByRole('group', { name: 'Edit Status: TODO, DOING filter' })).toBeVisible()
+    await expectListed(page, OPEN_TASKS)
   })
 })
 

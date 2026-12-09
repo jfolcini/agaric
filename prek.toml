@@ -694,8 +694,7 @@ stages = ["pre-commit"]
 # `@tauri-apps/api/core`) must have at
 # least one error-path test in either its sibling `__tests__/<name>.test.tsx`
 # or the top-level `src/components/__tests__/<name>.test.tsx` fallback.
-# Catches the silent-`.catch` / missing-toast class of regression that
-# AGENTS.md § Testing is aimed at. Hard half; recursive walk
+# Catches the silent-`.catch` / missing-toast class of regression. Hard half; recursive walk
 # Closed by (the `files` regex below is intentionally broad —
 # the `ui/` and `__tests__/` exclusions live in the script's
 # `listAllComponents()` walk, not in the regex).

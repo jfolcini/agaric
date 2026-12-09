@@ -86,7 +86,7 @@ export const shortcuts: Record<string, string> = {
   'keyboard.nextDayWeekMonth': 'Día / semana / mes siguiente',
   'keyboard.goToToday': 'Ir a hoy',
   'keyboard.createJournalBlock': 'Crear un bloque en el diario',
-  'keyboard.condition.emptyDaily': 'Cuando la página del día está vacía',
+  'keyboard.condition.emptyDaily': 'En un día que aún no tiene página',
   'keyboard.toggleBlockSelection': 'Alternar la selección del bloque',
   'keyboard.rangeSelectBlocks': 'Seleccionar un rango de bloques',
   'keyboard.extendSelectionDown': 'Ampliar la selección de bloques hacia abajo',

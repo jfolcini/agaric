@@ -48,9 +48,8 @@ If this PR touches `package.json` or any `Cargo.toml`, confirm the relevant **st
 - [ ] N/A — no dependencies touched
 - [ ] Tauri stack (`tauri`, `tauri-build`, all `tauri-plugin-*` crates, `@tauri-apps/api`, `@tauri-apps/cli`, all `@tauri-apps/plugin-*`)
 - [ ] Tauri + Android toolchain (AGP / Gradle wrapper / KGP / `gen/android/buildSrc/`) — bumped via `tauri-cli` regeneration only, not by hand-editing `gen/android/`
-- [ ] React ecosystem (`react`, `react-dom`, `@types/react*`, `@testing-library/react`, `@tiptap/*`, `@radix-ui/*`, `react-i18next`, `react-day-picker`, …)
+- [ ] React ecosystem (`react`, `react-dom`, `@types/react*`, `@testing-library/react`, `@tiptap/*`, `radix-ui`, `react-i18next`, `react-day-picker`, …)
 - [ ] TipTap (every `@tiptap/*` package on the same version line)
-- [ ] Radix UI (every `@radix-ui/*` primitive on the same major)
 - [ ] SQLx + `.sqlx/` cache (`sqlx` crate version + regenerated cache in the same commit)
 - [ ] specta + tauri-specta (both pinned to the exact same `=2.0.0-rc.*`)
 

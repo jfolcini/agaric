@@ -2,8 +2,10 @@
 // Prints the next free session-log number: one past the numeric max over the
 // merge target, this branch, and the session logs that open PRs add. The
 // numbering guard (`check-session-log-numbering.sh`) checks a new log against
-// the first two only, so a number handed out before builders launch falls
-// behind the PRs that merge meanwhile: ask for it when committing the log.
+// the first two only, so a number a sibling's merge overtakes falls out of
+// its window; it cannot see a sibling still building without a PR either. An
+// orchestrator hands its builders distinct numbers above this one; anyone else
+// asks when committing the log.
 //
 // Usage:
 //   node scripts/next-session-log.mjs                  print the number

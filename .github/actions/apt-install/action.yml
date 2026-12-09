@@ -25,12 +25,6 @@ inputs:
       restores no cache (#3542).
     required: false
     default: 'false'
-  warm-only:
-    description: >-
-      'true' stops at the cache probe on a hit, for a job whose only purpose is
-      keeping the entry warm (`ci.yml`'s `e2e-tauri-apt-cache`).
-    required: false
-    default: 'false'
   update-timeout:
     description: >-
       Seconds to bound each `apt-get update` attempt. Default 300 is the
@@ -89,11 +83,9 @@ runs:
           /var/cache/apt/archives/*.deb
           /var/lib/apt/lists/*_*
         key: ${{ steps.plan.outputs.key }}
-        lookup-only: ${{ inputs.warm-only }}
 
     - name: apt-get install (no index refresh on a cache hit)
       id: install
-      if: inputs.warm-only != 'true' || steps.restore.outputs.cache-hit != 'true'
       shell: bash
       # `inputs.*` reaches the script through `env:`, never through `${{ }}`
       # interpolated into the script text (zizmor template-injection).

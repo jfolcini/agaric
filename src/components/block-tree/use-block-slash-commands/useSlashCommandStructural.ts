@@ -15,6 +15,7 @@ import { useMemo } from 'react'
 import {
   applyContentEdit,
   notifyUndo,
+  openFamily,
   readCurrentContent,
 } from '@/components/block-tree/use-block-slash-commands/helpers'
 import type {
@@ -28,6 +29,7 @@ import {
   type BlockTypeToken,
   convertBlockContent,
   detectBlockType,
+  stripBlockMarker,
   turnIdToBlockType,
 } from '@/lib/block-type-convert'
 import { EMBED_TOKEN_PREFIX } from '@/lib/embed-token'
@@ -68,7 +70,8 @@ async function handleHeading(ctx: SlashCommandContext, level: number): Promise<v
 }
 
 async function handleCallout(ctx: SlashCommandContext, calloutType: string): Promise<void> {
-  const newContent = `> [!${calloutType.toUpperCase()}] ${readCurrentContent(ctx)}`
+  // A callout's variant replaces the marker it had, as the toolbar's does.
+  const newContent = `> [!${calloutType.toUpperCase()}] ${stripBlockMarker(readCurrentContent(ctx))}`
   if (!(await applyContentEdit(ctx, newContent, 'slash.calloutFailed'))) return
   await clearListStyleFor(ctx, 'slash.calloutFailed')
 }
@@ -229,10 +232,7 @@ export function useSlashCommandStructural(): SlashHandlerTables {
         // path the command palette uses for `[[Page]]` links).
         emoji: (ctx) => ctx.openEmojiPicker(),
         callout: (ctx) => handleCallout(ctx, 'info'),
-        // #264 — the bare `/turn` parent is a label that surfaces the
-        // `turn-*` conversion options inline in the menu; selecting it
-        // directly is a no-op (the user picks a concrete target type).
-        turn: () => {},
+        turn: openFamily,
         'numbered-list': (ctx) => handleListStyle(ctx, 'ordered', 'slash.numberedListFailed'),
         'bullet-list': (ctx) => handleListStyle(ctx, 'bullet', 'slash.bulletListFailed'),
         // #976 (item 13) — duplicate the current block + its subtree.

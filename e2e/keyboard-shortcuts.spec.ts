@@ -660,6 +660,9 @@ test.describe('Global shortcuts @editor @journal @pages @search @settings', () =
       await filter.fill(description)
       await expect(rows(description)).toHaveCount(1)
     }
+    // Today's page is made on arrival; the chord is for any other day.
+    await filter.fill('Create block in daily journal')
+    await expect(rows('Create block in daily journal')).toContainText('On a day with no page yet')
     // The chip goes whole; nothing re-expands it for editing.
     await filter.fill('chip')
     await expect(rows('Delete the whole chip')).toHaveCount(1)
@@ -725,5 +728,55 @@ test.describe('Link shortcuts @editor', () => {
 
     await expect(page.getByTestId('link-edit-popover')).toBeVisible()
     await expect(page.getByPlaceholder('https://...')).toBeVisible()
+  })
+})
+
+// #7343 — `createJournalBlock`: today's page is made on arrival, so the chord
+// matters on another day with no page yet, where it is the keyboard's way to
+// start one.
+test.describe('Journal create-block chord @journal', () => {
+  test.beforeEach(async ({ page }) => {
+    await waitForBoot(page)
+  })
+
+  test('n and Enter on a day with no page yet start its page, kept after leaving', async ({
+    page,
+  }) => {
+    const heading = page.getByRole('heading', { level: 1 })
+    const editor = page.getByRole('textbox', { name: 'Block editor' })
+    const rows = page.locator('[data-testid="sortable-block"]')
+    const back = async () => {
+      await page.locator('header').first().click()
+      await page.keyboard.press('Alt+ArrowLeft')
+    }
+    const days: Array<{ text: string; title: string }> = []
+    for (const [key, text] of [
+      ['n', 'Backfilled with n'],
+      ['Enter', 'Backfilled with Enter'],
+    ] as const) {
+      const before = await heading.textContent()
+      await back()
+      await expect(heading).not.toHaveText(before ?? '')
+      await expect(rows).toHaveCount(0)
+      // Off any control, where Enter would press it instead.
+      await page.locator('header').first().click()
+      await page.keyboard.press(key)
+      await expect(editor).toBeFocused()
+      await page.keyboard.type(text)
+      await page.keyboard.press('Escape')
+      await expect(rows).toHaveCount(1)
+      days.push({ text, title: (await heading.textContent()) ?? '' })
+    }
+
+    await navigateToView(page, 'Pages')
+    await expectViewLoaded(page, 'Pages')
+    await navigateToView(page, 'Journal')
+    await page.locator('header').first().click()
+    await page.keyboard.press('Alt+t')
+    for (const { text, title } of days) {
+      await back()
+      await expect(heading).toHaveText(title)
+      await expect(rows).toHaveText([text])
+    }
   })
 })

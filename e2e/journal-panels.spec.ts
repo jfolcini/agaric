@@ -1,7 +1,9 @@
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
+  clearConsoleErrors,
   expect,
   focusBlockById,
+  getConsoleErrors,
   getInvokeCalls,
   installIpcRecorder,
   ipc,
@@ -70,6 +72,46 @@ test.describe('Done panel @journal', () => {
     // The completed-icon marker (`showCompletedIcon` / `completedIconClassName`
     // on BlockListItem) renders on every Done-panel row.
     await expect(donePanel.locator('.done-panel-check').first()).toBeVisible()
+  })
+
+  test('a Done panel whose read failed says so, and Retry loads it', async ({ page }) => {
+    // Every completed-items read fails until the flag drops; the other reads pass.
+    await page.evaluate(() => {
+      const w = window as unknown as {
+        __failDoneReads__: boolean
+        __TAURI_INTERNALS__: {
+          invoke: (cmd: string, args?: unknown, ...rest: unknown[]) => Promise<unknown>
+        }
+      }
+      w.__failDoneReads__ = true
+      const internals = w.__TAURI_INTERNALS__
+      const invoke = internals.invoke.bind(internals)
+      internals.invoke = (cmd, args, ...rest) => {
+        const key = (args as { request?: { key?: string } } | undefined)?.request?.key
+        if (w.__failDoneReads__ && cmd === 'query_by_property' && key === 'completed_at') {
+          return Promise.reject({ kind: 'Database', message: 'disk I/O error' })
+        }
+        return invoke(cmd, args, ...rest)
+      }
+    })
+    // A property change makes the panel read again; that read is the one that fails.
+    await ipc(page, 'set_property', {
+      blockId: SEED_IDS.PAGE_PROJECTS,
+      key: 'effort',
+      value: { value_text: '1d' },
+    })
+    const done = page.locator('#journal-done-panel')
+    await expect(done.getByRole('alert')).toHaveText(/Failed to load completed items\./)
+    await expect(done.getByText('Update dependencies')).toHaveCount(0)
+    expect(getConsoleErrors(page).join('\n')).toContain('Failed to load done items')
+    clearConsoleErrors(page)
+
+    await page.evaluate(() => {
+      ;(window as unknown as { __failDoneReads__: boolean }).__failDoneReads__ = false
+    })
+    await done.getByRole('button', { name: 'Retry loading completed items' }).click()
+    await expect(done.getByRole('alert')).toHaveCount(0)
+    await expect(done.getByText('Update dependencies')).toBeVisible()
   })
 })
 
