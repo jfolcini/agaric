@@ -143,7 +143,7 @@ describe('tauri-mock HANDLERS drift detection', () => {
     expect(contradictory, 'Allowlisted commands must not also appear in HANDLERS.').toEqual([])
   })
 
-  it('FE-H-13: unhandled command logs via logger.warn (not console.warn)', () => {
+  it('unhandled command logs via logger.warn (not console.warn)', () => {
     const warnedLogger = vi.mocked(logger.warn)
     warnedLogger.mockClear()
     const consoleWarnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})

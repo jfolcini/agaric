@@ -44,7 +44,7 @@ timeout = 30
 
 # Skip the request if the URL matches any of these patterns.
 exclude = [
-    # Future publish target — agaric-app GitHub org doesn't exist yet (PUB-5).
+    # Future publish target — agaric-app GitHub org doesn't exist yet.
     "^https?://github\\.com/agaric-app/",
     # Local dev server references in docs (PROMPT.md, playwright config examples).
     "^http://localhost(:\\d+)?(/|$)",

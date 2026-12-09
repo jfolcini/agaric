@@ -1,7 +1,7 @@
 /**
  * useSearchHistoryControls — the SearchPanel search-history surface.
  *
- * FE-A18 — extracted from the SearchPanel god-component. Owns the
+ * Extracted from the SearchPanel god-component. Owns the
  * per-space history store wiring (entries, push, clear, per-row delete, the
  * enable/disable toggle), the ArrowUp/Down recall cycling machine, the
  * listbox id for combobox a11y, and the recall/clear/remove/toggle handlers.

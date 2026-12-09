@@ -542,7 +542,7 @@ async function searchPagesViaFts(q: string, pagesListRef: PagesListRef): Promise
  * Returns every alias row the lookup found, the deduped ones included.
  *
  * Failure is logged at warn level — alias-service failure must never
- * abort the picker (see H-10 / H-11).
+ * abort the picker.
  *
  * Active-space scoping: the prefix command is scoped to
  * `useSpaceStore.getState().currentSpaceId` so the picker mirrors the

@@ -1,5 +1,5 @@
 /**
- * E2E — search help dialog (E2E-7).
+ * E2E — search help dialog.
  *
  * Wired the previously-dead SearchHelpDialog to a `?` toolbar button and
  * a `?` keyboard shortcut (on an empty input). Covers: open via button, open
@@ -8,7 +8,7 @@
 
 import { activeDialog, expect, openSearchView, test } from './helpers'
 
-test.describe('Search help dialog (E2E-7) @search', () => {
+test.describe('Search help dialog @search', () => {
   test.beforeEach(async ({ page }) => {
     await openSearchView(page)
   })

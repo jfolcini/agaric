@@ -1,7 +1,7 @@
 /**
  * useBlockZoomEmptySeed — #922 seed-a-child-under-an-empty-zoom-root effect.
  *
- * Companion to the H-9 auto-create-first-block effect
+ * Companion to the auto-create-first-block effect
  * (`useBlockAutoCreateFirstBlock`), but for a DIFFERENT empty surface: a
  * zoomed-in LEAF block.
  *
@@ -11,7 +11,7 @@
  * DESCENDANTS, and a leaf has none. Without a child the user faces a blank pane
  * with nowhere to type.
  *
- * The H-9 effect cannot help here: it only fires when the WHOLE page is empty
+ * The auto-create effect cannot help here: it only fires when the WHOLE page is empty
  * (`blocksLength === 0`) and does a WHOLESALE `setState({ blocks: [...] })`
  * replace — which would clobber the rest of the page (every block outside the
  * zoom root). So this effect seeds a first child UNDER the zoom root via a
@@ -131,7 +131,7 @@ export function useBlockZoomEmptySeed({
 
         // NON-wholesale insert: splice the new child right after the zoom root
         // in the flat array, at `zoomRoot.depth + 1`. Everything else in the
-        // page is preserved (unlike H-9's wholesale `setState({ blocks })`).
+        // page is preserved (unlike the auto-create effect's wholesale `setState({ blocks })`).
         const newBlock: FlatBlock = { ...result, depth: root.depth + 1 }
         pageStore.setState((s: PageBlockState) => {
           const rootIdx = s.blocks.findIndex((b) => b.id === zoomedBlockId)

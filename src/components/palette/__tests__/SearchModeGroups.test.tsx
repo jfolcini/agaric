@@ -7,8 +7,8 @@
 
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
+import { axe } from 'vitest-axe'
 
-import { axe } from '@/__tests__/helpers/axe'
 import { SearchModeGroups } from '@/components/palette/SearchModeGroups'
 import type { PaletteGroup } from '@/components/palette/types'
 import { Command, CommandList } from '@/components/ui/command'

@@ -517,7 +517,7 @@ export function EmojiPicker({ onSelect, className, autoFocusSearch = true }: Emo
 
       {loadFailed ? (
         <ListErrorState
-          message={t('emojiPicker.loadFailed')}
+          error={t('emojiPicker.loadFailed')}
           onRetry={() => loadDataset()}
           testId="emoji-load-failed"
         />

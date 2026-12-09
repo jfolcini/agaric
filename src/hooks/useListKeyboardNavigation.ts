@@ -226,7 +226,7 @@ export function useListKeyboardNavigation(
   const hasResetKey = resetKey !== undefined
   const [focusedIndex, setFocusedIndex] = useState(0)
 
-  // FE-A8: distinguish a *new list* (query change) from a list that merely
+  // Distinguish a *new list* (query change) from a list that merely
   // grew/shrank in place (group collapse, Load-More).
   //
   //  - When a `resetKey` is supplied, a change to it is the query-change

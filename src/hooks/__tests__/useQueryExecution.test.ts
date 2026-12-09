@@ -281,6 +281,23 @@ describe('useQueryExecution', () => {
     expect(result.current.error).toBe('Network error')
   })
 
+  // #7341 — a backend refusal is an `AppError` object, not an `Error`; a
+  // validation one says why, through `formatErrorForDisplay`.
+  it("shows a validation refusal's reason without the bridge's prefix", async () => {
+    stubInvoke({
+      list_tags_by_prefix: () =>
+        Promise.reject({ kind: 'validation', message: 'Validation error: prefix too long' }),
+    })
+
+    const { result } = renderHook(() => useQueryExecution({ expression: 'type:tag expr:test' }))
+
+    await waitFor(() => {
+      expect(result.current.loading).toBe(false)
+    })
+
+    expect(result.current.error).toBe('prefix too long')
+  })
+
   it('shows generic fallback for non-Error rejection', async () => {
     // A non-Error rejection is the point: the hook must not assume `.message`.
     stubInvoke({ list_tags_by_prefix: () => Promise.reject('string error') })

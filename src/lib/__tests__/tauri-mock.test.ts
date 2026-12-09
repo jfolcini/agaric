@@ -3247,7 +3247,7 @@ describe('cancel_sync', () => {
 })
 
 // ---------------------------------------------------------------------------
-// Attachment commands (F-7)
+// Attachment commands
 // ---------------------------------------------------------------------------
 
 describe('list_attachments', () => {
@@ -3357,7 +3357,7 @@ describe('list_projected_agenda', () => {
 })
 
 // ---------------------------------------------------------------------------
-// Draft autosave commands (F-17)
+// Draft autosave commands
 // ---------------------------------------------------------------------------
 
 describe('save_draft', () => {
@@ -3763,7 +3763,7 @@ describe('LinkMetadata commands', () => {
 
 describe('default case warning', () => {
   it('logs a warning for unhandled commands', () => {
-    // FE-H-13: unhandled-command path now goes through the structured logger
+    // The unhandled-command path now goes through the structured logger
     // (logger.warn) instead of console.warn directly. This integration test
     // exercises the path via setupMock()'s captured IPC handler; the unit-
     // level dispatch test lives in tauri-mock/__tests__/handlers-drift.test.ts.
@@ -4423,7 +4423,7 @@ describe('scope-filter parity', () => {
 
 // ---------------------------------------------------------------------------
 // list_pages_with_metadata — compound-filter narrowing + real total_count
-// (T-M1). Each filter primitive mirrors the REAL backend semantics
+// Each filter primitive mirrors the REAL backend semantics
 // in src-tauri/agaric-store/src/filters/primitive.rs; these assert the mock narrows the
 // seeded page set and reports a paginatable-independent total_count.
 // ---------------------------------------------------------------------------

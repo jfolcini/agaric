@@ -33,6 +33,7 @@ import { useMcpActivityFeed } from '@/hooks/useMcpActivityFeed'
 import { unwrap } from '@/lib/app-error'
 import { commands, type McpStatus } from '@/lib/bindings'
 import { writeText } from '@/lib/clipboard'
+import type { UiCopy } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 
@@ -40,7 +41,7 @@ export function AgentAccessTab(): React.ReactElement {
   const { t } = useTranslation()
   const [status, setStatus] = useState<McpStatus | null>(null)
   const [loading, setLoading] = useState<boolean>(true)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<UiCopy | null>(null)
   const { entries } = useMcpActivityFeed()
 
   const loadStatus = useCallback(async () => {

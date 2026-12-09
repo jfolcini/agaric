@@ -838,7 +838,7 @@ describe('HistoryListItem', () => {
     })
   })
 
-  // -- Rich content rendering (B-45) ----------------------------------------
+  // -- Rich content rendering ----------------------------------------
 
   describe('rich content rendering', () => {
     it('renders preview with line-clamp-2 instead of truncate', () => {

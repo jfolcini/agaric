@@ -272,7 +272,7 @@ describe('WeeklyView', () => {
     }
   })
 
-  // #2770 — the shipped app had no way to REACH the F-32 reschedule-by-drag
+  // #2770 — the shipped app had no way to REACH the reschedule-by-drag
   // handler: RescheduleDropZone (above) has accepted the
   // `application/x-block-reschedule` payload since #2708, but nothing set
   // it from a row a real user could co-render it with. WeeklyView now wraps

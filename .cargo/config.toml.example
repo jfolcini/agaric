@@ -24,7 +24,7 @@
 # The active `.cargo/config.toml` is gitignored, so it never leaks into the
 # tree — an unconditional linker flag would break a fresh clone that hasn't
 # installed the linker yet. Linux-only: leave untouched on macOS/Windows. Safe
-# to delete any time; it only affects the linker pick. Tracked in PEND-37.
+# to delete any time; it only affects the linker pick.
 
 # Preferred — mold:
 [target.x86_64-unknown-linux-gnu]

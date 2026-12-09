@@ -5,8 +5,8 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
+import { axe } from 'vitest-axe'
 
-import { axe } from '@/__tests__/helpers/axe'
 import { DateChip } from '@/components/common/DateChip'
 import { formatCompactDate, formatDate, getTodayString } from '@/lib/date-utils'
 import { t } from '@/lib/i18n'

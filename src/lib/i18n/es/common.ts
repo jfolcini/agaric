@@ -661,6 +661,7 @@ export const common: Record<string, string> = {
   'help.updateLaterActionLabel': 'Más tarde',
   'help.updateNoneFoundToast': 'Tienes la última versión',
   'help.updateInstallFailedToast': 'No se ha podido instalar la actualización',
+  'help.updateInstallFailedReason': 'No se ha podido instalar la actualización: {{reason}}',
   'help.updateMobileHint':
     'Agaric no se actualiza solo en Android. Una vez al día busca una versión más reciente y te avisa; instala el APK más reciente desde la página de versiones de Agaric en GitHub.',
   'help.updateOpenReleasesButton': 'Abrir página de versiones',

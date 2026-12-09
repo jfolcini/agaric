@@ -1,5 +1,5 @@
 /**
- * Tests for SettingsView component (F-30).
+ * Tests for SettingsView component.
  *
  * Validates:
  *  - The rail order and grouping (#1108, #5629), and the phone's section list (#7040)

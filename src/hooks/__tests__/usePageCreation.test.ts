@@ -154,7 +154,7 @@ describe('usePageCreation', () => {
     expect(changes).toEqual([])
     expect(outcome.created).toBeNull()
     expect(outcome.result.current.createError).toBe(
-      t('pageBrowser.createFailed', { error: 'Error: Disk full' }),
+      t('pageBrowser.createFailed', { error: 'Disk full' }),
     )
   })
 
@@ -188,8 +188,22 @@ describe('usePageCreation', () => {
 
     expect(mockedCreate).not.toHaveBeenCalled()
     expect(created).toBeNull()
+    expect(result.current.createError).toBe(t('pageBrowser.createFailed', { error: 'Disk gone' }))
+  })
+
+  // #7341 — an IPC refusal is an `AppError` object: `String(error)` read
+  // "[object Object]".
+  it("names an IPC refusal's reason when the create rejects", async () => {
+    mockedCreate.mockRejectedValue({
+      kind: 'validation',
+      message: 'Validation error: title too long',
+    })
+
+    const { result, created } = await create('Doomed')
+
+    expect(created).toBeNull()
     expect(result.current.createError).toBe(
-      t('pageBrowser.createFailed', { error: 'Error: Disk gone' }),
+      t('pageBrowser.createFailed', { error: 'title too long' }),
     )
   })
 

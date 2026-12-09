@@ -4,6 +4,7 @@ import {
   focusBlock,
   navigateToView,
   openPage,
+  reopenPage,
   saveBlock,
   test,
   waitForBoot,
@@ -200,6 +201,30 @@ test.describe('Ctrl+1 / Alt+1 vs Ctrl+Alt+1 / Ctrl+Alt+2 routing (#2679) @editor
       .first()
       .locator('[data-testid="block-static"]')
     await expect(staticBlock.locator('h2')).toBeVisible()
+  })
+
+  test('Ctrl+Alt+3 to Ctrl+Alt+6 set heading levels 3 to 6, kept after leaving the page', async ({
+    page,
+  }) => {
+    await openPage(page, 'Getting Started')
+    const levels = [3, 4, 5, 6] as const
+    for (const [index, level] of levels.entries()) {
+      await focusBlock(page, index)
+      await page.keyboard.down('Control')
+      await page.keyboard.down('Alt')
+      await page.keyboard.press(String(level))
+      await page.keyboard.up('Alt')
+      await page.keyboard.up('Control')
+      await saveBlock(page)
+    }
+
+    await reopenPage(page, 'Getting Started')
+    const blocks = page.locator('[data-testid="sortable-block"]')
+    for (const [index, level] of levels.entries()) {
+      await expect(
+        blocks.nth(index).locator(`[data-testid="block-static"] h${level}`),
+      ).toBeVisible()
+    }
   })
 
   test('#2679 — Ctrl+1 (no Alt) on a focused block no longer converts it to a heading', async ({

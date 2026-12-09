@@ -1,0 +1,68 @@
+import { attachFile, expect, openPage, test, waitForBoot } from './helpers'
+
+/**
+ * The PDF viewer's page keys (`PdfViewerDialog`): ArrowRight / PageDown go to
+ * the next page, ArrowLeft / PageUp to the previous one, Home / End to the
+ * first and last. The page indicator shows where the viewer is.
+ *
+ * Seed data (tauri-mock): BLOCK_GS_1, the first child of "Getting Started".
+ */
+
+const BLOCK_GS_1 = '0000000000000000000B10CK01'
+
+/** A valid PDF of `pages` pages, page N reading "Page N". */
+function pdfOfPages(pages: number): Buffer {
+  const objects: string[] = []
+  const pageIds = Array.from({ length: pages }, (_, i) => 3 + i)
+  const contentId = (i: number) => 3 + pages + i
+  const fontId = 3 + 2 * pages
+  objects[1] = '<< /Type /Catalog /Pages 2 0 R >>'
+  objects[2] = `<< /Type /Pages /Kids [${pageIds.map((id) => `${id} 0 R`).join(' ')}] /Count ${pages} >>`
+  for (let i = 0; i < pages; i++) {
+    objects[3 + i] =
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Contents ${contentId(i)} 0 R ` +
+      `/Resources << /Font << /F1 ${fontId} 0 R >> >> >>`
+    const stream = `BT /F1 24 Tf 40 100 Td (Page ${i + 1}) Tj ET`
+    objects[contentId(i)] = `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`
+  }
+  objects[fontId] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>'
+
+  let out = '%PDF-1.4\n'
+  const offsets: number[] = []
+  for (let id = 1; id < objects.length; id++) {
+    offsets[id] = out.length
+    out += `${id} 0 obj\n${objects[id]}\nendobj\n`
+  }
+  const xref = out.length
+  out += `xref\n0 ${objects.length}\n0000000000 65535 f \n`
+  for (let id = 1; id < objects.length; id++) {
+    out += `${String(offsets[id]).padStart(10, '0')} 00000 n \n`
+  }
+  out += `trailer\n<< /Size ${objects.length} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`
+  return Buffer.from(out, 'latin1')
+}
+
+test('PDF viewer: arrow, Page and Home / End keys move between pages @attachments', async ({
+  page,
+}) => {
+  await waitForBoot(page)
+  await attachFile(page, BLOCK_GS_1, 'three.pdf', 'application/pdf', pdfOfPages(3))
+  await openPage(page, 'Getting Started')
+  await page.getByRole('button', { name: 'Open file three.pdf' }).click()
+
+  const indicator = page.getByTestId('pdf-page-indicator')
+  await expect(indicator).toHaveText('Page 1 / 3', { timeout: 15000 })
+
+  const steps: Array<[string, string]> = [
+    ['ArrowRight', 'Page 2 / 3'],
+    ['PageDown', 'Page 3 / 3'],
+    ['ArrowLeft', 'Page 2 / 3'],
+    ['PageUp', 'Page 1 / 3'],
+    ['End', 'Page 3 / 3'],
+    ['Home', 'Page 1 / 3'],
+  ]
+  for (const [key, expected] of steps) {
+    await page.keyboard.press(key)
+    await expect(indicator, `after ${key}`).toHaveText(expected)
+  }
+})

@@ -20,6 +20,7 @@ import { usePageProperties } from '@/hooks/usePageProperties'
 import { unwrap } from '@/lib/app-error'
 import type { PropertyRow } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
+import type { UiCopy } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { pagePropertiesQueryKey } from '@/lib/property-caches'
@@ -46,7 +47,7 @@ const isTrue = (props: PropertyRow[] | undefined, key: string): boolean =>
  */
 export function usePageTemplateMeta(
   pageId: string,
-  t: (key: string) => string,
+  t: (key: string) => UiCopy,
   onAfterToggle: () => void,
 ): UsePageTemplateMetaReturn {
   const { data: props, error } = usePageProperties(pageId)

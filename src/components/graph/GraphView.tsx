@@ -44,6 +44,7 @@ import { commands } from '@/lib/bindings'
 import { applyGraphFilters, type GraphFilter } from '@/lib/graph-filters'
 import { computeLocalGraph, type LocalGraphHops } from '@/lib/graph-neighborhood'
 import type { GraphLayout } from '@/lib/graph-sim-helpers'
+import type { UiCopy } from '@/lib/i18n'
 import { getShortcutKeys, matchesShortcutBinding } from '@/lib/keyboard-config'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
@@ -218,7 +219,7 @@ export function GraphView(): React.ReactElement {
   // eviction.
   const lastInvalidationRef = useRef(invalidationKey)
   const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<UiCopy | null>(null)
   // #3315 item 4 — the error branch rendered an `EmptyState` with no `action`,
   // and it early-returns ABOVE the branch that mounts GraphFilterBar /
   // LocalGraphControl, so a failed fetch left the user with no on-screen

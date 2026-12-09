@@ -136,7 +136,7 @@ export function LinkedReferences({
   // #2597 — the hand-rolled `fetchGroups` cursor state machine is now a
   // TanStack `useInfiniteQuery` (see `useBacklinkGroups`). TanStack owns the
   // page list, cursor, loading and error state; `invalidationKey` drives an
-  // invalidate, not a re-key (F-39, #4962).
+  // invalidate, not a re-key (#4962).
   const {
     groups,
     totalCount,

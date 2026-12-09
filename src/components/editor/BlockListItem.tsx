@@ -311,7 +311,7 @@ export interface BlockListItemProps {
   breadcrumbClassName?: string
   /** data-testid for the `<li>`. */
   testId?: string
-  /** Block ID — when provided, enables native HTML5 drag for rescheduling (F-32). */
+  /** Block ID — when provided, enables native HTML5 drag for rescheduling. */
   blockId?: string
   /** Callback fired after rescheduling a block via the touch calendar popover. */
   onReschedule?: (blockId: string, newDate: string) => void

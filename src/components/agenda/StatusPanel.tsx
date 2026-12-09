@@ -223,6 +223,7 @@ function ExportRefusedNotice({ className }: { className?: string }): React.React
 }
 
 export function StatusPanel(): React.ReactElement {
+  const { t } = useTranslation()
   const queryFn = useCallback(() => commands.getStatus().then(unwrap), [])
   const {
     data: status,
@@ -230,14 +231,12 @@ export function StatusPanel(): React.ReactElement {
     error,
   } = usePollingQuery<StatusInfo>(queryFn, {
     intervalMs: 5000,
-    errorMessage: 'Failed to load status',
+    errorMessage: t('status.loadFailed'),
   })
 
   const fgErrors = status?.fg_errors ?? 0
   const bgErrors = status?.bg_errors ?? 0
   const hasErrors = fgErrors > 0 || bgErrors > 0
-
-  const { t } = useTranslation()
 
   return (
     <Card className="status-panel">

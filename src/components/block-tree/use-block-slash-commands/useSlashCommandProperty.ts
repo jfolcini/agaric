@@ -51,7 +51,7 @@ async function handleTodoState(ctx: SlashCommandContext, state: string): Promise
     }
     notifyUndo(ctx.rootParentId, refs)
     if (state === 'DONE') {
-      // F-37: warn when completing a task that has unresolved dependencies
+      // Warn when completing a task that has unresolved dependencies
       warnIfBlocked(ctx)
       await reloadIfRepeating(ctx.blockId, ctx.pageStore)
     }

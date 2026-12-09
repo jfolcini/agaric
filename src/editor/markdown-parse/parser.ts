@@ -1167,7 +1167,7 @@ function parseDocument(markdown: string, depth: number, indentIsStructure: boole
   // Beyond the cap, fall back to returning the remaining input as plain text
   // so the caller always gets a valid DocNode.
   if (depth > MAX_PARSE_DEPTH) {
-    // FE-L-7: log truncation at debug level to help diagnose pathological pastes.
+    // Log truncation at debug level to help diagnose pathological pastes.
     logger.debug('markdown-parse', 'depth limit reached, truncating', {
       depth,
       maxDepth: MAX_PARSE_DEPTH,
@@ -1656,7 +1656,7 @@ export function scanHighlight(st: InlineState): boolean {
 
 /**
  * Underline: paired HTML tags `<u>` … `</u>` (there is no idiomatic Markdown
- * underline delimiter — #211 P2-5). Unlike the toggle marks, open and close
+ * underline delimiter — #211). Unlike the toggle marks, open and close
  * are distinct tokens, so we only open when not already inside and only close
  * when inside; a stray `<u>`/`</u>` falls through to literal text via
  * `scanPlain` and is reverted at end-of-line by `revertUnclosedMarks`.

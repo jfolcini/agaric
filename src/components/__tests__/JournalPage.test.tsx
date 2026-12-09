@@ -182,14 +182,14 @@ if (!HTMLElement.prototype.scrollIntoView) {
 /**
  * Return the canonical empty shape for the new journal commands
  * (`get_journal_page_by_date` → `null`, `list_journal_pages_in_range` →
- * `[]`). Returns the sentinel `BUG48_NOT_HANDLED` for anything else so
+ * `[]`). Returns the sentinel `JOURNAL_NOT_HANDLED` for anything else so
  * callers can fall through to their own dispatch logic.
  */
-const BUG48_NOT_HANDLED = Symbol('bug48-not-handled')
-function bug48EmptyResponse(cmd: string): unknown {
+const JOURNAL_NOT_HANDLED = Symbol('journal-not-handled')
+function journalEmptyResponse(cmd: string): unknown {
   if (cmd === 'get_journal_page_by_date') return null
   if (cmd === 'list_journal_pages_in_range') return []
-  return BUG48_NOT_HANDLED
+  return JOURNAL_NOT_HANDLED
 }
 
 /**
@@ -219,8 +219,8 @@ function stubJournal(handlers: Readonly<TypedInvokeHandlers>): void {
 
 function mockEmptyResponses(): void {
   mockedInvoke.mockImplementation(async (cmd: string) => {
-    const bug48 = bug48EmptyResponse(cmd)
-    if (bug48 !== BUG48_NOT_HANDLED) return bug48
+    const journalEmpty = journalEmptyResponse(cmd)
+    if (journalEmpty !== JOURNAL_NOT_HANDLED) return journalEmpty
     return emptyPage
   })
 }
@@ -261,7 +261,7 @@ beforeEach(() => {
     scrollToDate: null,
     scrollToPanel: null,
   })
-  // H-3b — JournalPage now routes page creation through
+  // JournalPage now routes page creation through
   // `createPageInSpace`, which reads `useSpaceStore.getState().currentSpaceId`.
   // Seed the store so the addBlock path doesn't bail with "No active space".
   useSpaceStore.setState({
@@ -734,13 +734,13 @@ describe('JournalPage', () => {
         expect(screen.queryByTestId('loading-skeleton')).not.toBeInTheDocument()
       })
 
-      // H-3b — page creation routes through `create_page_in_space`
+      // Page creation routes through `create_page_in_space`
       // (returns the new page ULID as a plain string), not `create_block`.
       // Use a command-dispatched implementation so the responses are
       // deterministic regardless of call order.
       mockedInvoke.mockImplementation(async (cmd: string, args?: unknown) => {
-        const bug48 = bug48EmptyResponse(cmd)
-        if (bug48 !== BUG48_NOT_HANDLED) return bug48
+        const journalEmpty = journalEmptyResponse(cmd)
+        if (journalEmpty !== JOURNAL_NOT_HANDLED) return journalEmpty
         if (cmd === 'create_page_in_space') return 'DP1'
         if (cmd === 'query_by_property') return emptyPage
         if (cmd === 'create_block') {
@@ -847,7 +847,7 @@ describe('JournalPage', () => {
         })
       })
 
-      // H-3b — page creation now routes through `create_page_in_space`,
+      // Page creation now routes through `create_page_in_space`,
       // so a `create_block({blockType:'page'})` call is impossible
       // by construction. Verify no `create_page_in_space` call fired
       // (the page already existed).
@@ -877,8 +877,8 @@ describe('JournalPage', () => {
       // Undefined (flake). Dispatching by command name makes the
       // click-time responses deterministic regardless of call order.
       mockedInvoke.mockImplementation(async (cmd: string) => {
-        const bug48 = bug48EmptyResponse(cmd)
-        if (bug48 !== BUG48_NOT_HANDLED) return bug48
+        const journalEmpty = journalEmptyResponse(cmd)
+        if (journalEmpty !== JOURNAL_NOT_HANDLED) return journalEmpty
         if (cmd === 'create_block') {
           return {
             id: 'NEW_BLOCK',
@@ -921,8 +921,8 @@ describe('JournalPage', () => {
       const yesterdayStr = formatDate(yesterday)
       useJournalStore.setState({ mode: 'stream', currentDate: yesterday })
       mockedInvoke.mockImplementation(async (cmd: string) => {
-        const bug48 = bug48EmptyResponse(cmd)
-        if (bug48 !== BUG48_NOT_HANDLED) return bug48
+        const journalEmpty = journalEmptyResponse(cmd)
+        if (journalEmpty !== JOURNAL_NOT_HANDLED) return journalEmpty
         if (cmd === 'create_page_in_space') return 'STREAM_PAGE'
         return emptyPage
       })
@@ -1542,8 +1542,8 @@ describe('JournalPage', () => {
     it('default agenda loads TODO+DOING tasks via filteredBlocksQuery with todo_state', async () => {
       const user = userEvent.setup()
       mockedInvoke.mockImplementation(async (cmd: string, args?: unknown) => {
-        const bug48 = bug48EmptyResponse(cmd)
-        if (bug48 !== BUG48_NOT_HANDLED) return bug48
+        const journalEmpty = journalEmptyResponse(cmd)
+        if (journalEmpty !== JOURNAL_NOT_HANDLED) return journalEmpty
         if (cmd === 'filtered_blocks_query') {
           // Audit H3 — `executeAgendaFilters` now dispatches ONE
           // `filtered_blocks_query` IPC carrying the AND-intersection of
@@ -1767,8 +1767,8 @@ describe('JournalPage', () => {
       const pastDate = formatDate(subDays(new Date(), 3))
 
       mockedInvoke.mockImplementation(async (cmd: string, args?: unknown) => {
-        const bug48 = bug48EmptyResponse(cmd)
-        if (bug48 !== BUG48_NOT_HANDLED) return bug48
+        const journalEmpty = journalEmptyResponse(cmd)
+        if (journalEmpty !== JOURNAL_NOT_HANDLED) return journalEmpty
         if (cmd === 'filtered_blocks_query') {
           // Audit H3 — `executeAgendaFilters` translates the legacy
           // client-side `Overdue` filter into TWO PropertyFilters intersected
@@ -1837,8 +1837,8 @@ describe('JournalPage', () => {
 
     it("dueDate 'This week' filter queries with a half-open date range", async () => {
       mockedInvoke.mockImplementation(async (cmd: string) => {
-        const bug48 = bug48EmptyResponse(cmd)
-        if (bug48 !== BUG48_NOT_HANDLED) return bug48
+        const journalEmpty = journalEmptyResponse(cmd)
+        if (journalEmpty !== JOURNAL_NOT_HANDLED) return journalEmpty
         if (cmd === 'filtered_blocks_query') {
           return emptyPage
         }
@@ -1902,8 +1902,8 @@ describe('JournalPage', () => {
       const todayStr = formatDate(new Date())
 
       mockedInvoke.mockImplementation(async (cmd: string, args?: unknown) => {
-        const bug48 = bug48EmptyResponse(cmd)
-        if (bug48 !== BUG48_NOT_HANDLED) return bug48
+        const journalEmpty = journalEmptyResponse(cmd)
+        if (journalEmpty !== JOURNAL_NOT_HANDLED) return journalEmpty
         if (cmd === 'filtered_blocks_query') {
           // Audit H3 — `scheduledDate: ['Today']` translates to one
           // PropertyFilter with `key: 'scheduled_date'`, `operator: 'eq'`,
@@ -1985,8 +1985,8 @@ describe('JournalPage', () => {
       const tomorrowStr = formatDate(tomorrow)
 
       mockedInvoke.mockImplementation(async (cmd: string, args?: unknown) => {
-        const bug48 = bug48EmptyResponse(cmd)
-        if (bug48 !== BUG48_NOT_HANDLED) return bug48
+        const journalEmpty = journalEmptyResponse(cmd)
+        if (journalEmpty !== JOURNAL_NOT_HANDLED) return journalEmpty
         if (cmd === 'filtered_blocks_query') {
           const params = args as {
             propertyFilters?: Array<{
@@ -2461,12 +2461,12 @@ describe('JournalPage', () => {
       const todayStr = formatDate(new Date())
 
       mockedInvoke.mockImplementation(async (cmd: string, args?: unknown) => {
-        const bug48 = bug48EmptyResponse(cmd)
-        if (bug48 !== BUG48_NOT_HANDLED) return bug48
+        const journalEmpty = journalEmptyResponse(cmd)
+        if (journalEmpty !== JOURNAL_NOT_HANDLED) return journalEmpty
         if (cmd === 'list_blocks') {
           return emptyPage
         }
-        // H-3b — page creation goes through `create_page_in_space`,
+        // Page creation goes through `create_page_in_space`,
         // returning the new ULID as a string.
         if (cmd === 'create_page_in_space') return 'DP-AUTO'
         if (cmd === 'create_block') {
@@ -2533,8 +2533,8 @@ describe('JournalPage', () => {
       const todayStr = formatDate(new Date())
 
       mockedInvoke.mockImplementation(async (cmd: string) => {
-        const bug48 = bug48EmptyResponse(cmd)
-        if (bug48 !== BUG48_NOT_HANDLED) return bug48
+        const journalEmpty = journalEmptyResponse(cmd)
+        if (journalEmpty !== JOURNAL_NOT_HANDLED) return journalEmpty
         if (cmd === 'create_page_in_space') return 'DP-TMPL'
         if (cmd === 'first_child_for_blocks') {
           return {
@@ -2597,10 +2597,10 @@ describe('JournalPage', () => {
         expect(screen.queryByTestId('loading-skeleton')).not.toBeInTheDocument()
       })
 
-      // H-3b — page creation routes through `create_page_in_space`.
+      // Page creation routes through `create_page_in_space`.
       mockedInvoke.mockImplementation(async (cmd: string) => {
-        const bug48 = bug48EmptyResponse(cmd)
-        if (bug48 !== BUG48_NOT_HANDLED) return bug48
+        const journalEmpty = journalEmptyResponse(cmd)
+        if (journalEmpty !== JOURNAL_NOT_HANDLED) return journalEmpty
         if (cmd === 'create_page_in_space') return 'DP-KEY'
         if (cmd === 'query_by_property') return emptyPage
         if (cmd === 'create_block') {
@@ -2714,10 +2714,10 @@ describe('JournalPage', () => {
     })
   })
 
-  // ── H-1: Auto-creation for any date in daily mode ───────────────────
+  // ── Auto-creation for any date in daily mode ───────────────────
 
   describe('auto-creation of first block', () => {
-    // H-3b — page creation routes through `create_page_in_space`.
+    // Page creation routes through `create_page_in_space`.
     // All tests in this group assert the new IPC name + payload shape.
     it('auto-creates page+block for today in daily mode', async () => {
       const todayStr = formatDate(new Date())
@@ -2871,8 +2871,8 @@ describe('JournalPage', () => {
       const todayStr = formatDate(new Date())
 
       mockedInvoke.mockImplementation(async (cmd: string) => {
-        const bug48 = bug48EmptyResponse(cmd)
-        if (bug48 !== BUG48_NOT_HANDLED) return bug48
+        const journalEmpty = journalEmptyResponse(cmd)
+        if (journalEmpty !== JOURNAL_NOT_HANDLED) return journalEmpty
         if (cmd === 'create_page_in_space') return 'DP_AUTO'
         return emptyPage
       })
@@ -2911,7 +2911,7 @@ describe('JournalPage', () => {
     })
   })
 
-  // ── Calendar per-source dots (F-19) ──────────────────────────────────
+  // ── Calendar per-source dots ──────────────────────────────────
 
   describe('calendar per-source dots', () => {
     it('fetches agenda-by-source data when calendar opens', async () => {
@@ -2947,8 +2947,8 @@ describe('JournalPage', () => {
       const todayStr = formatDate(today)
 
       mockedInvoke.mockImplementation(async (cmd: string) => {
-        const bug48 = bug48EmptyResponse(cmd)
-        if (bug48 !== BUG48_NOT_HANDLED) return bug48
+        const journalEmpty = journalEmptyResponse(cmd)
+        if (journalEmpty !== JOURNAL_NOT_HANDLED) return journalEmpty
         if (cmd === 'count_agenda_batch_by_source') {
           return { [todayStr]: { 'column:due_date': 2 } }
         }
@@ -2977,8 +2977,8 @@ describe('JournalPage', () => {
       const todayStr = formatDate(today)
 
       mockedInvoke.mockImplementation(async (cmd: string) => {
-        const bug48 = bug48EmptyResponse(cmd)
-        if (bug48 !== BUG48_NOT_HANDLED) return bug48
+        const journalEmpty = journalEmptyResponse(cmd)
+        if (journalEmpty !== JOURNAL_NOT_HANDLED) return journalEmpty
         if (cmd === 'count_agenda_batch_by_source') {
           return { [todayStr]: { 'column:scheduled_date': 1 } }
         }
@@ -3007,8 +3007,8 @@ describe('JournalPage', () => {
       const todayStr = formatDate(today)
 
       mockedInvoke.mockImplementation(async (cmd: string) => {
-        const bug48 = bug48EmptyResponse(cmd)
-        if (bug48 !== BUG48_NOT_HANDLED) return bug48
+        const journalEmpty = journalEmptyResponse(cmd)
+        if (journalEmpty !== JOURNAL_NOT_HANDLED) return journalEmpty
         if (cmd === 'count_agenda_batch_by_source') {
           return { [todayStr]: { 'property:deadline': 3 } }
         }
@@ -3037,8 +3037,8 @@ describe('JournalPage', () => {
       const todayStr = formatDate(today)
 
       mockedInvoke.mockImplementation(async (cmd: string) => {
-        const bug48 = bug48EmptyResponse(cmd)
-        if (bug48 !== BUG48_NOT_HANDLED) return bug48
+        const journalEmpty = journalEmptyResponse(cmd)
+        if (journalEmpty !== JOURNAL_NOT_HANDLED) return journalEmpty
         if (cmd === 'count_agenda_batch_by_source') {
           return {
             [todayStr]: {

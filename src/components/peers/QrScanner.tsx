@@ -3,6 +3,7 @@ import { useEffect, useEffectEvent, useId, useMemo, useRef, useState } from 'rea
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
+import type { UiCopy } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 
 // QR scanner component — production-ready implementation.
@@ -37,7 +38,7 @@ export function QrScanner({ onScan }: QrScannerProps) {
   )
   // The camera starts on mount, so the scanner is scanning until it fails or reads a code.
   const [scanning, setScanning] = useState(true)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<UiCopy | null>(null)
   // Bumped by "Retry camera"; each value is one camera session.
   const [attempt, setAttempt] = useState(0)
   const scannerRef = useRef<HTMLDivElement>(null)
@@ -53,7 +54,7 @@ export function QrScanner({ onScan }: QrScannerProps) {
   // denial apart from a missing camera or an unsupported WebView. html5-qrcode
   // passes that failure on as a string that embeds the name:
   // "Error getting userMedia, error = NotAllowedError: Permission denied".
-  const cameraErrorMessage = (err: unknown): string => {
+  const cameraErrorMessage = (err: unknown): UiCopy => {
     const cause =
       typeof err === 'string'
         ? err
@@ -69,7 +70,7 @@ export function QrScanner({ onScan }: QrScannerProps) {
     return t('qrScanner.cameraError')
   }
 
-  const failCamera = (message: string) => {
+  const failCamera = (message: UiCopy) => {
     setError(message)
     setScanning(false)
   }

@@ -481,7 +481,7 @@ describe('useDuePanelData', () => {
     expect(result.current.blocks.map((b) => b.id)).toEqual(['B1'])
   })
 
-  it('re-fetches blocks when invalidationKey changes (B-50/F-39)', async () => {
+  it('re-fetches blocks when invalidationKey changes', async () => {
     mockedListBlocks.mockResolvedValue({
       items: [makeBlock({ id: 'B1', todo_state: 'TODO' })],
       next_cursor: null,
@@ -542,7 +542,7 @@ describe('useDuePanelData', () => {
     expect(result.current.blocks.map((b) => b.id)).toEqual(['B1'])
   })
 
-  it('sets loading=true synchronously when the date changes (B-51)', async () => {
+  it('sets loading=true synchronously when the date changes', async () => {
     // First render: return blocks so loading settles to false
     mockedListBlocks.mockResolvedValueOnce({
       items: [makeBlock({ id: 'B1' })],
@@ -574,7 +574,7 @@ describe('useDuePanelData', () => {
     expect(result.current.blocks).toEqual([])
   })
 
-  it('includes ULID refs from block content in batchResolve call (B-53)', async () => {
+  it('includes ULID refs from block content in batchResolve call', async () => {
     const ULID_A = '01ABCDEFGHJKLMNPQRSTUVWXYZ'
     const ULID_B = '01ZYXWVUTSRQPNMLKJHGFEDCBA'
 
@@ -697,7 +697,7 @@ describe('useDuePanelData', () => {
     await waitFor(() => expect(result.current.pageTitles.get('POPEN')).toBe('Open page'))
   })
 
-  it('open tasks batchResolve includes page ids and content ULIDs (B-55)', async () => {
+  it('open tasks batchResolve includes page ids and content ULIDs', async () => {
     const ULID_REF = '01ABCDEFGHJKLMNPQRSTUVWXYZ'
     mockedQueryByProperty.mockResolvedValue({
       items: [
@@ -742,7 +742,7 @@ describe('useDuePanelData', () => {
     warnSpy.mockRestore()
   })
 
-  it('projected batchResolve includes content ULIDs (B-55)', async () => {
+  it('projected batchResolve includes content ULIDs', async () => {
     const ULID_REF = '01ABCDEFGHJKLMNPQRSTUVWXYZ'
 
     mockedListProjectedAgenda.mockResolvedValue({

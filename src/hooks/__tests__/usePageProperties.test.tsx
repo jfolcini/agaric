@@ -14,6 +14,7 @@ import { PagePropertyTable } from '@/components/pages/PagePropertyTable'
 import { usePageTemplateMeta } from '@/hooks/usePageTemplateMeta'
 import type { PropertyRow } from '@/lib/bindings'
 import { EVENT_PROPERTY_CHANGED } from '@/lib/block-event-names'
+import type { UiCopy } from '@/lib/i18n'
 import { _resetPropertyChangeDispatchForTest } from '@/lib/property-change-dispatch'
 import { useSpaceStore } from '@/stores/space'
 
@@ -60,7 +61,7 @@ function callsOf(command: string): number {
 function TemplateFlag() {
   const { isTemplate } = usePageTemplateMeta(
     PAGE_ID,
-    (key) => key,
+    (key) => key as UiCopy,
     () => {},
   )
   return <span data-testid="is-template">{String(isTemplate)}</span>

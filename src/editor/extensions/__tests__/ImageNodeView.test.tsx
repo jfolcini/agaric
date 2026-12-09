@@ -21,8 +21,8 @@ import userEvent from '@testing-library/user-event'
 import type { Editor } from '@tiptap/core'
 import { createPortal } from 'react-dom'
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { axe } from 'vitest-axe'
 
-import { axe } from '@/__tests__/helpers/axe'
 import { type BlockKeyboardCallbacks, useBlockKeyboard } from '@/editor/use-block-keyboard'
 import { t } from '@/lib/i18n'
 
