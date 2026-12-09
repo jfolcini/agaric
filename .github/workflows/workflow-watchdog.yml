@@ -21,10 +21,11 @@
 #                  ("the checking machinery ran and said no")
 #
 # Question 2 is why this workflow also closes the other half of #3374: before
-# it, `codeql`, `scorecard` and `branch-protection-assert` had no failure notification path at all — a red run was visible only to
-# whoever opened the Actions tab. `branch-protection-assert` is the alarming
-# one: its silent failure means the ruleset keeping unreviewed code off `main`
-# may have drifted, with nobody told.
+# it, `codeql`, `scorecard` and `branch-protection-assert` had no failure
+# notification path at all — a red run was visible only to whoever opened the
+# Actions tab. `branch-protection-assert` is the alarming one: its silent
+# failure means the ruleset keeping unreviewed code off `main` may have
+# drifted, with nobody told.
 #
 # The trade this makes versus adding a reporter job to each of those three
 # workflows: notification is delayed to this workflow's next tick (≤24h)
