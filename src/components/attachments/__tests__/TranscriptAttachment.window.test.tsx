@@ -6,8 +6,8 @@
 
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { axe } from 'vitest-axe'
 
-import { axe } from '@/__tests__/helpers/axe'
 import { mockReactVirtual } from '@/__tests__/mocks/react-virtual'
 
 // The test DOM has no layout, so the real virtualizer would lay out no rows;

@@ -1,7 +1,7 @@
 import { act, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { axe } from 'vitest-axe'
 
-import { axe } from '@/__tests__/helpers/axe'
 import { PropertyEditor } from '@/components/PageBrowser/add-filter/editors'
 import { propertyOpsForValueKind } from '@/components/PageBrowser/add-filter/vocab'
 import { keyFor, useResolveStore } from '@/stores/resolve'

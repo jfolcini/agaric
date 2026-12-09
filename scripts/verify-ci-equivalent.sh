@@ -2418,6 +2418,11 @@ if [ -z "${PRE_PUSH_RANGE:-}" ] && merge_only_merges="$(merge_only_push)"; then
   exit 0
 fi
 
+if [ -z "${VERIFY_UNDER_HEAVY_LOCK:-}" ]; then
+  VERIFY_UNDER_HEAVY_LOCK=1 exec bash "$REPO_ROOT/scripts/heavy-lock.sh" \
+    bash "$REPO_ROOT/scripts/verify-ci-equivalent.sh" "$@"
+fi
+
 # ── Preflight: node dependencies (#3656) ───────────────────────────
 # Before Phase A, not after five of its hooks have gone red for reasons
 # none of them can name. Costs a stat; saves the diagnosis.

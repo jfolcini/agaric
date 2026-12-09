@@ -1,7 +1,7 @@
 import { act, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { axe } from 'vitest-axe'
 
-import { axe } from '@/__tests__/helpers/axe'
 import { RefEditor } from '@/components/properties/PropertyRowEditor/RefEditor'
 import type { RefPickerEditorState } from '@/components/properties/PropertyRowEditor/usePropertyRowEditor'
 import type { PropertyRow } from '@/lib/bindings'

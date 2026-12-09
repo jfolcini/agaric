@@ -133,8 +133,8 @@ const HOUR_MS = 3600 * 1000
  * Every workflow in this repo with an `on: schedule:` trigger, plus the window
  * its cron implies. `findUnwatchedWorkflows` asserts this list and the
  * `.github/workflows` directory agree in BOTH directions, so adding a cron to
- * a new workflow (or deleting a watched one) fails the prek hook rather than
- * quietly leaving it unobserved. Plus the one PUSH-watched entry below, which
+ * a new workflow (or deleting a watched one) fails the daily watchdog run
+ * rather than quietly leaving it unobserved. Plus the one PUSH-watched entry below, which
  * has no cron and therefore sits outside that equality (see its comment).
  *
  * How `maxAgeHours` was derived — the watchdog itself runs DAILY at 19:37 UTC,
