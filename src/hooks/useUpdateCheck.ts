@@ -252,8 +252,9 @@ async function performInstall(update: { downloadAndInstall: () => Promise<void> 
       removePreference(PREFERENCES.lastUpdateCheck)
     }
     notify.error(
-      err instanceof Error
-        ? i18n.t('help.updateInstallFailedReason', { reason: formatErrorForDisplay(err) })
+      // The updater plugin rejects with its reason as a bare string.
+      err instanceof Error || typeof err === 'string'
+        ? i18n.t('help.updateInstallFailedReason', { reason: formatErrorForDisplay<unknown>(err) })
         : i18n.t('help.updateInstallFailedToast'),
     )
   }

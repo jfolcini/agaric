@@ -90,7 +90,7 @@ function notifyRetry<E>(
 ): string | number {
   const { action: actionOverride, id, ...rest } = opts ?? {}
   const label = actionOverride?.label ?? t('action.retry')
-  return notifyError(errorOrCopy, {
+  return methods.error(errorOrCopy, {
     id: id ?? 'retry',
     action: { label, onClick: onRetry },
     ...rest,

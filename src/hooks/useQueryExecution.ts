@@ -4,7 +4,7 @@ import { useCallback, useMemo } from 'react'
 import { useBlockPropertyEvents } from '@/hooks/useBlockPropertyEvents'
 import { useInvalidateOnCounter } from '@/hooks/useInvalidateOnCounter'
 import { useInvalidateOnGraphStructure } from '@/hooks/useInvalidateOnGraphStructure'
-import { unwrap } from '@/lib/app-error'
+import { isValidation, unwrap } from '@/lib/app-error'
 import type { BlockRow, FilterExpr, PropertyFilter as WirePropertyFilter } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
 import { formatErrorForDisplay } from '@/lib/error-display'
@@ -430,7 +430,10 @@ export function useQueryExecution(options: UseQueryExecutionOptions): UseQueryEx
   } else if (queryError != null) {
     const isInitialLoadError = (data?.pages.length ?? 0) === 0
     if (isInitialLoadError || queryError instanceof QueryValidationError) {
-      error = queryError instanceof Error ? formatErrorForDisplay(queryError) : t('query.failed')
+      error =
+        queryError instanceof Error || isValidation(queryError)
+          ? formatErrorForDisplay(queryError)
+          : t('query.failed')
     }
   }
 

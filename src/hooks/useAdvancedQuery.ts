@@ -26,7 +26,7 @@
 import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query'
 import { useCallback, useMemo } from 'react'
 
-import { unwrap } from '@/lib/app-error'
+import { isValidation, unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
 import type {
   AdvancedQueryRequest,
@@ -403,7 +403,10 @@ export function useAdvancedQuery(options: UseAdvancedQueryOptions): UseAdvancedQ
   // reliable initial-load signal, so key off `isFetchNextPageError` instead.
   let error: UiCopy | null = null
   if (queryError != null && !isFetchNextPageError) {
-    error = queryError instanceof Error ? formatErrorForDisplay(queryError) : t('query.failed')
+    error =
+      queryError instanceof Error || isValidation(queryError)
+        ? formatErrorForDisplay(queryError)
+        : t('query.failed')
   }
 
   const handleLoadMore = useCallback(() => {

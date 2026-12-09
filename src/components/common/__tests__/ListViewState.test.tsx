@@ -15,7 +15,7 @@
 
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, expectTypeOf, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { ListErrorState, ListViewState } from '@/components/common/ListViewState'
@@ -630,17 +630,15 @@ describe('ListErrorState', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(/^bad range$/)
   })
 
+  it('refuses a raw message string at the type level', () => {
+    const err = new Error('Validation error: bad range')
+    // @ts-expect-error a caught error's message is not copy; `tsc` fails once this compiles
+    expectTypeOf(ListErrorState<string>).toBeCallableWith({ error: err.message })
+  })
+
   it('shows the generic copy when given no error', () => {
     render(<ListErrorState />)
 
     expect(screen.getByRole('alert')).toHaveTextContent(t('error.loadFailed'))
-  })
-
-  it('refuses a raw message string at the type level', () => {
-    const err = new Error('Validation error: bad range')
-    // @ts-expect-error a caught error's message is not copy
-    render(<ListErrorState error={err.message} />)
-
-    expect(screen.getByRole('alert')).toBeInTheDocument()
   })
 })
