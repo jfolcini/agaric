@@ -15,7 +15,7 @@ Skipped as the area report recommends (L): Done panel header collapse, History's
 
 - `journal-calendar-nav.spec.ts` (mock, clock pinned): the calendar icon in Stream and Agenda; Previous Month and a week number opening Weekly on that week; a week day's Due count and references count opening Daily on that day.
 - `quick-capture.spec.ts` (mock): Cancel closes the dialog and the journal, re-read, does not hold the text.
-- `due-panel.spec.ts`: the All tab and Group None, kept across views. `journal-header-sections.spec.ts`: the day menu's Properties…, with a value kept after leaving. `journal-panels.spec.ts` (bridge): Done panel Retry, failing one read by wrapping `invoke`, so it runs on both lanes.
+- `due-panel.spec.ts`: the All tab and Group None. Group None is the default, so its persistence is not asserted; the existing Group: Page test pins that the choice is kept. `journal-header-sections.spec.ts`: the day menu's Properties…, with a value kept after leaving. `journal-panels.spec.ts` (bridge): Done panel Retry, failing one read by wrapping `invoke`, so it runs on both lanes.
 - `agenda-filter-builder.spec.ts` (bridge): Scheduled, Completed and Created date dimensions with their presets, the chip's edit popover and its Remove, Clear all filters in the no-match state.
 - `agenda-sort-group.spec.ts`: Group by Date and None, Sort by Date and State, kept across a round trip; a row click opening its page on the task; Load more past the first page; Retry (`@mock-only`).
 - `agenda-projected-repeat.spec.ts` (`@real-only`, the mock answers projections with an empty page): Load more projected occurrences and a projected entry opening its task's page.
@@ -40,4 +40,4 @@ History's Purge option is always empty: the space-scoped history query keeps an 
 
 ## Checks
 
-`npm run typecheck`, oxlint, oxfmt and `node --test scripts/e2e-related.test.mjs` passed. The new and changed specs passed with `--workers=1` on the rebased branch: 22 mock-lane tests and 43 bridge tests across the touched specs.
+`npm run typecheck`, oxlint, oxfmt and `node --test scripts/e2e-related.test.mjs` passed. The touched specs passed in full with `--workers=1` on the rebased branch. The new tests add 9 to the mock lane (15.0 s) and 11 to the bridge lane (35.7 s). An independent reviewer session re-ran the gates and the bridge specs and killed four more mutants; it found the Group None round trip vacuous (None is the default), so that tail is gone, and a duplicate `get_block` read after the re-queried text, also gone.
