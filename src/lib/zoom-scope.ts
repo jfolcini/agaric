@@ -2,7 +2,7 @@
  * Zoom-scope brands (#3344) — the types that keep one render transform's
  * output out of a command path that never had that transform applied.
  *
- * T5: a render transform applied to the view but NOT to the command path. The
+ * A render transform applied to the view but NOT to the command path. The
  * rendered projection and the un-zoomed page list are both `FlatBlock[]` /
  * `string[]`, so handing a command path the wrong one typechecks — which is
  * exactly how #3251 (arrow keys / Backspace-merge stepping onto unrendered

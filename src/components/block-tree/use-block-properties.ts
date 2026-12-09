@@ -43,7 +43,7 @@ export interface UseBlockPropertiesReturn {
 }
 
 /**
- * F-37: warn when completing a task that has unresolved `blocked_by`
+ * Warn when completing a task that has unresolved `blocked_by`
  * dependencies. Mirrors the slash-command path in `useBlockSlashCommands.ts`
  * so the gutter-cycle path stays in sync. Failures are logged, not surfaced —
  * the dependency check is advisory.
@@ -60,7 +60,7 @@ function warnIfBlocked(blockId: string): void {
         notify.warning(i18n.t('dependency.dependencyWarning'), { id: 'dependency-warning' })
     })
     .catch((err) => {
-      logger.warn('useBlockProperties', 'F-37 dependency check failed', undefined, err)
+      logger.warn('useBlockProperties', 'dependency check failed', undefined, err)
     })
 }
 
@@ -187,7 +187,7 @@ export function useBlockProperties(
             const { rootParentId } = pageStore.getState()
             if (rootParentId) useUndoStore.getState().onNewAction(rootParentId, refs)
 
-            // F-37: warn when completing a task that has unresolved dependencies
+            // Warn when completing a task that has unresolved dependencies
             if (nextState === 'DONE') warnIfBlocked(blockId)
 
             announce(

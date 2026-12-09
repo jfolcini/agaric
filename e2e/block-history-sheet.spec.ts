@@ -1,11 +1,15 @@
 import type { Page } from '@playwright/test'
 
+import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   expect,
   focusBlockById,
+  ipc,
   openPage,
+  reopenPage,
   replaceEditorText,
   saveBlock,
+  settleBackend,
   test,
   waitForBoot,
 } from './helpers'
@@ -96,4 +100,90 @@ test.describe('the device label at phone width @editor', () => {
     const overflow = await row.evaluate((el) => el.scrollWidth - el.clientWidth)
     expect(overflow).toBe(0)
   })
+})
+
+test('restoring an older version, then Undo on its toast, keeps the newer text @editor @pages', async ({
+  page,
+}) => {
+  await openPage(page, 'Getting Started')
+  await editBlock(page, GS_1, 'Alpha first edit')
+  await editBlock(page, GS_1, 'Alpha second edit')
+
+  await focusBlockById(page, GS_1)
+  await page.keyboard.press('Control+Shift+Y')
+  const sheet = page.getByRole('dialog', { name: 'Block history' })
+  const first = sheet
+    .locator('[data-testid^="block-history-item-"]')
+    .filter({ hasText: /^Edit/ })
+    .filter({ hasText: 'Alpha first edit' })
+  await first.getByRole('button', { expanded: false }).click()
+  await first.getByRole('button', { name: /^Restore this version/ }).click()
+  const restored = page.locator('[data-sonner-toast]').filter({ hasText: 'Reverted successfully' })
+  const block = page.locator(`[data-block-id="${GS_1}"] [data-testid="block-static"]`)
+  await expect(block).toHaveText('Alpha first edit')
+
+  // The sheet is modal: the toast below it takes clicks once it closes.
+  await page.keyboard.press('Escape')
+  await expect(sheet).toHaveCount(0)
+  await restored.getByRole('button', { name: 'Undo', exact: true }).click()
+  await expect(
+    page.locator('[data-sonner-toast]').filter({ hasText: 'Restore undone' }),
+  ).toBeVisible()
+  await expect(block).toHaveText('Alpha second edit')
+
+  await reopenPage(page, 'Getting Started')
+  await expect(block).toHaveText('Alpha second edit')
+})
+
+// The two diff modes and the restore read the real op log: the mock refuses History's diffs.
+test('an older version compared both ways and restored is the text on reopening @editor @pages', async ({
+  page,
+}) => {
+  const spaceId = SEED_IDS.SPACE_PERSONAL
+  const pageId = await ipc<string>(page, 'create_page_in_space', {
+    parentId: null,
+    content: 'Sheet Restore',
+    spaceId,
+  })
+  const { id } = await ipc<{ id: string }>(page, 'create_block', {
+    blockType: 'content',
+    content: 'alpha',
+    parentId: pageId,
+    index: null,
+    scope: { kind: 'active', space_id: spaceId },
+    blockId: null,
+  })
+  await ipc(page, 'edit_block', { blockId: id, toText: 'bravo' })
+  await ipc(page, 'edit_block', { blockId: id, toText: 'charlie' })
+  await settleBackend(page)
+
+  await openPage(page, 'Sheet Restore')
+  await focusBlockById(page, id)
+  await page.keyboard.press('Control+Shift+Y')
+  const sheet = page.getByRole('dialog', { name: 'Block history' })
+  const bravo = sheet.locator('[data-block-history-item]').filter({ hasText: 'bravo' })
+  await bravo.locator('[role="button"][aria-expanded="false"]').click()
+
+  const panel = bravo.locator('[data-history-panel-content]')
+  const diff = panel.locator('.diff-container')
+  const expectDiff = async (inserted: string, deleted: string) => {
+    await expect(diff.locator('ins')).toHaveText(inserted)
+    await expect(diff.locator('del')).toHaveText(deleted)
+  }
+  // Compared to current is the default: restoring would put bravo back over charlie.
+  await expectDiff('bravo', 'charlie')
+  await panel.getByRole('radio', { name: 'Just this change' }).click()
+  await expectDiff('bravo', 'alpha')
+  await panel.getByRole('radio', { name: 'Compared to current' }).click()
+  await expectDiff('bravo', 'charlie')
+
+  await panel.getByRole('button', { name: /^Restore this version/ }).click()
+  await expect(page.getByText('Reverted successfully')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(sheet).toBeHidden()
+
+  await reopenPage(page, 'Sheet Restore')
+  await expect(page.locator(`[data-block-id="${id}"] [data-testid="block-static"]`)).toHaveText(
+    'bravo',
+  )
 })

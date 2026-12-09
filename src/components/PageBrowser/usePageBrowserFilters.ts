@@ -215,7 +215,7 @@ export function usePageBrowserFilters(currentSpaceId: string | null): UsePageBro
         })
       }
     } else if (filters.length === 0 && prev.length > 1) {
-      // E16 — clear-all removed every chip in one shot. A single
+      // Clear-all removed every chip in one shot. A single
       // `.find()` (the per-chip remove branch below) would announce only
       // the FIRST removed chip and silently drop the rest, so screen
       // readers would hear "Filter removed: Orphan." after clearing five
@@ -287,7 +287,7 @@ export function useFilterAnnouncementSettle({
     if (!filterAnnouncePendingRef.current) return
     if (!settled) return
     filterAnnouncePendingRef.current = false
-    // E7 — announce the DISTINCT matched-page count, not the grouped-row
+    // Announce the DISTINCT matched-page count, not the grouped-row
     // count (`filteredPages` collapses namespaces and double-counts
     // starred+namespaced pages).
     const count = t('pageBrowser.filter.announceResults', { count: matchedPageCount })

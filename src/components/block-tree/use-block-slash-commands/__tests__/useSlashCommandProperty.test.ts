@@ -720,6 +720,8 @@ describe('useSlashCommandProperty — table identity', () => {
         'priority-low',
         'assignee',
         'location',
+        'effort',
+        'repeat',
         'attach',
         'voice',
         'meeting',

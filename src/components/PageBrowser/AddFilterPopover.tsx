@@ -273,10 +273,10 @@ export function AddFilterPopover({
     [onAddFilter, close],
   )
 
-  // D14/D24: the property editor's key is always required. For a value-bearing
+  // The property editor's key is always required. For a value-bearing
   // op the value is required too; for Exists/NotExists there is no value.
   // Centralise the emit so both the Apply button and Enter-to-apply share one
-  // guard, and so the predicate shape (D8) is built in one place.
+  // guard, and so the predicate shape is built in one place.
   //
   // #4553 Phase 1 — the emitted `PropertyValue` variant is `propertyValueKind`
   // (derived above from the key's declared `value_type`), NOT hardcoded to
@@ -396,7 +396,7 @@ export function AddFilterPopover({
         // Radix Popover.Content renders `role="dialog"`, which matches the
         // trigger's `aria-haspopup="dialog"`.
         //
-        // D25 — interaction model: we KEEP `role="dialog"` (the lighter fix)
+        // Interaction model: we KEEP `role="dialog"` (the lighter fix)
         // rather than converting the category list to a roving-tabindex
         // `role="menu"`. The items are plain buttons; Radix's dialog focus
         // scope handles Tab/Shift+Tab traversal in DOM order, Esc dismisses,

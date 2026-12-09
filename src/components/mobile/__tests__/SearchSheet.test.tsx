@@ -16,7 +16,7 @@ import { useSearchSheetStore } from '@/stores/useSearchSheetStore'
 
 // Shared host element for the in-page segment tests. The find-in-page
 // matcher only runs when `useInPageFindStore.container` is non-null —
-// the embedded toolbar shows an empty-state otherwise (review fix R5).
+// the embedded toolbar shows an empty-state otherwise.
 function makeHost(): HTMLElement {
   const host = document.createElement('div')
   host.innerHTML = '<section>alpha bravo</section>'
@@ -173,7 +173,7 @@ describe('SearchSheet', () => {
   })
 
   it('shows an empty state in the in-page segment when no page is registered', () => {
-    // No container set up — review fix R5.
+    // No container set up.
     useSearchSheetStore.getState().open$('in-page')
     render(<SearchSheet />)
     expect(screen.getByTestId('search-sheet-in-page-empty')).toBeInTheDocument()
@@ -359,7 +359,7 @@ describe('SearchSheet', () => {
   })
 
   // ─────────────────────────────────────────────────────────────────
-  // R2 fixes — review round 2
+  // Review round 2 fixes
   // ─────────────────────────────────────────────────────────────────
 
   it('seeds the new segment from the sheet bridge query when switching', async () => {

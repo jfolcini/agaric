@@ -172,6 +172,53 @@ test.describe('Graph view happy paths @graph', () => {
     }
   })
 
+  test('a Yes/No filter keeps the pages each answer names: No, then Yes picked after No', async ({
+    page,
+  }) => {
+    await waitForBoot(page)
+    await ipc(page, 'set_due_date', { blockId: PAGE_QUICK_NOTES, date: '2026-07-01' })
+    await openGraph(page)
+    await expect.poll(() => nodeLabels(page)).toEqual(SEED_PAGES)
+
+    await addFilter(page, 'Has due date', { value: 'No' })
+    await expect
+      .poll(() => nodeLabels(page))
+      .toEqual(SEED_PAGES.filter((title) => title !== 'Quick Notes'))
+    await page.getByRole('button', { name: 'Remove Has due date: No filter' }).click()
+    await expect.poll(() => nodeLabels(page)).toEqual(SEED_PAGES)
+
+    const popover = await openAddFilter(page)
+    await chooseSelectOption(page, 'Select a dimension', 'Has due date')
+    await chooseSelectOption(page, 'Has due date', 'No')
+    await chooseSelectOption(page, 'Has due date', 'Yes')
+    await popover.getByRole('button', { name: 'Apply' }).click()
+    await expect.poll(() => nodeLabels(page)).toEqual(['Quick Notes'])
+    await expect(page.getByRole('group', { name: 'Has due date: Yes' })).toBeVisible()
+  })
+
+  test('Exclude journal pages, removed and added back through Add filter, hides the journal again after leaving', async ({
+    page,
+  }) => {
+    await waitForBoot(page)
+    const today = await page.evaluate(() => {
+      const d = new Date()
+      const pad = (n: number) => String(n).padStart(2, '0')
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+    })
+    await openGraph(page)
+    await expect.poll(() => nodeLabels(page)).toEqual(SEED_PAGES)
+    await page.getByRole('button', { name: 'Remove Exclude journal pages filter' }).click()
+    await expect.poll(() => nodeLabels(page)).toEqual([...SEED_PAGES, today].toSorted())
+
+    await addFilter(page, 'Exclude journal pages')
+    await expect.poll(() => nodeLabels(page)).toEqual(SEED_PAGES)
+
+    await navigateToView(page, 'Journal')
+    await openGraph(page)
+    await expect(page.getByRole('group', { name: 'Exclude journal pages' })).toBeVisible()
+    await expect.poll(() => nodeLabels(page)).toEqual(SEED_PAGES)
+  })
+
   test('the local graph widens with its depth, re-centres on a neighbour and goes back', async ({
     page,
   }) => {

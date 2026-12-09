@@ -1,4 +1,4 @@
-import { truncate, writeFile } from 'node:fs/promises'
+import { readFile, truncate, writeFile } from 'node:fs/promises'
 
 import type { FileChooser, Page } from '@playwright/test'
 
@@ -391,6 +391,48 @@ test.describe('A transcript seeks its recording @attachments', () => {
 
     await reopenPage(page, 'Getting Started')
     await seekFromTranscript()
+  })
+})
+
+test.describe('The audio player’s controls @attachments', () => {
+  test('Play and Pause flip the player, the speed cycles its rate, and Download saves the recording', async ({
+    page,
+  }) => {
+    await waitForBoot(page)
+    const wav = silentWav(20)
+    await attachFile(page, BLOCK_GS_1, 'standup.wav', 'audio/wav', wav)
+    await openPage(page, 'Getting Started')
+    const player = page.getByTestId('attachment-audio')
+    const audio = player.getByLabel('Audio standup.wav')
+    await expect(player.getByText('0:00 / 0:20')).toBeVisible()
+    const paused = () => audio.evaluate((el: HTMLAudioElement) => el.paused)
+    expect(await paused()).toBe(true)
+
+    await player.getByRole('button', { name: 'Play standup.wav' }).click()
+    await expect.poll(paused).toBe(false)
+    await player.getByRole('button', { name: 'Pause standup.wav' }).click()
+    await expect.poll(paused).toBe(true)
+    await expect(player.getByRole('button', { name: 'Play standup.wav' })).toBeVisible()
+
+    const rate = () => audio.evaluate((el: HTMLAudioElement) => el.playbackRate)
+    for (const [from, to] of [
+      ['1×', 1.25],
+      ['1.25×', 1.5],
+      ['1.5×', 2],
+      ['2×', 1],
+    ] as const) {
+      await player.getByRole('button', { name: `Playback speed ${from}` }).click()
+      await expect.poll(rate).toBe(to)
+    }
+    await expect(player.getByRole('button', { name: 'Playback speed 1×' })).toBeVisible()
+
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      player.getByRole('button', { name: 'Download standup.wav' }).click(),
+    ])
+    expect(download.suggestedFilename()).toBe('standup.wav')
+    const saved = await download.path()
+    expect([...(await readFile(saved))]).toEqual(wav)
   })
 })
 

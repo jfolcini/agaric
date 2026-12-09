@@ -136,6 +136,32 @@ test.describe('Markdown mirror, reading changes back (#5363) @markdown @settings
   )
 
   test(
+    'Keep it off leaves reading back off and the changed file unread',
+    { tag: '@real-only' },
+    async ({ page }) => {
+      await startMirror(page, folder, false)
+      const blockId = await seedMirroredPage(page, folder)
+      writeFileSync(mirrorFile(folder, TITLE) ?? '', `${LINE} kept out\n`)
+      await expect
+        .poll(async () => (await status(page)).pending.some((p) => p.path.endsWith(`${TITLE}.md`)))
+        .toBe(true)
+
+      const toggle = await readBackSwitch(page)
+      await toggle.click()
+      const dialog = activeAlertDialog(page)
+      await expect(dialog).toContainText(`${TITLE}.md`)
+      await dialog.getByRole('button', { name: 'Keep it off', exact: true }).click()
+      await expect(dialog).toBeHidden()
+      await expect(toggle).not.toBeChecked()
+
+      await twoLaterPasses(page, folder, 'kept')
+      expect(await contentOf(page, blockId)).toBe(LINE)
+      expect((await status(page)).read_back).toBe(false)
+      await expect(await readBackSwitch(page)).not.toBeChecked()
+    },
+  )
+
+  test(
     'changes no page when a checkout rewrites every file while reading back is off',
     { tag: '@real-only' },
     async ({ page }) => {

@@ -134,7 +134,7 @@ describe('PageBrowser', () => {
       }
     }
 
-    // ── D9 — LoadMoreButton is a valid grid child + axe in hasMore ──────
+    // ── LoadMoreButton is a valid grid child + axe in hasMore ──────
     //
     // The mocked virtualizer renders all items, so the auto-load effect
     // fires a cursor page on mount. Page 1 resolves with `has_more: true`;
@@ -160,7 +160,7 @@ describe('PageBrowser', () => {
       })
     }
 
-    it('D9: wraps the load-more button in a role=row > role=gridcell footer', async () => {
+    it('wraps the load-more button in a role=row > role=gridcell footer', async () => {
       stubFirstPageThenHang()
 
       const { container } = render(<PageBrowser />)
@@ -186,7 +186,7 @@ describe('PageBrowser', () => {
       expect(footerRow.closest('[role="grid"]')).not.toBeNull()
     })
 
-    it('D9: no axe violations in the hasMore (load-more visible) state', async () => {
+    it('no axe violations in the hasMore (load-more visible) state', async () => {
       stubFirstPageThenHang()
 
       const { container } = render(<PageBrowser />)
@@ -200,7 +200,7 @@ describe('PageBrowser', () => {
       expect(results).toHaveNoViolations()
     })
 
-    // ── D10 — a created page reaches the list only through the server ───
+    // ── a created page reaches the list only through the server ───
     //
     // #5637 — the New page dialog creates the page; the list is not patched
     // locally. The change feed's event after the write marks it stale
@@ -210,7 +210,7 @@ describe('PageBrowser', () => {
     it.each([
       ['with a Stub chip active, the unmatched new page stays out', true],
       ['with no chips active, the new page appears', false],
-    ])('D10: %s', async (_name, withChip) => {
+    ])('%s', async (_name, withChip) => {
       const user = userEvent.setup()
       let created = false
       mockedInvoke.mockImplementation((cmd: string, args?: unknown) => {
@@ -296,8 +296,8 @@ describe('PageBrowser', () => {
       }
     })
 
-    // ── D11 — count chip uses the chip-only "matching" basis ───────────
-    it('D11: count chip shows the "matching pages" form when a chip is active without text', async () => {
+    // ── count chip uses the chip-only "matching" basis ───────────
+    it('count chip shows the "matching pages" form when a chip is active without text', async () => {
       const user = userEvent.setup()
       mockedInvoke.mockImplementation((cmd: string, args?: unknown) => {
         if (cmd === 'resolve_page_by_alias') return Promise.resolve(null)
@@ -342,8 +342,8 @@ describe('PageBrowser', () => {
       )
     })
 
-    // ── D22 — duplicate chips are deduped on add ───────────────────────
-    it('D22: adding the same filter twice does not duplicate the chip', async () => {
+    // ── duplicate chips are deduped on add ───────────────────────
+    it('adding the same filter twice does not duplicate the chip', async () => {
       const user = userEvent.setup()
       mockedInvoke.mockImplementation((cmd: string, args?: unknown) => {
         if (cmd === 'resolve_page_by_alias') return Promise.resolve(null)

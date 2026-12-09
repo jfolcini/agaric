@@ -185,7 +185,7 @@ describe('FilterPillRow', () => {
   })
 
   // ====================================================================
-  // FE-L-14 / stable per-filter React key contract.
+  // Stable per-filter React key contract.
   //
   // `key={filter._addId}` (stamped at creation in `BacklinkFilterBuilder`)
   // replaces the old `key={index}` workaround. Re-rendering with a
@@ -193,7 +193,7 @@ describe('FilterPillRow', () => {
   // warnings and (b) preserve DOM-node identity per `_addId` so the same
   // pill follows its filter across the reorder.
   // ====================================================================
-  describe('stable React key on reorder (FE-L-14)', () => {
+  describe('stable React key on reorder', () => {
     it('preserves per-filter <li> identity when filters are reordered', () => {
       const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
       try {

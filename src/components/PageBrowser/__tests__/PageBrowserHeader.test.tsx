@@ -91,14 +91,14 @@ describe('PageBrowserHeader', () => {
     expect(results).toHaveNoViolations()
   })
 
-  // ── / T-F1 — count-label branches ──────────────────────
+  // ── Count-label branches ──────────────────────
   //
   // The chip pairs a numerator and denominator that must share a basis:
   //  (a) no chips, no text → `countAll`     ("312 pages")
   //  (b) free-text query   → `countFiltered`("23 of 312 matching")
   //  (c) chips, no text    → `countMatching`("312 matching pages")
   //  (·) null total        → no chip at all
-  describe('count-label branches (T-F1)', () => {
+  describe('count-label branches', () => {
     it('renders no count chip when totalCount is undefined', () => {
       render(<PageBrowserHeader {...makeProps({ totalCount: undefined })} />)
       expect(screen.queryByTestId('page-browser-count')).not.toBeInTheDocument()

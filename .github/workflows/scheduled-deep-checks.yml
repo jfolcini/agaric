@@ -136,10 +136,6 @@ on:
   schedule:
     # Mondays 04:17 UTC, every lane — off-peak, odd minute to avoid the
     # top-of-hour scheduler stampede. Weekly is enough for trend/triage tooling.
-    #
-    # e2e-tauri-weekly is deliberately scheduled earlier (02:43 nightly) so it
-    # drains before this lane starts; the two used to share this exact minute
-    # and contended for the same runner pool. See #3168.
     - cron: '17 4 * * 1'
     # The other six days, only `android-launch` (#6553): a red launch then
     # implies one day of commits, not a week's. `full-suite` is weekly: `main`
@@ -394,7 +390,7 @@ jobs:
       - name: Install npm dependencies
         run: npm ci
 
-      - name: Prepare externalBin placeholder (FEAT-4f)
+      - name: Prepare externalBin placeholder
         # Tauri's build.rs validates externalBin paths on every cargo
         # invocation, including the clippy compile below.
         run: node scripts/prepare-external-bins.mjs --placeholder-only
@@ -493,7 +489,7 @@ jobs:
       - name: Install npm dependencies
         run: npm ci
 
-      - name: Prepare externalBin placeholder (FEAT-4f)
+      - name: Prepare externalBin placeholder
         # Tauri's build.rs validates externalBin paths on every cargo
         # invocation, including the `cargo bench` build below.
         run: node scripts/prepare-external-bins.mjs --placeholder-only
@@ -793,7 +789,7 @@ jobs:
       - name: Install npm dependencies
         run: npm ci
 
-      - name: Prepare externalBin placeholder (FEAT-4f)
+      - name: Prepare externalBin placeholder
         # Tauri's build.rs validates externalBin paths on every cargo
         # invocation, including `cargo bench` below.
         run: node scripts/prepare-external-bins.mjs --placeholder-only
@@ -990,7 +986,7 @@ jobs:
       - name: Install npm dependencies
         run: npm ci
 
-      - name: Prepare externalBin placeholder (FEAT-4f)
+      - name: Prepare externalBin placeholder
         # Tauri's build.rs validates externalBin paths on every cargo
         # invocation, including nextest below.
         run: node scripts/prepare-external-bins.mjs --placeholder-only
@@ -1242,7 +1238,7 @@ jobs:
       - name: Install npm dependencies
         run: npm ci
 
-      - name: Prepare externalBin placeholder (FEAT-4f)
+      - name: Prepare externalBin placeholder
         run: node scripts/prepare-external-bins.mjs --placeholder-only
 
       - name: Install cargo-mutants + cargo-nextest via prebuilt binary
@@ -2413,7 +2409,7 @@ jobs:
       - name: Install npm dependencies
         run: npm ci
 
-      - name: Prepare externalBin placeholder (FEAT-4f)
+      - name: Prepare externalBin placeholder
         run: node scripts/prepare-external-bins.mjs --placeholder-only
 
       - name: Install cargo-fuzz
@@ -3103,7 +3099,7 @@ jobs:
         # tree in the repo's shared cache quota for this lane alone.
         uses: ./.github/actions/toolchain
 
-      - name: Prepare externalBin placeholder (FEAT-4f)
+      - name: Prepare externalBin placeholder
         # Tauri's build.rs validates externalBin paths on every cargo
         # invocation (clippy hook, sqlx prepare, cargo doc).
         run: node scripts/prepare-external-bins.mjs --placeholder-only
@@ -3323,7 +3319,7 @@ jobs:
         # tree in the repo's shared cache quota for this lane alone.
         uses: ./.github/actions/toolchain
 
-      - name: Prepare externalBin placeholder (FEAT-4f)
+      - name: Prepare externalBin placeholder
         # Tauri's build.rs validates externalBin paths on every cargo
         # invocation (nextest, doc-tests).
         run: node scripts/prepare-external-bins.mjs --placeholder-only
