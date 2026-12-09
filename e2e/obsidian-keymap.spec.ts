@@ -29,7 +29,7 @@ async function openFromPages(page: Page, title: string): Promise<void> {
   await expect(pageTitle(page)).toHaveText(title)
 }
 
-test.describe('Obsidian keymap @settings @pages @search', () => {
+test.describe('Obsidian keymap @settings @pages @search @editor', () => {
   test.beforeEach(async ({ page }) => {
     await waitForBoot(page)
   })

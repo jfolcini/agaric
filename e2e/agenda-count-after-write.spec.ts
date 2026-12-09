@@ -20,7 +20,7 @@ function todayStr(): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
-test('the week view counts a task made due today, without leaving the view @journal', async ({
+test('the week view counts a task made due today, without leaving the view @journal @editor', async ({
   page,
 }) => {
   await waitForBoot(page)

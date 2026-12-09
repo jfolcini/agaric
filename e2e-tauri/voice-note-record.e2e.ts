@@ -52,7 +52,7 @@ interface AttachmentRow {
   size_bytes: number
 }
 
-describe('Agaric real-webview voice note (#5730) @attachments', () => {
+describe('Agaric real-webview voice note (#5730) @attachments @editor', () => {
   it('resolves getUserMedia({ audio: true }) with a live audio track (#5717)', async () => {
     await waitForAppReady()
 

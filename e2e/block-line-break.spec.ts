@@ -129,7 +129,7 @@ async function blockState(page: Page, blockId: string): Promise<string> {
   }
 }
 
-test.describe('A line break inside a block (#5160 D2) @editor @mobile', () => {
+test.describe('A line break inside a block (#5160 D2) @editor @mobile @pages', () => {
   test('a stored two-line block stays one block after a typo fix and a blur', async ({ page }) => {
     await waitForBoot(page)
     await openPage(page, 'Getting Started')

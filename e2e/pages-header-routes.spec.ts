@@ -60,7 +60,7 @@ async function rowsTopToBottom(sidebar: Locator): Promise<string[]> {
     )
 }
 
-test.describe('desktop @pages @graph @search', () => {
+test.describe('desktop @pages @graph @search @settings', () => {
   test.use({ viewport: { width: 1280, height: 800 } })
 
   for (const view of HEADER_DESTINATIONS) {

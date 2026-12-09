@@ -41,7 +41,7 @@ test('/cancelled marks the block CANCELLED and it persists @editor', async ({ pa
   await expectPersisted(page, PAGE, marker)
 })
 
-test('/schedule: the picked day becomes a scheduled chip that persists @editor', async ({
+test('/schedule: the picked day becomes a scheduled chip that persists @editor @journal', async ({
   page,
 }) => {
   await runSlashCommand(page, 'schedule', 'SCHEDULED — Set scheduled date on block')

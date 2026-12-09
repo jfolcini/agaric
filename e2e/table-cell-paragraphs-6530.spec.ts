@@ -38,7 +38,7 @@ async function listStyle(page: Page): Promise<string | null> {
 
 const rows = (page: Page) => page.locator('[data-testid="sortable-block"]')
 
-test.describe('A table cell holds paragraphs only (#6530) @editor', () => {
+test.describe('A table cell holds paragraphs only (#6530) @editor @markdown', () => {
   test('quote, list and code-fence markers typed in a cell stay text', async ({ page }) => {
     await waitForBoot(page)
     await ipc(page, 'edit_block', { blockId: GS1, toText: TABLE })

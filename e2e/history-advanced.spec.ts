@@ -218,7 +218,7 @@ test.describe('HistoryView — filter bar @pages', () => {
   })
 })
 
-test.describe('HistoryView — op log compaction @pages', () => {
+test.describe('HistoryView — op log compaction @pages @editor', () => {
   test.beforeEach(async ({ page }) => {
     await waitForBoot(page)
     await installIpcRecorder(page)

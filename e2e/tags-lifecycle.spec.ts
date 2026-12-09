@@ -136,7 +136,7 @@ test.describe('Tags view follows the active space (#5257) @pages @spaces', () =>
   })
 })
 
-test.describe('Page-header tags (#5236, #5244) @pages @spaces', () => {
+test.describe('Page-header tags (#5236, #5244) @pages @spaces @editor', () => {
   test.beforeEach(async ({ page }) => {
     await waitForBoot(page)
   })
@@ -197,7 +197,7 @@ test.describe('Page-header tags (#5236, #5244) @pages @spaces', () => {
   })
 })
 
-test.describe('A tag across pages and spaces (#5366, #4671) @pages @spaces', () => {
+test.describe('A tag across pages and spaces (#5366, #4671) @pages @spaces @editor', () => {
   test.beforeEach(async ({ page }) => {
     await waitForBoot(page)
   })

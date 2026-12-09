@@ -125,7 +125,7 @@ async function waitForWindowFocus(focused: boolean, why: string): Promise<void> 
   )
 }
 
-describe('Agaric real-backend Settings rows that reach the OS (#5741) @settings @editor @journal @markdown', () => {
+describe('Agaric real-backend Settings rows that reach the OS (#5741) @settings @editor @journal @markdown @pages', () => {
   before(async () => {
     // A backup left by a killed run is the developer's entry; the entry beside it is that run's.
     if (existsSync(AUTOSTART_BACKUP)) rmSync(AUTOSTART_ENTRY, { force: true })

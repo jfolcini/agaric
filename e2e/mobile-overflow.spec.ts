@@ -99,7 +99,7 @@ const VIEWS = [
 ] as const
 
 for (const profile of PROFILES) {
-  test.describe(`mobile overflow sweep — ${profile.name} @mobile`, () => {
+  test.describe(`mobile overflow sweep — ${profile.name} @mobile @journal @pages @search @graph @settings @sync @editor`, () => {
     test.use(profile.use)
 
     for (const view of VIEWS) {
@@ -484,7 +484,7 @@ for (const profile of PROFILES) {
 
 // #5925 — three surfaces that drew past a 360 px screen, each measured against
 // the viewport or its own cell.
-test.describe('phone at 360 × 780 @mobile @journal @settings', () => {
+test.describe('phone at 360 × 780 @mobile @journal @settings @editor', () => {
   test.use({ ...pick(iPhone13), viewport: { width: 360, height: 780 } })
 
   test('the journal calendar fits the screen and pages to the next month', async ({ page }) => {
@@ -649,7 +649,7 @@ const SETTINGS_TABS = [
 ] as const
 
 for (const width of [768, 820]) {
-  test.describe(`Settings tabs at ${width} × 1000 @settings`, () => {
+  test.describe(`Settings tabs at ${width} × 1000 @settings @editor @mcp @sync`, () => {
     test.use({ viewport: { width, height: 1000 } })
 
     for (const tab of SETTINGS_TABS) {

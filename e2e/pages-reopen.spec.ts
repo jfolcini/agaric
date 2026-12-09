@@ -89,7 +89,9 @@ test('returning to Pages after only reading sends no list call @pages', async ({
   expect(await listCalls(page)).toBe(0)
 })
 
-test('returning to Pages after setting a TODO shows the new badge @pages', async ({ page }) => {
+test('returning to Pages after setting a TODO shows the new badge @pages @editor', async ({
+  page,
+}) => {
   await waitForBoot(page)
   await installIpcRecorder(page)
   await navigateToView(page, 'Pages')

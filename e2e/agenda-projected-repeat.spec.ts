@@ -214,7 +214,7 @@ async function drawerValues(page: Page, keys: string[]): Promise<Record<string, 
   return values
 }
 
-test.describe('Repeating tasks (#5366, #5734, #5735, #5736) @journal', () => {
+test.describe('Repeating tasks (#5366, #5734, #5735, #5736) @journal @editor', () => {
   test.beforeEach(async ({ page }) => {
     await waitForBoot(page)
   })
@@ -558,7 +558,7 @@ for (const [size, text] of [
   ['medium', '14px / 20px'],
   ['large', '15.75px / 22.5px'],
 ] as const) {
-  test.describe(`a projected entry at ${size} note text @journal`, () => {
+  test.describe(`a projected entry at ${size} note text @journal @settings`, () => {
     test('its text keeps its ratio to the note text', { tag: '@real-only' }, async ({ page }) => {
       await page.addInitScript((s) => localStorage.setItem('agaric-font-size', s), size)
       await waitForBoot(page)

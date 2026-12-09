@@ -19,7 +19,7 @@ const VIEWS = Object.keys(VIEW_HEADING) as TopLevelView[]
 
 for (const theme of ['light', 'dark'] as const) {
   for (const view of VIEWS) {
-    test(`the ${view} view has no axe violations in the ${theme} theme @pages @settings`, async ({
+    test(`the ${view} view has no axe violations in the ${theme} theme @pages @settings @journal @search @graph @editor`, async ({
       page,
     }) => {
       // axe reads colours, which a fade in progress makes wrong.

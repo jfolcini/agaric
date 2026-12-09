@@ -96,7 +96,7 @@ async function clearAllFilters(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Clear all filters', exact: true }).click()
 }
 
-test.describe('Agenda filter builder narrows the rendered list (#5366) @journal @search', () => {
+test.describe('Agenda filter builder narrows the rendered list (#5366) @journal @search @editor', () => {
   test.beforeEach(async ({ page }) => {
     await waitForBoot(page)
     await seedErrandTag(page)
@@ -166,7 +166,7 @@ test.describe('Agenda filter builder narrows the rendered list (#5366) @journal 
  * `context = @office` goes on one task due next week, so neither filter alone
  * yields the combined result.
  */
-test.describe('Agenda date preset and property filter (#5735) @journal @search', () => {
+test.describe('Agenda date preset and property filter (#5735) @journal @search @editor', () => {
   // SEED_IDS (src/lib/tauri-mock/seed.ts): BLOCK_PROJ_1, BLOCK_PROJ_2, BLOCK_PROJ_4.
   const OFFICE_TASKS = [
     '0000000000000000000B10CK13',
@@ -214,7 +214,7 @@ test.describe('Agenda date preset and property filter (#5735) @journal @search',
   })
 })
 
-test.describe('The property filter’s key select (#6183) @journal @search', () => {
+test.describe('The property filter’s key select (#6183) @journal @search @editor', () => {
   for (const width of [1280, 768]) {
     test(`keeps its chevron inside the box at ${width} px`, async ({ page }) => {
       await page.emulateMedia({ reducedMotion: 'reduce' })

@@ -40,7 +40,7 @@ import {
 // duplicates the active page into a second tab. The caret left of the tabs
 // opens the switcher (its filter flow is in tab-switcher.spec.ts).
 
-test.describe('TabBar tab switcher (#1171 surface 1) @pages @search @journal', () => {
+test.describe('TabBar tab switcher (#1171 surface 1) @pages', () => {
   test('open → switch tab → Escape closes and restores focus to the caret', async ({ page }) => {
     await waitForBoot(page)
     await openPage(page, 'Getting Started')
@@ -88,7 +88,7 @@ async function openSourcePagePicker(page: Page) {
   return refs.getByTestId('source-page-picker')
 }
 
-test.describe('Source page picker (#1171 surface 2) @pages @search @journal', () => {
+test.describe('Source page picker (#1171 surface 2) @pages @search', () => {
   test('open → pick a page → Escape closes the list and restores focus to its trigger', async ({
     page,
   }) => {
@@ -135,7 +135,7 @@ test.describe('Source page picker (#1171 surface 2) @pages @search @journal', ()
 // option applies the filter and closes the popover (handleTagSelect, lines
 // 173-176).
 
-test.describe('FilterHelperPopover +Filter (#1171 surface 3) @pages @search @journal', () => {
+test.describe('FilterHelperPopover +Filter (#1171 surface 3) @search', () => {
   test.beforeEach(async ({ page }) => {
     await openSearchView(page)
   })
@@ -203,7 +203,7 @@ test.describe('FilterHelperPopover +Filter (#1171 surface 3) @pages @search @jou
 // boots into the journal daily view, so the control is present without extra
 // navigation.
 
-test.describe('JournalCalendarDropdown (#1171 surface 4) @pages @search @journal', () => {
+test.describe('JournalCalendarDropdown (#1171 surface 4) @journal', () => {
   test('open → pick a date → dropdown closes and focus restores to the calendar button', async ({
     page,
   }) => {
@@ -285,7 +285,7 @@ test.describe('JournalCalendarDropdown (#1171 surface 4) @pages @search @journal
 // Radix popover wrapping a cmdk Command list of seed tags; selecting one fires
 // handleSelect → close (lines 75-78).
 
-test.describe('HasTagFilterForm tag picker (#1171 surface 5) @pages @search @journal', () => {
+test.describe('HasTagFilterForm tag picker (#1171 surface 5) @pages @search', () => {
   test('Has tag filter → tag picker opens → select a tag → Escape closes', async ({ page }) => {
     await waitForBoot(page)
     await openPage(page, 'Getting Started')

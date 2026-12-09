@@ -54,7 +54,9 @@ test('a TODO task shows the block checkbox in a block, the Due panel, the Agenda
   await expect(queryRow.locator('[data-testid="task-checkbox-todo"]')).toHaveCount(1)
 })
 
-test('the Agenda checkbox cycles the task as a block does, to DONE @journal', async ({ page }) => {
+test('the Agenda checkbox cycles the task as a block does, to DONE @journal @editor', async ({
+  page,
+}) => {
   const [id] = await seedSearchBlocks(page, [{ content: TASK, todo: 'TODO', due: 0 }])
   await navigateToView(page, 'Pages')
   await navigateToView(page, 'Journal')
@@ -79,7 +81,7 @@ test('the Agenda checkbox cycles the task as a block does, to DONE @journal', as
 })
 
 for (const theme of ['light', 'dark'] as const) {
-  test(`the Agenda's task checkboxes have no axe violations in the ${theme} theme @journal`, async ({
+  test(`the Agenda's task checkboxes have no axe violations in the ${theme} theme @journal @editor`, async ({
     page,
   }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' })

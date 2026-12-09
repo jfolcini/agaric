@@ -199,7 +199,7 @@ function blocksHeld(file: string, ids: string[]): number {
   }
 }
 
-describe('Agaric real-backend due-task reminder (#5741) @journal @boot @settings', () => {
+describe('Agaric real-backend due-task reminder (#5741) @journal @boot @settings @editor', () => {
   // The day the reminders are on for, from the case that turns them on.
   let reminderDay = ''
 

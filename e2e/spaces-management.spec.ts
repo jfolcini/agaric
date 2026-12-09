@@ -118,7 +118,7 @@ async function createSpaceInSettings(
   return panel
 }
 
-test.describe('Spaces — create, switch, content isolation @spaces', () => {
+test.describe('Spaces — create, switch, content isolation @spaces @journal @pages', () => {
   test.beforeEach(async ({ page }) => {
     await waitForBoot(page)
   })
@@ -395,7 +395,7 @@ test.describe('Spaces — open on launch @spaces', () => {
   })
 })
 
-test.describe('Spaces — move a page between spaces @spaces', () => {
+test.describe('Spaces — move a page between spaces @spaces @pages', () => {
   test.beforeEach(async ({ page }) => {
     await waitForBoot(page)
   })

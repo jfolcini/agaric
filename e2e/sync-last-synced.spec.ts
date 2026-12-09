@@ -23,7 +23,9 @@ import {
  * last-synced time, and the terminal update on the press's channel.
  */
 
-test('the last synced time counts up in the sidebar and in Settings @sync', async ({ page }) => {
+test('the last synced time counts up in the sidebar and in Settings @sync @journal', async ({
+  page,
+}) => {
   await page.clock.install()
   await waitForBoot(page)
   await pairOnePeer(page)

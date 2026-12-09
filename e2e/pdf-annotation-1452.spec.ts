@@ -167,7 +167,7 @@ async function caretAtEndOf(page: import('@playwright/test').Page, blockId: stri
   await expect(editor).toBeFocused()
 }
 
-test.describe('Saving PDF annotations keeps the block linking the file (#6629) @attachments', () => {
+test.describe('Saving PDF annotations keeps the block linking the file (#6629) @attachments @editor', () => {
   test.beforeEach(async ({ page }) => {
     await waitForBoot(page)
   })

@@ -166,7 +166,7 @@ async function restoreAllFromTrash(page: Page): Promise<void> {
   await expect(page.getByText('Nothing in trash. Deleted items will appear here.')).toBeVisible()
 }
 
-test.describe('link chips follow their target @editor @pages', () => {
+test.describe('link chips follow their target @editor @pages @journal @spaces', () => {
   test.beforeEach(async ({ page }) => {
     await waitForBoot(page)
   })
