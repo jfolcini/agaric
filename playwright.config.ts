@@ -26,6 +26,7 @@ const REAL_BACKEND_SPECS = [
   'advanced-query-facets.spec.ts',
   'advanced-query-group.spec.ts',
   'advanced-query-happy-paths.spec.ts',
+  'advanced-query-linked-from.spec.ts',
   'advanced-query-saved-views.spec.ts',
   'agenda-advanced.spec.ts',
   'agenda-count-after-write.spec.ts',

@@ -1,0 +1,379 @@
+{
+  "description": "#7343 — `LinkedFrom` a page matches the links held by any live block on that page: its title row (B1), a child (B2) and a grandchild (B3). A trashed block on the page (B4) does not count, and the link another page (B9) holds to the same target only counts for that page. Re-author `expected` via CONFORMANCE_UPDATE=1.",
+  "expected": {
+    "block_tags": [],
+    "blocks": [
+      {
+        "block_type": "page",
+        "content": "Source [[000000000000000000000000S5]]",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B1",
+        "page_id": "B1",
+        "parent_id": null,
+        "position": 1,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "see [[000000000000000000000000S6]]",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B2",
+        "page_id": "B1",
+        "parent_id": "B1",
+        "position": 1,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "deep [[000000000000000000000000S7]]",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B3",
+        "page_id": "B1",
+        "parent_id": "B2",
+        "position": 1,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "gone [[000000000000000000000000S8]]",
+        "deleted_at": "DELETED",
+        "due_date": null,
+        "id": "B4",
+        "page_id": "B1",
+        "parent_id": "B1",
+        "position": 2,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "page",
+        "content": "Alpha",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B5",
+        "page_id": "B5",
+        "parent_id": null,
+        "position": 2,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "page",
+        "content": "Beta",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B6",
+        "page_id": "B6",
+        "parent_id": null,
+        "position": 3,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "page",
+        "content": "Gamma",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B7",
+        "page_id": "B7",
+        "parent_id": null,
+        "position": 4,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "page",
+        "content": "Delta",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B8",
+        "page_id": "B8",
+        "parent_id": null,
+        "position": 5,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "page",
+        "content": "Other [[000000000000000000000000S8]]",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B9",
+        "page_id": "B9",
+        "parent_id": null,
+        "position": 6,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      }
+    ],
+    "op_log_digest": {
+      "count": 6,
+      "ops": [
+        {
+          "op_type": "edit_block"
+        },
+        {
+          "op_type": "edit_block"
+        },
+        {
+          "op_type": "edit_block"
+        },
+        {
+          "op_type": "edit_block"
+        },
+        {
+          "op_type": "edit_block"
+        },
+        {
+          "op_type": "delete_block"
+        }
+      ]
+    },
+    "page_links": [
+      {
+        "kind": "page_link",
+        "source_id": "B1",
+        "source_page_id": "B1",
+        "target_id": "B5"
+      },
+      {
+        "kind": "page_link",
+        "source_id": "B2",
+        "source_page_id": "B1",
+        "target_id": "B6"
+      },
+      {
+        "kind": "page_link",
+        "source_id": "B3",
+        "source_page_id": "B1",
+        "target_id": "B7"
+      },
+      {
+        "kind": "page_link",
+        "source_id": "B4",
+        "source_page_id": "B1",
+        "target_id": "B8"
+      },
+      {
+        "kind": "page_link",
+        "source_id": "B9",
+        "source_page_id": "B9",
+        "target_id": "B8"
+      }
+    ],
+    "properties": []
+  },
+  "expected_queries": [
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "linked_from_page",
+      "rows": ["B7", "B6", "B5"],
+      "total_count": 3
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "not_linked_from_page",
+      "rows": ["B9", "B8", "B3", "B2", "B1"],
+      "total_count": 5
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "linked_from_other_page",
+      "rows": ["B8"],
+      "total_count": 1
+    }
+  ],
+  "name": "query_linked_from_page",
+  "ops": [
+    {
+      "args": {
+        "blockId": "S1",
+        "toText": "Source [[000000000000000000000000S5]]"
+      },
+      "command": "edit_block"
+    },
+    {
+      "args": {
+        "blockId": "S2",
+        "toText": "see [[000000000000000000000000S6]]"
+      },
+      "command": "edit_block"
+    },
+    {
+      "args": {
+        "blockId": "S3",
+        "toText": "deep [[000000000000000000000000S7]]"
+      },
+      "command": "edit_block"
+    },
+    {
+      "args": {
+        "blockId": "S4",
+        "toText": "gone [[000000000000000000000000S8]]"
+      },
+      "command": "edit_block"
+    },
+    {
+      "args": {
+        "blockId": "S9",
+        "toText": "Other [[000000000000000000000000S8]]"
+      },
+      "command": "edit_block"
+    },
+    {
+      "args": {
+        "blockId": "S4"
+      },
+      "command": "delete_block"
+    }
+  ],
+  "queries": [
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "source": "S1",
+              "type": "LinkedFrom"
+            },
+            "type": "Leaf"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "comment": "B5, B6 and B7: the targets of B1's title, its child and its grandchild; not B8, linked only from the trashed B4.",
+      "name": "linked_from_page"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "child": {
+              "primitive": {
+                "source": "S1",
+                "type": "LinkedFrom"
+              },
+              "type": "Leaf"
+            },
+            "type": "Not"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "comment": "Every other live block.",
+      "name": "not_linked_from_page"
+    },
+    {
+      "args": {
+        "request": {
+          "filter": {
+            "primitive": {
+              "source": "S9",
+              "type": "LinkedFrom"
+            },
+            "type": "Leaf"
+          },
+          "limit": 100,
+          "spaceId": "$SPACE"
+        }
+      },
+      "command": "run_advanced_query",
+      "comment": "B8, which B9's title links to.",
+      "name": "linked_from_other_page"
+    }
+  ],
+  "seed": {
+    "blocks": [
+      {
+        "block_type": "page",
+        "content": "Source",
+        "id": "S1",
+        "parent_id": null,
+        "position": 1
+      },
+      {
+        "block_type": "content",
+        "content": "placeholder",
+        "id": "S2",
+        "parent_id": "S1",
+        "position": 1
+      },
+      {
+        "block_type": "content",
+        "content": "placeholder",
+        "id": "S3",
+        "parent_id": "S2",
+        "position": 1
+      },
+      {
+        "block_type": "content",
+        "content": "placeholder",
+        "id": "S4",
+        "parent_id": "S1",
+        "position": 2
+      },
+      {
+        "block_type": "page",
+        "content": "Alpha",
+        "id": "S5",
+        "parent_id": null,
+        "position": 2
+      },
+      {
+        "block_type": "page",
+        "content": "Beta",
+        "id": "S6",
+        "parent_id": null,
+        "position": 3
+      },
+      {
+        "block_type": "page",
+        "content": "Gamma",
+        "id": "S7",
+        "parent_id": null,
+        "position": 4
+      },
+      {
+        "block_type": "page",
+        "content": "Delta",
+        "id": "S8",
+        "parent_id": null,
+        "position": 5
+      },
+      {
+        "block_type": "page",
+        "content": "Other",
+        "id": "S9",
+        "parent_id": null,
+        "position": 6
+      }
+    ],
+    "properties": [],
+    "tags": []
+  }
+}

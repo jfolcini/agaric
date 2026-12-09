@@ -813,7 +813,7 @@
         "request": {
           "filter": {
             "primitive": {
-              "source": "S5",
+              "source": "S2",
               "type": "LinkedFrom"
             },
             "type": "Leaf"
@@ -823,7 +823,7 @@
         }
       },
       "command": "run_advanced_query",
-      "comment": "B1 and B4, the two blocks B5 links to.",
+      "comment": "B1 and B4, the blocks the body of page B2 links to.",
       "name": "linked_from"
     },
     {
@@ -832,7 +832,7 @@
           "filter": {
             "child": {
               "primitive": {
-                "source": "S5",
+                "source": "S2",
                 "type": "LinkedFrom"
               },
               "type": "Leaf"
@@ -844,7 +844,7 @@
         }
       },
       "command": "run_advanced_query",
-      "comment": "The other five, B5 itself included.",
+      "comment": "The other five, the page B2 itself included.",
       "name": "not_linked_from"
     },
     {

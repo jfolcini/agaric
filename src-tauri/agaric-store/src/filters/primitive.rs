@@ -116,10 +116,10 @@ pub enum FilterPrimitive {
     /// l.target_id = ?)`. The richer "target is itself a `FilterExpr`" form
     /// is a deliberate follow-up; this leaf takes a concrete id.
     LinksTo { target: String },
-    /// #1455 — block has an INBOUND link FROM the concrete `source` block id
-    /// (inverse of [`FilterPrimitive::LinksTo`]): `EXISTS (SELECT 1 FROM block_links l WHERE
-    /// l.target_id = b.id AND l.source_id = ?)`. The richer FilterExpr-source
-    /// form is a follow-up; this leaf takes a concrete id.
+    /// #1455 — block has an INBOUND link FROM the page `source`: a link held
+    /// by any live block on that page, its title row included (links are
+    /// stored against the block that holds them). The richer FilterExpr-source
+    /// form is a follow-up; this leaf takes a concrete page id.
     LinkedFrom { source: String },
     /// #1455 — block's PARENT row satisfies the nested `matcher` expression:
     /// `EXISTS (SELECT 1 FROM blocks p WHERE p.id = b.parent_id AND
@@ -821,9 +821,10 @@ impl FilterPrimitive {
             FilterPrimitive::Priority { .. }
             | FilterPrimitive::LastEdited { .. }
             | FilterPrimitive::State { .. }
-            // #1455 — `LinksTo`/`LinkedFrom` are single-edge `EXISTS`
-            // subqueries served by `idx_block_links_source` /
-            // `idx_block_links_target`; cheap, but a correlated `EXISTS`
+            // #1455 — `LinksTo`/`LinkedFrom` are `EXISTS` subqueries served
+            // by the `block_links` primary key / `idx_block_links_target`
+            // (`LinkedFrom` adds a primary-key lookup of the source row to
+            // read its page); cheap, but a correlated `EXISTS`
             // ranks just above a per-row column test.
             | FilterPrimitive::LinksTo { .. }
             | FilterPrimitive::LinkedFrom { .. }

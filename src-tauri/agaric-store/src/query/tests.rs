@@ -2786,30 +2786,47 @@ async fn links_to_matches_only_blocks_with_outbound_edge() {
     );
 }
 
+/// Insert a block that sits on page `page_id` (a page row passes its own id).
+async fn insert_on_page(
+    pool: &SqlitePool,
+    id: &str,
+    block_type: &str,
+    page_id: &str,
+    trashed: bool,
+) {
+    sqlx::query(
+        "INSERT INTO blocks (id, block_type, content, space_id, parent_id, page_id, position, deleted_at) \
+         VALUES (?, ?, ?, ?, ?, ?, 1, ?)",
+    )
+    .bind(id)
+    .bind(block_type)
+    .bind(format!("content {id}"))
+    .bind(SPACE)
+    .bind((id != page_id).then_some(page_id))
+    .bind(page_id)
+    .bind(trashed.then_some(1_i64))
+    .execute(pool)
+    .await
+    .unwrap();
+}
+
 #[tokio::test]
-async fn linked_from_matches_only_blocks_with_inbound_edge() {
+async fn linked_from_matches_links_held_by_any_live_block_on_the_page() {
     let (pool, _d) = test_pool().await;
     seed(&pool).await;
-    insert_block(
-        &pool,
-        LINK_SOURCE,
-        Some(SPACE),
-        "content",
-        None,
-        None,
-        Some(9),
-    )
-    .await;
-    // The source links INTO B2 and B4 (inbound for those).
-    insert_link(&pool, LINK_SOURCE, "01B2000000000000000000000").await;
-    insert_link(&pool, LINK_SOURCE, "01B4000000000000000000000").await;
-    // A red herring edge from a different source.
-    insert_link(
-        &pool,
-        "01B1000000000000000000000",
-        "01B3000000000000000000000",
-    )
-    .await;
+    const BODY: &str = "01SOURCEBODY0000000000000B";
+    const TRASHED: &str = "01SOURCETRASH000000000000D";
+    const ELSEWHERE: &str = "01ELSEWHERE00000000000000E";
+    insert_on_page(&pool, LINK_SOURCE, "page", LINK_SOURCE, false).await;
+    insert_on_page(&pool, BODY, "content", LINK_SOURCE, false).await;
+    insert_on_page(&pool, TRASHED, "content", LINK_SOURCE, true).await;
+    insert_on_page(&pool, ELSEWHERE, "page", ELSEWHERE, false).await;
+    // The page's title row and a body block each hold a link.
+    insert_link(&pool, LINK_SOURCE, "01B1000000000000000000000").await;
+    insert_link(&pool, BODY, "01B2000000000000000000000").await;
+    // A trashed block on the page and another page hold the rest.
+    insert_link(&pool, TRASHED, "01B3000000000000000000000").await;
+    insert_link(&pool, ELSEWHERE, "01B4000000000000000000000").await;
 
     let resp = compile_and_run(
         &pool,
@@ -2822,8 +2839,8 @@ async fn linked_from_matches_only_blocks_with_inbound_edge() {
 
     assert_eq!(
         ids(&resp),
-        set(&["01B2000000000000000000000", "01B4000000000000000000000"]),
-        "linked-from must match exactly the blocks with an inbound edge from the source"
+        set(&["01B1000000000000000000000", "01B2000000000000000000000"]),
+        "linked-from a page must match the targets of every live block on it"
     );
 }
 
