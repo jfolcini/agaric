@@ -64,7 +64,7 @@ src/
 └── lib/__tests__/        # Utility + wrapper tests.
 ```
 
-Property-based Vitest tests end `.property.test.ts` and WebdriverIO specs `.e2e.ts`; a file named otherwise never runs, and no check catches it.
+A Vitest file ends `.test.ts(x)` (property-based: `.property.test.ts`) and a WebdriverIO spec `.e2e.ts`; a name that ends otherwise (`foo.test.property.ts`) never runs, and no check catches it.
 
 ## Shared setup (`src/test-setup.ts`)
 
