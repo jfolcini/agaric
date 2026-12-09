@@ -261,6 +261,10 @@ MCP_PATH_RE='^src-tauri/src/mcp/.*\.rs$|^src-tauri/src/commands/mcp\.rs$|^src-ta
 # Defined up here so `--self-test` below can drive it directly.
 CI_PATH_RE='^\.github/|^scripts/|^\.claude/|prek\.toml$|\.taplo\.toml$|lychee\.toml$|\.gitleaks\.toml$|^justfile$|^\.editorconfig$|^\.vscode/|^mutation-accepted\.tsv$|^(\.nsprc|osv-scanner\.toml|\.oxlintrc\.json|\.oxfmtrc\.json|_typos\.toml|\.mcp\.json|components\.json)$|^packaging/'
 
+# Frontend sources and the FE build/config surface: sets HAS_TS, and the
+# fail-closed arm below counts it as recognised.
+FE_PATH_RE='^src/|^e2e/|\.(ts|tsx|js|jsx|css)$|package(-lock)?\.json$|(vite|vitest|tailwind|postcss)\.config\.|tsconfig.*\.json$|index\.html$|^stryker\.(config|modules|vitest\.config)\.mjs$'
+
 # Shell scripts the RUST phases depend on. These are CI-attributable for
 # Phase A purposes (shellcheck still runs), but a change to
 # one also has to re-run the Rust phases, because each determines what those
@@ -2528,7 +2532,7 @@ else
   # ...and scripts whose only hook would otherwise be skipped (HOOK_OWNER_*).
   has_match "$HOOK_OWNER_RS_RE" && HAS_RS=1
   # Frontend: TS/JS/CSS sources, e2e specs, and the FE build/config surface.
-  has_match '^src/|^e2e/|\.(ts|tsx|js|jsx|css)$|package(-lock)?\.json$|(vite|vitest|tailwind|postcss)\.config\.|tsconfig.*\.json$|index\.html$|^stryker\.(config|modules|vitest\.config)\.mjs$' && HAS_TS=1
+  has_match "$FE_PATH_RE" && HAS_TS=1
   has_match "$HOOK_OWNER_TS_RE" && HAS_TS=1
   # CI/tooling: workflows plus the lint-tool configs the CI lint job keys on.
   has_match "$CI_PATH_RE" && HAS_CI=1
@@ -2575,7 +2579,7 @@ else
   # is NOT over-escalated to the full suite. A file matching none of these set
   # no flag → fail closed.
   unrec_docs='^(docs/|.*\.md$|LICENSE([.-].*)?$|NOTICE$|AUTHORS$|CHANGELOG$)'
-  unrec_fe='^src/|^e2e/|\.(ts|tsx|js|jsx|css)$|package(-lock)?\.json$|(vite|vitest|tailwind|postcss)\.config\.|tsconfig.*\.json$|index\.html$|^stryker\.(config|modules|vitest\.config)\.mjs$'
+  unrec_fe="$FE_PATH_RE"
   unrec_be='\.rs$|^src-tauri/Cargo\.(toml|lock)$|^src-tauri/migrations/.*\.sql$'
   # Reuse the SAME constant the classifier uses. This was a verbatim copy,
   # so narrowing or widening one arm silently left the other behind — and
