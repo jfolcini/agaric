@@ -3159,15 +3159,15 @@ body:has([data-slot='dialog-content'], [data-slot='alert-dialog-content']) [data
    the Animations setting and reduced motion reach them. A path is picked by its
    `d`, not its place: lucide reorders an icon's paths between versions, and a
    miss is only no motion. The svg shows what leaves its box. */
+.lucide-trash,
+.lucide-external-link {
+  overflow: visible;
+}
 /* The sidebar's icons move at half the pace of the rest, which in its rows read
    as hurried: twice `:root`'s factor, from `--duration-moderate` because a
    custom property that names itself is a cycle. */
 [data-sidebar='sidebar'] {
   --duration-icon: calc(4 * var(--duration-moderate));
-}
-.lucide-trash,
-.lucide-external-link {
-  overflow: visible;
 }
 .lucide-trash > path:is([d='M3 6h18'], [d^='M8 6V4']) {
   transform-box: view-box;

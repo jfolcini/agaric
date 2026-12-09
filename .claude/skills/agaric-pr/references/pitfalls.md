@@ -22,7 +22,7 @@ Worktrees share one `.git`, so `origin/main` can advance under you. Resetting on
 
 ### A commit on a Dependabot branch survives only if you make it survive
 
-Dependabot force-pushes its branch on rebase or supersession, sometimes under a new PR number, and a human commit on it vanishes. A fix that stands alone (a test assertion, an `overrides` entry) goes in its own PR off `main`. One that cannot (a relock without the bump is meaningless) goes on the Dependabot branch: comment on the PR with what broke and what you did, verify the push by SHA, and merge with `gh pr merge <n> --squash --subject "<human commit subject>"` so the diagnosis is the headline.
+Dependabot force-pushes its branch on rebase or supersession, sometimes under a new PR number, and a human commit on it vanishes. A fix that stands alone (a test assertion, an `overrides` entry) goes in its own PR off `main`. One that cannot (a relock without the bump is meaningless) goes on the Dependabot branch: comment on the PR with what broke and what you did, verify the push by SHA, and merge with `gh api -X PUT repos/jfolcini/agaric/pulls/<n>/merge -f merge_method=squash -f commit_title='<human commit subject>' -f sha=<head>` so the diagnosis is the headline.
 
 Never take a Dependabot `Cargo.lock` verbatim: it is a snapshot of an older `main` and reverts any bump landed since (an advisory fix). Apply its lock hunks three-way onto `main`; a local `cargo update -p X --precise V`, or adding a dependency, can re-point unrelated edges (`windows-sys`, `syn`), so read the lock diff either way, put stray edges back by hand, and confirm with `cargo metadata --locked` in `src-tauri` and `src-tauri/fuzz`.
 

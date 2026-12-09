@@ -47,16 +47,16 @@
 #             commands, when the range touches frontend or Rust code. Left
 #             to CI as in C2.
 #
-#   Phase F — `agaric-mcp` release build + MCP UDS smoke + externalBin
-#             host-triple verify. **Only when MCP paths change**
+#   Phase F — `agaric-mcp` dev build + MCP UDS smoke + externalBin
+#             host-triple verify, as CI's `mcp-tests` runs them. **Only when MCP paths change**
 #             (`src-tauri/src/mcp/**/*.rs`, `src-tauri/src/commands/mcp.rs`,
 #             `src-tauri/src/bin/agaric-mcp.rs`, `src-tauri/binaries/`).
 #             The directory arm is anchored to `.rs` (#4419): the bare
 #             prefix also matched `mcp/AGENTS.md` and the `.snap`
-#             fixtures, so a docs-only edit paid a full release build.
+#             fixtures, so a docs-only edit paid a full build.
 #             See MCP_PATH_RE for the authoritative pattern.
-#             Skipped for unrelated pushes — the release build is the
-#             slowest non-test step and most pushes don't touch MCP.
+#             Skipped for unrelated pushes — the build is the slowest
+#             non-test step and most pushes don't touch MCP.
 #
 #   Phase G — warn-only `npm audit signatures`, when the range moves an npm
 #             manifest.
@@ -213,7 +213,7 @@ e2e_related_phase() { # <phase> <what> <command…>
 }
 
 # ── MCP change classifier (#4419) ──────────────────────────────────
-# Which changed paths force Phase F (the `agaric-mcp` RELEASE build, the
+# Which changed paths force Phase F (the `agaric-mcp` build, the
 # UDS smoke and the externalBin pin verification). Only things that end
 # up IN that binary belong here.
 #
@@ -2500,7 +2500,7 @@ else
   has_match '\.md$|^docs/' && HAS_DOCS=1
   # MCP gate: only the binary, its module, the Tauri command wrapper, and
   # the prebuilt-binary directory. Catches the surface that affects the
-  # agaric-mcp release build + UDS smoke + externalBin pin verification.
+  # agaric-mcp build + UDS smoke + externalBin pin verification.
   has_match "$MCP_PATH_RE" && HAS_MCP=1
 
   # Fail-closed for UNRECOGNIZED non-docs paths.
@@ -2845,18 +2845,20 @@ if [ "$HAS_RS" = "1" ] && [ "$SQLX_SKIPPED" = "0" ]; then
 fi
 
 # ── Phase F: MCP build + UDS smoke + externalBin verify (gated) ────
-# Only runs when MCP-related paths are in the push range. The release
-# build is the slowest non-test step in the verifier; gating it on the
+# Only runs when MCP-related paths are in the push range. The build is
+# the slowest non-test step in the verifier; gating it on the
 # narrow MCP surface keeps unrelated pushes fast.
 
 if [ "$HAS_MCP" = "1" ]; then
   echo ""
   echo "→ Phase F: MCP UDS smoke + externalBin verify (MCP paths touched)"
 
-  # The smoke runs the built `agaric-mcp` bridge, so the release build goes first.
+  # The smoke runs the bridge `bridge_binary()` finds, which prefers
+  # `target/debug/`: building the dev profile, as CI's `mcp-tests` does, keeps
+  # a stale debug binary from standing in for this build.
   extbin_log="$(mktemp -t pre-push-extbin.XXXXXX)"
-  if ! node scripts/prepare-external-bins.mjs >"$extbin_log" 2>&1; then
-    echo "  ✗ prepare-external-bins.mjs (release) failed"
+  if ! node scripts/prepare-external-bins.mjs --profile dev >"$extbin_log" 2>&1; then
+    echo "  ✗ prepare-external-bins.mjs (dev) failed"
     tail -100 "$extbin_log" | sed 's/^/      /'
     rm -f "$extbin_log"
     exit 1
@@ -2874,7 +2876,7 @@ if [ "$HAS_MCP" = "1" ]; then
   rm -f "$smoke_log"
   echo "  ✓ MCP UDS smoke"
 
-  if ! src-tauri/target/release/agaric-mcp --version >/dev/null 2>&1; then
+  if ! src-tauri/target/debug/agaric-mcp --version >/dev/null 2>&1; then
     echo "  ✗ agaric-mcp --version failed"
     exit 1
   fi
@@ -2887,7 +2889,7 @@ if [ "$HAS_MCP" = "1" ]; then
     echo "  ✗ externalBin artifact missing: src-tauri/binaries/agaric-mcp-$HOST_TRIPLE"
     exit 1
   fi
-  echo "  ✓ externalBin (release + --version + artifact for $HOST_TRIPLE)"
+  echo "  ✓ externalBin (dev build + --version + artifact for $HOST_TRIPLE)"
 fi
 
 # ── Phase G: warn-only npm audit signatures (do not block push) ────

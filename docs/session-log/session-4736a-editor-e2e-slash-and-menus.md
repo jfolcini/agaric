@@ -1,4 +1,4 @@
-# Session 4736 — editor e2e coverage: slash families, Turn into, Format and block menus
+# Session 4736a — editor e2e coverage: slash families, Turn into, Format and block menus
 
 Issue #7343, editor area, first of two PRs. The area report's rows were re-checked against `main` at 390ca64 before building; every row taken here was still uncovered.
 
