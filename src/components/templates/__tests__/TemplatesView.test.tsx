@@ -17,9 +17,9 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { toast } from 'sonner'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { axe } from 'vitest-axe'
 
 import { emptyPage, makeBlockRow } from '@/__tests__/fixtures'
-import { axe } from '@/__tests__/helpers/axe'
 import {
   type CommandReturns,
   deferred,

@@ -8,6 +8,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { useAppKeyboardShortcuts } from '@/hooks/useAppKeyboardShortcuts'
 import { stepInterfaceZoom, useInterfaceZoom } from '@/hooks/useInterfaceZoom'
+import type { UiCopy } from '@/lib/i18n'
 import { setCustomShortcut } from '@/lib/keyboard-config'
 import { logger } from '@/lib/logger'
 import { INTERFACE_ZOOM_LEVELS } from '@/lib/preferences'
@@ -21,7 +22,7 @@ vi.mock('@/lib/logger', () => ({
 }))
 
 const KEY = 'agaric-interface-zoom'
-const t = (key: string): string => key
+const t = (key: string) => key as UiCopy
 
 /** The app shell: the shortcut listeners plus the hook that applies the zoom. */
 function mountShell() {

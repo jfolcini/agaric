@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { TabBar } from '@/components/layout/TabBar'
@@ -345,7 +345,7 @@ describe('TabBar', () => {
      * happy-dom lays nothing out. Line them up in DOM order, 10px apart.
      */
     function layOutTabs(widths: readonly number[] = [90, 90, 90]): void {
-      vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
+      const spy = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
         this: Element,
       ) {
         const tab = this.closest('[role="tab"]')
@@ -353,6 +353,7 @@ describe('TabBar', () => {
         const left = widths.slice(0, index).reduce((sum, width) => sum + width + 10, 0)
         return new DOMRect(left, 0, widths[index] ?? 90, 28)
       })
+      onTestFinished(() => spy.mockRestore())
     }
 
     it('moves a tab with Space, ArrowRight, Space, and the arrow does not switch tabs', async () => {

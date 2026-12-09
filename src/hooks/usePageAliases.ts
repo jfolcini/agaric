@@ -17,6 +17,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { announce } from '@/lib/announcer'
 import { unwrap, validationCode } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
+import type { UiCopy } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 import { subscribeToNameChanges } from '@/lib/name-change-bus'
 import { notify } from '@/lib/notify'
@@ -60,7 +61,7 @@ export interface UsePageAliasesReturn {
  * in `useTranslation` itself, which would force every renderHook test
  * to wrap with `I18nextProvider`).
  */
-export function usePageAliases(pageId: string, t: (key: string) => string): UsePageAliasesReturn {
+export function usePageAliases(pageId: string, t: (key: string) => UiCopy): UsePageAliasesReturn {
   const [aliases, setAliases] = useState<string[]>([])
   // Navigating keeps this hook mounted: drop the page left's aliases in the
   // render that changes the page, so the new header never paints them.

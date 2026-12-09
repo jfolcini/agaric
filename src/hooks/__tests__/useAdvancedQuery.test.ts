@@ -40,6 +40,7 @@ import type {
   QueryGroup,
   SortKey,
 } from '@/lib/bindings'
+import { t } from '@/lib/i18n'
 import { queryClient } from '@/lib/query-client'
 import { useSpaceStore } from '@/stores/space'
 
@@ -173,6 +174,36 @@ describe('useAdvancedQuery — D2 inputs', () => {
     await waitFor(() => expect(result.current.loading).toBe(false))
     expect(result.current.aggregates).toEqual([{ op: 'count', value: null, count: 7 }])
     expect(result.current.groups).toBeNull()
+  })
+})
+
+// #7341 — the error banner shows the failure through `formatErrorForDisplay`.
+describe('useAdvancedQuery — a rejected query', () => {
+  it('shows an Error without its Rust display prefix', async () => {
+    mockedRun.mockRejectedValue(new Error('Validation error: sort key unknown'))
+    const { result } = renderHook(() => useAdvancedQuery({ filters: [] }))
+
+    await waitFor(() => {
+      expect(result.current.error).toBe('sort key unknown')
+    })
+  })
+
+  it('translates a coded validation refusal by its code', async () => {
+    mockedRun.mockRejectedValue({ kind: 'validation', code: 'InvalidFilter', message: 'bad key' })
+    const { result } = renderHook(() => useAdvancedQuery({ filters: [] }))
+
+    await waitFor(() => {
+      expect(result.current.error).toBe(t('pageBrowser.filter.invalidFilter'))
+    })
+  })
+
+  it('shows the generic copy for a storage failure', async () => {
+    mockedRun.mockRejectedValue({ kind: 'database', message: 'Database error: locked' })
+    const { result } = renderHook(() => useAdvancedQuery({ filters: [] }))
+
+    await waitFor(() => {
+      expect(result.current.error).toBe(t('query.failed'))
+    })
   })
 })
 

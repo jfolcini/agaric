@@ -14,11 +14,11 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createElement } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { axe } from 'vitest-axe'
 import type { StoreApi } from 'zustand'
 import { createStore } from 'zustand'
 
 import { makeBlock } from '@/__tests__/fixtures'
-import { axe } from '@/__tests__/helpers/axe'
 import { extractHeadings, PageOutline } from '@/components/pages/PageOutline'
 import type { FlatBlock } from '@/stores/page-blocks'
 import { PageBlockContext, type PageBlockState } from '@/stores/page-blocks'
@@ -41,6 +41,7 @@ function createTestStore(blocks: FlatBlock[]): StoreApi<PageBlockState> {
     seeding: null,
     getBlockById: (id: string) => blocksById.get(id),
     holdLoads: () => () => undefined,
+    optimisticWrite: vi.fn(),
     load: vi.fn(),
     createBelow: vi.fn(),
     edit: vi.fn(),

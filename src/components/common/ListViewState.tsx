@@ -28,7 +28,8 @@ import type React from 'react'
 
 import { LoadingSkeleton } from '@/components/rendering/LoadingSkeleton'
 import { Button } from '@/components/ui/button'
-import { t } from '@/lib/i18n'
+import { type ErrorOrCopy, formatErrorForDisplay } from '@/lib/error-display'
+import { t, type UiCopy } from '@/lib/i18n'
 
 /**
  * The error card `ListViewState` renders when a load has settled in failure.
@@ -42,12 +43,13 @@ import { t } from '@/lib/i18n'
  * three-way branching inline rather than through `ListViewState`, and must
  * still render the identical card.
  */
-export function ListErrorState({
-  message,
+export function ListErrorState<E>({
+  error,
   onRetry,
   testId = 'list-error-state',
 }: {
-  message?: string | undefined
+  /** Translated copy, or the caught error itself; the generic copy when omitted. */
+  error?: ErrorOrCopy<E> | undefined
   onRetry?: (() => void) | undefined
   testId?: string | undefined
 }): React.ReactElement {
@@ -57,7 +59,9 @@ export function ListErrorState({
       role="alert"
       data-testid={testId}
     >
-      <p className="text-sm font-medium">{message ?? t('error.loadFailed')}</p>
+      <p className="text-sm font-medium">
+        {error === undefined ? t('error.loadFailed') : formatErrorForDisplay(error)}
+      </p>
       {onRetry && (
         <Button variant="alert" size="sm" onClick={onRetry} data-testid={`${testId}-retry`}>
           {t('action.retry')}
@@ -96,7 +100,7 @@ export interface ListViewStateProps<T> {
    * string) or `true` for the generic one. The empty branch is reachable only
    * on a settled SUCCESS once this is set.
    */
-  error?: string | boolean | null | undefined
+  error?: UiCopy | boolean | null | undefined
   /**
    * Re-run the failed load. Rendered as the Retry button on the error card —
    * `docs/UX.md` § UI primitives requires that error states include a way to
@@ -128,7 +132,7 @@ export function ListViewState<T>({
   //    empty branch: that ordering is the fix. Items already on screen are
   //    kept under the card (a refresh that fails should not blank the list).
   const errorCard = !loading && error && (
-    <ListErrorState message={typeof error === 'string' ? error : undefined} onRetry={onRetry} />
+    <ListErrorState error={typeof error === 'string' ? error : undefined} onRetry={onRetry} />
   )
   if (errorCard && items.length === 0) return errorCard
 

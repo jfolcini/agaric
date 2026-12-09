@@ -46,6 +46,7 @@ import { isAppError, unwrap, validationCode } from '@/lib/app-error'
 import { commands, type PageBuffer } from '@/lib/bindings'
 import { writeText } from '@/lib/clipboard'
 import { formatErrorForDisplay } from '@/lib/error-display'
+import type { UiCopy } from '@/lib/i18n'
 import { getShortcutKeys, matchesShortcutBinding } from '@/lib/keyboard-config'
 import { diffLines } from '@/lib/line-diff'
 import { logger } from '@/lib/logger'
@@ -201,7 +202,7 @@ export function PageSourceEditor({
   const [loadFailed, setLoadFailed] = useState(false)
   const [saving, setSaving] = useState(false)
   const savingRef = useRef(false)
-  const [saveError, setSaveError] = useState<string | null>(null)
+  const [saveError, setSaveError] = useState<UiCopy | null>(null)
   const [confirmingDeleteAll, setConfirmingDeleteAll] = useState(false)
   const [confirmingDiscard, setConfirmingDiscard] = useState(false)
   // The page now, after a save found it changed since `opened.base`.

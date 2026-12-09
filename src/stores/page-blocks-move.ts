@@ -8,7 +8,11 @@ import type { MoveResponse } from '@/lib/bindings'
 import { logger } from '@/lib/logger'
 import { buildFlatTree, buildIndexById, getDragDescendants, type FlatBlock } from '@/lib/tree-utils'
 import { cloneBlocksByIdWith } from '@/stores/page-blocks-map'
-import type { PageBlockState } from '@/stores/page-blocks-types'
+import type {
+  PageBlockState,
+  ProvisionalMoveHandle,
+  SplicedBlocks,
+} from '@/stores/page-blocks-types'
 
 /**
  * Whether landing the moved run under `wantParent` would make a moved block
@@ -182,36 +186,19 @@ export function mergedTree(
   return { blocks, childIds }
 }
 
-/** What the resolve path needs to heal or roll back a provisional move. */
-export interface ProvisionalMoveHandle {
-  /** The moved block's id. */
-  blockId: string
-  /** `blocks`/`blocksById` before the splice: the exact rollback target. */
-  prevBlocks: FlatBlock[]
-  prevById: Map<string, FlatBlock>
-  /** The `blocks` the splice produced, for the reference-equality checks. */
-  provBlocks: FlatBlock[]
-  /** The moved block's flat index and parent after the splice. */
-  provIndex: number
-  provParent: string | null
-}
-
 /**
  * Apply an optimistic splice synchronously, before the caller's `move_block`
  * IPC (#2849). The moved block keeps its stored `position` (array order is
  * authoritative); `touchedIds` names the objects the splice re-allocated, empty
  * for a same-parent swap.
  *
- * Call it inside `enqueueMove`, with no await before it, so a queued second
- * press computes against this applied state (#774).
+ * `optimisticWrite` calls it in the block's queue; any other caller calls it
+ * before its first await, so the next press computes against this state.
  */
 export function applyProvisionalMove(
   set: MoveSet,
   blockId: string,
-  computeSpliced: (state: PageBlockState) => {
-    blocks: FlatBlock[]
-    touchedIds: Iterable<string>
-  },
+  computeSpliced: (state: PageBlockState) => SplicedBlocks,
 ): ProvisionalMoveHandle {
   let handle: ProvisionalMoveHandle | undefined
   set((state) => {

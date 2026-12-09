@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 
 import { formatErrorForDisplay, VALIDATION_CODE_KEYS } from '@/lib/error-display'
-import { i18n } from '@/lib/i18n'
+import { i18n, type UiCopy } from '@/lib/i18n'
 import { loadLocale } from '@/lib/i18n/set-locale'
 import { PREFERENCES, removePreference, writePreference } from '@/lib/preferences'
 
@@ -11,13 +11,15 @@ afterEach(() => {
 })
 
 describe('formatErrorForDisplay', () => {
-  it('passes plain strings through verbatim regardless of debug mode', () => {
-    expect(formatErrorForDisplay('Could not save', { debug: false })).toBe('Could not save')
-    expect(formatErrorForDisplay('Could not save', { debug: true })).toBe('Could not save')
+  it('passes translated copy through verbatim regardless of debug mode', () => {
+    const copy = 'Could not save' as UiCopy
+    expect(formatErrorForDisplay(copy, { debug: false })).toBe('Could not save')
+    expect(formatErrorForDisplay(copy, { debug: true })).toBe('Could not save')
   })
 
-  it('coerces numbers to a string', () => {
-    expect(formatErrorForDisplay(42, { debug: true })).toBe('42')
+  it('coerces a thrown number to a string', () => {
+    const thrown: unknown = 42
+    expect(formatErrorForDisplay(thrown, { debug: true })).toBe('42')
   })
 
   it('strips the Rust Display prefix from an Error message', () => {
@@ -32,12 +34,12 @@ describe('formatErrorForDisplay', () => {
 
   describe('unrecognised throws (fallback)', () => {
     it('uses the caller fallback instead of String(err) for non-Error values', () => {
-      expect(formatErrorForDisplay(undefined, { fallback: 'Failed to rename' })).toBe(
+      expect(formatErrorForDisplay(undefined, { fallback: 'Failed to rename' as UiCopy })).toBe(
         'Failed to rename',
       )
-      expect(formatErrorForDisplay({ not: 'an error' }, { fallback: 'Sync failed' })).toBe(
-        'Sync failed',
-      )
+      expect(
+        formatErrorForDisplay({ not: 'an error' }, { fallback: 'Sync failed' as UiCopy }),
+      ).toBe('Sync failed')
     })
 
     it('falls back to String(err) when no fallback is supplied', () => {
@@ -45,11 +47,13 @@ describe('formatErrorForDisplay', () => {
     })
 
     it('ignores the fallback for real Error / AppError values', () => {
-      expect(formatErrorForDisplay(new Error('boom'), { fallback: 'ignored' })).toBe('boom')
+      expect(formatErrorForDisplay(new Error('boom'), { fallback: 'ignored' as UiCopy })).toBe(
+        'boom',
+      )
       expect(
         formatErrorForDisplay(
           { kind: 'io', message: 'IO error: disk full' },
-          { fallback: 'ignored', debug: false },
+          { fallback: 'ignored' as UiCopy, debug: false },
         ),
       ).toBe('disk full')
     })

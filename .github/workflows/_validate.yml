@@ -573,6 +573,7 @@ jobs:
           scripts/ci-capacity-report.test.mjs
           scripts/session-log-guards.test.mjs
           scripts/pins.test.mjs
+          scripts/heavy-lock.test.mjs
           scripts/prune-advisory-waivers.test.mjs
           scripts/sbom.test.mjs
           scripts/e2e-related.test.mjs

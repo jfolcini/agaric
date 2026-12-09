@@ -10,9 +10,9 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event'
 import { toast } from 'sonner'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { axe } from 'vitest-axe'
 
 import { makeBlock, makePropertyRow } from '@/__tests__/fixtures'
-import { axe } from '@/__tests__/helpers/axe'
 import { answerInvokeFromMock, stubInvoke } from '@/__tests__/helpers/invoke'
 import { QueryResult } from '@/components/query/QueryResult'
 import { QueryResultTable, type TableColumn } from '@/components/query/QueryResultTable'

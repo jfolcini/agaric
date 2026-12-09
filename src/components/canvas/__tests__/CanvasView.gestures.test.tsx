@@ -10,8 +10,8 @@
 import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react'
 import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { axe } from 'vitest-axe'
 
-import { axe } from '@/__tests__/helpers/axe'
 import { useBlockResolve } from '@/components/block-tree/use-block-resolve'
 import {
   SCOPE,

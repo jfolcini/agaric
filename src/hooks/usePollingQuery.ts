@@ -14,11 +14,13 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 
+import { t, type UiCopy } from '@/lib/i18n'
+
 export interface UsePollingQueryOptions {
   /** Polling interval in milliseconds. */
   intervalMs: number
   /** Message stored in `error` state on failure. */
-  errorMessage?: string
+  errorMessage?: UiCopy
   /** Refetch when the window regains focus. Defaults to false. */
   refetchOnFocus?: boolean
   /** Skip polling when false. Defaults to true. */
@@ -48,7 +50,7 @@ export function usePollingQuery<T>(
   const { intervalMs, refetchOnFocus = false, enabled = true } = options
   const [data, setData] = useState<T | null>(null)
   const [loading, setLoading] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<UiCopy | null>(null)
 
   const optionsRef = useRef(options)
   useLayoutEffect(() => {
@@ -84,7 +86,7 @@ export function usePollingQuery<T>(
         setError(null)
       } catch {
         if (requestIdRef.current !== rid) return
-        setError(optionsRef.current.errorMessage ?? 'Request failed')
+        setError(optionsRef.current.errorMessage ?? t('error.loadFailed'))
       } finally {
         // A superseded request must not clear the newer request's spinner.
         if (requestIdRef.current === rid) setLoading(false)

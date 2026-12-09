@@ -129,7 +129,7 @@ function PageBrowserSettledEmptyState({
   if (isError) {
     return (
       <ListErrorState
-        message={t('pageBrowser.loadFailed')}
+        error={t('pageBrowser.loadFailed')}
         onRetry={onRetry}
         testId="page-browser-error-state"
       />

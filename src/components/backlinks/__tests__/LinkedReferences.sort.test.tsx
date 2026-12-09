@@ -9,8 +9,8 @@ import { invoke, type InvokeArgs } from '@tauri-apps/api/core'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { axe } from 'vitest-axe'
 
-import { axe } from '@/__tests__/helpers/axe'
 import { mockReactVirtual } from '@/__tests__/mocks/react-virtual'
 
 vi.mock('@tanstack/react-virtual', () => mockReactVirtual())
