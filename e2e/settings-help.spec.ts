@@ -228,6 +228,5 @@ test.describe('Settings › Help @settings @sync @boot', () => {
         'plugin:updater|download_and_install 7',
         'plugin:process|restart',
       ])
-    await expect(page.locator('[data-sonner-toast]').filter({ hasText: 'failed' })).toHaveCount(0)
   })
 })

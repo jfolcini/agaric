@@ -232,7 +232,7 @@ export function PageBrowserBatchToolbar({
   // `usePageDeleteAction.handleUndo` uses; it cascade-restores each root's
   // subtree, which is exactly what `deleteBlocksByIds` cascaded away.
   const handleUndoTrash = useCallback(
-    (ids: string[], spaceId: string | null) => {
+    (ids: string[], spaceId: string | null, count: number) => {
       commands
         .restoreBlocksByIds(ids)
         .then(unwrap)
@@ -241,7 +241,7 @@ export function PageBrowserBatchToolbar({
           // #5246 — the chips the trash struck through go live again.
           void useResolveStore.getState().refreshDeleted(spaceId)
           recordGraphStructureChange()
-          notify.success(t('pageBrowser.batch.trashUndone', { count: ids.length }))
+          notify.success(t('pageBrowser.batch.trashUndone', { count }))
         })
         .catch((err: unknown) => {
           logger.error('PageBrowserBatchToolbar', 'bulk trash undo failed', { ids }, err)
@@ -307,7 +307,7 @@ export function PageBrowserBatchToolbar({
       notify.success(t('pageBrowser.batch.trashed', { count }), {
         action: {
           label: t('action.undo'),
-          onClick: () => handleUndoTrash(ids, currentSpaceId),
+          onClick: () => handleUndoTrash(ids, currentSpaceId, count),
         },
       })
     } catch (err) {

@@ -578,6 +578,8 @@ test.describe('Edit as Markdown (#5140 Phase 4b) @editor @pages @markdown @mobil
     await expect(staticBlock(page, GS1)).toHaveCount(0)
 
     await reopenPage(page, PAGE)
+    // The emptied page holds only the empty first block it seeds on loading.
+    await expect(page.getByTestId('sortable-block')).toHaveCount(1)
     for (const id of [GS1, GS2, GS3, GS4, GS5]) await expect(staticBlock(page, id)).toHaveCount(0)
   })
 
