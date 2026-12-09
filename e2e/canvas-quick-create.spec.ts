@@ -168,7 +168,7 @@ async function expectConnected(
   expect(await storedEdges(page, id)).toEqual({})
 }
 
-test.describe('Canvas cards: quick-create connected cards (#7214) @canvas @pages', () => {
+test.describe('Canvas cards: quick-create connected cards (#7214) @canvas @pages @editor', () => {
   test.beforeEach(async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await waitForBoot(page)

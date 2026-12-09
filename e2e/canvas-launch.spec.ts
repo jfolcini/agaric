@@ -105,7 +105,7 @@ async function dragBy(page: Page, el: Locator, dx: number, dy: number): Promise<
   await page.mouse.up()
 }
 
-test.describe('Turning a page into a canvas (#7214) @canvas @pages', () => {
+test.describe('Turning a page into a canvas (#7214) @canvas @pages @editor', () => {
   test.beforeEach(async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await waitForBoot(page)

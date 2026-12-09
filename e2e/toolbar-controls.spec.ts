@@ -386,7 +386,7 @@ test.describe('Table ops selector (#1170) @editor', () => {
 // 4. Inline controls (BlockInlineControls gutter)
 // ===========================================================================
 
-test.describe('Inline controls — gutter (#1170) @editor', () => {
+test.describe('Inline controls — gutter (#1170) @editor @attachments', () => {
   test.beforeEach(async ({ page }) => {
     await waitForBoot(page)
   })
@@ -468,7 +468,7 @@ test.describe('Inline controls — gutter (#1170) @editor', () => {
 // the wrapper should mount. If this group proves flaky in a real run it can be
 // skipped; it is the most harness-dependent of the five.
 
-test.describe('Image resize / align toolbar (#1170) @editor', () => {
+test.describe('Image resize / align toolbar (#1170) @editor @attachments', () => {
   test.beforeEach(async ({ page }) => {
     await waitForBoot(page)
     await attachFile(page, BLOCK_GS_1, 'diagram.png', 'image/png', new Uint8Array(12345))

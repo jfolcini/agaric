@@ -38,7 +38,7 @@ function resolvedColor(page: Page, value: string): Promise<string> {
 }
 
 for (const profile of PROFILES) {
-  test.describe(`control heights on ${profile.name} @settings @search @mobile`, () => {
+  test.describe(`control heights on ${profile.name} @settings @search @mobile @pages`, () => {
     test.use(profile.use)
 
     test.beforeEach(async ({ page }) => {

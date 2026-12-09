@@ -120,7 +120,7 @@ async function dragBy(page: Page, el: Locator, dx: number, dy: number): Promise<
   await page.mouse.move(from.x + dx * k, from.y + dy * k)
 }
 
-test.describe('Canvas cards: select, move, delete (#7214) @canvas @pages', () => {
+test.describe('Canvas cards: select, move, delete (#7214) @canvas @pages @editor', () => {
   test.beforeEach(async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await waitForBoot(page)

@@ -133,7 +133,7 @@ async function toggle(page: Page, id: string): Promise<void> {
   await target.getByTestId('collapse-toggle').click()
 }
 
-test.describe('Heading folds @editor', () => {
+test.describe('Heading folds @editor @search', () => {
   let ids: Ids
   test.beforeEach(async ({ page }) => {
     await waitForBoot(page)

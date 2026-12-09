@@ -75,7 +75,7 @@ async function meetingPage(page: Page, title: string) {
   return { id: row.id, meetingDate: props.find((p) => p.key === 'meeting_date')?.value_date }
 }
 
-test.describe('/meeting makes a meeting page linked from the block @attachments @pages', () => {
+test.describe('/meeting makes a meeting page linked from the block @attachments @pages @editor', () => {
   test('from a template, with its files, reached through the link and again after leaving', async ({
     page,
   }) => {
@@ -124,7 +124,7 @@ test.describe('/meeting makes a meeting page linked from the block @attachments 
   })
 })
 
-test.describe('New meeting from the palette links the meeting from today’s journal @attachments @pages @search', () => {
+test.describe('New meeting from the palette links the meeting from today’s journal @attachments @pages @search @editor @journal', () => {
   test('the open journal shows the link, and the dialog remembers the template', async ({
     page,
   }) => {
@@ -164,7 +164,7 @@ test.describe('New meeting from the palette links the meeting from today’s jou
   })
 })
 
-test.describe('/meeting on a journal day dates the meeting that day and lays out its recording @attachments @pages', () => {
+test.describe('/meeting on a journal day dates the meeting that day and lays out its recording @attachments @pages @editor', () => {
   test('the day’s date, then one card of the audio, the summary open and the transcript closed, after leaving too', async ({
     page,
   }) => {

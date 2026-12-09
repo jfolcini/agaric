@@ -72,7 +72,7 @@ test.beforeEach(async ({ page }) => {
   await waitForBoot(page)
 })
 
-test('a page moved to Work takes its nested block: Pages, blocks and search follow, and its tag stops counting in Personal @spaces @pages', async ({
+test('a page moved to Work takes its nested block: Pages, blocks and search follow, and its tag stops counting in Personal @spaces @pages @search', async ({
   page,
 }) => {
   const create = (content: string) =>
@@ -131,7 +131,7 @@ test('a page moved to Work takes its nested block: Pages, blocks and search foll
   expect(await tagUsage(page, 'movedtag')).toBe('movedtag0')
 })
 
-test('titles the window <Page> · <Space> · Agaric, following the space and the page @spaces', async ({
+test('titles the window <Page> · <Space> · Agaric, following the space and the page @spaces @mobile', async ({
   page,
 }) => {
   await ipc(page, 'create_page_in_space', {

@@ -127,7 +127,7 @@ async function dragHandle(
   await page.mouse.up()
 }
 
-test.describe('Canvas cards: resize (#7214) @canvas @pages', () => {
+test.describe('Canvas cards: resize (#7214) @canvas @pages @editor', () => {
   test.beforeEach(async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await waitForBoot(page)

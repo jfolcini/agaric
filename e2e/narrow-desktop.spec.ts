@@ -14,7 +14,9 @@ test.beforeEach(async ({ page }) => {
   await waitForBoot(page)
 })
 
-test('Settings › Properties keeps the new property name readable @settings', async ({ page }) => {
+test('Settings › Properties keeps the new property name readable @settings @editor', async ({
+  page,
+}) => {
   await navigateToView(page, 'Settings')
   await openSettingsTab(page, 'Properties')
   const name = page.getByRole('textbox', { name: 'Property key', exact: true })
@@ -38,7 +40,9 @@ test('Settings › Properties keeps the new property name readable @settings', a
   expect(room.inner).toBeGreaterThanOrEqual(room.needed)
 })
 
-test('Settings › Properties keeps the select options box usable @settings', async ({ page }) => {
+test('Settings › Properties keeps the select options box usable @settings @editor', async ({
+  page,
+}) => {
   await navigateToView(page, 'Settings')
   await openSettingsTab(page, 'Properties')
   await page.getByRole('combobox', { name: 'Type', exact: true }).click()

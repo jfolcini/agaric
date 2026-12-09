@@ -105,7 +105,7 @@ async function offCentre(page: Page, el: Locator): Promise<[dx: number, dy: numb
   ]
 }
 
-test.describe('A canvas page opened at a card (#7214) @canvas @pages @search', () => {
+test.describe('A canvas page opened at a card (#7214) @canvas @pages @search @editor', () => {
   test.beforeEach(async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await waitForBoot(page)

@@ -21,7 +21,7 @@ const centreY = (element: Locator) =>
     return top + height / 2
   })
 
-test('icon buttons across the app render their icons at the asked size @pages @settings', async ({
+test('icon buttons across the app render their icons at the asked size @pages', async ({
   page,
 }) => {
   await waitForBoot(page)

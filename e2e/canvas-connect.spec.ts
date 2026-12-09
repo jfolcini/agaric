@@ -172,7 +172,7 @@ async function connectAlphaToBeta(page: Page, { alpha }: Board): Promise<void> {
   await page.mouse.up()
 }
 
-test.describe('Canvas connectors: draw (#7214) @canvas @pages', () => {
+test.describe('Canvas connectors: draw (#7214) @canvas @pages @editor', () => {
   test.beforeEach(async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await waitForBoot(page)

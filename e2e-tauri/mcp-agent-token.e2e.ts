@@ -205,7 +205,7 @@ async function connectAs(name: string): Promise<Bridge> {
   return Bridge.start(status, token)
 }
 
-describe('Agaric real-backend MCP agent token @mcp @spaces', () => {
+describe('Agaric real-backend MCP agent token @mcp @spaces @settings', () => {
   it('serves an agent through agaric-mcp, and refuses it once revoked', async () => {
     await waitForAppReady()
     await openAgentAccess()

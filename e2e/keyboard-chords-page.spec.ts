@@ -48,7 +48,9 @@ test('Ctrl+Shift+E copies the page as Markdown under its title @editor @pages', 
     ])
 })
 
-test('Ctrl+Shift+G opens the graph in local mode on the page @editor @pages', async ({ page }) => {
+test('Ctrl+Shift+G opens the graph in local mode on the page @editor @pages @graph', async ({
+  page,
+}) => {
   await page.keyboard.press('Control+Shift+G')
 
   await expect(page.getByTestId('local-graph-seed-label')).toHaveText(

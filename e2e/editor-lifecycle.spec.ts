@@ -96,7 +96,7 @@ async function addBlock(page: import('@playwright/test').Page, text: string) {
   }
 }
 
-test.describe('Editor lifecycle @editor @mobile', () => {
+test.describe('Editor lifecycle @editor @mobile @journal @pages', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto('/')
     await expect(page.getByRole('button', { name: 'Journal', exact: true })).toBeVisible()
@@ -381,7 +381,7 @@ test.describe('Editor lifecycle @editor @mobile', () => {
 // A mouse press that blurs the editor keeps its block in edit mode until the
 // press ends, so the click lands where it was pressed (#5807); a key leaves at
 // once.
-test.describe('Editor blur by a press or a key @editor @mobile', () => {
+test.describe('Editor blur by a press or a key @editor @mobile @journal', () => {
   const editorRow = (page: import('@playwright/test').Page) =>
     page.locator('[data-testid="block-editor"]')
   const staticRow = (page: import('@playwright/test').Page, blockId: string) =>
@@ -491,7 +491,7 @@ test.describe('Editor blur by a press or a key @editor @mobile', () => {
 
 const { defaultBrowserType: _, ...pixel7 } = devices['Pixel 7']
 
-test.describe('Editor lifecycle on touch @editor @mobile', () => {
+test.describe('Editor lifecycle on touch @editor @mobile @pages', () => {
   test.use(pixel7)
 
   // A one-line edit, so the edited block is as short as the editor makes it:

@@ -627,7 +627,7 @@ test.describe('page mode’s formatting toolbar in the view’s slot (#5691) @ed
   })
 })
 
-test.describe('the formatting toolbar on a phone (#6562) @editor @mobile', () => {
+test.describe('the formatting toolbar on a phone (#6562) @editor @mobile @pages', () => {
   const phone = devices['Pixel 7']
   test.use({
     viewport: phone.viewport,

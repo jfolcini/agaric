@@ -25,7 +25,7 @@ import { emitMockEvent, expect, seedSearchBlocks, test } from './helpers'
 const PAGE_QUICK_NOTES = '00000000000000000000PAGE02'
 const PAGE_MEETINGS = '00000000000000000000PAGE05'
 
-test.describe('deep-link routing (#2683) @boot @spaces', () => {
+test.describe('deep-link routing (#2683) @boot @spaces @pages @editor', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto('/')
     await expect(page.getByRole('button', { name: 'Journal', exact: true })).toBeVisible()

@@ -32,7 +32,7 @@ function bodyBackground(page: Page): Promise<string> {
   return page.evaluate(() => getComputedStyle(document.body).backgroundColor)
 }
 
-test.describe('Settings › Appearance @settings', () => {
+test.describe('Settings › Appearance @settings @search', () => {
   test.beforeEach(async ({ page }) => {
     // `auto` resolves to light, so picking Dark is a visible change.
     await page.emulateMedia({ colorScheme: 'light' })

@@ -288,7 +288,7 @@ async function cardNumber(testid: string): Promise<number> {
   return Number(await cell.getText())
 }
 
-describe('Agaric real-backend editor durability (#5733) @editor @pages @boot', () => {
+describe('Agaric real-backend editor durability (#5733) @editor @pages @boot @attachments', () => {
   before(async () => {
     await waitForAppReady()
   })

@@ -23,7 +23,7 @@ const TABS = [
   'App health',
 ] as const
 
-test.describe('Settings at a desktop width @settings', () => {
+test.describe('Settings at a desktop width @settings @editor', () => {
   test.use({ viewport: { width: 1440, height: 900 } })
 
   test.beforeEach(async ({ page }) => {

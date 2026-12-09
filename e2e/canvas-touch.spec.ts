@@ -126,7 +126,7 @@ async function fingerDrag(page: Page, from: Point, to: Point, holdMs = 0): Promi
 
 const by = (p: Point, dx: number, dy: number): Point => ({ x: p.x + dx, y: p.y + dy })
 
-test.describe('Canvas on a tablet: a finger edits (#7214) @canvas @pages @mobile', () => {
+test.describe('Canvas on a tablet: a finger edits (#7214) @canvas @pages @mobile @editor', () => {
   // A tablet's width: the sidebar `openPage` goes through is there, and the pointer is coarse.
   test.use({ viewport: { width: 1024, height: 768 }, hasTouch: true })
 
@@ -278,7 +278,7 @@ test.describe('Canvas on a tablet: a finger edits (#7214) @canvas @pages @mobile
   })
 })
 
-test.describe('Canvas on a phone: a finger views (#7214) @canvas @pages @mobile', () => {
+test.describe('Canvas on a phone: a finger views (#7214) @canvas @pages @mobile @editor', () => {
   test.use({
     viewport: iPhone13.viewport,
     hasTouch: iPhone13.hasTouch,
