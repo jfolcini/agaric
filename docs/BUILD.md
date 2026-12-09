@@ -318,6 +318,8 @@ Bundles land under `src-tauri/target/release/bundle/`. The exact filenames carry
 - **Linux: glibc 2.35**, Ubuntu 22.04's, because `release.yml` builds the Linux bundles on `ubuntu-22.04` (and `ci.yml`'s `build` job, so a PR sees the same) and a binary needs the glibc it was built against or newer. It is the oldest Ubuntu LTS in standard support, which is where [AppImageHub](../packaging/appimagehub/README.md) tests the AppImage; a newer runner raises the floor for every user. The `.deb` and `.rpm` also need the distribution's WebKitGTK 4.1 at 2.40 or newer, the version wry builds against; the AppImage carries its own. Ubuntu 22.04, Debian 12 and Fedora 37 are the oldest releases with both.
 - **Windows 10**, 64-bit. Rust's tier-1 `x86_64-pc-windows-msvc` target supports Windows 10 and later only, and the WebView2 runtime supports Windows 10 and 11. Tauri's installers have no OS-version setting, so nothing refuses an older system at install time. WebView2 updates itself, so the web features set no separate floor there.
 
+**`bundle.publisher` stays unset (Windows).** Tauri derives the publisher `agaric` from the bundle identifier, and the NSIS installer remembers a custom install folder under `HKCU\Software\<publisher>\Agaric`, so a new publisher would make an in-app update of such an install land a second copy in the default folder. The Microsoft Store's MSIX takes its publisher from Partner Center, not from this value.
+
 **AppImage icon fix (Linux):** the AppImage bundle's icon mapping is brittle. After `cargo tauri build`, run `scripts/fix-appimage-icons.sh` to repair `.DirIcon` so file managers display the icon. Set `FIX_APPIMAGE_STRICT=1` to fail the build on a missing icon (CI does this).
 
 **Android 16 KB page size (#4425).** Android 15+ devices can boot with a 16 KB page size, and on those the dynamic linker refuses to map a 4 KB-aligned library — the app does not start at all. NDK r27 emits 16 KB-aligned output for its own build systems, but a Rust cross-compile links through cargo's invocation and inherits none of that, so `src-tauri/build.rs` emits `-Wl,-z,max-page-size=16384` whenever `CARGO_CFG_TARGET_OS == "android"`. It lives there rather than in `.cargo/config.toml` because that file is gitignored (see [Speed up Rust builds (Linux)](#speed-up-rust-builds-linux)) and would never reach CI. Verify any APK or `.so` with:
@@ -361,7 +363,6 @@ Useful flags (see `scripts/release.sh --help`):
 
 ### After the release is published
 
-- **winget:** run `scripts/gen-winget-manifest.sh <version>`, commit `packaging/winget/`, and submit it ([`packaging/winget/README.md`](../packaging/winget/README.md)).
 - **Microsoft Store:** nothing once it is set up ([Microsoft Store](#microsoft-store)).
 - **Snap Store:** nothing once it is set up ([Snap Store](#snap-store)).
 
