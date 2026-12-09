@@ -148,6 +148,7 @@ const REAL_BACKEND_SPECS = [
   'page-source-edit.spec.ts',
   'pages-batch-actions.spec.ts',
   'pages-browser-happy-paths.spec.ts',
+  'pages-filter-facets.spec.ts',
   'pages-header-routes.spec.ts',
   'pages-list-local-write.spec.ts',
   'pages-reopen.spec.ts',

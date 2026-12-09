@@ -26,7 +26,7 @@ The facet rows (State, Block type, Due date, Scheduled, Created, Links to, Linke
 - `pages-batch-actions.spec.ts` (bridge): Select all + Bookmark / Remove bookmark; Set property with to-do state, priority, due date and Clear, read back with `get_block`.
 - `pages-list-controls.spec.ts` (mock): touch long-press multi-select, the phone ⋮ menu's Tags row, Create your first page in an empty space, the namespace tree's hybrid fold and delete.
 - `advanced-query-facets.spec.ts` (bridge): State is-null, Block type, Due date and Scheduled through the date operator, Created before (kept after leaving the view), Links to through the page result row, Has parent matching.
-- `pages-filter-facets.spec.ts` (mock): Exclude journal pages added back from the menu, kept after leaving Pages.
+- `pages-filter-facets.spec.ts` (bridge, since the count bug it shows reached users): Exclude journal pages added back from the menu, kept after leaving Pages.
 - `page-tag-picker.spec.ts` (mock): the tag picker's emoji goes into the created tag's name.
 - Added tests in `page-alias-add`, `tag-suggested-properties`, `canvas-launch`, `trash-bulk` (phone Restore all and Empty trash), `block-linked-references` and `unlinked-references`, all on the bridge.
 - Fix, red first: the Pages match count vanished after leaving and returning to Pages. In `usePageBrowserData` the effect that blanks the count on a query change ran after the one that adopts it; a cached return fetches nothing, so the count was never set again. The reset is now declared first.
@@ -41,7 +41,7 @@ Each test was shown red once by one restoring command that mutated the code it c
 - Phone ⋮ Tags: `setView` dropped → heading stays Pages. Create your first page: `onClick` no-op → title input never focused.
 - Tree hybrid: `onClick` no-op → child still listed; tree delete: `onDelete` dropped → confirm never shown.
 - State is-null: `is_null: false` → chip `state: none` missing. Block type: `exclude` negated → chip `type: page` missing. Date operator: select `onChange` no-op → chip `due = 2030-01-10` missing. Created: before/after swapped → chip missing; an unmount `clearBuilder` → 6 rows, not 1, after returning. Links to: emits `LinkedFrom` → chip missing. Has parent: empty `And` matcher → 5 rows, not 1. Exclude journal pages: item calls `close()` only → chip missing.
-- Count fix: before the fix, `page-browser-count` "5 matching pages" not found after returning.
+- Count fix: with `usePageBrowserData.ts` reverted to `main`, `page-browser-count` "5 matching pages" is not found after returning, on the mock and on the bridge.
 - Alias: remove sends `previous` → badge kept after reopening; Edit no-op → input not focused; Done no-op → input still there.
 - Tag picker emoji: `onSelect` no-op → name `mood`, not `mood🚀`.
 - Set on tagged: each checkbox's `onCheckedChange` no-op → the preview's counts missing.
@@ -57,4 +57,4 @@ Two backend defects went to #7343 for a design call: History's Purge filter is a
 
 ## Checks
 
-`npm run typecheck`, oxlint, oxfmt, `node --test scripts/e2e-related.test.mjs` and the related vitest files (169 files) passed. The new and changed specs passed with `--workers=1` on the rebased branch: 7 mock-lane tests and 35 bridge tests across the touched specs.
+`npm run typecheck`, oxlint, oxfmt, `node --test scripts/e2e-related.test.mjs` and the related vitest files (169 files) passed. The touched specs passed with `--workers=1` on the rebased branch. The new tests add 5 to the mock lane (10.8 s) and 16 to the bridge lane (44.3 s). An independent reviewer session re-ran the gates and the bridge specs and killed four more mutants; its two notes (the count spec's lane, a toast check that the previous round's toast also satisfied) are fixed.
