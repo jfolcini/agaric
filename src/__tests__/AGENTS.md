@@ -15,7 +15,7 @@
 
 **Environment.** Default is happy-dom (`test.environment` in [`vitest.config.ts`](../../vitest.config.ts)). Opt a file into jsdom with a top-of-file `// @vitest-environment jsdom` only for behavior happy-dom does not match. A test that passes in one environment and fails in the other: the environment is the first suspect.
 
-**Stub a DOM method with a spy you restore yourself, never by assignment.** happy-dom shares its element classes between the windows `vmForks` gives each file, so `Element.prototype.scrollIntoView = vi.fn()` stays on for every later file in the worker; `vi.spyOn(Element.prototype, …).mockImplementation(…)` with `mockRestore()` when the test ends does not. Storage is spied on the instance, not `Storage.prototype`: under happy-dom, `vi.spyOn(window.localStorage, 'setItem')` always intercepts; a `Storage.prototype` spy intercepts only if nothing has touched that method yet, because happy-dom copies each prototype method onto the instance on first access. `vi.restoreAllMocks()` does not reach an instance spy, so call `spy.mockRestore()` in a `finally`, or a throwing `localStorage` leaks into every later test in the file. A file pinned to jsdom is the mirror image (there the instance spy is inert): it uses the prototype spy and says in its header that the pin is load-bearing.
+**A DOM prototype stub a file leaves behind fails that file**, naming the property ([`helpers/prototype-residue.ts`](helpers/prototype-residue.ts)). Storage is spied on the instance, not `Storage.prototype`: under happy-dom, `vi.spyOn(window.localStorage, 'setItem')` always intercepts; a `Storage.prototype` spy intercepts only if nothing has touched that method yet, because happy-dom copies each prototype method onto the instance on first access. `vi.restoreAllMocks()` does not reach an instance spy, so call `spy.mockRestore()` in a `finally`, or a throwing `localStorage` leaks into every later test in the file. A file pinned to jsdom is the mirror image (there the instance spy is inert): it uses the prototype spy and says in its header that the pin is load-bearing.
 
 **A zero-call assertion needs a positive control.** `not.toHaveBeenCalled()` passes just as well behind a dead spy or before a debounce fires, and a throwing `mockImplementation` that never reaches the code under test leaves the swallow-and-warn path unexercised. Assert `toHaveBeenCalled()` in a sibling case, or temporarily invert to `toHaveBeenCalledTimes(99)` and read the observed count (before `mockRestore()`, which clears it). **Run the whole file, never `-t` filtered**: a filtered run skips the earlier test whose write froze the binding, so the spy is live under the filter and dead in CI.
 
@@ -55,7 +55,7 @@ Run `test:e2e-android` ([`scripts/android-e2e-safe-area.mjs`](../../scripts/andr
 src/
 ├── __tests__/            # This file. Root-level smoke/guard tests + shared test assets.
 │   ├── fixtures/index.ts # Shared factories (makeBlock, makeBlockRow, makePropertyRow, withOps, makeHistoryEntry, …); add missing ones here, not locally.
-│   ├── helpers/          # axe wrapper, mockInvokeCommands, once-residue guard.
+│   ├── helpers/          # mockInvokeCommands, once-residue and prototype-residue guards.
 │   └── mocks/            # Shared vi.mock implementations (sonner, ui-select, react-virtual).
 ├── components/__tests__/ # See AGENTS.md in this folder.
 ├── editor/__tests__/     # Editor logic + extensions.
