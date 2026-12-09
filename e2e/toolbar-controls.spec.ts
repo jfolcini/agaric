@@ -313,13 +313,11 @@ test.describe('the rarer inserts @editor', () => {
             .content,
       )
       .toBe('{{query type:tag expr:work}}')
+    // The block shows its query at once, as `/query` leaves it, not an emptied editor.
     const result = page
       .locator(`[data-testid="sortable-block"][data-block-id="${BLOCK_GS_1}"]`)
       .getByTestId('query-result')
-    // Editing another block leaves this one, which then renders its query.
-    await focusBlockById(page, '0000000000000000000B10CK02')
     await expect(result).toBeVisible()
-    await saveBlock(page, 'Escape')
     await reopenPage(page, 'Getting Started')
     await expect(result).toBeVisible()
   })

@@ -101,6 +101,7 @@ mod purge_derived_tables_tests {
         let payload = PurgeBlockPayload {
             block_id: BlockId::from_trusted(SRC),
             space_id: None,
+            descendants: Vec::new(),
         };
         super::purge_block_sql_cascade(&mut conn, &payload)
             .await
@@ -159,6 +160,7 @@ mod purge_derived_tables_tests {
         let payload = PurgeBlockPayload {
             block_id: BlockId::from_trusted("ROOT"),
             space_id: None,
+            descendants: Vec::new(),
         };
         super::purge_block_sql_cascade(&mut conn, &payload)
             .await
@@ -233,6 +235,7 @@ mod purge_derived_tables_tests {
         let payload = agaric_store::op::PurgeBlockPayload {
             block_id: agaric_core::ulid::BlockId::from_trusted(BLK_A),
             space_id: None,
+            descendants: Vec::new(),
         };
         super::purge_block_sql_cascade(&mut conn, &payload)
             .await

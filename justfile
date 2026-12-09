@@ -90,11 +90,16 @@ test-be *ARGS:
 test-be-related *ARGS:
     scripts/heavy-lock.sh bash scripts/test-related-rust.sh --worktree "$@"
 
-# The e2e specs your uncommitted work can affect, by area tag: prints one command per lane (Playwright, Bridge, WebdriverIO); `--run` runs the Playwright pick on the mock and `--run-bridge` the Bridge pick on the real commands, or says "CI runs the whole lane" and runs nothing when it is the whole lane or over six specs; `--range main...HEAD` adds a branch's commits.
+# The e2e specs your uncommitted work can affect, a `src/` file's by what they execute (e2e/coverage-map.json) and the rest by area tag: prints one command per lane (Playwright, Bridge, WebdriverIO); `--run` runs the Playwright pick on the mock and `--run-bridge` the Bridge pick on the real commands, after printing its size, or says "CI runs the whole lane" and runs nothing when it is the whole lane; `--range main...HEAD` adds a branch's commits.
 [group('test')]
 [positional-arguments]
 e2e-related *ARGS:
     bash scripts/e2e-related.sh --worktree "$@"
+
+# Rebuild e2e/coverage-map.json, which `just e2e-related` picks Playwright specs by: runs the whole mock lane and the whole bridge lane with coverage on, about an hour, then records the `src/` files each spec executed.
+[group('test')]
+e2e-coverage-map: _require-npm
+    bash scripts/e2e-coverage-map.sh
 
 # Shoot every view and state on a phone and a desktop, light and dark, into ui-review-out/report/index.html; `--base origin/main` shoots that ref too and shows what changed (e2e/AGENTS.md § UI review tour).
 [group('test')]

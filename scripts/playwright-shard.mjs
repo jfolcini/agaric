@@ -1,8 +1,10 @@
 #!/usr/bin/env node
 // The Playwright spec files one CI shard runs, dealt by measured time.
 //
-//   node scripts/playwright-shard.mjs 3/4                prints shard 3's files
-//   node scripts/playwright-shard.mjs --update <report>  rewrites the times
+//   node scripts/playwright-shard.mjs 3/4                  prints shard 3's files
+//   node scripts/playwright-shard.mjs --update <report>    rewrites the times
+//   node scripts/playwright-shard.mjs --minutes [files…]   prints the files' test minutes
+//                                                          on the mock (none: the whole lane)
 //
 // Playwright's own `--shard` cuts the test list into contiguous runs of equal
 // count, so the files with the slowest tests, which sort together, made one
@@ -19,15 +21,25 @@ const DURATIONS = 'e2e/spec-durations.json'
 const SPEC_GLOB = 'e2e/**/*.{spec,test}.{js,jsx,cjs,mjs,ts,tsx,cts,mts}'
 
 /**
+ * A file's seconds; one of `files` the times do not know counts as the median of those they do.
+ * @param {string[]} files
+ * @param {Record<string, number>} seconds
+ * @returns {(file: string) => number}
+ */
+function costOf(files, seconds) {
+  const known = files.flatMap((file) => seconds[file] ?? []).toSorted((a, b) => a - b)
+  const fallback = known[Math.floor(known.length / 2)] ?? 1
+  return (file) => seconds[file] ?? fallback
+}
+
+/**
  * Deal `files` over `total` shards, longest first into the shard with the least time so far.
  * @param {string[]} files
  * @param {number} total
  * @param {Record<string, number>} seconds
  */
 export function dealSpecFiles(files, total, seconds) {
-  const known = files.flatMap((file) => seconds[file] ?? []).toSorted((a, b) => a - b)
-  const fallback = known[Math.floor(known.length / 2)] ?? 1
-  const cost = (file) => seconds[file] ?? fallback
+  const cost = costOf(files, seconds)
   /** @type {{ files: string[], time: number }[]} */
   const shards = Array.from({ length: total }, () => ({ files: [], time: 0 }))
   for (const file of files.toSorted((a, b) => cost(b) - cost(a) || a.localeCompare(b))) {
@@ -71,26 +83,46 @@ function realBackendSpecs() {
   return specs
 }
 
-/** @param {string[]} argv `<k>/<n>` or `--update <report.json>` */
-function main([arg, reportPath]) {
+/** Each spec file's seconds on the mock lane. */
+function mockLaneSeconds() {
+  const seconds = JSON.parse(readFileSync(path.join(ROOT, DURATIONS), 'utf8'))
+  // The mock lane runs a listed spec's `@mock-only` tests alone, a few seconds.
+  for (const spec of realBackendSpecs()) seconds[`e2e/${spec}`] = 0
+  return seconds
+}
+
+/**
+ * The test minutes of `files`, rounded up.
+ * @param {string[]} files
+ * @param {Record<string, number>} seconds
+ */
+export function testMinutes(files, seconds) {
+  const cost = costOf(files, seconds)
+  return Math.ceil(files.reduce((sum, file) => sum + cost(file), 0) / 60)
+}
+
+const USAGE = 'usage: playwright-shard.mjs <k>/<n> | --update <report.json> | --minutes [files…]'
+
+/** @param {string[]} argv */
+function main([arg, ...rest]) {
   if (arg === '--update') {
-    if (reportPath === undefined)
-      throw new Error('usage: playwright-shard.mjs --update <report.json>')
+    const [reportPath] = rest
+    if (reportPath === undefined) throw new Error(USAGE)
     const seconds = secondsFromReport(JSON.parse(readFileSync(reportPath, 'utf8')))
     if (Object.keys(seconds).length === 0) throw new Error(`${reportPath} times no spec file`)
     writeFileSync(path.join(ROOT, DURATIONS), `${JSON.stringify(seconds, null, 2)}\n`)
     return
   }
+  const files = globSync(SPEC_GLOB, { cwd: ROOT }).toSorted()
+  if (arg === '--minutes') {
+    console.log(testMinutes(rest.length > 0 ? rest : files, mockLaneSeconds()))
+    return
+  }
   const match = /^(\d+)\/(\d+)$/.exec(arg ?? '')
   /** @type {[number, number]} */
   const [shard, total] = match ? [Number(match[1]), Number(match[2])] : [0, 0]
-  if (shard < 1 || shard > total)
-    throw new Error('usage: playwright-shard.mjs <k>/<n> | --update <report.json>')
-  const files = globSync(SPEC_GLOB, { cwd: ROOT }).toSorted()
-  const seconds = JSON.parse(readFileSync(path.join(ROOT, DURATIONS), 'utf8'))
-  // The mock lane runs a listed spec's `@mock-only` tests alone, a few seconds.
-  for (const spec of realBackendSpecs()) seconds[`e2e/${spec}`] = 0
-  const mine = dealSpecFiles(files, total, seconds)[shard - 1] ?? []
+  if (shard < 1 || shard > total) throw new Error(USAGE)
+  const mine = dealSpecFiles(files, total, mockLaneSeconds())[shard - 1] ?? []
   // An empty list would make `npx playwright test` run every spec.
   if (mine.length === 0) throw new Error(`shard ${arg} has no spec files`)
   console.log(mine.join(' '))

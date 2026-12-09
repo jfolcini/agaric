@@ -5943,7 +5943,7 @@ mod global_history_keyset_5424 {
     /// The `__all__` query before #5424: an OR-chain keyset behind a
     /// `?2 IS NULL` switch, and the space as an `IN` list. Kept as the oracle
     /// the rewrite must agree with (AGENTS.md § Performance Conventions). Its
-    /// last arm is #7343's, for a block with no row, spelled as `NOT IN` lists.
+    /// last arm is #7343's, for a block with no row, probing every purge a row.
     const ORACLE_SQL: &str = "SELECT ol.device_id, ol.seq, ol.op_type, ol.payload, ol.created_at, \
                 ol.is_replicated, \
                 CASE WHEN ol.origin LIKE 'agent:%' THEN substr(ol.origin, 7) END AS agent \
@@ -5978,10 +5978,13 @@ mod global_history_keyset_5424 {
                     ) \
                 ) \
                 OR (ol.block_id NOT IN (SELECT id FROM blocks) \
-                    AND ol.block_id NOT IN ( \
-                        SELECT purge.block_id FROM op_log purge \
+                    AND NOT EXISTS ( \
+                        SELECT 1 FROM op_log purge \
                         WHERE purge.op_type = 'purge_block' \
-                        AND json_extract(purge.payload, '$.space_id') <> ?7)) \
+                        AND json_extract(purge.payload, '$.space_id') <> ?7 \
+                        AND (purge.block_id = ol.block_id \
+                             OR EXISTS (SELECT 1 FROM json_each(purge.payload, '$.descendants') \
+                                        WHERE value = ol.block_id)))) \
             )) \
          ORDER BY ol.created_at DESC, ol.seq DESC, ol.device_id DESC \
          LIMIT ?5";
@@ -6336,11 +6339,15 @@ mod global_history_keyset_5424 {
         seq: i64,
         block_id: &str,
         space_id: Option<&str>,
+        descendants: &[&str],
         created_at: i64,
     ) {
         let mut payload = serde_json::json!({ "block_id": block_id });
         if let Some(space_id) = space_id {
             payload["space_id"] = space_id.into();
+        }
+        if !descendants.is_empty() {
+            payload["descendants"] = descendants.into();
         }
         sqlx::query(
             "INSERT INTO op_log (device_id, seq, hash, op_type, payload, created_at, block_id) \
@@ -6403,7 +6410,7 @@ mod global_history_keyset_5424 {
             1_002,
         )
         .await;
-        insert_purge(&pool, "dev-b", 1, "GONE_A", Some(SPACE_A_ID), 1_003).await;
+        insert_purge(&pool, "dev-b", 1, "GONE_A", Some(SPACE_A_ID), &[], 1_003).await;
         insert_op(
             &pool,
             "dev-a",
@@ -6414,7 +6421,7 @@ mod global_history_keyset_5424 {
             1_004,
         )
         .await;
-        insert_purge(&pool, "dev-a", 4, "GONE_B", Some(SPACE_B_ID), 1_005).await;
+        insert_purge(&pool, "dev-a", 4, "GONE_B", Some(SPACE_B_ID), &[], 1_005).await;
 
         assert_eq!(
             listed(&pool, Some("purge_block"), SPACE_A_ID).await,
@@ -6430,6 +6437,49 @@ mod global_history_keyset_5424 {
             listed(&pool, None, SPACE_B_ID).await,
             vec![1_005, 1_004],
             "B: its own purged block's ops only"
+        );
+    }
+
+    /// #7343: a purge names only its root, so it lists the blocks purged with
+    /// it, and their ops follow the root to its space.
+    #[tokio::test]
+    async fn global_history_lists_a_purged_descendants_ops_in_the_space_its_purge_records_7343() {
+        let (pool, _dir) = test_pool().await;
+        insert_space_block(&pool, SPACE_A_ID, "A").await;
+        insert_space_block(&pool, SPACE_B_ID, "B").await;
+        insert_op(&pool, "dev-a", 1, "edit_block", Some("KID_1"), None, 1_001).await;
+        insert_op(&pool, "dev-a", 2, "edit_block", Some("KID_2"), None, 1_002).await;
+        insert_purge(
+            &pool,
+            "dev-a",
+            3,
+            "PAGE_A",
+            Some(SPACE_A_ID),
+            &["KID_1", "KID_2"],
+            1_003,
+        )
+        .await;
+        insert_op(&pool, "dev-a", 4, "edit_block", Some("KID_B"), None, 1_004).await;
+        insert_purge(
+            &pool,
+            "dev-a",
+            5,
+            "PAGE_B",
+            Some(SPACE_B_ID),
+            &["KID_B"],
+            1_005,
+        )
+        .await;
+
+        assert_eq!(
+            listed(&pool, None, SPACE_A_ID).await,
+            vec![1_003, 1_002, 1_001],
+            "A: its purge and both descendants' ops"
+        );
+        assert_eq!(
+            listed(&pool, None, SPACE_B_ID).await,
+            vec![1_005, 1_004],
+            "B: its own"
         );
     }
 
@@ -6453,7 +6503,7 @@ mod global_history_keyset_5424 {
             1_002,
         )
         .await;
-        insert_purge(&pool, "dev-a", 3, "OLD", None, 1_003).await;
+        insert_purge(&pool, "dev-a", 3, "OLD", None, &[], 1_003).await;
 
         for space in [SPACE_A_ID, SPACE_B_ID] {
             assert_eq!(
@@ -6530,9 +6580,14 @@ mod global_history_keyset_5424 {
             OR ( \
                 ol.block_id IS NOT NULL \
                 AND NOT EXISTS (SELECT 1 FROM blocks gone WHERE gone.id = ol.block_id) \
-                AND NOT EXISTS ( \
-                    SELECT 1 FROM op_log purge \
-                    WHERE purge.block_id = ol.block_id AND purge.op_type = 'purge_block' \
+                AND ol.block_id NOT IN ( \
+                    SELECT purge.block_id FROM op_log purge \
+                    WHERE purge.op_type = 'purge_block' \
+                    AND json_extract(purge.payload, '$.space_id') <> ?2 \
+                    UNION ALL \
+                    SELECT descendant.value \
+                    FROM op_log purge, json_each(purge.payload, '$.descendants') descendant \
+                    WHERE purge.op_type = 'purge_block' \
                     AND json_extract(purge.payload, '$.space_id') <> ?2 \
                 ) \
             ) \
@@ -6572,9 +6627,14 @@ mod global_history_keyset_5424 {
             OR ( \
                 ol.block_id IS NOT NULL \
                 AND NOT EXISTS (SELECT 1 FROM blocks gone WHERE gone.id = ol.block_id) \
-                AND NOT EXISTS ( \
-                    SELECT 1 FROM op_log purge \
-                    WHERE purge.block_id = ol.block_id AND purge.op_type = 'purge_block' \
+                AND ol.block_id NOT IN ( \
+                    SELECT purge.block_id FROM op_log purge \
+                    WHERE purge.op_type = 'purge_block' \
+                    AND json_extract(purge.payload, '$.space_id') <> ?2 \
+                    UNION ALL \
+                    SELECT descendant.value \
+                    FROM op_log purge, json_each(purge.payload, '$.descendants') descendant \
+                    WHERE purge.op_type = 'purge_block' \
                     AND json_extract(purge.payload, '$.space_id') <> ?2 \
                 ) \
             ) \
@@ -6630,7 +6690,8 @@ mod global_history_keyset_5424 {
 
     /// Both pages walk `idx_op_log_created` newest-first, the cursor page as a
     /// range seek, so `LIMIT` stops the walk; nothing sorts the whole result
-    /// and nothing materialises the space's block ids. `LAST 2 TERMS OF ORDER BY`
+    /// and nothing materialises the space's block ids: the one list is #7343's,
+    /// the blocks purged from other spaces. `LAST 2 TERMS OF ORDER BY`
     /// sorts one `created_at` tie group at a time (the index does not carry
     /// `seq, device_id`), which `LIMIT` still cuts short.
     #[tokio::test]
@@ -6672,17 +6733,17 @@ mod global_history_keyset_5424 {
                             !lines.iter().any(|l| l == "USE TEMP B-TREE FOR ORDER BY"),
                             "{label}: {lines:#?}"
                         );
-                        assert!(
-                            !lines.iter().any(|l| l.contains("LIST SUBQUERY")),
+                        // #7343: the one list is the blocks purged from other
+                        // spaces, read from the purge ops alone, root and
+                        // descendants.
+                        let count = |line: &str| lines.iter().filter(|l| l.contains(line)).count();
+                        assert_eq!(count("LIST SUBQUERY"), 1, "{label}: {lines:#?}");
+                        assert_eq!(
+                            count("SEARCH purge USING INDEX idx_op_log_purge_ops (op_type=?)"),
+                            2,
                             "{label}: {lines:#?}"
                         );
-                        // #7343: the purge probe seeks the walked row's block.
-                        assert!(
-                            space.is_none()
-                                || lines.iter().any(|l| l
-                                    == "SEARCH purge USING INDEX idx_op_log_block_created (block_id=?)"),
-                            "{label}: {lines:#?}"
-                        );
+                        assert_eq!(count("SCAN purge"), 0, "{label}: {lines:#?}");
                     }
                 }
             }

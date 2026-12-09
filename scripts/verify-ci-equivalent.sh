@@ -38,13 +38,14 @@
 #
 #   Phase C2 — `scripts/e2e-related.sh --run`: the Playwright specs it selects
 #             for the range, on the mock, when the range touches frontend
-#             code. The whole lane, or more specs than it runs, is left to CI
-#             and says so.
+#             code. It prints the pick's size before running it; a lane
+#             picked whole is left to CI and says so, and so is any pick under
+#             `E2E_DEFER_TO_CI=1`.
 #
 #   Phase C3 — `scripts/e2e-related.sh --run-bridge`: the `bridge` bin build,
 #             then the bridge specs it selects for the range on the real
-#             commands, when the range touches frontend or Rust code. The
-#             whole lane, or more specs than it runs, is left to CI as in C2.
+#             commands, when the range touches frontend or Rust code. Left
+#             to CI as in C2.
 #
 #   Phase F — `agaric-mcp` release build + MCP UDS smoke + externalBin
 #             host-triple verify. **Only when MCP paths change**
@@ -67,7 +68,7 @@
 # Explicitly NOT here (vs the prior CI-equivalent verifier):
 #
 #   * **The whole Playwright lane.** CI runs it when the diff can affect it;
-#     Phase C2 runs only the few specs `e2e-related.sh --run` selects.
+#     Phase C2 runs only the specs `e2e-related.sh --run` selects.
 #   * **Full `vitest run` / `cargo nextest run --workspace --profile ci`.** Scoped to
 #     the push range above; CI still runs the full suites.
 #   * **Desktop bundle build / cross-OS / SLSA attestations.** Same as
@@ -2758,8 +2759,8 @@ if ! bash scripts/test-related-ts.sh --range "$RANGE"; then
 fi
 
 # ── Phase C2: related Playwright specs on the mock (frontend range) ─
-# `e2e-related.sh --run` runs the few specs the range can affect; the whole lane,
-# or more than it will run, it leaves to CI and says so.
+# `e2e-related.sh --run` runs the specs the range can affect; a lane picked
+# whole it leaves to CI and says so.
 
 if [ "$HAS_TS" = "1" ]; then
   echo ""
@@ -2769,10 +2770,10 @@ if [ "$HAS_TS" = "1" ]; then
 fi
 
 # ── Phase C3: related bridge specs on the real commands ─────────────
-# `e2e-related.sh --run-bridge` builds the bridge bin and runs the few
+# `e2e-related.sh --run-bridge` builds the bridge bin and runs the
 # `REAL_BACKEND_SPECS` specs the range can affect: a frontend path's through the
-# mock pick, a Rust path's by its areas. The whole lane, or more than it will
-# run, it leaves to CI and says so.
+# mock pick, a Rust path's by its areas. A lane picked whole it leaves to CI and
+# says so.
 
 if [ "$HAS_TS" = "1" ] || [ "$HAS_RS" = "1" ]; then
   echo ""

@@ -113,6 +113,14 @@ name: Scheduled deep checks
 #                    noticed. Red: a newer release past the 7-day cooldown, or
 #                    an upstream that could not be read; the summary ends with
 #                    the `just pin-bump` line for each stale pin. Weekly only.
+#   e2e-coverage-map — #7340: rebuilds e2e/coverage-map.json, which
+#                    `scripts/e2e-related.sh` picks Playwright specs by, from a
+#                    run of the mock lane and the bridge lane with coverage on
+#                    (`scripts/e2e-coverage-map.sh`), and uploads it as the
+#                    `e2e-coverage-map` artifact. Red: a spec failed in that
+#                    run, or the rebuilt map holds a spec the committed one
+#                    does not; the summary lists those specs. Commit the
+#                    artifact, or run `just e2e-coverage-map`. Weekly only.
 #   report-scheduled-failures — #3359: the NOTIFICATION path for this whole
 #                    workflow. Every lane above is non-blocking, so before
 #                    this job a red lane was visible only to whoever opened
@@ -159,7 +167,8 @@ on:
         description: >-
           The lanes to run, comma-separated: the one your change touches, out
           of clippy-clean, bench-smoke, bench-slo, mutants, mutants-frontend,
-          fuzz, type-aware-lint, android-launch, full-suite, stale-pins. No
+          fuzz, type-aware-lint, android-launch, full-suite, stale-pins,
+          e2e-coverage-map. No
           `all`: every lane at once holds most of the account's runners for
           hours, and the weekly cron already runs them.
 
@@ -250,6 +259,7 @@ jobs:
       android_launch: ${{ steps.pick.outputs.android_launch }}
       full_suite: ${{ steps.pick.outputs.full_suite }}
       stale_pins: ${{ steps.pick.outputs.stale_pins }}
+      e2e_coverage_map: ${{ steps.pick.outputs.e2e_coverage_map }}
     steps:
       - name: Resolve the lane selection
         id: pick
@@ -261,7 +271,7 @@ jobs:
           SCHEDULE: ${{ github.event.schedule }}
         run: |
           set -euo pipefail
-          known='clippy-clean bench-smoke bench-slo mutants mutants-frontend fuzz type-aware-lint android-launch full-suite stale-pins'
+          known='clippy-clean bench-smoke bench-slo mutants mutants-frontend fuzz type-aware-lint android-launch full-suite stale-pins e2e-coverage-map'
           # A cron run has no `lanes` input; the cron that fired picks them.
           # An unknown cron fails rather than running every lane.
           case "$SCHEDULE" in
@@ -3419,6 +3429,47 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: node scripts/pins.mjs stale
 
+  # e2e-coverage-map — see the header. One job: its four Playwright runs (the
+  # mock lane and the bridge lane, two shards each) go one after the other, so
+  # the lane holds one runner. No rust-shared-key, as for the full-suite legs:
+  # the cold bridge build is minutes on a weekly lane.
+  e2e-coverage-map:
+    needs: select-lanes
+    if: needs.select-lanes.outputs.e2e_coverage_map == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Toolchain (apt, mold, Rust, Node, npm ci)
+        uses: ./.github/actions/toolchain
+
+      - name: Playwright setup (browser, system deps)
+        uses: ./.github/actions/playwright-setup
+
+      - name: Run both lanes with coverage and rebuild the map
+        run: bash scripts/e2e-coverage-map.sh
+
+      # After a red spec too: the map then holds what its tests ran before failing.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: e2e-coverage-map
+          path: e2e/coverage-map.json
+          retention-days: 14
+          if-no-files-found: error
+
+      - name: Fail when the rebuilt map holds a spec the committed one does not
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          git show HEAD:e2e/coverage-map.json > "$RUNNER_TEMP/committed-map.json"
+          node scripts/e2e-coverage-map.mjs lacks "$RUNNER_TEMP/committed-map.json" >> "$GITHUB_STEP_SUMMARY"
+
   # android-launch (#6050) — the emulator launch of a release-profile APK and
   # the on-device checks after it. The called workflow takes no secrets and
   # restores only the Gradle modules `ci.yml` saves.
@@ -3450,6 +3501,7 @@ jobs:
       - android-launch
       - full-suite
       - stale-pins
+      - e2e-coverage-map
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 10

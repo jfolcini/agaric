@@ -7,6 +7,7 @@ import { test as baseTest, expect, type Locator, type Page } from '@playwright/t
 import { UNDO_GROUP_WINDOW_MS } from '../src/lib/constants'
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import { BRIDGE_BINARY, type Bridge, startBridge } from './bridge'
+import { COVERAGE_DIR, recordCoverage } from './coverage'
 
 // ---------------------------------------------------------------------------
 // Console-error watcher.
@@ -106,7 +107,7 @@ function expectNoConsoleErrors(page: Page): void {
 // it runs and every later file in that worker goes ungated. A page the test
 // opens itself (`page.context().newPage()`) is gated too.
 export const test = baseTest.extend<
-  { consoleErrorGate: void; realBackend: void; screenshotEvidence: void },
+  { consoleErrorGate: void; coverage: void; realBackend: void; screenshotEvidence: void },
   { bridge: Bridge | null; slowMaterializerMs: number }
 >({
   // A spec whose view must not re-read before a background cache rebuild has
@@ -159,6 +160,15 @@ export const test = baseTest.extend<
       } catch (err) {
         console.warn(`screenshotEvidence: ${testInfo.title}: ${String(err)}`)
       }
+    },
+    { auto: true },
+  ],
+  // `E2E_COVERAGE_DIR` (`just e2e-coverage-map`) records the `src/` files each
+  // test executes (`e2e/coverage.ts`). Unset, it does nothing.
+  coverage: [
+    async ({ context }, use, testInfo) => {
+      if (COVERAGE_DIR === undefined) await use()
+      else await recordCoverage(COVERAGE_DIR, context, use, testInfo)
     },
     { auto: true },
   ],

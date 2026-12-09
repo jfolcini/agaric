@@ -1365,6 +1365,7 @@ async fn an_append_after_a_purge_left_a_gap_writes_the_whole_group_6527() {
         OpPayload::PurgeBlock(agaric_store::op::PurgeBlockPayload {
             block_id: first,
             space_id: None,
+            descendants: Vec::new(),
         }),
     )
     .await;

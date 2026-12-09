@@ -8318,6 +8318,43 @@ async fn op_log_0135_attachment_ops_index_finds_existing_attachment_rows_4335() 
     assert_eq!(indexed, [2, 4]);
 }
 
+/// #7343 — 0138 indexes the purge ops an upgrading vault already holds: the
+/// lookup the History view makes for them goes through the new index and
+/// finds the existing ones.
+#[tokio::test]
+async fn op_log_0138_purge_ops_index_finds_existing_purge_rows_7343() {
+    let (pool, _dir) = unmigrated_pool().await;
+    apply_migrations_through(&pool, 0, 137).await;
+    for (seq, op_type) in [
+        (1_i64, "delete_block"),
+        (2, "purge_block"),
+        (3, "edit_block"),
+        (4, "purge_block"),
+    ] {
+        sqlx::query(
+            "INSERT INTO op_log (device_id, seq, hash, op_type, payload, created_at, block_id) \
+             VALUES ('dev', ?, 'h', ?, '{}', ?, 'BLK_A')",
+        )
+        .bind(seq)
+        .bind(op_type)
+        .bind(1_000 + seq)
+        .execute(&pool)
+        .await
+        .expect("seed op");
+    }
+
+    apply_migrations_through(&pool, 137, 138).await;
+
+    let indexed: Vec<i64> = sqlx::query_scalar(
+        "SELECT seq FROM op_log INDEXED BY idx_op_log_purge_ops \
+         WHERE op_type = 'purge_block' ORDER BY seq",
+    )
+    .fetch_all(&pool)
+    .await
+    .expect("the purge-op lookup can use the index");
+    assert_eq!(indexed, [2, 4]);
+}
+
 /// 0136 gives `property_definitions` a nullable `description`: every existing
 /// definition survives column for column with no description, and a new row
 /// can carry one.

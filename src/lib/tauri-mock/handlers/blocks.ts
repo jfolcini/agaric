@@ -150,14 +150,21 @@ function collectPurgeCohort(rootIds: readonly string[]): {
 }
 
 /**
- * A `purge_block` payload: the root and, as `capture_purge_engine_fanout`
- * reads it before the rows go, the space History then lists the purge under
- * (#7343). Omitted for a root in no space, as the backend omits it.
+ * A `purge_block` payload, as `purge_op_payload` builds it before the rows go:
+ * the root, its space, and the blocks purged with it in id order. History
+ * places the purged blocks' ops by it (#7343). A field with nothing to say is
+ * omitted, as the backend omits it.
  */
-function purgePayload(rootId: string): { block_id: string; space_id?: string } {
+function purgePayload(rootId: string): Record<string, unknown> {
+  const payload: Record<string, unknown> = { block_id: rootId }
   const root = blocks.get(rootId)
   const spaceId = root === undefined ? null : ownerSpaceOf(root)
-  return spaceId === null ? { block_id: rootId } : { block_id: rootId, space_id: spaceId }
+  if (spaceId !== null) payload['space_id'] = spaceId
+  const descendants = collectPurgeCohort([rootId])
+    .cohort.filter((id) => id !== rootId)
+    .toSorted(compareUtf8Bytes)
+  if (descendants.length > 0) payload['descendants'] = descendants
+  return payload
 }
 
 function purgeCohortAndSatellites(cohort: Iterable<string>): void {
