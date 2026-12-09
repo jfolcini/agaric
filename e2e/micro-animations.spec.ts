@@ -83,6 +83,20 @@ test.describe('micro-animations @editor @graph @journal @pages', () => {
     await expect.poll(() => turn(lid), 'left').toBe(0)
   })
 
+  test("a sidebar row's icon moves at half the pace of the same icon elsewhere @pages", async ({
+    page,
+  }) => {
+    const row = await openDeleteRow(page)
+    const lidTime = (el: Locator) =>
+      el
+        .locator('svg path[d="M3 6h18"]')
+        .evaluate((node) => parseFloat(getComputedStyle(node).transitionDuration))
+    const sidebarTrash = page.locator('[data-sidebar="menu-button"]').filter({ hasText: /^Trash/ })
+    const menu = await lidTime(row)
+    expect(menu).toBeGreaterThan(0)
+    expect(await lidTime(sidebarTrash)).toBe(2 * menu)
+  })
+
   test("the bin's lid lifts when the keyboard reaches Delete @pages", async ({ page }) => {
     const row = await openDeleteRow(page)
     const lid = row.locator('svg path[d="M3 6h18"]')
