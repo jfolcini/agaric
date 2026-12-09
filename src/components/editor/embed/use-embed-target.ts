@@ -24,7 +24,7 @@
  * render the same non-navigating broken chip.
  *
  * Fails closed when the space store has not hydrated, mirroring the resolve
- * store's fail-closed policy: an unverifiable target must not be trusted.
+ * store's fail-closed preload guard: an unverifiable target must not be trusted.
  */
 
 import { useEffect, useState } from 'react'
