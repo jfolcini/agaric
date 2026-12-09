@@ -23,7 +23,7 @@ npm run typecheck:e2e                         # tsc for this directory only
 
 ### One run per port
 
-A run fails if something already listens on its port (a leftover `npm run dev` or older `vite preview`, another worktree's run); `PW_REUSE=1` attaches to it instead, and so tests whatever bundle it serves. Give each worktree its own port (`PW_PORT=5557 npx playwright test …`), and one run at a time per worktree on any port: each run's web server rebuilds the worktree's `dist/` under the other's. Before a run, kill the PID from `lsof -ti :$PW_PORT`, never `pkill -f`, which also matches unrelated shells.
+`PW_REUSE=1` runs against a server already on the port, and so tests whatever bundle it serves. Give each worktree its own port (`PW_PORT=5557 npx playwright test …`), and one run at a time per worktree on any port: each run's web server rebuilds the worktree's `dist/` under the other's. Before a run, kill the PID from `lsof -ti :$PW_PORT`, never `pkill -f`, which also matches unrelated shells.
 
 In CI, `scripts/classify-changes.sh` picks the lanes: a diff of only `e2e/*.spec.ts` runs just those specs on one leg (`playwright_specs`), a diff of only vitest tests or `e2e-tauri/` files runs no Playwright, and any other frontend change, like the weekly full suite, runs every shard.
 

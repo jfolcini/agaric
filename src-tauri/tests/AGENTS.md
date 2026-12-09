@@ -35,7 +35,7 @@ cargo insta review                                    # accept / reject
 
 Selectors that silently run nothing or the wrong set:
 
-- A filter that matches zero tests: `cargo nextest run 'test(x)'` without `-E` (a name-substring filter for the literal `test(x)`), or the filter of a test file not declared with `mod` in its `main.rs` (or parent module), which is never compiled. The pinned nextest defaults `--no-tests` to fail, so it exits non-zero; `cargo test` and `--no-tests=pass` exit 0.
+- A filter that matches zero tests exits 0 under `cargo test` and `--no-tests=pass`: `'test(x)'` without `-E` is a name-substring filter for the literal `test(x)`, and a test file not declared with `mod` in its `main.rs` (or parent module) is never compiled.
 - `cargo test` filters are substrings: `integration_tests` also selects `command_integration_tests`.
 - Read the reported test count, not the exit code. When the only failures are the tests you just wrote, suspect a stale binary from an OOM-killed build: compare the count against the source, then `cargo clean -p <crate>` and rerun before touching code.
 

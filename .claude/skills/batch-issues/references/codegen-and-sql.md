@@ -8,8 +8,6 @@ Any `query!` / `query_as!` / `query_scalar!` change, including a column-type ove
 
 Only pre-push Phase E and CI's `prepare --check` in `lint` catch a wrong-scope prune.
 
-A regen that leaves entries missing (the check names each) was a wipe: restore `src-tauri/.sqlx` from `HEAD` and re-run `just gen-sqlx` with nothing else building.
-
 To share SQL between `query!` sites, keep each macro's literal and add a test asserting the copies agree. Converting to runtime `sqlx::query` to share a `const` trades a compile-time check for a dynamic-SQL baseline entry.
 
 ## specta bindings

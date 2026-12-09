@@ -66,7 +66,7 @@ GitHub GraphQL returns 403 from a Claude Code cloud session, so every `gh pr` an
 
 ## Rust and sqlx
 
-- The pre-push clippy runs sqlx online against `dev.db`; when it does not match the branch's migrations, `devdb_migration_gap` in `scripts/verify-ci-equivalent.sh` blocks the push and prints the fix.
+- Every build compiles its queries against `dev.db` (`src-tauri/.env`), so after switching between migration-divergent branches a missing column or table is a stale `dev.db`: `cd src-tauri && set -a && . ./.env && set +a && sqlx database drop -y && sqlx database create && sqlx migrate run --source migrations`.
 - Before migrating a timestamp or enum column, grep the column name for cross-table `> ?` / `< ?` predicates and for values copied between columns; migrate a coupled cluster in one PR. Backfill with `CAST(ROUND((julianday(col) - 2440587.5) * 86400000.0) AS INTEGER)`, NULL-guarded.
 - Bumping a ratchet baseline (`dynamic-sql-baseline.txt`, `table-ownership-baseline.txt`) is a last resort. "The safe construct can't express this" is usually an arity problem: N fixed-arity `query_scalar!` call sites beat one dynamic call. If you do bump, say what you tried.
 - Broken rustdoc intra-doc links red the push (`cargo-doc-links` hook), and so does a `pub` item's doc linking a private or `pub(in …)` one: write that name as a plain code span. Neither clippy nor nextest sees either. When the error names no location, `cargo doc --message-format=json` does. Links in a `mod x;` declaration resolve in the parent's scope.

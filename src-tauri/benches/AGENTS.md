@@ -7,7 +7,7 @@ Criterion benches under `src-tauri/benches/`. `interactive_slo` additionally enf
 `.github/workflows/scheduled-deep-checks.yml` (weekly Monday cron + `workflow_dispatch`, not per-PR) runs three bench lanes:
 
 - **`bench-smoke`** — sharded. Each shard builds its slice with `cargo bench --features test-util --no-run --bench …`, then runs every binary once with `--test` (criterion's single-shot, no-measurement mode). A fixture that drifted from the schema panics here. This validates seeds, not perf.
-- **`bench-slo`** — warm-runs the workflow's `SLO_BENCHES` (`interactive_slo`), which the smoke shards leave out; the `bench-lane-coverage` hook and the smoke shards' lane-union check fail if the two lanes stop partitioning the benches. The `slo_include_problem` dispatch input adds the cache/counterfactual probes.
+- **`bench-slo`** — warm-runs the workflow's `SLO_BENCHES` (`interactive_slo`), which the smoke shards leave out. The `slo_include_problem` dispatch input adds the cache/counterfactual probes.
 - **`bench-perf-gates`** — `cargo nextest run --workspace --run-ignored=only`: every `#[ignore]`d test, which is the 20k-row perf gates, the measurement harnesses and `conformance_fuzz`. It has no `lanes` name of its own; selecting `bench-slo` runs it too.
 
 ## Verifying a bench change: CI is the arbiter
