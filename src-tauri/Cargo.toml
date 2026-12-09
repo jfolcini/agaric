@@ -378,11 +378,11 @@ notify-rust = "4"
 # The crate behind Tauri's `PlatformWebview::inner()` on Linux, which Tauri does
 # not re-export: `enable_mock_camera_under_e2e_sandbox` in lib.rs needs its
 # settings traits. Same version Tauri and wry resolve, so nothing new is built.
-webkit2gtk = { version = "2.0.2", features = ["v2_4"] }
+webkit2gtk = { version = "3", features = ["v2_4"] }
 # `appimage_integration::apply_host_decoration_layout_if_running` sets
 # `GtkSettings` and reads GSettings through `gtk::gio`. Same version Tauri and
 # wry resolve, so nothing new is built.
-gtk = "0.18"
+gtk = "0.19"
 
 # Desktop-only Tauri plugins (#760).  Every registration is gated behind
 # `#[cfg(desktop)]` / `#[cfg(not(mobile))]` in lib.rs (Tauri's `desktop`
@@ -432,15 +432,15 @@ tauri-plugin-global-shortcut = "2"
 # own, which never gets the main context the running event loop holds, so that
 # dialog is GTK's own (`gtk_boot_failure_dialog`). We use the `gtk3` backend
 # (not the default `xdg-portal`) because Tauri already links GTK on Linux at
-# these exact `gtk-sys`/`glib-sys`/`gobject-sys` 0.18 versions, so this reuses
-# them with no duplicate native deps.  Desktop-only: `rfd` 0.17 has no
+# these exact `gtk-sys`/`glib-sys`/`gobject-sys` 0.19 versions, so this reuses
+# them with no duplicate native deps.  Desktop-only: `rfd` 0.18 has no
 # Android/iOS backend (#3072); mobile surfaces boot-fatal errors via the
 # platform + a log line.
 # `common-controls-v6` (Windows only) is what labels the boot-failure dialog's
 # *Open data folder* / *Copy details* buttons (#6554); without it Windows shows
 # Yes / No / Cancel. The ComCtl32 v6 manifest it needs is tauri-build's default,
 # and Tauri's own default `common-controls-v6` already links that API.
-rfd = { version = "0.17", default-features = false, features = [
+rfd = { version = "0.18", default-features = false, features = [
     "gtk3",
     "common-controls-v6",
 ] }
