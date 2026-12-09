@@ -1345,7 +1345,7 @@ describe('RichContentRenderer', () => {
     expect(chip.textContent).toContain(REF_BLOCK.slice(0, 8))
   })
 
-  // -- Inline marks: strike / highlight (#211 P0-2) ---------------------------
+  // -- Inline marks: strike / highlight (#211) ---------------------------
   // Previously these rendered as plain text — the static renderer had no
   // strike/highlight branch, so the marks were silently invisible. Now they
   // wrap in <s> / <mark> respectively.
@@ -1386,7 +1386,7 @@ describe('RichContentRenderer', () => {
     expect(mark?.className).not.toContain('bg-yellow')
   })
 
-  it('renders underline mark with <u> (#211 P2-5)', () => {
+  it('renders underline mark with <u> (#211)', () => {
     mockedParse.mockReturnValueOnce({
       type: 'doc',
       content: [
@@ -1402,7 +1402,7 @@ describe('RichContentRenderer', () => {
     expect(u?.textContent).toBe('under')
   })
 
-  it('underline wraps bold (underline is outermost — #211 P2-5)', () => {
+  it('underline wraps bold (underline is outermost — #211)', () => {
     mockedParse.mockReturnValueOnce({
       type: 'doc',
       content: [
@@ -1436,7 +1436,7 @@ describe('RichContentRenderer', () => {
     expect(em?.textContent).toBe('both')
   })
 
-  it('bold + highlight nests mark inside strong (#211 P0-2 ordering)', () => {
+  it('bold + highlight nests mark inside strong (#211 ordering)', () => {
     mockedParse.mockReturnValueOnce({
       type: 'doc',
       content: [

@@ -637,7 +637,7 @@ describe('SearchPanel', () => {
       expect(mockedInvoke).toHaveBeenCalledOnce()
     })
 
-    // E2E-2 — generic errors now render a visible error state
+    // Generic errors now render a visible error state
     // (the raw message reaches `error` so the regex parser can work; no
     // toast clobbering it).
     await waitFor(() => {
@@ -1396,7 +1396,7 @@ describe('SearchPanel', () => {
   })
 
   // =========================================================================
-  // Recent pages tests (F-6)
+  // Recent pages tests
   // =========================================================================
 
   it('shows recent pages when query is empty and the store has entries', () => {
@@ -1720,7 +1720,7 @@ describe('SearchPanel', () => {
     expect(mockedInvoke.mock.calls.filter(([cmd]) => cmd === 'batch_resolve')).toHaveLength(0)
   })
 
-  // FE-H-20: SearchPanel must dedupe parentIds before invoking
+  // SearchPanel must dedupe parentIds before invoking
   // batchResolve. Without
   // the `[...new Set(...)]` wrap, a results page with N children of the
   // same parent page would resolve the parent N times.

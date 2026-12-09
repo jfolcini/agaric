@@ -1036,7 +1036,7 @@ export const DEFAULT_SHORTCUTS: ShortcutBinding[] = [
     description: 'keyboard.inlineCode',
   },
   {
-    // #211 P2-11 — rebound from the low-mnemonic `Ctrl+Shift+X` to `Ctrl+Shift+S`.
+    // #211 — rebound from the low-mnemonic `Ctrl+Shift+X` to `Ctrl+Shift+S`.
     id: 'strikethrough',
     keys: 'Ctrl + Shift + S',
     category: 'keyboard.category.editorFormatting',
@@ -1049,7 +1049,7 @@ export const DEFAULT_SHORTCUTS: ShortcutBinding[] = [
     description: 'keyboard.highlight',
   },
   {
-    // #211 P2-5 — underline mark. Ctrl+U is the near-universal underline combo.
+    // #211 — underline mark. Ctrl+U is the near-universal underline combo.
     id: 'underline',
     keys: 'Ctrl + U',
     category: 'keyboard.category.editorFormatting',

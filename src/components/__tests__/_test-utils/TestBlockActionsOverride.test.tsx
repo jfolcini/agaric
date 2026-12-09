@@ -1,5 +1,5 @@
 /**
- * Tests for the `TestBlockActionsOverride` wrapper (D-1).
+ * Tests for the `TestBlockActionsOverride` wrapper.
  *
  * The wrapper publishes action / resolver bags through
  * `BlockActionsContext` / `BlockResolversContext` so SortableBlock and

@@ -197,11 +197,11 @@ describe('Sidebar', () => {
     expect(menuButtons[1]).toHaveTextContent('Settings')
   })
 
-  // FE-H-15: rail's onPointerDown attaches pointermove/pointerup listeners to
+  // The rail's onPointerDown attaches pointermove/pointerup listeners to
   // `document`. If the sidebar unmounts mid-drag (e.g. route change) before
   // pointerup fires, the listeners must still be detached or they leak and
   // reference stale closure state.
-  it('FE-H-15 — removes pointermove/pointerup listeners on unmount mid-drag', () => {
+  it('removes pointermove/pointerup listeners on unmount mid-drag', () => {
     const addSpy = vi.spyOn(document, 'addEventListener')
     const removeSpy = vi.spyOn(document, 'removeEventListener')
 
@@ -274,7 +274,7 @@ describe('mobile offcanvas Sheet (collapsible="icon")', () => {
     renderSidebar()
 
     // The 48-px icon rail that used to render here alongside the Sheet
-    // (UX-231) is gone: `collapsible` now only selects the DESKTOP collapsed
+    // is gone: `collapsible` now only selects the DESKTOP collapsed
     // state. On a phone the sidebar is offcanvas, whatever the prop says.
     expect(document.querySelector('[data-mobile-rail="true"]')).not.toBeInTheDocument()
 

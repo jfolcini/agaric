@@ -1,5 +1,5 @@
 /**
- * RescheduleDropZone — native HTML5 drop target for rescheduling tasks (F-32).
+ * RescheduleDropZone — native HTML5 drop target for rescheduling tasks.
  *
  * Wraps a DaySection in the weekly view. Accepts blocks dragged
  * via native drag with 'application/x-block-reschedule' data type.

@@ -1,5 +1,5 @@
 /**
- * Mark slash commands (#211 P0-5): `/bold` `/italic` `/code` `/strike`
+ * Mark slash commands (#211): `/bold` `/italic` `/code` `/strike`
  * `/highlight`. The menu opens only at a collapsed caret, so each command
  * toggles its mark as a stored mark there and the text typed next carries it.
  * Driven through a real TipTap editor.

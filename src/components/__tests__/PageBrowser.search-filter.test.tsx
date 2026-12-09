@@ -279,13 +279,13 @@ describe('PageBrowser', () => {
     })
 
     // -----------------------------------------------------------------
-    // B-2: alias-resolution stale-fetch guard. When a slow
+    // Alias-resolution stale-fetch guard. When a slow
     // promise resolves AFTER a newer query has been issued, the older
     // result must be discarded so `aliasMatchId` reflects the latest
     // query — not the older in-flight one.
     // -----------------------------------------------------------------
 
-    it('alias resolution discards stale promise resolution (B-2)', async () => {
+    it('alias resolution discards stale promise resolution', async () => {
       const user = userEvent.setup()
 
       // Two pages: `Apple` (P_APPLE) and `Banana` (P_BANANA). The alias
@@ -573,7 +573,7 @@ describe('PageBrowser', () => {
       expect(screen.queryByText(t('pageBrowser.noPages'))).not.toBeInTheDocument()
     })
 
-    it('announces filter add and remove in a polite live region (P1-F1)', async () => {
+    it('announces filter add and remove in a polite live region', async () => {
       const user = userEvent.setup()
       stubPageRowInvoke(mockedInvoke, {
         list_pages_with_metadata: (args) => {

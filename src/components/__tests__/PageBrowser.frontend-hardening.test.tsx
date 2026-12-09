@@ -385,8 +385,8 @@ describe('PageBrowser', () => {
       expect(screen.getAllByRole('button', { name: 'Remove filter Stub' })).toHaveLength(1)
     })
 
-    // ── T-F2 — withCursorRecovery: retry-also-fails propagates error ───
-    it('T-F2: when the cursorless retry also fails, the original error surfaces (load-failed card)', async () => {
+    // ── withCursorRecovery: retry-also-fails propagates error ───
+    it('when the cursorless retry also fails, the original error surfaces (load-failed card)', async () => {
       // Page 1 resolves with a next_cursor so auto-load fires a cursor
       // page. The cursor-bearing call rejects with the `RequiresRefresh` code, so
       // `withCursorRecovery` retries once with no cursor — and THAT retry

@@ -1,5 +1,5 @@
 /**
- * Tests for useBlockNavigation hook (R-11).
+ * Tests for useBlockNavigation hook.
  *
  * Validates:
  *  1. handleBlockClick calls onNavigateToPage with correct args

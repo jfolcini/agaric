@@ -1,5 +1,5 @@
 /**
- * QueryBuilderModal -- visual builder for inline query expressions (F-24).
+ * QueryBuilderModal -- visual builder for inline query expressions.
  *
  * Simple mode has 3 query types (tag, property, backlinks) and writes the
  * older query text. Advanced mode writes the search syntax when the filter is

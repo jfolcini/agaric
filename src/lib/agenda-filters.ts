@@ -2,7 +2,7 @@
  * Pure filter execution engine for the agenda view.
  *
  * Evaluates AgendaFilter[] against the backend, returning matching blocks.
- * Extracted from AgendaView.tsx (R-13) — no React dependencies.
+ * Extracted from AgendaView.tsx — no React dependencies.
  *
  * Audit H3 — when the user has at least one filter active, dispatch ONE
  * `filtered_blocks_query` IPC that AND-intersects every dimension in SQL.

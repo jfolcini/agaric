@@ -1,5 +1,5 @@
 /**
- * Tests for SearchPanel — E2E-A4: the capped (5000) result notice.
+ * Tests for SearchPanel — the capped (5000) result notice.
  *
  * The cap arithmetic itself is unit-tested in
  * `src/components/SearchPanel/__tests__/useSearchResults.capped.test.ts`
@@ -43,7 +43,7 @@ vi.mock('@/lib/bindings', async (importOriginal) => {
   }
 })
 
-// E2E-A4 — controlled `useSearchResults` so we drive `capped` directly. #2634 —
+// Controlled `useSearchResults` so we drive `capped` directly. #2634 —
 // the panel migrated off `usePaginatedQuery` onto `useInfiniteQuery` inside
 // `useSearchResults`, so this test mocks the results hook the panel consumes
 // (driving `capped` + `results`); the cap arithmetic itself is pinned by
@@ -118,7 +118,7 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-describe('SearchPanel — capped notice (E2E-A4)', () => {
+describe('SearchPanel — capped notice', () => {
   it('renders the capped notice when useSearchResults reports capped: true', () => {
     cappedValue = true
     mockedItems = [makeSearchResult()]

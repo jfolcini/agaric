@@ -1,5 +1,5 @@
 /**
- * Tests for SearchPanel — E2E-A5: the palette→panel
+ * Tests for SearchPanel — the palette→panel
  * `pendingViewQuery` handoff.
  *
  * SearchPanel's mount effect reads
@@ -85,7 +85,7 @@ afterEach(() => {
   useCommandPaletteStore.setState({ pendingViewQuery: null })
 })
 
-describe('SearchPanel — pendingViewQuery handoff (E2E-A5)', () => {
+describe('SearchPanel — pendingViewQuery handoff', () => {
   it('seeds the input and fires the search for a non-empty handoff, then clears the slot', async () => {
     // The palette wrote a handoff query before the panel mounts.
     useCommandPaletteStore.setState({ pendingViewQuery: 'hello' })

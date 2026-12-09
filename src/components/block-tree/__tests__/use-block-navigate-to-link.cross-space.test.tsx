@@ -202,7 +202,7 @@ describe('useBlockNavigateToLink — cross-space targets', () => {
 
   it('fails closed when the space store has not hydrated', async () => {
     // An unverifiable target must not be trusted — same policy as the resolve
-    // store's FE-H-22 preload guard.
+    // store's preload guard.
     useSpaceStore.setState({ currentSpaceId: null, isReady: false })
     const onNavigateToPage = vi.fn()
 

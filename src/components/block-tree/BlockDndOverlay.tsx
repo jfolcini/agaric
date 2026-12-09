@@ -9,7 +9,7 @@
  *     rather than a bare pill. A short drop-settle animation plays when the
  *     row lands (respecting `prefers-reduced-motion`).
  *
- * Extracted from BlockTree.tsx for file organization (F-22).
+ * Extracted from BlockTree.tsx for file organization.
  */
 
 import { type DropAnimation, DragOverlay } from '@dnd-kit/core'
