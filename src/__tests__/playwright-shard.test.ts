@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 // @ts-expect-error — no type declarations for the .mjs script.
-import { dealSpecFiles, secondsFromReport } from '../../scripts/playwright-shard.mjs'
+import { dealSpecFiles, secondsFromReport, testMinutes } from '../../scripts/playwright-shard.mjs'
 
 const SECONDS = { a: 9, b: 8, c: 7, d: 3, e: 2, f: 2, g: 1 }
 const FILES = Object.keys(SECONDS)
@@ -27,6 +27,16 @@ describe('dealSpecFiles', () => {
       ['a', 'g'],
       ['b', 'new'],
     ])
+  })
+})
+
+describe('testMinutes', () => {
+  it('sums the files given, rounded up to a minute', () => {
+    expect(testMinutes(['a', 'b'], { a: 50, b: 20, c: 600 })).toBe(2)
+  })
+
+  it('counts a file it has no time for as the median of the known ones', () => {
+    expect(testMinutes(['a', 'b', 'g', 'new'], { a: 90, b: 80, g: 10 })).toBe(5)
   })
 })
 

@@ -163,7 +163,8 @@ export default defineConfig({
     // `es2023` target rationale above is minifier-independent and still
     // applies.
     minify: !process.env['TAURI_DEBUG'] ? 'oxc' : false,
-    sourcemap: !!process.env['TAURI_DEBUG'],
+    // `E2E_COVERAGE_DIR`: the e2e coverage run maps executed code back to `src/` (`e2e/coverage.ts`).
+    sourcemap: !!process.env['TAURI_DEBUG'] || !!process.env['E2E_COVERAGE_DIR'],
     // `scripts/check-bundle-budget.mjs` is the size check for the chunks on the
     // startup path. Vite's generic one fires only on mermaid's own lazily loaded
     // chunk, which loads when a diagram renders.
