@@ -170,6 +170,8 @@ npx oxfmt --write conformance/fixtures/   # from the repo root
 
 ## Mutants
 
-A mutant runs only its own package's tests (the weekly shards run `cargo mutants -p <crate>`), so a behaviour pinned only from a consumer crate survives: test it in the crate that owns the code.
+A mutant runs only its own package's tests (the weekly shards run `cargo mutants -p <crate>`), so a behaviour pinned only from a consumer crate survives: test it in the crate that owns the code. The app crate's behaviour is pinned partly in `agaric-tests`, so a local run on app code passes `--test-package agaric --test-package agaric-tests`.
+
+Run cargo-mutants `--in-place` in a throwaway worktree: copy mode cannot build, because crates `include_str!` files outside `src-tauri` (`agaric-store/src/derivations.rs`), and `--in-place` writes each mutant into the checkout.
 
 An equivalent (unkillable) mutant is recorded in `mutation-accepted.tsv` (see `src/__tests__/AGENTS.md` § Mutation triage), not chased with tests.
