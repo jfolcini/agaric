@@ -273,7 +273,7 @@ Pre-push (every `git push`): one chokepoint hook — `verify-ci-equivalent` — 
 | C2 | `e2e-related.sh --range --run`: the Playwright specs the range can affect, on the mock | Only if the range touches frontend code; the pick runs whatever its size, after its spec count and test minutes are printed. A lane picked whole is left to CI and says so, and `E2E_DEFER_TO_CI=1` leaves any pick to CI |
 | C3 | `e2e-related.sh --range --run-bridge`: builds the `bridge` bin, then runs the `REAL_BACKEND_SPECS` specs the range can affect on the real commands | Only if the range touches frontend or Rust code; left to CI as in C2 |
 | D | `cargo nextest related` (`test-related-rust.sh --range`) | Push range; only if Rust changed |
-| D2 | `cargo test --doc --workspace` | Only if Rust changed |
+| D2 | `cargo test --doc --workspace` | Only if a Rust library source or a Cargo manifest changed (`RS_LIB_RE`) |
 | E | `cargo sqlx prepare --workspace --check` against `src-tauri/.sqlx` | Only if the range can have changed a query (`scripts/lib/sqlx-query-range.mjs`): a `.rs` hunk overlapping a query macro, a `.sql`, `.sqlx/`, Cargo manifest or `sqlx.toml` change, or a hunk in a `macro_rules!` wrapping a query macro or in a call of one; force with `PRE_PUSH_SQLX_CHECK=1` |
 | F | `agaric-mcp` release build + MCP UDS smoke + externalBin verify | Only if MCP paths changed |
 | G | `npm audit signatures` (warn-only here; on a PR CI runs it only when an npm manifest moved, and blocks on it then) | Only if the range touches `package.json` or `package-lock.json` |
