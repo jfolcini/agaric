@@ -297,7 +297,7 @@ export function useSyncTrigger() {
           // #748: a resume-invalidated run stays silent — the superseding
           // run owns the user-facing state/toast.
           if (shouldToast()) {
-            setState('error', 'Sync failed')
+            setState('error', i18n.t('device.syncFailed'))
             // The run-level throw (`listPeerRefs` failed); per-peer failures
             // are `syncOnePeerWithToast`'s.
             if (userInitiated) {

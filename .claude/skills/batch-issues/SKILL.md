@@ -19,7 +19,7 @@ References, loaded only when needed:
 
 - Track loop state in the Task tools: one task per in-flight issue, one per pending-CI PR. It survives `/compact` (run it between batches, not mid-batch).
 - Run builders, reviewers, and discovery in subagents so the orchestrator keeps only the plan, the task list, and the merge decisions.
-- One heavy Rust build or gate per lock; fill the idle window with light work (frontend, docs, research). On a small box that is one lock for everything. Builders run their own builds in the foreground under a named lock per lane (`flock /tmp/agaric-cargo-<lane>.lock cargo …`), one lane per two or three Rust builders and no more lanes than concurrent builds fit in memory: `flock` is not fair, so one lock shared by many builders starves some of them. A builder takes its lane's lock once for its gen-sqlx, tests, falsifications and clippy, not once per command. Benches and full-suite runs stay with the orchestrator as tracked background tasks: a subagent's background job dies when its turn ends.
+- One heavy Rust build or gate per lock; fill the idle window with light work (frontend, docs, research). On a box with room for more than one build, builders run in the foreground under a lock per lane (`AGARIC_HEAVY_LOCK=/tmp/agaric-cargo-<lane>.lock`), one lane per two or three Rust builders and no more lanes than concurrent builds fit in memory: `flock` is not fair, so one lock shared by many builders starves some of them. A builder takes its lane's lock once for its gen-sqlx, tests, falsifications and clippy, not once per command. Benches and full-suite runs stay with the orchestrator as tracked background tasks: a subagent's background job dies when its turn ends.
 - One worktree per agent. `git stash` and a push, falsification, or prek run in flight in a shared tree silently change what the other agent tests. Your own commit counts: its hooks stash unstaged edits, so a build, test run or subagent still reading the tree tests without them; commit only when nothing else is running there. Each worktree compiles its own `src-tauri/target`: check `df -h` before a build and reclaim with `rm -rf src-tauri/target/debug/incremental`, or with cargo-sweep (`cargo sweep --installed` after a toolchain bump, `cargo sweep --time 14`; `docs/BUILD.md` § Troubleshooting). Never share a target dir between worktrees, not one build at a time and not through a symlinked `target` (`docs/BUILD.md` § Cloud container). `prepare-external-bins.mjs` ignores `CARGO_TARGET_DIR` and looks for the sidecar under the worktree's own `src-tauri/target`.
 
 ## 1. Plan
@@ -63,7 +63,7 @@ Prompt skeleton; keep the git and background lines verbatim:
 ```text
 **Task:** [one line]
 **Working directory:** <this agent's worktree>
-**Setup:** . "$HOME/.cargo/env"; prefix every cargo command with `flock /tmp/agaric-cargo-<lane>.lock`, held once for a whole chain   (Rust only)
+**Setup:** . "$HOME/.cargo/env"; run each Rust chain as `AGARIC_HEAVY_LOCK=/tmp/agaric-cargo-<lane>.lock scripts/heavy-lock.sh bash -c '<chain>'`, held once for a whole chain   (Rust only)
 **Files to create/modify:** path — what
 **Premise check:** before editing, run the last bullet of `.claude/skills/agaric-pr/SKILL.md` § Premise check. If a claim is false, stop and report instead of building.
 **Red first:** for a behaviour change, follow `.claude/skills/agaric-pr/SKILL.md` § Red first. Report the command and that red; the reviewer re-runs it.

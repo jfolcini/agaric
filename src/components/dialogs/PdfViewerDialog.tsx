@@ -44,7 +44,9 @@ import { useDialogOrSheet } from '@/components/ui/use-dialog-or-sheet'
 import { unwrap } from '@/lib/app-error'
 import { attachmentRef } from '@/lib/attachment-ref'
 import { commands } from '@/lib/bindings'
+import { formatErrorForDisplay } from '@/lib/error-display'
 import { blobToBase64 } from '@/lib/file-utils'
+import { i18n, type UiCopy } from '@/lib/i18n'
 import { isEditableTarget } from '@/lib/keyboard-config'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
@@ -156,7 +158,7 @@ async function addAnnotationBlocks(
   ownerId: string,
   attachmentId: string,
   annotations: readonly PdfAnnotation[],
-  failed: string,
+  failed: UiCopy,
 ): Promise<void> {
   if (annotations.length === 0) return
   try {
@@ -213,7 +215,7 @@ export function PdfViewerDialog({
   const [numPages, setNumPages] = useState(0)
   const [currentPage, setCurrentPage] = useState(1)
   const [loading, setLoading] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<UiCopy | null>(null)
   // Which annotation tool is active (null = view/select only).
   const [activeTool, setActiveTool] = useState<EditorTool>(null)
   // True once at least one annotation has been added (drives Save enablement).
@@ -290,7 +292,7 @@ export function PdfViewerDialog({
         const refs = await awaitContainer()
         if (cancelled) return
         if (!refs) {
-          setError('Failed to initialize PDF viewer')
+          setError(i18n.t('pdfViewer.initFailed'))
           setLoading(false)
           return
         }
@@ -372,7 +374,9 @@ export function PdfViewerDialog({
         setLoading(false)
       } catch (err) {
         if (!cancelled) {
-          setError(err instanceof Error ? err.message : 'Failed to load PDF')
+          setError(
+            err instanceof Error ? formatErrorForDisplay(err) : i18n.t('pdfViewer.loadFailed'),
+          )
           setLoading(false)
         }
       }

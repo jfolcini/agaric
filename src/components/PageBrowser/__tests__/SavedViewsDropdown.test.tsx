@@ -9,17 +9,15 @@
  * `container` does not), `aria-current` for the active item, and an
  * `axe(container)` a11y check on the closed (at-rest) state, matching the
  * existing precedent's scope. In addition to that precedent, this file also
- * runs `axe(document.body)` (via the project's focus-guard-tolerant helper)
- * once the popover is open, since `axe(container)` alone would silently
+ * runs `axe(document.body)` once the popover is open, since `axe(container)` alone would silently
  * skip the portaled menu content entirely.
  */
 
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
-import { axe as axeRaw } from 'vitest-axe'
+import { axe } from 'vitest-axe'
 
-import { axe } from '@/__tests__/helpers/axe'
 import {
   SavedViewsDropdown,
   type SavedViewsDropdownProps,
@@ -140,7 +138,7 @@ describe('SavedViewsDropdown', () => {
   it('has no a11y violations at rest (closed popover)', async () => {
     const view = makeView()
     const { container } = render(<SavedViewsDropdown {...makeProps({ views: [view] })} />)
-    const results = await axeRaw(container)
+    const results = await axe(container)
     expect(results).toHaveNoViolations()
   })
 

@@ -11,8 +11,8 @@ import { invoke } from '@tauri-apps/api/core'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { axe } from 'vitest-axe'
 
-import { axe } from '@/__tests__/helpers/axe'
 import { emptyPage } from '@/__tests__/fixtures'
 import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
 
@@ -25,8 +25,6 @@ beforeEach(() => {
   mockedInvoke.mockImplementation(mockInvokeCommands({ list_pages: () => [emptyPage] }))
 })
 ```
-
-Import `axe` from [`src/__tests__/helpers/axe.ts`](../../__tests__/helpers/axe.ts), not `vitest-axe`; the wrapper disables the `aria-hidden-focus` rule that Radix focus-guard sentinels trip.
 
 ## Querying
 

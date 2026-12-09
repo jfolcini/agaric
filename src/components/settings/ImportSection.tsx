@@ -48,7 +48,6 @@ import { isMobilePlatform } from '@/lib/platform'
 import {
   type ImportUnit,
   enexNotesToUnits,
-  importErrorReason,
   jexNotesToUnits,
   type VaultEntry,
   type VaultSpace,
@@ -153,7 +152,7 @@ export function ImportSection(): React.ReactElement {
           logger.error('DataSettingsTab', `space restore failed: ${name}`, { name }, err)
           failures.push({
             name,
-            reason: t('data.importSpaceCreateFailed', { reason: importErrorReason(err) }),
+            reason: t('data.importSpaceCreateFailed', { reason: formatErrorForDisplay(err) }),
           })
         }
       }
@@ -314,7 +313,7 @@ export function ImportSection(): React.ReactElement {
             err,
           )
           notify.error(t('data.importEnexParseFailed', { name: file.name }))
-          parseFailures.push({ name: file.name, reason: importErrorReason(err) })
+          parseFailures.push({ name: file.name, reason: formatErrorForDisplay(err) })
         }
       }
 
@@ -425,7 +424,7 @@ export function ImportSection(): React.ReactElement {
             err,
           )
           notify.error(t('data.importJexParseFailed', { name: file.name }))
-          parseFailures.push({ name: file.name, reason: importErrorReason(err) })
+          parseFailures.push({ name: file.name, reason: formatErrorForDisplay(err) })
         }
       }
 

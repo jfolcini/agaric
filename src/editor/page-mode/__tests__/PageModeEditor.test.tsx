@@ -11,8 +11,8 @@ import { ReactRenderer } from '@tiptap/react'
 import { createRef } from 'react'
 import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { axe } from 'vitest-axe'
 
-import { axe } from '@/__tests__/helpers/axe'
 import {
   EnteringIntersectionObserver,
   MockIntersectionObserver,

@@ -20,7 +20,7 @@
 import { unwrap } from '@/lib/app-error'
 import type { OpRef, PropertyDefinition } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
-import { i18n } from '@/lib/i18n'
+import { i18n, type UiCopy } from '@/lib/i18n'
 import {
   buildInlinePropertySetParams,
   foldPropertyKey,
@@ -117,7 +117,7 @@ export async function commitInlineProperties(opts: {
   const keptAsText: string[] = []
   // The repeat-rule help for a malformed `repeat::` rule, preferred over the
   // generic toast because it says what to fix in the line left on screen (#3647).
-  let repeatReason: string | null = null
+  let repeatReason: UiCopy | null = null
   // The block is on a page of the active space, whose definitions apply.
   const spaceId = useSpaceStore.getState().currentSpaceId
   let defs: Promise<PropertyDefinition[]> | undefined
