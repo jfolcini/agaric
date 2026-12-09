@@ -476,7 +476,7 @@ test.describe('Task and priority shortcuts @editor', () => {
 // 5. Global shortcuts
 // ===========================================================================
 
-test.describe('Global shortcuts @editor', () => {
+test.describe('Global shortcuts @editor @journal @pages @search @settings', () => {
   test.beforeEach(async ({ page }) => {
     await waitForBoot(page)
   })

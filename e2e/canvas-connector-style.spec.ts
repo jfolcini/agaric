@@ -139,7 +139,7 @@ async function openBoard(page: Page): Promise<void> {
   await expect(edges(page)).toHaveCount(1)
 }
 
-test.describe('Canvas connectors: select and style (#7214) @canvas @pages', () => {
+test.describe('Canvas connectors: select and style (#7214) @canvas @pages @editor', () => {
   test.beforeEach(async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await waitForBoot(page)

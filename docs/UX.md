@@ -22,6 +22,7 @@ Three rules dominate everything below:
    A ghost or link icon button paints it: it fills only on hover, and the phone header and toolbars are laid out on its box.
    A text input, a framed icon button, every text button size, a select trigger and a segmented toggle paint one 36 px height on a coarse pointer, as on desktop by default, a switch a 24 px track, and a chip or a chip's × its desktop size, and each but the input gets the rest from `touch-hit-area`, an invisible 44 px box centred on it: a row of 44 px slabs around 14 px labels looked bloated, and buttons of three heights looked noisy (#7040, #7165).
    An input can carry no hit area, so on touch it gives up 8 px of tap height to line up with the buttons beside it.
+   Neighbours narrower than 44 px keep 8 px apart, or their hit areas overlap and a tap at one's edge lands on the other; a crowded touch row gets a hit-test spec (`e2e/filter-bar-layout.spec.ts`, "each control takes the taps on its own face").
    On a fine pointer text buttons come in three heights, `xs` 28, `sm` 32 and `default` 36 px; a call site does not set its own.
    Enforced in `Button`, `Input`, `SelectTrigger`, `Switch` and `ToggleGroup`.
    The `max-sm:` divergence on inline indicators is documented in `docs/UI-MAP.md` § Mobile/a11y.
@@ -148,7 +149,7 @@ The tokens themselves are defined in `src/index.css`; the rules below say which 
   If you create a new overlay and it closes the editor on click, you forgot this attribute.
 - **Reduced motion.**
   A global CSS rule zeros every `transition`/`animation` and sets `scroll-behavior: auto` under `prefers-reduced-motion: reduce`.
-  Hooks that orchestrate motion via JS (`useScrollToFocus`, `useAutoScrollOnDrag`, d3-force loops, `requestAnimationFrame` patterns) **must** call `shouldReduceMotion()` (`src/lib/preferences.ts`, re-exported from `@/hooks/useMotionPreference`) themselves — the CSS rule does not cover them, and the resolver also honours the app's own Animations preference (`off` / `full` override the OS query).
+  Hooks that orchestrate motion via JS (`useScrollToFocus`, `useAutoScrollOnDrag`, d3-force loops, `requestAnimationFrame` patterns) **must** call `shouldReduceMotion()` (`src/lib/preferences.ts`) themselves — the CSS rule does not cover them, and the resolver also honours the app's own Animations preference (`off` / `full` override the OS query).
 - **`data-slot` for styling, `data-testid` for tests.**
   Never both on the same element.
 
@@ -185,9 +186,8 @@ To add a shortcut: append a `ShortcutBinding` entry to `catalog.ts` (`id`, `keys
   Don't "fix" it to a hook-call.
 - **Two-tier undo/redo.**
   In-editor (ProseMirror history, scoped to one edit session).
-  Page-level (`UndoStore` over the op log, reversed by `reverse.rs`).
-  The page-level undo coalesces ops within `UNDO_GROUP_WINDOW_MS`; the redo stack is capped at `MAX_REDO_STACK`.
-  Both constants live in `src/stores/undo.ts`.
+  Page-level (`UndoStore` over the op log, reversed by `agaric-engine/src/reverse/`).
+  The page-level undo coalesces ops within `UNDO_GROUP_WINDOW_MS` (`src/lib/constants.ts`); the redo stack is capped at `MAX_REDO_STACK` (`src/stores/undo.ts`).
 - **Optimistic updates pattern.**
   Capture `previousContent`, apply optimistic write, await IPC, on rejection restore previous + `toast.error()`.
   Never leave the UI in a state that diverges from the backend.
@@ -197,17 +197,15 @@ To add a shortcut: append a `ShortcutBinding` entry to `catalog.ts` (`id`, `keys
   Batch operations must filter out descendants of already-selected ancestors to avoid double-deletes.
   Guard against concurrent batch invocations with a `batchInProgress` ref.
 - **Multi-select drag = contiguous-run drop.**
-  Dragging a multi-selection moves the whole selection as ONE contiguous run, in document order, spliced among the target parent's non-selected children (`move_blocks_batch` remove-then-splice — Refs #914 / Closes #2305).
+  Dragging a multi-selection moves the whole selection as ONE contiguous run, in document order, spliced among the target parent's non-selected children (`move_blocks_batch` remove-then-splice).
   `newIndex` is the run's base position over the non-moving siblings, not a per-block slot.
 
 ## Editor architecture
 
-- **Single roving editor — but one `Editor` per mounted `BlockTree`.**
-  Exactly one block hosts `<EditorContent>` at a time (focus is global).
-  All others render via `StaticBlock` → `RichContentRenderer`.
+- **Single roving editor — but one `Editor` per mounted `BlockTree`** (`AGENTS.md` invariant 4).
+  All other blocks render via `StaticBlock` → `RichContentRenderer`.
   Focus changes unmount the editor from the previous block (after persisting markdown) and mount it in the new one.
-  The `Editor` objects themselves are per tree, not per app — the journal week and stream views mount one `BlockTree`, and one lazily-constructed editor, per day (the month view is a calendar grid and mounts none).
-  App-level code must get the live editor from `src/editor/active-editor.ts` (published on focus, so it tracks the caret), never from a module-level slot filled at mount.
+  App-level code gets the live editor from `src/editor/active-editor.ts`, never from a module-level slot filled at mount.
 - **Position capture before async.**
   Picker plugins that await IPC must save `insertPos` first and check `insertPos <= editor.state.doc.content.size` before inserting on the await side.
   The doc may have shrunk during the await.
@@ -226,7 +224,6 @@ To add a shortcut: append a `ShortcutBinding` entry to `catalog.ts` (`id`, `keys
 ## UI primitives & shared components
 
 Before you create a new component, look in `src/components/ui/` (shadcn-style primitives) and `src/components/` (domain primitives + feature components).
-Check before building anything new — duplication is a frequently flagged code review item.
 
 The cross-feature primitives most worth knowing (not exhaustive — see `src/components/ui/` for the full set):
 
@@ -329,11 +326,8 @@ The cross-feature primitives most worth knowing (not exhaustive — see `src/com
 - **Block zoom-in.**
   Title is a text link in a breadcrumb (`Page › Section › Block`), not a pill — the breadcrumb implies "you're inside this".
 - **Inline query blocks.**
-  `{{query: …}}` blocks render a filtered list inline.
+  `{{query …}}` blocks render a filtered list inline.
   Edit-on-click; the body is the query, not the results.
-- **Conflict resolution.**
-  UI offers Keep / Discard per conflict, or batch operations.
-  Devices are shown by name (not ULID) for the user to disambiguate.
 - **Agenda projection.**
   Agenda mode lists the projected occurrences of repeating tasks below the committed ones, leaving out an occurrence on its task's own date.
 - **Templates.**
@@ -361,6 +355,8 @@ The cross-feature primitives most worth knowing (not exhaustive — see `src/com
 - **Every new key carries translator context and is translated in the same change.**
   Head its group with a `// Translators:` note (where it appears, what kind of text it is, what its placeholders hold), and add it to the same namespace file under every locale directory (`src/lib/i18n/<tag>/`); `translator-context.test.ts` and `locale-catalogs.test.ts` fail otherwise.
   Plurals are an explicit `_one` / `_other` pair, never a bare key.
+  A key's segments are letters and digits only, with an underscore only as a plural suffix (`KEY_CONVENTION_RE` in `src/lib/__tests__/i18n.test.ts`), so a snake_case value maps to a camelCase key.
+  A translation spelled as in English goes in `SAME_AS_ENGLISH` (`src/lib/i18n/__tests__/locale-catalogs.test.ts`).
   Guide: `docs/TRANSLATING.md`.
 - **Adding a language or a regional variant:** see the docblock of `src/lib/i18n/locales.ts`.
 - **Component code** imports `t` via `useTranslation()`.
@@ -401,16 +397,13 @@ The non-obvious ones — duplicates of rules stated above are intentionally omit
 - **Hover-only affordances** don't work on touch.
   Use always-visible or long-press / context menu.
 - **Hover-reveal buttons block clicks underneath** when `opacity-0` — toggle `pointer-events-{none,auto}` on every visibility trigger.
-- **DnD mobile sensor.**
-  The long-press delay is deliberate.
-  Don't switch mobile to the distance sensor — every scroll would become a drag.
 - **Map merge order.**
   `new Map([...stale, ...fresh])` — fresh must spread last so it wins on conflict.
 - **Property type initialisation must be type-aware.**
   Use `buildInitParams()` in `property-save-utils.ts`.
   It returns `null` for every definition `opensDraftRow()` names (text / select / url / ref, and any definition that holds several values), which have no valid empty initializer, so the caller opens a draft row instead of sending `valueText: ''`, a null ref or a scalar where a list belongs, which the backend refuses.
 - **Filters use names, not ULIDs.**
-  Resolve via `TagValuePicker` / `queryTag()`.
+  Resolve via `TagValuePicker`.
 - **SVG interactive elements need explicit keyboard support.**
   `tabindex="0"`, `role="button"`, `keydown` handlers for Enter / Space.
   For touch, add an invisible larger hit area.

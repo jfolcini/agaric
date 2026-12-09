@@ -59,7 +59,7 @@ async function expectCappedAndCentred(box: Locator, within: Locator, label: stri
   expect(Math.abs(left - right), `${label} centred`).toBeLessThanOrEqual(1)
 }
 
-test.describe('list views at 1440 px @pages @search', () => {
+test.describe('list views at 1440 px @pages @search @editor', () => {
   test.use({ viewport: { width: 1440, height: 900 } })
 
   for (const { view, header } of LIST_VIEWS) {

@@ -7,10 +7,9 @@ one sentence:
 > A `FilterPrimitive` is a **value**; a `Projection` is **how that value
 > compiles to SQL** for a given surface.
 
-As of #1320 (filter-compiler unification) and #1280 (advanced-query mode), this
-is no longer aspirational. The `FilterPrimitive` / `Projection` engine is the
-**single filter compiler shared across four surfaces**, each with its own
-`Projection` impl and its own `ALLOWED_KEYS` gate:
+The `FilterPrimitive` / `Projection` engine is the **single filter compiler
+shared across four surfaces**, each with its own `Projection` impl and its own
+`ALLOWED_KEYS` gate:
 
 | Surface | Projection | Lives in |
 |---------|------------|----------|
@@ -33,13 +32,14 @@ see [`docs/PAGES.md`](../PAGES.md). For the Pages view data flow, see
 ## The primitive enum
 
 `FilterPrimitive` is a tagged enum grouped by which surface(s) admit it. The
-**shared** group — plus the #1280 metadata group — is what makes the engine
-cross-surface; the Pages-only and Search-only groups are surface specialties.
+**shared** and metadata groups are what make the engine cross-surface; the
+other groups are surface specialties.
 
 | Group | Variants |
 |-------|----------|
-| **Shared** | `Tag`, `TagOrRef`, `TagUnder` (attached, inline or inherited; advanced query only, key `tag-under`), `PathGlob { pattern, exclude }` (the page's own row on Pages; the title of the block's page on Search and the advanced query), `HasProperty { key, predicate: PropertyPredicate }`, `LastEdited { spec: LastEditedSpec }`, `Space { space_id }`, `Priority { priority }` |
-| **Metadata (#1280)** | `State { values, is_null, exclude }`, `BlockType { values, exclude }`, `DueDate { predicate: DatePredicate }`, `Scheduled { predicate: DatePredicate }`, `Created { after, before }` |
+| **Shared** | `Tag`, `TagOrRef`, `PathGlob { pattern, exclude }` (the page's own row on Pages; the title of the block's page on Search and the advanced query), `HasProperty { key, predicate: PropertyPredicate }`, `LastEdited { spec: LastEditedSpec }`, `Space { space_id }`, `Priority { values, is_null, exclude }` |
+| **Metadata** | `State { values, is_null, exclude }`, `BlockType { values, exclude }`, `DueDate { predicate: DatePredicate }`, `Scheduled { predicate: DatePredicate }`, `Created { after, before }` |
+| **Advanced query only** | `TagUnder { tag }` (attached, inline or inherited; key `tag-under`), `ChildOf { parent }`, `LinksTo { target }`, `LinkedFrom { source }`, `HasParentMatching { matcher: FilterExpr }` |
 | **Pages-only** | `Orphan`, `Stub`, `HasNoInboundLinks` |
 | **Search-only** | `Regex`, `CaseSensitive`, `WholeWord`, `Snippet { spec: SnippetSpec }` |
 
@@ -52,11 +52,11 @@ cross-surface; the Pages-only and Search-only groups are surface specialties.
   the one tag, attached or written inline.
 - **`PropertyPredicate`** — an internally-tagged enum that fuses the operator
   with its operand, so an `Eq`-without-value or `Exists`-with-value state is
-  unrepresentable (D8). The vocabulary is `Exists` / `NotExists` /
-  `Eq { value }` / `Ne { value }` and, since #1280, the ordered + substring
+  unrepresentable. The vocabulary is `Exists` / `NotExists` /
+  `Eq { value }` / `Ne { value }` and the ordered + substring
   comparators `Lt` / `Gt` / `Lte` / `Gte` / `Contains` / `StartsWith` (each
   carrying a `PropertyValue`).
-- **`PropertyValue`** — `Text { value }` / `Ref { value }` and, since #1280,
+- **`PropertyValue`** — `Text { value }` / `Ref { value }`,
   `Num { value: f64 }` (compared against `block_properties.value_num`, bound as
   a SQLite REAL) and `Date { value }` (lexical ISO compare against
   `value_date`). `Contains` / `StartsWith` over a `Num` are meaningless and
@@ -64,16 +64,16 @@ cross-surface; the Pages-only and Search-only groups are surface specialties.
 - A `HasProperty` key migration 0088 keeps out of `block_properties` reads its
   `blocks` column instead (`todo_state`, `priority`, `due_date`,
   `scheduled_date`, and `space` as `space_id`; `db::reserved_key_blocks_column`),
-  with every operand compared as text (`compile_column_property`, #6051): there
+  with every operand compared as text (`compile_column_property`): there
   `Contains` / `StartsWith` over a `Num` is a `LIKE` on the number's text.
-- A row whose value is a list (`block_properties.value_list`, #6741) matches a
+- A row whose value is a list (`block_properties.value_list`) matches a
   comparison when one of its items does, and `Ne` when none is equal. A
   `Text` / `Ref` / `Date` value compares the string items, a `Num` the number
   items (`any_list_item`), so neither kind reaches the other. On the backlink
   surface `Ne` needs the key, as on a scalar row: a list matches when it holds
   an item of the value's kind and none is equal. `Exists` / `NotExists` test
-  the key, as before.
-- **`DatePredicate`** (#1280) — a predicate over a TEXT-ISO date column
+  the key.
+- **`DatePredicate`** — a predicate over a TEXT-ISO date column
   (`b.due_date`, `b.scheduled_date`): `IsNull` / `Before` / `After` /
   `OnOrBefore` / `OnOrAfter` / `On` / `Between`. Comparisons are **lexical** —
   ISO-8601 dates sort byte-wise the same as chronologically. The Pages/Backlink
@@ -95,21 +95,20 @@ union of the shape `{ type: "Orphan" } | { type: "Tag"; tag: string } | …`.
 Newtype variants are declared as single-field struct variants
 (`Tag { tag: String }`, not `Tag(String)`) because serde's internal tagging
 cannot represent a newtype-of-primitive — this matches the `BacklinkFilter`
-convention. Note that `FilterPrimitive` is `PartialEq` but **not** `Eq`: the
-`Num { value: f64 }` operand added in #1280 makes `Eq` underivable.
+convention. `FilterPrimitive` is `PartialEq` but **not** `Eq`: the
+`Num { value: f64 }` operand makes `Eq` underivable.
 
 ## The Projection trait
 
 `Projection` is the per-surface compiler. Each surface decides which primitives
 it supports and how each one compiles to SQL on its schema:
 
-- The shared leaves — `compile_tag`, `compile_path_glob`,
-  `compile_has_property`, `compile_last_edited`, `compile_space`,
-  `compile_priority` — are required methods.
-- The #1280 metadata leaves — `compile_state`, `compile_block_type`,
-  `compile_due_date`, `compile_scheduled`, `compile_created` — and the
-  Pages-only / Search-only leaves **default to `WhereClause::unsupported()`** on
-  the trait, so a surface opts in only by overriding them.
+- The shared leaves — `compile_tag`, `compile_tag_or_ref`, `compile_child_of`,
+  `compile_path_glob`, `compile_has_property`, `compile_last_edited`,
+  `compile_space`, `compile_priority` — are required methods.
+- Every other leaf (metadata, advanced-query-only, Pages-only, Search-only)
+  **defaults to `WhereClause::unsupported()`** on the trait, so a surface opts
+  in only by overriding it.
 
 Each `compile_*` returns a `WhereClause { sql, binds, unsupported }` — a
 boolean-valued SQL fragment, its positional bind values, and an explicit
@@ -119,41 +118,42 @@ The allow-list gate (below) is the production guard; the sentinel is
 defence-in-depth.
 
 `Bind` is the three-affinity bind shape: `Text(String)` / `Int(i64)` /
-`Real(f64)` (the last carrying #1280 numeric property values).
+`Real(f64)` (the last carrying numeric property values).
 
 ### The four projections
 
 - **`PagesProjection`** implements the shared leaves, all three Pages-only
   physical leaves (`orphan` / `stub` / `has-no-inbound-links`, which read the
-  materialised `pages_cache` counts), **and** the #1280 metadata leaves (so the
+  materialised `pages_cache` counts), **and** the metadata leaves (so the
   advanced-query surface can delegate to it). It compiles on the `b` block
-  alias and `LEFT JOIN pages_cache pc`.
+  alias over `pages_cache pc CROSS JOIN blocks b`.
 - **`SearchProjection`** implements the shared leaves plus the Search-only
-  specialties. Since #1320 it is **wired into the FTS query path**
+  specialties, and is **wired into the FTS query path**
   ([`src-tauri/agaric-store/src/fts/filter_builder.rs`](../../src-tauri/agaric-store/src/fts/filter_builder.rs)):
   the structural side of a search — `space`, `tag`, page-name glob,
-  `last-edited`, `state`, `block-type`, `due-date`, `scheduled` — is now routed
-  through `SearchProjection` rather than a parallel hand-built SQL path. After
-  #1320-A both surfaces share the `LOWER(title) GLOB ?` page-name dialect. Pages
+  `last-edited`, `state`, `block-type`, `due-date`, `scheduled` — is routed
+  through `SearchProjection` rather than a parallel hand-built SQL path. Both
+  surfaces share the `LOWER(title) GLOB ?` page-name dialect. Pages
   keys on `b.id` (the Pages list on `pc.page_id`, through
   `PagesProjection::compile_path_glob_on`) and Search on `b.page_id`; Pages also
-  bounds a pattern's literal head on `idx_pages_cache_title_nocase` (#5426).
-  A search whose `OR` joins filters (#6742) sends them as one
+  bounds a pattern's literal head on `idx_pages_cache_title_nocase`.
+  A search whose `OR` joins filters sends them as one
   `SearchFilter.filter_expr`, compiled by `compile_expr`; `prepare_metadata`
   accepts only the leaves the search syntax writes.
 - **`BacklinkProjection`** ([`backlink/projection.rs`](../../src-tauri/agaric-store/src/backlink/projection.rs))
   compiles the correlated backlink leaf fragments: `has-property`, `priority`,
-  and the #1280 metadata set (`state` / `block-type` / `due-date` / `scheduled`
-  / `created`). Its `compile_expr` complement logic is the canonical source the
-  shared boolean tree borrows (see below).
+  and the metadata set (`state` / `block-type` / `due-date` / `scheduled`
+  / `created`). The backlink resolver's `compile_backlink_filter` is where the
+  shared boolean tree's complement logic comes from (see below).
 - **`QueryProjection`** ([`query/projection.rs`](../../src-tauri/agaric-store/src/query/projection.rs))
-  is the advanced-query surface. It supports the shared leaves and the #1280
-  metadata leaves, and **delegates every one to `PagesProjection`** (both run on
-  `FROM blocks b`), so the advanced query's SQL is byte-shape-identical to the
-  Pages surface. The exception is `last-edited`, which delegates to
-  `SearchProjection`, because Pages reads the page-wide `pages_cache` column.
-  Pages-only physical leaves and Search-only leaves fall through to
-  `unsupported()`.
+  is the advanced-query surface. It supports the shared and metadata leaves and
+  **delegates them to `PagesProjection`** (both compile on the `b` alias), so
+  the advanced query's SQL is byte-shape-identical to the Pages surface. The
+  exceptions delegate to `SearchProjection`, whose rows are blocks too:
+  `last-edited` (Pages reads the page-wide `pages_cache` column), `path` (Pages
+  matches the page row) and `tag-under`. It compiles the relational leaves
+  (`links-to`, `linked-from`, `has-parent-matching`) itself. Pages-only
+  physical leaves and Search-only leaves fall through to `unsupported()`.
 
 ## Per-surface allow-list gate
 
@@ -165,10 +165,11 @@ with `AppError::Validation`:
   `has-no-inbound-links`.
 - `SEARCH_ALLOWED_KEYS` — the shared keys plus `regex` / `case-sensitive` /
   `whole-word` / `snippet`.
-- `BACKLINK_ALLOWED_KEYS` — `has-property` / `priority` plus the #1280 metadata
+- `BACKLINK_ALLOWED_KEYS` — `has-property` / `priority` plus the metadata
   keys (`state` / `block-type` / `due-date` / `scheduled` / `created`).
-- `QUERY_ALLOWED_KEYS` — the shared keys plus the #1280 metadata keys.
-  Deliberately **excludes** the Pages-only physical leaves and the Search-only
+- `QUERY_ALLOWED_KEYS` — the shared keys plus the metadata keys and the
+  advanced-query-only keys (`tag-under` / `child-of` / `links-to` /
+  `linked-from` / `has-parent-matching`). Deliberately **excludes** the Pages-only physical leaves and the Search-only
   leaves (both compile to `unsupported()` on this surface).
 
 The gate is the trust boundary: on Pages, the Add-Filter popover
@@ -194,8 +195,8 @@ ability to nest `Or` / `Not`.
 `compile_expr` is a blanket extension on every `Projection`: it recurses the
 tree, compiling each leaf and joining the fragments with SQL booleans:
 
-- **`And`** joins children with ` AND `, parenthesising each; empty `And` is the
-  identity `1=1` (TRUE).
+- **`And`** joins children with ` AND `, parenthesising each and ordering them
+  cheapest first (`child_cost`); empty `And` is the identity `1=1` (TRUE).
 - **`Or`** joins with ` OR `, parenthesising each; empty `Or` is the identity
   `1=0` (FALSE).
 - **`Not`** wraps its child in the **3-valued complement**
@@ -212,13 +213,13 @@ tree, compiling each leaf and joining the fragments with SQL booleans:
 
 `compile_expr` recurses **unbounded** and is an infallible pure SQL builder, so
 depth validation is a separate, caller-invoked gate. `FilterExpr::validate_depth`
-(#1396) rejects a tree whose nesting exceeds `FilterExpr::MAX_DEPTH` (50,
+rejects a tree whose nesting exceeds `FilterExpr::MAX_DEPTH` (50,
 mirroring the backlink resolver's bound) with `AppError::Validation`. Callers
 building a tree from **untrusted** input (the advanced-query IPC) MUST call it
 before `compile_expr`. Depth counts **nesting**, not breadth — a 1000-leaf-wide
 single `And` is fine; only nesting can overflow the recursion.
 
-## The advanced-query engine (#1280)
+## The advanced-query engine
 
 The advanced-query surface is the first end-to-end consumer of the full stack:
 a composable boolean tree over every shared + metadata dimension, optionally
@@ -228,13 +229,14 @@ intersected with full-text, returned as a keyset-paginated page of blocks.
   ([`src-tauri/src/commands/advanced_query.rs`](../../src-tauri/src/commands/advanced_query.rs))
   is a thin IPC wrapper over `query::compile_and_run`
   ([`src-tauri/agaric-store/src/query/engine.rs`](../../src-tauri/agaric-store/src/query/engine.rs)).
-- **Request:** `AdvancedQueryRequest { space_id, filter, sort, cursor, limit, fulltext }`.
+- **Request:** `AdvancedQueryRequest { space_id, filter, sort, cursor, limit, fulltext, group_by, aggregates }`.
   `filter` is a `FilterExpr` defaulting to `And { children: [] }` (the TRUE
   expression → every block in the space but template pages and their blocks,
-  and saved views (#6544)).
-  `fulltext` is optional.
-- **Response:** `AdvancedQueryResponse { rows, next_cursor, has_more, total_count }`,
+  and saved views). `fulltext`, `group_by` and `aggregates` are optional.
+- **Response:** `AdvancedQueryResponse { rows, groups, next_cursor, has_more, total_count, aggregates }`,
   where each `QueryResultRow` is an `ActiveBlockRow` flattened with a `score`.
+  A `group_by` request runs the grouped path (`run_grouped`): `groups` carries
+  the bucket page and `rows` stays empty.
 
 ### Pipeline
 
@@ -269,8 +271,8 @@ intersected with full-text, returned as a keyset-paginated page of blocks.
    The opaque cursor encodes the full sort tuple of the last row (with a `1e-9`
    epsilon band on the float rank so precision drift never skips or re-emits a
    boundary row).
-7. **Count** — `total_count` is a `COUNT(*)` over the same predicate computed on
-   the **first** page only; cursor pages skip it.
+7. **Count** — `total_count` (and the global `aggregates`) are computed over the
+   same predicate on the **first** page only; cursor pages skip them.
 
 ## The vector / hybrid seam (designed, not built)
 
@@ -290,16 +292,13 @@ hybrid stage lands non-breaking — **none of this is implemented today**:
   slot in alongside the FTS5 `MATCH`, feeding a `VectorScore` sort source and the
   same `score` channel. This is a **documented design seam**, not a commitment.
 
-## In progress / planned
+## Frontend and remaining paths
 
-Shipped: the cross-surface compiler (#1320), the boolean `FilterExpr` tree with
-its depth guard, the `run_advanced_query` engine (structural filtering, full-text
-∩ structural with `bm25` relevance, keyset pagination, `GROUP BY` grouping +
-aggregation), the recursive nested And/Or/Not builder UI
-([`src/components/AdvancedQuery/FilterGroup.tsx`](../../src/components/AdvancedQuery/FilterGroup.tsx)),
+The advanced-query UI is the recursive And/Or/Not builder
+([`src/components/AdvancedQuery/FilterGroup.tsx`](../../src/components/AdvancedQuery/FilterGroup.tsx))
 and saved views
 ([`src/components/AdvancedQuery/SavedViews.tsx`](../../src/components/AdvancedQuery/SavedViews.tsx)).
 
-Still on its own path: the Search-only specialties (`regex` / `case-sensitive` /
+The Search-only specialties (`regex` / `case-sensitive` /
 `whole-word` / `snippet`) run through FTS directly; only the structural subset
 routes through `SearchProjection`.

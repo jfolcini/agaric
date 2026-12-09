@@ -15,7 +15,7 @@ Customisations persist in local storage and propagate live to other open tabs / 
 
 ## What's not rebindable
 
-- The **picker triggers** — `[[`, `@`, `((`, `{{`, `/`, `::`, `:` — are part of the editor's character grammar, not shortcuts.
+- The **picker triggers** — `[[`, `#`, `@`, `((`, `{{`, `/`, `::`, `:` — are part of the editor's character grammar, not shortcuts.
   They can't be moved.
 - A set of **structural** bindings always keeps a binding and offers no Record button: `Enter` (save block), `Escape` (leave the block), `Backspace` (merge / delete), `Shift+Enter`, the arrow-key block navigation and selection chords, `Ctrl+B` / `Ctrl+I`, and the History list's `j` / `k` / range-select.
 
@@ -48,7 +48,7 @@ Customisations persist in local storage and propagate live to other open tabs / 
 | `Ctrl+Shift+J` | Duplicate block and its subtree, with its task state, priority, dates, list style and properties |
 | `Ctrl+Shift+V` | Paste as plain text: the clipboard's lines go into the block as they are, with no blocks made and no markdown read |
 | `Ctrl+Shift+L` | Turn block into another type |
-| `Ctrl+Backspace` (on empty block) | Delete the block |
+| `Backspace` (on empty block) | Delete the block |
 | `Alt+Enter` (on or beside a page link or block reference) | Follow the link, as a click does; in blocks and in page mode |
 
 ## Formatting marks
@@ -171,12 +171,8 @@ The global shortcuts follow Obsidian's.
 | `Esc` | Close the picker without inserting |
 | `Backspace` (after a chip) | Delete the whole chip in one keystroke (retype the trigger to reopen the picker) |
 
-The picker captures these keys *before* the block-keyboard handler sees them; that's deliberate.
-
 ## Customisation rules
 
 - Bindings live under the `agaric-keyboard-shortcuts` local-storage key; clearing site data resets to defaults.
 - The same shortcut can't be assigned to two actions in the same scope.
   Chords bound in *disjoint* scopes (`Ctrl+B`, `Ctrl+K`) are not conflicts and aren't flagged.
-- The structural bindings listed above always have a binding and can't be recorded over.
-- Changes propagate to other open tabs immediately via a `storage` event.

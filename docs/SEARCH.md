@@ -3,9 +3,9 @@
 
 Agaric ships with three complementary search surfaces:
 
-- **In-page find (`Ctrl+F`)** — browser-style find-in-page toolbar that highlights matches in the current page (this surface; see [In-page find](#in-page-find) below).
+- **In-page find (`Ctrl+F`)** — browser-style find-in-page toolbar that highlights matches in the current page (see [In-page find](#in-page-find) below).
 - **Find across pages (`Ctrl+Shift+F`)** — the full-text-search view that scans every block and page title in the current space. It does not look inside attachments: the text of an attached file (a Markdown note, a transcript, a PDF) is not indexed, so its words are not found. The block that holds the file is searched as usual.
-- **Palette (`Cmd/Ctrl+K`)** — quick navigation across pages and recent blocks (see [Quick palette](#quick-palette) below).
+- **Palette (`Cmd/Ctrl+K`)** — quick navigation across pages (see [Quick palette](#quick-palette) below).
 
 For the across-pages surface: open the panel from the sidebar (or with `Ctrl+Shift+F`), type a query of three or more characters, and results stream in grouped by page. Matches inside snippets are highlighted; the page header doubles as a navigation target so you can jump straight to the parent. Structured filters can be typed directly into the input (`tag:#urgent path:Journal/*`) or added via the **Add filter** button above the chip row — see [Filter syntax](#filter-syntax) below.
 
@@ -18,15 +18,15 @@ For an in-app reference, click the `?` button in the search toolbar — it opens
 Behaviour:
 
 - **Empty input** surfaces your recent pages (the same list `SearchPanel` shows). Selecting one navigates to it.
-- **Typed query** fires one `searchBlocksPartitioned` call per keystroke window. The backend runs two parallel scans server-side — a page-only partition (`page_limit + 1` probe, default 8) and an unrestricted partition (`block_limit + 1` probe, default 40) — and returns both in a single IPC round-trip with `pages.has_more` / `blocks.has_more` flags that signal per-partition exhaustion independently. The frontend merges by `page_id`, caps each group at 2 block matches, and caps the total to 8 page groups. Surplus matches inside a group surface as a "+N more in this page" pill; surplus pages do not render — the escalation footer is the user's path to more.
-- **Ranking** uses the FTS5 candidate set, then post-FTS reorders by a 4-band rule (exact title → prefix title → contains-in-title → content-only) blended with a hand-rolled Jaro-Winkler similarity on the page title (`0.7 * band + 0.3 * JW`). The JW boost forgives typos like `alfa` → `Alpha` without filtering anything out — fuzzy is additive.
+- **Typed query** fires one `searchBlocksPartitioned` call per keystroke window. The backend scans a page-only partition and an unrestricted partition (`PAGE_QUERY_LIMIT` / `BLOCK_QUERY_LIMIT` in `src/components/palette/constants.ts`) and returns both in one IPC round-trip, each with its own `has_more` flag. The frontend merges by `page_id`, caps each group at `MAX_MATCHES_PER_GROUP` block matches, and the total at `MAX_PAGE_GROUPS` page groups. Surplus matches inside a group surface as a "+N more in this page" pill; surplus pages do not render — the escalation footer is the user's path to more.
+- **Ranking** uses the FTS5 candidate set, then post-FTS reorders by a 4-band rule (exact title → prefix title → contains-in-title → content-only) blended with a Jaro-Winkler similarity on the page title (`0.7 * band + 0.3 * JW`, `src/components/palette/ranking.ts`). The JW boost forgives typos like `alfa` → `Alpha` without filtering anything out — fuzzy is additive.
 - **Click behaviour.** Plain click navigates the active tab; `Cmd/Ctrl+click` (or middle-click) opens the target in a new tab.
 - **Keyboard.** `↑` / `↓` walk the flattened result list (page header → its block hits → next page header). `Enter` activates; `Cmd/Ctrl+Enter` activates in a new tab. `Esc` closes.
 - **`[[page]]` autocomplete.** Typing `[[` followed by ≥ 1 character switches the palette into page-link mode: only the pages query fires, and `Enter` inserts `[[Page Title]]` into the **previously focused block** (the editor block that had focus when Cmd+K opened) and closes the palette. If there's no editor focus when the palette opens, the link-insertion path silently no-ops; you still get to navigate. If no page matches, the palette surfaces an inline "No page named …" hint.
-- **Debounce** is ~80 ms (palette UX is type-ahead — VSCode's `Cmd+P`, Linear, Raycast all run sub-100 ms). The find-across-pages view's 300 ms debounce is deliberately different — it's a deliberate-refinement surface, not a type-ahead one.
-- **Escalation footer.** "Search in all pages with toggles → Ctrl+Shift+F" — clicking opens the find-across-pages view with the current query pre-filled. Note that the binding is `Ctrl+Shift+F` (`Ctrl+F` is reclaimed for in-page find).
+- **Debounce** is `PALETTE_DEBOUNCE_MS`, shorter than the find-across-pages view's: the palette is type-ahead, the view a deliberate-refinement surface.
+- **Escalation footer.** "Search in all pages with toggles → Ctrl+Shift+F" — clicking opens the find-across-pages view with the current query pre-filled.
 
-The palette does not surface tags, parentless blocks, or recent blocks (only recent **pages**). Future iterations may extend this beyond the locked-in v1 scope.
+**Prefix modes.** A leading `>` lists commands, `#` searches tags, and `?` lists the keyboard shortcuts (`src/components/palette/input-modes.ts`). The palette does not surface parentless blocks or recent blocks (only recent **pages**).
 
 ## In-page find
 
@@ -39,7 +39,7 @@ Where the view shows block trees, find searches the blocks' text in the page sto
 | Key | Action |
 |---|---|
 | `Ctrl+F` | Open the in-page find toolbar. The current text selection (if any) seeds the query; otherwise the previous query is restored. |
-| `Ctrl+Shift+F` | Open the find-across-pages view (formerly the only `Ctrl+F` target). |
+| `Ctrl+Shift+F` | Open the find-across-pages view. |
 | `F3` / `Shift+F3` | Next / previous match — works while the toolbar is open, even with focus outside the input. |
 | `Enter` / `Shift+Enter` | Next / previous match — when the toolbar input is focused. |
 | `Esc` or the toolbar `✕` button | Close the toolbar; focus returns to the element you were on before. |
@@ -49,9 +49,9 @@ Where the view shows block trees, find searches the blocks' text in the page sto
 
 The toolbar shows the across-pages search view's own toggle row, so the two surfaces work alike:
 
-- **`Aa` — Case-sensitive.** Disabled by default. ASCII letters fold via `String.prototype.toLocaleLowerCase` (Unicode-safe in modern engines).
-- **`Ab|` — Whole word.** Restricts matches whose boundary letters are word chars (`[A-Za-z0-9_]`). Wraps around literal queries and post-filters regex matches.
-- **`.*` — Regex.** Uses the JavaScript native `RegExp` engine. Compiles with the `gu` flags by default (`giu` when case-insensitive). Inline `(?s)` / `(?m)` flags are supported per pattern.
+- **`Aa` — Case-sensitive.** Disabled by default. Literal mode folds case with `toLowerCase()`, never the locale-dependent `toLocaleLowerCase()`.
+- **`Ab|` — Whole word.** Keeps only matches not flanked by a word character (a Unicode letter, digit or `_`). Applies to literal queries and post-filters regex matches.
+- **`.*` — Regex.** Uses the JavaScript native `RegExp` engine with the `gu` flags (`giu` when case-insensitive); `s` and `m` are never set.
 
 Matches do NOT span block boundaries — each block is searched on its own, so a query will not match from the end of one block into the next. Within a block, a match may cross formatting (`**bold**tail` matches `boldtail`). On the DOM path each text node is searched independently.
 
@@ -71,7 +71,7 @@ Because JavaScript's `RegExp` is backtracking-based, an adversarial pattern coul
 
 1. **Pattern length** — over-long patterns reject with an inline error.
 2. **Text length** — over-long blocks (or text nodes, on the DOM path) are skipped in regex mode. The toolbar surfaces a "{n} long passages skipped" notice once per walk.
-3. **Per-`exec` scan window** — each match attempt only looks at a bounded slice of a node, so no single `exec` can backtrack unboundedly (#2030).
+3. **Per-`exec` scan window** — each match attempt only looks at a bounded slice of a node, so no single `exec` can backtrack unboundedly.
 4. **Aggregate time budget** — a walk that exceeds it stops early and reports `timedOut` rather than freezing the page.
 5. **Cooperative chunking** — on the DOM path, the matcher walks the DOM in small batches via `requestIdleCallback`, yielding between chunks. Typing again before the walk completes aborts the in-flight pass.
 
@@ -105,7 +105,6 @@ The in-page find toolbar and the find-across-pages view use different regex engi
 - **Find across pages** uses the Rust `regex` crate (regex mode):
   - Linear-time guaranteed (no catastrophic backtracking).
   - **No lookaround**, **no backreferences**.
-  - `\b` is ASCII-only by default; use `(?u:\b)` for Unicode word boundaries.
 
 Pattern portability between the two surfaces is roughly the intersection of these feature sets. If you're going to share a pattern across surfaces, stick to the Rust subset.
 
@@ -133,7 +132,7 @@ A query block takes the same syntax as its text (`{{query tag:#work state:TODO}}
 | `not-priority:VALUE` | Block's `priority` is **not** `VALUE`. | Symmetric to `not-state:` — NULL-inclusive inversion. |
 | `due:RANGE` | Block's `due_date` matches `RANGE`. | See *Date predicates* below. |
 | `scheduled:RANGE` | Block's `scheduled_date` matches `RANGE`. | Same shape as `due:`. |
-| `prop:KEY=VALUE` | Block has property `KEY` with the given value (matches across `value_text` / `value_num` / `value_date` / `value_ref`). | Multiple `prop:` tokens AND-combine. `prop:KEY=` (empty value) matches "block has the key at all". On a key declared Date & time, the value is a moment read in the device's time zone (`prop:start=2026-11-14T09:30`, that minute), and a day alone is that whole local day (`prop:start=2026-11-14`). `prop:` takes `=` only; before and after go through the query builder or the older query text, `{{query property:start>2026-11-14T09:30}}`. |
+| `prop:KEY=VALUE` | Block has property `KEY` with the given value (one typed column, see *Property filter typing*). | Multiple `prop:` tokens AND-combine. `prop:KEY=` (empty value) matches "block has the key at all". On a key declared Date & time, the value is a moment read in the device's time zone (`prop:start=2026-11-14T09:30`, that minute), and a day alone is that whole local day (`prop:start=2026-11-14`). `prop:` takes `=` only; before and after go through the query builder or the older query text, `{{query property:start>2026-11-14T09:30}}`. |
 | `not-prop:KEY=VALUE` | Block does NOT have that property/value. | AND-joined exclusion. |
 | `"phrase"` | Quoted phrase passed verbatim to FTS5. | A phrase under three characters is matched as a short term (see *Short terms*). |
 | `AND` / `OR` / `NOT` | Boolean operators between words (FTS5 syntax). | `OR` between filters, and parentheses, are the filter grammar: see *OR between filters*. |
@@ -177,10 +176,10 @@ Filter-prefix autocomplete works in **regex mode** too: the prefixes are real st
 | `state:` / `not-state:` | Static: `TODO`, `DOING`, `DONE`, `CANCELLED`, `none` | Same vocabulary the parser accepts. |
 | `priority:` / `not-priority:` | The priority levels (`PRIORITY_LEVELS` = `1`, `2`, `3`), plus `none` | Same vocabulary the parser accepts. |
 | `due:` / `scheduled:` | Static bucket list: `today`, `yesterday`, `overdue`, `this-week`, `this-month`, `next-week`, `older`, `none` | Bucket keywords only — explicit ISO dates and comparison operators aren't suggested. |
-| `tag:#` / `under:#` / `not-tag:#` / `#` | `listTagsByPrefix` IPC (150 ms debounce) | Returns up to 20 tags matching the typed prefix. |
-| `prop:` / `not-prop:` (key side) | Shared property-keys cache — `block_properties` `DISTINCT key`s for the current space | Lazily fetched on first `prop:` open per session+space; invalidates on `block:properties-changed`. |
-| `prop:KEY=` (value side) | Not yet suggested — open as a follow-up. | The popover stays closed for `prop:KEY=` until value suggestions land. |
-| `path:` / `not-path:` | Per-space MRU of past path globs (localStorage `agaric:pathHistory:v1:<spaceId>`) | Newest-first, dedup-with-jump-to-top, capped at 30 entries per space. Recorded on submit when the query contains `path:` or `not-path:` tokens. |
+| `tag:#` / `under:#` / `not-tag:#` / `#` | `listTagsByPrefix` IPC (debounced, `TAG_DEBOUNCE_MS` in `src/hooks/useAutocompleteSources.ts`) | Returns up to `TAG_LIMIT` tags matching the typed prefix. |
+| `prop:` / `not-prop:` (key side) | Shared property-keys query — `block_properties` `DISTINCT key`s for the current space | Fetched when the key side first opens; invalidates on `block:properties-changed`. |
+| `prop:KEY=` (value side) | The key's values in use, ranked by use, led by a `select` definition's options | Invalidates on `block:properties-changed`. |
+| `path:` / `not-path:` | Per-space MRU of past path globs (localStorage `agaric:pathHistory:v1:<spaceId>`) | Newest-first, dedup-with-jump-to-top, capped at `PATH_HISTORY_LIMIT` entries per space. Recorded on submit when the query contains `path:` or `not-path:` tokens. |
 
 Keyboard model:
 
@@ -191,8 +190,6 @@ Keyboard model:
 - Picking a value via mouse click also fires the same insertion + trailing space.
 
 `↑` / `↓` cycle through search history only when the input is empty AND the popover is closed. The popover wins when both conditions could apply.
-
-When the `.*` toggle is on, the value-suggestion popover is disabled. Structural filters still parse and apply in regex mode (only the remaining free text is the regex pattern — see [Regex mode and structural filters](#regex-mode-and-structural-filters)), but the `state:` / `priority:` / etc. value popover stays closed so it never collides with regex metacharacters in the free-text portion.
 
 The input declares ARIA 1.1 combobox-with-listbox semantics:
 
@@ -216,20 +213,19 @@ Invalid dates surface as a red chip with the typed error `InvalidDateFilter: …
 
 ### Property filter typing
 
-`prop:KEY=VALUE` matches across the four user-facing typed columns automatically (`value_text`, `value_num`, `value_date`, `value_ref`). The backend parses `VALUE` into each variant and binds `NULL` for the variants that don't parse, so only intentional matches fire:
+`prop:KEY=VALUE` compares one typed column, chosen from the shape of `VALUE` (`infer_property_value` in `src-tauri/agaric-store/src/fts/filter_builder.rs`), or the matching item of a list value:
 
-- `prop:priority=1` matches `value_num = 1`.
-- `prop:due-date=2026-05-17` matches `value_date = '2026-05-17'`.
-- `prop:author=01HKQ2RWWWGM34RTGFE9XCRYZ4` matches `value_ref = '01HKQ…'` (ULID column, uppercased at bind time).
-- `prop:status=draft` matches `value_text = 'draft'` (v1 behaviour).
+- `prop:estimate=3` — a finite number — matches `value_num = 3`.
+- `prop:review=2026-05-17` — an ISO date — matches `value_date = '2026-05-17'`.
+- `prop:status=draft` — anything else — matches `value_text = 'draft'`.
 
-The mutually-exclusive `exactly_one_value` CHECK on `block_properties` (migration `0062`) means at most one branch ever fires per row. `value_bool` is internal (not user-typed) and remains out of scope.
+`value_ref` and `value_bool` are never matched: a ULID-shaped value is text. Promoted keys (`priority`, `due_date`, …) live in `blocks` columns, not `block_properties`, so they take their own tokens (`priority:`, `due:`).
 
 **Property keys are case-sensitive** — `block_properties.PRIMARY KEY (block_id, key)` has no `COLLATE NOCASE`. `prop:Foo=...` and `prop:foo=...` are distinct queries. Autocomplete shows keys verbatim.
 
 ### Scheduled-date semantics for repeating tasks
 
-`scheduled:` matches the literal `blocks.scheduled_date` column. Repeating-task `next_repeat` resolution is owned by the agenda projection; threading the dynamically-computed occurrence into search would duplicate that logic and is deferred to a follow-up plan. Today: a task with a literal `scheduled_date = 2026-05-17` matches `scheduled:this-week` only when 2026-05-17 falls in this week.
+`scheduled:` matches the literal `blocks.scheduled_date` column, not a repeating task's projected occurrences (the agenda projects those): a task with `scheduled_date = 2026-05-17` matches `scheduled:this-week` only when 2026-05-17 falls in this week.
 
 ### Glob matching
 
@@ -238,7 +234,7 @@ Page-name globs use SQLite's native `GLOB` syntax against `pages_cache.title`:
 - `*` — zero or more characters.
 - `?` — exactly one character.
 - `[abc]` / `[a-z]` — character class.
-- `{a,b,c}` — top-level brace expansion (no nesting; max 64 expanded patterns per token).
+- `{a,b,c}` — top-level brace expansion (no nesting; at most `EXPANSION_CAP` expanded patterns per token, `src-tauri/agaric-store/src/fts/glob_filter.rs`).
 
 Bare tokens without metacharacters (e.g. `path:Journal`) wrap automatically to `*Journal*` for a substring match. Globs are **case-insensitive** by default: the SQL clause matches `LOWER(title)` against a pattern that was already lowercased Rust-side with `to_ascii_lowercase()` — deliberately ASCII-only, for symmetry with SQLite's own `LOWER`.
 
@@ -255,7 +251,7 @@ Bare tokens without metacharacters (e.g. `path:Journal`) wrap automatically to `
 | `state:TODO state:DOING due:overdue` | Anything overdue that isn't done. |
 | `not-state:DONE due:overdue` | Overdue items that haven't shipped, including no-state blocks. |
 | `scheduled:none state:TODO` | Open tasks with no schedule yet. |
-| `prop:status=blocked not-prop:archived=true` | Blocked items, excluding archived. |
+| `prop:status=blocked not-prop:area=archive` | Blocked items outside the archive area. |
 | `prop:assignee=` | Blocks that carry an `assignee` property (any value). |
 
 ### Behavioural error states
@@ -269,7 +265,7 @@ Bare tokens without metacharacters (e.g. `path:Journal`) wrap automatically to `
 - `prop:status` (no `=`) → invalid chip with `prop: expected 'key=value'`.
 - `prop:=value` (empty key) → invalid chip with `prop: key cannot be empty`.
 
-Invalid chips render with destructive styling, an `aria-invalid` marker, and the typed error as the hover tooltip. When a rejection originates server-side, the frontend keys on the structured `code` field (`ValidationCode.InvalidGlob`, #2251) rather than a message prefix; the `InvalidGlob:` label seen in the chip tooltip is client-side display copy built by `glob-validate.ts`.
+Invalid chips render with destructive styling, an `aria-invalid` marker, and the typed error as the hover tooltip. When a rejection originates server-side, the frontend keys on the structured `code` field (`ValidationCode.InvalidGlob`) rather than a message prefix; the `InvalidGlob:` label seen in the chip tooltip is client-side display copy built by `glob-validate.ts`.
 
 ### `path:` is title-substring, not exact-page
 
@@ -282,10 +278,10 @@ The toggle row sits to the right of the search input — three pressable buttons
 | Toggle | Icon | Effect |
 |---|---|---|
 | **Case-sensitive** | `Aa` | The post-FTS filter narrows results to case-sensitive matches. The FTS5 trigram index is `case_sensitive 0`, so enabling this toggle forces a regex pass over the candidate set even when no other toggle is on — i.e. it has a non-zero cost on every keystroke. |
-| **Whole word** | `Ab\|` | The post-FTS filter wraps the query in ASCII word boundaries (`(?-u:\b)`). **CJK content does NOT match** — CJK characters are not ASCII word characters, so the boundary never asserts. Documented v1 limitation. |
+| **Whole word** | `Ab\|` | The post-FTS filter wraps the query in ASCII word boundaries (`(?-u:\b)`). **CJK content does NOT match** — CJK characters are not ASCII word characters, so the boundary never asserts. |
 | **Regex** | `.*` | The free-text portion of the query is treated as a Rust [`regex`] pattern verbatim (structural filter tokens are still parsed out and applied — see [Regex mode and structural filters](#regex-mode-and-structural-filters)). The FTS5 MATCH path is **bypassed entirely** — there's no FTS-index acceleration; wall-time scales with the structurally-filtered block count. |
 
-Toggle state persists in `localStorage` (`agaric:searchToggles:v1`) so opening a fresh window restores your preference. State does NOT survive a save — a saved search is `(query, toggles)`, not just `(query)`.
+Toggle state persists in `localStorage` (`agaric:searchToggles:v1`) so opening a fresh window restores your preference.
 
 ## Replace across pages
 
@@ -304,7 +300,7 @@ The find-across-pages view uses the Rust [`regex`] crate. Key differences from J
 - **Linear-time guarantees** — there is no catastrophic backtracking.
 - **No lookaround** — `(?=…)`, `(?!…)`, `(?<=…)`, `(?<!…)` are not supported.
 - **No backreferences** — `\1`, `\k<name>` are not supported.
-- **`\b` is ASCII-only by default.** Use `(?u:\b)` for Unicode word boundaries. The whole-word toggle wraps the query in the ASCII variant.
+- **`\b` is Unicode-aware.** The whole-word toggle wraps the query in the ASCII variant `(?-u:\b)`.
 - **Inline flags** `(?i)` / `(?m)` / `(?s)` / `(?x)` work as expected. The case-sensitive toggle injects `(?i)` (disabled) or `(?-i)` (enabled) at the start of the composed pattern.
 - **Unicode classes** like `\p{Han}` work; precompile UCD tables ship with the binary.
 
@@ -322,7 +318,7 @@ the documented `pub const`s in `src-tauri/agaric-store/src/fts/toggle_filter.rs`
 `MAX_OFFSETS_PER_BLOCK`, `REGEX_PRE_FILTER_CAP`) — read them from the code rather
 than a number here, which would drift.
 
-Regex compile errors surface inline next to the input with a red border; the frontend discriminates them by the structured `code` (`ValidationCode.InvalidRegex`, #2251) and surfaces the bare `message` reason (no prefix).
+Regex compile errors surface inline next to the input with a red border; the frontend discriminates them by the structured `code` (`ValidationCode.InvalidRegex`) and surfaces the bare `message` reason (no prefix).
 
 ### Regex mode and structural filters
 
@@ -364,7 +360,7 @@ Boolean operators **don't work inside regex mode** — there the free-text remai
 
 ## Tips
 
-- **Recall recent queries with `↑` / `↓`.** When the input is empty and focused, the history dropdown surfaces the last 20 submitted queries (most-recent first). `↑` walks backward, `↓` forward; pressing past the newest entry clears the input. Per-space partitioning — queries from another space stay invisible.
+- **Recall recent queries with `↑` / `↓`.** When the input is empty and focused, the history dropdown surfaces the last `MAX_HISTORY` submitted queries (`src/stores/search-history.ts`, most-recent first). `↑` walks backward, `↓` forward; pressing past the newest entry clears the input. Per-space partitioning — queries from another space stay invisible.
 - **History dedupes.** Submitting the same query twice doesn't accumulate duplicates; the existing entry moves to the front.
 - **Clear history.** The dropdown's footer wipes the per-space MRU list. Other spaces stay untouched.
 - **Toggle state persists, history is per-space.** A `tag:` reference is space-specific, so cross-space recall would silently no-match. Toggle preferences are global because their effect (case / whole-word / regex semantics) is space-agnostic.
@@ -372,27 +368,14 @@ Boolean operators **don't work inside regex mode** — there the free-text remai
 
 ## Mobile
 
-Desktop drives three search surfaces with three keybindings: `Ctrl+F` opens in-page find, `Cmd/Ctrl+K` opens the palette, `Ctrl+Shift+F` opens the find-in-files view. Touch devices can't reach any of those on their own. The mobile search Sheet collapses all three into a single Sheet behind one icon (`<SearchSheetTrigger />`, magnifying-glass, top-right of the header). The icon mounts when `useShouldShowMobileChrome()` is true — a touch phone, or a touch tablet with no hardware keyboard (see [Known limitations](#known-limitations)). Desktop keeps its keybindings and puts `<HeaderSearchButton />` in the same header slot; it opens the palette, and its tooltip names the palette and find-in-page bindings.
+Touch devices can't reach the three desktop keybindings, so the mobile search Sheet collapses the surfaces into a single Sheet behind one icon (`<SearchSheetTrigger />`, magnifying-glass, top-right of the header). The icon mounts when `useShouldShowMobileChrome()` is true — a touch phone, or a touch tablet with no hardware keyboard (see [Known limitations](#known-limitations)). Desktop keeps its keybindings and puts `<HeaderSearchButton />` in the same header slot; it opens the palette, and its tooltip names the palette and find-in-page bindings.
 
 The Sheet has two segments rendered as a Radix `ToggleGroup`:
 
 - **In this page** — embeds the find-in-page toolbar (`<InPageFind variant="embedded" />`). Same matcher, same highlight pipeline; only the chrome differs from the header toolbar.
-- **Across all pages** — embeds the palette search via the inner `<PaletteBody>` component (the same body that mounts inside the overlay `<CommandPalette>` shell, exported from `src/components/common/CommandPalette.tsx`; no `variant` prop). Same cmdk surface, same partitioned IPC, same escalation footer. Tapping the footer fires `setPendingViewQuery(query)` → `onClose()` → `setView('search')`; the Sheet tears down, the find-in-files view picks up the query.
+- **Across all pages** — embeds the palette's `<PaletteBody>` (`src/components/common/CommandPalette.tsx`), with the same escalation footer: tapping it closes the Sheet and opens the find-across-pages view with the query.
 
 The default segment is context-aware: `defaultModeForView()` returns `'in-page'` for the Journal and page-editor views (the user is reading a page), `'all-pages'` everywhere else.
-
-### Lifecycle
-
-The Sheet owns a `useSearchSheetStore` (`open`, `mode`, `query`). A single `useEffect` bridges to the two embedded stores:
-
-- Open in `'in-page'` mode → `useInPageFindStore.open$()`, palette stays closed.
-- Open in `'all-pages'` mode → `useCommandPaletteStore.open$()`, in-page-find stays closed.
-- Sheet close or segment switch → cleanup closes whichever store was active; the next entry re-opens cleanly.
-
-Two safety nets:
-
-- The `if (!open) return` guard prevents the mount-time effect from clobbering a pre-existing desktop session (Ctrl+F or Cmd+K opened *before* the Sheet was first activated).
-- The in-page-find toolbar has a `variant` prop (`'header'`, `'overlay'` or `'embedded'`); the palette uses the inner `<PaletteBody>` directly in the Sheet (no `variant` prop). The App-level `<InPageFind>` and the desktop `<CommandPalette>` shell each return `null` (or close) when the Sheet is open in their respective modes, so matcher / IPC effects never run twice for the same surface.
 
 ### Known limitations
 

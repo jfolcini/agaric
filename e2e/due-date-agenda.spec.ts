@@ -58,7 +58,7 @@ async function weekDueCount(page: Page): Promise<number> {
   return n
 }
 
-test('/due today on a TODO lists it in the Due panel and the week count; a checkbox changed in Edit as Markdown shows on its row @journal', async ({
+test('/due today on a TODO lists it in the Due panel and the week count; a checkbox changed in Edit as Markdown shows on its row @journal @editor @markdown', async ({
   page,
 }) => {
   await waitForBoot(page)

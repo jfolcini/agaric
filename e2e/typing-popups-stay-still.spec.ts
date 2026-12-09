@@ -32,7 +32,7 @@ function maxDrift(tops: number[], from: number): number {
   return Math.max(...tops.map((top) => Math.abs(top - from)))
 }
 
-test.describe('Typing into a popup keeps its input still @editor', () => {
+test.describe('Typing into a popup keeps its input still @editor @search', () => {
   test.beforeEach(async ({ page }) => {
     await waitForBoot(page)
   })

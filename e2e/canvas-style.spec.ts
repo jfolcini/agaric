@@ -96,7 +96,7 @@ async function box(el: Locator): Promise<{ x: number; y: number; width: number; 
   return b
 }
 
-test.describe('Canvas cards: shape and colour toolbar (#7214) @canvas @pages', () => {
+test.describe('Canvas cards: shape and colour toolbar (#7214) @canvas @pages @editor', () => {
   test.beforeEach(async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await waitForBoot(page)

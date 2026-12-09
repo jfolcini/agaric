@@ -93,7 +93,7 @@ function exportedBlockLines(markdown: string): string[] {
 // 1. Export page as markdown
 // ===========================================================================
 
-test.describe('Export page as markdown @markdown', () => {
+test.describe('Export page as markdown @markdown @pages', () => {
   test.beforeEach(async ({ context, page }) => {
     // `handleExport` awaits `exportPageMarkdown(pageId)` before calling
     // `navigator.clipboard.writeText(...)`. That awaited promise resolution

@@ -8,7 +8,7 @@ Every page belongs to exactly one space; switching the active space re-scopes ev
 
 - **Switch space** — pick from the dropdown at the top of the sidebar (the `SpaceSwitcher`).
   A space returns to the view it was last on; one never opened lands on its journal for today.
-- **Switch by index** — `Alt+1` through `Alt+9` (`⌥1`–`⌥9` on macOS) jump to the first nine spaces alphabetically.
+- **Switch by index** — `Alt+1` through `Alt+9` (`⌥1`–`⌥9` on macOS) jump to the first nine spaces alphabetically, so adding or renaming a space can change which key a space has.
   The shortcut hint appears on each dropdown row where there is a keyboard.
 - **Cycle the active space** — on a collapsed sidebar, click the **SpaceAccentBadge** (the coloured circle replacing the logo) to cycle to the next space.
 - **Manage spaces** — in **Settings › Spaces**, also reached from *Manage spaces…* (last item in the SpaceSwitcher dropdown).
@@ -20,7 +20,7 @@ Every page belongs to exactly one space; switching the active space re-scopes ev
 - **Choose the space Agaric opens in** — *Open on launch* in Settings › Spaces: *Last used* (the default) keeps the space you were in, or pick one space.
   It is per device, like the active space.
   Deleting that space sets it back to *Last used*; when the active space disappears, Agaric falls back to it before the first space alphabetically.
-- **Set the space's journal template** — Settings › General › *Journal template* picks it from the space's template pages (or *None*), opens it, or creates a *New journal template* and opens it (#7040).
+- **Set the space's journal template** — Settings › General › *Journal template* picks it from the space's template pages (or *None*), opens it, or creates a *New journal template* and opens it.
   New daily pages in that space get a copy of the template page's blocks, nesting included, whoever creates the day: the journal, Quick Capture, a date link or picker, or an agent's `journal_for_date`.
   The page kebab's *Set as journal template* does the same from the page.
   - **Journal template variables** — the names the Templates view lists, expanded against the day being created, not the clock: `<% today %>` and `<% page title %>` are the day, `<% weekday %>`, `<% month %>` and `<% isoweek %>` its day name, month name and ISO week, `<% date+N %>` / `<% date-N %>` the day N days later or earlier; `<% time %>` is the clock and `<% datetime %>` both.
@@ -71,7 +71,7 @@ When you switch spaces, you re-scope:
 
 A `[[link]]` whose target lives in a different space **does not navigate** — it renders as a broken-link chip (struck through).
 A link to a deleted or unknown target renders the same way.
-A tap or click on the chip, or Enter on it, opens a popover saying the link is broken or in another space, with *Remove link* inside; pressing that removes the reference from the block and says so in a toast, and `Ctrl+Z` restores it (#6895).
+A tap or click on the chip, or Enter on it, opens a popover saying the link is broken or in another space, with *Remove link* inside; pressing that removes the reference from the block and says so in a toast, and `Ctrl+Z` restores it.
 A labelled link (`[[target|label]]`) leaves its label behind as plain text; an unlabelled one leaves nothing, so a block that held only the link is left empty.
 The removal is an ordinary edit of the block: in the block's editor or in page mode, the editor's undo (`Ctrl+Z`; the block editor's toolbar has Undo too) reverts it; from the read-only view it is page-level undo, which the toast's **Undo** also runs, in the journal and on touch too, while the removal is still the page's latest change.
 This is enforced at write time too, so a future cross-space link cannot be added by accident.
@@ -81,25 +81,10 @@ This is enforced at write time too, so a future cross-space link cannot be added
 Fresh installs come with two spaces: **Personal** and **Work**.
 Both are seeded on first boot; rename them or create more in Settings › Spaces.
 
-If you opened Agaric before spaces existed, your existing pages migrated automatically: pages created before a fixed cut-off moved to **Work**, and everything from the cut-off onwards stayed in **Personal**.
-The migration is one-shot, idempotent, and time-gated so subsequent boots don't move new pages around.
-
 ## Per-space integrations
 
 - **Journal & journal template** — fully per-space.
 - **Page titles and tag names** — each unique within its space, in any case ([Views](views.md)).
   Two devices that each make one name while apart keep both after a sync until the device that made the newer page renames it `Name (2)`, or merges its newer tag into the older one ([Sync](sync.md#how-sync-runs)).
 - **Property definitions** — each space declares its own; see [properties.md](properties.md#where-to-manage-definitions).
-- **MCP / agents** — agents see every space and name one in each tool call; see [agent-access.md](agent-access.md).
-
-## Pitfalls to know
-
-- **The active space dictates `Alt+1`…`Alt+9` mapping.**
-  The first space alphabetically is `Alt+1`, etc. Adding or renaming a space can change the hotkey order.
-- **Deletion is guarded.**
-  Even if the UI shows the *Delete* button enabled in a race, the backend rejects deleting a non-empty space.
-  Move the pages out first.
-- **`Move to space` is the only safe cross-space move.**
-  Direct property edits on `space` can leave broken links — use the kebab menu action.
-- **Templates apply at journal-page creation time only.**
-  Editing the journal template page later doesn't retroactively fill past daily pages.
+- **MCP / agents** — each agent may use every space or a list of them, and names one in each tool call; see [agent-access.md](agent-access.md#space-scoping).

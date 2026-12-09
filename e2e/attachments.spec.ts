@@ -194,7 +194,7 @@ test.describe('Delete attachment @attachments', () => {
 // 4. Rename attachment
 // ===========================================================================
 
-test.describe('Rename attachment @attachments', () => {
+test.describe('Rename attachment @attachments @pages', () => {
   test.beforeEach(async ({ page }) => {
     await waitForBoot(page)
   })
@@ -278,7 +278,7 @@ async function expectOnlyALaterAllowedAttachLands(page: Page) {
   expect(rows.map((row) => row.filename)).toEqual(['hello.txt'])
 }
 
-test.describe('/attach through the file chooser @attachments', () => {
+test.describe('/attach through the file chooser @attachments @editor', () => {
   test.beforeEach(async ({ page }) => {
     await waitForBoot(page)
     await openPage(page, 'Getting Started')

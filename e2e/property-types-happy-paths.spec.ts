@@ -54,7 +54,7 @@ test.beforeEach(async ({ page }) => {
   await waitForBoot(page)
 })
 
-test.describe('Number property @editor', () => {
+test.describe('Number property @editor @pages', () => {
   test('12 set in the drawer shows on the chip after reopening; text is refused', async ({
     page,
   }) => {
@@ -136,7 +136,7 @@ test.describe('Number property @editor', () => {
   })
 })
 
-test.describe('Boolean property @editor', () => {
+test.describe('Boolean property @editor @pages', () => {
   // The page Properties table is where a boolean renders as a checkbox; the
   // block drawer shows it as a text input.
   test('a toggled checkbox in the page Properties table stays checked after reopening', async ({

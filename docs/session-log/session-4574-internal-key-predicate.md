@@ -1,5 +1,0 @@
-# Session 4574 — the internal-property-key check becomes a predicate
-
-Slice 0a of the canvas plan (#7214). Canvas connectors will be stored one key per connector, `canvas_edge_<TARGET_ULID>`, a key family that a `Set` cannot hold, so every TypeScript membership check now goes through `isInternalPropertyKey` in `src/lib/block-utils.ts`. `INTERNAL_PROPERTY_KEYS` keeps its name and members but is a readonly array, mirroring the Rust `[&str; N]`; arrays have no `.has`, so `npm run typecheck` finds any site that still tests the list directly. `EXCLUDED_COLUMN_KEYS` in `query-result-columns.ts` became `isExcludedColumnKey` for the same reason. No behaviour changes: the predicate is backed by the same members, and the canvas keys arrive in slice 0b.
-
-Ran: `npm run typecheck`, oxlint and oxfmt on the changed files, and vitest over `block-utils`, the Rust parity test, `property-keys-cache`, `FilterSortControls`, `query-result-columns`, the mock handlers and the touched components' suites. Falsified: reverting one call site to `INTERNAL_PROPERTY_KEYS.has(...)` fails typecheck with TS2339 on that line.

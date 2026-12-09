@@ -23,7 +23,7 @@ Companion docs: [`docs/UI-MAP.md`](UI-MAP.md) (surface vocabulary + glossary) ·
 | **Issue & PR status** | A link to a GitHub issue or pull request, or a GitLab issue or merge request, shows its current state beside it once its host is added in Settings › GitHub & GitLab. | [editor § Issue and pull-request status](features/editor.md#issue-and-pull-request-status) |
 | **Spaces** | Separate contexts such as Personal and Work, each with its own journal, tabs and hotkey, between which pages move safely. | [spaces.md](features/spaces.md) |
 | **Sync** | Sync your own devices peer-to-peer over local WiFi after pairing by QR code or passphrase, with CRDT merges, quiet background sync and an optional internet fallback. | [sync.md](features/sync.md) |
-| **Appearance** | Headings that scale with the text size, right-to-left text, printing a page, and a custom CSS stylesheet over a promised set of tokens. | [appearance.md](features/appearance.md) |
+| **Appearance** | The theme, interface zoom, headings that scale with the text size, right-to-left text, printing a page, and a custom CSS stylesheet over a promised set of tokens. | [appearance.md](features/appearance.md) |
 | **Agent access** | AI agents connect over MCP, each with its own token, mode and spaces, alongside an activity feed, `agaric://` deep links and quick-capture links. | [agent-access.md](features/agent-access.md) |
 | **Views** | Search and replace, Pages, Tags, Advanced Query, Trash, History, Templates, Graph and Settings, plus the sidebar, tabs, a read-only side pane for a second page on desktop, layout columns and tap-to-explain help across the app. | [views.md](features/views.md) |
 | **Back / Forward** | Browser-style Back and Forward through the days, pages and views visited in the current space, from the header, keys, mouse buttons or Android's back gesture. | [views § Back and Forward](features/views.md#back-and-forward) |
@@ -41,7 +41,7 @@ Companion docs: [`docs/UI-MAP.md`](UI-MAP.md) (surface vocabulary + glossary) ·
 
 ## Cross-cutting facts
 
-A handful of facts touch every feature; rather than repeat them in each file:
+Facts that touch every feature, stated once here:
 
 - **All UI is keyboard-reachable.**
   See [features/keyboard.md](features/keyboard.md).
@@ -77,20 +77,12 @@ A handful of facts touch every feature; rather than repeat them in each file:
 
 ## Roadmap
 
-Features that aren't yet shipped or that are intentionally deferred are tracked separately.
-The major outstanding items today:
+Features that aren't yet shipped or that are intentionally deferred:
 
 - **OS notifications** — *desktop reminders ship; nothing more is planned*.
-  A maintenance job (`src-tauri/src/reminders.rs`, on the 60 s daemon tick) fires one OS notification per open task on its `due_date`, at the reminder time set in Settings → Tasks & reminders, while the app is running (minimised counts; closed does not).
+  A maintenance job (`src-tauri/src/reminders.rs`, on the daemon's `TICK_INTERVAL`) fires one OS notification per open task on its `due_date`, at the reminder time set in Settings → Tasks & reminders, while the app is running (minimised counts; closed does not).
   A per-`(block, date)` ledger in `app_settings` keeps a tick or a restart from notifying twice; preferences are device-local (`get_reminder_settings` / `set_reminder_settings`, off by default).
   Dispatch is the fire-now `notify_task` path (`src-tauri/src/commands/notifier.rs`; Linux via notify-rust, macOS/Windows via `tauri-plugin-notification`).
-  Not built, and dropped when #4554 was narrowed to the desktop slice, so no issue tracks them: `scheduled_date` as an anchor, the Android arm (OS alarms), lead offsets and a per-task `reminder` property, the catch-up digest, tap-to-open, snooze.
-- **Working two-device sync** — the *transport* is done: the iroh QUIC port shipped (#78, plan #3464), replacing the WebSocket + TLS + cert-hash-TOFU stack, with mDNS (`iroh-mdns-address-lookup`, added to the bound endpoint) advertising `_agaricv1._udp` with each peer's `endpoint_id` as the instance name.
-  The defect that stopped a first-ever pairing being initiated at all (#3502 — daemon policy rather than transport, so the port carried it across unchanged) is fixed.
-  A first-ever pair has now been observed against two live devices (Linux desktop and Android phone, both 0.9.8) over QUIC on a real LAN, retiring the Android half of the old unverified claim.
-  What that run surfaced is that the remaining failure modes are largely environmental — a VPN tunnel capturing a publicly-numbered LAN, and a default-deny host firewall.
-  The pair also exposed three real defects: an initiator-side apply that aborted on `blocks.parent_id` (#4083, the one that broke sync outright); a responder-only device recording no progress, so it reads as never-synced and is marked due every tick (#4084); and every initiator `SyncEvent` carrying an empty `remote_device_id` (#4085).
-  All three are fixed on main.
-  The run is recorded in [`session-1345`](session-log/sessions-1301-1400.md).
-  Two-way sync is verified by `e2e-tauri/sync-two-device.e2e.ts` on every PR that touches code the real-backend lane covers and in daily Android ↔ Linux use; **QUIC/UDP behaviour on restrictive WiFi is still unverified**.
-  Known follow-ups from the cutover: #3511 (asymmetric per-peer lock during the pairing window), #3512 (wire compression retired), #3513 (inbound single-homed), #3514 (silent one-time re-TOFU for migrated installs), #3515 (10 s dead-peer dial).
+  Not built, and no issue tracks them: `scheduled_date` as an anchor, the Android arm (OS alarms), lead offsets and a per-task `reminder` property, the catch-up digest, tap-to-open, snooze.
+- **Sync on restrictive WiFi** — two-device sync runs over iroh QUIC with mDNS discovery (`_agaricv1._udp`, each peer's `endpoint_id` as the instance name), verified by `e2e-tauri/sync-two-device.e2e.ts` and in daily Android ↔ Linux use.
+  **QUIC/UDP behaviour on restrictive WiFi is still unverified**; the failure modes seen so far are environmental (a VPN tunnel capturing a publicly-numbered LAN, a default-deny host firewall).

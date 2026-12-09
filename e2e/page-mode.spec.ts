@@ -748,7 +748,7 @@ test.describe('a new page in page mode (#5691) @editor @pages', () => {
   })
 })
 
-test.describe('page mode behaves as block mode (#5691) @editor @pages', () => {
+test.describe('page mode behaves as block mode (#5691) @editor @pages @attachments @search', () => {
   test.beforeEach(async ({ page }) => {
     await waitForBoot(page)
   })
@@ -2248,7 +2248,7 @@ function localDay(days: number): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
-test.describe('page mode, as the backend’s own views read it (#6926) @editor @pages', () => {
+test.describe('page mode, as the backend’s own views read it (#6926) @editor @pages @journal @search', () => {
   test.beforeEach(async ({ page }) => {
     await waitForBoot(page)
   })

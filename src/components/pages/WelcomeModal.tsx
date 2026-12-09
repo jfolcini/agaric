@@ -222,8 +222,8 @@ export function WelcomeModal() {
       handleDismiss()
     } catch (err) {
       logger.error('WelcomeModal', 'Failed to create sample pages', undefined, err)
-      // UX.md:113 — error states must offer a way to retry or recover. The
-      // retry is safe to press repeatedly: `createSamplePages` reuses any
+      // docs/UX.md § Conventional patterns — error states must offer a way to retry or
+      // recover. The retry is safe to press repeatedly: `createSamplePages` reuses any
       // page/blocks a failed attempt already left behind.
       notify.retry(t('welcome.samplePagesFailed'), () => {
         retryCreateRef.current()

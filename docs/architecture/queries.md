@@ -7,11 +7,11 @@ How Agaric finds blocks by content, by tag, by property, and by reference.
 
 Backed by SQLite's FTS5 virtual table (`fts_blocks`) with a **trigram tokenizer** (`tokenize = 'trigram case_sensitive 0'`). The trigram choice is load-bearing: SQLite's default tokenizer doesn't handle CJK languages; trigrams index any 3-character sliding window regardless of language. A term under 3 characters is not in the index; search, the backlink `Contains` filter and the query engine scan the indexed text for it instead (see [search.md](search.md) § Terms under the trigram floor).
 
-The materializer maintains the FTS index incrementally on every `edit_block` / `create_block`. A full rebuild path exists for migration recovery. The optimize threshold is adaptive — runs after `max(500, block_count / 10_000)` writes, with a 60-minute ceiling so an idle-but-recently-edited vault still gets a maintenance pass.
+The materializer maintains the FTS index incrementally on every `edit_block` / `create_block`; a full rebuild (`RebuildFtsIndex`) re-strips every block. Optimize scheduling: [operations.md](operations.md) § FTS5 maintenance.
 
-`sanitize_fts_query` strips injection vectors (`NEAR / * / ( ) :`) while preserving quoted phrases and the `NOT` / `OR` / `AND` operators. Cursor pagination on `(rank, rowid)`.
+`sanitize_fts_query` strips injection vectors (`NEAR / * / ( ) :`) while preserving quoted phrases and the `NOT` / `OR` / `AND` operators. Cursor pagination on `(rank, block id)`.
 
-Search responses include the matching block plus its parent path (via batched `batch_resolve` IPC — see [`data-and-events.md`](data-and-events.md) for the N+1 mitigation pattern).
+Search responses include the matching block plus its parent path (via batched `batch_resolve` IPC — see § N+1 IPC mitigation below).
 
 ## Tag queries
 
@@ -29,7 +29,7 @@ pub enum TagExpr {
 
 `query_by_tags` builds it from flat tag ids, prefixes and a mode (a query block in the older query text); no command takes a tree from the frontend. Search filters by tag through `SearchFilter` instead ([search.md](search.md)).
 
-**Evaluation strategy:** the whole boolean tree compiles to a **single id-set subquery** — `And → INTERSECT`, `Or → UNION`, `Not → b.id NOT IN (<inner>)` against the non-deleted universe — pushed down as `b.id IN (<subquery>)`, so SQLite applies the cursor / `LIMIT` keyset directly instead of materialising the full matching id-set into Rust (#1622). `include_inherited` is resolved by joining against `block_tag_inherited` (the materialised cache); soft-deleted blocks are excluded. Pathologically deep trees (depth > `MAX_PUSHDOWN_DEPTH`, never produced by the real `commands::tags` caller) fall back to the legacy materialise-then-`json_each(?)` set path, which stays byte-identical. `eval_tag_query_pushdown_matches_oracle_for_complex_expressions` pins the pushdown against that set-based oracle.
+**Evaluation strategy:** the whole boolean tree compiles to a **single id-set subquery** — `And → INTERSECT`, `Or → UNION`, `Not → b.id NOT IN (<inner>)` against the non-deleted universe — pushed down as `b.id IN (<subquery>)`, so SQLite applies the cursor / `LIMIT` keyset directly instead of materialising the full matching id-set into Rust. `include_inherited` is resolved by joining against `block_tag_inherited` (the materialised cache); soft-deleted blocks are excluded. Pathologically deep trees (depth > `MAX_PUSHDOWN_DEPTH`, never produced by the real `commands::tags` caller) fall back to the legacy materialise-then-`json_each(?)` set path, which stays byte-identical. `fast_path_matches_reference_full_matrix` and `depth_cutover_both_paths_match_reference` (`src-tauri/agaric-store/src/tag_query/query.rs`) pin both paths against a reference oracle.
 
 ## Property queries
 
@@ -48,7 +48,7 @@ Two flavours:
 
 `BacklinkFilter` (in `src-tauri/agaric-store/src/backlink/filters.rs`) is the full discriminator. Filters compose freely; the algorithm builds a leaf-set per filter, intersects them, applies a keyset cursor, and only then fetches the `BlockRow`s. This shape (filter → set → cursor → fetch) is the same pattern as the agenda filter.
 
-Cursor pagination uses a block-id keyset (Created sort) or a `(value, id)` composite keyset (non-Created sorts). Since #2602 the non-Created (property) sorts paginate with a real keyset — a `(value_{text,num,date}, b.id)` composite with build-time NULLS-LAST handling — pushed into SQL, replacing the former O(n) `.position()` scan over a fully materialised, Rust-sorted page. The database now seeks straight to the cursor and returns one page (`LIMIT + 1`) per request instead of the whole filtered set.
+Cursor pagination uses a block-id keyset (Created sort) or a `(value_{text,num,date}, b.id)` composite keyset with build-time NULLS-LAST handling (property sorts), pushed into SQL, so the database seeks straight to the cursor and returns one page (`LIMIT + 1`) per request instead of the whole filtered set.
 
 ## Inline query blocks
 
@@ -75,13 +75,13 @@ Every list IPC is **cursor-paginated**, never offset-paginated. The cursor is op
 - It silently returns inconsistent results when the underlying set mutates between pages (concurrent edits / sync).
 - It can't survive deletion of pre-cursor rows.
 
-Out-of-range limits are **loudly rejected, never silently clamped** (limit-clamp-followup Phase 1): the backend surfaces `AppError::Validation` for any limit outside its cap — `PageRequest::new` accepts `[1, 200]` (`MAX_PAGE_SIZE`), the cap `list_property_loss_values` takes too; `list_blocks` and `search_blocks` cap at 100 (`MAX_SEARCH_RESULTS` for the latter); `list_projected_agenda` at 500. On the frontend, the `SafeLimit` branded type (`src/lib/safe-limit.ts`, Phase 3) makes the pagination-aware helpers in `src/lib/ipc-helpers.ts` reject a plain `number` at compile time: literals go through `safeLimit()` / the per-IPC cap helpers, which throw at the call site on a bad value, and dynamically-derived limits go through `clampLimit()` — the one deliberate clamping path, for restored/computed values that should degrade rather than throw mid-render. That compile-time guarantee stops at those helpers — the generated `src/lib/bindings.ts` types every paginated `limit` as plain `number | null`, so a direct `commands.*` call is not caught by the type system and relies solely on the backend's runtime `AppError::Validation` rejection; `src/__tests__/limit-literal-guard.test.ts` is what covers those call sites.
+Out-of-range limits are **loudly rejected, never silently clamped**: the backend surfaces `AppError::Validation` for any limit outside its cap — `PageRequest::new` accepts `[1, 200]` (`MAX_PAGE_SIZE`), the cap `list_property_loss_values` takes too; `list_blocks` and `search_blocks` cap at 100 (`MAX_SEARCH_RESULTS` for the latter); `list_projected_agenda` at 500. On the frontend, the `SafeLimit` branded type (`src/lib/safe-limit.ts`) makes the pagination-aware helpers in `src/lib/ipc-helpers.ts` reject a plain `number` at compile time: literals go through `safeLimit()` / the per-IPC cap helpers, which throw at the call site on a bad value, and dynamically-derived limits go through `clampLimit()` — the one deliberate clamping path, for restored/computed values that should degrade rather than throw mid-render. That compile-time guarantee stops at those helpers — the generated `src/lib/bindings.ts` types every paginated `limit` as plain `number | null`, so a direct `commands.*` call is not caught by the type system and relies solely on the backend's runtime `AppError::Validation` rejection; `src/__tests__/limit-literal-guard.test.ts` is what covers those call sites.
 
 ## N+1 IPC mitigation
 
 Two batched IPCs the system relies on heavily:
 
-- **`batch_resolve(ulids: Vec<BlockId>)`** — resolves N ULIDs to titles in one call. Used everywhere chips render (page links, tag refs, block refs). Replaces what was a per-chip `get_block` fan-out.
+- **`batch_resolve(ids: Vec<BlockId>, scope: SpaceScope)`** — resolves N ULIDs to titles in one call. Used everywhere chips render (page links, tag refs, block refs), instead of a per-chip `get_block` fan-out.
 - **`get_batch_properties(block_ids: Vec<BlockId>)`** — fetches properties for N blocks at once. Used by `BatchPropertiesProvider` to populate property chips across an agenda or backlink list.
 
 Both are the pattern: every read surface that would have called `get_X` per row hoists the call to the parent, batches, and passes a map down via React context. Each refuses more than `MAX_BATCH_BLOCK_IDS` ids per call (mirrored in `src/lib/ipc-helpers.ts`), so a caller that can hold more sends them in chunks, as `fetchAndCacheLinks` does.

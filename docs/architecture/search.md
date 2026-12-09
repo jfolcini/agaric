@@ -17,13 +17,13 @@ CREATE VIRTUAL TABLE fts_blocks USING fts5(
 );
 ```
 
-The `stripped` column carries the text the editor shows for the block, not its raw markdown, so a search matches what the user sees (`strip_for_fts_with_maps` in `src-tauri/agaric-store/src/fts/strip.rs`). Markup delimiters are removed; backslash escapes outside code are decoded, so `arr\[0\]` indexes as `arr[0]`; code keeps its text as written; a `#[ULID]` becomes its tag's name, a `[[ULID]]` its label or else its page's title, and a `((ULID))` its target's whole first line, the text the block-ref chip shows before it truncates (a soft-deleted target keeps it; a purged one indexes as nothing once the referrer is re-indexed). The case-sensitive and whole-word toggles re-check matches against the raw content, so with either on, a match on decoded or resolved text is dropped. An edit to a page, a tag or a block-ref target re-strips the blocks that reference it (`reindex_fts_references`). The strip is a versioned derivation (`Derivation::FtsStrip` in `agaric-store/src/derivations.rs`): a full rebuild records its version, and boot rebuilds the index when the recorded version is not the code's, so a change to the strip rules bumps the version and every vault re-strips once on its next boot (#6488). Only block content is indexed: attachment bytes never reach `fts_blocks`, so the text inside an attached file is not searchable. That limit is deliberate for now (#5364). The `case_sensitive 0` flag is required for the trigram tokenizer to fold case; without it FTS5 falls back to exact-case matching on the trigram alphabet.
+The `stripped` column carries the text the editor shows for the block, not its raw markdown, so a search matches what the user sees (`strip_for_fts_with_maps` in `src-tauri/agaric-store/src/fts/strip.rs`). Markup delimiters are removed; backslash escapes outside code are decoded, so `arr\[0\]` indexes as `arr[0]`; code keeps its text as written; a `#[ULID]` becomes its tag's name, a `[[ULID]]` its label or else its page's title, and a `((ULID))` its target's whole first line, the text the block-ref chip shows before it truncates (a soft-deleted target keeps it; a purged one indexes as nothing once the referrer is re-indexed). The case-sensitive and whole-word toggles re-check matches against the raw content, so with either on, a match on decoded or resolved text is dropped. An edit to a page, a tag or a block-ref target re-strips the blocks that reference it (`reindex_fts_references`). The strip is a versioned derivation (`Derivation::FtsStrip` in `agaric-store/src/derivations.rs`): a full rebuild records its version, and boot rebuilds the index when the recorded version is not the code's, so a change to the strip rules bumps the version and every vault re-strips once on its next boot. Only block content is indexed: attachment bytes never reach `fts_blocks`, so the text inside an attached file is not searchable. That limit is deliberate for now (#5364). The `case_sensitive 0` flag is required for the trigram tokenizer to fold case; without it FTS5 falls back to exact-case matching on the trigram alphabet.
 
-Trigrams give substring matching for free — a query of `alp` matches `alpha`, `alphabet`, `cephalopod` — but they pay for it in index size (every overlapping three-character window of every block) and in worst-case match selectivity (short queries have many candidate trigrams). The pagination cap (the `MAX_SEARCH_RESULTS` `const` in `src-tauri/agaric-store/src/fts/search/constants.rs` — read the value from the code) keeps that cost bounded.
+Trigrams give substring matching for free — a query of `alp` matches `alpha`, `alphabet`, `cephalopod` — but they pay for it in index size (every overlapping three-character window of every block) and in worst-case match selectivity (short queries have many candidate trigrams). The pagination cap (`MAX_SEARCH_RESULTS` in `src-tauri/agaric-store/src/fts/search/constants.rs`) keeps that cost bounded.
 
 ### Terms under the trigram floor
 
-A term shorter than `TRIGRAM_MIN_LEN` *Unicode scalars* (`chars().count()`, so a 2-character CJK word is measured as 2, not by byte length) emits no trigram and cannot be in the MATCH expression. `parse_query` (`src-tauri/agaric-store/src/fts/search/sanitizer.rs`) returns those terms beside the expression, and `build_fts_fetch` (`fetch.rs`) answers them with a substring test on the block's indexed text, the `stripped` column (#6752):
+A term shorter than `TRIGRAM_MIN_LEN` *Unicode scalars* (`chars().count()`, so a 2-character CJK word is measured as 2, not by byte length) emits no trigram and cannot be in the MATCH expression. `parse_query` (`src-tauri/agaric-store/src/fts/search/sanitizer.rs`) returns those terms beside the expression, and `build_fts_fetch` (`fetch.rs`) answers them with a substring test on the block's indexed text, the `stripped` column:
 
 - **The predicate** (`shown_text_contains`, in `filter_builder.rs`) is `EXISTS (SELECT 1 FROM fts_blocks_content s WHERE s.c0 = b.id AND s.c1 LIKE ? …)`. It reads FTS5's content table by `block_id` through `idx_fts_blocks_content_block`, so one block is tested at a time. A `LIKE` on `fts_blocks` itself scans the whole index before the first row and leaves the result to be sorted.
 - **Beside a MATCH**, that predicate narrows the MATCH's rows. Order, cursor and snippet projection are the MATCH's.
@@ -38,16 +38,16 @@ The cost is measured by the `search_blocks (2-char term, …)` probes in `src-ta
 
 FTS5 addresses rows by rowid only, and `block_id` is `UNINDEXED`, so a writer replacing or removing a block's row looks its rowid up in FTS5's shadow table `fts_blocks_content` (`id` is the rowid, `c0` the `block_id`) through `idx_fts_blocks_content_block` (migration 0131) instead of scanning the index. A migration that drops and recreates `fts_blocks` drops that index with it and must recreate it.
 
-The synchronous primary-state writer does **not** maintain `fts_blocks`. The materializer rebuilds the FTS row asynchronously on every block insert / update / soft-delete, batched through the materializer's retry queue (`materializer_retry_queue`). The search query therefore sees results that lag the write log by one materializer flush — measured in milliseconds at the desk, but never zero. This is the same lag every materialized view in the app pays.
+The synchronous primary-state writer does **not** maintain `fts_blocks`. The materializer rebuilds the FTS row asynchronously on every block insert / update / soft-delete, through its background queue (`UpdateFtsBlock` / `RemoveFtsBlock`); a failed `UpdateFtsBlock` persists to `materializer_retry_queue`. The search query therefore lags the write by one materializer flush, never zero — the same lag every materialized view in the app pays.
 
 ### `snippet()` rendering
 
-The search SQL projects `snippet(fts_blocks, 1, '<mark>', '</mark>', '…', N)` alongside the row, where:
+The search SQL projects `snippet(fts_blocks, 1, '\u{E000}', '\u{E001}', '…', N)` alongside the row (`SNIPPET_SQL_PROJECTION`), where:
 
 - `1` is the index of the `stripped` column (the only indexed column).
-- `<mark>` / `</mark>` are the literal text boundaries SQLite emits around each hit. These are **not** HTML tags at the SQL layer — they are opaque marker strings the frontend parses. Choosing real HTML-looking tags trades a tiny amount of confusion (someone might assume FTS5 returns HTML) for a renderer that can ignore any other angle-bracket in the source content as ordinary text.
+- U+E000 / U+E001 (`SNIPPET_HL_OPEN` / `SNIPPET_HL_CLOSE`) are Private-Use-Area sentinels SQLite emits around each hit. They cannot occur in user content, so a literal `<mark>` typed into a block is never mistaken for a highlight boundary. The MCP `search` tool converts them to `<mark>` / `</mark>` for its agent-facing output.
 - `'…'` is the ellipsis that flags a truncated window on either end.
-- `N` is the window width measured in **trigrams**, not words — a tight context window (a few words of surrounding text), much tighter than the per-word windows most FTS5 deployments use. The exact value is a tunable inlined in the `snippet(...)` projection in `src-tauri/agaric-store/src/fts/search/constants.rs`; consult the code rather than a number here, which would drift.
+- `N` is the window width measured in **trigrams**, not words — a tight context window of a few words, inlined in `SNIPPET_SQL_PROJECTION` (`src-tauri/agaric-store/src/fts/search/constants.rs`).
 
 For page-title-only hits (block with no content body), `snippet()` may return `NULL` on the SQL side; the frontend treats `snippet: None` as "render the page title verbatim, no highlight" and the row still navigates correctly on click.
 
@@ -63,7 +63,7 @@ The Tauri command `search_blocks` takes a typed request struct and returns a typ
 pub struct SearchFilter {
     pub parent_id: Option<String>,
     pub tag_ids: Vec<String>,
-    // Required (#5415): an explicit non-empty list of spaces
+    // Required: an explicit non-empty list of spaces
     // ({"kind":"spaces","space_ids":[…]}) or every space ({"kind":"all_spaces"}).
     // An omitted scope or an empty list fails to deserialize.
     pub scope: SearchScope,
@@ -79,43 +79,43 @@ pub struct SearchBlockRow {
     pub content: Option<String>,
     pub parent_id: Option<String>,
     pub position: Option<i64>,
-    pub deleted_at: Option<String>,
+    pub deleted_at: Option<i64>,
     pub todo_state: Option<String>,
     pub priority: Option<String>,
     pub due_date: Option<String>,
     pub scheduled_date: Option<String>,
     pub page_id: Option<String>,
     // Snippet field:
-    pub snippet: Option<String>,  // literal <mark>...</mark> boundaries, never HTML-parsed
-    // UTF-16 match offsets from the toggle/regex
-    // post-filter pass; empty unless a toggle is on. Preferred over
-    // `snippet` by the renderer when populated.
+    pub snippet: Option<String>,  // U+E000 / U+E001 sentinel boundaries, never HTML-parsed
+    // UTF-16 match offsets from the toggle/regex post-filter pass or the
+    // short-term highlight; empty otherwise. Preferred over `snippet` by
+    // the renderer when populated.
     pub match_offsets: Vec<MatchOffset>,
     // Follow-ups append optional fields here with #[serde(default)].
 }
 ```
 
-`tag_ids` matches attached tags (`block_tags`), each id standing for its tag and the tags named under it (`projects` for `projects/web`; `FilterPrimitive::Tag`, `TAG_AND_NESTED_IDS_SQL`). `tag_any_of` adds groups of ids a block passes by matching one of: the app sends one for a `tag:` name no tag holds, with the ids of the tags nested under it. `SearchFilter::tags_match_inline_and_inherited` widens every tag of both to inline `#[ULID]` references and inherited tags too (`add_any_tag_via_projection`). The MCP `search` tool always sets it; the app sets it for a query with an `under:#tag` chip, which the Tags view's "Search everything under #tag" link opens (#5679). It is one flag for the whole filter, so the parser turns a `tag:#` chip beside an `under:` one invalid rather than let it widen silently. `excluded_tag_ids` (`not-tag:`) drops the blocks a `tag_ids` entry would keep: one `NOT` over `FilterPrimitive::Tag` leaves, compiled by `SearchProjection::compile_expr` in `add_metadata`, so every surface (FTS, regex, filter-only, partitioned) applies it. The flag never widens it: matching inline and inherited tags too would turn `under:#a not-tag:#b` into "under a, not under b", a different filter from the one beside `tag:`, so `not-tag:` stays attached-only and is valid beside `under:`. In a query whose `OR` joins filters it is a `Not` node of `filter_expr`.
+`tag_ids` matches attached tags (`block_tags`), each id standing for its tag and the tags named under it (`projects` for `projects/web`; `FilterPrimitive::Tag`, `TAG_AND_NESTED_IDS_SQL`). `tag_any_of` adds groups of ids a block passes by matching one of: the app sends one for a `tag:` name no tag holds, with the ids of the tags nested under it. `SearchFilter::tags_match_inline_and_inherited` widens every tag of both to inline `#[ULID]` references and inherited tags too (`add_any_tag_via_projection`). The MCP `search` tool always sets it; the app sets it for a query with an `under:#tag` chip, which the Tags view's "Search everything under #tag" link opens. It is one flag for the whole filter, so the parser turns a `tag:#` chip beside an `under:` one invalid rather than let it widen silently. `excluded_tag_ids` (`not-tag:`) drops the blocks a `tag_ids` entry would keep: one `NOT` over `FilterPrimitive::Tag` leaves, compiled by `SearchProjection::compile_expr` in `add_metadata`, so every surface (FTS, regex, filter-only, partitioned) applies it. The flag never widens it: matching inline and inherited tags too would turn `under:#a not-tag:#b` into "under a, not under b", a different filter from the one beside `tag:`, so `not-tag:` stays attached-only and is valid beside `under:`. In a query whose `OR` joins filters it is a `Not` node of `filter_expr`.
 
 Two invariants ride on this contract:
 
-1. **`SearchFilter` is the canonical extension struct.** New filter dimensions land as additional fields on this struct — never as new positional arguments on the Tauri command. The `tauri-specta` 10-argument ceiling is already close on the search surface; the struct keeps the command signature at five arguments (`pool`, `query`, `cursor`, `limit`, `filter`) regardless of how many filter dimensions exist. `QueryByPropertyRequest` in `src-tauri/src/commands/mod.rs` is the same pattern applied to `query_by_property` (it retired the older arg-count-driven `ExtraQueryFilters` overflow bundle).
-2. **`SearchBlockRow.snippet` carries literal `<mark>` boundaries.** The frontend never feeds this string to `dangerouslySetInnerHTML`. Instead the renderer at `src/components/search/SearchResultBlockRow.tsx` splits the string on the literal marker pairs and emits alternating React text nodes and `<mark>` elements. React escapes any stray `<`, `&`, `script`, etc. as text content — so the snippet path has no XSS surface, even though the FTS5 sanitiser is the only thing between user content and the rendered DOM.
+1. **`SearchFilter` is the canonical extension struct.** New filter dimensions land as additional fields on this struct — never as new positional arguments on the Tauri command. The struct keeps the command signature fixed (`pool`, `query`, `cursor`, `limit`, `filter`) under `tauri-specta`'s argument ceiling, however many filter dimensions exist. `QueryByPropertyRequest` in `src-tauri/src/commands/mod.rs` is the same pattern applied to `query_by_property`.
+2. **`SearchBlockRow.snippet` carries sentinel boundaries, not HTML.** The frontend never feeds this string to `dangerouslySetInnerHTML`. Instead `parseSnippet` in `src/components/search/SnippetHighlight.tsx` (rendered by `SearchResultBlockRow.tsx`) splits the string on the sentinel pairs and emits alternating React text nodes and `<mark>` elements. React escapes any stray `<`, `&`, `script`, etc. as text content, so the snippet path has no XSS surface.
 
-Errors propagate through the existing `AppError` shape — `{ kind, message, code? }` per `src-tauri/agaric-core/src/error.rs`, where `kind` is the typed `AppErrorKind` string-literal union in `bindings.ts`. Typed validation errors (e.g., invalid glob patterns) are built with `AppError::validation_coded(ValidationCode::InvalidGlob, reason)`: since #2251 the sub-kind travels in a structured `code` field (`ValidationCode` union), and `message` carries the bare human reason — the frontend discriminates with `validationCode(err) === ValidationCode.InvalidGlob`, **not** by parsing a message prefix. Uncoded validation errors keep the exact legacy two-field `{ kind, message }` envelope (the `code` field is omitted, never `null`). The shape is not a `kind`-tagged union of payloads because the manual `Serialize` impl predates that pattern; do not retrofit it without a coordinated migration.
+Errors propagate through the existing `AppError` shape — `{ kind, message, code? }` per `src-tauri/agaric-core/src/error.rs`, where `kind` is the typed `AppErrorKind` string-literal union in `bindings.ts`. Typed validation errors (e.g., invalid glob patterns) are built with `AppError::validation_coded(ValidationCode::InvalidGlob, reason)`: the sub-kind travels in a structured `code` field (`ValidationCode` union), and `message` carries the bare human reason — the frontend discriminates with `validationCode(err) === ValidationCode.InvalidGlob`, **not** by parsing a message prefix. Uncoded validation errors keep the two-field `{ kind, message }` envelope (the `code` field is omitted, never `null`). The shape is not a `kind`-tagged union of payloads because the manual `Serialize` impl predates that pattern; do not retrofit it without a coordinated migration.
 
 ## Grouped-render layer
 
-The result list reuses `src/components/common/CollapsibleGroupList.tsx` — the same primitive backing the agenda's by-date and by-tag groupings. **Do not fork a search-only grouped list.** The component owns:
+The result list reuses `src/components/common/CollapsibleGroupList.tsx` — the same primitive backing the backlinks panel's groups. **Do not fork a search-only grouped list.** The component takes:
 
-- per-group `expandedGroups: Record<string, boolean>` state with `aria-expanded` chevrons,
-- a `renderHeader` slot for the page-title + breadcrumb + match-count row,
+- `expandedGroups: Record<string, boolean>` (owned by `useSearchResults`) driving `aria-expanded` chevrons,
+- a `renderHeaderExtra` slot for the breadcrumb + match-count beside the page title,
 - a `renderBlock` slot the search panel parametrises with `<SearchResultBlockRow row={…} />`.
 
 The orchestration above `CollapsibleGroupList` is two orchestration components:
 
 - `src/components/search/SearchResultGroups.tsx` — wraps `CollapsibleGroupList` with the search a11y model (the `role="region"` container, per-group `aria-activedescendant` resolution from the parent's flat `focusedIndex`, and the page-name-only "1 match (in name)" counter rule). It also exports the pure `groupResultsByPage(rows, pageTitles)` helper that buckets the flat `SearchBlockRow[]` into `SearchResultGroup[]`, preserving relevance order at both group and row level. It supplies `CollapsibleGroupList`'s `renderGroupList` slot with the virtualizer below rather than letting the primitive mount every row eagerly.
-- `src/components/search/VirtualizedResultListbox.tsx` — one expanded page-group's `role="listbox"`, windowed with `@tanstack/react-virtual`. It is a drop-in for the single `<ul>` `CollapsibleGroupList` used to render, preserving the per-group listbox count, roles, `data-testid`s, and the roving `aria-activedescendant` contract. The load-bearing a11y detail: `scrollToIndex` mounts the focused row before `aria-activedescendant` points at it, so the active descendant id always resolves to a live DOM node even though only the visible window plus overscan is mounted; `measureElement` corrects the height estimate after first paint.
+- `src/components/search/VirtualizedResultListbox.tsx` — one expanded page-group's `role="listbox"`, windowed with `@tanstack/react-virtual`, keeping the per-group listbox, roles, `data-testid`s, and the roving `aria-activedescendant` contract. The load-bearing a11y detail: `scrollToIndex` mounts the focused row before `aria-activedescendant` points at it, so the active descendant id always resolves to a live DOM node even though only the visible window plus overscan is mounted; `measureElement` corrects the height estimate after first paint.
 
 The search panel groups its flat `SearchBlockRow[]` by `page_id` before handing it to `CollapsibleGroupList`. Pages whose only match is on the page title itself (no content hits) render as a single header row with no children — the `renderBlock` slot is called zero times for that group. The match-count summary above the first group (`N matches in M pages`, via `ResultCountSummary`) is i18n-driven; see the `search.matchCount` and `search.pageCount` plural keys in `src/lib/i18n/references.ts`.
 
@@ -131,7 +131,7 @@ The search result tree uses a per-group listbox arrangement, not a single tree, 
 
 `role="tree"` was considered and rejected. It demands per-row `aria-level`, `aria-posinset`, and `aria-setsize` accounting on every node, plus a typeahead-search behaviour that conflicts with the search input itself. The per-group listbox arrangement preserves the existing `aria-activedescendant`-based keyboard model without a parallel ARIA layer.
 
-Cross-group keyboard traversal (arrow keys flowing from the last row of group N to the first row of group N+1) is an extension `useListKeyboardNavigation` carries; it flattens the visible-row set across listbox children. The flattening recomputes on every expand/collapse so a collapsed group's rows are not reachable by arrow-key.
+Cross-group keyboard traversal (arrow keys flowing from the last row of group N to the first row of group N+1) comes from `useSearchResults` flattening the expanded groups' rows (`visibleRows`) into one list for `useListKeyboardNavigation`. The flattening recomputes on every expand/collapse so a collapsed group's rows are not reachable by arrow-key.
 
 ## Inline filter syntax
 
@@ -147,14 +147,14 @@ input string ──tokenize──▶ raw tokens ──classify──▶ SearchQu
                                                           └──▶ compileQueryText ──▶ FilterExpr (a query block's text)
 ```
 
-Three pure modules under `src/lib/search-query/`:
+Pure modules under `src/lib/search-query/`:
 
 - `tokenize.ts` — lexes whitespace-delimited words and `"…"` quoted phrases, attaching `[startCol, endCol)` spans. Mirrors the FTS5 sanitiser's quoting rules so the parser doesn't pre-process operator syntax.
-- `registry.ts` — token-prefix recogniser table. Each recogniser owns one prefix (`tag:`, `path:`, `not-path:`) and returns either a concrete `FilterToken` or an `invalid` token with a typed error string. The longest prefix wins; the property/metadata filters registered `state:`, `priority:`, `due:`, etc. on top of this table without touching the core parser.
+- `registry.ts` — token-prefix recogniser table. Each recogniser owns one prefix (`tag:`, `path:`, `not-path:`) and returns either a concrete `FilterToken` or an `invalid` token with a typed error string. The longest prefix wins; new prefixes register here (`registerTokenPrefix`) without touching the core parser.
 - `classify.ts` — walks the raw token stream, asks the registry, and stitches the surviving free-text spans into `freeText`.
 - `classify-word.ts` — what both readings share: a word's filter, the free-text rebuild and the two flagging rules.
-- `compile-filter.ts` — parsed filters to a `FilterExpr`, for a query block's text and the search box's `filter_expr`. It imports nothing from the editor: the search box imports it, and the editor's modules would otherwise follow into the entry chunk (the bundle-budget gate caught that).
-- `or-query.ts` — the grammar of a query holding the word `OR` (#6742), which `parse` hands it instead: `OR` between filters, parentheses, the implicit AND binding tighter. It adds `expr`, a tree of AND/OR nodes over indices into `filters`, when an OR between filters remains; `filters` stays the flat chip list. A group whose flaw depends on its context (a word, a one-sided `OR`) is one invalid token spanning the group, so serialising a flattened tree cannot change how it reads. The search box sends a query with `expr` as one `SearchFilter.filter_expr`, spliced by `add_metadata` as one parenthesised `SearchProjection::compile_expr` clause; every other query sends the flat fields as before.
+- `compile-filter.ts` — parsed filters to a `FilterExpr`, for a query block's text and the search box's `filter_expr`. It imports nothing from the editor: the search box imports it, and the editor's modules would otherwise follow into the entry chunk.
+- `or-query.ts` — the grammar of a query holding the word `OR`, which `parse` hands it instead: `OR` between filters, parentheses, the implicit AND binding tighter. It adds `expr`, a tree of AND/OR nodes over indices into `filters`, when an OR between filters remains; `filters` stays the flat chip list. A group whose flaw depends on its context (a word, a one-sided `OR`) is one invalid token spanning the group, so serialising a flattened tree cannot change how it reads. The search box sends a query with `expr` as one `SearchFilter.filter_expr`, spliced by `add_metadata` as one parenthesised `SearchProjection::compile_expr` clause; every other query sends the flat fields.
 
 The round-trip invariant — `parse(serialize(parse(s))) === parse(s)` for any `s` — is enforced by `fast-check` property tests in `__tests__/serialize.test.ts`. Direct equality `serialize(parse(s)) === s` only holds for canonical inputs (the `#tag` bare alias normalises to `tag:#tag` on the way out, by design).
 
@@ -165,16 +165,16 @@ Validation errors come in two flavours:
 
 ### AST → SQL projection
 
-Page-name globs resolve against `pages_cache.title` (the dedicated title-lookup table — much smaller scan target than `blocks WHERE block_type='page'`). The dynamic SQL emits one `LOWER(pages_cache.title) GLOB ?` clause per pattern, OR-joined inside an `IN (...)` sub-select. `LOWER(...)` is applied on both sides for case-insensitive matching; the bound pattern is lowercased in Rust before binding (one `LOWER` per row, one constant `LOWER(?)` at parse time). The scale boundary is "low thousands of pages" — no covering index for `GLOB` is needed at that size.
+Page-name globs resolve against `pages_cache.title` (a much smaller scan target than `blocks WHERE block_type='page'`) with SQLite's native `GLOB`. The dynamic SQL emits one `b.page_id IN (SELECT page_id FROM pages_cache WHERE LOWER(title) GLOB ?)` clause per pattern, OR-joined for include and AND-joined `NOT IN` for exclude. `LOWER(title)` folds ASCII case; the pattern is brace-expanded, substring-wrapped and lowercased in Rust before binding. The search clause scans `pages_cache` (no index serves `GLOB`), which is fine at that table's size.
 
-Brace expansion is hand-rolled (no `glob` crate dependency) and capped at 64 patterns per token. Comma-separated values are split at top level (commas inside `{...}` belong to brace alternatives, not the separator).
+Brace expansion is hand-rolled (no `glob` crate dependency) and capped at `EXPANSION_CAP` patterns per token. Comma-separated values are split at top level (commas inside `{...}` belong to brace alternatives, not the separator).
 
 ## Toggle row pipeline
 
-The three search toggles (`case_sensitive`, `whole_word`, `is_regex`) all land as `#[serde(default)] bool` fields on `SearchFilter`. They drive a single new module — `src-tauri/agaric-store/src/fts/toggle_filter.rs` — that sits between `search_blocks_inner` and the candidate-set sources. A blank free-text query that carries at least one structural filter is handled first (see *Filter-only search* below); otherwise the dispatch is binary:
+The three search toggles (`case_sensitive`, `whole_word`, `is_regex`) all land as `#[serde(default)] bool` fields on `SearchFilter`. They drive one module — `src-tauri/agaric-store/src/fts/toggle_filter.rs` — that sits between `search_blocks_inner` and the candidate-set sources. A blank free-text query that carries at least one structural filter is handled first (see *Filter-only search* below); otherwise the dispatch is binary:
 
-- **`is_regex == false`** → `search_fts` (today's FTS5 path) is called first; if `case_sensitive` or `whole_word` is on, the result rows are passed through `apply_post_filter` with a literal-escaped regex. The filter narrows matches and attaches `match_offsets`; rows without a match are dropped.
-- **`is_regex == true`** → `search_fts` is **bypassed entirely** (FTS5 MATCH cannot accept a regex). A separate recency-ordered scan over `blocks` (filtered by tags / space / path globs and any structural metadata predicates) returns up to `REGEX_PRE_FILTER_CAP` candidates; each is matched against the user's regex. The numeric value of that cap lives only in the code constant — see `src-tauri/agaric-store/src/fts/toggle_filter.rs`.
+- **`is_regex == false`** → `search_fts` (the FTS5 path) is called first; if `case_sensitive` or `whole_word` is on, the result rows are passed through `apply_post_filter` with a literal-escaped regex. The filter narrows matches and attaches `match_offsets`; rows without a match are dropped.
+- **`is_regex == true`** → `search_fts` is **bypassed entirely** (FTS5 MATCH cannot accept a regex). A separate recency-ordered scan over `blocks` (filtered by tags / space / path globs and any structural metadata predicates) returns up to `REGEX_PRE_FILTER_CAP` candidates; each is matched against the user's regex.
 
 ### Filter-only search
 
@@ -184,15 +184,14 @@ A search whose free-text is blank/whitespace but which carries at least one stru
 - The partitioned path (`fts_fetch_filter_only_partitioned`) runs the pages partition (`block_type = 'page'`) and the unrestricted blocks partition, each with its own `limit + 1` probe; the palette doesn't paginate, so no cursor is emitted.
 - The space `scope` does NOT count as a user filter — a blank query with only a scope still returns empty, never the whole space; `SearchScope::AllSpaces` simply applies no space filter.
 
-### Caps (all locked-in via module constants)
+### Caps
 
-The regex pipeline is bounded by a set of locked-in caps — pattern length, the
-`RegexBuilder` size / DFA-size limits, the per-row offset count, and the
-regex-mode pre-filter scan limit. The authoritative values and their rationale
-live as documented `pub const`s at the top of `src-tauri/agaric-store/src/fts/toggle_filter.rs`
-(`MAX_PATTERN_LEN`, `REGEX_SIZE_LIMIT_BYTES`, `REGEX_DFA_SIZE_LIMIT_BYTES`,
-`MAX_OFFSETS_PER_BLOCK`, `REGEX_PRE_FILTER_CAP`). Read them from the code — a copy
-of the numbers here would silently drift.
+The regex pipeline is bounded by pattern length, the `RegexBuilder` size /
+DFA-size limits, the per-row offset count, and the regex-mode pre-filter scan
+limit: the documented `pub const`s at the top of
+`src-tauri/agaric-store/src/fts/toggle_filter.rs` (`MAX_PATTERN_LEN`,
+`REGEX_SIZE_LIMIT_BYTES`, `REGEX_DFA_SIZE_LIMIT_BYTES`, `MAX_OFFSETS_PER_BLOCK`,
+`REGEX_PRE_FILTER_CAP`).
 
 ### UTF-16 offset emission
 
@@ -202,7 +201,7 @@ ASCII passthrough is free (`len_utf16 == 1`, `byte == utf16_index`). CJK (3 byte
 
 ### Regex composition
 
-`compose_literal_pattern` (non-regex path) escapes user input via `regex::escape` so a user typing `a.b*c` searches for the literal `a.b*c`, not the regex `a<any>b<repeat>c`. The regex-mode path takes the user's input verbatim. Whole-word toggles wrap the pattern in `(?-u:\b)` — the **ASCII** word boundary; documented v1 behaviour that CJK runs don't match (no ASCII word chars inside CJK).
+`compose_literal_pattern` (non-regex path) escapes user input via `regex::escape` so a user typing `a.b*c` searches for the literal `a.b*c`, not the regex `a<any>b<repeat>c`. The regex-mode path takes the user's input verbatim. Whole-word toggles wrap the pattern in `(?-u:\b)` — the **ASCII** word boundary, so CJK runs don't match (no ASCII word chars inside CJK).
 
 ### Regex-mode SQL path
 
@@ -224,11 +223,11 @@ Changing the scanned column (stripped vs raw) is a deliberate out-of-scope behav
 
 ### History store
 
-Per-space MRU list at `agaric:search-history` (Zustand persist). Dedupes on insert; cap 20. Submission triggers `push`; the dropdown surfaces entries when the input is focused AND empty. The cycling hook (`useSearchHistoryCycling`) owns the `↑`/`↓` browse-mode state machine; precedence with the inline-filter autocomplete and the result-list nav is documented in AGENTS.md.
+Per-space MRU list at `agaric:search-history` (Zustand persist). Dedupes on insert; capped at `MAX_HISTORY`. Submission triggers `push`; the dropdown surfaces entries when the input is focused AND empty. The cycling hook (`useSearchHistoryCycling`) owns the `↑`/`↓` browse-mode state machine. When `↑` / `↓` is ambiguous, autocomplete-open wins, then history recall, then result-list navigation; document any new precedence-claiming surface here.
 
 ## Property / metadata filters
 
-The `state:`, `priority:`, `due:`, `scheduled:`, `prop:` token family adds six fields to `SearchFilter`: `state_filter`, `priority_filter`, `due_filter`, `scheduled_filter`, `property_filters`, `excluded_property_filters`. The exclusion filters append two more for the `not-state:` / `not-priority:` inversion: `excluded_state_filter`, `excluded_priority_filter`. All carry `#[serde(default)]`. They compile to `EXISTS` sub-selects against `block_properties` and to direct comparisons on `blocks.todo_state` / `blocks.priority` / `blocks.due_date` / `blocks.scheduled_date`.
+The `state:`, `priority:`, `due:`, `scheduled:`, `prop:` token family maps to `SearchFilter`'s `state_filter`, `priority_filter`, `due_filter`, `scheduled_filter`, `property_filters`, `excluded_property_filters`, and the `not-state:` / `not-priority:` inversion to `excluded_state_filter`, `excluded_priority_filter`. All carry `#[serde(default)]`. They compile to `EXISTS` sub-selects against `block_properties` and to direct comparisons on `blocks.todo_state` / `blocks.priority` / `blocks.due_date` / `blocks.scheduled_date`.
 
 ### Date filter resolution
 
@@ -250,14 +249,6 @@ Property keys are case-sensitive (`block_properties` PK is `(block_id, key)` wit
 
 `not-state:VALUE` / `not-priority:VALUE` chips project to `excluded_state_filter` / `excluded_priority_filter`. The SQL composer emits `(column IS NULL OR column NOT IN (…))` — **NULL-inclusive inversion by design**: a "blocks not in DONE" query returns blocks with no state set at all, not excludes them. The `not-state:none` sentinel flips to `column IS NOT NULL`.
 
-## Path globs
-
-`path:` filters resolve against `pages_cache.title` with `LOWER(...)` for case-insensitive matching. SQLite native `GLOB` (no regex extension), with brace expansion + substring-wrap applied in Rust before binding. Validation failures surface through `AppError::validation_coded(ValidationCode::InvalidGlob, …)` — the frontend keys on the structured `code` field (#2251 promoted the former `InvalidGlob:` message prefix to `code`; the `{ kind, message }` envelope gains only an optional `code`, omitted for uncoded errors).
-
-### `↑` / `↓` precedence in the search input
-
-When ambiguity exists, autocomplete-open wins, then history recall, then result-list navigation. Document any new precedence-claiming surface here.
-
 ## Related files
 
 - `src/components/SearchPanel.tsx` — orchestrator: input, debounce, IPC call, group + render.
@@ -267,7 +258,7 @@ When ambiguity exists, autocomplete-open wins, then history recall, then result-
 - `src/components/search/filter-forms/` — Add filter builder sub-forms (state / priority / due / scheduled / prop + include-exclude).
 - `src/components/search/SearchResultGroups.tsx` — group orchestration over `CollapsibleGroupList` + `groupResultsByPage`.
 - `src/components/search/VirtualizedResultListbox.tsx` — per-group virtualized `role="listbox"`.
-- `src/components/search/SearchResultBlockRow.tsx` — snippet / offset → React-node renderer.
+- `src/components/search/SearchResultBlockRow.tsx` + `SnippetHighlight.tsx` — snippet / offset → React-node renderer.
 - `src/components/search/ResultCountSummary.tsx` — "N matches in M pages" header.
 - `src/components/search/SearchToggleRow.tsx` — three toggle buttons.
 - `src/components/search/SearchHistoryDropdown.tsx` — recent-queries listbox.

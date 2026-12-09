@@ -265,7 +265,7 @@ test.describe('Projected repeat occurrences @journal', () => {
 // Seed id — BLOCK_DAILY_1 "Morning standup notes", the first block of today.
 const BLOCK_DAILY_1 = '0000000000000000000B10CK06'
 
-test('one click on the Due panel header lands while a block above is edited @journal', async ({
+test('one click on the Due panel header lands while a block above is edited @journal @editor', async ({
   page,
 }) => {
   await waitForBoot(page)
