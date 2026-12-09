@@ -494,7 +494,15 @@ const restorePrototypes = snapshotPrototypes({
   'HTMLElement.prototype': HTMLElement.prototype,
   'Range.prototype': Range.prototype,
 })
+// user-event's `setup()` swaps in its own `focus` and `blur` and never swaps
+// them back. They are restored like the rest (the next `setup()` patches
+// again), but no test is at fault for them.
+const USER_EVENT_PATCH = new Set([
+  'HTMLElement.prototype.focus',
+  'HTMLElement.prototype.blur',
+  'HTMLElement.prototype.Symbol(patched focus/blur methods)',
+])
 afterAll(() => {
-  const leaked = restorePrototypes()
+  const leaked = restorePrototypes().filter((name) => !USER_EVENT_PATCH.has(name))
   if (leaked.length > 0) throw new Error(prototypeLeakMessage(leaked))
 })
