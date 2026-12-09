@@ -6,6 +6,15 @@ Two Tier 2 items of #7341, each replacing a prose rule with a check.
 
 **Proptest seeds.** proptest 1.12's `FileFailurePersistence::SourceParallel` derives a seed path from the test's source, below its nearest `lib.rs`/`main.rs` ancestor. `app_tests/proptest_seeds.rs` maps every file under a `proptest-regressions/` directory of the workspace back to a source file that mentions `proptest`. It found three orphans. `loro/engine_proptest.txt` moved to `agaric-engine/proptest-regressions/loro/`, where its test lives now. `dag/proptest_b2.txt` was deleted: its `AdvGraph` test is gone from the tree. `mcp/tools_ro.txt` was a third orphan the issue did not list: `tools_ro.rs` holds no proptest, so its one seed was appended to `mcp/tools_ro/tests.txt`, the file for the same search proptest.
 
+**Prose deleted, per a maintainer ruling relayed mid-session.** Once code enforces a rule, its prose goes, and the check's failure message must name the fix. Three sections were deleted:
+- the space-guard sentence in `src-tauri/src/mcp/AGENTS.md`;
+- the seed-path sentence in `src-tauri/tests/AGENTS.md`;
+- the JSON-RPC error-code section in `src-tauri/src/mcp/AGENTS.md`. `app_error_to_rmcp` now lists every `AppError` variant with no wildcard, so the compiler asks a new variant for its code.
+
+The walk test's two assertion messages now say what to do.
+
+Trap: the pre-push verify's MCP smoke phase needs `cargo build --bin agaric-mcp` first. Otherwise every `stub_binary_*` test fails with that hint, and the push is refused.
+
 Falsified: no `checked.set(true)` reds the walk (`append_block` fails internal); no empty-guard exemption reds the unit test; a dropped `create_tag` call reds the coverage assertion; `append_block` in `NO_TARGET` reds both it and `capture`. The seed test was red on the three orphans before the move.
 
 Ran: `cargo nextest run --workspace` over `mcp::` and the moved seeds' proptests, `cargo clippy --workspace --all-targets -- -D warnings`.

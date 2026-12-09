@@ -4052,7 +4052,8 @@ async fn each_write_tool_checks_its_space_inside_its_one_transaction_5402() {
     assert_eq!(
         untested,
         Vec::<&String>::new(),
-        "a write tool this test does not call"
+        "a write tool this test does not call: add a call above, and list it in NO_TARGET \
+         if it addresses no existing block"
     );
     assert_eq!(
         steps.len(),
@@ -4083,8 +4084,8 @@ async fn each_write_tool_checks_its_space_inside_its_one_transaction_5402() {
     assert_eq!(
         wrong,
         [],
-        "each write opens one transaction first, and checks its targets' space inside it \
-         unless it is in NO_TARGET"
+        "each write opens one transaction, and checks its targets' space inside it: wrap the \
+         write in `with_space_guard`, or list a tool with no target block in NO_TARGET"
     );
 }
 
