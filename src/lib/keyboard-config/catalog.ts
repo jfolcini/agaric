@@ -558,7 +558,7 @@ export const DEFAULT_SHORTCUTS: ShortcutBinding[] = [
   },
   {
     id: 'trashPurgeSelected',
-    keys: 'Shift + Delete',
+    keys: 'Shift + Delete / Shift + Backspace',
     category: 'keyboard.category.listSelection',
     description: 'keyboard.trashPurgeSelected',
     condition: 'keyboard.condition.trashSelection',

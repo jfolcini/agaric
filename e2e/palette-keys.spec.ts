@@ -1,7 +1,7 @@
 /**
  * The command palette's own keys (`handleListKeyDown` in `CommandPalette.tsx`):
  * a digit with an empty query runs that row, and Backspace on an empty
- * commands query returns to search. Ctrl+Enter and Tab are `palette-desktop.spec.ts`'s.
+ * commands query returns to search. Ctrl+Enter and Tab are left to the chrome area (#7343).
  */
 
 import type { Page } from '@playwright/test'
