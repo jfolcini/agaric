@@ -7,7 +7,7 @@ Criterion benches under `src-tauri/benches/`. `interactive_slo` additionally enf
 `.github/workflows/scheduled-deep-checks.yml` (weekly Monday cron + `workflow_dispatch`, not per-PR) runs three bench lanes:
 
 - **`bench-smoke`** — sharded. Each shard builds its slice with `cargo bench --features test-util --no-run --bench …`, then runs every binary once with `--test` (criterion's single-shot, no-measurement mode). A fixture that drifted from the schema panics here. This validates seeds, not perf.
-- **`bench-slo`** — warm-runs the workflow's `SLO_BENCHES` (`interactive_slo`), apart from the smoke shards so a smoke timeout cannot skip it and cold timings cannot trip `assert_under_budget`. The `slo_include_problem` dispatch input adds the cache/counterfactual probes.
+- **`bench-slo`** — warm-runs the workflow's `SLO_BENCHES` (`interactive_slo`), which the smoke shards leave out; the `bench-lane-coverage` hook and the smoke shards' lane-union check fail if the two lanes stop partitioning the benches. The `slo_include_problem` dispatch input adds the cache/counterfactual probes.
 - **`bench-perf-gates`** — `cargo nextest run --workspace --run-ignored=only`: every `#[ignore]`d test, which is the 20k-row perf gates, the measurement harnesses and `conformance_fuzz`. It has no `lanes` name of its own; selecting `bench-slo` runs it too.
 
 ## Verifying a bench change: CI is the arbiter
@@ -22,7 +22,7 @@ PR CI runs none of these lanes, so dispatch `lanes=bench-slo` on the branch and 
 
 A non-zero exit or `panicked at` in `bench-smoke` is a real fixture failure. An `assert_under_budget` failure under cold `--test` is not (cold runs inflate heavy benches 10x or more); only the warm `bench-slo` number gates.
 
-`bench-perf-gates` runs under nextest's `profile.default` (no `--profile`), so an ignored test is killed at 2x30 s unless `src-tauri/.config/nextest.toml` overrides it, as it does for the `_perf_gate_20k_pages` gates.
+`bench-perf-gates` passes no `--profile`, so `profile.default`'s kill window and overrides in `src-tauri/.config/nextest.toml` apply.
 
 **Budgets.** A new probe reports through `report_measurement_only` until `bench-slo` has measured it, then gets the smallest 1-2-5 budget at least 3x the worst mean of recent green warm runs, never one run or a placeholder; an existing budget is tightened only once it is 10x that mean. An `assert_under_budget` panic aborts every later probe in the run, so before raising a budget on a branch whose SQL matches `main`, normalise the probe against a sibling probe in the same log: a shared rise is runner noise.
 
@@ -71,7 +71,7 @@ Fixing one class usually exposes the next; rerun the smoke lane until clean.
 
 Groups live in `src-tauri/benches/groups/<name>.rs` and are pulled into five themed binaries (`engine_bench`, `query_bench`, `agenda_bench`, `io_bench`, `core_bench`) via `#[path = "groups/<name>.rs"] mod <name>;`, one link per theme. Keep `benchmark_group` / `bench_function` / `BenchmarkId` strings stable: `target/criterion/` baselines are keyed by them.
 
-Two benches stay standalone: `interactive_slo` (CI invokes it by name; never fold it in) and `loro_vs_sql_reads` (hand-rolled `fn main()`, not criterion).
+Two benches stay standalone: `interactive_slo` (CI runs it by name; § CI lanes) and `loro_vs_sql_reads` (hand-rolled `fn main()`, not criterion).
 
 Pattern: one `TempDir` + DB per bench, `Runtime::block_on` for setup, `b.to_async(&rt).iter(...)`, `materializer.shutdown()` after each group, `BenchmarkId::from_parameter` for size sweeps. Benches are external crates, so `*_inner` may need `pub`.
 

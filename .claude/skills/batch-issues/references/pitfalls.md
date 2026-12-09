@@ -59,7 +59,6 @@ GitHub GraphQL returns 403 from a Claude Code cloud session, so every `gh pr` an
 ## Lint and format
 
 - `oxfmt --write` reflows JSX and detaches an `oxlint-disable-next-line` from the line it covered. Use a `/* oxlint-disable rule -- reason */ … /* oxlint-enable rule */` pair, and re-run `npm run lint` after formatting, never bare `npx oxlint`: only the `--type-aware` run sees a floating `act()` or a stale dependency array.
-- Never `oxfmt --write .` or `npm run format`: it reformats all TOML in a style taplo rejects. Format only your files.
 - `npm audit` reds every PR on a dev-only advisory whose fix is younger than `.npmrc`'s `min-release-age`: add a dated `.nsprc` waiver (both ids when npm serves the GHSA under two), then run `node scripts/sync-audit-from-deny.mjs`.
 - A rules-config change and its linter version bump land in one commit; oxlint rejects a config naming rules it does not know.
 - Swapping `<div role="status">` for `<output>` removes the literal attribute a test may query. Grep the tests for `[role=` / `toHaveAttribute('role'` first, and run the full suite for a11y sweeps.
@@ -67,7 +66,7 @@ GitHub GraphQL returns 403 from a Claude Code cloud session, so every `gh pr` an
 
 ## Rust and sqlx
 
-- The pre-push clippy runs sqlx online against `dev.db`, so the DB must match the branch's migrations. When switching between migration-divergent branches: `cd src-tauri && set -a && . ./.env && set +a && sqlx database drop -y && sqlx database create && sqlx migrate run --source migrations`.
+- The pre-push clippy runs sqlx online against `dev.db`; when it does not match the branch's migrations, `devdb_migration_gap` in `scripts/verify-ci-equivalent.sh` blocks the push and prints the fix.
 - Before migrating a timestamp or enum column, grep the column name for cross-table `> ?` / `< ?` predicates and for values copied between columns; migrate a coupled cluster in one PR. Backfill with `CAST(ROUND((julianday(col) - 2440587.5) * 86400000.0) AS INTEGER)`, NULL-guarded.
 - Bumping a ratchet baseline (`dynamic-sql-baseline.txt`, `table-ownership-baseline.txt`) is a last resort. "The safe construct can't express this" is usually an arity problem: N fixed-arity `query_scalar!` call sites beat one dynamic call. If you do bump, say what you tried.
 - Broken rustdoc intra-doc links red the push (`cargo-doc-links` hook), and so does a `pub` item's doc linking a private or `pub(in …)` one: write that name as a plain code span. Neither clippy nor nextest sees either. When the error names no location, `cargo doc --message-format=json` does. Links in a `mod x;` declaration resolve in the parent's scope.
@@ -78,7 +77,7 @@ GitHub GraphQL returns 403 from a Claude Code cloud session, so every `gh pr` an
 
 A worktree's `node_modules` is a symlink to the main checkout's (`scripts/seed-worktree.sh`), which lags after a lockfile change: run `npm ci` in the main checkout. Before chasing a typecheck or Playwright red outside your diff, reproduce it on a clean `origin/main` worktree.
 
-A dead agent's `vite preview` on its `PW_PORT` keeps serving the bundle it was built from, and Playwright's `reuseExistingServer` uses it, so a rebased branch's specs run against pre-rebase code. Before trusting a run on a reused port, check `lsof -i :$PW_PORT` or `ss -ltnp`, and kill a server whose cwd or start time predates your build.
+A server left on your `PW_PORT` (a dead agent's `vite preview`, still serving its old bundle) fails the run as port in use unless `PW_REUSE=1`, which tests that bundle: kill the PID from `lsof -ti :$PW_PORT` instead.
 
 ## Guards keyed on paths
 

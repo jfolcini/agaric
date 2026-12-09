@@ -8,9 +8,7 @@ Any `query!` / `query_as!` / `query_scalar!` change, including a column-type ove
 
 Only pre-push Phase E and CI's `prepare --check` in `lint` catch a wrong-scope prune.
 
-After every regen, read `git status --short src-tauri/.sqlx`. A mass deletion is a wipe (wrong scope, a stale `dev.db`, or another cargo build holding the lock), not a cleanup: restore the directory from `HEAD` and re-run with nothing else building. One or two deleted entries whose queries no longer exist are a prior PR's leftovers: keep them in the diff and say so.
-
-`prepare --check` exiting 0 with "potentially unused queries found in .sqlx" is not clean: the cache holds entries no query produces. Regenerate.
+A regen that leaves entries missing (the check names each) was a wipe: restore `src-tauri/.sqlx` from `HEAD` and re-run `just gen-sqlx` with nothing else building.
 
 To share SQL between `query!` sites, keep each macro's literal and add a test asserting the copies agree. Converting to runtime `sqlx::query` to share a `const` trades a compile-time check for a dynamic-SQL baseline entry.
 

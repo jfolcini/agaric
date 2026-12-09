@@ -5,10 +5,9 @@
 # A separate `sqlx prepare --check` recompiled the workspace members clippy had
 # just compiled. Here the query macros run online during clippy's compile and
 # write what they generate to `SQLX_OFFLINE_DIR`, which is then checked against
-# the committed cache with sqlx-cli's rules: a generated query that is missing
-# from the committed cache, or differs from it, fails; a committed entry nobody
-# generated only warns. `src-tauri/.sqlx` is the workspace union that
-# `just gen-sqlx` writes.
+# the committed cache: a generated query that is missing from the committed
+# cache, or differs from it, fails, and so does a committed entry nobody
+# generated. `src-tauri/.sqlx` is the workspace union that `just gen-sqlx` writes.
 #
 # Usage: scripts/clippy-sqlx-check.sh   (needs sqlx-cli and jq)
 set -euo pipefail
@@ -49,7 +48,6 @@ check_cache() {
     return
   fi
   local -A seen=()
-  local unused=0
   for f in "${generated[@]}"; do
     name=${f##*/}
     seen[$name]=1
@@ -63,11 +61,11 @@ check_cache() {
   done
   for f in "$cache"/query-*.json; do
     name=${f##*/}
-    [ -n "${seen[$name]:-}" ] || unused=$((unused + 1))
+    if [ -z "${seen[$name]:-}" ]; then
+      echo "::error file=src-tauri/$cache/$name::$cache/$name matches no query; run just gen-sqlx"
+      failed=1
+    fi
   done
-  if [ "$unused" -gt 0 ]; then
-    echo "warning: $unused potentially unused queries in $cache; you may want to run just gen-sqlx"
-  fi
 }
 
 check_cache .sqlx "$out/generated"
