@@ -1,4 +1,4 @@
-# Session 4745 — e2e coverage of the palette, sidebar and tab chrome (#7343)
+# Session 4750 — e2e coverage of the palette, sidebar and tab chrome (#7343)
 
 Issue #7343 inventoried every control without an end-to-end test; this session took the `chrome` area's palette, sidebar, tab and shortcuts-sheet rows (report scenarios S1, S2, S4–S7, S13). The rest of the area (filter forms, canvas, media, error boundaries, toasts, confirms) is session 4746. Each row was re-checked against `main` before building; each new test was shown red by breaking the code it covers.
 
