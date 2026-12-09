@@ -3,10 +3,13 @@ import {
   activeDialog,
   activePopover,
   clearConsoleErrors,
+  emitMockEvent,
   expect,
   getInvokeCalls,
   installIpcRecorder,
+  ipc,
   pairOnePeer,
+  readClipboard,
   test,
   waitForBoot,
 } from './helpers'
@@ -73,6 +76,69 @@ async function showSyncPanel(page: import('@playwright/test').Page) {
   await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible()
   await page.getByRole('tab', { name: /Sync.*Devices/i }).click()
   await expect(page.locator('[data-testid="settings-panel-sync"]')).toBeVisible()
+}
+
+/** Leave Settings and come back, so the device list re-fetches from the backend. */
+async function reopenSyncPanel(page: import('@playwright/test').Page) {
+  await page
+    .locator('[data-slot="sidebar"]')
+    .getByRole('button', { name: 'Journal', exact: true })
+    .click()
+  await expect(page.getByTestId('settings-panel-sync')).toHaveCount(0)
+  await showSyncPanel(page)
+}
+
+/**
+ * Report a sync bind outside the private ranges, as the daemon does. Re-sent until the panel's
+ * listener has mounted.
+ */
+async function showBindNotice(page: import('@playwright/test').Page, address: string) {
+  const notice = page.getByTestId('internet-facing-bind-hint')
+  await expect(async () => {
+    await emitMockEvent(page, 'sync:internet_facing_bind', { address, port: 7000 })
+    await expect(notice).toContainText(`Sync is listening on ${address}, UDP port 7000`, {
+      timeout: 500,
+    })
+  }).toPass()
+}
+
+interface PeerChannelWindow {
+  __TAURI_INTERNALS__: { invoke: (cmd: string, args?: unknown, opts?: unknown) => Promise<unknown> }
+  __peerChannels?: { peerId: string; progress: { onmessage?: (update: unknown) => void } }[]
+}
+
+/** Keep each `start_sync` progress channel with the peer it syncs; the mock streams nothing on it. */
+async function keepSyncChannelsByPeer(page: import('@playwright/test').Page) {
+  await page.evaluate(() => {
+    const w = window as unknown as PeerChannelWindow
+    const invoke = w.__TAURI_INTERNALS__.invoke
+    w.__peerChannels = []
+    w.__TAURI_INTERNALS__.invoke = (cmd, args, opts) => {
+      if (cmd === 'start_sync') {
+        w.__peerChannels?.push(args as { peerId: string; progress: { onmessage?: () => void } })
+      }
+      return invoke(cmd, args, opts)
+    }
+  })
+}
+
+function syncedPeerCount(page: import('@playwright/test').Page): Promise<number> {
+  return page.evaluate(() => (window as unknown as PeerChannelWindow).__peerChannels?.length ?? 0)
+}
+
+/** Send one progress update down the channel of the session with `peerId`, as the backend would. */
+async function streamToPeer(
+  page: import('@playwright/test').Page,
+  peerId: string,
+  update: unknown,
+) {
+  await page.evaluate(
+    ({ id, u }) => {
+      const channels = (window as unknown as PeerChannelWindow).__peerChannels ?? []
+      channels.findLast((c) => c.peerId === id)?.progress.onmessage?.(u)
+    },
+    { id: peerId, u: update },
+  )
 }
 
 /**
@@ -228,6 +294,42 @@ test.describe('Sync pairing flows @sync', () => {
       'Still no answer from the other device. A VPN or firewall on either device may be blocking the connection. Try it the other way round: cancel, open pairing again on this device, and enter the code it shows on the other one.',
     )
     await expect(waiting).toBeVisible()
+  })
+
+  test('the joiner can switch back to showing its code, and Cancel on its form closes the dialog', async ({
+    page,
+  }) => {
+    const dialog = await openPairNewDevice(page)
+    const wordInputs = dialog.locator('input[aria-label*="Passphrase word"]')
+    await chooseJoinerRole(dialog)
+    await expect(dialog.getByTestId('pairing-qr-code')).toHaveCount(0)
+
+    await dialog.getByRole('button', { name: 'Show my code instead', exact: true }).click()
+    await expect(dialog.getByTestId('pairing-qr-code')).toBeVisible()
+    await expect(dialog.getByText(/alpha/i)).toBeVisible()
+    await expect(wordInputs).toHaveCount(0)
+
+    await chooseJoinerRole(dialog)
+    await fillPassphrase(dialog, ['alpha', 'bravo', 'charlie', 'delta'])
+    await dialog.getByRole('button', { name: 'Cancel', exact: true }).click()
+
+    await expect(activeDialog(page)).toHaveCount(0)
+  })
+
+  test('Cancel while waiting closes the dialog', async ({ page }) => {
+    const dialog = await openPairNewDevice(page, () => page.clock.install())
+    await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000)
+    await chooseJoinerRole(dialog)
+    await fillPassphrase(dialog, ['alpha', 'bravo', 'charlie', 'delta'])
+    await dialog.getByRole('button', { name: 'Pair', exact: true }).click()
+    const waiting = dialog.getByTestId('pairing-waiting-state')
+    await expect(waiting).toBeVisible()
+
+    await waiting.getByRole('button', { name: 'Cancel', exact: true }).click()
+
+    await expect(activeDialog(page)).toHaveCount(0)
+    // Whether the attempt still pairs is not observable on the mock: it pins the armed peer on a
+    // read count, and the device list's reload on close reads before the queued cancel lands.
   })
 
   test.describe('confirm_pairing failure', () => {
@@ -388,16 +490,6 @@ test.describe('Sync pairing flows @sync', () => {
       return panel
     }
 
-    /** Leave Settings and come back, so the device list re-fetches from the backend. */
-    async function reopenSyncPanel(page: import('@playwright/test').Page) {
-      await page
-        .locator('[data-slot="sidebar"]')
-        .getByRole('button', { name: 'Journal', exact: true })
-        .click()
-      await expect(page.getByTestId('settings-panel-sync')).toHaveCount(0)
-      await showSyncPanel(page)
-    }
-
     test('unpairing a peer removes its row', async ({ page }) => {
       const panel = await pairAndShowOnePeer(page)
 
@@ -458,6 +550,139 @@ test.describe('Sync pairing flows @sync', () => {
       await expect(
         page.getByTestId('settings-panel-sync').getByText('192.168.1.50:7000', { exact: true }),
       ).toBeVisible()
+    })
+
+    test('Sync all appears with a second device and starts a session with each', async ({
+      page,
+    }) => {
+      const panel = await pairAndShowOnePeer(page)
+      const syncAll = panel.getByRole('button', {
+        name: 'Sync with all paired devices',
+        exact: true,
+      })
+      await expect(syncAll).toHaveCount(0)
+
+      const [first] = await ipc<{ peer_id: string }[]>(page, 'list_peer_refs', undefined)
+      await ipc(page, 'update_peer_name', { peerId: first?.peer_id, deviceName: 'Desk' })
+      await ipc(page, 'confirm_pairing', {
+        passphrase: 'alpha bravo charlie delta',
+        scannedPeer: null,
+      })
+      const peers = () =>
+        ipc<{ peer_id: string; device_name: string | null }[]>(page, 'list_peer_refs', undefined)
+      await expect.poll(async () => (await peers()).length).toBe(2)
+      await reopenSyncPanel(page)
+
+      await keepSyncChannelsByPeer(page)
+      await syncAll.click()
+      await expect.poll(() => syncedPeerCount(page)).toBe(2)
+
+      for (const [i, peer] of (await peers()).entries()) {
+        const name = peer.device_name ?? 'Paired Device'
+        await streamToPeer(page, peer.peer_id, {
+          kind: 'sync',
+          state: 'streaming',
+          remote_device_id: peer.peer_id,
+          ops_sent: i + 2,
+          ops_received: 1,
+        })
+        await expect(
+          panel.locator('.device-peer-item').filter({ has: page.getByText(name, { exact: true }) }),
+        ).toContainText(`Syncing: ${i + 2} messages sent, 1 received`)
+      }
+    })
+
+    test('Unpair in the pairing dialog removes the device', async ({ page }) => {
+      const panel = await pairAndShowOnePeer(page)
+      await panel.getByRole('button', { name: /pair new device/i }).click()
+      const dialog = activeDialog(page)
+      const peerRow = dialog.locator('.pairing-peer-item')
+      await expect(peerRow.locator('.pairing-peer-name')).toHaveText('Paired Device')
+
+      await peerRow.getByRole('button', { name: 'Unpair', exact: true }).click()
+      const confirm = activeAlertDialog(page)
+      await expect(confirm.getByText('Unpair device?')).toBeVisible()
+      await confirm.getByRole('button', { name: 'Yes, unpair', exact: true }).click()
+
+      await expect(peerRow).toHaveCount(0)
+      await expect.poll(() => listPeerRows(page)).toEqual([])
+
+      await dialog.getByRole('button', { name: 'Close', exact: true }).click()
+      await activeAlertDialog(page)
+        .getByRole('button', { name: 'Cancel pairing', exact: true })
+        .click()
+      await expect(activeDialog(page)).toHaveCount(0)
+      await reopenSyncPanel(page)
+      await expect(page.getByTestId('device-no-peers')).toBeVisible()
+    })
+  })
+
+  test.describe('device panel', () => {
+    test('a device list that failed to load: Dismiss hides the error, Retry loads the list', async ({
+      page,
+    }) => {
+      await waitForBoot(page)
+      await pairOnePeer(page)
+      // The error clears itself after 10 s; on a paused clock only Dismiss can clear it.
+      await page.clock.install()
+      await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000)
+      await page.evaluate(() => {
+        ;(
+          window as unknown as { __injectMockError: (cmd: string, msg: string) => void }
+        ).__injectMockError('list_peer_refs', 'Database is locked')
+      })
+      await showSyncPanel(page)
+      const panel = page.getByTestId('settings-panel-sync')
+      const banner = panel.locator('.device-management-error')
+      await expect(banner.getByText('Failed to load device info', { exact: true })).toBeVisible()
+
+      await banner.getByRole('button', { name: 'Dismiss error', exact: true }).click()
+      await expect(banner).toHaveCount(0)
+
+      await reopenSyncPanel(page)
+      await expect(banner).toBeVisible()
+      await page.evaluate(() => {
+        ;(window as unknown as { __clearMockErrors: () => void }).__clearMockErrors()
+      })
+      await banner.getByRole('button', { name: 'Retry', exact: true }).click()
+
+      await expect(banner).toHaveCount(0)
+      await expect(panel.locator('.device-peer-name')).toHaveText('Paired Device')
+      clearConsoleErrors(page)
+    })
+
+    test('Copy device ID puts the shown ID on the clipboard', async ({ page }) => {
+      await openSyncSettings(page)
+      const panel = page.getByTestId('settings-panel-sync')
+      await expect(panel.getByTestId('local-device-id-value')).toHaveText('mock-device-id-0000')
+
+      await panel.getByRole('button', { name: 'Copy device ID to clipboard', exact: true }).click()
+
+      await expect(
+        page.locator('[data-sonner-toast]').getByText('Device ID copied', { exact: true }),
+      ).toBeVisible()
+      await expect.poll(() => readClipboard(page)).toBe('mock-device-id-0000')
+    })
+
+    test('Got it dismisses the internet-facing address notice until the address changes', async ({
+      page,
+    }) => {
+      await openSyncSettings(page)
+      const notice = page.getByTestId('internet-facing-bind-hint')
+      await showBindNotice(page, '203.0.113.7')
+
+      await notice
+        .getByRole('button', {
+          name: 'Acknowledge this sync address; the notice returns if the address changes',
+          exact: true,
+        })
+        .click()
+      await expect(notice).toHaveCount(0)
+
+      await reopenSyncPanel(page)
+      await showBindNotice(page, '198.51.100.9')
+      await emitMockEvent(page, 'sync:internet_facing_bind', { address: '203.0.113.7', port: 7000 })
+      await expect(notice).toHaveCount(0)
     })
   })
 })
