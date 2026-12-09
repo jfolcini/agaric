@@ -17,7 +17,7 @@ After a category tab's jump, the highlighted tab and the pinned label named the 
 
 - The `[[` Create test waits for the chip in the editor before leaving the block: on the bridge the page is created before the chip goes in, and leaving sooner saved the block without it.
 - Every batch-bar action ends the selection, so the test selects again before each.
-- Delete all on an emptied Markdown buffer leaves the page's fresh empty block; the test checks the seeded blocks are gone.
+- Markdown source *Delete all*: #7375 landed a test for it, with Cancel, in the same spec while this PR was open; this PR's own was dropped on merging `main`.
 
 ## Falsification
 
@@ -46,7 +46,6 @@ Each mutation applied in one shell command that backed the file up, restored it 
 | embed show all in source | the button does nothing | title stays Quick Notes |
 | reorder by mouse drag and by Space / arrow / Space (bridge) | Rust `move_block_inner` stores the block one slot later | stored order differs, both tests |
 | `[[` Create row (bridge) | the Create row never creates | no link chip in the editor |
-| Markdown source Delete all (bridge) | the confirm saves nothing | the buffer stays open |
 | conflict dialog Keep editing (bridge) | Keep editing overwrites | the buffer is replaced and the page saved |
 
 ## Runs
