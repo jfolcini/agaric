@@ -19,7 +19,7 @@ npm run test:e2e:ui                           # Playwright UI mode
 npm run typecheck:e2e                         # tsc for this directory only
 ```
 
-`e2e/**/*.ts` belongs to [`tsconfig.e2e.json`](../tsconfig.e2e.json), so `tsc -b` covers it at `src/` strictness. A new sibling TypeScript directory must be claimed by a tsconfig project (check with `npx tsc -p <cfg> --listFiles | grep -c "/<dir>/"`); the editor type-checks files no gate does.
+`e2e/**/*.ts` belongs to [`tsconfig.e2e.json`](../tsconfig.e2e.json), so `tsc -b` covers it at `src/` strictness.
 
 ### One run per port
 
