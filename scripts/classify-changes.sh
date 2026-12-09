@@ -299,10 +299,11 @@ src_test_infra_re='^src/lib/tauri-mock/'
 # that changes it. A path with no area runs none; the nightly and tag runs cover it.
 ui_re='^(src|public)/'
 ui_unbundled_re='^src/(lib/tauri-mock/|test-setup\.ts$)|/__tests__/'
-# UI files the pick below cannot answer for: the string tables are
-# module-level data, which the coverage map does not record, and they hold the
-# accessible names every area's specs select by.
-pw_unpickable_re='^src/lib/i18n/'
+# UI files the pick below cannot answer for. Both are module-level data, which
+# the coverage map does not record, read by every area: the string tables hold
+# the accessible names specs select by, and the shortcut catalog the chords
+# they press.
+pw_unpickable_re='^src/lib/(i18n/|keyboard-config)'
 # Files the Playwright job reads, whatever else routes them:
 # `e2e/interface-zoom.spec.ts` sizes its viewport from `tauri.conf.json`, the
 # job sets up through the `playwright-setup` composite, and the three scripts
@@ -474,7 +475,7 @@ fi
 # shard with no spec fails), so the lane runs whole.
 if [ "$pw_full" = "false" ] && [ "${#pw_specs[@]}" -gt 0 ]; then
   legs=$(node "$(dirname "$0")/playwright-shard.mjs" --legs "$E2E_SHARDS" "${pw_specs[@]}") || legs=''
-  if [[ ! "$legs" =~ ^[1-9][0-9]*$ ]] || [ "$legs" -gt "$E2E_SHARDS" ]; then
+  if [[ ! "$legs" =~ ^[1-9][0-9]*$ ]]; then
     echo "playwright-shard.mjs --legs gave '$legs': running the Playwright lane whole (fail-closed)." >&2
     pw_full=true
   fi

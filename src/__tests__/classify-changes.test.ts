@@ -520,10 +520,12 @@ describe('classify-changes.sh', () => {
       }
     })
 
-    // The string tables are module-level data the map cannot see, and they hold
-    // the accessible names every area's specs select by.
-    it('runs both lanes whole for a string table, whatever area its path names', () => {
+    // Module-level data the map cannot see, read by every area: the accessible
+    // names specs select by, and the chords they press.
+    it('runs both lanes whole for a string table or the shortcut catalog, whatever area its path names', () => {
       expect(pick(['src/lib/i18n/editor.ts'])).toMatchObject(WHOLE)
+      expect(pick(['src/lib/keyboard-config/catalog.ts'])).toMatchObject(WHOLE)
+      expect(pick(['src/lib/keyboard-config.ts'])).toMatchObject(WHOLE)
       expect(pick(['src/components/OnlyAlpha.tsx', 'src/lib/i18n/de/editor.ts'])).toMatchObject(
         WHOLE,
       )
