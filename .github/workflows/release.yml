@@ -1394,10 +1394,10 @@ jobs:
         run: |
           set -euo pipefail
           shopt -s nullglob
-          msis=("$BUNDLE_DIR"/*.msi)
-          [ ${#msis[@]} -eq 1 ] || { echo "::error::expected exactly 1 .msi, found ${#msis[@]}"; exit 1; }
-          cargo tauri signer sign "${msis[0]}"
-          test -f "${msis[0]}.sig"
+          msi_files=("$BUNDLE_DIR"/*.msi)
+          [ ${#msi_files[@]} -eq 1 ] || { echo "::error::expected exactly 1 .msi, found ${#msi_files[@]}"; exit 1; }
+          cargo tauri signer sign "${msi_files[0]}"
+          test -f "${msi_files[0]}.sig"
 
       - name: Upload Windows MSI updater signature
         if: matrix.platform == 'windows-2025-vs2026'
@@ -1569,7 +1569,8 @@ jobs:
           # this repo's key is Tauri-generated, so the rsign anchor is
           # the one that matters. Both anchors are cut at a 3-byte
           # boundary (33/36 chars) so they are stable base64 prefixes,
-          # and both end in `...IGVuY3J5cHRl` (` encrypte`) so they can
+          # and both end in `...IGVuY3J5cHRl` (` encrypted`, cut before its
+          # `d`) so they can
           # NOT match the updater *public* key (`...IHB1YmxpYyBr` =
           # ` public k`), which is legitimately embedded in every binary
           # via tauri.conf.json's `plugins.updater.pubkey`.

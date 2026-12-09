@@ -79,6 +79,7 @@ const FULL_SET = {
   bridge_shards: '[1, 2, 3]',
   real_backend: 'true',
   real_backend_specs: '',
+  rust_build: 'true',
 }
 
 const DOCS_ONLY = {
@@ -100,6 +101,7 @@ const DOCS_ONLY = {
   bridge_shards: '[1, 2, 3]',
   real_backend: 'false',
   real_backend_specs: '',
+  rust_build: 'false',
 }
 
 const CI_ONLY = { ...DOCS_ONLY, docs_only: 'false', docs: 'false', ci: 'true' }
@@ -108,6 +110,7 @@ const CI_ONLY = { ...DOCS_ONLY, docs_only: 'false', docs: 'false', ci: 'true' }
 const LINT_ONLY_RUST = {
   backend: 'true',
   rust_tests: 'false',
+  rust_build: 'false',
   desktop: 'false',
   android: 'false',
   real_backend: 'false',
@@ -308,8 +311,35 @@ describe('classify-changes.sh', () => {
     })
 
     it('runs on a Rust change and on the Playwright lane run whole', () => {
-      expect(classify(['src-tauri/src/lib.rs'])['bridge']).toBe('true')
+      expect(classify(['src-tauri/src/lib.rs'])).toMatchObject({
+        rust_build: 'true',
+        bridge: 'true',
+      })
       expect(classify(['src/lib/tauri-mock/seed.ts'])['bridge']).toBe('true')
+    })
+
+    // The bridge bin and `mcp-tests` compile no test target: a Rust test-only change runs
+    // the Rust suites alone.
+    it.each([
+      'src-tauri/tests/commands/block_cmd_tests.rs',
+      'src-tauri/agaric-sync/src/sync_daemon/tests.rs',
+    ])('skips the Rust test-only %s, which the Rust suites still run', (path) => {
+      expect(classify([path])).toMatchObject({
+        rust_tests: 'true',
+        rust_build: 'false',
+        bridge: 'false',
+        real_backend: 'false',
+      })
+    })
+
+    // The mock runs the Rust conformance fuzz, and reaches the bridge through Playwright.
+    it('runs on a mock change through the Playwright lane, building no Rust', () => {
+      expect(classify(['src/lib/tauri-mock/bridge.ts'])).toMatchObject({
+        rust_tests: 'true',
+        rust_build: 'false',
+        playwright: 'true',
+        bridge: 'true',
+      })
     })
   })
 
@@ -616,6 +646,11 @@ describe('classify-changes.sh', () => {
     })
   })
 
+  // `mcp-tests` runs its stub smoke under nextest's `ci` profile.
+  it('the nextest config runs mcp-tests', () => {
+    expect(classify(['src-tauri/.config/nextest.toml'])['rust_build']).toBe('true')
+  })
+
   it.each([
     'src-tauri/benches/interactive_slo.rs',
     'src-tauri/benches/groups/history_bench.rs',
@@ -637,9 +672,52 @@ describe('classify-changes.sh', () => {
     expect(classify([path])).toMatchObject(LINT_ONLY_RUST)
   })
 
-  // This file runs the classifier, which sources the area lib; only the vitest shards run it.
-  it('the area lib the classifier sources runs vitest', () => {
-    expect(classify(['scripts/lib/e2e-areas.sh'])).toMatchObject({ ci: 'true', vitest: 'true' })
+  // `vite.config.ts` imports it, and Playwright's web server serves that build.
+  it('the vendor chunk groups the Vite build reads run the Playwright lane', () => {
+    expect(classify(['scripts/vendor-chunk-groups.ts'])).toMatchObject({
+      playwright: 'true',
+      playwright_specs: '',
+    })
+  })
+
+  // Only the vitest tests read these scripts; no spec does.
+  it.each(['scripts/check-store-layering.mjs', 'scripts/lib/js-scanner.mjs'])(
+    '%s runs vitest and no Playwright',
+    (path) => {
+      expect(classify([path])).toMatchObject({
+        ci: 'true',
+        vitest: 'true',
+        playwright: 'false',
+        bridge: 'false',
+      })
+    },
+  )
+
+  // `conformance-coverage.test.ts` parses them; the bridge bin compiles them.
+  it('a Rust file a vitest test parses runs vitest and the bridge, not Playwright', () => {
+    expect(classify(['src-tauri/src/commands/queries.rs'])).toMatchObject({
+      vitest: 'true',
+      playwright: 'false',
+      rust_build: 'true',
+      bridge: 'true',
+    })
+  })
+
+  // Read by vitest, the Rust conformance tests and four Playwright specs; the binary never
+  // reads a fixture.
+  it('a conformance fixture runs vitest, the Rust suites and Playwright, not the smoke lane', () => {
+    expect(classify(['conformance/fixtures/create_block.json'])).toMatchObject({
+      frontend: 'true',
+      backend: 'true',
+      rust_tests: 'true',
+      rust_build: 'false',
+      vitest: 'true',
+      playwright: 'true',
+      bridge: 'true',
+      real_backend: 'false',
+      desktop: 'false',
+      android: 'false',
+    })
   })
 
   // The classifier picks a PR's e2e specs with these, and this file is what tests that.
@@ -647,6 +725,8 @@ describe('classify-changes.sh', () => {
     'scripts/e2e-related.sh',
     'scripts/e2e-coverage-map.mjs',
     'scripts/playwright-shard.mjs',
+    'scripts/classify-changes.sh',
+    'scripts/lib/e2e-areas.sh',
   ])('%s, which the classifier picks specs with, runs vitest and the Playwright lane', (path) => {
     expect(classify([path])).toMatchObject({
       ci: 'true',
@@ -774,6 +854,7 @@ describe('classify-changes.sh', () => {
       frontend: 'true',
       backend: 'true',
       rust_tests: 'true',
+      rust_build: 'true',
       ci: 'true',
       vitest: 'true',
       playwright: 'true',
@@ -860,6 +941,7 @@ describe('classify-changes.sh', () => {
       frontend: 'true',
       backend: 'true',
       rust_tests: 'true',
+      rust_build: 'true',
       ci: 'true',
       vitest: 'true',
       playwright: 'true',
@@ -993,7 +1075,6 @@ describe('classify-changes.sh', () => {
     'src-tauri/agaric-store/src/fts/mod.rs',
     'src-tauri/agaric-engine/src/materializer/consumer.rs',
     'src-tauri/src/headless.rs',
-    'src-tauri/agaric-sync/src/sync_daemon/tests.rs',
   ])('%s does not run the smoke lane', (path) => {
     expect(classify([path])).toMatchObject({ real_backend: 'false', bridge: 'true' })
   })

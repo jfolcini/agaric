@@ -259,21 +259,21 @@ The `prek.toml` file is the single source of truth for hooks. CI invokes the sam
 
 Pre-commit (every `git commit`): fast hooks only, staged-file-scoped — oxlint, oxfmt, tsc, cargo fmt (auto-fix), markdownlint, md-link-targets, zizmor, sqruff, taplo, typos, snapshot redaction, IPC error-path, axe-presence, and so on. A guard whose whole-tree scan takes over 500 ms of CPU is staged `manual` instead: CI's `lint` job runs it, and `prek run --hook-stage manual --all-files` runs it locally.
 
-**`cargo-clippy`, `cargo-fmt --check`, `cargo-doc-links`, `knip`, `npm-audit`, and `lychee` are staged `pre-push` in `prek.toml`, and the related vitest and nextest runs are verifier phases, not pre-commit** — they're either too slow (clippy compiles the whole workspace + all targets; a change to `agaric-core` selects every crate's tests), too whole-repo (knip is a whole-repo dead-code scan), or too network-dependent (lychee, npm-audit hit external endpoints) for the commit path. `cargo-fmt --check` is the odd one out: it's a read-only backstop re-verification for the case where the pre-commit `cargo-fmt` auto-fixer was bypassed (`--no-verify`, or hooks not yet installed). Each runs once per push: as its own pre-push hook on a raw `git push`, or in Phase A2 of the verifier below under `scripts/push.sh`, before any test phase.
+**`cargo-clippy`, `cargo-doc-links`, `knip`, `npm-audit`, and `lychee` are staged `pre-push` in `prek.toml`, and the related vitest and nextest runs are verifier phases, not pre-commit** — they're either too slow (clippy compiles the whole workspace + all targets; a change to `agaric-core` selects every crate's tests), too whole-repo (knip is a whole-repo dead-code scan), or too network-dependent (lychee, npm-audit hit external endpoints) for the commit path. Each runs once per push: as its own pre-push hook on a raw `git push`, or in Phase A2 of the verifier below under `scripts/push.sh`, before any test phase.
 
 Pre-push (every `git push`): one chokepoint hook — `verify-ci-equivalent` — that runs [`scripts/verify-ci-equivalent.sh`](../scripts/verify-ci-equivalent.sh). Unlike CI, it is **range-scoped** to the commits being pushed (`@{upstream}..HEAD`, override with `PRE_PUSH_RANGE`) and runs its phases sequentially, not in parallel:
 
 | Phase | What runs | Scope |
 | --- | --- | --- |
 | A | `prek run --from-ref <merge-base> --to-ref HEAD --hook-stage pre-commit`, category-aware `SKIP` | Push range, and only the categories (frontend/backend/CI/docs) present in it; whole-tree ratchets run whole tree when triggered |
-| A2 | the same over the pre-push stage (clippy, `cargo fmt --check`, rustdoc links, knip, lychee, npm-audit) | Push range; skipped inside `git push`'s own hook, where prek has already run them |
+| A2 | the same over the pre-push stage (clippy, rustdoc links, knip, lychee, npm-audit) | Push range; skipped inside `git push`'s own hook, where prek has already run them |
 | — | `check-migrations-immutable.sh --range` backstop | Push range |
 | B | externalBin placeholder | Only if Rust changed |
 | C | `vitest related` (`test-related-ts.sh --range`) | Push range |
 | C2 | `e2e-related.sh --range --run`: the Playwright specs the range can affect, on the mock | Only if the range touches frontend code; the pick runs whatever its size, after its spec count and test minutes are printed. A lane picked whole is left to CI and says so, and `E2E_DEFER_TO_CI=1` leaves any pick to CI |
 | C3 | `e2e-related.sh --range --run-bridge`: builds the `bridge` bin, then runs the `REAL_BACKEND_SPECS` specs the range can affect on the real commands | Only if the range touches frontend or Rust code; left to CI as in C2 |
 | D | `cargo nextest related` (`test-related-rust.sh --range`) | Push range; only if Rust changed |
-| D2 | `cargo test --doc --workspace` | Only if Rust changed |
+| D2 | `cargo test --doc --workspace` | Only if a Rust library source or a Cargo manifest changed (`RS_LIB_RE`) |
 | E | `cargo sqlx prepare --workspace --check` against `src-tauri/.sqlx` | Only if the range can have changed a query (`scripts/lib/sqlx-query-range.mjs`): a `.rs` hunk overlapping a query macro, a `.sql`, `.sqlx/`, Cargo manifest or `sqlx.toml` change, or a hunk in a `macro_rules!` wrapping a query macro or in a call of one; force with `PRE_PUSH_SQLX_CHECK=1` |
 | F | `agaric-mcp` release build + MCP UDS smoke + externalBin verify | Only if MCP paths changed |
 | G | `npm audit signatures` (warn-only here; on a PR CI runs it only when an npm manifest moved, and blocks on it then) | Only if the range touches `package.json` or `package-lock.json` |

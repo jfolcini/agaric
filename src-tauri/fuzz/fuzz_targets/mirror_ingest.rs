@@ -42,7 +42,10 @@ fuzz_target!(|data: &[u8]| {
     let written_ids: Vec<Option<String>> = written
         .split('\n')
         .enumerate()
-        .map(|(n, line)| line.starts_with(|c: char| !c.is_whitespace()).then(|| line_id(n)))
+        .map(|(n, line)| {
+            line.starts_with(|c: char| !c.is_whitespace())
+                .then(|| line_id(n))
+        })
         .collect();
     let Ok(text) = file_text(file) else {
         return;

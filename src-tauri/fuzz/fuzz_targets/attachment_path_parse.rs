@@ -58,7 +58,8 @@ fuzz_target!(|data: &[u8]| {
             let reparsed = AttachmentFsPath::parse(parsed.as_str())
                 .expect("an accepted attachment path must re-parse");
             assert_eq!(
-                reparsed, parsed,
+                reparsed,
+                parsed,
                 "parse is not a fixed point: {:?} -> {:?} -> {:?}",
                 s,
                 parsed.as_str(),
