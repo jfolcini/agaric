@@ -1,0 +1,17 @@
+# Session 4725 — skill split, stage 1
+
+Set out to split `batch-issues`, which served two jobs, into a shared base and one skill per job, as the maintainer approved on 2026-12-09: `agaric-pr` (the PR rules, hidden from the `/` menu), `ship-issue` (one item as one PR, user-invoked only) and `review-branch` (an independent review of a branch). `batch-issues` keeps only the orchestration; each section that moved is now a one-line pointer. `references/` stays under `batch-issues` because branches in flight edit those files. The root `AGENTS.md` State Files line names both workflows.
+
+## Decisions
+
+- `review-branch` has no `context: fork`. In a cloud session it runs as the first prompt of a subsession, which is already a fresh context; a fork there would run in the background with the narrower background tool set and hand the subsession a summary of the review instead of the review. Outside the cloud, `ship-issue` starts a fresh general-purpose subagent, not a fork of the conversation, so the reviewer does not inherit the author's reasoning.
+- Pushing the branch before opening the PR costs no CI: `ci.yml` triggers on `pull_request` and on pushes to `main` only.
+- The gates the reviewer runs moved from `batch-issues` § 2 into `review-branch` step 6, so the list has one home.
+
+## Dogfooding `ship-issue` on this PR
+
+- Step 3 (red) for skill text: `prek run md-link-targets` on a broken link first reported a different file, because the hook reads tracked files only and the new skills were untracked. Staging them first gave the predicted red, `agaric-pr/SKILL.md → ../batch-issues/references/pitfall.md`. Step 3 now says to stage new files first.
+
+## Checks run
+
+- `prek run --files` over every changed file: markdownlint, typos, `md-link-targets` passed.
