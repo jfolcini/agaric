@@ -4,15 +4,15 @@
  * The focus/caret/mousedown interplay around the history dropdown is
  * browser-specific and only surfaces against a real DOM, so it's the highest-
  * value bit to drive end-to-end. Covers: submit builds history, the dropdown
- * shows on focus+empty, ↑/↓ recall, pick fills+submits, per-row delete,
- * disable/enable toggle, and clear.
+ * shows on focus+empty, ↑/↓ recall, pick fills+submits, per-row delete (click
+ * and Delete on the highlighted row), disable/enable toggle, and clear.
  *
  * History persists to `localStorage['agaric:search-history']`. Each Playwright
  * test gets a fresh context (storageState only seeds onboarding), so history
  * starts empty per test — no cross-test bleed.
  */
 
-import { expect, openSearchView, test } from './helpers'
+import { expect, navigateToView, openSearchView, test } from './helpers'
 
 /** Submit a query (history pushes on submit, not on keystroke). */
 async function submit(page: import('@playwright/test').Page, query: string) {
@@ -123,6 +123,33 @@ test.describe('Search history @search @spaces', () => {
     // 'delete-me' gone; 'keep-me' is now the only (newest) entry.
     await expect(dropdown.getByTestId('search-history-entry-0')).toHaveText(/keep-me/)
     await expect(dropdown.getByTestId('search-history-entry-1')).toHaveCount(0)
+  })
+
+  test('Delete on the highlighted row removes that entry', async ({ page }) => {
+    await submit(page, 'oldest')
+    await submit(page, 'middle')
+    await submit(page, 'newest')
+    const dropdown = await openHistoryDropdown(page)
+    const input = page.getByPlaceholder('Search blocks...')
+
+    await input.press('ArrowUp')
+    await input.press('ArrowUp')
+    await input.press('ArrowUp')
+    await input.press('ArrowDown')
+    await expect(input).toHaveValue('middle')
+    await expect(dropdown.getByTestId('search-history-entry-1')).toHaveAttribute(
+      'aria-selected',
+      'true',
+    )
+    await input.press('Delete')
+    await expect(input).toHaveValue('')
+
+    await navigateToView(page, 'Pages')
+    await navigateToView(page, 'Search')
+    const reopened = await openHistoryDropdown(page)
+    await expect(reopened.getByTestId('search-history-entry-0')).toHaveText(/newest/)
+    await expect(reopened.getByTestId('search-history-entry-1')).toHaveText(/oldest/)
+    await expect(reopened.getByTestId('search-history-entry-2')).toHaveCount(0)
   })
 
   test('disable toggle stops recording new submissions; enable resumes', async ({ page }) => {

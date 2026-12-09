@@ -36,7 +36,7 @@ export interface LinkEditPopoverProps {
   initialLabel: string
   /** Close the popover (called after apply, remove, or escape). */
   onClose: () => void
-  /** Selection range saved before popover stole focus (B-70). */
+  /** Selection range saved before popover stole focus. */
   savedSelection?: { from: number; to: number } | null
 }
 

@@ -627,7 +627,7 @@ export const references: Record<string, string> = {
   'search.help.boolean.regexNote':
     'Los operadores booleanos NO se aplican en el modo de expresión regular (todo se trata como la expresión regular).',
   'search.help.tips.recall':
-    '<strong>Recupera consultas recientes con</strong> <kbd>↑</kbd> / <kbd>↓</kbd> cuando el campo está vacío.',
+    '<strong>Recupera consultas recientes con</strong> <kbd>↑</kbd> / <kbd>↓</kbd> cuando el campo está vacío; <kbd>Delete</kbd> quita del historial la consulta recuperada.',
   'search.help.tips.dedupe':
     'El historial no guarda duplicados — volver a enviar la misma consulta la mueve al principio.',
   'search.help.tips.perSpace':

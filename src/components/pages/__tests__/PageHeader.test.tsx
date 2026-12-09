@@ -2886,7 +2886,7 @@ describe('PageHeader delete from the page-actions menu', () => {
       expect(mockedInvoke).toHaveBeenCalledWith('delete_block', { blockId: 'PAGE_1' })
     })
 
-    // Success toast carries an Undo action (Part A A3).
+    // Success toast carries an Undo action.
     await waitFor(() => {
       expect(mockedToastSuccess).toHaveBeenCalledWith(
         'Page deleted',

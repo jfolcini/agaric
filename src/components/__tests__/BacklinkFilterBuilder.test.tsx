@@ -1181,7 +1181,7 @@ describe('BacklinkFilterBuilder', () => {
   })
 
   // ====================================================================
-  // #400 — Tag select rendering with actual tags (updated for B-72 SearchablePopover)
+  // #400 — Tag select rendering with actual tags (updated for SearchablePopover)
   // ====================================================================
 
   describe('tag select with actual tags (#400)', () => {
@@ -1535,10 +1535,10 @@ describe('BacklinkFilterBuilder', () => {
   })
 
   // ====================================================================
-  // B-72 — Searchable tag filter in backlink filter panel
+  // Searchable tag filter in backlink filter panel
   // ====================================================================
 
-  describe('searchable tag filter (B-72)', () => {
+  describe('searchable tag filter', () => {
     const tagsData = [
       { id: '01TAG_PROJ', name: 'Project' },
       { id: '01TAG_REVW', name: 'Review' },

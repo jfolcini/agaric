@@ -189,7 +189,7 @@ Keyboard model:
 - `Esc` — close the popover. Focus stays in the input. Typing another character re-opens the popover.
 - Picking a value via mouse click also fires the same insertion + trailing space.
 
-`↑` / `↓` cycle through search history only when the input is empty AND the popover is closed. The popover wins when both conditions could apply.
+`↑` / `↓` cycle through search history only when the input is empty AND the popover is closed. The popover wins when both conditions could apply. While a history entry is highlighted, `Delete` or `Backspace` removes it from the history; with none highlighted, both edit the text.
 
 The input declares ARIA 1.1 combobox-with-listbox semantics:
 

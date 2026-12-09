@@ -9,7 +9,7 @@
  *     "second chance" guarantee).
  *   - Keyboard browse: ↓/↑ move between rows, focused row auto-expands
  *     and the previously-focused row collapses, Enter triggers the
- *     focused row's restore, Escape collapses and clears focus.
+ *     focused row's restore. Escape is left to the host sheet, which closes.
  *   - The legacy ConfirmDialog has been removed; non-preview entry
  *     points (BlockContextMenu, gutter shortcut) keep their dialogs in
  *     place — they don't route through this component.
@@ -414,11 +414,6 @@ export function HistoryPanel({ blockId }: HistoryPanelProps): React.ReactElement
         const target = restorableEntries[currentIdx]
         // `handleRestore` toasts + logs its own failure; never rejects.
         if (target) void handleRestore(target)
-        return
-      }
-      if (e.key === 'Escape') {
-        e.preventDefault()
-        setExpandedSeq(null)
       }
     },
     [restorableEntries, expandedSeq, handleRestore],

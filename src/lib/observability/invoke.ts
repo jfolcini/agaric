@@ -14,7 +14,7 @@
  *    `traceInteraction`/`startActiveSpan` body), open a short child span
  *    `ipc <cmd>` parented to it, inject a W3C `traceparent` header carrying the
  *    *child's* context, and end the child when the IPC promise settles. The
- *    backend's `extract_trace_context` (M3a) then re-parents its command span
+ *    backend's `extract_trace_context` then re-parents its command span
  *    under that child — yielding one trace: interaction → ipc <cmd> (frontend)
  *    → ipc.frontend (backend) → command/SQLite/materializer.
  *  - Otherwise the call passes through untouched (no header, no span).

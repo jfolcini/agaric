@@ -4,7 +4,7 @@
  * Evaluates AgendaFilter[] against the backend, returning matching blocks.
  * Extracted from AgendaView.tsx — no React dependencies.
  *
- * Audit H3 — when the user has at least one filter active, dispatch ONE
+ * When the user has at least one filter active, dispatch ONE
  * `filtered_blocks_query` IPC that AND-intersects every dimension in SQL.
  * The previous implementation fanned out one IPC per dimension (each
  * capped at 200 rows by `PageRequest::new`) and intersected the result

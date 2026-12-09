@@ -14,7 +14,7 @@
  *  - Cursor-based pagination (Load more)
  *  - Rich content rendering (ULID tokens resolved via renderRichContent)
  *  - Property op display (set_property/delete_property formatted)
- *  - Keyboard navigation (↓/↑/Enter/Escape)
+ *  - Keyboard navigation (↓/↑/Enter)
  *  - Confirmation dialog is NOT shown for in-panel restore
  *  - a11y compliance
  */
@@ -974,7 +974,7 @@ describe('HistoryPanel', () => {
   })
 
   // ===========================================================================
-  // Part B keyboard browse — ↓/↑/Enter/Escape on the list.
+  // Part B keyboard browse — ↓/↑/Enter on the list.
   // ===========================================================================
   describe('keyboard browse', () => {
     function setupKeyboardFixture() {
@@ -1068,26 +1068,6 @@ describe('HistoryPanel', () => {
       })
       // No dialog gets in the way of the keyboard flow.
       expect(screen.queryByText('Restore to this version?')).not.toBeInTheDocument()
-    })
-
-    it('Escape collapses the focused row', async () => {
-      const user = userEvent.setup()
-      setupKeyboardFixture()
-
-      render(<HistoryPanel blockId="BLOCK001" />)
-
-      const list = await screen.findByTestId('history-panel-list')
-      list.focus()
-
-      await user.keyboard('{ArrowDown}')
-      await waitFor(() => {
-        expect(screen.getByTestId('block-history-panel-0')).toBeInTheDocument()
-      })
-
-      await user.keyboard('{Escape}')
-      await waitFor(() => {
-        expect(screen.queryByTestId('block-history-panel-0')).not.toBeInTheDocument()
-      })
     })
 
     // Regression guard — arrow-key navigation must move DOM

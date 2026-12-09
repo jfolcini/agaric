@@ -7,6 +7,7 @@ import {
   clearConsoleErrors,
   createPageFromPagesView,
   expect,
+  failNext,
   getConsoleErrors,
   navigateToView,
   openAddFilter,
@@ -227,4 +228,100 @@ test('renaming a page in its header onto another case of a taken title is refuse
     'Projects',
     'Quick Notes',
   ])
+})
+
+function toast(page: Page, text: string): Locator {
+  return page.locator('[data-sonner-toast]').filter({ hasText: text })
+}
+
+test('Undo on a batch Trash brings the pages back, and the Trash holds none of them @pages', async ({
+  page,
+}) => {
+  await page.getByTestId(`page-select-${PAGE_MEETINGS}`).click({ modifiers: ['ControlOrMeta'] })
+  await page.getByTestId(`page-select-${PAGE_PROJECTS}`).click({ modifiers: ['ControlOrMeta'] })
+  const toolbar = page.getByRole('toolbar', { name: '2 selected', exact: true })
+  await toolbar.getByRole('button', { name: 'Trash', exact: true }).click()
+  await activeAlertDialog(page).getByRole('button', { name: 'Move to Trash', exact: true }).click()
+  // The trash itself is the test above's; the toast lasts a few seconds.
+  await toast(page, 'Moved 2 pages to Trash').getByRole('button', { name: 'Undo' }).click()
+  await expect(toast(page, 'Restored 2 pages')).toBeVisible()
+  await expect(flatPageTitles(page)).toHaveCount(5)
+
+  await navigateToView(page, 'Trash')
+  await expect(page.getByText('Nothing in trash. Deleted items will appear here.')).toBeVisible()
+  await openPagesView(page)
+  await expect(flatPageTitles(page)).toHaveText([
+    'Getting Started',
+    'Meeting Notes Template',
+    'Meetings',
+    'Projects',
+    'Quick Notes',
+  ])
+})
+
+test('Undo on a deleted saved view brings it back to the list of views @pages', async ({
+  page,
+}) => {
+  const savedViews = page.getByTestId('saved-views-trigger')
+  await selectSort(page, 'Most content')
+  await savedViews.click()
+  await activePopover(page).getByRole('button', { name: 'Save current view…' }).click()
+  const dialog = activeDialog(page)
+  await dialog.getByRole('textbox', { name: 'Name' }).fill('By size')
+  await dialog.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(dialog).toHaveCount(0)
+
+  await savedViews.click()
+  await activePopover(page).getByRole('button', { name: 'Delete view By size' }).click()
+  await toast(page, 'Deleted view "By size"').getByRole('button', { name: 'Undo' }).click()
+  await expect(toast(page, 'Restored view "By size"')).toBeVisible()
+
+  await navigateToView(page, 'Trash')
+  await expect(page.getByTestId('trash-item').filter({ hasText: 'By size' })).toHaveCount(0)
+  await openPagesView(page)
+  await savedViews.click()
+  await expect(
+    activePopover(page).getByRole('button', { name: 'Apply view By size', exact: true }),
+  ).toBeVisible()
+})
+
+test('a page deleted from the list comes back on Undo, and a failed delete goes through on Retry @pages', async ({
+  page,
+}) => {
+  const deleteRow = async (title: string) => {
+    await grid(page)
+      .locator(`[data-page-item]:has-text("${title}")`)
+      .getByRole('button', { name: 'Delete page' })
+      .click()
+  }
+  const confirm = activeAlertDialog(page)
+
+  await deleteRow('Projects')
+  await confirm.getByRole('button', { name: 'Delete', exact: true }).click()
+  await expect(grid(page).getByText('Projects', { exact: true })).toHaveCount(0)
+  await toast(page, 'Page deleted').getByRole('button', { name: 'Undo', exact: true }).click()
+  await expect(toast(page, 'Page restored')).toBeVisible()
+  await navigateToView(page, 'Trash')
+  await expect(page.getByText('Nothing in trash. Deleted items will appear here.')).toBeVisible()
+  await openPagesView(page)
+  await expect(grid(page).getByText('Projects', { exact: true })).toBeVisible()
+
+  // The first delete fails; the confirm stays open, and Retry deletes once it is closed.
+  await failNext(page, 'delete_block', 'database is locked')
+  await deleteRow('Meetings')
+  await confirm.getByRole('button', { name: 'Delete', exact: true }).click()
+  const failed = toast(page, 'Failed to delete page')
+  await expect(failed).toBeVisible()
+  await expect(confirm).toBeVisible()
+  clearConsoleErrors(page)
+  await confirm.getByRole('button', { name: 'Cancel', exact: true }).click()
+  await expect(confirm).toHaveCount(0)
+  await expect(grid(page).getByText('Meetings', { exact: true })).toBeVisible()
+
+  await failed.getByRole('button', { name: 'Retry', exact: true }).click()
+  await expect(toast(page, 'Page deleted')).toBeVisible()
+  await navigateToView(page, 'Trash')
+  await expect(page.getByTestId('trash-item').filter({ hasText: 'Meetings' })).toHaveCount(1)
+  await openPagesView(page)
+  await expect(grid(page).getByText('Meetings', { exact: true })).toHaveCount(0)
 })

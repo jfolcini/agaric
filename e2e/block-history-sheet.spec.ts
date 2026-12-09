@@ -102,6 +102,39 @@ test.describe('the device label at phone width @editor', () => {
   })
 })
 
+test('restoring an older version, then Undo on its toast, keeps the newer text @editor @pages', async ({
+  page,
+}) => {
+  await openPage(page, 'Getting Started')
+  await editBlock(page, GS_1, 'Alpha first edit')
+  await editBlock(page, GS_1, 'Alpha second edit')
+
+  await focusBlockById(page, GS_1)
+  await page.keyboard.press('Control+Shift+Y')
+  const sheet = page.getByRole('dialog', { name: 'Block history' })
+  const first = sheet
+    .locator('[data-testid^="block-history-item-"]')
+    .filter({ hasText: /^Edit/ })
+    .filter({ hasText: 'Alpha first edit' })
+  await first.getByRole('button', { expanded: false }).click()
+  await first.getByRole('button', { name: /^Restore this version/ }).click()
+  const restored = page.locator('[data-sonner-toast]').filter({ hasText: 'Reverted successfully' })
+  const block = page.locator(`[data-block-id="${GS_1}"] [data-testid="block-static"]`)
+  await expect(block).toHaveText('Alpha first edit')
+
+  // The sheet is modal: the toast below it takes clicks once it closes.
+  await page.keyboard.press('Escape')
+  await expect(sheet).toHaveCount(0)
+  await restored.getByRole('button', { name: 'Undo', exact: true }).click()
+  await expect(
+    page.locator('[data-sonner-toast]').filter({ hasText: 'Restore undone' }),
+  ).toBeVisible()
+  await expect(block).toHaveText('Alpha second edit')
+
+  await reopenPage(page, 'Getting Started')
+  await expect(block).toHaveText('Alpha second edit')
+})
+
 // The two diff modes and the restore read the real op log: the mock refuses History's diffs.
 test('an older version compared both ways and restored is the text on reopening @editor @pages', async ({
   page,

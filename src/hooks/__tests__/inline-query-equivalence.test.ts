@@ -1,5 +1,5 @@
 /**
- * Legacy ↔ rich EQUIVALENCE harness (P2 full reroute).
+ * Legacy ↔ rich EQUIVALENCE harness.
  *
  * Every faithfully-translatable inline `{{query}}` shape must return the SAME
  * set of blocks whether executed via the legacy per-type IPCs (`dispatchQuery`)

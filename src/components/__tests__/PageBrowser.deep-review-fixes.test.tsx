@@ -102,7 +102,7 @@ beforeEach(() => {
 describe('PageBrowser', () => {
   describe('deep-review fixes', () => {
     beforeEach(() => {
-      // Reset the global resolve cache so E5's tag-name fixture doesn't
+      // Reset the global resolve cache so the tag-name fixture doesn't
       // leak across tests.
       useResolveStore.setState({ cache: new Map(), version: 0, _preloaded: false })
     })
@@ -408,7 +408,7 @@ describe('PageBrowser', () => {
       )
     })
 
-    it('E5: a tag chip shows the resolved tag name, not the raw id', async () => {
+    it('a tag chip shows the resolved tag name, not the raw id', async () => {
       const user = userEvent.setup()
       // Seed the global resolve cache with a tag id → name mapping (tags
       // are preloaded into this cache on boot in production).
@@ -449,7 +449,7 @@ describe('PageBrowser', () => {
       ).not.toBeInTheDocument()
     })
 
-    it('E5: an unresolved tag id falls back to the raw id (no broken placeholder)', async () => {
+    it('an unresolved tag id falls back to the raw id (no broken placeholder)', async () => {
       const user = userEvent.setup()
       mockedInvoke.mockImplementation((cmd: string, args?: unknown) => {
         if (cmd === 'resolve_page_by_alias') return Promise.resolve(null)
@@ -483,8 +483,8 @@ describe('PageBrowser', () => {
       })
     })
 
-    // ── E7 — count chip + SR count use the DISTINCT matched-page count ──
-    it('E7: count chip counts distinct pages, not grouped rows, in a namespaced vault', async () => {
+    // ── count chip + SR count use the DISTINCT matched-page count ──
+    it('count chip counts distinct pages, not grouped rows, in a namespaced vault', async () => {
       // A 3-page namespace subtree collapses to one tree-page row; the
       // count chip numerator must report 3 (distinct pages), not 1 (rows).
       mockedInvoke.mockImplementation((cmd: string, args?: unknown) => {
@@ -507,7 +507,7 @@ describe('PageBrowser', () => {
       expect(chip).toHaveTextContent(t('pageBrowser.countAll', { count: 3 }))
     })
 
-    it('E7: SR result announcement counts distinct pages under a text query', async () => {
+    it('SR result announcement counts distinct pages under a text query', async () => {
       // Three pages in one namespace subtree (collapses to one tree-page
       // row). A free-text query matching all three must announce "3
       // results", not the grouped-row count.
@@ -548,8 +548,8 @@ describe('PageBrowser', () => {
       })
     })
 
-    // ── E13 — text-query count chip shares a basis (loaded / loaded) ────
-    it('E13: text-query count chip uses the loaded count as the denominator', async () => {
+    // ── text-query count chip shares a basis (loaded / loaded) ────
+    it('text-query count chip uses the loaded count as the denominator', async () => {
       // Server filtered total is 10, but only 2 pages are loaded; a text
       // query narrows the loaded set to 1. The chip must read "1 of 2"
       // (loaded basis), NOT "1 of 10" (mixing loaded numerator with the
@@ -587,8 +587,8 @@ describe('PageBrowser', () => {
       )
     })
 
-    // ── E15 — delete decrements the count chip exactly once ─────────────
-    it('E15: deleting a page decrements the count chip by exactly one', async () => {
+    // ── delete decrements the count chip exactly once ─────────────
+    it('deleting a page decrements the count chip by exactly one', async () => {
       const user = userEvent.setup()
       mockedInvoke.mockImplementation((cmd: string, args?: unknown) => {
         if (cmd === 'resolve_page_by_alias') return Promise.resolve(null)
@@ -629,7 +629,7 @@ describe('PageBrowser', () => {
       await user.click(await screen.findByRole('button', { name: /^Delete$/i }))
 
       // Count drops from 2 → 1 (a single decrement, not two). A
-      // double-decrement (the pre-E15 in-updater bug under StrictMode)
+      // double-decrement (the earlier in-updater bug under StrictMode)
       // would land on 0.
       await waitFor(() => {
         expect(screen.getByTestId('page-browser-count')).toHaveTextContent(
@@ -638,8 +638,8 @@ describe('PageBrowser', () => {
       })
     })
 
-    // ── E16 — clear-all announces a dedicated message ───────────────────
-    it('E16: clearing all chips announces a single clear-all message', async () => {
+    // ── clear-all announces a dedicated message ───────────────────
+    it('clearing all chips announces a single clear-all message', async () => {
       const user = userEvent.setup()
       mockedInvoke.mockImplementation((cmd: string, args?: unknown) => {
         if (cmd === 'resolve_page_by_alias') return Promise.resolve(null)
@@ -681,8 +681,8 @@ describe('PageBrowser', () => {
       )
     })
 
-    // ── E18 — InvalidFilter code surfaces a specific toast ──────────────
-    it('E18: an InvalidFilter-coded rejection shows a specific toast, not the generic load-failed one', async () => {
+    // ── InvalidFilter code surfaces a specific toast ──────────────
+    it('an InvalidFilter-coded rejection shows a specific toast, not the generic load-failed one', async () => {
       const user = userEvent.setup()
       mockedInvoke.mockImplementation((cmd: string, args?: unknown) => {
         if (cmd === 'resolve_page_by_alias') return Promise.resolve(null)
@@ -726,7 +726,7 @@ describe('PageBrowser', () => {
     })
 
     // ── a11y — chip row with a resolved tag chip ────────────────────────
-    it('E5: has no a11y violations with a resolved tag chip present', async () => {
+    it('has no a11y violations with a resolved tag chip present', async () => {
       const user = userEvent.setup()
       useResolveStore.getState().set('01TAGURGENT', 'urgent', false)
       mockedInvoke.mockImplementation((cmd: string, args?: unknown) => {

@@ -1594,7 +1594,7 @@ export function columnBackedValue(
  * (`properties` map, keyed on the page block id), mirroring the backend's
  * `compile_has_property` predicate matrix over the full 4-column value mapping
  * (`property_value_column`). The wire shape is the nested
- * `predicate: PropertyPredicate` (D8 — invalid op/value combos are
+ * `predicate: PropertyPredicate` (invalid op/value combos are
  * unrepresentable): `Exists` / `NotExists`, `Eq` / `Ne`, the `Lt`/`Gt`/`Lte`/
  * `Gte` ordered compares (#1280), and `Contains`/`StartsWith` LIKE matches
  * (#1913). A column-backed key reads its column instead, as text whatever the

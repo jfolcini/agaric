@@ -40,7 +40,7 @@ Reachable via the sidebar Search icon or `Ctrl+Shift+F` (this is the find-across
 - **Filter chips**: *Page path (include)* and *Page path (exclude)* scope by page-title glob (`path:` / `not-path:`), several `path:` chips OR-combining; *Tag* chips AND-combine.
   Adding a chip, removing one, *Clear all* and the zero-results *Clear filters* re-run the search at once.
   **Alias resolution** surfaces a page's title from a typed alias.
-- **Per-space history**: with the input empty, `↑` / `↓` recall the last 20 submitted queries (most-recent first), partitioned per space.
+- **Per-space history**: with the input empty, `↑` / `↓` recall the last 20 submitted queries (most-recent first), partitioned per space; `Delete` removes the recalled query from the history.
 - **In-app help**: the `?` button in the toolbar opens a reference dialog (filter syntax, toggles, regex, boolean operators, tips).
 - **CJK note**: full-text search does not currently tokenise CJK languages with word-boundary intelligence — substring matches still work, but the whole-word toggle does not match CJK.
 - **Cursor pagination**: *Load more* fetches the next page.

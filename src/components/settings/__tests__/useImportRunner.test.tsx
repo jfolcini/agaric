@@ -25,7 +25,7 @@ vi.mock('@/lib/ipc-helpers', async (importOriginal) => {
   return { ...actual, importMarkdown: (...args: unknown[]) => mockImportMarkdown(...args) }
 })
 
-// Post-import navigation resolves the title through `commands.resolvePageByAlias`;
+// Post-import navigation resolves the title through `commands.resolvePageTitle`;
 // nothing matches here. A folder import ends with `commands.linkImportAnchors`.
 const mockLinkImportAnchors = vi.fn()
 vi.mock('@/lib/bindings', async (importOriginal) => {
@@ -34,7 +34,7 @@ vi.mock('@/lib/bindings', async (importOriginal) => {
     ...actual,
     commands: {
       ...actual.commands,
-      resolvePageByAlias: async () => ({ status: 'ok', data: null }),
+      resolvePageTitle: async (title: string) => ({ status: 'ok', data: { title, page_id: null } }),
       linkImportAnchors: (...args: unknown[]) => mockLinkImportAnchors(...args),
     },
   }
