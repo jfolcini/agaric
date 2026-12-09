@@ -1931,7 +1931,7 @@
 /* Highlight mark inside the editor. TipTap's stock Highlight extension
    renders a bare `<mark>` styled by the UA default (bright yellow, dark
    text) — illegible in dark mode and mismatched against the view-mode
-   highlight (RichContentRenderer/marks/text.tsx, #211 P0-2). #1096 routes
+   highlight (RichContentRenderer/marks/text.tsx, #211). #1096 routes
    BOTH the editor `<mark>` and the view-mode highlight through the
    fully-themed `--highlight` amber token (`bg-highlight`) instead of raw
    `bg-yellow-*` literals, so a highlight looks identical editing vs reading

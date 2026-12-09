@@ -1,7 +1,7 @@
 /**
  * useRecoveryStatus — surface a degraded boot to the user (#1255).
  *
- * The backend's C-2b boot op-log replay can fail wholesale (a corrupted
+ * The backend's boot-time op-log replay can fail wholesale (a corrupted
  * `op_log`, a stuck foreground queue, or the #412 multi-device hard-abort).
  * Previously that error was downgraded to a `tracing::warn!` and the app
  * booted into an incomplete/stale materialized view with ZERO UI signal —

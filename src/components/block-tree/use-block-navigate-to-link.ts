@@ -55,7 +55,7 @@ export interface UseBlockNavigateToLinkReturn {
    * Stable ref pointing at the latest `handleNavigate` — wire this
    * into `useRovingEditor.onNavigate` to break the circular dep.
    *
-   * **Contract (FE-L-9):** consumers MUST always read
+   * **Contract:** consumers MUST always read
    * `handleNavigateRef.current` at call time. Never cache the dereferenced
    * function — `handleNavigate` is recreated on every render (its
    * `useCallback` deps change), and a cached copy will silently invoke
@@ -115,7 +115,7 @@ export function useBlockNavigateToLink({
         // foreign target simply does not come back (`b.space_id = ?`), which is
         // the same drop-out the picker paths already rely on. Fail closed when
         // the space store has not hydrated — mirrors the resolve store's
-        // FE-H-22 policy, since an unverifiable target must not be trusted.
+        // preload-guard policy, since an unverifiable target must not be trusted.
         const inActiveSpace =
           resolvedInSpace != null && unwrap(resolvedInSpace).some((r) => r.id === targetId)
         if (!inActiveSpace) {

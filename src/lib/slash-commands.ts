@@ -171,7 +171,7 @@ export const SLASH_COMMANDS: PickerItem[] = [
     category: 'slashCommand.categories.references',
     icon: Tag,
   },
-  // #211 P0-5 — mark slash commands. Each toggles its mark at the caret, so
+  // #211 — mark slash commands. Each toggles its mark at the caret, so
   // the text typed next carries it. Wired in `useSlashCommandMarks`.
   // `id: 'code-mark'` is distinct from the `code` code-*block* command above;
   // both surface under a `/code` query and disambiguate by category.

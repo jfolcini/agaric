@@ -648,7 +648,7 @@ describe('HistoryPanel', () => {
     expect(screen.getByRole('button', { name: /Load more/i })).toBeInTheDocument()
   })
 
-  // -- Rich content rendering (B-45) ----------------------------------------
+  // -- Rich content rendering ----------------------------------------
 
   it('renders content through renderRichContent for rich preview', async () => {
     const page = {

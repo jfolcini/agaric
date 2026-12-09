@@ -5,7 +5,7 @@
  *
  * Extracted from `useBlockSlashCommands` so the main orchestrator stays
  * focused on slash-command dispatch. Mirrors the TODO/DONE logic from the
- * `/todo` and `/done` slash commands, including the F-37 dependency warning
+ * `/todo` and `/done` slash commands, including the `blocked_by` dependency warning
  * on completion. A task is a list kind (#5691 D3): once the state is written,
  * a block that held none loses its list style.
  */
@@ -49,7 +49,7 @@ export function useCheckboxSyntax({
       if (!focusedBlockId) return
       if (inProgress.current) return
       inProgress.current = true
-      // FE-H-7: snapshot prior todo_state so the optimistic mutation can be
+      // Snapshot prior todo_state so the optimistic mutation can be
       // reverted if `set_todo_state` rejects.
       const priorTodoState = pageStore.getState().blocksById.get(focusedBlockId)?.todo_state ?? null
       commands
@@ -61,7 +61,7 @@ export function useCheckboxSyntax({
           if (rootParentId) {
             useUndoStore.getState().onNewAction(rootParentId, [...set.op_refs, ...cleared])
           }
-          // F-37: warn when completing a task that has unresolved dependencies.
+          // Warn when completing a task that has unresolved dependencies.
           // Single-key PK lookup; the check only
           // needs the `blocked_by` row, not the full vocabulary.
           if (state === 'DONE') {
@@ -83,7 +83,7 @@ export function useCheckboxSyntax({
         .catch((err) => {
           logger.error('useCheckboxSyntax', 'setTodoState failed', { focusedBlockId, state }, err)
           notify.error(t('blockTree.setTaskStateFailed'))
-          // FE-H-7: revert the optimistic mutation so UI state stays in sync
+          // Revert the optimistic mutation so UI state stays in sync
           // with the backend after a rejected `set_todo_state`.
           pageStore.setState((s) => ({
             blocks: s.blocks.map((b) =>

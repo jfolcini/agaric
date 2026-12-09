@@ -80,7 +80,7 @@ export function BlockPropertyDrawer({
   const suggestions = useSuggestedProperties(open ? blockId : null)
 
   // Subscribe to built-in date fields from the block store so the drawer
-  // updates reactively when dates are set via toolbar (H-12).
+  // updates reactively when dates are set via toolbar.
   const pageStore = usePageBlockStoreApi()
   const blockSelector = useCallback(
     (s: PageBlockState) => (blockId ? s.blocksById.get(blockId) : undefined),
@@ -100,7 +100,7 @@ export function BlockPropertyDrawer({
     setDraftKeys((prev) => (prev.size > 0 ? new Set() : prev))
     // `listPropertyDefs` is paginated. The drawer is single-page-by-design —
     // it shows the property-defs vocabulary picker, which fits well under one page.
-    // FE-H-17: use `Promise.allSettled` so a single rejection no longer fails the
+    // Use `Promise.allSettled` so a single rejection no longer fails the
     // whole load. Each fetch reports its own failure via `reportIpcError`, and
     // the failed slice falls back to an empty array so the user still sees the
     // half that loaded.
@@ -355,7 +355,7 @@ export function BlockPropertyDrawer({
         </SheetHeader>
         <SheetBody>
           <div className="space-y-3">
-            {/* Built-in date fields from the blocks table (H-12) */}
+            {/* Built-in date fields from the blocks table */}
             {!loading && (
               <BuiltinDateFields
                 dueDate={dueDate}

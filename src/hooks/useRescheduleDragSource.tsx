@@ -1,6 +1,6 @@
 /**
  * useRescheduleDragSource — context flag marking block rows as native
- * HTML5 drag sources for cross-day rescheduling (F-32, #2770).
+ * HTML5 drag sources for cross-day rescheduling (#2770).
  *
  * WeeklyView renders each day's blocks through the SAME shared row
  * component the daily journal view and the main page editor use

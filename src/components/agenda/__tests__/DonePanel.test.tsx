@@ -833,7 +833,7 @@ describe('DonePanel', () => {
   // 19. excludePageId is forwarded as
   // `excludeParentId` to the backend. Cursor pagination, has_more,
   // and totalCount now reflect the post-filter set authoritatively.
-  it('forwards excludePageId as excludeParentId to the backend (B-74)', async () => {
+  it('forwards excludePageId as excludeParentId to the backend', async () => {
     mockedQueryByProperty.mockResolvedValue({
       items: [
         makeBlock({ id: 'B2', parent_id: 'PAGE_2', page_id: 'PAGE_2', content: 'other-page task' }),

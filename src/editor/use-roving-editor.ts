@@ -1161,7 +1161,7 @@ export function useRovingEditor(options: RovingEditorOptions = {}): RovingEditor
     immediatelyRender: false,
   })
 
-  // B-77 cleanup layer 5 — when the host component unmounts
+  // Cleanup on unmount — when the host component unmounts
   // (e.g. an exception during render that swaps the tree, fast tab switch),
   // TipTap's `useEditor` destroys the editor without going through the
   // suggestion plugin's `onExit`, which can leave orphan popup DOM. Sweep
@@ -1206,7 +1206,7 @@ export function useRovingEditor(options: RovingEditorOptions = {}): RovingEditor
       // to cancel here anymore.)
       editor.off('update', handleEditorUpdate)
 
-      // B-77 fix layer 2: Exit all suggestion plugins BEFORE replacing the
+      // Exit all suggestion plugins BEFORE replacing the
       // document so setMeta({ exit: true }) fires while decorations still
       // exist and the plugin can cleanly call onExit(). Previously this
       // block ran after replaceDocSilently, which destroyed the decorations
@@ -1241,9 +1241,9 @@ export function useRovingEditor(options: RovingEditorOptions = {}): RovingEditor
         }
       }
 
-      // B-77 fix layer 3: Remove any orphaned popup DOM elements that
+      // Remove any orphaned popup DOM elements that
       // survived a broken onExit() lifecycle (e.g. outside-click handler
-      // before B-77 fix, or any future edge case).
+      // that did not exit the plugin, or any future edge case).
       cleanupOrphanedPopups()
 
       // #2275 — parse + replace the document BEFORE committing the identity
@@ -1354,7 +1354,7 @@ export function useRovingEditor(options: RovingEditorOptions = {}): RovingEditor
     // against the about-to-be-replaced document.
     editor.off('update', handleEditorUpdate)
 
-    // B-77 fix layer 4: Exit all suggestion plugins before wiping the
+    // Exit all suggestion plugins before wiping the
     // document.  Without this, blur → unmount → replaceDocSilently
     // destroys decorations while the plugin may still be active.
     {

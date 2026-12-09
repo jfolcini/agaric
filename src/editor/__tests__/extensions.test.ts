@@ -371,9 +371,9 @@ describe('BlockRef extension', () => {
   })
 })
 
-// -- B-66: BlockRef Backspace handler -----------------------------------------
+// -- BlockRef Backspace handler -----------------------------------------
 
-describe('BlockRef Backspace handler (B-66)', () => {
+describe('BlockRef Backspace handler', () => {
   it('BlockRef extension defines addKeyboardShortcuts', () => {
     const ext = BlockRef.configure({ resolveContent: (id: string) => `block:${id}` })
     // The configured extension should have keyboard shortcuts storage
@@ -398,7 +398,7 @@ describe('BlockRef Backspace handler (B-66)', () => {
   })
 })
 
-// -- B-67: BlockRef title attribute on deleted refs ---------------------------
+// -- BlockRef title attribute on deleted refs ---------------------------
 
 type NodeViewFactory = (args: {
   node: { attrs: { id: string }; type: { name: string } }
@@ -424,9 +424,9 @@ function callNodeViewFactory(
   return factory({ node: mockNode, editor: {}, getPos: () => 0 })
 }
 
-describe('BlockRef NodeView title attribute (B-67 / #4228 / #6895)', () => {
+describe('BlockRef NodeView title attribute (#4228 / #6895)', () => {
   /**
-   * B-67's original contract was "a `title=` means DELETED"; Phase 4 retired
+   * The original contract was "a `title=` means DELETED"; Phase 4 retired
    * it (`resolveStatus` is a documented no-op), #4228 reused the attribute to
    * reveal what `max-width` clips, and #6895 dropped it: a tap never shows a
    * native title, and the peek shows the target.

@@ -1444,7 +1444,7 @@ describe('executeAgendaFilters', () => {
     })
   })
 
-  describe('spaceId normalization at the boundary (FE-L-12)', () => {
+  describe('spaceId normalization at the boundary', () => {
     // #5415 — no active space: nothing is dispatched, not even the tag lookup.
     it('returns an empty result without dispatching when spaceId is null', async () => {
       stubAgenda({
