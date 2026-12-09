@@ -309,7 +309,7 @@ describe('classify-changes.sh', () => {
 
     it('runs on a Rust change and on the Playwright lane run whole', () => {
       expect(classify(['src-tauri/src/lib.rs'])['bridge']).toBe('true')
-      expect(classify(['src/App.tsx'])['bridge']).toBe('true')
+      expect(classify(['src/lib/tauri-mock/seed.ts'])['bridge']).toBe('true')
     })
   })
 
@@ -375,11 +375,6 @@ describe('classify-changes.sh', () => {
     })
   })
 
-  it('a Playwright spec next to an app path runs every shard', () => {
-    const out = classifyWith(['e2e/app-chrome.spec.ts'], ['e2e/app-chrome.spec.ts', 'src/App.tsx'])
-    expect(out).toMatchObject({ vitest: 'true', playwright: 'true', playwright_specs: '' })
-  })
-
   it('a long list of changed specs is still a list, with no cap', () => {
     const specs = Array.from({ length: 21 }, (_, i) => `e2e/s${i}.spec.ts`)
     expect(classifyWith(specs, specs)['playwright_specs']).toBe(specs.join(' '))
@@ -404,10 +399,13 @@ describe('classify-changes.sh', () => {
       },
     }
 
+    // `stub.legs` replaces what `playwright-shard.mjs --legs` does, through a
+    // `node` ahead of the real one on PATH.
     function pick(
       paths: string[],
       map: string | null = JSON.stringify(MAP),
       specs: Record<string, string> = SPECS,
+      stub: { legs?: string } = {},
     ) {
       const root = mkdtempSync(join(tmpdir(), 'classify-pick-'))
       try {
@@ -426,10 +424,19 @@ describe('classify-changes.sh', () => {
             join(dir, 'playwright.config.ts'),
             "const REAL_BACKEND_SPECS = [\n  'beta.spec.ts',\n  'gamma.spec.ts',\n]\n",
           )
+          let path = process.env['PATH'] ?? ''
+          if (stub.legs !== undefined) {
+            writeFileSync(
+              join(root, 'node'),
+              `#!/usr/bin/env bash\nif [ "$2" = --legs ]; then ${stub.legs}; exit; fi\nexec "${process.execPath}" "$@"\n`,
+              { mode: 0o755 },
+            )
+            path = `${root}:${path}`
+          }
           const res = spawnSync('bash', [SCRIPT, '--stdin'], {
             input: paths.join('\n'),
             cwd: dir,
-            env,
+            env: { ...env, PATH: path },
             encoding: 'utf8',
           })
           expect(res.status, res.stderr).toBe(0)
@@ -511,6 +518,25 @@ describe('classify-changes.sh', () => {
       for (const other of ['package-lock.json', 'src/lib/tauri-mock/seed.ts', 'e2e/helpers.ts']) {
         expect(pick(['src/components/OnlyAlpha.tsx', other]), other).toMatchObject(WHOLE)
       }
+    })
+
+    // The string tables are module-level data the map cannot see, and they hold
+    // the accessible names every area's specs select by.
+    it('runs both lanes whole for a string table, whatever area its path names', () => {
+      expect(pick(['src/lib/i18n/editor.ts'])).toMatchObject(WHOLE)
+      expect(pick(['src/components/OnlyAlpha.tsx', 'src/lib/i18n/de/editor.ts'])).toMatchObject(
+        WHOLE,
+      )
+    })
+
+    it('runs the lane whole when the shards for a pick cannot be worked out', () => {
+      const out = pick(['src/components/OnlyAlpha.tsx'], JSON.stringify(MAP), SPECS, {
+        legs: 'exit 1',
+      })
+      expect(out).toMatchObject({ ...WHOLE, bridge: 'true' })
+      expect(
+        pick(['src/components/OnlyAlpha.tsx'], JSON.stringify(MAP), SPECS, { legs: 'echo 0' }),
+      ).toMatchObject(WHOLE)
     })
 
     it('keeps the whole bridge lane for a Rust path beside the UI file', () => {
@@ -612,6 +638,20 @@ describe('classify-changes.sh', () => {
   // This file runs the classifier, which sources the area lib; only the vitest shards run it.
   it('the area lib the classifier sources runs vitest', () => {
     expect(classify(['scripts/lib/e2e-areas.sh'])).toMatchObject({ ci: 'true', vitest: 'true' })
+  })
+
+  // The classifier picks a PR's e2e specs with these, and this file is what tests that.
+  it.each([
+    'scripts/e2e-related.sh',
+    'scripts/e2e-coverage-map.mjs',
+    'scripts/playwright-shard.mjs',
+  ])('%s, which the classifier picks specs with, runs vitest and the Playwright lane', (path) => {
+    expect(classify([path])).toMatchObject({
+      ci: 'true',
+      vitest: 'true',
+      playwright: 'true',
+      playwright_specs: '',
+    })
   })
 
   it('a lint-only path next to a build path runs the Rust suites and both builds', () => {

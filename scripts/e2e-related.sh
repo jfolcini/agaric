@@ -49,9 +49,10 @@
 # whenever the Playwright lane is. The mock runs a listed spec only for its
 # @mock-only tests.
 #
-# `--pr-tier` prints the wider pick PR CI is measured against (#7340): for a
-# `src/` file the map's specs and its areas' specs together, and every spec the
-# map does not hold yet. The local pick is the narrow one.
+# `--pr-tier` prints the wider pick PR CI runs (#7340, through
+# `classify-changes.sh`): for a `src/` file the map's specs and its areas'
+# specs together, and every spec the map does not hold yet. The local pick is
+# the narrow one.
 #
 # Flags: `--run` and `--run-bridge` as above, with any diff source. Diff sources (`--range` with
 # `--worktree` reads both; otherwise the last one given wins):

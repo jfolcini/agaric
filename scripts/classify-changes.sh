@@ -176,7 +176,7 @@ backend_re='(^src-tauri/|\.rs$|^src-tauri/Cargo\.(toml|lock)$|src-tauri/migratio
 # sqlx composite above. Nothing else under `src-tauri/.cargo/`: a `config.toml`
 # there would set every build's flags.
 rust_lint_only_re='^(src-tauri/(benches/|fuzz/|clippy\.toml$|deny\.toml$|osv-scanner\.toml$|\.cargo/mutants\.toml$|(dynamic-sql|migrations-test-coverage|table-ownership)-baseline\.txt$|unsafe-allowlist\.txt$|\.env\.example$)|scripts/(check-unsafe-allowlist|clippy-sqlx-check)\.sh$|\.github/actions/sqlx-offline-check/)'
-frontend_re='(^src/|^e2e/|\.(ts|tsx|js|jsx|css)$|^package(-lock)?\.json$|^(vite|vitest|tailwind|postcss)\.config\.|^tsconfig.*\.json$|^index\.html$|^scripts/check-(axe-presence|test-file-naming)\.sh$|^scripts/axe-presence-baseline\.txt$|^scripts/(coverage-ratchet|print-coverage-thresholds|check-bundle-budget(\.test)?)\.mjs$|^scripts/(bundle-budgets|coverage-baseline)\.json$|^scripts/check-(bare-icon-buttons|import-cycles|store-layering|migrations-strict|mutants-scope|mutation-reports|stryker-modules)\.mjs$|^scripts/lib/js-scanner\.mjs$|^scripts/(classify-changes|lib/e2e-areas)\.sh$|^src-tauri/src/commands/(queries|blocks/queries|pages/metadata)\.rs$|^src-tauri/agaric-store/src/(fts/(toggle_filter|metadata_filter)|query/engine)\.rs$)'
+frontend_re='(^src/|^e2e/|\.(ts|tsx|js|jsx|css)$|^package(-lock)?\.json$|^(vite|vitest|tailwind|postcss)\.config\.|^tsconfig.*\.json$|^index\.html$|^scripts/check-(axe-presence|test-file-naming)\.sh$|^scripts/axe-presence-baseline\.txt$|^scripts/(coverage-ratchet|print-coverage-thresholds|check-bundle-budget(\.test)?)\.mjs$|^scripts/(bundle-budgets|coverage-baseline)\.json$|^scripts/check-(bare-icon-buttons|import-cycles|store-layering|migrations-strict|mutants-scope|mutation-reports|stryker-modules)\.mjs$|^scripts/lib/js-scanner\.mjs$|^scripts/(classify-changes|e2e-related|lib/e2e-areas)\.sh$|^scripts/(e2e-coverage-map|playwright-shard)\.mjs$|^src-tauri/src/commands/(queries|blocks/queries|pages/metadata)\.rs$|^src-tauri/agaric-store/src/(fts/(toggle_filter|metadata_filter)|query/engine)\.rs$)'
 # `scripts/` and `.claude/` are tooling: the guards and their manual-stage
 # self-tests run in `lint` (a `scripts/*.test.mjs` runs wherever it is
 # named: `pr-diff-base` in `lint`, `check-bundle-budget` in
@@ -188,7 +188,8 @@ frontend_re='(^src/|^e2e/|\.(ts|tsx|js|jsx|css)$|^package(-lock)?\.json$|^(vite|
 # scripts, and every script a `src/**/*.test.ts` imports or spawns (the seven
 # `check-*.mjs` guards with unit tests in `src/__tests__/`,
 # `scripts/lib/js-scanner.mjs`, and this classifier with the
-# `scripts/lib/e2e-areas.sh` it sources) to frontend, since only
+# `scripts/lib/e2e-areas.sh` it sources and the three scripts it picks a PR's
+# e2e specs with) to frontend, since only
 # the vitest shards run those tests, and likewise the six Rust files
 # `conformance-coverage.test.ts` parses for their dispatch (a Rust-only
 # refactor of one of them, #4988, reached main with the guard never run and
@@ -298,6 +299,10 @@ src_test_infra_re='^src/lib/tauri-mock/'
 # that changes it. A path with no area runs none; the nightly and tag runs cover it.
 ui_re='^(src|public)/'
 ui_unbundled_re='^src/(lib/tauri-mock/|test-setup\.ts$)|/__tests__/'
+# UI files the pick below cannot answer for: the string tables are
+# module-level data, which the coverage map does not record, and they hold the
+# accessible names every area's specs select by.
+pw_unpickable_re='^src/lib/i18n/'
 # Files outside the frontend set that the Playwright job reads:
 # `e2e/interface-zoom.spec.ts` sizes its viewport from `tauri.conf.json`, and
 # the job sets up through the `playwright-setup` composite.
@@ -405,7 +410,7 @@ for f in "${changed[@]}"; do
       # A UI file the app bundles runs the specs picked for it below. Any
       # other frontend path (a config, the lockfile, the mock, shared test
       # code) runs the lane whole.
-      if [[ "$f" =~ $ui_re ]] && [[ ! "$f" =~ $ui_unbundled_re ]]; then
+      if [[ "$f" =~ $ui_re ]] && [[ ! "$f" =~ $ui_unbundled_re ]] && [[ ! "$f" =~ $pw_unpickable_re ]]; then
         pw_ui+=("$f")
       else
         pw_full=true
@@ -464,16 +469,23 @@ if [ "$pw_full" = "false" ] && [ "${#pw_ui[@]}" -gt 0 ]; then
   fi
 fi
 
+# The shards a list needs. Without that number the list cannot be dealt (a
+# shard with no spec fails), so the lane runs whole.
+if [ "$pw_full" = "false" ] && [ "${#pw_specs[@]}" -gt 0 ]; then
+  legs=$(node "$(dirname "$0")/playwright-shard.mjs" --legs "$E2E_SHARDS" "${pw_specs[@]}") || legs=''
+  if [[ ! "$legs" =~ ^[1-9][0-9]*$ ]] || [ "$legs" -gt "$E2E_SHARDS" ]; then
+    echo "playwright-shard.mjs --legs gave '$legs': running the Playwright lane whole (fail-closed)." >&2
+    pw_full=true
+  fi
+fi
+
 playwright="$pw_full"
 playwright_specs=''
 playwright_shards=$(shard_matrix "$E2E_SHARDS")
 if [ "$pw_full" = "false" ] && [ "${#pw_specs[@]}" -gt 0 ]; then
   playwright=true
   playwright_specs="${pw_specs[*]}"
-  # A failure here leaves every shard: a shard with no spec dealt to it runs nothing.
-  if legs=$(node "$(dirname "$0")/playwright-shard.mjs" --legs "$E2E_SHARDS" "${pw_specs[@]}"); then
-    playwright_shards=$(shard_matrix "$legs")
-  fi
+  playwright_shards=$(shard_matrix "$legs")
   # The record of what this PR's run left out, for an audit against `main`'s failures.
   echo "Playwright pick: ${#pw_specs[@]} spec(s) on shards $playwright_shards. Skipped: $(comm -23 \
     <(find e2e -maxdepth 1 -name '*.spec.ts' 2>/dev/null | LC_ALL=C sort) \

@@ -14,8 +14,10 @@ Issue #7340, part E. Session 4749 built the coverage map and the local pick. Thi
 
 - **Only a list of specs narrows a lane.** The selector's whole-lane verdict, a pick of nothing, a spec named outside plain path characters, and a selector that fails all run the lane whole. The step sets "whole" before it asks and clears it only on a well-formed list.
 - **The pick lives in the classifier,** so its fail-closed rules still decide: any path it runs Playwright for that is not a bundled `src/` or `public/` file (a config, the lockfile, the mock, shared test code, `_validate.yml`, an unrecognised path) keeps the lane whole, as before.
+- **The string tables run the lane whole.** `src/lib/i18n/` is module-level data, which the map cannot record, and it holds the accessible names every area's specs select by; the reviewer showed a change to `sync.ts`'s strings missing a settings spec that asserts one of them. Other files the map lacks still pick by area tag, as the tier is defined.
 - **A Rust path keeps the whole bridge lane.** There is no map for Rust, and the area tags alone were too small on 12 of 24 frontend picks.
 - **A stale map does not mean the whole lane, which departs from the maintainer's table.** `main` gained 12 specs in the hour the map took to rebuild, so "the map lacks a spec" is the normal state and every PR would run whole. A spec the map does not hold joins every pick instead; a map that cannot be read runs the lane whole. The maintainer agreed (recorded on the issue).
+- **The three scripts the classifier picks with are routed to the suites** (`frontend_re`): its vitest file is the only test of `--legs` and `unknown`, and a change to them alone ran no vitest. A shard count that cannot be worked out runs the lane whole.
 - **`detect-changes` needs a known Node.** On one that cannot run the scripts the classifier would run both lanes whole on every PR and say so only in its log.
 - **The other caller of the classifier** (`e2e-tauri-weekly.yml`) reads only the smoke-lane outputs. It runs the pick too and ignores it.
 - **Dropped with the shadow period:** the report script, the JSON reporter and the two workflow steps. They are on no branch that merges.
@@ -27,17 +29,18 @@ The classifier before and after, over each PR's file list:
 | Mock lane | Before | After |
 | --- | --- | --- |
 | does not run | 18 | 18 |
-| the whole lane, three shards | 60 | 44 |
-| a list of 329 specs or more, three shards | 0 | 13 |
+| the whole lane, three shards | 60 | 47 |
+| a list of 329 specs or more, three shards | 0 | 10 |
 | a list of about 120 specs, two shards | 0 | 3 |
 | a spec-only list, one shard | 2 | 2 |
 
-The bridge lane ran on 67 of the 80; after, 52 run it whole, 12 run 155 or more of its 217 specs on three shards, and 3 run 37 to 66 specs on one shard. That is about 3 of 182 mock shard-jobs and 6 of 201 bridge shard-jobs saved. The file-level map and the area tags are too coarse for more: 288 of the 1,077 mapped files run in every spec. A finer pick is what would change these numbers.
+The bridge lane ran on 67 of the 80; after, 55 run it whole, 9 run 155 or more of its 217 specs on three shards, and 3 run 37 to 66 specs on one shard. That is about 3 of 182 mock shard-jobs and 6 of 201 bridge shard-jobs saved. The file-level map and the area tags are too coarse for more: 288 of the 1,077 mapped files run in every spec. A finer pick is what would change these numbers.
 
 ## Checks
 
-- Red first, one mutation each, restored on exit. Classifier: the UI path sent to the whole lane; the fail-closed default flipped; the plain-name check removed; the Rust rule dropped from the bridge; the listed-spec intersection removed; the Playwright shard count ignored; the bridge shard count ignored; the skipped-spec log removed. `playwright-shard.mjs`: the file-count bound and the time weighting. `--pr-tier`: the area union and the unknown specs.
-- Edited assertions, each pinning behaviour this issue changes: the three whole-set constants in `classify-changes.test.ts` gained the three new outputs, and "more than twenty changed specs run every shard" became "a long list of changed specs is still a list".
+- Red first, one mutation each, restored on exit. Classifier: the UI path sent to the whole lane; the fail-closed default flipped; the plain-name check removed; the Rust rule dropped from the bridge; the listed-spec intersection removed; the Playwright shard count ignored; the bridge shard count ignored; the skipped-spec log removed; the string-table rule removed; the shard-count check removed; the three scripts taken back out of `frontend_re`. `playwright-shard.mjs`: the file-count bound and the time weighting. `--pr-tier`: the area union and the unknown specs.
+- Edited assertions, each pinning behaviour this issue changes: the three whole-set constants in `classify-changes.test.ts` gained the three new outputs; "more than twenty changed specs run every shard" became "a long list of changed specs is still a list"; "a Playwright spec next to an app path runs every shard" was deleted, since a UI path no longer runs every shard by itself and the scratch-repository cases pin what it does; the bridge test's whole-lane example moved from `src/App.tsx`, whose verdict now comes from the generated map, to a mock path.
+- An independent `review-branch` session reviewed the stacked diff, with a brief aimed at under-selection. Its six findings were all taken: the string tables; the unrouted scripts; a comment that said an empty shard runs nothing when it fails; the `--pr-tier` header still in shadow wording; two tests that passed only through the generated map; and the stale-map decision not yet on the issue, which is posted with the PR.
 - The rewired job commands were run with `--list` for a pick and for the whole lane, on the mock and with the bridge project.
 - `npx vitest run` on the two touched test files, `node --test` on the selector and map tests, `npm run typecheck`, oxlint, and `prek run --files` over the changed files with actionlint and zizmor on the workflow.
 - Not run: the new matrices on CI before this PR's own run. This PR touches `_validate.yml`, so its own run takes every lane whole; the first PR after it with a narrowable diff is the first to run a pick.
