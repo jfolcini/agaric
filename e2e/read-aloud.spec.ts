@@ -12,6 +12,7 @@ import {
   focusBlock,
   navigateToView,
   openPage,
+  runPaletteCommand,
   selectEditorRange,
   test,
   waitForBoot,
@@ -109,12 +110,6 @@ async function readBlockAloud(page: Page, blockId: string): Promise<void> {
 }
 
 /** Runs palette command `id` from the command palette (`Ctrl+P`, which the editor lets through). */
-async function runPaletteCommand(page: Page, id: string): Promise<void> {
-  await page.keyboard.press('Control+p')
-  await expect(page.getByTestId('palette-mode-chip')).toHaveText('Commands')
-  await page.getByTestId(`palette-cmd-${id}`).click()
-}
-
 test.describe('Read aloud @attachments @editor @pages @search', () => {
   test.beforeEach(async ({ page }) => {
     await installFakeSpeech(page, 'Webview')
@@ -180,7 +175,7 @@ test.describe('Read aloud @attachments @editor @pages @search', () => {
     await expect.poll(() => spoken(page)).toEqual([GS_1])
     const firstToast = await readingToast(page).elementHandle()
 
-    await runPaletteCommand(page, 'read-page-aloud')
+    await runPaletteCommand(page, 'Read page aloud')
     await expect.poll(() => spoken(page)).toEqual([GS_1, PAGE])
     // The first reading's toast animates out while the second's mounts; count once it has left.
     await expect.poll(() => firstToast?.evaluate((el) => el.isConnected)).toBe(false)
@@ -193,11 +188,11 @@ test.describe('Read aloud @attachments @editor @pages @search', () => {
   })
 
   test('Stop reading aloud in the palette ends the reading', async ({ page }) => {
-    await runPaletteCommand(page, 'read-page-aloud')
+    await runPaletteCommand(page, 'Read page aloud')
     await expect.poll(() => spoken(page)).toEqual([PAGE])
     await expect(readingToast(page)).toBeVisible()
 
-    await runPaletteCommand(page, 'stop-reading')
+    await runPaletteCommand(page, 'Stop reading aloud')
     await expect(readingToast(page)).toBeHidden()
     expect(await cancels(page)).toBe(1)
     // A stopped reading does not go on to the next block.
@@ -206,7 +201,7 @@ test.describe('Read aloud @attachments @editor @pages @search', () => {
   })
 
   test('navigating away ends the reading', async ({ page }) => {
-    await runPaletteCommand(page, 'read-page-aloud')
+    await runPaletteCommand(page, 'Read page aloud')
     await expect.poll(() => spoken(page)).toEqual([PAGE])
     await finishUtterance(page)
     await expect.poll(() => spoken(page)).toEqual([PAGE, GS_1])

@@ -2344,3 +2344,18 @@ export async function mirrorPassAfter(page: Page): Promise<MirrorStatus> {
     .toBe(true)
   return status as MirrorStatus
 }
+
+/** Runs a palette command by its label, from the Commands mode Ctrl+P opens. */
+export async function runPaletteCommand(page: Page, label: string): Promise<void> {
+  await page.keyboard.press('Control+p')
+  const input = page.getByTestId('command-palette-input')
+  await expect(input).toBeFocused()
+  await input.fill(label)
+  await page
+    .getByTestId('command-palette')
+    .getByRole('option', { name: label, exact: true })
+    .click()
+  await expect(input).toBeHidden()
+}
+
+export const pageTitle = (page: Page) => page.locator('[aria-label="Page title"]')

@@ -14,6 +14,7 @@ import {
   ipc,
   navigateToView,
   openPage,
+  pageTitle,
   readClipboard,
   test,
   waitForBoot,
@@ -53,8 +54,6 @@ function editorTabs(page: Page): Locator {
 function sidebarBookmarks(page: Page): Locator {
   return page.getByTestId('sidebar-bookmarks').locator('[data-sidebar="menu-button"]')
 }
-
-const pageTitle = (page: Page) => page.locator('[aria-label="Page title"]')
 
 test.describe('palette rows and modes @search @pages', () => {
   test.beforeEach(async ({ page }) => {
