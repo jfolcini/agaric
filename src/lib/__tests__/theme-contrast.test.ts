@@ -16,8 +16,8 @@
  * `src/index.css`; if a value there changes, update it here too.
  */
 
-import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { readdirSync, readFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
@@ -500,6 +500,44 @@ describe('focus ring, chips, hover surfaces and graph nodes clear WCAG in every 
       resolveToken(theme, highContrast, bg),
     )
     expect(ratio).toBeGreaterThanOrEqual(min)
+  })
+})
+
+// ─────────────────────────────────────────────────────────────────────────
+// Two class spellings the app source never uses. A focus ring at an alpha
+// composites toward the page and fails 3:1 (#5332, #7143): `focus-ring-visible`
+// paints it opaque. `[@media(pointer:coarse)]` matches a mouse the desktop app
+// reports as coarse (#7153): `coarse:` follows the platform's touch signal.
+// ─────────────────────────────────────────────────────────────────────────
+
+const SRC_ROOT = resolve(process.cwd(), 'src')
+const APP_SOURCES = readdirSync(SRC_ROOT, { recursive: true, encoding: 'utf8' }).filter(
+  (rel) => /\.tsx?$/.test(rel) && !rel.includes('__tests__') && !/\.test\.tsx?$/.test(rel),
+)
+
+const BANNED_CLASSES = [
+  {
+    spelling: 'focus ring at an alpha',
+    pattern: /focus[\w-]*:ring-ring\/\d/,
+    fix: 'paint the focus ring with focus-ring-visible',
+  },
+  {
+    spelling: '[@media(pointer:coarse)]',
+    pattern: /\[@media\(pointer:coarse\)\]/,
+    fix: 'use the coarse: variant',
+  },
+]
+
+describe('the app source spells no banned class', () => {
+  it.each(BANNED_CLASSES)('no $spelling', ({ pattern, fix }) => {
+    // A walk that found nothing would pass every pattern.
+    expect(APP_SOURCES).toContain(join('components', 'ui', 'button.tsx'))
+    const hits = APP_SOURCES.flatMap((rel) =>
+      readFileSync(join(SRC_ROOT, rel), 'utf8')
+        .split('\n')
+        .flatMap((line, i) => (pattern.test(line) ? [`src/${rel}:${i + 1}`] : [])),
+    )
+    expect(hits, fix).toEqual([])
   })
 })
 
