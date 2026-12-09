@@ -4,7 +4,7 @@
 
 ## Audit
 
-I walked every rule line in the 15 tracked `AGENTS.md` files and posted the table on #7341. For each claimed enforcer I planted one violation with a backup-and-restore command, then recorded where the check fired and whether its message names the fix. I left alone every line that another open item owns: #7342, #7344, #7345, #7346, the error-display, guards-tooling and e2e-coverage-map branches, and PR A and PR C, which are still being built.
+I walked every rule line in the 15 tracked `AGENTS.md` files and posted the table on #7341. For each claimed enforcer I planted one violation with a backup-and-restore command, then recorded where the check fired and whether its message names the fix. I left alone every line that another open item owns: #7342, #7344, #7345, #7346, the error-display, guards-tooling and e2e-coverage-map branches, and PR A and PR C, which are still being built. PR A owns all of `migrations/AGENTS.md` and the materializer dispatch section; PR C owns all of `commands/AGENTS.md` and `benches/AGENTS.md`. The three `commands/AGENTS.md` lines whose enforcers I verified (the bulk-equivalence baseline, the ValidationCode mirror and the `main_thread` emit) are PR C's to delete; this PR only fixes the clippy reason those deletions rely on.
 
 Findings beyond the table:
 
