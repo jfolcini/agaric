@@ -6,6 +6,7 @@ Set out to split `batch-issues`, which served two jobs, into a shared base and o
 
 - `review-branch` has no `context: fork`. In a cloud session it runs as the first prompt of a subsession, which is already a fresh context; a fork there would run in the background with the narrower background tool set and hand the subsession a summary of the review instead of the review. Outside the cloud, `ship-issue` starts a fresh general-purpose subagent, not a fork of the conversation, so the reviewer does not inherit the author's reasoning.
 - Pushing the branch before opening the PR costs no CI: `ci.yml` triggers on `pull_request` and on pushes to `main` only.
+- Per the maintainer's ruling of 2026-12-09 (prose goes once code enforces the rule, and so does a pointer to the check), `agaric-pr` drops what `just merge-ready`, `dco`, CI's `.sqlx` check and `scripts/push.sh` already enforce, and keeps the commands, their order and the judgment calls.
 - The gates the reviewer runs moved from `batch-issues` § 2 into `review-branch` step 6, so the list has one home.
 
 ## Dogfooding `ship-issue` on this PR
