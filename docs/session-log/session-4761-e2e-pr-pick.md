@@ -20,21 +20,22 @@ Issue #7340, part E. Session 4749 built the coverage map and the local pick. Thi
 - **The three scripts the classifier picks with are routed to the suites** (`frontend_re`): its vitest file is the only test of `--legs` and `unknown`, and a change to them alone ran no vitest. A shard count that cannot be worked out runs the lane whole.
 - **`detect-changes` needs a known Node.** On one that cannot run the scripts the classifier would run both lanes whole on every PR and say so only in its log.
 - **The other caller of the classifier** (`e2e-tauri-weekly.yml`) reads only the smoke-lane outputs. It runs the pick too and ignores it.
+- **The docs that said a running Playwright lane is whole unless the diff is only specs** (`docs/architecture/ci-and-tooling.md`, `docs/BUILD.md`) now say a PR runs the pick.
 - **Dropped with the shadow period:** the report script, the JSON reporter and the two workflow steps. They are on no branch that merges.
 
 ## Measured on the last 80 merged PRs
 
-The classifier before and after, over each PR's file list:
+The classifier before and after, over each PR's file list, both with #7380's routing:
 
 | Mock lane | Before | After |
 | --- | --- | --- |
-| does not run | 18 | 18 |
-| the whole lane, three shards | 60 | 47 |
-| a list of 329 specs or more, three shards | 0 | 10 |
+| does not run | 20 | 20 |
+| the whole lane, three shards | 58 | 45 |
+| a list of 337 specs or more, three shards | 0 | 10 |
 | a list of about 120 specs, two shards | 0 | 3 |
 | a spec-only list, one shard | 2 | 2 |
 
-The bridge lane ran on 67 of the 80; after, 55 run it whole, 9 run 155 or more of its 217 specs on three shards, and 3 run 37 to 66 specs on one shard. That is about 3 of 182 mock shard-jobs and 6 of 201 bridge shard-jobs saved. The file-level map and the area tags are too coarse for more: 288 of the 1,077 mapped files run in every spec. A finer pick is what would change these numbers.
+The bridge lane ran on 65 of the 80; after, 53 run it whole, 9 run 157 or more of its 219 specs on three shards, and 3 run 39 to 66 specs on one shard. That is 3 of 176 mock shard-jobs and 6 of 195 bridge shard-jobs saved. The file-level map and the area tags are too coarse for more: 288 of the 1,077 mapped files run in every spec. A finer pick is what would change these numbers.
 
 ## Checks
 
