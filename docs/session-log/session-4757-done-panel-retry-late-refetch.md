@@ -5,7 +5,7 @@
 ## Cause
 
 - The test made the panel re-read with `set_property`. One local write records two property changes on the frontend: the wrapper's `block:properties-changed`, and the change feed's `blocks:changed` with the `properties` domain (`DOMAIN_INVALIDATIONS` in `src/hooks/derived-caches.ts`), which the backend sends only once the background queue has settled.
-- Within `DEBOUNCE_MS` (150 ms) of each other they make one `invalidationKey` bump. A late change feed makes two. The first bump's read fails and shows the alert. The second puts the panel on a new query key, and while that read is pending the panel renders nothing (no data, no error). If the test has dropped `__failDoneReads__` by then, the read succeeds, the list replaces the alert, and the Retry button is gone for good.
+- Within `DEBOUNCE_MS` (150 ms) of each other they make one `invalidationKey` bump. A late change feed makes two. The first bump's read fails and shows the alert. The second puts the panel on a new query key, and while that read is pending `keepPreviousData` shows the last loaded list in place of the alert (the failed key never held data, so the placeholder is the earlier key's). If the test has dropped `__failDoneReads__` by then, the read succeeds, the list stays, and the Retry button is gone for good.
 - A user gets the same second re-read and sees the list. That is fine, so this is the test, not the product.
 
 ## Fix
