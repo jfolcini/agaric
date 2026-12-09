@@ -1837,9 +1837,24 @@ async fn compute_reverses_newest_first(
     // delete_attachment]` skip list. The non-reversible *contract* lives
     // in `reverse::is_skippable_non_reversible`.
     let reverse_payloads = reverse::compute_reverse_batch(&mut *conn, &records).await?;
+    let with_row = blocks_with_row(&mut *conn, &records).await?;
     let mut reverses: Vec<PendingReverse> = Vec::with_capacity(ops.len());
     for ((op_ref, reverse_payload), record) in ops.iter().zip(reverse_payloads).zip(records.iter())
     {
+        // #7388: a purged block's row never comes back, so the reverse of any
+        // op on it would change nothing.
+        let reverse_payload = if targets_block_row(&record.op_type)
+            && record
+                .block_id
+                .as_ref()
+                .is_some_and(|id| !with_row.contains(id))
+        {
+            Err(AppError::NonReversible {
+                op_type: record.op_type.clone(),
+            })
+        } else {
+            reverse_payload
+        };
         let reverse_payload = match reverse_payload {
             Ok(p) => p,
             // Per-op non-reversible. Restore SKIPS+COUNTS it and presses
@@ -1879,6 +1894,41 @@ async fn compute_reverses_newest_first(
             .then_with(|| b.0.device_id.cmp(&a.0.device_id)) // device_id DESC
     });
     Ok((reverses, non_reversible_skipped, moves_recorded_priors))
+}
+
+/// Whether `op_type`'s `op_log.block_id` names a block whose own row the op
+/// acts on. The definition ops carry their space's id there instead.
+fn targets_block_row(op_type: &str) -> bool {
+    !matches!(
+        op_type,
+        "set_property_def"
+            | "rename_property_key"
+            | "rewrite_properties"
+            | "rename_property_option"
+    )
+}
+
+/// The ids among `records`' target blocks that still have a `blocks` row.
+/// The rest were purged since the op (#7388).
+async fn blocks_with_row(
+    conn: &mut sqlx::SqliteConnection,
+    records: &[op_log::OpRecord],
+) -> Result<std::collections::HashSet<String>, AppError> {
+    let ids: Vec<&str> = records
+        .iter()
+        .filter_map(|r| r.block_id.as_deref())
+        .collect();
+    if ids.is_empty() {
+        return Ok(std::collections::HashSet::new());
+    }
+    let ids_json = serde_json::to_string(&ids)?;
+    let live: Vec<String> = sqlx::query_scalar!(
+        r#"SELECT id AS "id!: String" FROM blocks WHERE id IN (SELECT value FROM json_each(?))"#,
+        ids_json,
+    )
+    .fetch_all(&mut *conn)
+    .await?;
+    Ok(live.into_iter().collect())
 }
 
 /// The order [`apply_reverses_in_order`] applies a newest-first batch in, from
@@ -2428,7 +2478,9 @@ pub async fn redo_page_op_inner(
     // `(device_id, seq)` row, so there is no need for a second round-trip
     // (perf-redo-double-query-same-row).
     let undo_row = sqlx::query!(
-        r#"SELECT op_type, created_at, is_undo as "is_undo!: i64", is_replicated as "is_replicated!: i64" FROM op_log WHERE device_id = ? AND seq = ?"#,
+        r#"SELECT op_type, created_at, is_undo as "is_undo!: i64", is_replicated as "is_replicated!: i64",
+           (block_id IS NOT NULL AND block_id NOT IN (SELECT id FROM blocks)) as "block_purged!: bool"
+           FROM op_log WHERE device_id = ? AND seq = ?"#,
         undo_device_id,
         undo_seq,
     )
@@ -2462,6 +2514,13 @@ pub async fn redo_page_op_inner(
             "redo target ({undo_device_id}, {undo_seq}) is a replicated audit op \
              (never applied to local state) and has no local forward effect to redo (#2549)"
         )));
+    }
+
+    // #7388: as in `compute_reverses_newest_first`.
+    if undo_row.block_purged && targets_block_row(&undo_op_type) {
+        return Err(AppError::NonReversible {
+            op_type: undo_op_type,
+        });
     }
 
     // Compute reverse of the undo op
