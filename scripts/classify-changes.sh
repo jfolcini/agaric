@@ -129,7 +129,7 @@ else
     full_suite "::warning::git diff $base...$head failed: running the full set (fail-closed)."
   fi
   # An npm manifest change that moves no `@tauri-apps/` package cannot break a
-  # bundle or the binary that the suites, `vite build` included, would not.
+  # bundle that the suites, `vite build` included, would not.
   # Only a PR gets here with a diff: `main` takes the full set above. A failed
   # diff keeps the bundles on.
   if npm_patch=$(git diff --no-renames "$base"..."$head" -- package.json package-lock.json) \
@@ -217,7 +217,7 @@ frontend_re='(^src/|^e2e/|\.(ts|tsx|js|jsx|css)$|^package(-lock)?\.json$|^(vite|
 # `pins.txt` stay fail-closed: the first two have hooks `ci` alone skips, the
 # rest change a toolchain.
 ci_re='(^\.github/|^scripts/|^\.claude/|^prek\.toml$|^\.taplo\.toml$|^lychee\.toml$|^\.gitleaks\.toml$|^justfile$|^\.editorconfig$|^\.vscode/|^mutation-accepted\.tsv$|^(\.nsprc|osv-scanner\.toml|\.oxlintrc\.json|\.oxfmtrc\.json|_typos\.toml|\.mcp\.json|components\.json)$|^packaging/)'
-# Read only by three vitest tests (`check-stryker-modules`, `run-mutation`,
+# Read only by the vitest tests (`check-stryker-modules`, `run-mutation`,
 # `page-blocks.reorder`) and the mutation lanes, which key on them themselves.
 vitest_reads_re='^stryker\.(config|modules|vitest\.config)\.mjs$'
 # The generated Android project: read by `android-build` alone, though
@@ -253,9 +253,9 @@ validate_lanes_routed_re='^\.github/actions/(playwright-setup|sqlx-offline-check
 # for what the bridge lane cannot show, and nightly and on every tag over the
 # rest (#6926); a UI path runs just the specs tagged for it (`ui_re` below).
 # By class: the capabilities, `tauri.conf.json` and the build script
-# that compiles them in; the Tauri and plugin stack's manifests (Cargo's
-# whatever moved, npm's only when a Tauri package moved); the sync crate and
-# the app's sync glue, with the second device's binary; MCP, in-app and the `agaric-mcp` sidecar; the
+# that compiles them in; the Tauri and plugin stack's manifests (a path cannot
+# see which dependency moved); the sync crate and the app's sync glue, with
+# the second device's binary; MCP, in-app and the `agaric-mcp` sidecar; the
 # mirror; boot (`lib.rs`, `app_paths.rs`, recovery, snapshot restore); the
 # main-thread emit, whose deadlock needs the real runtime's webview lock; the
 # maintenance daemon and its notifier; the AppImage launcher env; media
@@ -367,8 +367,11 @@ for f in "${changed[@]}"; do
   if [[ "$f" =~ $test_only_re ]]; then test_only=true; fi
   # A lint-only path builds nothing either, so the build gates treat it alike.
   if [[ "$f" =~ $rust_lint_only_re ]]; then test_only=true; fi
-  # So does an npm manifest that moves no Tauri package (`npm_inert` above).
-  if [ "$npm_inert" = "true" ] && [[ "$f" =~ ^package(-lock)?\.json$ ]]; then test_only=true; fi
+  # An npm manifest that moves no Tauri package builds no bundle either
+  # (`npm_inert` above), but still runs the smoke lane: WebdriverIO's own npm
+  # dependencies live in the same lockfile.
+  bundle_inert="$test_only"
+  if [ "$npm_inert" = "true" ] && [[ "$f" =~ ^package(-lock)?\.json$ ]]; then bundle_inert=true; fi
   if [[ "$f" =~ $frontend_re ]]; then
     frontend=true
     matched_cat=true
@@ -402,7 +405,7 @@ for f in "${changed[@]}"; do
   fi
   # Build gates only: they never suppress the fail-closed branch below, and a
   # test-only file never makes a build relevant.
-  if [ "$test_only" = "false" ]; then
+  if [ "$bundle_inert" = "false" ]; then
     if [[ "$f" =~ $desktop_re ]]; then desktop=true; fi
     if [[ "$f" =~ $android_re ]]; then android=true; fi
   fi

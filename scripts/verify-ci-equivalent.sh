@@ -32,8 +32,8 @@
 #             `scripts/clippy-sqlx-check.sh`. Only when the range can have
 #             changed a query: `scripts/lib/sqlx-query-range.mjs` runs it for
 #             a `.rs` hunk overlapping a query macro, a `.sql` / `.sqlx/` /
-#             Cargo manifest / `sqlx.toml` path, or a `macro_rules!` that
-#             wraps a query macro, and on any doubt; `PRE_PUSH_SQLX_CHECK=1`
+#             Cargo manifest / `sqlx.toml` path, or a hunk in a
+#             query-wrapping `macro_rules!` or a call of one, and on any doubt; `PRE_PUSH_SQLX_CHECK=1`
 #             forces it.
 #
 #   Phase C2 — `scripts/e2e-related.sh --run`: the Playwright specs it selects

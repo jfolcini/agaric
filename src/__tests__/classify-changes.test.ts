@@ -509,7 +509,7 @@ describe('classify-changes.sh', () => {
     })
   })
 
-  // Three vitest tests read them; no spec, build or Rust suite does.
+  // Vitest tests read them; no spec, build or Rust suite does.
   it.each(['stryker.config.mjs', 'stryker.modules.mjs', 'stryker.vitest.config.mjs'])(
     '%s runs vitest alone',
     (path) => {
@@ -860,7 +860,8 @@ describe('classify-changes.sh', () => {
     describe('an npm manifest change on a PR', () => {
       const manifest = (dompurify: string, tauri: string) =>
         `${JSON.stringify({ dependencies: { '@tauri-apps/api': tauri, dompurify } }, null, 2)}\n`
-      const BUNDLES_OFF = { desktop: 'false', android: 'false', real_backend: 'false' }
+      // The smoke lane stays on: it runs WebdriverIO, whose npm dependencies share the lockfile.
+      const BUNDLES_OFF = { desktop: 'false', android: 'false', real_backend: 'true' }
       const BUNDLES_ON = { desktop: 'true', android: 'true', real_backend: 'true' }
 
       function prAfter(
@@ -893,7 +894,7 @@ describe('classify-changes.sh', () => {
         })
       }
 
-      it('that moves no @tauri-apps package builds no bundle and runs no smoke lane', () => {
+      it('that moves no @tauri-apps package builds no bundle, and still runs the smoke lane', () => {
         const bumped = manifest('3.1.0', '2.12.0')
         prAfter({ 'package.json': bumped, 'package-lock.json': bumped }, (out) => {
           expect(out).toMatchObject({
