@@ -149,6 +149,17 @@ function collectPurgeCohort(rootIds: readonly string[]): {
   return { cohort, maxDepth }
 }
 
+/**
+ * A `purge_block` payload: the root and, as `capture_purge_engine_fanout`
+ * reads it before the rows go, the space History then lists the purge under
+ * (#7343). Omitted for a root in no space, as the backend omits it.
+ */
+function purgePayload(rootId: string): { block_id: string; space_id?: string } {
+  const root = blocks.get(rootId)
+  const spaceId = root === undefined ? null : ownerSpaceOf(root)
+  return spaceId === null ? { block_id: rootId } : { block_id: rootId, space_id: spaceId }
+}
+
 function purgeCohortAndSatellites(cohort: Iterable<string>): void {
   const ids = cohort instanceof Set ? cohort : new Set(cohort)
   for (const id of ids) {
@@ -1880,11 +1891,12 @@ export const blocksHandlers = {
           `descendants below depth 100 dangling. Purge in chunks instead.`,
       )
     }
+    const payload = purgePayload(rootId)
     // Physically delete every block in the cohort plus its FULL satellite state
     // (blocks, block_properties, block_tags incl. tag_id side, block_tag_refs,
     // attachments + bytes, page_aliases).
     purgeCohortAndSatellites(cohort)
-    pushOp('purge_block', { block_id: rootId })
+    pushOp('purge_block', payload)
     return { block_id: rootId, purged_count: cohort.length }
   },
 
@@ -1966,8 +1978,9 @@ export const blocksHandlers = {
           `descendants below depth 100 dangling. Purge in chunks instead.`,
       )
     }
+    const payloads = roots.map(purgePayload)
     purgeCohortAndSatellites(cohort)
-    for (const root of roots) pushOp('purge_block', { block_id: root })
+    for (const payload of payloads) pushOp('purge_block', payload)
     return { affected_count: cohort.length }
   },
 

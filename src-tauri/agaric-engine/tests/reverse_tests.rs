@@ -1158,6 +1158,7 @@ async fn reverse_purge_block_returns_non_reversible_error() {
         &pool,
         OpPayload::PurgeBlock(PurgeBlockPayload {
             block_id: BlockId::test_id("BLK12"),
+            space_id: None,
         }),
         FIXED_TS,
     )

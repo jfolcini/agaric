@@ -1,0 +1,158 @@
+{
+  "description": "#7343 — the History view (`list_page_history` with `__all__`) after a purge. `purge_block` deletes the purged subtree's `blocks` rows, and a row is where the space-scoped listing reads an op's space from, so the purge op and every earlier op of the purged blocks used to drop out of every space's History. The purge op now records its root's space (`space_id` on its payload, written by the command, so the ops here cross the IPC surface), and an op whose block has no row is listed unless its block's purge records another space. S2 is the purge root and S3 its child: S3 has no purge op of its own, so its edit is listed by the no-row rule alone. The harness holds one space, so 'not listed in another space' is pinned by `history_cmd_tests.rs` on the backend and `history-purge-space.test.ts` on the mock.",
+  "expected": {
+    "block_tags": [],
+    "blocks": [
+      {
+        "block_type": "page",
+        "content": "Home",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B1",
+        "page_id": "B1",
+        "parent_id": null,
+        "position": 1,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      }
+    ],
+    "op_log_digest": {
+      "count": 3,
+      "ops": [
+        {
+          "op_type": "edit_block"
+        },
+        {
+          "op_type": "delete_block"
+        },
+        {
+          "op_type": "purge_block"
+        }
+      ]
+    },
+    "page_links": [],
+    "properties": []
+  },
+  "expected_ops": [
+    {
+      "code": null,
+      "error": null,
+      "name": "delete_the_subtree",
+      "returns": ["B2#deleted_at=DELETED#descendants_affected=2"]
+    },
+    {
+      "code": null,
+      "error": null,
+      "name": "purge_the_subtree",
+      "returns": ["B2#purged_count=2"]
+    }
+  ],
+  "expected_queries": [
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "history_purge_filter_lists_the_purge",
+      "rows": ["purge_block#is_replicated=false#agent=null"],
+      "total_count": null
+    },
+    {
+      "cursor": null,
+      "error": null,
+      "has_more": false,
+      "name": "history_keeps_the_purged_blocks_earlier_ops",
+      "rows": [
+        "purge_block#is_replicated=false#agent=null",
+        "delete_block#is_replicated=false#agent=null",
+        "edit_block#is_replicated=false#agent=null"
+      ],
+      "total_count": null
+    }
+  ],
+  "name": "query_history_purge",
+  "ops": [
+    {
+      "args": {
+        "blockId": "S3",
+        "toText": "doomed child, edited"
+      },
+      "command": "edit_block"
+    },
+    {
+      "args": {
+        "blockId": "S2"
+      },
+      "command": "delete_block",
+      "name": "delete_the_subtree",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "S2"
+      },
+      "command": "purge_block",
+      "name": "purge_the_subtree",
+      "via": "command"
+    }
+  ],
+  "queries": [
+    {
+      "args": {
+        "cursor": null,
+        "limit": 10,
+        "opTypeFilter": "purge_block",
+        "pageId": "__all__",
+        "scope": {
+          "kind": "active",
+          "space_id": "$SPACE"
+        }
+      },
+      "command": "list_page_history",
+      "comment": "History › Purge: the one purge, in the space its block was in. A listing that still resolves the space through the deleted `blocks` row answers with no rows.",
+      "name": "history_purge_filter_lists_the_purge"
+    },
+    {
+      "args": {
+        "cursor": null,
+        "limit": 10,
+        "opTypeFilter": null,
+        "pageId": "__all__",
+        "scope": {
+          "kind": "active",
+          "space_id": "$SPACE"
+        }
+      },
+      "command": "list_page_history",
+      "comment": "The purged blocks' earlier ops stay listed: the root's `delete_block`, and the `edit_block` of its child, which no purge op names.",
+      "name": "history_keeps_the_purged_blocks_earlier_ops"
+    }
+  ],
+  "seed": {
+    "blocks": [
+      {
+        "block_type": "page",
+        "content": "Home",
+        "id": "S1",
+        "parent_id": null,
+        "position": 1
+      },
+      {
+        "block_type": "content",
+        "content": "doomed",
+        "id": "S2",
+        "parent_id": "S1",
+        "position": 1
+      },
+      {
+        "block_type": "content",
+        "content": "doomed child",
+        "id": "S3",
+        "parent_id": "S2",
+        "position": 1
+      }
+    ],
+    "properties": [],
+    "tags": []
+  }
+}

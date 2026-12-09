@@ -116,6 +116,7 @@ pub(super) fn all_op_payloads() -> Vec<(&'static str, OpPayload)> {
             "purge_block",
             OpPayload::PurgeBlock(PurgeBlockPayload {
                 block_id: BlockId::test_id("BLK001"),
+                space_id: None,
             }),
         ),
         (

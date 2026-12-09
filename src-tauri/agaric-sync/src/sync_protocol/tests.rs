@@ -3551,6 +3551,7 @@ async fn loro_sync_e2e_inbound_purge_projects_to_sql_with_local_parity() {
             &mut conn,
             &PurgeBlockPayload {
                 block_id: BlockId::from_trusted(page),
+                space_id: None,
             },
         )
         .await
@@ -3580,6 +3581,7 @@ async fn loro_sync_e2e_inbound_purge_projects_to_sql_with_local_parity() {
             &mut conn,
             &PurgeBlockPayload {
                 block_id: BlockId::from_trusted(page),
+                space_id: None,
             },
         )
         .await

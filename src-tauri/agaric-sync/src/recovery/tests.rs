@@ -4484,7 +4484,10 @@ async fn replay_over_an_engine_ahead_of_the_cursor_keeps_an_outdented_block_thro
         &pool,
         &boot,
         device_id,
-        OpPayload::PurgeBlock(PurgeBlockPayload { block_id: id(C90) }),
+        OpPayload::PurgeBlock(PurgeBlockPayload {
+            block_id: id(C90),
+            space_id: None,
+        }),
     )
     .await;
     boot.flush_background().await.unwrap();
@@ -4606,7 +4609,10 @@ async fn crash_tail_delete_then_purge_reaches_the_engine_5647() {
         OpPayload::DeleteBlock(DeleteBlockPayload {
             block_id: x.clone(),
         }),
-        OpPayload::PurgeBlock(PurgeBlockPayload { block_id: x }),
+        OpPayload::PurgeBlock(PurgeBlockPayload {
+            block_id: x,
+            space_id: None,
+        }),
     ] {
         apply_like_a_command(&pool, &session, device_id, op).await;
     }
@@ -5197,6 +5203,7 @@ async fn delete_then_purge_meters_no_fallback_5418() {
     append_local_op(&pool, device_id, delete).await.unwrap();
     let purge = OpPayload::PurgeBlock(PurgeBlockPayload {
         block_id: BlockId::test_id("D5418P"),
+        space_id: None,
     });
     append_local_op(&pool, device_id, purge).await.unwrap();
 

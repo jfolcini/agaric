@@ -232,6 +232,7 @@ mod engine_apply_unit_tests {
     fn purge_op(block_id: &str) -> OpPayload {
         OpPayload::PurgeBlock(PurgeBlockPayload {
             block_id: BlockId::from_trusted(block_id),
+            space_id: None,
         })
     }
 

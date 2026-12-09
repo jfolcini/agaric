@@ -500,6 +500,7 @@ async fn apply_op(pool: &SqlitePool, mat: &Materializer, op: &Value, created_ids
         }
         "purge_block" => OpPayload::PurgeBlock(PurgeBlockPayload {
             block_id: label_block_id("blockId"),
+            space_id: None,
         }),
         "delete_property" => OpPayload::DeleteProperty(DeletePropertyPayload {
             block_id: label_block_id("blockId"),

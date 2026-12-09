@@ -144,6 +144,9 @@ Opened from Settings › Data › *Open edit history*.
 - **Remove old history** (the compaction card) sits collapsed at the top of the whole-log view and opens only when clicked.
 - **Filter bar**: filter by op type.
   There is no user-vs-agent or date-range filter.
+- **Purged blocks** keep their history: a purge is listed in the space its block was in, with that block's earlier operations.
+  Operations whose space no purge records are listed in every space: those of a block purged along with its parent, and of a purge made before purges recorded a space.
+  A page's own history leaves out a block purged from it.
 - **Multi-select** + **batch revert** — selecting a set of ops and pressing Enter reverts them all, newest first.
 - **Diff toggle**: word-level diff for edits.
 - **Restore to here**: every entry has a *"Restore to here"* button that reverts every op after that point.

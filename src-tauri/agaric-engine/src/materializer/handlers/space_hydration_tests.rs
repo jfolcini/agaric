@@ -1362,7 +1362,10 @@ async fn an_append_after_a_purge_left_a_gap_writes_the_whole_group_6527() {
     apply(
         &pool,
         &state,
-        OpPayload::PurgeBlock(agaric_store::op::PurgeBlockPayload { block_id: first }),
+        OpPayload::PurgeBlock(agaric_store::op::PurgeBlockPayload {
+            block_id: first,
+            space_id: None,
+        }),
     )
     .await;
     // The purge reprojects nothing: the survivors keep ranks 2..=4 while the

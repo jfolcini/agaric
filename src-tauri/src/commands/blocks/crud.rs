@@ -2059,6 +2059,16 @@ async fn capture_purge_engine_fanout(
     Ok((cohort, space_id))
 }
 
+/// The op a purge of `root_id` appends. It carries the root's space, read by
+/// [`capture_purge_engine_fanout`] before the cascade: History lists the purge
+/// and the block's earlier ops by it once the row is gone (#7343).
+fn purge_op_payload(root_id: &str, space_id: Option<&agaric_store::space::SpaceId>) -> OpPayload {
+    OpPayload::PurgeBlock(PurgeBlockPayload {
+        block_id: BlockId::from_trusted(root_id),
+        space_id: space_id.map(|space| BlockId::from_trusted(space.as_str())),
+    })
+}
+
 /// #1257 engine fan-out shared by all three purge variants, run in the
 /// purge's transaction (#6521): the command's `loro_doc_delta` row holds it,
 /// and a rollback rewinds it. The purge commands do no other engine work.
@@ -2088,6 +2098,7 @@ fn dispatch_purge_engine_fanout(materializer: &Materializer, fanout: &[PurgeEngi
         for cohort_id in cohort {
             let payload = OpPayload::PurgeBlock(PurgeBlockPayload {
                 block_id: BlockId::from_trusted(cohort_id),
+                space_id: None,
             });
             let op_id = format!(
                 "{}/{}#cohort/{}",
@@ -2184,21 +2195,18 @@ pub async fn purge_block_inner(
         )));
     }
 
-    let payload = OpPayload::PurgeBlock(PurgeBlockPayload {
-        block_id: BlockId::from_trusted(&block_id),
-    });
-
-    // Append to op_log within transaction
-    let op_record = Arc::new(
-        op_log::append_local_op_in_tx(&mut tx, device_id, payload, crate::db::now_ms()).await?,
-    );
-
     // #1257 PRE-CASCADE capture: the purge cohort + space must be read
     // BEFORE the physical delete below erases them — see
     // `capture_purge_engine_fanout`. Drives the engine fan-out
     // that keeps the per-space LoroDoc in lockstep with the SQL purge
     // (mirroring `purge_blocks_by_ids_inner`).
     let (purge_cohort, purge_space_id) = capture_purge_engine_fanout(&mut tx, &block_id).await?;
+
+    // Append to op_log within transaction
+    let payload = purge_op_payload(&block_id, purge_space_id.as_ref());
+    let op_record = Arc::new(
+        op_log::append_local_op_in_tx(&mut tx, device_id, payload, crate::db::now_ms()).await?,
+    );
 
     // --- Inline physical purge (previously soft_delete::purge_block) ---
     // Defer FK checks until commit — the entire subtree will be gone by then
@@ -2528,17 +2536,14 @@ pub async fn purge_all_deleted_inner(
     let now = crate::db::now_ms();
     let mut purge_fanout: Vec<PurgeEngineFanout> = Vec::with_capacity(roots.len());
     for root in &roots {
-        let payload = OpPayload::PurgeBlock(PurgeBlockPayload {
-            block_id: BlockId::from_trusted(&root.id),
-        });
-        let op_record =
-            Arc::new(op_log::append_local_op_in_tx(&mut tx, device_id, payload, now).await?);
-        tx.enqueue_lifecycle_background(Arc::clone(&op_record), root.block_type.clone());
-
         // #1257 PRE-CASCADE capture: cohort + space per root, read before
         // the flat delete below erases the rows — drives the
         // engine fan-out (mirroring `purge_blocks_by_ids_inner`).
         let (cohort, space_id) = capture_purge_engine_fanout(&mut tx, &root.id).await?;
+        let payload = purge_op_payload(&root.id, space_id.as_ref());
+        let op_record =
+            Arc::new(op_log::append_local_op_in_tx(&mut tx, device_id, payload, now).await?);
+        tx.enqueue_lifecycle_background(Arc::clone(&op_record), root.block_type.clone());
         purge_fanout.push((op_record, cohort, space_id));
     }
 
@@ -3057,27 +3062,17 @@ async fn append_purge_ops_in_tx(
     // op per root) and the apply cursor are untouched.
     let mut purge_fanout: Vec<PurgeEngineFanout> = Vec::with_capacity(roots.len());
     for (root_id, root_block_type) in roots {
-        let payload = PurgeBlockPayload {
-            block_id: BlockId::from_trusted(root_id),
-        };
-        let op_record = op_log::append_local_op_in_tx(
-            tx,
-            device_id,
-            OpPayload::PurgeBlock(payload.clone()),
-            now,
-        )
-        .await?;
-        let op_record = Arc::new(op_record);
-        // #2037 pt2: thread this root's type so a content-block purge skips
-        // the page/tag-scoped rebuilds.
-        tx.enqueue_lifecycle_background(Arc::clone(&op_record), root_block_type.clone());
-
         // PRE-CASCADE capture: the full subtree (purge ignores `deleted_at`,
         // invariant #9 exception — mirror the same shape the cascade walks)
         // and the seed's denormalized space (read directly; the canonical
         // resolver filters out this soft-deleted row). Shared helper used by
         // all three purge variants.
         let (cohort, purge_space_id) = capture_purge_engine_fanout(tx, root_id).await?;
+        let payload = purge_op_payload(root_id, purge_space_id.as_ref());
+        let op_record = Arc::new(op_log::append_local_op_in_tx(tx, device_id, payload, now).await?);
+        // #2037 pt2: thread this root's type so a content-block purge skips
+        // the page/tag-scoped rebuilds.
+        tx.enqueue_lifecycle_background(Arc::clone(&op_record), root_block_type.clone());
         purge_fanout.push((op_record, cohort, purge_space_id));
     }
     Ok(purge_fanout)
