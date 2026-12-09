@@ -1,5 +1,5 @@
 /**
- * Mark slash commands (#211 P0-5) — `/bold` `/italic` `/code` `/strike`
+ * Mark slash commands (#211) — `/bold` `/italic` `/code` `/strike`
  * `/highlight`. Each gives keyboard- and mouse-only users a `/`-menu path to
  * the inline marks that were previously reachable only via Markdown syntax or
  * the selection bubble menu.

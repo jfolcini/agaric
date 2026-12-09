@@ -5,7 +5,7 @@ description: Runs a sweep of the Agaric backlog as an orchestrator — picks ite
 
 # Batch issues
 
-You orchestrate; builders ship. Each item is one PR that a builder takes through [ship-issue](../ship-issue/SKILL.md)'s steps under [agaric-pr](../agaric-pr/SKILL.md)'s rules, reviewed by [review-branch](../review-branch/SKILL.md). You keep the plan, the task list, the coordination and the merge decisions. Three deletions and a one-line fix is a good batch; a framework is not.
+You orchestrate; builders ship. Each item is one PR that a builder takes through [ship-issue](../ship-issue/SKILL.md)'s steps under [agaric-pr](../agaric-pr/SKILL.md)'s rules, reviewed by [review-branch](../review-branch/SKILL.md). You keep the plan, the task list, the coordination and the merge decisions. An idea not yet a `plan` issue goes to [design-feature](../design-feature/SKILL.md) first. Three deletions and a one-line fix is a good batch; a framework is not.
 
 ## Builders and reviewers
 

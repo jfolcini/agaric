@@ -151,7 +151,7 @@ describe('useAutocompleteSources', () => {
   })
 
   it('priority anchor projects the numeric levels + none', () => {
-    // DOC-A7 follow-up — autocomplete must offer the real numeric priority
+    // Autocomplete must offer the real numeric priority
     // values (`PRIORITY_LEVELS`), not the stale hardcoded `A/B/C` that never
     // matched the filter parser.
     const anchor: AutocompleteAnchor = { active: 'priority', query: '', anchor: 0 }

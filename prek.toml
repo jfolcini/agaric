@@ -657,10 +657,9 @@ files = "^(src/.*\\.test\\.(ts|tsx)|scripts/check-strict-invoke-optout\\.mjs)$"
 stages = ["manual"]
 
 # axe-presence: every `*.test.tsx` under src/components/ and src/editor/
-# must include at least one axe(...) audit, per src/__tests__/AGENTS.md
-# § Accessibility audit, except the shrink-only list in
+# must include at least one axe(...) audit, except the shrink-only list in
 # scripts/axe-presence-baseline.txt (#6566).
-# WHY: a component test with no axe() audit lets accessibility regressions land — src/__tests__/AGENTS.md § Accessibility audit
+# WHY: a component test with no axe() audit lets accessibility regressions land — session 676
 [[repos]]
 repo = "local"
 [[repos.hooks]]
@@ -672,11 +671,11 @@ pass_filenames = false
 files = "^(src/(components|editor)/.*\\.test\\.tsx|scripts/(check-axe-presence\\.sh|axe-presence-baseline\\.txt))$"
 stages = ["pre-commit"]
 
-# test-file-naming: enforce the convention from src/__tests__/AGENTS.md § Test layout
+# test-file-naming: enforce the suffix convention
 # (Vitest → .test.ts/.test.tsx in src/, Playwright → .spec.ts in e2e/).
 # Mixing the suffixes silently routes a file to the wrong runner.
 # Rust tests are out of scope (rule is frontend-only). Easy half.
-# WHY: a mismatched suffix silently routes a test file to the wrong runner — src/__tests__/AGENTS.md § Test layout
+# WHY: a mismatched suffix silently routes a test file to the wrong runner — session 485
 [[repos]]
 repo = "local"
 [[repos.hooks]]

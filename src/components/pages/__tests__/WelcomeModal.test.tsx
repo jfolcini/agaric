@@ -1,5 +1,5 @@
 /**
- * Tests for WelcomeModal component (F-31).
+ * Tests for WelcomeModal component.
  *
  * Validates:
  *  - Shows when localStorage has no onboarding flag
@@ -164,7 +164,7 @@ beforeEach(() => {
   mockedUseShouldShowMobileChrome.mockReturnValue(false)
   useNavigationStore.setState({ currentView: 'journal', pendingSettingsTab: null })
   useBootStore.setState({ state: 'ready', error: null, boot: noopBoot })
-  // H-3b — WelcomeModal routes onboarding sample-page creation
+  // WelcomeModal routes onboarding sample-page creation
   // through `createPageInSpace`, which reads
   // `useSpaceStore.getState().currentSpaceId`. On a fresh first boot the
   // SpaceStore has hydrated to whichever space sorts first
@@ -312,7 +312,7 @@ describe('WelcomeModal', () => {
     expect(localStorage.getItem('agaric-onboarding-done')).toBe('true')
   })
 
-  // H-3b — page creation routes through `create_page_in_space`
+  // Page creation routes through `create_page_in_space`
   // (returns the new ULID as a plain string). Content blocks still use
   // `create_block`. So the sequence is:
   //   2× `create_page_in_space` (Getting Started + Quick Tips)

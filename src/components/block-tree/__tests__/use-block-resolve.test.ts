@@ -2429,7 +2429,7 @@ describe('onCreatePage', () => {
   })
 })
 
-// ── Error handling (H-10 fix: catch in hook, return []) ─────────────────
+// ── Error handling (catch in hook, return []) ─────────────────
 
 describe('error handling', () => {
   it('searchTags returns [] when listAllTagsInSpace rejects', async () => {

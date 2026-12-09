@@ -66,7 +66,7 @@ export function CodeLanguageSelector({
     [filter],
   )
 
-  // #215 P2-10 — when the filter matches no built-in language, let the user
+  // #215 — when the filter matches no built-in language, let the user
   // apply the raw typed string (e.g. Elixir, Kotlin, Swift, PHP, R). Lowlight
   // highlights what it knows and degrades to plain monospace otherwise.
   const customLang = filter.trim().toLowerCase()
@@ -133,7 +133,7 @@ export function CodeLanguageSelector({
         />
       ))}
       {showCustom && (
-        // #215 P2-10 — no built-in match: apply the raw typed language.
+        // #215 — no built-in match: apply the raw typed language.
         <>
           <span className="px-2 py-1 text-xs text-muted-foreground" data-testid="no-language-match">
             {t('toolbar.noLanguageMatch')}

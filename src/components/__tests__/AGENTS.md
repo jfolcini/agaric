@@ -52,17 +52,6 @@ Reference sites: `useGraphSimulation.test.ts` (act, worker), `SearchPanel.test.t
 
 ## Accessibility — every file gets an axe audit
 
-Required by the `axe-presence` prek hook, including in a file split off an existing one:
-
-```tsx
-it('has no a11y violations', async () => {
-  const { container } = render(<MyComponent />)
-  await waitFor(async () => {
-    expect(await axe(container)).toHaveNoViolations()
-  })
-})
-```
-
 One audit per distinct visual state (focused / unfocused, open / closed). axe cannot see focus loss: every dialog, menu, or popover test that closes it (confirm, cancel, Escape) asserts `document.activeElement` is back on the trigger. A dialog opened from a store or a shortcut has no `Dialog.Trigger`, so Radix returns focus to `<body>`: handle `onCloseAutoFocus` and focus the captured opener while focus is still on `<body>`, so a close that navigated keeps its focus (`CommandPalette.tsx`). The vitest DOM does not reproduce Radix's close-time focus, so pin it with `toBeFocused()` in Playwright.
 
 Informative text never fades through `opacity-*` or a `/NN` alpha on its colour token: `text-muted-foreground` already sits near 4.5:1. The vitest DOM computes no colour, so only an axe run in Playwright measures it (`e2e/closed-task-contrast.spec.ts`).
@@ -71,7 +60,7 @@ Informative text never fades through `opacity-*` or a `/NN` alpha on its colour 
 
 ### Tauri IPC
 
-Stub per command with `mockInvokeCommands` ([root § Shared setup](../../__tests__/AGENTS.md#shared-setup-srctest-setupts)). The `ipc-error-path-coverage` prek hook requires every test file for a component that invokes Tauri to carry at least one `mockRejectedValue*` / `Promise.reject` / `throw` test.
+Stub per command with `mockInvokeCommands` ([root § Shared setup](../../__tests__/AGENTS.md#shared-setup-srctest-setupts)).
 
 ### Component mocks
 
@@ -92,7 +81,7 @@ The test DOM gives the scroll container zero height, so the real `useVirtualizer
 
 ### Toast (sonner) and Radix Select
 
-Both are mocked globally. To assert on toasts, `vi.mocked(toast.error)` from a direct `sonner` import (tests may; production code goes through `@/lib/notify`, enforced by `no-direct-sonner-import`). A per-file `vi.mock` of either overrides the shared one.
+Both are mocked globally. To assert on toasts, `vi.mocked(toast.error)` from a direct `sonner` import (tests may). A per-file `vi.mock` of either overrides the shared one.
 
 ## Changing components
 

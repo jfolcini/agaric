@@ -1,4 +1,12 @@
-import { expect, test } from './helpers'
+import {
+  expect,
+  getInvokeCalls,
+  installIpcRecorder,
+  navigateToView,
+  openSettingsTab,
+  test,
+  waitForBoot,
+} from './helpers'
 
 test.describe('Settings panel @settings @pages', () => {
   test.beforeEach(async ({ page }) => {
@@ -319,5 +327,30 @@ test.describe('Settings panel @settings @pages', () => {
       'aria-selected',
       'false',
     )
+  })
+})
+
+test.describe('Settings › Tasks & reminders with notifications allowed @settings @journal', () => {
+  // The browser's grant answers the plugin's permission check, as the OS does in the app.
+  test.use({ permissions: ['notifications'] })
+
+  test('Request permission and Send test notification report back, and the test reaches the notifier', async ({
+    page,
+  }) => {
+    await waitForBoot(page)
+    await installIpcRecorder(page)
+    await navigateToView(page, 'Settings')
+    await openSettingsTab(page, 'Tasks & reminders')
+    const panel = page.getByTestId('settings-panel-notifications')
+
+    await panel.getByRole('button', { name: 'Request permission', exact: true }).click()
+    await expect(page.getByText('Notification permission granted', { exact: true })).toBeVisible()
+
+    await panel.getByRole('switch', { name: 'Remind me about due tasks' }).click()
+    await panel.getByRole('button', { name: 'Send test notification', exact: true }).click()
+    await expect(page.getByText('Test notification sent', { exact: true })).toBeVisible()
+    const calls = await getInvokeCalls(page, 'notify_task')
+    expect(calls).toHaveLength(1)
+    expect(calls[0]).toMatchObject({ notification: { title: 'Agaric test notification' } })
   })
 })

@@ -59,7 +59,7 @@ When `mcp_disconnect_all` fires mid-call, `run_connection` gives the in-flight c
 
 ## Agents
 
-`agaric-mcp` writes `AGARIC-TOKEN <token>` (`TOKEN_PREAMBLE`) before any MCP byte; `handle_connection` answers a missing or unknown token with one JSON-RPC error and closes. `dispatch_tool_call` reloads the agent on every call (`ConnectedAgent::authorize`) and refuses a space outside its list; an argument that names a space joins `SPACE_ARGS`, which `space_args_cover_every_tool_schema_5667` enforces. `last_used_ms` is stamped at most once per `LAST_USED_RESOLUTION_MS`.
+`agaric-mcp` writes `AGARIC-TOKEN <token>` (`TOKEN_PREAMBLE`) before any MCP byte; `handle_connection` answers a missing or unknown token with one JSON-RPC error and closes. `dispatch_tool_call` reloads the agent on every call (`ConnectedAgent::authorize`) and refuses a space outside its list. `last_used_ms` is stamped at most once per `LAST_USED_RESOLUTION_MS`.
 
 ## Read-only vs read-write
 

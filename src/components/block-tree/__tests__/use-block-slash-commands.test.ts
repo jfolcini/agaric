@@ -129,7 +129,7 @@ function stubSlashInvoke(overrides: TypedInvokeHandlers = {}): void {
     set_priority: (args) =>
       makeBlockRow({ id: args['blockId'] as string, priority: args['level'] as string | null }),
     list_property_keys: () => [],
-    // The F-37 `blocked_by` probe that fires when a checkbox lands on DONE;
+    // The `blocked_by` dependency warning probe that fires when a checkbox lands on DONE;
     // the old catch-all absorbed it silently.
     get_property: () => null,
     get_batch_properties: () => ({}),
@@ -841,13 +841,13 @@ describe('useBlockSlashCommands handleSlashCommand stability (#)', () => {
   })
 })
 
-// D-4 — dispatcher regression test. Asserts that every PickerItem id
+// Dispatcher regression test. Asserts that every PickerItem id
 // produced by `SLASH_COMMANDS` (plus the `h1..h6` heading family) resolves to
 // exactly one handler in the merged dispatch table — no missing kinds, no
 // exact-key collisions across sub-hooks, no prefix double-routing. Pins the
 // cross-sub-hook contract that the four category hooks together cover the
 // full command catalog.
-describe('useBlockSlashCommands dispatcher coverage (# D-4)', () => {
+describe('useBlockSlashCommands dispatcher coverage', () => {
   function getMergedTables() {
     const { result } = renderHook(
       () => {
@@ -874,7 +874,7 @@ describe('useBlockSlashCommands dispatcher coverage (# D-4)', () => {
     // `effort` and `repeat` are intentional menu-expand markers in
     // `SLASH_COMMANDS` — picking them surfaces the sub-options
     // (`effort-15m`, `repeat-daily`, …) via `searchSlashCommands`. The
-    // bare ids carry no direct handler, mirroring the pre-D-4 dispatch
+    // bare ids carry no direct handler, mirroring the pre-split dispatch
     // table. Excluded from the coverage assertion below.
     const MENU_EXPAND_IDS = new Set(['effort', 'repeat'])
     for (const cmd of SLASH_COMMANDS) {

@@ -453,10 +453,10 @@ describe('useListKeyboardNavigation', () => {
     expect(result.current.focusedIndex).toBe(0)
   })
 
-  // FE-A8 — with a `resetKey` (the logical-list identity, e.g. the search
+  // With a `resetKey` (the logical-list identity, e.g. the search
   // query), a plain `itemCount` change must CLAMP focus into the new range
   // rather than snapping it back to 0. Only a `resetKey` change resets to 0.
-  describe('resetKey (FE-A8): query-change reset vs itemCount clamp', () => {
+  describe('resetKey: query-change reset vs itemCount clamp', () => {
     it('clamps (does NOT reset) focusedIndex when itemCount shrinks — group collapse', () => {
       const { result, rerender } = renderHook(
         ({ itemCount }) => useListKeyboardNavigation({ itemCount, resetKey: 'query-1' }),

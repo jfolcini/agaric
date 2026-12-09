@@ -1632,7 +1632,7 @@ export const propertiesHandlers = {
   },
 
   // ---------------------------------------------------------------------------
-  // Draft autosave (F-17)
+  // Draft autosave
   // ---------------------------------------------------------------------------
 } satisfies Pick<
   TypedHandlers,

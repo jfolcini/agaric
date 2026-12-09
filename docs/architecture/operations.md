@@ -54,7 +54,7 @@ Go / no-go for what #6559 left open, on these numbers:
 
 ## Architectural decisions that buy responsiveness
 
-### Materializer apply-cursor semantics (C-2b)
+### Materializer apply-cursor semantics
 
 The local command path applies to the engine and SQL in its own transaction and does not move the apply cursor (`materialized_through_seq`); the snapshot pass advances it past local ops once the engine rows hold them, so a write never waits on cursor bookkeeping. Boot builds the engines from their saved rows and applies no op; a boot that cannot use those rows re-applies, idempotently in SQL (`INSERT OR IGNORE` + per-op-type guard), only the local ops committed after the last pass. Detail: [data-and-events.md](data-and-events.md) § Apply-cursor semantics.
 

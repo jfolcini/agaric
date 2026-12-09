@@ -628,7 +628,7 @@ describe('EditableBlock', () => {
       expect(mockSetFocused).not.toHaveBeenCalled()
     })
 
-    it('does not split a code block with internal newlines (B-9)', () => {
+    it('does not split a code block with internal newlines', () => {
       // A fenced code block has newlines but is a single top-level node —
       // shouldSplitOnBlur returns false, so edit() should be called, not splitBlock().
       const codeBlock = '```js\nconst a = 1\nconst b = 2\n```'
@@ -652,7 +652,7 @@ describe('EditableBlock', () => {
       expect(mockSplitBlock).not.toHaveBeenCalled()
     })
 
-    it('splits multi-paragraph content on blur (B-9)', () => {
+    it('splits multi-paragraph content on blur', () => {
       // Two paragraphs separated by a blank line — shouldSplitOnBlur returns true.
       const multiParagraph = 'paragraph one\n\nparagraph two'
       mockShouldSplitOnBlur.mockReturnValue(true)
@@ -919,9 +919,9 @@ describe('EditableBlock', () => {
     })
   })
 
-  // ── H-11: Auto-mount flushes previous editor ──────────────────────
+  // ── Auto-mount flushes previous editor ──────────────────────
 
-  describe('auto-mount flush (H-11)', () => {
+  describe('auto-mount flush', () => {
     it('unmounts and saves previous block on external focus change', () => {
       const mockMount = vi.fn()
       const mockUnmount = vi.fn(() => 'unsaved changes')
@@ -1404,9 +1404,9 @@ describe('EditableBlock', () => {
     })
   })
 
-  // ── B-5 / B-6: flushSync ensures store renders before unmount ─────
+  // ── flushSync ensures store renders before unmount ─────
 
-  describe('flushSync on blur (B-5, B-6)', () => {
+  describe('flushSync on blur', () => {
     it('calls edit() before setFocused(null) on blur so StaticBlock sees updated content', () => {
       const callOrder: string[] = []
       mockEdit.mockImplementation(() => {
@@ -1468,7 +1468,7 @@ describe('EditableBlock', () => {
       expect(callOrder).toEqual(['splitBlock', 'setFocused'])
     })
 
-    it('content is preserved after blur (not stale/empty) — B-5 regression', () => {
+    it('content is preserved after blur (not stale/empty)', () => {
       // Simulate: block has content, user arrows away, blur fires.
       // After blur, edit() must have been called so the store has the latest text.
       const mockUnmount = vi.fn(() => 'ArrowRight content')
@@ -1767,7 +1767,7 @@ describe('EditableBlock', () => {
     })
   })
 
-  // ── F-18: Draft autosave integration ──────────────────────────────
+  // ── Draft autosave integration ──────────────────────────────
 
   describe('draft autosave', () => {
     beforeEach(() => {
@@ -2120,7 +2120,7 @@ describe('EditableBlock', () => {
     })
   })
 
-  // ── F-27: Drag-and-drop and paste file attachments ─────────────────
+  // ── Drag-and-drop and paste file attachments ─────────────────
 
   describe('drag-and-drop and paste file attachments', () => {
     // The upload path reads the file to bytes and ships them over

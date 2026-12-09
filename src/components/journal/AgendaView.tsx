@@ -91,7 +91,7 @@ export function AgendaView({ onNavigateToPage }: AgendaViewProps): React.ReactEl
   // continues page 1's predicate instead of recomputing a new one.
   const [agendaToday, setAgendaToday] = useState<Date | undefined>(undefined)
   const [agendaPageTitles, setAgendaPageTitles] = useState<Map<string, string>>(new Map())
-  // Counter to force re-fetch after inline date edits (F-22)
+  // Counter to force re-fetch after inline date edits
   const [refreshKey, setRefreshKey] = useState(0)
   // #5256 — and after a task changes anywhere else, a synced peer included.
   const { invalidationKey } = useBlockPropertyEvents()

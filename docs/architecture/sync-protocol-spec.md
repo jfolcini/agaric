@@ -253,7 +253,7 @@ Initiator-only, because `HeadExchange` is. The initiator needs no reverse
 direction: it dialled a peer it had already resolved to a `peer_id`, so it
 never had to guess.
 
-**S-5 is keyed on `EndpointId`, not on a device id (#3511, #3529).** The
+**The per-peer lock is keyed on `EndpointId`, not on a device id (#3511, #3529).** The
 per-peer lock must be taken before the session runs, when the responder holds
 only the handshake-authenticated `EndpointId`; a wire field such as
 `sender_device_id` arrives with the first frame, after the connection is
@@ -634,7 +634,7 @@ Mechanics worth pinning:
   heads-derived id.
 - Authorization happens **before** the frame is dispatched, not before it is
   received. The responder's caller does `recv → authorize → dispatch`: it reads
-  the opening frame itself, checks S-1 / the #855 proof / S-5, and only then
+  the opening frame itself, checks the unpaired-device gate, the #855 proof and the per-peer lock, and only then
   hands the frame to `run_session` as `Role::Responder { opening }`. The driver
   never reads an opening frame of its own, so there is no path by which one
   reaches `handle_message` unauthorized. The order cannot be

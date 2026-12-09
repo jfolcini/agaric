@@ -2,7 +2,7 @@
 # ─────────────────────────────────────────────────────────────────────
 # axe-presence check.
 #
-# Per src/__tests__/AGENTS.md § Accessibility audit, every component test
+# Every component test
 # file (`*.test.tsx` under src/components/ and src/editor/) must include at
 # least one axe audit. Without this, accessibility regressions slip
 # through component additions because reviewers can't catch the
@@ -58,7 +58,7 @@ if [ -n "$new" ]; then
   echo "ERROR: component test files missing an axe audit:"
   while IFS= read -r f; do echo "  $f"; done <<<"$new"
   echo ""
-  echo "Add an 'a11y' it() block following src/__tests__/AGENTS.md § Accessibility audit:"
+  echo "Add an 'a11y' it() block, also in a file split off an existing one:"
   echo ""
   echo "  it('has no a11y violations', async () => {"
   echo "    const { container } = render(<MyComponent />)"
@@ -68,7 +68,8 @@ if [ -n "$new" ]; then
   echo "  })"
   echo ""
   echo "Non-rendering test files (hook-wiring only, no DOM) may opt out"
-  echo "with a '// axe-exempt: <reason>' comment instead."
+  echo "with a '// axe-exempt: <reason>' comment instead. Adding the file to"
+  echo "$BASELINE is not the fix: that list only shrinks."
 fi
 if [ -n "$stale" ]; then
   echo "ERROR: $BASELINE lists files that now audit, are exempt, or are gone:"

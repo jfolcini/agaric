@@ -1,7 +1,7 @@
 /**
  * useSearchResults — the SearchPanel results pipeline.
  *
- * FE-A18 (continues) — extracted from the SearchPanel
+ * Extracted from the SearchPanel
  * god-component. Owns the AST→IPC projection, the paginated `searchBlocks`
  * query, the inline regex-error derive, breadcrumb (page-title)
  * resolution, page grouping + collapse state, the roving keyboard-nav
@@ -209,7 +209,7 @@ export function useSearchResults({
     queryKeyRef.current = queryKey
   })
 
-  // NEW-3 — fire when there is a free-text pattern OR at least one structural
+  // Fire when there is a free-text pattern OR at least one structural
   // filter (filter-only search). #717 — HOLD while tag name→id resolution is in
   // flight: firing now would send the query without the tag constraint (a
   // transient unfiltered flash, replaced when resolution settles). Doubles as the
@@ -543,7 +543,7 @@ export function useSearchResults({
 
   const { focusedIndex, handleKeyDown: handleListKeyDown } = useListKeyboardNavigation({
     itemCount: visibleRows.length,
-    // FE-A8 — `debouncedQuery` is the query-change signal: a new query resets
+    // `debouncedQuery` is the query-change signal: a new query resets
     // focus to row 0, but a plain `itemCount` change clamps the existing focus.
     resetKey: debouncedQuery,
     homeEnd: true,

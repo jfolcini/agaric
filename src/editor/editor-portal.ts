@@ -22,7 +22,7 @@ export function focusViewToolbar(): boolean {
  * (none: nowhere) leaves it still being edited: focus moved to an overlay marked
  * `data-editor-portal`, or stayed in the wrapper, or such an overlay outside the
  * wrapper still shows. One inside the wrapper goes with the editor, so it never
- * holds a blur from outside (B-56). Radix leaves a closed overlay mounted but
+ * holds a blur from outside. Radix leaves a closed overlay mounted but
  * hidden, which `checkVisibility` sees. The view's formatting toolbar shows for
  * as long as a block is edited, so like an overlay inside the wrapper it never
  * holds a blur by showing.

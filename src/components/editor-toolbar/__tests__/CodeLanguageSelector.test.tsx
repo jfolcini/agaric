@@ -490,7 +490,7 @@ describe('CodeLanguageSelector', () => {
     })
   })
 
-  describe('custom language input (#215 P2-10)', () => {
+  describe('custom language input (#215)', () => {
     it('offers a "Use «typed»" row + no-match hint when nothing matches', async () => {
       const user = userEvent.setup()
       render(

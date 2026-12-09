@@ -190,7 +190,7 @@ describe('SearchPanel autocomplete (Phase 1)', () => {
     expect(await axe(container)).toHaveNoViolations()
   })
 
-  // NEW-1 — regex mode still applies structural filters, so the
+  // Regex mode still applies structural filters, so the
   // filter-prefix autocomplete must keep working there; only the free-text
   // (= the regex remainder) is self-suppressing because the anchor detector
   // returns null for non-prefix tokens.
@@ -246,7 +246,7 @@ describe('SearchPanel autocomplete (Phase 1)', () => {
     fireEvent.keyDown(input, { key: 'Tab' })
 
     await waitFor(() => {
-      // NEW-4 — priority autocomplete offers the numeric levels
+      // Priority autocomplete offers the numeric levels
       // (PRIORITY_LEVELS = ['1','2','3']), not the stale 'A'/'B'/'C'.
       expect(input.value).toBe('priority:1 ')
     })
