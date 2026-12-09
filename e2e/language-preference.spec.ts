@@ -158,4 +158,21 @@ test.describe('Language preference @settings @editor @journal', () => {
     await expect(page.getByRole('combobox', { name: LABELS.en.language })).toBeVisible()
     await expect(page.locator('html')).toHaveAttribute('lang', 'en')
   })
+
+  test('System after Español follows the English browser, and is kept', async ({ page }) => {
+    await openGeneral(page, LABELS.en)
+    await pickLanguage(page, LABELS.en.language, LABELS.es.option)
+    await expect(page.locator('html')).toHaveAttribute('lang', 'es')
+
+    await pickLanguage(page, LABELS.es.language, 'Sistema')
+
+    const language = page.getByRole('combobox', { name: LABELS.en.language })
+    await expect(language).toHaveText('System')
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en')
+
+    await navigateToView(page, LABELS.en.journal)
+    await expect(page.getByRole('button', { name: 'Go to today' })).toBeVisible()
+    await openGeneral(page, LABELS.en)
+    await expect(language).toHaveText('System')
+  })
 })
