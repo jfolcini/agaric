@@ -1,6 +1,6 @@
 # Agaric and Obsidian
 
-> **As of November 2026.** Agaric is described as it is on `main`, from its code and [docs/FEATURE-MAP.md](docs/FEATURE-MAP.md). Obsidian is described from its own help, site, changelog and roadmap ([Sources](#sources)); it was not installed or run. "Core" means Obsidian with its core plugins and nothing from the community directory. An Obsidian claim that could not be confirmed in those sources was left out.
+> **As of December 2026.** Agaric is described as it is on `main`, from its code and [docs/FEATURE-MAP.md](docs/FEATURE-MAP.md). Obsidian is described from its own help, site, changelog and roadmap ([Sources](#sources)); it was not installed or run. "Core" means Obsidian with its core plugins and nothing from the community directory. An Obsidian claim that could not be confirmed in those sources was left out.
 
 Obsidian is the larger, older and more widely used tool, and for most people who already use it the answer is to stay. This page says where the two differ, who is better served by which, and what an import of a vault keeps. The sibling page compares [Agaric and Logseq](COMPARISON-LOGSEQ.md).
 
@@ -18,9 +18,9 @@ Obsidian is ahead wherever files being the truth matters: other editors, any syn
 | Where notes live | Markdown files in a folder you choose | A SQLite database. A Markdown mirror folder is optional and desktop only; it can be the vault folder you already have |
 | Licence and price | Closed source, free for personal and commercial use. Sync and Publish are paid subscriptions | Free software (GPL-3.0-or-later). Nothing to buy |
 | Sync | Obsidian Sync: any network, through Obsidian's servers, end-to-end encrypted, with version history, selective sync and shared vaults. Or a third-party tool such as iCloud, Syncthing or git | Directly between your own paired devices. They pair on one local network; after that they sync from anywhere while both apps are open, through an opt-in relay run by a third party (n0, iroh's maintainers). No account, no subscription, and not a hosted service: no remote version history or selective sync. Android syncs only in the foreground |
-| Phones | iOS and Android, from the stores, with widgets and, on iOS, a share sheet and quick capture | Android as a sideloaded APK. No iOS |
+| Phones | iOS and Android, from the stores, with widgets and quick capture, and on iOS a share sheet | Android as a sideloaded APK. No iOS |
 | Extending it | A community plugin API and directory, themes, CSS snippets, a CLI and a URI scheme. Plugins are not sandboxed: they inherit the app's access | No plugins or scripting, so no third-party code runs in the app. A custom stylesheet, rebindable keys, `agaric://` links, and an MCP server |
-| Who makes it | A company with paying customers and independent security audits | One maintainer, desktop installers without a developer signature |
+| Who makes it | A company with paying customers and independent security audits | One maintainer. The desktop app is also in the Snap Store and the Microsoft Store; the installers on GitHub carry no developer signature |
 
 ## Feature by feature
 
@@ -37,11 +37,11 @@ The table is the summary. [The feature matrix](COMPARISON-OBSIDIAN-MATRIX.md) ha
 | Backlinks | Linked and unlinked mentions, and an outgoing links pane | Linked and unlinked references with filters |
 | Properties | In a note's YAML front matter, so per file: text, list, number, checkbox, date, date and time | On any block or page: text, number, date, date and time, select, reference, boolean, URL, and a list of any of them but boolean |
 | Tables of notes | Bases: table, list, cards and kanban layouts over files, with computed columns ("formulas"), summaries and grouping; dragging a kanban card changes its property | Query blocks as a list or a table whose cells edit their block's properties and task state; Advanced Query with grouping, summaries and a board whose cards move by dragging or from a menu. Rows are blocks. No computed columns (Bases calls them formulas), no cards layout |
-| Tags | `#tag` and nested `#a/b`; clicking a tag searches for it | `#tag` and nested `#a/b`, renamed everywhere from one place; boolean tag queries; each tag has a page for notes on it and the properties its blocks are offered |
-| Tasks | Checkboxes and `task:` search in core. The help documents no due dates, priorities or recurrence for tasks; community plugins such as Tasks add them | States, priorities, due and scheduled dates and repeat rules on any block; an Agenda; due-date notifications on desktop. Reads and writes the Tasks plugin's emoji fields on import and export |
+| Tags | `#tag` and nested `#a/b`, renamed, moved and nested from the Tags view; clicking a tag searches for it | `#tag` and nested `#a/b`, renamed everywhere from one place; boolean tag queries; each tag has a page for notes on it and the properties its blocks are offered |
+| Tasks | Checkboxes and `task:` search in core. The help documents no due dates, priorities or recurrence for tasks; community plugins such as Tasks add them | States, priorities, due and scheduled dates and repeat rules on any block; an Agenda; due-date notifications on desktop and Android while the app runs. Reads and writes the Tasks plugin's emoji fields on import and export |
 | Daily notes | A core plugin: one note per day from a template | A journal with day, week, month, stream and agenda views |
 | Search | Operators (`file:`, `path:`, `tag:`, `task:`, `[property:value]`), regex, `OR`, negation, embedded queries | Full-text search with typed filters (`tag:`, `state:`, `due:`, `prop:`), regex, find and replace in a page and across pages, query blocks |
-| Canvas | Core, saved as JSON Canvas | None |
+| Canvas | Core: cards of text, notes, media and web pages, with groups, saved as JSON Canvas | A page can be a canvas: its blocks as cards with shapes, colours and labelled connectors, edited by mouse, keyboard or a tablet finger, viewed on a phone. No groups, no note or file cards, not JSON Canvas |
 | Graph | Global and local, with colour groups | Global and local |
 | Windows | Tabs, stacked tabs, pop-out windows, saved workspaces | Tabs, back and forward. On desktop a second page can sit beside the first in a side pane, read-only |
 | Contexts | Separate vaults | Spaces inside one database, each with its own journal, pages, tags and property definitions |
@@ -62,11 +62,11 @@ The table is the summary. [The feature matrix](COMPARISON-OBSIDIAN-MATRIX.md) ha
 - **Your devices never share a network to pair on**, or you use an iPhone or iPad.
 - **You want plugins**, community themes, a CLI, or a workflow someone has already built.
 - **You keep a database of notes**: Bases' cards layout and computed columns (#6757), over files, with a board for any property.
-- **You think visually**: Canvas, and drawing through plugins.
+- **You think visually**: a Canvas that holds notes, files and web pages in an open format, sketches on mobile, and drawing through plugins.
 - **You clip the web, publish a site, or share a vault.**
 - **You want Vim keys, multiple cursors, split or pop-out windows.**
 - **You need the interface in a language Agaric does not ship yet**, or laid out right to left.
-- **You want a company, security audits and store builds behind the tool.**
+- **You want a company, security audits and phone apps in the stores behind the tool.**
 
 ## Where Agaric is the better tool
 
@@ -100,7 +100,7 @@ An export from Agaric is Markdown that Obsidian reads: wikilinks, `^id` block li
 
 - **Your notes live in a database.** On desktop the vault folder can stay in step with it (#6540), for a second editor, git or a script, but only one Agaric device can mirror a folder, phones mirror nothing, and a device that keeps a vault in place mirrors no other space.
 - **Every paragraph is a block.** A page is an outline, with a handle per paragraph, until you turn on page mode (off by default, #6536). There is no reading view, and long pages past the page-mode cap stay in blocks (#6224).
-- **Your plugins do not come with you.** Dataview and Templater blocks arrive as code, and there is no Canvas, Excalidraw, or community theme. Tasks-plugin dates, priorities and recurrence are the exception: Agaric reads them as its own.
+- **Your plugins do not come with you.** Dataview and Templater blocks arrive as code, and there is no Excalidraw or community theme. A `.canvas` file is not imported; a canvas is rebuilt as a page of cards. Tasks-plugin dates, priorities and recurrence are the exception: Agaric reads them as its own.
 - **No folders.** A note in `Projects/Plan.md` becomes the page `Projects/Plan`; spaces, not folders, separate work from personal.
 - **A date and time arrives as text** under a key the space has not declared Date & time (#6758). Lists are kept: `authors: [a, b]` stays two values.
 - **One page to edit at a time.** On desktop a second page opens beside it in a read-only side pane, but there is no other split, no pop-out window, no saved workspace (#6550).
@@ -112,11 +112,11 @@ An export from Agaric is Markdown that Obsidian reads: wikilinks, `^id` block li
 
 ## Sources
 
-Obsidian, read in November 2026:
+Obsidian, read in November and December 2026:
 
 - <https://obsidian.md/pricing>, <https://obsidian.md/sync>, <https://obsidian.md/license>, <https://obsidian.md/privacy>, <https://obsidian.md/security>, <https://obsidian.md/download>
-- <https://obsidian.md/changelog> and <https://obsidian.md/roadmap>
+- <https://obsidian.md/changelog> and <https://obsidian.md/roadmap>, including 1.16.0: <https://obsidian.md/changelog/2026-12-02-desktop-v1.16.0/>, <https://obsidian.md/changelog/2026-12-02-mobile-v1.16.0/>
 - The help, from its source at <https://github.com/obsidianmd/obsidian-help>: storage, properties, tags, internal links and embeds, Bases and its layouts, search, core plugins, file recovery, PDFs, Sync (security, plans, conflicts, selective sync, shared vaults, headless), plugin security, the CLI, the URI scheme, mobile, import, Web Clipper
 - <https://github.com/obsidianmd/obsidian-releases>, for the statement that Obsidian is not open source
 
-Not confirmed from those sources, and so not claimed above: whether community plugins run on mobile, whether search indexes attachment text, read aloud in Obsidian, and what the Tasks and Dataview plugins do beyond the fields Agaric's importer reads.
+Not confirmed from those sources, and so not claimed above: whether search indexes attachment text, read aloud in Obsidian, and what the Tasks and Dataview plugins do beyond the fields Agaric's importer reads.

@@ -37,7 +37,7 @@ async function createInOpenDialog(page: Page, title: string): Promise<void> {
   await expect(page.locator('[aria-label="Page title"]')).toHaveText(title)
 }
 
-test.describe('New page dialog (desktop) @pages @mobile', () => {
+test.describe('New page dialog (desktop) @pages @mobile @search @settings', () => {
   test.beforeEach(async ({ page }) => {
     await waitForBoot(page)
   })

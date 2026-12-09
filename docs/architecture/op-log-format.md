@@ -6,7 +6,7 @@ verifying a row's hash chain. It is precise enough that a non-Rust
 implementation can recompute hashes byte-identically and verify a row it
 holds.
 
-**Scope note (#2473, #2481).** This document does **not** describe the
+**Scope note.** This document does **not** describe the
 production *state* interchange — that is Loro CRDT bytes, specified in
 [sync-protocol-spec.md](./sync-protocol-spec.md); implement *that* doc to
 build an interoperable client, not this one. **State** flows only through
@@ -15,13 +15,13 @@ replay reconstructs only *locally-authored* content — #2504), and inbound
 Loro sync lands remote state via CRDT import + SQL projection, never as
 op_log rows.
 
-Since **#2481 phase 1** the op_log is *not* strictly device-local, though:
-the audit-only replication sub-flow (`SyncMessage::OpLogBatch`, streamed
-after the `LoroSync` deltas) now inserts **foreign** devices' op records
-here as append-only, hash-verified **audit metadata** — stored with
+The op_log is *not* strictly device-local, though: the audit-only
+replication sub-flow (`SyncMessage::OpLogBatch`, streamed after the
+`LoroSync` deltas) inserts **foreign** devices' op records here as
+append-only, hash-verified **audit metadata** — stored with
 `is_replicated = 1` and **never applied to state** (the boot-replay walk,
 materializer, and undo path all filter `is_replicated = 0`). The ingest
-path is `insert_replicated_op`. So the op log is now
+path is `insert_replicated_op`. So the op log is
 **globally-replicated for audit/History/attribution but device-local for
 state**. The "Validity rules" section below describes that path.
 
@@ -45,12 +45,14 @@ those functions are authoritative.
 The current shape is defined by migration `0001_initial.sql` and rebuilt
 (promoted to `STRICT`, `created_at` retyped to INTEGER) in
 `0079_op_log_created_at_ms.sql`. Additive columns came from `0030`
-(`block_id`), `0033` (`origin`), and `0064` (`attachment_id`).
+(`block_id`), `0033` (`origin`), `0064` (`attachment_id`), `0090`
+(`is_undo`), `0099` (`is_replicated`) and `0101` (`reverses_device_id`,
+`reverses_seq`).
 
 | Column | Type | Hash? | Notes |
 | --- | --- | --- | --- |
 | `device_id` | `TEXT NOT NULL` | yes | Originating device UUID. Part of the PK and the preimage. |
-| `seq` | `INTEGER NOT NULL` | yes | Per-device monotonic counter (`COALESCE(MAX(seq), 0) + 1 WHERE device_id = ?`). Part of the PK and the preimage. |
+| `seq` | `INTEGER NOT NULL` | yes | Per-device monotonic counter (`COALESCE(MAX(seq), 0) + 1 WHERE device_id = ?`, floored by the device's durable high-water mark: `next_seq_for_device`). Part of the PK and the preimage. |
 | `parent_seqs` | `TEXT` (nullable) | yes | JSON array of `[device_id, seq]` parent pointers, or `NULL` for the genesis op (`seq = 1`). |
 | `hash` | `TEXT NOT NULL` | n/a | The 64-char lowercase-hex `blake3` digest of the preimage. Self-referential, so it is *not* itself an input. |
 | `op_type` | `TEXT NOT NULL` | yes | snake_case op-type tag (e.g. `create_block`). |
@@ -59,13 +61,17 @@ The current shape is defined by migration `0001_initial.sql` and rebuilt
 | `block_id` | `TEXT` (nullable) | no | Denormalized index column (`0030`). Derivable from `payload`; `NULL` for `delete_attachment`. |
 | `origin` | `TEXT NOT NULL DEFAULT 'user'` | no | Local attribution: `user` or `agent:<name>`. Deliberately excluded from the preimage. |
 | `attachment_id` | `TEXT` (nullable) | no | Denormalized index column (`0064`); set only for `add_attachment` / `delete_attachment`. |
+| `is_undo` | `INTEGER NOT NULL DEFAULT 0` | no | Local provenance: the op was appended by an undo path (`0090`). |
+| `is_replicated` | `INTEGER NOT NULL DEFAULT 0` | no | `1` on a foreign device's audit record (`0099`); every state path filters `is_replicated = 0`. |
+| `reverses_device_id`, `reverses_seq` | `TEXT`, `INTEGER` (nullable) | no | Local provenance: the op an undo or redo reverses (`0101`), read by the ref-addressed undo's already-reversed guard. |
 
 Primary key: `(device_id, seq)`.
 
 **Load-bearing for the hash** are exactly five fields, in this order:
 `device_id`, `seq`, `parent_seqs`, `op_type`, `payload`. Everything else
-(`hash` itself, `created_at`, `block_id`, `origin`, `attachment_id`) is
-either the output or local-only / derivable metadata and **must not**
+(`hash` itself, `created_at`, `block_id`, `origin`, `attachment_id`,
+`is_undo`, `is_replicated`, `reverses_*`) is either the output or
+local-only / derivable metadata and **must not**
 enter the preimage. In particular, `origin` is excluded so the same
 logical op tagged `user` on one device and `agent:claude` on another still
 hash-matches during sync.
@@ -142,11 +148,11 @@ client must produce the identical canonical form:
   field is declared omit-when-absent (the `skip_serializing_if =
   "Option::is_none"` attributes in `op.rs`):
   `create_block.position` / `create_block.index` and `move_block.new_index`
-  (the post-#400 sibling-slot fields), `add_attachment.content_hash`
-  (#5728), `delete_property.prior` (#5918), `set_property.prior` (#6014),
-  `move_block.prior` and `edit_block.prior_text` (#6046), and
-  `value_list` wherever a property value is carried (#6741) and a
-  definition's `description`, are **omitted entirely** when `None`, as a
+  (the sibling-slot fields), `add_attachment.content_hash`,
+  `delete_property.prior`, `set_property.prior`, `move_block.prior` and
+  `edit_block.prior_text`, and `value_list` wherever a property value is
+  carried and a definition's `description`, are **omitted entirely** when
+  `None`, as a
   definition's `multiple` is when `false`,
   whereas e.g. the five scalar `set_property.value_*` fields (and
   the same five inside a present `prior`, and `parent_id` inside a present
@@ -225,7 +231,7 @@ the rationale.
 These are the checks the remote-op ingest core (`agaric_engine::dag`)
 runs on an op record before landing it (mirrored by `verify_op_record`
 for the hash-only check). The one caller is `insert_replicated_op`, the
-wire shim over `dag::ingest_replicated_record` (#2481 audit-only
+wire shim over `dag::ingest_replicated_record` (audit-only
 replication): the row is stamped `is_replicated = 1`, the transfer-carried
 `origin` attribution is preserved, and audit rows are **never applied to
 state** — the `is_replicated = 0` filter keeps them out of boot replay and
@@ -243,7 +249,7 @@ The rules:
    breaks the hash — readers do **not** separately re-validate that
    `parent_seqs` is in canonical sorted order.
 
-2. **Parents are checked, not required (audit-mode relaxation, #2481).**
+2. **Parents are checked, not required (audit-mode relaxation).**
    Every `[device_id, seq]` entry in `parent_seqs` is looked up in
    `op_log`; the genesis op has no parents. An unresolved parent caused by
    the *peer's own* compaction of its early history **lands with a `warn!`
@@ -267,8 +273,8 @@ The rules:
    one non-null value field — `validate_set_property`). Those are enforced
    at the command layer before append, not re-checked on the read side.
 
-Note that `created_at`, `origin`, `block_id`, and `attachment_id` are
-**not** part of validity in the hash sense: two replicas may legitimately
-hold different `origin` values (or repopulate the denormalized
-`block_id` / `attachment_id` index columns locally) for the same op, and
-the op still verifies.
+Note that the columns outside the preimage are **not** part of validity in
+the hash sense: two replicas may legitimately hold different `origin` or
+provenance values (or repopulate the denormalized `block_id` /
+`attachment_id` index columns locally) for the same op, and the op still
+verifies.

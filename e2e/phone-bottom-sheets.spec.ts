@@ -142,7 +142,7 @@ async function toastOnSearch(page: Page): Promise<Locator> {
   return toast
 }
 
-test.describe('Phone overlays are bottom sheets (#5931) @mobile @editor @pages @search', () => {
+test.describe('Phone overlays are bottom sheets (#5931) @mobile @editor @pages @search @settings', () => {
   test.use({
     viewport: { width: 390, height: 844 },
     hasTouch: iPhone13.hasTouch,
@@ -689,7 +689,7 @@ const codeFilter = (page: Page) => page.getByRole('textbox', { name: 'Code block
 // One rule, `usePhoneLayout`, makes a popover holding a field, the four
 // dialogs that were still centred, and every menu a bottom sheet on a phone
 // (#7040 M8, M9, S13); a desktop keeps them anchored or centred.
-test.describe('Phone popovers with a field, dialogs and menus are bottom sheets (#7040) @mobile @editor @pages @spaces', () => {
+test.describe('Phone popovers with a field, dialogs and menus are bottom sheets (#7040) @mobile @editor @pages @spaces @attachments', () => {
   test.use({
     viewport: { width: 412, height: 915 },
     hasTouch: iPhone13.hasTouch,

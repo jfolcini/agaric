@@ -1,44 +1,32 @@
 <!-- markdownlint-disable MD060 -->
 # List Ergonomics — Block-level vs Per-line Formatting
 
-Analysis and design proposal for issue #3000. Companion to
+The list model decided on #3000: why list-ness is a block attribute, how it is
+stored and drawn, and the markdown round-trip contract it relies on. Companion to
 `docs/architecture/editor-and-content.md` (content format + serializer contract)
-and `docs/features/editor.md` (user-facing editor behaviour). Records the
-decision made on #3000, benchmarks it against comparable tools, and specifies
-the model precisely enough to drive the follow-up implementation work.
+and `docs/features/editor.md` (user-facing editor behaviour).
 
 ## Context
 
-Agaric is a block outliner: every block is a row in the `blocks` table
-(`src-tauri/migrations/0001_initial.sql:5`), nesting is `parent_id` + `position`
-(same file, lines 9–10), and structure is edited with indent / dedent
-(`PageBlockState.indent` / `dedent` in `src/stores/page-blocks-types.ts`). A single **roving** ProseMirror editor
-mounts on the focused block and unmounts on blur; every other block renders as
-static HTML (`src/editor/use-roving-editor.ts:1`, `docs/architecture/editor-and-content.md`
-§ Roving-editor invariant).
+Agaric is a block outliner: every block is a row in the `blocks` table, nesting
+is `parent_id` + `position`, and structure is edited with indent / dedent
+(`PageBlockState.indent` / `dedent` in `src/stores/page-blocks-types.ts`). A
+single **roving** ProseMirror editor mounts on the focused block; every other
+block renders static (`docs/architecture/editor-and-content.md` § Roving-editor
+invariant).
 
-Against that grain, ordered/unordered lists are currently modelled **inside** a
-block as real ProseMirror `bulletList` / `orderedList` / `listItem` nodes
-(stock `@tiptap/extension-list`, `src/editor/use-roving-editor.ts:24`). List-ness is also
-baked into the block's markdown `content` string as a `-` / `1.` prefix, and
-created by prepending that prefix to the text (`src/components/block-tree/use-block-tree-event-listeners.ts:195`,
-`src/lib/block-type-convert.ts:161-166`). The visible marker comes from the browser's native
-CSS list-marker on `<ul>`/`<ol>` (`src/index.css:1176`), not from anything
-agaric draws.
+Against that grain, lists were modelled **inside** a block as ProseMirror
+`bulletList` / `orderedList` / `listItem` nodes (stock `@tiptap/extension-list`),
+with the `-` / `1.` prefix baked into the block's markdown `content` and the
+marker drawn by the browser's native CSS list-marker. That is a *second,
+in-block* tree competing with the outliner's own — two indentation mechanisms,
+two notions of "an item", and a marker whose lifecycle (`splitListItem` on
+Enter, native disc on a `<ul>`) is disconnected from every other block. It
+produced #2999 (marker and content split onto separate lines).
 
-This is the "odd fit" the issue names: lists neither apply to the whole block
-nor are they cleanly fenced. They live as a *second, in-block* tree that
-competes with the outliner's *own* tree — two indentation mechanisms, two
-notions of "an item", and a marker whose lifecycle (`splitListItem` on Enter,
-native disc on a `<ul>`) is disconnected from how every other block behaves. It
-produced the concrete bug in #2999 (marker and content split onto separate
-lines) and a latent markdown round-trip bug (see § Round-trip).
-
-**Goal (from the issue):** a block should carry as much or as little formatting
-as the writer wants, *without forcing one-block-per-line* — one item per block
-allowed as an option, not a requirement. Deliverable: an analysis of writing
-ergonomics benchmarked against org-mode, Obsidian, Logseq, and Notion, plus a
-design proposal for how lists/blocks should compose.
+**Goal:** a block carries as much or as little formatting as the writer wants,
+*without forcing one-block-per-line* — one item per block allowed as an option,
+not a requirement.
 
 ## How the four reference tools handle list/outline writing
 
@@ -73,7 +61,7 @@ agaric's deliberate choice *not* to force a bullet on every block (unlike
 Logseq). The marker is therefore information-bearing and must render as a
 first-class inline decoration, not as native `<ul>` chrome.
 
-## Decision (recorded on #3000, 2026-07-22)
+## Decision
 
 1. **List-ness is a block-node attribute** `listStyle: none | bullet | ordered`
    (default `none`). It is **not** a markdown prefix baked into `content`, and
@@ -85,8 +73,9 @@ first-class inline decoration, not as native `<ul>` chrome.
    Only a list block shows one, in block mode and page mode: a block whose text
    opens with anything but a paragraph shows none whatever `listStyle` it holds,
    and one whose text stops opening with a paragraph leaves the list
-   (maintainer's rule, 2026-10-28; `showsListMarker`, `src/lib/list-style.ts`).
-   A task is a third list kind (#5691 D3): a block holding a task state shows
+   (`showsListMarker`, `src/lib/list-style.ts`). The editor draws it with
+   `ListMarkerDecoration`, the static block with `ListMarker`.
+   A task is a third list kind: a block holding a task state shows
    its checkbox and no marker, whatever `listStyle` it holds, and is numbered
    as a plain block, so a task ends a numbered run (`shownListStyle`). The
    kinds are exclusive on write: making a block a task clears its list style
@@ -94,49 +83,36 @@ first-class inline decoration, not as native `<ul>` chrome.
    state (`clearTaskStates`), each once the kind picked is written.
 3. **Ordered numbers are computed**, not stored: the number is the block's
    position among consecutive same-`listStyle`, same-depth siblings, recomputed
-   on reorder/insert. An ordered list inside one block's text is different: it
-   keeps the number it starts at and counts on from it (`serializeOrderedList`,
-   `parseOrderedList`; #6530), so an imported `5.` is not rewritten as `1.`.
+   on reorder/insert (`src/lib/list-ordinals.ts`). An ordered list inside one
+   block's text is different: it keeps the number it starts at and counts on
+   from it (`serializeOrderedList`, `parseOrderedList`), so an imported `5.` is not rewritten as `1.`.
 4. **Nesting stays the block tree** (Tab / Shift-Tab → indent/dedent). No second
-   indent mechanism inside a block. This retires the in-block PM list node
-   entirely.
+   indent mechanism inside a block.
 5. **Grain dial:** `Enter` = new sibling block (fine-grained, one item per
    block); `Shift+Enter` = soft line break inside the block (coarse-grained,
    multi-line block). A block holds as much or as little as the writer wants —
-   splitting is optional, satisfying the #3000 goal.
+   splitting is optional.
 6. **Backspace at line start = strip style, then merge:** first press
    `bullet/ordered → none`; second press merges into the block above. Matches
-   Notion and fixes the "merge into the wrong place" behaviour from #2999.
+   Notion.
 
 **Rationale:** at the outliner-block level agaric paints *no* default marker (a
-plain paragraph block has no bullet — the native disc in `index.css:1176` only
-appears for an explicitly-created *in-block* `<ul>`, which this model removes).
+plain paragraph block has no bullet — the native disc only appears for an
+in-block `<ul>`).
 So a marker is information-bearing (keep both `bullet` and `ordered`), but the
 gutter is off-limits — hence an inline content-column decoration rather than
 gutter chrome or a schema-bending list node.
 
 ### Where the attribute is stored
 
-Agaric already has a generic, migration-free home for block attributes: the
-`block_properties` key/value table (`src-tauri/migrations/0001_initial.sql:25`, typed value columns;
-schema registry in `property_definitions`, `src-tauri/migrations/0011_property_definitions.sql:2`).
-Two options were considered:
-
-- **`block_properties` row (recommended).** Store `listStyle` as a `value_text`
-  property with a `select`-type definition for its allowed values (built in
-  since #5841: `BUILTIN_PROPERTY_DEFS`). **No `blocks` schema change**, no `BlockRow` change, no touching the
-  ~20 `query_as!` sites. Reserved-key gate in `src-tauri/agaric-store/src/op.rs:489` is only for the five
-  column-backed keys, so `listStyle` is unaffected. Reuses `set_property` /
-  `get_property` (`src/lib/bindings.ts`, `src/components/block-tree/use-block-properties.ts:101`).
-- **Column-backed on `blocks` (not recommended for v1).** Only justified if
-  ordered-number recomputation needs an indexed SQL query over siblings, which
-  it does not (the sibling set is already materialised in the per-page store,
-  `PageBlockState.blocks` in `src/stores/page-blocks-types.ts`). Column-backing costs an `ALTER TABLE`, updates to
-  all four column-list consts in `src-tauri/agaric-store/src/pagination/block_row_columns.rs:64`, every `query_as!`,
-  the `BlockRow` / `ActiveBlockRow` structs, and the generated `bindings.ts`.
-
-Recommendation: **`block_properties`**. Revisit column-backing only if a future
-query needs to filter/sort blocks by list style at the database level.
+`listStyle` is a `block_properties` row (`value_text` `bullet` or `ordered`; no
+row means `none`) with a built-in `select` definition in
+`BUILTIN_PROPERTY_DEFS`; `src/lib/list-style.ts` owns the key and the
+read/write helpers. A `blocks` column was rejected: ordered-number computation
+needs no indexed SQL over siblings (the sibling set is already in the per-page
+store, `PageBlockState.blocks`), and a column costs an `ALTER TABLE`, every
+`BlockRow` column list and `query_as!` site, and the generated bindings.
+Revisit only if a query must filter or sort blocks by list style in SQL.
 
 ## Markdown round-trip (export → import → export)
 
@@ -173,7 +149,7 @@ Three requirements to actually get idempotence:
    widening — those productions are anchored at column 0.
 
    **Escape leading whitespace too** (`serializeBlockSequence`,
-   `markdown-serialize.ts`; #4071/#4076). A paragraph is the only block whose
+   `markdown-serialize.ts`). A paragraph is the only block whose
    stored text can *begin* with whitespace, and leading whitespace is also how
    a list item's nested content is spelled, so an unescaped one can be read
    back as structure rather than content. Export therefore prefixes `\` to a
@@ -184,7 +160,7 @@ Three requirements to actually get idempotence:
    leading whitespace run contains a **tab** (the importer rewrites such a run
    as the columns it occupies, so the bytes never come back — this arm applies
    to every line of a multi-line paragraph, and at any position), and on every
-   line of a paragraph that is a list item's **non-leading child** (#4050),
+   line of a paragraph that is a list item's **non-leading child**,
    where import drops whatever indentation the item dedent leaves rather than
    storing it as text — so there the escape is the only way a leading space is
    text, and one space is already enough to need it. `\<space>` and
@@ -205,11 +181,8 @@ Three requirements to actually get idempotence:
    `stripBlockMarker` and `processCheckboxSyntax`
    (`src/lib/block-utils.ts`) build their list-marker regexes from the same
    `MARKER_INDENT_SRC` fragment as the parser, so an indented marker is
-   classified identically on both sides — a two-space-indented `- x` no longer
-   renders as a bullet list while reporting "paragraph" in Turn-into, and an
-   indented `- [ ] x` folds into the `todo_state` column like its unindented
-   twin. Only the *escaping* half above remains.
-3. **Import tolerance: up to `MAX_MARKER_INDENT` (3) spaces before a marker**
+   classified identically on both sides.
+3. **Import tolerance: up to `MAX_MARKER_INDENT` spaces before a marker**
    (`markdown-parse/vocab.ts`). CommonMark allows up to three spaces before a
    block start; a fourth begins indented-code territory. That tolerance is what
    makes foreign markdown nested by **four** spaces import as a real sub-list:
@@ -223,12 +196,11 @@ Three requirements to actually get idempotence:
    export never emits that, but a foreign document can. What the dedent leaves
    on such a line is indentation, not text, so it is dropped: `- parent` +
    six-space `- child` stores the paragraph `- child` and re-exports it as
-   `\- child` at the one-level nest indent, where before #4050 the four residual
-   spaces stayed in the text.
+   `\- child` at the one-level nest indent.
 4. **Indentation is counted in COLUMNS, and a tab is a column count** — a tab
    advances to the next 4-column stop (CommonMark §2.2), not to a fixed number
-   of spaces (`leadingIndent`, `markdown-common.ts`, shared by both halves
-   since #4071; `dedentColumns`, `markdown-parse/parser.ts`; #4052). Two
+   of spaces (`leadingIndent`, `markdown-common.ts`, shared by both halves;
+   `dedentColumns`, `markdown-parse/parser.ts`). Two
    consequences follow from the arithmetic above: a tab-indented
    marker is *never* a marker on its own line (a tab inside leading whitespace
    always reaches column 4, past the tolerance), while a tab-indented **child**
@@ -239,12 +211,12 @@ Three requirements to actually get idempotence:
    *unescaped* leading whitespace is indentation and is stored as the columns
    it occupies, which is what gives a tab-indented foreign paragraph a fixed
    point at all — except on a list item's nested lines, where the item dedent
-   has already spent the indentation and the rest is dropped (#4050). An **escaped** leading tab (`\<tab>`, item 2 above) is content
+   has already spent the indentation and the rest is dropped. An **escaped** leading tab (`\<tab>`, item 2 above) is content
    and is stored as the tab — which is why export has to re-escape it, or the
    next import would measure it as columns and the pair would converge only on
    the second pass.
 5. **Line endings are not part of the document** — `parse` consumes `\r\n` as
-   one line ending (`splitLines`, `markdown-parse/parser.ts`; #4051), so a
+   one line ending (`splitLines`, `markdown-parse/parser.ts`), so a
    document written by a Windows editor imports as its LF twin instead of
    leaving a `\r` on every line, where it both defeats the `^…$`-anchored
    productions and lands inside stored text. Import therefore normalises CRLF
@@ -257,7 +229,7 @@ Three requirements to actually get idempotence:
 Rules 4 and 5 describe the TypeScript parser, which reads a block's STORED
 content (the editor and the at-rest renderer). A markdown file read from disk,
 a source-mode buffer and a paste of more than one line all go through the Rust
-grammar instead (`src-tauri/agaric-engine/src/import/`, #5160 Phase 2a), which
+grammar instead (`src-tauri/agaric-engine/src/import/`), which
 decides:
 
 - **Lone `\r`** — `parse_logseq_markdown` and `source_outline` normalise `\r\n`
@@ -266,14 +238,14 @@ decides:
   (rule 5). So `a\rb` is two blocks imported from disk and one paragraph holding
   a CR once stored.
 - **Tabs are kept, and a tab reaches the next tab stop** — the grammar stores
-  tabs as written (a fence keeps its blank lines and tabs verbatim, #5168).
+  tabs as written (a fence keeps its blank lines and tabs verbatim).
   Depth is not arithmetic on the indentation but the stack of open blocks: a new
   block nests under the innermost open block whose content column it reaches
   (`Scan::pop_to`, `Open::owns_from`), so `- a` / four-space `- b` / eight-space
   `- c` is depths 0, 1, 2, and so is the same outline indented by one tab per
   level. `indent_columns` advances a tab to the next multiple of four columns on
-  the way in, as CommonMark's tab stops do, so `1. a` / tab `1. b` nests too
-  (decision 2, #6277), and `dedent` spends it the same way when a continuation
+  the way in, as CommonMark's tab stops do, so `1. a` / tab `1. b` nests too,
+  and `dedent` spends it the same way when a continuation
   line is folded into its block, so a tab that starts before the content column
   is indentation and a tab past it stays in the text. A tab after a marker —
   `-\t`, `#\t`, `key::\t` — is the marker's space in every mode.
@@ -303,68 +275,36 @@ markdown. This is idempotent **only** if exporter and importer honour, byte for
 byte, **CommonMark's list-item continuation rule**: a line indented to the
 item's *content column* is a lazy continuation / soft break (same block); a line
 that is itself a deeper marker is a child block. `collectListItem`
-(`markdown-parse/parser.ts`) now implements the "content column = marker width"
-half of that convention (#4019): it measures the column from the item's **own**
+(`markdown-parse/parser.ts`) implements the "content column = marker width"
+half of that convention: it measures the column from the item's **own**
 marker and dedents nested lines by exactly one content column. Indentation
 beyond that column is still indentation, not content: it is dropped rather than
 stored, so a four-space continuation line imports as `continued` rather than
-keeping the dedent's two residual spaces in the text (#4050). The remaining half — a continuation line JOINING the
+keeping the dedent's two residual spaces in the text. The remaining half — a continuation line JOINING the
 item's paragraph instead of becoming a second one, and lazy continuation across
 an unindented line — is still unimplemented and must be pinned down before
 building the coarse option; the single-line model needs no such rule and should
 ship first.
 
-## Compatibility with existing content
+## Legacy in-block lists and remaining work
 
-Existing documents contain real `bulletList`/`orderedList` nodes and `-`/`1.`
-prefixes in `blocks.content`. Migration is **lossless and lazy**, done entirely
-in the FE serializer round-trip — no data migration:
+Existing documents still contain in-block `bulletList` / `orderedList` nodes and
+`-` / `1.` prefixes in `blocks.content`; the TipTap `BulletList` / `OrderedList`
+/ `ListItem` extensions stay registered (`use-roving-editor.ts`) and the
+serializer and parser still read and write them. Still to do, in order:
 
-- **Parse:** a block whose content is a single-item list marker becomes a block
-  with `listStyle = bullet|ordered` and the marker stripped from `content`. A
-  block whose content is a *multi-item* list (created today by the toolbar or a
-  paste) is split into one block per item on blur, reusing the existing
-  auto-split path (`shouldSplitOnBlur` / `splitBlock`,
-  `docs/architecture/editor-and-content.md` § Auto-split on blur), each carrying
-  the `listStyle` attribute.
-- **Serialize:** emit the marker from `listStyle` instead of from an in-block
-  list node. The `bulletList`/`orderedList` serializers
-  (`src/editor/markdown-serialize.ts:1143-1160`) and parsers stay only as long as needed to read
-  legacy multi-item content, then can be retired once no content produces them.
-- **Read-only renderer:** `RichContentRenderer/marks/orderedList.tsx` and
-  `marks/block.tsx` gain a path that draws the computed marker for a
-  `listStyle` block, mirroring the editor decoration.
-
-## Proposed implementation roadmap (follow-up issues)
-
-This document is the #3000 deliverable (analysis + design). The build is
-sequenced as separate slices so each is independently shippable and testable:
-
-1. **Round-trip bug fix (standalone, small).** Make `stripBlockMarker` /
-   `convertBlockContent` escape marker-like plain content per the contract
-   above; extend `leading-block-markers.test.ts`. Ships without any of the model
-   work and removes a real latent bug.
-2. **`listStyle` attribute + storage.** Add the `select` property definition
-   (seed migration), thread `listStyle` through the block model on the FE, wire
-   `set_property`/`get_property`. No `blocks` schema change.
-3. **Marker decoration.** Render the leading inline decoration in the editor
-   (widget decoration / `::before` in the content column) and the matching path
-   in the read-only renderer; delete the native `<ul>/<ol>` CSS reliance
-   (`index.css:1176`) for the outliner path. Guard with the #2999 marker test.
-4. **Ordered-number computation.** Compute the ordinal from consecutive
-   same-style, same-depth siblings in the per-page store; recompute on
-   reorder/insert.
-5. **Keyboard grain + backspace.** `Enter` = sibling block, `Shift+Enter` = soft
-   break (largely already the outliner default — `src/editor/use-block-keyboard.ts:365`),
-   and Backspace-at-start strip-then-merge (`src/editor/use-block-keyboard.ts:439`).
-6. **Legacy list retirement.** Once content no longer produces in-block list
-   nodes, remove the TipTap `BulletList`/`OrderedList`/`ListItem` extensions and
-   collapse the serializer/parser to single-block markers.
-7. **Coarse multi-line option.** Only after the CommonMark continuation rule is
+1. **Round-trip fix.** Make `stripBlockMarker` / `convertBlockContent` escape
+   marker-like plain content per the contract above; extend
+   `leading-block-markers.test.ts`.
+2. **Legacy list retirement.** Convert legacy content lazily in the FE
+   serializer round-trip, with no data migration: a single-item list block
+   becomes a `listStyle` block with the marker stripped, a multi-item one is
+   split one block per item through the auto-split path (`shouldSplitOnBlur` /
+   `splitBlock`, `docs/architecture/editor-and-content.md` § Auto-split on
+   blur). Once no content produces in-block list nodes, remove the list
+   extensions and collapse the serializer/parser to single-block markers.
+3. **Coarse multi-line option.** Only after the CommonMark continuation rule is
    pinned down and mirrored in exporter + importer.
-8. **Single-step list picker (shared with #3001).** The list-style toggle uses
-   the same one-step inline-picker pattern as the callout/code selector; adopt
-   whatever #3001 landed. Independent of the model work above.
 
 ## Verification
 
@@ -375,18 +315,10 @@ sequenced as separate slices so each is independently shippable and testable:
   tests must still assert `parse(serialize(parse(md))) == parse(md)` with
   `listStyle` blocks in the arbitrary.
 - **Marker rendering:** `src/lib/__tests__/editor-list-marker-css.test.ts`
-  (the #2999 guard) plus a new test that the decoration renders on the same line
-  as the text and that a `none` block shows no marker.
+  (the #2999 guard).
 - **End-to-end:** editor Playwright specs (`npx playwright test e2e/*.spec.ts
   --workers=1`, per `docs/architecture/editor-and-content.md`) covering: toolbar
   toggle → marker on same line; Enter → new item; Shift+Enter → soft break;
   Backspace-at-start → strip then merge; reorder → numbers recompute.
 - **Data-model:** `set_property`/`get_property` round-trip for `listStyle` via
-  the store, and confirm no `blocks` migration is required.
-
-## Related issues
-
-- **#2999** (closed) — the concrete bug (marker/content line-split + wrong-place
-  merge) this model resolves; slice 1/3/5 above.
-- **#3001** (closed) — shares the one-step inline-picker UI direction; the
-  list-style toggle reuses that pattern but is otherwise independent.
+  the store.

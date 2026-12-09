@@ -101,7 +101,7 @@ const CONTROLS: Control[] = [
 ]
 
 for (const control of CONTROLS) {
-  test(`one click on ${control.name} lands while a block above is edited @pages @search @mobile`, async ({
+  test(`one click on ${control.name} lands while a block above is edited @pages @search @mobile @editor`, async ({
     page,
   }) => {
     await editTargetPage(page, openPage)
@@ -119,7 +119,7 @@ for (const control of CONTROLS) {
   })
 }
 
-test.describe('mobile @pages @search @mobile', () => {
+test.describe('mobile @pages @search @mobile @editor', () => {
   test.use({
     viewport: devices['iPhone 13'].viewport,
     userAgent: devices['iPhone 13'].userAgent,

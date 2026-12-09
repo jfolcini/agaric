@@ -65,7 +65,7 @@ function linkFailedToast(page: Page) {
   return page.locator('[data-sonner-toast]').getByText('Failed to link the mention')
 }
 
-test.describe('Rename and create invalidation @pages', () => {
+test.describe('Rename and create invalidation @pages @graph @editor', () => {
   test.beforeEach(async ({ page }) => {
     await waitForBoot(page)
   })

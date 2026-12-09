@@ -35,7 +35,7 @@ import {
 // 1. Ctrl+K — link popover (editor) vs command palette (outside)
 // ===========================================================================
 
-test.describe('Ctrl+K collision routing @editor', () => {
+test.describe('Ctrl+K collision routing @editor @search @settings', () => {
   test.beforeEach(async ({ page }) => {
     await waitForBoot(page)
   })
@@ -156,7 +156,7 @@ test.describe('Ctrl+B collision routing @editor', () => {
 //    tab 1, Alt+1 space 1, and (#2679) neither is a heading in a focused block.
 // ===========================================================================
 
-test.describe('Ctrl+1 / Alt+1 vs Ctrl+Alt+1 / Ctrl+Alt+2 routing (#2679) @editor', () => {
+test.describe('Ctrl+1 / Alt+1 vs Ctrl+Alt+1 / Ctrl+Alt+2 routing (#2679) @editor @settings', () => {
   test.beforeEach(async ({ page }) => {
     await waitForBoot(page)
   })
@@ -245,7 +245,7 @@ test.describe('Ctrl+1 / Alt+1 vs Ctrl+Alt+1 / Ctrl+Alt+2 routing (#2679) @editor
 // 4. List-view keyboard selection (Trash) — arrow / Space / Ctrl+A / Escape
 // ===========================================================================
 
-test.describe('Trash list-view keyboard selection @editor', () => {
+test.describe('Trash list-view keyboard selection @editor @pages', () => {
   test.beforeEach(async ({ page }) => {
     await waitForBoot(page)
   })

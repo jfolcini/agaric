@@ -33,7 +33,7 @@ In CI, `scripts/classify-changes.sh` picks the lanes: a diff of only `e2e/*.spec
 
 ## The real backend, through the bridge (#6529)
 
-A spec whose assertions depend on what the backend stores or derives belongs on `REAL_BACKEND_SPECS`. Add the file there when you write it, tag only the tests that drive a mock hook `@mock-only`, and tag a test that only the real backend can pass `@real-only`. Date it from the real clock: `page.clock` moves only the browser, and the backend groups undo and stamps the seed by its own time.
+A spec whose assertions depend on what the backend stores or derives belongs on `REAL_BACKEND_SPECS`. Add the file there when you write it, tag `@mock-only` only the tests that drive a mock hook or need a precondition only the mock's seed can produce (backdated op-log rows), and tag `@real-only` a test only the real backend can pass (BM25 ranking, a second page of results). Date it from the real clock: `page.clock` moves only the browser, and the backend groups undo and stamps the seed by its own time.
 
 The same specs can run on the real commands instead of the mock. `AGARIC_E2E_BRIDGE` names the `bridge` binary; with it set, each worker starts one bridge (`e2e/bridge.ts`), each test starts on a fresh copy of its template vault, and the page sends every app command to it (`src/lib/tauri-mock/bridge.ts`). Unset, nothing changes. `just e2e-bridge` builds the binary as `bridge-build` does, sets it, and runs the specs given, or every listed spec with none:
 
@@ -46,14 +46,15 @@ PW_PORT=<port> just e2e-bridge e2e/search-nested-result.spec.ts
 What a spec can rely on there differs from the mock:
 
 - **The vault holds the mock's seed**, written into its Personal space through the real commands once per worker (`seedCommands`, `src/lib/tauri-mock/seed-commands.ts`). `SEED_IDS` name the seeded rows, the two spaces included: `SEED_IDS.SPACE_PERSONAL` and `SEED_IDS.SPACE_WORK` are the backend's own space ids, on the mock too, so name a space by them, never by a literal. Inside a `page.evaluate` or `addInitScript` callback, pass the id in as its argument; the closure does not reach the browser. The seed's backdated op-log rows and its opt-in `localStorage` fixtures are not reproduced. A spec that makes its own pages runs.
-- **The mock's hooks are absent**: `__injectMockError`, `__setMockLatency` and the `__addMock*` seeds do not exist, and `page.clock` moves the browser's clock only. `emitMockEvent` works: the backend emits the event. An optional-chained hook (`__injectMockError?.(…)`) is a silent no-op there and the test runs on without its precondition: tag the test `@mock-only`.
+- **A reload keeps the vault**; only the next test starts on a fresh copy. A loop that repeats inside one test seeds a page of its own each pass: `create_page_in_space` answers a title the space already holds with that page.
+- **The mock's hooks are absent**: `__injectMockError`, `__setMockLatency` and the `__addMock*` seeds do not exist. `emitMockEvent` works: the backend emits the event. An optional-chained hook (`__injectMockError?.(…)`) is a silent no-op there and the test runs on without its precondition: tag the test `@mock-only`.
 - **`plugin:*` commands stay in the browser**, on the mock's handlers.
 - **A seed's events arrive late**: the backend sends a write's `blocks:changed` once its cache rebuilds, debounced ones included, have run, seconds after the command answered, and a view open by then refetches. Seed through the real commands, then `settleBackend(page)` before opening the view, in a spec-local seed too (`seedBulkPages`, `seedFacetPage`, `seedLinkedPages` in `graph-view.spec.ts`).
 - **A slow materializer on request**: `test.use({ slowMaterializerMs: 1000 })` at a spec's top level gives it a worker whose bridge starts every background batch that much later, for a view that must not re-read before a cache rebuild has run.
 - **Not carried**: a `Channel` argument's messages (an import's progress).
 - **The mirror runs; MCP and sync do not**: each vault copy runs the Markdown mirror, which writes once a spec chooses a folder (`set_mirror_folder` with a temp directory of the spec's own). MCP and sync keep their state, so their Settings panels read it, but no server or peer runs behind them.
 
-Every PR whose diff reaches them runs specs this way, in `_validate.yml`'s `bridge-specs` job, and the weekly `full-suite` lane of `scheduled-deep-checks.yml` again: the `real-backend` project, the specs `REAL_BACKEND_SPECS` lists in `playwright.config.ts`, minus tests tagged `@mock-only`; a test tagged `@real-only` asserts what only the real backend does (BM25 ranking, a second page of results). The mock run skips the listed specs and runs only their `@mock-only` tests, in its `mock-only` project; a listed spec run without the bridge runs nothing else. Tag a test `@mock-only` only when it drives one of the mock's hooks, or when its precondition only the mock's seed can produce (e.g. backdated op-log rows). Show a spec red on the bridge by breaking the Rust command it reads and running it with `just e2e-bridge`, which stops on a failed build: the previous binary would still be in place, so its red would not be a kill.
+Every PR whose diff reaches them runs specs this way, in `_validate.yml`'s `bridge-specs` job, and the weekly `full-suite` lane of `scheduled-deep-checks.yml` again: the `real-backend` project, the specs `REAL_BACKEND_SPECS` lists in `playwright.config.ts`, minus tests tagged `@mock-only`. The mock run skips the listed specs and runs only their `@mock-only` tests, in its `mock-only` project; a listed spec run without the bridge runs nothing else. Show a spec red on the bridge by breaking the Rust command it reads and running it with `just e2e-bridge`, which stops on a failed build: the previous binary would still be in place, so its red would not be a kill.
 
 ## The mock is a contract, not a convenience
 
@@ -61,15 +62,8 @@ Root rule: [AGENTS.md § Testing invariants](../AGENTS.md#testing-invariants-ant
 
 - [`conformance-coverage.test.ts`](../src/lib/tauri-mock/__tests__/conformance-coverage.test.ts) fails a new mutating command unless it gains a fixture in `conformance/fixtures/` or a `NO_FIXTURE_ALLOWLIST` waiver with a written reason (stale or read-only waivers also fail).
 - A new mock handler test is a conformance fixture unless its header says why it cannot be.
-- Write the fixture (seed + ops + optional `scenarios` tags) without `expected`, then:
-
-  ```sh
-  cd src-tauri && CONFORMANCE_UPDATE=1 cargo nextest run --workspace --test command_integration -E 'test(conformance_fixtures_match_backend)'
-  npx oxfmt --write conformance/fixtures/   # the update run rewrites every fixture's layout
-  npx vitest run src/lib/tauri-mock src/lib/__tests__/tauri-mock.test.ts
-  ```
-
-  Red `conformance.test.ts` means the mock diverges: fix the handler under `src/lib/tauri-mock/handlers/`, never the backend. A divergence unsafe to mirror becomes a `.skip` with a `// DRIFT(#763)` comment plus an issue, unless a decision says the mock never mirrors it: #5071 keeps the markdown grammar in Rust only (`markdown_imports`, and the render steps in `QUERY_STEPS_BACKEND_ONLY`).
+- Write the fixture (seed + ops + optional `scenarios` tags) without `expected`, and let the backend author it: the recipe is in [`src-tauri/tests/AGENTS.md` § Conformance fixtures](../src-tauri/tests/AGENTS.md#conformance-fixtures). Red `conformance.test.ts` means the mock diverges: fix the handler under `src/lib/tauri-mock/handlers/`, never the backend. A divergence unsafe to mirror becomes a `.skip` with a `// DRIFT(#763)` comment plus an issue, unless a decision says the mock never mirrors it: #5071 keeps the markdown grammar in Rust only (`markdown_imports`, and the render steps in `QUERY_STEPS_BACKEND_ONLY`).
+- The mock refuses the commands it leaves to the backend (`real-backend-stubs.test.ts` lists them: meetings, History's reverts and diffs, compaction), so a spec that drives one goes on `REAL_BACKEND_SPECS`.
 - Author handler behaviour from the Rust command, not from the issue or the existing mock, and reject what the backend rejects (out-of-range `limit`, unknown ids, refusals); a clamp turns a backend error the user hits into a green test. Then grep for tests that encode the old behaviour and run all of `src/lib`.
 - A handler that ignores part of its input, or returns a thinner row than the backend (ids only), leaves every spec on that input unable to fail. Give the conformance step a variant per filter the UI sends, and compare every field the UI reads.
 - A handler emits what the backend's wrapper emits, through `emitEvent` (`src/lib/tauri-mock/events.ts`), after its write succeeds; a handler another handler reuses internally runs it under `withoutEvents`, as internal backend calls emit nothing. The fixture's `events` pin both: a spec that waits on a refresh only the event drives can then fail on the mock lane.
@@ -137,6 +131,8 @@ Radix portals mount to `document.body`; under parallel runs a vanilla `getByRole
 | `activeRoleDialog(page)` | generic `[role="dialog"]` when no `data-slot` exists (e.g. `TemplatePicker`) |
 | `activeSuggestionPopup(page)` | `[data-testid="suggestion-popup"]` (TipTap) |
 | `activeSuggestionList(page)` | `[data-testid="suggestion-list"]` (its `role="listbox"` child) |
+
+Read a Radix Select's options inside `[data-slot="select-content"]`, never page-wide `getByRole('option')`: an open Select hides only the nodes present when it opened, so a listbox that mounts later beside an `aria-live` region adds its options (`advanced-query-group.spec.ts`).
 
 ## Undo / redo e2e helpers
 

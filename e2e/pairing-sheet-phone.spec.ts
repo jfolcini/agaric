@@ -36,7 +36,7 @@ function labelTop(tab: Locator, label: string): Promise<number> {
 }
 
 for (const theme of ['dark', 'light'] as const) {
-  test.describe(`Pairing sheet on a phone, ${theme} theme @mobile @sync`, () => {
+  test.describe(`Pairing sheet on a phone, ${theme} theme @mobile @sync @settings`, () => {
     test.use({ ...phone, viewport: { width: 390, height: 844 } })
 
     test('QR tile, tab labels, word inputs and the role switch sit right', async ({ page }) => {

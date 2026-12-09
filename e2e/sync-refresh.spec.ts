@@ -68,7 +68,7 @@ async function peerSyncComplete(page: Page, changedPageIds: string[], changedBlo
 // #5256 — task panels
 // ===========================================================================
 
-test.describe('task panels after a peer completes a task (#5256) @sync', () => {
+test.describe('task panels after a peer completes a task (#5256) @sync @journal', () => {
   test.beforeEach(async ({ page }) => {
     await waitForBoot(page)
   })
@@ -109,7 +109,7 @@ test.describe('task panels after a peer completes a task (#5256) @sync', () => {
 // #5258 — Pages list and journal days
 // ===========================================================================
 
-test.describe('page lists after a peer creates or renames pages (#5258) @sync', () => {
+test.describe('page lists after a peer creates or renames pages (#5258) @sync @pages @journal', () => {
   test.beforeEach(async ({ page }) => {
     await waitForBoot(page)
   })
@@ -168,7 +168,7 @@ test.describe('page lists after a peer creates or renames pages (#5258) @sync', 
 // #5242 — the open page's title copies
 // ===========================================================================
 
-test.describe('open page after a peer renames it (#5242) @sync', () => {
+test.describe('open page after a peer renames it (#5242) @sync @pages', () => {
   test.beforeEach(async ({ page }) => {
     await waitForBoot(page)
   })
@@ -194,7 +194,7 @@ test.describe('open page after a peer renames it (#5242) @sync', () => {
 // #5255 — a tag filter naming a tag that did not exist yet
 // ===========================================================================
 
-test.describe('tag search after a peer creates the tag (#5255) @sync', () => {
+test.describe('tag search after a peer creates the tag (#5255) @sync @search', () => {
   test('tag:#foo finds the block once the peer creates and applies foo', async ({ page }) => {
     const input = await openSearchView(page)
     await input.fill('tag:#foo')

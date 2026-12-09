@@ -12,7 +12,7 @@ Names below are how we refer to each surface in conversation. They mostly match 
 | **AppShell** | Persistent chrome (sidebar + header + tab bar + scroll area) around the active view. | `App.tsx` |
 | **BootGate** | Loading / error overlay shown until the DB pool + materializer are ready. | `BootGate.tsx` |
 | **Sidebar** | Left-rail nav. Desktop = persistent collapsible (collapses to a 48 px icon rail). Mobile = Sheet overlay only, opened from the header hamburger. | `AppSidebar.tsx` |
-| **TabBar** | Hoisted tab strip above the view. Hidden on mobile and when only one tab. | `TabBar.tsx` |
+| **TabBar** | Hoisted tab strip above the view. Hidden on a touch phone and when only one tab is open. | `TabBar.tsx` |
 | **PageHeader** | Sticky title bar for the page-editor view (title, breadcrumb, aliases, tags, properties, kebab menu). | `PageHeader.tsx` |
 | **ViewDispatcher** | Single source of truth for which view renders. Store-driven (no router). | `ViewDispatcher.tsx` |
 | **JournalPage** | The default view — dated journal, continuous history stream, and task agenda. **Only eager view**; everything else is React.lazy. | `JournalPage.tsx` |
@@ -33,7 +33,7 @@ Names below are how we refer to each surface in conversation. They mostly match 
 | **ConfirmDialog** | Unified confirm wrapper — async-aware, swaps to bottom Sheet on mobile. | `ConfirmDialog.tsx` |
 | **MenuPopoverContent** | Canonical popover content wrapper for menu-style popovers. Use over plain `PopoverContent` for any menu-shaped surface. | `ui/menu-popover-content.tsx` |
 | **Announcer** | Singleton `aria-live="polite"` region. See `docs/UX.md` § Accessibility for the coalescing rule. | `src/lib/announcer.ts` |
-| **Toaster** | sonner; bottom-right on desktop, top-center on mobile. Use `notify()` helper. | `Toaster` + `src/lib/notify.ts` |
+| **Toaster** | sonner; bottom-right on desktop, at the bottom beside the capture button on a phone (at the top while a bottom sheet is open). Use the `notify()` helper. | `Toaster` + `src/lib/notify.ts` |
 | **`data-editor-portal`** | HTML attribute every overlay anchored from inside the editor must carry, so the roving editor's blur handler doesn't fire when you click into the overlay. | Read by `useEditorBlur` |
 
 ## Top-level shell
@@ -48,7 +48,7 @@ App
 │   └── SidebarInset
 │       ├── Header bar           (view-specific controls; the view's name on a phone only)
 │       ├── TabBar               (hoisted; 2+ tabs, not on a touch phone)
-│       ├── QuickAccessBar       (recents strip; not on a phone or with 2+ tabs)
+│       ├── QuickAccessBar       (recents strip; not on a touch phone, on Settings or with 2+ tabs)
 │       ├── ViewHeaderOutletSlot (sticky page header outlet)
 │       └── ScrollArea
 │           └── ViewDispatcher → one of the Views below
@@ -74,7 +74,7 @@ App
 | **Settings** | Tabbed (incl. a **Spaces** tab, which the SpaceSwitcher's *Manage spaces…* opens, a **Properties** tab for property-definition CRUD, an **App health** tab with the integrity check plus materializer metrics — queue depths, op counts — that poll periodically, and a **Data** tab whose *Open edit history* row opens History); deep-linkable via the `?settings=<tab>` query string parsed inside `SettingsView` (no real router). | Sidebar footer |
 | **Trash** | Soft-deleted blocks; batch restore / purge; original-location breadcrumb. Its sidebar item's count badge recounts after each delete, restore or purge, wherever it happens. | Sidebar |
 | **History** | Global op log; multi-select revert; diff toggle. | Settings › Data |
-| **Templates** | Template-tagged pages with first-block preview. | Sidebar |
+| **Templates** | Template-tagged pages with first-block preview. | Settings › General |
 | **Graph** | Force-directed page-relationship graph. Web Worker; reduced-motion friendly. | Sidebar |
 | **PageEditor** | Single page (title + BlockTree). Reached by navigation, not the sidebar. | — |
 
@@ -114,7 +114,7 @@ Composed from category sub-hooks under `src/components/block-tree/use-block-slas
 - **Sidebar** — header (logo + collapse toggle, SpaceSwitcher, New page), body (Journal / Agenda / Pages / Search / Tags, then Bookmarks, reordered by drag or Space + arrow keys and kept in that order by each page's synced `bookmark` property, then Graph / Trash with the trash count at the foot of the list; Templates opens from Settings › General), footer (Sync and Settings as labelled rows, as tall as the nav rows; the Sync row names its state in words — no devices paired, syncing, failed, offline, or the last-synced time — and its tooltip adds the error and the last-synced time; in the icon rail both fold to icons). Open/closed state persists in a cookie; width in localStorage.
 - **PageHeader** owns the page title, alias section, tag row ending in the Properties chip, the properties dialog it opens, and a kebab menu. See `docs/UX.md` § App-specific features → Kebab menu for the canonical action list.
 - **Keyboard shortcuts** live in `src/lib/keyboard-config/catalog.ts`; rebindable entries are user-customisable in Settings → Keyboard, while structural bindings and picker triggers are not. See [Keyboard](features/keyboard.md) and [Pickers & Slash Menu](features/pickers-and-slash.md#the-pickers) for the current catalogs.
-- **Search surfaces**: three distinct entry points (mirrors README § Search):
+- **Search surfaces**: three distinct entry points:
   - **In-page find toolbar** — `Ctrl+F`, with `F3` / `Shift+F3` to cycle matches (`findInPage` in `src/lib/keyboard-config/catalog.ts`). Browser-style find over the current page; state in `src/stores/useInPageFindStore.ts`, UI in `src/components/query/InPageFind.tsx`. Does **not** open the Search view.
   - **Search view** — `Ctrl+Shift+F` (`focusSearch`) or the sidebar Search button. Lands in `SearchPanel`, the cross-page FTS view.
   - **Command palette** — `Ctrl+K` (`paletteOpen`). Action / navigation palette; state in `src/stores/useCommandPaletteStore.ts`, UI in `src/components/common/CommandPalette.tsx`.
@@ -143,9 +143,9 @@ All modal-style dialogs use `useDialogOrSheet`, which swaps to a bottom Sheet on
 ## Mobile / a11y posture
 
 - **44 px touch floor** via `coarse:` classes on the `--touch-target` token (`coarse:min-h-(--touch-target)`, etc.). Enforced in `Button` variants and in every menu row (`menuRowVariants`). Inline indicators (task marker, priority badge) intentionally use the `max-sm:` viewport breakpoint instead — they compete with content for space and are not touch-primary affordances. Don't unify the two — tests assert both.
-- **Sidebar mobile model**: Sheet overlay only — no persistent rail (retired so the 48 px it reserved goes to content). Opened by the header hamburger or `Ctrl+B`, never a left-edge swipe (Android's gesture Back); closed by the collapse toggle in its header. Sheet auto-closes on nav-item tap.
+- **Sidebar mobile model**: Sheet overlay only, no persistent rail, so the width goes to content. Opened by the header hamburger or `Ctrl+B`, never a left-edge swipe (Android's gesture Back); closed by the collapse toggle in its header. Sheet auto-closes on nav-item tap.
 - **A phone's overlays are bottom sheets** (`usePhoneLayout`): a dialog through `useDialogOrSheet`, a popover holding a field through `Popover`'s `sheetTitle`, a menu through `MenuSheet`; a popover holding a small control (a swatch grid, a short list) stays anchored.
-- **ARIA, focus, announcer, reduced motion** — see `docs/UX.md` § Accessibility for the canonical rules. Notable here: roving tabindex (exactly one `tabindex=0` per group, arrows move it) is used in list-like chrome such as `RecentPagesStrip` and `TabBar`; the block editor's mount/unmount-by-focus is a different pattern, the "roving editor".
+- **ARIA, focus, announcer, reduced motion** — see `docs/UX.md` § Accessibility for the canonical rules. Notable here: roving tabindex (exactly one `tabindex=0` per group, arrows move it) is used in list-like chrome such as `QuickAccessBar` and `TabBar`; the block editor's mount/unmount-by-focus is a different pattern, the "roving editor".
 
 ## Pitfalls — things easy to get wrong
 
@@ -155,13 +155,3 @@ All modal-style dialogs use `useDialogOrSheet`, which swaps to a bottom Sheet on
 - **Roving editor flush before unmount** — call sites that destroy the focused block (collapse parent, delete, navigate away) must flush the editor's pending changes first.
 - **Space-scoped state** — `currentView`, recent pages, tabs, journal mode are all stored per space. Switching spaces flips them. Anything you persist into nav state should pick the right slice.
 - **`useDialogOrSheet` button semantics differ** — AlertDialog auto-closes on click; Sheet needs an explicit `onOpenChange(false)`.
-
-## Improvements suggested
-
-Known drift / gaps in the UI surface that nobody has picked up yet. Kept here so the surface map is the canonical place to find "what's wrong with the UI surface".
-
-- **Sidebar resize on mobile is a no-op** but the toggle still appears clickable in some collapsed states. Consider hiding the toggle entirely on mobile, or making the affordance match behaviour.
-- **Toast action signature inconsistency.** Some callsites pass `toast.action`-style options, others wrap `notify()` with `t()`-keyed text. Standardising callsites on `notify.error(msg, { action: { label, onClick } })` and the shipped `notify.retry()` helper (`src/lib/notify.ts`) would tighten the API.
-- **`MenuPopoverContent` adoption is partial.** Some popovers still use plain `PopoverContent` for menu surfaces. A grep + sweep would tighten visual consistency.
-- **Quick-capture hotkey is OS-global.** It's powerful but unannounced inside the app. Consider a one-time tooltip / welcome-modal mention.
-- **JSDoc i18n drift.** Several component JSDoc comments reference English strings that have since moved into `t()` calls. Not user-facing, but agents reading the JSDoc may infer wrong UI text. Low priority.

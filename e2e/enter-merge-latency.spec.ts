@@ -158,7 +158,7 @@ test.describe('keys typed while a journal day saves Enter, a merge or Add block 
     typeAcrossAddBlock(page, journalDay))
 })
 
-test.describe('keys typed while a page saves Enter, a merge or Add block @editor @pages', () => {
+test.describe('keys typed while a page saves Enter, a merge or Add block @editor', () => {
   test('a second Enter is kept and the keys around both land in their blocks', ({ page }) =>
     typeAcrossEnters(page, newPage))
   test('keys typed after Enter mid-line go to the split-off block', ({ page }) =>

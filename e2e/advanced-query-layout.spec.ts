@@ -99,7 +99,7 @@ test("a loaded saved view shows its results first, under the folded form's summa
   await resultsFirstJourney(page)
 })
 
-test.describe('on a phone @search @mobile', () => {
+test.describe('on a phone @search @mobile @pages', () => {
   test.use(PHONE)
 
   test("a loaded saved view shows its results first, under the folded form's summary", async ({

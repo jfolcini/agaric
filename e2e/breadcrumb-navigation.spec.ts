@@ -45,7 +45,7 @@ import {
   waitForBoot,
 } from './helpers'
 
-test.describe('Breadcrumb navigation — BlockZoomBar zoom trail @pages', () => {
+test.describe('Breadcrumb navigation — BlockZoomBar zoom trail @pages @editor', () => {
   test.beforeEach(async ({ page }) => {
     await waitForBoot(page)
   })

@@ -78,7 +78,7 @@ async function pickLanguage(page: Page, current: string, option: string): Promis
   await page.getByRole('option', { name: option, exact: true }).click()
 }
 
-test.describe('Language preference @settings', () => {
+test.describe('Language preference @settings @editor @journal', () => {
   test.beforeEach(async ({ page }) => {
     await waitForBoot(page)
   })

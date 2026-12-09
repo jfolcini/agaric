@@ -130,7 +130,7 @@ function checkboxDrop(page: Page, text: string): Promise<number> {
     })
 }
 
-test.describe('One left edge on a phone (#5929) @mobile @journal @pages @settings', () => {
+test.describe('One left edge on a phone (#5929) @mobile @journal @pages @settings @editor', () => {
   test.use(PHONE)
 
   test.beforeEach(async ({ page }) => {

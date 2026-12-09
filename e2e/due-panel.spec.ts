@@ -105,7 +105,7 @@ test('Group: Page heads each page’s tasks, kept across views, and a later page
   ).toHaveCount(1)
 })
 
-test('an overdue task reads "(3d overdue)" and a click opens it focused on its page @journal', async ({
+test('an overdue task reads "(3d overdue)" and a click opens it focused on its page @journal @editor', async ({
   page,
 }) => {
   const [id] = await seedSearchBlocks(page, [{ content: 'Renew passport', todo: 'TODO', due: -3 }])

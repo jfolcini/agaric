@@ -28,7 +28,7 @@ function ipc<T>(page: Page, cmd: string, args: Record<string, unknown>): Promise
   ) as Promise<T>
 }
 
-test.describe('embedded task rows @editor @pages', () => {
+test.describe('embedded task rows @editor', () => {
   test.beforeEach(async ({ page }) => {
     await waitForBoot(page)
   })

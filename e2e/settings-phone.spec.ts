@@ -148,7 +148,7 @@ test("Settings in a narrow window with a mouse: a section's Back arrow lines up 
   await expectBackArrowOnTextEdge(page)
 })
 
-test.describe('Graph on a phone @mobile @settings', () => {
+test.describe('Graph on a phone @mobile @settings @graph', () => {
   test.use({ ...phone, viewport: iPhone13.viewport })
 
   test('the canvas still runs under the quick-capture button', async ({ page }) => {

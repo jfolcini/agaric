@@ -20,7 +20,7 @@ bash scripts/setup.sh      # or: npm run setup  (identical)  ·  or: just setup 
 
 That is the whole dev-environment setup. The script is idempotent — safe to re-run any time — and handles all of it for you:
 
-- **Node** — provisions the version pinned in [`.nvmrc`](.nvmrc) via `nvm` if your active `node` does not satisfy `engines.node` (`^22.23.4 || ^24.22.1 || >=26.12.1` — derived from the dependency tree, not hand-picked), so you don't have to match it by hand.
+- **Node** — provisions the version pinned in [`.nvmrc`](.nvmrc) via `nvm` if your active `node` does not satisfy `engines.node` in `package.json`, so you don't have to match it by hand.
 - **Dependencies** — `npm ci` (deterministic install from the lockfile) and Playwright's chromium.
 - **`.env`** — copies `src-tauri/.env.example` to the gitignored `.env` beside it (sqlx reads `DATABASE_URL` from it at compile time; skipping this is the classic fresh-clone compile failure).
 - **Dev DB** — provisions the local sqlx offline-check database so pre-push Rust checks pass.
@@ -38,7 +38,7 @@ If you'd rather wire just the git hooks by hand (e.g. you already have the toolc
 
 ### Working in a `git worktree`
 
-`scripts/setup.sh` is for a fresh clone; a `git worktree add` checkout needs different seeding (its own `node_modules`, the gitignored `.env` beside [`src-tauri/.env.example`](src-tauri/.env.example), a migrated dev DB, the gitignored `.cargo/config.toml` that links with mold, and upstream tracking). Run `bash scripts/seed-worktree.sh` right after creating the worktree — it's idempotent, so re-running it is always safe. See the script's header comment for the gaps it closes (issue #3171) and `--mcp` for the opt-in MCP sidecar build.
+`scripts/setup.sh` is for a fresh clone; a `git worktree add` checkout needs different seeding (its own `node_modules`, the gitignored `.env` beside [`src-tauri/.env.example`](src-tauri/.env.example), a migrated dev DB, the gitignored `.cargo/config.toml` that links with mold, and upstream tracking). Run `bash scripts/seed-worktree.sh` right after creating the worktree — it's idempotent, so re-running it is always safe. See the script's header comment for the gaps it closes and `--mcp` for the opt-in MCP sidecar build.
 
 ### Optional: `just` task runner
 
@@ -48,8 +48,6 @@ A [`justfile`](justfile) at the repo root provides short, discoverable aliases f
 cargo install --locked just   # one-time install
 just                          # list every recipe (alias for `just --list`)
 ```
-
-The hooks shell out to a handful of host-installed binaries (lychee, typos-cli, shellcheck, shfmt, zizmor, taplo-cli, …). Install them once via [`docs/BUILD.md` → Developer tools (prek hook host-binaries)](docs/BUILD.md#developer-tools-prek-hook-host-binaries) so a local `prek run --all-files` is green; otherwise individual hooks fail with `command not found`.
 
 ### Editor setup (VS Code)
 
@@ -77,7 +75,7 @@ cargo tauri dev              # Dev mode with hot reload
 npm run test                 # Vitest (frontend)
 npm run typecheck            # TypeScript (every tsconfig project) — NOT `npx tsc --noEmit`
 cd src-tauri && cargo nextest run --workspace   # Rust tests (bare form is package-scoped only, #3212)
-prek run --all-files         # Full local gate (mirror of CI's `validate` job)
+prek run --all-files         # Every pre-commit hook (what CI's `lint` job runs)
 ```
 
 With the optional [`just`](#optional-just-task-runner) runner installed, the same commands are `just dev`, `just test-fe`, `just typecheck`, `just test-be`, and `just check` (and `just test` runs both test suites plus the Rust doc-tests); run `just --list` for the rest.
@@ -129,23 +127,13 @@ a version guards nothing:
 To keep a marker one release longer, bump its version in place — a small,
 reviewable diff. There is no CLI opt-out flag.
 
-(Both examples above sit inside this file's own fenced code blocks, which
-the hook does not scan as live markers (#4146) — see
-`scripts/check-remove-after-markers.mjs` for why documenting the convention
-doesn't trip it. Outside a fence, even naming the bare phrase in prose — the
-two-word phrase in capitals from the canonical-spelling paragraph above,
-spelled out — would trip the same malformed check this section is
-explaining, which is exactly why it isn't spelled out there.)
-
-This exemption is a trade-off, not a free lunch: a fence hides its contents
-from the guard just as thoroughly whether the marker inside is a
-documentation example or a real, live deadline that someone pasted into a
-fenced block by mistake. Keep real markers unfenced — this section is the
-one deliberate exception, not a template for hiding one from the check.
+The hook does not scan fenced code blocks in Markdown, which is how the
+examples above document the convention without tripping it; so keep real
+markers unfenced, where the hook can see them.
 
 Every change must:
 
-1. Keep `prek run --all-files` green. The hooks cover oxlint + oxfmt + tsc, vitest, cargo fmt / clippy / nextest / deny / machete, sqruff, the npm license check, and the rest of the surface — `prek.toml` is the source of truth.
+1. Keep `prek run --all-files` and the test suites green. The hooks cover oxlint + oxfmt + tsc, cargo fmt / clippy / deny / machete, sqruff, the npm license check, and the rest of the surface — `prek.toml` is the source of truth.
 2. Add tests for new or changed behaviour. Minimum bar per AGENTS.md: happy-path + error-path for exported functions; render + interaction + `axe(container)` for components.
 3. Not introduce architectural change without discussion first. The "Architectural Stability" section of AGENTS.md lists the specific guardrails (no new op types, tables, stores, or sync message types without explicit approval).
 
@@ -164,7 +152,7 @@ The interface ships in English, German, Spanish, French and Portuguese, and ever
 - Keep commits focused. Rebase + force-push on your PR branch is fine; on `main` is not.
 - If your change touches SQL queries, run `just gen-sqlx` and commit the regenerated `src-tauri/.sqlx` cache in the same commit. Do **not** run the bare `cargo sqlx prepare -- --tests` — it compiles only the `agaric` package and its deps and prunes every other crate's queries from the cache, which passes locally but fails CI's offline check (see AGENTS.md §Key Architectural Invariants #6).
 - If your change touches Rust types exposed via Tauri IPC, run `cd src-tauri && cargo test --lib -- specta_tests --ignored` to regenerate `src/lib/bindings.ts`.
-- Coupled dependency stacks (Tauri + Android; React + ecosystem; TipTap; Radix; SQLx + `.sqlx/`; specta + tauri-specta) must move together per the rules in AGENTS.md §Coupled Dependency Updates. Partial bumps will be rejected.
+- Coupled dependency stacks must move together per the rules in AGENTS.md §Coupled Dependency Updates. Partial bumps will be rejected.
 
 ## Licensing and sign-off
 

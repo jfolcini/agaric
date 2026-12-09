@@ -683,11 +683,11 @@ pass_filenames = false
 files = "^(src/(components|editor)/.*\\.test\\.tsx|scripts/(check-axe-presence\\.sh|axe-presence-baseline\\.txt))$"
 stages = ["pre-commit"]
 
-# test-file-naming: enforce the convention from src/__tests__/AGENTS.md § Test file naming
+# test-file-naming: enforce the convention from src/__tests__/AGENTS.md § Test layout
 # (Vitest → .test.ts/.test.tsx in src/, Playwright → .spec.ts in e2e/).
 # Mixing the suffixes silently routes a file to the wrong runner.
 # Rust tests are out of scope (rule is frontend-only). Easy half.
-# WHY: a mismatched suffix silently routes a test file to the wrong runner — src/__tests__/AGENTS.md § Test file naming
+# WHY: a mismatched suffix silently routes a test file to the wrong runner — src/__tests__/AGENTS.md § Test layout
 [[repos]]
 repo = "local"
 [[repos.hooks]]

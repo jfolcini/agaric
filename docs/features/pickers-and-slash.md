@@ -33,24 +33,24 @@ The popup positions itself near the trigger character and flips to stay on scree
 ## Slash menu commands
 
 Typing `/` opens the slash menu.
-Commands are fuzzy-matched as you type — the IDs below are short keywords, so a partial match is enough.
+Commands are fuzzy-matched against their labels as you type; the IDs below are their keywords.
 Recently-used commands surface in their own group at the top.
 
 | Category | Commands |
 | --- | --- |
 | **Tasks** | `todo`, `doing`, `done`, `cancelled`; priorities `priority-high`, `priority-medium`, `priority-low` (P1 / P2 / P3) |
 | **Dates** | `date`, `due`, `schedule` — open the date picker for the matching property |
-| **References** | `link`, `tag`, `block-ref` — insert a page link, tag, or block reference inline (sub-menu picker); `embed` — transclude a block or page's content inline, read-only until its header's *Edit this embed in place* toggle unlocks it (see [tags-and-links.md](tags-and-links.md) → *Embeds*); `attach` a file; `voice` records a voice note into an audio attachment; `emoji` opens the emoji picker |
+| **References** | `link`, `tag`, `block-ref` — insert a page link, tag, or block reference inline (sub-menu picker); `embed` — transclude a block or page's content inline, read-only until its header's *Edit this embed in place* toggle unlocks it (see [tags-and-links.md](tags-and-links.md) → *Embeds*); `attach` a file; `voice` records a voice note into an audio attachment; `meeting` adds a meeting page with its recording ([editor.md](editor.md#file-attachments)); `emoji` opens the emoji picker |
 | **Formatting** | `bold`, `italic`, `code-mark`, `strike`, `highlight` — apply a mark without reaching for the chord |
 | **Structure** | `h1`–`h6`, `quote`, `code`, `callout` (sub-menu: tip / note / info / warning / error), `table` (opens a size grid at the caret, starting at 3×3), `numbered-list`, `bullet-list`, `divider`, `turn` (convert this block to another type), `duplicate`. A heading, quote, code block or callout is not a list, so those commands take off the block's bullet or number, and `numbered-list` or `bullet-list` on one makes it a list paragraph, as *Turn into* does |
 | **Properties** | `effort`, `assignee`, `location` — sub-menus offer presets (effort's are fixed; `assignee` and `location` add a *Custom…* entry); bare `/assignee` and `/location`, and their *Custom…* entries, open the block's property drawer, whose **AddPropertyPopover** adds any defined property |
 | **Templates** | `template` — opens **TemplatePicker** to insert a template page's children under the current block |
 | **Queries** | `query` — insert an `{{query …}}` block; opens the visual **QueryBuilder** |
-| **Repeat rules** | `repeat` — sub-menu with `+` (default), `.+` (completion-based), `++` (skip-past-today) variants for daily / weekly / monthly / yearly. Custom intervals (e.g. `+3d`) are set directly in the property drawer or by editing the `repeat` property value. |
+| **Repeat rules** | `repeat` — sub-menu with `+` (default) daily / weekly / monthly / yearly, `.+` (completion-based) and `++` (skip-past-today) daily / weekly / monthly, *Repeat remove*, and end conditions (`repeat-until`, a limit of 5, 10 or 20 occurrences, or none). Custom intervals (e.g. `+3d`) are set directly in the property drawer or by editing the `repeat` property value. |
 
 The repeat-rule mode semantics (`+` vs `.+` vs `++`) are explained in [journal-and-agenda.md](journal-and-agenda.md) → *Projected entries*.
 
-In page mode the same menu, and the `::` and `{{` pickers, act on the block the cursor is in, less `duplicate` and `template` (see [editor.md](editor.md) → *Page mode*).
+In page mode the same menu, and the `::` and `{{` pickers, act on the block the cursor is in, less `duplicate`, `template` and `meeting` (see [editor.md](editor.md) → *Page mode*).
 
 ## Emoji picker
 
@@ -68,7 +68,7 @@ To add a command:
 
 1. Add a `PickerItem` to the right array in `src/lib/slash-commands.ts` — the top-level `SLASH_COMMANDS` array, or a category sub-array (e.g. `HEADING_COMMANDS`, `CALLOUT_COMMANDS`) for sub-menu entries.
    Set its `category` to the matching `slashCommand.categories.*` i18n key.
-2. Wire it into `searchSlashCommands` (`src/lib/slash-commands.ts`), which is what the picker queries — top-level `SLASH_COMMANDS` entries are matched directly; sub-menu arrays must be `matchSorter`-ed and spread into the merged `results` (gate on a prefix where appropriate, as `/turn` does for `TURN_INTO_COMMANDS`).
+2. A new sub-menu array goes into `SLASH_COMMAND_FAMILIES` (`src/lib/slash-commands.ts`), which `searchSlashCommands` matches after the top-level `SLASH_COMMANDS`.
 3. If the command performs a novel operation (not just a turn-into / property set already handled), add its handler in the matching `useBlockSlashCommands/useSlashCommand*` sub-hook (`useSlashCommandDate`, `useSlashCommandProperty`, `useSlashCommandStructural`, `useSlashCommandMarks`, or `useSlashCommandTemplate`) by extending the `SlashHandlerTables` slice (`exact` or `prefix`) it returns.
    `useBlockSlashCommands` merges the slices and dispatches by `id`.
 4. Page mode runs the same handler on the block the cursor is in (`src/editor/page-mode/page-slash-commands.tsx`), once a save has created the block.
@@ -76,13 +76,6 @@ To add a command:
 
 ## Pitfalls to know
 
-- **The picker popup steals the next keystroke.**
-  Once `↑ ↓ Enter Tab Esc Backspace` open the picker is visible, those keys go to the picker — not your block keyboard handler.
-- **Type more to narrow.**
-  If the picker shows too many results, keep typing — fuzzy match narrows in real time.
-- **Cancel with `Esc`.**
-  Clicking outside also cancels, but the click triggers blur — `Esc` is safer mid-edit.
+- **The picker popup takes `↑ ↓ Enter Tab Esc Backspace`** while it is visible ([keyboard.md](keyboard.md#picker-popups-when-visible)).
 - **`[[Project/Roadmap]]` works for nested pages.**
   Forward slashes are how the namespace hierarchy is encoded in titles; the picker shows the breadcrumb.
-- **Cross-space cannot be linked.**
-  If you can't find a page in the picker, check the active space — the picker filters to it.

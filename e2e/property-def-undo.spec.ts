@@ -25,7 +25,7 @@ async function openProperties(page: Page): Promise<void> {
   await openSettingsTab(page, 'Properties')
 }
 
-test.describe('Undo a property definition change @settings', () => {
+test.describe('Undo a property definition change @settings @editor', () => {
   test('Undo on the delete toast brings the definition back', async ({ page }) => {
     await openProperties(page)
     const panel = page.locator('[data-testid="settings-panel-properties"]')

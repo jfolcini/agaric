@@ -4,8 +4,8 @@
  * `useBlockMountLimit` (`src/components/block-tree/use-block-mount-limit.ts`) shipped a
  * provisional `INITIAL_MOUNT_LIMIT = 500` mount ceiling as a mitigation, but
  * that number was chosen without any browser-measured mount cost backing
- * it — see `docs/architecture/editor-and-content.md` § "Mount envelope
- * (#2467)". This file is the bench fixture that Measure phase calls for: at
+ * it — see `docs/architecture/editor-and-content.md` § "Mount envelope".
+ * This file is the bench fixture that Measure phase calls for: at
  * 1,000 / 10,000 blocks on a single (flat) page, it records four
  * numbers production actually pays on a large page:
  *
@@ -37,10 +37,8 @@
  *
  * ## What is measured vs what is ASSERTED (#3700)
  * The four timings above are the bench product: they are printed, and the
- * table in `docs/architecture/editor-and-content.md` § "Mount envelope" is a
- * transcription of one such run. Running this file does NOT refresh that
- * table, and the absolute milliseconds are hardware-dependent — see the
- * provenance note printed under it. They are NOT, any longer, the whole gate.
+ * absolute milliseconds are hardware-dependent. They are NOT, any longer, the
+ * whole gate.
  *
  * The mount phase used to carry an absolute `mountMs < 10_000` ceiling. That
  * is a wall-clock budget on a shared, unreserved machine, so it measured mount
@@ -88,9 +86,8 @@
  * they stood in for is now an exact, load-invariant COUNT — see the
  * `asymptotic work` test at the bottom of this file. The timings are still
  * measured and printed, because they are the bench PRODUCT this file exists to
- * produce and the source the doc table is transcribed from; they are simply no
- * longer a gate. A quantity this machine-dependent can be reported honestly or
- * asserted honestly, not both.
+ * produce; they are simply no longer a gate. A quantity this machine-dependent
+ * can be reported honestly or asserted honestly, not both.
  */
 
 import { cleanup, render } from '@testing-library/react'

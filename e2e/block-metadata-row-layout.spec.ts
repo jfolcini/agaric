@@ -201,7 +201,7 @@ async function setSidebar(page: Page, state: 'open' | 'collapsed') {
   await expect.poll(() => gap.evaluate((el) => el.getAnimations().length)).toBe(0)
 }
 
-test.describe('Reading width, desktop (#5332, #5354) @editor @mobile', () => {
+test.describe('Reading width, desktop (#5332, #5354) @editor @mobile @journal @pages', () => {
   test.use({ viewport: { width: 1440, height: 900 } })
 
   test.beforeEach(async ({ page }) => {
@@ -255,7 +255,7 @@ test.describe('Reading width, desktop (#5332, #5354) @editor @mobile', () => {
   }
 })
 
-test.describe('Control lane hangs left of the column, desktop (#5332, #7040) @editor @mobile', () => {
+test.describe('Control lane hangs left of the column, desktop (#5332, #7040) @editor @mobile @journal @pages', () => {
   test.use({ viewport: { width: 1440, height: 900 } })
 
   test.beforeEach(async ({ page }) => {
