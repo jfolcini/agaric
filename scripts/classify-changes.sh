@@ -98,8 +98,7 @@ shard_matrix() { printf '[%s]' "$(seq -s ', ' 1 "$1")"; }
 # The "run everything" classification, then exit 0.
 full_suite() {
   echo "$1" >&2
-  docs_only=false docs=true frontend=true backend=true rust_tests=true rust_build=true ci=true
-  desktop=true
+  docs_only=false docs=true frontend=true backend=true rust_tests=true rust_build=true ci=true desktop=true
   android=true
   vitest=true vitest_e2e_tauri=false playwright=true playwright_specs='' bridge=true
   playwright_shards=$(shard_matrix "$E2E_SHARDS") bridge_specs='' bridge_shards=$playwright_shards

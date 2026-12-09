@@ -13,9 +13,8 @@ name: Scheduled deep checks
 #                    The warm per-PR cache never re-lints unchanged targets when
 #                    a lint is newly added to a Cargo.toml, so violations stay
 #                    latent (this masked #1875's pedantic lints in the
-#                    diagnostics bins + an app-lib test); the per-PR fmt/clippy
-#                    hooks also omit --all/--workspace, skipping the diagnostics
-#                    member entirely. This lane fails on that drift weekly.
+#                    diagnostics bins + an app-lib test). This lane fails on
+#                    that drift weekly.
 #   bench-smoke    — #639/#978: SHARDED across N runners. Each shard compiles
 #                    ONLY its slice of the criterion benches (single cohesive
 #                    `cargo bench --no-run --bench …` invocation) then SMOKE-RUNS
@@ -373,10 +372,9 @@ jobs:
 
       - name: Check formatting over the whole workspace
         working-directory: src-tauri
-        # `--all`: check every member, incl. agaric-diagnostics (the per-PR
-        # fmt hook omits it, so that crate's formatting is otherwise never
-        # enforced). No compile needed, so it runs before the clippy build.
-        run: cargo fmt --all --check
+        # Every member, and the fuzz crate, its own workspace: what the per-PR
+        # fmt hook formats. No compile needed, so it runs before the clippy build.
+        run: cargo fmt --all --check && cargo fmt --all --check --manifest-path fuzz/Cargo.toml
 
       # No Swatinem/rust-cache here ON PURPOSE: a warm cache is exactly what
       # masks newly-added lints on unchanged targets. This lane must compile
@@ -397,8 +395,7 @@ jobs:
 
       - name: Clean-compile clippy over the whole workspace
         working-directory: src-tauri
-        # `--workspace`: lint every member, incl. agaric-diagnostics (the
-        # per-PR hook omits it, so those bins are otherwise never linted).
+        # `--workspace`: lint every member.
         # `-D warnings`: any lint is a failure. Cold build → no cache masking.
         # The `bridge` bin (#6529) sits behind `required-features`, which
         # `--all-targets` skips, so it is linted by name.
