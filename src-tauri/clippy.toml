@@ -12,3 +12,11 @@ disallowed-methods = [
     { path = "tauri::Emitter::emit_str_filter", reason = "use crate::main_thread::emit" },
     { path = "tauri::ipc::Channel::send", reason = "use crate::main_thread::UiChannel" },
 ]
+
+# A `debug_assert!` is compiled out of release, where a violated write or sync
+# path invariant then corrupts data silently (#412, #3726).
+disallowed-macros = [
+    { path = "std::debug_assert", reason = "release compiles it out: use assert! or return Err; a check measured as hot keeps it under #[expect(clippy::disallowed_macros, reason = \"<the measurement>\")]" },
+    { path = "std::debug_assert_eq", reason = "release compiles it out: use assert_eq! or return Err; a check measured as hot keeps it under #[expect(clippy::disallowed_macros, reason = \"<the measurement>\")]" },
+    { path = "std::debug_assert_ne", reason = "release compiles it out: use assert_ne! or return Err; a check measured as hot keeps it under #[expect(clippy::disallowed_macros, reason = \"<the measurement>\")]" },
+]

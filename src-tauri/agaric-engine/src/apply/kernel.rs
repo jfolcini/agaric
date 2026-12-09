@@ -111,6 +111,10 @@ pub async fn apply_op_projected_with_mode(
         // applied op at 100K rows against ~20 µs for the point lookup), the
         // AGENTS.md hot-check exemption.
         #[cfg(debug_assertions)]
+        #[expect(
+            clippy::disallowed_macros,
+            reason = "a whole-op_log scan per applied op, ~10 ms at 100K rows; release runs the point lookup above (#4661)"
+        )]
         {
             // #2282 — `MIN`/`MAX` over the locally-authored rows: equal MIN and
             // MAX ⇒ the whole log is one device (COALESCE handles the empty log

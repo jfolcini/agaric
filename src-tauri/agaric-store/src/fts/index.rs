@@ -758,6 +758,10 @@ pub async fn fts_optimize(pool: &SqlitePool) -> Result<(), AppError> {
 /// Takes any `Executor` (a `&SqlitePool` or `&mut SqliteConnection`/`&mut
 /// Transaction`) so it can run inside the writer transaction before commit.
 #[cfg(debug_assertions)]
+#[expect(
+    clippy::disallowed_macros,
+    reason = "an extra COUNT(*) query on every FTS write (#345)"
+)]
 pub(crate) async fn debug_assert_single_fts_row<'e, E>(executor: E, block_id: &str)
 where
     E: sqlx::Executor<'e, Database = Sqlite>,

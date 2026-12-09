@@ -749,6 +749,10 @@ impl Drop for CommandTx {
     /// In release builds `debug_assert!` compiles out entirely, so this
     /// `Drop` is a no-op there beyond running the inner transaction's own
     /// `Drop` (rollback) as before.
+    #[expect(
+        clippy::disallowed_macros,
+        reason = "a Drop guard: `assert!` would abort a thread already unwinding"
+    )]
     fn drop(&mut self) {
         debug_assert!(
             !self.committed || self.pending.is_empty(),

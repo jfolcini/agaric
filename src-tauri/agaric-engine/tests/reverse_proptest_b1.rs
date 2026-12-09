@@ -1,4 +1,4 @@
-// Test and bench bodies are exempt from the 70-code-line ceiling (AGENTS.md item 6).
+// Test and bench bodies are exempt from the 70-code-line ceiling.
 #![allow(clippy::too_many_lines)]
 //! B1 property tests for [`compute_reverse`] (TEST-PROPTEST-B, #150).
 //!

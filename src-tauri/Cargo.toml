@@ -54,12 +54,11 @@ workspace = true
 unsafe_code = "deny"
 
 [workspace.lints.clippy]
-# A mid-character index panics, and release builds abort on panic (AGENTS.md
-# pattern 8); a `debug_assert!` body is compiled out of release (pattern 5).
+# A mid-character index panics, and release builds abort on panic; a side
+# effect inside a `debug_assert!` is compiled out of release with it.
 string_slice = "deny"
 debug_assert_with_mut_call = "deny"
-# 70-code-line function ceiling (AGENTS.md "Patterns caught in review" item 6);
-# the threshold is `too-many-lines-threshold` in clippy.toml. Existing violators
+# 70-code-line function ceiling; the threshold is `too-many-lines-threshold` in clippy.toml. Existing violators
 # carry `#[expect]`, which fails once the function is split, so the count only
 # goes down (#4639).
 too_many_lines = "warn"

@@ -51,6 +51,10 @@
 #[tracing::instrument(level = "debug", skip(device_id, seq, parent_seqs, op_type, payload))]
 #[inline]
 #[must_use]
+#[expect(
+    clippy::disallowed_macros,
+    reason = "hashing hot path (#1600); `dag::verify_remote_record_integrity` rejects a NUL byte in release"
+)]
 pub fn compute_op_hash(
     device_id: &str,
     seq: i64,

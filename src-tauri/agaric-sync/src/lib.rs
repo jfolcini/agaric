@@ -1,7 +1,7 @@
-// Test bodies are exempt from the 70-code-line ceiling (AGENTS.md "Patterns
-// caught in review" item 6); production functions over it carry `#[expect]`
-// so the marker expires when the function is split (#4639).
-#![cfg_attr(test, allow(clippy::too_many_lines))]
+// Test bodies are exempt from the 70-code-line ceiling and the `debug_assert!`
+// ban; production functions over the ceiling carry `#[expect]` so the marker
+// expires when the function is split (#4639).
+#![cfg_attr(test, allow(clippy::too_many_lines, clippy::disallowed_macros))]
 // `recursion_depth_exceeding_limit` (rust-lang/rust#159228), a future hard
 // error the pinned nightly already reports: proving these async futures `Send`
 // nests deeper than the default limit of 128.

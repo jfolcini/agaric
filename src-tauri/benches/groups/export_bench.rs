@@ -111,16 +111,17 @@ fn bench_export_page_markdown(c: &mut Criterion) {
         let observed = rt
             .block_on(export_page_markdown_inner(&pool, EXPORT_PAGE_ID))
             .unwrap();
-        assert!(
-            observed.starts_with(&format!("# {EXPORT_PAGE_TITLE}\n")),
-            "export_page_markdown/{n_blocks}_blocks: untimed probe must export the \
-             seeded fixture page, but the first line was: {:?}",
-            observed.lines().next()
-        );
-        // Counted by the format's own reader, so a dialect change cannot zero
-        // the count; the `# Title` heading reads as a block too, hence `+ 1`.
+        // Read by the format's own reader, so a dialect change cannot break
+        // the probe; the `# Title` heading reads as the first block, hence `+ 1`.
+        let exported = parse_markdown_file(&observed).blocks;
         assert_eq!(
-            parse_markdown_file(&observed).blocks.len(),
+            exported.first().map(|block| block.content.clone()),
+            Some(format!("# {EXPORT_PAGE_TITLE}")),
+            "export_page_markdown/{n_blocks}_blocks: untimed probe must export the \
+             seeded fixture page"
+        );
+        assert_eq!(
+            exported.len(),
             n_blocks + 1,
             "export_page_markdown/{n_blocks}_blocks: untimed probe must serialize all \
              {n_blocks} seeded children — a heading-only export means the fixture lost \
