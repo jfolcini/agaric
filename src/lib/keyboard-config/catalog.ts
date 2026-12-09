@@ -64,6 +64,15 @@ export const DEFAULT_SHORTCUTS: ShortcutBinding[] = [
     description: 'keyboard.followLink',
     condition: 'keyboard.condition.atLink',
   },
+  {
+    // Documentation-only: the peek hook reads the chord on a focused chip (`useBlockRefPeek.ts`).
+    id: 'peekBlockRef',
+    keys: 'Alt + Arrow Down',
+    category: 'keyboard.category.navigation',
+    description: 'keyboard.peekBlockRef',
+    condition: 'keyboard.condition.blockRefFocused',
+    rebindable: false,
+  },
 
   // Editing
   {
@@ -107,6 +116,33 @@ export const DEFAULT_SHORTCUTS: ShortcutBinding[] = [
     keys: 'Ctrl + Shift + Arrow Left',
     category: 'keyboard.category.editing',
     description: 'keyboard.dedentBlock',
+  },
+  // Documentation-only, as the other positional editor keys: with the *Tab
+  // indents blocks* setting on, Tab indents and Shift+Tab dedents; in a table
+  // they move between cells instead.
+  {
+    id: 'indentBlockTab',
+    keys: 'Tab',
+    category: 'keyboard.category.editing',
+    description: 'keyboard.indentBlock',
+    condition: 'keyboard.condition.tabIndents',
+    rebindable: false,
+  },
+  {
+    id: 'dedentBlockTab',
+    keys: 'Shift + Tab',
+    category: 'keyboard.category.editing',
+    description: 'keyboard.dedentBlock',
+    condition: 'keyboard.condition.tabIndents',
+    rebindable: false,
+  },
+  {
+    // Documentation-only: the paste handler reads the chord (`html-paste.ts`).
+    id: 'pastePlainText',
+    keys: 'Ctrl + Shift + V',
+    category: 'keyboard.category.editing',
+    description: 'keyboard.pastePlainText',
+    rebindable: false,
   },
   {
     id: 'cycleTaskState',
@@ -511,6 +547,24 @@ export const DEFAULT_SHORTCUTS: ShortcutBinding[] = [
     documentLevel: true,
   },
 
+  // Documentation-only: Trash's batch keys, hardcoded in `useTrashListShortcuts`.
+  {
+    id: 'trashRestoreSelected',
+    keys: 'Shift + R',
+    category: 'keyboard.category.listSelection',
+    description: 'keyboard.trashRestoreSelected',
+    condition: 'keyboard.condition.trashSelection',
+    rebindable: false,
+  },
+  {
+    id: 'trashPurgeSelected',
+    keys: 'Shift + Delete',
+    category: 'keyboard.category.listSelection',
+    description: 'keyboard.trashPurgeSelected',
+    condition: 'keyboard.condition.trashSelection',
+    rebindable: false,
+  },
+
   // History View
   {
     // Documentation-only: mouse chord, not a keyboard event.
@@ -677,6 +731,23 @@ export const DEFAULT_SHORTCUTS: ShortcutBinding[] = [
     keys: 'Ctrl + .',
     category: 'keyboard.category.global',
     description: 'keyboard.runLastCommand',
+  },
+  // Documentation-only: the palette's own keys (`CommandPalette.tsx`).
+  {
+    id: 'paletteOpenInNewTab',
+    keys: 'Ctrl + Enter',
+    category: 'keyboard.category.global',
+    description: 'keyboard.paletteOpenInNewTab',
+    condition: 'keyboard.condition.inPalette',
+    rebindable: false,
+  },
+  {
+    id: 'paletteRunNthRow',
+    keys: '1 … 9',
+    category: 'keyboard.category.global',
+    description: 'keyboard.paletteRunNthRow',
+    condition: 'keyboard.condition.paletteEmptyQuery',
+    rebindable: false,
   },
   // Interface zoom (#5646). `Ctrl + +` covers the numpad plus and Shift+=.
   {
@@ -1086,8 +1157,8 @@ export const DEFAULT_SHORTCUTS: ShortcutBinding[] = [
     description: 'keyboard.linkPopover',
   },
   {
-    // Documentation-only: chip-deletion semantics inside the TipTap
-    // extension, inseparable from the Backspace key.
+    // Documentation-only: the TipTap extensions delete the chip whole on
+    // Backspace (`tag-ref.ts`, `block-link.ts`, `block-ref.ts`).
     id: 'backspaceChip',
     keys: 'Backspace',
     category: 'keyboard.category.editorFormatting',

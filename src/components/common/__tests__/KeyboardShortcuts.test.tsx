@@ -84,8 +84,9 @@ describe('KeyboardShortcuts', () => {
     expect(screen.getByText(t('keyboard.saveBlockAndClose'))).toBeInTheDocument()
     expect(screen.getByText(t('keyboard.deleteBlock'))).toBeInTheDocument()
     expect(screen.getByText(t('keyboard.mergeWithPrevious'))).toBeInTheDocument()
-    expect(screen.getByText(t('keyboard.indentBlock'))).toBeInTheDocument()
-    expect(screen.getByText(t('keyboard.dedentBlock'))).toBeInTheDocument()
+    // Ctrl+Shift+Arrow and Tab each indent / dedent.
+    expect(screen.getAllByText(t('keyboard.indentBlock'))).toHaveLength(2)
+    expect(screen.getAllByText(t('keyboard.dedentBlock'))).toHaveLength(2)
     expect(screen.getByText(t('keyboard.tagPicker'))).toBeInTheDocument()
     expect(screen.getByText(t('keyboard.blockLinkPicker'))).toBeInTheDocument()
     expect(screen.getAllByText(t('keyboard.slashCommandMenu')).length).toBeGreaterThanOrEqual(1)
@@ -437,13 +438,13 @@ describe('KeyboardShortcuts', () => {
 
       // Sanity: an unrelated shortcut is visible before filtering.
       expect(screen.getByText(t('keyboard.focusSearch'))).toBeInTheDocument()
-      expect(screen.getByText(t('keyboard.indentBlock'))).toBeInTheDocument()
+      expect(screen.getAllByText(t('keyboard.indentBlock'))).toHaveLength(2)
 
       const filterInput = screen.getByTestId('shortcuts-filter')
       fireEvent.change(filterInput, { target: { value: 'indent' } })
 
       // The matching shortcut stays visible…
-      expect(screen.getByText(t('keyboard.indentBlock'))).toBeInTheDocument()
+      expect(screen.getAllByText(t('keyboard.indentBlock'))).toHaveLength(2)
       // …and unrelated ones disappear.
       expect(screen.queryByText(t('keyboard.focusSearch'))).not.toBeInTheDocument()
     })
@@ -471,7 +472,7 @@ describe('KeyboardShortcuts', () => {
       fireEvent.change(filterInput, { target: { value: '' } })
 
       expect(screen.getByText(t('keyboard.focusSearch'))).toBeInTheDocument()
-      expect(screen.getByText(t('keyboard.indentBlock'))).toBeInTheDocument()
+      expect(screen.getAllByText(t('keyboard.indentBlock'))).toHaveLength(2)
       expect(screen.queryByTestId('shortcuts-filter-empty')).not.toBeInTheDocument()
     })
   })
