@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest'
 
-// @ts-expect-error — no type declarations for the .mjs script.
-import { dealSpecFiles, secondsFromReport, testMinutes } from '../../scripts/playwright-shard.mjs'
+import {
+  dealSpecFiles,
+  legsFor,
+  secondsFromReport,
+  testMinutes,
+  // @ts-expect-error — no type declarations for the .mjs script.
+} from '../../scripts/playwright-shard.mjs'
 
 const SECONDS = { a: 9, b: 8, c: 7, d: 3, e: 2, f: 2, g: 1 }
 const FILES = Object.keys(SECONDS)
@@ -37,6 +42,28 @@ describe('testMinutes', () => {
 
   it('counts a file it has no time for as the median of the known ones', () => {
     expect(testMinutes(['a', 'b', 'g', 'new'], { a: 90, b: 80, g: 10 })).toBe(5)
+  })
+})
+
+describe('legsFor', () => {
+  const LANE = ['a', 'b', 'c', 'd', 'e', 'f']
+  const TIMES = { a: 100, b: 100, c: 100, d: 100, e: 100, f: 100 }
+
+  it('gives a pick its share of the lane, rounded up', () => {
+    expect(legsFor(['a'], LANE, 3, TIMES)).toBe(1)
+    expect(legsFor(['a', 'b'], LANE, 3, TIMES)).toBe(1)
+    expect(legsFor(['a', 'b', 'c'], LANE, 3, TIMES)).toBe(2)
+    expect(legsFor(LANE, LANE, 3, TIMES)).toBe(3)
+  })
+
+  it('weighs by time, not by count', () => {
+    expect(legsFor(['a'], LANE, 3, { ...TIMES, a: 1000 })).toBe(1)
+    expect(legsFor(['a', 'b'], LANE, 3, { ...TIMES, a: 1000 })).toBe(2)
+  })
+
+  it('never asks for more shards than files, or for none', () => {
+    expect(legsFor(['a', 'b'], ['a', 'b', 'c'], 3, { a: 500, b: 500, c: 1 })).toBe(2)
+    expect(legsFor(['a'], LANE, 3, { ...TIMES, a: 0 })).toBe(1)
   })
 })
 

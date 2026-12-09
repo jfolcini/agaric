@@ -52,12 +52,19 @@ set -euo pipefail
 #   playwright   the Playwright suite: any `frontend` path except vitest test
 #                files and `e2e-tauri/`, and the non-frontend files a spec
 #                reads (`pw_reads_re`).
-#   playwright_specs  when non-empty, Playwright runs only these changed specs
-#                (space-separated); empty with `playwright` means every shard.
+#   playwright_specs  when non-empty, Playwright runs only these specs
+#                (space-separated): the changed ones, and for a UI path the
+#                ones `e2e-related.sh --pr-tier` picks (#7340). Empty with
+#                `playwright` means the whole lane.
+#   playwright_shards  the shard matrix for that lane, a JSON list: every
+#                shard for the whole lane, the pick's share of them otherwise.
 #   bridge       the bridge lane (`bridge-build`, `bridge-specs`), which runs
 #                the specs `REAL_BACKEND_SPECS` lists in `playwright.config.ts`
 #                on the real commands: a Rust change, the Playwright lane run
-#                whole, or a changed spec the list names.
+#                whole, or a spec of `playwright_specs` that the list names.
+#   bridge_specs  when non-empty, that lane runs only these: the listed specs
+#                among `playwright_specs`. A Rust change runs the lane whole.
+#   bridge_shards  its shard matrix, as `playwright_shards`.
 #   real_backend the real-binary smoke lane: a path whose failure only the
 #                binary shows (`real_backend_re`), the lane's own specs, or a
 #                UI path one of its specs is tagged for.
@@ -74,9 +81,15 @@ emit() {
     "docs_only=$docs_only" "docs=$docs" "frontend=$frontend" "backend=$backend" \
     "rust_tests=$rust_tests" "ci=$ci" "desktop=$desktop" "android=$android" "vitest=$vitest" \
     "vitest_e2e_tauri=$vitest_e2e_tauri" "playwright=$playwright" \
-    "playwright_specs=$playwright_specs" "bridge=$bridge" "real_backend=$real_backend" \
-    "real_backend_specs=$real_backend_specs"
+    "playwright_specs=$playwright_specs" "playwright_shards=$playwright_shards" \
+    "bridge=$bridge" "bridge_specs=$bridge_specs" "bridge_shards=$bridge_shards" \
+    "real_backend=$real_backend" "real_backend_specs=$real_backend_specs"
 }
+
+# The shards a whole e2e lane is cut into; a pick takes its share of them.
+E2E_SHARDS=3
+# <count>: the matrix of that many shards, `[1, 2]` for 2.
+shard_matrix() { printf '[%s]' "$(seq -s ', ' 1 "$1")"; }
 
 # The "run everything" classification, then exit 0.
 full_suite() {
@@ -84,6 +97,7 @@ full_suite() {
   docs_only=false docs=true frontend=true backend=true rust_tests=true ci=true desktop=true
   android=true
   vitest=true vitest_e2e_tauri=false playwright=true playwright_specs='' bridge=true
+  playwright_shards=$(shard_matrix "$E2E_SHARDS") bridge_specs='' bridge_shards=$playwright_shards
   real_backend=true real_backend_specs=''
   emit
   exit 0
@@ -173,7 +187,7 @@ backend_re='(^src-tauri/|\.rs$|^src-tauri/Cargo\.(toml|lock)$|src-tauri/migratio
 # sqlx composite above. Nothing else under `src-tauri/.cargo/`: a `config.toml`
 # there would set every build's flags.
 rust_lint_only_re='^(src-tauri/(benches/|fuzz/|clippy\.toml$|deny\.toml$|osv-scanner\.toml$|\.cargo/mutants\.toml$|(dynamic-sql|migrations-test-coverage|table-ownership)-baseline\.txt$|unsafe-allowlist\.txt$|\.env\.example$)|scripts/(check-unsafe-allowlist|clippy-sqlx-check)\.sh$|\.github/actions/sqlx-offline-check/)'
-frontend_re='(^src/|^e2e/|\.(ts|tsx|js|jsx|css)$|^package(-lock)?\.json$|^(vite|vitest|tailwind|postcss)\.config\.|^tsconfig.*\.json$|^index\.html$|^scripts/check-(axe-presence|test-file-naming)\.sh$|^scripts/axe-presence-baseline\.txt$|^scripts/(coverage-ratchet|print-coverage-thresholds|check-bundle-budget(\.test)?)\.mjs$|^scripts/(bundle-budgets|coverage-baseline)\.json$|^scripts/check-(bare-icon-buttons|import-cycles|store-layering|migrations-strict|mutants-scope|mutation-reports|stryker-modules)\.mjs$|^scripts/lib/js-scanner\.mjs$|^scripts/(classify-changes|lib/e2e-areas)\.sh$|^src-tauri/src/commands/(queries|blocks/queries|pages/metadata)\.rs$|^src-tauri/agaric-store/src/(fts/(toggle_filter|metadata_filter)|query/engine)\.rs$)'
+frontend_re='(^src/|^e2e/|\.(ts|tsx|js|jsx|css)$|^package(-lock)?\.json$|^(vite|vitest|tailwind|postcss)\.config\.|^tsconfig.*\.json$|^index\.html$|^scripts/check-(axe-presence|test-file-naming)\.sh$|^scripts/axe-presence-baseline\.txt$|^scripts/(coverage-ratchet|print-coverage-thresholds|check-bundle-budget(\.test)?)\.mjs$|^scripts/(bundle-budgets|coverage-baseline)\.json$|^scripts/check-(bare-icon-buttons|import-cycles|store-layering|migrations-strict|mutants-scope|mutation-reports|stryker-modules)\.mjs$|^scripts/lib/js-scanner\.mjs$|^scripts/(classify-changes|e2e-related|lib/e2e-areas)\.sh$|^scripts/(e2e-coverage-map|playwright-shard)\.mjs$|^src-tauri/src/commands/(queries|blocks/queries|pages/metadata)\.rs$|^src-tauri/agaric-store/src/(fts/(toggle_filter|metadata_filter)|query/engine)\.rs$)'
 # `scripts/` and `.claude/` are tooling: the guards and their manual-stage
 # self-tests run in `lint` (a `scripts/*.test.mjs` runs wherever it is
 # named: `pr-diff-base` in `lint`, `check-bundle-budget` in
@@ -185,7 +199,8 @@ frontend_re='(^src/|^e2e/|\.(ts|tsx|js|jsx|css)$|^package(-lock)?\.json$|^(vite|
 # scripts, and every script a `src/**/*.test.ts` imports or spawns (the seven
 # `check-*.mjs` guards with unit tests in `src/__tests__/`,
 # `scripts/lib/js-scanner.mjs`, and this classifier with the
-# `scripts/lib/e2e-areas.sh` it sources) to frontend, since only
+# `scripts/lib/e2e-areas.sh` it sources and the three scripts it picks a PR's
+# e2e specs with) to frontend, since only
 # the vitest shards run those tests, and likewise the six Rust files
 # `conformance-coverage.test.ts` parses for their dispatch (a Rust-only
 # refactor of one of them, #4988, reached main with the guard never run and
@@ -310,14 +325,16 @@ src_test_infra_re='^src/lib/tauri-mock/'
 # that changes it. A path with no area runs none; the nightly and tag runs cover it.
 ui_re='^(src|public)/'
 ui_unbundled_re='^src/(lib/tauri-mock/|test-setup\.ts$)|/__tests__/'
-# Files outside the frontend set that the Playwright job reads:
-# `e2e/interface-zoom.spec.ts` sizes its viewport from `tauri.conf.json`, and
-# the job sets up through the `playwright-setup` composite.
-pw_reads_re='^(src-tauri/tauri\.conf\.json$|\.github/actions/playwright-setup/)'
-# Past this many changed specs Playwright runs every shard instead: the list
-# runs on one leg, which a sweep over most specs would hold past
-# `playwright.config.ts`'s `globalTimeout`.
-pw_spec_list_max=20
+# UI files the pick below cannot answer for. Both are module-level data, which
+# the coverage map does not record, read by every area: the string tables hold
+# the accessible names specs select by, and the shortcut catalog the chords
+# they press.
+pw_unpickable_re='^src/lib/(i18n/|keyboard-config)'
+# Files the Playwright job reads, whatever else routes them:
+# `e2e/interface-zoom.spec.ts` sizes its viewport from `tauri.conf.json`, the
+# job sets up through the `playwright-setup` composite, and the three scripts
+# pick and deal the specs it runs.
+pw_reads_re='^(src-tauri/tauri\.conf\.json$|\.github/actions/playwright-setup/|scripts/(e2e-related\.sh|e2e-coverage-map\.mjs|playwright-shard\.mjs)$)'
 
 # Single pass, no `break`: every path must be inspected. A docs path sets
 # `docs` and nothing else: no suite, build or lane reads
@@ -353,6 +370,7 @@ vitest_e2e_tauri_hit=false
 pw_full=false
 real_full=false
 pw_specs=()
+pw_ui=()
 real_specs=()
 real_areas=()
 for f in "${changed[@]}"; do
@@ -430,7 +448,14 @@ for f in "${changed[@]}"; do
   else
     if [[ "$f" =~ $frontend_re ]]; then
       vitest_full=true
-      pw_full=true
+      # A UI file the app bundles runs the specs picked for it below. Any
+      # other frontend path (a config, the lockfile, the mock, shared test
+      # code) runs the lane whole.
+      if [[ "$f" =~ $ui_re ]] && [[ ! "$f" =~ $ui_unbundled_re ]] && [[ ! "$f" =~ $pw_unpickable_re ]]; then
+        pw_ui+=("$f")
+      else
+        pw_full=true
+      fi
     fi
     if [[ "$f" =~ $pw_reads_re ]]; then pw_full=true; fi
     if [ "$test_only" = "false" ] && [[ "$f" =~ $real_backend_re ]]; then
@@ -456,22 +481,73 @@ vitest="$vitest_full"
 vitest_e2e_tauri=false
 if [ "$vitest_full" = "false" ] && [ "$vitest_e2e_tauri_hit" = "true" ]; then vitest_e2e_tauri=true; fi
 
-if [ "${#pw_specs[@]}" -gt "$pw_spec_list_max" ]; then pw_full=true; fi
+# The PR tier of #7340. A UI path runs the specs `e2e-related.sh --pr-tier`
+# picks for it: those the coverage map says run the file, those tagged with its
+# areas, and those the map does not hold yet, beside the changed specs. Only a
+# list of specs narrows the lane: the selector's whole-lane verdict (a file
+# every spec runs, or one the map lacks with no area), a pick of nothing, a
+# spec it names outside plain path characters and a selector that fails all run
+# the lane whole.
+if [ "$pw_full" = "false" ] && [ "${#pw_ui[@]}" -gt 0 ]; then
+  pw_full=true
+  if picked=$(printf '%s\n' "${pw_ui[@]}" ${pw_specs[@]+"${pw_specs[@]}"} \
+    | bash "$(dirname "$0")/e2e-related.sh" --stdin --pr-tier); then
+    lane=$(grep -A1 -m1 '^Playwright: ' <<<"$picked" || true)
+    count=$(sed -n '1s/^Playwright: \([0-9][0-9]*\) spec(s), .*/\1/p' <<<"$lane")
+    read -r -a named < <(sed -n '2s/^  npx playwright test//p' <<<"$lane") || true
+    plain=true
+    for spec in ${named[@]+"${named[@]}"}; do
+      if [[ ! "$spec" =~ $pw_spec_re ]]; then plain=false; fi
+    done
+    if [ -n "$count" ] && [ "$count" = "${#named[@]}" ] && [ "$plain" = "true" ]; then
+      pw_full=false
+      pw_specs=("${named[@]}")
+    else
+      echo "The e2e pick for the UI paths is not a list of specs: running the Playwright lane whole." >&2
+    fi
+  else
+    echo "e2e-related.sh failed: running the Playwright lane whole (fail-closed)." >&2
+  fi
+fi
+
+# The shards a list needs. Without that number the list cannot be dealt (a
+# shard with no spec fails), so the lane runs whole.
+if [ "$pw_full" = "false" ] && [ "${#pw_specs[@]}" -gt 0 ]; then
+  legs=$(node "$(dirname "$0")/playwright-shard.mjs" --legs "$E2E_SHARDS" "${pw_specs[@]}") || legs=''
+  if [[ ! "$legs" =~ ^[1-9][0-9]*$ ]]; then
+    echo "playwright-shard.mjs --legs gave '$legs': running the Playwright lane whole (fail-closed)." >&2
+    pw_full=true
+  fi
+fi
+
 playwright="$pw_full"
 playwright_specs=''
+playwright_shards=$(shard_matrix "$E2E_SHARDS")
 if [ "$pw_full" = "false" ] && [ "${#pw_specs[@]}" -gt 0 ]; then
   playwright=true
   playwright_specs="${pw_specs[*]}"
+  playwright_shards=$(shard_matrix "$legs")
+  # The record of what this PR's run left out, for an audit against `main`'s failures.
+  echo "Playwright pick: ${#pw_specs[@]} spec(s) on shards $playwright_shards. Skipped: $(comm -23 \
+    <(find e2e -maxdepth 1 -name '*.spec.ts' 2>/dev/null | LC_ALL=C sort) \
+    <(printf '%s\n' "${pw_specs[@]}" | LC_ALL=C sort) | tr '\n' ' ')" >&2
 fi
 
 bridge=false
+bridge_specs=''
+bridge_shards=$(shard_matrix "$E2E_SHARDS")
 if [ "$rust_tests" = "true" ] || [ "$pw_full" = "true" ]; then
   bridge=true
 elif [ "${#pw_specs[@]}" -gt 0 ]; then
   if listed=$(bash "$(dirname "$0")/real-backend-specs.sh" playwright.config.ts); then
-    for spec in "${pw_specs[@]}"; do
-      if grep -qxF -- "$spec" <<<"$listed"; then bridge=true; fi
-    done
+    mapfile -t mine < <(printf '%s\n' "${pw_specs[@]}" | grep -xFf <(printf '%s\n' "$listed") || true)
+    if [ "${#mine[@]}" -gt 0 ]; then
+      bridge=true
+      bridge_specs="${mine[*]}"
+      # The bridge lane has no measured times: its share of the listed specs, by count.
+      legs=$(((E2E_SHARDS * ${#mine[@]} + $(wc -l <<<"$listed") - 1) / $(wc -l <<<"$listed")))
+      bridge_shards=$(shard_matrix "$((legs < ${#mine[@]} ? legs : ${#mine[@]}))")
+    fi
   else
     echo "REAL_BACKEND_SPECS unreadable: running the bridge lane (fail-closed)." >&2
     bridge=true

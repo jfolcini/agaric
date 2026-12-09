@@ -37,16 +37,17 @@ name: Validate (prek-equivalent)
 #                        build + bundle-size gate. Paired with vitest.
 #   - vitest-e2e-tauri — `npx vitest run e2e-tauri` alone, for a diff whose
 #                        only vitest paths are `e2e-tauri/` non-specs.
-#   - playwright      — the e2e suite, sharded 3 ways, or one leg running only
-#                        the changed specs of a spec-only diff; gated on
-#                        frontend changes minus vitest test files and
+#   - playwright      — the e2e suite, sharded 3 ways; on a PR whose diff
+#                        the classifier can narrow, only the specs it picks
+#                        (`playwright_specs`), on their share of the shards.
+#                        Gated on frontend changes minus vitest test files and
 #                        `e2e-tauri/`. Skips the specs `REAL_BACKEND_SPECS`
 #                        lists but for their `@mock-only` tests.
 #   - bridge-build / bridge-specs — the `bridge` bin, then the listed specs
-#                        on the real commands, sharded 3 ways (or the changed
-#                        specs alone, as above); gated on the classifier's
-#                        `bridge` (a Rust change, the whole Playwright lane,
-#                        or a changed spec the list names).
+#                        on the real commands, sharded 3 ways (or the listed
+#                        specs of the pick, as above); gated on the
+#                        classifier's `bridge` (a Rust change, the whole
+#                        Playwright lane, or a picked spec the list names).
 #   - cargo-tests     — backend `cargo nextest` + llvm-cov instrumentation,
 #                        one job; gated on the classifier's
 #                        `rust_tests`: a backend change outside the paths
@@ -162,7 +163,10 @@ jobs:
       vitest_e2e_tauri: ${{ steps.classify.outputs.vitest_e2e_tauri }}
       playwright: ${{ steps.classify.outputs.playwright }}
       playwright_specs: ${{ steps.classify.outputs.playwright_specs }}
+      playwright_shards: ${{ steps.classify.outputs.playwright_shards }}
       bridge: ${{ steps.classify.outputs.bridge }}
+      bridge_specs: ${{ steps.classify.outputs.bridge_specs }}
+      bridge_shards: ${{ steps.classify.outputs.bridge_shards }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -170,6 +174,14 @@ jobs:
           # merge-base for PRs whose head sits behind `main`.
           fetch-depth: 0
           persist-credentials: false
+      - name: Install Node.js
+        # The classifier picks a UI change's e2e specs with node
+        # (`e2e-related.sh --pr-tier`); on a node that cannot run those scripts
+        # it would run both e2e lanes whole on every PR, and say so only in its log.
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
       - id: classify
         shell: bash
         env:
@@ -1395,10 +1407,11 @@ jobs:
     # Run the E2E browser suite iff the diff touches a file this suite reads:
     # a frontend file that is not a vitest test file nor under `e2e-tauri/`,
     # or `src-tauri/tauri.conf.json`, which a spec reads.
-    # When every such path is an `e2e/*.spec.ts`, `playwright_specs` lists the
-    # changed specs still on disk and one leg runs just those (#5853); any
-    # other path empties it and the whole suite runs on three shards.
-    # Fail-closed classifier — see detect-changes.
+    # On a PR, `playwright_specs` lists the specs to run when the diff can be
+    # narrowed to some (#7340): the changed specs still on disk, and for a UI
+    # file the specs the classifier picks for it. `playwright_shards` is the
+    # share of the three shards that list needs. Empty, the whole suite runs
+    # on all three. Fail-closed classifier — see detect-changes.
     if: needs.detect-changes.outputs.playwright == 'true'
     runs-on: ubuntu-24.04
     # 40 min = the measured 25-43s preamble + the install-deps step's
@@ -1410,7 +1423,7 @@ jobs:
       # On a PR, a red shard stops the rest (see the stop-after-* jobs below).
       fail-fast: ${{ github.event_name == 'pull_request' }}
       matrix:
-        shard: ${{ fromJSON(needs.detect-changes.outputs.playwright_specs == '' && '[1, 2, 3]' || '[1]') }}
+        shard: ${{ fromJSON(needs.detect-changes.outputs.playwright_shards) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1446,23 +1459,21 @@ jobs:
         id: playwright
         env:
           SHARD: ${{ matrix.shard }}
+          SHARDS: ${{ strategy.job-total }}
           SPECS: ${{ needs.detect-changes.outputs.playwright_specs }}
           PW_SHOT_SPECS: ${{ steps.shots.outputs.specs }}
           PW_SHOT_DIR: ${{ steps.shots.outputs.specs && 'ui-screenshots' || '' }}
         run: |
-          if [ -n "$SPECS" ]; then
-            # One path per word; the classifier lists only `e2e/*.spec.ts`.
-            # A spec `REAL_BACKEND_SPECS` lists runs here only for its
-            # `@mock-only` tests, and may have none.
-            # shellcheck disable=SC2086
-            npx playwright test --pass-with-no-tests $SPECS
-          else
-            # Dealt by each file's measured time (scripts/playwright-shard.mjs):
-            # `--shard` cuts equal test counts, and the slow files sort together.
-            files=$(node scripts/playwright-shard.mjs "$SHARD/3")
-            # shellcheck disable=SC2086
-            npx playwright test $files
-          fi
+          # Dealt by each file's measured time (scripts/playwright-shard.mjs):
+          # `--shard` cuts equal test counts, and the slow files sort together.
+          # $SPECS is one path per word (the classifier lists only
+          # `e2e/*.spec.ts`), or empty for every spec.
+          # shellcheck disable=SC2086
+          files=$(node scripts/playwright-shard.mjs "$SHARD/$SHARDS" $SPECS)
+          # A spec `REAL_BACKEND_SPECS` lists runs here only for its
+          # `@mock-only` tests, and may have none.
+          # shellcheck disable=SC2086
+          npx playwright test ${SPECS:+--pass-with-no-tests} $files
 
       - name: Upload UI screenshots
         id: upload-shots
@@ -1502,9 +1513,10 @@ jobs:
   # ---------------------------------------------------------------------------
   # bridge-build / bridge-specs — #6529. The specs `playwright.config.ts` lists
   # in `REAL_BACKEND_SPECS`, on the real commands through the `bridge` bin; the
-  # mock lane above skips them. A frontend change reaches them as the mock lane
-  # does, a Rust change through the commands they call, and a spec-only change
-  # only when it touches a listed spec (`bridge` in classify-changes.sh).
+  # mock lane above skips them. A Rust change runs them all, through the
+  # commands they call; a frontend change runs the listed specs of the mock
+  # lane's pick, or all of them when that lane runs whole (`bridge` and
+  # `bridge_specs` in classify-changes.sh).
   # ---------------------------------------------------------------------------
   bridge-build:
     needs: detect-changes
@@ -1547,8 +1559,8 @@ jobs:
     strategy:
       fail-fast: ${{ github.event_name == 'pull_request' }}
       matrix:
-        # Only the changed specs, on one leg, when they are the whole change.
-        shard: ${{ fromJSON(needs.detect-changes.outputs.playwright_specs != '' && needs.detect-changes.outputs.rust_tests != 'true' && '[1]' || '[1, 2, 3]') }}
+        # The pick's share of the three shards (`bridge_shards` in classify-changes.sh).
+        shard: ${{ fromJSON(needs.detect-changes.outputs.bridge_shards) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1575,16 +1587,14 @@ jobs:
         env:
           AGARIC_E2E_BRIDGE: ${{ github.workspace }}/bridge-bin/bridge
           SHARD: ${{ matrix.shard }}
-          SPECS: ${{ needs.detect-changes.outputs.rust_tests != 'true' && needs.detect-changes.outputs.playwright_specs || '' }}
+          SHARDS: ${{ strategy.job-total }}
+          SPECS: ${{ needs.detect-changes.outputs.bridge_specs }}
         run: |
           chmod +x "$AGARIC_E2E_BRIDGE"
-          if [ -n "$SPECS" ]; then
-            # A changed spec the list does not name has no test here.
-            # shellcheck disable=SC2086
-            npx playwright test --pass-with-no-tests $SPECS
-          else
-            npx playwright test --shard "$SHARD/3"
-          fi
+          # $SPECS is the listed specs the PR's pick names, or empty for every
+          # listed spec.
+          # shellcheck disable=SC2086
+          npx playwright test --shard "$SHARD/$SHARDS" $SPECS
 
       - name: Upload Playwright report (on failure)
         if: failure() && steps.playwright.outcome == 'failure'
