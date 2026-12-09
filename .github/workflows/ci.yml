@@ -581,7 +581,7 @@ jobs:
   # ---------------------------------------------------------------------------
   e2e-tauri:
     needs: validate
-    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.validate.result == 'success' }}
+    if: github.ref == 'refs/heads/main'
     uses: ./.github/workflows/e2e-tauri-weekly.yml
 
   # ---------------------------------------------------------------------------

@@ -4,7 +4,7 @@ The maintainer chose to drop the wait #7400 had kept. #7400 had already removed 
 
 The coalescing lives in `validate`'s `ci-main-tests` group. It never cancels a started run, and GitHub keeps one waiting run per group, the newest. The merges that land while a run tests are therefore tested once, by the run after it. Without the wait, the first merge of a burst gets a run of its own, which is the only extra run against the old cancellable debounce. That debounce needed the cap so `main` could not starve.
 
-- `ci.yml`: the `debounce` job and its `ci-main-debounce` environment are gone. `validate` keys its group on `github.ref == 'refs/heads/main'` and has no `if:`. The bundle and Android builds drop the explicit `!cancelled() && needs.validate.result == 'success'` form, which existed only because the implicit `success()` read the skipped debounce. The ordering comment now sits above `validate`.
+- `ci.yml`: the `debounce` job and its `ci-main-debounce` environment are gone. `validate` keys its group on `github.ref == 'refs/heads/main'` and has no `if:`. The bundle and Android builds and the WebdriverIO lane drop the explicit `!cancelled() && needs.validate.result == 'success'` form, which existed only because the implicit `success()` read the skipped debounce. The ordering comment now sits above `validate`.
 - `.github/AGENTS.md`, the root `AGENTS.md` pointer and `docs/BUILD.md`: these no longer mention the wait, and they point at the comment above `validate`.
 - The repository's `ci-main-debounce` environment is deleted once no `main` run is waiting in it.
 
