@@ -73,7 +73,10 @@ const FULL_SET = {
   vitest_e2e_tauri: 'false',
   playwright: 'true',
   playwright_specs: '',
+  playwright_shards: '[1, 2, 3]',
   bridge: 'true',
+  bridge_specs: '',
+  bridge_shards: '[1, 2, 3]',
   real_backend: 'true',
   real_backend_specs: '',
 }
@@ -91,7 +94,10 @@ const DOCS_ONLY = {
   vitest_e2e_tauri: 'false',
   playwright: 'false',
   playwright_specs: '',
+  playwright_shards: '[1, 2, 3]',
   bridge: 'false',
+  bridge_specs: '',
+  bridge_shards: '[1, 2, 3]',
   real_backend: 'false',
   real_backend_specs: '',
 }
@@ -374,12 +380,160 @@ describe('classify-changes.sh', () => {
     expect(out).toMatchObject({ vitest: 'true', playwright: 'true', playwright_specs: '' })
   })
 
-  it('more than twenty changed specs run every shard', () => {
+  it('a long list of changed specs is still a list, with no cap', () => {
     const specs = Array.from({ length: 21 }, (_, i) => `e2e/s${i}.spec.ts`)
-    expect(classifyWith(specs, specs)).toMatchObject({ playwright: 'true', playwright_specs: '' })
-    expect(classifyWith(specs.slice(1), specs.slice(1))['playwright_specs']).toBe(
-      specs.slice(1).join(' '),
-    )
+    expect(classifyWith(specs, specs)['playwright_specs']).toBe(specs.join(' '))
+  })
+
+  // The PR tier of #7340: a UI path runs the specs `e2e-related.sh --pr-tier`
+  // picks for it. Each case runs in a scratch repository with its own specs,
+  // coverage map and `REAL_BACKEND_SPECS`, since the pick reads all three.
+  describe('the e2e pick for a UI path', () => {
+    const SPECS = {
+      'e2e/alpha.spec.ts': '@graph',
+      'e2e/beta.spec.ts': '@editor',
+      'e2e/gamma.spec.ts': '@graph',
+      'e2e/new.spec.ts': '@sync',
+    }
+    const MAP = {
+      specs: ['e2e/alpha.spec.ts', 'e2e/beta.spec.ts', 'e2e/gamma.spec.ts'],
+      files: {
+        'src/components/OnlyAlpha.tsx': '0',
+        'src/editor/only-alpha.ts': '0',
+        'src/App.tsx': '0-2',
+      },
+    }
+
+    function pick(
+      paths: string[],
+      map: string | null = JSON.stringify(MAP),
+      specs: Record<string, string> = SPECS,
+    ) {
+      const root = mkdtempSync(join(tmpdir(), 'classify-pick-'))
+      try {
+        const dir = join(root, 'repo')
+        const env = scratchGit.scrubbedGitEnv(root)
+        return scratchGit.withScrubbedProcessEnv(root, () => {
+          scratchGit.initScratchRepo(dir, env)
+          mkdirSync(join(dir, 'e2e'))
+          mkdirSync(join(dir, 'e2e-tauri'))
+          for (const [file, tag] of Object.entries(specs)) {
+            writeFileSync(join(dir, file), `test('it works ${tag}', () => {})\n`)
+          }
+          writeFileSync(join(dir, 'e2e-tauri/editor.e2e.ts'), "it('works @editor', () => {})\n")
+          if (map !== null) writeFileSync(join(dir, 'e2e/coverage-map.json'), map)
+          writeFileSync(
+            join(dir, 'playwright.config.ts'),
+            "const REAL_BACKEND_SPECS = [\n  'beta.spec.ts',\n  'gamma.spec.ts',\n]\n",
+          )
+          const res = spawnSync('bash', [SCRIPT, '--stdin'], {
+            input: paths.join('\n'),
+            cwd: dir,
+            env,
+            encoding: 'utf8',
+          })
+          expect(res.status, res.stderr).toBe(0)
+          return { ...parse(res.stdout), log: res.stderr }
+        })
+      } finally {
+        rmSync(root, { recursive: true, force: true })
+      }
+    }
+
+    const WHOLE = {
+      playwright: 'true',
+      playwright_specs: '',
+      playwright_shards: '[1, 2, 3]',
+      bridge: 'true',
+      bridge_specs: '',
+      bridge_shards: '[1, 2, 3]',
+    }
+
+    it('runs the specs that execute the file and the ones the map does not hold, on one shard', () => {
+      // No area in the path: alpha by the map, `new` because the map lacks it.
+      const out = pick(['src/components/OnlyAlpha.tsx'])
+      expect(out).toMatchObject({
+        vitest: 'true',
+        playwright: 'true',
+        playwright_specs: 'e2e/alpha.spec.ts e2e/new.spec.ts',
+        playwright_shards: '[1]',
+        // Neither picked spec is on `REAL_BACKEND_SPECS`.
+        bridge: 'false',
+        bridge_specs: '',
+      })
+    })
+
+    it("adds the specs tagged with the path's areas, and the bridge runs the listed ones", () => {
+      const out = pick(['src/editor/only-alpha.ts'])
+      expect(out).toMatchObject({
+        playwright_specs: 'e2e/alpha.spec.ts e2e/beta.spec.ts e2e/new.spec.ts',
+        bridge: 'true',
+        bridge_specs: 'e2e/beta.spec.ts',
+        bridge_shards: '[1]',
+      })
+    })
+
+    it('adds the changed specs to the pick', () => {
+      const out = pick(['src/components/OnlyAlpha.tsx', 'e2e/gamma.spec.ts'])
+      expect(out['playwright_specs']).toBe('e2e/alpha.spec.ts e2e/gamma.spec.ts e2e/new.spec.ts')
+      expect(out['bridge_specs']).toBe('e2e/gamma.spec.ts')
+    })
+
+    it('logs the specs the pick leaves out', () => {
+      expect(pick(['src/components/OnlyAlpha.tsx']).log).toContain(
+        'Playwright pick: 2 spec(s) on shards [1]. Skipped: e2e/beta.spec.ts e2e/gamma.spec.ts',
+      )
+    })
+
+    it('runs both lanes whole for a file every spec runs', () => {
+      expect(pick(['src/App.tsx'])).toMatchObject(WHOLE)
+    })
+
+    it('runs both lanes whole for a file the map lacks with no area', () => {
+      expect(pick(['src/lib/unmapped.ts'])).toMatchObject(WHOLE)
+    })
+
+    it('picks a file the map lacks by its areas', () => {
+      expect(pick(['src/editor/unmapped.ts'])['playwright_specs']).toBe(
+        'e2e/beta.spec.ts e2e/new.spec.ts',
+      )
+    })
+
+    it('runs both lanes whole when the map is missing or unreadable', () => {
+      for (const map of [null, '{ not json']) {
+        const out = pick(['src/components/OnlyAlpha.tsx'], map)
+        expect(out).toMatchObject(WHOLE)
+        expect(out.log).toContain('e2e-related.sh failed')
+      }
+    })
+
+    it('runs the Playwright lane whole when a path beside the UI file needs it whole', () => {
+      for (const other of ['package-lock.json', 'src/lib/tauri-mock/seed.ts', 'e2e/helpers.ts']) {
+        expect(pick(['src/components/OnlyAlpha.tsx', other]), other).toMatchObject(WHOLE)
+      }
+    })
+
+    it('keeps the whole bridge lane for a Rust path beside the UI file', () => {
+      expect(pick(['src/components/OnlyAlpha.tsx', 'src-tauri/src/lib.rs'])).toMatchObject({
+        playwright_specs: 'e2e/alpha.spec.ts e2e/new.spec.ts',
+        bridge: 'true',
+        bridge_specs: '',
+        bridge_shards: '[1, 2, 3]',
+      })
+    })
+
+    // The list reaches Playwright as regexes: `[1]` would match another file.
+    it('runs the lane whole for a spec the pick names outside plain path characters', () => {
+      const odd = { 'e2e/a[1].spec.ts': '@graph', 'e2e/beta.spec.ts': '@editor' }
+      const map = JSON.stringify({
+        specs: ['e2e/a[1].spec.ts', 'e2e/beta.spec.ts'],
+        files: { 'src/components/Odd.tsx': '0', 'src/components/Plain.tsx': '1' },
+      })
+      expect(pick(['src/components/Plain.tsx'], map, odd)['playwright_specs']).toBe(
+        'e2e/beta.spec.ts',
+      )
+      expect(pick(['src/components/Odd.tsx'], map, odd)).toMatchObject(WHOLE)
+    })
   })
 
   it('an unclassifiable path next to specs runs every lane whole', () => {

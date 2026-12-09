@@ -23,7 +23,7 @@ npm run typecheck:e2e                         # tsc for this directory only
 
 `PW_REUSE=1` runs against a server already on the port, and so tests whatever bundle it serves. Give each worktree its own port (`PW_PORT=5557 npx playwright test …`), and one run at a time per worktree on any port: each run's web server rebuilds the worktree's `dist/` under the other's. Before a run, kill the PID from `lsof -ti :$PW_PORT`, never `pkill -f`, which also matches unrelated shells.
 
-In CI, `scripts/classify-changes.sh` picks the lanes: a diff of only `e2e/*.spec.ts` runs just those specs on one leg (`playwright_specs`), a diff of only vitest tests outside `src/lib/tauri-mock/` or `e2e-tauri/` files runs no Playwright, and any other frontend change, like the weekly full suite, runs every shard.
+In CI, `scripts/classify-changes.sh` picks the lanes and, on a PR, the specs (`playwright_specs`, `bridge_specs`): the changed specs, and for a `src/` or `public/` file the specs `e2e-related.sh --pr-tier` picks for it, which are those the coverage map says run the file, those tagged with its areas, and those the map does not hold yet. Anything else that reaches the lane runs it whole: the mock, a non-spec under `e2e/`, a config or the lockfile, a file every spec runs, a file the map lacks with no area, a map it cannot read. A Rust path runs the bridge lane whole. A diff of only vitest tests outside `src/lib/tauri-mock/` or `e2e-tauri/` files runs no Playwright. `main`, like the weekly full suite, runs every spec. The `detect-changes` job's log names the specs a PR's pick left out.
 
 ### The coverage map
 
