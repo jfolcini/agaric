@@ -155,7 +155,9 @@ pub(crate) async fn resolve_id_arg(
 /// `BEGIN IMMEDIATE`, so no other write lands between them (#5402).
 ///
 /// A write that returns `Ok` without opening a `CommandTx` in this task never
-/// ran the check, so it fails with [`AppError::Internal`].
+/// ran the check, so it fails with [`AppError::Internal`]. Its write has
+/// already landed by then: this flags the miss for the tests that walk every
+/// tool, it does not undo it.
 pub(crate) fn with_space_guard<T, F: std::future::Future<Output = Result<T, AppError>>>(
     space_id: &str,
     block_ids: Vec<String>,
