@@ -139,8 +139,8 @@ updates:
   #   • tiptap      — every `@tiptap/*` package must sit on the exact
   #                   same version (currently 3.22.4); the editor
   #                   silently misbehaves on mixed versions.
-  #   • radix-ui    — `@radix-ui/*` primitives are API-compatible
-  #                   within a major; never mix majors.
+  #   • radix-ui    — the `radix-ui` package, which pins every primitive
+  #                   exactly; its own PR, so a UI regression points at it.
   #   • vitest      — runner + matchers + DOM env must agree.
   #   • playwright  — `@playwright/test` and the `playwright` runtime
   #                   ship as a pair.
@@ -216,13 +216,11 @@ updates:
           - '@tiptap/*'
       radix-ui:
         patterns:
-          - '@radix-ui/*'
-      # Each `@radix-ui/*` package depends on the shared primitives at an
-      # exact version; a solo bump installs a second copy of them.
+          - 'radix-ui'
       radix-ui-security:
         applies-to: security-updates
         patterns:
-          - '@radix-ui/*'
+          - 'radix-ui'
       vitest:
         patterns:
           - 'vitest'
