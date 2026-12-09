@@ -69,7 +69,7 @@ Every bulk command over a list of block ids (`restore_blocks_by_ids_inner`, `set
 3. Normalise ids to uppercase (`BlockId::from_trusted` or the appropriate parser).
 4. Resolve in one query via `json_each(?1)`, never an N+1 loop.
 5. Exactly one `CommandTx::begin_immediate` per logical bulk op. Never chunk: one user action = one tx = one op-log seq range = one activity-feed entry.
-6. A fix to the single-item path is a fix to its bulk twin, and the reverse: they re-implement each other's SQL and drift.
+6. A fix to the single-item path is a fix to its bulk twin, and the reverse: they re-implement each other's SQL and drift. Keep the pair's entry in `scripts/bulk-equivalence-baseline.json` (the `bulk-equivalence` hook) and its scenario in `src-tauri/src/bulk_equivalence/`.
 
 ## `OpRef` chains via `LAST_APPEND`
 
@@ -85,7 +85,7 @@ AppError::validation_coded(ValidationCode::InvalidRegex, reason) // frontend mus
 assert_eq!(err.validation_code(), Some(ValidationCode::InvalidGlob)); // tests
 ```
 
-`message` carries only the human-readable reason; never format a code into it. **Adding a variant:** add it in Rust and document it in `docs/architecture/search.md` if search-facing.
+`message` carries only the human-readable reason; never format a code into it. **Adding a variant:** add it in Rust, regenerate bindings, add the mirror entry in `src/lib/search-query/validation-codes.ts` (pinned by `satisfies`, so a miss fails `tsc`), and document it in `docs/architecture/search.md` if search-facing.
 
 ## One op, several interpreters
 
@@ -98,6 +98,7 @@ assert_eq!(err.validation_code(), Some(ValidationCode::InvalidGlob)); // tests
 - Merged op-log rows order by `(created_at, seq, device_id)`. `seq` is per device, so ordering by it ranks a busy device's old ops above another device's new ones.
 - Created and last-edited times come from `ulid_created_ms_sql` / `last_edited_ms_sql` (`src-tauri/agaric-store/src/filters/primitive.rs`), never `MIN`/`MAX` over `op_log` alone: compaction deletes old ops.
 - An "empty" or "equal" predicate evaluated in both TS and SQL must agree. JS `.trim()` strips all Unicode whitespace; SQLite `TRIM(x)` strips only U+0020. Test a newline and an NBSP.
+- Emit events and channel sends through `crate::main_thread` (`emit`, `UiChannel`). An emit off the main thread deadlocks against an in-flight IPC; `clippy.toml` bans the direct calls, so never `#[expect]` that lint outside `main_thread.rs`.
 - An engine write that lands after COMMIT (the delete, restore and purge fan-outs) is listed in `op_log_head`'s doc (`src-tauri/agaric-engine/src/loro/snapshot.rs`). A new one joins that list, or runs only at boot before the periodic pass starts: a snapshot pass that reads the head between the commit and the engine write moves the cursor past an op the engine never got, and a crash then loses it.
 - Derived-row changes owe the checklist in [`src-tauri/agaric-engine/src/materializer/AGENTS.md`](../../agaric-engine/src/materializer/AGENTS.md).
 
