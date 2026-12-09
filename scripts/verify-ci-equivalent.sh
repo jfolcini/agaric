@@ -2813,7 +2813,9 @@ fi
 
 # ── Phase E: cargo sqlx prepare --check (only if a query can change) ─
 #
-# Checks the same `src-tauri/.sqlx` cache as CI's `scripts/clippy-sqlx-check.sh`.
+# Checks the same `src-tauri/.sqlx` cache as CI's `scripts/clippy-sqlx-check.sh`,
+# which fails on a committed entry no query produces where sqlx-cli only warns
+# "potentially unused queries", so the warning fails here too.
 # `--workspace` on both sides, as in `just gen-sqlx`: without it only the
 # `agaric` package and its deps compile, so member test queries and the
 # `diagnostics` bins go unchecked.
@@ -2857,7 +2859,7 @@ if [ "$HAS_RS" = "1" ] && [ "$SQLX_SKIPPED" = "0" ]; then
       && DATABASE_URL="sqlite:$root_db" cargo sqlx database create \
       && DATABASE_URL="sqlite:$root_db" cargo sqlx migrate run \
       && DATABASE_URL="sqlite:$root_db" cargo sqlx prepare --workspace --check -- --workspace --tests
-  ) >"$sqlx_log" 2>&1; then
+  ) >"$sqlx_log" 2>&1 || grep -q 'potentially unused queries' "$sqlx_log"; then
     echo "  ✗ sqlx prepare check failed"
     tail -100 "$sqlx_log" | sed 's/^/      /'
     rm -f "$sqlx_log"
