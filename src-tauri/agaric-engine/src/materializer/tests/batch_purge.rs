@@ -125,6 +125,7 @@ async fn purge_handler_cleans_page_aliases() {
         OpPayload::PurgeBlock(PurgeBlockPayload {
             block_id: BlockId::test_id("PURGE_PA_1"),
             space_id: None,
+            descendants: Vec::new(),
         }),
     )
     .await;
@@ -184,6 +185,7 @@ async fn purge_handler_cleans_projected_agenda_cache() {
         OpPayload::PurgeBlock(PurgeBlockPayload {
             block_id: BlockId::test_id("PURGE_PAC_1"),
             space_id: None,
+            descendants: Vec::new(),
         }),
     )
     .await;
@@ -292,6 +294,7 @@ async fn purge_handler_cascades_through_100_block_tree_and_cleans_temp_table() {
         OpPayload::PurgeBlock(PurgeBlockPayload {
             block_id: BlockId::test_id(root_id),
             space_id: None,
+            descendants: Vec::new(),
         }),
     )
     .await;
@@ -348,6 +351,7 @@ async fn purge_handler_runs_cleanly_when_invoked_consecutively() {
             OpPayload::PurgeBlock(PurgeBlockPayload {
                 block_id: BlockId::test_id(&root_id),
                 space_id: None,
+                descendants: Vec::new(),
             }),
         )
         .await;
@@ -414,6 +418,7 @@ async fn purge_cascade_consumes_subtree_deeper_than_depth_cap() {
         &PurgeBlockPayload {
             block_id: BlockId::test_id("PURGE_DEEP"),
             space_id: None,
+            descendants: Vec::new(),
         },
     )
     .await
