@@ -2,7 +2,7 @@
 
 import { Dialog as SheetPrimitive } from 'radix-ui'
 import type * as React from 'react'
-import { useEffect, useSyncExternalStore } from 'react'
+import { createContext, use, useEffect, useState, useSyncExternalStore } from 'react'
 
 import { CloseButtonIcon, closeButtonClassName } from '@/components/ui/close-button'
 import {
@@ -29,8 +29,24 @@ import { cn } from '@/lib/utils'
 const SHEET_CONTENT_BASE =
   'fixed z-50 flex flex-col overflow-hidden gap-4 bg-popover text-popover-foreground outline-none p-(--pane-gutter) shadow-(--shadow-overlay) transition ease-in-out data-[state=closed]:pointer-events-none data-[state=closed]:animate-out data-[state=closed]:duration-moderate data-[state=open]:animate-in data-[state=open]:duration-moderate'
 
-function Sheet({ ...props }: React.ComponentProps<typeof SheetPrimitive.Root>) {
-  return <SheetPrimitive.Root data-slot="sheet" {...props} />
+// Whether the sheet is open, for `BottomSheetMark`: Radix keeps its own state to itself.
+const SheetOpenContext = createContext(false)
+
+function Sheet({ onOpenChange, ...props }: React.ComponentProps<typeof SheetPrimitive.Root>) {
+  // An uncontrolled sheet's state, tracked; a controlled sheet's `open` wins.
+  const [uncontrolledOpen, setUncontrolledOpen] = useState(props.defaultOpen ?? false)
+  return (
+    <SheetOpenContext value={props.open ?? uncontrolledOpen}>
+      <SheetPrimitive.Root
+        data-slot="sheet"
+        {...props}
+        onOpenChange={(open) => {
+          setUncontrolledOpen(open)
+          onOpenChange?.(open)
+        }}
+      />
+    </SheetOpenContext>
+  )
 }
 Sheet.displayName = 'Sheet'
 
@@ -64,8 +80,7 @@ const SheetOverlay = ({
 
 SheetOverlay.displayName = 'SheetOverlay'
 
-// A count, not a flag: one sheet stacked on another, or one opening while
-// another plays its exit, must not clear the other's mark.
+// A count, not a flag: one sheet stacked on another must not clear the other's mark.
 let openBottomSheets = 0
 const bottomSheetListeners = new Set<() => void>()
 
@@ -79,18 +94,24 @@ function changeOpenBottomSheets(delta: number): void {
   for (const listener of bottomSheetListeners) listener()
 }
 
-/** Whether a bottom sheet is on screen, open or playing its exit. */
+/**
+ * Whether a bottom sheet is open. Not while one plays its exit: its scrim takes
+ * no taps then, and a toast raised over the header would take the tap meant
+ * for it (#7393).
+ */
 function useBottomSheetOpen(): boolean {
   return useSyncExternalStore(subscribeBottomSheets, () => openBottomSheets > 0)
 }
 
-// Rendered inside the Content, which Radix mounts only while the sheet is open
-// or exiting, so its lifetime is the sheet's time on screen.
+// Rendered inside the Content, which Radix keeps mounted through its exit, so it
+// marks the sheet while it is open, not for its whole time on screen.
 function BottomSheetMark(): null {
+  const open = use(SheetOpenContext)
   useEffect(() => {
+    if (!open) return
     changeOpenBottomSheets(1)
     return () => changeOpenBottomSheets(-1)
-  }, [])
+  }, [open])
   return null
 }
 

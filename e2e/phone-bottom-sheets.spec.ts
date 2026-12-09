@@ -33,6 +33,7 @@ import {
   openPage,
   openPageMobile,
   saveBlock,
+  settleBackend,
   test,
   touchLongPress,
   waitForBoot,
@@ -430,6 +431,41 @@ test.describe('Phone overlays are bottom sheets (#5931) @mobile @editor @pages @
         return Math.round(b.y + b.height)
       })
       .toBe(Math.round(fab.y + fab.height))
+  })
+})
+
+test.describe('A toast leaves the header once its sheet closes (#7393) @mobile @pages @search', () => {
+  // Motion on: a sheet that closes plays its exit, and the header is live under it.
+  test.use({
+    viewport: { width: 390, height: 844 },
+    hasTouch: iPhone13.hasTouch,
+    isMobile: iPhone13.isMobile,
+    userAgent: iPhone13.userAgent,
+  })
+
+  test('the header search opens while a confirm sheet slides away', async ({ page }) => {
+    await waitForBoot(page)
+    for (const blockId of [SEED_IDS.BLOCK_GS_1, SEED_IDS.BLOCK_GS_3]) {
+      await ipc(page, 'delete_block', { blockId })
+    }
+    await settleBackend(page)
+    await navigateToView(page, 'Trash')
+    await page.getByRole('button', { name: 'More Trash options', exact: true }).tap()
+    await page.getByTestId('trash-more-menu').getByRole('button', { name: 'Restore all' }).tap()
+    const dialog = page.getByRole('dialog', { name: 'Restore all items?' })
+    await expect(dialog).toBeVisible()
+    // Slowed down, the sheet's exit outlasts the toast's entrance.
+    await page.evaluate(() => document.documentElement.style.setProperty('--motion-scale', '25'))
+    await dialog.getByRole('button', { name: 'Restore', exact: true }).tap()
+    const toast = page.locator('[data-sonner-toast]', { hasText: '2 items restored' })
+    await expect(toast).toBeVisible()
+    await toast.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)))
+    await expect(page.locator('.trash-restore-all-confirm[data-state="closed"]')).toHaveCount(1)
+
+    // A bare tap: Playwright's own would wait until nothing lay on the trigger.
+    const { x, y } = await centerOf(page.getByTestId('search-sheet-trigger'), 'search trigger')
+    await page.touchscreen.tap(x, y)
+    await expect(page.getByTestId('search-sheet')).toBeVisible()
   })
 })
 
