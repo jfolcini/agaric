@@ -3,9 +3,11 @@ import type { Page } from '@playwright/test'
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import {
   activeAlertDialog,
+  clearConsoleErrors,
   createPageFromPagesView,
   deleteBlockViaContextMenu,
   expect,
+  getConsoleErrors,
   ipc,
   navigateToView,
   openPage,
@@ -248,5 +250,49 @@ test.describe('HistoryView batch revert @pages', () => {
     await expect(page.getByRole('grid').getByText(title, { exact: true })).toHaveCount(1)
     await navigateToView(page, 'Trash')
     await expect(page.locator('[data-testid="trash-item"]', { hasText: title })).toHaveCount(1)
+  })
+  // #7388 — a purged block's row never comes back, so reverting one of its ops
+  // is refused, where it used to report success and append an op that changed nothing.
+  test('reverting an op of a block purged from Trash is refused and appends nothing', async ({
+    page,
+  }) => {
+    const text = 'the block to purge'
+    const created = await ipc<{ id: string }>(page, 'create_block', {
+      blockType: 'content',
+      content: text,
+      parentId: SEED_IDS.PAGE_GETTING_STARTED,
+      index: null,
+      scope: { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL },
+      blockId: null,
+    })
+    await ipc(page, 'delete_block', { blockId: created.id })
+    await navigateToView(page, 'Trash')
+    const trashed = page.getByTestId('trash-item').filter({ hasText: text })
+    await trashed.getByTestId('trash-purge-btn').click()
+    await activeAlertDialog(page).getByRole('button', { name: 'Yes, delete', exact: true }).click()
+    await expect(trashed).toHaveCount(0)
+
+    await navigateToView(page, 'History')
+    const items = page.locator('[data-history-item]')
+    const createEntry = items
+      .filter({
+        has: page.locator('[data-testid="history-type-badge"][data-op-type="create_block"]'),
+      })
+      .filter({ hasText: text })
+    await expect(createEntry).toHaveCount(1)
+    const listed = await items.count()
+    await createEntry.getByRole('checkbox').click()
+    await page.getByRole('button', { name: /Revert selected/i }).click()
+    await page.getByRole('button', { name: 'Revert', exact: true }).click()
+    await expect(page.getByText('Failed to revert operations', { exact: true })).toBeVisible()
+    // The refusal is logged as `history.revertFailed`; the console gate should not fail the test on it.
+    expect(getConsoleErrors(page).every((e) => e.includes('history.revertFailed'))).toBe(true)
+    clearConsoleErrors(page)
+
+    await navigateToView(page, 'Pages')
+    await navigateToView(page, 'History')
+    await expect(createEntry).toHaveCount(1)
+    await expect(items).toHaveCount(listed)
+    expect(await blockState(page, created.id)).toBe('deleted')
   })
 })

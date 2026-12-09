@@ -1,7 +1,10 @@
 #!/usr/bin/env node
 // The Playwright spec files one CI shard runs, dealt by measured time.
 //
-//   node scripts/playwright-shard.mjs 3/4                  prints shard 3's files
+//   node scripts/playwright-shard.mjs 3/4 [files…]         prints shard 3's files, of the
+//                                                          files given or of every spec
+//   node scripts/playwright-shard.mjs --legs 3 files…      prints how many of 3 shards the
+//                                                          files need (a PR's pick)
 //   node scripts/playwright-shard.mjs --update <report>    rewrites the times
 //   node scripts/playwright-shard.mjs --minutes [files…]   prints the files' test minutes
 //                                                          on the mock (none: the whole lane)
@@ -101,7 +104,23 @@ export function testMinutes(files, seconds) {
   return Math.ceil(files.reduce((sum, file) => sum + cost(file), 0) / 60)
 }
 
-const USAGE = 'usage: playwright-shard.mjs <k>/<n> | --update <report.json> | --minutes [files…]'
+/**
+ * How many of `total` shards `files` need: the whole lane fills `total`, and a pick takes its
+ * share of the lane's time, at least one shard and never more than it has files.
+ * @param {string[]} files
+ * @param {string[]} lane every spec file
+ * @param {number} total
+ * @param {Record<string, number>} seconds
+ */
+export function legsFor(files, lane, total, seconds) {
+  const cost = costOf(lane, seconds)
+  const time = (list) => list.reduce((sum, file) => sum + cost(file), 0)
+  const share = Math.ceil((total * time(files)) / time(lane))
+  return Math.max(1, Math.min(total, share, files.length))
+}
+
+const USAGE =
+  'usage: playwright-shard.mjs <k>/<n> [files…] | --legs <n> files… | --update <report.json> | --minutes [files…]'
 
 /** @param {string[]} argv */
 function main([arg, ...rest]) {
@@ -118,11 +137,18 @@ function main([arg, ...rest]) {
     console.log(testMinutes(rest.length > 0 ? rest : files, mockLaneSeconds()))
     return
   }
+  if (arg === '--legs') {
+    const [total, ...picked] = rest
+    if (!/^[1-9]\d*$/.test(total ?? '') || picked.length === 0) throw new Error(USAGE)
+    console.log(legsFor(picked, files, Number(total), mockLaneSeconds()))
+    return
+  }
   const match = /^(\d+)\/(\d+)$/.exec(arg ?? '')
   /** @type {[number, number]} */
   const [shard, total] = match ? [Number(match[1]), Number(match[2])] : [0, 0]
   if (shard < 1 || shard > total) throw new Error(USAGE)
-  const mine = dealSpecFiles(files, total, mockLaneSeconds())[shard - 1] ?? []
+  const mine =
+    dealSpecFiles(rest.length > 0 ? rest : files, total, mockLaneSeconds())[shard - 1] ?? []
   // An empty list would make `npx playwright test` run every spec.
   if (mine.length === 0) throw new Error(`shard ${arg} has no spec files`)
   console.log(mine.join(' '))

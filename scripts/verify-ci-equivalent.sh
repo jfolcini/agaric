@@ -14,7 +14,7 @@
 #             tree when triggered. CI runs the same hooks over the whole tree
 #             in `lint`, which is the gate; this is the fast local pass.
 #
-#   Phase A2 — the same over the pre-push stage (clippy, cargo fmt --check,
+#   Phase A2 — the same over the pre-push stage (clippy,
 #             rustdoc links, knip, lychee, npm-audit, no-commit-to-branch),
 #             before any test runs, so `scripts/push.sh` can push with
 #             `--no-verify`. Skipped inside `git push`'s own hook, where prek
@@ -47,16 +47,16 @@
 #             commands, when the range touches frontend or Rust code. Left
 #             to CI as in C2.
 #
-#   Phase F — `agaric-mcp` release build + MCP UDS smoke + externalBin
-#             host-triple verify. **Only when MCP paths change**
+#   Phase F — `agaric-mcp` dev build + MCP UDS smoke + externalBin
+#             host-triple verify, as CI's `mcp-tests` runs them. **Only when MCP paths change**
 #             (`src-tauri/src/mcp/**/*.rs`, `src-tauri/src/commands/mcp.rs`,
 #             `src-tauri/src/bin/agaric-mcp.rs`, `src-tauri/binaries/`).
 #             The directory arm is anchored to `.rs` (#4419): the bare
 #             prefix also matched `mcp/AGENTS.md` and the `.snap`
-#             fixtures, so a docs-only edit paid a full release build.
+#             fixtures, so a docs-only edit paid a full build.
 #             See MCP_PATH_RE for the authoritative pattern.
-#             Skipped for unrelated pushes — the release build is the
-#             slowest non-test step and most pushes don't touch MCP.
+#             Skipped for unrelated pushes — the build is the slowest
+#             non-test step and most pushes don't touch MCP.
 #
 #   Phase G — warn-only `npm audit signatures`, when the range moves an npm
 #             manifest.
@@ -213,7 +213,7 @@ e2e_related_phase() { # <phase> <what> <command…>
 }
 
 # ── MCP change classifier (#4419) ──────────────────────────────────
-# Which changed paths force Phase F (the `agaric-mcp` RELEASE build, the
+# Which changed paths force Phase F (the `agaric-mcp` build, the
 # UDS smoke and the externalBin pin verification). Only things that end
 # up IN that binary belong here.
 #
@@ -242,11 +242,11 @@ MCP_PATH_RE='^src-tauri/src/mcp/.*\.rs$|^src-tauri/src/commands/mcp\.rs$|^src-ta
 # `ci_re`; the rationale (tooling is attributable: its guards run in Phase
 # A and CI's `lint` job; the scripts a suite consumes are routed to that
 # suite) lives once, in the comment above `ci_re` in `classify-changes.sh`. The
-# scripts a local phase depends on are routed by `RS_SCRIPT_RE` /
-# `HOOK_OWNER_*_RE` below. The one routing the two sides do not share: the
-# coverage and bundle-budget scripts and their JSON baselines are `ci`
-# alone here, since no local phase runs those gates, while CI routes them
-# to `vitest` and `cargo-coverage`. Safe direction: CI does more.
+# scripts a local phase depends on are routed by `HOOK_OWNER_TS_RE` below.
+# The one routing the two sides do not share: the coverage and bundle-budget
+# scripts and their JSON baselines are `ci` alone here, since no local phase
+# runs those gates, while CI routes them to `vitest` and `cargo-coverage`.
+# Safe direction: CI does more.
 #
 # Deliberately NOT widened: a ROOT-level `*.sh`, `rust-toolchain.toml`,
 # `.cargo/config.toml` and friends still hit fail-closed. Those change how
@@ -262,35 +262,24 @@ MCP_PATH_RE='^src-tauri/src/mcp/.*\.rs$|^src-tauri/src/commands/mcp\.rs$|^src-ta
 # Defined up here so `--self-test` below can drive it directly.
 CI_PATH_RE='^\.github/|^scripts/|^\.claude/|prek\.toml$|\.taplo\.toml$|lychee\.toml$|\.gitleaks\.toml$|^justfile$|^\.editorconfig$|^\.vscode/|^mutation-accepted\.tsv$|^(\.nsprc|osv-scanner\.toml|\.oxlintrc\.json|\.oxfmtrc\.json|_typos\.toml|\.mcp\.json|components\.json)$|^packaging/'
 
-# Frontend sources and the FE build/config surface: sets HAS_TS, and the
-# fail-closed arm below counts it as recognised.
-FE_PATH_RE='^src/|^e2e/|\.(ts|tsx|js|jsx|css)$|package(-lock)?\.json$|(vite|vitest|tailwind|postcss)\.config\.|tsconfig.*\.json$|index\.html$|^stryker\.(config|modules|vitest\.config)\.mjs$'
+# Frontend sources, the FE build/config surface and the conformance fixtures
+# the vitest tests read: sets HAS_TS, and the fail-closed arm below counts it
+# as recognised.
+FE_PATH_RE='^src/|^e2e/|\.(ts|tsx|js|jsx|css)$|package(-lock)?\.json$|(vite|vitest|tailwind|postcss)\.config\.|tsconfig.*\.json$|index\.html$|^stryker\.(config|modules|vitest\.config)\.mjs$|^conformance/'
 
-# Shell scripts the RUST phases depend on. These are CI-attributable for
-# Phase A purposes (shellcheck still runs), but a change to
-# one also has to re-run the Rust phases, because each determines what those
-# phases DO:
-#
-#   setup-dev-db.sh          provisions the dev.db that Phase D/D2's online
-#                            `sqlx::query!` macros compile against
-#   test-related-rust.sh     selects WHICH Rust tests Phase D runs
-#
-# Without this, attributing `scripts/*.sh` to CI silently skipped the dev.db
-# migration-gap preflight — which is gated on HAS_RS — for the very script
-# that provisions dev.db.
-RS_SCRIPT_RE='^scripts/(setup-dev-db|test-related-rust)\.sh$'
+# Rust library sources and the manifests: the only inputs of a doc-test or a
+# rustdoc build. An integration test, bench or test-only module holds neither.
+# The `cargo-doc-links` hook in `prek.toml` keys on the same pattern.
+RS_LIB_RE='^src-tauri/(src|[^/]+/src)/.*\.rs$|^src-tauri/(.*/)?Cargo\.(toml|lock)$'
 
-# Scripts whose ONLY prek hook lives in a category the SKIP list can drop:
-# editing one would otherwise run shellcheck alone, where the old fail-closed
-# arm ran its hook.
+# Scripts whose prek hook lives in a category the SKIP list can drop, and
+# reads the script itself: editing one would otherwise run shellcheck alone.
 # (Careful reflowing this: a comment line STARTING with the word after `# `
 #  being "shellcheck" is parsed as a shellcheck DIRECTIVE, and prose then
 #  fails SC1072/SC1073. That is how this very comment broke a commit.)
 #
-#   check-unsafe-allowlist.sh   -> hook `unsafe-allowlist`  (dropped when HAS_RS=0)
 #   check-axe-presence.sh       -> hook `axe-presence`      (dropped when HAS_TS=0)
 #   axe-presence-baseline.txt   -> hook `axe-presence`      (dropped when HAS_TS=0)
-#   check-test-file-naming.sh   -> hook `test-file-naming`  (dropped when HAS_TS=0)
 #
 # The TS list also carries every script a `src/**/*.test.ts` imports or
 # spawns (the seven `check-*.mjs` guards with unit tests in `src/__tests__/`,
@@ -300,11 +289,7 @@ RS_SCRIPT_RE='^scripts/(setup-dev-db|test-related-rust)\.sh$'
 # tests never execute. Mirrors
 # `classify-changes.sh`'s `frontend_re`; add to both when a script gains a test.
 #
-# check-migrations-immutable.sh and check-session-log-numbering.sh used to
-# be covered by self-test hooks outside every skip list; #4556 Phase 2
-# deleted those, so they get shellcheck alone here.
-HOOK_OWNER_RS_RE='^scripts/check-unsafe-allowlist\.sh$'
-HOOK_OWNER_TS_RE='^scripts/check-(axe-presence|test-file-naming)\.sh$|^scripts/axe-presence-baseline\.txt$|^scripts/check-(bare-icon-buttons|import-cycles|store-layering|migrations-strict|mutants-scope|mutation-reports|stryker-modules)\.mjs$|^scripts/lib/js-scanner\.mjs$|^scripts/(classify-changes|lib/e2e-areas)\.sh$'
+HOOK_OWNER_TS_RE='^scripts/check-axe-presence\.sh$|^scripts/axe-presence-baseline\.txt$|^scripts/check-(bare-icon-buttons|import-cycles|store-layering|migrations-strict|mutants-scope|mutation-reports|stryker-modules)\.mjs$|^scripts/lib/js-scanner\.mjs$|^scripts/(classify-changes|lib/e2e-areas)\.sh$'
 
 # ── Node dependency preflight (#3656) ──────────────────────────────
 # A `git worktree add` checkout has no `node_modules` — it is not a
@@ -564,7 +549,7 @@ prek_skip_list() {
 
   # Frontend absent → skip the FE lint/type/architecture hooks.
   if [ "$has_ts" = "0" ]; then
-    skip_items+=(tsc no-hsl-rgb-var-wrap no-direct-sonner-import
+    skip_items+=(no-hsl-rgb-var-wrap no-direct-sonner-import
       no-ui-store-imports no-legacy-react-apis
       store-layering axe-presence test-file-naming
       ipc-error-path-coverage no-raw-local-storage)
@@ -601,6 +586,8 @@ prek_skip_list() {
   # oxlint/oxfmt also cover `scripts/*.mjs`, which is tooling (`ci`): they
   # run when frontend OR ci changed, so a tooling-only push is still linted.
   [ "$has_ts" = "0" ] && [ "$has_ci" = "0" ] && skip_items+=(check-json oxlint oxfmt)
+  # tsc type-checks `scripts/**/*.mjs` (`tsconfig.scripts-js.json`) too.
+  [ "$has_ts" = "0" ] && [ "$has_ci" = "0" ] && skip_items+=(tsc)
   [ "$has_rs" = "0" ] && [ "$has_ci" = "0" ] && skip_items+=(check-toml)
   [ "$has_ci" = "0" ] && skip_items+=(check-yaml)
 
@@ -744,20 +731,6 @@ if [ "${1:-}" = "--self-test" ]; then
   st_ci '.gitattributes' no 'gitattributes sets eol on scripts, NOT CI (must fail closed)'
   st_ci '.gitignore' no 'gitignore steers Tailwind and knip, NOT CI (must fail closed)'
   st_ci 'src-tauri/src/lib.rs' no 'Rust is not CI'
-  # A CI-attributed script may ALSO need the Rust phases. Attribution and
-  # Rust-relevance are independent: these are CI (so Phase A runs their
-  # self-tests) AND set HAS_RS (so the phases they govern re-run).
-  st_rs() { # <path> <expected: yes|no> <label>
-    local got=no
-    printf '%s\n' "$1" | grep -qE "$RS_SCRIPT_RE" && got=yes
-    if [ "$got" = "$2" ]; then
-      st_ok "RS-script gate: $3"
-    else st_bad "RS-script gate: $3" "path '$1' matched=$got, expected $2"; fi
-  }
-  st_rs 'scripts/setup-dev-db.sh' yes 'provisions the dev.db Phase D/E compile against'
-  st_rs 'scripts/test-related-rust.sh' yes 'selects which Rust tests Phase D runs'
-  st_rs 'scripts/push.sh' no 'a plain shell script does NOT force the Rust phases'
-  st_rs 'scripts/verify-ci-equivalent.sh' no 'nor does this verifier itself'
   # A script whose ONLY hook lives in a skippable category must re-enable that
   # category, or attributing it to CI leaves it covered by shellcheck alone.
   st_hook() { # <path> <re-var> <expected> <label>
@@ -767,15 +740,12 @@ if [ "${1:-}" = "--self-test" ]; then
       st_ok "hook-owner gate: $4"
     else st_bad "hook-owner gate: $4" "path '$1' matched=$got, expected $3"; fi
   }
-  st_hook 'scripts/check-unsafe-allowlist.sh' "$HOOK_OWNER_RS_RE" yes 'unsafe-allowlist re-enables HAS_RS'
   st_hook 'scripts/check-axe-presence.sh' "$HOOK_OWNER_TS_RE" yes 'axe-presence re-enables HAS_TS'
-  st_hook 'scripts/check-test-file-naming.sh' "$HOOK_OWNER_TS_RE" yes 'test-file-naming re-enables HAS_TS'
   st_hook 'scripts/check-store-layering.mjs' "$HOOK_OWNER_TS_RE" yes 'a guard with a vitest unit test re-enables HAS_TS'
   st_hook 'scripts/lib/js-scanner.mjs' "$HOOK_OWNER_TS_RE" yes 'js-scanner (imported by a vitest test) re-enables HAS_TS'
   st_hook 'scripts/lib/e2e-areas.sh' "$HOOK_OWNER_TS_RE" yes 'the area lib the classifier sources (run by a vitest test) re-enables HAS_TS'
   st_hook 'scripts/check-type-aware-liveness.mjs' "$HOOK_OWNER_TS_RE" no 'a guard only mentioned in a test comment stays CI-only'
-  st_hook 'scripts/push.sh' "$HOOK_OWNER_RS_RE" no 'push.sh is not a hook owner'
-  st_hook 'scripts/check-migrations-immutable.sh' "$HOOK_OWNER_RS_RE" no 'nor is check-migrations-immutable.sh'
+  st_hook 'scripts/push.sh' "$HOOK_OWNER_TS_RE" no 'push.sh is not a hook owner'
 
   # RATCHET the documented divergence from `classify-changes.sh`'s `ci_re`. The
   # comment this replaces ("mirrors _validate.yml's classifier") went stale
@@ -971,24 +941,11 @@ if [ "${1:-}" = "--self-test" ]; then
       fi
     fi
   fi
-  for _v in HOOK_OWNER_RS_RE:HAS_RS HOOK_OWNER_TS_RE:HAS_TS; do
-    _re="${_v%%:*}"
-    _flag="${_v##*:}"
-    if grep -qE "^[[:space:]]*has_match \"\\\$$_re\" && $_flag=1\$" "${BASH_SOURCE[0]}"; then
-      st_ok "hook-owner gate: the classifier consults $_re"
-    else
-      st_bad "hook-owner gate: the classifier consults $_re" "no has_match call found"
-    fi
-  done
-  # ...and the classifier must actually CONSULT it. Driving the constant
-  # alone would pass against a constant nothing reads — the exact shape of
-  # the `unrec_ci` copy this file already got wrong once.
-  if grep -qE '^[[:space:]]*has_match "\$RS_SCRIPT_RE" && HAS_RS=1$' "${BASH_SOURCE[0]}"; then
-    st_ok "RS-script gate: the classifier consults RS_SCRIPT_RE"
+  if grep -qE '^[[:space:]]*has_match "\$HOOK_OWNER_TS_RE" && HAS_TS=1$' "${BASH_SOURCE[0]}"; then
+    st_ok "hook-owner gate: the classifier consults HOOK_OWNER_TS_RE"
   else
-    st_bad "RS-script gate: the classifier consults RS_SCRIPT_RE" "no has_match call found"
+    st_bad "hook-owner gate: the classifier consults HOOK_OWNER_TS_RE" "no has_match call found"
   fi
-
   # The fail-closed arm must not carry its own copy of the pattern.
   if grep -qE '^[[:space:]]*unrec_ci="\$CI_PATH_RE"$' "${BASH_SOURCE[0]}"; then
     st_ok "CI gate: the fail-closed arm reuses CI_PATH_RE rather than copying it"
@@ -2513,6 +2470,7 @@ has_match() {
 # HAS_TS/HAS_CI/HAS_DOCS join them to make Phase A's prek SKIP category-aware
 # (mirroring the CI `lint` job's per-category plan — see the SKIP build below).
 HAS_RS=0
+HAS_RS_LIB=0
 HAS_TS=0
 HAS_CI=0
 HAS_DOCS=0
@@ -2521,6 +2479,7 @@ if [ "$CHANGED_OK" = "0" ]; then
   # Could not compute the changed-file set → fail closed: run everything.
   echo "→ Could not compute changed-file set for '$RANGE'; failing closed (running every category)."
   HAS_RS=1
+  HAS_RS_LIB=1
   HAS_TS=1
   HAS_CI=1
   HAS_DOCS=1
@@ -2528,12 +2487,13 @@ if [ "$CHANGED_OK" = "0" ]; then
 else
   # Backend: Rust sources, the crate manifests/lockfile, shipped migrations.
   has_match '\.rs$|^src-tauri/Cargo\.(toml|lock)$|^src-tauri/migrations/.*\.sql$' && HAS_RS=1
-  # ...and the shell scripts the Rust phases depend on (see RS_SCRIPT_RE).
-  has_match "$RS_SCRIPT_RE" && HAS_RS=1
-  # ...and scripts whose only hook would otherwise be skipped (HOOK_OWNER_*).
-  has_match "$HOOK_OWNER_RS_RE" && HAS_RS=1
+  # The conformance fixtures: Phase D maps them to the Rust conformance tests.
+  has_match '^conformance/' && HAS_RS=1
+  # Library sources, the ones with doc-tests and rustdoc: Phase D2.
+  has_match "$RS_LIB_RE" && HAS_RS_LIB=1
   # Frontend: TS/JS/CSS sources, e2e specs, and the FE build/config surface.
   has_match "$FE_PATH_RE" && HAS_TS=1
+  # ...and scripts whose only hook would otherwise be skipped (HOOK_OWNER_TS_RE).
   has_match "$HOOK_OWNER_TS_RE" && HAS_TS=1
   # CI/tooling: workflows plus the lint-tool configs the CI lint job keys on.
   has_match "$CI_PATH_RE" && HAS_CI=1
@@ -2541,7 +2501,7 @@ else
   has_match '\.md$|^docs/' && HAS_DOCS=1
   # MCP gate: only the binary, its module, the Tauri command wrapper, and
   # the prebuilt-binary directory. Catches the surface that affects the
-  # agaric-mcp release build + UDS smoke + externalBin pin verification.
+  # agaric-mcp build + UDS smoke + externalBin pin verification.
   has_match "$MCP_PATH_RE" && HAS_MCP=1
 
   # Fail-closed for UNRECOGNIZED non-docs paths.
@@ -2589,8 +2549,10 @@ else
   # full Rust suite here even after the classifier learned to attribute it.
   unrec_ci="$CI_PATH_RE"
   # The generated Android project: only CI's `android-build` reads it, so it
-  # runs no local suite.
-  unrec_android='^src-tauri/gen/android/'
+  # runs no local suite. Read from the classifier, not copied; an unreadable
+  # pattern matches nothing, so such a path fails closed.
+  unrec_android="$(sed -n "s/^android_only_re='\(.*\)'$/\1/p" "$REPO_ROOT/scripts/classify-changes.sh")"
+  [ -n "$unrec_android" ] || unrec_android='^$'
   while IFS= read -r f; do
     [ -z "$f" ] && continue
     if [[ "$f" =~ $unrec_docs || "$f" =~ $unrec_fe || "$f" =~ $unrec_be || "$f" =~ $unrec_ci || "$f" =~ $unrec_android ]]; then
@@ -2599,6 +2561,7 @@ else
     echo "→ Unrecognized non-docs path: $f → failing closed (frontend+backend+ci)."
     HAS_TS=1
     HAS_RS=1
+    HAS_RS_LIB=1
     HAS_CI=1
     break
   done <<<"$CHANGED"
@@ -2796,7 +2759,7 @@ if [ "$HAS_RS" = "1" ]; then
   fi
 fi
 
-# ── Phase D2: cargo test --doc (only if Rust changed) ──────────────
+# ── Phase D2: cargo test --doc (only if a library source changed) ──
 # nextest (Phase D) does NOT execute doc-tests, so a broken `/// ```` example
 # would compile-fail invisibly. Run the doc-tests explicitly here so executable
 # doc-comment examples on pure helpers stay honest (#2555). Cheap while there
@@ -2808,7 +2771,7 @@ fi
 # on a #2621 member crate (agaric-store/agaric-engine/agaric-sync) compiled
 # clean locally and only failed once pushed to CI.
 
-if [ "$HAS_RS" = "1" ]; then
+if [ "$HAS_RS_LIB" = "1" ]; then
   echo ""
   echo "→ Phase D2: cargo test --doc --workspace"
   if ! (cd src-tauri && cargo test --doc --workspace); then
@@ -2883,18 +2846,20 @@ if [ "$HAS_RS" = "1" ] && [ "$SQLX_SKIPPED" = "0" ]; then
 fi
 
 # ── Phase F: MCP build + UDS smoke + externalBin verify (gated) ────
-# Only runs when MCP-related paths are in the push range. The release
-# build is the slowest non-test step in the verifier; gating it on the
+# Only runs when MCP-related paths are in the push range. The build is
+# the slowest non-test step in the verifier; gating it on the
 # narrow MCP surface keeps unrelated pushes fast.
 
 if [ "$HAS_MCP" = "1" ]; then
   echo ""
   echo "→ Phase F: MCP UDS smoke + externalBin verify (MCP paths touched)"
 
-  # The smoke runs the built `agaric-mcp` bridge, so the release build goes first.
+  # The smoke runs the bridge `bridge_binary()` finds, which prefers
+  # `target/debug/`: building the dev profile, as CI's `mcp-tests` does, keeps
+  # a stale debug binary from standing in for this build.
   extbin_log="$(mktemp -t pre-push-extbin.XXXXXX)"
-  if ! node scripts/prepare-external-bins.mjs >"$extbin_log" 2>&1; then
-    echo "  ✗ prepare-external-bins.mjs (release) failed"
+  if ! node scripts/prepare-external-bins.mjs --profile dev >"$extbin_log" 2>&1; then
+    echo "  ✗ prepare-external-bins.mjs (dev) failed"
     tail -100 "$extbin_log" | sed 's/^/      /'
     rm -f "$extbin_log"
     exit 1
@@ -2912,7 +2877,7 @@ if [ "$HAS_MCP" = "1" ]; then
   rm -f "$smoke_log"
   echo "  ✓ MCP UDS smoke"
 
-  if ! src-tauri/target/release/agaric-mcp --version >/dev/null 2>&1; then
+  if ! src-tauri/target/debug/agaric-mcp --version >/dev/null 2>&1; then
     echo "  ✗ agaric-mcp --version failed"
     exit 1
   fi
@@ -2925,7 +2890,7 @@ if [ "$HAS_MCP" = "1" ]; then
     echo "  ✗ externalBin artifact missing: src-tauri/binaries/agaric-mcp-$HOST_TRIPLE"
     exit 1
   fi
-  echo "  ✓ externalBin (release + --version + artifact for $HOST_TRIPLE)"
+  echo "  ✓ externalBin (dev build + --version + artifact for $HOST_TRIPLE)"
 fi
 
 # ── Phase G: warn-only npm audit signatures (do not block push) ────

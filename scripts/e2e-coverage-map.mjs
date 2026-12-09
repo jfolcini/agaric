@@ -7,6 +7,8 @@
 //                                                   <root>'s map: `<path>\t<specs>`, `<path>\t*`
 //                                                   when every mapped spec runs it (the whole
 //                                                   lane), `<path>\t?` when the map lacks it
+//   node scripts/e2e-coverage-map.mjs unknown <root> the specs on disk <root>'s map does not hold,
+//                                                   on one line
 //   node scripts/e2e-coverage-map.mjs lacks <older>  exits 1, listing them, when the map in
 //                                                   file <older> does not hold a spec the
 //                                                   current one does (the weekly lane)
@@ -132,6 +134,12 @@ async function pickStdin(root) {
   }
 }
 
+function printUnknown(root) {
+  const map = JSON.parse(readFileSync(path.join(root, MAP), 'utf8'))
+  const onDisk = { specs: globSync('e2e/*.spec.ts', { cwd: root }).toSorted() }
+  console.log(unknownSpecs(map, onDisk).join(' '))
+}
+
 const isMainModule =
   !!process.argv[1] && realpathSync(import.meta.filename) === realpathSync(process.argv[1])
 function lacks(olderPath) {
@@ -152,9 +160,12 @@ if (isMainModule) {
   const [command, arg] = process.argv.slice(2)
   if (command === 'build' && arg !== undefined) build(arg)
   else if (command === 'pick' && arg !== undefined) await pickStdin(arg)
+  else if (command === 'unknown' && arg !== undefined) printUnknown(arg)
   else if (command === 'lacks' && arg !== undefined) lacks(arg)
   else {
-    console.error('usage: e2e-coverage-map.mjs build <dir> | pick <root> | lacks <older-map>')
+    console.error(
+      'usage: e2e-coverage-map.mjs build <dir> | pick <root> | unknown <root> | lacks <older-map>',
+    )
     process.exit(2)
   }
 }

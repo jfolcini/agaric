@@ -3,8 +3,7 @@
  *
  * happy-dom shares its element classes between the windows `vmForks` gives
  * each test file, so a stub assigned to `Element.prototype` and never restored
- * stays on for every later file in the worker (session 4692: a
- * `scrollIntoView = vi.fn()` reached `DiffDisplay`'s tests).
+ * stays on for every later file in the worker.
  * `src/test-setup.ts` snapshots the shared prototypes and, after the file's
  * last test, restores anything that changed and fails the file, naming it.
  */

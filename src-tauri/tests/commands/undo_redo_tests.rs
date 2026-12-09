@@ -700,6 +700,168 @@ async fn revert_ops_rejects_non_reversible_op() {
     );
 }
 
+/// #7388: a block created, edited, deleted and purged, so it has no `blocks`
+/// row left. Returns its id.
+async fn purged_block_7388(pool: &SqlitePool, mat: &Materializer) -> String {
+    let doomed = create_block_inner(
+        pool,
+        DEV,
+        mat,
+        "content".into(),
+        "doomed".into(),
+        None,
+        Some(9),
+    )
+    .await
+    .unwrap();
+    edit_block_inner(pool, DEV, mat, doomed.id.clone(), "doomed, edited".into())
+        .await
+        .unwrap();
+    delete_block_inner(pool, DEV, mat, doomed.id.clone())
+        .await
+        .unwrap();
+    purge_block_inner(pool, DEV, mat, doomed.id.clone())
+        .await
+        .unwrap();
+    mat.flush_background().await.unwrap();
+    doomed.id.to_string()
+}
+
+async fn op_count_7388(pool: &SqlitePool) -> i64 {
+    sqlx::query_scalar("SELECT COUNT(*) FROM op_log")
+        .fetch_one(pool)
+        .await
+        .unwrap()
+}
+
+/// #7388: reverting an op of a purged block used to answer success for
+/// `create_block` / `delete_block` (appending a reverse that changed nothing)
+/// and fail with "not found" for `edit_block`. Each is refused as
+/// non-reversible, and no op is appended.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn revert_ops_refuses_ops_of_a_purged_block_7388() {
+    let (pool, _dir) = test_pool().await;
+    let mat = Materializer::new(pool.clone());
+    let doomed = purged_block_7388(&pool, &mat).await;
+
+    for op_type in ["create_block", "edit_block", "delete_block"] {
+        let target = newest_op_ref(&pool, op_type, &doomed).await;
+        let before = op_count_7388(&pool).await;
+        let result = revert_ops_inner(&pool, DEV, &mat, vec![target]).await;
+        assert!(
+            matches!(result, Err(AppError::NonReversible { op_type: ref t }) if t == op_type),
+            "reverting {op_type} of a purged block must be NonReversible, got: {result:?}"
+        );
+        assert_eq!(
+            op_count_7388(&pool).await,
+            before,
+            "a refused revert of {op_type} must append no op"
+        );
+    }
+}
+
+/// #7388: a whole-vault point-in-time restore sweeps a purged block's ops.
+/// It skips and counts them (with the static `purge_block`) and still reverts
+/// the live block's edit, where it used to abort on the purged block's edit.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn restore_all_skips_and_counts_ops_of_a_purged_block_7388() {
+    let (pool, _dir) = test_pool().await;
+    let mat = Materializer::new(pool.clone());
+
+    let keep = create_block_inner(
+        &pool,
+        DEV,
+        &mat,
+        "content".into(),
+        "keep".into(),
+        None,
+        Some(1),
+    )
+    .await
+    .unwrap();
+    mat.flush_background().await.unwrap();
+    let target = newest_op_ref(&pool, "create_block", keep.id.as_str()).await;
+
+    edit_block_inner(&pool, DEV, &mat, keep.id.clone(), "modified".into())
+        .await
+        .unwrap();
+    purged_block_7388(&pool, &mat).await;
+
+    let result = restore_page_to_op_inner(
+        &pool,
+        DEV,
+        &mat,
+        "__all__".into(),
+        target.device_id,
+        target.seq,
+    )
+    .await
+    .expect("restore must skip the purged block's ops, not abort on them");
+    mat.flush_background().await.unwrap();
+
+    assert_eq!(
+        result.non_reversible_skipped, 4,
+        "create, edit and delete of the purged block (dynamic) plus its purge (static)"
+    );
+    assert_eq!(result.ops_reverted, 1, "only the live block's edit reverts");
+    assert_eq!(
+        get_block_inner(&pool, keep.id).await.unwrap().content,
+        Some("keep".into()),
+    );
+}
+
+/// #7388: redo of an undone create, after the block was purged from Trash,
+/// is refused as non-reversible instead of appending a restore that changes
+/// nothing.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn redo_refuses_when_the_block_was_purged_7388() {
+    let (pool, _dir) = test_pool().await;
+    let mat = Materializer::new(pool.clone());
+    let created = create_block_inner(
+        &pool,
+        DEV,
+        &mat,
+        "content".into(),
+        "doomed".into(),
+        None,
+        Some(1),
+    )
+    .await
+    .unwrap();
+    mat.flush_background().await.unwrap();
+    let undo = undo_op_inner(
+        &pool,
+        DEV,
+        &mat,
+        newest_op_ref(&pool, "create_block", created.id.as_str()).await,
+    )
+    .await
+    .unwrap();
+    purge_block_inner(&pool, DEV, &mat, created.id.clone())
+        .await
+        .unwrap();
+    mat.flush_background().await.unwrap();
+
+    let before = op_count_7388(&pool).await;
+    let result = redo_page_op_inner(
+        &pool,
+        DEV,
+        &mat,
+        undo.new_op_ref.device_id,
+        undo.new_op_ref.seq,
+    )
+    .await;
+    assert!(
+        matches!(result, Err(AppError::NonReversible { .. })),
+        "redo onto a purged block must be NonReversible, got: {result:?}"
+    );
+    assert_eq!(
+        op_count_7388(&pool).await,
+        before,
+        "a refused redo must append no op"
+    );
+}
+
 // -- restore_page_to_op tests --
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

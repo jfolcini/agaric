@@ -188,8 +188,8 @@ const MAP = {
   },
 }
 
-/** @param {string[]} paths @param {{ map?: string | null }} [opts] */
-function withMap(paths, { map = JSON.stringify(MAP) } = {}) {
+/** @param {string[]} paths @param {{ map?: string | null, flags?: string[] }} [opts] */
+function withMap(paths, { map = JSON.stringify(MAP), flags = [] } = {}) {
   const root = mkdtempSync(join(tmpdir(), 'e2e-related-map-'))
   try {
     const dir = join(root, 'repo')
@@ -205,7 +205,7 @@ function withMap(paths, { map = JSON.stringify(MAP) } = {}) {
       join(dir, 'playwright.config.ts'),
       "const REAL_BACKEND_SPECS = [\n  'beta.spec.ts',\n]\n",
     )
-    const res = spawnSync('bash', [SCRIPT, '--stdin'], {
+    const res = spawnSync('bash', [SCRIPT, '--stdin', ...flags], {
       input: paths.join('\n'),
       cwd: dir,
       env,
@@ -281,6 +281,38 @@ void test('a src/ file the map lacks is picked by its area, or whole with none',
 void test('the Bridge pick is the listed specs among those that run the file', () => {
   assert.deepEqual(withMap(['src/editor/alpha-and-beta.ts']).bridge, ['e2e/beta.spec.ts'])
   assert.deepEqual(withMap(['src/editor/only-alpha.ts']).bridge, [])
+})
+
+const PR_TIER = { flags: ['--pr-tier'] }
+
+void test('--pr-tier adds the specs tagged with the areas of a file the map holds', () => {
+  const local = withMap(['src/editor/only-alpha.ts'])
+  assert.deepEqual(local.playwright, ['e2e/alpha.spec.ts'])
+  const pr = withMap(['src/editor/only-alpha.ts'], PR_TIER)
+  assert.equal(pr.status, 0, pr.stderr)
+  // alpha runs the file; beta and gamma are tagged @editor.
+  assert.deepEqual(pr.playwright, ['e2e/alpha.spec.ts', 'e2e/beta.spec.ts', 'e2e/gamma.spec.ts'])
+  assert.deepEqual(pr.bridge, ['e2e/beta.spec.ts'])
+})
+
+void test('--pr-tier picks a spec the map does not hold whatever its tags', () => {
+  // gamma is on disk and not in this map, as if added after it was built.
+  const map = JSON.stringify({
+    specs: ['e2e/alpha.spec.ts', 'e2e/beta.spec.ts'],
+    files: { 'src/lib/x.ts': '0', 'src/lib/y.ts': '1' },
+  })
+  // No area in the path, so only the map and the unknown spec can pick.
+  assert.deepEqual(withMap(['src/lib/x.ts'], { map }).playwright, ['e2e/alpha.spec.ts'])
+  assert.deepEqual(withMap(['src/lib/x.ts'], { map, ...PR_TIER }).playwright, [
+    'e2e/alpha.spec.ts',
+    'e2e/gamma.spec.ts',
+  ])
+})
+
+void test('--pr-tier keeps the whole-lane and nothing-to-run verdicts', () => {
+  assert.equal(withMap(['src/app.tsx'], PR_TIER).playwright, 'ALL')
+  assert.deepEqual(withMap(['docs/BUILD.md'], PR_TIER).playwright, [])
+  assert.deepEqual(withMap(['src-tauri/src/lib.rs'], PR_TIER).playwright, [])
 })
 
 void test('a missing or unreadable map fails instead of picking nothing', () => {

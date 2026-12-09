@@ -30,14 +30,9 @@
 #      default linker. This runs `ensure_fast_linker` (scripts/lib/
 #      fast-linker.sh, shared with setup.sh) to write it.
 #
-# The MCP prebuilt binary (`node scripts/prepare-external-bins.mjs`) is a
-# `cargo build --release` — expensive — so it is NOT run by default. Pass
-# `--mcp` when your diff touches `src/mcp/` (pre-push Phase F's MCP UDS
-# smoke test needs the resulting `agaric-mcp` binary).
-#
 # USAGE
 # -----
-#   scripts/seed-worktree.sh [--mcp] [--sccache]
+#   scripts/seed-worktree.sh [--sccache]
 #
 # Safe to re-run any time: every step detects already-seeded state and
 # skips it instead of redoing or duplicating work.
@@ -46,7 +41,7 @@ set -euo pipefail
 
 usage() {
   cat <<'EOF'
-Usage: scripts/seed-worktree.sh [--mcp] [--sccache] [-h|--help]
+Usage: scripts/seed-worktree.sh [--sccache] [-h|--help]
 
 Idempotently seed a freshly-created git worktree so it can build, commit,
 and push without the friction documented in issue #3171:
@@ -64,12 +59,6 @@ and push without the friction documented in issue #3171:
     (otherwise the worktree links with the system default linker)
 
 Options:
-  --mcp       Also build the MCP sidecar binary via
-              scripts/prepare-external-bins.mjs. This runs
-              `cargo build --release`, so it is opt-in — only needed when
-              your diff touches src/mcp/ (pre-push Phase F's MCP UDS smoke
-              test needs the resulting binaries/agaric-mcp-$TRIPLE
-              artifact). Safe/cheap to skip otherwise.
   --sccache   Trial (#6560): route this worktree's rustc through sccache, so
               it reuses the dependency builds of other worktrees seeded the
               same way. Written only into a .cargo/config.toml this run
@@ -79,11 +68,9 @@ Options:
 EOF
 }
 
-RUN_MCP=0
 USE_SCCACHE=0
 for arg in "$@"; do
   case "$arg" in
-    --mcp) RUN_MCP=1 ;;
     --sccache) USE_SCCACHE=1 ;;
     -h | --help)
       usage
@@ -123,7 +110,7 @@ NM_LINKED=0
 # ── 1. node_modules symlink — do this FIRST, before anything else could ────
 #      invoke npm and create a real directory in its place.
 echo
-echo "▶ [1/5] node_modules"
+echo "▶ [1/4] node_modules"
 if [ "$IS_MAIN_CHECKOUT" -eq 1 ]; then
   echo "  this IS the main checkout — leaving node_modules as-is."
   SKIPPED+=("node_modules (this is the main checkout, not a worktree)")
@@ -168,7 +155,7 @@ fi
 
 # ── 2. src-tauri/.env + migrated dev.db ─────────────────────────────────────
 echo
-echo "▶ [2/5] src-tauri/.env + migrated dev.db"
+echo "▶ [2/4] src-tauri/.env + migrated dev.db"
 MAIN_ENV="$MAIN_ROOT/src-tauri/.env"
 DEST_ENV="$WORKTREE_ROOT/src-tauri/.env"
 if [ -f "$DEST_ENV" ]; then
@@ -198,7 +185,7 @@ fi
 
 # ── 3. branch upstream ───────────────────────────────────────────────────
 echo
-echo "▶ [3/5] branch upstream"
+echo "▶ [3/4] branch upstream"
 branch="$(git rev-parse --abbrev-ref HEAD)"
 if upstream="$(git rev-parse --abbrev-ref --symbolic-full-name '@{u}' 2>/dev/null)"; then
   # Strip the leading "<remote>/" to compare branch names only -- local
@@ -223,7 +210,7 @@ fi
 
 # ── 4. mold linker config ────────────────────────────────────────────────
 echo
-echo "▶ [4/5] .cargo/config.toml (mold linker)"
+echo "▶ [4/4] .cargo/config.toml (mold linker)"
 # shellcheck source=lib/fast-linker.sh
 . "$WORKTREE_ROOT/scripts/lib/fast-linker.sh"
 HAD_CARGO_CONFIG=0
@@ -265,22 +252,6 @@ incremental = false
 CONFIG
     DONE+=(".cargo/config.toml: rustc goes through sccache (trial)")
   fi
-fi
-
-# ── 5. MCP prebuilt binary (opt-in) ─────────────────────────────────────────
-echo
-echo "▶ [5/5] MCP prebuilt binary (opt-in, expensive)"
-if [ "$RUN_MCP" -eq 1 ]; then
-  echo "  running node scripts/prepare-external-bins.mjs (release build, can be slow)..."
-  node "$WORKTREE_ROOT/scripts/prepare-external-bins.mjs"
-  DONE+=("MCP sidecar binary built via prepare-external-bins.mjs")
-else
-  echo "  skipped (opt-in). Only needed when your diff touches src/mcp/ --"
-  echo "  pre-push Phase F's MCP UDS smoke test needs the agaric-mcp release"
-  echo "  binary + its binaries/agaric-mcp-\$TRIPLE artifact. Run:"
-  echo "    bash scripts/seed-worktree.sh --mcp"
-  echo "  (or: node scripts/prepare-external-bins.mjs directly)"
-  SKIPPED+=("MCP sidecar binary (opt-in -- pass --mcp if diff touches src/mcp/)")
 fi
 
 # ── summary ──────────────────────────────────────────────────────────────

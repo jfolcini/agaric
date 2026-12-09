@@ -49,6 +49,11 @@
 # whenever the Playwright lane is. The mock runs a listed spec only for its
 # @mock-only tests.
 #
+# `--pr-tier` prints the wider pick PR CI runs (#7340, through
+# `classify-changes.sh`): for a `src/` file the map's specs and its areas'
+# specs together, and every spec the map does not hold yet. The local pick is
+# the narrow one.
+#
 # Flags: `--run` and `--run-bridge` as above, with any diff source. Diff sources (`--range` with
 # `--worktree` reads both; otherwise the last one given wins):
 #   --cached         (default) files in the git index
@@ -68,6 +73,7 @@ RANGE=""
 WORKTREE=0
 RUN=0
 RUN_BRIDGE=0
+PR_TIER=0
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -97,6 +103,10 @@ while [ $# -gt 0 ]; do
       ;;
     --run-bridge)
       RUN_BRIDGE=1
+      shift
+      ;;
+    --pr-tier)
+      PR_TIER=1
       shift
       ;;
     --stdin)
@@ -225,9 +235,19 @@ if [ ${#SRC[@]} -gt 0 ]; then
       *)
         # shellcheck disable=SC2206 # one spec path per word
         PW_MAPPED+=($ran)
+        if [ "$PR_TIER" = 1 ]; then
+          areas_of "$f"
+          PW_AREAS+=(${AREAS_OF[@]+"${AREAS_OF[@]}"})
+        fi
         ;;
     esac
   done <<<"$PICKED"
+  # A spec added since the map was built: no file's list can name it.
+  if [ "$PR_TIER" = 1 ]; then
+    UNKNOWN=$(node "$SCRIPTS/e2e-coverage-map.mjs" unknown "$REPO_ROOT")
+    # shellcheck disable=SC2206 # one spec path per word
+    PW_MAPPED+=($UNKNOWN)
+  fi
 fi
 
 # <lane> <whole-lane reason> <command> <spec files> <spec flag>

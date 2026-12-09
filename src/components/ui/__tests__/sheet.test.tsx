@@ -4,7 +4,7 @@
  * Validates:
  *  - displayName is set on all exported components
  *  - ref forwarding for styled sub-components (Header, Footer)
- *  - useBottomSheetOpen follows open bottom sheets, stacked ones included
+ *  - useBottomSheetOpen follows open bottom sheets, stacked and uncontrolled ones included
  */
 
 import { render, screen } from '@testing-library/react'
@@ -367,6 +367,27 @@ describe('useBottomSheetOpen', () => {
     rerender(<Sheets a={false} b />)
     expect(probe()).toBe('true')
     rerender(<Sheets a={false} b={false} />)
+    expect(probe()).toBe('false')
+  })
+
+  it('follows a sheet its trigger opens and its close button closes', async () => {
+    const user = userEvent.setup()
+    render(
+      <>
+        <Probe />
+        <Sheet>
+          <SheetTrigger>Open</SheetTrigger>
+          <SheetContent side="bottom">
+            <SheetTitle>A</SheetTitle>
+            <SheetDescription>A</SheetDescription>
+          </SheetContent>
+        </Sheet>
+      </>,
+    )
+    expect(probe()).toBe('false')
+    await user.click(screen.getByRole('button', { name: 'Open' }))
+    expect(probe()).toBe('true')
+    await user.click(screen.getByRole('button', { name: 'Close' }))
     expect(probe()).toBe('false')
   })
 

@@ -523,8 +523,8 @@ export function newestCompletedRunId({ runs, workflow, excludeRunId }) {
  * queues, so a superseded run concludes `cancelled` by design and the newer
  * run is the verdict (#3388). That applies to every lane whose group is keyed
  * by ref — `ci.yml` on a PR ref, `codeql.yml`, `scorecard.yml` — and to
- * `ci.yml` on `main`, where a newer merge supersedes a run still in its
- * debounce or waiting for the test queue, and covers its merges. A cancelled
+ * `ci.yml` on `main`, where a newer merge supersedes a run still waiting for
+ * the test queue, and covers its merges. A cancelled
  * run with nothing newer is still judged as cancelled: nothing followed it.
  * Shared by `classifyWorkflow` and `newestCompletedRunId` so the two cannot
  * disagree.

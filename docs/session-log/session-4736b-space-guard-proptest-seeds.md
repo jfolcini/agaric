@@ -1,4 +1,4 @@
-# Session 4736 — the MCP space guard fails closed, and stale proptest seeds fail a test
+# Session 4736b — the MCP space guard fails closed, and stale proptest seeds fail a test
 
 Two Tier 2 items of #7341, each replacing a prose rule with a check.
 

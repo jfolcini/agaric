@@ -148,12 +148,12 @@ lint: _require-npm
 typecheck: _require-npm
     npm run typecheck
 
-# Format what you changed vs HEAD: oxfmt (JS/TS/JSON), taplo (TOML), and cargo fmt (all Rust).
+# Format what you changed vs HEAD: oxfmt (JS/TS/JSON), taplo (TOML), and cargo fmt (all Rust, the fuzz workspace included).
 [group('lint')]
 fmt: _require-npm
     npm run format:changed
     npm run format:toml
-    cd src-tauri && cargo fmt --all
+    cd src-tauri && cargo fmt --all && cargo fmt --all --manifest-path fuzz/Cargo.toml
 
 # Clippy exactly as CI runs it. `--lib` skips test code and `-p` skips the other crates; neither is enough.
 [group('lint')]
@@ -174,7 +174,7 @@ check-fe: typecheck lint test-fe-related
 # Backend inner loop: cargo fmt --check, clippy as CI runs it, then the tests your uncommitted work can break.
 [group('verify')]
 check-be: && clippy test-be-related
-    cd src-tauri && cargo fmt --all --check
+    cd src-tauri && cargo fmt --all --check && cargo fmt --all --check --manifest-path fuzz/Cargo.toml
 
 # Pre-push verifier: pre-commit hooks + vitest/nextest scoped to the push range + sqlx cache check (clippy, knip, lychee, npm-audit run only in the pre-push hook).
 [group('verify')]

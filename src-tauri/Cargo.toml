@@ -19,8 +19,8 @@ members = [".", "agaric-core", "agaric-store", "agaric-engine", "agaric-sync", "
 # but was deliberately rejected: it would silently slow every everyday
 # ad hoc `cargo check`/`cargo build` in this directory to a full-workspace
 # compile, for every developer, forever. The established convention here
-# is instead to fix each call site explicitly (`cargo fmt --all`, `cargo
-# clippy --workspace --all-targets` — see prek.toml) — #3212 follows the
+# is instead to fix each call site explicitly (`cargo clippy --workspace
+# --all-targets` — see prek.toml) — #3212 follows the
 # same pattern for `cargo nextest run --workspace` in justfile/scripts/CI.
 
 [package]

@@ -233,7 +233,7 @@ jobs:
         run: npm ci
 
       - name: Install runtime dependencies
-        # From the `.deb` cache `ci.yml` keeps warm on main; a miss falls back
+        # From the `.deb` cache this lane's `main` runs save; a miss falls back
         # to the mirror.
         uses: ./.github/actions/e2e-tauri-runtime
 
