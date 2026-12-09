@@ -18,8 +18,8 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
-import { ListViewState } from '@/components/common/ListViewState'
-import { t } from '@/lib/i18n'
+import { ListErrorState, ListViewState } from '@/components/common/ListViewState'
+import { t, type UiCopy } from '@/lib/i18n'
 
 interface Item {
   id: string
@@ -516,7 +516,7 @@ describe('ListViewState', () => {
         <ListViewState
           loading={false}
           items={[]}
-          error="Failed to load pages"
+          error={'Failed to load pages' as UiCopy}
           empty={<p>No pages yet</p>}
         >
           {() => null}
@@ -606,5 +606,41 @@ describe('ListViewState', () => {
         expect(await axe(container)).toHaveNoViolations()
       })
     })
+  })
+})
+
+// #7341 — the banner takes the caught error and formats it, so a coded error is
+// translated and the bridge's `Validation error: ` prefix never reaches the user.
+describe('ListErrorState', () => {
+  it('translates a coded validation error by its code', () => {
+    render(
+      <ListErrorState
+        error={{ kind: 'validation', code: 'InvalidFilter', message: 'unknown filter key' }}
+      />,
+    )
+
+    expect(screen.getByRole('alert')).toHaveTextContent(t('pageBrowser.filter.invalidFilter'))
+  })
+
+  it("shows an uncoded validation error without the bridge's prefix", () => {
+    render(
+      <ListErrorState error={{ kind: 'validation', message: 'Validation error: bad range' }} />,
+    )
+
+    expect(screen.getByRole('alert')).toHaveTextContent(/^bad range$/)
+  })
+
+  it('shows the generic copy when given no error', () => {
+    render(<ListErrorState />)
+
+    expect(screen.getByRole('alert')).toHaveTextContent(t('error.loadFailed'))
+  })
+
+  it('refuses a raw message string at the type level', () => {
+    const err = new Error('Validation error: bad range')
+    // @ts-expect-error a caught error's message is not copy
+    render(<ListErrorState error={err.message} />)
+
+    expect(screen.getByRole('alert')).toBeInTheDocument()
   })
 })

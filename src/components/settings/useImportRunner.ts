@@ -22,12 +22,13 @@ import { useCallback, useRef, useState } from 'react'
 import { invalidateDerivedCaches } from '@/hooks/derived-caches'
 import { unwrap } from '@/lib/app-error'
 import { type ImportAnchor, type ImportMerge, commands } from '@/lib/bindings'
+import { formatErrorForDisplay } from '@/lib/error-display'
 import { t } from '@/lib/i18n'
 import { importMarkdown } from '@/lib/ipc-helpers'
 import { logger } from '@/lib/logger'
 import { PREFERENCES, writePreference } from '@/lib/preferences'
 import { requireActiveScope } from '@/lib/space-scope'
-import { type ImportUnit, importErrorReason } from '@/lib/vault-import'
+import { type ImportUnit } from '@/lib/vault-import'
 import { notifyUndoNewAction } from '@/stores/page-blocks-reducers'
 import { useResolveStore } from '@/stores/resolve'
 import { useTabsStore } from '@/stores/tabs'
@@ -191,7 +192,7 @@ async function linkImported(
     return unwrap(await commands.linkImportAnchors(spaceId, anchors, deferred))
   } catch (err) {
     logger.error('DataSettingsTab', 'linking the imported notes failed', undefined, err)
-    return [t('data.importLinkingFailed', { reason: importErrorReason(err) })]
+    return [t('data.importLinkingFailed', { reason: formatErrorForDisplay(err) })]
   }
 }
 
@@ -345,7 +346,7 @@ export function useImportRunner(): UseImportRunner {
           undefined,
           err,
         )
-        allWarnings.push(t('data.importMergeCheckFailed', { reason: importErrorReason(err) }))
+        allWarnings.push(t('data.importMergeCheckFailed', { reason: formatErrorForDisplay(err) }))
         cancelled = true
       }
 
@@ -437,7 +438,7 @@ export function useImportRunner(): UseImportRunner {
               { fileName: unit.name },
               err,
             )
-            failedFiles.push({ name: unit.name, reason: importErrorReason(err) })
+            failedFiles.push({ name: unit.name, reason: formatErrorForDisplay(err) })
           }
           // Count bytes regardless of success — the user has waited on this unit
           // either way, so the secondary line reflects forward progress.

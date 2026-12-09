@@ -980,7 +980,7 @@ describe('PageBlockMenu: a selection of several blocks', () => {
     it('lists Clear first, as block mode’s batch toolbar does', async () => {
       const { menu } = await openOnSelection()
 
-      const expected = [
+      const expected: string[] = [
         t('contextMenu.clearTodoSelected'),
         t('contextMenu.setTodoSelected', { state: 'TODO' }),
         t('contextMenu.setTodoSelected', { state: 'DOING' }),

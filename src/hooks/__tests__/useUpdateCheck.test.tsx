@@ -313,7 +313,9 @@ describe('install flow', () => {
     const action = (opts as unknown as { action: { onClick: () => void } }).action
     action.onClick()
 
-    await waitFor(() => expect(notify.error).toHaveBeenCalled())
+    await waitFor(() =>
+      expect(notify.error).toHaveBeenCalledWith('Update install failed: network down'),
+    )
     expect(mockRelaunch).not.toHaveBeenCalled()
     // Toast-cleanup on install failure (technical review #2):
     // the persistent `update-available` toast must be dismissed so the
@@ -322,6 +324,21 @@ describe('install flow', () => {
     // boot re-tries the check sooner (avoids a 24 h silent wait).
     expect(notify.dismiss).toHaveBeenCalledWith('update-available')
     expect(localStorage.getItem(LAST_UPDATE_CHECK_STORAGE_KEY)).toBeNull()
+  })
+
+  // #7341 — the updater plugin rejects with a bare string, which read
+  // "Update install failed: Update install failed".
+  it('shows the generic copy once when the install rejects with a non-Error', async () => {
+    const downloadAndInstall = vi.fn(() => Promise.reject('signature mismatch'))
+    mockCheck.mockResolvedValueOnce({ version: '1.2.3', downloadAndInstall })
+
+    await checkForUpdatesNow()
+    await waitFor(() => expect(notify.message).toHaveBeenCalled())
+    const [, opts] = vi.mocked(notify.message).mock.calls[0] ?? []
+    const action = (opts as unknown as { action: { onClick: () => void } }).action
+    action.onClick()
+
+    await waitFor(() => expect(notify.error).toHaveBeenCalledWith('Update install failed'))
   })
 
   it('aborts the install when flushAllDrafts rejects (mid-edit safety)', async () => {

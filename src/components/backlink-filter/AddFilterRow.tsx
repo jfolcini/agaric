@@ -43,6 +43,7 @@ import {
 import { unwrap } from '@/lib/app-error'
 import type { BacklinkFilter } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
+import type { UiCopy } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { PRIORITY_LEVELS } from '@/lib/priority-levels'
@@ -67,7 +68,7 @@ type FilterCategory =
 // Per-category filter builders (extracted from handleApply to reduce complexity)
 // ---------------------------------------------------------------------------
 
-type BuildResult = { filter: BacklinkFilter } | { error: string }
+type BuildResult = { filter: BacklinkFilter } | { error: UiCopy }
 type TFunc = TFunction
 
 function buildTypeFilter(s: BuildState): BuildResult {

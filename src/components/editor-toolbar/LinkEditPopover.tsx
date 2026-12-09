@@ -21,6 +21,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useLinkMetadata } from '@/hooks/useLinkMetadata'
+import type { UiCopy } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 import { normalizeUrl } from '@/lib/url-validation'
 import { cn } from '@/lib/utils'
@@ -63,7 +64,7 @@ export function LinkEditPopover({
   const blockLink = selectedBlockLink(editor, savedSelection)
   const [url, setUrl] = useState(initialUrl)
   const [label, setLabel] = useState(blockLink?.label ?? initialLabel)
-  const [urlError, setUrlError] = useState<string | null>(null)
+  const [urlError, setUrlError] = useState<UiCopy | null>(null)
   const { fetch: fetchMeta } = useLinkMetadata()
 
   const handleApplyBlockLinkLabel = useCallback(() => {

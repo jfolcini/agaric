@@ -11,7 +11,7 @@ import { performPageUndo } from '@/hooks/useUndoShortcuts'
 import { unwrap } from '@/lib/app-error'
 import { commands } from '@/lib/bindings'
 import type { BlockRow, OpRef } from '@/lib/bindings'
-import { t } from '@/lib/i18n'
+import { t, type UiCopy } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { queryClient } from '@/lib/query-client'
@@ -95,7 +95,7 @@ export function recordBlockWrite(block: BlockRow, refs: OpRef[], message: string
 export async function writeBlockValue(
   block: BlockRow,
   target: BlockValueTarget,
-  toasts: { done: string; failed: string },
+  toasts: { done: UiCopy; failed: UiCopy },
 ): Promise<void> {
   let refs: OpRef[]
   try {

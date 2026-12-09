@@ -22,7 +22,7 @@ export function IntegrationsTab(): React.ReactElement {
   const { data, isError, refetch } = useIntegrationsQuery()
 
   const loadError = isError && (
-    <ListErrorState message={t('integrations.loadFailed')} onRetry={() => void refetch()} />
+    <ListErrorState error={t('integrations.loadFailed')} onRetry={() => void refetch()} />
   )
   if (data === undefined) {
     return loadError || <LoadingSkeleton count={4} height="h-10" />

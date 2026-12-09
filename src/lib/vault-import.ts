@@ -15,7 +15,7 @@
  * file must land before its first note.
  */
 
-import { isAppError, unwrap } from '@/lib/app-error'
+import { unwrap } from '@/lib/app-error'
 import { type ImportDialect, type VaultFile, commands } from '@/lib/bindings'
 import {
   type EnexNote,
@@ -23,6 +23,7 @@ import {
   enexPageName,
   sanitizeNoteTitleToFilename,
 } from '@/lib/enex-import'
+import { formatErrorForDisplay } from '@/lib/error-display'
 import { blobToBase64 } from '@/lib/file-utils'
 import { t } from '@/lib/i18n'
 import { NOTE_EXTENSIONS, scanAttachmentRefs } from '@/lib/import-attachments'
@@ -49,21 +50,6 @@ import { listAllPropertyDefs } from '@/lib/property-save-utils'
  * from the content.
  */
 export type BibliographyFormat = 'bibtex' | 'csl-json'
-
-/**
- * Extract a user-facing reason from a failed import. The backend rejects
- * with the serialised `AppError` wire shape (`{ kind, message }`); its
- * `message` is already sanitized to a generic string for internal errors
- * but carries the real text for `Validation` failures (e.g.
- * "space_id does not refer to a live space block"). Reuse the project's
- * {@link isAppError} guard rather than hand-rolling a shape check; fall
- * back to `Error.message`/`String()` for non-IPC throws. (#1935)
- */
-export function importErrorReason(err: unknown): string {
-  if (isAppError(err)) return err.message
-  if (err instanceof Error) return err.message
-  return String(err)
-}
 
 /**
  * Normalize a path to the vault-root-relative, `/`-separated form the backend
@@ -203,7 +189,7 @@ export async function restoreSpaceFile(
     logger.warn('vault-import', 'space file unreadable', undefined, err)
     return {
       titles: new Map(),
-      warnings: [t('data.importSpaceFileFailed', { reason: importErrorReason(err) })],
+      warnings: [t('data.importSpaceFileFailed', { reason: formatErrorForDisplay(err) })],
     }
   }
   const warnings: string[] = []
@@ -224,13 +210,13 @@ export async function restoreSpaceFile(
       } catch (err) {
         logger.warn('vault-import', 'property definition restore failed', { key: def.key }, err)
         warnings.push(
-          t('data.importPropertyDefFailed', { key: def.key, reason: importErrorReason(err) }),
+          t('data.importPropertyDefFailed', { key: def.key, reason: formatErrorForDisplay(err) }),
         )
       }
     }
   } catch (err) {
     logger.warn('vault-import', 'property definitions unreadable', undefined, err)
-    warnings.push(t('data.importSpaceFileFailed', { reason: importErrorReason(err) }))
+    warnings.push(t('data.importSpaceFileFailed', { reason: formatErrorForDisplay(err) }))
   }
   return { titles: new Map(Object.entries(space.titles)), warnings }
 }

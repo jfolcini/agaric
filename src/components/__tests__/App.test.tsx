@@ -1758,7 +1758,7 @@ describe('App', () => {
       await createFromNewPageDialog(user)
 
       expect(await screen.findByRole('alert')).toHaveTextContent(
-        t('pageBrowser.createFailed', { error: 'Error: Disk full' }),
+        t('pageBrowser.createFailed', { error: 'Disk full' }),
       )
       expect(screen.getByRole('dialog', { name: t('newPageDialog.title') })).toBeInTheDocument()
       // Navigation should NOT have changed
@@ -1789,7 +1789,7 @@ describe('App', () => {
       await createFromNewPageDialog(user)
 
       expect(await screen.findByRole('alert')).toHaveTextContent(
-        t('pageBrowser.createFailed', { error: 'Error: Disk full' }),
+        t('pageBrowser.createFailed', { error: 'Disk full' }),
       )
       // Navigation should NOT have changed
       expect(useNavigationStore.getState().currentView).toBe('journal')

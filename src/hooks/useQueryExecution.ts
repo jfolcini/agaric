@@ -7,7 +7,8 @@ import { useInvalidateOnGraphStructure } from '@/hooks/useInvalidateOnGraphStruc
 import { unwrap } from '@/lib/app-error'
 import type { BlockRow, FilterExpr, PropertyFilter as WirePropertyFilter } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
-import { t } from '@/lib/i18n'
+import { formatErrorForDisplay } from '@/lib/error-display'
+import { t, type UiCopy } from '@/lib/i18n'
 import { resolveLegacyQueryToFilterExpr } from '@/lib/inline-query-resolve'
 import { decodeInlineQueryPayload } from '@/lib/inline-query-spec'
 import { logger } from '@/lib/logger'
@@ -423,13 +424,13 @@ export function useQueryExecution(options: UseQueryExecutionOptions): UseQueryEx
   //   - validation errors → always surfaced;
   //   - backend errors → surfaced only on the INITIAL load (no pages yet);
   //     a failed `fetchNextPage` (load-more) does NOT surface as `error`.
-  let error: string | null = null
+  let error: UiCopy | null = null
   if (expression.trim() === '') {
     error = t('query.expressionEmpty')
   } else if (queryError != null) {
     const isInitialLoadError = (data?.pages.length ?? 0) === 0
     if (isInitialLoadError || queryError instanceof QueryValidationError) {
-      error = queryError instanceof Error ? queryError.message : t('query.failed')
+      error = queryError instanceof Error ? formatErrorForDisplay(queryError) : t('query.failed')
     }
   }
 

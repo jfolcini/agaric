@@ -42,6 +42,7 @@ import type { PeerRef } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
 import { writeText } from '@/lib/clipboard'
 import { formatErrorForDisplay } from '@/lib/error-display'
+import type { UiCopy } from '@/lib/i18n'
 import { startSync } from '@/lib/ipc-helpers'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
@@ -67,7 +68,7 @@ export function DeviceManagement(): React.ReactElement {
   const [peers, setPeers] = useState<PeerRef[]>([])
   // Loading from the first frame: the mount effect starts the load only after a paint.
   const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<UiCopy | null>(null)
   const [pairingOpen, setPairingOpen] = useState(false)
   const [unpairPeerId, setUnpairPeerId] = useState<string | null>(null)
   const [syncingPeerId, setSyncingPeerId] = useState<string | null>(null)

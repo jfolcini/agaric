@@ -61,6 +61,7 @@ vi.mock('sonner', () => ({
 }))
 
 import { usePageTemplateMeta } from '@/hooks/usePageTemplateMeta'
+import type { UiCopy } from '@/lib/i18n'
 import { invalidatePropertyCaches } from '@/lib/property-caches'
 import { dispatch } from '@/lib/tauri-mock/handlers'
 import { SEED_IDS, seedBlocks } from '@/lib/tauri-mock/seed'
@@ -68,7 +69,7 @@ import { SEED_IDS, seedBlocks } from '@/lib/tauri-mock/seed'
 const mockedGet = mockGetProperties
 const mockedDelete = mockDeleteProperty
 const mockedSet = mockSetProperty
-const t = (key: string) => key
+const t = (key: string) => key as UiCopy
 
 interface Prop {
   key: string
