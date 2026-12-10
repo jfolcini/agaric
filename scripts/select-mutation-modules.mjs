@@ -82,12 +82,12 @@ import process from 'node:process'
 import { MODULE_NAMES, MODULES } from '../stryker.modules.mjs'
 import { errorMessage } from './lib/error-message.mjs'
 
-// A single PR run mutates at most this many modules. Chosen from measured
-// per-module cost: the enrolled modules run between ~5s and ~66s each on a
-// developer machine and roughly 1.5–1.8x that on a runner, so four is the
-// point where the worst realistic case still lands in minutes rather than
-// tens of minutes. Raise it only with numbers.
-export const DEFAULT_MAX_MODULES = 4
+// A single PR run mutates at most this many modules. One, because a
+// `setup: true` page-mode module takes most of `mutation-pr.yml`'s
+// `timeout-minutes` on a runner and two of them overran it (#7408). Source
+// hits sort first, so a test-only hit runs only when no enrolled source
+// changed. Raise it only with numbers.
+export const DEFAULT_MAX_MODULES = 1
 
 // Matches the default sort's UTF-16 code-unit order; `localeCompare` would reorder paths.
 /** @param {string} a @param {string} b */
@@ -98,6 +98,8 @@ const byCodeUnit = (a, b) => (a < b ? -1 : a > b ? 1 : 0)
  * `git diff --name-only` prints them, or `git diff --numstat` triples — the
  * path is extracted either way (#3691), so switching the workflow to numstat
  * for line counts cannot silently stop selecting modules.
+ *
+ * @param {{changedFiles: (string|ChangedFile)[], modules?: object, max?: number}} opts
  */
 export function selectModules({ changedFiles, modules = MODULES, max = DEFAULT_MAX_MODULES }) {
   const entries = changedFiles
@@ -278,7 +280,7 @@ function renderCoverage(coverage, mutatedAnything) {
   if (unmutatedFiles.length > 0) {
     lines.push(
       '',
-      `The other ${unmutatedFiles.length} belong${unmutatedFiles.length === 1 ? 's' : ''} to no enrolled module and drew **no mutation signal**${
+      `The other ${unmutatedFiles.length} drew **no mutation signal** here${
         unmutatedLines === null ? '' : ` (${unmutatedLines} changed line(s))`
       }:`,
       namedPaths(unmutatedFiles),

@@ -110,10 +110,10 @@ jobs:
   diff-scoped-mutation:
     runs-on: ubuntu-24.04
     # A hard ceiling on the "informational lane eats the runner pool" failure
-    # mode. `scripts/select-mutation-modules.mjs` already caps the selection at
-    # 4 modules, and the slowest enrolled module measured ~87s locally, so a
-    # worst case of ~4 capped modules lands well inside this. If this timeout
-    # ever fires, lower `--max`, do not raise this.
+    # mode. `scripts/select-mutation-modules.mjs` caps the selection at one
+    # module (`DEFAULT_MAX_MODULES`), because two page-mode modules overran this
+    # on #7408. If one module alone overruns it, trim that module's `tests` in
+    # `stryker.modules.mjs`; do not raise this.
     timeout-minutes: 20
     permissions:
       contents: read
