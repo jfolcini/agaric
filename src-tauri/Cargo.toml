@@ -25,7 +25,7 @@ members = [".", "agaric-core", "agaric-store", "agaric-engine", "agaric-sync", "
 
 [package]
 name = "agaric"
-version = "1.0.7"
+version = "1.0.8"
 edition = "2024"
 # Older than rust-toolchain.toml's pin, which it need not follow: cargo
 # refuses to build with a toolchain older than this, and clippy's
