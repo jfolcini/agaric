@@ -278,7 +278,7 @@ export interface PageListSource {
 }
 
 /** The block the selection starts in. */
-function fromBlockId(state: EditorState): string | null {
+export function fromBlockId(state: EditorState): string | null {
   const { $from } = state.selection
   return $from.depth < 1 ? null : blockIdOf($from.node(1))
 }

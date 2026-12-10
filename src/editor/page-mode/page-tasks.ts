@@ -59,7 +59,7 @@ import { foldIn, HIDDEN_CLASS, toggleFold } from '@/editor/page-mode/page-collap
 import { blockDocJson, PageBlock } from '@/editor/page-mode/page-document'
 import { PageGutter } from '@/editor/page-mode/page-gutter'
 import { pickerOpen, splitPageBlock } from '@/editor/page-mode/page-keys'
-import { idsIn, type PageLists } from '@/editor/page-mode/page-lists'
+import { fromBlockId, idsIn, type PageLists } from '@/editor/page-mode/page-lists'
 import { RENDERED, renderedText } from '@/editor/page-mode/page-rendered'
 import type { PageSaveApi, PageSaveState } from '@/editor/page-mode/page-save'
 import {
@@ -679,20 +679,19 @@ const PageTaskKeys = Extension.create<{ tasks: PageTaskSource }>({
       // makes a task, unchecked, and Enter on an empty task leaves the list.
       Enter: ({ editor }) => {
         const { state, view } = editor
-        const { $from } = state.selection
-        const id = $from.depth < 1 ? null : blockIdOf($from.node(1))
+        const id = fromBlockId(state)
         if (pickerOpen(state) || id === null) return false
+        const block = state.selection.$from.node(1)
         // A marker typed in the block counts: it becomes the task as the caret leaves.
-        if (!(tasks.blockOf(id)?.todo_state ?? leadingTask($from.node(1)))) return false
-        if (serialize(blockDocJson($from.node(1))).trim() === '') {
+        if (!(tasks.blockOf(id)?.todo_state ?? leadingTask(block))) return false
+        if (serialize(blockDocJson(block)).trim() === '') {
           tasks.setTask(id, null)
           return true
         }
         const before = idsIn(state)
         if (!splitPageBlock(state, view.dispatch, view)) return false
         // Ids follow the text, so the block without one before is the one Enter made.
-        const made = [...idsIn(editor.state)].find((other) => !before.has(other))
-        if (made !== undefined) tasks.setTask(made, 'TODO')
+        for (const made of idsIn(editor.state)) if (!before.has(made)) tasks.setTask(made, 'TODO')
         return true
       },
     }

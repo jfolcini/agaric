@@ -53,6 +53,7 @@ import {
   type Row,
   rowsOf,
   treeRows,
+  type as typeText,
 } from '@/editor/page-mode/__tests__/page-mode-fixtures'
 import {
   blockEl,
@@ -64,6 +65,7 @@ import {
   settle,
 } from '@/editor/page-mode/__tests__/page-node-view-fixtures'
 import { REMOTE_PATCH } from '@/editor/page-mode/page-document'
+import { pickerOpen } from '@/editor/page-mode/page-keys'
 import { PageLists } from '@/editor/page-mode/page-lists'
 import { RENDERED } from '@/editor/page-mode/page-rendered'
 import { createSaveState } from '@/editor/page-mode/page-save'
@@ -1248,6 +1250,48 @@ describe('Enter in a task', () => {
     expect(below).toEqual([A, 0, 'buy milk'])
     expect(tasks.setTask.mock.calls).toEqual([[above?.[0], 'TODO']])
     expect(tasks.blocks.get(A)?.todo_state).toBe('DONE')
+  })
+
+  it('on a task holding only spaces leaves the list', () => {
+    const { tasks, editor } = taskPage('TODO', 'buy')
+    act(() => {
+      editor.commands.insertContentAt({ from: posIn(editor, 0, 0), to: posIn(editor, 0, 3) }, '   ')
+    })
+    act(() => caret(editor, 0, 3))
+
+    expect(pressIn(editor, 'Enter')).toBe(true)
+
+    expect(rowsOf(editor.state.doc)).toHaveLength(2)
+    expect(tasks.setTask.mock.calls).toEqual([[A, null]])
+  })
+
+  it('with a picker open is the picker’s, and with the whole page selected the editor’s', () => {
+    const { tasks, editor } = taskPage('TODO', 'buy milk')
+    act(() => caret(editor, 0, 'buy milk'.length))
+    act(() => typeText(editor, ' [['))
+    expect(pickerOpen(editor.state)).toBe(true)
+
+    pressIn(editor, 'Enter')
+    expect(rowsOf(editor.state.doc)).toHaveLength(2)
+
+    act(() => {
+      editor.view.dispatch(editor.state.tr.setSelection(new AllSelection(editor.state.doc)))
+    })
+    expect(pressIn(editor, 'Enter')).toBe(true)
+    expect(rowsOf(editor.state.doc).map(([, , md]) => md)).toEqual(['', ''])
+    expect(tasks.setTask).not.toHaveBeenCalled()
+  })
+
+  it('in a task’s code block is the code block’s new line, not a new block', () => {
+    const tasks = new FakeTasks()
+    tasks.setBlock(A, { todo_state: 'TODO' })
+    const { editor } = mount([[A, 0, '```\ncode\n```']], tasks)
+    act(() => caret(editor, 0, 4))
+
+    expect(pressIn(editor, 'Enter')).toBe(true)
+
+    expect(rowsOf(editor.state.doc)).toEqual([[A, 0, '```\ncode\n\n```']])
+    expect(tasks.setTask).not.toHaveBeenCalled()
   })
 
   it('on an empty task leaves the list: the state cleared, no block made', () => {
