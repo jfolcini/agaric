@@ -2350,7 +2350,7 @@ describe('useBlockActionOrchestration task continuation', () => {
     expect(taskOf('NEW_1')).toBe('TODO')
   })
 
-  it('the text Enter at the start of a task moves down keeps its state', async () => {
+  it('the text Enter at the start of a task moves down keeps its state; the block left above is an unchecked task', async () => {
     const params = taskParams('DONE', 'Beta')
     params.rovingEditor.splitAtCaret = vi.fn(() => ({ before: '', after: 'Beta' }))
     const { result } = renderHook(() => useBlockActionOrchestration(params))
@@ -2359,8 +2359,25 @@ describe('useBlockActionOrchestration task continuation', () => {
       await result.current.handleEnterSave()
     })
 
-    expect(setTodoState).toHaveBeenCalledExactlyOnceWith('NEW_1', 'DONE')
+    expect(setTodoState.mock.calls).toEqual([
+      ['NEW_1', 'DONE'],
+      ['B', 'TODO'],
+    ])
     expect(taskOf('NEW_1')).toBe('DONE')
+    expect(taskOf('B')).toBe('TODO')
+  })
+
+  it('Enter at the start of an unchecked task writes only the block it makes', async () => {
+    const params = taskParams('TODO', 'Beta')
+    params.rovingEditor.splitAtCaret = vi.fn(() => ({ before: '', after: 'Beta' }))
+    const { result } = renderHook(() => useBlockActionOrchestration(params))
+
+    await act(async () => {
+      await result.current.handleEnterSave()
+    })
+
+    expect(setTodoState).toHaveBeenCalledExactlyOnceWith('NEW_1', 'TODO')
+    expect(taskOf('B')).toBe('TODO')
   })
 
   it('Enter on an empty task leaves the list: no block, the state cleared', async () => {

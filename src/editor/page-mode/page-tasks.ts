@@ -681,7 +681,9 @@ const PageTaskKeys = Extension.create<{ tasks: PageTaskSource }>({
         const { state, view } = editor
         const { $from } = state.selection
         const id = $from.depth < 1 ? null : blockIdOf($from.node(1))
-        if (pickerOpen(state) || id === null || !tasks.blockOf(id)?.todo_state) return false
+        if (pickerOpen(state) || id === null) return false
+        // A marker typed in the block counts: it becomes the task as the caret leaves.
+        if (!(tasks.blockOf(id)?.todo_state ?? leadingTask($from.node(1)))) return false
         if (serialize(blockDocJson($from.node(1))).trim() === '') {
           tasks.setTask(id, null)
           return true

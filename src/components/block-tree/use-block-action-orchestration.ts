@@ -539,6 +539,13 @@ export function useBlockActionOrchestration({
     },
     [writeTask],
   )
+  // Enter at a task's start moves its text down and leaves its block empty above: an unchecked task.
+  const uncheckEmptiedTask = useCallback(
+    async (blockId: string, task: string | null, emptied: boolean): Promise<void> => {
+      if (emptied && task !== null && task !== 'TODO') await writeTask(blockId, 'TODO')
+    },
+    [writeTask],
+  )
   // Enter on an empty list block or task: off the list, as every editor's Enter takes it.
   const leaveList = useCallback(
     async (blockId: string, task: string | null, enterBefore: Promise<unknown> | null) => {
@@ -1158,6 +1165,7 @@ export function useBlockActionOrchestration({
         focusedOnSettle = createdId
         announce(t('announce.blockCreated'))
         await continueTask(createdId, createdTask)
+        await uncheckEmptiedTask(focusedBlockId, task, leavesSourceEmpty)
         await continueListStyle(createdId, listStyle)
         return
       }
@@ -1221,6 +1229,7 @@ export function useBlockActionOrchestration({
     taskOf,
     showTask,
     continueTask,
+    uncheckEmptiedTask,
     leaveList,
   ])
 

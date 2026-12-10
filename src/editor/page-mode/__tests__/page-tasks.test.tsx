@@ -1263,6 +1263,27 @@ describe('Enter in a task', () => {
     expect(tasks.setTask.mock.calls).toEqual([[A, null]])
   })
 
+  it('after a task marker typed in the block, before it is the block’s state, the block it makes is a task', () => {
+    const tasks = new FakeTasks()
+    const { editor } = mount(
+      [
+        [A, 0, '[ ] buy milk'],
+        [B, 0, 'plain'],
+      ],
+      tasks,
+    )
+    act(() => caret(editor, 0, '[ ] buy milk'.length))
+
+    expect(pressIn(editor, 'Enter')).toBe(true)
+
+    expect(rowsOf(editor.state.doc).map(([, , text]) => text)).toEqual([
+      '\\[ \\] buy milk',
+      '',
+      'plain',
+    ])
+    expect(tasks.setTask.mock.calls).toEqual([[made(editor), 'TODO']])
+  })
+
   it('in a plain block is the editor’s own split, which makes no task', () => {
     const { tasks, editor } = taskPage('TODO', 'buy milk')
     act(() => caret(editor, 1, 'plain'.length))
