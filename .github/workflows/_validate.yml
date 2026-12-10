@@ -594,6 +594,7 @@ jobs:
           scripts/e2e-coverage-map.test.mjs
           scripts/android-launch-smoke.test.mjs
           scripts/render-mutation-summary.test.mjs
+          scripts/select-mutation-modules.test.mjs
           scripts/file-scheduled-failures.test.mjs
           scripts/node-modules-drift.test.mjs
           scripts/next-session-log.test.mjs
