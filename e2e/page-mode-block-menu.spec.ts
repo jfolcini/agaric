@@ -478,8 +478,11 @@ test.describe('page mode block menu (#5972) @editor @pages @journal', () => {
   test('a typed word not saved yet is saved before the row runs, and an empty block’s menu has no reference to copy', async ({
     page,
   }) => {
-    const { pageId, ids } = await seedRows(page, 'Menu typing', [[0, 'a']])
-    await openInPageMode(page, 'Menu typing', 1)
+    const { pageId, ids } = await seedRows(page, 'Menu typing', [
+      [0, 'a'],
+      [0, 'plain'],
+    ])
+    await openInPageMode(page, 'Menu typing', 2)
     await caretIn(page, 0)
     await page.keyboard.type('bc')
 
@@ -494,10 +497,11 @@ test.describe('page mode block menu (#5972) @editor @pages @journal', () => {
       )
       .toBe('TODO')
 
-    await caretIn(page, 0)
+    // From the plain block: Enter in the task would make a task, which exists to hold its state.
+    await caretIn(page, 1)
     await page.keyboard.press('Enter')
-    await expect(page.locator(`${EDITOR} [data-page-block]`)).toHaveCount(2)
-    const fresh = (await shown(page))[1]?.[0] as string
+    await expect(page.locator(`${EDITOR} [data-page-block]`)).toHaveCount(3)
+    const fresh = (await shown(page))[2]?.[0] as string
     await rightClick(page, fresh)
     await expect(item(page, 'Copy block reference')).toHaveCount(0)
     await expect(item(page, 'Delete')).toBeVisible()
