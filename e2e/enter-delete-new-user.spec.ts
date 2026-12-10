@@ -77,7 +77,10 @@ test.describe('Escape from a block @editor @journal', () => {
     // A task, then a parent with a child: the rows a selection used to move.
     await editor(page).pressSequentially('task', { delay: 10 })
     await page.keyboard.press('Control+Enter')
+    // Enter in a task makes a task; Enter on that empty one leaves the list.
     await page.keyboard.press('Enter')
+    await page.keyboard.press('Enter')
+    await expect(rows(page).getByTestId('task-checkbox-todo')).toHaveCount(1)
     await page.keyboard.insertText('parent')
     await page.keyboard.press('Enter')
     await page.keyboard.press('Tab')

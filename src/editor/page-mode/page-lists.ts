@@ -278,13 +278,13 @@ export interface PageListSource {
 }
 
 /** The block the selection starts in. */
-function fromBlockId(state: EditorState): string | null {
+export function fromBlockId(state: EditorState): string | null {
   const { $from } = state.selection
   return $from.depth < 1 ? null : blockIdOf($from.node(1))
 }
 
 /** Every block id in `state`'s document. */
-function idsIn(state: EditorState): Set<string> {
+export function idsIn(state: EditorState): Set<string> {
   const ids = new Set<string>()
   state.doc.forEach((node) => {
     const id = blockIdOf(node)

@@ -1668,18 +1668,19 @@ describe('PageModeEditor tasks (#5743)', () => {
     expect(docTexts(editor)).toEqual(['first', 'second'])
     expect(backendState(ids[0] as string)).toBeNull()
 
-    // A new block holds nothing yet: the cycle creates it to hold the state.
+    // A new block holds nothing yet: the cycle creates it to hold the state. Made from the
+    // plain block, as Enter in a task makes a task already.
     act(() => {
-      editor.commands.setTextSelection(at(editor, 1, 6))
+      editor.commands.setTextSelection(at(editor, 0, 5))
     })
     press(editor, 'Enter')
-    const added = blockIdOf(editor.state.doc.child(2)) as string
+    const added = blockIdOf(editor.state.doc.child(1)) as string
     press(editor, 'Enter', { ctrlKey: true })
     await waitFor(() => {
       expect(backendPage(pageId)).toEqual([
         [ids[0], 'first'],
-        [ids[1], 'second'],
         [added, ''],
+        [ids[1], 'second'],
       ])
     })
     await waitFor(() => {
@@ -1845,9 +1846,9 @@ describe('PageModeEditor tasks (#5743)', () => {
     expect(draw).not.toHaveBeenCalled()
   })
 
-  it('Enter at the start of a task leaves the checkbox on the task, not on the new block', async () => {
+  it('Enter at the start of a task keeps the checkbox on the task; the block it makes above is a task, unchecked', async () => {
     const { pageId, ids } = seedPage(['first', 'buy milk'])
-    dispatch('set_todo_state', { blockId: ids[1], state: 'TODO' })
+    dispatch('set_todo_state', { blockId: ids[1], state: 'DONE' })
     const { container } = renderPageMode(pageId)
     const editor = await editorIn(container)
     await checkbox(container, ids[1] as string)
@@ -1857,9 +1858,15 @@ describe('PageModeEditor tasks (#5743)', () => {
 
     expect(editor.state.doc.childCount).toBe(3)
     expect(blockIdOf(editor.state.doc.child(2))).toBe(ids[1])
-    await checkbox(container, ids[1] as string)
-    expect(container.querySelectorAll('[data-testid="task-marker"]')).toHaveLength(1)
-    expect(liveControls(editor)).toBe(1)
+    const added = blockIdOf(editor.state.doc.child(1)) as string
+    expect((await checkbox(container, ids[1] as string)).getAttribute('aria-label')).toBe(
+      t('block.taskCycle', { state: 'DONE' }),
+    )
+    expect((await checkbox(container, added)).getAttribute('aria-label')).toBe(
+      t('block.taskCycle', { state: 'TODO' }),
+    )
+    expect(container.querySelectorAll('[data-testid="task-marker"]')).toHaveLength(2)
+    expect(liveControls(editor)).toBe(2)
   })
 
   it('a checkbox goes with its block: deleted, brought back by undo, and page mode closed', async () => {
@@ -4646,26 +4653,27 @@ describe('PageModeEditor slash menu and pickers (#5743)', () => {
     )
     expect(backendRow(ids[0] as string).todo_state).toBeNull()
 
-    // A new block holding only the command: the save creates it, empty, for the state.
+    // A new block holding only the command: the save creates it, empty, for the state. Made
+    // from the plain block, as Enter in a task makes a task already.
     act(() => {
-      editor.commands.setTextSelection(at(editor, 1, 7))
+      editor.commands.setTextSelection(at(editor, 0, 5))
     })
     press(editor, 'Enter')
-    const added = blockIdOf(editor.state.doc.child(2)) as string
+    const added = blockIdOf(editor.state.doc.child(1)) as string
     // The save the caret's move started, done before the command is typed: it creates nothing.
     await act(async () => {
       await handle.current?.flush()
     })
     expect(backendPage(pageId)).toHaveLength(2)
-    typeIn(editor, 2, 0, '/todo')
+    typeIn(editor, 1, 0, '/todo')
     await pick(/TODO — Mark as to-do/)
     await waitFor(() => {
       expect(backendRow(added).todo_state).toBe('TODO')
     })
     expect(backendPage(pageId)).toEqual([
       [ids[0], 'first'],
-      [ids[1], 'second '],
       [added, ''],
+      [ids[1], 'second '],
     ])
     await checkboxIn(container, added)
   })

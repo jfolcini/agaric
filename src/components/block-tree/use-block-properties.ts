@@ -39,6 +39,8 @@ function stateLabel(state: TodoState): string {
 export interface UseBlockPropertiesReturn {
   getTodoState: (blockId: string) => string | null
   handleToggleTodo: (blockId: string) => Promise<void>
+  /** Set the task state, as Enter in a task does to the block it makes and to an empty task. */
+  handleSetTodo: (blockId: string, state: TodoState | null) => Promise<void>
   handleTogglePriority: (blockId: string) => Promise<void>
 }
 
@@ -166,12 +168,12 @@ export function useBlockProperties(
     [pageStore],
   )
 
-  /** Cycle through task states: none -> TODO -> DOING -> DONE -> CANCELLED -> none. */
-  const handleToggleTodo = useCallback(
-    (blockId: string) =>
+  /** Step the task state from what it is to `next(current)`. */
+  const writeTodoState = useCallback(
+    (blockId: string, next: (current: string | null) => TodoState | null) =>
       pageStore.getState().optimisticWrite(blockId, (state) => {
         const current = state.blocksById.get(blockId)?.todo_state ?? null
-        const nextState = nextTaskState(current)
+        const nextState = next(current)
         return {
           patch: { todo_state: nextState },
           send: async () => unwrap(await commands.setTodoState(blockId, nextState)).op_refs,
@@ -200,6 +202,17 @@ export function useBlockProperties(
         }
       }),
     [pageStore, clearLists],
+  )
+
+  /** Cycle through task states: none -> TODO -> DOING -> DONE -> CANCELLED -> none. */
+  const handleToggleTodo = useCallback(
+    (blockId: string) => writeTodoState(blockId, nextTaskState),
+    [writeTodoState],
+  )
+
+  const handleSetTodo = useCallback(
+    (blockId: string, state: TodoState | null) => writeTodoState(blockId, () => state),
+    [writeTodoState],
   )
 
   /** Cycle through the priority levels: `PRIORITY_CYCLE`. */
@@ -238,6 +251,7 @@ export function useBlockProperties(
   return {
     getTodoState,
     handleToggleTodo,
+    handleSetTodo,
     handleTogglePriority,
   }
 }

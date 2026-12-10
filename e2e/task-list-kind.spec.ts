@@ -9,6 +9,7 @@ import {
   ipc,
   replaceEditorText,
   saveBlock,
+  selectEditorRange,
   test,
   waitForBoot,
 } from './helpers'
@@ -275,6 +276,85 @@ test.describe('a task is a list kind, exclusive with bulleted and numbered @edit
     expect(await todos(page, ids)).toEqual(['TODO', 'TODO', 'TODO', null, null, 'TODO'])
     await page.screenshot({ path: 'test-results/task-list-kind-page.png' })
   })
+  test('block mode: Enter in a task makes the next block a task, unchecked; Enter on that empty task leaves the list', async ({
+    page,
+  }) => {
+    const title = 'Block task Enter'
+    const ids = await seed(page, title)
+    const [, , , delta, epsilon] = ids as [string, string, string, string, string, string]
+    await ipc(page, 'set_todo_state', { blockId: delta, state: 'DONE' })
+    const rows = page.locator('[data-testid="sortable-block"]')
+    const idAt = async (index: number) =>
+      (await rows.nth(index).getAttribute('data-block-id')) ?? ''
+    await openViaPalette(page, title)
+    await expect(rows).toHaveCount(6)
+
+    await focusBlockById(page, delta)
+    await selectEditorRange(page, 'delta'.length, 'delta'.length)
+    await page.keyboard.press('Enter')
+    await expect(rows).toHaveCount(7)
+    await expect(rows.nth(4).locator(CHECKBOX)).toHaveCount(1)
+    await page.keyboard.type('next task')
+    await page.keyboard.press('Enter')
+    await expect(rows).toHaveCount(8)
+    await expect(rows.nth(5).locator(CHECKBOX)).toHaveCount(1)
+    // Enter on the empty task: no block, and no checkbox.
+    await page.keyboard.press('Enter')
+    await expect(rows.nth(5).locator(CHECKBOX)).toHaveCount(0)
+    await expect(rows).toHaveCount(8)
+    await page.keyboard.type('plain line')
+    await saveBlock(page, 'Escape')
+    const made = [await idAt(4), await idAt(5)]
+
+    await openViaPalette(page, 'Getting Started')
+    await openViaPalette(page, title)
+    await expect(rows).toHaveCount(8)
+    expect(await todos(page, [delta, ...made, epsilon])).toEqual(['DONE', 'TODO', null, 'TODO'])
+    expect(await contents(page, made)).toEqual(['next task', 'plain line'])
+    await expect(rows.nth(4).locator(CHECKBOX)).toHaveCount(1)
+    await expect(rows.nth(5).locator(CHECKBOX)).toHaveCount(0)
+  })
+
+  test('page mode: Enter in a task makes the next block a task, unchecked; Enter on that empty task leaves the list', async ({
+    page,
+  }) => {
+    const title = 'Page task Enter'
+    const ids = await seed(page, title)
+    const [, , , delta, epsilon] = ids as [string, string, string, string, string, string]
+    await ipc(page, 'set_todo_state', { blockId: delta, state: 'DONE' })
+    const blocks = page.locator(`${EDITOR} [data-page-block]`)
+    const idAt = async (index: number) =>
+      (await blocks.nth(index).getAttribute('data-page-block-id')) ?? ''
+    await openInPageMode(page, title)
+
+    await caretIn(page, 3, 'end')
+    await page.keyboard.press('Enter')
+    await expect(blocks).toHaveCount(7)
+    await expect(blocks.nth(4).locator(CHECKBOX)).toHaveCount(1)
+    await page.keyboard.type('next task')
+    await page.keyboard.press('Enter')
+    await expect(blocks).toHaveCount(8)
+    await expect(blocks.nth(5).locator(CHECKBOX)).toHaveCount(1)
+    // Enter on the empty task: no block, and no checkbox.
+    await page.keyboard.press('Enter')
+    await expect(blocks.nth(5).locator(CHECKBOX)).toHaveCount(0)
+    await expect(blocks).toHaveCount(8)
+    await page.keyboard.type('plain line')
+    const made = [await idAt(4), await idAt(5)]
+    await expect.poll(() => contents(page, made)).toEqual(['next task', 'plain line'])
+
+    await openViaPalette(page, 'Getting Started')
+    await openViaPalette(page, title)
+    await page
+      .getByRole('radiogroup', { name: 'Editing mode' })
+      .getByRole('radio', { name: 'Page' })
+      .click()
+    await expect(blocks).toHaveCount(8)
+    expect(await todos(page, [delta, ...made, epsilon])).toEqual(['DONE', 'TODO', null, 'TODO'])
+    await expect(blocks.nth(4).locator(CHECKBOX)).toHaveCount(1)
+    await expect(blocks.nth(5).locator(CHECKBOX)).toHaveCount(0)
+  })
+
   test('block mode: a typed `- ` or `1. ` takes a task state off, and a typed `[ ] ` a list style', async ({
     page,
   }) => {

@@ -58,7 +58,8 @@ import { isCurrentBlock } from '@/editor/page-mode/page-block-focus'
 import { foldIn, HIDDEN_CLASS, toggleFold } from '@/editor/page-mode/page-collapse'
 import { blockDocJson, PageBlock } from '@/editor/page-mode/page-document'
 import { PageGutter } from '@/editor/page-mode/page-gutter'
-import type { PageLists } from '@/editor/page-mode/page-lists'
+import { pickerOpen, splitPageBlock } from '@/editor/page-mode/page-keys'
+import { fromBlockId, idsIn, type PageLists } from '@/editor/page-mode/page-lists'
 import { RENDERED, renderedText } from '@/editor/page-mode/page-rendered'
 import type { PageSaveApi, PageSaveState } from '@/editor/page-mode/page-save'
 import {
@@ -86,6 +87,8 @@ import {
 export interface PageTaskActions {
   /** Cycle block `id`'s task state, as block mode's checkbox does. */
   cycle: (id: string) => void | Promise<void>
+  /** Set block `id`'s task state once it is saved, as Enter in a task does. */
+  setTask: (id: string, state: TodoState | null) => void
   /** Cycle block `id`'s priority, as block mode's badge does. */
   cyclePriority: (id: string) => void | Promise<void>
   /** Set block `id`'s priority, as block mode's priority keys do. */
@@ -644,9 +647,10 @@ function pasteBlockId(state: EditorState): string | null {
 }
 
 /**
- * Block mode's task keys, on the block the caret is in: `cycleTaskState`
- * (Ctrl+Enter) cycles its task, `priority1`–`priority3` (Ctrl+Shift+1–3) set
- * its priority, bound as block mode's `PriorityShortcuts` binds them,
+ * Block mode's task keys, on the block the caret is in: Enter in a task makes
+ * the block it makes a task, unchecked, `cycleTaskState` (Ctrl+Enter) cycles
+ * its task, `priority1`–`priority3` (Ctrl+Shift+1–3) set its priority, bound
+ * as block mode's `PriorityShortcuts` binds them,
  * `openDatePicker` (Ctrl+Shift+D) opens the date picker to link a date at the
  * caret, and `openPropertiesDrawer` (Ctrl+Shift+P) opens its property drawer.
  * Files pasted go to the caret's block, and files dropped to the block they
@@ -655,8 +659,8 @@ function pasteBlockId(state: EditorState): string | null {
 // Configured only through `pageTasks`, so `tasks` is always set.
 const PageTaskKeys = Extension.create<{ tasks: PageTaskSource }>({
   name: 'pageTaskKeys',
-  // Ahead of the hard break's own Mod-Enter.
-  priority: 1000,
+  // Ahead of page mode's own Enter (`PageKeys`) and the hard break's Mod-Enter.
+  priority: 1001,
   addKeyboardShortcuts() {
     const { tasks } = this.options
     const setPriority =
@@ -671,6 +675,25 @@ const PageTaskKeys = Extension.create<{ tasks: PageTaskSource }>({
       ...tipTapShortcutMap('priority1', setPriority('1')),
       ...tipTapShortcutMap('priority2', setPriority('2')),
       ...tipTapShortcutMap('priority3', setPriority('3')),
+      // As a list block's (`page-lists.ts`): Enter in a task makes the block it
+      // makes a task, unchecked, and Enter on an empty task leaves the list.
+      Enter: ({ editor }) => {
+        const { state, view } = editor
+        const id = fromBlockId(state)
+        if (pickerOpen(state) || id === null) return false
+        const block = state.selection.$from.node(1)
+        // A marker typed in the block counts: it becomes the task as the caret leaves.
+        if (!(tasks.blockOf(id)?.todo_state ?? leadingTask(block))) return false
+        if (serialize(blockDocJson(block)).trim() === '') {
+          tasks.setTask(id, null)
+          return true
+        }
+        const before = idsIn(state)
+        if (!splitPageBlock(state, view.dispatch, view)) return false
+        // Ids follow the text, so the block without one before is the one Enter made.
+        for (const made of idsIn(editor.state)) if (!before.has(made)) tasks.setTask(made, 'TODO')
+        return true
+      },
     }
   },
   addProseMirrorPlugins() {

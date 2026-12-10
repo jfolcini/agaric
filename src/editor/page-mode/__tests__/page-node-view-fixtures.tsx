@@ -24,6 +24,7 @@ import type { BlockRow } from '@/lib/bindings'
 import type { NavigateToPageFn } from '@/lib/block-events'
 import { t } from '@/lib/i18n'
 import type { ListStyle } from '@/lib/list-style'
+import type { TodoState } from '@/lib/task-states'
 import { dispatch } from '@/lib/tauri-mock/handlers'
 import { SEED_IDS } from '@/lib/tauri-mock/seed'
 import type { FlatBlock } from '@/lib/tree-utils'
@@ -78,6 +79,9 @@ export class FakeTasks implements PageTaskSource {
 
   cycle = vi.fn((id: string) => {
     this.setBlock(id, { todo_state: NEXT_STATE[this.blocks.get(id)?.todo_state ?? ''] ?? 'TODO' })
+  })
+  setTask = vi.fn((id: string, state: TodoState | null) => {
+    this.setBlock(id, { todo_state: state })
   })
   cyclePriority = vi.fn((id: string) => {
     this.setBlock(id, { priority: NEXT_PRIORITY[this.blocks.get(id)?.priority ?? ''] ?? '1' })

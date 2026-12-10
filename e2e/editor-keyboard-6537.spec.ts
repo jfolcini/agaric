@@ -21,11 +21,12 @@ import {
  */
 
 const PAGE = 'Getting Started'
-// SEED_IDS.BLOCK_GS_1..4 in src/lib/tauri-mock/seed.ts
+// SEED_IDS.BLOCK_GS_1..5 in src/lib/tauri-mock/seed.ts
 const GS1 = '0000000000000000000B10CK01'
 const GS2 = '0000000000000000000B10CK02'
 const GS3 = '0000000000000000000B10CK03'
 const GS4 = '0000000000000000000B10CK04'
+const GS5 = '0000000000000000000B10CK05'
 
 const liveEditor = (page: Page) =>
   page.locator('[data-testid="block-editor"] [contenteditable="true"]')
@@ -308,4 +309,34 @@ test.describe('Arrow Up/Down between blocks keeps the column (#6537) @editor @jo
     expect(after.offset).toBeLessThan(long.length)
     expect(after.offset).toBeGreaterThan(0)
   })
+})
+
+// An arrow at the page's first or last block has no block to step onto, and a
+// held one repeats there: the block keeps its text and stays in edit mode.
+test.describe('An arrow past the page edge keeps the block @editor', () => {
+  test.beforeEach(async ({ page }) => {
+    await waitForBoot(page)
+    await openPage(page, PAGE)
+  })
+
+  for (const [key, id, edge] of [
+    ['ArrowRight', GS5, 'end'],
+    ['ArrowDown', GS5, 'end'],
+    ['ArrowLeft', GS1, 'start'],
+    ['ArrowUp', GS1, 'start'],
+  ] as const) {
+    test(`${key} held at the ${edge} of the page keeps the block's text in its editor`, async ({
+      page,
+    }) => {
+      await focusBlockById(page, id)
+      await replaceEditorText(page, 'still here')
+      await placeCaret(page, edge === 'end' ? 'still here'.length : 0)
+      for (let i = 0; i < 4; i++) await page.keyboard.press(key)
+
+      expect(await editingBlockId(page)).toBe(id)
+      await expect(liveEditor(page)).toHaveText('still here')
+      await page.keyboard.type('!')
+      await expect(liveEditor(page)).toHaveText(edge === 'end' ? 'still here!' : '!still here')
+    })
+  }
 })

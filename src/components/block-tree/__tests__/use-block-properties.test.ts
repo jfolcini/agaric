@@ -246,6 +246,42 @@ describe('useBlockProperties handleToggleTodo', () => {
   })
 })
 
+describe('useBlockProperties handleSetTodo', () => {
+  it.each([
+    ['DONE', null],
+    [null, 'TODO'],
+    ['DOING', 'TODO'],
+  ] as const)('sets %s to %s, whatever the cycle would step to', async (from, to) => {
+    pageStore.setState({ blocks: [makeBlock({ id: 'BLOCK_1', todo_state: from })] })
+
+    const { result } = renderHook(() => useBlockProperties(), { wrapper })
+
+    await act(async () => {
+      await result.current.handleSetTodo('BLOCK_1', to)
+    })
+
+    expect(mockedInvoke).toHaveBeenCalledWith('set_todo_state', { blockId: 'BLOCK_1', state: to })
+    expect(pageStore.getState().blocksById.get('BLOCK_1')?.todo_state).toBe(to)
+  })
+
+  it('puts the state back when the write is refused', async () => {
+    pageStore.setState({ blocks: [makeBlock({ id: 'BLOCK_1', todo_state: 'TODO' })] })
+    stubPropertiesInvoke({
+      set_todo_state: () => {
+        throw new Error('IPC failed')
+      },
+    })
+
+    const { result } = renderHook(() => useBlockProperties(), { wrapper })
+
+    await act(async () => {
+      await result.current.handleSetTodo('BLOCK_1', null)
+    })
+
+    expect(pageStore.getState().blocksById.get('BLOCK_1')?.todo_state).toBe('TODO')
+  })
+})
+
 describe('useBlockProperties handleTogglePriority', () => {
   it('cycles from none to 1', async () => {
     pageStore.setState({ blocks: [makeBlock({ id: 'BLOCK_1' })] })

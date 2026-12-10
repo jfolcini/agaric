@@ -53,6 +53,7 @@ import {
   type Row,
   rowsOf,
   treeRows,
+  type as typeText,
 } from '@/editor/page-mode/__tests__/page-mode-fixtures'
 import {
   blockEl,
@@ -64,6 +65,7 @@ import {
   settle,
 } from '@/editor/page-mode/__tests__/page-node-view-fixtures'
 import { REMOTE_PATCH } from '@/editor/page-mode/page-document'
+import { pickerOpen } from '@/editor/page-mode/page-keys'
 import { PageLists } from '@/editor/page-mode/page-lists'
 import { RENDERED } from '@/editor/page-mode/page-rendered'
 import { createSaveState } from '@/editor/page-mode/page-save'
@@ -1194,6 +1196,146 @@ describe('the task keys', () => {
     expect(tasks.cycle).not.toHaveBeenCalled()
     expect(tasks.openPropertyDrawer).not.toHaveBeenCalled()
     expect(tasks.setPriority).not.toHaveBeenCalled()
+  })
+})
+
+describe('Enter in a task', () => {
+  /** Block A, a task in `state` holding `text`, then plain block B. */
+  function taskPage(state: string, text: string) {
+    const tasks = new FakeTasks()
+    tasks.setBlock(A, { todo_state: state })
+    const mounted = mount(
+      [
+        [A, 0, text],
+        [B, 0, 'plain'],
+      ],
+      tasks,
+    )
+    return { tasks, editor: mounted.editor }
+  }
+  const made = (editor: Editor) => rowsOf(editor.state.doc)[1]?.[0] as string
+
+  it('at the end, the block it makes is a task, unchecked', () => {
+    const { tasks, editor } = taskPage('DONE', 'buy milk')
+    act(() => caret(editor, 0, 'buy milk'.length))
+
+    expect(pressIn(editor, 'Enter')).toBe(true)
+
+    expect(rowsOf(editor.state.doc)).toEqual([
+      [A, 0, 'buy milk'],
+      [made(editor), 0, ''],
+      [B, 0, 'plain'],
+    ])
+    expect(tasks.setTask.mock.calls).toEqual([[made(editor), 'TODO']])
+    expect(tasks.blocks.get(A)?.todo_state).toBe('DONE')
+  })
+
+  it('in the middle, the text after the caret is a task, unchecked', () => {
+    const { tasks, editor } = taskPage('DOING', 'buy milk')
+    act(() => caret(editor, 0, 3))
+
+    expect(pressIn(editor, 'Enter')).toBe(true)
+
+    expect(rowsOf(editor.state.doc).map(([, , text]) => text)).toEqual(['buy', ' milk', 'plain'])
+    expect(tasks.setTask.mock.calls).toEqual([[made(editor), 'TODO']])
+  })
+
+  it('at the start, the text keeps its block and state, and the block above is a task, unchecked', () => {
+    const { tasks, editor } = taskPage('DONE', 'buy milk')
+    act(() => caret(editor, 0, 0))
+
+    expect(pressIn(editor, 'Enter')).toBe(true)
+
+    const [above, below] = rowsOf(editor.state.doc)
+    expect(below).toEqual([A, 0, 'buy milk'])
+    expect(tasks.setTask.mock.calls).toEqual([[above?.[0], 'TODO']])
+    expect(tasks.blocks.get(A)?.todo_state).toBe('DONE')
+  })
+
+  it('on a task holding only spaces leaves the list', () => {
+    const { tasks, editor } = taskPage('TODO', 'buy')
+    act(() => {
+      editor.commands.insertContentAt({ from: posIn(editor, 0, 0), to: posIn(editor, 0, 3) }, '   ')
+    })
+    act(() => caret(editor, 0, 3))
+
+    expect(pressIn(editor, 'Enter')).toBe(true)
+
+    expect(rowsOf(editor.state.doc)).toHaveLength(2)
+    expect(tasks.setTask.mock.calls).toEqual([[A, null]])
+  })
+
+  it('with a picker open is the picker’s, and with the whole page selected the editor’s', () => {
+    const { tasks, editor } = taskPage('TODO', 'buy milk')
+    act(() => caret(editor, 0, 'buy milk'.length))
+    act(() => typeText(editor, ' [['))
+    expect(pickerOpen(editor.state)).toBe(true)
+
+    pressIn(editor, 'Enter')
+    expect(rowsOf(editor.state.doc)).toHaveLength(2)
+
+    act(() => {
+      editor.view.dispatch(editor.state.tr.setSelection(new AllSelection(editor.state.doc)))
+    })
+    expect(pressIn(editor, 'Enter')).toBe(true)
+    expect(rowsOf(editor.state.doc).map(([, , md]) => md)).toEqual(['', ''])
+    expect(tasks.setTask).not.toHaveBeenCalled()
+  })
+
+  it('in a task’s code block is the code block’s new line, not a new block', () => {
+    const tasks = new FakeTasks()
+    tasks.setBlock(A, { todo_state: 'TODO' })
+    const { editor } = mount([[A, 0, '```\ncode\n```']], tasks)
+    act(() => caret(editor, 0, 4))
+
+    expect(pressIn(editor, 'Enter')).toBe(true)
+
+    expect(rowsOf(editor.state.doc)).toEqual([[A, 0, '```\ncode\n\n```']])
+    expect(tasks.setTask).not.toHaveBeenCalled()
+  })
+
+  it('on an empty task leaves the list: the state cleared, no block made', () => {
+    const { tasks, editor } = taskPage('TODO', '')
+    act(() => caret(editor, 0, 0))
+
+    expect(pressIn(editor, 'Enter')).toBe(true)
+
+    expect(rowsOf(editor.state.doc)).toEqual([
+      [A, 0, ''],
+      [B, 0, 'plain'],
+    ])
+    expect(tasks.setTask.mock.calls).toEqual([[A, null]])
+  })
+
+  it('after a task marker typed in the block, before it is the block’s state, the block it makes is a task', () => {
+    const tasks = new FakeTasks()
+    const { editor } = mount(
+      [
+        [A, 0, '[ ] buy milk'],
+        [B, 0, 'plain'],
+      ],
+      tasks,
+    )
+    act(() => caret(editor, 0, '[ ] buy milk'.length))
+
+    expect(pressIn(editor, 'Enter')).toBe(true)
+
+    expect(rowsOf(editor.state.doc).map(([, , text]) => text)).toEqual([
+      '\\[ \\] buy milk',
+      '',
+      'plain',
+    ])
+    expect(tasks.setTask.mock.calls).toEqual([[made(editor), 'TODO']])
+  })
+
+  it('in a plain block is the editor’s own split, which makes no task', () => {
+    const { tasks, editor } = taskPage('TODO', 'buy milk')
+    act(() => caret(editor, 1, 'plain'.length))
+
+    expect(pressIn(editor, 'Enter')).toBe(true)
+
+    expect(rowsOf(editor.state.doc)).toHaveLength(3)
+    expect(tasks.setTask).not.toHaveBeenCalled()
   })
 })
 

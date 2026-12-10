@@ -12,6 +12,8 @@ import { pmEndOfFirstBlock } from '@/editor/types'
 import type { DeleteBlockOpts } from '@/editor/use-block-keyboard'
 import type { RovingEditorHandle } from '@/editor/use-roving-editor'
 import { announce } from '@/lib/announcer'
+import { unwrap } from '@/lib/app-error'
+import { commands, type OpRef } from '@/lib/bindings'
 import { newBlockId } from '@/lib/block-id'
 import { logLatencySample } from '@/lib/latency-sample'
 import type { ListStyle } from '@/lib/list-style'
@@ -23,6 +25,7 @@ import type { MountedBlocks } from '@/lib/zoom-scope'
 import { useBlockStore } from '@/stores/blocks'
 import type { usePageBlockStoreApi } from '@/stores/page-blocks'
 import type { DeleteBlockOptions } from '@/stores/page-blocks-types'
+import { useUndoStore } from '@/stores/undo'
 import { classifyUnmountFlush } from '@/stores/unmount-flush'
 
 /**
@@ -53,6 +56,15 @@ function readSplitOffAsTyped(
   const untyped = untypedBaseline(split.after)
   if (classifyUnmountFlush(untyped, split.after).kind === 'edit') return
   if (editor.activeBlockId === blockId) editor.readAsTyped(untyped)
+}
+
+/**
+ * The task state Enter gives the block it makes from a block holding `task`:
+ * none from a plain block, an unchecked task from a task, but the text Enter at
+ * the task's start moves down keeps its own state.
+ */
+function taskEnterMakes(task: string | null, atStart: boolean): string | null {
+  return task === null || atStart ? task : 'TODO'
 }
 
 /**
@@ -480,10 +492,79 @@ export function useBlockActionOrchestration({
     [t],
   )
 
-  // Step onto `block`; with `caretX`, an Arrow Up / Down, the caret lands on
-  // its `line` at that x, read from its static render before the mount (#6537).
+  // The task half of the same gesture: Enter in a task makes the next block a
+  // task, and Enter on an empty one leaves the list. `showTask` puts the state
+  // in the store at once, so the new block shows its checkbox as it appears
+  // and the second Enter reads it; `writeTask` writes it, once the block
+  // exists, as one undo step with the create.
+  const showTask = useCallback(
+    (blockId: string, from: string | null, to: string | null) =>
+      pageStore.setState((s) => ({
+        blocks: s.blocks.map((b) =>
+          b.id === blockId && b.todo_state === from ? { ...b, todo_state: to } : b,
+        ),
+      })),
+    [pageStore],
+  )
+  const writeTask = useCallback(
+    (blockId: string, state: string | null): Promise<void> =>
+      pageStore.getState().optimisticWrite(blockId, () => ({
+        patch: { todo_state: state },
+        send: async () => unwrap(await commands.setTodoState(blockId, state)).op_refs,
+        failed: (err: unknown) => {
+          // The rollback put back what `showTask` showed, which was never written.
+          if (state !== null) showTask(blockId, state, null)
+          logger.error(
+            'useBlockActionOrchestration',
+            'setTodoState (Enter) failed',
+            { blockId },
+            err,
+          )
+          notify.error(t('blockTree.setTaskStateFailed'))
+        },
+        commit: (refs: OpRef[]) => {
+          const { rootParentId } = pageStore.getState()
+          if (rootParentId) useUndoStore.getState().onNewAction(rootParentId, refs)
+        },
+      })),
+    [pageStore, showTask, t],
+  )
+  const taskOf = useCallback(
+    (blockId: string) => pageStore.getState().blocksById.get(blockId)?.todo_state ?? null,
+    [pageStore],
+  )
+  const continueTask = useCallback(
+    async (blockId: string, state: string | null): Promise<void> => {
+      if (state !== null) await writeTask(blockId, state)
+    },
+    [writeTask],
+  )
+  // Enter at a task's start moves its text down and leaves its block empty above: an unchecked task.
+  const uncheckEmptiedTask = useCallback(
+    async (blockId: string, task: string | null, emptied: boolean): Promise<void> => {
+      if (emptied && task !== null && task !== 'TODO') await writeTask(blockId, 'TODO')
+    },
+    [writeTask],
+  )
+  // Enter on an empty list block or task: off the list, as every editor's Enter takes it.
+  const leaveList = useCallback(
+    async (blockId: string, task: string | null, enterBefore: Promise<unknown> | null) => {
+      if (task === null) return clearFocusedListStyle(blockId)
+      // The Enter that made this block writes its task once the block exists.
+      await enterBefore
+      return writeTask(blockId, null)
+    },
+    [clearFocusedListStyle, writeTask],
+  )
+
+  // Save the edited block and step onto `block`; with `caretX`, an Arrow Up /
+  // Down, the caret lands on its `line` at that x, read from its static render
+  // before the mount (#6537). Saving unmounts the editor, which empties it, so
+  // it happens only once there is a block to step onto: past the page's first
+  // or last block the arrow leaves the editor as it was.
   const focusNeighbour = useCallback(
     (block: FlatBlock, caretX: number | undefined, line: 'first' | 'last') => {
+      handleFlush()
       const content = block.content ?? ''
       const render = document.querySelector(
         `[data-testid="block-static"][data-block-id="${block.id}"]`,
@@ -499,7 +580,7 @@ export function useBlockActionOrchestration({
         t('announce.editingBlock', { preview: content.slice(0, 50) || t('announce.emptyBlock') }),
       )
     },
-    [setFocused, t],
+    [handleFlush, setFocused, t],
   )
 
   const handleFocusPrev = useCallback(
@@ -985,19 +1066,22 @@ export function useBlockActionOrchestration({
     const enter = new Promise<string | null>((resolve) => {
       settle = resolve
     })
+    const previousEnter = enterInFlight.current
     enterInFlight.current = enter
     let focusedOnSettle: string | null = null
     try {
       // Capture content before flush so we can re-mount on failure
       const savedContent = rovingEditorRef.current.getMarkdown?.() ?? ''
 
-      // #4552 slice 3 — Enter on an EMPTY styled block leaves the list (the
-      // exit gesture every editor shares) instead of adding another empty
-      // item; on a non-empty one the sibling created below carries the style.
+      // #4552 slice 3 — Enter on an EMPTY styled block or task leaves the list
+      // (the exit gesture every editor shares) instead of adding another empty
+      // item; on a non-empty one the sibling created below carries the style,
+      // or is a task, unchecked.
       const listStyle = focusedListStyle()
-      if (listStyle !== 'none' && savedContent.trim() === '') {
+      const task = taskOf(focusedBlockId)
+      if ((listStyle !== 'none' || task !== null) && savedContent.trim() === '') {
         focusedOnSettle = focusedBlockId
-        await clearFocusedListStyle(focusedBlockId)
+        await leaveList(focusedBlockId, task, previousEnter)
         return
       }
 
@@ -1005,7 +1089,8 @@ export function useBlockActionOrchestration({
       // called, so focus moves to it then, not once the IPC answers: keys typed
       // meanwhile land in it. The store holds a write to it until it exists.
       const createdId = newBlockId()
-      const focusCreated = () => {
+      const focusCreated = (createdTask: string | null) => {
+        if (createdTask !== null) showTask(createdId, null, createdTask)
         flushSync(() => setFocused(createdId))
         // The commit moved the editor into the new row, which drops its focus
         // until `mount()`'s next-frame refocus: a key typed sooner hits the page.
@@ -1041,12 +1126,13 @@ export function useBlockActionOrchestration({
         // leaves it. Withdrawn on failure, which restores the unsplit content.
         const leavesSourceEmpty = split.before.trim() === ''
         if (leavesSourceEmpty) preserveEmptyBlockIds?.current.add(focusedBlockId)
+        const createdTask = taskEnterMakes(task, leavesSourceEmpty)
         // One `split_block`: the new block and the shortened source land
         // together or not at all.
         const splitDone = splitOff(focusedBlockId, split.before, split.after, createdId, {
           baseText,
         })
-        focusCreated()
+        focusCreated(createdTask)
         // The mount `focusCreated` ran puts the caret at the end; what Enter moved
         // is read from its start, so the next key goes before it.
         rovingEditorRef.current.editor?.commands.focus('start')
@@ -1078,6 +1164,8 @@ export function useBlockActionOrchestration({
         discardDraft(focusedBlockId)
         focusedOnSettle = createdId
         announce(t('announce.blockCreated'))
+        await continueTask(createdId, createdTask)
+        await uncheckEmptiedTask(focusedBlockId, task, leavesSourceEmpty)
         await continueListStyle(createdId, listStyle)
         return
       }
@@ -1109,7 +1197,8 @@ export function useBlockActionOrchestration({
       }
       const firstChild = firstChildOnEnter?.(focusedBlockId) === true
       const created = createBelow(focusedBlockId, '', createdId, firstChild)
-      focusCreated()
+      const createdTask = taskEnterMakes(task, false)
+      focusCreated(createdTask)
       const focusedAt = performance.now()
       const createdOk = (await created) !== null
       logLatencySample('enter-create', startedAt, focusedAt, createdOk)
@@ -1119,6 +1208,7 @@ export function useBlockActionOrchestration({
       }
       focusedOnSettle = createdId
       announce(t('announce.blockCreated'))
+      await continueTask(createdId, createdTask)
       await continueListStyle(createdId, listStyle)
     } finally {
       if (enterInFlight.current === enter) enterInFlight.current = null
@@ -1135,8 +1225,12 @@ export function useBlockActionOrchestration({
     discardDraft,
     t,
     focusedListStyle,
-    clearFocusedListStyle,
     continueListStyle,
+    taskOf,
+    showTask,
+    continueTask,
+    uncheckEmptiedTask,
+    leaveList,
   ])
 
   // #5160 D17 — Escape keeps the text: the same flush every other way out of a
