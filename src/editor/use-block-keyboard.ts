@@ -107,13 +107,13 @@ export const INERT_BLOCK_KEYBOARD_CALLBACKS: BlockKeyboardCallbacks = {
 
 export interface BlockKeyboardCallbacks {
   /**
-   * Focus the previous block; with `caretX` (an ArrowUp), with the caret on its
-   * last line at that viewport x.
+   * Save the block and focus the previous one, if there is one; with `caretX`
+   * (an ArrowUp), with the caret on its last line at that viewport x.
    */
   onFocusPrev: (caretX?: number) => void
   /**
-   * Focus the next block; with `caretX` (an ArrowDown), with the caret on its
-   * first line at that viewport x.
+   * Save the block and focus the next one, if there is one; with `caretX` (an
+   * ArrowDown), with the caret on its first line at that viewport x.
    */
   onFocusNext: (caretX?: number) => void
   /**
@@ -127,7 +127,7 @@ export interface BlockKeyboardCallbacks {
   onIndent: () => void
   /** Dedent the current block (Ctrl/Cmd+Shift+ArrowLeft). */
   onDedent: () => void
-  /** Flush current content before navigation. Returns new markdown or null. */
+  /** Save the block before Shift+Arrow leaves it for block selection. Returns new markdown or null. */
   onFlush: () => string | null
   /** Merge current block with previous (Backspace at start of non-empty block). */
   onMergeWithPrev: () => void | Promise<void>
@@ -397,8 +397,9 @@ const KEY_RULES: ReadonlyArray<KeyRule> = [
   // The four restructure callbacks below — and the Tab pair further down —
   // must NOT flush here: each reads the editor's markdown, flushes, moves, and
   // remounts with what it read, and `unmount()` wipes the doc, so an earlier
-  // flush empties the capture. The boundary-arrow rules below do flush; the
-  // focus handlers they call do not.
+  // flush empties the capture. The boundary-arrow rules below do not flush
+  // either: the focus handlers they call save the block once they have a
+  // neighbour to step onto, as past the page's edge there is none.
   // Undo / redo the editor's history cannot take go to the page's (#6556).
   // `undoLastPageOp` carries no Shift, so it never takes Ctrl+Shift+Z.
   {
@@ -600,7 +601,6 @@ const KEY_RULES: ReadonlyArray<KeyRule> = [
     handle: (e, cb, ctx) => {
       e.preventDefault()
       const x = e.key === 'ArrowUp' ? ctx.caretX() : null
-      cb.onFlush()
       cb.onFocusPrev(x ?? undefined)
     },
   },
@@ -619,7 +619,6 @@ const KEY_RULES: ReadonlyArray<KeyRule> = [
     handle: (e, cb, ctx) => {
       e.preventDefault()
       const x = e.key === 'ArrowDown' ? ctx.caretX() : null
-      cb.onFlush()
       cb.onFocusNext(x ?? undefined)
     },
   },

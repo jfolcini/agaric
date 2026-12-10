@@ -14,6 +14,7 @@ import {
 } from '@/editor/extensions/list-marker-decoration'
 import { parse } from '@/editor/markdown-serializer'
 import { announce } from '@/lib/announcer'
+import { commands } from '@/lib/bindings'
 import { newBlockId } from '@/lib/block-id'
 import { logLatencySample } from '@/lib/latency-sample'
 import type { ListStyle } from '@/lib/list-style'
@@ -173,6 +174,7 @@ describe('useBlockActionOrchestration handleFocusPrev', () => {
       result.current.handleFocusPrev()
     })
 
+    expect(params.handleFlush).toHaveBeenCalledOnce()
     expect(params.setFocused).toHaveBeenCalledWith('A')
     expect(params.rovingEditor.mount).toHaveBeenCalledWith('A', 'Alpha')
   })
@@ -188,7 +190,7 @@ describe('useBlockActionOrchestration handleFocusPrev', () => {
     expect(mockedAnnounce).toHaveBeenCalledWith('announce.editingBlock')
   })
 
-  it('does nothing when at first block', () => {
+  it('does nothing when at first block, the editor kept unsaved', () => {
     const params = makeDefaultParams({ focusedBlockId: 'A' })
     const { result } = renderHook(() => useBlockActionOrchestration(params))
 
@@ -197,6 +199,9 @@ describe('useBlockActionOrchestration handleFocusPrev', () => {
     })
 
     expect(params.setFocused).not.toHaveBeenCalled()
+    // Saving unmounts the editor, which empties it: with no block to step onto
+    // the block would be left focused and blank (a held ArrowLeft / ArrowUp).
+    expect(params.handleFlush).not.toHaveBeenCalled()
   })
 
   it('announces empty block for block with no content', () => {
@@ -226,11 +231,12 @@ describe('useBlockActionOrchestration handleFocusNext', () => {
       result.current.handleFocusNext()
     })
 
+    expect(params.handleFlush).toHaveBeenCalledOnce()
     expect(params.setFocused).toHaveBeenCalledWith('C')
     expect(params.rovingEditor.mount).toHaveBeenCalledWith('C', 'Charlie')
   })
 
-  it('does nothing when at last block', () => {
+  it('does nothing when at last block, the editor kept unsaved', () => {
     const params = makeDefaultParams({ focusedBlockId: 'C' })
     const { result } = renderHook(() => useBlockActionOrchestration(params))
 
@@ -239,6 +245,8 @@ describe('useBlockActionOrchestration handleFocusNext', () => {
     })
 
     expect(params.setFocused).not.toHaveBeenCalled()
+    // As at the first block: a held ArrowRight / ArrowDown must not blank it.
+    expect(params.handleFlush).not.toHaveBeenCalled()
   })
 
   // #4959 — `collapsedVisible` is the MOUNTED list; at the mount cap ArrowDown
@@ -271,6 +279,7 @@ describe('useBlockActionOrchestration handleFocusNext', () => {
       expect(revealNextMounted).toHaveBeenCalledTimes(1)
       expect(params.setFocused).not.toHaveBeenCalled()
       expect(params.rovingEditor.mount).not.toHaveBeenCalled()
+      expect(params.handleFlush).not.toHaveBeenCalled()
     })
 
     it('does not reveal while mounted rows remain below the focused one', () => {
@@ -2274,6 +2283,163 @@ describe('useBlockActionOrchestration listStyle continuation (#4552 slice 3)', (
       failure,
     )
     expect(vi.mocked(toast.error)).toHaveBeenCalledWith('blockTree.setListStyleFailed')
+  })
+})
+
+describe('useBlockActionOrchestration task continuation', () => {
+  /** Block B, holding `content`, a task in `state`; `createBelow` puts its row in the store, as the store's does. */
+  function taskParams(state: string, content: string) {
+    pageStore.setState({
+      blocks: [
+        makeBlock({ id: 'A', content: 'Alpha' }),
+        makeBlock({ id: 'B', content, todo_state: state }),
+      ],
+    })
+    const params = styledParams('none', content)
+    params.createBelow = vi.fn(async (_after: string, text = '', id = 'NEW_1') => {
+      pageStore.setState((s) => ({ blocks: [...s.blocks, makeBlock({ id, content: text })] }))
+      return id as string | null
+    })
+    params.splitOff = vi.fn<OrchestrationParams['splitOff']>(async (_from, _before, after, id) => {
+      pageStore.setState((s) => ({ blocks: [...s.blocks, makeBlock({ id, content: after })] }))
+      return true
+    })
+    return params
+  }
+  const taskOf = (id: string) => pageStore.getState().blocksById.get(id)?.todo_state ?? null
+  const setTodoState = vi.spyOn(commands, 'setTodoState')
+
+  beforeEach(() => {
+    setTodoState.mockResolvedValue({ status: 'ok', data: { op_refs: [] } as never })
+  })
+
+  it('Enter at the end of a task makes the new block an unchecked task, shown before it is written', async () => {
+    const params = taskParams('DONE', 'Beta')
+    let shownAtCreate: string | null = null
+    const create = params.createBelow
+    params.createBelow = vi.fn(async (...args: Parameters<typeof create>) => {
+      const created = create(...args)
+      // The create has not answered yet: what the row shows meanwhile.
+      await Promise.resolve()
+      shownAtCreate = taskOf('NEW_1')
+      expect(setTodoState).not.toHaveBeenCalled()
+      return created
+    })
+    const { result } = renderHook(() => useBlockActionOrchestration(params))
+
+    await act(async () => {
+      await result.current.handleEnterSave()
+    })
+
+    expect(shownAtCreate).toBe('TODO')
+    expect(setTodoState).toHaveBeenCalledExactlyOnceWith('NEW_1', 'TODO')
+    expect(taskOf('NEW_1')).toBe('TODO')
+    expect(taskOf('B')).toBe('DONE')
+  })
+
+  it('the after-caret block of a split is an unchecked task', async () => {
+    const params = taskParams('DOING', 'Beta')
+    params.rovingEditor.splitAtCaret = vi.fn(() => ({ before: 'Be', after: 'ta' }))
+    const { result } = renderHook(() => useBlockActionOrchestration(params))
+
+    await act(async () => {
+      await result.current.handleEnterSave()
+    })
+
+    expect(setTodoState).toHaveBeenCalledExactlyOnceWith('NEW_1', 'TODO')
+    expect(taskOf('NEW_1')).toBe('TODO')
+  })
+
+  it('the text Enter at the start of a task moves down keeps its state', async () => {
+    const params = taskParams('DONE', 'Beta')
+    params.rovingEditor.splitAtCaret = vi.fn(() => ({ before: '', after: 'Beta' }))
+    const { result } = renderHook(() => useBlockActionOrchestration(params))
+
+    await act(async () => {
+      await result.current.handleEnterSave()
+    })
+
+    expect(setTodoState).toHaveBeenCalledExactlyOnceWith('NEW_1', 'DONE')
+    expect(taskOf('NEW_1')).toBe('DONE')
+  })
+
+  it('Enter on an empty task leaves the list: no block, the state cleared', async () => {
+    const params = taskParams('TODO', '')
+    const { result } = renderHook(() => useBlockActionOrchestration(params))
+
+    await act(async () => {
+      await result.current.handleEnterSave()
+    })
+
+    expect(params.createBelow).not.toHaveBeenCalled()
+    expect(params.rovingEditor.unmount).not.toHaveBeenCalled()
+    expect(setTodoState).toHaveBeenCalledExactlyOnceWith('B', null)
+    expect(taskOf('B')).toBeNull()
+  })
+
+  it('a second Enter before the new task exists leaves the list once it does', async () => {
+    const params = taskParams('TODO', 'Beta')
+    let answer: () => void = () => undefined
+    const answered = new Promise<void>((resolve) => {
+      answer = resolve
+    })
+    const create = params.createBelow
+    params.createBelow = vi.fn(async (...args: Parameters<typeof create>) => {
+      const created = create(...args)
+      await answered
+      return created
+    })
+    const { result, rerender } = renderHook(() => useBlockActionOrchestration(params))
+
+    let first: Promise<void> = Promise.resolve()
+    act(() => {
+      first = result.current.handleEnterSave()
+    })
+    params.focusedBlockId = 'NEW_1'
+    params.rovingEditor.activeBlockId = 'NEW_1'
+    params.rovingEditor.getMarkdown = vi.fn(() => '')
+    rerender()
+    let second: Promise<void> = Promise.resolve()
+    act(() => {
+      second = result.current.handleEnterSave()
+    })
+    await act(async () => {
+      answer()
+      await Promise.all([first, second])
+    })
+
+    // Cleared before the block exists, the backend would refuse it and the create's TODO win.
+    expect(setTodoState.mock.calls).toEqual([
+      ['NEW_1', 'TODO'],
+      ['NEW_1', null],
+    ])
+    expect(taskOf('NEW_1')).toBeNull()
+    expect(params.createBelow).toHaveBeenCalledOnce()
+  })
+
+  it('a refused write takes the checkbox off the new block again', async () => {
+    setTodoState.mockResolvedValue({ status: 'error', error: { kind: 'database', message: 'x' } })
+    const params = taskParams('TODO', 'Beta')
+    const { result } = renderHook(() => useBlockActionOrchestration(params))
+
+    await act(async () => {
+      await result.current.handleEnterSave()
+    })
+
+    expect(taskOf('NEW_1')).toBeNull()
+    expect(toast.error).toHaveBeenCalledWith('blockTree.setTaskStateFailed')
+  })
+
+  it('Enter on a plain block writes no task', async () => {
+    const params = styledParams('none', 'Beta')
+    const { result } = renderHook(() => useBlockActionOrchestration(params))
+
+    await act(async () => {
+      await result.current.handleEnterSave()
+    })
+
+    expect(params.createBelow).toHaveBeenCalledOnce()
+    expect(setTodoState).not.toHaveBeenCalled()
   })
 })
 

@@ -87,7 +87,7 @@ describe('Arrow Up / Down between blocks (#6537)', () => {
   it('ArrowUp on the first line of the first paragraph leaves with the caret x', () => {
     const cb = callbacks()
     handleBlockKeyDown(press('ArrowUp'), twoParagraphs(IN_FIRST, IN_FIRST, true), cb)
-    expect(cb.onFlush).toHaveBeenCalledOnce()
+    expect(cb.onFlush).not.toHaveBeenCalled()
     expect(cb.onFocusPrev).toHaveBeenCalledWith(42)
   })
 

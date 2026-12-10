@@ -110,7 +110,7 @@ A state is refreshed about every half hour, and offline a link keeps its last kn
 | --- | --- |
 | Split block | `Enter`. The text after the caret becomes a new block, read as typed, as page mode reads a new block: a task marker, `key:: value` line or `#name` it holds becomes its task state, property or tag when you leave it. Enter at the start of a block moves its text down unchanged |
 | Leave the block | `Escape` keeps what you typed and selects the block, so the block-selection keys act on it, moving nothing on the page; a second `Escape` clears the selection, and `Ctrl+Z` undoes the edit like any other. An empty block is not selected: leaving tidies it away, as a click elsewhere does |
-| Continue a list | `Enter` on a bullet / numbered block creates the next block with the same list style; `Enter` on an *empty* styled block leaves the list instead |
+| Continue a list | `Enter` on a bullet / numbered block creates the next block with the same list style, and on a task makes the next block a task, unchecked whatever the task's state (at the task's start, the text it moves down keeps its state); `Enter` on an *empty* styled block or task leaves the list instead, taking off its style or checkbox |
 | Line break inside a block | `Shift+Enter`, or the toolbar's *New line* button, in its More with a fine pointer (virtual keyboards have no Shift+Enter). A single line break is a line of the same block, stored as one newline and shown as a break; a blank line separates blocks |
 | Merge into previous | `Backspace` at start of block. On a bullet / numbered block the first `Backspace` clears the list style; the second merges (or, on an empty block, deletes it). A split or a merge saves as one step, so one `Ctrl+Z` takes it back |
 | Indent / dedent | `Tab` / `Shift+Tab`, or `Ctrl+Shift+→` / `Ctrl+Shift+←`; on touch, the toolbar's *Indent* and *Outdent* buttons (a phone's keyboard has no Tab), in blocks and in page mode |
@@ -351,7 +351,7 @@ The journal's day has no Markdown mode, so no link.
   A task is a list kind of its own, as in block mode: it shows its checkbox and no marker, and the toolbar, slash menu, block menu and typed markers that make a block a task or a list take the other kind off.
   Typing `-`, `*` or `+` and a space at the start of a block, then a character, makes it a bullet, and `1.` (any number) and a space, then a character, makes it numbered; the prefix leaves the text.
   A `[` after the `-` and space waits, so a typed `- [ ]` and space is still a task marker.
-  Enter in a list block gives the block it makes the same style; Enter on an empty one leaves the list instead.
+  Enter in a list block gives the block it makes the same style, and in a task makes it a task, unchecked; Enter on an empty one leaves the list instead.
   Backspace at the start of a list block takes its style off, and a second Backspace joins it to the block before.
   A style shows at once and is written once the block exists.
   `Ctrl+Z` takes back the typing, not the style: right after the prefix it gives back what was typed as text (`- a`), the next `Ctrl+Z` takes that typing back, and the style stays, as block mode's `Ctrl+Z` gives back its one-item list with the style kept.

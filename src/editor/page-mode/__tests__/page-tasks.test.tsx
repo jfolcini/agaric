@@ -1197,6 +1197,83 @@ describe('the task keys', () => {
   })
 })
 
+describe('Enter in a task', () => {
+  /** Block A, a task in `state` holding `text`, then plain block B. */
+  function taskPage(state: string, text: string) {
+    const tasks = new FakeTasks()
+    tasks.setBlock(A, { todo_state: state })
+    const mounted = mount(
+      [
+        [A, 0, text],
+        [B, 0, 'plain'],
+      ],
+      tasks,
+    )
+    return { tasks, editor: mounted.editor }
+  }
+  const made = (editor: Editor) => rowsOf(editor.state.doc)[1]?.[0] as string
+
+  it('at the end, the block it makes is a task, unchecked', () => {
+    const { tasks, editor } = taskPage('DONE', 'buy milk')
+    act(() => caret(editor, 0, 'buy milk'.length))
+
+    expect(pressIn(editor, 'Enter')).toBe(true)
+
+    expect(rowsOf(editor.state.doc)).toEqual([
+      [A, 0, 'buy milk'],
+      [made(editor), 0, ''],
+      [B, 0, 'plain'],
+    ])
+    expect(tasks.setTask.mock.calls).toEqual([[made(editor), 'TODO']])
+    expect(tasks.blocks.get(A)?.todo_state).toBe('DONE')
+  })
+
+  it('in the middle, the text after the caret is a task, unchecked', () => {
+    const { tasks, editor } = taskPage('DOING', 'buy milk')
+    act(() => caret(editor, 0, 3))
+
+    expect(pressIn(editor, 'Enter')).toBe(true)
+
+    expect(rowsOf(editor.state.doc).map(([, , text]) => text)).toEqual(['buy', ' milk', 'plain'])
+    expect(tasks.setTask.mock.calls).toEqual([[made(editor), 'TODO']])
+  })
+
+  it('at the start, the text keeps its block and state, and the block above is a task, unchecked', () => {
+    const { tasks, editor } = taskPage('DONE', 'buy milk')
+    act(() => caret(editor, 0, 0))
+
+    expect(pressIn(editor, 'Enter')).toBe(true)
+
+    const [above, below] = rowsOf(editor.state.doc)
+    expect(below).toEqual([A, 0, 'buy milk'])
+    expect(tasks.setTask.mock.calls).toEqual([[above?.[0], 'TODO']])
+    expect(tasks.blocks.get(A)?.todo_state).toBe('DONE')
+  })
+
+  it('on an empty task leaves the list: the state cleared, no block made', () => {
+    const { tasks, editor } = taskPage('TODO', '')
+    act(() => caret(editor, 0, 0))
+
+    expect(pressIn(editor, 'Enter')).toBe(true)
+
+    expect(rowsOf(editor.state.doc)).toEqual([
+      [A, 0, ''],
+      [B, 0, 'plain'],
+    ])
+    expect(tasks.setTask.mock.calls).toEqual([[A, null]])
+  })
+
+  it('in a plain block is the editor’s own split, which makes no task', () => {
+    const { tasks, editor } = taskPage('TODO', 'buy milk')
+    act(() => caret(editor, 1, 'plain'.length))
+
+    expect(pressIn(editor, 'Enter')).toBe(true)
+
+    expect(rowsOf(editor.state.doc)).toHaveLength(3)
+    expect(tasks.setTask).not.toHaveBeenCalled()
+  })
+})
+
 describe('files pasted or dropped', () => {
   const file = () => new File(['hi'], 'notes.txt', { type: 'text/plain' })
 

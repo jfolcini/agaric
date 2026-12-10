@@ -119,7 +119,7 @@ function makeEvent(
 
 describe('handleBlockKeyDown', () => {
   describe('ArrowUp / ArrowLeft at position 0', () => {
-    it('ArrowUp at from=1 calls onFlush + onFocusPrev', () => {
+    it('ArrowUp at from=1 calls onFocusPrev, which saves the block itself', () => {
       const editor = makeEditor({ from: 1, to: 1, selectionEmpty: true })
       const cbs = makeCallbacks()
       const event = makeEvent('ArrowUp')
@@ -127,12 +127,12 @@ describe('handleBlockKeyDown', () => {
       handleBlockKeyDown(event, editor, cbs)
 
       expect(event.preventDefault).toHaveBeenCalledOnce()
-      expect(cbs._calls['onFlush']).toBe(1)
+      expect(cbs._calls['onFlush']).toBeUndefined()
       expect(cbs._calls['onFocusPrev']).toBe(1)
       expect(cbs._calls['onFocusNext']).toBeUndefined()
     })
 
-    it('ArrowLeft at from=0 calls onFlush + onFocusPrev', () => {
+    it('ArrowLeft at from=0 calls onFocusPrev, which saves the block itself', () => {
       const editor = makeEditor({ from: 0, to: 0, selectionEmpty: true })
       const cbs = makeCallbacks()
       const event = makeEvent('ArrowLeft')
@@ -140,7 +140,7 @@ describe('handleBlockKeyDown', () => {
       handleBlockKeyDown(event, editor, cbs)
 
       expect(event.preventDefault).toHaveBeenCalledOnce()
-      expect(cbs._calls['onFlush']).toBe(1)
+      expect(cbs._calls['onFlush']).toBeUndefined()
       expect(cbs._calls['onFocusPrev']).toBe(1)
     })
 
@@ -179,7 +179,7 @@ describe('handleBlockKeyDown', () => {
   })
 
   describe('ArrowDown / ArrowRight at end', () => {
-    it('ArrowDown at end calls onFlush + onFocusNext', () => {
+    it('ArrowDown at end calls onFocusNext, which saves the block itself', () => {
       const editor = makeEditor({ from: 19, to: 19, selectionEmpty: true, docSize: 20 })
       const cbs = makeCallbacks()
       const event = makeEvent('ArrowDown')
@@ -187,12 +187,12 @@ describe('handleBlockKeyDown', () => {
       handleBlockKeyDown(event, editor, cbs)
 
       expect(event.preventDefault).toHaveBeenCalledOnce()
-      expect(cbs._calls['onFlush']).toBe(1)
+      expect(cbs._calls['onFlush']).toBeUndefined()
       expect(cbs._calls['onFocusNext']).toBe(1)
       expect(cbs._calls['onFocusPrev']).toBeUndefined()
     })
 
-    it('ArrowRight at end calls onFlush + onFocusNext', () => {
+    it('ArrowRight at end calls onFocusNext, which saves the block itself', () => {
       const editor = makeEditor({ from: 20, to: 20, selectionEmpty: true, docSize: 20 })
       const cbs = makeCallbacks()
       const event = makeEvent('ArrowRight')
@@ -200,7 +200,7 @@ describe('handleBlockKeyDown', () => {
       handleBlockKeyDown(event, editor, cbs)
 
       expect(event.preventDefault).toHaveBeenCalledOnce()
-      expect(cbs._calls['onFlush']).toBe(1)
+      expect(cbs._calls['onFlush']).toBeUndefined()
       expect(cbs._calls['onFocusNext']).toBe(1)
     })
 
@@ -1057,7 +1057,6 @@ describe('handleBlockKeyDown', () => {
       handleBlockKeyDown(event, editor, cbs)
 
       expect(cbs._calls['onFocusPrev']).toBe(1)
-      expect(cbs._calls['onFlush']).toBe(1)
       expect(event.preventDefault).toHaveBeenCalled()
     })
 
@@ -2074,27 +2073,27 @@ describe('structural atStart/atEnd — nested first/last nodes (blockquote / lis
     }
   })
 
-  it('ArrowUp at the visual start of a blockquote doc calls onFlush + onFocusPrev', () => {
+  it('ArrowUp at the visual start of a blockquote doc calls onFocusPrev, which saves the block itself', () => {
     const { editor, cleanup } = makeNestedEditor(quoteDoc)
     try {
       editor.commands.setTextSelection(2)
       const cbs = makeCallbacks()
       handleBlockKeyDown(makeEvent('ArrowUp'), editor, cbs)
-      expect(cbs._calls['onFlush']).toBe(1)
+      expect(cbs._calls['onFlush']).toBeUndefined()
       expect(cbs._calls['onFocusPrev']).toBe(1)
     } finally {
       cleanup()
     }
   })
 
-  it('ArrowDown at the visual end of a blockquote doc calls onFlush + onFocusNext', () => {
+  it('ArrowDown at the visual end of a blockquote doc calls onFocusNext, which saves the block itself', () => {
     const { editor, cleanup } = makeNestedEditor(quoteDoc)
     try {
       // Last text position: doc(15) − blockquote close(1) − paragraph close(1).
       editor.commands.setTextSelection(editor.state.doc.content.size - 2)
       const cbs = makeCallbacks()
       handleBlockKeyDown(makeEvent('ArrowDown'), editor, cbs)
-      expect(cbs._calls['onFlush']).toBe(1)
+      expect(cbs._calls['onFlush']).toBeUndefined()
       expect(cbs._calls['onFocusNext']).toBe(1)
     } finally {
       cleanup()

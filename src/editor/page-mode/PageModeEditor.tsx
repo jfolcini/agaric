@@ -159,6 +159,7 @@ import { type ListStyle, setListStyle } from '@/lib/list-style'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
 import { searchPropertyKeys } from '@/lib/slash-commands'
+import type { TodoState } from '@/lib/task-states'
 import type { FlatBlock } from '@/lib/tree-utils'
 import { cn } from '@/lib/utils'
 import { useBlockStore } from '@/stores/blocks'
@@ -486,6 +487,7 @@ function PageModeDocument({
     }
   >({
     cycle: () => {},
+    setTask: () => {},
     setTodo: () => {},
     cyclePriorities: () => {},
     cyclePriority: () => {},
@@ -511,7 +513,7 @@ function PageModeDocument({
   // run after the save, so the clears are written at once and their refs join the task write's
   // undo entry (#6156), as block mode's `clearListStyles` does.
   const [clearLists] = useState(() => (ids: string[]) => actions.current.clearLists(ids))
-  const { handleToggleTodo, handleTogglePriority } = useBlockProperties(clearLists)
+  const { handleToggleTodo, handleSetTodo, handleTogglePriority } = useBlockProperties(clearLists)
   const [drawerBlockId, setDrawerBlockId] = useState<string | null>(null)
   const [historyBlockId, setHistoryBlockId] = useState<string | null>(null)
   const [blockMenuOpen, setBlockMenuOpen] = useState(false)
@@ -573,6 +575,7 @@ function PageModeDocument({
           }
         },
         cycle: (id: string) => actions.current.cycle(id),
+        setTask: (id: string, state: TodoState | null) => actions.current.setTask(id, state),
         cyclePriority: (id: string) => actions.current.cyclePriority(id),
         setPriority: (id: string, level: '1' | '2' | '3') => actions.current.setPriority(id, level),
         openDatePicker: (id: string, mode: 'due' | 'schedule') =>
@@ -678,6 +681,7 @@ function PageModeDocument({
   const openedOn = useEffectEvent(() => opening)
   const shown = useEffectEvent(() => onShown?.())
   const cycleTask = useEffectEvent((id: string) => handleToggleTodo(id))
+  const setTask = useEffectEvent((id: string, state: TodoState | null) => handleSetTodo(id, state))
   const cyclePriority = useEffectEvent((id: string) => handleTogglePriority(id))
   const openDatePicker = useEffectEvent((id: string, mode: 'due' | 'schedule') =>
     openDatePickerFor(id, mode),
@@ -907,6 +911,7 @@ function PageModeDocument({
     }
     actions.current = {
       cycle: (id) => afterSave(id, () => cycleTask(id)),
+      setTask: (id, state) => void afterSave(id, () => setTask(id, state)),
       // Block mode's batch toolbar's write; a refusal leaves the state it showed, so read again.
       setTodo: (ids, state) =>
         void afterSaveAll(ids, async (saved) => {

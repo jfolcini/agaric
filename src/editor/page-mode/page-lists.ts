@@ -284,7 +284,7 @@ function fromBlockId(state: EditorState): string | null {
 }
 
 /** Every block id in `state`'s document. */
-function idsIn(state: EditorState): Set<string> {
+export function idsIn(state: EditorState): Set<string> {
   const ids = new Set<string>()
   state.doc.forEach((node) => {
     const id = blockIdOf(node)
