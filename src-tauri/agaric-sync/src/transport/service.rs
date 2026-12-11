@@ -514,6 +514,10 @@ impl SyncService {
             }
             None => lan_only_with_host_addrs(bind, prefix_len, resolver, host_addrs)?,
         };
+        // The relay tests dial through `iroh::test_utils::run_relay_server`, whose
+        // certificate is self-signed.
+        #[cfg(test)]
+        let builder = builder.ca_tls_config(iroh::tls::CaTlsConfig::insecure_skip_verify());
         let endpoint = builder
             // Without this the endpoint mints a fresh identity on every bind, which is
             // harmless for a test that dials itself and fatal for anything that stores

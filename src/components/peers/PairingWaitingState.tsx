@@ -34,6 +34,8 @@ export interface PairingWaitingStateProps {
   waitCountdown: number | null
   /** Advice once the wait has outlasted the dial; empty until then. */
   noAnswerHint?: React.ReactNode
+  /** Offered once the hint shows, outside its status region so it is not read out as status. */
+  noAnswerAction?: React.ReactNode
   onCancel: () => void
 }
 
@@ -41,6 +43,7 @@ export function PairingWaitingState({
   waitCountdownDisplay,
   waitCountdown,
   noAnswerHint,
+  noAnswerAction,
   onCancel,
 }: PairingWaitingStateProps): React.ReactElement {
   const { t } = useTranslation()
@@ -75,6 +78,7 @@ export function PairingWaitingState({
       <output className="pairing-no-answer-hint text-xs text-muted-foreground max-w-xs">
         {noAnswerHint}
       </output>
+      {noAnswerHint ? noAnswerAction : null}
       <Button
         variant="outline"
         size="sm"

@@ -17,7 +17,7 @@ Obsidian is ahead wherever files being the truth matters: other editors, any syn
 | --- | --- | --- |
 | Where notes live | Markdown files in a folder you choose | A SQLite database. A Markdown mirror folder is optional and desktop only; it can be the vault folder you already have |
 | Licence and price | Closed source, free for personal and commercial use. Sync and Publish are paid subscriptions | Free software (GPL-3.0-or-later). Nothing to buy |
-| Sync | Obsidian Sync: any network, through Obsidian's servers, end-to-end encrypted, with version history, selective sync and shared vaults. Or a third-party tool such as iCloud, Syncthing or git | Directly between your own paired devices. They pair on one local network; after that they sync from anywhere while both apps are open, through an opt-in relay run by a third party (n0, iroh's maintainers). No account, no subscription, and not a hosted service: no remote version history or selective sync. Android syncs only in the foreground |
+| Sync | Obsidian Sync: any network, through Obsidian's servers, end-to-end encrypted, with version history, selective sync and shared vaults. Or a third-party tool such as iCloud, Syncthing or git | Directly between your own paired devices. They pair on one local network, or by QR code through an opt-in relay run by a third party (n0, iroh's maintainers); after that they sync from anywhere through that relay while both apps are open. No account, no subscription, and not a hosted service: no remote version history or selective sync. Android syncs only in the foreground |
 | Phones | iOS and Android, from the stores, with widgets and quick capture, and on iOS a share sheet | Android as a sideloaded APK. No iOS |
 | Extending it | A community plugin API and directory, themes, CSS snippets, a CLI and a URI scheme. Plugins are not sandboxed: they inherit the app's access | No plugins or scripting, so no third-party code runs in the app. A custom stylesheet, rebindable keys, `agaric://` links, and an MCP server |
 | Who makes it | A company with paying customers and independent security audits | One maintainer. The desktop app is also in the Snap Store and the Microsoft Store; the installers on GitHub carry no developer signature |
@@ -106,7 +106,7 @@ An export from Agaric is Markdown that Obsidian reads: wikilinks, `^id` block li
 - **One page to edit at a time.** On desktop a second page opens beside it in a read-only side pane, but there is no other split, no pop-out window, no saved workspace (#6550).
 - **Editor habits.** No Vim keys, no multiple cursors, and a `%%comment%%` shows as a comment callout, or as text inside a sentence (#6751).
 - **A tag name holds no spaces.**
-- **Sync means pairing on the same Wi-Fi, and the phone's app open** (#6740). Away from that network it goes through an opt-in relay a third party runs (#6519). Android only, installed from a file (#79). No iPhone or iPad (#6739).
+- **Sync means pairing on the same Wi-Fi, and the phone's app open** (#6740). Away from that network, pairing by QR code and syncing go through an opt-in relay a third party runs (#6519, #7414). Android only, installed from a file (#79). No iPhone or iPad (#6739).
 - **Capture is thinner.** No web clipper (#6753), and Android's share sheet takes text only, into Quick Capture (#6555).
 - **Five interface languages, and no right-to-left interface** (#6750).
 

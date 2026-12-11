@@ -24,6 +24,11 @@ export const sync: Record<string, string> = {
   'pairing.noAnswerTrying': 'Tentative de connexion à {{address}}.',
   'pairing.noAnswerFirewallPort':
     'Si l’autre appareil a un pare-feu, autorisez-y le port UDP {{port}} depuis votre réseau local.',
+  'pairing.internetFallbackOffer':
+    "Si les deux appareils ne sont pas sur le même réseau, le secours par Internet peut les relier. Activez-le ici et sur l'autre appareil, redémarrez Agaric sur les deux, puis appairez-les à nouveau.",
+  'pairing.internetFallbackTurnOn': 'Activer le secours par Internet',
+  'pairing.internetFallbackTurnedOn':
+    "Le secours par Internet est activé. Activez-le aussi sur l'autre appareil, redémarrez Agaric sur les deux, puis appairez-les à nouveau.",
   'pairing.pairSuccessMessage': 'Appareil associé avec succès',
   'pairing.proofRejectedError': 'La phrase secrète ne correspond pas. Vérifiez-la et réessayez.',
   'pairing.hostStoppedPairingError':

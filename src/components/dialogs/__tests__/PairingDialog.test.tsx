@@ -1896,7 +1896,11 @@ describe('PairingDialog', () => {
     // A VPN or firewall that drops the joiner's dial leaves nothing to observe but
     // silence, so past two dial budgets the wait says what to try instead.
     it('says what to try once the wait runs past two dial budgets with no answer', async () => {
-      mockInvokeByCommand({ list_peer_refs: [], confirm_pairing: undefined })
+      mockInvokeByCommand({
+        list_peer_refs: [],
+        confirm_pairing: undefined,
+        get_sync_relay_settings: { enabled: false },
+      })
 
       let container!: HTMLElement
       vi.useFakeTimers()
@@ -1921,8 +1925,10 @@ describe('PairingDialog', () => {
         expect(hint).toHaveTextContent(
           'Still no answer from the other device. A VPN or firewall on either device may be blocking the connection. Try it the other way round: cancel, open pairing again on this device, and enter the code it shows on the other one.',
         )
-        // A typed code names no host, so there is no address to name.
+        // A typed code names no host, so there is no address to name, and no key
+        // for the internet fallback to dial (#7414).
         expect(hint).not.toHaveTextContent(/Trying/)
+        expect(screen.queryByTestId('internet-fallback-offer')).not.toBeInTheDocument()
       } finally {
         vi.useRealTimers()
       }
@@ -3818,6 +3824,34 @@ describe('PairingDialog', () => {
 
         expect(screen.getByTestId('pairing-waiting-state')).toBeInTheDocument()
         expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+      })
+
+      // #7414: the scan named the host's key, which is all a relayed dial needs.
+      it('offers to turn on the internet fallback with the no-answer hint when it is off here', async () => {
+        const answer = mockedInvoke.getMockImplementation()
+        mockedInvoke.mockImplementation(async (cmd, args) =>
+          cmd === 'get_sync_relay_settings' ? { enabled: false } : answer?.(cmd, args),
+        )
+        await scanThenWaitFake()
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(19_000)
+        })
+        await flushMicrotasks()
+        // Not before the hint: the dial may yet get through.
+        expect(screen.queryByTestId('internet-fallback-offer')).not.toBeInTheDocument()
+
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(2000)
+        })
+        expect(screen.getByTestId('pairing-no-answer-hint')).toBeInTheDocument()
+        await flushMicrotasks()
+        const offer = screen.getByTestId('internet-fallback-offer')
+        expect(offer).toHaveTextContent(
+          "If the two devices aren't on the same network, the internet fallback can connect them.",
+        )
+        expect(
+          within(offer).getByRole('button', { name: 'Turn on internet fallback' }),
+        ).toBeVisible()
       })
 
       it.each([

@@ -300,6 +300,111 @@ test.describe('Sync pairing flows @sync', () => {
     await expect(waiting).toBeVisible()
   })
 
+  // #7414: a scanned QR names the host's key, so the internet fallback can carry
+  // the pair across networks. A scanned host that never answers, on a device with
+  // the fallback off, gets the offer to turn it on. The camera is a canvas showing
+  // the host's QR, drawn with the zxing copy html5-qrcode ships.
+  test('a scanned host that never answers offers the internet fallback, and the offer turns it on', async ({
+    page,
+  }) => {
+    const dialog = await openPairNewDevice(page, () => page.clock.install())
+    await page.addScriptTag({ path: 'node_modules/html5-qrcode/third_party/zxing-js.umd.js' })
+    await page.evaluate(
+      (payload) => {
+        const zxing = (
+          window as unknown as {
+            ZXing: {
+              QRCodeWriter: new () => {
+                encode: (
+                  text: string,
+                  format: number,
+                  w: number,
+                  h: number,
+                  hints: Map<unknown, unknown>,
+                ) => { getWidth: () => number; get: (x: number, y: number) => boolean }
+              }
+              BarcodeFormat: { QR_CODE: number }
+            }
+          }
+        ).ZXing
+        const matrix = new zxing.QRCodeWriter().encode(
+          payload,
+          zxing.BarcodeFormat.QR_CODE,
+          0,
+          0,
+          new Map(),
+        )
+        const modules = matrix.getWidth()
+        const side = 800
+        // Half the frame, so the whole code sits inside the scanner's box.
+        const scale = Math.floor(side / 2 / modules)
+        const canvas = document.createElement('canvas')
+        canvas.width = side
+        canvas.height = side
+        const context = canvas.getContext('2d')
+        if (context === null) throw new Error('no 2d canvas')
+        // A canvas stream emits a frame only when the canvas changes, so the QR
+        // moves a pixel each repaint.
+        let jitter = 0
+        const draw = () => {
+          context.fillStyle = '#fff'
+          context.fillRect(0, 0, side, side)
+          context.fillStyle = '#000'
+          const origin = Math.floor((side - scale * modules) / 2) + jitter
+          for (let y = 0; y < modules; y++) {
+            for (let x = 0; x < modules; x++) {
+              if (matrix.get(x, y))
+                context.fillRect(origin + x * scale, origin + y * scale, scale, scale)
+            }
+          }
+          jitter = (jitter + 1) % scale
+        }
+        draw()
+        setInterval(draw, 100)
+        MediaDevices.prototype.getUserMedia = () => Promise.resolve(canvas.captureStream(10))
+        // The mock's `confirm_pairing` reveals a peer on the first poll; answered
+        // here instead, it is a dial that never gets through.
+        const internals = (
+          window as unknown as {
+            __TAURI_INTERNALS__: { invoke: (cmd: string, ...rest: unknown[]) => Promise<unknown> }
+          }
+        ).__TAURI_INTERNALS__
+        const invoke = internals.invoke.bind(internals)
+        internals.invoke = (cmd, ...rest) =>
+          cmd === 'confirm_pairing' ? Promise.resolve(null) : invoke(cmd, ...rest)
+      },
+      JSON.stringify({
+        v: 2,
+        passphrase: 'alpha bravo charlie delta',
+        device_id: 'b7f0d0f4-4d9a-4a1e-9f0b-2f6a1c3d4e5f',
+        endpoint_id: '8n7prc4b3ns4c9m4tvbjjqp62aiiff5v5rss3f2mmn2yg7q7bg9a',
+        addrs: ['192.168.1.42:59553'],
+      }),
+    )
+    await chooseJoinerRole(dialog)
+    await dialog.getByRole('tab', { name: 'Scan QR code' }).click()
+    const wordInputs = dialog.locator('input[aria-label*="Passphrase word"]')
+    await expect(wordInputs.first()).toHaveValue('alpha')
+
+    // An installed clock still runs in real time; paused, the countdown moves only by `runFor`.
+    await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000)
+    await dialog.getByRole('button', { name: 'Pair', exact: true }).click()
+    await expect(dialog.getByTestId('pairing-waiting-state')).toBeVisible()
+    await page.clock.runFor(21_000)
+
+    const offer = dialog.getByTestId('internet-fallback-offer')
+    await expect(offer).toContainText(
+      "If the two devices aren't on the same network, the internet fallback can connect them.",
+    )
+    // A click waits on animation frames, which a paused clock holds.
+    await page.clock.resume()
+    await offer.getByRole('button', { name: 'Turn on internet fallback', exact: true }).click()
+    await expect(offer).toHaveText(
+      'Internet fallback is on. Turn it on on the other device too, restart Agaric on both, then pair again.',
+    )
+    expect(await ipc(page, 'get_sync_relay_settings', {})).toEqual({ enabled: true })
+  })
+
   test('the joiner can switch back to showing its code, and Cancel on its form closes the dialog', async ({
     page,
   }) => {

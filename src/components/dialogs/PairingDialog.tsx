@@ -38,6 +38,7 @@ import { useTranslation } from 'react-i18next'
 
 import { ConfirmDialog } from '@/components/dialogs/ConfirmDialog'
 import { UnpairConfirmDialog } from '@/components/dialogs/UnpairConfirmDialog'
+import { InternetFallbackOffer } from '@/components/peers/InternetFallbackOffer'
 import { PairingEntryForm } from '@/components/peers/PairingEntryForm'
 import { PairingPeersList } from '@/components/peers/PairingPeersList'
 import { PairingQrDisplay } from '@/components/peers/PairingQrDisplay'
@@ -1329,6 +1330,8 @@ export function PairingDialog({
                             </span>
                           )
                         }
+                        // A scan names the host's key, which is all a relayed dial needs (#7414).
+                        noAnswerAction={<InternetFallbackOffer scanned={dialTarget !== null} />}
                         onCancel={() => void handleCancel()}
                       />
                     ))}
