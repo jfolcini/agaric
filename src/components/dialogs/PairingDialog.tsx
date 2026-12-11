@@ -741,7 +741,6 @@ export function PairingDialog({
     }
   }, [open, role, loading, getWordInputs])
 
-  // #279: Paste support — when pasting multi-word text, split and distribute across inputs
   // A QR's text, scanned or pasted as a pairing code (#7414).
   const applyPairingCode = useCallback((data: string) => {
     // QR data may be JSON with a passphrase field or a plain passphrase string
@@ -791,6 +790,7 @@ export function PairingDialog({
     setEntryMode('manual') // Switch back so user can verify before confirming
   }, [])
 
+  // #279: Paste support — when pasting multi-word text, split and distribute across inputs
   const handleWordChange = useCallback(
     (index: number, value: string) => {
       // A pairing code is the QR's JSON, which a passphrase never starts with.
