@@ -159,6 +159,10 @@ tracing-subscriber = { version = "0.3.23", features = ["env-filter", "json"] }
 # mirrors `agaric-core` / `agaric-store` / `agaric-engine` and the app crate,
 # which all pin the same 1.11.0.
 proptest = "1.11.0"
+# `test-utils` brings `iroh::test_utils::run_relay_server`, the local relay the
+# internet-fallback pairing tests dial through (#7414). Same exact pin as the
+# `[dependencies]` entry, which it must move with.
+iroh = { version = "=1.5.0", features = ["test-utils"] }
 
 # A subset of `[workspace.lints]` (../Cargo.toml), so its own table.
 [lints.rust]

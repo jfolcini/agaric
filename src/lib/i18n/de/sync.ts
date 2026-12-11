@@ -23,6 +23,11 @@ export const sync: Record<string, string> = {
   'pairing.noAnswerTrying': 'Verbindungsversuch mit {{address}}.',
   'pairing.noAnswerFirewallPort':
     'Falls das andere Gerät eine Firewall hat, erlaube dort UDP-Port {{port}} aus deinem lokalen Netzwerk.',
+  'pairing.internetFallbackOffer':
+    'Wenn die beiden Geräte nicht im selben Netzwerk sind, kann die Ausweichverbindung über das Internet sie verbinden. Schalte sie hier und auf dem anderen Gerät ein, starte Agaric auf beiden neu und kopple sie dann erneut.',
+  'pairing.internetFallbackTurnOn': 'Ausweichverbindung über das Internet einschalten',
+  'pairing.internetFallbackTurnedOn':
+    'Die Ausweichverbindung über das Internet ist eingeschaltet. Schalte sie auch auf dem anderen Gerät ein, starte Agaric auf beiden neu und kopple sie dann erneut.',
   'pairing.pairSuccessMessage': 'Gerät erfolgreich gekoppelt',
   'pairing.proofRejectedError':
     'Die Passphrase stimmte nicht überein. Prüfe sie und versuche es erneut.',

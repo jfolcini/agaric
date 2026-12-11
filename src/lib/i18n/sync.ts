@@ -58,6 +58,14 @@ export const sync: Record<string, string> = {
   'pairing.noAnswerTrying': 'Trying {{address}}.',
   'pairing.noAnswerFirewallPort':
     'If that device has a firewall, allow UDP port {{port}} from your local network.',
+  // Translators: Pair device dialog, still waiting for a device whose QR code was scanned, when
+  // this device has the setting labelled 'device.internetRelayLabel' off. "Internet fallback" is
+  // that setting; the button turns it on. The setting takes effect when Agaric next starts.
+  'pairing.internetFallbackOffer':
+    "If the two devices aren't on the same network, the internet fallback can connect them. Turn it on here and on the other device, restart Agaric on both, then pair again.",
+  'pairing.internetFallbackTurnOn': 'Turn on internet fallback',
+  'pairing.internetFallbackTurnedOn':
+    'Internet fallback is on. Turn it on on the other device too, restart Agaric on both, then pair again.',
 
   // Translators: Toast once the other device has confirmed the pairing.
   // #3469 — fired only once the peer actually appears in peer_refs

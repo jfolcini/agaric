@@ -200,6 +200,24 @@ impl ServiceHarness {
     /// # Panics
     /// If either bind fails — a fixture failure, not an assertion.
     pub async fn at(addr: SocketAddr, secret: SecretKey) -> Self {
+        Self::bound(addr, secret, None).await
+    }
+
+    /// [`Self::new`] with the internet fallback on against `relay` (#4549), as a
+    /// device with the setting enabled binds.
+    ///
+    /// # Panics
+    /// If either bind fails — a fixture failure, not an assertion.
+    pub async fn with_relay(relay: iroh::RelayUrl) -> Self {
+        Self::bound(
+            SocketAddr::V4(SocketAddrV4::new(Ipv4Addr::LOCALHOST, 0)),
+            SecretKey::generate(),
+            Some(relay),
+        )
+        .await
+    }
+
+    async fn bound(addr: SocketAddr, secret: SecretKey, relay: Option<iroh::RelayUrl>) -> Self {
         let service = crate::transport::service::SyncService::bind(
             addr,
             LOOPBACK_PREFIX,
@@ -208,7 +226,7 @@ impl ServiceHarness {
             &[],
             DnsResolver::custom(RecordingResolver::new()),
             secret,
-            None,
+            relay,
         )
         .await
         .expect("a loopback /8 sync service binds");
