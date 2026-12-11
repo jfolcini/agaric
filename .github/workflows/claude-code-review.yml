@@ -1,8 +1,9 @@
 name: Claude Code Review
 
-# No required context comes from here, so `paths-ignore` cannot
-# block a merge (.github/AGENTS.md § The gate). A push does not re-review;
-# adding the `re-review` label does (#5923).
+# No required context comes from here, but its approval is the one the `main`
+# ruleset requires: a skipped (Markdown-only), cancelled or timed-out run
+# leaves the PR mergeable only through the admin bypass. A push does not
+# re-review; adding the `re-review` label does (#5923).
 on:
   pull_request:
     types: [opened, ready_for_review, reopened, labeled]
