@@ -1,6 +1,6 @@
 name: Claude Code Review
 
-# Advisory: no required context comes from here, so `paths-ignore` cannot
+# No required context comes from here, so `paths-ignore` cannot
 # block a merge (.github/AGENTS.md § The gate). A push does not re-review;
 # adding the `re-review` label does (#5923).
 on:
@@ -78,8 +78,8 @@ jobs:
         # Pinned by SHA. Runs on plain `pull_request` (forks get no secrets),
         # with `allowed_bots` limited to dependabot and tools limited to the
         # gh verbs below. The prompt's untrusted-input rule is guidance, not a
-        # security boundary; the boundary is that nothing here holds
-        # contents:write.
+        # security boundary; the boundary is `--allowed-tools`, which holds no
+        # push or merge verb behind a token with contents:write.
         uses: anthropics/claude-code-action@9f8ede8e419ef9c96137a6e6da7e943d25a08412 # v1.0.292
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
