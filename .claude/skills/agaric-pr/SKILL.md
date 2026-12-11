@@ -73,7 +73,7 @@ After each push that answers the bot, add the `re-review` label (`gh api repos/j
 
 ## Merge
 
-Merging is this workflow's step; the ruleset needs no human approval.
+Merging is this workflow's step; the ruleset needs no human approval, only agaric-reviewer's approval on the head.
 
 1. `just merge-ready <pr>` passes; read CI through it.
 2. `gh api -X PUT repos/jfolcini/agaric/pulls/<n>/merge -f merge_method=squash -f sha=<the head it checked>`, so a push after the check is refused instead of merged unseen.
