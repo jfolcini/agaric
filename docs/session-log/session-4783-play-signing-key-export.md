@@ -1,0 +1,7 @@
+# Session 4783 — Export the release key to Play as the app signing key
+
+The Play app's signing key was one Google generated, while its upload key is the release key (SHA-256 `6C:E4:B2…`), so a Play install and the GitHub APK would carry different signatures and moving between them would mean uninstalling, which deletes the phone's notes. Nothing is installed from Play yet, so the maintainer chose to change the app signing key to the release key (Play Console › App signing › Change key › Export and upload a key from Java keystore).
+
+The keystore is on no local machine (a search of the maintainer's laptop found none), only in the `release` environment's secrets, which cannot be read back. So `export-play-signing-key.yml` runs Google's PEPK tool on a runner with those secrets and uploads only the zip PEPK writes, encrypted to the app's own Play encryption key (it differs per app, hence the dispatch input). The tool is pinned in `pins.txt`; its URL carries no version, so the new `last-modified` upstream reader dates it by its Last-Modified header and treats any other date as stale. Delete the workflow and the pin once Play shows the release key.
+
+Ran: `node --test scripts/pins.test.mjs` (the new reader's missing-header case went red first: `new Date(null)` is a valid date); a local PEPK run over a throwaway keystore with the workflow's PEM rebuild from a one-line paste; `scripts/pins.sh fetch pepk any`.
