@@ -59,8 +59,10 @@ jobs:
           persist-credentials: false
 
       # The review is cast as the dedicated reviewer app (a bot cannot approve
-      # its own PR). The ruleset does not count its approval, so the review is
-      # advisory. No-op until the two REVIEWER_APP_* secrets exist.
+      # its own PR). Its approval is the one the ruleset requires, and GitHub
+      # counts an approval only from an identity with write access, hence
+      # `permission-contents: write`; the tool grants below hold no push.
+      # No-op until the two REVIEWER_APP_* secrets exist.
       - name: Generate reviewer app token
         id: app-token
         if: env.HAS_REVIEWER_APP == 'true'
@@ -68,7 +70,7 @@ jobs:
         with:
           app-id: ${{ secrets.REVIEWER_APP_ID }}
           private-key: ${{ secrets.REVIEWER_APP_PRIVATE_KEY }}
-          permission-contents: read
+          permission-contents: write
           permission-pull-requests: write
 
       - name: Run Claude Code Review
