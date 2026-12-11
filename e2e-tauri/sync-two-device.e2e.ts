@@ -527,6 +527,26 @@ function localDate(offsetDays: number): Promise<string> {
   }, offsetDays)
 }
 
+// Covers a test's two NAV_TIMEOUT waits and the steps between them.
+const DAY_ROOM_MS = 150_000
+
+/**
+ * Today's local date, once at least DAY_ROOM_MS of the day is left: a test that writes
+ * today's date and then reads today's journal fails if midnight falls between the two.
+ */
+async function todayWithRoom(): Promise<string> {
+  const midnight = new Date()
+  midnight.setHours(24, 0, 0, 0)
+  if (midnight.getTime() - Date.now() < DAY_ROOM_MS) {
+    await browser.waitUntil(() => Promise.resolve(Date.now() >= midnight.getTime()), {
+      timeout: DAY_ROOM_MS + 30_000,
+      interval: 5_000,
+      timeoutMsg: 'midnight never came',
+    })
+  }
+  return localDate(0)
+}
+
 /** Switch the journal to `mode` (`JournalControls`, `journalTabId(mode)`). */
 async function openJournalMode(mode: 'daily' | 'weekly'): Promise<void> {
   await navigateTo('Journal')
@@ -1196,7 +1216,7 @@ describe('Agaric real-backend two-device sync (#5365) @sync @editor @pages @sett
     it('a task the peer marks DONE leaves the Due panel and joins the Done panel (#5256)', async () => {
       if (peer === undefined) throw new Error('the pairing test failed')
       const device = peer
-      const today = await localDate(0)
+      const today = await todayWithRoom()
       // The panels leave out the open day's own blocks, so the task has a page of its own.
       const taskId = await pullPeerWrites(device, async () => {
         const page = await device.createInSpace('page', TASKS_PAGE)
@@ -1415,6 +1435,7 @@ describe('Agaric real-backend two-device sync (#5365) @sync @editor @pages @sett
     it("lists the peer's property definition, and reads the value the app held as a date (#5841)", async () => {
       if (peer === undefined) throw new Error('the pairing test failed')
       const device = peer
+      const today = await todayWithRoom()
       const spaces = await invoke<Array<{ id: string; name: string }>>('list_spaces')
       const personal = spaces.find((space) => space.name === 'Personal')?.id
       if (personal === undefined) throw new Error('no Personal space')
@@ -1436,7 +1457,7 @@ describe('Agaric real-backend two-device sync (#5365) @sync @editor @pages @sett
         await invoke('set_property', {
           blockId: holder.id,
           key: SYNCED_KEY,
-          value: { value_text: await localDate(0) },
+          value: { value_text: today },
         })
 
         await reopenProperties()
