@@ -35,6 +35,7 @@ beforeEach(() => {
 const defaultProps = {
   qrSvg: '<svg data-testid="backend-qr"><rect width="100" height="100"/></svg>',
   passphrase: 'alpha bravo charlie delta',
+  pairingCode: '{"v":2,"passphrase":"alpha bravo charlie delta","device_id":"host"}',
   countdownDisplay: '4:30',
   countdown: 270,
   isExpired: false,
@@ -223,6 +224,35 @@ describe('PairingQrDisplay', () => {
 
       await waitFor(() => {
         expect(vi.mocked(toast.error)).toHaveBeenCalledWith('Failed to copy passphrase')
+      })
+    })
+
+    // #7414: what a joiner with no camera pastes instead of scanning.
+    it('copies the pairing code the QR encodes', async () => {
+      const user = userEvent.setup()
+      render(<PairingQrDisplay {...defaultProps} />)
+
+      await user.click(screen.getByRole('button', { name: 'Copy pairing code' }))
+
+      await waitFor(() => {
+        expect(mockedWriteText).toHaveBeenCalledWith(defaultProps.pairingCode)
+      })
+      await waitFor(() => {
+        expect(vi.mocked(toast.success)).toHaveBeenCalledWith(
+          'Pairing code copied. Paste it into the first word box on the other device.',
+        )
+      })
+    })
+
+    it('shows an error toast when copying the pairing code fails', async () => {
+      const user = userEvent.setup()
+      mockedWriteText.mockRejectedValueOnce(new Error('clipboard denied'))
+      render(<PairingQrDisplay {...defaultProps} />)
+
+      await user.click(screen.getByRole('button', { name: 'Copy pairing code' }))
+
+      await waitFor(() => {
+        expect(vi.mocked(toast.error)).toHaveBeenCalledWith('Failed to copy pairing code')
       })
     })
 

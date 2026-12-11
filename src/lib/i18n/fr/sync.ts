@@ -72,6 +72,12 @@ export const sync: Record<string, string> = {
   'pairing.copyPassphraseAriaLabel': 'Copier la phrase secrète',
   'pairing.passphraseCopied': 'Phrase secrète copiée',
   'pairing.passphraseCopyFailed': 'Impossible de copier la phrase secrète',
+  'pairing.copyPairingCodeButton': "Copier le code d'appairage",
+  'pairing.pairingCodeCopied':
+    "Code d'appairage copié. Collez-le dans la première case de mot sur l'autre appareil.",
+  'pairing.pairingCodeCopyFailed': "Impossible de copier le code d'appairage",
+  'pairing.pasteCodeHint':
+    "Pas de caméra ? Collez dans la première case le code d'appairage de l'autre appareil.",
   'device.localDeviceIdLabel': 'ID de l’appareil local',
   'device.localAddressLabel': 'Adresse de cet appareil',
   'device.localAddressDescription':
