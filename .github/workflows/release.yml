@@ -1825,7 +1825,7 @@ jobs:
 
       - name: Free up runner disk space
         # This job builds only one architecture, unlike ci.yml's two-arch
-        # android-build, but #3542 deliberately removed every restore cache on
+        # android-build, but #3542 deliberately removed the Rust cache from
         # this publishing lane. Its aarch64 release `target/` tree is therefore
         # fully cold, alongside the SDK/NDK, and can exhaust the ~14 GB the
         # default ubuntu-24.04 runner leaves free. Reclaim the large preinstalled
@@ -1993,6 +1993,24 @@ jobs:
 
       - name: Apply platform-baseline overrides (minSdk 30, jvmTarget 17)
         run: bash scripts/patch-android-build.sh
+
+      - name: Restore Gradle's downloaded modules
+        # `ci.yml`'s `android-build` saves this entry from `main`; reading it
+        # spares the build Maven Central, whose 429s outlast the retries in
+        # GRADLE_OPTS (1.0.8, run 48675379346). Unlike the Rust and npm caches
+        # #3542 removed, it cannot change what ships: Gradle checks every
+        # module, cached or downloaded, against verification-metadata.xml.
+        # Restore only, like `android-launch-smoke.yml`.
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          # Path and key exactly as `android-build` saves them, or the
+          # restore misses.
+          path: |
+            ~/.gradle/caches/modules-2
+            !~/.gradle/caches/modules-2/modules-2.lock
+            !~/.gradle/caches/modules-2/gc.properties
+          key: gradle-modules-release-${{ hashFiles('src-tauri/gen/android/gradle/verification-metadata.xml') }}
+          restore-keys: gradle-modules-
 
       # Every Rust build after this embeds its exact crate list in the binary
       # (cargo auditable, through cargo's workspace wrapper); the SBOM step
