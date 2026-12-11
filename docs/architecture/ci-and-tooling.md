@@ -79,7 +79,7 @@ Every release asset (Linux `.deb` / `.rpm` / `.AppImage`, Windows `.msi` / `.exe
 Frame the no-developer-signature posture honestly: **SLSA provenance does not substitute for OS-level code signing at the UX layer.** A SmartScreen warning on Windows still appears on first install; macOS Gatekeeper still quarantines a non-notarised `.app`. Provenance lets a sophisticated user verify origin; it does not change the first-launch experience. Two positions:
 
 - **macOS: an ad-hoc signature, no notarisation.** The maintainer declined the Apple Developer Program; the first-launch steps in [`../BUILD.md`](../BUILD.md#signing-posture) § Signing posture remain the UX.
-- **Windows: unsigned.** Signing through SignPath OSS was declined (#147).
+- **Windows: unsigned.** An application to SignPath Foundation is pending (#147).
 
 The Tauri updater signing key — distinct from OS-level code signing — is the **root of trust for every auto-update**. See [`../../SECURITY.md`](../../SECURITY.md#updater-signing-key-rotation) § "Updater signing-key rotation" for cadence, procedure, revocation path, and the deferred Sigstore-keyless alternative.
 

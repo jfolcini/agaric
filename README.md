@@ -148,6 +148,15 @@ The Android `.apk` is signed but distributed outside the Play Store:
 - Updates must carry the same signature. If one is rejected with a signature error, **sync the phone with a computer first: uninstalling deletes every note on the phone**, and Agaric keeps its data out of Android backups. Then uninstall, install the new build and pair again; the first sync brings the notes back.
 - A new phone is set up the same way, by installing and pairing. Android's backup and phone-to-phone transfer carry neither the notes nor the device's identity.
 
+### Code signing policy
+
+Windows releases are to be signed through SignPath Foundation's free programme for open source projects: free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org). The application is pending, and until it is approved the Windows installers stay unsigned as described above.
+
+- Signed files are built by GitHub Actions ([`release.yml`](.github/workflows/release.yml)) from this repository's source, and each release's signing is approved by hand.
+- Committers and approvers: [@jfolcini](https://github.com/jfolcini), the maintainer.
+- Reviewers: the maintainer, helped by an automated reviewer ([`claude-code-review.yml`](.github/workflows/claude-code-review.yml)) whose approval every pull request needs.
+- Privacy: the [privacy policy](PRIVACY.md) lists everything the app sends over the network.
+
 ## Using Agaric with MCP clients
 
 Agaric can serve its notes to MCP clients such as Claude Desktop, Claude Code, Cursor and Continue. It is **off by default**, listens on a local socket (never a network port), and is desktop only.
