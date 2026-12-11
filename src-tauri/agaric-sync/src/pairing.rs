@@ -347,14 +347,16 @@ impl PairingSession {
 
 /// Response payload returned by [`start_pairing`].
 ///
-/// [`PairingInfo`] itself carries only the passphrase and the rendered QR.
-/// Where this device is reachable rides inside the QR payload (#4037), not as
-/// a field here: the joiner learns it by scanning, and a user typing the four
+/// Where this device is reachable rides inside the QR payload (#4037), which
+/// `pairing_code` repeats, not in a field of its own: a user typing the four
 /// words has no address to type alongside them.
 #[derive(Debug, Clone, serde::Serialize, specta::Type)]
 pub struct PairingInfo {
     pub passphrase: String,
     pub qr_svg: String,
+    /// The text the QR encodes, [`pairing_qr_payload`]'s, for a joiner with no
+    /// camera to paste instead of scanning (#7414).
+    pub pairing_code: String,
 }
 
 /// Acquire the pairing-state mutex, mapping a poisoned-lock failure
@@ -428,11 +430,16 @@ fn install_pairing_session(
     advert: Option<&LocalEndpointAdvert>,
 ) -> Result<PairingInfo, AppError> {
     let passphrase = session.passphrase.clone();
-    let qr_svg = generate_qr_svg(&pairing_qr_payload(&passphrase, advert))?;
+    let pairing_code = pairing_qr_payload(&passphrase, advert);
+    let qr_svg = generate_qr_svg(&pairing_code)?;
 
     *lock_pairing_state(pairing_state)? = Some(session);
 
-    Ok(PairingInfo { passphrase, qr_svg })
+    Ok(PairingInfo {
+        passphrase,
+        qr_svg,
+        pairing_code,
+    })
 }
 
 /// How long [`start_pairing_armed`] waits for this device's bound endpoint
@@ -1274,6 +1281,11 @@ mod tests {
                     .expect("the degraded payload renders"),
             "…and must not be the passphrase-only code, or the assertion above \
              would hold for a build that never read the advert at all"
+        );
+        // #7414: the pasteable code is the same payload, endpoint included.
+        assert_eq!(
+            info.pairing_code,
+            pairing_qr_payload(&info.passphrase, Some(&advert))
         );
     }
 

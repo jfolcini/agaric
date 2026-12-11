@@ -3186,7 +3186,7 @@ describe('get_device_id', () => {
 
 describe('start_pairing', () => {
   it('returns pairing info with passphrase and qr_svg', () => {
-    // PairingInfo carries only passphrase + qr_svg. mDNS owns
+    // PairingInfo carries the passphrase, the QR and its text. mDNS owns
     // discovery + address resolution end-to-end, so the response has no
     // host/port fields.
     const result = invoke('start_pairing') as Record<string, unknown>
@@ -3203,6 +3203,7 @@ describe('start_pairing', () => {
     expect(result).toEqual({
       passphrase: 'alpha bravo charlie delta',
       qr_svg: '<svg></svg>',
+      pairing_code: '{"v":1,"passphrase":"alpha bravo charlie delta"}',
     })
   })
 })

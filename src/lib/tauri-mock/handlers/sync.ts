@@ -224,7 +224,12 @@ export const syncHandlers = {
     // `list_peer_refs` read (`PAIRING_PEER_REVEAL_READS`), so the one-read
     // fixture beside this cannot tell an armed reveal from an unarmed one.
     // Leaving it unarmed keeps the mock from asserting a claim nothing tests.
-    return { passphrase: 'alpha bravo charlie delta', qr_svg: '<svg></svg>' }
+    // The mock binds no endpoint, so its code is the passphrase-only v1 shape.
+    return {
+      passphrase: 'alpha bravo charlie delta',
+      qr_svg: '<svg></svg>',
+      pairing_code: '{"v":1,"passphrase":"alpha bravo charlie delta"}',
+    }
   },
   confirm_pairing: () => {
     // #3469 — arms this device's local proof, exactly as the backend does.

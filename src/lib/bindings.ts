@@ -3625,14 +3625,18 @@ export type PageWithMetadataRow = {
 /**
  *  Response payload returned by [`start_pairing`].
  * 
- *  [`PairingInfo`] itself carries only the passphrase and the rendered QR.
- *  Where this device is reachable rides inside the QR payload (#4037), not as
- *  a field here: the joiner learns it by scanning, and a user typing the four
+ *  Where this device is reachable rides inside the QR payload (#4037), which
+ *  `pairing_code` repeats, not in a field of its own: a user typing the four
  *  words has no address to type alongside them.
  */
 export type PairingInfo = {
 	passphrase: string,
 	qr_svg: string,
+	/**
+	 *  The text the QR encodes, [`pairing_qr_payload`]'s, for a joiner with no
+	 *  camera to paste instead of scanning (#7414).
+	 */
+	pairing_code: string,
 };
 
 /**

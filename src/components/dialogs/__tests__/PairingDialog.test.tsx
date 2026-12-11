@@ -153,6 +153,7 @@ const mockedUseIsMobile = vi.mocked(useIsMobile)
 const mockPairingInfo = {
   passphrase: 'alpha bravo charlie delta',
   qr_svg: '<svg data-testid="backend-qr"><rect/></svg>',
+  pairing_code: '{"v":1,"passphrase":"alpha bravo charlie delta"}',
 }
 
 const mockPeers = [
@@ -3606,6 +3607,36 @@ describe('PairingDialog', () => {
             device_id: 'b7f0d0f4-4d9a-4a1e-9f0b-2f6a1c3d4e5f',
             endpoint_id: '8n7prc4b3ns4c9m4tvbjjqp62aiiff5v5rss3f2mmn2yg7q7bg9a',
             addrs: ['192.168.1.42:59553', '10.0.0.7:59553'],
+          },
+        })
+      })
+    })
+
+    // #7414: a desktop with no camera pastes the same text into the first box.
+    it('hands the host of a pasted pairing code on to confirm_pairing', async () => {
+      const user = userEvent.setup()
+      render(<PairingDialog open onOpenChange={vi.fn()} />)
+      await selectJoinerRole(user)
+      const code = JSON.stringify({
+        v: 2,
+        passphrase: 'alpha bravo charlie delta',
+        device_id: 'b7f0d0f4-4d9a-4a1e-9f0b-2f6a1c3d4e5f',
+        endpoint_id: '8n7prc4b3ns4c9m4tvbjjqp62aiiff5v5rss3f2mmn2yg7q7bg9a',
+        addrs: ['192.168.1.42:59553'],
+      })
+      fireEvent.change(await screen.findByLabelText('Passphrase word 1'), {
+        target: { value: code },
+      })
+      expectWordsFilled()
+      await user.click(screen.getByRole('button', { name: /^Pair$/i }))
+
+      await waitFor(() => {
+        expect(mockedInvoke).toHaveBeenCalledWith('confirm_pairing', {
+          passphrase: 'alpha bravo charlie delta',
+          scannedPeer: {
+            device_id: 'b7f0d0f4-4d9a-4a1e-9f0b-2f6a1c3d4e5f',
+            endpoint_id: '8n7prc4b3ns4c9m4tvbjjqp62aiiff5v5rss3f2mmn2yg7q7bg9a',
+            addrs: ['192.168.1.42:59553'],
           },
         })
       })

@@ -742,9 +742,63 @@ export function PairingDialog({
     }
   }, [open, role, loading, getWordInputs])
 
+  // A QR's text, scanned or pasted as a pairing code (#7414).
+  const applyPairingCode = useCallback((data: string) => {
+    // QR data may be JSON with a passphrase field or a plain passphrase string
+    let passphrase = data
+    scannedPeerRef.current = null
+    try {
+      const obj = JSON.parse(data)
+      if (obj && typeof obj.passphrase === 'string') {
+        passphrase = obj.passphrase
+      }
+      // #4037 — the v2 fields, read structurally rather than off `v`: the
+      // parser has never checked the version tag, and starting now would
+      // reject a payload from a device one release ahead. A payload missing
+      // any of the three (a v1 code, or a host with no bound endpoint) leaves
+      // the candidate null and the pair falls back to mDNS, which is what it
+      // always used.
+      //
+      // Nothing here is validated beyond its JSON type. The strings came off
+      // a camera and the backend refuses the ones it cannot dial
+      // (`ScannedPeerCandidate::into_discovered`); a second, weaker copy of
+      // that check here would only be a place for the two to disagree.
+      if (
+        obj &&
+        typeof obj.device_id === 'string' &&
+        typeof obj.endpoint_id === 'string' &&
+        Array.isArray(obj.addrs) &&
+        obj.addrs.every((a: unknown) => typeof a === 'string')
+      ) {
+        scannedPeerRef.current = {
+          device_id: obj.device_id,
+          endpoint_id: obj.endpoint_id,
+          addrs: obj.addrs,
+        }
+      }
+    } catch {
+      // Not JSON — use raw text as passphrase
+    }
+
+    const parts = passphrase.trim().toLowerCase().split(/\s+/)
+    const newWords: [string, string, string, string] = [
+      parts[0] ?? '',
+      parts[1] ?? '',
+      parts[2] ?? '',
+      parts[3] ?? '',
+    ]
+    setWords(newWords)
+    setEntryMode('manual') // Switch back so user can verify before confirming
+  }, [])
+
   // #279: Paste support — when pasting multi-word text, split and distribute across inputs
   const handleWordChange = useCallback(
     (index: number, value: string) => {
+      // A pairing code is the QR's JSON, which a passphrase never starts with.
+      if (value.trim().startsWith('{')) {
+        applyPairingCode(value.trim())
+        return
+      }
       const trimmed = value.trim().toLowerCase()
       const parts = trimmed.split(/\s+/)
 
@@ -775,7 +829,7 @@ export function PairingDialog({
         })
       }
     },
-    [getWordInputs],
+    [applyPairingCode, getWordInputs],
   )
 
   // Confirm pairing with the entered passphrase. #3469 — `confirm_pairing`
@@ -888,54 +942,10 @@ export function PairingDialog({
   // Handle QR scan result: parse passphrase and auto-fill word inputs
   const handleQrScan = useCallback(
     (data: string) => {
-      // QR data may be JSON with a passphrase field or a plain passphrase string
-      let passphrase = data
-      scannedPeerRef.current = null
-      try {
-        const obj = JSON.parse(data)
-        if (obj && typeof obj.passphrase === 'string') {
-          passphrase = obj.passphrase
-        }
-        // #4037 — the v2 fields, read structurally rather than off `v`: the
-        // parser has never checked the version tag, and starting now would
-        // reject a payload from a device one release ahead. A payload missing
-        // any of the three (a v1 code, or a host with no bound endpoint) leaves
-        // the candidate null and the pair falls back to mDNS, which is what it
-        // always used.
-        //
-        // Nothing here is validated beyond its JSON type. The strings came off
-        // a camera and the backend refuses the ones it cannot dial
-        // (`ScannedPeerCandidate::into_discovered`); a second, weaker copy of
-        // that check here would only be a place for the two to disagree.
-        if (
-          obj &&
-          typeof obj.device_id === 'string' &&
-          typeof obj.endpoint_id === 'string' &&
-          Array.isArray(obj.addrs) &&
-          obj.addrs.every((a: unknown) => typeof a === 'string')
-        ) {
-          scannedPeerRef.current = {
-            device_id: obj.device_id,
-            endpoint_id: obj.endpoint_id,
-            addrs: obj.addrs,
-          }
-        }
-      } catch {
-        // Not JSON — use raw text as passphrase
-      }
-
-      const parts = passphrase.trim().toLowerCase().split(/\s+/)
-      const newWords: [string, string, string, string] = [
-        parts[0] ?? '',
-        parts[1] ?? '',
-        parts[2] ?? '',
-        parts[3] ?? '',
-      ]
-      setWords(newWords)
-      setEntryMode('manual') // Switch back so user can verify before confirming
+      applyPairingCode(data)
       notify.success(t('pairing.qrScannedMessage'))
     },
-    [t],
+    [applyPairingCode, t],
   )
 
   // Resets role/session-scoped local state back to a clean shape when the
@@ -1250,6 +1260,7 @@ export function PairingDialog({
                         <PairingQrDisplay
                           qrSvg={pairingInfo.qr_svg}
                           passphrase={pairingInfo.passphrase}
+                          pairingCode={pairingInfo.pairing_code}
                           countdownDisplay={countdownDisplay}
                           countdown={countdown}
                           isExpired={isExpired}

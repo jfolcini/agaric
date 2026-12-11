@@ -35,6 +35,7 @@ Edits converge automatically via CRDT — there is no conflict dialog because th
    The session lasts 5 minutes (the countdown pauses while you're typing on the other side).
 2. On the **second device**: same path, then *Have a code from the other device?*.
    Choose *Scan QR code* (camera) or *Type passphrase* (4 word boxes).
+   A device with no camera, such as a second desktop, can take the QR's contents instead: *Copy pairing code* on the first device copies them, and pasting them into the first word box on the second fills the words and, like a scan, tells it where to dial the first device (#7414). Carry the code between them any way you like; it holds the passphrase, so treat it like one.
 3. On scan / entry, each device proves it knows the passphrase and the two add each other to their peer lists.
    There is no certificate exchange: the connection itself authenticates each device's cryptographic key, and that key is remembered on first contact (TOFU) — subsequent connections must present the same one.
 4. The first sync runs immediately and brings the whole vault over: each space arrives in one message rather than edit by edit.

@@ -188,6 +188,15 @@ export const sync: Record<string, string> = {
   'pairing.copyPassphraseAriaLabel': 'Copy passphrase',
   'pairing.passphraseCopied': 'Passphrase copied',
   'pairing.passphraseCopyFailed': 'Failed to copy passphrase',
+  // Translators: Pair device dialog: a button that copies the text inside the QR code, for a
+  // device with no camera to paste into its first word box instead of scanning; the toasts after
+  // copying; and the hint under the word boxes on the other device.
+  'pairing.copyPairingCodeButton': 'Copy pairing code',
+  'pairing.pairingCodeCopied':
+    'Pairing code copied. Paste it into the first word box on the other device.',
+  'pairing.pairingCodeCopyFailed': 'Failed to copy pairing code',
+  'pairing.pasteCodeHint':
+    'No camera? Paste the pairing code from the other device into the first box.',
 
   // Translators: Settings › Sync & devices: label of the row showing this device's unique ID (a
   // long code).

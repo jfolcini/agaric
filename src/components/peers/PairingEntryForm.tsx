@@ -119,6 +119,9 @@ export function PairingEntryForm({
               )
             })}
           </div>
+          <p className="pairing-paste-code-hint text-xs text-muted-foreground mt-2">
+            {t('pairing.pasteCodeHint')}
+          </p>
         </TabsContent>
         <TabsContent value="scan" className="mt-4">
           <div className="pairing-qr-scanner">

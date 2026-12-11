@@ -265,6 +265,40 @@ test.describe('Sync pairing flows @sync', () => {
     )
   })
 
+  // #7414: two desktops with no camera. The host copies the text its QR
+  // encodes, and the joiner pastes it into its first word box, which fills the
+  // words and hands the host on to the dial as a scan would.
+  test('a pairing code copied on the host and pasted on the joiner pairs as a scan would', async ({
+    page,
+  }) => {
+    const dialog = await openPairNewDevice(page)
+    await dialog.getByRole('button', { name: 'Copy pairing code', exact: true }).click()
+    // The mock binds no endpoint, so its code is the passphrase-only shape.
+    await expect
+      .poll(() => readClipboard(page))
+      .toBe('{"v":1,"passphrase":"alpha bravo charlie delta"}')
+
+    await chooseJoinerRole(dialog)
+    await installIpcRecorder(page)
+    const host = {
+      device_id: 'b7f0d0f4-4d9a-4a1e-9f0b-2f6a1c3d4e5f',
+      endpoint_id: '8n7prc4b3ns4c9m4tvbjjqp62aiiff5v5rss3f2mmn2yg7q7bg9a',
+      addrs: ['192.168.1.42:59553'],
+    }
+    const wordInputs = dialog.locator('input[aria-label*="Passphrase word"]')
+    await wordInputs
+      .first()
+      .fill(JSON.stringify({ v: 2, passphrase: 'alpha bravo charlie delta', ...host }))
+    for (const [i, word] of ['alpha', 'bravo', 'charlie', 'delta'].entries()) {
+      await expect(wordInputs.nth(i)).toHaveValue(word)
+    }
+    await dialog.getByRole('button', { name: 'Pair', exact: true }).click()
+
+    await expect(dialog.getByTestId('pairing-waiting-state')).toBeVisible()
+    const calls = await getInvokeCalls(page, 'confirm_pairing')
+    expect(calls.at(-1)).toEqual({ passphrase: 'alpha bravo charlie delta', scannedPeer: host })
+  })
+
   // A VPN or firewall that drops the joiner's dial leaves it nothing but
   // silence, so past two dial budgets the wait says what to try. The mock's
   // `confirm_pairing` arms a peer reveal for the first poll; answering it here
