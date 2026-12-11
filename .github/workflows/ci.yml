@@ -400,7 +400,7 @@ jobs:
           npm run tauri -- android init
 
           # Restore the tracked overrides on top of the regenerated scaffold.
-          if find "$OVERRIDES" -mindepth 1 -print -quit | grep -q .; then
+          if [ -n "$(find "$OVERRIDES" -mindepth 1 -print -quit)" ]; then
             cp -R "$OVERRIDES/." src-tauri/gen/android/
           fi
           rm -rf "$OVERRIDES"

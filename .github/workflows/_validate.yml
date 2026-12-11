@@ -733,7 +733,7 @@ jobs:
         # only recompiles when Cargo.lock invalidates that cache.
         run: |
           v="$(bash scripts/pins.sh version sqlx-cli)"
-          if ! cargo sqlx --version 2>/dev/null | grep -qx "sqlx-cli-sqlx $v"; then cargo install --locked --force sqlx-cli --version "$v" --no-default-features --features rustls,sqlite; fi
+          if ! grep -qx "sqlx-cli-sqlx $v" < <(cargo sqlx --version 2>/dev/null); then cargo install --locked --force sqlx-cli --version "$v" --no-default-features --features rustls,sqlite; fi
 
       - name: Install lychee (prebuilt binary)
         # The `lychee` pre-commit hook (prek.toml `[[repos.hooks]] id = "lychee"`)

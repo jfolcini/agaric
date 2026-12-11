@@ -101,7 +101,7 @@ jobs:
             # bot's noreply pattern; every human author still has to match
             # their own email exactly.
             if [ "$name" = "dependabot[bot]" ] \
-               && printf '%s' "$email" | grep -qE '^[0-9]+\+dependabot\[bot\]@users\.noreply\.github\.com$'; then
+               && grep -qE '^[0-9]+\+dependabot\[bot\]@users\.noreply\.github\.com$' <<<"$email"; then
               expected_email="support@github.com"
             else
               expected_email="$email"
@@ -114,9 +114,9 @@ jobs:
             # legitimate sign-off. `-i` preserves the original single-stage
             # match's case-insensitivity (a trailer email differing from the
             # author email only in case was accepted before and still is).
-            if printf '%s' "$msg" | grep -iE "^[[:space:]]*signed-off-by:[[:space:]]" | grep -qiF "<${expected_email}>"; then
+            if grep -qiF "<${expected_email}>" < <(grep -iE "^[[:space:]]*signed-off-by:[[:space:]]" <<<"$msg"); then
               echo "| ${label} | ${name} <${email}> | ✓ signed off |" >> "$GITHUB_STEP_SUMMARY"
-            elif printf '%s' "$msg" | grep -qiE "^[[:space:]]*signed-off-by:[[:space:]]"; then
+            elif grep -qiE "^[[:space:]]*signed-off-by:[[:space:]]" <<<"$msg"; then
               echo "::error file=PR commit ${sha}::DCO sign-off present but email does not match commit author ${email}. Re-sign with \`git commit --amend -s --no-edit && git push --force-with-lease\` (or \`git rebase --signoff <base>\` for older commits)."
               echo "| ${label} | ${name} <${email}> | ✗ email mismatch on Signed-off-by |" >> "$GITHUB_STEP_SUMMARY"
               fail=1

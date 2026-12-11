@@ -235,7 +235,7 @@ have_targets=''
 command -v rustup >/dev/null 2>&1 && have_targets="$(rustup target list --installed 2>/dev/null || true)"
 missing_targets=()
 for t in "${rust_targets[@]}"; do
-  if printf '%s\n' "$have_targets" | grep -qx "$t"; then
+  if grep -qx "$t" <<<"$have_targets"; then
     echo "[skip] $t (present)"
     present+=("rust target $t")
   else
@@ -317,7 +317,7 @@ if [ "$init_project" = true ]; then
     init_rc=0
     NDK_HOME="$sdk/ndk/$ndk_version" cargo tauri android init || init_rc=$?
     mkdir -p "$gen_dir"
-    if find "$overrides" -mindepth 1 -print -quit | grep -q .; then
+    if [ -n "$(find "$overrides" -mindepth 1 -print -quit)" ]; then
       cp -R "$overrides/." "$gen_dir/"
     fi
     rm -rf "$overrides"

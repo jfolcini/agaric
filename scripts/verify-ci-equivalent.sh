@@ -681,7 +681,7 @@ if [ "${1:-}" = "--self-test" ]; then
   #     constant, so this applies MCP_PATH_RE the way the classifier does.
   st_mcp() { # <path> <expected: yes|no> <label>
     local got=no
-    printf '%s\n' "$1" | grep -qE "$MCP_PATH_RE" && got=yes
+    grep -qE "$MCP_PATH_RE" <<<"$1" && got=yes
     if [ "$got" = "$2" ]; then
       st_ok "MCP gate: $3"
     else
@@ -709,7 +709,7 @@ if [ "${1:-}" = "--self-test" ]; then
   #     silently left the other behind.
   st_ci() { # <path> <expected: yes|no> <label>
     local got=no
-    printf '%s\n' "$1" | grep -qE "$CI_PATH_RE" && got=yes
+    grep -qE "$CI_PATH_RE" <<<"$1" && got=yes
     if [ "$got" = "$2" ]; then
       st_ok "CI gate: $3"
     else
@@ -735,7 +735,7 @@ if [ "${1:-}" = "--self-test" ]; then
   # category, or attributing it to CI leaves it covered by shellcheck alone.
   st_hook() { # <path> <re-var> <expected> <label>
     local got=no
-    printf '%s\n' "$1" | grep -qE "$2" && got=yes
+    grep -qE "$2" <<<"$1" && got=yes
     if [ "$got" = "$3" ]; then
       st_ok "hook-owner gate: $4"
     else st_bad "hook-owner gate: $4" "path '$1' matched=$got, expected $3"; fi
@@ -796,8 +796,8 @@ if [ "${1:-}" = "--self-test" ]; then
       for _p in scripts/push.sh scripts/coverage-ratchet.mjs .claude/skills/batch-issues/SKILL.md; do
         _ours=no
         _theirs=no
-        printf '%s\n' "$_p" | grep -qE "$CI_PATH_RE" && _ours=yes
-        printf '%s\n' "$_p" | grep -qE "$_vci" && _theirs=yes
+        grep -qE "$CI_PATH_RE" <<<"$_p" && _ours=yes
+        grep -qE "$_vci" <<<"$_p" && _theirs=yes
         if [ "$_ours" = yes ] && [ "$_theirs" = yes ]; then
           st_ok "divergence ratchet: $_p is CI here AND in classify-changes.sh (tooling is attributable)"
         else
@@ -815,8 +815,8 @@ if [ "${1:-}" = "--self-test" ]; then
         myprek.toml custom.taplo.toml oldlychee.toml backup.gitleaks.toml; do
         _a=no
         _b=no
-        printf '%s\n' "$_p" | grep -qE "$CI_PATH_RE" && _a=yes
-        printf '%s\n' "$_p" | grep -qE "$_vci" && _b=yes
+        grep -qE "$CI_PATH_RE" <<<"$_p" && _a=yes
+        grep -qE "$_vci" <<<"$_p" && _b=yes
         if [ "$_a" = yes ] && [ "$_b" = no ]; then
           st_ok "divergence ratchet: unanchored $_p is CI here and NOT in classify-changes.sh (documented, unanchored-toml divergence)"
         else
@@ -1002,7 +1002,7 @@ if [ "${1:-}" = "--self-test" ]; then
   #     string the five-red-hooks output never did.
   mkdir -p "$st_fixture_root/fresh"
   st_out="$(node_deps_problem "$st_fixture_root/fresh")" && st_rc=0 || st_rc=$?
-  if [ "$st_rc" -ne 0 ] && printf '%s' "$st_out" | grep -q 'node_modules'; then
+  if [ "$st_rc" -ne 0 ] && grep -q 'node_modules' <<<"$st_out"; then
     st_ok "missing node_modules is diagnosed by name"
   else
     st_bad "missing node_modules is diagnosed by name" "rc=$st_rc out=$st_out"
@@ -1015,7 +1015,7 @@ if [ "${1:-}" = "--self-test" ]; then
   mkdir -p "$st_fixture_root/dangling"
   ln -s "$st_fixture_root/does-not-exist" "$st_fixture_root/dangling/node_modules"
   st_out="$(node_deps_problem "$st_fixture_root/dangling")" && st_rc=0 || st_rc=$?
-  if [ "$st_rc" -ne 0 ] && printf '%s' "$st_out" | grep -qi 'dangling'; then
+  if [ "$st_rc" -ne 0 ] && grep -qi 'dangling' <<<"$st_out"; then
     st_ok "dangling node_modules symlink is diagnosed as dangling"
   else
     st_bad "dangling node_modules symlink is diagnosed as dangling" "rc=$st_rc out=$st_out"
@@ -1098,7 +1098,7 @@ if [ "${1:-}" = "--self-test" ]; then
   grep -v "$ST_CALL_ANCHOR" "${BASH_SOURCE[0]}" >"$st_fixture_root/unwired.sh" || true
   st_rc=0
   st_out="$(st_order_check "$st_fixture_root/unwired.sh" "$ST_CALL_ANCHOR" "$ST_PHASE_A_ANCHOR")" || st_rc=$?
-  if [ "$st_rc" -ne 0 ] && printf '%s' "$st_out" | grep -q 'not wired'; then
+  if [ "$st_rc" -ne 0 ] && grep -q 'not wired' <<<"$st_out"; then
     st_ok "ratchet names an UNWIRED preflight instead of aborting silently"
   else
     st_bad "ratchet names an UNWIRED preflight instead of aborting silently" \
@@ -1109,7 +1109,7 @@ if [ "${1:-}" = "--self-test" ]; then
     >"$st_fixture_root/swapped.sh"
   st_rc=0
   st_out="$(st_order_check "$st_fixture_root/swapped.sh" "$ST_CALL_ANCHOR" "$ST_PHASE_A_ANCHOR")" || st_rc=$?
-  if [ "$st_rc" -ne 0 ] && printf '%s' "$st_out" | grep -q 'out of order'; then
+  if [ "$st_rc" -ne 0 ] && grep -q 'out of order' <<<"$st_out"; then
     st_ok "ratchet names a preflight moved BELOW Phase A, with both line numbers"
   else
     st_bad "ratchet names a preflight moved BELOW Phase A, with both line numbers" \
@@ -1438,8 +1438,8 @@ db.close()
   # scripts/lib/devdb-migration-gap.mjs), so assert both lines rather than
   # one contiguous string.
   st_devdb_names_remedy() {
-    printf '%s' "$1" | grep -qF 'cd src-tauri' \
-      && printf '%s' "$1" | grep -qF 'cargo sqlx migrate run'
+    grep -qF 'cd src-tauri' <<<"$1" \
+      && grep -qF 'cargo sqlx migrate run' <<<"$1"
   }
 
   # 26. dev.db does not exist at all: fails, names the file and the exact
@@ -1455,7 +1455,7 @@ db.close()
     unset DATABASE_URL SQLX_OFFLINE
     devdb_migration_gap "$st_devdb_root/missing-db/src-tauri" "$st_devdb_root/missing-db/src-tauri/migrations"
   )" && st_rc=0 || st_rc=$?
-  if [ "$st_rc" -ne 0 ] && printf '%s' "$st_out" | grep -q 'does not exist' \
+  if [ "$st_rc" -ne 0 ] && grep -q 'does not exist' <<<"$st_out" \
     && st_devdb_names_remedy "$st_out"; then
     st_ok "a missing dev.db fails, naming the file and the exact remedy"
   else
@@ -1470,7 +1470,7 @@ db.close()
     unset DATABASE_URL SQLX_OFFLINE
     devdb_migration_gap "$st_devdb_root/never-migrated/src-tauri" "$st_devdb_root/never-migrated/src-tauri/migrations"
   )" && st_rc=0 || st_rc=$?
-  if [ "$st_rc" -ne 0 ] && printf '%s' "$st_out" | grep -q '_sqlx_migrations' \
+  if [ "$st_rc" -ne 0 ] && grep -q '_sqlx_migrations' <<<"$st_out" \
     && st_devdb_names_remedy "$st_out"; then
     st_ok "a never-migrated dev.db fails, naming the missing table and the remedy"
   else
@@ -1485,7 +1485,7 @@ db.close()
     unset DATABASE_URL SQLX_OFFLINE
     devdb_migration_gap "$st_devdb_root/behind-tail/src-tauri" "$st_devdb_root/behind-tail/src-tauri/migrations"
   )" && st_rc=0 || st_rc=$?
-  if [ "$st_rc" -ne 0 ] && printf '%s' "$st_out" | grep -qF '0003_third.sql' \
+  if [ "$st_rc" -ne 0 ] && grep -qF '0003_third.sql' <<<"$st_out" \
     && st_devdb_names_remedy "$st_out"; then
     st_ok "a dev.db behind by one migration fails, naming it and the exact remedy"
   else
@@ -1501,9 +1501,9 @@ db.close()
     unset DATABASE_URL SQLX_OFFLINE
     devdb_migration_gap "$st_devdb_root/middle-gap/src-tauri" "$st_devdb_root/middle-gap/src-tauri/migrations"
   )" && st_rc=0 || st_rc=$?
-  if [ "$st_rc" -ne 0 ] && printf '%s' "$st_out" | grep -qF '0002_second.sql' \
-    && ! printf '%s' "$st_out" | grep -qF '0001_initial.sql' \
-    && ! printf '%s' "$st_out" | grep -qF '0003_third.sql'; then
+  if [ "$st_rc" -ne 0 ] && grep -qF '0002_second.sql' <<<"$st_out" \
+    && ! grep -qF '0001_initial.sql' <<<"$st_out" \
+    && ! grep -qF '0003_third.sql' <<<"$st_out"; then
     st_ok "a mid-sequence gap is caught by set comparison, not just a stale max"
   else
     st_bad "a mid-sequence gap is caught by set comparison, not just a stale max" "rc=$st_rc out=$st_out"
@@ -1553,8 +1553,8 @@ db.close()
     unset DATABASE_URL SQLX_OFFLINE
     devdb_migration_gap "$st_devdb_root/edited-in-place/src-tauri" "$st_devdb_root/edited-in-place/src-tauri/migrations"
   )" && st_rc=0 || st_rc=$?
-  if [ "$st_rc" -ne 0 ] && printf '%s' "$st_out" | grep -qF '0002_second.sql' \
-    && ! printf '%s' "$st_out" | grep -qF '0001_initial.sql'; then
+  if [ "$st_rc" -ne 0 ] && grep -qF '0002_second.sql' <<<"$st_out" \
+    && ! grep -qF '0001_initial.sql' <<<"$st_out"; then
     st_ok "a migration edited in place after being applied is caught by checksum, not version"
   else
     st_bad "a migration edited in place after being applied is caught by checksum, not version" "rc=$st_rc out=$st_out"
@@ -1571,8 +1571,8 @@ db.close()
     unset DATABASE_URL SQLX_OFFLINE
     devdb_migration_gap "$st_devdb_root/ahead-of-disk/src-tauri" "$st_devdb_root/ahead-of-disk/src-tauri/migrations"
   )" && st_rc=0 || st_rc=$?
-  if [ "$st_rc" -ne 0 ] && printf '%s' "$st_out" | grep -qF 'AHEAD' \
-    && printf '%s' "$st_out" | grep -qF 'version 2' \
+  if [ "$st_rc" -ne 0 ] && grep -qF 'AHEAD' <<<"$st_out" \
+    && grep -qF 'version 2' <<<"$st_out" \
     && ! st_devdb_names_remedy "$st_out"; then
     st_ok "a dev.db AHEAD of migrations/ is named as such, with a remedy that is not migrate run"
   else
@@ -1590,7 +1590,7 @@ db.close()
     unset DATABASE_URL SQLX_OFFLINE
     devdb_migration_gap "$st_devdb_root/behind-and-drifted/src-tauri" "$st_devdb_root/behind-and-drifted/src-tauri/migrations"
   )" && st_rc=0 || st_rc=$?
-  if [ "$st_rc" -ne 0 ] && printf '%s' "$st_out" | grep -qF '0003_third.sql' \
+  if [ "$st_rc" -ne 0 ] && grep -qF '0003_third.sql' <<<"$st_out" \
     && st_devdb_names_remedy "$st_out"; then
     st_ok "a dev.db that is both behind and drifted reports the PENDING migration first"
   else
@@ -1696,7 +1696,7 @@ db.close()
     unset DATABASE_URL SQLX_OFFLINE
     devdb_migration_gap "$st_devdb_root/corrupt-db/src-tauri" "$st_devdb_root/corrupt-db/src-tauri/migrations"
   )" && st_rc=0 || st_rc=$?
-  if [ "$st_rc" -eq 2 ] && printf '%s' "$st_out" | grep -q 'could not inspect'; then
+  if [ "$st_rc" -eq 2 ] && grep -q 'could not inspect' <<<"$st_out"; then
     st_ok "a corrupt (non-sqlite) dev.db is reported as could-not-inspect (rc=2), not a confirmed gap"
   else
     st_bad "a corrupt (non-sqlite) dev.db is reported as could-not-inspect (rc=2), not a confirmed gap" "rc=$st_rc out=$st_out"
@@ -1710,7 +1710,7 @@ db.close()
     unset SQLX_OFFLINE
     PATH="$st_devdb_root/empty-bin-$$" devdb_migration_gap "$st_dir" "$st_dir/migrations"
   )" && st_rc=0 || st_rc=$?
-  if [ "$st_rc" -eq 2 ] && printf '%s' "$st_out" | grep -q 'node not found'; then
+  if [ "$st_rc" -eq 2 ] && grep -q 'node not found' <<<"$st_out"; then
     st_ok "a missing node is reported as could-not-inspect (rc=2) with a plain message, not a silent blank body"
   else
     st_bad "a missing node is reported as could-not-inspect (rc=2) with a plain message, not a silent blank body" "rc=$st_rc out=$st_out"
@@ -1760,7 +1760,7 @@ db.close()
     devdb_migration_gap "$st_devdb_root/missing-db/src-tauri" "$st_devdb_root/missing-db/src-tauri/migrations"
   )" && st_rc=0 || st_rc=$?
   unset SQLX_OFFLINE
-  if [ "$st_rc" -ne 0 ] && printf '%s' "$st_out" | grep -q 'does not exist'; then
+  if [ "$st_rc" -ne 0 ] && grep -q 'does not exist' <<<"$st_out"; then
     st_ok "a hostile ambient exported SQLX_OFFLINE=true does not leak into an isolated fixture invocation"
   else
     st_bad "a hostile ambient exported SQLX_OFFLINE=true does not leak into an isolated fixture invocation" "rc=$st_rc out=$st_out"
@@ -1790,7 +1790,7 @@ db.close()
     unset DATABASE_URL
     devdb_migration_gap "$st_devdb_root/does-not-exist-at-all/src-tauri" "$st_devdb_root/does-not-exist-at-all/src-tauri/migrations"
   )" && st_rc=0 || st_rc=$?
-  if [ "$st_rc" -ne 0 ] && printf '%s' "$st_out" | grep -q 'does not exist'; then
+  if [ "$st_rc" -ne 0 ] && grep -q 'does not exist' <<<"$st_out"; then
     st_ok "SQLX_OFFLINE=false does not short-circuit — the preflight still runs"
   else
     st_bad "SQLX_OFFLINE=false does not short-circuit — the preflight still runs" "rc=$st_rc out=$st_out"
@@ -1812,8 +1812,8 @@ db.close()
     unset SQLX_OFFLINE
     PATH="$st_weird_bin" devdb_migration_gap "$st_dir" "$st_dir/migrations"
   )" && st_rc=0 || st_rc=$?
-  if [ "$st_rc" -eq 2 ] && printf '%s' "$st_out" | grep -q 'could not inspect' \
-    && printf '%s' "$st_out" | grep -q '126'; then
+  if [ "$st_rc" -eq 2 ] && grep -q 'could not inspect' <<<"$st_out" \
+    && grep -q '126' <<<"$st_out"; then
     st_ok "an unexpected node exit code (126) is folded into could-not-inspect (rc=2), not a silent no-op"
   else
     st_bad "an unexpected node exit code (126) is folded into could-not-inspect (rc=2), not a silent no-op" "rc=$st_rc out=$st_out"
@@ -1869,7 +1869,7 @@ db.close()
     unset DATABASE_URL SQLX_OFFLINE
     devdb_migration_gap "$st_dir" "$st_dir/migrations"
   )" && st_rc=0 || st_rc=$?
-  if [ "$st_rc" -eq 2 ] && printf '%s' "$st_out" | grep -q 'could not resolve DATABASE_URL'; then
+  if [ "$st_rc" -eq 2 ] && grep -q 'could not resolve DATABASE_URL' <<<"$st_out"; then
     st_ok "an unresolved \${VAR}-style DATABASE_URL warns (rc=2) instead of a wrong-diagnosis hard block"
   else
     st_bad "an unresolved \${VAR}-style DATABASE_URL warns (rc=2) instead of a wrong-diagnosis hard block" "rc=$st_rc out=$st_out"
@@ -1886,7 +1886,7 @@ db.close()
     unset DATABASE_URL SQLX_OFFLINE
     devdb_migration_gap "$st_dir" "$st_dir/migrations"
   )" && st_rc=0 || st_rc=$?
-  if [ "$st_rc" -eq 2 ] && printf '%s' "$st_out" | grep -q 'could not resolve DATABASE_URL'; then
+  if [ "$st_rc" -eq 2 ] && grep -q 'could not resolve DATABASE_URL' <<<"$st_out"; then
     st_ok "a .env line that mentions DATABASE_URL but parses as neither an assignment nor a comment warns (rc=2)"
   else
     st_bad "a .env line that mentions DATABASE_URL but parses as neither an assignment nor a comment warns (rc=2)" "rc=$st_rc out=$st_out"
@@ -1945,7 +1945,7 @@ db.close()
     unset DATABASE_URL SQLX_OFFLINE
     devdb_migration_gap "$st_dir" "$st_dir/migrations"
   )" && st_rc=0 || st_rc=$?
-  if [ "$st_rc" -eq 2 ] && printf '%s' "$st_out" | grep -q 'not a sqlite: URL'; then
+  if [ "$st_rc" -eq 2 ] && grep -q 'not a sqlite: URL' <<<"$st_out"; then
     st_ok "a non-sqlite DATABASE_URL (e.g. postgres://) warns (rc=2) instead of checking the wrong database"
   else
     st_bad "a non-sqlite DATABASE_URL (e.g. postgres://) warns (rc=2) instead of checking the wrong database" "rc=$st_rc out=$st_out"
@@ -1963,7 +1963,7 @@ db.close()
     unset DATABASE_URL SQLX_OFFLINE
     devdb_migration_gap "$st_dir" "$st_dir/migrations"
   )" && st_rc=0 || st_rc=$?
-  if [ "$st_rc" -eq 2 ] && printf '%s' "$st_out" | grep -qi 'empty'; then
+  if [ "$st_rc" -eq 2 ] && grep -qi 'empty' <<<"$st_out"; then
     st_ok "an explicit but empty DATABASE_URL= warns (rc=2) instead of silently defaulting to dev.db"
   else
     st_bad "an explicit but empty DATABASE_URL= warns (rc=2) instead of silently defaulting to dev.db" "rc=$st_rc out=$st_out"
@@ -1997,8 +1997,8 @@ db.close()
     unset DATABASE_URL SQLX_OFFLINE
     devdb_migration_gap "$st_dir" "$st_dir/migrations"
   )" && st_rc=0 || st_rc=$?
-  if [ "$st_rc" -eq 2 ] && ! printf '%s' "$st_out" | grep -q 'sup3rSecr3t' \
-    && printf '%s' "$st_out" | grep -q 'localhost'; then
+  if [ "$st_rc" -eq 2 ] && ! grep -q 'sup3rSecr3t' <<<"$st_out" \
+    && grep -q 'localhost' <<<"$st_out"; then
     st_ok "a DATABASE_URL password is redacted from the 'not a sqlite: URL' diagnosis"
   else
     st_bad "a DATABASE_URL password is redacted from the 'not a sqlite: URL' diagnosis" "rc=$st_rc out=$st_out"
@@ -2035,7 +2035,7 @@ db.close()
     unset DATABASE_URL SQLX_OFFLINE
     devdb_migration_gap "$st_dir" "$st_dir/migrations"
   )" && st_rc=0 || st_rc=$?
-  if [ "$st_rc" -eq 2 ] && printf '%s' "$st_out" | grep -qi 'memory'; then
+  if [ "$st_rc" -eq 2 ] && grep -qi 'memory' <<<"$st_out"; then
     st_ok "sqlite::memory: warns (rc=2) instead of a confirmed-missing hard block"
   else
     st_bad "sqlite::memory: warns (rc=2) instead of a confirmed-missing hard block" "rc=$st_rc out=$st_out"
@@ -2053,8 +2053,8 @@ db.close()
     unset SQLX_OFFLINE
     DATABASE_URL="" devdb_migration_gap "$st_dir" "$st_dir/migrations"
   )" && st_rc=0 || st_rc=$?
-  if [ "$st_rc" -eq 2 ] && printf '%s' "$st_out" | grep -qi 'empty' \
-    && ! printf '%s' "$st_out" | grep -q 'not a sqlite: URL'; then
+  if [ "$st_rc" -eq 2 ] && grep -qi 'empty' <<<"$st_out" \
+    && ! grep -q 'not a sqlite: URL' <<<"$st_out"; then
     st_ok "an exported-but-empty DATABASE_URL with no .env key warns, naming emptiness not a bogus URL"
   else
     st_bad "an exported-but-empty DATABASE_URL with no .env key warns, naming emptiness not a bogus URL" "rc=$st_rc out=$st_out"
@@ -2074,7 +2074,7 @@ db.close()
     unset DATABASE_URL SQLX_OFFLINE
     devdb_migration_gap "$st_dir" "$st_dir/migrations"
   )" && st_rc=0 || st_rc=$?
-  if [ "$st_rc" -eq 2 ] && printf '%s' "$st_out" | grep -qi 'empty'; then
+  if [ "$st_rc" -eq 2 ] && grep -qi 'empty' <<<"$st_out"; then
     st_ok "DATABASE_URL=sqlite: (empty path) warns (rc=2), not a hard block naming a directory"
   else
     st_bad "DATABASE_URL=sqlite: (empty path) warns (rc=2), not a hard block naming a directory" "rc=$st_rc out=$st_out"
@@ -2118,8 +2118,8 @@ db.close()
     unset DATABASE_URL SQLX_OFFLINE
     devdb_migration_gap "$st_dir" "$st_dir/migrations"
   )" && st_rc=0 || st_rc=$?
-  if [ "$st_rc" -eq 2 ] && printf '%s' "$st_out" | grep -q 'does not exist' \
-    && printf '%s' "$st_out" | grep -qi 'DATABASE_URL is not set anywhere'; then
+  if [ "$st_rc" -eq 2 ] && grep -q 'does not exist' <<<"$st_out" \
+    && grep -qi 'DATABASE_URL is not set anywhere' <<<"$st_out"; then
     st_ok "no DATABASE_URL anywhere (no export, no .env entry) warns instead of hard-blocking on the dev.db default"
   else
     st_bad "no DATABASE_URL anywhere (no export, no .env entry) warns instead of hard-blocking on the dev.db default" "rc=$st_rc out=$st_out"
@@ -2137,8 +2137,8 @@ db.close()
     unset DATABASE_URL SQLX_OFFLINE
     devdb_migration_gap "$st_dir" "$st_dir/migrations"
   )" && st_rc=0 || st_rc=$?
-  if [ "$st_rc" -eq 1 ] && printf '%s' "$st_out" | grep -q 'does not exist' \
-    && ! printf '%s' "$st_out" | grep -qi 'DATABASE_URL is not set'; then
+  if [ "$st_rc" -eq 1 ] && grep -q 'does not exist' <<<"$st_out" \
+    && ! grep -qi 'DATABASE_URL is not set' <<<"$st_out"; then
     st_ok "a missing dev.db still hard-blocks (rc=1) when DATABASE_URL is explicitly configured"
   else
     st_bad "a missing dev.db still hard-blocks (rc=1) when DATABASE_URL is explicitly configured" "rc=$st_rc out=$st_out"
@@ -2157,8 +2157,8 @@ db.close()
     unset DATABASE_URL SQLX_OFFLINE
     devdb_migration_gap "$st_dir" "$st_dir/migrations"
   )" && st_rc=0 || st_rc=$?
-  if [ "$st_rc" -eq 2 ] && ! printf '%s' "$st_out" | grep -q 'sup3r/Secr3t' \
-    && printf '%s' "$st_out" | grep -q 'localhost'; then
+  if [ "$st_rc" -eq 2 ] && ! grep -q 'sup3r/Secr3t' <<<"$st_out" \
+    && grep -q 'localhost' <<<"$st_out"; then
     st_ok "a DATABASE_URL password containing a raw '/' is still redacted, not left unmatched"
   else
     st_bad "a DATABASE_URL password containing a raw '/' is still redacted, not left unmatched" "rc=$st_rc out=$st_out"
@@ -2178,8 +2178,8 @@ db.close()
     unset DATABASE_URL SQLX_OFFLINE
     devdb_migration_gap "$st_dir" "$st_dir/migrations"
   )" && st_rc=0 || st_rc=$?
-  if [ "$st_rc" -eq 2 ] && ! printf '%s' "$st_out" | grep -q 'hunter2' \
-    && printf '%s' "$st_out" | grep -q 'sslmode=require'; then
+  if [ "$st_rc" -eq 2 ] && ! grep -q 'hunter2' <<<"$st_out" \
+    && grep -q 'sslmode=require' <<<"$st_out"; then
     st_ok "a credential-shaped query-string parameter is redacted; an ordinary query key is not"
   else
     st_bad "a credential-shaped query-string parameter is redacted; an ordinary query key is not" "rc=$st_rc out=$st_out"
@@ -2463,7 +2463,7 @@ else
 fi
 
 has_match() {
-  [ -n "$CHANGED" ] && printf '%s\n' "$CHANGED" | grep -qE "$1"
+  [ -n "$CHANGED" ] && grep -qE "$1" <<<"$CHANGED"
 }
 
 # Per-category change flags. HAS_RS/HAS_MCP gate the Rust/MCP phases (unchanged);

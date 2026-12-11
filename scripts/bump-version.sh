@@ -258,7 +258,7 @@ release_identity_problem() {
       "$key"
     return 1
   fi
-  if ! printf '%s\n' "$uids" | grep -Fxq "$committer_email"; then
+  if ! grep -Fxq "$committer_email" <<<"$uids"; then
     printf 'committer address <%s> is not a user ID on signing key %s (its usable UIDs: %s). GitHub binds a GPG signature through the committer address, so the commit would land verified=false / unverified_email and the "Commits must have verified signatures" rule would be bypassed rather than satisfied.\n' \
       "$committer_email" "$key" "$(printf '%s' "$uids" | tr '\n' ' ')"
     return 1
@@ -403,7 +403,7 @@ NEW_VERSION="${NEW_VERSION#v}"
 # Validate semver-ish shape: must be `MAJOR.MINOR.PATCH` with optional
 # `-prerelease`. The Release workflow's `verify-version` step accepts
 # anything jq/grep returns, so we keep this lenient.
-if ! echo "$NEW_VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.-]+)?$'; then
+if ! grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.-]+)?$' <<<"$NEW_VERSION"; then
   echo "ERROR: '$NEW_VERSION' is not a valid semver triple (expected X.Y.Z[-prerelease])." >&2
   exit 2
 fi

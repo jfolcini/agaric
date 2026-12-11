@@ -34,7 +34,7 @@ out="$fixtures/$version"
 find "$fixtures" -mindepth 1 -maxdepth 1 -type d -exec rm -rf {} +
 mkdir -p "$out"
 gzip -9 -n -c "$work/vault/notes.db" >"$out/notes.db.gz"
-cp -r "$work/vault/attachments" "$work/vault/export-projects.txt" "$work/vault/counts.txt" "$out/"
+cp -R "$work/vault/attachments" "$work/vault/export-projects.txt" "$work/vault/counts.txt" "$out/"
 # With the newline the end-of-file hook would add.
 printf '%s\n' "$(cat "$work/vault/device-id")" >"$out/device-id"
 echo "wrote $out"

@@ -345,8 +345,7 @@ merge_target_ref() {
 # The `# Session NNNN` heading inside a staged file, with any split suffix.
 # Read from the INDEX, not the worktree — the index is what is being committed.
 heading_id_of() {
-  git show ":$1" 2>/dev/null \
-    | grep -m1 -oE '^#[[:space:]]+Session[[:space:]]+[0-9]+[a-z]?' \
+  grep -m1 -oE '^#[[:space:]]+Session[[:space:]]+[0-9]+[a-z]?' < <(git show ":$1" 2>/dev/null) \
     | grep -oE '[0-9]+[a-z]?$' || true
 }
 
@@ -425,7 +424,7 @@ $(split_ids_in_ref "$target_ref")"
     # A split skips check 1, so its suffixed id gets its own: not already on
     # this branch or the merge target, and not given to another split here.
     if [ "$mode" = split ]; then
-      if printf '%s\n' "$split_ids" | grep -qx "$id"; then
+      if grep -qx "$id" <<<"$split_ids"; then
         echo "ERROR: $f — session $id is already taken; give this log the next free letter." >&2
         fail=1
       fi
@@ -440,11 +439,11 @@ $id"
     if [ "$mode" = full ]; then
       # 1. Collision — against the branch, the merge target, or a sibling
       #    file in this same commit.
-      if printf '%s\n' "$taken" | grep -qx "$n"; then
+      if grep -qx "$n" <<<"$taken"; then
         echo "ERROR: $f — session number $n is already taken." >&2
         if [ -n "$target_ref" ] \
-          && printf '%s\n' "$target_nums" | grep -qx "$n" \
-          && ! printf '%s\n' "$head_nums" | grep -qx "$n"; then
+          && grep -qx "$n" <<<"$target_nums" \
+          && ! grep -qx "$n" <<<"$head_nums"; then
           echo "  It exists on ${target_ref#refs/remotes/} but NOT on this branch: YOUR BASE IS STALE." >&2
           echo "  A sibling branch forked from the same main, computed the same max+1," >&2
           echo "  and merged first. Nothing you did was wrong; the number moved under you." >&2
