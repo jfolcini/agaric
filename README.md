@@ -150,7 +150,7 @@ The Android `.apk` is signed but distributed outside the Play Store:
 
 ### Code signing policy
 
-Windows releases are to be signed through SignPath Foundation's free programme for open source projects: free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org). The application is pending, and until it is approved the Windows installers stay unsigned as described above.
+Windows releases are to be signed through SignPath Foundation's free programme for open source projects: free code signing provided by [SignPath.io](https://signpath.io), certificate by [SignPath Foundation](https://signpath.org). The application is pending, and until it is approved the Windows installers stay unsigned as described above.
 
 - Signed files are built by GitHub Actions ([`release.yml`](.github/workflows/release.yml)) from this repository's source, and each release's signing is approved by hand.
 - Committers and approvers: [@jfolcini](https://github.com/jfolcini), the maintainer.
