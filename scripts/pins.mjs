@@ -236,14 +236,6 @@ export const UPSTREAMS = {
     ).trim()
     return { version: date, publishedAt: `${date}T00:00:00Z` }
   },
-  // A file at a fixed URL with no version in it: its Last-Modified date is the
-  // version, and any other date means the bytes pins.txt verifies moved.
-  async 'last-modified'(url, http) {
-    const header = await http.lastModified(url)
-    const date = new Date(header ?? NaN)
-    if (Number.isNaN(date.getTime())) throw new Error(`${url}: no Last-Modified date`)
-    return { version: date.toISOString().slice(0, 10), exact: true }
-  },
   async node(major, http) {
     const index = await http.json('https://nodejs.org/dist/index.json')
     const r = index.find((x) => x.version.startsWith(`v${major}.`))
@@ -333,21 +325,19 @@ export function staleMarkdown(rows) {
 export function httpClient() {
   const headers = { 'user-agent': 'agaric-pins (https://github.com/jfolcini/agaric)' }
   if (process.env['GITHUB_TOKEN']) headers.authorization = `Bearer ${process.env['GITHUB_TOKEN']}`
-  const get = async (url, method = 'GET') => {
+  const get = async (url) => {
     const res = await fetch(url, {
-      method,
       headers:
         new URL(url).hostname === 'api.github.com'
           ? headers
           : { 'user-agent': headers['user-agent'] },
     })
-    if (!res.ok) throw new Error(`${method} ${url}: ${res.status}`)
+    if (!res.ok) throw new Error(`GET ${url}: ${res.status}`)
     return res
   }
   return {
     json: async (url) => (await get(url)).json(),
     text: async (url) => (await get(url)).text(),
-    lastModified: async (url) => (await get(url, 'HEAD')).headers.get('last-modified'),
   }
 }
 

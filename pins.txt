@@ -105,10 +105,6 @@ asset   syft windows-x86_64  0a10e03ffd124c304fd7e7491262dba2e5f68eb12378b106d75
 version msstore-cli   0.4.4    github:microsoft/msstore-cli@v
 asset   msstore-cli windows-x86_64  d288a324541dc68244a683eb5b6445e9239bb47d1e6acf5cca4d1476017f1447 https://github.com/microsoft/msstore-cli/releases/download/v{version}/MSStoreCLI-win-x64.zip
 
-# Google's Play Encrypt Private Key tool, which export-play-signing-key.yml runs.
-version pepk          2022-08-15  last-modified:https://www.gstatic.com/play-apps-publisher-rapid/signing-tool/prod/pepk.jar
-asset   pepk any      aaccc0774b240aa5304bdad2a49865e92f229ca73209ecb6eaafe75dc858e24e https://www.gstatic.com/play-apps-publisher-rapid/signing-tool/prod/pepk.jar
-
 # tauri-bundler's AppImage tools. The first two versions are fixed by the
 # Tauri CLI (`prepare_tools` in tauri-bundler's linux/appimage/linuxdeploy.rs);
 # the plugin's only release line besides the rolling `continuous` is tagged.
