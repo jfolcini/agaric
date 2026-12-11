@@ -43,7 +43,8 @@ jobs:
           mkdir -p "$work/out"
           bash scripts/pins.sh fetch pepk any "$work/pepk.jar"
           # The form's one-line field folds the PEM's newlines, so rebuild it.
-          body="$(sed -e 's/-----[A-Z ]*-----//g' <<<"$ENCRYPTION_PUBLIC_KEY" | tr -d ' \n\r\t')"
+          body="${ENCRYPTION_PUBLIC_KEY//-----BEGIN PUBLIC KEY-----/}"
+          body="$(tr -d ' \n\r\t' <<<"${body//-----END PUBLIC KEY-----/}")"
           { echo '-----BEGIN PUBLIC KEY-----'; fold -w 64 <<<"$body"; echo '-----END PUBLIC KEY-----'; } \
             >"$work/encryption_public_key.pem"
           openssl pkey -pubin -in "$work/encryption_public_key.pem" -noout

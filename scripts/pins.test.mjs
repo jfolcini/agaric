@@ -191,7 +191,10 @@ void describe('upstream readers', () => {
   })
 
   void it('last-modified dates the file by its Last-Modified header and rejects a missing one', async () => {
-    const http = { lastModified: async (url) => (url.endsWith('ok') ? 'Mon, 15 Aug 2022 12:03:40 GMT' : null) }
+    const http = {
+      lastModified: (url) =>
+        Promise.resolve(url.endsWith('ok') ? 'Mon, 15 Aug 2022 12:03:40 GMT' : null),
+    }
     assert.deepEqual(await UPSTREAMS['last-modified']('https://e.com/ok', http), {
       version: '2022-08-15',
       exact: true,
