@@ -35,11 +35,11 @@
 # Platforms: linux-x86_64 linux-aarch64 darwin-x86_64 darwin-arm64 windows-x86_64
 
 # --- Hook and CI tools (taiki-e/install-action in CI, setup-hooks.sh locally) ---
-version prek          0.5.11   taiki:prek
+version prek          0.6.1    taiki:prek
 version zizmor        1.33.1   taiki:zizmor
 version taplo-cli     0.10.0   taiki:taplo-cli
-version typos-cli     1.52.2   taiki:typos-cli
-version cargo-deny    0.22.1   taiki:cargo-deny
+version typos-cli     1.53.0   taiki:typos-cli
+version cargo-deny    0.22.3   taiki:cargo-deny
 version cargo-machete 0.10.1   taiki:cargo-machete
 version cargo-mutants 27.1.0   taiki:cargo-mutants
 version cargo-auditable 0.7.8  taiki:cargo-auditable
@@ -54,17 +54,17 @@ asset   cargo-nextest linux-aarch64  ca1f81a5b86533eb45ab97e0064aa88e925e53aab9a
 asset   cargo-nextest darwin-x86_64  2fadf57df4243e691f088ee3bff4f4ab9af16da0c95a1db84b5cb1685e098a76 https://github.com/nextest-rs/nextest/releases/download/cargo-nextest-{version}/cargo-nextest-{version}-universal-apple-darwin.tar.gz
 asset   cargo-nextest darwin-arm64   2fadf57df4243e691f088ee3bff4f4ab9af16da0c95a1db84b5cb1685e098a76 https://github.com/nextest-rs/nextest/releases/download/cargo-nextest-{version}/cargo-nextest-{version}-universal-apple-darwin.tar.gz
 
-version shellcheck    0.11.0   taiki:shellcheck
-asset   shellcheck linux-x86_64   8c3be12b05d5c177a04c29e3c78ce89ac86f1595681cab149b65b97c4e227198 https://github.com/koalaman/shellcheck/releases/download/v{version}/shellcheck-v{version}.linux.x86_64.tar.xz
-asset   shellcheck linux-aarch64  12b331c1d2db6b9eb13cfca64306b1b157a86eb69db83023e261eaa7e7c14588 https://github.com/koalaman/shellcheck/releases/download/v{version}/shellcheck-v{version}.linux.aarch64.tar.xz
-asset   shellcheck darwin-x86_64  3c89db4edcab7cf1c27bff178882e0f6f27f7afdf54e859fa041fca10febe4c6 https://github.com/koalaman/shellcheck/releases/download/v{version}/shellcheck-v{version}.darwin.x86_64.tar.xz
-asset   shellcheck darwin-arm64   56affdd8de5527894dca6dc3d7e0a99a873b0f004d7aabc30ae407d3f48b0a79 https://github.com/koalaman/shellcheck/releases/download/v{version}/shellcheck-v{version}.darwin.aarch64.tar.xz
+version shellcheck    0.12.0   taiki:shellcheck
+asset   shellcheck linux-x86_64   28827970d4166f58329182a0593f506ea54b40e34f18414ff43392baff9dc754 https://github.com/koalaman/shellcheck/releases/download/v{version}/shellcheck-v{version}.linux.x86_64.tar.xz
+asset   shellcheck linux-aarch64  ce1d8583a588c1065afc6808ee2d80746d463228323281e625300b3c5df35491 https://github.com/koalaman/shellcheck/releases/download/v{version}/shellcheck-v{version}.linux.aarch64.tar.xz
+asset   shellcheck darwin-x86_64  31b90f7479ff233e612e5a30b8120bd16194bc7453e9dfdbec40328ad791850a https://github.com/koalaman/shellcheck/releases/download/v{version}/shellcheck-v{version}.darwin.x86_64.tar.xz
+asset   shellcheck darwin-arm64   4ea9ce683eb2a3350fb87940161b0c2c15e5d98dff3f410860401c9c9664c11a https://github.com/koalaman/shellcheck/releases/download/v{version}/shellcheck-v{version}.darwin.aarch64.tar.xz
 
-version shfmt         3.14.1   taiki:shfmt
-asset   shfmt linux-x86_64   76e77641faa025814b77f153b29796b8e6fa2fca03e0c76a691608b86c7ea7bf https://github.com/mvdan/sh/releases/download/v{version}/shfmt_v{version}_linux_amd64
-asset   shfmt linux-aarch64  5f2db09dae91fca848f7adbdd014632e921a383863a2ad7e0450ad3aba0c6489 https://github.com/mvdan/sh/releases/download/v{version}/shfmt_v{version}_linux_arm64
-asset   shfmt darwin-x86_64  d33eee0da0f92835b3562e9767a05cee7e4eaeef47daa03bfd09da17b4b590a6 https://github.com/mvdan/sh/releases/download/v{version}/shfmt_v{version}_darwin_amd64
-asset   shfmt darwin-arm64   b7c872db63553ccffc7253aba3ed7d4885a27d83f1ba567b1138c6315a5847e5 https://github.com/mvdan/sh/releases/download/v{version}/shfmt_v{version}_darwin_arm64
+version shfmt         3.15.0   taiki:shfmt
+asset   shfmt linux-x86_64   f2492d84c0608cccadabf7b1f94f0b669352f17c5d19ecac5f1418b6835f5e41 https://github.com/mvdan/sh/releases/download/v{version}/shfmt_v{version}_linux_amd64
+asset   shfmt linux-aarch64  80d76b688845a088c186a33842ab92678de473535e8c4a52a8777d0c69bd435a https://github.com/mvdan/sh/releases/download/v{version}/shfmt_v{version}_linux_arm64
+asset   shfmt darwin-x86_64  443074cbeda9421d3733e33f2600f918f92a0e3386dfd012379a7c933f06e89d https://github.com/mvdan/sh/releases/download/v{version}/shfmt_v{version}_darwin_amd64
+asset   shfmt darwin-arm64   f47c095e05b61181986ae2043ff5025b6b7232ac194a75f519ab3f8e364653a9 https://github.com/mvdan/sh/releases/download/v{version}/shfmt_v{version}_darwin_arm64
 
 version sqruff        0.44.0   github:quarylabs/sqruff@v
 asset   sqruff linux-x86_64  3d0dd223770e99fb17199c16327bdf15bf238261a001815aa172f140817d7e9a https://github.com/quarylabs/sqruff/releases/download/v{version}/sqruff-linux-x86_64-musl.tar.gz

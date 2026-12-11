@@ -105,7 +105,7 @@ done
 # Strip an accidental leading `v` so callers can pass either shape.
 NEW_VERSION="${NEW_VERSION#v}"
 
-if ! echo "$NEW_VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.-]+)?$'; then
+if ! grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.-]+)?$' <<<"$NEW_VERSION"; then
   echo "ERROR: '$NEW_VERSION' is not a valid semver triple (expected X.Y.Z[-prerelease])." >&2
   exit 2
 fi

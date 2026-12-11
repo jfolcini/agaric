@@ -321,7 +321,7 @@ self_test() {
   # `head` shape is ever reintroduced, not if the extracted value is wrong
   # (the case below and the `main()` fixtures near the end of this suite
   # already cover that).
-  if declare -f author_email author_name | grep -Eq '\|[[:space:]]*head\b'; then
+  if grep -Eq '\|[[:space:]]*head\b' < <(declare -f author_email author_name); then
     r=1
   else
     r=0
