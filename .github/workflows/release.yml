@@ -495,7 +495,7 @@ jobs:
           # symlink and reports the target's PNG image header.
           info="$(file -L "$APPDIR/agaric.png")"
           echo "agaric.png: $info"
-          if ! echo "$info" | grep -Eq '(128 x 128|256 x 256|512 x 512)'; then
+          if ! grep -Eq '(128 x 128|256 x 256|512 x 512)' <<<"$info"; then
             echo "ERROR: agaric.png is not ≥128×128 (got: $info)" >&2
             exit 1
           fi
@@ -1577,7 +1577,7 @@ jobs:
           PATTERNS='(AKIA[0-9A-Z]{16}|ghp_[0-9A-Za-z]{36}|gho_[0-9A-Za-z]{36}|ghu_[0-9A-Za-z]{36}|ghr_[0-9A-Za-z]{36}|github_pat_[0-9A-Za-z_]{82}|sk-[0-9A-Za-z]{48}|-----BEGIN (RSA |EC |DSA |OPENSSH |ENCRYPTED |)PRIVATE KEY-----[A-Za-z0-9+/= ]+-----END (RSA |EC |DSA |OPENSSH |ENCRYPTED |)PRIVATE KEY-----|untrusted comment: [A-Za-z ]*secret key|dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIGVuY3J5cHRl|dW50cnVzdGVkIGNvbW1lbnQ6IHJzaWduIGVuY3J5cHRl)'
           found=0
           while IFS= read -r f; do
-            if strings "$f" 2>/dev/null | grep -E -m 1 "$PATTERNS" > /dev/null; then
+            if grep -E -m 1 "$PATTERNS" < <(strings "$f" 2>/dev/null) > /dev/null; then
               echo "::error file=$f::Potential secret embedded in release bundle"
               found=1
             fi
@@ -1984,7 +1984,7 @@ jobs:
 
           cargo tauri android init
 
-          if find "$OVERRIDES" -mindepth 1 -print -quit | grep -q .; then
+          if [ -n "$(find "$OVERRIDES" -mindepth 1 -print -quit)" ]; then
             cp -R "$OVERRIDES/." src-tauri/gen/android/
           fi
           rm -rf "$OVERRIDES"

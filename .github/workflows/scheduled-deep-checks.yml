@@ -576,7 +576,7 @@ jobs:
             exit 1
           fi
           for b in "${slo_lane[@]}"; do
-            if ! printf '%s\n' "${declared_targets[@]}" | grep -qxF -- "$b"; then
+            if ! grep -qxF -- "$b" < <(printf '%s\n' "${declared_targets[@]}"); then
               echo "::error::SLO_BENCHES names '$b', which is NOT a bench target in cargo metadata (universe: ${declared_targets[*]}). bench-slo would run nothing for it and this step excludes it, so it is in NEITHER lane and every shard would still exit 0 (#3362). If a bench was renamed, update SLO_BENCHES in this workflow's top-level env."
               exit 1
             fi
@@ -839,7 +839,7 @@ jobs:
           fi
           args=()
           for b in "${slo_lane[@]}"; do
-            if ! printf '%s\n' "${declared_targets[@]}" | grep -qxF -- "$b"; then
+            if ! grep -qxF -- "$b" < <(printf '%s\n' "${declared_targets[@]}"); then
               echo "::error::SLO_BENCHES names '$b', which is NOT a bench target in cargo metadata (universe: ${declared_targets[*]}). bench-smoke excludes it on this lane's behalf, so it is in NEITHER lane (#3362). If a bench was renamed, update SLO_BENCHES in this workflow's top-level env."
               exit 1
             fi
@@ -885,16 +885,16 @@ jobs:
             # tier reports without asserting we still surface it).
             grep '^interactive_slo:' interactive_slo.log | while IFS= read -r line; do
               body="${line#interactive_slo: }"
-              if printf '%s' "$body" | grep -q '(PASS)$'; then
+              if grep -q '(PASS)$' <<<"$body"; then
                 cmd="${body%% = *}"
                 rest="${body#* = }"
                 obs="${rest%% <= budget *}"
                 bud="${rest#* <= budget }"; bud="${bud% (PASS)}"
                 echo "| \`$cmd\` | $obs | $bud | PASS |"
-              elif printf '%s' "$body" | grep -q 'SKIPPED'; then
+              elif grep -q 'SKIPPED' <<<"$body"; then
                 cmd="${body%% SKIPPED*}"
                 echo "| \`$cmd\` | — | — | SKIPPED |"
-              elif printf '%s' "$body" | grep -q '(settled, '; then
+              elif grep -q '(settled, ' <<<"$body"; then
                 cmd="${body%% = *}"
                 rest="${body#* = }"
                 obs="${rest%% (settled*}"
@@ -3129,7 +3129,7 @@ jobs:
         # list, so compile from source on every run (this lane has no cargo cache).
         run: |
           v="$(bash scripts/pins.sh version sqlx-cli)"
-          if ! cargo sqlx --version 2>/dev/null | grep -qx "sqlx-cli-sqlx $v"; then cargo install --locked --force sqlx-cli --version "$v" --no-default-features --features rustls,sqlite; fi
+          if ! grep -qx "sqlx-cli-sqlx $v" < <(cargo sqlx --version 2>/dev/null); then cargo install --locked --force sqlx-cli --version "$v" --no-default-features --features rustls,sqlite; fi
 
       # sqlx offline cache check of `src-tauri/.sqlx`, the one cache, with
       # `--workspace` on both sides as `just gen-sqlx` writes it. This is the
