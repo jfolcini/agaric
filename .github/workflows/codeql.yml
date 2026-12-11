@@ -7,16 +7,21 @@ name: CodeQL
 #     / oxlint. CodeQL ships GitHub's curated queries (CWE coverage,
 #     supply-chain, taint analysis) that the others don't replicate.
 #
-# Why these triggers: weekly only, never per push or PR. Slots are the scarce
-# resource (`.github/AGENTS.md` § Runner slots), and a per-PR scan took a
-# matrix of jobs (`Analyze rust` the longest) on every push. A finding lands in
-# the Security tab up to a week after the code merged, which is the accepted
-# trade; this is not a required context.
-#   * schedule (weekly): Tuesday 06:00 UTC, staggered from scorecard.yml's
-#     Monday and clear of `scheduled-deep-checks.yml` (daily 04:17). Also rescans against updated
-#     CodeQL query packs when the code is idle.
-#   * workflow_dispatch: manual re-run for debugging.
+# Why these triggers: Rust stays weekly, the rest also runs per PR. Slots are
+# the scarce resource (`.github/AGENTS.md` § Runner slots) and `Analyze rust`
+# takes 20-26 min, so a Rust finding lands in the Security tab up to a week
+# after the code merged, the accepted trade. `actions` takes under a minute
+# and gives every PR the code-scanning check Scorecard's SAST check counts;
+# `javascript-typescript` (about 6 min) runs only on a PR that touches JS/TS.
+# None of it is a required context.
+#   * pull_request: `actions`, plus `javascript-typescript` when touched.
+#   * schedule (weekly): all three. Tuesday 06:00 UTC, staggered from
+#     scorecard.yml's Monday and clear of `scheduled-deep-checks.yml` (daily
+#     04:17). Also rescans against updated CodeQL query packs when the code is
+#     idle.
+#   * workflow_dispatch: all three, for debugging.
 on:
+  pull_request:
   schedule:
     - cron: '0 6 * * 2'
   workflow_dispatch:
@@ -25,14 +30,45 @@ permissions:
   contents: read
 
 # Scheduled and dispatched runs share one group, and a newer one waits for the
-# running scan instead of cancelling it (#5853).
+# running scan instead of cancelling it (#5853). A PR's newer push replaces
+# its scan in flight.
 concurrency:
   group: codeql-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  languages:
+    name: Pick languages
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      pull-requests: read
+    outputs:
+      list: ${{ steps.pick.outputs.list }}
+    steps:
+      - name: Pick languages
+        id: pick
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" != pull_request ]; then
+            echo 'list=["actions","javascript-typescript","rust"]' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          files="$(gh api --paginate "repos/$REPO/pulls/$PR_NUMBER/files?per_page=100" --jq '.[].filename')"
+          if grep -qE '\.(ts|tsx|js|jsx|mjs|cjs|mts|cts)$' <<<"$files"; then
+            echo 'list=["actions","javascript-typescript"]' >> "$GITHUB_OUTPUT"
+          else
+            echo 'list=["actions"]' >> "$GITHUB_OUTPUT"
+          fi
+
   analyze:
     name: Analyze ${{ matrix.language }}
+    needs: languages
     runs-on: ubuntu-24.04
     # JS/TS and Actions run in 1–4 min; Rust (build-mode: none) measured
     # 19.7 min on 2026-09-02 (run 33637027967), so its cap is 45 (+50%
@@ -50,7 +86,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        language: [actions, javascript-typescript, rust]
+        language: ${{ fromJSON(needs.languages.outputs.list) }}
 
     steps:
       - name: Checkout
