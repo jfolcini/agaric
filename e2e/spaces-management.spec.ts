@@ -190,6 +190,11 @@ test.describe('Spaces — create, switch, content isolation @spaces @journal @pa
   test('switching to a space whose journal is on today reuses its existing page', async ({
     page,
   }) => {
+    // Noon of the real date, so the clock run below cannot carry the page past
+    // midnight: a run begun at 23:59 crossed it and the page lost "today".
+    const noon = new Date()
+    noon.setHours(12, 0, 0, 0)
+    await page.clock.install({ time: noon })
     const dateDisplay = page.locator('[data-testid="date-display"]')
     const { todayStr, yesterdayStr } = await page.evaluate(() => {
       const toIso = (d: Date) =>
@@ -224,7 +229,6 @@ test.describe('Spaces — create, switch, content isolation @spaces @journal @pa
     // Back on Personal's journal, still yesterday: nothing auto-creates. The
     // remount happens past the page-map cache TTL (`PAGE_DATES_TTL_MS`), so
     // the map it holds is its own round trip, the one the shortcut trusts.
-    await page.clock.install()
     await switchToSpace(page, 'Personal')
     await page.clock.runFor(61_000)
     await page.getByRole('button', { name: 'Journal', exact: true }).click()

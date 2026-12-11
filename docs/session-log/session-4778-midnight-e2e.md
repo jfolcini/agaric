@@ -1,0 +1,10 @@
+# Session 4778 — two e2e tests that fail when their run crosses midnight
+
+The 1.0.8 release run (48675379346, attempt 1) failed `validate-all` with two tests whose run began just before midnight UTC and finished after it:
+
+- **`e2e/spaces-management.spec.ts`, "switching to a space whose journal is on today reuses its existing page" (bridge lane).** It installed Playwright's clock at the real time and then ran it 61 s ahead. Begun at 23:59, the run carried the page past midnight, so "today" moved to a date with no page and the `get_journal_page_by_date` poll never saw a call. Fix: install the clock at noon of the real date before the page boots. The date stays the real one, as `e2e/AGENTS.md` asks of real-backend specs, and the 61 s run can no longer cross midnight.
+- **`e2e-tauri/sync-two-device.e2e.ts`, the #5841 property-definition test.** It wrote today's date at 23:58:59 and failed at 00:01:03, because the Due panel it waits on had moved to the new day. The #5256 Due-panel test has the same shape: it writes today's date, then waits on today's Due panel. Fix: both take the date from `todayWithRoom()`, which waits for midnight to pass when less than `DAY_ROOM_MS` (150 s, the two `NAV_TIMEOUT` waits plus the steps between them) of the day is left. `reminder-due-task.e2e.ts` uses the same approach (`ROLLOVER_MARGIN_MS`). The #5841 test takes the date at its start, before it holds the peer. The #5258 week-day test is left alone: it reads a day other than today, and no run has failed it.
+
+Ran: `PW_PORT=5292 just e2e-bridge e2e/spaces-management.spec.ts -g "reuses its existing page"` passed. Falsified by installing the clock at 23:59:30 instead of noon: the test went red at the `get_journal_page_by_date` poll, the same assertion that failed in the release run.
+
+Not shown red: the WebdriverIO change. The real binary reads the host clock, so the lane cannot be moved to 23:58 to show the old code failing. `oxlint`, `oxfmt --check` and `tsc -p tsconfig.wdio.json` / `tsconfig.e2e.json` pass on both specs.
