@@ -24,7 +24,7 @@ Edits converge automatically via CRDT — there is no conflict dialog because th
   It takes effect the next time Agaric starts.
   It also changes what happens to a paired device that is away: once two devices have synced, each remembers the other's key and last address, and while the setting is on, every periodic sync dials a device the local network no longer sees at that last address *and* through the relay, paced by the usual retry backoff.
   That is how two devices on different networks sync: as quickly as on one network, still after a computer sleeps and wakes, and on a laptop that changes network without a restart.
-  It also carries a first pair by QR code across networks: the code names the other device's key, and the joiner dials that key through the relay when no address in the code answers. The passphrase in the code is still checked, and each device still pins the other's key on that first connection.
+  It also carries a first pair by QR code, or by a pasted pairing code, across networks: the code names the other device's key, and the joiner dials that key through the relay when no address in the code answers. The passphrase in the code is still checked, and each device still pins the other's key on that first connection.
   If a scanned device does not answer and the fallback is off, the pairing dialog offers to turn it on.
   Two limits stay: a first pair by typed passphrase still needs both devices on the same network, and both apps must be open, since Android syncs only in the foreground.
 
@@ -155,11 +155,11 @@ In **DeviceManagement** you can per-peer:
 
 ## Pitfalls to know
 
-- **Both devices must be on the same local network to pair by passphrase, and to pair by QR code or sync unless the internet fallback is on; a first pair by passphrase also needs it to carry multicast.**
+- **Both devices must be on the same local network to pair by passphrase, and to pair by QR code or pairing code, or sync, unless the internet fallback is on; a first pair by passphrase also needs it to carry multicast.**
   Agaric never discovers devices over the internet (with the internet fallback on, a device you have already synced with is dialled through the relay by the key it remembers, even when mDNS no longer sees it, and that reaches it on another network).
   A passphrase pair learns how to dial the other device from mDNS alone.
   A scanned QR code also carries the host's address, so a QR pair can complete where multicast is dropped (say, multicast disabled on the router) as long as the two devices can still reach each other directly.
-  Where they can't (two subnets, a guest WiFi that isolates its clients, a phone on mobile data), turn on the internet fallback on both devices, restart Agaric on both, and pair by QR code: the joiner dials the key the code names through the relay. A typed passphrase names no key, so it can't pair across networks, and neither can typing an address, since the manual-address field only appears for a peer you've already paired.
+  Where they can't (two subnets, a guest WiFi that isolates its clients, a phone on mobile data), turn on the internet fallback on both devices, restart Agaric on both, and pair by QR code or, with no camera, by pasting the pairing code: the joiner dials the key the code names through the relay. A typed passphrase names no key, so it can't pair across networks, and neither can typing an address, since the manual-address field only appears for a peer you've already paired.
 - **Some VPNs leave sync working as it is; others need the internet fallback.**
   It depends on whether the VPN sends traffic for your local network through its tunnel.
   If it does, the devices still find each other but no sync starts (next pitfall); turn on the internet fallback on both devices (see *What you can do*) and sync goes through the relay.

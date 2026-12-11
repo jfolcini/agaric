@@ -43,7 +43,7 @@ Someone who thinks in outlines, keeps a daily journal, tracks tasks beside their
 
 ## What it does not do
 
-- **No cloud.** Devices pair on one local network, or by QR code through the relay below. After that they can sync from anywhere while both apps are open, through an off-by-default relay run by a third party (n0, iroh's maintainers); it is not a hosted service.
+- **No cloud.** Devices pair on one local network, or by QR code or pairing code through the relay below. After that they can sync from anywhere while both apps are open, through an off-by-default relay run by a third party (n0, iroh's maintainers); it is not a hosted service.
 - **No iOS build**, and none is planned for now.
 - **No plugins or scripting.** What you can change is the keyboard shortcuts, the theme, a custom stylesheet, and what an agent does through MCP.
 - **No collaboration, sharing or publishing.** One user, their devices.
@@ -98,7 +98,7 @@ Two of your devices pair once, by QR code or a four-word passphrase, and then sy
 
 - **Direct.** Devices discover each other by mDNS and talk over QUIC ([iroh](https://www.iroh.computer/)), each identified by its own key. Nothing is stored anywhere else.
 - **No conflicts to resolve.** Edits merge through a CRDT ([Loro](https://loro.dev/)): text, the block tree, properties, tags and attachments converge without a dialog.
-- **Limits.** Both devices must be on one network to pair by passphrase, and to pair by QR code or sync unless the internet fallback is on. Android syncs only while the app is in the foreground. Two devices on different versions of Agaric do not sync until both are updated. Some VPNs leave sync working as it is; behind others it needs the internet fallback, below. A network that isolates its clients stops it; [docs/features/sync.md](docs/features/sync.md) lists the cases and the fixes.
+- **Limits.** Both devices must be on one network to pair by passphrase, and to pair by QR code or pairing code, or sync, unless the internet fallback is on. Android syncs only while the app is in the foreground. Two devices on different versions of Agaric do not sync until both are updated. Some VPNs leave sync working as it is; behind others it needs the internet fallback, below. A network that isolates its clients stops it; [docs/features/sync.md](docs/features/sync.md) lists the cases and the fixes.
 - **Internet fallback** (off by default, set on both devices): when the direct path fails, as across two networks or behind some VPNs, traffic goes through a relay run by n0, iroh's maintainers, which forwards encrypted data it cannot read but sees which devices talk and when.
 
 ## How your notes are stored
