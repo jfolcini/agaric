@@ -380,8 +380,8 @@ TYPOS_VERSION_AWK='NR == 1 { print $2 }'
 # rustup's env puts ahead of the system directories that hold an apt or brew
 # copy.
 #
-# `shellcheck --version` prints `version: 0.11.0` on its second line;
-# `shfmt --version` prints `v3.14.1`.
+# `shellcheck --version` prints `version: X.Y.Z` on its second line;
+# `shfmt --version` prints `vX.Y.Z`.
 SHELLCHECK_VERSION_AWK='$1 == "version:" { print $2 }'
 SHFMT_VERSION_AWK='NR == 1 { sub(/^v/, ""); print }'
 
