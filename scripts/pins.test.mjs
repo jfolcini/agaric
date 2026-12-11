@@ -190,6 +190,15 @@ void describe('upstream readers', () => {
     await assert.rejects(UPSTREAMS['tauri-bundler']('nope', http, { packageLock }), /nope/)
   })
 
+  void it('last-modified dates the file by its Last-Modified header and rejects a missing one', async () => {
+    const http = { lastModified: async (url) => (url.endsWith('ok') ? 'Mon, 15 Aug 2022 12:03:40 GMT' : null) }
+    assert.deepEqual(await UPSTREAMS['last-modified']('https://e.com/ok', http), {
+      version: '2022-08-15',
+      exact: true,
+    })
+    await assert.rejects(UPSTREAMS['last-modified']('https://e.com/none', http), /no Last-Modified/)
+  })
+
   void it('android-sdk takes the newest stable release of the package line, skipping release candidates', async () => {
     const pkg = (path, channel = 0) =>
       `<remotePackage path="${path}"><channelRef ref="channel-${channel}"/></remotePackage>`
