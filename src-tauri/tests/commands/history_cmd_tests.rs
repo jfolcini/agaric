@@ -1391,8 +1391,8 @@ async fn history_lists_a_purge_and_the_purged_blocks_ops_in_its_space_7343() {
         let page = space_page(&pool, &mat).await;
         ensure_test_space_b(&pool).await;
         let doomed = append_child(&pool, &mat, &page, "doomed").await;
-        // Made in an order the subtree walk does not return sorted: `under_b`
-        // is older than `under_a`, and the walk reaches `a`'s children first.
+        // The walk reaches `a`'s children first, so `under_b`, made before
+        // `under_a`, comes back unsorted unless the command sorts.
         let a = append_child(&pool, &mat, &doomed, "a").await;
         let b = append_child(&pool, &mat, &doomed, "b").await;
         let under_b = append_child(&pool, &mat, &b, "under b").await;
@@ -1428,9 +1428,13 @@ async fn history_lists_a_purge_and_the_purged_blocks_ops_in_its_space_7343() {
             purges[0].1["space_id"], TEST_SPACE_ID,
             "{variant}: the op records the block's space"
         );
+        // Ids made in the same millisecond order randomly, so the expected
+        // order is the sorted ids, not the creation order.
+        let mut descendants = [a.as_str(), b.as_str(), under_b.as_str(), under_a.as_str()];
+        descendants.sort_unstable();
         assert_eq!(
             purges[0].1["descendants"],
-            serde_json::json!([a.as_str(), b.as_str(), under_b.as_str(), under_a.as_str()]),
+            serde_json::json!(descendants),
             "{variant}: and the blocks purged with it, in id order"
         );
         for descendant in [&a, &under_a] {
