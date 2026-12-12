@@ -44,6 +44,7 @@ import {
   expandTemplateVariables,
   insertTemplateBlocks,
   loadJournalTemplate,
+  loadJournalTemplatePreview,
   loadTemplatePages,
   loadTemplatePagesWithPreview,
 } from '@/lib/template-utils'
@@ -1362,5 +1363,51 @@ describe('insertTemplateBlocks — task state, priority, dates and properties (#
     )
     expect(ids).toHaveLength(2)
     expect(children.blocks).toEqual([])
+  })
+})
+
+describe('loadJournalTemplatePreview', () => {
+  const template = makeBlockRow({ id: 'TMPL', block_type: 'page', content: 'Daily' })
+
+  it("lists the template's blocks in order and depth, expanded for the day", async () => {
+    stubTemplates({
+      query_by_property: () => propertyPage([template]),
+      load_page_subtree: () => ({
+        blocks: [
+          makeBlockRow({ id: 'B', content: 'Second', parent_id: 'TMPL', position: 2 }),
+          makeBlockRow({ id: 'A', content: 'Notes for {{title}}', parent_id: 'TMPL', position: 1 }),
+          makeBlockRow({ id: 'REC', content: '<% recording %>', parent_id: 'A', position: 1 }),
+          makeBlockRow({ id: 'A1', content: 'Child', parent_id: 'REC', position: 1 }),
+        ],
+        truncated: false,
+        total: 4,
+      }),
+    })
+
+    expect(await loadJournalTemplatePreview('SPACE_TEST', '2026-12-12')).toEqual([
+      { id: 'A', content: 'Notes for 2026-12-12', depth: 0 },
+      // The recording placeholder gives its place to its children, as the copy does.
+      { id: 'A1', content: 'Child', depth: 1 },
+      { id: 'B', content: 'Second', depth: 0 },
+    ])
+  })
+
+  it('is null when the space has no journal template, or an empty one', async () => {
+    stubTemplates({ query_by_property: () => propertyPage([]) })
+    expect(await loadJournalTemplatePreview('SPACE_TEST', '2026-12-12')).toBeNull()
+
+    stubTemplates({
+      query_by_property: () => propertyPage([template]),
+      load_page_subtree: () => ({ blocks: [], truncated: false, total: 0 }),
+    })
+    expect(await loadJournalTemplatePreview('SPACE_TEST', '2026-12-12')).toBeNull()
+  })
+
+  it('rejects when the template cannot be read', async () => {
+    stubTemplates({
+      query_by_property: () => propertyPage([template]),
+      load_page_subtree: () => Promise.reject(new Error('boom')),
+    })
+    await expect(loadJournalTemplatePreview('SPACE_TEST', '2026-12-12')).rejects.toThrow('boom')
   })
 })

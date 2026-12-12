@@ -24,6 +24,7 @@ import { AddBlockButton } from '@/components/editor/AddBlockButton'
 import { BlockTree } from '@/components/editor/BlockTree'
 import { DayHeader, DayPageEditor } from '@/components/journal/DayPageEditor'
 import { PageQuickActions } from '@/components/pages/PageQuickActions'
+import { renderRichContent } from '@/components/RichContentRenderer'
 import { Button } from '@/components/ui/button'
 import { IconButton } from '@/components/ui/icon-button'
 import { useEnteredViewport } from '@/hooks/useEnteredViewport'
@@ -32,6 +33,7 @@ import { usePrefersReducedMotion } from '@/hooks/usePrefersReducedMotion'
 import { useToday } from '@/hooks/useToday'
 import { getSourceColor, getSourceLabel } from '@/lib/date-property-colors'
 import type { DayEntry } from '@/lib/date-utils'
+import type { JournalTemplatePreviewBlock } from '@/lib/template-utils'
 import { cn } from '@/lib/utils'
 import type { JournalMode } from '@/stores/journal'
 import { useJournalStore } from '@/stores/journal'
@@ -92,6 +94,12 @@ interface DaySectionProps {
   onVisible?: ((key: string) => void) | undefined
   /** Whether the caller's mount window currently holds this day. See `onVisible`. */
   mounted?: boolean | undefined
+  /**
+   * What the journal template would put on this day while it has no page: a
+   * daily day shows it in place of the empty state, and creates the day only
+   * when the user starts writing in it.
+   */
+  templatePreview?: readonly JournalTemplatePreviewBlock[] | null | undefined
 }
 
 /** Placeholder min-height while a lazy day waits to enter the viewport. */
@@ -169,6 +177,7 @@ function DaySectionInner({
   lazyMount = false,
   onVisible,
   mounted = false,
+  templatePreview,
 }: DaySectionProps): React.ReactElement {
   const { t } = useTranslation()
   /** Delegation container for this day's block-reference peek (#4551). */
@@ -481,7 +490,26 @@ function DaySectionInner({
 
       {/* Daily mode's empty state sits right under the day's block tree, ahead of the agenda
           panels, so the CTA stays next to what it adds to. */}
-      {!entry.pageId && !compact && (
+      {!entry.pageId && !compact && templatePreview != null && (
+        <button
+          type="button"
+          data-testid="journal-template-preview"
+          className="flex w-full cursor-text flex-col gap-1 rounded-md text-left text-muted-foreground focus-ring-visible"
+          onClick={handleAddFirstBlock}
+        >
+          {templatePreview.map((block) => (
+            <span
+              key={block.id}
+              className="block min-h-6 text-sm"
+              style={{ paddingInlineStart: `${block.depth * 1.5}rem` }}
+            >
+              {renderRichContent(block.content, { inline: true })}
+            </span>
+          ))}
+          <span className="mt-2 block text-xs">{t('journal.templatePreviewHint')}</span>
+        </button>
+      )}
+      {!entry.pageId && !compact && templatePreview == null && (
         <EmptyState
           icon={CalendarIcon}
           message={t('journal.noBlocks', { date: entry.displayDate })}

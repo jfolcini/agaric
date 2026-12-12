@@ -27,6 +27,8 @@ Switching spaces restores wherever you left off.
 
 A new day is born with the space's journal template (picked, created or opened in Settings › General › *Journal template*), whichever way it is created — the journal, Quick Capture, a date link or picker, or an agent (see [spaces.md](spaces.md)).
 An existing day is never filled in after the fact.
+With a journal template, the Daily view does not create today on arrival: it shows the template, and the day becomes a page, template included, once you click into it to write (or press `n` / Enter).
+A day you only looked at is never saved, so it stays out of page lists, search and sync.
 
 ## Navigation
 

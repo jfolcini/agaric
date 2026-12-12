@@ -42,6 +42,7 @@ export const pages: Record<string, string> = {
   // collection of pages).
   'journal.noBlocks': 'No blocks for {{date}}.',
   'journal.addFirstBlock': 'Add your first block',
+  'journal.templatePreviewHint': 'Click to start writing. The day is saved once you do.',
   'journal.emptyHint': 'Type / for commands · journal templates configurable per space',
 
   // Translators: Screen-reader name (aria-label) of one day's section in the Journal. {{date}} = a

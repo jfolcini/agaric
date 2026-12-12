@@ -9,6 +9,7 @@ import {
   navigateToView,
   openPage,
   openSettingsTab,
+  switchToSpace,
   test,
   typeSlashCommand,
   waitForBoot,
@@ -403,6 +404,80 @@ test.describe('Journal template setting @editor @pages @settings @journal', () =
     const nested = blocks.find((b) => b.content === NESTED)
     expect(attendees?.parent_id).toBe(dayPage?.id)
     expect(nested?.parent_id).toBe(attendees?.id)
+  })
+})
+
+/**
+ * With a journal template, today is not created on arrival: the journal shows the
+ * template and creates the day once the user starts writing in it. The Work space
+ * has no page for today in the seed.
+ */
+test.describe('An untouched templated day stays unsaved @editor @journal', () => {
+  test('today shows the template, and becomes a page only once written in', async ({ page }) => {
+    await waitForBoot(page)
+    const scope = { kind: 'active', space_id: SEED_IDS.SPACE_WORK }
+    const template = await ipc<string>(page, 'create_page_in_space', {
+      parentId: null,
+      content: 'Work day template',
+      spaceId: SEED_IDS.SPACE_WORK,
+    })
+    await ipc(page, 'create_block', {
+      blockType: 'content',
+      content: 'Standup notes',
+      parentId: template,
+      index: null,
+      scope,
+      blockId: null,
+    })
+    await ipc(page, 'set_property', {
+      blockId: template,
+      key: 'journal-template',
+      value: {
+        value_text: 'true',
+        value_num: null,
+        value_date: null,
+        value_ref: null,
+        value_bool: null,
+      },
+    })
+    const today = await page.evaluate(() => {
+      const d = new Date()
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+    })
+    const todayPage = () =>
+      ipc<{ id: string } | null>(page, 'get_journal_page_by_date', { date: today, scope })
+
+    await switchToSpace(page, 'Work')
+    await navigateToView(page, 'Journal')
+    const preview = page.getByTestId('journal-template-preview')
+    await expect(preview).toContainText('Standup notes')
+    expect(await todayPage()).toBeNull()
+
+    // Leaving and coming back does not create it either.
+    await navigateToView(page, 'Pages')
+    await navigateToView(page, 'Journal')
+    await expect(preview).toContainText('Standup notes')
+    expect(await todayPage()).toBeNull()
+
+    await preview.click()
+    const editor = page.locator('[data-testid="block-editor"]')
+    await expect(editor).toContainText('Standup notes')
+    await page.keyboard.press('End')
+    await page.keyboard.type(' with Ana')
+    await navigateToView(page, 'Pages')
+    await navigateToView(page, 'Journal')
+    await expect(
+      page.locator('[data-testid="sortable-block"]', { hasText: 'Standup notes with Ana' }),
+    ).toBeVisible()
+
+    const dayPage = await todayPage()
+    expect(dayPage).not.toBeNull()
+    const { blocks } = await ipc<{ blocks: Array<{ content: string | null }> }>(
+      page,
+      'load_page_subtree',
+      { rootBlockId: dayPage?.id, scope },
+    )
+    expect(blocks.map((b) => b.content)).toEqual(['Standup notes with Ana'])
   })
 })
 

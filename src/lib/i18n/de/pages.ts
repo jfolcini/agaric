@@ -20,6 +20,7 @@ export const pages: Record<string, string> = {
   'journal.streamReachedStart': 'Du hast das früheste Journaldatum erreicht.',
   'journal.noBlocks': 'Keine Blöcke für {{date}}.',
   'journal.addFirstBlock': 'Ersten Block hinzufügen',
+  'journal.templatePreviewHint': 'Klicke, um zu schreiben. Der Tag wird erst dann gespeichert.',
   'journal.emptyHint': 'Tippe / für Befehle · Journalvorlagen sind pro Bereich konfigurierbar',
   'journal.dayAriaLabel': 'Journal für {{date}}',
   'journal.dueBadge': 'fällig',
