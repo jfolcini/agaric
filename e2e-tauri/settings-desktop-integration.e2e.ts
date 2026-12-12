@@ -188,7 +188,10 @@ describe('Agaric real-backend Settings rows that reach the OS (#5741) @settings 
     const confirm = $('[role="alertdialog"]').$('button*=Delete page')
     await confirm.waitForClickable({ timeout: ACTION_TIMEOUT })
     await confirm.click()
-    await $('h2*=No blocks for').waitForDisplayed({ timeout: ACTION_TIMEOUT })
+    // With a template, a today with no page shows the template unsaved.
+    await $('[data-testid="journal-template-preview"]').waitForDisplayed({
+      timeout: ACTION_TIMEOUT,
+    })
     await expectAbsent(TEMPLATE_BLOCK, 'the template block before the capture')
 
     // 3. Capture into the missing day through the OS chord. The phone-width
