@@ -47,6 +47,7 @@ function makeOptions(overrides: Partial<Parameters<typeof useJournalAutoCreate>[
     // The fresh-map arm sets `pageMapFetchedThisMount` explicitly.
     pageMap: new Map<string, string>(),
     pageMapFetchedThisMount: false,
+    hasJournalTemplate: false as boolean | undefined,
     handleAddBlock: vi.fn(),
     ...overrides,
   }
@@ -57,6 +58,31 @@ function probeCalls() {
 }
 
 describe('useJournalAutoCreate', () => {
+  describe('a space with a journal template', () => {
+    it('does not create today on arrival: the template shows until the user writes', async () => {
+      const opts = makeOptions({ pageMapFetchedThisMount: true, hasJournalTemplate: true })
+      renderHook(() => useJournalAutoCreate(opts))
+      await Promise.resolve()
+      await Promise.resolve()
+      expect(opts.handleAddBlock).not.toHaveBeenCalled()
+      expect(probeCalls()).toHaveLength(0)
+    })
+
+    it('waits for the template lookup, then creates today when there is none', async () => {
+      const opts = makeOptions({ pageMapFetchedThisMount: true, hasJournalTemplate: undefined })
+      const { rerender } = renderHook((o) => useJournalAutoCreate(o), { initialProps: opts })
+      await Promise.resolve()
+      await Promise.resolve()
+      expect(opts.handleAddBlock).not.toHaveBeenCalled()
+
+      rerender({ ...opts, hasJournalTemplate: false })
+      await waitFor(() => {
+        expect(opts.handleAddBlock).toHaveBeenCalledWith(todayStr)
+      })
+      expect(opts.handleAddBlock).toHaveBeenCalledTimes(1)
+    })
+  })
+
   describe('page map fetched by this mount (#5438)', () => {
     it('creates today without probing when the fresh map lacks it', async () => {
       const opts = makeOptions({ pageMapFetchedThisMount: true })
@@ -133,6 +159,7 @@ describe('useJournalAutoCreate', () => {
         createdPages: noPages,
         pageMap,
         pageMapFetchedThisMount: fetchedThisMount,
+        hasJournalTemplate: false,
         handleAddBlock,
       })
     }

@@ -25,6 +25,12 @@ interface UseJournalAutoCreateOptions {
    * probe, so the mount path creates (or not) from it directly.
    */
   pageMapFetchedThisMount: boolean
+  /**
+   * Whether the space has a journal template (`undefined` while it loads). With
+   * one, today is not created on arrival: the journal shows the template and
+   * creates the day when the user starts writing in it.
+   */
+  hasJournalTemplate: boolean | undefined
   handleAddBlock: (dateStr: string) => void | Promise<void>
 }
 
@@ -36,6 +42,7 @@ export function useJournalAutoCreate({
   createdPages,
   pageMap,
   pageMapFetchedThisMount,
+  hasJournalTemplate,
   handleAddBlock,
 }: UseJournalAutoCreateOptions): (dateStr: string) => void {
   const autoCreatedRef = useRef<string | null>(null)
@@ -58,6 +65,7 @@ export function useJournalAutoCreate({
   const createPage = useEffectEvent(handleAddBlock)
   useEffect(() => {
     if (loading) return
+    if (hasJournalTemplate !== false) return
     if (mode !== 'daily') return
     // b1 — no active space → skip the required-active probe (no auto-create).
     if (spaceId == null) return
@@ -93,7 +101,7 @@ export function useJournalAutoCreate({
     return () => {
       cancelled = true
     }
-  }, [loading, mode, currentDate, spaceId])
+  }, [loading, hasJournalTemplate, mode, currentDate, spaceId])
 
   // Keyboard shortcut for new block in daily mode.
   useEffect(() => {

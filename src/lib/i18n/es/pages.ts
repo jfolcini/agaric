@@ -20,6 +20,7 @@ export const pages: Record<string, string> = {
   'journal.streamReachedStart': 'Has llegado a la fecha más antigua del diario.',
   'journal.noBlocks': 'No hay bloques para {{date}}.',
   'journal.addFirstBlock': 'Añade tu primer bloque',
+  'journal.templatePreviewHint': 'Haz clic para empezar a escribir. El día se guarda al hacerlo.',
   'journal.emptyHint':
     'Escribe / para ver los comandos · plantillas del diario configurables por espacio',
   'journal.dayAriaLabel': 'Diario de {{date}}',

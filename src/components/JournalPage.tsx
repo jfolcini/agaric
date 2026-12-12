@@ -31,6 +31,7 @@ import { useCalendarPageDates } from '@/hooks/useCalendarPageDates'
 import { useJournalAutoCreate } from '@/hooks/useJournalAutoCreate'
 import { useJournalBlockCreation } from '@/hooks/useJournalBlockCreation'
 import { useJournalDateFormat } from '@/hooks/useJournalDateFormat'
+import { useJournalTemplatePreview } from '@/hooks/useJournalTemplatePreview'
 import { useRegisterPrimaryFocus } from '@/hooks/usePrimaryFocus'
 import { useScrollToFocus } from '@/hooks/useScrollToFocus'
 import type { NavigateToPageFn } from '@/lib/block-events'
@@ -137,6 +138,9 @@ export function JournalPage({
     [pageMap, createdPages, journalDateFormat],
   )
 
+  const dailyEntry = mode === 'daily' ? makeDayEntry(currentDate) : null
+  const template = useJournalTemplatePreview(currentSpaceId, dailyEntry)
+
   // Auto-create the displayed day's page on mount / date change in daily mode
   // + keyboard shortcuts (Enter/n) to create a page when none exists
   const forgetAutoCreatedPage = useJournalAutoCreate({
@@ -149,6 +153,7 @@ export function JournalPage({
     createdPages,
     pageMap,
     pageMapFetchedThisMount: fetchedThisMount,
+    hasJournalTemplate: template.hasTemplate,
     handleAddBlock,
   })
   const forgetDeletedPage = useCallback(
@@ -185,7 +190,9 @@ export function JournalPage({
     [setFindContainer],
   )
 
-  const dailyEntry = mode === 'daily' ? makeDayEntry(currentDate) : null
+  // The template is still loading for a today that would show it: keep the
+  // skeleton rather than flash the empty state first.
+  const dailyLoading = loading || template.dailyPending
 
   // ── Main render ─────────────────────────────────────────────────────
 
@@ -217,7 +224,7 @@ export function JournalPage({
           inside its `ViewHeader`, above the sticky filter/sort bar, so it is
           the only `<h1>` there. Once loaded, the day view's title row is the
           day's own (`DayHeader`), with its actions. */}
-      {mode !== 'agenda' && (dailyEntry == null || loading) && (
+      {mode !== 'agenda' && (dailyEntry == null || dailyLoading) && (
         <FeaturePageHeader
           title={dailyEntry?.displayDate ?? t('sidebar.journal')}
           className="journal-page-header"
@@ -234,15 +241,16 @@ export function JournalPage({
           stop would be a redundant/confusing extra stop. */}
       <div role="tabpanel" id={journalPanelId(mode)} aria-labelledby={journalTabId(mode)}>
         {/* Loading indicator on initial fetch */}
-        {loading && (
+        {dailyLoading && (
           <LoadingSkeleton count={3} height="h-10" loading data-testid="loading-skeleton" />
         )}
-        {!loading && dailyEntry != null && (
+        {!dailyLoading && dailyEntry != null && (
           <DailyView
             entry={dailyEntry}
             onNavigateToPage={onNavigateToPage}
             onAddBlock={handleAddBlock}
             onPageDeleted={forgetDeletedPage}
+            templatePreview={template.dailyPreview}
           />
         )}
         {!loading && mode === 'weekly' && (

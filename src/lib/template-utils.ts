@@ -330,6 +330,86 @@ function copiedProperties(
 }
 
 /**
+ * A template subtree's blocks grouped by parent, each sibling group in
+ * position order: `load_page_subtree` documents its row order as not
+ * load-bearing.
+ */
+function sortedChildrenByParent(descendants: readonly BlockRow[]): Map<string, BlockRow[]> {
+  const childrenByParent = new Map<string, BlockRow[]>()
+  for (const block of descendants) {
+    const pid = block.parent_id
+    if (pid == null) continue
+    const siblings = childrenByParent.get(pid)
+    if (siblings) siblings.push(block)
+    else childrenByParent.set(pid, [block])
+  }
+  for (const siblings of childrenByParent.values()) {
+    siblings.sort(
+      (a, b) => (a.position ?? Number.MAX_SAFE_INTEGER) - (b.position ?? Number.MAX_SAFE_INTEGER),
+    )
+  }
+  return childrenByParent
+}
+
+/**
+ * One template block's text with its variables expanded: the legacy `<% %>`
+ * family first, then the #1442 `{{ }}` grammar, which also strips a
+ * `{{cursor}}` marker and reports it.
+ */
+function expandTemplateBlock(
+  content: string,
+  pageTitle: string | undefined,
+): { text: string; hasCursor: boolean } {
+  const legacyExpanded = expandTemplateVariables(
+    content,
+    pageTitle === undefined ? {} : { pageTitle },
+  )
+  return substituteTemplateVariables(legacyExpanded, pageTitle === undefined ? {} : { pageTitle })
+}
+
+/** One block of {@link loadJournalTemplatePreview}'s preview of a day. */
+export interface JournalTemplatePreviewBlock {
+  id: string
+  content: string
+  depth: number
+}
+
+/**
+ * What the backend's journal template would put on the day `dateStr`, without
+ * creating it: the template's blocks in order, their variables expanded for
+ * that day. `null` when the space has no journal template or it is empty, so
+ * a new day would be born empty.
+ *
+ * The journal shows today through this until the user starts writing, so a
+ * day nobody wrote in is never created.
+ */
+export async function loadJournalTemplatePreview(
+  spaceId: string | null,
+  dateStr: string,
+): Promise<JournalTemplatePreviewBlock[] | null> {
+  const { template } = await loadJournalTemplate(spaceId)
+  if (template == null || spaceId == null) return null
+  const descendants = unwrap(
+    await commands.loadPageSubtree(template.id, requireActiveScope(spaceId)),
+  ).blocks
+  const childrenByParent = sortedChildrenByParent(descendants)
+  const preview: JournalTemplatePreviewBlock[] = []
+  function walk(parentId: string, depth: number): void {
+    for (const child of childrenByParent.get(parentId) ?? []) {
+      if (isRecordingPlaceholder(child.content ?? '')) {
+        walk(child.id, depth)
+        continue
+      }
+      const { text } = expandTemplateBlock(child.content ?? '', dateStr)
+      preview.push({ id: child.id, content: text, depth })
+      walk(child.id, depth + 1)
+    }
+  }
+  walk(template.id, 0)
+  return preview.length === 0 ? null : preview
+}
+
+/**
  * Insert a template's blocks under the given parent, after its last child:
  * content, task state, priority, dates, properties, order and nesting, in one
  * `create_blocks_batch` (one transaction: all of it lands or none of it, and a
@@ -380,21 +460,7 @@ export async function insertTemplateBlocks(
     descendants.length === 0
       ? {}
       : unwrap(await commands.getBatchProperties(descendants.map((b) => b.id)))
-  // `load_page_subtree` documents its row order as not load-bearing, so the
-  // copy orders each sibling group by position itself.
-  const childrenByParent = new Map<string, BlockRow[]>()
-  for (const block of descendants) {
-    const pid = block.parent_id
-    if (pid == null) continue
-    const siblings = childrenByParent.get(pid)
-    if (siblings) siblings.push(block)
-    else childrenByParent.set(pid, [block])
-  }
-  for (const siblings of childrenByParent.values()) {
-    siblings.sort(
-      (a, b) => (a.position ?? Number.MAX_SAFE_INTEGER) - (b.position ?? Number.MAX_SAFE_INTEGER),
-    )
-  }
+  const childrenByParent = sortedChildrenByParent(descendants)
 
   const specs: CreateBlockSpec[] = []
   // The index of the first block that carried a `{{cursor}}` marker.
@@ -410,11 +476,7 @@ export async function insertTemplateBlocks(
       }
       // Two-stage expansion: legacy `<% %>` first, then the #1442 `{{ }}`
       // grammar (which also strips any `{{cursor}}` marker and reports it).
-      const legacyExpanded = expandTemplateVariables(child.content ?? '', context ?? {})
-      const { text, hasCursor } = substituteTemplateVariables(
-        legacyExpanded,
-        context?.pageTitle === undefined ? {} : { pageTitle: context.pageTitle },
-      )
+      const { text, hasCursor } = expandTemplateBlock(child.content ?? '', context?.pageTitle)
       const index = specs.length
       if (hasCursor && cursorIndex === null) cursorIndex = index
       specs.push({

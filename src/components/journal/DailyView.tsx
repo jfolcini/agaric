@@ -7,6 +7,7 @@ import { useState } from 'react'
 
 import { DaySection } from '@/components/journal/DaySection'
 import type { DayEntry } from '@/lib/date-utils'
+import type { JournalTemplatePreviewBlock } from '@/lib/template-utils'
 import { cn } from '@/lib/utils'
 
 interface DailyViewProps {
@@ -14,6 +15,8 @@ interface DailyViewProps {
   onNavigateToPage?: ((pageId: string, title?: string) => void) | undefined
   onAddBlock: (dateStr: string) => void | Promise<void>
   onPageDeleted?: ((dateStr: string) => void) | undefined
+  /** See `DaySection`'s `templatePreview`. */
+  templatePreview?: readonly JournalTemplatePreviewBlock[] | null | undefined
 }
 
 export function DailyView({
@@ -21,6 +24,7 @@ export function DailyView({
   onNavigateToPage,
   onAddBlock,
   onPageDeleted,
+  templatePreview,
 }: DailyViewProps): React.ReactElement {
   // The day the view mounts with replaces the loading skeleton and paints at
   // once, so boot does not ramp the journal up from transparent (#5440).
@@ -41,6 +45,7 @@ export function DailyView({
         onNavigateToPage={onNavigateToPage}
         onAddBlock={onAddBlock}
         onPageDeleted={onPageDeleted}
+        templatePreview={templatePreview}
       />
     </div>
   )

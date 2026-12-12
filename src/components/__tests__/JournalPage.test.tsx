@@ -212,6 +212,8 @@ function stubJournal(handlers: Readonly<TypedInvokeHandlers>): void {
     mockInvokeCommands({
       get_journal_page_by_date: () => null,
       list_journal_pages_in_range: () => [],
+      // The journal template lookup: none.
+      query_by_property: () => emptyPage,
       ...handlers,
     }),
   )
@@ -2563,9 +2565,7 @@ describe('JournalPage', () => {
       })
 
       const inserted = mockedInvoke.mock.calls.filter(([cmd]) =>
-        ['query_by_property', 'load_page_subtree', 'create_blocks_batch', 'create_block'].includes(
-          cmd,
-        ),
+        ['create_blocks_batch', 'create_block'].includes(cmd),
       )
       expect(inserted).toHaveLength(0)
 
@@ -2577,6 +2577,89 @@ describe('JournalPage', () => {
       expect(
         mockedInvoke.mock.calls.filter(([cmd]) => cmd === 'get_journal_page_by_date'),
       ).toHaveLength(0)
+    })
+  })
+
+  // ── Journal template: today stays unsaved until written in ───────────
+
+  describe('a journal template on a today with no page', () => {
+    function mockTemplate(): void {
+      const template = makeBlockRow({ id: 'TPL', block_type: 'page', content: 'Daily template' })
+      mockedInvoke.mockImplementation(async (cmd: string) => {
+        const journalEmpty = journalEmptyResponse(cmd)
+        if (journalEmpty !== JOURNAL_NOT_HANDLED) return journalEmpty
+        if (cmd === 'query_by_property') return { ...emptyPage, items: [template] }
+        if (cmd === 'load_page_subtree') {
+          return {
+            blocks: [
+              makeBlockRow({
+                id: 'T1',
+                content: 'Notes for {{title}}',
+                parent_id: 'TPL',
+                position: 1,
+              }),
+              makeBlockRow({ id: 'T2', content: 'Gratitude', parent_id: 'T1', position: 1 }),
+            ],
+            truncated: false,
+            total: 2,
+          }
+        }
+        if (cmd === 'create_page_in_space') return 'DP-TMPL'
+        if (cmd === 'first_child_for_blocks') {
+          return { 'DP-TMPL': makeBlockRow({ id: 'TC1', parent_id: 'DP-TMPL', position: 1 }) }
+        }
+        return emptyPage
+      })
+    }
+
+    it('shows the template without creating the day', async () => {
+      const todayStr = formatDate(new Date())
+      mockTemplate()
+
+      renderJournal()
+
+      const preview = await screen.findByTestId('journal-template-preview')
+      expect(preview).toHaveTextContent(`Notes for ${todayStr}`)
+      expect(preview).toHaveTextContent('Gratitude')
+      await act(async () => {
+        await new Promise((r) => setTimeout(r, 0))
+      })
+      expect(
+        mockedInvoke.mock.calls.filter(([cmd]) => cmd === 'create_page_in_space'),
+      ).toHaveLength(0)
+      expect(screen.queryByTestId('block-tree')).not.toBeInTheDocument()
+    })
+
+    it('creates the day, template included, once the user starts writing in it', async () => {
+      const user = userEvent.setup()
+      const todayStr = formatDate(new Date())
+      mockTemplate()
+
+      renderJournal()
+
+      await user.click(await screen.findByTestId('journal-template-preview'))
+
+      await waitFor(() => {
+        expect(useBlockStore.getState().focusedBlockId).toBe('TC1')
+      })
+      const creates = mockedInvoke.mock.calls.filter(([cmd]) => cmd === 'create_page_in_space')
+      expect(creates).toEqual([
+        ['create_page_in_space', { parentId: null, content: todayStr, spaceId: 'SPACE_TEST' }],
+      ])
+      // The backend copies the template; the frontend inserts nothing.
+      expect(
+        mockedInvoke.mock.calls.filter(([cmd]) =>
+          ['create_blocks_batch', 'create_block'].includes(cmd),
+        ),
+      ).toHaveLength(0)
+      expect(screen.queryByTestId('journal-template-preview')).not.toBeInTheDocument()
+    })
+
+    it('has no a11y violations', async () => {
+      mockTemplate()
+      const { container } = renderJournal()
+      await screen.findByTestId('journal-template-preview')
+      expect(await axe(container)).toHaveNoViolations()
     })
   })
 
