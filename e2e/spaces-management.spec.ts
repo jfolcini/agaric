@@ -238,10 +238,19 @@ test.describe('Spaces — create, switch, content isolation @spaces @journal @pa
     await switchToSpace(page, 'Work')
     await expect(dateDisplay).toHaveText(todayText)
     await expect(page.locator('[data-testid="block-tree"]').first()).toBeVisible()
-    // The decision for Work came from a probe scoped to Work, not from
-    // Personal's map (Work's own month is still cached, so no range fetch).
+    // The decision for Work came from Work's own data, not from Personal's map:
+    // a probe scoped to Work, or Work's month fetched again by this mount (it
+    // lands first when the journal-template lookup holds the decision back).
+    const inWork = (calls: Array<Record<string, unknown>>) =>
+      calls.filter(
+        (c) => (c['scope'] as { space_id?: string } | undefined)?.space_id === SEED_IDS.SPACE_WORK,
+      ).length
     await expect
-      .poll(async () => (await getInvokeCalls(page, 'get_journal_page_by_date')).length)
+      .poll(
+        async () =>
+          inWork(await getInvokeCalls(page, 'get_journal_page_by_date')) +
+          inWork(await getInvokeCalls(page, 'list_journal_pages_in_range')),
+      )
       .toBeGreaterThan(0)
     expect(await getInvokeCalls(page, 'create_page_in_space')).toEqual([])
 
