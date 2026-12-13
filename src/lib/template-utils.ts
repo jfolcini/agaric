@@ -290,7 +290,8 @@ export function expandTemplateVariables(content: string, context: LegacyTemplate
 }
 
 /** A block reading `<% recording %>`, as `is_recording_placeholder` (Rust) reads it. */
-function isRecordingPlaceholder(content: string): boolean {
+function isRecordingPlaceholder(content: string | null): boolean {
+  if (content == null) return false
   const m = /^<%([\s\S]*)%>$/.exec(content.trim())
   return m?.[1]?.trim().toLowerCase() === 'recording'
 }
@@ -358,13 +359,9 @@ function sortedChildrenByParent(descendants: readonly BlockRow[]): Map<string, B
  */
 function expandTemplateBlock(
   content: string,
-  pageTitle: string | undefined,
+  context: LegacyTemplateContext,
 ): { text: string; hasCursor: boolean } {
-  const legacyExpanded = expandTemplateVariables(
-    content,
-    pageTitle === undefined ? {} : { pageTitle },
-  )
-  return substituteTemplateVariables(legacyExpanded, pageTitle === undefined ? {} : { pageTitle })
+  return substituteTemplateVariables(expandTemplateVariables(content, context), context)
 }
 
 /** One block of {@link loadJournalTemplatePreview}'s preview of a day. */
@@ -384,11 +381,11 @@ export interface JournalTemplatePreviewBlock {
  * day nobody wrote in is never created.
  */
 export async function loadJournalTemplatePreview(
-  spaceId: string | null,
+  spaceId: string,
   dateStr: string,
 ): Promise<JournalTemplatePreviewBlock[] | null> {
   const { template } = await loadJournalTemplate(spaceId)
-  if (template == null || spaceId == null) return null
+  if (template == null) return null
   const descendants = unwrap(
     await commands.loadPageSubtree(template.id, requireActiveScope(spaceId)),
   ).blocks
@@ -396,11 +393,11 @@ export async function loadJournalTemplatePreview(
   const preview: JournalTemplatePreviewBlock[] = []
   function walk(parentId: string, depth: number): void {
     for (const child of childrenByParent.get(parentId) ?? []) {
-      if (isRecordingPlaceholder(child.content ?? '')) {
+      if (isRecordingPlaceholder(child.content)) {
         walk(child.id, depth)
         continue
       }
-      const { text } = expandTemplateBlock(child.content ?? '', dateStr)
+      const { text } = expandTemplateBlock(child.content ?? '', { pageTitle: dateStr })
       preview.push({ id: child.id, content: text, depth })
       walk(child.id, depth + 1)
     }
@@ -470,13 +467,13 @@ export async function insertTemplateBlocks(
     for (const child of childrenByParent.get(sourceParentId) ?? []) {
       // The placeholder marks where `/meeting` puts the recording; a plain
       // insert has no recording, so its children take its place.
-      if (isRecordingPlaceholder(child.content ?? '')) {
+      if (isRecordingPlaceholder(child.content)) {
         walkChildren(child.id, destParentIndex)
         continue
       }
       // Two-stage expansion: legacy `<% %>` first, then the #1442 `{{ }}`
       // grammar (which also strips any `{{cursor}}` marker and reports it).
-      const { text, hasCursor } = expandTemplateBlock(child.content ?? '', context?.pageTitle)
+      const { text, hasCursor } = expandTemplateBlock(child.content ?? '', context ?? {})
       const index = specs.length
       if (hasCursor && cursorIndex === null) cursorIndex = index
       specs.push({

@@ -31,9 +31,15 @@ export function useJournalTemplatePreview(
     key: string
     preview: JournalTemplatePreviewBlock[] | null
   } | null>(null)
+  // Only the daily view reads it.
+  const daily = dailyEntry != null
+  const loaded = result?.key === key
   useEffect(() => {
+    if (!daily || loaded) return
     let cancelled = false
-    loadJournalTemplatePreview(spaceId, todayStr)
+    const load =
+      spaceId == null ? Promise.resolve(null) : loadJournalTemplatePreview(spaceId, todayStr)
+    load
       .then((preview) => {
         if (!cancelled) setResult({ key, preview })
       })
@@ -44,7 +50,7 @@ export function useJournalTemplatePreview(
     return () => {
       cancelled = true
     }
-  }, [key, spaceId, todayStr])
+  }, [daily, loaded, key, spaceId, todayStr])
 
   const preview = result?.key === key ? result.preview : undefined
   const blankToday = dailyEntry?.dateStr === todayStr && dailyEntry.pageId == null
