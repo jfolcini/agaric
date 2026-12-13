@@ -83,11 +83,11 @@ version cargo-binstall 1.29.0  github:cargo-bins/cargo-binstall@v
 asset   cargo-binstall linux-x86_64   c8e8f2b51819b8b58603d38419898a610b9e571182a3344afe5e728004c62609 https://github.com/cargo-bins/cargo-binstall/releases/download/v{version}/cargo-binstall-x86_64-unknown-linux-musl.tgz
 asset   cargo-binstall linux-aarch64  0c68315ba8b896fdcade22d1b570466a5c0f042bf16f7ca7f45a1cec6b47157f https://github.com/cargo-bins/cargo-binstall/releases/download/v{version}/cargo-binstall-aarch64-unknown-linux-musl.tgz
 
-version uv            0.13.9   github:astral-sh/uv
-asset   uv linux-x86_64   58ccf5f1792b8a5a88d01bc910ea131a8b3db4a319a17ad5fad75e0845a3e271 https://github.com/astral-sh/uv/releases/download/{version}/uv-x86_64-unknown-linux-musl.tar.gz
-asset   uv linux-aarch64  37fbb7c5bc66cf99c12aa881949d216181e201dec449772c4329e56487d61179 https://github.com/astral-sh/uv/releases/download/{version}/uv-aarch64-unknown-linux-musl.tar.gz
-asset   uv darwin-arm64   5aeca67f2283f75235de40d0bd9c0a5bbc5fce23b6d48b3bf9fa1b2db08382ca https://github.com/astral-sh/uv/releases/download/{version}/uv-aarch64-apple-darwin.tar.gz
-asset   uv darwin-x86_64  617a3211261b0fc739562f0071aa34e9739797c510208ede8e2977c30903d041 https://github.com/astral-sh/uv/releases/download/{version}/uv-x86_64-apple-darwin.tar.gz
+version uv            0.13.13   github:astral-sh/uv
+asset   uv linux-x86_64   926d1122d4033fc7ff0d710d65430d98fdb2fad1fd527ee7fb78ad244910a271 https://github.com/astral-sh/uv/releases/download/{version}/uv-x86_64-unknown-linux-musl.tar.gz
+asset   uv linux-aarch64  f6eab0649a3544e687ef5ecacac27130054fbbb53251f9bc97302bd10cd95fbe https://github.com/astral-sh/uv/releases/download/{version}/uv-aarch64-unknown-linux-musl.tar.gz
+asset   uv darwin-arm64   9e859ab62a9ad9a37ad8f33bb6982fd1529f1d6cd166355b77eb30fec703a5e5 https://github.com/astral-sh/uv/releases/download/{version}/uv-aarch64-apple-darwin.tar.gz
+asset   uv darwin-x86_64  3d03adbdd9f943190a6cc21042396d084f5389a2f2fdeea947616ed8f39d90f5 https://github.com/astral-sh/uv/releases/download/{version}/uv-x86_64-apple-darwin.tar.gz
 
 version nvm           0.41.0   github:nvm-sh/nvm@v
 asset   nvm any  e7ffd3d192735da61e5eb04e68f1aca4a293af4cd0000864568d6de7aa8f6fc4 https://raw.githubusercontent.com/nvm-sh/nvm/v{version}/nvm.sh

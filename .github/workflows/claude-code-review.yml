@@ -81,7 +81,7 @@ jobs:
         # gh verbs below. The prompt's untrusted-input rule is guidance, not a
         # security boundary; the boundary is `--allowed-tools`, which holds no
         # push or merge verb behind a token with contents:write.
-        uses: anthropics/claude-code-action@9f8ede8e419ef9c96137a6e6da7e943d25a08412 # v1.0.292
+        uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1.0.296
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ steps.app-token.outputs.token || github.token }}
