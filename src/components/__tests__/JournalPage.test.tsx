@@ -2655,6 +2655,26 @@ describe('JournalPage', () => {
       expect(screen.queryByTestId('journal-template-preview')).not.toBeInTheDocument()
     })
 
+    it('is not looked up outside the daily view, which alone shows it', async () => {
+      useJournalStore.setState({ mode: 'weekly' })
+      mockTemplate()
+
+      renderJournal()
+
+      await waitFor(() => {
+        expect(screen.queryByTestId('loading-skeleton')).not.toBeInTheDocument()
+      })
+      await act(async () => {
+        await new Promise((r) => setTimeout(r, 0))
+      })
+      const lookups = mockedInvoke.mock.calls.filter(
+        ([cmd, args]) =>
+          cmd === 'query_by_property' &&
+          (args as { request?: { key?: string } } | undefined)?.request?.key === 'journal-template',
+      )
+      expect(lookups).toHaveLength(0)
+    })
+
     it('has no a11y violations', async () => {
       mockTemplate()
       const { container } = renderJournal()

@@ -1383,9 +1383,10 @@ describe('loadJournalTemplatePreview', () => {
           }),
           makeBlockRow({ id: 'REC', content: '<% recording %>', parent_id: 'A', position: 1 }),
           makeBlockRow({ id: 'A1', content: 'Child', parent_id: 'REC', position: 1 }),
+          makeBlockRow({ id: 'E', content: null, parent_id: 'TMPL', position: 3 }),
         ],
         truncated: false,
-        total: 4,
+        total: 5,
       }),
     })
 
@@ -1395,6 +1396,7 @@ describe('loadJournalTemplatePreview', () => {
       // The recording placeholder gives its place to its children, as the copy does.
       { id: 'A1', content: 'Child', depth: 1 },
       { id: 'B', content: 'Second', depth: 0 },
+      { id: 'E', content: '', depth: 0 },
     ])
   })
 

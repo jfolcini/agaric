@@ -415,8 +415,6 @@ frontend	src/lib/vault-import.ts	ConditionalExpression	14	1	const file = path ==
 frontend	src/lib/inline-property-parse.ts	ConditionalExpression	5	1	if (fence !== null) continue
 # #5965 template-utils: group 1 always exists once the placeholder regex matches
 frontend	src/lib/template-utils.ts	OptionalChaining	8	1	return m?.[1]?.trim().toLowerCase() === 'recording'
-# #5965 template-utils: neither '' nor the stand-in string is a placeholder
-frontend	src/lib/template-utils.ts	StringLiteral	45	1	if (isRecordingPlaceholder(child.content ?? '')) {
 # #6437 read-aloud: the counter feeds only the toast id, which stays unique counting down
 frontend	src/lib/speech/read-aloud.ts	AssignmentOperator	1	1	readings += 1
 # #6439 spoken-text: parse() gives every doc, blockquote, list, list item, table and row its content, so each `?? []` fallback here only types an optional field
