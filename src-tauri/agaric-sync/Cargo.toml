@@ -115,7 +115,7 @@ futures-util = { version = "0.3", default-features = false, features = ["sink", 
 # Interface enumeration for the bind decision (sync_daemon/lan_interface.rs).
 if-addrs = "0.15"
 # device-pairing QR code rendering (pairing.rs).
-qrcode = { version = "0.15", default-features = false, features = ["svg"] }
+qrcode = { version = "0.14", default-features = false, features = ["svg"] }
 
 # Cargo-machete allowlist — deps whose only use sites are behind conditional
 # compilation the static analyzer can't see under the default (desktop) feature
