@@ -113,7 +113,7 @@ futures-util = { version = "0.3", default-features = false, features = ["sink", 
 # the iroh cutover (#3464), as did `base64` (PEM decoding) and `sha2` (cert
 # fingerprints). QUIC brings its own crypto via the pinned `iroh`.
 # Interface enumeration for the bind decision (sync_daemon/lan_interface.rs).
-if-addrs = "0.15"
+if-addrs = "0.16"
 # device-pairing QR code rendering (pairing.rs).
 qrcode = { version = "0.14", default-features = false, features = ["svg"] }
 
