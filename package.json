@@ -96,7 +96,7 @@
     "match-sorter": "^8.3.2",
     "mermaid": "^11.17.2",
     "pdfjs-dist": "^6.5.438",
-    "radix-ui": "^1.8.2",
+    "radix-ui": "^1.8.4",
     "react": "^19.3.1",
     "react-colorful": "^5.9.0",
     "react-day-picker": "^10.0.2",
