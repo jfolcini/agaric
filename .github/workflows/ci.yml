@@ -410,6 +410,9 @@ jobs:
       - name: Apply platform-baseline overrides (minSdk 30, jvmTarget 17)
         run: bash scripts/patch-android-build.sh
 
+      - name: Fetch Maven Central from Google's mirror
+        run: install -D -m 644 .github/gradle/maven-central-mirror.init.gradle.kts ~/.gradle/init.d/maven-central-mirror.init.gradle.kts
+
       - name: Restore Gradle's downloaded modules
         # Maven Central's 429s outlast the retries in GRADLE_OPTS (run
         # 46034458617); from a warm cache Gradle downloads nothing, and
