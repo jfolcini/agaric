@@ -248,6 +248,16 @@ describe('classify-changes.sh', () => {
     expect(classify([path])).toMatchObject({ rust_tests: 'true' })
   })
 
+  it.each([
+    [
+      'docs/TROUBLESHOOTING.md',
+      'a Rust test checks the anchor the startup-failure dialog links to',
+    ],
+    ['src/lib/bindings.ts', '`ts_bindings_up_to_date` diffs it'],
+  ])('%s runs the Rust tests: %s', (path) => {
+    expect(classify([path])).toMatchObject({ docs_only: 'false', rust_tests: 'true' })
+  })
+
   it.each(['src/test-setup.ts', 'src/lib/tauri-mock/__tests__/conformance-coverage.test.ts'])(
     'shared test infrastructure %s runs every mock-backed lane whole, and no smoke lane',
     (path) => {

@@ -116,6 +116,7 @@ const REAL_BACKEND_SPECS = [
   'link-chip-lifecycle.spec.ts',
   'link-it-linked-refs.spec.ts',
   'link-labels.spec.ts',
+  'linked-references-revisit.spec.ts',
   'list-marker-only-lists.spec.ts',
   'list-style-keyboard.spec.ts',
   'mcp-agents.spec.ts',
