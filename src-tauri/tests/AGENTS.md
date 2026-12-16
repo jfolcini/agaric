@@ -145,13 +145,13 @@ npx vitest run src/lib/tauri-mock     # from the repo root; red means the mock d
 npx oxfmt --write conformance/fixtures/   # from the repo root
 ```
 
-- The update run rewrites every fixture in serde's layout. The `oxfmt` pass puts untouched ones back byte-for-byte; `git checkout -- conformance/fixtures/` would also revert the fixture you meant to change. Never parse and redump fixture JSON with Python: it expands arrays and escapes non-ASCII.
+- The update run writes only the fixtures whose expectations changed, in serde's layout; the `oxfmt` pass formats those. Never parse and redump fixture JSON with Python: it expands arrays and escapes non-ASCII.
 - A payload-replayed op pins the resulting state, not the command's return value. When the return value matters, use `"via": "command"`.
 - A `"via": "command"` record also lists the `block:properties-changed` events the command's wrapper emitted (`events`, omitted when none). Its args are the wire's, with labels for ids (`expand_op_args`); an arg the frontend takes from its own state goes in `fill_harness_args`.
 - Seed so the wrong answer differs from insertion order; otherwise an unsorted result passes an ordering pin.
 - The markdown renders are backend-only by decision (#5071): `QUERY_STEPS_BACKEND_ONLY` in `conformance-coverage.test.ts`, each step pinned against a backend-authored `<fixture>.<step>.txt` sibling in `conformance/fixtures/`.
 - Both runners seed through raw SQL (`conformance.rs`, `src/lib/tauri-mock/__tests__/conformance-replay.ts`), skipping the repairs a production op runs. A change that removes a repair or adds a derived column updates both seeders.
-- `conformance_fuzz` runs a fixed seed's chains with the Rust tests (`mock_matches_backend_on_fixed_seed_op_chains_6567`) and a random seed's, `#[ignore]`d, in the weekly `bench-perf-gates` lane. A PR that changes only `src/lib/tauri-mock/` skips the Rust tests, so its drift reddens on the next PR that runs them (#6567). After changing what a command requires or the mock refuses, run the random one too: `cargo nextest run --workspace --run-ignored only -E 'test(conformance_fuzz)'`.
+- `conformance_fuzz` runs a fixed seed's chains with the Rust tests (`mock_matches_backend_on_fixed_seed_op_chains_6567`) and a random seed's, `#[ignore]`d, in the weekly `bench-perf-gates` lane. After changing what a command requires or the mock refuses, run the random one too: `cargo nextest run --workspace --run-ignored only -E 'test(conformance_fuzz)'`.
 
 ## Mutants
 
