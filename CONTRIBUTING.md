@@ -26,7 +26,7 @@ That is the whole dev-environment setup. The script is idempotent — safe to re
 - **Dev DB** — provisions the local sqlx offline-check database so pre-push Rust checks pass.
 - **prek hook toolchain + git hooks** — installs `prek` and every host binary the commit/push hooks shell out to (cargo-deny, sqruff, typos, zizmor, taplo, lychee, shellcheck, shfmt, `just`, …), then runs `prek install` to wire the git shims (pre-commit, commit-msg, prepare-commit-msg, pre-push, post-commit). This step is best-effort: anything it can't auto-install on your platform prints a manual hint instead of failing, and you can re-run `scripts/setup-hooks.sh` (or `just install-hooks`) any time to fill gaps. See [`docs/BUILD.md` → Hook toolchain](docs/BUILD.md#hook-toolchain) for the full install set (which mirrors CI).
 
-The base toolchain the script builds on — Rust stable (`rustup default stable`) and Tauri's CLI (the pinned `@tauri-apps/cli` devDependency, installed by `npm ci`) — is documented in [`docs/BUILD.md`](docs/BUILD.md).
+The base toolchain the script builds on — the Rust toolchain `rust-toolchain.toml` pins (rustup picks it up in the repo) and Tauri's CLI (the pinned `@tauri-apps/cli` devDependency, installed by `npm ci`) — is documented in [`docs/BUILD.md`](docs/BUILD.md).
 
 After bootstrap, every `git commit` runs the fast subset (lint + format + static checks, no tests), every `git push` runs the slower gate (`scripts/verify-ci-equivalent.sh`, which adds the range-scoped vitest and nextest suites and the sqlx cache check, plus the pre-push-stage hooks clippy, knip, lychee and npm-audit), and the commit message is checked against Conventional Commits. The full surface — including all rules, hook IDs, and stage assignments — lives in [`prek.toml`](prek.toml); the same hooks run again in CI via `.github/workflows/_validate.yml`, so green local prek is a strong signal, not a guarantee, of a green CI validate.
 
@@ -34,15 +34,15 @@ After bootstrap, every `git commit` runs the fast subset (lint + format + static
 
 > **Claude Code on the web / cloud VMs:** bootstrap runs **automatically**. The repo ships a `SessionStart` hook ([`.claude/hooks/session-start.sh`](.claude/hooks/session-start.sh)) that runs `scripts/setup.sh --install-system-deps` when `CLAUDE_CODE_REMOTE=true`, so a fresh cloud session lands build- and commit-ready with no manual step. That flag — remote-only, never used by local setup — installs the Linux WebKit/GTK development packages the Rust workspace needs to *compile and test*, not merely to run the app. For the fastest startup you can *also* paste `bash scripts/setup.sh --install-system-deps` into your environment's **Setup script** field in the web UI — that runs once and is filesystem-cached across sessions. (The git hooks are wired in the background once the pre-commit-stage tools are installed; until then commits run no hooks. See [`docs/BUILD.md`](docs/BUILD.md#claude-code-on-the-web).)
 
-If you'd rather wire just the git hooks by hand (e.g. you already have the toolchain): `cargo install --locked prek && prek install` (add `-f` to overwrite stale shims). **If you cannot install prek at all** (e.g. no Rust toolchain): your patch is welcome anyway; CI runs the same gate on the PR.
+If you'd rather wire just the git hooks by hand (e.g. you already have the toolchain): `cargo install --locked prek --version "$(bash scripts/pins.sh version prek)" && prek install` (add `-f` to overwrite stale shims); the version is the one CI runs, from `pins.txt`. **If you cannot install prek at all** (e.g. no Rust toolchain): your patch is welcome anyway; CI runs the same gate on the PR.
 
 ### Working in a `git worktree`
 
 `scripts/setup.sh` is for a fresh clone; a `git worktree add` checkout needs different seeding (its own `node_modules`, the gitignored `.env` beside [`src-tauri/.env.example`](src-tauri/.env.example), a migrated dev DB, the gitignored `.cargo/config.toml` that links with mold, and upstream tracking). Run `bash scripts/seed-worktree.sh` right after creating the worktree — it's idempotent, so re-running it is always safe. See the script's header comment for the gaps it closes.
 
-### Optional: `just` task runner
+### `just` task runner
 
-A [`justfile`](justfile) at the repo root provides short, discoverable aliases for the everyday commands (`just dev`, `just test`, `just check`, `just fmt`, …). It is a thin façade — every recipe shells out to the canonical entry point (`npm` script, `cargo`, `prek`, or a `scripts/*` helper), so `package.json` and `prek.toml` stay the source of truth and the justfile cannot silently drift from them. It is **entirely optional**: nothing in the build, CI, or git hooks depends on it, so you can keep calling the underlying commands directly.
+A [`justfile`](justfile) at the repo root provides short, discoverable aliases for the everyday commands (`just dev`, `just test`, `just check`, `just fmt`, …). It is a thin façade — every recipe shells out to the canonical entry point (`npm` script, `cargo`, `prek`, or a `scripts/*` helper), so `package.json` and `prek.toml` stay the source of truth and the justfile cannot silently drift from them. Nothing in the build, CI, or git hooks depends on it, so you can call the underlying commands directly, with one exception: regenerate the sqlx cache with `just gen-sqlx`, never a bare `cargo sqlx prepare` ([AGENTS.md](AGENTS.md#build-commands)). `scripts/setup.sh` installs `just`.
 
 ```bash
 cargo install --locked just   # one-time install
@@ -78,7 +78,7 @@ cd src-tauri && cargo nextest run --workspace   # Rust tests (bare form is packa
 prek run --all-files         # Every pre-commit hook (what CI's `lint` job runs)
 ```
 
-With the optional [`just`](#optional-just-task-runner) runner installed, the same commands are `just dev`, `just test-fe`, `just typecheck`, `just test-be`, and `just check` (and `just test` runs both test suites plus the Rust doc-tests); run `just --list` for the rest.
+With the [`just`](#just-task-runner) runner installed, the same commands are `just dev`, `just test-fe`, `just typecheck`, `just test-be`, and `just check` (and `just test` runs both test suites plus the Rust doc-tests); run `just --list` for the rest.
 
 **Use `npm run typecheck`, not `npx tsc --noEmit`.** The root `tsconfig.json` is solution-style (`"files": []` plus `references` to every project), and `--noEmit` does not follow project references — only `--build`/`-b` does. So `npx tsc --noEmit` checks an empty program and **always exits 0**, however broken the code is (#3805). `npm run typecheck` is `tsc -b --noEmit`, the same command the pre-commit hook runs, so a local green means the hook will be green too.
 

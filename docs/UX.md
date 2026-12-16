@@ -22,6 +22,7 @@ Three rules dominate everything below:
    A ghost or link icon button paints it: it fills only on hover, and the phone header and toolbars are laid out on its box.
    A text input, a framed icon button, every text button size, a select trigger and a segmented toggle paint one 36 px height on a coarse pointer, as on desktop by default, a switch a 24 px track, and a chip or a chip's × its desktop size, and each but the input gets the rest from `touch-hit-area`, an invisible 44 px box centred on it: a row of 44 px slabs around 14 px labels looked bloated, and buttons of three heights looked noisy (#7040, #7165).
    An input can carry no hit area, so on touch it gives up 8 px of tap height to line up with the buttons beside it.
+   A hand-built control that paints its whole target takes `touch-target` (`min-height` and `min-width` of `--touch-target` on a coarse pointer), or `coarse:min-h-(--touch-target)` for the height alone.
    Neighbours narrower than 44 px keep 8 px apart, or their hit areas overlap and a tap at one's edge lands on the other; a crowded touch row gets a hit-test spec (`e2e/filter-bar-layout.spec.ts`, "each control takes the taps on its own face").
    On a fine pointer text buttons come in three heights, `xs` 28, `sm` 32 and `default` 36 px; a call site does not set its own.
    Enforced in `Button`, `Input`, `SelectTrigger`, `Switch` and `ToggleGroup`.
@@ -123,7 +124,7 @@ The tokens themselves are defined in `src/index.css`; the rules below say which 
 
 ## Accessibility
 
-- **ARIA roles in active use:** `toolbar`, `dialog`, `alertdialog`, `menuitem`, `menuitemradio`, `option`, `listbox`, `status`, `region`, `tooltip`, `group`.
+- **ARIA roles.**
   Tables intentionally lack `role="grid"`.
   Every custom interactive element needs a `role` + `aria-label`.
 - **Announcer.**
@@ -266,7 +267,7 @@ The cross-feature primitives most worth knowing (not exhaustive — see `src/com
   A view's title starts its column's edge.
 - **ListViewState** (`src/components/common/`) — wraps list + empty + loading + error states.
 - **FeatureErrorBoundary** (`src/components/common/`) — wrap each view inside the dispatcher so a crashed view doesn't take down the shell.
-- **TagValuePicker** (`src/components/properties/`) / **InlinePicker** (`src/components/editor-toolbar/`) — keyboard-navigable value pickers.
+- **InlinePicker** (`src/components/editor-toolbar/`) — keyboard-navigable value picker.
 
 ## Conventional patterns
 
@@ -308,8 +309,8 @@ The cross-feature primitives most worth knowing (not exhaustive — see `src/com
   Each has a `deleted` variant.
 - **Scroll areas.**
   Use the `ScrollArea` primitive for any scroller that needs styled scrollbars on touch (coarse pointers get a thicker thumb).
-- **`@floating-ui/dom`** for popover placement (`computePosition` + `offset() + flip() + shift()`).
-  Never hand-roll coordinate math.
+- **Overlays go through the Radix primitives** in `src/components/ui/` (`Popover`, `Dialog`, `Tooltip`, …), never a hand-rolled one.
+  `@floating-ui/dom` (`computePosition` + `offset() + flip() + shift()`) is for DOM created outside React, such as the editor's suggestion popups (`src/editor/suggestion-renderer.ts`); never hand-roll coordinate math.
 
 ## App-specific features
 
@@ -402,8 +403,8 @@ The non-obvious ones — duplicates of rules stated above are intentionally omit
 - **Property type initialisation must be type-aware.**
   Use `buildInitParams()` in `property-save-utils.ts`.
   It returns `null` for every definition `opensDraftRow()` names (text / select / url / ref, and any definition that holds several values), which have no valid empty initializer, so the caller opens a draft row instead of sending `valueText: ''`, a null ref or a scalar where a list belongs, which the backend refuses.
-- **Filters use names, not ULIDs.**
-  Resolve via `TagValuePicker`.
+- **A filter picker searches by name and emits what its surface's filter takes.**
+  Some filters take a name, others an id (the Pages and backlinks tag filters take the tag's id, via `TagPickerEditor`); the user never types or sees a ULID.
 - **SVG interactive elements need explicit keyboard support.**
   `tabindex="0"`, `role="button"`, `keydown` handlers for Enter / Space.
   For touch, add an invisible larger hit area.
