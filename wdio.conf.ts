@@ -823,11 +823,7 @@ const rescuedLogLabels = new Set<string>()
  * (`log_dir_for_app_data`, src-tauri/src/lib.rs), and `AGARIC_DATA_DIR` is the
  * per-session `mkdtemp` sandbox — which `afterSession` deletes unconditionally,
  * including after a failure. So the one artefact that carries the BACKEND's
- * account of a red run was being removed exactly when it was needed, and the
- * workflow's "Upload WebdriverIO logs" step, globbing `**\/*.log` from the repo
- * root, shipped three unrelated `node_modules/spdx-*` files instead — 1114
- * bytes of noise, byte-identical across all three failing runs, which is how a
- * step can look like evidence for weeks while collecting none.
+ * account of a red run was being removed exactly when it was needed.
  *
  * Copied into `ARTIFACTS_DIR`, which the workflow already uploads.
  * Best-effort: a diagnostics failure must never mask the real test failure.
@@ -867,7 +863,8 @@ function removeSandbox(): void {
     if (sandboxRunDir) console.warn(`[sandbox] kept for inspection: ${sandboxRunDir}`)
     return
   }
-  if (sandboxRunDir) rmSync(sandboxRunDir, { recursive: true, force: true })
+  if (sandboxRunDir)
+    rmSync(sandboxRunDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
   sandboxRunDir = undefined
   sandboxVaultDir = undefined
 }
