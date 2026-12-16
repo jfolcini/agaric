@@ -13,6 +13,11 @@ import { join } from 'node:path'
 import test from 'node:test'
 
 import {
+  initScratchRepo,
+  scrubbedGitEnv,
+  withScrubbedProcessEnv,
+} from './lib/git-scratch-guard.mjs'
+import {
   archive,
   demoteHeadings,
   hundredOf,
@@ -100,13 +105,21 @@ function scratchRepo() {
   write('session-150-b.md', '# Session 150 — b\n\nCI timed out twice.\n')
   write('session-201-c.md', '# Session 201 — c\n\nReflected: sessions 1–150\n')
   writeFileSync(join(root, 'NOTES.md'), 'Read [b](docs/session-log/session-150-b.md#x).\n')
+  const git = initScratchRepo(root, scrubbedGitEnv(root))
+  git('add', '-A')
+  // Untracked, as a worktree under a gitignored folder is: left alone.
+  writeFileSync(join(root, 'UNTRACKED.md'), 'Read [b](docs/session-log/session-150-b.md).\n')
   return { root, dir }
 }
+
+/** Runs `archive` on the scratch repo with git's ambient hook context scrubbed. */
+const archiveIn = (root, dryRun) => withScrubbedProcessEnv(root, () => archive(root, dryRun))
 
 void test('archive folds the closed hundred, relinks, and moves every archive header on', () => {
   const { root, dir } = scratchRepo()
   try {
-    archive(root, false)
+    const relinked = archiveIn(root, false)
+    assert.deepEqual(relinked, ['NOTES.md', 'docs/session-log/sessions-0101-0200.md'])
     assert.deepEqual(readdirSync(dir).toSorted(), [
       'README.md',
       'session-201-c.md',
@@ -133,6 +146,10 @@ void test('archive folds the closed hundred, relinks, and moves every archive he
       readFileSync(join(root, 'NOTES.md'), 'utf8'),
       'Read [b](docs/session-log/sessions-0101-0200.md).\n',
     )
+    assert.equal(
+      readFileSync(join(root, 'UNTRACKED.md'), 'utf8'),
+      'Read [b](docs/session-log/session-150-b.md).\n',
+    )
   } finally {
     rmSync(root, { recursive: true, force: true })
   }
@@ -142,7 +159,7 @@ void test('archive refuses a hundred whose archive already exists, and changes n
   const { root, dir } = scratchRepo()
   try {
     writeFileSync(join(dir, 'sessions-0101-0200.md'), '# taken\n')
-    assert.throws(() => archive(root, false), /sessions-0101-0200\.md already exists/)
+    assert.throws(() => archiveIn(root, false), /sessions-0101-0200\.md already exists/)
     assert.ok(existsSync(join(dir, 'session-101-a.md')))
     assert.equal(readFileSync(join(dir, 'sessions-0101-0200.md'), 'utf8'), '# taken\n')
   } finally {
@@ -154,7 +171,7 @@ void test('a dry run changes nothing', () => {
   const { root, dir } = scratchRepo()
   try {
     const before = readdirSync(dir).toSorted()
-    archive(root, true)
+    archiveIn(root, true)
     assert.deepEqual(readdirSync(dir).toSorted(), before)
   } finally {
     rmSync(root, { recursive: true, force: true })
@@ -235,4 +252,13 @@ void test('every archive in the repo splits into exactly its session headings', 
     assert.ok(headings > 0, `${name} has no session headings`)
     assert.equal(splitArchive(text).length, headings, name)
   }
+})
+
+void test('a lesson heading takes its title from an old archive’s `### Session N — title` line', () => {
+  const old = {
+    num: 853,
+    suffix: '',
+    text: '## Session 853\n\n### Session 853 — old shape\n\n**Lessons learned:** a trap.',
+  }
+  assert.match(renderDigest([old], { from: 853, to: 853 }), /^### 853: old shape$/m)
 })

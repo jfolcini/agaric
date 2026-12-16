@@ -5,7 +5,8 @@
 // their keep). Read from the tools themselves, so the list moves with a bump.
 //
 // Usage: node scripts/lint-catalog.mjs [FILTER]
-//   FILTER keeps the rules whose name or description holds it (case ignored).
+//   FILTER keeps the rules whose name (and, for Rust, description) holds it,
+//   case ignored: oxlint gives no description.
 
 import { spawnSync } from 'node:child_process'
 import { readdirSync, readFileSync, realpathSync } from 'node:fs'

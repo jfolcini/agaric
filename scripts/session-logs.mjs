@@ -14,10 +14,8 @@
 //       archives and the individual files alike, so a range may cover a partial
 //       hundred. RANGE is `new` (the default: after the last reflection),
 //       `all`, `latest` (the newest hundred), `N` or `A-B`.
-//   node scripts/session-logs.mjs last-reflected
-//       Print the last session a reflection covered, from the
-//       `Reflected: sessions A–B` line its own log carries, or 0.
 
+import { spawnSync } from 'node:child_process'
 import {
   existsSync,
   readdirSync,
@@ -110,7 +108,8 @@ export function readSessions(dir) {
   return sessions.toSorted((a, b) => b.num - a.num || b.suffix.localeCompare(a.suffix))
 }
 
-const titleOf = (s) => (/^#{1,2} Session \S+\s*[—:-]?\s*(.*)$/m.exec(s.text)?.[1] ?? '').trim()
+// Some old archives put the title on a `### Session N — title` line under a bare `## Session N`.
+const titleOf = (s) => (/^#{1,3} Session \S+[ \t]*[—:-][ \t]*(.+)$/m.exec(s.text)?.[1] ?? '').trim()
 const idOf = (s) => `${s.num}${s.suffix}`
 
 // ---------------------------------------------------------------- archive ---
@@ -205,38 +204,36 @@ export function archive(root, dryRun) {
     readFileSync(readme, 'utf8').replace(/… `sessions-\d{4}-\d{4}\.md`/, `… \`${lastArchive}\``),
   )
 
-  let relinked = 0
-  for (const path of markdownFiles(root)) {
-    const text = readFileSync(path, 'utf8')
+  const relinked = []
+  // The new archives are not tracked yet, and hold the links the folded files had.
+  const newArchives = plans.map((p) => `docs/session-log/${p.archive}`)
+  for (const path of new Set([...trackedMarkdown(root), ...newArchives])) {
+    const text = readFileSync(join(root, path), 'utf8')
     const next = rewriteLinks(text, archiveOf)
     if (next !== text) {
-      writeFileSync(path, next)
-      relinked++
+      writeFileSync(join(root, path), next)
+      relinked.push(path)
     }
   }
+  const add = ['docs/session-log', ...relinked.filter((p) => !p.startsWith('docs/session-log/'))]
   console.log(
-    `Relinked ${relinked} files. Review the diff, then commit (the immutability guard needs the skip):`,
+    `Relinked ${relinked.length} files. Review the diff, then commit (the immutability guard needs the skip):`,
   )
   console.log(
-    `  git add -A docs/session-log && SKIP=session-log-immutable git commit -s -m "docs(session-log): archive sessions ${plans[0].first}–${boundary}"`,
+    `  git add -A ${add.join(' ')} && SKIP=session-log-immutable git commit -s -m "docs(session-log): archive sessions ${plans[0].first}–${boundary}"`,
   )
+  return relinked
 }
 
-/** The repo's markdown files, skipping dependency and build trees. */
-function markdownFiles(root) {
-  const skip = new Set(['node_modules', 'target', '.git', 'dist'])
-  const out = []
-  const walk = (dir) => {
-    for (const e of readdirSync(dir, { withFileTypes: true })) {
-      if (e.isDirectory()) {
-        if (!skip.has(e.name)) walk(join(dir, e.name))
-      } else if (e.name.endsWith('.md')) {
-        out.push(join(dir, e.name))
-      }
-    }
+/** The tracked markdown files under `root` that are still on disk, relative to it. */
+function trackedMarkdown(root) {
+  const r = spawnSync('git', ['-C', root, 'ls-files', '-z', '--', '*.md'], { encoding: 'utf8' })
+  if (r.error !== undefined || r.status !== 0) {
+    throw new Error(
+      `git ls-files failed, so no link was rewritten: ${r.error?.message ?? r.stderr.trim()}`,
+    )
   }
-  walk(root)
-  return out
+  return r.stdout.split('\0').filter((p) => p !== '' && existsSync(join(root, p)))
 }
 
 // ----------------------------------------------------------------- digest ---
@@ -249,8 +246,11 @@ const CHECKLIST = /^(\*\*)?(ran|red|suites run|verification|checks|tests?)\b[^.]
 const FRICTION =
   /\b(trap|gotcha|pitfall|surpris\w*|wasted?|stuck|hung|hangs?|flak\w*|broke|broken|fail(ed|ing|ures?)?|wrong|mistake\w*|forgot|missed|lesson\w*|regress\w*|revert\w*|retr(y|ied|ies)|re-?ran|re-?run|timed? ?out|timeouts?|OOM|out of memory|no space|ENOSPC|conflicts?|stale|drift\w*|premise|workaround\w*|aborted?)\b/i
 
-/** Topic themes a friction sentence is filed under; the first match need not be the only one. */
-/** @type {Array<[string, RegExp]>} */
+/**
+ * Topic themes a friction sentence is filed under; it can fall under several.
+ *
+ * @type {Array<[string, RegExp]>}
+ */
 export const THEMES = [
   ['maintainer corrections', /\bmaintainer\b|\bjfolcini\b|\bjavier\b/i],
   [
@@ -381,7 +381,7 @@ export function renderDigest(sessions, { from, to }, { examples = 8, notes = 40 
   const out = [
     `# Session-log digest: sessions ${from}–${to}`,
     '',
-    `${sessions.length} sessions, newest first. A friction sentence names a failure, a retry, a trap or a correction; a theme counts the sessions with one. Read a session in full with \`grep -n '^## Session N ' docs/session-log/sessions-*.md\` or its \`session-N-*.md\` file.`,
+    `${sessions.length} sessions, newest first. A friction sentence names a failure, a retry, a trap or a correction; a theme counts the sessions with one. Read a session in full with \`grep -nE '^## Session N( |$)' docs/session-log/sessions-*.md\` or its \`session-N-*.md\` file.`,
     '',
     `| theme | sessions | newest | ${recent.map((b) => `${b}–${b + 99}`).join(' | ')} |`,
     `| --- | --- | --- | ${recent.map(() => '---').join(' | ')} |`,
@@ -457,11 +457,9 @@ function main() {
     archive(root, dryRun)
   } else if (command === 'digest') {
     digest(root, args)
-  } else if (command === 'last-reflected') {
-    console.log(lastReflected(readSessions(join(root, 'docs/session-log'))))
   } else {
     throw new Error(
-      'usage: session-logs.mjs archive [--dry-run] | digest [RANGE] [--examples N] [--notes N] | last-reflected',
+      'usage: session-logs.mjs archive [--dry-run] | digest [RANGE] [--examples N] [--notes N]',
     )
   }
 }

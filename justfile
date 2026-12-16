@@ -270,7 +270,7 @@ session-digest range="new" *ARGS:
 session-archive *ARGS:
     node scripts/session-logs.mjs archive {{ ARGS }}
 
-# The oxlint and clippy rules on offer but not turned on, or only those whose name or description holds FILTER.
+# The oxlint and clippy rules on offer but not turned on, or only those whose name (and, for Rust, description) holds FILTER.
 [group('reflect')]
 lint-catalog filter="":
     node scripts/lint-catalog.mjs {{ filter }}
