@@ -600,6 +600,7 @@ jobs:
           scripts/next-session-log.test.mjs
           scripts/session-logs.test.mjs
           scripts/lint-catalog.test.mjs
+          scripts/falsify.test.mjs
           scripts/merge-ready.test.mjs
           scripts/appimage-xdg-open.test.mjs
           || { cat "$RUNNER_TEMP/node-test.log"; exit 1; }
