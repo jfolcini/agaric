@@ -2041,10 +2041,13 @@ describe('#3083 conformance-coverage ratchet', () => {
     ...loadSkipSet('DRIFT_SKIP'),
     ...loadSkipSet('BACKEND_ONLY_WRITE'),
   ])
+  // A command the mock only stubs (`COMMANDS_BACKEND_ONLY`) is covered by any
+  // fixture that drives it, since the backend leg pins it.
   const fixtureOpCommands = new Set<string>()
   for (const fx of fixtures) {
-    if (snapshotSkipped.has(fx.name)) continue
-    for (const c of fx.opCommands) if (!(c in COMMANDS_BACKEND_ONLY)) fixtureOpCommands.add(c)
+    for (const c of fx.opCommands) {
+      if (c in COMMANDS_BACKEND_ONLY || !snapshotSkipped.has(fx.name)) fixtureOpCommands.add(c)
+    }
   }
 
   // #3347 — the same idea for reads: a query step's `command` IS the IPC
@@ -2113,8 +2116,7 @@ describe('#3083 conformance-coverage ratchet', () => {
 
   it('every mutating command has a conformance fixture or a justified allowlist waiver', () => {
     const uncovered = mutatingCommands.filter(
-      (c) =>
-        !fixtureOpCommands.has(c) && !(c in NO_FIXTURE_ALLOWLIST) && !(c in COMMANDS_BACKEND_ONLY),
+      (c) => !fixtureOpCommands.has(c) && !(c in NO_FIXTURE_ALLOWLIST),
     )
     expect(
       uncovered,

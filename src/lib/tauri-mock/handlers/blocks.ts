@@ -1224,7 +1224,7 @@ function validateMove(blockId: string, newParentId: string | null): void {
       .map((c) => c['id'] as string)
     if (level.length === 0) break
   }
-  if (ancestors.length - 1 + 1 + subtreeDepth > MAX_BLOCK_DEPTH) {
+  if (ancestors.length + subtreeDepth > MAX_BLOCK_DEPTH) {
     throw validationRejection(`maximum nesting depth of ${MAX_BLOCK_DEPTH} exceeded`)
   }
 }
