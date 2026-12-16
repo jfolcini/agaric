@@ -53,6 +53,14 @@ void test('text that is not there exactly once is refused, and nothing runs', ()
   })
 })
 
+void test('several command arguments keep their quoting', () => {
+  withFile('limit = 100\n', (file) => {
+    const r = falsify(file, '100', '101', '--', 'grep', '-q', 'limit = (100)', '-E', file)
+    assert.equal(r.status, 0, r.stdout + r.stderr)
+    assert.match(r.stdout, /caught \(exit 1\)/)
+  })
+})
+
 void test('a killed run still puts the file back', () => {
   withFile('limit = 100\n', (file) => {
     const r = spawnSync('node', [SCRIPT, file, '100', '101', '--', 'kill -TERM $PPID; sleep 2'], {

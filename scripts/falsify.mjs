@@ -3,8 +3,9 @@
 // the file whatever happens (AGENTS.md § Acceptance is falsification).
 //
 // Usage: node scripts/falsify.mjs <file> <old> <new> -- <command…>
-//   <old> must occur exactly once in <file>. The command runs under `bash -c`
-//   from the current directory. Exit 0 when it failed (the mutation was
+//   <old> must occur exactly once in <file>. One command argument runs as a
+//   shell line under `bash -c`; several run as an argv, keeping their quoting.
+//   It runs from the current directory. Exit 0 when it failed (the mutation was
 //   caught), 1 when it passed (the mutation survived), 2 on a usage error.
 //
 // The backup goes to a directory of its own and its path is printed first, so a
@@ -25,6 +26,7 @@ import process from 'node:process'
 
 /**
  * Mutates `file`, runs `command`, restores `file`; resolves to the command's exit status.
+ * @param {string[]} command one shell line, or an argv
  * The spawn is async so a SIGINT or SIGTERM reaches the handler that restores the file.
  */
 export async function falsify(file, oldText, newText, command, { log = console.log } = {}) {
@@ -53,7 +55,9 @@ export async function falsify(file, oldText, newText, command, { log = console.l
   process.once('SIGTERM', onSignal)
   try {
     writeFileSync(path, mutated)
-    child = spawn('bash', ['-c', command], { stdio: 'inherit' })
+    const argv =
+      command.length === 1 ? ['-c', command[0] ?? ''] : ['-c', '"$@"', 'falsify', ...command]
+    child = spawn('bash', argv, { stdio: 'inherit' })
     const proc = child
     return await new Promise((done, fail) => {
       proc.once('error', fail)
@@ -74,7 +78,7 @@ async function main() {
     process.exit(2)
   }
   const [file = '', oldText = '', newText = ''] = args
-  const status = await falsify(file, oldText, newText, args.slice(4).join(' '))
+  const status = await falsify(file, oldText, newText, args.slice(4))
   if (status === 0) {
     console.log('falsify: SURVIVED. The command passed with the mutation in place.')
     process.exit(1)

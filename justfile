@@ -229,7 +229,7 @@ ipc-check: gen-bindings _require-npm
 # the write location; cargo's `--workspace` (after the `--`) is what forces the
 # leaf crates to actually compile so their queries get captured. `--tests` so
 # test-only query drift is captured too.
-# A failed prepare (a compile error, a kill, a full disk) has already pruned
+# A failed prepare (a compile error, Ctrl-C, a full disk) has already pruned
 # every query it did not reach, so the recipe puts the cache back on failure.
 # Regenerate the committed sqlx offline cache (src-tauri/.sqlx) after changing SQL.
 [group('codegen')]
@@ -240,9 +240,13 @@ gen-sqlx:
     snap="$(mktemp -d)"
     trap 'rm -rf "$snap"' EXIT
     cp -a .sqlx "$snap/"
-    if ! ../scripts/heavy-lock.sh cargo sqlx prepare --workspace -- --workspace --tests; then
+    restore() {
       rm -rf .sqlx && cp -a "$snap/.sqlx" .
-      echo "gen-sqlx failed; src-tauri/.sqlx is back as it was. Fix the build, then rerun." >&2
+      echo "gen-sqlx did not finish; src-tauri/.sqlx is back as it was. Fix the build, then rerun." >&2
+    }
+    trap 'restore; exit 130' INT TERM
+    if ! ../scripts/heavy-lock.sh cargo sqlx prepare --workspace -- --workspace --tests; then
+      restore
       exit 1
     fi
 
