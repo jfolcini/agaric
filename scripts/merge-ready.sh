@@ -11,6 +11,8 @@
 #   required checks   `validate / validate-all`, `e2e-tauri-gate` and `dco` are
 #                     all success on the PR's current head sha (a missing or
 #                     still-running one fails)
+#   other checks      every other check run on that head has completed as
+#                     success, skipped or neutral (a running one fails)
 #   review            the newest APPROVED or CHANGES_REQUESTED review (a COMMENTED
 #                     one decides nothing) is APPROVED on that same head
 #                     sha, or every changed file is Markdown, which the
@@ -92,6 +94,18 @@ else
       *) fail "$want: $verdict on $(short "$HEAD")" ;;
     esac
   done
+  # Only `build` and `android-build` see a Tauri or Gradle mismatch, and neither
+  # is required: a PR merged with them cancelled reddened main.
+  required=$(printf '%s\n' "${REQUIRED_CHECKS[@]}" | jq -Rsc 'split("\n") | map(select(. != ""))')
+  others=$(jq -r --argjson req "$required" '
+    [.[] | select(.name as $n | any($req[]; $n == . or ($n | endswith(" / " + .))) | not)
+      | select(.status != "completed" or (.conclusion | IN("success", "skipped", "neutral") | not))
+      | "\(.name) \(if .status == "completed" then .conclusion else .status end)"] | join(", ")' <<<"$runs")
+  if [ -z "$others" ]; then
+    pass "other checks: every other check run on $(short "$HEAD") finished without failing"
+  else
+    fail "other checks: $others on $(short "$HEAD")"
+  fi
 fi
 
 # ── the review ─────────────────────────────────────────────────────

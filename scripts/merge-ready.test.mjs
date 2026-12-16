@@ -86,7 +86,7 @@ const setCheck = (routes, name, patch) => {
 void test('green: every check passes and the exit code is 0', () => {
   const r = run()
   assert.equal(r.status, 0, r.out)
-  assert.equal(r.out.split('\n').filter((l) => l.startsWith('ok')).length, 8, r.out)
+  assert.equal(r.out.split('\n').filter((l) => l.startsWith('ok')).length, 9, r.out)
   assert.ok(!r.out.includes('FAIL'), r.out)
   assert.ok(r.out.endsWith('ready to merge\n'), r.out)
   assert.ok(line(r.out, 'main CI').includes('run 43715117315 on 2eff170'), r.out)
@@ -127,6 +127,16 @@ for (const name of ['validate / validate-all', 'e2e-tauri-gate', 'dco']) {
     assertFailsOnly(missing, name, 'no check run')
   })
 }
+
+void test('other checks: a running or cancelled check that is not required still fails', () => {
+  const running = run((routes) =>
+    setCheck(routes, 'build', { status: 'in_progress', conclusion: null }),
+  )
+  assertFailsOnly(running, 'other checks', 'build in_progress')
+
+  const cancelled = run((routes) => setCheck(routes, 'android-build', { conclusion: 'cancelled' }))
+  assertFailsOnly(cancelled, 'other checks', 'android-build cancelled')
+})
 
 void test('required check: a check that merely contains the name does not count', () => {
   // The recording holds `stop-after-dco` (skipped) next to `dco`; with `dco` gone it must not stand in.

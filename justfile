@@ -96,6 +96,12 @@ test-be-related *ARGS:
 e2e-related *ARGS:
     bash scripts/e2e-related.sh --worktree "$@"
 
+# Show a test can fail: replace OLD (exactly once) with NEW in FILE, run the command after `--`, restore FILE whatever happens. Exit 0 when the command failed.
+[group('test')]
+[positional-arguments]
+falsify file old new *CMD:
+    node scripts/falsify.mjs "$@"
+
 # Rebuild e2e/coverage-map.json, which `just e2e-related` picks Playwright specs by: runs the whole mock lane and the whole bridge lane with coverage on, about an hour, then records the `src/` files each spec executed.
 [group('test')]
 e2e-coverage-map: _require-npm
@@ -223,10 +229,22 @@ ipc-check: gen-bindings _require-npm
 # the write location; cargo's `--workspace` (after the `--`) is what forces the
 # leaf crates to actually compile so their queries get captured. `--tests` so
 # test-only query drift is captured too.
+# A failed prepare (a compile error, a kill, a full disk) has already pruned
+# every query it did not reach, so the recipe puts the cache back on failure.
 # Regenerate the committed sqlx offline cache (src-tauri/.sqlx) after changing SQL.
 [group('codegen')]
 gen-sqlx:
-    cd src-tauri && ../scripts/heavy-lock.sh cargo sqlx prepare --workspace -- --workspace --tests
+    #!/usr/bin/env bash
+    set -euo pipefail
+    cd src-tauri
+    snap="$(mktemp -d)"
+    trap 'rm -rf "$snap"' EXIT
+    cp -a .sqlx "$snap/"
+    if ! ../scripts/heavy-lock.sh cargo sqlx prepare --workspace -- --workspace --tests; then
+      rm -rf .sqlx && cp -a "$snap/.sqlx" .
+      echo "gen-sqlx failed; src-tauri/.sqlx is back as it was. Fix the build, then rerun." >&2
+      exit 1
+    fi
 
 # --- Supply-chain pins (AGENTS.md § Supply-chain pinning) -----------------
 
