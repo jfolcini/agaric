@@ -78,8 +78,6 @@ A worktree's `node_modules` is a symlink to the main checkout's (`scripts/seed-w
 
 ## Guards keyed on paths
 
-Removing the last file of a kind (the last `.py`) trips a fail-closed "found zero" wiring check and leaves dead extension lists: grep `scripts/` and `prek.toml` for the extension first.
-
 Splitting a file breaks path-keyed guards even for a verbatim move. Rebase onto `origin/main` first so the guards run locally, then:
 
 - Re-anchor only the moved files: `node scripts/check-dynamic-sql.mjs --update-baseline <path>...`. Never `--all`, and never hand-edit the baseline: both launder unrelated drift into your diff.
