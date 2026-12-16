@@ -152,8 +152,8 @@ The parsing rules match the Logseq/Markdown importer, so inline entry and file i
   A ref-typed key takes a block id, a `[[Title]]` or a plain title of a page in the block's space (by title, ignoring case, then by alias; the oldest page where several match).
   A key with no definition is written as text — no definition is created for it, so it won't appear in Settings → Properties until you declare it.
 - If the key already has a value on the block, the inline write **updates** it (same upsert as the drawer).
-- A line is stripped **only after its property write succeeds.**
-  If the write is rejected (invalid select option, unparseable number, backend error), the line stays as literal text — nothing you typed is lost — and a single "Kept as text: …" toast names each such line (for a bad `repeat` rule, the toast says what is wrong with it).
+- The line is stripped as the block is left, and the rest of what you typed is saved at once.
+  If the write is rejected (invalid select option, unparseable number, backend error), the line comes back as literal text — nothing you typed is lost — and a single "Kept as text: …" toast names each such line (for a bad `repeat` rule, the toast says what is wrong with it).
 - **Empty values are not committed.**
   `key::` (with the trailing space but no value) followed by blur writes nothing and the text stays literal (the backend rejects empty property values).
 - Reserved, exporter-managed keys are never parsed inline, in any spelling; those lines stay literal.
