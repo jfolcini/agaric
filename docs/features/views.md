@@ -293,7 +293,7 @@ Not a sidebar entry — reached by clicking a page chip, the title in a list, a 
 - **Page kebab menu (PageHeaderMenu)**, its rows in separated groups: Add (Add alias, Add tag, Properties…, Insert emoji); View (Open outline, Page history, Show in graph, Open in new tab); Template (Save as template, Set as journal template); Edit (Undo, Redo, Edit as page / Edit as blocks, Edit as Markdown — the page as one markdown buffer, in place of its blocks, see [editor.md](editor.md#edit-as-markdown) — and Move to space).
   Then *Export*, a submenu that opens in place on a desktop and drills in on a phone's menu sheet: Copy app link (the page's `agaric://page/<id>` link; see [agent-access.md](agent-access.md#agaric-deep-links)), Copy as Markdown, Save as Markdown file (see [import-export.md](import-export.md#per-page-export)) and Print… (not on Android; see [appearance.md](appearance.md)).
   Delete page sits alone at the bottom.
-- **Zoom into a block** to focus on a sub-tree: breadcrumb at the top, click parts to zoom out.
+- **Zoom into a block** to focus on a sub-tree: breadcrumb at the top, click parts to zoom out; each zoom is a Back / Forward step ([Back and Forward](#back-and-forward)).
 - **Image lightbox / PDF viewer**: opens for inline attachments.
 
 ## Tabs
@@ -337,6 +337,8 @@ A touch phone and Settings do not show it; on a phone the search sheet's all-pag
 
 Browser-style **Back** and **Forward** arrows sit in the header on every view except on a touch phone.
 They step through the journal days, pages and views visited in the current space.
+Zooming a page into a block, or back out, is a step too: Back returns to the zoom before it, Forward goes back in, and the zoom stays with the page in its tab, through a tab switch, a closed tab reopened and a restart.
+A journal day's zoom is not a step; there the back gesture zooms out first.
 `Ctrl+Alt+←` / `Ctrl+Alt+→` and the mouse's back and forward buttons do the same ([keyboard.md](keyboard.md)).
 Android's back gesture, the phone's way back, walks the same history.
 

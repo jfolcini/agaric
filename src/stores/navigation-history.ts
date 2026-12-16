@@ -2,10 +2,11 @@
  * Navigation history — the header's browser-style Back / Forward.
  *
  * Records a `NavLocation` whenever the place on screen changes: the view, the
- * page on top of the active tab, or the journal's mode and period. Recording
- * waits for a microtask, so one user action that writes several stores
- * (opening a page writes tabs then navigation; switching space rewrites every
- * per-space store) lands as ONE entry, read after the stores have settled.
+ * page on top of the active tab and the block it is zoomed into, or the
+ * journal's mode and period. Recording waits for a microtask, so one user
+ * action that writes several stores (opening a page writes tabs then
+ * navigation; switching space rewrites every per-space store) lands as ONE
+ * entry, read after the stores have settled.
  *
  * Back / Forward move the index, then replay the location. The recorder then
  * finds the screen equal to the current entry and records nothing. A replay
@@ -53,7 +54,9 @@ function currentNavLocation(): NavLocation | null {
     const tab = tabs[activeTabIndex]
     const top = tab?.pageStack.at(-1)
     if (tab === undefined || top === undefined) return null
-    return { kind: 'page', tabId: tab.id, pageId: top.pageId, title: top.title }
+    const loc: NavLocation = { kind: 'page', tabId: tab.id, pageId: top.pageId, title: top.title }
+    if (top.zoomedBlockId !== undefined) loc.zoomedBlockId = top.zoomedBlockId
+    return loc
   }
   return { kind: 'view', view }
 }
@@ -64,7 +67,12 @@ function sameLocation(a: NavLocation, b: NavLocation): boolean {
       return b.kind === 'journal' && a.mode === b.mode && a.date === b.date
     }
     case 'page': {
-      return b.kind === 'page' && a.tabId === b.tabId && a.pageId === b.pageId
+      return (
+        b.kind === 'page' &&
+        a.tabId === b.tabId &&
+        a.pageId === b.pageId &&
+        a.zoomedBlockId === b.zoomedBlockId
+      )
     }
     case 'view': {
       return b.kind === 'view' && a.view === b.view
@@ -118,6 +126,11 @@ function isDeletedPage(loc: NavLocation): boolean {
 }
 
 function replayPage(loc: Extract<NavLocation, { kind: 'page' }>): void {
+  openPage(loc)
+  useTabsStore.getState().setZoom(loc.pageId, loc.zoomedBlockId ?? null)
+}
+
+function openPage(loc: Extract<NavLocation, { kind: 'page' }>): void {
   const tabsStore = useTabsStore.getState()
   const tabIndex = tabsStore.tabs.findIndex((tab) => tab.id === loc.tabId)
   if (tabIndex !== -1) tabsStore.switchTab(tabIndex)

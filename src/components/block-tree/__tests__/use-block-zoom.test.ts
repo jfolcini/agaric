@@ -15,12 +15,15 @@
  */
 
 import { act, renderHook } from '@testing-library/react'
+import { useState } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { makeBlock } from '@/__tests__/fixtures'
 import { useBlockZoom } from '@/components/block-tree/use-block-zoom'
 import { __resetBackHandlersForTests, runBackChain } from '@/lib/back-chain'
 import type { FlatBlock } from '@/lib/tree-utils'
+import { useNavigationStore } from '@/stores/navigation'
+import { LEGACY_SPACE_KEY, useSpaceStore } from '@/stores/space'
 
 vi.mock('@/lib/tree-utils', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/tree-utils')>()
@@ -286,6 +289,75 @@ describe('useBlockZoom', () => {
       unmount()
 
       expect(runBackChain()).toBe(false)
+    })
+  })
+
+  describe('zoom held in the navigation history (#7455)', () => {
+    /** A tree whose zoom lives outside it, the way `PageEditor` keeps it on the tab. */
+    function renderHeld(initial: string | null = null) {
+      const set = vi.fn()
+      const hook = renderHook(() => {
+        const [held, setHeld] = useState<string | null>(initial)
+        return useBlockZoom(allBlocks, allBlocks, NO_COLLAPSE, undefined, {
+          zoomedBlockId: held,
+          setZoomedBlockId: (id) => {
+            set(id)
+            setHeld(id)
+          },
+        })
+      })
+      return { ...hook, set }
+    }
+
+    beforeEach(() => {
+      __resetBackHandlersForTests()
+      useSpaceStore.setState({ currentSpaceId: null })
+      useNavigationStore.setState({ navHistoryBySpace: {} })
+    })
+
+    it('shows the held zoom and writes every zoom through the holder', () => {
+      const { result, set } = renderHeld('B')
+      expect(result.current.zoomedBlockId).toBe('B')
+      expect(result.current.breadcrumbs.map((b) => b.id)).toEqual(['A', 'B'])
+
+      act(() => {
+        result.current.zoomIn('C')
+      })
+      act(() => {
+        result.current.zoomToRoot()
+      })
+      expect(set.mock.calls).toEqual([['C'], [null]])
+      expect(result.current.zoomedBlockId).toBeNull()
+    })
+
+    it('leaves a back press to the history while it can go Back', () => {
+      useNavigationStore.setState({
+        navHistoryBySpace: {
+          [LEGACY_SPACE_KEY]: {
+            entries: [
+              { kind: 'view', view: 'pages' },
+              { kind: 'page', tabId: '0', pageId: 'P', title: 'P', zoomedBlockId: 'B' },
+            ],
+            index: 1,
+          },
+        },
+      })
+      const { result, set } = renderHeld('B')
+
+      expect(runBackChain()).toBe(false)
+      expect(set).not.toHaveBeenCalled()
+      expect(result.current.zoomedBlockId).toBe('B')
+    })
+
+    it('zooms out one level on a back press with no history to walk', () => {
+      const { result } = renderHeld('C')
+
+      let handled = false
+      act(() => {
+        handled = runBackChain()
+      })
+      expect(handled).toBe(true)
+      expect(result.current.zoomedBlockId).toBe('B')
     })
   })
 

@@ -16,6 +16,8 @@ import type { Ref } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
+import type { HeldZoom } from '@/components/block-tree/use-block-zoom'
+
 // ── Mock BlockTree ──────────────────────────────────────────────────
 // BlockTree is heavy (DnD, TipTap, viewport observer). Mock it to a
 // simple div that exposes the parentId prop for verification.
@@ -32,20 +34,20 @@ let capturedOnRevealSettled: ((blockId: string, found: boolean) => void) | undef
 let capturedRevealNonce: number | undefined
 // #4551 — the zoom report PageEditor lifts out of BlockTree to retarget the
 // linked-references panel.
-let capturedOnZoomChange: ((id: string | null) => void) | undefined
+let capturedHeldZoom: HeldZoom | undefined
 vi.mock('@/components/editor/BlockTree', () => ({
   BlockTree: (props: {
     parentId?: string
     autoCreateFirstBlock?: boolean
     onRevealSettled?: (blockId: string, found: boolean) => void
     revealNonce?: number
-    onZoomChange?: (id: string | null) => void
+    heldZoom?: HeldZoom
   }) => {
     capturedParentId = props.parentId
     capturedAutoCreateFirstBlock = props.autoCreateFirstBlock
     capturedOnRevealSettled = props.onRevealSettled
     capturedRevealNonce = props.revealNonce
-    capturedOnZoomChange = props.onZoomChange
+    capturedHeldZoom = props.heldZoom
     return (
       <div
         data-testid="block-tree"
@@ -295,7 +297,7 @@ beforeEach(() => {
   capturedAutoCreateFirstBlock = undefined
   capturedOnRevealSettled = undefined
   capturedRevealNonce = undefined
-  capturedOnZoomChange = undefined
+  capturedHeldZoom = undefined
   capturedLinkedRefsPageId = undefined
   capturedPagesTreeSectionProps = undefined
   capturedUnlinkedRefsProps = undefined
@@ -367,30 +369,52 @@ describe('PageEditor', () => {
   // #4551 — the retarget, at the wiring layer the e2e spec exercises
   // end-to-end: BlockTree reports the zoom, PageEditor points the panel at the
   // zoomed block, and zooming back out restores the page.
+  /** The active tab showing `pageId`, as the page editor is opened on it. */
+  function openTab(pageId: string): void {
+    useTabsStore.setState({
+      tabs: [{ id: '0', pageStack: [{ pageId, title: pageId }], label: pageId }],
+      activeTabIndex: 0,
+    })
+  }
+
   it('retargets LinkedReferences at the zoomed block and back', () => {
+    openTab('PAGE_123')
     render(<PageEditor pageId="PAGE_123" title="Test" />)
     expect(capturedLinkedRefsPageId).toBe('PAGE_123')
 
     act(() => {
-      capturedOnZoomChange?.('BLOCK_9')
+      capturedHeldZoom?.setZoomedBlockId('BLOCK_9')
     })
     expect(capturedLinkedRefsPageId).toBe('BLOCK_9')
     expect(screen.getByTestId('linked-references')).toHaveAttribute('data-page-id', 'BLOCK_9')
 
     act(() => {
-      capturedOnZoomChange?.(null)
+      capturedHeldZoom?.setZoomedBlockId(null)
     })
     expect(capturedLinkedRefsPageId).toBe('PAGE_123')
+  })
+
+  // #7455 — the zoom lives on the tab's page entry, so it is history.
+  it('keeps the zoom on the tab, and opens zoomed from it', () => {
+    openTab('PAGE_123')
+    render(<PageEditor pageId="PAGE_123" title="Test" />)
+
+    act(() => {
+      capturedHeldZoom?.setZoomedBlockId('BLOCK_9')
+    })
+    expect(useTabsStore.getState().tabs[0]?.pageStack.at(-1)?.zoomedBlockId).toBe('BLOCK_9')
+    expect(capturedHeldZoom?.zoomedBlockId).toBe('BLOCK_9')
   })
 
   // #4945 review note — navigating away WHILE zoomed. Nothing ordered the zoom
   // reset against the `pageId` change, so the panel could stay pointed at the
   // old page's block on the new page.
   it('retargets LinkedReferences at the new page when pageId changes while zoomed', () => {
+    openTab('PAGE_A')
     const { rerender } = render(<PageEditor pageId="PAGE_A" title="Page A" />)
 
     act(() => {
-      capturedOnZoomChange?.('BLOCK_9')
+      capturedHeldZoom?.setZoomedBlockId('BLOCK_9')
     })
     expect(capturedLinkedRefsPageId).toBe('BLOCK_9')
 
