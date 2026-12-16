@@ -12,7 +12,8 @@
 #                     all success on the PR's current head sha (a missing or
 #                     still-running one fails)
 #   other checks      every other check run on that head has completed as
-#                     success, skipped or neutral (a running one fails)
+#                     success, skipped or neutral (a running one fails); the
+#                     newest run of each name decides
 #   review            the newest APPROVED or CHANGES_REQUESTED review (a COMMENTED
 #                     one decides nothing) is APPROVED on that same head
 #                     sha, or every changed file is Markdown, which the
@@ -95,10 +96,12 @@ else
     esac
   done
   # Only `build` and `android-build` see a Tauri or Gradle mismatch, and neither
-  # is required: a PR merged with them cancelled reddened main.
+  # is required: a PR merged with them cancelled reddened main. Only the newest run
+  # of a name counts: a concurrency group cancels the run a later one replaced.
   required=$(printf '%s\n' "${REQUIRED_CHECKS[@]}" | jq -Rsc 'split("\n") | map(select(. != ""))')
   others=$(jq -r --argjson req "$required" '
-    [.[] | select(.name as $n | any($req[]; $n == . or ($n | endswith(" / " + .))) | not)
+    [group_by(.name)[] | max_by(.id // 0)
+      | select(.name as $n | any($req[]; $n == . or ($n | endswith(" / " + .))) | not)
       | select(.status != "completed" or (.conclusion | IN("success", "skipped", "neutral") | not))
       | "\(.name) \(if .status == "completed" then .conclusion else .status end)"] | join(", ")' <<<"$runs")
   if [ -z "$others" ]; then
