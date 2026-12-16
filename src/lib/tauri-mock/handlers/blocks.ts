@@ -2085,7 +2085,8 @@ export const blocksHandlers = {
   move_block: (args) => {
     const a = args as Record<string, unknown>
     const blockId = a['blockId'] as string
-    validateMove(blockId, (a['newParentId'] as string | null) ?? null)
+    const newParentId = (a['newParentId'] as string | null) ?? null
+    validateMove(blockId, newParentId)
     const b = blocks.get(blockId) as Record<string, unknown>
     const oldParentId = (b['parent_id'] as string | null) ?? null
     // #958 — record `old_position` as the block's 1-based DENSE RANK among its
@@ -2119,7 +2120,6 @@ export const blocksHandlers = {
         return (x['id'] as string).localeCompare(y['id'] as string)
       })
     const oldPosition = oldSiblings.findIndex((s) => s['id'] === blockId) + 1
-    const newParentId = (a['newParentId'] as string | null) ?? null
     // #400: `newIndex` is a 0-based insertion slot among the target parent's
     // OTHER children. Set the new parent, place the block at the slot, and
     // renumber BOTH the old and new sibling groups to dense 1-based positions
