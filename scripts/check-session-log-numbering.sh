@@ -414,6 +414,12 @@ $(split_ids_in_ref "$target_ref")"
       fail=1
       continue
     fi
+    # bash arithmetic reads a leading zero as octal, which skews every window below.
+    if [[ "$n" == 0* ]]; then
+      echo "ERROR: $f — no leading zero: $(dirname "$f")/$(basename "$f" | sed -E 's/^session-0+/session-/')" >&2
+      fail=1
+      continue
+    fi
     if [ "$id" != "$n" ] && [ "$mode" != split ]; then
       echo "ERROR: $f — a letter after the session number only splits a merged duplicate:" >&2
       echo "  a rename of session-$n-<slug>.md to session-$id-<slug>.md, where more than one" >&2

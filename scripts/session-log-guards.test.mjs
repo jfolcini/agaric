@@ -137,6 +137,18 @@ void test('a split into a letter already merged fails the numbering guard', () =
     assert.match(r.out, /session-101a-second\.md — session 101a is already taken/)
   }))
 
+void test('a zero-padded number fails the numbering guard and names the unpadded file', () =>
+  withFixture((fx) => {
+    fx.write('session-0103-padded.md', '# Session 0103 — padded\n')
+    fx.git('add', '-A')
+    const r = fx.run(NUMBERING)
+    assert.equal(r.code, 1, r.out)
+    assert.match(
+      r.out,
+      /session-0103-padded\.md — no leading zero: docs\/session-log\/session-103-padded\.md/,
+    )
+  }))
+
 void test('the PR-collision check reads a suffixed log as its number', () => {
   assert.equal(sessionNumberOf(`${LOG}/session-2569b-fe-loop-quick-wins.md`), 2569)
   const merged = [`${LOG}/session-101-first.md`, `${LOG}/session-101-second.md`]
