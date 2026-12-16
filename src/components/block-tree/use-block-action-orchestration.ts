@@ -154,6 +154,21 @@ function joinMergedContent(prevContent: string, currentContent: string): string 
 }
 
 /**
+ * Undo {@link joinMergedContent} on `edited`, the joined text with what was
+ * typed at the join: the current block's text with that typing at its start.
+ * `null` when the edit is not one insertion at the join.
+ */
+function unjoin(prevContent: string, currentContent: string, edited: string): string | null {
+  const joined = joinMergedContent(prevContent, currentContent)
+  const tail = joined.slice(prevContent.length)
+  if (edited.length < joined.length || !edited.startsWith(prevContent) || !edited.endsWith(tail)) {
+    return null
+  }
+  const typed = edited.slice(prevContent.length, edited.length - tail.length)
+  return currentContent.slice(0, currentContent.length - tail.length) + typed + tail
+}
+
+/**
  * Node types a Backspace-at-start merge must NOT textually join into. The
  * merge stores `prevContent + currentContent`; when the previous block's
  * markdown ENDS in one of these verbatim constructs, the appended raw text
@@ -253,6 +268,7 @@ export interface UseBlockActionOrchestrationParams {
     | 'splitAtCaret'
     | 'storedMarkdown'
     | 'readAsTyped'
+    | 'markCommitted'
   >
   setFocused: (id: string | null) => void
   /** Replace the block selection; a non-empty one also leaves editing. */
@@ -729,6 +745,17 @@ export function useBlockActionOrchestration({
     [pageStore],
   )
 
+  // A failed Enter or merge gives a block its editor back showing `text`,
+  // against the text the store put back, so leaving it saves what was typed.
+  const remountUnsaved = useCallback(
+    (blockId: string, text: string) => {
+      rovingEditorRef.current.mount(blockId, text)
+      const stored = pageStore.getState().blocksById.get(blockId)?.content ?? ''
+      if (stored !== text) rovingEditorRef.current.markCommitted(stored)
+    },
+    [pageStore],
+  )
+
   const handleIndentById = useCallback(
     (id: string) => {
       const content = id === focusedBlockIdRef.current ? captureEditor() : null
@@ -984,11 +1011,18 @@ export function useBlockActionOrchestration({
       logLatencySample('merge', startedAt, focusedAt, ok)
       if (ok) return
       // The store put both blocks back and toasted: the user gets the block
-      // they merged away back with its text, unless they have moved on. What
-      // they typed at the join has nowhere to go.
+      // they merged away back with its text and what they typed at the join,
+      // unless they have moved on.
       if (useBlockStore.getState().focusedBlockId !== prevBlock.id) return
-      rovingEditorRef.current.unmount()
-      rovingEditorRef.current.mount(focusedBlockId, currentContent)
+      const edited = rovingEditorRef.current.unmount()
+      const restored =
+        edited === null ? currentContent : unjoin(prevContent, currentContent, edited)
+      if (restored === null) {
+        logger.warn('useBlockActionOrchestration', 'typing after a failed merge was dropped', {
+          blockId: focusedBlockId,
+        })
+      }
+      remountUnsaved(focusedBlockId, restored ?? currentContent)
       setFocused(focusedBlockId)
     } finally {
       mergeInProgress.current = false
@@ -1001,6 +1035,7 @@ export function useBlockActionOrchestration({
     handleFlush,
     focusedListStyle,
     clearFocusedListStyle,
+    remountUnsaved,
   ])
 
   const handleMergeById = useCallback(
@@ -1031,7 +1066,7 @@ export function useBlockActionOrchestration({
           baseText: prevContent,
         })
         if (!merged) {
-          if (editorContent !== null) rovingEditorRef.current.mount(blockId, currentContent)
+          if (editorContent !== null) remountUnsaved(blockId, currentContent)
           return
         }
 
@@ -1041,7 +1076,7 @@ export function useBlockActionOrchestration({
         mergeInProgress.current = false
       }
     },
-    [collapsedVisible, mergeInto, setFocused],
+    [collapsedVisible, mergeInto, setFocused, remountUnsaved],
   )
 
   const handleEnterSave = useCallback(async () => {
@@ -1099,13 +1134,17 @@ export function useBlockActionOrchestration({
           optimisticListStyle.current = { blockId: createdId, style: listStyle }
       }
       // The create failed: the user gets the block Enter left back with its
-      // full text, unless they have moved on. What they typed into the new
-      // block has nowhere to go.
-      const restoreSource = () => {
+      // full text and what they typed into the new block, unless they have
+      // moved on. `rejoin` puts the new block's text back into it.
+      const restoreSource = (rejoin: (typed: string) => string) => {
         if (useBlockStore.getState().focusedBlockId !== createdId) return
+        const typed =
+          rovingEditorRef.current.activeBlockId === createdId
+            ? rovingEditorRef.current.getMarkdown()
+            : null
         rovingEditorRef.current.unmount()
         flushSync(() => setFocused(focusedBlockId))
-        rovingEditorRef.current.mount(focusedBlockId, savedContent)
+        remountUnsaved(focusedBlockId, typed === null ? savedContent : rejoin(typed))
         focusedOnSettle = focusedBlockId
       }
 
@@ -1143,7 +1182,9 @@ export function useBlockActionOrchestration({
         if (!splitOk) {
           // The store toasted and put the block back whole.
           if (leavesSourceEmpty) preserveEmptyBlockIds?.current.delete(focusedBlockId)
-          restoreSource()
+          restoreSource((typed) =>
+            typed === split.after ? savedContent : joinMergedContent(split.before, typed),
+          )
           return
         }
         // #2786 — the direct `unmount()` above bypasses `persistUnmount`
@@ -1203,7 +1244,11 @@ export function useBlockActionOrchestration({
       const createdOk = (await created) !== null
       logLatencySample('enter-create', startedAt, focusedAt, createdOk)
       if (!createdOk) {
-        restoreSource()
+        restoreSource((typed) =>
+          typed === '' || savedContent === ''
+            ? savedContent + typed
+            : `${savedContent}\n\n${typed}`,
+        )
         return
       }
       focusedOnSettle = createdId
@@ -1231,6 +1276,7 @@ export function useBlockActionOrchestration({
     continueTask,
     uncheckEmptiedTask,
     leaveList,
+    remountUnsaved,
   ])
 
   // #5160 D17 — Escape keeps the text: the same flush every other way out of a

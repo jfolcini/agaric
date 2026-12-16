@@ -130,6 +130,11 @@ export function useEditorBlur(params: {
   const pendingSwapRef = useRef<(() => void) | null>(null)
   useEffect(() => () => pendingSwapRef.current?.(), [])
 
+  // Step 3's last write, by the document it wrote: a blur into a picker on a
+  // new block runs Step 3 every time, and an unchanged document needs no
+  // second write.
+  const earlyPersistRef = useRef<{ doc: unknown; outcome: Promise<boolean> | void } | null>(null)
+
   const leave = useCallback(
     (wrapper: HTMLElement, related: Element | null) => {
       // Step 1: No active block -> bail
@@ -167,7 +172,24 @@ export function useEditorBlur(params: {
       if (rovingEditorRef.current.storedMarkdown === '' && rovingEditorRef.current.getMarkdown) {
         const content = rovingEditorRef.current.getMarkdown()
         if (content && content !== '' && !shouldSplitOnBlur(content, loaded)) {
-          earlyPersistOutcome = edit(blockId, content)
+          const doc = rovingEditorRef.current.editor?.state.doc
+          const prior = earlyPersistRef.current
+          if (doc !== undefined && prior?.doc === doc) {
+            earlyPersistOutcome = prior.outcome
+          } else {
+            const outcome = edit(blockId, content)
+            earlyPersistOutcome = outcome
+            const written = { doc, outcome }
+            earlyPersistRef.current = written
+            // A failed write is written again on the next blur. `discardDraft`
+            // logs the failure.
+            const forget = () => {
+              if (earlyPersistRef.current === written) earlyPersistRef.current = null
+            }
+            void Promise.resolve(outcome).then((ok) => {
+              if (ok === false) forget()
+            }, forget)
+          }
           earlyPersisted = content
           // Don't return — continue to normal blur logic (unmount, setFocused, etc.)
         }

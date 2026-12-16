@@ -305,7 +305,16 @@ describe('slash commands', () => {
 describe('typed list kinds', () => {
   const typedList = (style: 'bullet' | 'ordered') => {
     const { result } = renderHook(() =>
-      useListStyleSyntax({ focusedBlockId: 'BLOCK_2', t, pageStore }),
+      useListStyleSyntax({
+        focusedBlockId: 'BLOCK_2',
+        t,
+        pageStore,
+        rovingEditor: {
+          activeBlockId: null,
+          listMarker: () => ({ style: 'none', ordinal: undefined }),
+          updateListMarker: vi.fn(),
+        },
+      }),
     )
     act(() => result.current(style))
   }

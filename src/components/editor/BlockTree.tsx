@@ -1083,6 +1083,12 @@ export function BlockTree({
     rovingEditorRef.current = rovingEditor
   })
 
+  // A view change taken while a block is edited (Back, Focus search) unmounts
+  // the tree with no blur, so the leave runs here, while the editor is alive:
+  // a layout cleanup runs before the editor's own teardown (#7457).
+  const flushOnUnmount = dispatch.flushRef
+  useLayoutEffect(() => () => void flushOnUnmount.current(), [flushOnUnmount])
+
   // ── Draft discard callback (Discard, caret split) ─────────────────────
   const handleDiscardDraft = useCallback((blockId: string) => {
     commands
