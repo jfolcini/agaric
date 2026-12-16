@@ -19,6 +19,7 @@ Read this section first. It outranks everything below it and every nested `AGENT
 - **Say it once.** A rule and its one reason, in the same breath. No war stories, no archaeology. An issue number is a pointer, not a justification.
 - **Names do the explaining.** A comment says why, never what; when the what needs a comment, rename.
 - **No figures that rot.** No line numbers, counts, or measurements in comments or docs unless a committed command regenerates them; name a symbol instead. Correcting a claim means fixing every copy of it.
+- **A check replaces its prose.** A rule a check enforces where the mistake is made needs no prose and no pointer: its failure message names the fix. Delete the prose once the check has been seen firing on each form the prose named.
 - **Prefer deleting.** Removing a hook, a fallback, a config knob, or a paragraph needs no more justification than this section.
 
 ## Documentation Map
@@ -160,7 +161,7 @@ Before writing frontend code, check those four places for an existing primitive,
 - Searchable pickers and filter inputs debounce IPC with `useDebouncedCallback` at 300 ms; `cancel()` before the non-search path.
 - Test a key with `isInternalPropertyKey` (`src/lib/block-utils.ts`), never against `INTERNAL_PROPERTY_KEYS`: canvas connector keys are a prefix family the list cannot hold. Import `NON_DELETABLE_PROPERTIES` (`src/lib/property-save-utils.ts`, mirrors `is_builtin_property_key` in Rust); never redeclare either inline.
 - No `instanceof` against `@tiptap/pm/*` classes in app code (ProseMirror can be loaded twice); duck-type (`'node' in selection`).
-- Do not weaken strict settings. An `oxlint-disable` or `@ts-ignore` needs a reason comment and the narrowest scope.
+- An `oxlint-disable` or `@ts-ignore` needs a reason comment and the narrowest scope.
 - Hook filenames: kebab-case in `src/editor/`, camelCase in `src/hooks/`.
 
 Components past ~500 lines: extract hooks first, then presentational sub-components, keep re-exports, test each extracted unit.
@@ -223,7 +224,7 @@ Maintainer only, through `scripts/release.sh <version>`; the tag push publishes.
 
 ### Acceptance is falsification
 
-A test that cannot fail covers nothing. Before calling a test done, break the code it covers, see it go red, restore. Falsify in one shell command that backs up under a name of its own (`b=$(mktemp); cp /abs/f "$b"`: `/tmp` and the scratchpad are shared by every agent in the session), restores on exit (`trap 'cp "$b" /abs/f' EXIT`; a relative path misses after a `cd`), mutates once (a second mutation in the same command backs up the first's mutated file), confirms the mutation applied (`! cmp -s`), and runs: a mutation left between tool calls by an interrupted run has shipped (#4287). The red must be the assertion you predicted; a build break or startup failure is not a kill. Run `git diff` before your final message. Where mutation testing reaches the code, a killed mutant is the strongest form:
+A test that cannot fail covers nothing. Before calling a test done, break the code it covers, see it go red, restore. Use `just falsify <file> <old> <new> -- <command>`: it mutates once, runs, and restores the file even when the run is killed, where a mutation left between tool calls has shipped (#4287). The red must be the assertion you predicted; a build break or startup failure is not a kill. Run `git diff` before your final message. Where mutation testing reaches the code, a killed mutant is the strongest form:
 
 ```bash
 node scripts/run-mutation.mjs <module>       # frontend
@@ -260,11 +261,7 @@ Playwright runs the real frontend against the in-memory mock, no native build ne
 
 ## Code Quality Enforcement
 
-Strict settings are project-wide; do not weaken them.
-
-- TypeScript: `exactOptionalPropertyTypes`, `noImplicitReturns`; `paths: { "@/*": ["./src/*"] }` with no `baseUrl`.
-- oxlint (`.oxlintrc.json`): `require-await`, `explicit-length-check`, `only-throw-error`, `no-default-export`, `no-non-null-assertion` all error.
-- Rust: `unsafe_code = "deny"`; clippy warnings are errors.
+The settings live in the tsconfigs, `.oxlintrc.json` and the `[lints]` tables in each `Cargo.toml`, and are project-wide. Do not weaken them. `just lint-catalog [filter]` lists the oxlint and clippy rules on offer that are not turned on yet: a rule from it that catches a recurring mistake beats any prose about that mistake.
 
 ## Performance Conventions
 
