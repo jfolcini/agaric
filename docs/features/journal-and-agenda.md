@@ -3,32 +3,35 @@
 
 The **Journal** is the default landing view.
 It is your daily writing surface and the home of the agenda.
-Reach it from the sidebar's calendar icon.
+Open it from the sidebar's *Journal* row.
 
-The Journal renders one of five **modes**.
-Daily, Weekly, and Monthly use the active date cursor to scope their content; Stream and Agenda do not, so they hide the previous/next stepper and date display while keeping the calendar picker available:
+The Journal has five **modes**, switched with the tabs in its header (a menu named after the mode, *Day ▾*, on narrow screens):
 
-| Mode | What you see | Picker / hotkey |
-| --- | --- | --- |
-| **Daily** | One day's blocks plus a Due Panel and a Done Panel for that day. | Default. Click the day in the date picker. |
-| **Weekly** | Monday–Sunday sections, each a mini Daily view. | Toggle in the Journal header. |
-| **Monthly** | Calendar grid with coloured dots on days that have content. | Toggle in the Journal header. |
-| **Stream** | One continuous column, today pinned at the top and older days loading in as you scroll down. | Toggle in the Journal header. |
-| **Agenda** | Flat task list across a date range, with filters and grouping. | Toggle in the Journal header. |
+| Mode | What you see |
+| --- | --- |
+| **Day** | One day's blocks, its open tasks (*Tasks*), what was finished that day (*Completed*), and its linked references and outgoing links, as a page shows them. |
+| **Week** | The seven days of the week, starting on your *Week starts on* day (Settings › General), each day's blocks under its date. |
+| **Month** | A calendar grid; days with content carry coloured dots and a count, and clicking a day opens it. |
+| **Stream** | One continuous column, today at the top and older days loading in as you scroll down. |
+| **Agenda** | A flat task list across a date range, with filters and grouping. |
 
-The Daily view's title row works like a page's: the date, the *Blocks | Page* switch, the bookmark and the *Page actions* menu, which holds *Properties…* (the day page's properties, in a dialog; a sheet on a phone) and *Delete page*, asking first; the formatting toolbar sits beneath it.
-On a touch phone the top bar shows the date, and a row of the bookmark and that menu, which also holds *Edit as page* / *Edit as blocks*, sits above the day.
-The Daily view opens its day as a page opens: in page mode with Settings › Editor › *Edit pages as* set to Page, and the switch (or its menu row), or `Ctrl+E`, changes it for the day on screen (see [editor.md](editor.md#page-mode)).
-In page mode the day is one document, so it has no *Add block* button: Enter adds a block, and an empty day takes typing at once, as a new day made from the journal template does on its first block.
-The Weekly and Stream views edit in blocks whatever the setting says.
+Stream and Agenda are not tied to a date, so they hide the previous / next stepper; the date picker stays available.
 
-Per-space: every space has its own date cursor and mode.
-Switching spaces restores wherever you left off.
+The Day view's header works like a page's: the date, the *Blocks | Page* switch, the bookmark and *Page actions* (*Properties…*, *Delete page*).
+The day opens in blocks or as one document per Settings › Editor › *Edit pages as*, and the switch or `Ctrl+E` changes it for the day on screen ([editor.md](editor.md#page-mode)).
+The Week and Stream views always edit in blocks.
 
-A new day is born with the space's journal template (picked, created or opened in Settings › General › *Journal template*), whichever way it is created — the journal, Quick Capture, a date link or picker, or an agent (see [spaces.md](spaces.md)).
+In the Week and Stream views, a day's header shows its counts of dated entries (due and scheduled ones as date chips), and an *N refs* badge when other blocks link to it; clicking one opens that day at the matching panel.
+A saved day's header also has its bookmark and *Delete* buttons.
+On desktop, dragging a task onto another day of the week moves its date to that day: its due date, or its scheduled date when it has only that.
+
+Every space has its own date and mode, so switching spaces returns you to where you left off.
+
+A new day starts from the space's journal template (Settings › General › *Journal template*), whichever way it is created: the journal, Quick Capture, a date link or picker, or an agent ([spaces.md](spaces.md)).
 An existing day is never filled in after the fact.
-With a journal template, the Daily view does not create today on arrival: it shows the template, and the day becomes a page, template included, once you click into it to write (or press `n` / Enter).
-A day you only looked at is never saved, so it stays out of page lists, search and sync.
+Without a template, the Day view creates today's page when you arrive.
+With one, it shows the template, and the day becomes a page once you click into it to write (or press `n` / `Enter`).
+Any other day you only look at is never saved, so it stays out of page lists, search and sync.
 
 ## Navigation
 
@@ -36,55 +39,47 @@ A day you only looked at is never saved, so it stays out of page lists, search a
 | --- | --- |
 | Previous day / week / month | `Alt+←` |
 | Next day / week / month | `Alt+→` |
-| Jump to today | `Alt+T` (or *Today* button in the Journal header) |
+| Jump to today | `Alt+T`, or *Today* in the Journal header |
 | Pick a date | Calendar icon → date picker |
-| Open Agenda mode | *Agenda* tab in the Journal header (its view menu on narrow screens, whose button names the mode: *Day ▾*), or the sidebar's *Agenda* row |
+| Open the Agenda | The *Agenda* tab, or the sidebar's *Agenda* row |
 
-The date picker shows **coloured dots** on days that already have content: one dot per source type (page / due / scheduled / property).
-Hovering reveals the count.
-Empty days are unmarked.
+The date picker marks days that have content with coloured dots, one per kind (page, due, scheduled, property), explained by a legend beneath it.
+Clicking a week number in the picker opens that week.
 
-In every calendar (the date picker, a block's date picker, *Reschedule*) the month name and the year at the top are buttons.
-The month name opens a grid of the twelve months, the year a list of the 50 years either side of this one, and a pick shows that month.
-On a touch screen, swiping left over the days shows the next month and swiping right the previous one.
+In every calendar (the date picker, a block's date picker, *Reschedule*) the month name and the year at the top are buttons that open a month grid and a year list.
+On a touch screen, swiping left or right over the days changes the month.
 
-## Due Panel (Daily mode)
+## Tasks panel (Day view)
 
-The Due Panel, headed *Tasks*, lists a day's open tasks.
-A day with none shows no panel, not even while the tasks load.
+The Day view's *Tasks* panel lists the day's open tasks.
+It shows only when there are some, and leaves out tasks written on the day's own page, which the page already shows.
 
-- **Tabs**: on today's page and every later one, *All · Overdue · Today · This week · Later · No date*, each with its count, counted from that page's date; the header carries none.
-  A task goes under the tab its earlier date (due or scheduled) names: *Overdue* before the page's date, *Today* on it, *This week* through the end of that week (Settings › *Week starts on*), *Later* after it, and *No date* with neither.
-  *Today* also lists the day's other dated blocks (a date property) and its projected occurrences.
-  *All* shows each tab's tasks under its name.
-  On a phone the tabs scroll sideways.
+- **Tabs**: from today on, *All · Overdue · Today · This week · Later · No date*, each with its count, counted from the day shown.
+  A task goes under the tab of its earlier date (due or scheduled); *Today* also lists the day's other dated blocks and the repeating tasks projected onto it.
 - **A past day**: no tabs, just the open tasks dated that day.
-- **One list, or by page**: each list is sorted by date, then priority.
-  The panel's *Group* button (None / Page, kept per device like the Agenda's grouping) puts each page's tasks under its heading, the pages in the order of their earliest task, then that task's priority.
-- **Overdue label**: a task past its due date shows *(Xd overdue)*, one past its scheduled date *(Xd ago)*, counted from the real today on every page.
-  Clicking jumps to the task in its source page.
-- **Task checkbox**: each task row carries the block's own checkbox, which steps the task's state as a click in the block does.
-- **One task row**: the panel lists the same row the Agenda does: the checkbox, the task's text, then its priority, its due date (a flag) and scheduled date (a calendar with a clock) as chips, and its source page.
-  On a narrow screen the chips sit under the text, lined up with it.
+- **Order**: by date, then priority.
+  *Group* (None / Page, kept per device) puts each page's tasks under its heading.
+- **Overdue label**: a task past its due date shows *(Xd overdue)*, one past its scheduled date *(Xd ago)*, counted from the real today.
+- Each row is the Agenda's: the block's own checkbox (it steps the task's state), the text, priority and date chips, and its page; clicking the row opens the task in its page.
 
-## Done Panel (Daily mode)
+## Completed panel (Day view)
 
-The Done Panel lists what you completed today, grouped by source page.
-Useful for end-of-day review and for finding the page you just closed something out from.
-Like the Due Panel, it shows only once it has something to list.
+The *Completed* panel lists the tasks finished on the day shown, grouped by page.
+Like the *Tasks* panel, it shows only when it has something to list.
 
 ## Agenda mode
 
-Flat task list across a date range with filtering, sorting, and grouping.
-It is called *Agenda* in its tab, its title and the sidebar row that opens it.
-The filters are chips; one *View ▾* button beside them opens *Group by* and *Sort by* (a bottom sheet on a phone).
+A flat task list across a date range, with filtering, sorting and grouping.
+The filters are chips; the *View ▾* button beside them sets *Group by* (Date, Priority, State, Page, None) and *Sort by* (Date, Priority, State, Page).
 
-- **Default state filter** opens with TODO and DOING only — DONE / CANCELLED are hidden until you clear the filter.
-- **Default grouping**: by page.
-  Tasks without a page collect into a muted "No page" group at the end.
-- **Default sort**: by state (DOING → TODO → DONE → CANCELLED).
-  Within a state, by date.
-- **Task checkbox**: a task's row carries the block's own checkbox, which steps its state as a click in the block does (TODO → DOING → DONE → CANCELLED → no state).
+- **Status filter**: opens on TODO and DOING.
+  Edit or remove the Status chip, or press *Clear all*, to see DONE and CANCELLED too.
+  When no task matches, *Clear all filters* brings the default view back.
+- **Default grouping**: by page; tasks without a page collect in a "No page" group at the end.
+- **Default sort**: by state (DOING → TODO → DONE → CANCELLED), then by date.
+- **Task checkbox**: each row carries the block's own checkbox, which steps its state (TODO → DOING → DONE → CANCELLED → no state).
+
+Grouping and sorting are kept per device.
 
 ### Filter dimensions
 
@@ -93,54 +88,59 @@ You can stack any combination of:
 - **Status** (TODO / DOING / DONE / CANCELLED)
 - **Priority** (P1 / P2 / P3 plus none)
 - **Due date** preset (today, this week, this month, overdue, next 7 / 14 / 30 days)
-- **Scheduled date** preset (same shape as due-date)
+- **Scheduled date** preset (same choices as due date)
 - **Completed date** preset
 - **Created date** preset
-- **Tag** (single or boolean expression)
+- **Tag** (one or more; a task with any of them matches)
 - **Property** (`key:value`)
-
-The *Clear all filters* button resets to defaults.
-Sort / group preferences persist per device.
 
 ### Projected (future-occurrence) entries
 
-For repeating tasks, Agenda mode lists the future occurrences, from today on, in a *Projected* list below the committed tasks, as the Due Panel does for its day.
-Each row is dashed, carries a *"Projected"* label and shows its date; the list keeps its date order whatever the sort and grouping, has its own *Load more*, and stays out of the result count.
+For repeating tasks, the Agenda lists their future occurrences in a *Projected* list below the tasks, as the *Tasks* panel does for its day.
+Each row is dashed, labelled *Projected* and shows its date; the list keeps date order whatever the sort and grouping, has its own *Load more*, and stays out of the result count.
 A row opens its task's page; it has no task actions, since it is not a block of its own.
-The arrow keys reach the rows after the committed tasks.
 
-With no due-date or scheduled-date filter, the range is the next 7 days: today and the six days after.
-Otherwise it is the span of those filters from today on (an occurrence projected from the due date is judged by the due-date filter, one from the scheduled date by the scheduled-date filter).
-The status and priority filters apply to the task the occurrence repeats.
-Under a tag, property, completed-date or created-date filter, or an *Overdue*-only date filter, no occurrence is listed: nothing about an occurrence can answer those.
-An occurrence on its task's own date is left out, since the task itself is listed.
-
-The projection respects the end conditions and the repeat mode:
-
-- **`repeat-until`** — stop at a date.
-- **`repeat-count`** — stop after N occurrences total.
-- **Repeat mode**:
-  - **`+`** (default) — shift from the original date by the interval (e.g. `+1w` weekly).
-  - **`.+`** (dot-plus / completion-based) — every occurrence anchors to *today*, not to the previous date.
-    Use when "every week starting from when I completed the last one" matters more than the calendar.
-  - **`++`** (plus-plus / skip-past-today) — like default, but advances past today first so stale occurrences don't pile up after a long absence.
+Without a due or scheduled date filter, the list covers the next 7 days; with one, it covers that filter's span from today on.
+Status and priority filters apply to the repeating task; a tag, property, completed-date or created-date filter hides the list.
+The occurrences follow the task's repeat rule, its mode and its end ([Repeating tasks](#repeating-tasks)).
 
 ## Date chips
 
-A due or a scheduled date is one chip with its own glyph wherever it shows: on a block, in a task row, and in the Weekly view's day headers, where a day's count of due or scheduled entries is that date's chip.
+A due or a scheduled date is one chip with its own glyph wherever it shows: on a block, in a task row, and in the Week view's day headers.
 The due date's glyph is a flag and the scheduled date's a calendar with a clock (see [properties.md](properties.md#inline-display)).
 
 ## Inline date editing
 
-Date chips on a task row (due, scheduled), in the Agenda and the Due Panel, are clickable.
-Click opens an inline date editor with a text input that accepts natural-language strings (`today`, `tomorrow`, `+3d`, `next monday`, `Apr 15`) plus a calendar widget.
-Press Enter to apply, Escape to cancel.
+The due and scheduled chips on a task row, in the Agenda and the *Tasks* panel, are clickable.
+Clicking one opens a small editor: type a date (`tomorrow`, `+3d`, `next monday`, `Apr 15`) and press Enter, or pick *Today*, *Tomorrow*, *Next week* or *Clear*; Escape cancels.
 
 ## Repeating tasks
 
-Repeating tasks are configured via properties (see [properties.md](properties.md) → Repeat properties).
-Marking a repeating task DONE auto-rolls it to the next occurrence according to the rule; the previous occurrence stays as a completed entry in the Done Panel and the History view.
+A task repeats through its `repeat` property, whose rule, modes and end conditions are in [properties.md](properties.md#repeat-properties-recurring-tasks).
+Marking it DONE creates its next occurrence as a new task; the finished one stays in the *Completed* panel and the History view.
+
+## Quick capture
+
+Quick capture jots a note into today's journal of the active space without leaving what you are doing.
+Open it:
+
+- with `Ctrl+Alt+N` (`⌘⌥N` on macOS) on desktop, from anywhere, even while Agaric is in the background; change the keys in the first row of Settings › Keyboard;
+- with the floating pen button on a touch phone, or a touch tablet with no keyboard attached; it hides while you scroll down, while you type in a field or a block, and on Settings;
+- by sharing text from another app on Android, or with an `agaric://capture` link ([agent-access.md](agent-access.md#agaric-deep-links)); the dialog opens holding the text.
+
+Type your note (Enter starts a new line), then press *Capture* or `Ctrl+Enter`.
+The note becomes one block at the end of today's page, which is created with its journal template if it does not exist yet.
+Nothing is saved until you capture.
+
+## Reminders
+
+Agaric can send an OS notification for each open task on its due date.
+Turn it on in Settings › *Tasks & reminders* with *Remind me about due tasks*, and set the *Reminder time*; it is off by default and set per device.
+Reminders fire on desktop and Android while Agaric is running, minimised included, never while it is closed.
+Each task is announced once on its due date; opening Agaric later that day still announces it.
+The same tab asks for the OS permission and sends a test notification.
+Not built: reminders for scheduled dates, reminders ahead of time, per-task reminders, and snoozing.
 
 ## Inline tasks in the editor
 
-Any block can be a task: `Ctrl+Enter` or `Ctrl+L` cycles none → TODO → DOING → DONE → CANCELLED → none, and the priority and date keys are in [keyboard.md](keyboard.md#editor--block-operations).
+Any block can be a task: `Ctrl+Enter` or `Ctrl+L` cycles none → TODO → DOING → DONE → CANCELLED → none; the priority and date keys are in [keyboard.md](keyboard.md#editor--block-operations).

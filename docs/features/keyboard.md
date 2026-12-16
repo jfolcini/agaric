@@ -2,22 +2,25 @@
 # Keyboard
 
 Every action in Agaric is keyboard-reachable.
-The catalog below lists the shortcuts that ship out of the box; `src/lib/keyboard-config/catalog.ts` is the source of truth.
+The tables below list the default shortcuts; Settings → Keyboard and the *Quick reference* (`?`) show them with your own changes.
 
 ## Where to customise
 
 Settings → Keyboard.
 On a touch device the tab, the Quick reference (`?`) and the shortcut hints across the app appear once a hardware keyboard has been used.
 Each row shows the action, then its current keys, then an edit button that opens a field for typing the new binding (`Ctrl + Alt + K`).
-A binding Agaric cannot read is flagged as you type; one that clashes with another shortcut is flagged on its row once saved.
+A binding Agaric cannot read is flagged as you type.
 A customised row also has *Reset to default*, and *Reset all to defaults* resets every row.
-Customisations persist in local storage and propagate live to other open tabs / windows.
+Your bindings are kept on this device and apply at once to every open window.
+A shortcut that another action in the same context already uses is saved and flagged *Conflicts with: …* on its row.
+The same chord in contexts that never overlap (`Ctrl+B` bold in the editor, the sidebar outside it) is not a conflict.
 
 ## What's not rebindable
 
 - The **picker triggers** — `[[`, `#`, `@`, `((`, `{{`, `/`, `::`, `:` — are part of the editor's character grammar, not shortcuts.
   They can't be moved.
-- A set of **structural** bindings always keeps a binding and offers no Record button: `Enter` (save block), `Escape` (leave the block), `Backspace` (merge / delete), `Shift+Enter`, the arrow-key block navigation and selection chords, `Ctrl+B` / `Ctrl+I`, and the History list's `j` / `k` / range-select.
+- Some keys are fixed: their rows in Settings → Keyboard have no edit button.
+  They are the editor's structural keys (`Enter`, `Escape`, `Backspace`, `Shift+Enter`, `Tab`, the arrow keys and their `Shift` chords), `Ctrl+B` / `Ctrl+I`, `Ctrl+Shift+V`, `Alt+↓`, the command palette's own keys, Trash's batch keys, the History list's navigation keys, the canvas's arrow and `Tab` keys, closing a focused tab, and mouse chords.
 
 ## Editor & block operations
 
@@ -40,10 +43,11 @@ Customisations persist in local storage and propagate live to other open tabs / 
 | `Ctrl+.` | Collapse / expand block children |
 | `Alt+.` | Zoom in to the focused block |
 | `Escape` | Zoom back out |
-| `Ctrl+Alt+1` … `Ctrl+Alt+6` | Turn the focused block into a heading (level 1-6), taking off its list style; in page mode, every block the selection touches that opens with text or a heading. `Ctrl+1` … `Ctrl+9` select tabs and `Alt+1` … `Alt+9` switch spaces (see **Global navigation**) |
+| `Ctrl+Alt+1` … `Ctrl+Alt+6` | Turn the block into a heading of that level, taking off its list style (in page mode, every block the selection touches) |
 | `Ctrl+Enter` / `Ctrl+L` | Cycle the block's task state |
+| `Ctrl+Shift+1` / `2` / `3` | Set priority 1 / 2 / 3 (high / medium / low) |
 | `Ctrl+Shift+P` | Open the **Property Drawer** for the block |
-| `Ctrl+Shift+D` | Open the date picker (inserts a date at the cursor). The *due* and *scheduled* pickers are toolbar-only — they have no default binding |
+| `Ctrl+Shift+D` | Insert a date at the cursor. Due and scheduled dates have no shortcut: use the toolbar's *Date* menu or `/due` / `/schedule` |
 | `Ctrl+Shift+Y` | Open block history |
 | `Ctrl+Shift+J` | Duplicate block and its subtree, with its task state, priority, dates, list style and properties |
 | `Ctrl+Shift+V` | Paste as plain text: the clipboard's lines go into the block as they are, with no blocks made and no markdown read |
@@ -64,6 +68,7 @@ Customisations persist in local storage and propagate live to other open tabs / 
 | `Ctrl+U` | Underline |
 | `Ctrl+Shift+C` | Code block (convert current block) |
 | `Ctrl+K` | Add / edit external link on the selection (inside the editor; outside it the same chord opens the command palette) |
+| `Backspace` (right after a link, tag or reference chip) | Delete the whole chip |
 
 ## Page-level (works inside or outside the editor)
 
@@ -71,29 +76,29 @@ Customisations persist in local storage and propagate live to other open tabs / 
 | --- | --- |
 | `Ctrl+Z` | Undo (in a focused block, its typing first and then, on a page, the page's previous operation; page-level otherwise) |
 | `Ctrl+Y` / `Ctrl+Shift+Z` | Redo, the same way |
-| `Ctrl+Shift+E` | Export current page as Markdown |
+| `Ctrl+Shift+E` | Copy the current page to the clipboard as Markdown |
 | `Ctrl+Shift+G` | Show current page in the graph (local mode) |
 | `Ctrl+E` / `Ctrl+Shift+M` | Switch the page on screen between editing blocks and editing it as one document ([page mode](editor.md#page-mode)), or a [canvas](editor.md#canvas) page between the canvas and its outline; nothing where the switch is not offered |
 | `Ctrl+Space` | In a block: leave it, selected, with the selection cursor (a focus ring) on it. With blocks selected and focus in the block list: add or remove the block under the cursor |
 | `Ctrl+↑` / `Ctrl+↓` | With blocks selected and focus in the block list: move the cursor to the block above / below without changing the selection. `Shift+↑` / `Shift+↓` select a range from the cursor. With no block selected or being edited: put the cursor on the last / first block |
+| `Ctrl+A` (no block being edited) | Select all blocks |
 | `Ctrl+C` / `Ctrl+X` / `Ctrl+V` | Copy / cut / paste the selected blocks as a markdown outline, keeping their task state, priority, dates, list style and properties |
 
 ## Edit as Markdown
 
-The buffer uses the block editor's bindings from the catalog, your rebinds included, on the blocks its lines hold.
-No key changes which block a line keeps.
+The buffer uses the block editor's bindings, your rebinds included, on the blocks its lines hold ([details](editor.md#edit-as-markdown)).
 
 | Shortcut | Action |
 | --- | --- |
-| `Enter` | Split the line and start a new block, a sibling of the block the cursor is in at the same level: after a blank line at that block's indent, or with its marker, numbered one up, after a bulleted or numbered block's further line. On a `-`, `*`, `+`, `1.` or `1)` line, start the next line with the same indent and marker, numbered one up (a task goes on as `- [ ]`); on a line holding only its marker, remove it, ending the list (blank lines either side of the cursor where a list follows). In a fenced code block or the front matter, split the line |
-| `Shift+Enter` | Split the line, a line break in the same block |
-| `Tab` / `Shift+Tab` | Indent the blocks at the cursor or selection, each with its further lines and children, under the block before them / take them a level out; a block with no sibling before it, or a top-level one, stays where it is. Follows *Tab indents blocks* in Settings → Editor: turned off, Tab moves focus as usual |
+| `Enter` | Start a new block; on a list line, continue the list with the same marker (on a line holding only its marker, end the list); in a fenced code block or the front matter, a new line |
+| `Shift+Enter` | Line break inside the block |
+| `Tab` / `Shift+Tab` | Indent / dedent the blocks at the cursor or selection, with their children (follows *Tab indents blocks*) |
 | `Ctrl+Shift+→` / `Ctrl+Shift+←` | Indent / dedent, whatever the Tab setting |
-| `Ctrl+Shift+↑` / `Ctrl+Shift+↓` | Move the block at the cursor, with its children, past the sibling above / below it; a selection moves the siblings it touches together. Nothing at the top or bottom, and nothing moves into or out of the front matter |
-| `Ctrl+Enter` / `Ctrl+L` | Step the task of the block at the cursor: none, `- [ ]`, `- [/]`, `- [x]`, `- [-]`, none again |
-| `Ctrl+Alt+1` … `Ctrl+Alt+6` | Turn the block at the cursor into that heading, as the toolbar's *Turn into* does |
+| `Ctrl+Shift+↑` / `Ctrl+Shift+↓` | Move the block at the cursor, with its children, past its sibling |
+| `Ctrl+Enter` / `Ctrl+L` | Step the task of the block at the cursor |
+| `Ctrl+Alt+1` … `Ctrl+Alt+6` | Turn the block into that heading |
 | `Ctrl+S` | Save |
-| `Ctrl+E` / `Ctrl+Shift+M` | Go to page mode as the *Page* link does, saving a changed buffer first; nothing on a page over page mode's block cap |
+| `Ctrl+E` / `Ctrl+Shift+M` | Go to page mode, saving a changed buffer first |
 | `Escape` | Close an open picker; else close the buffer, asking first when it changed |
 
 ## Global navigation
@@ -111,7 +116,7 @@ The global shortcuts follow Obsidian's.
 | `Ctrl+P` | Open the palette's commands, inside the editor too |
 | `Ctrl+.` | Run the last palette command again, or open the palette's commands before there is one; in the editor the chord collapses the block instead |
 | `Ctrl+Alt+←` / `Ctrl+Alt+→` | Back / forward, as the header's arrows. The mouse's back and forward buttons do the same, for desktops that keep `Ctrl+Alt+←/→` for workspaces |
-| `?` | Open the **Keyboard Shortcuts** panel |
+| `?` | Open the *Quick reference*: every shortcut with your keys, the Markdown syntax and the `agaric://` links |
 | `Escape` | Close all overlays; clear selection |
 | `Alt+1` … `Alt+9` | Switch to the Nth space (alphabetical) |
 | `Ctrl+B` | Toggle the sidebar (only when focus is outside the editor) |
@@ -121,12 +126,14 @@ The global shortcuts follow Obsidian's.
 | `1` … `9` (in the command palette, before typing) | Run the Nth row |
 | `Backspace` (in the palette's commands, before typing) | Back to the palette's page search |
 | `Ctrl+W` | Close active tab (desktop) |
+| `Delete` / `Backspace` (on a focused tab) | Close that tab (desktop) |
 | `Ctrl+Shift+T` | Reopen the last closed tab, on its pages and at its place (desktop; each window keeps its recently closed tabs for the session) |
 | `Ctrl+1` … `Ctrl+8` / `Ctrl+9` | Select the Nth tab / the last tab (desktop) |
 | `Ctrl+Tab` / `Ctrl+Shift+Tab` | Next / previous tab (desktop) |
 | `Space`, `←` / `→`, `Space` | On a focused tab: pick it up, move it, drop it; `Escape` puts it back (desktop) |
 | `Ctrl+=` / `Ctrl+-` / `Ctrl+0` | Zoom the whole interface in / out / back to 100% (desktop; the level is kept per device and shown in Settings → Appearance → Zoom) |
-| `Ctrl+Alt+N` (`⌘⌥N` on macOS) | Open **Quick Capture**. A true global OS hotkey — fires even when the app is in the background. It is the first row of Settings → Keyboard, labelled system-wide |
+| `+` / `-` / `0` (in the Graph view or an image viewer) | Zoom in / out / reset |
+| `Ctrl+Alt+N` (`⌘⌥N` on macOS) | Open [Quick capture](journal-and-agenda.md#quick-capture), from anywhere, even while the app is in the background (desktop; the first row of Settings → Keyboard) |
 
 ## Journal
 
@@ -135,7 +142,7 @@ The global shortcuts follow Obsidian's.
 | `Alt+←` | Previous day / week / month |
 | `Alt+→` | Next day / week / month |
 | `Alt+T` | Jump to today |
-| `n` / `Enter` (on a day with no page yet) | Start that day's page with a first block; today's page is made when the journal opens |
+| `n` / `Enter` (Day view, on a day with no page yet) | Start that day's page |
 
 ## Canvas (when the canvas has focus)
 
@@ -158,11 +165,11 @@ The global shortcuts follow Obsidian's.
 
 | Shortcut | Action |
 | --- | --- |
-| `j` / `k` | Move selection down / up (History view) |
+| `↑` / `↓` or `j` / `k` | Move down / up the list (History view) |
 | `Home` / `End` | First / last item (History view) |
 | `PageUp` / `PageDown` | Page through the list (History view) |
 | `Space` | Toggle selection on the focused row (multi-select lists) |
-| `Enter` | Activate the selected item |
+| `Enter` | Revert the selected entries, asking first (History view) |
 | `Shift+Click` | Range-select |
 | `Ctrl+Click` | Toggle a single item in / out of the selection |
 | `Ctrl+A` | Select all visible |
@@ -174,11 +181,5 @@ The global shortcuts follow Obsidian's.
 | --- | --- |
 | `↑` / `↓` | Move selection in the picker |
 | `Enter` / `Tab` | Insert the highlighted result |
+| `Space` | Type a space into the query; the popup stays open |
 | `Esc` | Close the picker without inserting |
-| `Backspace` (after a chip) | Delete the whole chip in one keystroke (retype the trigger to reopen the picker) |
-
-## Customisation rules
-
-- Bindings live under the `agaric-keyboard-shortcuts` local-storage key; clearing site data resets to defaults.
-- The same shortcut can't be assigned to two actions in the same scope.
-  Chords bound in *disjoint* scopes (`Ctrl+B`, `Ctrl+K`) are not conflicts and aren't flagged.
