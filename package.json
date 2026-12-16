@@ -159,6 +159,7 @@
   },
   "overrides": {
     "basic-ftp": "^6.2.1",
+    "css-what": "^8.1.0",
     "deepmerge-ts": "^8.0.1",
     "encoding-sniffer": "^1.0.2",
     "glob@13": "^14.0.2",
