@@ -101,7 +101,7 @@ else
   required=$(printf '%s\n' "${REQUIRED_CHECKS[@]}" | jq -Rsc 'split("\n") | map(select(. != ""))')
   others=$(jq -r --argjson req "$required" '
     [group_by(.name)[] | max_by(.id // 0)
-      | select(.name as $n | any($req[]; $n == . or ($n | endswith(" / " + .))) | not)
+      | select(.name as $n | any($req[]; . as $r | $n == $r or ($n | endswith(" / " + $r))) | not)
       | select(.status != "completed" or (.conclusion | IN("success", "skipped", "neutral") | not))
       | "\(.name) \(if .status == "completed" then .conclusion else .status end)"] | join(", ")' <<<"$runs")
   if [ -z "$others" ]; then

@@ -139,6 +139,13 @@ void test('other checks: a run cancelled by a newer run of the same name does no
   assertFailsOnly(run(runs('in_progress', null)), 'other checks', 'pr-overlap in_progress')
 })
 
+void test('other checks: a required check under a workflow prefix is reported once', () => {
+  const r = run((routes) =>
+    setCheck(routes, 'dco', { name: 'ci / dco', status: 'in_progress', conclusion: null }),
+  )
+  assertFailsOnly(r, 'dco', 'ci / dco in_progress')
+})
+
 void test('other checks: a running or cancelled check that is not required still fails', () => {
   const running = run((routes) =>
     setCheck(routes, 'build', { status: 'in_progress', conclusion: null }),
