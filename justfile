@@ -257,3 +257,20 @@ pins-stale:
 [group('pins')]
 update-gradle-verification:
     bash scripts/update-gradle-verification.sh
+
+# --- Reflection (.claude/skills/reflect) ----------------------------------
+
+# Friction digest of the session logs in RANGE: new (after the last reflection), all, latest (the newest hundred), N or A-B. Archives and individual files alike. Extra args: --examples N, --notes N.
+[group('reflect')]
+session-digest range="new" *ARGS:
+    node scripts/session-logs.mjs digest {{ range }} {{ ARGS }}
+
+# Fold every closed hundred of session logs into its sessions-AAAA-BBBB.md archive and relink them; --dry-run previews. Prints the commit command.
+[group('reflect')]
+session-archive *ARGS:
+    node scripts/session-logs.mjs archive {{ ARGS }}
+
+# The oxlint and clippy rules on offer but not turned on, or only those whose name or description holds FILTER.
+[group('reflect')]
+lint-catalog filter="":
+    node scripts/lint-catalog.mjs {{ filter }}
