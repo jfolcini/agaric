@@ -1851,6 +1851,7 @@ async fn run_fixture(path: &PathBuf) {
     let ops_value = relabel_records(&replay.op_records, &labels);
 
     if update_mode() {
+        let before = fixture.clone();
         fixture["expected"] = snapshot_value;
         if queries_value.is_null() {
             // A fixture with no `queries` keeps no `expected_queries` key.
@@ -1867,7 +1868,10 @@ async fn run_fixture(path: &PathBuf) {
         } else {
             fixture["expected_ops"] = ops_value;
         }
-        // Pretty-print with a trailing newline so the file stays diff-friendly.
+        // An unchanged fixture keeps its bytes: serde's layout is not oxfmt's.
+        if fixture == before {
+            return;
+        }
         let mut out = serde_json::to_string_pretty(&fixture).unwrap();
         out.push('\n');
         std::fs::write(path, out).unwrap();

@@ -44,4 +44,10 @@ fi
 
 cd "$CLAUDE_PROJECT_DIR"
 
+# Incremental state and full debug info fill a cloud session's disk allowance,
+# so every command this session runs builds without them.
+if [ -n "${CLAUDE_ENV_FILE:-}" ]; then
+  printf 'export CARGO_INCREMENTAL=0\nexport CARGO_PROFILE_DEV_DEBUG=0\n' >>"$CLAUDE_ENV_FILE"
+fi
+
 bash scripts/setup.sh --install-system-deps
