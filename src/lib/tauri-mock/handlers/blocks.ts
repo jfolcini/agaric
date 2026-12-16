@@ -84,6 +84,7 @@ import {
   spaceMoveLossValues,
   spaceMoveLosses,
 } from '@/lib/tauri-mock/space-move'
+import { MAX_BLOCK_DEPTH } from '@/lib/tree-utils'
 
 // #3091 — depth at which the backend refuses to purge a subtree. The recursive
 // purge CTE (`descendants_cte_purge!()`) caps at `depth < 100`, and
@@ -1182,6 +1183,52 @@ function createdPageId(
   return parent['block_type'] === 'page' ? parentId : ((parent['page_id'] as string | null) ?? null)
 }
 
+/**
+ * `validate_move_in_tx` (`move_ops.rs`), in its order: self-parent, block
+ * liveness, parent liveness and kind, cycle, depth cap. Both walks stop at the
+ * backend's `depth < 100` bound.
+ */
+function validateMove(blockId: string, newParentId: string | null): void {
+  if (newParentId === blockId) {
+    throw invalidOperationRejection(`block '${blockId}' cannot be its own parent`)
+  }
+  const b = blocks.get(blockId)
+  if (!b || b['deleted_at'] != null) {
+    throw notFoundRejection(`block '${blockId}' (not found or deleted)`)
+  }
+  if (newParentId == null) return
+  const parent = blocks.get(newParentId)
+  if (!parent || parent['deleted_at'] != null) {
+    throw notFoundRejection(`parent block '${newParentId}'`)
+  }
+  // #4725 — the tag view is read-only.
+  if (parent['block_type'] === 'tag') {
+    throw validationRejection(
+      `cannot move a block under tag '${newParentId}': the tag view is read-only`,
+    )
+  }
+  // The new parent, then its ancestors: the last one's index is the parent's depth.
+  const ancestors = [newParentId]
+  let row: Record<string, unknown> | undefined = parent
+  while (row && row['parent_id'] != null && ancestors.length <= 100) {
+    const up = row['parent_id'] as string
+    ancestors.push(up)
+    row = blocks.get(up)
+  }
+  if (ancestors.includes(blockId)) throw validationRejection('cycle detected')
+  let subtreeDepth = 0
+  for (let level = [blockId]; subtreeDepth < 100; subtreeDepth++) {
+    const ids = new Set(level)
+    level = [...blocks.values()]
+      .filter((c) => ids.has(c['parent_id'] as string) && c['deleted_at'] == null)
+      .map((c) => c['id'] as string)
+    if (level.length === 0) break
+  }
+  if (ancestors.length - 1 + 1 + subtreeDepth > MAX_BLOCK_DEPTH) {
+    throw validationRejection(`maximum nesting depth of ${MAX_BLOCK_DEPTH} exceeded`)
+  }
+}
+
 export const blocksHandlers = {
   // #3870 — mirrors `list_blocks_inner`'s DISPATCH CHAIN, not a conjunction of
   // filters: exactly one branch runs, and each brings its own `ORDER BY` and
@@ -2038,11 +2085,8 @@ export const blocksHandlers = {
   move_block: (args) => {
     const a = args as Record<string, unknown>
     const blockId = a['blockId'] as string
-    const b = blocks.get(blockId)
-    // `validate_move_in_tx` reads the live row only.
-    if (!b || b['deleted_at'] != null) {
-      throw notFoundRejection(`block '${blockId}' (not found or deleted)`)
-    }
+    validateMove(blockId, (a['newParentId'] as string | null) ?? null)
+    const b = blocks.get(blockId) as Record<string, unknown>
     const oldParentId = (b['parent_id'] as string | null) ?? null
     // #958 — record `old_position` as the block's 1-based DENSE RANK among its
     // current siblings, NOT its raw stored `position`. The seed stores some
@@ -2076,12 +2120,6 @@ export const blocksHandlers = {
       })
     const oldPosition = oldSiblings.findIndex((s) => s['id'] === blockId) + 1
     const newParentId = (a['newParentId'] as string | null) ?? null
-    // #4725 — the tag view is read-only; `validate_move_in_tx` rejects a tag parent.
-    if (newParentId != null && blocks.get(newParentId)?.['block_type'] === 'tag') {
-      throw validationRejection(
-        `cannot move a block under tag '${newParentId}': the tag view is read-only`,
-      )
-    }
     // #400: `newIndex` is a 0-based insertion slot among the target parent's
     // OTHER children. Set the new parent, place the block at the slot, and
     // renumber BOTH the old and new sibling groups to dense 1-based positions
@@ -2161,13 +2199,14 @@ export const blocksHandlers = {
         )
         .toSorted(cmp)
         .map((s) => s['id'] as string)
+    // Every move is validated before the first mutation (all-or-nothing).
+    for (const blockId of blockIds) validateMove(blockId, newParentId)
     // Pre-mutation capture of each moved block's old parent + 1-based slot (for
-    // the op breadcrumb); also validates existence up-front (all-or-nothing).
+    // the op breadcrumb).
     const oldParentOf = new Map<string, string | null>()
     const oldPositionOf = new Map<string, number>()
     for (const blockId of blockIds) {
-      const b = blocks.get(blockId)
-      if (!b) throw notFoundRejection(`block '${blockId}' not found`)
+      const b = blocks.get(blockId) as Record<string, unknown>
       const oldParentId = (b['parent_id'] as string | null) ?? null
       oldParentOf.set(blockId, oldParentId)
       const oldSiblings = [...blocks.values()]

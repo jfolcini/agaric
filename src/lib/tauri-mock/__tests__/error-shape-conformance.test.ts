@@ -28,7 +28,13 @@
 
 import { beforeEach, describe, expect, it } from 'vitest'
 
-import { isAppError, isNotFound, isValidation, validationCode } from '@/lib/app-error'
+import {
+  isAppError,
+  isInvalidOperation,
+  isNotFound,
+  isValidation,
+  validationCode,
+} from '@/lib/app-error'
 import { dispatch } from '@/lib/tauri-mock/handlers'
 import {
   blocks,
@@ -254,6 +260,71 @@ describe('tauri-mock error-shape conformance (#2463)', () => {
       expect(isAppError(err)).toBe(true)
       expect(isValidation(err)).toBe(true)
     })
+  })
+
+  // `validate_move_in_tx` (`move_ops.rs`) runs for `move_block` and for each
+  // id of `move_blocks_batch`, in this order: self-parent, block liveness,
+  // parent liveness, cycle, depth cap. A refusal moves nothing.
+  describe('move refusals mirror validate_move_in_tx', () => {
+    const MOVES = [
+      ['move_block', (id: string, to: string) => ({ blockId: id, newParentId: to, newIndex: 0 })],
+      [
+        'move_blocks_batch',
+        (id: string, to: string) => ({ blockIds: [id], newParentId: to, newIndex: 0 }),
+      ],
+    ] as const
+
+    const parentOf = (id: string) =>
+      (dispatch('get_block', { blockId: id }) as Record<string, unknown>)['parent_id']
+
+    /** A chain of `n` content blocks under PAGE; returns their ids, outermost first. */
+    function chain(n: number): string[] {
+      const ids = Array.from(
+        { length: n },
+        (_, i) => `0000000000000000000CHAIN${String(i).padStart(2, '0')}`,
+      )
+      ids.forEach((id, i) => blocks.set(id, makeBlock(id, 'content', id, ids[i - 1] ?? PAGE, 1)))
+      return ids
+    }
+
+    for (const [cmd, args] of MOVES) {
+      it(`${cmd} refuses a self-parent with invalid_operation, before the liveness check`, () => {
+        expect(isInvalidOperation(captureRejection(cmd, args(CHILD, CHILD)))).toBe(true)
+        expect(isInvalidOperation(captureRejection(cmd, args(MISSING_ID, MISSING_ID)))).toBe(true)
+        expect(parentOf(CHILD)).toBe(PAGE)
+      })
+
+      it(`${cmd} refuses a missing or deleted parent with not_found`, () => {
+        expect(isNotFound(captureRejection(cmd, args(CHILD, MISSING_ID)))).toBe(true)
+        const gone = '00000000000000000000GONEZZ'
+        blocks.set(gone, {
+          ...makeBlock(gone, 'content', 'gone', PAGE, 2),
+          deleted_at: '2026-01-01T00:00:00Z',
+        })
+        expect(isNotFound(captureRejection(cmd, args(CHILD, gone)))).toBe(true)
+        expect(parentOf(CHILD)).toBe(PAGE)
+      })
+
+      it(`${cmd} refuses a move under the block's own descendant`, () => {
+        const [a = '', , c = ''] = chain(3)
+        const err = captureRejection(cmd, args(a, c))
+        expect(isValidation(err)).toBe(true)
+        expect((err as { message: string }).message).toBe('cycle detected')
+        expect(parentOf(a)).toBe(PAGE)
+      })
+
+      it(`${cmd} refuses a move whose subtree would pass the depth cap, and allows one to it`, () => {
+        const ids = chain(20)
+        const grandchild = '0000000000000000000GRANDZZ'
+        blocks.set(grandchild, makeBlock(grandchild, 'content', 'g', CHILD, 1))
+        // CHILD lands at depth 20 under ids[18], its child at 21.
+        const err = captureRejection(cmd, args(CHILD, ids[18] ?? ''))
+        expect((err as { message: string }).message).toBe('maximum nesting depth of 20 exceeded')
+        expect(parentOf(CHILD)).toBe(PAGE)
+        dispatch(cmd, args(CHILD, ids[17] ?? ''))
+        expect(parentOf(CHILD)).toBe(ids[17])
+      })
+    }
   })
 
   // ---------------------------------------------------------------------------
