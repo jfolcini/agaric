@@ -386,7 +386,7 @@ pw_ui=()
 real_specs=()
 real_areas=()
 for f in "${changed[@]}"; do
-  if [[ "$f" =~ $docs_re ]]; then
+  if [[ "$f" =~ $docs_re ]] && [[ "$f" != docs/TROUBLESHOOTING.md ]]; then
     docs=true
     continue
   fi
@@ -426,8 +426,14 @@ for f in "${changed[@]}"; do
     if [[ "$f" =~ ^src-tauri/\.config/nextest\.toml$ ]]; then rust_build=true; fi
   fi
   # The Rust conformance fuzz drives the mock through node (#6567), so a mock
-  # change can redden a Rust test.
-  if [[ "$f" =~ ^src/lib/tauri-mock/ ]]; then rust_tests=true; fi
+  # change can redden a Rust test; `ts_bindings_up_to_date` diffs the
+  # bindings, and a Rust test pins the TROUBLESHOOTING.md anchor the
+  # startup-failure dialog links to.
+  if [[ "$f" =~ ^(src/lib/tauri-mock/|src/lib/bindings\.ts$|docs/TROUBLESHOOTING\.md$) ]]; then rust_tests=true; fi
+  if [ "$f" = docs/TROUBLESHOOTING.md ]; then
+    docs=true
+    matched_cat=true
+  fi
   if [[ "$f" =~ $ci_re ]]; then
     ci=true
     matched_cat=true
