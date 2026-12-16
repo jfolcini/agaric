@@ -1,9 +1,8 @@
 /**
  * #2463 — mock error-SHAPE conformance.
  *
- * `check-tauri-mock-parity.mjs` (the `tauri-mock-parity` prek hook) only
- * enforces handler PRESENCE — every command in `bindings.ts` has a key in
- * `HANDLERS`. It says nothing about whether a handler's REJECTION matches
+ * `satisfies TypedHandlers` (`../handlers.ts`) only enforces handler
+ * PRESENCE — every command in `bindings.ts` has a key in `HANDLERS`. It says nothing about whether a handler's REJECTION matches
  * the `{ kind, message, code? }` `AppError` wire shape the real backend
  * sends (`src-tauri/agaric-core/src/error.rs`). A mock handler that throws a bare
  * `Error('not found')` instead of an `AppError`-shaped rejection passes the

@@ -2,7 +2,7 @@
 
 `src/lib/tauri-mock/handlers.ts` re-implements the backend's page-listing
 filter/sort/cursor logic in TypeScript so the e2e suite and many unit tests can
-run without the Rust backend. `scripts/check-tauri-mock-parity.mjs` only checks
+run without the Rust backend. `satisfies TypedHandlers` in `handlers.ts` only checks
 that handler **names** match the generated bindings — it never checks
 **behaviour**, so a backend semantics change (sort order, cursor encoding) can
 leave the mock stale while every suite stays green (#1886).
@@ -71,7 +71,7 @@ Scenarios exercise the seven divergence classes catalogued in #1910.
 
 `filters.vectors.json` is the third fixture under the same contract, locking the
 Pages **filter-primitive evaluation** — the `metaRowMatchesFilter` re-implementation
-in `handlers.ts` that `scripts/check-tauri-mock-parity.mjs` never checks for
+in `handlers.ts` that `satisfies TypedHandlers` never checks for
 behaviour. This increment covers the primitives evaluable **purely over a
 `PageMetaRow`** without global mock state: `Stub`, `HasNoInboundLinks`, `Priority`,
 and `LastEdited`'s `Range` variant, plus **AND-composition** across a primitive
