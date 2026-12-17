@@ -1,4 +1,4 @@
-# Session 4811 — Pages' Has property compares by type; the path filter checks its glob
+# Session 4832 — Pages' Has property compares by type; the path filter checks its glob
 
 Found by the feature-docs review (session 4800). On the Pages view, *Has property* **is** / **is not** forced a text value (#4553's acceptance criterion 7), so a number, date or page property never matched **is** and always matched **is not**. The popover now reads the property definitions on every surface and emits the value in the property's declared kind; the backend already compiled typed values. Pages keeps its four operators, filtered to the type's own set, so a boolean key offers only exists / doesn't exist there. **is not** keeping pages without the property is intended (`compile_property_eq`) and is now documented.
 
