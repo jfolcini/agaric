@@ -1097,13 +1097,16 @@ export function BlockTree({
   // A view change taken while a block is edited (Back, Focus search) unmounts
   // the tree with no blur, so the leave runs here, while the editor is alive:
   // a layout cleanup runs before the editor's own teardown (#7457). An
-  // embedded row is another page's and keeps its own unmount save.
+  // embedded row is another page's and keeps its own unmount save. A block
+  // already left (a modal took focus, then wrote the block through the store)
+  // is not edited, and its stale editor must not write over that.
   const leaveOnUnmount = useRef(() => {})
   useLayoutEffect(() => {
     leaveOnUnmount.current = () => {
       const re = rovingEditorRef.current
       const id = re?.activeBlockId
       if (!re || !id || !storeOwnsBlock(pageStore, id)) return
+      if (useBlockStore.getState().focusedBlockId !== id) return
       persistUnmount(re, id, edit, splitBlock, rootParentId, pageStore)
     }
   })
