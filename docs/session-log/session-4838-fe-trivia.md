@@ -1,4 +1,4 @@
-# Session 4817 — Frontend trivia sweep (#7457)
+# Session 4838 — Frontend trivia sweep (#7457)
 
 Seven small cleanups from the architecture review, one PR. Each premise was re-read against the code first; all held.
 
