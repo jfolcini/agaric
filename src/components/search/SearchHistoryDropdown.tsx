@@ -50,7 +50,7 @@ export interface SearchHistoryDropdownProps {
   /** flip the record-history preference. */
   onToggleEnabled: () => void
   /**
-   * Phase 3.U2 — id attached to the inner `role="listbox"` so
+   * Id attached to the inner `role="listbox"` so
    * the owning input can wire `aria-controls` to it. Stable per
    * dropdown instance; supplied by the parent so two dropdowns on the
    * same page (e.g. desktop palette vs mobile sheet) don't collide.
@@ -136,7 +136,7 @@ export function SearchHistoryDropdown({
               tabIndex={-1}
               data-testid={`search-history-entry-${idx}`}
               onClick={() => onPick(entry)}
-              // Phase 3.U5 — preventDefault on mousedown keeps
+              // `preventDefault` on mousedown keeps
               // the search input focused through the click. Without
               // this, the input blurs first (mousedown fires before
               // click), the dropdown unmounts via its visibility gate,
@@ -200,7 +200,7 @@ export function SearchHistoryDropdown({
             type="button"
             data-testid="search-history-clear"
             onClick={onClear}
-            // Phase 3.U5 — sibling rationale: keep input
+            // Sibling rationale: keep input
             // focused through the click so the dropdown's visibility
             // gate doesn't unmount it before onClick fires.
             onMouseDown={(e) => {

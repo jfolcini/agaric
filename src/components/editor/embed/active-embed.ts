@@ -1,5 +1,5 @@
 /**
- * Which embed currently hosts the roving editor (#4550 phase 2).
+ * Which embed currently hosts the roving editor.
  *
  * `AGENTS.md` invariant 4 is one roving TipTap instance, and an unlocked embed
  * borrows the host tree's editable row rather than mounting a second one. Two

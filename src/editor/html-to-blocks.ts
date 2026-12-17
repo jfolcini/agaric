@@ -19,7 +19,7 @@
  * MVP scope (#1439): headings (`h1`–`h6`), paragraphs, lists (`ul`/`ol`, incl.
  * nesting), links, and the `bold`/`italic`/`code`/`strike` inline marks.
  *
- * Phase 2 (additive): `<table>` → a GFM pipe table block; `<pre>`/`<pre><code>`
+ * Also: `<table>` → a GFM pipe table block; `<pre>`/`<pre><code>`
  * → a fenced ```` ``` ```` code block (carrying a `language-xxx` language);
  * `<img>` → `![alt](src)` (src http(s)-clamped, else dropped); `<blockquote>`
  * → `>`-prefixed lines (the parser's callout/blockquote construct); a `<ul>`
@@ -114,7 +114,7 @@ function cellAlign(cell: Element): TableCellAlign | null {
 }
 
 /**
- * Emit a GFM pipe table block from a `<table>` (Phase 2). One `OutlineBlock`
+ * Emit a GFM pipe table block from a `<table>`. One `OutlineBlock`
  * whose content is the multi-line ` | a | b |\n| --- | --- |\n| 1 | 2 | ` form
  * the parser's {@link parseTable} accepts: the first row is the header, the
  * `--- ` separator row is required (and skipped by the parser), data rows
@@ -154,7 +154,7 @@ function walkTable(
 }
 
 /**
- * Emit a fenced code block from a `<pre>` (Phase 2). Carries the language from a
+ * Emit a fenced code block from a `<pre>`. Carries the language from a
  * `language-xxx` class on the `<pre>` or its inner `<code>`. The code text is
  * taken RAW from `textContent` (no inline conversion — a code block is opaque),
  * and the fence length grows past any backtick run inside the code so the block
@@ -189,7 +189,7 @@ function extractCodeLanguage(el: Element): string | null {
 }
 
 /**
- * Emit an image as `![alt](src)` (Phase 2) with the `src` clamped to http(s)
+ * Emit an image as `![alt](src)` with the `src` clamped to http(s)
  * via the SAME {@link isValidHttpUrl} the link path uses — a `javascript:` /
  * `data:` / other-scheme (or empty) src is DROPPED (returns false, no block).
  * The alt is whitespace-squashed; `]`/`\` in the alt are escaped so the
@@ -203,7 +203,7 @@ function imageMarkdown(img: Element): string | null {
 }
 
 /**
- * Emit a blockquote as `>`-prefixed lines (Phase 2). The quote's block children
+ * Emit a blockquote as `>`-prefixed lines. The quote's block children
  * each become one `>` line (paragraphs / list items flattened to their inline
  * markdown); the parser's {@link parseBlockquote} rebuilds the blockquote node
  * from the consecutive `> ` lines. One block; an empty quote contributes
@@ -292,7 +292,7 @@ function isTaskList(list: Element): boolean {
 
 /**
  * Walk a task `<ul>`/`<ol>`, emitting a TODO (unchecked) / DONE (checked) task
- * per item (Phase 2). The checkbox `<input>` is stripped from the item's text
+ * Per item. The checkbox `<input>` is stripped from the item's text
  * so only the label remains. Nested lists recurse one level deeper (preserving
  * the outline nesting model); a nested task list stays a task list, a nested
  * plain list stays plain.

@@ -160,7 +160,7 @@ function PageBrowserSettledEmptyState({
 export function PageBrowser({ onPageSelect }: PageBrowserProps): React.ReactElement {
   const { t } = useTranslation()
 
-  // Phase 2 — honour the current space. When the `SpaceStore`
+  // Honour the current space. When the `SpaceStore`
   // has not yet hydrated (`isReady === false`) we render a
   // `LoadingSkeleton` instead of firing the page query so the first
   // render never leaks cross-space pages. Once ready, `currentSpaceId`
@@ -614,7 +614,7 @@ export function PageBrowser({ onPageSelect }: PageBrowserProps): React.ReactElem
         </div>
       </ViewHeader>
 
-      {/*  Phase 3 — compound-filter chip-row. Rendered when there
+      {/* Compound-filter chip-row. Rendered when there
           are pages to groom OR filters are already active — the latter
           keeps the chips reachable when a filter narrows the result set
           to zero, so the user can always remove the filter that emptied

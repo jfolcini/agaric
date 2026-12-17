@@ -1572,7 +1572,7 @@ export const propertiesHandlers = {
 
   // Stub returns empty so scope is a no-op today. If this
   // becomes a real handler, mirror `list_projected_agenda_inner`'s
-  // `SpaceScope` filter (see `src-tauri/src/commands/agenda.rs` ~L175).
+  // `SpaceScope` filter (see `src-tauri/src/commands/agenda.rs`).
   list_projected_agenda: returnEmptyPage,
 
   // ---------------------------------------------------------------------------

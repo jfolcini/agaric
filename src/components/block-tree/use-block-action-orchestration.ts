@@ -68,14 +68,10 @@ function taskEnterMakes(task: string | null, atStart: boolean): string | null {
 }
 
 /**
- * Scroll the block's DOM node into view after a reorder so the
- * viewport tracks the moved block instead of jumping to the top. Wrapped
- * in requestAnimationFrame to let React commit the new layout before we
- * read it. Uses `block: 'nearest'` (not smooth, not center) to keep
- * already-visible blocks in place and only pull off-screen blocks into view.
- *
- * Silently no-ops when the DOM node is absent (e.g. virtualised away or
- * still being remounted by the roving editor).
+ * Scroll the block's DOM node into view after a reorder, so the viewport
+ * tracks the moved block. Waits a frame for React to commit the new layout and
+ * uses `block: 'nearest'`, leaving visible blocks in place. No-ops when the
+ * node is absent (virtualised away, or being remounted by the roving editor).
  */
 function scrollFocusedBlockIntoView(blockId: string): void {
   requestAnimationFrame(() => {
@@ -84,12 +80,10 @@ function scrollFocusedBlockIntoView(blockId: string): void {
 }
 
 /**
- * R6 (#405): announce a move's REAL outcome once the store action resolves.
- * The store resolves `true` on a committed move and `false` on a no-op
- * (boundary reached) or a caught backend error (which also toasts). Announcing
- * synchronously before the promise settled meant assistive tech reported a
- * phantom "moved" even when nothing changed. Runs `onSuccess` (e.g. scroll)
- * only on a real move.
+ * Announce a move's real outcome once the store action resolves: `true` on a
+ * committed move, `false` on a no-op (boundary reached) or a caught backend
+ * error (which also toasts). Announcing before it settled reported a phantom
+ * "moved". Runs `onSuccess` (e.g. scroll) only on a real move.
  */
 function announceMoveResult(
   result: Promise<boolean>,
@@ -108,23 +102,13 @@ function announceMoveResult(
 }
 
 /**
- * #921 f2 — Backspace-at-start merge must not let the current block's text
- * re-parse as a NEW block construct once it is concatenated onto the previous
- * block's paragraph.
- *
- * The merge stores `prevContent + currentContent` as the previous block's
- * markdown. If `currentContent` begins with a LEADING block-markdown token
- * (`- bar`, `# h`, `> q`, `1. x`, `- [ ] task`), a plain concat would turn the
- * joined-in text into a list item / heading / blockquote appended to (or
- * absorbing) the previous paragraph — mangling the markup. Backspace at the
- * start of a block is a textual join, so the leading construct marker should be
- * dropped and only its inline text carried over.
- *
- * This strips exactly ONE leading block-marker from the FIRST line so the
- * joined content stays inline. It is intentionally conservative: it only fires
- * when the previous block is non-empty (a real join) and only touches the
- * leading token — interior lines and inline marks (`**bold**`, `_em_`) are
- * untouched.
+ * A Backspace-at-start merge must not let the current block's text re-parse as
+ * a new block construct once concatenated onto the previous block's paragraph.
+ * A leading marker (`- bar`, `# h`, `> q`, `1. x`, `- [ ] task`) would turn the
+ * joined-in text into a list item / heading / blockquote, so exactly one marker
+ * is stripped from the first line and only its inline text carried over.
+ * Conservative: it fires only when the previous block is non-empty (a real
+ * join) and leaves interior lines and inline marks (`**bold**`) untouched.
  */
 const LEADING_BLOCK_MARKER_RE =
   /^(?:\s{0,3})(?:#{1,6}\s+|>\s?|[-*+]\s+(?:\[[ xX]\]\s+)?|\d{1,9}[.)]\s+)/
@@ -169,18 +153,15 @@ function unjoin(prevContent: string, currentContent: string, edited: string): st
 }
 
 /**
- * Node types a Backspace-at-start merge must NOT textually join into. The
- * merge stores `prevContent + currentContent`; when the previous block's
- * markdown ENDS in one of these verbatim constructs, the appended raw text
- * corrupts the construct instead of joining after it:
- *   - code fence: '```js\ncode\n```' + 'text' leaves the fence unclosed
- *     ('```text' fails the closing-fence regex), swallowing the text into the
- *     code block — and the next serialize canonicalizes the corruption.
+ * Node types a Backspace-at-start merge must NOT textually join into: when the
+ * previous block's markdown ends in one of these verbatim constructs, appended
+ * raw text corrupts it instead of joining after it:
+ *   - code fence: '```js\ncode\n```' + 'text' leaves the fence unclosed.
  *   - math block: '$$\nE=mc^2\n$$' + 'text' degrades to plain paragraphs.
  *   - divider: '---' + 'text' re-parses as the paragraph '---text'.
  *   - table: the appended text breaks the last row's shape.
- * The #725 keyboard guard only inspects the CURRENT editor's node type, so a
- * plain paragraph merging INTO one of these still reached the join.
+ * The keyboard guard only inspects the CURRENT editor's node type, so a plain
+ * paragraph merging INTO one of these still reached the join.
  */
 const VERBATIM_MERGE_TARGET_TYPES = new Set(['codeBlock', 'table', 'math_block', 'horizontalRule'])
 
@@ -196,18 +177,15 @@ function endsInVerbatimBlock(prevDoc: DocNode): boolean {
 }
 
 /**
- * #4958 — plan the reparent of a deleted blank block's children onto the row
- * above. Reads the FULL flat tree (`blocks`) — `collapsedVisible` hides a
- * collapsed source's children, so this must not use the visible projection.
+ * Plan the reparent of a deleted blank block's children onto the row above.
+ * Reads the FULL flat tree (`blocks`): `collapsedVisible` hides a collapsed
+ * source's children.
  *
- * Returns the source block's DIRECT children, in document order, and the
- * target slot (`newIndex`) at which to land them: the target's current
- * direct-child count, so the children are appended AFTER any children the
- * target already has, as `merge_blocks` places a merged-away block's (#1342).
- *
- * Returns `null` when the source has no children. Each direct child is a
- * "selection root" (none is a descendant of another), so `moveBlocks` carries
- * each one's own subtree along, preserving the full nested structure.
+ * Returns the source's direct children in document order and the target slot
+ * (`newIndex`), the target's current direct-child count, so they land after any
+ * children the target has, as `merge_blocks` places a merged-away block's.
+ * `null` when the source has no children. Each child is a selection root, so
+ * `moveBlocks` carries its subtree along.
  */
 function planChildReparent(
   blocks: FlatBlock[],
@@ -234,24 +212,23 @@ export interface UseBlockActionOrchestrationParams {
    * delete boundary guard and its post-delete refocus) walks it, so it must
    * contain exactly the rows `BlockListRenderer` mounts.
    *
-   * #3344/#3641 — brand-gated (`MountedBlocks`): #3251 was this parameter being handed
-   * the un-zoomed page list, which typechecked because both lists were
-   * `FlatBlock[]`. Only `useBlockZoom` derives this type, so the page-wide list
-   * is no longer a legal argument here.
+   * Brand-gated (`MountedBlocks`): this parameter was once handed the un-zoomed
+   * page list, which typechecked because both lists were `FlatBlock[]`. Only
+   * `useBlockZoom` derives this type, so the page-wide list is not a legal
+   * argument.
    */
   collapsedVisible: MountedBlocks
   /**
-   * #4958 — the FULL flat tree (not the collapsed/visible projection). The
-   * delete of a blank block needs it to find the block's DIRECT children
-   * (which `collapsedVisible` hides when the block is collapsed) so they can
-   * be reparented onto the row above instead of soft-deleted by the backend's
-   * `delete_block` cascade.
+   * The FULL flat tree (not the collapsed/visible projection). The delete of a
+   * blank block needs it to find the block's direct children (hidden by
+   * `collapsedVisible` when it is collapsed) so they can be reparented onto the
+   * row above instead of soft-deleted by the `delete_block` cascade.
    */
   blocks: FlatBlock[]
   /**
-   * #4959 — mount the first row past the mount cap and return it (`null` when
-   * none). `collapsedVisible` stops AT the cap, so ArrowDown on the last mounted
-   * row was a dead end. A callback rather than the uncapped list keeps the
+   * Mount the first row past the mount cap and return it (`null` when none).
+   * `collapsedVisible` stops at the cap, so ArrowDown on the last mounted row
+   * was a dead end. A callback rather than the uncapped list keeps the
    * `MountedBlocks` brand gate intact. Optional: callers with no cap omit it.
    */
   revealNextMounted?: () => FlatBlock | null
@@ -278,16 +255,15 @@ export interface UseBlockActionOrchestrationParams {
   setSelected: (ids: string[]) => void
   handleFlush: () => string | null
   /**
-   * #4957 — page store API, read for the post-flush remount baseline (see
+   * Page store API, read for the post-flush remount baseline (see
    * {@link useBlockActionOrchestration}'s `remountBaseline`).
    */
   pageStore: ReturnType<typeof usePageBlockStoreApi>
   remove: (id: string, options?: DeleteBlockOptions) => Promise<void>
   /**
-   * #4958 — reparent a contiguous run of blocks (in document order) under a
-   * new parent, landing at the given 0-based sibling slot. Used by the delete
-   * of a blank block to move its children onto the row above before the block
-   * is removed. Same action the multi-select drag uses.
+   * Reparent a contiguous run of blocks (in document order) under a new parent
+   * at the given 0-based sibling slot. The blank-block delete moves its
+   * children onto the row above with it before removing the block.
    */
   moveBlocks: (ids: string[], newParentId: string | null, newIndex: number) => Promise<unknown>
   /** Enter inside a block's text, as the page store's `splitOff`. */
@@ -317,30 +293,24 @@ export interface UseBlockActionOrchestrationParams {
   ) => Promise<string | null>
   /**
    * Whether Enter at the end of `blockId` creates the first of the blocks under
-   * it (a folded heading's, #7040) instead of the block after them.
+   * it (a folded heading's) instead of the block after them.
    */
   firstChildOnEnter?: ((blockId: string) => boolean) | undefined
   /**
-   * #4729 — ids BlockTree's leaked-empty-block cleanup must skip exactly once.
-   *
-   * Enter pressed at the START of a block splits it into `before = ''` and
-   * `after = <the whole line>`: the source block keeps its slot and is left
-   * deliberately EMPTY, the text moves into a new sibling below, and focus
-   * follows the text. That empty source is the user's blank line, so the
-   * focus-leave cleanup must not treat it as a leak — otherwise Enter-at-line-
-   * start becomes a visible no-op. Registered here before focus moves to the
-   * new sibling, consumed (and cleared) by the cleanup effect on that focus
-   * change, and withdrawn on the split's failure paths, which restore the
-   * source's full content.
-   *
-   * Optional: callers that never drive a caret split (isolated hook tests) may
-   * omit it.
+   * Ids BlockTree's leaked-empty-block cleanup must skip exactly once. Enter at
+   * the START of a block splits it into `before = ''` and `after = <the whole
+   * line>`: the source keeps its slot, deliberately empty, and focus follows the
+   * text into the new sibling. That blank line is not a leak, or Enter at line
+   * start would be a visible no-op. Registered before focus moves, consumed by
+   * the cleanup effect on that focus change, and withdrawn on the split's
+   * failure paths, which restore the source's full content. Optional: isolated
+   * hook tests that never drive a caret split may omit it.
    */
   preserveEmptyBlockIds?: RefObject<Set<string>>
   /**
    * Discard any persisted draft for the given block. Called by Discard, and
-   * (#2786) after a successful caret split to drop the departed block's
-   * now-stale pre-split draft row.
+   * after a successful caret split to drop the departed block's now-stale
+   * pre-split draft row.
    */
   discardDraft: (blockId: string) => void
   t: TFunction
@@ -411,13 +381,13 @@ export function useBlockActionOrchestration({
   // meanwhile, so an autorepeat Backspace matches the Backspace-on-empty rule
   // and an Enter the create rule, both on the block being merged away.
   // handleDeleteBlock/handleEnterSave honor this flag, so an Enter pressed
-  // while a merge settles is dropped (#6559).
+  // while a merge settles is dropped.
   const mergeInProgress = useRef(false)
 
-  // #4552 slice 3 — the "leave the list" half of the gesture: Backspace at
-  // line start and Enter on an empty styled block both clear the style and do
-  // nothing structural. `clearListStyle` shows the block plain at once, so the
-  // next keystroke merges / deletes / splits instead of clearing again.
+  // The "leave the list" half of the gesture: Backspace at line start and Enter
+  // on an empty styled block both clear the style and do nothing structural.
+  // `clearListStyle` shows the block plain at once, so the next keystroke
+  // merges / deletes / splits instead of clearing again.
   const clearFocusedListStyle = useCallback(
     async (blockId: string): Promise<void> => {
       try {
@@ -527,7 +497,7 @@ export function useBlockActionOrchestration({
 
   // Save the edited block and step onto `block`; with `caretX`, an Arrow Up /
   // Down, the caret lands on its `line` at that x, read from its static render
-  // before the mount (#6537). Saving unmounts the editor, which empties it, so
+  // before the mount. Saving unmounts the editor, which empties it, so
   // it happens only once there is a block to step onto: past the page's first
   // or last block the arrow leaves the editor as it was.
   const focusNeighbour = useCallback(
@@ -566,9 +536,9 @@ export function useBlockActionOrchestration({
     (caretX?: number) => {
       const idx = collapsedVisible.findIndex((b) => b.id === focusedBlockId)
       if (idx < 0) return
-      // #4959 — at the last MOUNTED row, reveal the row past the mount cap and
-      // step onto it; the reveal and the focus batch into one render, so the row
-      // mounts already focused.
+      // At the last mounted row, reveal the row past the mount cap and step onto
+      // it; the reveal and the focus batch into one render, so the row mounts
+      // already focused.
       const nextBlock: FlatBlock | null | undefined =
         idx < collapsedVisible.length - 1 ? collapsedVisible[idx + 1] : revealNextMounted?.()
       if (!nextBlock) return
@@ -584,8 +554,8 @@ export function useBlockActionOrchestration({
       // A merge in flight (see `mergeInProgress`): bail instead of racing a
       // second remove() against its own.
       if (mergeInProgress.current) return
-      // #4552 slice 3 — Backspace on an empty styled block leaves the list
-      // first; the next Backspace deletes the block.
+      // Backspace on an empty styled block leaves the list first; the next
+      // Backspace deletes the block.
       if (focusedListStyle(focusedBlockId) !== 'none') {
         void clearFocusedListStyle(focusedBlockId)
         return
@@ -597,10 +567,9 @@ export function useBlockActionOrchestration({
       const idx = collapsedVisible.findIndex((b) => b.id === focusedBlockId)
       const prevBlock =
         idx > 0 ? (collapsedVisible[idx - 1] as (typeof collapsedVisible)[number]) : null
-      // #4958 — a blank block WITH children reads as empty to the roving editor,
-      // and the backend delete cascades, so reparent the children first.
-      // Planned from the FULL tree: the collapsed projection hides a collapsed
-      // block's children.
+      // A blank block with children reads as empty to the roving editor, and the
+      // backend delete cascades, so reparent the children first. Planned from the
+      // full tree: the collapsed projection hides a collapsed block's children.
       if (!prevBlock && blocks.some((b) => (b.parent_id ?? null) === focusedBlockId)) {
         // Nothing above to adopt them: the delete does not proceed, mirroring
         // a merge's `idx <= 0` bail. Say so — a Backspace that
@@ -638,9 +607,8 @@ export function useBlockActionOrchestration({
       announce(t('announce.blockDeleted'))
       if (prevBlock) {
         setFocused(prevBlock.id)
-        // #752 — honour the caller's cursor-placement hint (Backspace on an
-        // empty block lands the caret at the END of the previous block, the
-        // way a plain-text backspace would).
+        // Honour the caller's cursor-placement hint (Backspace on an empty block
+        // lands the caret at the END of the previous block).
         rovingEditorRef.current.mount(prevBlock.id, prevBlock.content ?? '', {
           cursorPlacement: opts?.cursorPlacement,
         })
@@ -672,7 +640,7 @@ export function useBlockActionOrchestration({
   /**
    * What the focused editor holds right before a flush: its markdown, and the
    * content it was mounted with, which the flush's split decision compares it
-   * against (#5160 D2) and `unmount()` resets.
+   * against and `unmount()` resets.
    */
   const captureEditor = useCallback(
     (): EditorCapture => ({
@@ -683,11 +651,11 @@ export function useBlockActionOrchestration({
   )
 
   /**
-   * #4957 — what the restructure handlers remount with after `handleFlush()`.
-   * A capture that added blocks was split: `splitBlock` wrote line 1 into the
-   * store synchronously, so remounting the full capture would re-commit lines
-   * 2..N that now exist as siblings. The `?? content` covers a block another
-   * page's store owns (#4550 embeds), which the flush leaves unsplit.
+   * What the restructure handlers remount with after `handleFlush()`. A capture
+   * that added blocks was split: `splitBlock` wrote line 1 into the store
+   * synchronously, so remounting the full capture would re-commit lines 2..N
+   * that now exist as siblings. The `?? content` covers a block another page's
+   * store owns (an embed), which the flush leaves unsplit.
    */
   const remountBaseline = useCallback(
     (blockId: string, { content, loaded }: EditorCapture): string =>
@@ -822,9 +790,8 @@ export function useBlockActionOrchestration({
     const blockId = focusedBlockId
     const content = captureEditor()
     handleFlush()
-    // R6 (#405): announce on RESOLUTION so assistive tech reports the real
-    // outcome — a no-op (already at outermost level) or a backend rejection
-    // must not announce a phantom "indented".
+    // Announce on resolution: a no-op (already at outermost level) or a backend
+    // rejection must not announce a phantom "indented".
     void announceMoveResult(indent(blockId), t, 'announce.blockIndented')
     rovingEditorRef.current.mount(blockId, remountBaseline(blockId, content))
   }, [
@@ -863,8 +830,8 @@ export function useBlockActionOrchestration({
     const content = captureEditor()
     handleFlush()
     const blockId = focusedBlockId
-    // R6 (#405): announce + scroll on RESOLUTION — a boundary no-op or backend
-    // rejection must not announce a phantom "moved up".
+    // Announce and scroll on resolution: a boundary no-op or backend rejection
+    // must not announce a phantom "moved up".
     void announceMoveResult(moveUp(blockId), t, 'announce.blockMovedUp', () =>
       scrollFocusedBlockIntoView(blockId),
     )
@@ -907,9 +874,9 @@ export function useBlockActionOrchestration({
     // Re-entrancy guard (see `mergeInProgress`): a second merge would race
     // the first's remove() (cascade-deleting the source subtree).
     if (mergeInProgress.current) return
-    // #4552 slice 3 — Backspace at the start of a styled block strips the
-    // style first; the next Backspace merges. Checked before the first-block
-    // guard so the first block of the page can leave a list too.
+    // Backspace at the start of a styled block strips the style first; the next
+    // Backspace merges. Checked before the first-block guard so the first block
+    // of the page can leave a list too.
     if (focusedListStyle(focusedBlockId) !== 'none') {
       await clearFocusedListStyle(focusedBlockId)
       return
@@ -937,8 +904,8 @@ export function useBlockActionOrchestration({
       const currentContent =
         rovingEditorRef.current.unmount() ?? collapsedVisible[idx]?.content ?? ''
 
-      // #921 f2 — neutralize a leading block-marker so the joined-in text doesn't
-      // re-parse as a list item / heading / blockquote on the previous block.
+      // Neutralize a leading block marker so the joined-in text doesn't re-parse
+      // as a list item / heading / blockquote on the previous block.
       const mergedContent = joinMergedContent(prevContent, currentContent)
       const joinPoint = pmEndOfFirstBlock(prevDoc)
 
@@ -948,8 +915,8 @@ export function useBlockActionOrchestration({
         baseText: prevContent,
       })
 
-      // #6559 — the caret goes to the join now, not once the writes land, so
-      // keys typed meanwhile go there.
+      // The caret goes to the join now, not once the writes land, so keys typed
+      // meanwhile go there.
       rovingEditorRef.current.mount(prevBlock.id, mergedContent)
       flushSync(() => setFocused(prevBlock.id))
       const editor = rovingEditorRef.current.editor
@@ -1010,8 +977,8 @@ export function useBlockActionOrchestration({
           focusedBlockIdRef.current === blockId ? rovingEditorRef.current.unmount() : null
         const currentContent = editorContent ?? collapsedVisible[idx]?.content ?? ''
 
-        // #921 f2 — see handleMergeWithPrev: strip a leading block-marker so the
-        // joined-in text stays inline instead of forming a new construct.
+        // See handleMergeWithPrev: strip a leading block marker so the joined-in
+        // text stays inline.
         const mergedContent = joinMergedContent(prevContent, currentContent)
 
         const merged = await mergeInto(blockId, prevBlock.id, mergedContent, {
@@ -1041,8 +1008,8 @@ export function useBlockActionOrchestration({
       return
     }
     // Until the Enter in flight mounts the block it creates, the editor holds
-    // nothing, and splitting it would add a stray empty sibling. Only the #2914
-    // split below leaves that window: it focuses once its creates land.
+    // nothing, and splitting it would add a stray empty sibling. Only the split
+    // below leaves that window: it focuses once its creates land.
     if (enterInFlight.current && rovingEditorRef.current.activeBlockId === null) {
       logger.warn('useBlockActionOrchestration', 'Enter press dropped — block split in progress', {
         blockId: focusedBlockId,
@@ -1060,10 +1027,10 @@ export function useBlockActionOrchestration({
       // Capture content before flush so we can re-mount on failure
       const savedContent = rovingEditorRef.current.getMarkdown?.() ?? ''
 
-      // #4552 slice 3 — Enter on an EMPTY styled block or task leaves the list
-      // (the exit gesture every editor shares) instead of adding another empty
-      // item; on a non-empty one the sibling created below carries the style,
-      // or is a task, unchecked.
+      // Enter on an empty styled block or task leaves the list (the exit gesture
+      // every editor shares) instead of adding another empty item; on a
+      // non-empty one the sibling created below carries the style, or is an
+      // unchecked task.
       const listStyle = focusedListStyle(focusedBlockId)
       const task = taskOf(focusedBlockId)
       if ((listStyle !== 'none' || task !== null) && savedContent.trim() === '') {
@@ -1072,9 +1039,9 @@ export function useBlockActionOrchestration({
         return
       }
 
-      // #6559 — the new block is in the store as soon as `createBelow` is
-      // called, so focus moves to it then, not once the IPC answers: keys typed
-      // meanwhile land in it. The store holds a write to it until it exists.
+      // The new block is in the store as soon as `createBelow` is called, so
+      // focus moves to it then, not once the IPC answers: keys typed meanwhile
+      // land in it. The store holds a write to it until it exists.
       const createdId = newBlockId()
       let shownStyle: SettleShownListStyle = () => undefined
       const focusCreated = (createdTask: string | null) => {
@@ -1101,18 +1068,16 @@ export function useBlockActionOrchestration({
         focusedOnSettle = focusedBlockId
       }
 
-      // #909 — split the block at the caret. When there is text AFTER the
-      // caret, keep the before-text in the current block and move the
-      // after-text into the new block (Logseq/Notion/ProseMirror splitBlock).
-      // When the caret is at the end (after === '') or no caret split is
-      // available (range selection / no editor), fall back to the legacy
-      // path: flush the whole block and create an EMPTY block below.
+      // Split the block at the caret. With text after the caret, keep the
+      // before-text here and move the after-text into the new block. At the end
+      // (after === '') or with no caret split available (range selection / no
+      // editor), flush the whole block and create an empty block below.
       const split = rovingEditorRef.current.splitAtCaret?.() ?? null
       if (split && split.after !== '') {
         // What the block held when the editor took it, for the backend's rebase.
         const baseText = rovingEditorRef.current.storedMarkdown
         rovingEditorRef.current.unmount()
-        // #4729 — Enter at the START of a line leaves the source block empty
+        // Enter at the START of a line leaves the source block empty
         // (`before` is ''), and that blank line is the point of the keystroke.
         // Exempt it from the focus-leave empty-block cleanup before focus
         // leaves it. Withdrawn on failure, which restores the unsplit content.
@@ -1140,21 +1105,12 @@ export function useBlockActionOrchestration({
           )
           return
         }
-        // #2786 — the direct `unmount()` above bypasses `persistUnmount`
-        // (the shared cleanup every OTHER programmatic block switch routes
-        // through — see EditableBlock's auto-mount effect and `handleFocus`),
-        // so neither `flushDraft` nor `deleteDraft` ever ran for the
-        // DEPARTED (split-source) block. Left alone, a debounced
-        // `block_drafts` row from before Enter was pressed survives and a
-        // later boot-time `flush_all_drafts` would replay it as a stray
-        // `edit_block` op. `split.before` was just committed by the split —
-        // exactly the same "content already committed, row is now stale"
-        // situation `persistUnmount`'s `deletePrevDraft` cleans up on its own
-        // success path — so mirror that with a plain `discardDraft` (delete
-        // only). Deliberately NOT `flushDraft`: the stale row may hold the
-        // FULL pre-split text, and flushing it would append a SECOND
-        // `edit_block` op that clobbers the split we just committed with the
-        // old, un-split content.
+        // The direct `unmount()` above bypasses `persistUnmount`, so neither
+        // `flushDraft` nor `deleteDraft` ran for the departed split-source block,
+        // and a stale `block_drafts` row would be replayed as a stray `edit_block`
+        // op by the boot-time `flush_all_drafts`. `split.before` is already
+        // committed, so delete only (`discardDraft`). Not `flushDraft`: the stale
+        // row may hold the full pre-split text and would clobber the split.
         discardDraft(focusedBlockId)
         focusedOnSettle = createdId
         announce(t('announce.blockCreated'))
@@ -1165,15 +1121,13 @@ export function useBlockActionOrchestration({
       }
 
       handleFlush()
-      // #2914 — when `handleFlush` took the multi-block SPLIT path it published
-      // the in-flight `splitBlock` (which ALREADY creates the trailing sibling
-      // blocks) via `consumePendingSplit`. AWAIT it and focus the last block it
-      // produced instead of firing a parallel `createBelow` for an empty Enter
-      // block: the split's own chained createBelow calls and a concurrent
-      // createBelow would otherwise compute `siblingSlot` from overlapping
-      // pre-await snapshots (`splitInProgress` guards only re-entrant splits,
-      // not the concurrent create). The single-block (non-split) flush returns
-      // null here and falls through to the unchanged create-empty-block path.
+      // When `handleFlush` took the multi-block split path it published the
+      // in-flight `splitBlock` (which already creates the trailing siblings) via
+      // `consumePendingSplit`. Await it and focus the last block it produced
+      // instead of firing a parallel `createBelow`: the two would compute
+      // `siblingSlot` from overlapping pre-await snapshots (`splitInProgress`
+      // guards only re-entrant splits). The single-block flush returns null here
+      // and falls through to the create-empty-block path.
       const pendingSplit = consumePendingSplit(focusedBlockId)
       if (pendingSplit) {
         const lastSplitId = await pendingSplit
@@ -1232,10 +1186,10 @@ export function useBlockActionOrchestration({
     remountUnsaved,
   ])
 
-  // #5160 D17 — Escape keeps the text: the same flush every other way out of a
-  // block takes, then the block is selected so the block-selection keys act on
-  // it. A blank block is left unselected, because leaving it lets BlockTree's
-  // empty-block cleanup delete it and the selection would outlive the block.
+  // Escape keeps the text: the same flush every other way out of a block takes,
+  // then the block is selected so the block-selection keys act on it. A blank
+  // block is left unselected, because leaving it lets BlockTree's empty-block
+  // cleanup delete it and the selection would outlive the block.
   const handleEscapeSave = useCallback(() => {
     if (!focusedBlockId) return
     const blank = captureEditor().content.trim() === ''

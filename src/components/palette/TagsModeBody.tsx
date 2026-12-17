@@ -1,6 +1,5 @@
 /**
- * Tags-mode body (Phase 3 — `#` prefix → block_type=tag
- * search). Extracted from CommandPalette.tsx (#751).
+ * Tags-mode body (`#` prefix → block_type=tag search).
  */
 
 import { Hash } from 'lucide-react'
@@ -46,9 +45,9 @@ export function TagsModeBody({
   const [tags, setTags] = useState<SearchBlockRow[]>([])
   const [loading, setLoading] = useState(false)
   const [debouncedQuery, setDebouncedQuery] = useState('')
-  // Phase 4.M3 — shared race-discard hook.
+  // Shared race-discard hook.
   const tagsGen = useGenerationGuard()
-  // Phase 3.U1 — once-per-session failure surface.
+  // Once-per-session failure surface.
   const surfaceTagsFailureOnce = useFailedOnce()
   const debounced = useDebouncedCallback((value: string) => {
     setDebouncedQuery(value)
@@ -85,10 +84,10 @@ export function TagsModeBody({
       })
       .catch((err) => {
         if (!tagsGen.isCurrent(gen)) return
-        // Phase 2 — see sibling catch site rationale.
+        // See sibling catch site rationale.
         if (isCancellation(err)) return
         logger.warn('CommandPalette', 'tags search failed', { query: debouncedQuery }, err)
-        // Phase 3.U1 — once-per-session toast for real failures.
+        // Once-per-session toast for real failures.
         surfaceTagsFailureOnce('palette:tags', () => notify.error(t('search.failed')))
         setTags([])
         setLoading(false)

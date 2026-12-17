@@ -376,8 +376,7 @@ describe('HistoryPanel', () => {
     })
   })
 
-  // #2256 — HistoryPanel gained the shared `usePaginatedQuery` stale-guard on
-  // migration. A late response from a superseded blockId must NOT repopulate
+  // A late response from a superseded blockId must NOT repopulate
   // the list after the panel has already switched to a different block.
   it('drops a stale response after blockId changes (#2256 stale-guard)', async () => {
     // Block A's fetch stays pending until we release it — after the panel has

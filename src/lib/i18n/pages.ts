@@ -251,7 +251,7 @@ export const pages: Record<string, string> = {
   'templates.variableTime': 'Current time (HH:MM)',
   'templates.variableDatetime': 'Current date and time',
   'templates.variablePageTitle': 'Title of the page you insert into',
-  // #1450 Phase 1 — configurable formats, date math, and extra built-ins.
+  // Configurable formats, date math, and extra built-ins.
   'templates.variableTodayFormat': 'Date with a custom format (also time:/datetime:)',
   'templates.variableDateMath': 'Today ± N days (e.g. date+7, date-1)',
   'templates.variableWeekday': 'Current day name (e.g. Monday)',
@@ -1045,7 +1045,7 @@ export const pages: Record<string, string> = {
   'pageBrowser.metadata.propertyScheduled': 'scheduled',
   'pageBrowser.metadata.propertyDue': 'due',
 
-  // Phase 3+4 — compound-filter chip-row + Add-Filter popover
+  // Compound-filter chip-row + Add-Filter popover
   // Translators: Filter chips of the Pages view and Advanced Query: the "Add filter" button and its
   // popover (aria-label, warning when many filters are set), the screen-reader names of the chip
   // list and of each chip and its remove (x) button. {{label}} = a chip's text, like "tag: work".
@@ -1100,7 +1100,7 @@ export const pages: Record<string, string> = {
   'pageBrowser.filter.propertyOpLabel': 'Comparison',
   'pageBrowser.filter.propertyOpEq': 'is',
   'pageBrowser.filter.propertyOpNe': 'is not',
-  // #4553 Phase 1 — the six comparison operators the advanced surface adds
+  // The six comparison operators the advanced surface adds
   // on top of the Pages browser's classic Eq/Ne/Exists/NotExists (D24).
   'pageBrowser.filter.propertyOpLt': 'is less than',
   'pageBrowser.filter.propertyOpLte': 'is at most',
@@ -1111,7 +1111,7 @@ export const pages: Record<string, string> = {
   'pageBrowser.filter.propertyOpExists': 'exists',
   'pageBrowser.filter.propertyOpNotExists': "doesn't exist",
 
-  // #4553 Phase 1 — the Ref-valued property picker's "you picked this page" readout.
+  // The Ref-valued property picker's "you picked this page" readout.
   // Translators: "Has property" filter editor: {{title}} = the page picked as the value; then a
   // checkbox in the "Page path" editor that turns the filter into an exclusion.
   'pageBrowser.filter.propertyRefSelected': 'Selected: {{title}}',
@@ -1128,7 +1128,7 @@ export const pages: Record<string, string> = {
   'pageBrowser.filter.summaryNotHasProperty': 'no: {{key}}',
   'pageBrowser.filter.summaryProperty': '{{key}} {{op}} {{value}}',
 
-  // #4553 Phase 1 — the `{{op}}` slot above. The six ordered/equality operators
+  // The `{{op}}` slot above. The six ordered/equality operators
   // render as their maths glyph (`= ≠ < ≤ > ≥`), which needs no catalog entry;
   // `Contains` / `StartsWith` are WORDS, so they get their own keys rather than
   // hardcoded English. SEPARATE from `propertyOpContains` / `propertyOpStartsWith`

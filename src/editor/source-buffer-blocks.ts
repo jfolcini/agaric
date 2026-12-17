@@ -1,5 +1,5 @@
 /**
- * The *Edit as Markdown* buffer's blocks (#5160 phase 5, #5691): the block at
+ * The *Edit as Markdown* buffer's blocks: the block at
  * the cursor, which the buffer's toolbar, block menu and outline keys act on,
  * and the edits they make to its lines. The buffer is in the Document dialect
  * and is read as the Rust grammar reads it (`parseDocument`). A block an edit

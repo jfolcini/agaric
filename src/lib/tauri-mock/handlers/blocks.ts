@@ -330,8 +330,7 @@ export function idKey(row: Record<string, unknown>): SortKey {
 /**
  * Validate a `list_blocks` limit exactly as `list_blocks_inner` does: absent
  * falls to {@link DEFAULT_PAGE_SIZE}, anything outside `[1, 100]` is a loud
- * `Validation` error rather than a silent clamp (limit-clamp-followup Phase 1 —
- * the whole point of the strict bound is that an over-large ask FAILS instead of
+ * `Validation` error rather than a silent clamp (the whole point of the strict bound is that an over-large ask FAILS instead of
  * being truncated with no signal, so a mock that accepted it would train callers
  * on a contract the backend rejects).
  */
@@ -431,8 +430,8 @@ function slotSentinel(slot: CursorSlot): number | null {
  * this branch never reads is accepted and the extra slot is ignored (a slot
  * absent from `slots` below). And a payload MISSING a slot this branch reads is
  * also accepted, not refused: `position_keyset_binds`
- * (`agaric-store/src/pagination/mod.rs:271-276`), `list_agenda_range`'s own
- * bind (`src-tauri/agaric-store/src/pagination/agenda.rs:110`) and both history
+ * (`agaric-store/src/pagination/mod.rs`), `list_agenda_range`'s own
+ * bind (`src-tauri/agaric-store/src/pagination/agenda.rs`) and both history
  * queries' `c.seq.unwrap_or(0)`
  * all `unwrap_or` a missing slot to a SENTINEL rather than reject the cursor, so
  * the query pages from that sentinel key instead of refusing the request.
@@ -446,7 +445,7 @@ function slotSentinel(slot: CursorSlot): number | null {
  * REFUSES a cursor without it (`cursor missing deleted_at for trash query`)
  * and so do `pagination::list_page_history` and `list_block_history` (`cursor
  * missing created_at for history query`), while `list_agenda_range` binds `""`
- * (`src-tauri/agaric-store/src/pagination/agenda.rs:110`) where this decodes `null`.
+ * (`pagination/agenda.rs`) where this decodes `null`.
  *
  * A MISSING `version` is accepted as 1, exactly as `Cursor::decode` accepts a
  * pre-versioning cursor; any other version is rejected.
@@ -571,7 +570,7 @@ function agendaRangeDate(
 }
 
 // ---------------------------------------------------------------------------
-// #5140 Phase 3a — `duplicate_block`
+// `duplicate_block`
 // ---------------------------------------------------------------------------
 
 type OpRefs = Array<{ device_id: string; seq: number }>
@@ -684,7 +683,7 @@ function duplicateRow(
 }
 
 // ---------------------------------------------------------------------------
-// #5140 Phase 3b — `paste_blocks`
+// `paste_blocks`
 // ---------------------------------------------------------------------------
 
 interface PlannedPaste {
@@ -1600,7 +1599,7 @@ export const blocksHandlers = {
     return { blocks: out, op_refs: opRefs }
   },
 
-  // #5140 Phase 3a — copy a content block and its content subtree right after
+  // Copy a content block and its content subtree right after
   // the original: rows, not markdown, so a multi-line block stays one block and
   // the copy keeps its task columns and properties. Returns every created row,
   // root first, then its descendants in pre-order. The refusals mirror
@@ -1640,7 +1639,7 @@ export const blocksHandlers = {
     return { blocks: out, op_refs: opRefs }
   },
 
-  // #5140 Phase 3b — paste clipboard text (an HTML paste's too, written as Document text, #6277 E5)
+  // Paste clipboard text (an HTML paste's too, written as Document text, #6277 E5)
   // right after the anchor: the k-th top-level block at the anchor's slot + 1 + k, deeper ones
   // under the block the outline nests them in. Returns the created rows in document order. With a
   // `splice` (#5160 D4) the anchor becomes the first block (`before` + its content, one
@@ -1727,7 +1726,7 @@ export const blocksHandlers = {
   },
 
   // ---------------------------------------------------------------------------
-  // Spaces — Phase 1 / Phase 2
+  // Spaces
   // ---------------------------------------------------------------------------
 
   edit_block: allOrNothing((args) => {
@@ -2353,7 +2352,7 @@ export const blocksHandlers = {
   // ---------------------------------------------------------------------------
 
   count_trash: (args) => {
-    // limit-clamp-followup — dedicated count IPC backing the
+    // Dedicated count IPC backing the
     // `useTrashCount` badge.  Mirrors the backend's
     // `count_trash_inner`: count soft-deleted blocks whose owning
     // page carries `space = <space_id>`.  The page-owner resolution

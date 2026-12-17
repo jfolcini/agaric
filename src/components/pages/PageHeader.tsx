@@ -398,7 +398,7 @@ export function PageHeader({
     setKebabOpen(false)
   }, [pageId, editableTitle, title])
 
-  // --- Phase 2 — Move to space ---
+  // --- Move to space ---
   // Subscribe to `availableSpaces` so the sub-menu updates live when a
   // peer creates/renames a space over sync. The list passed into the
   // menu is already sorted (the space store guarantees alphabetical

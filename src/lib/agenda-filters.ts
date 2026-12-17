@@ -25,8 +25,8 @@ import { requireActiveScope } from '@/lib/space-scope'
 
 /**
  * Per-page limit for agenda queries — pinned to `PageRequest::new`'s
- * `MAX_PAGE_SIZE = 200` (limit-clamp-followup Phase 1 turns this into a
- * loud `AppError::Validation`). Used for both the no-filter default
+ * `MAX_PAGE_SIZE = 200` (a larger limit is a loud
+ * `AppError::Validation`). Used for both the no-filter default
  * branch (queryByProperty / listUndatedTasks) and the active-filter
  * `filtered_blocks_query` call.
  */

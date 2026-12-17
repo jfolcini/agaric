@@ -197,7 +197,7 @@ function TreePageRow({
 }
 
 /**
- * Phase 3 — adapter from the row-renderer's props plus the
+ * Adapter from the row-renderer's props plus the
  * `PageBrowserRow` discriminated union member to the typed primitive
  * props that `<PageRow>` expects.
  *
@@ -248,7 +248,7 @@ function FlatPageRow({
   const hasScheduled = meta.flags?.hasScheduled ?? false
   const hasDue = meta.flags?.hasDue ?? false
 
-  // Phase 3 — stabilise the bridging callback so `React.memo`'s
+  // Stabilise the bridging callback so `React.memo`'s
   // shallow compare on `<PageRow>` hits across parent re-renders.
   // Without the `useCallback` the inline arrow allocated a fresh
   // function identity per render of every row, defeating the memo for

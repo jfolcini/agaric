@@ -1,5 +1,5 @@
 /**
- * What *Edit as Markdown*'s toolbar and block menu do (#5160 phase 5): the
+ * What *Edit as Markdown*'s toolbar and block menu do: the
  * block editor's toolbar buttons and block-menu rows, by id, each with the
  * text edit the buffer makes for it, or left out with the reason (D-c). The
  * parity test holds every id of the two to one or the other, so an action

@@ -1,5 +1,5 @@
 /**
- * Phase 2 — Resolve `AutocompleteItem[]` for the caret-anchored
+ * Resolve `AutocompleteItem[]` for the caret-anchored
  * autocomplete popover.
  *
  * Composes static value lists (state / priority / due / scheduled) with
@@ -150,13 +150,13 @@ export function useAutocompleteSources(
     selectOptionsRef.current = selectOptions
   })
 
-  // Phase 4.M3 — shared race-discard hook. The guard bumps on
+  // Shared race-discard hook. The guard bumps on
   // every tag-anchor activation AND on every keystroke while active;
   // stale resolutions check it before writing state. Leaving the
   // `tag` anchor entirely also bumps the guard so an in-flight
   // resolution can't strand stale items for a later return-to-tag.
   const tagGen = useGenerationGuard()
-  // Phase 3.U1 — once-per-session failure surface.
+  // Once-per-session failure surface.
   const surfaceFailureOnce = useFailedOnce()
   const { t } = useTranslation()
   const tagDebounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -249,10 +249,10 @@ export function useAutocompleteSources(
         })
         .catch((err: unknown) => {
           if (!tagGen.isCurrent(requestId)) return
-          // Phase 2 — see CommandPalette.tsx for the cancellation rationale.
+          // See CommandPalette.tsx for the cancellation rationale.
           if (isCancellation(err)) return
           logger.warn('useAutocompleteSources', 'listTagsByPrefix failed', { prefix: query }, err)
-          // Phase 3.U1 — once-per-session toast for real failures.
+          // Once-per-session toast for real failures.
           surfaceFailureOnce('autocomplete:tags', () => notify.error(t('search.failed')))
           setTagLoading(false)
         })

@@ -1,6 +1,6 @@
 /**
  * `EmbedRowEditorContext` — how an unlocked embed borrows the HOST tree's
- * one roving editor (#4550, phase 2).
+ * One roving editor.
  *
  * `AGENTS.md` invariant 4 is one roving TipTap instance per mounted
  * `BlockTree`, and edit-in-place inside an embed must not buy a second one.

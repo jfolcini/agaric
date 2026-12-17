@@ -177,8 +177,8 @@ export function BatchAttachmentsProvider({ blockIds, children }: ProviderProps):
     }
 
     // `invalidate()` bumped the token since the last run — force a refetch
-    // of every currently-windowed id (preserves the pre-#2701 whole-batch
-    // refresh semantics) rather than only the ones missing from the cache.
+    // of every currently-windowed id (a whole-batch refresh) rather than only
+    // the ones missing from the cache.
     // The OLD cached rows are still used for comparison below, so an
     // invalidate that returns byte-identical data for an id still skips
     // the Map replacement for that id.

@@ -1,5 +1,5 @@
 /**
- * Phase 2 — frontend-side type narrowing for the Tauri-IPC
+ * Frontend-side type narrowing for the Tauri-IPC
  * `AppError` wire shape.
  *
  * #2251 — the backend's `AppError` (src-tauri/src/error.rs) serialises to

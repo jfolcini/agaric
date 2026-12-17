@@ -46,8 +46,8 @@ export function useDebouncedCallback(
   // The empty dependency array is intentional, NOT a stale-closure bug — do not
   // "fix" it by adding `callback`/`delay` to the deps.
   //
-  // Contract (same ref-refresh pattern as `src/editor/use-roving-editor.ts:729`
-  // and the `getState()`-in-async convention in `AGENTS.md`):
+  // Contract (the ref-refresh pattern of `use-roving-editor.ts` and the
+  // `getState()`-in-async convention in `AGENTS.md`):
   //   - `schedule`/`cancel` are identity-stable for the hook's lifetime, so
   //     consumers can pass them to memoized children / effect dep arrays without
   //     churning those memos/effects on every render.

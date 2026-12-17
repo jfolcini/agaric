@@ -11,8 +11,7 @@
  *     must never leak into a block);
  *   - link hrefs are clamped to http(s) via `isValidHttpUrl` — a
  *     `javascript:`/`data:`/other-scheme link is de-linked to its plain text;
- *   - image `src` is clamped to http(s) via the SAME `isValidHttpUrl` (#1439
- *     Phase 2) — an inline `<img>` with a `javascript:`/`data:`/other-scheme
+ *   - image `src` is clamped to http(s) via the SAME `isValidHttpUrl` — an inline `<img>` with a `javascript:`/`data:`/other-scheme
  *     src is reduced to its alt text rather than emitting `![alt](badsrc)`.
  *
  * This module is imported LAZILY (dynamic `import()`) from the paste handler
@@ -55,7 +54,7 @@ export function createInlineTurndown(): {
     },
   })
 
-  // Clamp inline image `src` to http(s) (#1439 Phase 2). Turndown's default
+  // Clamp inline image `src` to http(s). Turndown's default
   // image rule emits `![alt](src)` for ANY src; an untrusted `javascript:` /
   // `data:` / other-scheme src must never round-trip into a block, so a
   // non-http(s) src is reduced to the bare alt text instead.

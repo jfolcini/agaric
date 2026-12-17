@@ -97,7 +97,7 @@ export interface CollapsibleGroupListProps<G extends GroupItem> {
   /** Accessible label for the block list (receives the resolved group title) */
   listAriaLabel?: (title: string) => string
   /**
-   * Phase 1 — optional `role` for the inner `<ul>`. Defaults to
+   * Optional `role` for the inner `<ul>`. Defaults to
    * the implicit `list` (no attribute) so existing consumers
    * (the reference sections) are unaffected. Search-result
    * grouping passes `"listbox"` so each group becomes its own
@@ -105,27 +105,27 @@ export interface CollapsibleGroupListProps<G extends GroupItem> {
    */
   listRole?: 'listbox' | undefined
   /**
-   * Phase 1 — `aria-activedescendant` for the inner `<ul>`,
+   * `aria-activedescendant` for the inner `<ul>`,
    * resolved per-group by the caller. Threaded only when `listRole` is
    * `"listbox"`.
    */
   listAriaActiveDescendant?: (group: G) => string | undefined
   /**
-   * Phase 1 — `tabIndex` for the inner `<ul>` (default `undefined`).
+   * `tabIndex` for the inner `<ul>` (default `undefined`).
    * Search uses `0` on the focused group's listbox so keyboard nav lands
    * on the right element when the user Tabs into the results.
    */
   listTabIndex?: (group: G) => number | undefined
   /**
-   * Phase 1 — `onKeyDown` for the inner `<ul>`. Search wires the
+   * `onKeyDown` for the inner `<ul>`. Search wires the
    * roving-focus hook here so ArrowUp/Down traverse the flattened result
    * set across groups.
    */
   listOnKeyDown?: (e: React.KeyboardEvent<HTMLUListElement>, group: G) => void
-  /** Phase 1 — `data-testid` for the inner `<ul>`, for test selectors. */
+  /** `data-testid` for the inner `<ul>`, for test selectors. */
   listDataTestId?: (group: G) => string | undefined
   /**
-   * Phase 1 — override the per-group count label rendered at the
+   * Override the per-group count label rendered at the
    * end of the header. Defaults to the group's row count. Search uses this
    * to surface page-name-only hits as "1 match (in name)" so the user
    * understands why a content-less group is in the result set.

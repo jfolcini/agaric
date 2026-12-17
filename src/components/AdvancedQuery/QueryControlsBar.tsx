@@ -10,7 +10,7 @@
  *     since the engine rejects `Relevance` without `fulltext`).
  *   - Group-by → `AdvancedQueryRequest.groupBy` (None default, one of the
  *     single-dimension `GroupKey`s, a `Property` key, or a `DateBucket`
- *     source × unit pair — #4553 Phase 2).
+ *     source × unit pair).
  *   - Aggregates → `AdvancedQueryRequest.aggregates` (op + optional column target).
  *   - View (#6542): list or board; the board only for a group key that has one.
  *
@@ -236,7 +236,7 @@ export function QueryControlsBar({
     onAggregatesChange(aggregates.map((a, i) => (i === index ? { ...a, op: value as AggOp } : a)))
   }
   const setAggTarget = (index: number, value: string): void => {
-    // #4553 Phase 1 — selecting "Property" seeds an empty key (the key input
+    // Selecting "Property" seeds an empty key (the key input
     // below fills it in); the key itself is edited via `setAggTargetKey`, not
     // by re-selecting this dropdown.
     const target: AggregateSpec['target'] =
@@ -247,7 +247,7 @@ export function QueryControlsBar({
           : { type: 'Column', name: value as AggregateColumn }
     onAggregatesChange(aggregates.map((a, i) => (i === index ? { ...a, target } : a)))
   }
-  // #4553 Phase 1 — the property-key input's own onChange, kept separate from
+  // The property-key input's own onChange, kept separate from
   // `setAggTarget` (which only fires on a dropdown selection): typing in the
   // key box must not re-select the dropdown option, just update `key`.
   const setAggTargetKey = (index: number, key: string): void => {
@@ -476,7 +476,7 @@ export function QueryControlsBar({
                       {t(`advancedQuery.aggregate.target.${col}`)}
                     </SelectItem>
                   ))}
-                  {/* #4553 Phase 1 — `AggregateTarget::Property`: the only
+                  {/* `AggregateTarget::Property`: the only
                       summable target anyone actually wants (`priority`/`position`
                       are closed, fixed-purpose columns). Paired with the
                       `agg_target_expr` engine fix so `sum`/`avg` over a

@@ -43,10 +43,9 @@ vi.mock('@/lib/bindings', async (importOriginal) => {
   }
 })
 
-// Controlled `useSearchResults` so we drive `capped` directly. #2634 —
-// the panel migrated off `usePaginatedQuery` onto `useInfiniteQuery` inside
-// `useSearchResults`, so this test mocks the results hook the panel consumes
-// (driving `capped` + `results`); the cap arithmetic itself is pinned by
+// Controlled `useSearchResults` so we drive `capped` directly: this test mocks
+// the results hook the panel consumes (driving `capped` + `results`); the cap
+// arithmetic itself is pinned by
 // `useSearchResults.capped.test.ts`. `cappedValue` / `mockedItems` are mutated
 // per-test before each render.
 let cappedValue = false

@@ -187,7 +187,7 @@ export function TabBar(): React.ReactElement | null {
     const leaf = getPageDisplayName(fullPath, 'leaf').label
     return isDateFormattedPage(fullPath) ? formatJournalTitle(fullPath, journalDateFormat) : leaf
   }
-  // Phase 3 — read tabs through the per-space selector so tabs
+  // Read tabs through the per-space selector so tabs
   // opened in space-A never bleed into space-B's bar.
   const currentSpaceId = useSpaceStore((s) => s.currentSpaceId)
   const tabs = useTabsStore((s) => selectTabsForSpace(s, currentSpaceId))

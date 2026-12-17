@@ -1,6 +1,6 @@
 /**
  * `useEmbedTarget` — resolve what an `{{embed ((ULID))}}` token points at
- * (#4550, phase 1).
+ *.
  *
  * Four outcomes, all of which must RENDER something: the host block's content
  * still holds the token, so a silent disappearance leaves an empty,

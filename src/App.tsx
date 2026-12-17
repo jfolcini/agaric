@@ -594,7 +594,7 @@ function App() {
   )
 
   // Sidebar Sync click guard. The hook itself short-circuits on
-  // `peers.length === 0` silently (see useSyncTrigger.ts:113-117) — this
+  // `peers.length === 0` silently (see `useSyncTrigger`) — this
   // wrapper opens a discoverable dialog instead, whose CTA opens the
   // pairing dialog (`NoPeersPairing`).
   //

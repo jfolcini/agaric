@@ -75,9 +75,9 @@ export interface EmbeddedBlockTreeProps {
   /** Navigate to a block-ref chip's target. */
   onNavigate?: ((id: string) => void) | undefined
   /**
-   * #4550 phase 2 — this embed has been unlocked, so a row the user clicks
+   * This embed has been unlocked, so a row the user clicks
    * takes the HOST tree's roving editor and writes through the SOURCE page's
-   * store. Locked (the default) renders exactly what phase 1 rendered.
+   * store. Locked (the default) renders read-only.
    */
   unlocked?: boolean | undefined
 }
@@ -213,7 +213,7 @@ function EmbeddedRow({
   const renderNestedEmbed = useEmbedRenderer()
   const renderNested = nested != null && renderNestedEmbed != null
 
-  // #4550 phase 2 — the unlock path. `renderRow` is the HOST tree's editable
+  // The unlock path. `renderRow` is the HOST tree's editable
   // row (`null` outside a BlockTree), so the single roving instance roves
   // here rather than a second one being mounted; the row is inside the SOURCE
   // page's provider, so its writes land on the page that owns the block.
@@ -225,8 +225,8 @@ function EmbeddedRow({
   // read of `editable` already runs with `renderNested === false`.
   const editable = unlocked && renderRow != null
   // Only the FOCUSED row swaps to the editable row. Every other row keeps the
-  // read-only rendering phase 1 shipped, so unlocking changes one row's DOM,
-  // not the whole subtree's.
+  // read-only rendering, so unlocking changes one row's DOM, not the whole
+  // subtree's.
   const handleRowClick = useCallback(() => setFocused(row.id), [setFocused, row.id])
 
   const richContent = useRichContent(renderNested ? '' : content, {

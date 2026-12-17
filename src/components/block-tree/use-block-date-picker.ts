@@ -76,10 +76,9 @@ interface DatePickContext {
 type DatePickHandler = (ctx: DatePickContext) => Promise<void> | void
 
 /**
- * #2468 — `opRefs` threads a migrated command's `op_refs` into the undo store
- * (ref-addressed undo). `setDueDate` / `setScheduledDate` are NOT migrated
- * yet, so their handlers omit it (positional-fallback entry); the conditional
- * forward keeps their call shape identical to pre-#2468.
+ * `opRefs` threads a command's `op_refs` into the undo store (ref-addressed
+ * undo). `setDueDate` / `setScheduledDate` return none, so their handlers omit
+ * it (positional-fallback entry).
  */
 function notifyUndo(rootParentId: string | null, opRefs?: OpRef[]): void {
   if (!rootParentId) return

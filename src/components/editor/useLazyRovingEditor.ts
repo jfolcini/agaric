@@ -1,13 +1,12 @@
 /**
- * useLazyRovingEditor — defers the ~600 kB TipTap editor chunk + the per-mount
- * `Editor` construction off the cold-start path (#2939).
+ * useLazyRovingEditor — defers the TipTap editor chunk + the per-mount
+ * `Editor` construction off the cold-start path.
  *
- * `BlockTree` previously called `useRovingEditor()` directly, which statically
- * pulls the whole TipTap extension graph (+ highlight.js) into the startup
- * bundle and constructs a full ~50-extension `Editor` per BlockTree mount (7 in
- * weekly view) before any block is focused. This hook replaces that call with a
- * drop-in `RovingEditorHandle` facade whose surface is IDENTICAL for every
- * downstream consumer, while:
+ * Calling `useRovingEditor()` directly would statically pull the whole TipTap
+ * extension graph (+ highlight.js) into the startup bundle and construct a full
+ * `Editor` per BlockTree mount (one per day in the weekly view) before any
+ * block is focused. This hook is a drop-in `RovingEditorHandle` facade whose
+ * surface is IDENTICAL for every downstream consumer, while:
  *
  *   1. The real editor module (`RovingEditorHost` → `use-roving-editor` +
  *      `EditorSurface`) is reached only through `React.lazy(() => import(...))`,

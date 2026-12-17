@@ -948,7 +948,7 @@
   --embed-rail: var(--block-ref-foreground);
   /* Low-contrast ground beneath the embedded rows. */
   --embed-surface: color-mix(in oklab, var(--muted) 45%, transparent);
-  /* #4550 phase 2 — the rail while this one embed is unlocked for editing.
+  /* The rail while this one embed is unlocked for editing.
    * Colour is not the only cue: the strip text changes to "Editing {page}"
    * and the toggle's `aria-pressed` flips, so the state survives both
    * greyscale and a screen reader. */
@@ -2379,8 +2379,8 @@ mark[data-highlight-color='purple'] {
 .embed-header {
   @apply border-b border-border/40;
 }
-/* Nothing inside an embed is a drag handle or a drop target in phase 1: you
-   can drag the HOST block (the embed moves with it), but not a row into or
+/* Nothing inside an embed is a drag handle or a drop target: you can
+   drag the HOST block (the embed moves with it), but not a row into or
    out of an embed. */
 .embed-tree {
   @apply py-0.5;
@@ -2393,7 +2393,7 @@ mark[data-highlight-color='purple'] {
 .embed-container.embed-collapsed .embed-header {
   @apply border-b-0;
 }
-/* #4550 phase 2 — an unlocked embed is editable in place. The rail takes the
+/* An unlocked embed is editable in place. The rail takes the
    accent so the one embed that accepts keystrokes is obvious among several. */
 .embed-container.embed-unlocked {
   border-inline-start-color: var(--embed-rail-unlocked);
@@ -3517,7 +3517,7 @@ body:has([data-slot='dialog-content'], [data-slot='alert-dialog-content']) [data
   min-height: 100% !important;
 }
 
-/* ── Phase 1: snippet match highlighting ─────────────────────────────
+/* ── Snippet match highlighting ─────────────────────────────
  *
  * `.search-result-mark` wraps each FTS5 match span inside the
  * `SnippetHighlight` React renderer (`src/components/search/SnippetHighlight.tsx`).

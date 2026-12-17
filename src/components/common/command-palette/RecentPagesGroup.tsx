@@ -3,7 +3,7 @@
  * Extracted from `PaletteBody` in CommandPalette.tsx. #1149 — the list
  * is sourced from the reactive recent-pages store by the parent and
  * passed in; this component is purely presentational (rows + the inline
- * bookmark toggle, Phase 4).
+ * bookmark toggle).
  *
  * Bookmarked state is NOT part of a recent entry: it comes from the one
  * bookmark list (the `bookmark` page property), passed down as `bookmarkedIds`, so the
@@ -44,7 +44,7 @@ export function RecentPagesGroup({
             data-bookmarked={isBookmarked ? 'true' : undefined}
             className="group gap-2"
           >
-            {/*  Phase 4 — bookmarked entries swap the
+            {/* Bookmarked entries swap the
                 history glyph for a filled `Bookmark`, signalling
                 their sticky-at-top state without a separate
                 group heading. */}
@@ -58,7 +58,7 @@ export function RecentPagesGroup({
               <Clock className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
             )}
             <span className="flex-1 truncate">{page.title}</span>
-            {/*  Phase 4 — inline bookmark-toggle button. Stops
+            {/* Inline bookmark-toggle button. Stops
                 propagation so the row's onSelect does not
                 also fire and navigate the user away. On touch it sits
                 far enough from the list's edge, which clips, for its

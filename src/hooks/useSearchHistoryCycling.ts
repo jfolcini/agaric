@@ -31,7 +31,7 @@ export interface SearchHistoryCycling {
   /** Reset to typing mode externally (e.g. when history changes). */
   reset: () => void
   /**
-   * Phase 3.U2 — index of the currently-active history row
+   * Index of the currently-active history row
    * for the WAI-ARIA listbox-with-input-combobox pattern. `-1` when
    * the user is typing (no row is active). Consumers render this as
    * `aria-selected={idx === activeIndex}` on each row and wire
@@ -139,7 +139,7 @@ export function useSearchHistoryCycling(
     [state, writeQuery],
   )
 
-  // Phase 3.U2 — surface the browse index for the listbox a11y
+  // Surface the browse index for the listbox a11y
   // wiring. -1 when typing (no active descendant). The dropdown
   // consumer reads this and renders `aria-selected` per row; the
   // input wires `aria-activedescendant` to the matching row id.

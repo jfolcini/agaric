@@ -1,6 +1,6 @@
 /**
  * Binds the host tree's roving editor handle into the renderer an unlocked
- * embed consumes (#4550, phase 2).
+ * Embed consumes.
  *
  * Separate module from `embed-row-editor-context.ts` on purpose: this one
  * imports `EditableBlock`, and the context module is imported by

@@ -298,11 +298,8 @@ function AppSidebarInner({
       {/* The rail is 48px wide, so its header padding drops to fit the 32px
           controls (badge, collapse toggle, New page). */}
       <SidebarHeader className="p-4 pb-2 group-data-[collapsible=icon]:px-2">
-        {/* Agaric branding — restored at the top of the sidebar above the
-            SpaceSwitcher (BUG session 679). Originally removed in
-            Phase 1 (c1548cfb) when the SpaceSwitcher replaced it; the
-            user wants both visible: branding at the top for app identity,
-            space selector below for navigation context. #5269 — the
+        {/* Agaric branding at the top for app identity, above the
+            SpaceSwitcher (the space selector, for navigation context). The
             collapse toggle sits at its end, stacked under the logo in the
             rail. */}
         <div className="flex min-h-7 items-center gap-2 group-data-[collapsible=icon]:flex-col">
@@ -313,7 +310,7 @@ function AppSidebarInner({
           <CollapseButton />
         </div>
         {/*
-         * Phase 1: the SpaceSwitcher sits below the branding.
+         * The SpaceSwitcher sits below the branding.
          * It is hidden when the sidebar collapses to icon mode to
          * preserve the compact rail layout (the switcher
          * re-appears on expand).

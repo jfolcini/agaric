@@ -63,8 +63,8 @@ function parsePropertyEntry(values: string[]): { key: string; isSet: boolean } |
 }
 
 /**
- * #1746 — UI affordance for the OR-within-dimension subsumption the query
- * layer applies (agenda-filters.ts:387-396): when a property key has a bare
+ * UI affordance for the OR-within-dimension subsumption the query
+ * layer applies (`agenda-filters.ts`): when a property key has a bare
  * is-set entry, any same-key *valued* entry is subsumed (is-set is the strict
  * superset) and has no effect on results. The query side is already correct
  * and is NOT changed here; this only computes which property keys have an

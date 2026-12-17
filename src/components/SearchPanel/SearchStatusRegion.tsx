@@ -1,7 +1,7 @@
 /**
  * SearchStatusRegion — aria-live region announcing search status.
  *
- * Phase 3b — extracted from `SearchPanel.tsx` to keep the
+ * Extracted from `SearchPanel.tsx` to keep the
  * orchestrator under 450 LOC. Owns the `role="status"` region and the
  * `getSearchStatusText` helper that decides what to announce.
  *

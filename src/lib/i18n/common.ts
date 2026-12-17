@@ -236,7 +236,7 @@ export const common: Record<string, string> = {
 
   // Translators: Announcer (spoken) after the "repeat last command" shortcut re-runs the last
   // command-palette command, and after Escape closes every open popup and dialog.
-  // Phase 8 — runLastCommand global shortcut announcement.
+  // RunLastCommand global shortcut announcement.
   'announce.ranLastCommand': 'Re-ran last command',
   'announce.overlaysClosed': 'Overlays closed',
 
@@ -485,9 +485,8 @@ export const common: Record<string, string> = {
   // Translators: WelcomeModal, three tips, each a short title and a description. "/", "[[" and "@"
   // are characters the user types: keep them. The "Touch" pair replaces the formatting tip on
   // phones and tablets.
-  // #214 Phase 1B \u2014 three concrete workflow rows that teach the core
-  // gestures (slash menu, link/tag, inline formatting) instead of the
-  // earlier six abstract feature blurbs.
+  // Three concrete workflow rows that teach the core gestures (slash menu,
+  // link/tag, inline formatting).
   'welcome.workflowSlash': 'Type / for tasks & dates',
   'welcome.workflowSlashDesc': 'Open the command menu to add tasks, dates, headings, and more.',
   'welcome.workflowLinkTag': 'Type [[ to link, @ to tag',

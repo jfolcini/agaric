@@ -98,7 +98,7 @@ export interface PageHeaderMenuProps {
   onDeleteRequest: () => void
   onOpenInNewTab?: (() => void) | undefined
   /**
-   * Phase 2 — `t('space.moveTo')` support.
+   * `t('space.moveTo')` support.
    *
    * `isSpaceBlock` — hide the menu entry when the page itself is a
    *   space block (spaces cannot be moved into other spaces).
@@ -343,7 +343,7 @@ export function PageHeaderMenu({
   // A touch phone has no tab bar (`TabBar`), so a new tab there could never be seen.
   const offersNewTab = onOpenInNewTab != null && !(isTouch && phoneLayout)
 
-  // Phase 2 — the `t('space.moveTo')` entry expands inline (no nested
+  // The `t('space.moveTo')` entry expands inline (no nested
   // Radix popover) to keep focus management simple and the a11y tree
   // flat. The sub-menu is keyboard-navigable via normal Tab order.
   const [moveSubmenuOpen, setMoveSubmenuOpen] = useState(false)

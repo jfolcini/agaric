@@ -1,6 +1,5 @@
 /**
- * SearchResultGroups — page-grouped result list for SearchPanel
- * (Phase 1).
+ * SearchResultGroups — page-grouped result list for SearchPanel.
  *
  * Wraps `CollapsibleGroupList` (reused unchanged for the row/header
  * markup) with the search-specific a11y model:

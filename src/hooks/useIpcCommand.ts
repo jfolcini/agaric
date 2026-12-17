@@ -27,8 +27,7 @@
  *   call: (args) => invoke<T>('cmd', args)        // raw Tauri command
  *   call: (args) => myBinding(args.id, args.name) // pre-bound binding
  *
- * Mirrors the style of `usePaginatedQuery` (caller-supplied `queryFn`,
- * options held in a ref so the returned `execute` stays stable).
+ * Options are held in a ref so the returned `execute` stays stable.
  */
 
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
@@ -81,7 +80,7 @@ export function useIpcCommand<TArgs = void, TResult = void>(
 ): UseIpcCommandResult<TArgs, TResult> {
   const [loading, setLoading] = useState<boolean>(false)
   // Hold the latest options in a ref so `execute` can stay stable across
-  // renders — matches usePaginatedQuery's optionsRef pattern.
+  // renders.
   const optionsRef = useRef(options)
   useLayoutEffect(() => {
     optionsRef.current = options

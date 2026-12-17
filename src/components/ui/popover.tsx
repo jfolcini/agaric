@@ -13,94 +13,58 @@ import {
 import { usePhoneLayout } from '@/hooks/usePhoneLayout'
 import { cn } from '@/lib/utils'
 
-// PERF: hoisted from an inline string in render — twMerge then only re-parses
-// the caller's `className` rather than this whole base on every render.
+// Hoisted from an inline string so twMerge only re-parses the caller's
+// `className` rather than this whole base on every render.
 //
-// #1960 — `overflow-y-auto overscroll-contain` makes every popover scroll with
-// wheel/touch when its content exceeds the cap. `overscroll-contain` stops the
-// scroll gesture from chaining to the page behind the menu.
+// `overflow-y-auto overscroll-contain` makes every popover scroll when its
+// content exceeds the cap; `overscroll-contain` stops the gesture chaining to
+// the page behind it.
 //
-// #4313 — the cap is `--radix-popover-content-available-height`, NOT
-// `100dvh`: `dvh` follows the layout viewport, and anything that shrinks only
-// the VISUAL viewport (a pinch zoom; on Android before #6790, the keyboard)
-// leaves it reporting the full screen. Measured on a Pixel 8 then: the
-// Turn-into popover grew to ~850 CSS px with the keyboard covering the bottom
-// ~420 px, so its top third rendered ABOVE the screen edge, unreachable.
+// The cap is `--radix-popover-content-available-height`, NOT `100dvh`: `dvh`
+// follows the layout viewport, so anything that shrinks only the VISUAL
+// viewport (a pinch zoom, the soft keyboard) leaves it reporting the full
+// screen and a tall popover renders partly off-screen. The Radix var already
+// measures the visible band: `PopperContent` positions with `strategy: 'fixed'`
+// and no `collisionBoundary`, so `detectOverflow` falls through to the viewport
+// rect, which `@floating-ui/dom` takes from `window.visualViewport`. Do NOT also
+// feed the keyboard height in as bottom `collisionPadding` (see
+// `EDGE_PADDING_PX` below). The primitive needs no `visualViewport`
+// subscription of its own: `autoUpdate` listens to it, so an open popover
+// re-runs `size()` when the viewport changes.
 //
-// The Radix var already measures the visible band, and this is the whole fix —
-// do NOT also feed the keyboard height in as bottom `collisionPadding`, which
-// subtracts it a second time (see the note on `EDGE_PADDING_PX` below).
-// `PopperContent` positions with `strategy: 'fixed'` and no `collisionBoundary`
-// (`@radix-ui/react-popper` 1.3.7), so `detectOverflow` falls through to
-// `rootBoundary: 'viewport'` → `@floating-ui/dom`'s `getViewportRect`, which
-// takes its width/height from `window.visualViewport` whenever that API exists
-// (`floating-ui.dom.mjs`, `getViewportRect`) — the VISUAL viewport, i.e. the
-// band actually on screen.
+// The `calc(100dvh-4rem)` fallback keeps a sane cap where the var has no value:
+// jsdom/happy-dom (nothing runs `size()`'s `apply`) and the FIRST paint of every
+// popover in a real browser (Radix aliases the var to
+// `--radix-popper-available-height`, unresolvable until `size()` has run once).
+// `avoidCollisions={false}` would not help: it only gates `shift`/`flip`, while
+// `size()` runs unconditionally.
 //
-// Nor does the primitive need its own `visualViewport` subscription to stay
-// current: `autoUpdate` (which Radix wires up) treats `window.visualViewport`
-// as an overflow ancestor and listens to its `resize`/`scroll`, so a popover
-// that is already open when the viewport changes re-runs `size()` too.
+// The outer `max(…, 8rem)` covers two gaps:
 //
-// The `calc(100dvh-4rem)` fallback keeps a sane cap where the var has no value
-// yet. That is jsdom/happy-dom, where nothing ever lays the popper out enough
-// to run `size()`'s `apply` — and also the FIRST paint of every popover in a
-// real browser, since Radix sets the var as an inline alias of
-// `var(--radix-popper-available-height)`, which is unresolvable until `size()`
-// has run once. It is NOT `avoidCollisions={false}`: in
-// `@radix-ui/react-popper`, `avoidCollisions` only gates the `shift`/`flip`
-// middleware, while the `size()` middleware that sets this var runs
-// unconditionally.
-//
-// The outer `max(…, 8rem)` closes two related gaps found in review of the fix
-// above:
-//
-// - A negative available height is not "unset" for CSS var-fallback
-//   purposes: `var(--x, fallback)` only substitutes `fallback` when `--x` is
+// - `var(--x, fallback)` substitutes `fallback` only when `--x` is
 //   guaranteed-invalid, not when it holds a valid-but-negative length.
-//   floating-ui's `size()` does not clamp `availableHeight` to zero, so once
-//   the anchor has scrolled far enough past the visible viewport that
-//   `height - overflow.bottom` goes negative, Radix writes something like
-//   `--radix-popper-available-height: -40px`, and `max-height: -40px` is
-//   invalid at *computed-value* time — the whole declaration drops, and the
-//   popover renders with no cap at all (worse off than the `100dvh-4rem`
-//   fallback it would otherwise get). `max(negative, 8rem)` always resolves
-//   to `8rem` in that case, so a cap always survives.
-// - Even in the ordinary, non-negative case, nothing floors how small
-//   `size()` is allowed to shrink the cap near a viewport edge. `max()` puts
-//   a floor under it: the popover stops shrinking at the floor and becomes
-//   scrollable (`overflow-y-auto`, already set below) instead of collapsing
-//   to a sliver.
+//   floating-ui's `size()` does not clamp `availableHeight`, so once the anchor
+//   has scrolled far enough past the visible viewport the var goes negative,
+//   `max-height: -40px` is invalid at computed-value time, and the popover
+//   renders with no cap at all. `max(negative, 8rem)` resolves to `8rem`.
+// - Nothing otherwise floors how small `size()` may shrink the cap near a
+//   viewport edge; the floor makes the popover scrollable instead of a sliver.
 //
-//   That second one is a deliberate TRADEOFF, not a free win, and the
-//   mechanism that would make it free is not wired here. An earlier revision
-//   of this comment claimed `avoidCollisions`/`shift` "still keep it
-//   on-screen" when the floor exceeds the band the popover has to fit in.
-//   They do not: Radix wires `shift({mainAxis: true, crossAxis: false})`, and
-//   for `top`/`bottom` placements the main axis is x — the same fact the
-//   `EDGE_PADDING_PX` note below already turns on — so `shift` never moves
-//   content vertically, and `flip` only swaps sides, it does not make an
-//   over-tall box fit. So on a landscape phone with the IME up (a visible band
-//   of ~190px) a popover anchored mid-band renders at the 128px floor and is
-//   clipped, instead of shrinking to the ~80px that would have fit.
-//   Still strictly better than the `100dvh` cap this replaced — that one
-//   measured against the whole screen, keyboard included, and overshot by
-//   hundreds of px — so the floor stays. But it stays as a documented
-//   tradeoff: the floor buys a usable menu in the common case and pays for it
-//   with clipping in a genuinely tiny band.
+//   The floor is a deliberate TRADEOFF: Radix wires
+//   `shift({mainAxis: true, crossAxis: false})`, and for `top`/`bottom`
+//   placements the main axis is x, so `shift` never moves content vertically and
+//   `flip` only swaps sides. In a genuinely tiny visible band (a landscape
+//   phone with the IME up) a popover anchored mid-band renders at the floor and
+//   is clipped instead of shrinking to what would fit. Still better than the
+//   `100dvh` cap, which overshot by hundreds of px.
 //
-// 8rem (128px) is the smallest box that can still show two coarse-pointer
-// rows: 2 × 44px + this primitive's own `p-3` (24px) + 1px borders = 114px,
-// rounded up to the nearest rem step. It is deliberately NOT derived from
-// `e2e/formatting-toolbar-mobile.spec.ts`'s `MIN_USABLE_POPOVER_HEIGHT`. An
-// earlier revision said 8rem was picked *to clear* that constant, which had
-// the dependency exactly backwards — a floor sized to satisfy an assertion
-// makes the assertion unfalsifiable, and it did: with the floor in place the
-// double subtraction below still rendered a 128px box and the spec's
-// rendered-height check passed. That spec now asserts on the pre-floor
-// `--radix-popover-content-available-height` — the value the double
-// subtraction actually corrupts — so the two numbers are independent again
-// and this floor cannot mask the regression it sits next to.
+// 8rem (128px) is the smallest box that still shows two coarse-pointer rows:
+// 2 × 44px + this primitive's own `p-3` (24px) + 1px borders = 114px, rounded up
+// to the nearest rem step. It is deliberately NOT derived from
+// `e2e/formatting-toolbar-mobile.spec.ts`'s `MIN_USABLE_POPOVER_HEIGHT`: a floor
+// sized to satisfy an assertion makes the assertion unfalsifiable. That spec
+// asserts on the pre-floor `--radix-popover-content-available-height`, so the
+// floor cannot mask a regression there.
 const POPOVER_CONTENT_BASE =
   'bg-popover text-popover-foreground z-50 w-72 max-w-[calc(100vw-2rem)] max-h-[max(var(--radix-popover-content-available-height,calc(100dvh-4rem)),8rem)] overflow-y-auto overscroll-contain rounded-md border p-3 shadow-(--shadow-floating) outline-hidden origin-(--radix-popover-content-transform-origin) data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2'
 
@@ -108,59 +72,23 @@ const POPOVER_CONTENT_BASE =
  * Default collision padding: 4px, so a popover never sits flush against an edge
  * of the visible viewport (including, on touch, the top edge of the keyboard).
  *
- * This must NOT carry the soft-keyboard height (#4313). The keyboard is already
- * outside the collision boundary — floating-ui measures that boundary with
- * `visualViewport` — and `size()` subtracts BOTH vertical paddings from the
- * available height regardless of which side the popover lands on:
- * `maximumClippingHeight = height - overflow.top - overflow.bottom`, which
- * telescopes to `clippingHeight - paddingTop - paddingBottom`
- * (`@floating-ui/core`, `size`; `detectOverflow` folds `paddingObject` into
- * both overflows). `availableHeight` is then
- * `min(height - overflow[heightSide], maximumClippingHeight)` — the `min()`
- * is what picks the doubly-subtracted term up. (Not, as an earlier revision of
- * this comment claimed, because `shift` forces `maximumClippingHeight` outright
- * on vertical placements: for `top`/`bottom` the main shift axis is x, so
- * `shift.enabled.y` is false. The measurement settles it — at the geometry
- * below the "outright" reading predicts 356px and the `min()` reading 310px,
- * against 311px measured.)
+ * This must NOT carry the soft-keyboard height. The keyboard is already outside
+ * the collision boundary (floating-ui measures it with `visualViewport`), and
+ * `size()` subtracts BOTH vertical paddings from the available height
+ * regardless of which side the popover lands on: `availableHeight` is
+ * `min(height - overflow[heightSide], maximumClippingHeight)`, and
+ * `maximumClippingHeight` telescopes to
+ * `clippingHeight - paddingTop - paddingBottom` (`@floating-ui/core`, `size`).
+ * Adding the keyboard here would subtract it twice: with a 300px keyboard on a
+ * phone viewport the cap collapses to one row for EVERY popover, and where the
+ * keyboard covers more than half the visible band the value goes negative and
+ * the browser drops the `max-height` declaration entirely.
  *
- * Adding the keyboard here therefore subtracted it twice: on an iPhone-13
- * viewport with a 300px keyboard the cap collapsed to 56px — one row — for
- * EVERY popover opened with the IME up, and where the keyboard covers more
- * than half the visible band the value goes negative and the browser drops the
- * `max-height` declaration entirely.
- *
- * #4339 — before #4313 this prop was not set at all, so every call site got
- * Radix's own default of `0`. `EDGE_PADDING_PX` is a deliberate app-wide
- * change (~31 production call sites, none of which pass `collisionPadding`
- * themselves), not an incidental one, so it gets its own disposition:
- *
- * - The default itself IS pinned by a test
- *   (`src/components/ui/__tests__/popover.test.tsx`, "defaults collisionPadding to
- *   EDGE_PADDING_PX"). It calls `AnchoredPopoverContent` directly as a function and
- *   reads the element tree it returns, because `collisionPadding` isn't
- *   reflected anywhere in the rendered DOM (no attribute, no style) — it
- *   only affects floating-ui's internal geometry once `size()`/`flip`/`shift`
- *   actually run, which happy-dom never lays out enough to do (same reason
- *   the height-cap test above asserts the class expression, not a computed
- *   px value). That is deliberately narrower than "the popover sits 4px off
- *   the edge in a real browser" — see that same test's comment in
- *   `src/components/ui/__tests__/popover.test.tsx` for the full claim that NOTHING covers the
- *   wider one end-to-end (the `e2e/` grep, and why it's stated rather than
- *   deferred to "whatever end-to-end checks exist"). Recorded there, not
- *   restated here, so the two files don't carry two copies of the same
- *   claim that could drift out of step with each other.
- * - Whether 4px of padding flips any existing popover to a different side
- *   than it used to land on was checked and not resolved: no test in this
- *   repo asserts `data-side` for any popover, so there is no "before"
- *   behavior recorded anywhere to diff against, and reproducing it would
- *   mean measuring real layout for every call site at the specific viewport
- *   sizes/anchor positions where it opens — outside what this environment
- *   (or a targeted unit-test pass) can do. A flip only changes for a
- *   placement that was already within 4px of its threshold, which is a
- *   narrow band for the button/menu-anchored popovers this codebase has,
- *   but that is reasoning, not a measurement, and is not a substitute for
- *   one.
+ * The default is app-wide (every call site inherits it) and is pinned by
+ * "defaults collisionPadding to EDGE_PADDING_PX" in
+ * `src/components/ui/__tests__/popover.test.tsx`, which also records why nothing
+ * covers the rendered 4px gap end to end. Whether it flips a popover to a
+ * different side than before was not measured.
  */
 const EDGE_PADDING_PX = 4
 
@@ -174,7 +102,7 @@ interface PopoverProps extends React.ComponentProps<typeof PopoverPrimitive.Root
   /**
    * The phone form: on a phone (`usePhoneLayout`) the popover is a bottom sheet
    * with this title, in thumb reach and above the soft keyboard, whose top the
-   * layout viewport ends at on Android (`MainActivity.kt`, #6790; #216). Give it
+   * layout viewport ends at on Android (`MainActivity.kt`). Give it
    * to a popover holding a field to type in; one holding a small control
    * (a swatch grid, a short list) stays anchored.
    */

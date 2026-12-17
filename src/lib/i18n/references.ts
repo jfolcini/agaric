@@ -121,7 +121,7 @@ export const references: Record<string, string> = {
 
   // ── Embeds (#4550) ────────────────────────────────────────────────
   // `{{embed ((ULID))}}` renders the target's subtree inline. Read-only in
-  // phase 1: the two exits are `embed.openSource` and the block-ref chips
+  // The two exits are `embed.openSource` and the block-ref chips
   // inside the embedded content.
   // Translators: Embed: a block or page shown inline inside another page. Header strip of the
   // embed. {{page}} = source page title, {{title}} = embedded block title. containerLabel and
@@ -165,7 +165,7 @@ export const references: Record<string, string> = {
   'embed.pickerItem': 'Insert embed\u2026',
   'embed.pickerHeader': 'Embed a block or page',
 
-  // Phase 2 \u2014 edit in place, behind a per-embed unlock that is never
+  // Edit in place, behind a per-embed unlock that is never
   // persisted. The hint is permanent rather than a toast fired on a blocked
   // chord: the restriction is a property of the region, so it belongs beside
   // the state that created it.
@@ -815,7 +815,7 @@ export const references: Record<string, string> = {
   'search.matchCountInGroupSingular': '1 match',
   'search.matchCountInGroupPlural': '{{count}} matches',
   /**
-   * Phase 1 recommendation: page-name-only hits surface as
+   * Page-name-only hits surface as
    * "1 match (in name)" so users understand why a content-less group
    * appears. Used when a group has exactly one block that is a
    * page-type hit on the title rather than the content.
@@ -1031,12 +1031,12 @@ export const references: Record<string, string> = {
   // Translators: Empty state of commands mode.
   'palette.commandsEmpty': 'No commands match — clear the input to see all.',
 
-  // Phase 2 — recent commands strip rendered above Navigate/Actions
+  // Recent commands strip rendered above Navigate/Actions
   // when the commands-mode filter is empty.
   // Translators: Command palette, commands mode: heading of recently run commands.
   'palette.recentCommandsTitle': 'Recent',
 
-  // Phase 3 — `#` (tags) and `?` (help) prefix modes.
+  // `#` (tags) and `?` (help) prefix modes.
   // Translators: Command palette mode chip names (short): tags mode and help (keyboard shortcuts)
   // mode.
   'palette.modeTags': 'Tags',
@@ -1067,13 +1067,13 @@ export const references: Record<string, string> = {
   // Translators: Command palette, help mode (lists keyboard shortcuts): empty state.
   'palette.helpEmpty': 'No shortcuts match the filter.',
 
-  // Phase 4 — bookmark affordance on the recents rows. Removing is worded
+  // Bookmark affordance on the recents rows. Removing is worded
   // identically in the sidebar, so both surfaces read `bookmarks.remove`.
   // Translators: Command palette: tooltip and aria-label of the bookmark button on a recent-page
   // row; {{title}} = page title.
   'palette.bookmarkPage': 'Bookmark {{title}}',
 
-  // Phase 5 — per-row action menu labels.
+  // Per-row action menu labels.
   // Translators: Command palette: action menu of a result row (opened with Tab or the … button).
   // "Open" is the verb; "Open page" is for a block row (opens the page holding it).
   'palette.actionOpen': 'Open',
@@ -1082,7 +1082,7 @@ export const references: Record<string, string> = {
   'palette.actionBookmark': 'Bookmark',
   'palette.actionRemoveBookmark': 'Remove bookmark',
 
-  // Phase 5 follow-up — expanded action sets.
+  // Expanded action sets.
   // Translators: Command palette action menu: more items; "Reveal" shows the page in the Pages view
   // list.
   'palette.actionReveal': 'Reveal in Pages view',

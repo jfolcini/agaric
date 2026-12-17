@@ -20,17 +20,14 @@ import type { PaletteMode } from '@/stores/useCommandPaletteStore'
  * shortcut (handled by the mode router in `PaletteBody`); the chip is
  * the way back to search.
  *
- * Phase 6 — toggling no longer clears the query. The store
+ * Toggling does not clear the query. The store
  * remembers a query per mode (`queryByMode`); `setMode` restores it
  * so flipping back to the previous mode feels responsive, not
  * destructive (VSCode Cmd+P / Cmd+Shift+P parity).
  *
- * Phase 3 — with 4 modes (search / commands / tags / help)
- * a 4-cycle on the chip would force users to click 3 times to escape
- * any non-search mode. The plan suggested a cycle but Open Question 1
- * acknowledges this is awkward; we choose single-step exit semantics
- * instead. From search the chip enters commands (the original
- * affordance); from any other mode it returns to search. Tags and
+ * Single-step exit semantics: a cycle through the modes would force users to
+ * click repeatedly to escape any non-search mode. From search the chip enters
+ * commands; from any other mode it returns to search. Tags and
  * help are entered via the `#` / `?` prefixes, surfaced in the
  * `modeHint` text on the search-mode chip row.
  */

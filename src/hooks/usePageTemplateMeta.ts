@@ -9,9 +9,8 @@
  * handlers into a single closure so adding a third template kind
  * costs one extra `useMemo` derivation rather than another copy-paste.
  *
- * Extracted from `PageHeader.tsx` (Phase 3b of the design-system
- * maintainability pass) so the orchestrator stays under the LOC budget
- * without forcing each handler into its own micro-component.
+ * Extracted from `PageHeader.tsx` so the orchestrator stays under the LOC
+ * budget without forcing each handler into its own micro-component.
  */
 
 import { useCallback, useEffect, useMemo } from 'react'

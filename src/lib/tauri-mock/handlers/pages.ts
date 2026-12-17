@@ -1052,8 +1052,8 @@ function mergeSourceOrder(
 }
 
 /**
- * The buffer with what changed on the page since `base` folded in (#5140
- * Phase 5): blocks by anchor, text, parent and order each merged three ways,
+ * The buffer with what changed on the page since `base` folded in (#5140):
+ * blocks by anchor, text, parent and order each merged three ways,
  * as `mergeSourceBlocks`, `mergeSourceParents` and `mergeSourceOrder` say.
  * Bullets in pre-order, depth from the merged tree.
  */
@@ -1686,7 +1686,7 @@ export const pagesHandlers = {
     const limit = listPagesWithMetadataLimit(a['limit'])
     const rows = pageSortRows(spaceId)
 
-    // Phase 3 — AND-compose the requested filter primitives, then sort.
+    // AND-compose the requested filter primitives, then sort.
     const filters = (filter['filters'] as Array<Record<string, unknown>> | undefined) ?? []
     // `validate_pages_filters`: refuse an off-surface primitive before any row is read.
     for (const f of filters) {
@@ -1837,7 +1837,7 @@ export const pagesHandlers = {
     return rows
   },
 
-  // Phase 2 atomic page-creation IPC. Accepts `parentId` (null for a
+  // Atomic page-creation IPC. Accepts `parentId` (null for a
   // top-level page), `content`, and `spaceId`. Returns the new page's ULID
   // as a plain string — `bindings.ts` documents this departure from the
   // BlockRow shape used by `create_block`.
@@ -2039,14 +2039,14 @@ export const pagesHandlers = {
     return { source, text, line_ids: lineIds }
   },
 
-  // #5140 Phase 4a — save the page edited as its source buffer: moves and
+  // Save the page edited as its source buffer: moves and
   // creates first, then edits, then the page's front matter (#5160 S8), then
   // deletes, so a child kept out of a deleted block has moved before the
   // delete cascades. The text is read by `readByLine`; the backend's op cap
   // and depth limit are not modelled, and tests must not rely on the mock for
   // them. The names a new or edited bullet writes resolve in the page's space
   // (`resolveInboundNames`, #5160 N4), the created pages and tags in
-  // `names_created`. Phase 5: with `merge`, a stale buffer is saved with the
+  // `names_created`. with `merge`, a stale buffer is saved with the
   // page's changes folded in (`mergeSourceBuffer`).
   // #5691: the buffer is rendered and read as the backend's Document grammar
   // writes and reads it, and its save writes a block's list marker, checkbox
@@ -2126,7 +2126,7 @@ export const pagesHandlers = {
     throw needsRealBackend('edit_blocks_batch')
   },
 
-  // DELIBERATE APPROXIMATION of `get_blocks_source` (#5140 Phase 3b), the
+  // DELIBERATE APPROXIMATION of `get_blocks_source`, the
   // clipboard copy, in the Document dialect a paste reads (#6190), as
   // `renderPageDocument` writes a page: each root at depth 0 and, with
   // `withChildren`, its live content descendants under it, each with its list

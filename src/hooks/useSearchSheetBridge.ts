@@ -87,7 +87,7 @@ function bridgeForMode(mode: SearchSheetMode): BridgeStore {
  * Returns nothing — pure side effects.
  */
 export function useSearchSheetBridge(open: boolean, mode: SearchSheetMode): void {
-  // Phase 4.R2 — track the most recent value the bridge wrote
+  // Track the most recent value the bridge wrote
   // INTO the segment store. The subscription listener below mirrors
   // segment → sheet on every observed change; without this ref, our
   // own bridge.setQuery(seed) call below would echo back through the

@@ -8,7 +8,7 @@
  *   `PDFViewer` component (text selection, scrolling, all pages).
  * - Annotation editor: highlight (select text → highlight) and pinned
  *   text comments (FreeText), via pdf.js's built-in `AnnotationEditorLayer`.
- *   Ink/freehand is deferred (#1452 phase 3).
+ *   Ink/freehand is deferred.
  * - Persist: on Save, `pdfDocument.saveDocument()` bakes the annotations
  *   into the PDF bytes; those bytes are written as a NEW attachment (new
  *   ULID) on the same block, each new highlight and comment becomes a child

@@ -1,39 +1,17 @@
 /**
- * Compile-time pagination-limit boundary — limit-clamp-followup Phase 3.
+ * Pagination-limit constructors: a bad limit fails at the call site instead of
+ * after an IPC round trip.
  *
- * The anti-pattern (`listBlocks({ limit: 500 })` silently
- * truncated to the backend clamp) is now both a backend `AppError::
- * Validation` (Phase 1) AND a TypeScript error, but ONLY for call sites
- * that brand their limit (this module's scope). The pagination-aware
- * helpers in `src/lib/ipc-helpers.ts` take
- * `SafeLimit` instead of `number`, so a plain `number` literal does
- * not assign and the caller is forced through {@link safeLimit} (or
- * one of the per-IPC cap helpers below), which runs the bounds check
- * at the call site rather than silently round-tripping a bad value
- * to the backend.
+ * The brand is a validated-constructor marker, not enforcement. The generated
+ * `src/lib/bindings.ts` types every paginated `limit` as plain `number | null`,
+ * and only a few `src/lib/ipc-helpers.ts` parameters take {@link SafeLimit}.
+ * What catches a literal is `src/__tests__/limit-literal-guard.test.ts`; an
+ * unbounded variable falls through to the backend's `AppError::Validation`.
  *
- * That layer is being retired (#4411), and the generated
- * `src/lib/bindings.ts` carries no such brand — every paginated `limit`
- * there is typed plain `number | null` — so the type system does not
- * catch a direct `commands.*` call. What catches the literal form is
- * `src/__tests__/limit-literal-guard.test.ts` (#4918); an unbounded
- * VARIABLE is caught by neither, and falls back to the backend's runtime
- * `AppError::Validation` rejection.
- *
- * Design note — single unbranded shape.  An earlier iteration of this
- * module parameterised the brand by the per-IPC cap
- * (`SafeLimit<MAX>`) so a `SafeLimit<500>` could not slot into a
- * wrapper expecting `SafeLimit<100>`.  That made the brand strictly
- * per-IPC and broke shared callsites (e.g. `PAGINATION_LIMIT = 50`
- * being passed to both a cap-100 IPC and a cap-200 IPC) without
- * runtime benefit, because the cap is already enforced by Phase 1's
- * backend `AppError::Validation`.  The current shape is intentionally
- * a single unparameterised brand: the type system enforces "you
- * went through `safeLimit()`" and the backend enforces the numeric
- * cap.  Per-IPC helpers below remain for self-documenting call sites.
- *
- * Backend caps (mirrored here as `const` so a future bump shows up as
- * a coordinated change rather than a silent drift):
+ * One unparameterised brand: it says "went through `safeLimit()`", the backend
+ * enforces the numeric cap, and the per-IPC helpers below make call sites
+ * self-documenting. The caps are mirrored here from the backend so a bump shows
+ * up as a coordinated change:
  *
  *   - `listBlocks`              → 100  (`list_blocks_inner`)
  *   - `searchBlocks`            → 100  (`search_blocks_inner`; it
@@ -50,9 +28,7 @@
  *
  * IPCs that return a bounded set (no pagination) — e.g.
  * `listAllPagesInSpace`, `listAllTagsInSpace`, `countTrash`,
- * `loadPageSubtree` — take NO limit argument and are exempt from this
- * module.  Callers that genuinely need "all of X" must route through
- * those dedicated IPCs.
+ * `loadPageSubtree` — take NO limit argument and are exempt.
  */
 
 declare const SAFE_LIMIT: unique symbol
@@ -96,9 +72,8 @@ export const PAGINATION_MAX = 200
  * `PageRequest::new` (1..={@link PAGINATION_MAX}) but then rejects
  * anything above `MCP_PAGE_LIMIT_CAP`, so the effective cap is 100.
  *
- * #4805: `paginationLimit(200)` is inside the brand's own range, so nothing
- * caught a call the backend refused outright — the child-pages tree was dead
- * for every user on every page. Use {@link LIST_PAGES_WITH_METADATA_LIMIT}.
+ * `paginationLimit(200)` is inside the brand's own range yet refused by the
+ * backend; use {@link LIST_PAGES_WITH_METADATA_LIMIT}.
  */
 export const LIST_PAGES_WITH_METADATA_MAX = 100
 
@@ -187,8 +162,8 @@ export function safeLimitZero(n: number, max: number): SafeLimit {
  * Shorthand for {@link safeLimitZero}`(n, SEARCH_BLOCKS_MAX)` — the
  * per-partition limit for `searchBlocksPartitioned`. Allows `0`
  * (`blockLimit: 0` = link-mode, pages only) up to the FTS scan ceiling
- * (`MAX_SEARCH_RESULTS` = 100). A literal above 100 is a compile error
- * once branded, instead of a runtime IPC-boundary rejection.
+ * (`MAX_SEARCH_RESULTS` = 100). A literal above 100 throws at the call
+ * site instead of at the IPC boundary.
  */
 export function partitionedSearchLimit(n: number): SafeLimit {
   return safeLimitZero(n, SEARCH_BLOCKS_MAX)

@@ -1,6 +1,5 @@
 /**
- * Help-mode body (Phase 3 — `?` prefix → keyboard shortcut
- * catalog). Extracted from CommandPalette.tsx (#751).
+ * Help-mode body (`?` prefix → keyboard shortcut catalog).
  */
 
 import { HelpCircle } from 'lucide-react'

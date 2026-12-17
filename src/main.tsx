@@ -35,8 +35,7 @@ import { syncTouchAttribute } from '@/lib/touch'
  * primitive used to).
  *
  * `main()` below is not a component, so it can't call `useTooltipDelay`
- * itself — this thin wrapper resolves the preference (default `300` ms,
- * matching the pre-#2851 constant so nothing changes for existing users)
+ * itself — this thin wrapper resolves the preference (default `300` ms)
  * and threads it into the provider. Every tooltip inherits it: no surface
  * sets its own `delayDuration` (#6895).
  *

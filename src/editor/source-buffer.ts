@@ -1,5 +1,5 @@
 /**
- * The *Edit as Markdown* buffer's document (#5160 phase 5): the page's markdown
+ * The *Edit as Markdown* buffer's document: the page's markdown
  * as plain-text lines, each carrying the id of the block that starts on it. A
  * line is text alone, with no marks, input rules or node conversions, so it
  * shows its markdown as typed, and the ids travel beside the text, never in it.

@@ -62,7 +62,7 @@ function buildShortcutGroups(): { category: string; shortcuts: ShortcutDef[] }[]
   return Array.from(groupMap.entries()).map(([category, shortcuts]) => ({ category, shortcuts }))
 }
 
-// #214 Phase 3 — the "Essential" group. A small, hand-curated set of the
+// The "Essential" group. A small, hand-curated set of the
 // five core triggers a new user needs first. Rendered above the full
 // per-category shortcut list (which is generated from the keyboard-config
 // catalog) so it is the first thing seen in the help sheet. It reads as a
@@ -133,7 +133,7 @@ const SYNTAX_ENTRIES: SyntaxEntry[] = [
   { syntax: '[[page]]', description: 'keyboard.syntax.pageLink' },
   { syntax: '((block))', description: 'keyboard.syntax.blockReference' },
   { syntax: '/command', description: 'keyboard.syntax.slashCommand' },
-  // #214 Phase 3 — previously undocumented inline-syntax triggers.
+  // Previously undocumented inline-syntax triggers.
   { syntax: ':', description: 'keyboard.syntax.emoji' },
   { syntax: '::', description: 'keyboard.syntax.properties' },
   { syntax: '<u>', description: 'keyboard.syntax.underline' },
@@ -267,7 +267,7 @@ export function KeyboardShortcuts({
               text. `KeyboardShortcuts.test.tsx` asserts both classes are
               present on all four tables so this invariant is enforced in
               CI (not just this e2e file, which stays local-only). */}
-          {/* #214 Phase 3 — "Essential" group: the five core triggers a new
+          {/* "Essential" group: the five core triggers a new
               user needs first, surfaced above the full catalog-driven list. */}
           <table className="w-full table-fixed text-sm" data-testid="essential-table">
             {/* `<col>` widths (not `th` widths) because `table-layout: fixed`

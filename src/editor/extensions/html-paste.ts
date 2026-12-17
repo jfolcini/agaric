@@ -46,7 +46,7 @@
  *
  * Scope: headings, paragraphs, lists (incl. nesting), links, and
  * bold/italic/code/strike marks (#1439 MVP); plus tables, fenced code blocks,
- * images, blockquotes/callouts and task lists (#1439 Phase 2). See
+ * Images, blockquotes/callouts and task lists. See
  * `html-to-blocks.ts` for the per-construct emission.
  */
 
@@ -379,7 +379,7 @@ function isPlainPasteChord(event: KeyboardEvent): boolean {
 
 /**
  * A block that must become its OWN typed block, never inlined into the current
- * paragraph: a heading / bullet / ordered item / task (#1439), or — Phase 2 —
+ * paragraph: a heading / bullet / ordered item / task (#1439), or
  * a multi-line construct (table, fenced code block; they carry a `\n`) or a
  * block-level table / code-fence / blockquote / image leader. Inlining any of
  * these would corrupt them, so they always route through the block-paste path.

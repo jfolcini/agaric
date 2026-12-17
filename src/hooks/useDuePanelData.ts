@@ -5,20 +5,17 @@
  * projected) and their state management. Returns fetched data, loading states,
  * page titles, and a loadMore function.
  *
- * Extracted from DuePanel.tsx for testability (#651-R6).
- *
- * #2256 — deliberately NOT migrated onto `usePaginatedQuery`. Unlike the
- * other paginated panels (HistoryView / HistoryPanel / DonePanel each drive a
- * single cursor list), this hook is a
- * multi-source coordinator, not a thin cursor wrapper:
+ * Deliberately not a `useInfiniteQuery` wrapper like the other paginated
+ * panels (HistoryView / HistoryPanel / DonePanel each drive a single cursor
+ * list): this hook is a multi-source coordinator.
  *  - It runs distinct fetches (the day's agenda rows, the open tasks,
  *    projected agenda), merging all of their parent-title resolutions into a
  *    single shared `pageTitles` map.
  *  - `projected` uses a module-level 30s TTL cache keyed by space+date, and
  *    the open tasks are read to the end, so neither is a cursor list.
- * Forcing only the main-blocks sub-fetch through the hook would fracture this
- * coordinated state into a hybrid that is harder to reason about. The hook already carries its own
- * request-id stale-guard (#1531). Left as-is by design.
+ * Routing only the main-blocks sub-fetch through a query would fracture this
+ * coordinated state into a hybrid. The hook carries its own request-id
+ * stale-guard.
  */
 
 import type { Dispatch, SetStateAction } from 'react'
@@ -338,7 +335,7 @@ export function useDuePanelData({
   }, [date, invalidationKey, currentSpaceId])
 
   // Fetch projected agenda entries with caching.
-  // Phase 4 — cache key includes the active space so two
+  // Cache key includes the active space so two
   // spaces don't share entries.
   useEffect(() => {
     // #5415 — no active space: nothing to project, never dispatch.

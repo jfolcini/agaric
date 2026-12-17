@@ -124,9 +124,8 @@ export function useBacklinkGroups(params: UseBacklinkGroupsParams): UseBacklinkG
               ),
             )
           } catch (err) {
-            // Preserve the pre-migration component's observability: it logged
-            // every fetch failure before surfacing it. Log here, then rethrow
-            // so TanStack captures it into `isError`.
+            // Log every fetch failure, then rethrow so TanStack captures it
+            // into `isError`.
             logger.error('useBacklinkGroups', 'Failed to load grouped backlinks', { targetId }, err)
             throw err
           }

@@ -1,7 +1,6 @@
 /**
  * useBlockFlush — owns the "flush in-flight editor changes" callback.
  *
- * Extracted from BlockTree.tsx as part of the Phase 3 structural carve-out.
  * The callback:
  *
  *   1. Reads the currently-active editor handle via `rovingEditorRef`.
@@ -139,7 +138,7 @@ export function useBlockFlush({
     const handle = rovingEditorRef.current
     if (!handle?.activeBlockId) return null
     const blockId = handle.activeBlockId // capture BEFORE unmount nullifies it
-    // #4550 phase 2 — the editor roves into an unlocked embed's row, which
+    // The editor roves into an unlocked embed's row, which
     // belongs to ANOTHER page's store. `edit` / `splitBlock` below are this
     // page's, so flushing a foreign block here would no-op the optimistic
     // write and, on the split branch, create the trailing siblings under the
