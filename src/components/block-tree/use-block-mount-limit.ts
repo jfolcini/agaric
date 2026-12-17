@@ -1,6 +1,6 @@
 /**
  * useBlockMountLimit — bounds how many rows of a page's flat, collapse-
- * filtered block list actually mount as React components (#2467).
+ * filtered block list actually mount as React components.
  *
  * ## Problem
  * `useBlockCollapse`'s `visibleBlocks` already keeps a collapsed subtree's
@@ -12,7 +12,7 @@
  * offscreen rows — the `SortableBlockWrapper` fiber, its hooks, and its
  * listeners stay mounted (`docs/architecture/editor-and-content.md` §
  * Viewport rendering). At thousands of blocks that is thousands of mounted
- * fibers regardless of viewport — the "full-tree mounting" half of #2467.
+ * fibers regardless of viewport.
  *
  * ## What this does
  * Applies a row-count ceiling AFTER the caller's collapse/zoom filtering,
@@ -27,7 +27,7 @@
  * ## Envelope
  * `INITIAL_MOUNT_LIMIT` rows mount on first render; `MOUNT_LIMIT_STEP` more
  * mount per "Show more" click. Both are measured — `docs/architecture/editor-and-content.md`
- * § "Measured envelope (#2467 Measure phase)" has the numbers and the fixture.
+ * § "Measured envelope" has the numbers and the fixture.
  *
  * ## What this deliberately does NOT do
  * - No true virtualization (DOM recycling for offscreen-but-mounted rows
@@ -40,7 +40,7 @@
  * - Collapse-hidden and zoomed-out-of-view rows are still included in
  *   `useViewportWindow`'s `windowedBlocks` (that hook conservatively treats
  *   any never-measured block as "in window" — see its own doc comment).
- *   Cap-excluded rows are no longer part of that over-inclusion (#2580):
+ *   Cap-excluded rows are not part of that over-inclusion:
  *   `BlockTree` derives `mountCapExcludedIds` from this hook's `mounted` vs.
  *   its input and passes it to `useViewportWindow` so mount-cap-excluded
  *   rows are subtracted from the window. The collapse/zoom cases remain a
@@ -53,8 +53,8 @@ import type { FlatBlock } from '@/lib/tree-utils'
 import type { MountedBlocks, ZoomedBlocks } from '@/lib/zoom-scope'
 
 /**
- * Per-page mount ceiling (#2467) — measured as conservative in
- * `docs/architecture/editor-and-content.md` § "Measured envelope (#2467 Measure phase)",
+ * Per-page mount ceiling — measured as conservative in
+ * `docs/architecture/editor-and-content.md` § "Measured envelope",
  * and comfortably above typical page sizes so it stays invisible for the vast
  * majority of pages.
  */
@@ -67,7 +67,7 @@ export interface UseBlockMountLimitReturn {
   /**
    * `visibleBlocks`, truncated to the current mount limit — and re-branded
    * `'mounted'`, because that truncation makes it a DIFFERENT contract from
-   * its input (#3641). See the hook's doc comment.
+   * its input. See the hook's doc comment.
    */
   mounted: MountedBlocks
   /** Count of `visibleBlocks` rows beyond the current mount limit. */
@@ -75,7 +75,7 @@ export interface UseBlockMountLimitReturn {
   /** Reveal (mount) the next batch of rows. */
   expandMountLimit: () => void
   /**
-   * #3276 — jump the mount limit straight to (at least) `index + 1`, so the
+   * Jump the mount limit straight to (at least) `index + 1`, so the
    * row at `index` in the (collapse-filtered) visible list is guaranteed to
    * be mounted. Used to reveal a navigation target that sits past the cap,
    * instead of requiring `MOUNT_LIMIT_STEP`-sized clicks of "Show more"
@@ -95,13 +95,13 @@ export interface UseBlockMountLimitOptions {
    * zoom root) — the limit resets to `initialLimit` whenever this changes.
    * BlockTree is NOT remounted on page/zoom navigation, so without this an
    * expanded limit in one projection would leak into the next one. Mirrors
-   * `useBlockCollapse`'s page-scoped reset (#752).
+   * `useBlockCollapse`'s page-scoped reset.
    */
   pageKey?: string | null
 }
 
 /**
- * #3344/#3641 — brand-gated in BOTH directions. The input must be a
+ * Brand-gated in BOTH directions. The input must be a
  * `ZoomedBlocks` (only `useBlockZoom` derives one), so this can never mint a
  * scope out of an arbitrary array; and the output carries the DISTINCT
  * `'mounted'` kind rather than propagating `'view'`, because the cap is a
@@ -110,8 +110,7 @@ export interface UseBlockMountLimitOptions {
  * was generic in the array type — made the uncapped list interchangeable with
  * the capped one at every gated consumer, so a rewiring to
  * `uncappedZoomedVisible` would let focus-next or Backspace-merge target a
- * row past the ceiling that `BlockListRenderer` never mounted (#3251 sourced
- * from virtualization instead of zoom).
+ * row past the ceiling that `BlockListRenderer` never mounted.
  */
 export function useBlockMountLimit(
   visibleBlocks: ZoomedBlocks,
@@ -159,10 +158,10 @@ export function useBlockMountLimit(
   // it — which is what makes re-branding it here legitimate rather than a mint
   // out of nothing: the input was already zoom-scoped.
   //
-  // #3277 — ALSO reference-stable in the capped (hiddenCount > 0) case: this
-  // used to call `.slice()` unconditionally on every render regardless of
-  // whether `visibleBlocks`/`mountLimit` actually changed, so a BlockTree
-  // re-render triggered for any OTHER reason (e.g. a focus move) still handed
+  // ALSO reference-stable in the capped (hiddenCount > 0) case: an
+  // unconditional `.slice()` on every render, whether or not
+  // `visibleBlocks`/`mountLimit` changed, would let a BlockTree
+  // re-render triggered for any OTHER reason (e.g. a focus move) hand
   // every downstream consumer of `mounted` (`mountCapExcludedIds`,
   // `useViewportWindow`, …) a fresh array identity on a page past the mount
   // cap — precisely where that churn is most expensive. Memoizing here is

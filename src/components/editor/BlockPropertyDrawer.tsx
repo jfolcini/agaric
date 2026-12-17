@@ -67,7 +67,7 @@ export function BlockPropertyDrawer({
   const [loading, setLoading] = useState(true)
   const [properties, setProperties] = useState<PropertyRow[]>([])
   const [definitions, setDefinitions] = useState<PropertyDefinition[]>([])
-  // #2656 — keys of properties added but not yet persisted (`opensDraftRow`).
+  // Keys of properties added but not yet persisted (`opensDraftRow`).
   // Such properties have no valid empty value (the real backend rejects it),
   // so we render a local DRAFT row for value entry and only write on the first
   // non-empty save; a ref draft is written by its page picker instead, a list
@@ -76,7 +76,7 @@ export function BlockPropertyDrawer({
   const [draftKeys, setDraftKeys] = useState<Set<string>>(() => new Set())
   const { setDueDate: setDueDateCmd, setScheduledDate: setScheduledDateCmd } = useBlockReschedule()
   const { getProperties, listPropertyDefs, setProperty } = useBlockPropertyIpc()
-  // #6755 — keys the block's tags offer it, shown as empty rows.
+  // Keys the block's tags offer it, shown as empty rows.
   const suggestions = useSuggestedProperties(open ? blockId : null)
 
   // Subscribe to built-in date fields from the block store so the drawer
@@ -100,7 +100,7 @@ export function BlockPropertyDrawer({
     setDraftKeys((prev) => (prev.size > 0 ? new Set() : prev))
     // `listPropertyDefs` is paginated. The drawer is single-page-by-design —
     // it shows the property-defs vocabulary picker, which fits well under one page.
-    // Use `Promise.allSettled` so a single rejection no longer fails the
+    // Use `Promise.allSettled` so a single rejection does not fail the
     // whole load. Each fetch reports its own failure via `reportIpcError`, and
     // the failed slice falls back to an empty array so the user still sees the
     // half that loaded.
@@ -231,10 +231,10 @@ export function BlockPropertyDrawer({
   const handleAddFromDef = useCallback(
     async (def: PropertyDefinition) => {
       if (!blockId) return
-      // #2656 — `opensDraftRow` names the definitions with no valid empty
+      // `opensDraftRow` names the definitions with no valid empty
       // initializer: the backend rejects an empty `value_text`, a ref with no
       // target, for select any value outside the definition's options, and
-      // anything but a list under a list definition (#6741). Add a local draft
+      // anything but a list under a list definition. Add a local draft
       // row for value entry instead of persisting an invalid placeholder; it
       // writes on the first non-empty save (see handleSaveField), or, for a
       // ref or a list, once its picker picks a page or its first item is added.
@@ -301,7 +301,7 @@ export function BlockPropertyDrawer({
     [forgetDraft],
   )
 
-  // #2656 — save wrapper for editable value rows. For a not-yet-persisted
+  // Save wrapper for editable value rows. For a not-yet-persisted
   // DRAFT (text/select/url) row, an empty value means "nothing entered": drop the
   // draft locally without a backend call (an empty `value_text` would be
   // rejected). A non-empty value clears the draft flag and persists via the
@@ -380,7 +380,7 @@ export function BlockPropertyDrawer({
                 const propType = getType(prop.key)
                 const def = definitions.find((d) => d.key === prop.key)
                 // A ref's page picker, a boolean's checkbox, a datetime's date and time
-                // (#6758) and a list's items (#6741), declared or not, are the page
+                // and a list's items, declared or not, are the page
                 // Properties table's.
                 const list = listDefinition(prop, def) !== null
                 const typed = ['ref', 'boolean', 'datetime'].includes(propType)

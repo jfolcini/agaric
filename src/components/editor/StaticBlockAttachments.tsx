@@ -64,11 +64,11 @@ export function StaticBlockAttachments({
   const [pdfViewerUrl, setPdfViewerUrl] = useState('')
   const [pdfViewerFilename, setPdfViewerFilename] = useState('')
   // ULID of the attachment being viewed — lets the viewer persist an
-  // annotated copy and delete the original on save (#1452).
+  // annotated copy and delete the original on save.
   const [pdfViewerAttachmentId, setPdfViewerAttachmentId] = useState('')
 
   // Image lightbox state. `images` is the full ordered set of image
-  // attachments in this block (#212 item 2 — enables prev/next nav); `index`
+  // attachments in this block; `index`
   // points at the currently displayed one.
   const [lightboxState, setLightboxState] = useState<{
     images: LightboxImage[]
@@ -102,7 +102,7 @@ export function StaticBlockAttachments({
     setPdfViewerOpen(true)
   }, [])
 
-  // #1452 — after the viewer bakes annotations into a new attachment and
+  // After the viewer bakes annotations into a new attachment and
   // deletes the original, refresh the block's attachment list so the new copy
   // shows up (and the old one disappears) without a full reload.
   const handlePdfSaved = useCallback(() => {

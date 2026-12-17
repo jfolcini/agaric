@@ -21,7 +21,7 @@ import { cn } from '@/lib/utils'
 
 /**
  * Display label for a priority level: `P{level}`, so a level from before the
- * levels were fixed (#5841), which can be any string, renders too.
+ * levels were fixed, which can be any string, renders too.
  */
 export function priorityLabel(priority: string): string {
   return `P${priority}`
@@ -33,7 +33,7 @@ export function priorityLabel(priority: string): string {
 export { dueDateColor, formatCompactDate }
 
 /**
- * #217 C2 / A3 (#1021) — the responsive cap on how many property chips render
+ * The responsive cap on how many property chips render
  * inline before collapsing the rest into the `+N` overflow pill. A dense block
  * can carry priority + due + scheduled + repeat + N props + attachments; on
  * phones that wraps badly, so narrow viewports show fewer chips. Exporting the
@@ -63,13 +63,13 @@ export interface BlockMetadataRowProps {
   /**
    * Opens a date chip's picker. It takes the row's own id: a chip keeps focus
    * where it was, so the focus-keyed command bus would open the picker for
-   * whichever block is being edited, or for none (#5736).
+   * whichever block is being edited, or for none.
    */
   onOpenDatePicker?: ((blockId: string, mode: 'due' | 'schedule') => void) | undefined
   properties?: InlineProperty[] | undefined
   filteredProperties: InlineProperty[]
   /**
-   * A3 (#1021) — max number of property chips to render inline before the `+N`
+   * Max number of property chips to render inline before the `+N`
    * overflow pill. When omitted, falls back to `getInlinePropertyLimit(isMobile)`
    * (the responsive default). A parent that already knows the viewport can pass
    * it explicitly so the display contract is inspectable at the call site rather
@@ -94,7 +94,7 @@ export interface BlockMetadataRowProps {
   /** Opens this block's references: block mode zooms it. Takes the row's own id. */
   onOpenReferences?: ((blockId: string) => void) | undefined
   /**
-   * Draws every chip with no control, as an embedded row does (#6747): the
+   * Draws every chip with no control, as an embedded row does: the
    * row shows the block's metadata, and its own page is where it changes.
    */
   readOnly?: boolean | undefined
@@ -127,7 +127,7 @@ export interface BlockCollapseControlProps {
 /**
  * The collapse chevron of a block with children (the caller renders none for
  * a leaf). It sits just left of the block's first glyph, in the text box's inset, centred on
- * the first text line, where the block's indent guides hang from (#7040).
+ * the first text line, where the block's indent guides hang from.
  * Desktop: hover-revealed while expanded. Touch: always visible; the row itself
  * is the touch drag activator, so the chevron only toggles. On a phone a
  * top-level parent's ends the row instead (`atRowEnd`): the margin left of its
@@ -149,7 +149,7 @@ export function BlockCollapseControl({
           type="button"
           className={cn(
             COLLAPSE_TOGGLE_BASE,
-            // #1243: an EXPANDED parent hides its chevron at rest. Its
+            // An EXPANDED parent hides its chevron at rest. Its
             // children are already visible below, so a persistent caret
             // just floats in the empty left gutter, detached from the
             // block text (the "caret too far left" report). It reveals on
@@ -158,7 +158,7 @@ export function BlockCollapseControl({
             // tree reads clean at rest and the toggle is right there the
             // moment you engage a block. Touch has no hover → always shown.
             !isCollapsed && !isTouch && COLLAPSE_TOGGLE_HIDDEN_AT_REST,
-            // C4 (#216): the chevron signals collapsed/expanded by rotation
+            // C4: the chevron signals collapsed/expanded by rotation
             // alone, which colour-blind users (and anyone who misses the
             // subtle 90° turn) can't reliably perceive, so the collapsed
             // state needs a cue that is NOT the rotation. That cue now
@@ -166,11 +166,9 @@ export function BlockCollapseControl({
             // outline chevron for a solid caret (see the ChevronToggle
             // render below), a shape+fill difference — the strongest
             // non-colour signal — reinforced here by the darker
-            // `text-foreground` ink. It replaces the boxed plate this line
-            // used to carry (`rounded-sm bg-muted/60 ring-1 ring-border`):
-            // on a phone the filled box around a gutter caret read as a
-            // stray button and looked like chrome bolted onto the outline,
-            // which is what the reporter objected to. Colour alone would be
+            // `text-foreground` ink. No boxed plate: on a phone a filled box
+            // around a gutter caret reads as a stray button and looks like
+            // chrome bolted onto the outline. Colour alone would be
             // the weaker cue, hence the glyph swap doing the real work. A
             // collapsed block ALSO stays visible at rest (above): it is the
             // only affordance to reveal the hidden children.
@@ -185,15 +183,15 @@ export function BlockCollapseControl({
           // The context menu's `handleCloseWithFocus` falls back to this marker;
           // on touch the chevron is the row's only persistent button.
           {...(isTouch ? { 'data-context-trigger': 'true' } : {})}
-          // #1498: the gutter controls live OUTSIDE the contenteditable, so a
+          // The gutter controls live OUTSIDE the contenteditable, so a
           // plain press would blur the block's editor and end the edit.
           // preventDefault on mousedown keeps the editor focused and the caret
-          // where it was through the click. Mirrors the Mermaid toggle (#1438).
+          // where it was through the click. Mirrors the Mermaid toggle.
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => onToggleCollapse?.(blockId)}
           aria-label={isCollapsed ? t('block.expandChildren') : t('block.collapseChildren')}
           aria-expanded={!isCollapsed}
-          // D4 (#217): expose the Ctrl+. collapse/expand shortcut to AT.
+          // D4: expose the Ctrl+. collapse/expand shortcut to AT.
           aria-keyshortcuts={t('block.collapseKeyshortcuts')}
         >
           <ChevronToggle isExpanded={!isCollapsed} size="lg" solidWhenCollapsed />
@@ -207,7 +205,7 @@ export function BlockCollapseControl({
 }
 
 /**
- * A date chip's handlers in a block's metadata row. #1498: the press keeps the
+ * A date chip's handlers in a block's metadata row. The press keeps the
  * editor focused, its caret where it was, so the picker opens for the block
  * being edited (see the collapse-toggle note above).
  */
@@ -255,12 +253,12 @@ function PriorityBadge({
           className="priority-badge flex-shrink-0 transition-colors focus-ring-visible active:scale-95 touch-hit-area flex items-center justify-center"
           data-testid="priority-badge"
           aria-label={t('block.priorityCycle', { level: priorityLabel(priority) })}
-          // #976 (item 9) — the badge is a toggle button cycling the block's
+          // The badge is a toggle button cycling the block's
           // priority; expose its set/unset state per WAI-ARIA toggle-button
           // semantics. The badge only renders when a priority is set, so the
           // pressed state is always `true` here.
           aria-pressed
-          // #1498: keep editor focus on click (see collapse-toggle note).
+          // Keep editor focus on click (see collapse-toggle note).
           onMouseDown={(e) => e.preventDefault()}
           onClick={(e) => {
             e.stopPropagation()
@@ -295,7 +293,7 @@ function RepeatIndicator({ repeatValue }: { repeatValue: string }): React.ReactE
 /**
  * The `+N` chip after the property chips: outlined, as a property is
  * (`Badge`'s `property` tone, whose icon size these chips cannot take: theirs
- * follows the font-size setting, #5369).
+ * follows the font-size setting).
  */
 const OVERFLOW_CHIP =
   'inline-flex items-center flex-shrink-0 rounded-sm border border-border px-1.5 py-0.5 text-block-chip font-medium leading-none text-muted-foreground select-none'
@@ -361,7 +359,7 @@ function InlineProperties({
               )}
               data-testid="property-overflow"
               aria-label={t('block.showAllProperties', { count: filteredProperties.length })}
-              // #1498: keep editor focus on click (see collapse-toggle note).
+              // Keep editor focus on click (see collapse-toggle note).
               onMouseDown={(e) => e.preventDefault()}
               onClick={(e) => {
                 e.stopPropagation()
@@ -404,7 +402,7 @@ function ReferenceCountChip({
           className={cn(COUNT_CHIP, 'ref-count-chip')}
           data-testid="ref-count-chip"
           aria-label={label}
-          // #1498: keep editor focus on click (see collapse-toggle note).
+          // Keep editor focus on click (see collapse-toggle note).
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => onOpenReferences?.(blockId)}
         >
@@ -446,7 +444,7 @@ function AttachmentBadge({
           data-testid="attachment-badge"
           aria-label={t('block.attachments', { count: attachmentCount })}
           aria-expanded={showAttachments}
-          // #1498: keep editor focus on click (see collapse-toggle note).
+          // Keep editor focus on click (see collapse-toggle note).
           onMouseDown={(e) => e.preventDefault()}
           onClick={onToggleAttachments}
         >
@@ -463,13 +461,11 @@ function AttachmentBadge({
 
 /**
  * Task checkbox rendered immediately before the block text. Everything else
- * (priority, dates, repeat, property chips, attachments) moved to the
- * below-block `BlockMetadataRow` (user feedback 2026-06-20).
- *
- * #1968: the collapse chevron is no longer rendered here — it moved into the
- * leading gutter lane as `BlockCollapseControl`, co-located with the drag
- * handle. This component renders only the task marker, in selection mode too
- * (#6547): hiding it moved the text left under the user's eyes.
+ * (priority, dates, repeat, property chips, attachments) is in the
+ * below-block `BlockMetadataRow`, and the collapse chevron is
+ * `BlockCollapseControl` in the leading gutter lane, beside the drag
+ * handle. This component renders only the task marker, in selection mode too:
+ * hiding it moved the text left under the user's eyes.
  */
 export const BlockInlineControls = React.memo(
   ({ blockId, todoState, onToggleTodo }: BlockInlineControlsProps): React.ReactElement | null => {
@@ -486,7 +482,7 @@ export const BlockInlineControls = React.memo(
       <div
         className={cn(
           // `min-h-block-line` is the first text line box, so the checkbox
-          // centres on the first line of a wrapped block (#5332).
+          // centres on the first line of a wrapped block.
           'inline-controls flex items-center flex-shrink-0 gap-1 min-h-block-line max-sm:flex-shrink max-sm:w-auto max-sm:gap-x-1',
           // The checkbox starts on the text edge of a plain line (the text box's
           // `--block-inset`), its own `p-0.5` hanging before it (`--block-controls-lead`).
@@ -506,11 +502,10 @@ export const BlockInlineControls = React.memo(
 BlockInlineControls.displayName = 'BlockInlineControls'
 
 /**
- * Below-block metadata row (user feedback 2026-06-20): the interactive chips
- * that used to crowd the inline-control cluster — priority badge, due /
+ * Below-block metadata row: the interactive chips (priority badge, due /
  * scheduled date chips, repeat indicator, a PDF highlight's or comment's source chip,
- * property chips (+ overflow), the attachment badge and the reference count — now render on their
- * own row under the block text, left-aligned with it. They stay fully
+ * property chips (+ overflow), the attachment badge and the reference count)
+ * render on their own row under the block text, left-aligned with it. They stay fully
  * interactive (priority cycles, dates open pickers, chips edit, the source chip
  * opens the reader, attachments toggle) and ALWAYS visible at rest, since
  * each carries meaningful state worth seeing at a glance.
@@ -539,7 +534,7 @@ export const BlockMetadataRow = React.memo(
     onOpenReferences,
     readOnly = false,
   }: BlockMetadataRowProps): React.ReactElement | null => {
-    // #217 C2 / A3 (#1021): cap how many property chips render inline before the
+    // Cap how many property chips render inline before the
     // `+N` overflow pill, relieving chip density on narrow viewports. The parent
     // may pass `maxInlineProperties` explicitly (inspectable contract); otherwise
     // we derive it from the viewport via the named limits.
@@ -564,7 +559,7 @@ export const BlockMetadataRow = React.memo(
 
     // The `repeat` property (if any) drives the repeat indicator chip.
     const repeatValue = properties?.find((p) => p.key === 'repeat')?.value
-    // A PDF highlight's or comment's place (#6629) drives its source chip.
+    // A PDF highlight's or comment's place drives its source chip.
     const pdfSource = pdfSourceOf(properties)
 
     const hasContent =

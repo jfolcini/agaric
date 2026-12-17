@@ -10,7 +10,7 @@
  * StaticBlock is a thin dispatcher over three render concerns:
  *   - {@link useRichContent}         — the rich-text tree (inline chips + block nodes)
  *   - {@link StaticQueryBlock}       — `{{query …}}` blocks
- *   - {@link EmbedContainer}         — `{{embed ((ULID))}}` blocks (#4550)
+ * - {@link EmbedContainer} — `{{embed ((ULID))}}` blocks
  *   - {@link StaticBlockAttachments} — attachments + PDF viewer + image lightbox/props
  */
 
@@ -73,11 +73,11 @@ function StaticBlockInner({
 }: StaticBlockProps): React.ReactElement {
   const { t } = useTranslation()
 
-  // #3000 — the block's same-line list marker (bullet / computed ordinal),
+  // The block's same-line list marker (bullet / computed ordinal),
   // resolved from ListMarkerContext by id. `'none'` renders nothing.
   const { style: listStyle, ordinal: listOrdinal } = useListMarker(blockId)
 
-  // #4550 — the enclosing row's `aria-level`, published by
+  // The enclosing row's `aria-level`, published by
   // `SortableBlockWrapper`. An embed's rows are announced relative to the
   // HOST tree, not to the source page's depths; this is the base they count
   // from. `0` outside a BlockTree (standalone renders / unit tests).
@@ -101,7 +101,7 @@ function StaticBlockInner({
   const batchAttachments = useBatchAttachments()
   const attachments = batchAttachments?.get(blockId) ?? []
   // Rows already held stay up while the batch refetches: any attachment write
-  // anywhere refetches it, and unmounting would flash every image (#6545).
+  // anywhere refetches it, and unmounting would flash every image.
   const hasAttachments = attachments.length > 0
 
   // The outer wrapper is a passive container — no role, no
@@ -127,7 +127,7 @@ function StaticBlockInner({
     [blockId, content, onFocus, onSelect],
   )
 
-  // #4550 — detect `{{embed ((ULID))}}` / `{{embed [[ULID]]}}` and render the
+  // Detect `{{embed ((ULID))}}` / `{{embed [[ULID]]}}` and render the
   // target's subtree inline instead of the literal token. Same content-sniff
   // dispatch as the `{{query …}}` branch below: an embed is stored as
   // block-content markup, which is what buys it backlinks, sync, undo,
@@ -172,7 +172,7 @@ function StaticBlockInner({
         className="block-static w-full min-h-[1.75rem] cursor-text rounded-md px-(--block-inset) py-1 leading-normal transition-colors hover:bg-accent/50 coarse:min-h-(--touch-target)"
         data-testid="block-static"
         data-block-id={blockId}
-        // The content runs and mirrors in the direction of its first strong letter (#7040).
+        // The content runs and mirrors in the direction of its first strong letter.
         dir="auto"
         onMouseDown={onMouseDown}
         onClick={handleOuterClick}

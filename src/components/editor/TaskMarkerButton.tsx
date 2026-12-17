@@ -1,6 +1,6 @@
 /**
  * The task checkbox — the one drawing of a task's state, in a block and in the
- * Due panel, Agenda and query rows (#6544) — and the button that cycles it.
+ * Due panel, Agenda and query rows — and the button that cycles it.
  */
 
 import { Check, X } from 'lucide-react'
@@ -84,7 +84,7 @@ export function TaskCheckbox({ state }: { state: string | null | undefined }) {
 
 /**
  * A task's checkbox: in a block, and in the Due panel and Agenda rows, which
- * draw a task's state with this same control (#6544).
+ * draw a task's state with this same control.
  */
 export function TaskMarkerButton({
   blockId,
@@ -105,7 +105,7 @@ export function TaskMarkerButton({
           // pushed the text away and hung the box below its line.
           className="task-marker flex flex-shrink-0 items-center justify-center p-0.5 focus-ring-visible active:scale-95 touch-hit-area"
           data-testid="task-marker"
-          // #1498: keep editor focus on click (see collapse-toggle note).
+          // Keep editor focus on click (see collapse-toggle note).
           onMouseDown={(e) => e.preventDefault()}
           onClick={(e) => {
             e.stopPropagation()

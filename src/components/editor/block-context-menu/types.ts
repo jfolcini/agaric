@@ -14,7 +14,7 @@ import type { BlockTypeToken } from '@/lib/block-type-convert'
 /**
  * Every row the block menu can show, by the action it runs: the one list the
  * *Edit as Markdown* buffer's block menu answers to, each row there or left
- * out with a reason (#5160 D-c).
+ * out with a reason.
  */
 export const BLOCK_MENU_ACTION_IDS = [
   'openInNewTab',
@@ -60,13 +60,13 @@ export interface BlockContextMenuProps {
   /** Ref to the element that triggered the menu, for focus restoration. */
   triggerRef?: React.RefObject<HTMLElement | null> | undefined
   /**
-   * A2 (#1020) — the per-block action callbacks, passed as a single cohesive
+   * The per-block action callbacks, passed as a single cohesive
    * bag instead of ~15 individual optional props. This is the same `BlockActions`
    * registry that `useBlockActions()` publishes, so `SortableBlock` forwards it
    * verbatim (`actions={useBlockActions()}`) rather than re-drilling each
    * callback by hand.
    *
-   * The prop is REQUIRED: a caller can no longer silently forget to wire the
+   * The prop is REQUIRED: a caller cannot silently forget to wire the
    * actions and end up with a dead menu — the type system forces the bag to be
    * present. Individual entries inside the bag remain optional; a missing key
    * means "this affordance is not available here" and the corresponding menu
@@ -90,7 +90,7 @@ export interface BlockContextMenuProps {
   /** Target id of the `[[link]]` / `((ref))` chip under the cursor ("Open in new tab"). */
   pageLinkId?: string | undefined
   /**
-   * #1445 — id used by the "Copy page reference" action (`[[ULID]]`). When the
+   * Id used by the "Copy page reference" action (`[[ULID]]`). When the
    * menu's block IS a page this is the block's own id; otherwise it is the id
    * of the containing page. Resolved by `SortableBlock` from the per-page store
    * (no extra IPC). Omitted when the containing page is unknown, in which case
@@ -101,15 +101,15 @@ export interface BlockContextMenuProps {
   /** Current block type, used to indicate the active option in "Turn into". */
   activeBlockType?: BlockTypeToken | undefined
   /**
-   * Fix 6 — the active multi-selection (global `selectedBlockIds`). When this
+   * The active multi-selection (global `selectedBlockIds`). When this
    * contains more than one block the page store holds AND includes the
    * right-clicked block, the menu enters "bulk" mode: Delete / TODO / Priority /
    * Move ops apply to those blocks instead of just this one. Otherwise the
    * menu behaves exactly as before — single-block ops only.
    *
-   * #1018 — normally OMITTED. The menu subscribes to the global selection
-   * itself (below), so the per-row `SortableBlock` no longer has to subscribe
-   * to the whole `selectedBlockIds` array (that caused an O(N) re-render
+   * Normally OMITTED. The menu subscribes to the global selection
+   * itself (below), so the per-row `SortableBlock` need not subscribe
+   * to the whole `selectedBlockIds` array (an O(N) re-render
    * cascade on every toggle). The subscription lives here because the menu is
    * the only consumer and it only mounts while open — closed-menu rows pay
    * nothing. This prop remains an explicit override (used by tests) and, when
@@ -134,7 +134,7 @@ export interface MenuItem {
   /** #264 — marks the active block type inside the "Turn into" group. */
   active?: boolean
   /**
-   * #999 — indent the whole row one level (e.g. the "Turn into" child type
+   * Indent the whole row one level (e.g. the "Turn into" child type
    * options nested under the parent toggle). Declared at the row level so the
    * indent is applied identically to both the actionable button and the
    * non-interactive active indicator (the flat render loop + roving-focus
@@ -147,7 +147,7 @@ export interface MenuItem {
    */
   nested?: boolean
   /**
-   * #1003 — marks a disclosure toggle ("Turn into", #1109 "Move & arrange").
+   * Marks a disclosure toggle ("Turn into", "Move & arrange").
    * When set, the row renders a trailing chevron (right when collapsed, down
    * when expanded) in place of a shortcut hint, and carries `aria-expanded` +
    * `aria-controls` so screen readers announce the parent/child relationship to
@@ -155,15 +155,15 @@ export interface MenuItem {
    */
   expanded?: boolean
   /**
-   * #1109 — id of the inline-expanded options group this row participates in.
+   * Id of the inline-expanded options group this row participates in.
    * On a toggle row (with `expanded`) it is the `aria-controls` target; on an
    * `indented` child row it is the id of the wrapping `role="group"`. Lets the
    * menu host more than one disclosure group ("Turn into" and "Move & arrange")
-   * without the previously-hardcoded single `turnIntoGroupId`.
+   * with distinct ids.
    */
   disclosureId?: string
   /**
-   * #1109 — accessible label for the wrapping `role="group"` of `indented`
+   * Accessible label for the wrapping `role="group"` of `indented`
    * child rows (e.g. "Turn into", "Move & arrange"), announced to AT.
    */
   disclosureLabel?: string

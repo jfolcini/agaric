@@ -1,6 +1,5 @@
 /**
- * RovingEditorHost — the lazily-loaded entry point of the editor-runtime chunk
- * (#2939).
+ * RovingEditorHost — the lazily-loaded entry point of the editor-runtime chunk.
  *
  * This headless component owns the single roving TipTap `Editor` for a
  * `BlockTree` (via `useRovingEditor`) and publishes both the editor handle and
@@ -31,7 +30,7 @@ import {
 } from '@/editor/use-roving-editor'
 
 // Register the real ProseMirror boundary probes now that prosemirror-state is
-// loaded (see pm-selection-probe.ts / use-block-keyboard.ts, #2939).
+// loaded (see pm-selection-probe.ts / use-block-keyboard.ts).
 setSelectionProbe({
   atStartFrom: (doc) => Selection.atStart(doc as PMNode).from,
   atEndTo: (doc) => Selection.atEnd(doc as PMNode).to,

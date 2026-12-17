@@ -1,11 +1,11 @@
 /**
- * BlockTreeDialogs — the block-level dialog MOUNTS extracted from BlockTree
- * (#2930): visual query builder (#215), emoji picker (#286), voice-note
- * recorder (#5364), block-history sheet and property drawer. State + handlers
+ * BlockTreeDialogs — the block-level dialog MOUNTS extracted from BlockTree:
+ * visual query builder, emoji picker, voice-note
+ * recorder, block-history sheet and property drawer. State + handlers
  * live in `useBlockDialogs`; this is a pure presentational child fed entirely
  * by props.
  *
- * #5441 — each dialog is lazy and mounted only while open, so its chunk loads on
+ * Each dialog is lazy and mounted only while open, so its chunk loads on
  * first use instead of riding every BlockTree onto the boot path.
  */
 import type { Dispatch, SetStateAction } from 'react'

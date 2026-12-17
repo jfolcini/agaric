@@ -8,7 +8,7 @@
  * Per-block action callbacks (onDelete / onIndent / …) and reference
  * resolvers (resolveBlockTitle / …) flow via `BlockActionsProvider` /
  * `BlockResolversProvider` published by BlockTree, so this
- * component no longer accepts or forwards them.
+ * component neither accepts nor forwards them.
  */
 
 import { useDroppable } from '@dnd-kit/core'
@@ -38,7 +38,7 @@ import { countTasksAtOrAbove, SENTINEL_ID } from '@/lib/tree-utils'
 import { cn } from '@/lib/utils'
 
 /**
- * Rows rendered in full as they mount (#5329). A row that mounts past this
+ * Rows rendered in full as they mount. A row that mounts past this
  * index starts as a placeholder and hydrates once the viewport observer
  * reports it on screen. A 720 px viewport shows ~22 rows; 30 covers it with the 200 px
  * observer margin, and opening a 500-block page rendered all 500 before.
@@ -80,7 +80,7 @@ export interface BlockListRendererProps {
   activeId: string | null
   overId: string | null
   /**
-   * #923 — true when the projected drop lands after the over-row (dragging
+   * True when the projected drop lands after the over-row (dragging
    * downward); the drop indicator then renders below the over-row instead of
    * above it.
    */
@@ -101,7 +101,7 @@ export interface BlockListRendererProps {
   foldableSet: Set<string>
   collapsedIds: Set<string>
 
-  // ── Mount envelope (#2467) ──────────────────────────────────────────
+  // ── Mount envelope ──────────────────────────────────────────
   /**
    * Count of rows past the mount limit (`useBlockMountLimit`) that are not
    * in `visibleItems` at all — not placeholders, simply unmounted. Zero for
@@ -141,16 +141,14 @@ export function BlockListRenderer({
     [onOpenLinkInNewTab],
   )
 
-  // #2288 — project the row-UI property chips from the SINGLE page-wide
+  // Project the row-UI property chips from the SINGLE page-wide
   // batch published by the `BatchPropertiesProvider` (mounted by BlockTree,
-  // one `getBatchProperties` IPC over the windowed ids). Previously BlockTree
-  // fired a SECOND identical batch via `useExtraBlockProperties` and threaded
-  // the map in as a prop; both consumed the same backend data with divergent
-  // invalidation. Deriving here (inside the provider) collapses them to one
-  // fetch. Outside a provider (isolated unit renders) the hook returns `{}`.
+  // one `getBatchProperties` IPC over the windowed ids), so there is one
+  // fetch with one invalidation rather than a second identical batch.
+  // Outside a provider (isolated unit renders) the hook returns `{}`.
   const blockProperties = useExtraBlockProperties(visibleItems)
 
-  // #3000 — project each block's `listStyle` from the same page-wide property
+  // Project each block's `listStyle` from the same page-wide property
   // batch (absent ⇒ 'none') and compute the ordered-list ordinals from
   // consecutive same-depth siblings. Both are derived here (once) and published
   // via `ListMarkerProvider` so `StaticBlock` and the roving editor's marker
@@ -168,7 +166,7 @@ export function BlockListRenderer({
     return computeListOrdinals(visibleItems, styleOf)
   }, [visibleItems, listStyles])
 
-  // #3277 — keep the published context value referentially stable across a
+  // Keep the published context value referentially stable across a
   // plain content edit. `visibleItems` gets a new array identity on EVERY
   // committed edit (the store reallocates `state.blocks` via `.slice()`), but
   // most content edits change no block's list marker. Re-publishing a new
@@ -194,13 +192,12 @@ export function BlockListRenderer({
     return { styleOf, ordinalOf: (id) => ordinals.get(id) }
   }, [listStyles, ordinals])
 
-  // #4012 item 3 — the cache is populated AFTER commit, never during render.
-  // This memo previously assigned `prevMarkerRef.current` inline, which made
-  // render impure: under concurrent rendering React may run (and then discard)
-  // a render whose output is never committed, and such a render would still
-  // have published its `listStyles`/`ordinals`/`value` triple as "previous" —
-  // so a later render could reuse a value derived from state the tree never
-  // actually showed. Syncing in an effect confines the WRITE to commit.
+  // The cache is populated AFTER commit, never during render. Under
+  // concurrent rendering React may run (and then discard) a render whose
+  // output is never committed; assigning `prevMarkerRef.current` inline would
+  // publish that render's `listStyles`/`ordinals`/`value` triple as
+  // "previous", so a later render could reuse a value derived from state the
+  // tree never actually showed. Syncing in an effect confines the WRITE to commit.
   //
   // The memo above still READS the mutable ref during render, so the render is
   // not PURE — it is merely SAFE, and only because of this effect: the ref can
@@ -208,33 +205,31 @@ export function BlockListRenderer({
   // render reads is a value that really was published, whether or not that
   // render is itself thrown away.
   //
-  // The tradeoff, stated rather than hidden: this memo is strictly WEAKER than
-  // the render-time write it replaces. Between mount and the first effect flush
-  // the ref is null, so a re-render landing inside that window mints a fresh
-  // `ListMarkerValue` where the old code would have reused one — a new context
-  // identity, hence one extra re-render of every marker consumer, which is
-  // exactly what #3277 exists to suppress. `useLayoutEffect` is what keeps that
+  // The tradeoff: between mount and the first effect flush the ref is null,
+  // so a re-render landing inside that window mints a fresh
+  // `ListMarkerValue` — a new context identity, hence one extra re-render of
+  // every marker consumer, which is exactly what the reuse gate exists to
+  // suppress. `useLayoutEffect` is what keeps that
   // window theoretical rather than merely unlikely: it runs before the browser
   // paints and before this commit can schedule further work, so nothing the
-  // user can see renders while the ref is still null. The reuse gate itself is
-  // unchanged, so from the first flush onward a content edit that leaves every
-  // marker untouched still republishes the same identity and leaves the
-  // memoized rows alone.
+  // user can see renders while the ref is still null. From the first flush onward
+  // a content edit that leaves every marker untouched still republishes the same
+  // identity and leaves the memoized rows alone.
   useLayoutEffect(() => {
     prevMarkerRef.current = { listStyles, ordinals, value: listMarkerValue }
     // oxlint-disable-next-line react/refs -- `listMarkerValue` in this dep array is the memo above, which reads `prevMarkerRef` during render; the effect is what keeps that read safe; see #4406
   }, [listStyles, ordinals, listMarkerValue])
 
-  // #1267 — publish the per-move DnD state to a ref-backed external store with
+  // Publish the per-move DnD state to a ref-backed external store with
   // per-id subscription instead of threading `projected`/`overId`/`dropAfter`
   // as props to every row. `projected` is a fresh reference on every pointer
   // move, so forwarding it defeated the `React.memo` on ALL N visible
   // `SortableBlockWrapper`s. Now each row subscribes (via `useRowDragState`) to
   // a tiny derived snapshot for its OWN id; a move that changes only the
   // over-row notifies just the affected rows (old over-row, new over-row,
-  // active row) and leaves the rest memoized. Mirrors the #1067 viewport store.
+  // active row) and leaves the rest memoized. Mirrors the viewport store.
   const dragStoreRef = useRef<DragStateStore | undefined>(undefined)
-  // oxlint-disable-next-line react/refs -- React's documented lazy-ref-init idiom for the per-move DnD store (#1267); constructing `DragStateStore` in a `useState` initialiser would not change when it is read; see #4406
+  // oxlint-disable-next-line react/refs -- React's documented lazy-ref-init idiom for the per-move DnD store; constructing `DragStateStore` in a `useState` initialiser would not change when it is read; see #4406
   if (!dragStoreRef.current) dragStoreRef.current = new DragStateStore()
   const dragStore = dragStoreRef.current
 
@@ -263,7 +258,7 @@ export function BlockListRenderer({
   // way avoids a mount-time idle→drag race: a single layout-effect publish can
   // fire before `useSyncExternalStore`'s subscription is registered, losing the
   // first notify. `applyState` is idempotent for unchanged inputs.
-  // oxlint-disable-next-line react/refs -- publishing the drag snapshot DURING render is deliberate (#1267): rows rendering in this same pass must read it, and `applyState` is idempotent — see the note above and #4406
+  // oxlint-disable-next-line react/refs -- publishing the drag snapshot DURING render is deliberate: rows rendering in this same pass must read it, and `applyState` is idempotent — see the note above and #4406
   dragStore.applyState({
     projected,
     activeId,
@@ -275,7 +270,7 @@ export function BlockListRenderer({
     dragStore.notifyPending()
   })
 
-  // #1069 — derive a Set once per render so per-row membership is O(1).
+  // Derive a Set once per render so per-row membership is O(1).
   // `selectedBlockIds` stays a string[] in the store; the lookup below ran
   // before the React.memo gate, making selection-changing renders N×O(N).
   // Mirrors the collapsedIds / foldableSet Set pattern used in this file.
@@ -317,7 +312,7 @@ export function BlockListRenderer({
   }, [collapsedIds])
 
   // ── Sibling aria props ─────────────────────────────────────
-  // #4550 — the single-pass grouping now lives in `@/lib/outline-aria` so an
+  // The single-pass grouping lives in `@/lib/outline-aria` so an
   // embedded subtree computes `aria-setsize` / `aria-posinset` with the SAME
   // algorithm over the same notion of depth. That matters more than the
   // de-duplication: an embed's rows are announced relative to the host tree,
@@ -330,7 +325,7 @@ export function BlockListRenderer({
     [visibleItems],
   )
 
-  // B4 (#290) — deepest currently-visible indent level; the drag-time indent
+  // Deepest currently-visible indent level; the drag-time indent
   // guides draw a boundary at each level up to one past it (so the next-deeper
   // drop target is also hinted).
   const maxDepth = useMemo(
@@ -369,7 +364,7 @@ export function BlockListRenderer({
             <div
               // A row's lane, gap and text box inset hang left of the column
               // (`--block-hang`), so a block's first glyph starts the edge the
-              // title and the headings start (#7040).
+              // title and the headings start.
               className="relative -ml-(--block-hang)"
             >
               {/* B4 (#290): faint indent-boundary guides during a drag so the
@@ -427,7 +422,7 @@ export function BlockListRenderer({
   )
 }
 
-// ── Drag indent guides (B4 / #290) ─────────────────────────────────────
+// ── Drag indent guides ─────────────────────────────────────
 
 /**
  * Faint full-height vertical guides at each indent boundary, shown only while
@@ -439,7 +434,7 @@ export function BlockListRenderer({
  * a task starts a checkbox further in, so there they only approximate it.
  * Decorative: `aria-hidden`, `pointer-events-none`, painted behind the rows.
  *
- * #993 — resting guides stay faint (`w-px bg-primary/10`); the single line at
+ * Resting guides stay faint (`w-px bg-primary/10`); the single line at
  * the level the projection will land on (`activeDepth`) is drawn bold
  * (`w-0.5 bg-ring/70`) so the snap target is legible during rapid moves
  * without darkening every line into clutter. No animation. `activeDepth` is
@@ -478,7 +473,7 @@ function DragIndentGuides({
   )
 }
 
-// ── Mount envelope boundary (#2467) ─────────────────────────────────────
+// ── Mount envelope boundary ─────────────────────────────────────
 
 /**
  * Renders where the mounted row list ends and the deferred (unmounted) tail
@@ -520,7 +515,7 @@ function SentinelDropZone({
 }): React.ReactElement {
   const { setNodeRef } = useDroppable({ id: SENTINEL_ID })
 
-  // #991 — committed faint row-level tint so dropping after the last block
+  // Committed faint row-level tint so dropping after the last block
   // matches the over-row affordance in SortableBlockWrapper. Static class (no
   // transition), reduced-motion safe by construction.
   const showDropIndicator = projected != null && overId === SENTINEL_ID && activeId != null

@@ -58,11 +58,11 @@ function takesPageLink(content: string): boolean {
 
 /**
  * Unmount the roving editor from the given block and persist its content.
- * Runs the shared post-unmount decision chain (`runUnmountFlush`, #3278) to
+ * Runs the shared post-unmount decision chain (`runUnmountFlush`) to
  * choose between split / checkbox-marker fold / inline-property commit / plain
  * edit. Returns the changed markdown, or null if unchanged.
  *
- * #770 gap 1 — drop the previous block's `block_drafts` row here. This
+ * Drops the previous block's `block_drafts` row here. This
  * function is the programmatic-move path (auto-mount effect + `handleFocus`,
  * and the leave of a view unmounted with no blur: `BlockTree`, the canvas's
  * card editor), which does NOT go through `useEditorBlur`'s `discardDraft()`.
@@ -70,7 +70,7 @@ function takesPageLink(content: string): boolean {
  * survives to the next boot, where `flush_all_drafts` replays it as an
  * `edit_block` op — potentially clobbering newer content.
  *
- * #2409 — but the delete is GATED on the appended op actually committing,
+ * But the delete is GATED on the appended op actually committing,
  * mirroring the blur path (`useEditorBlur` Step 5 → `discardDraftFor`).
  * `edit`/`splitBlock` resolve `false` when the backend write failed and the
  * optimistic update was rolled back (they never reject in production). Firing
@@ -96,11 +96,11 @@ export function persistUnmount(
   pageStore: ReturnType<typeof usePageBlockStoreApi>,
 ): string | null {
   // Read BEFORE `unmount()` resets it: the flush classifies the edit against
-  // the content the editor was mounted with (#5160 D2).
+  // the content the editor was mounted with.
   const loaded = re.originalMarkdown
   const base = re.storedMarkdown
   const changed = re.unmount()
-  // #770 gap 1 — drop the previous block's draft row so it can't resurrect at
+  // Drop the previous block's draft row so it can't resurrect at
   // boot. Best-effort; deleting an absent row is a harmless no-op.
   const deletePrevDraft = () => {
     void commands
@@ -120,8 +120,8 @@ export function persistUnmount(
     deletePrevDraft()
     return changed
   }
-  // #2675 — programmatic focus moves (Enter-to-create, auto-mount) are a
-  // first-class save path, so property-bearing content (and, #3278, a
+  // Programmatic focus moves (Enter-to-create, auto-mount) are a
+  // first-class save path, so property-bearing content (and a
   // pasted-then-blurred checkbox marker) must route through the SHARED
   // post-unmount decision chain here exactly like the blur and
   // imperative-flush paths (see unmount-flush.ts). Every branch bumps the
@@ -137,7 +137,7 @@ export function persistUnmount(
     rootParentId,
     pageStore,
   })
-  // #2409 — defer the delete until the appended op resolves. Keep the row on a
+  // Defer the delete until the appended op resolves. Keep the row on a
   // failed save (`ok === false`) so the typed text survives for boot recovery.
   void Promise.resolve(outcome)
     .catch((err: unknown) => {
@@ -156,7 +156,7 @@ export function persistUnmount(
         deletePrevDraft()
         return
       }
-      // #2409 — failed save: the appended op rolled back, so `changed` (the
+      // Failed save: the appended op rolled back, so `changed` (the
       // full live markdown captured at unmount) is the ONLY surviving copy.
       // Unlike the blur path, the previous block's own `useDraftAutosave` does
       // NOT run a final content save here — it sees `isFocused → false`
@@ -189,7 +189,7 @@ export function persistUnmount(
  * `addAttachmentWithBytes` (backend is the sole writer), and
  * shows success/error toasts.
  *
- * Inline-image wiring (#1434): when a pasted/dropped file is an IMAGE and the
+ * Inline-image wiring: when a pasted/dropped file is an IMAGE and the
  * block's editor is currently mounted (`rovingEditor`), the new attachment is
  * also inserted as an INLINE image node — `![filename](attachment:<id>)` —
  * referencing the attachment by id. The bytes never live in the markdown; only
@@ -241,7 +241,7 @@ export async function processFileAttachments(
         ),
       )
       if (progressToastId !== undefined) notify.dismiss(progressToastId)
-      // #1434 — an image becomes an INLINE image node referencing the attachment
+      // An image becomes an INLINE image node referencing the attachment
       // by id, but only while THIS block's editor is the mounted one (so the
       // node lands in the doc the user is editing, not a stale/other block). A
       // non-image, or an image dropped onto an unmounted block, stays a plain
@@ -301,7 +301,7 @@ function EditableBlockInner({
   oneBlock,
 }: EditableBlockProps): React.ReactElement {
   const setFocused = useBlockStore((s) => s.setFocused)
-  // `rootParentId` is immutable for the lifetime of a per-page store (#753),
+  // `rootParentId` is immutable for the lifetime of a per-page store,
   // so reading it once alongside the stable store actions is safe.
   // `persistUnmount`'s checkbox branch needs the store API itself (not just a
   // `.getState()` snapshot) for its optimistic `todo_state` write.
@@ -342,7 +342,7 @@ function EditableBlockInner({
   })
 
   // ── Draft autosave + content commit: driven by the editor update signal ──
-  // #2938 — both are armed by a change SIGNAL from the editor's `update` event
+  // Both are armed by a change SIGNAL from the editor's `update` event
   // (wired below), NOT by a per-frame mirrored `liveContent` React state. The
   // signal only (re)arms the debounce timers; each serializes the live editor
   // ON DEMAND when it fires or flushes. This removes the per-keystroke
@@ -352,7 +352,7 @@ function EditableBlockInner({
     rovingEditorRef,
   )
 
-  // #2600 — commit content to the op log on a short idle debounce (in addition
+  // Commit content to the op log on a short idle debounce (in addition
   // to blur) so concurrent same-block edits interleave through the LoroText
   // char-CRDT instead of collapsing to "later blur wins". Selection-safe: the
   // editor is uncontrolled after mount, so the store update this dispatches
@@ -364,20 +364,18 @@ function EditableBlockInner({
     edit,
   })
 
-  // #2938 — subscribe to the editor's `update` change signal while focused. The
+  // Subscribe to the editor's `update` change signal while focused. The
   // callback fires SYNCHRONOUSLY inside ProseMirror's dispatch, but it writes no
   // React state and does no serialize — it only (re)arms the two debounce timers
-  // via refs. With no render inside dispatch, the #1489 "setState → DOMObserver
-  // → dispatch" feedback loop cannot form (the previous rAF-coalesced
-  // `setLiveContent` existed solely to break that loop; there is nothing to
-  // break now).
+  // via refs. With no render inside dispatch, a "setState → DOMObserver
+  // → dispatch" feedback loop cannot form.
   useEffect(() => {
     if (!isFocused) return
     // Register whenever focused — do NOT gate on `activeBlockId === blockId`
     // here. On a block→block focus switch React runs this effect before the
     // auto-mount effect, so `activeBlockId` still points at the OLD block and
     // the newly-focused block would never register its callback (silent
-    // draft-autosave loss, #1015). Block identity is enforced inside the
+    // draft-autosave loss). Block identity is enforced inside the
     // callback instead, so late/cross-block fires are ignored.
     rovingEditorRef.current.setOnUpdate(() => {
       if (rovingEditorRef.current.activeBlockId !== blockId) return
@@ -413,7 +411,7 @@ function EditableBlockInner({
     }
   }, [isFocused, blockId, rootParentId])
 
-  // #3000 — while this block is focused, keep the in-editor list marker in sync
+  // While this block is focused, keep the in-editor list marker in sync
   // with its listStyle + computed ordinal (from ListMarkerContext), so the
   // marker matches the read-only StaticBlock across focus and updates live when
   // the ordinal changes (e.g. a sibling is inserted above). Declared AFTER the
@@ -585,7 +583,7 @@ function EditableBlockInner({
     [blockId, t],
   )
 
-  // #2939 — the editing UI (EditorContent portal + toolbars) is provided by the
+  // The editing UI (EditorContent portal + toolbars) is provided by the
   // lazily-loaded editor-runtime chunk via context, so this hot render-path
   // module never statically imports @tiptap. Until the runtime has loaded AND
   // produced a live editor for this focused block, keep showing the read-only

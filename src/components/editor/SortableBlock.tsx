@@ -3,14 +3,14 @@
  *
  * Wraps EditableBlock with sortable behavior. A row's first glyph, its task
  * checkbox or its text, starts the column's edge, and what leads it hangs left
- * of that edge (`--block-hang`, `index.css`, #7040). Layout:
+ * of that edge (`--block-hang`, `index.css`). Layout:
  * - Desktop: a narrow control lane (grip handle, hover-gated; the multi-select
  *   checkbox while a selection is active), then a parent's collapse chevron,
  *   just left of the edge, then the task checkbox, then the text.
  * - Touch: no lane. The chevron, the task checkbox, then the text; on a phone a
  *   top-level parent's chevron ends the row instead, as the margin left of its
  *   text cannot hold a 44 px target. The row itself takes the one touch
- *   gesture: hold, then drag to move or release to open the menu (#5332 item 10).
+ *   gesture: hold, then drag to move or release to open the menu.
  * - Below-block metadata row: priority badge, due / scheduled chips, repeat
  *   indicator, property chips and the attachment badge, left-aligned under the
  *   text and always visible.
@@ -369,9 +369,9 @@ function SortableBlockBody(props: SortableBlockBodyProps): React.ReactElement {
     <div
       className={cn(
         // `items-start` + the controls' `min-h-block-line` (the first text
-        // line box) keep the leading controls on the FIRST text line (#5332).
+        // line box) keep the leading controls on the FIRST text line.
         'relative flex items-start gap-(--block-gap) w-full max-sm:flex-wrap max-sm:gap-x-1 max-sm:gap-y-1.5 min-w-0',
-        // #1347: token-driven transition (respects prefers-reduced-motion).
+        // Token-driven transition (respects prefers-reduced-motion).
         isSliding && 'swipe-content-sliding',
       )}
       data-testid="swipe-content"
@@ -464,11 +464,11 @@ function SortableBlockBody(props: SortableBlockBodyProps): React.ReactElement {
           <div
             className={cn(
               'min-w-0 transition-[text-decoration-color,color] duration-moderate',
-              // No highlight of its own: the frame above draws the one editing box (#1243).
+              // No highlight of its own: the frame above draws the one editing box.
               // Muted by the token, not by opacity: half opacity measures 3.4:1.
               isClosedTask && !isFocused ? 'line-through text-muted-foreground' : 'no-underline',
             )}
-            // #2770 — explicitly opt the editable text OUT of the row's native
+            // Explicitly opt the editable text OUT of the row's native
             // reschedule-drag (see `rescheduleDragEnabled` on the outer row
             // div). Without this, starting a mouse-drag to SELECT text inside
             // the ProseMirror editor could instead be interpreted as the start
@@ -590,8 +590,7 @@ function SortableBlockInner({
   // Production and tests both wire callbacks via BlockActionsProvider /
   // BlockResolversProvider — production at the BlockTree boundary,
   // tests via the `<TestBlockActionsOverride>` wrapper. SortableBlock
-  // no longer accepts these as props (14 action + 4
-  // resolver props were dropped from the interface).
+  // takes none of them as props.
   const actions = useBlockActions()
   const {
     onNavigate,
@@ -605,19 +604,18 @@ function SortableBlockInner({
     onShowProperties,
     onSelect,
   } = actions
-  // #1018 — the row no longer subscribes to the whole `selectedBlockIds`
-  // array. Doing so re-rendered EVERY row on any single toggle (a new array
-  // ref per mutation → O(N) cascade). The only consumer was the context menu,
-  // which now subscribes to the global selection ITSELF (and only while it's
-  // open). That keeps the Fix 6 correctness — the live subscription re-renders
+  // The row does not subscribe to the whole `selectedBlockIds`
+  // array: that would re-render EVERY row on any single toggle (a new array
+  // ref per mutation → O(N) cascade). The context menu, its only consumer,
+  // subscribes to the global selection ITSELF (and only while it's
+  // open). The live subscription re-renders
   // the open menu when the selection grows, so bulk mode still engages on the
   // 2nd+ selected block — without a stale snapshot and without the per-row
   // cascade. This row's own visual selected state arrives via the `isSelected`
   // prop (computed once by the parent list).
-  // Zoom is now reached only via the context menu (the inline zoom bullet was
-  // removed, 2026-06-20). It is available for EVERY block — including leaves —
-  // mirroring the old bullet's any-block zoom, so `onZoomIn` flows through the
-  // action bag ungated.
+  // Zoom is reached only via the context menu. It is available for EVERY
+  // block, including leaves, so `onZoomIn` flows through the action bag
+  // ungated.
   const {
     resolveBlockTitle,
     resolveTagName,
@@ -642,7 +640,7 @@ function SortableBlockInner({
     usePropertyDefForEdit(editingProp)
   const blockRef = useRef<HTMLDivElement>(null)
 
-  // #1445 — id for the context menu's "Copy page reference" (`[[ULID]]`). When
+  // Id for the context menu's "Copy page reference" (`[[ULID]]`). When
   // this block IS a page use its own id; otherwise the containing page id (the
   // block's `page_id`, falling back to the per-page store's root). Read from the
   // per-page store already in scope — no extra IPC. `undefined` (e.g. block not
@@ -676,7 +674,7 @@ function SortableBlockInner({
     [properties],
   )
 
-  // A3 (#1021): resolve the inline-property cap here so the responsive display
+  // A3: resolve the inline-property cap here so the responsive display
   // contract (how many chips render before the `+N` overflow) is visible at the
   // call site, not buried as a magic number inside BlockInlineControls.
   const isMobile = useIsMobile()
@@ -686,10 +684,10 @@ function SortableBlockInner({
   // can read the current value without capturing a stale boolean.
   const isDraggingRef = useRef(false)
 
-  // Findings 33/35 — per-touch gesture arbitration. Once a dnd drag activates
-  // (33) or a fired long-press opens the context menu (35), that gesture
+  // Per-touch gesture arbitration. Once a dnd drag activates or a fired
+  // long-press opens the context menu, that gesture
   // CLAIMS the rest of the touch: the row stops feeding the swipe recognizer,
-  // so releasing a horizontal drag (or a post-menu drag) can no longer ALSO
+  // so releasing a horizontal drag (or a post-menu drag) cannot ALSO
   // fire indent/outdent/swipe-delete on the same block. Reset by the next
   // fresh single-finger touchstart.
   const touchGestureClaimedRef = useRef(false)
@@ -700,13 +698,13 @@ function SortableBlockInner({
   const pageId = usePageBlockStoreOptional((s) => s.rootParentId)
 
   // ── Delete with an Undo toast (swipe, context menu) ──────────
-  // #927 f7: a 200 px left-swipe deletes immediately — best on mobile, where
+  // A 200 px left-swipe deletes immediately — best on mobile, where
   // a blocking confirm dialog is worse — but that makes a silent 200 px drag
   // destructive. Surface a Gmail-style "Undo" toast as the recoverability net;
   // the context menu's Delete, which removes a whole subtree, takes the same
-  // toast (#6547).
-  // Finding 42: the toast's Undo is pinned to the delete op it promises to
-  // reverse (`useUndoStore.getState().undoDeleteOf`, #2901) — a positional
+  // toast.
+  // The toast's Undo is pinned to the delete op it promises to
+  // reverse (`useUndoStore.getState().undoDeleteOf`) — a positional
   // depth-0 undo could instead revert the edit op that the tap's own editor
   // blur-flush lands on top of the delete. Outside a page store (no pageId)
   // it falls back to the shared active-page undo the keyboard Ctrl+Z uses.
@@ -745,7 +743,7 @@ function SortableBlockInner({
     handlers: swipeHandlers,
     reset: swipeReset,
   } = useBlockSwipeActions(handleSwipeDelete, {
-    // #1346: wire the swipe-to-indent / swipe-to-outdent gestures that
+    // Wire the swipe-to-indent / swipe-to-outdent gestures that
     // `useBlockSwipeActions` implements but were never connected (the call
     // site passed no options, so `onIndent`/`onOutdent` were always
     // undefined → dead gestures). The structural block actions come from the
@@ -755,7 +753,7 @@ function SortableBlockInner({
     onOutdent: onDedent ? () => void onDedent(blockId) : undefined,
   })
 
-  // Finding 35 — a fired long-press (or native contextmenu) claims the
+  // A fired long-press (or native contextmenu) claims the
   // in-progress touch so a continued drag can't outdent/indent/delete the
   // block behind the open menu. The claim must live HERE (checked by the
   // composed row handlers below): swipe arming happens in moves AFTER the
@@ -776,10 +774,10 @@ function SortableBlockInner({
   const phoneLayout = usePhoneLayout()
   const isPhone = isTouchDevice && phoneLayout
   const isBeingRead = useIsBlockBeingRead(blockId)
-  // #1349: stable id for the sr-only swipe-gesture description (per block).
+  // Stable id for the sr-only swipe-gesture description (per block).
   const swipeRowDescId = `swipe-row-desc-${blockId}`
 
-  // #2770 — reschedule-by-drag, reachable from a real row. Only the
+  // Reschedule-by-drag, reachable from a real row. Only the
   // ROW ITSELF (this component's outer element, below) becomes a native
   // HTML5 drag source, and only inside `WeeklyView`'s
   // `RescheduleDragSourceProvider` (default `false` everywhere else —
@@ -793,7 +791,7 @@ function SortableBlockInner({
   // to the grip handle button only (`BlockGutterControls`), which explicitly
   // opts itself OUT of native drag (`draggable={false}`) so the two systems
   // never race on the same element.
-  // #2825 — reschedule-by-drag sets a `due_date`, which is only meaningful on
+  // Reschedule-by-drag sets a `due_date`, which is only meaningful on
   // a task block. Require `todoState` (non-null/undefined) so plain text /
   // heading rows stay reorder-only and can't be dragged into acquiring a due
   // date they have no field for. A block with a `dueDate` but no `todoState`
@@ -812,7 +810,7 @@ function SortableBlockInner({
   useEffect(() => {
     isDraggingRef.current = isDragging
     if (isDragging) {
-      // Finding 33 — the dnd drag claims the in-progress touch gesture. The
+      // The dnd drag claims the in-progress touch gesture. The
       // touch stream keeps targeting this row for the whole drag, so without
       // the claim the swipe recognizer armed on the drag's horizontal moves
       // and its release ALSO fired indent/outdent/delete on the moved block.
@@ -842,9 +840,9 @@ function SortableBlockInner({
       style={style}
       data-block-id={blockId}
       data-testid="sortable-block"
-      // #5745 — the block *Read aloud* is speaking (`index.css`).
+      // The block *Read aloud* is speaking (`index.css`).
       data-reading={isBeingRead ? '' : undefined}
-      // #2770 — native HTML5 reschedule-drag source (WeeklyView only, see
+      // Native HTML5 reschedule-drag source (WeeklyView only, see
       // `rescheduleDragEnabled` above). `undefined` rather than `false` when
       // disabled so this never overrides an ancestor's own `draggable`
       // (there isn't one today, but this keeps the row's default browser
@@ -852,10 +850,10 @@ function SortableBlockInner({
       // pinning it to `false`).
       draggable={rescheduleDragEnabled || undefined}
       onDragStart={rescheduleDragEnabled ? handleRescheduleDragStart : undefined}
-      // B (#216): describe the swipe-to-delete gesture for assistive tech.
+      // B: describe the swipe-to-delete gesture for assistive tech.
       // The swipe handlers only do anything on coarse pointers and only
       // when a delete handler is wired up, so scope the description the same way.
-      // #1349: reference an sr-only span via `aria-describedby` (the codebase's
+      // Reference an sr-only span via `aria-describedby` (the codebase's
       // standard) rather than the raw `aria-description` attribute, whose
       // screen-reader support is limited/inconsistent.
       {...(isTouchDevice && onDelete ? { 'aria-describedby': swipeRowDescId } : {})}
@@ -866,7 +864,7 @@ function SortableBlockInner({
         // long-press context menu. Only applied on coarse pointers so
         // desktop text-selection within static blocks still works.
         'coarse:[-webkit-touch-callout:none]',
-        // #1232 — keep ONLY the `block-active` class on the row: the
+        // Keep ONLY the `block-active` class on the row: the
         // `[.block-active_&]` gutter-reveal selector depends on it being an
         // ancestor of the gutter buttons. The editing box is drawn on the
         // frame below (`block-editing`).
@@ -882,7 +880,7 @@ function SortableBlockInner({
         if (e.touches.length === 1 && !isDraggingRef.current) {
           touchGestureClaimedRef.current = false
         }
-        // On a phone a hold on a `((ref))` chip is the peek's (#6746): neither
+        // On a phone a hold on a `((ref))` chip is the peek's: neither
         // the menu nor the drag starts from it.
         const chipHold = isPhone && isOnBlockRefChip(e.target)
         if (!chipHold) handleTouchStart(e)
@@ -989,14 +987,13 @@ function SortableBlockInner({
           position={contextMenu}
           onClose={closeContextMenu}
           triggerRef={blockRef}
-          // A2 (#1020) — forward the whole action bag instead of re-drilling
-          // each callback. `onZoomIn` flows through ungated: zoom is now a
-          // menu-only action available for every block, including leaves
-          // (2026-06-20, replacing the removed any-block zoom bullet).
+          // Forward the whole action bag instead of re-drilling
+          // each callback. `onZoomIn` flows through ungated: zoom is a
+          // menu-only action available for every block, including leaves.
           actions={menuActions}
-          // Fix 6 / #1018 — the menu reads the active multi-selection from the
+          // The menu reads the active multi-selection from the
           // store itself (it's the only consumer and only mounts while open),
-          // so we no longer thread `selectedBlockIds` through here. Bulk mode
+          // so `selectedBlockIds` is not threaded through here. Bulk mode
           // (Delete / TODO / Priority / Move across the WHOLE selection) still
           // engages via the menu's own live subscription.
           activeBlockType={detectBlockType(content)}
@@ -1007,7 +1004,7 @@ function SortableBlockInner({
           dueDate={dueDate}
           linkUrl={contextMenu.linkUrl}
           pageLinkId={contextMenu.pageLinkId}
-          // #1445 — resolved page-reference id for "Copy page reference".
+          // Resolved page-reference id for "Copy page reference".
           pageRefId={pageRefId}
         />
       )}

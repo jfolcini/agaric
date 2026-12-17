@@ -32,28 +32,27 @@ export interface ImageProperties {
 }
 
 export function useImageProperties(blockId: string, hasImageAttachments: boolean): ImageProperties {
-  // Image resize / alignment / caption state (#212 items 3 & 4). Alignment and
+  // Image resize / alignment / caption state. Alignment and
   // caption ride the same per-block property mechanism as `image_width`
   // (setProperty/getProperty) — no schema migration.
   const [imageWidth, setImageWidth] = useState('100')
   const [imageAlignment, setImageAlignment] = useState<ImageAlignment>(DEFAULT_IMAGE_ALIGNMENT)
   const [imageCaption, setImageCaption] = useState('')
 
-  // #2270 — image_width / image_alignment / image_caption come from the
+  // Image_width / image_alignment / image_caption come from the
   // page-wide `BatchPropertiesProvider` mounted at the BlockTree level
   // (mirrors the `useBatchAttachments` path), so a gallery /
-  // journal week/month view no longer fires one `getBatchProperties([blockId])`
+  // journal week/month view does not fire one `getBatchProperties([blockId])`
   // IPC per image block — the page-wide batch already carries these rows.
   //
   // Freshness: the provider refetches whenever the `block:properties-changed`
   // event fires (its `invalidationKey`) or the space switches, so an edit to
-  // width/alignment/caption re-syncs here with the same freshness as the old
-  // per-block mount fetch — a caption that arrives later still propagates as a
-  // fresh `imageCaption` prop update to AttachmentRenderer (#2214).
+  // width/alignment/caption re-syncs here, and a caption that arrives later still
+  // propagates as a fresh `imageCaption` prop update to AttachmentRenderer.
   //
   // Outside a provider (unit tests, isolated renders — StaticBlock's only
   // production mount is under BlockTree, which mounts the provider), fall back
-  // to the single-block batched IPC (#543: one call for all three properties).
+  // to the single-block batched IPC (one call for all three properties).
   const batchProperties = useBatchPropertyRows()
   const batchPropertiesLoading = useBatchPropertyRowsLoading()
   useEffect(() => {

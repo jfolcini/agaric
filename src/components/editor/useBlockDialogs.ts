@@ -3,16 +3,16 @@
  * block-level dialog surfaces:
  *   - block-history sheet
  *   - property drawer
- *   - visual query builder (#215)
- *   - emoji picker (#286)
- *   - voice-note recorder (#5364)
- *   - *New meeting* dialog (#5364)
+ *   - visual query builder
+ *   - emoji picker
+ *   - voice-note recorder
+ *   - *New meeting* dialog
  *
- * Extracted verbatim from BlockTree (#2930) — a mechanical move with zero
+ * Extracted verbatim from BlockTree — a mechanical move with zero
  * behavior change. The dialog MOUNTS themselves render in `<BlockTreeDialogs/>`,
  * fed by this hook's returned state + handlers.
  *
- * ## #4729 — these dialogs open ON TOP of a block that is about to be blank
+ * ## These dialogs open ON TOP of a block that is about to be blank
  *
  * A slash command DELETES its trigger text before dispatching (see
  * `slash-command.ts`), and so does the `{{` query picker. So `/query`,
@@ -56,7 +56,7 @@ interface UseBlockDialogsParams {
   /** Reload the page after a query-builder save lands. */
   load: () => Promise<void>
   /**
-   * #4729 — BlockTree's set of block ids the focus-leave empty-block cleanup
+   * BlockTree's set of block ids the focus-leave empty-block cleanup
    * must skip exactly once. See the module docstring: each dialog that writes
    * back into the block it was opened for registers that block here before
    * taking focus.
@@ -99,24 +99,24 @@ export function useBlockDialogs({
   // ── Property drawer state ──────────────────────────────────────────
   const [propertyDrawerBlockId, setPropertyDrawerBlockId] = useState<string | null>(null)
 
-  // ── Query builder (#215): /query opens the visual builder; on save we
+  // ── Query builder: /query opens the visual builder; on save we
   // write `{{query …}}` to the block it was launched from. ──────────────
   const [queryBuilderOpen, setQueryBuilderOpen] = useState(false)
   const [queryBuilderBlockId, setQueryBuilderBlockId] = useState<string | null>(null)
 
-  // ── Emoji picker (#286): /emoji opens the browse-grid dialog; on select we
+  // ── Emoji picker: /emoji opens the browse-grid dialog; on select we
   // insert the chosen native emoji at the caret of the focused block editor. ─
   const [emojiPickerOpen, setEmojiPickerOpen] = useState(false)
 
-  // ── Voice note (#5364): /voice records an audio attachment onto the block
+  // ── Voice note: /voice records an audio attachment onto the block
   // it was opened for. ──────────────────────────────────────────────────────
   const [voiceNoteBlockId, setVoiceNoteBlockId] = useState<string | null>(null)
 
-  // ── New meeting (#5364): /meeting links a new meeting page from the block. ─
+  // ── New meeting: /meeting links a new meeting page from the block. ─
   const [meetingBlockId, setMeetingBlockId] = useState<string | null>(null)
 
   /**
-   * #4729 — exempt `blockId` from the ONE focus-leave that opening a dialog
+   * Exempt `blockId` from the ONE focus-leave that opening a dialog
    * over it is about to cause (see the module docstring).
    *
    * Gated on the block still holding focus, read LIVE from the store rather
@@ -149,7 +149,7 @@ export function useBlockDialogs({
 
   const handleShowProperties = useCallback(
     (blockId: string) => {
-      // #2656 — `/assignee` and `/location` (and their `Custom…` presets)
+      // `/assignee` and `/location` (and their `Custom…` presets)
       // collect their free-text value HERE, so this is a write-back path and
       // not just a gutter affordance.
       preserveEmptyBlock(blockId)
@@ -158,11 +158,11 @@ export function useBlockDialogs({
     [preserveEmptyBlock],
   )
 
-  // ── Query builder (#215) — /query opens the modal for the focused block;
+  // ── Query builder — /query opens the modal for the focused block;
   // on save, write the generated `{{query …}}` expression to that block. ──
   const openQueryBuilder = () => {
     setQueryBuilderBlockId(focusedBlockId)
-    // #4729 — the `{{` picker and `/query` both consumed their trigger text,
+    // The `{{` picker and `/query` both consumed their trigger text,
     // so this block may already be blank. Claim it BEFORE the modal takes
     // focus (module docstring); `handleQuerySave` below writes back into it.
     preserveEmptyBlock(focusedBlockId)
@@ -173,7 +173,7 @@ export function useBlockDialogs({
     // startTransition lets the current commit settle first, avoiding that.
     startTransition(() => setQueryBuilderOpen(true))
   }
-  // ── Emoji picker (#286) — /emoji opens the browse-grid dialog for the
+  // ── Emoji picker — /emoji opens the browse-grid dialog for the
   // focused block, in a transition like the query builder. No
   // `preserveEmptyBlock`: the dialog is an editor portal, so there is no
   // focus-leave to skip (module docstring). ──────────────────────────────────
@@ -182,7 +182,7 @@ export function useBlockDialogs({
   }
   const openVoiceNoteRecorder = useCallback(
     (blockId: string) => {
-      // #4729 — the recording is attached to this block once it is saved.
+      // The recording is attached to this block once it is saved.
       preserveEmptyBlock(blockId)
       // A transition for the same reason as the query builder.
       startTransition(() => setVoiceNoteBlockId(blockId))
@@ -191,7 +191,7 @@ export function useBlockDialogs({
   )
   const openMeetingDialog = useCallback(
     (blockId: string) => {
-      // #4729 — the meeting's link is written into this block.
+      // The meeting's link is written into this block.
       preserveEmptyBlock(blockId)
       startTransition(() => setMeetingBlockId(blockId))
     },
@@ -205,7 +205,7 @@ export function useBlockDialogs({
 
   const handleQuerySave = async (expression: string) => {
     // Capture the target block once at entry; `queryBuilderBlockId` is read
-    // from closure and may change while we await the write (#1016).
+    // from closure and may change while we await the write.
     const blockId = queryBuilderBlockId
     if (!blockId) return
     // `edit()` handles its own error path (rollback + generic save-failed

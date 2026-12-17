@@ -28,12 +28,10 @@ import { useSpaceStore } from '@/stores/space'
  * Matches the `[[ULID]]` page-link token and the `((ULID))`
  * block-ref token in one pass (group 1), mirroring the backend's own `ULID_LINK_RE`
  * (`src-tauri/agaric-store/src/cache/mod.rs`), which the link reindexer
- * uses to populate `block_links` for either delimiter. #4551 — before this,
- * `((ULID))` references were never scanned on load: a page whose refs are
- * all `((ULID))` mounted with an empty resolve store rendered every one of
- * them as broken/unresolved, because only a `[[ULID]]` companion (or a
- * just-inserted picker seed) would have already been in the cache. Widened
- * to one shared regex rather than adding a second scan pass so the two
+ * uses to populate `block_links` for either delimiter. Without the `((ULID))`
+ * arm, a page whose refs are all `((ULID))` would mount with an empty resolve
+ * store and render every one of them as broken/unresolved. One shared regex
+ * rather than a second scan pass, so the two
  * token shapes cannot drift out of sync with each other or with the
  * backend's. Group 2 is the `#[ULID]` tag ref, whose chip otherwise reads its
  * name only from the preload.
@@ -78,7 +76,7 @@ export function collectUncachedLinkIds(
  * filtered out by the backend; we mark them as `deleted: true` placeholders
  * here so the chip's `resolveStatus` lookup hits a cached entry and renders
  * via the broken-link UX instead of the active default. With no active space
- * (store not hydrated) nothing is dispatched (#5415).
+ * (store not hydrated) nothing is dispatched.
  */
 export async function fetchAndCacheLinks(
   ids: ReadonlySet<string>,
@@ -94,15 +92,15 @@ export async function fetchAndCacheLinks(
       if (isCancelled()) return
       const store = useResolveStore.getState()
       const resolvedIds = new Set(resolved.map((r) => r.id))
-      // #1072 — collapse the per-id writeback into a single batchSet so the
+      // Collapse the per-id writeback into a single batchSet so the
       // resolve cache is cloned and `version` is bumped at most once per
       // chunk (zero when everything was already cached), instead of
       // K+M full-Map clones + K+M version bumps. batchSet diffs-once /
-      // clones-once / bumps-once (#753) and, like `set`, writes under
+      // clones-once / bumps-once and, like `set`, writes under
       // activeSpaceId() and caps via evictOldest — behaviour is preserved.
       const entries: Array<{ id: string; title: string; deleted: boolean; resolved?: boolean }> = []
       for (const r of resolved) {
-        // #4228/#4239 — one gate, `resolveStoreTitle`, shared with every other
+        // One gate, `resolveStoreTitle`, shared with every other
         // seed writer (`@/lib/block-title`'s docblock enumerates them), so the
         // same block id reached by two paths produces the same bytes and
         // `batchSet`'s value diff sees a genuine no-op. A resolved-but-blank
@@ -121,12 +119,11 @@ export async function fetchAndCacheLinks(
       // styling fires; without this, an unknown id falls through to the
       // 'active' default and the chip silently renders as live.
       //
-      // #4238 — this writer stores `resolved: false`, and it is what the flag
+      // This writer stores `resolved: false`, and it is what the flag
       // exists for: an entry that stands for "nothing was returned" rather than
-      // "here is the row" (`markMovedOut` writes the same). Before #4238
-      // that distinction was carried by the `[[id…]]` bytes alone, which is why
-      // a resolved-but-BLANK row (a different thing entirely) had to imitate
-      // them. The label is still stored so any direct `.title` reader agrees
+      // "here is the row" (`markMovedOut` writes the same), so a
+      // resolved-but-BLANK row (a different thing entirely) is not confused
+      // with it. The label is still stored so any direct `.title` reader agrees
       // with the resolvers, but it is `resolved` that consumers ask.
       for (const id of chunk) {
         if (resolvedIds.has(id)) continue
@@ -144,7 +141,7 @@ export async function fetchAndCacheLinks(
  * `((ULID))` / `#[ULID]` references and triggers a batch resolve. Returns nothing — results
  * land in `useResolveStore` and are read by chip renderers.
  *
- * Identity invariants (#1266): the effect re-fires only when the
+ * Identity invariants: the effect re-fires only when the
  * blocks' ids+content actually change, NOT on every fresh `blocks`
  * array. The page store reallocates `s.blocks` to a new outer array on
  * every edit / reorder / indent, but `collectUncachedLinkIds` runs an
@@ -171,14 +168,14 @@ export function useBlockLinkResolve(
     [blocks],
   )
 
-  // #5443 — `${spaceId}::${id}` keys asked for and not yet answered, so a
+  // `${spaceId}::${id}` keys asked for and not yet answered, so a
   // window that moves while they are in flight does not ask for them again.
   const inFlightRef = useRef(new Set<string>())
 
   useEffect(() => {
     async function resolveUncachedLinks(): Promise<void> {
       try {
-        // #5245 — these rows are live and current, so chips already showing one follow it.
+        // These rows are live and current, so chips already showing one follow it.
         useResolveStore.getState().refreshCachedBlocks(blocks)
         const spaceId = useSpaceStore.getState().currentSpaceId
         const inFlight = inFlightRef.current
@@ -209,6 +206,6 @@ export function useBlockLinkResolve(
       }
     }
     void resolveUncachedLinks()
-    // oxlint-disable-next-line react-hooks/exhaustive-deps -- `blocks` is read inside the effect but keyed via `contentSignature`, which is recomputed from `blocks` in the memo above and changes iff some block's id/content changes. Depending on raw `blocks` would defeat the signature guard (#1266); a same-id/content reorder reallocation must NOT re-run the full-page scan.
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- `blocks` is read inside the effect but keyed via `contentSignature`, which is recomputed from `blocks` in the memo above and changes iff some block's id/content changes. Depending on raw `blocks` would defeat the signature guard; a same-id/content reorder reallocation must NOT re-run the full-page scan.
   }, [contentSignature])
 }

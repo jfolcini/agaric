@@ -3,7 +3,7 @@
  *
  * Renders at an absolute screen position via a React portal so it is never
  * clipped by overflow containers; on a phone it is a bottom sheet instead
- * (`MenuSheet`, #5931). Provides quick access to block actions
+ * (`MenuSheet`). Provides quick access to block actions
  * that are otherwise only available on hover (delete, indent, dedent) plus
  * task-state and priority toggles.
  *
@@ -148,7 +148,7 @@ interface MenuGroupContext {
 function buildDeleteGroup(ctx: MenuGroupContext): MenuItem[] {
   const { t, isBulk, bulkIds, onClose, handleAction, handleBulkAction, actions } = ctx
   const { onDelete, onBatchDelete } = actions
-  // Fix 6 — in bulk mode prefer the batch delete
+  // In bulk mode prefer the batch delete
   // (`onBatchDelete`: confirm dialog + undo toast) over looping `onDelete`.
   const deleteAction = isBulk
     ? onBatchDelete
@@ -172,11 +172,11 @@ function buildDeleteGroup(ctx: MenuGroupContext): MenuItem[] {
       icon: <Trash2 />,
       action: deleteAction,
       className: 'text-destructive hover:bg-destructive/10',
-      // #976 (item 16) — surface the delete binding. It's positional
+      // Surface the delete binding. It's positional
       // (`deleteBlock`: Backspace on an empty block), so the hint carries the
       // "(when empty)" condition rather than implying Backspace always deletes.
       // Suppressed in bulk mode, where the batch-delete has no single-key chord.
-      // #1728 — the key is sourced from the `deleteBlock` catalog entry
+      // The key is sourced from the `deleteBlock` catalog entry
       // (positional, documentation-only); the "(when empty)" condition follows
       // it as the row's `shortcutNote`.
       ...(isBulk ? {} : { shortcut: shortcutHint('deleteBlock'), shortcutNote: '(when empty)' }),
@@ -186,8 +186,8 @@ function buildDeleteGroup(ctx: MenuGroupContext): MenuItem[] {
 
 /**
  * The collapsible "Move & arrange" children: Indent / Dedent, Move up/down,
- * Duplicate, Merge. Indent/Dedent moved in here (2026-06-20) alongside the move
- * ops so the top-level menu stays compact; they keep their single-press chords
+ * Duplicate, Merge. Indent/Dedent sit with the move ops so the top-level
+ * menu stays compact; they keep their single-press chords
  * for the keyboard.
  */
 function buildMoveArrangeChildren(ctx: MenuGroupContext): MenuItem[] {
@@ -237,7 +237,7 @@ function buildMoveArrangeChildren(ctx: MenuGroupContext): MenuItem[] {
       disclosureId: moveArrangeGroupId,
       disclosureLabel,
     },
-    // #976 (item 13) — Duplicate the block + its subtree. Single-block only: in
+    // Duplicate the block + its subtree. Single-block only: in
     // bulk mode the action is omitted.
     ...(onDuplicate && !isBulk
       ? [
@@ -274,7 +274,7 @@ function buildMoveArrangeChildren(ctx: MenuGroupContext): MenuItem[] {
 /**
  * Group 2: the collapsible "Move & arrange" disclosure. Every block-arrangement
  * op — Indent / Dedent, Move up/down, Duplicate, Merge — lives behind it
- * (2026-06-20) so the top-level menu stays compact.
+ * so the top-level menu stays compact.
  */
 function buildMoveGroup(ctx: MenuGroupContext): MenuItem[] {
   const { t, moveArrangeOpen, setMoveArrangeOpen, moveArrangeGroupId } = ctx
@@ -298,11 +298,10 @@ function buildMoveGroup(ctx: MenuGroupContext): MenuItem[] {
 
 /**
  * Group 3: Collapse/Expand (only if hasChildren) + Zoom in. Collapse only makes
- * sense for a block with something to fold (children, or a heading's section,
- * #7040), but Zoom works on any block — including
- * leaves — so it is NOT gated on `hasChildren` (2026-06-20, mirroring the
- * removed any-block zoom bullet). Zoom is now the only path to focus a single
- * block, so it must stay reachable for leaves too.
+ * sense for a block with something to fold (children, or a heading's
+ * section), but Zoom works on any block, including leaves, so it is NOT gated on
+ * `hasChildren`. Zoom is the only path to focus a single block, so it must stay
+ * reachable for leaves too.
  */
 function buildCollapseGroup(ctx: MenuGroupContext): MenuItem[] {
   const { t, handleAction, actions, hasChildren, isCollapsed } = ctx
@@ -438,7 +437,7 @@ function buildLinkGroup(ctx: MenuGroupContext): MenuItem[] {
         }
       : null
 
-  // #2960 — the raw `linkUrl` here is captured from an anchor's
+  // The raw `linkUrl` here is captured from an anchor's
   // `href`/`data-href` by the long-press / right-click gesture
   // (`useBlockTouchLongPress`) with no upstream validation, so it can carry a
   // disallowed scheme (`javascript:`, `file:`, …) even though `openUrl` itself
@@ -509,7 +508,7 @@ function buildLinkGroup(ctx: MenuGroupContext): MenuItem[] {
       }
     : null
 
-  // #1445 — "Copy block reference" (`((ULID))`). Always available.
+  // "Copy block reference" (`((ULID))`). Always available.
   const copyBlockRefItem: MenuItem = {
     id: 'copyBlockRef',
     label: t('contextMenu.copyBlockRef'),
@@ -526,7 +525,7 @@ function buildLinkGroup(ctx: MenuGroupContext): MenuItem[] {
     },
   }
 
-  // #1445 — "Copy page reference" (`[[ULID]]`). Hidden when pageRefId unknown.
+  // "Copy page reference" (`[[ULID]]`). Hidden when pageRefId unknown.
   const copyPageRefItem: MenuItem | null = pageRefId
     ? {
         id: 'copyPageRef',
@@ -752,7 +751,7 @@ function buildTurnIntoGroup(ctx: MenuGroupContext): MenuItem[] {
 
 /**
  * Assemble + filter the ordered menu groups. PURE — all reactive inputs arrive
- * via `ctx`. #217 A1 — order for calm scannability and mis-click safety:
+ * via `ctx`. Ordered for calm scannability and mis-click safety:
  * contextual link actions · Tasks · Turn into · Block ops · View · History ·
  * Delete LAST.
  */
@@ -807,12 +806,12 @@ export function BlockContextMenu({
   const phoneLayout = usePhoneLayout()
   const hasSidePane = useOpenInSidePane() !== undefined
 
-  // A2 (#1020) — the per-block action callbacks arrive as a single cohesive
+  // The per-block action callbacks arrive as a single cohesive
   // `actions` bag. Each entry is optional; a missing key gates its menu item
   // off (the conditional-group behaviour). The bag is threaded into the pure
   // `buildMenuGroups` helper below, which destructures the individual keys.
 
-  // #1018 — subscribe to the global multi-selection HERE (the menu is the only
+  // Subscribe to the global multi-selection HERE (the menu is the only
   // consumer and only mounts while open) instead of in every `SortableBlock`
   // row. This is a LIVE reactive read, so it preserves the Fix 6 correctness:
   // when the menu is open, growing the selection (e.g. the 2nd selected block)
@@ -821,7 +820,7 @@ export function BlockContextMenu({
   // explicit prop (tests) overrides the store read.
   const selectedBlockIdsFromStore = useBlockStore((s) => s.selectedBlockIds)
   const selectedBlockIds = selectedBlockIdsProp ?? selectedBlockIdsFromStore
-  // #5273 — the selection is global and survives a journal day or space
+  // The selection is global and survives a journal day or space
   // change; bulk ops must not reach selected blocks this page does not hold.
   const ownedSelectedIds = usePageBlockStoreOptional(
     useShallow((s) => selectedBlockIds.filter((id) => s.blocksById.has(id))),
@@ -833,11 +832,11 @@ export function BlockContextMenu({
   const blocks = usePageBlockStoreOptional((s) => s.blocks)
   const menuRef = useRef<HTMLDivElement>(null)
   const itemRefs = useRef<(HTMLButtonElement | null)[]>([])
-  // #264 — the "Turn into" group is collapsed by default; expanding reveals
+  // The "Turn into" group is collapsed by default; expanding reveals
   // the block-type options inline (no nested floating popover, so the existing
   // single-list keyboard navigation keeps working).
   const [turnIntoOpen, setTurnIntoOpen] = useState(false)
-  // #1003 — stable id linking the "Turn into" toggle (`aria-controls`) to the
+  // Stable id linking the "Turn into" toggle (`aria-controls`) to the
   // inline-expanded options group, so screen readers announce the relationship.
   const turnIntoGroupId = useId()
   const [calloutOpen, setCalloutOpen] = useState(false)
@@ -846,13 +845,13 @@ export function BlockContextMenu({
   useEffect(() => {
     if (calloutOpen) document.getElementById(calloutGroupId)?.scrollIntoView({ block: 'nearest' })
   }, [calloutOpen, calloutGroupId])
-  // #1109 — the low-frequency block-ops (Duplicate / Merge / Move up / Move
+  // The low-frequency block-ops (Duplicate / Merge / Move up / Move
   // down) are collapsed behind a single "Move & arrange" toggle, mirroring the
   // "Turn into" disclosure machinery above. Collapsed by default so the menu
   // opens compact; expanding reveals the ops inline (no nested popover, so the
   // single-list keyboard navigation keeps working).
   const [moveArrangeOpen, setMoveArrangeOpen] = useState(false)
-  // #1109 — stable id linking the "Move & arrange" toggle (`aria-controls`) to
+  // Stable id linking the "Move & arrange" toggle (`aria-controls`) to
   // its inline-expanded options group, announced to screen readers.
   const moveArrangeGroupId = useId()
 
@@ -952,7 +951,7 @@ export function BlockContextMenu({
           offset(4),
           flip({ padding: 8 }),
           shift({ padding: 8 }),
-          // #987: when the menu is taller than the viewport, flip/shift can't
+          // When the menu is taller than the viewport, flip/shift can't
           // resolve the overflow (both placements overrun) and the bottom of
           // the menu was clipped by the window. Cap the height to the space
           // floating-ui leaves and let the list scroll inside it.
@@ -985,7 +984,7 @@ export function BlockContextMenu({
     return autoUpdate(virtualEl, el, updatePosition)
   }, [position, triggerRef, blockId, phoneLayout])
 
-  // Fix 6 — "bulk" mode: the menu was opened on a block that is part of an
+  // "bulk" mode: the menu was opened on a block that is part of an
   // active multi-selection of >1 block. In that case Delete / TODO / Priority /
   // Move apply to EVERY selected block this page holds, Move once on the
   // selection's roots. Single-block behaviour
@@ -1016,7 +1015,7 @@ export function BlockContextMenu({
     [blockId, onClose, t],
   )
 
-  // Fix 6 — apply a per-block action across the whole selection. Each id is
+  // Apply a per-block action across the whole selection. Each id is
   // awaited in turn so one failure surfaces a toast but doesn't abort the rest;
   // the menu closes once the batch is dispatched. Used for an op the bag has no
   // batch action for: the TODO cycle, whose single form runs recurrence on DONE
@@ -1164,7 +1163,7 @@ export function BlockContextMenu({
     setFocusedIndex(row)
   }
 
-  // #999/#1003/#1109 — the per-render roving-focus counter; the extracted
+  // The per-render roving-focus counter; the extracted
   // `renderMenuItem` advances it for each interactive (actionable) row, exactly
   // as the inline render loop did. Reset before each render pass.
   let itemIndex = 0
@@ -1175,7 +1174,7 @@ export function BlockContextMenu({
       nextIndex: () => itemIndex++,
       keyboardHints,
     })
-  // #4406 — `itemRefs` (a raw ref object) is handed to `renderItem` below
+  // `itemRefs` (a raw ref object) is handed to `renderItem` below
   // (via `groups.map`), which passes it on to `renderMenuItem`; that
   // function turns it into a ref CALLBACK (`el => { itemRefs.current[idx] =
   // el }`) that only writes `.current` when React attaches the DOM node —
@@ -1205,7 +1204,7 @@ export function BlockContextMenu({
     >
       {/* oxlint-disable-next-line react/refs -- `itemRefs` is handed down and turned into a ref CALLBACK that only writes `.current` when React attaches the node, never during render — see the note above and #4406 */}
       {groups.map((group, groupIdx) => {
-        // #1003/#1109 — a disclosure's child options (marked `indented`) are
+        // A disclosure's child options (marked `indented`) are
         // wrapped in their own labelled `role="group"` (linked to the toggle via
         // `disclosureId`) so the nesting is exposed to screen readers. They're
         // always contiguous at the tail of their group; the non-indented rows
