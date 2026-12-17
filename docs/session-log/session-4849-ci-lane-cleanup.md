@@ -1,4 +1,4 @@
-# Session 4839 — fewer CI jobs per PR and per week (#7457)
+# Session 4849 — fewer CI jobs per PR and per week (#7457)
 
 The maintainer approved four CI cost cuts in #7457.
 
