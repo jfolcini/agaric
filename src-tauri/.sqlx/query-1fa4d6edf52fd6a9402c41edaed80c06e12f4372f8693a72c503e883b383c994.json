@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT id AS \"id!: String\", filename, fs_path FROM attachments\n            WHERE id IN (SELECT value FROM json_each(?1)) AND deleted_at IS NULL",
+  "query": "SELECT id AS \"id!: String\", filename, fs_path FROM attachments\n            WHERE id IN (SELECT value FROM json_each(?1))",
   "describe": {
     "columns": [
       {
@@ -46,5 +46,5 @@
       false
     ]
   },
-  "hash": "ef10df5fa31e300d0e9e3e1788d96eb9d2c8eb6511607b6c845e83cb7d9b40d6"
+  "hash": "1fa4d6edf52fd6a9402c41edaed80c06e12f4372f8693a72c503e883b383c994"
 }

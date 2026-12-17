@@ -63,17 +63,23 @@ function seededTagId(name: string): string {
   return row.tag_id
 }
 
+/** The tag picker's `list_tags_by_prefix`, over the seeded tags. */
+function tagsByPrefix(args: unknown) {
+  const { prefix } = args as { prefix: string }
+  return TAG_ROWS.filter((r) => r.name.startsWith(prefix))
+}
+
 /**
  * Route IPC by command. `run_advanced_query` resolves the supplied response;
  * `batch_resolve` resolves a single title so the result rows render a page link.
  */
 function routeInvoke(response: AdvancedQueryResponse): void {
-  mockedInvoke.mockImplementation(async (cmd) => {
+  mockedInvoke.mockImplementation(async (cmd, args) => {
     if (cmd === 'run_advanced_query') return response
     if (cmd === 'batch_resolve') return [{ id: 'PAGE001', title: 'Parent page' }]
     // The Tag facet is an id-emitting picker (#3339); serve the space's tags
     // so a leaf can be added by NAME and compiles to the tag's ULID.
-    if (cmd === 'list_all_tags_in_space') return TAG_ROWS
+    if (cmd === 'list_tags_by_prefix') return tagsByPrefix(args)
     // The space's saved views (#6544): none.
     if (cmd === 'query_by_property') {
       return { items: [], next_cursor: null, has_more: false, total_count: null }
@@ -275,7 +281,7 @@ describe('AdvancedQueryView', () => {
     // option, so the bare-text lookup is ambiguous.
     const popover = await screen.findByRole('dialog')
     await user.click(within(popover).getByText('Tag'))
-    await user.click(await within(popover).findByRole('button', { name: tag }))
+    await user.click(await within(popover).findByRole('option', { name: tag }))
   }
 
   it('adds a tag leaf and re-runs the query wrapping it as an And of a Leaf', async () => {
@@ -413,7 +419,7 @@ describe('AdvancedQueryView', () => {
     await user.click(within(nestedGroup).getByRole('button', { name: 'Add filter' }))
     const popover = await screen.findByRole('dialog')
     await user.click(within(popover).getByText('Tag'))
-    await user.click(await within(popover).findByRole('button', { name: 'nested' }))
+    await user.click(await within(popover).findByRole('option', { name: 'nested' }))
 
     await waitFor(() => {
       expect(mockedInvoke).toHaveBeenCalledWith('run_advanced_query', {
@@ -903,11 +909,11 @@ describe('AdvancedQueryView', () => {
       // Seed the resolver so the LinksTo chip renders the page TITLE, and serve
       // the link picker's page list, in addition to the base IPC routes.
       useResolveStore.getState().batchSet([{ id: 'PAGE_X', title: 'Roadmap', deleted: false }])
-      mockedInvoke.mockImplementation(async (cmd: string) => {
+      mockedInvoke.mockImplementation(async (cmd: string, args?: unknown) => {
         if (cmd === 'run_advanced_query') return makeResponse()
         if (cmd === 'batch_resolve') return [{ id: 'PAGE001', title: 'Parent page' }]
         if (cmd === 'list_all_pages_in_space') return [{ id: 'PAGE_X', content: 'Roadmap' }]
-        if (cmd === 'list_all_tags_in_space') return TAG_ROWS
+        if (cmd === 'list_tags_by_prefix') return tagsByPrefix(args)
         return null
       })
     })
@@ -977,7 +983,7 @@ describe('AdvancedQueryView', () => {
         return all.at(-1) as HTMLElement
       })
       await user.click(within(inner).getByText('Tag'))
-      await user.click(await within(inner).findByRole('button', { name: 'project' }))
+      await user.click(await within(inner).findByRole('option', { name: 'project' }))
 
       // Apply the has-parent leaf.
       await waitFor(() =>

@@ -271,7 +271,7 @@ test.describe('facet narrowing (each facet does the thing) @pages', () => {
     const pop = activePopover(page)
     await pop.getByRole('button', { name: /^Tag/ }).click()
     // #3339 — the facet is a name-searching picker that emits the tag's id.
-    await pop.getByRole('button', { name: 'work', exact: true }).click()
+    await pop.getByRole('option', { name: 'work', exact: true }).click()
 
     await expect(grid(page).getByText('Facet Fixture', { exact: true })).toBeVisible()
     await expect(pageTitleLocator(page)).toHaveText(['Facet Fixture'])

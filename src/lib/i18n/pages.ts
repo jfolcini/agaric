@@ -1222,8 +1222,6 @@ export const pages: Record<string, string> = {
   'pageBrowser.filter.linkPickPage': 'Pick a page…',
   'pageBrowser.filter.linkSearchPages': 'Search pages',
   'pageBrowser.filter.linkNoPages': 'No matching pages',
-  'pageBrowser.filter.tagSearchPlaceholder': 'Search tags',
-  'pageBrowser.filter.tagNoTags': 'No matching tags',
   'pageBrowser.filter.hasParentMatchingLabel': 'Parent matcher',
   'pageBrowser.filter.hasParentMatchingHint': 'Build the filter the parent block must satisfy.',
   'pageBrowser.filter.hasParentMatchingEmpty': 'Add at least one condition for the parent matcher.',

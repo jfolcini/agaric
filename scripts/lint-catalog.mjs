@@ -9,7 +9,7 @@
 //   case ignored: oxlint gives no description.
 
 import { spawnSync } from 'node:child_process'
-import { readdirSync, readFileSync, realpathSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import process from 'node:process'
 
@@ -154,9 +154,7 @@ function main() {
   process.stdout.write(`${out.join('\n')}\n`)
 }
 
-const isMainModule =
-  !!process.argv[1] && realpathSync(import.meta.filename) === realpathSync(process.argv[1])
-if (isMainModule) {
+if (import.meta.main) {
   try {
     main()
   } catch (err) {

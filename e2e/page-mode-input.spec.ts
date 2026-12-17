@@ -8,10 +8,11 @@
  * rather than indenting the block.
  */
 
-import type { Locator, Page } from '@playwright/test'
+import type { Page } from '@playwright/test'
 
 import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import { activeSuggestionPopup, expect, ipc, test, waitForBoot } from './helpers'
+import { openInPageMode, openPageByTitle } from './page-mode'
 
 const SCOPE = { kind: 'active', space_id: SEED_IDS.SPACE_PERSONAL }
 const EDITOR = '[data-testid="page-mode-editor"]'
@@ -37,30 +38,6 @@ async function seedRows(page: Page, title: string, rows: readonly Row[]) {
     atDepth[depth + 1] = row.id
   }
   return pageId
-}
-
-async function openViaPalette(page: Page, title: string): Promise<void> {
-  await page.keyboard.press('Escape')
-  // Escape leaves page mode's editor for the box around it; a Ctrl+K in the editor is its link's.
-  await expect
-    .poll(() => page.evaluate((sel) => document.activeElement?.matches(sel) ?? false, EDITOR))
-    .toBe(false)
-  await page.keyboard.press('Control+k')
-  const input = page.locator('[cmdk-input]').first()
-  await input.fill(title)
-  await page.locator('[cmdk-item]').filter({ hasText: title }).first().waitFor()
-  await page.keyboard.press('Enter')
-  await expect(page.locator('[aria-label="Page title"]')).toHaveText(title)
-}
-
-function modeSwitch(page: Page, name: 'Blocks' | 'Page'): Locator {
-  return page.getByRole('radiogroup', { name: 'Editing mode' }).getByRole('radio', { name })
-}
-
-async function openInPageMode(page: Page, title: string, count: number): Promise<void> {
-  await openViaPalette(page, title)
-  await modeSwitch(page, 'Page').click()
-  await expect(page.locator(`${EDITOR} [data-page-block]`)).toHaveCount(count)
 }
 
 /** The page as the backend holds it: live blocks in document order, as `[text, depth]`. */
@@ -179,7 +156,7 @@ test.describe('page mode takes in what block mode does (#5691) @editor @pages', 
     await expect(page.locator(`${EDITOR} [data-page-block] strong`)).toHaveText('bold')
     await expect(page.locator(`${EDITOR} [data-page-block] a`)).toHaveText('link')
 
-    await openViaPalette(page, 'Getting Started')
+    await openPageByTitle(page, 'Getting Started')
     await openInPageMode(page, title, 5)
     expect(await backend(page, pageId)).toEqual(expected)
     await expect
@@ -211,7 +188,7 @@ test.describe('page mode takes in what block mode does (#5691) @editor @pages', 
     const markers = page.locator(`${EDITOR} [data-page-block] > [data-testid="list-marker"]`)
     await expect(markers).toHaveCount(2)
 
-    await openViaPalette(page, 'Getting Started')
+    await openPageByTitle(page, 'Getting Started')
     await openInPageMode(page, title, 2)
     expect(await listStyles(page, pageId)).toEqual(bulleted)
     await expect(markers).toHaveCount(2)

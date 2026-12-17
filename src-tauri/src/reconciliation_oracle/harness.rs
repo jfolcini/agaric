@@ -35,14 +35,8 @@ pub struct OracleCoverage {
     /// This counts the blocks for which the walk actually had to climb.
     pub blocks_owned_by_another_page: i64,
     /// `attachments` rows carrying a non-NULL `content_hash` — the rows that
-    /// can produce a blob obligation at all. NOT scoped to live rows: a
-    /// soft-deleted row still keeps its bytes and its blob mapping alive
-    /// (see [`rebuild_attachment_blobs_from_base`]).
+    /// can produce a blob obligation at all.
     pub hashed_attachment_rows: i64,
-    /// `attachments` rows with `deleted_at` set. The tombstone arm of the
-    /// blob rebuild is only exercised when this is non-zero, so tests that
-    /// claim to cover it assert on it.
-    pub soft_deleted_attachment_rows: i64,
     /// Rows in `attachment_blobs`.
     pub attachment_blob_rows: i64,
     /// Rows in `page_link_cache` — what incremental maintenance produced.
@@ -108,11 +102,6 @@ pub async fn oracle_coverage(pool: &SqlitePool) -> Result<OracleCoverage, AppErr
     // dynamic-sql: static SQL, test-only oracle read-back.
     let hashed_attachment_rows: i64 =
         sqlx::query_scalar("SELECT COUNT(*) FROM attachments WHERE content_hash IS NOT NULL")
-            .fetch_one(pool)
-            .await?;
-    // dynamic-sql: static SQL, test-only oracle read-back.
-    let soft_deleted_attachment_rows: i64 =
-        sqlx::query_scalar("SELECT COUNT(*) FROM attachments WHERE deleted_at IS NOT NULL")
             .fetch_one(pool)
             .await?;
     // dynamic-sql: static SQL, test-only oracle read-back.
@@ -195,7 +184,6 @@ pub async fn oracle_coverage(pool: &SqlitePool) -> Result<OracleCoverage, AppErr
         live_page_blocks,
         blocks_owned_by_another_page,
         hashed_attachment_rows,
-        soft_deleted_attachment_rows,
         attachment_blob_rows,
         page_link_cache_rows,
         page_link_edges,

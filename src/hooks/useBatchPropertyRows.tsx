@@ -27,14 +27,37 @@
  * current window AND purges any cached id outside the window, since neither
  * signal is id-scoped — the mutation that triggered it may belong to an
  * id that isn't currently windowed, and only the window gets refetched.
+ *
+ * ## List styles shown before they are written (#7457)
+ *
+ * A `listStyle` write (`setListStyle`, `showListStyle`) patches the cache at
+ * once and holds the style over any fetch that answers before the write
+ * settles; a refused write puts back the style it replaced. The cache is
+ * readable through the provider's `ref` (`peek`), which is how the keyboard,
+ * mounted above the provider, reads a block's style.
  */
 
-import type { ReactElement, ReactNode } from 'react'
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import type { ReactElement, ReactNode, Ref } from 'react'
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useImperativeHandle,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 
 import { unwrap } from '@/lib/app-error'
 import type { PropertyList, PropertyRow } from '@/lib/bindings'
 import { commands } from '@/lib/bindings'
+import {
+  type ListStyle,
+  listStyleFromRows,
+  onListStyleShown,
+  withListStyle,
+} from '@/lib/list-style'
 import { logger } from '@/lib/logger'
 
 interface BatchPropertiesValue {
@@ -59,7 +82,13 @@ export const BatchPropertiesContext = createContext<BatchPropertiesValue | null>
 // defaults to `false` (nothing is loading if nothing is fetching).
 const BatchPropertiesLoadingContext = createContext<boolean>(false)
 
+/** The provider's cache, read synchronously: a block's rows as they show now. */
+export interface BatchPropertiesPeek {
+  peek: (blockId: string) => PropertyRow[] | undefined
+}
+
 interface ProviderProps {
+  ref?: Ref<BatchPropertiesPeek>
   /** Block IDs to fetch properties for. Order does not matter. */
   blockIds: string[]
   /**
@@ -128,6 +157,7 @@ function mergeFetchedIntoCache(
 }
 
 export function BatchPropertiesProvider({
+  ref,
   blockIds,
   invalidationKey,
   children,
@@ -151,6 +181,30 @@ export function BatchPropertiesProvider({
   // makes it stale. Ids asked for and not yet answered are not asked again.
   const generationRef = useRef(0)
   const inFlightRef = useRef(new Set<string>())
+  // List styles shown and not yet written: a fetch answering meanwhile may
+  // have read from before the write.
+  const shownRef = useRef(new Map<string, ListStyle>())
+
+  useImperativeHandle(ref, () => ({ peek: (blockId) => cacheRef.current.get(blockId) }), [])
+
+  useEffect(() => {
+    const show = (blockId: string, style: ListStyle) => {
+      const map = new Map(cacheRef.current)
+      map.set(blockId, withListStyle(map.get(blockId) ?? [], style))
+      cacheRef.current = map
+      setPropertiesByBlock(map)
+    }
+    return onListStyleShown((blockId, style) => {
+      const before = listStyleFromRows(cacheRef.current.get(blockId))
+      const shown = shownRef.current
+      shown.set(blockId, style)
+      show(blockId, style)
+      return (written) => {
+        if (shown.get(blockId) === style) shown.delete(blockId)
+        if (!written) show(blockId, before)
+      }
+    })
+  }, [])
 
   // Sort + join produces a stable key that only changes when the
   // membership of blockIds changes. Avoids re-fetching on every render
@@ -228,6 +282,9 @@ export function BatchPropertiesProvider({
       .then(unwrap)
       .then((record) => {
         if (generation !== generationRef.current) return
+        for (const [id, style] of shownRef.current) {
+          if (idsToFetch.includes(id)) record[id] = withListStyle(record[id] ?? [], style)
+        }
         const { map, changed } = mergeFetchedIntoCache(cacheRef.current, idsToFetch, record)
         cacheRef.current = map
         if (changed) setPropertiesByBlock(map)

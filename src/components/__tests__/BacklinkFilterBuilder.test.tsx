@@ -40,7 +40,7 @@ import { useSpaceStore } from '@/stores/space'
 // Radix Select is mocked globally via the shared mock in src/test-setup.ts
 // (see src/__tests__/mocks/ui-select.tsx).
 
-// `HasTagFilterForm` calls `commands.listTagsByPrefix` from `@/lib/bindings`
+// `AddFilterRow` and the tag picker call `commands.listTagsByPrefix` from `@/lib/bindings`
 // directly (positional `(prefix, limit, scope)`; the hand-written wrapper was
 // retired, #4411) and unwraps the `Result` envelope — resolve the
 // `{ status: 'ok', data }` shape.
@@ -73,13 +73,13 @@ const defaultProps: BacklinkFilterBuilderProps = {
 }
 
 type RenderOptions = Partial<BacklinkFilterBuilderProps> & {
-  /** What the add-filter row's tag load returns; pass only when the test opens the row. */
+  /** What every tag listing returns: the add-filter row's load and the tag picker's search. */
   tags?: Array<{ id: string; name: string }>
 }
 
 function renderBuilder({ tags, ...overrides }: RenderOptions = {}) {
   if (tags) {
-    mockListTagsByPrefix.mockResolvedValueOnce({
+    mockListTagsByPrefix.mockResolvedValue({
       status: 'ok',
       data: tags.map((tag) => ({ tag_id: tag.id, name: tag.name, usage_count: 0, updated_at: '' })),
     })
@@ -804,7 +804,7 @@ describe('BacklinkFilterBuilder', () => {
       // Open tag search popover (trigger shows "Alpha" since tagValue defaults to TAG_A)
       await user.click(screen.getByRole('button', { name: 'Alpha' }))
       // Select TAG_B from the popover
-      await user.click(screen.getByRole('option', { name: 'Beta' }))
+      await user.click(await screen.findByRole('option', { name: 'Beta' }))
 
       await user.click(screen.getByRole('button', { name: /Apply filter/i }))
 
@@ -1213,7 +1213,7 @@ describe('BacklinkFilterBuilder', () => {
       await user.click(screen.getByRole('button', { name: 'Project' }))
 
       // Both tags should be visible as options
-      expect(screen.getByRole('option', { name: 'Project' })).toBeInTheDocument()
+      expect(await screen.findByRole('option', { name: 'Project' })).toBeInTheDocument()
       expect(screen.getByRole('option', { name: 'Review' })).toBeInTheDocument()
     })
 
@@ -1571,7 +1571,7 @@ describe('BacklinkFilterBuilder', () => {
       await user.click(screen.getByRole('button', { name: 'Project' }))
 
       // Type in search
-      const searchInput = screen.getByLabelText('Search tags...')
+      const searchInput = screen.getByLabelText(i18n.t('search.searchTags'))
       await user.type(searchInput, 'proj')
 
       // Wait for the debounced IPC call
@@ -1584,31 +1584,7 @@ describe('BacklinkFilterBuilder', () => {
       })
     })
 
-    // Flake hardening. Two changes together remove the race:
-    //   1. Pre-seed `listTagsByPrefix` with the same `tagsData` shape so
-    //      the 150 ms debounced IPC's `setTagSearchResults` swaps `items`
-    //      to an array whose keys match the initial `tags` prop — no
-    //      `CommandItem` remount around the click.
-    //   2. Sync on the IPC mock BEFORE clicking the option so the
-    //      `tagSearchLoading` flicker has already settled; then assert on
-    //      the trigger-button label flipping to "Review", which only
-    //      happens if `handleSelect` actually ran. Radix's outside-click
-    //      path can satisfy the old popover-unmount waitFor without
-    //      `handleSelect` having fired, hiding the missed click.
-    function preseedTagSearchMock(): void {
-      mockListTagsByPrefix.mockResolvedValue({
-        status: 'ok',
-        data: tagsData.map((t) => ({
-          tag_id: t.id,
-          name: t.name,
-          usage_count: 0,
-          updated_at: '',
-        })),
-      } as never)
-    }
-
     it('selects a tag from popover and sets tagValue', async () => {
-      preseedTagSearchMock()
       const user = userEvent.setup()
       const onFiltersChange = vi.fn()
       renderBuilder({ tags: tagsData, onFiltersChange })
@@ -1617,10 +1593,7 @@ describe('BacklinkFilterBuilder', () => {
       await user.selectOptions(screen.getByLabelText('Filter category'), 'has-tag')
 
       await user.click(screen.getByRole('button', { name: 'Project' }))
-      await waitFor(() => {
-        expect(mockListTagsByPrefix).toHaveBeenCalled()
-      })
-      await user.click(screen.getByRole('option', { name: 'Review' }))
+      await user.click(await screen.findByRole('option', { name: 'Review' }))
 
       await waitFor(() => {
         expect(screen.getByRole('button', { name: 'Review' })).toBeInTheDocument()
@@ -1628,7 +1601,6 @@ describe('BacklinkFilterBuilder', () => {
     })
 
     it('creates HasTag filter when tag is selected and Apply clicked', async () => {
-      preseedTagSearchMock()
       const user = userEvent.setup()
       const onFiltersChange = vi.fn()
       renderBuilder({ tags: tagsData, onFiltersChange })
@@ -1637,10 +1609,7 @@ describe('BacklinkFilterBuilder', () => {
       await user.selectOptions(screen.getByLabelText('Filter category'), 'has-tag')
 
       await user.click(screen.getByRole('button', { name: 'Project' }))
-      await waitFor(() => {
-        expect(mockListTagsByPrefix).toHaveBeenCalled()
-      })
-      await user.click(screen.getByRole('option', { name: 'Review' }))
+      await user.click(await screen.findByRole('option', { name: 'Review' }))
 
       await waitFor(() => {
         expect(screen.getByRole('button', { name: 'Review' })).toBeInTheDocument()

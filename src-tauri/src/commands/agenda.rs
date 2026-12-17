@@ -45,9 +45,7 @@ pub async fn count_agenda_batch_by_source_inner(
     let dates_json = serde_json::to_string(&dates)?;
     let scope_param = scope.space_id().as_str();
     // ?2 (space filter) drives the shared space-filter clause.
-    // The literal mirrors
-    // [`agaric_store::space_filter_canonical::SPACE_FILTER_CANONICAL`] and filters
-    // on the first-class `b.space_id` column (#533, migration 0086).
+    // Filters on the first-class `b.space_id` column (#533, migration 0086).
     let rows = sqlx::query!(
         "SELECT ac.date, ac.source, COUNT(*) AS \"cnt!: i64\" \
          FROM agenda_cache ac \
@@ -299,7 +297,7 @@ async fn fetch_cached_projected_agenda(
     // dynamic-sql: 14-column projected-agenda cache join decoded into a positional tuple (no FromRow struct)
     let cached: Vec<CachedProjectedAgendaRow> = sqlx::query_as(
         // ?7 (space_id) drives the shared space-filter clause.
-        // Mirrors `agaric_store::space_filter_canonical::SPACE_FILTER_CANONICAL` — kept inline because this
+        // Kept inline because this
         // query uses dynamic-typed `query_as`. Filters on the first-class
         // `b.space_id` column (#533, migration 0086).
         "SELECT pac.block_id, pac.projected_date, pac.source,
@@ -600,7 +598,7 @@ async fn fetch_repeating_blocks(
     // never surfaces in agenda / Google Calendar results.  `b.page_id`
     // is the denormalised root-page column (migration 0027).
     // ?1 (space_id) drives the shared space-filter clause.
-    // Mirrors `agaric_store::space_filter_canonical::SPACE_FILTER_CANONICAL` — kept inline because
+    // Kept inline because
     // `sqlx::query_as!` requires a string literal directly. Filters on the
     // first-class `b.space_id` column (#533, migration 0086).
     //

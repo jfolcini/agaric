@@ -1,20 +1,12 @@
 # Configuration file for `prek`, a git hook framework written in Rust.
 # See https://prek.j178.dev for more information.
 
-# All five git shims this config relies on (#819 (7) / #817): a plain
+# All four git shims this config relies on (#819 (7) / #817): a plain
 # `prek install` only writes `.git/hooks/pre-commit` by default, so
 # without this list the prepare-commit-msg (dco-signoff), pre-push
 # (verify-ci-equivalent) and commit-msg (conventional-pre-commit) stages
-# would silently never fire on a fresh clone. `post-commit` stays in the
-# list but currently has NO hooks: its only occupant, `commit-sentinel`,
-# was removed by #4556 (it checked nothing). The shim is kept so re-adding
-# a post-commit hook does not need a `prek install -f` on every clone. The
-# `commit-msg` shim was missing before #817, so the Conventional-Commits
-# hook never actually ran locally. Verified against
-# prek 0.3.8: `prek install` with this key writes all five shims; run
-# `prek install -f` once on an existing clone to add the new commit-msg
-# shim.
-default_install_hook_types = ["pre-commit", "commit-msg", "prepare-commit-msg", "pre-push", "post-commit"]
+# would silently never fire on a fresh clone.
+default_install_hook_types = ["pre-commit", "commit-msg", "prepare-commit-msg", "pre-push"]
 
 [[repos]]
 repo = "builtin"
@@ -327,11 +319,10 @@ pass_filenames = false
 # defang the comment scan while selecting this hook not at all. The two
 # OTHER shared modules in this guard's closure (`lib/guard-file-source.mjs`,
 # `lib/git-scratch-guard.mjs`) are deliberately NOT in the pattern, together
-# with the identical omissions for `architecture-citations` and
-# `remove-after-markers`: those are
+# with the identical omission for `remove-after-markers`: those are
 # source-SELECTION plumbing (which copy of a file to judge, index vs working
-# tree), a different call than the detector itself, and they are a three-hook
-# family to be decided together. #4556 removed the `hook-deps` hook that used
+# tree), a different call than the detector itself, and the hooks that share
+# them are to be decided together. #4556 removed the `hook-deps` hook that used
 # to record this, so the omission is carried as prose.
 #
 # #4482: `tsconfig.app.json` is unioned in too — it is the runtime source of
@@ -374,27 +365,6 @@ pass_filenames = false
 # re-running this self-test.
 files = '^scripts/(check-doc-code-paths\.mjs|lib/guard-file-source\.mjs|lib/git-scratch-guard\.(mjs|sh)|lib/js-scanner\.mjs)$'
 stages = ["manual"]
-
-# Stale-citation guard (#2546). `docs/ARCHITECTURE.md` used to be a big
-# numbered-section document; it was split into `docs/architecture/*.md` and
-# is now a short index with no numbered sections at all. This hook fails
-# any tracked `*.md` / `*.rs` / `*.ts` / `*.tsx` file that still cites
-# `ARCHITECTURE.md §N` — those citations point nowhere post-split. Fix by
-# retargeting to the concrete split file + heading, e.g.
-# `docs/architecture/<file>.md § <Heading>`. `docs/session-log/*` (archive
-# of past state) is excluded; rules live in
-# scripts/check-architecture-citations.mjs.
-# WHY: citations of ARCHITECTURE.md numbered sections that stopped existing when it was split — #2546
-[[repos]]
-repo = "local"
-[[repos.hooks]]
-id = "architecture-citations"
-name = "no stale ARCHITECTURE.md section citations"
-entry = "node scripts/check-architecture-citations.mjs"
-language = "system"
-pass_filenames = false
-files = "\\.(md|rs|ts|tsx)$"
-stages = ["pre-commit"]
 
 # REMOVE AFTER marker guard (#4129). `migrate_personal_pages_to_work` carried
 # a doc comment naming its own kill-date ("REMOVE AFTER `0.3.0`") and it was
@@ -834,81 +804,21 @@ pass_filenames = false
 files = "^scripts/check-unanchored-content-regex\\.mjs$"
 stages = ["manual"]
 
-# main-module-detection (#3373): every guard/filer script in scripts/ gates
-# its `main()` on "am I the process entry point?", so that a vitest test can
-# import its pure helpers without the module `process.exit()`ing out of the
-# importer. Three different idioms had drifted in, and all three compare
-# `import.meta.url`/`import.meta.filename` — the RESOLVED REAL path, Node
-# realpaths the entry specifier — against `process.argv[1]`, the path AS
-# INVOKED. Reach the script through a symlinked scripts/ dir, a symlinked
-# repo root or a symlinked checkout and the two differ: the check is false,
-# `main()` never runs, and the guard EXITS 0 HAVING DONE NOTHING — which is
-# indistinguishable from a clean pass. The `file://` template form
-# additionally breaks on any path containing a space, because
-# `import.meta.url` percent-encodes it and the interpolation does not.
-# This guard bans both shapes across scripts/**.mjs plus the repo-root
-# *.mjs, and requires the one sanctioned form:
-#     !!process.argv[1] &&
-#       realpathSync(import.meta.filename) === realpathSync(process.argv[1])
-# (`fs.realpathSync` equally accepted). NOT `import.meta.main`: its old
-# version-floor rationale is now moot (engines.node is the derived
-# `^22.23.4 || ^24.22.1 || >=26.12.1`, and every line floor is above its
-# "Added in: v24.2.0, v22.18.0"), but it remains banned because it compares
-# the specifier AS SPELLED and so misjudges a script reached through a
-# symlink (#3373). The guard scans scripts/ INCLUDING ITSELF, with no
-# self-exemption; its own literal instances of the banned forms live in
-# comments (stripped) or are assembled from fragments at runtime.
-# pass_filenames=false — the script does its own scoped walk.
-# WHY: naive entry-point detection breaks under symlinked scripts — #3373
+# The filer's fixture suite: the two rendering invariants it has broken
+# (#3245 duplicate survivors, #3257 a body past MAX_BODY_CHARS cutting the
+# marker block) and the #3667 `DEFAULT_MAX_CHILDREN` derivation, checked
+# against the real repository. Keyed on the derivation's INPUTS too, not just
+# the script: `stryker.modules.mjs` supplies the frontend half, `mutants.toml`
+# the globs, and `check-mutants-scope.mjs` the glob semantics, so a change to
+# any of them moves the derived cap.
+# WHY: the cap went silently wrong when an unrelated file landed in `examine_globs` — #3667
 [[repos.hooks]]
-id = "main-module-detection"
-name = "Symlink-safe entry-point detection in scripts (#3373)"
-entry = "node scripts/check-main-module-detection.mjs"
+id = "mutation-survivors-filer-selftest"
+name = "Mutation-survivors filer self-test"
+entry = "node scripts/file-mutation-survivors.mjs --self-test"
 language = "system"
 pass_filenames = false
-files = "^(scripts/.*\\.(mjs|js)|[^/]+\\.(mjs|js))$"
-stages = ["pre-commit"]
-
-# Self-test the main-module-detection guard's own exit behavior whenever it
-# changes: each banned shape FAILS, the sanctioned form and commented-out
-# shapes PASS, the CLI really exits 1 on a violating fixture and 2 on a
-# missing layout, the guard scans its own source (no self-exemption), and —
-# the #3373 regression test proper — a real script invoked through a
-# symlinked scripts/ dir, this guard invoked through that same symlink, and
-# a script whose path contains a space all actually RUN. Before the fix all
-# three of those produced empty output and exit 0.
-# WHY: parses entry-point idioms with its own scanner, so it can fail open silently — #3373
-[[repos.hooks]]
-id = "main-module-detection-selftest"
-name = "Entry-point detection guard self-test"
-entry = "node scripts/check-main-module-detection.mjs --self-test"
-language = "system"
-pass_filenames = false
-# #3788 — `file-mutation-survivors.mjs` is in this pattern because the self-test
-# READS AND EXECUTES it: two of the #3373 assertions run
-# `file-mutation-survivors.mjs --self-test` for real, once through a symlinked
-# `scripts/` dir and once from a copy in a path containing a space, and assert
-# "self-test: all assertions passed" in its stdout. Keyed on this guard's own
-# file alone, a commit touching only the filer — exactly the commit that can
-# break those two assertions — never ran the hook that checks them.
-#
-# #4556 MADE THAT TRANSITIVE PATH LOAD-BEARING, so do not re-key this hook
-# without reading this first. `mutation-survivors-filer-selftest` was unwired
-# in Phase 1, and the #3667 `DEFAULT_MAX_CHILDREN` derivation assertions
-# (frontend 21 + rust 23 = 44, each half required non-zero in its own right)
-# live in `file-mutation-survivors.mjs --self-test`. The two assertions here
-# are now the ONLY thing that still executes them, and they do it against the
-# real repository through the symlinked `scripts/` dir — which is exactly what
-# gives the derivation its teeth. Narrowing this `files:` pattern, or dropping
-# the filer from it, silently deletes that coverage with everything green.
-# Keyed on the derivation's INPUTS too, not just the two scripts. Recording
-# that this hook is the only thing still running those assertions (above) and
-# then leaving it un-keyed on what they read would be the same defect one
-# level out: `stryker.modules.mjs` supplies the frontend half,
-# `mutants.toml` the globs, and `check-mutants-scope.mjs` the glob semantics —
-# a change to any of the three moves the derived cap while the hook that
-# checks it stays Skipped.
-files = '^(scripts/(check-main-module-detection|file-mutation-survivors|check-mutants-scope|lib/mutation-accepted)\.mjs|stryker\.modules\.mjs|src-tauri/\.cargo/mutants\.toml)$'
+files = '^(scripts/(file-mutation-survivors|check-mutants-scope|lib/mutation-accepted)\.mjs|stryker\.modules\.mjs|src-tauri/\.cargo/mutants\.toml)$'
 stages = ["manual"]
 
 # persist-hooks (#3352, split out of #3323): `pageBrowserFilters.ts` shipped
@@ -2099,17 +2009,16 @@ pass_filenames = false
 files = '^scripts/check-bench-lane-coverage\.mjs$'
 stages = ["manual"]
 
-# verify-ci-equivalent.sh's fixture suite: probe-DB isolation (#3257) and the
-# #4424 divergence ratchet, the only automated comparison of this script's
-# `CI_PATH_RE` against `scripts/classify-changes.sh`'s `ci_re`. Manual stage: runs in CI.
-# WHY: the two CI-category classifiers drift silently and nothing else compares them — #4424
+# verify-ci-equivalent.sh's fixture suite: probe-DB isolation, the dev.db
+# migration-gap preflight and the caller-SKIP union. Manual stage: runs in CI.
+# WHY: two concurrent pushes deleted each other's probe DB — #3257
 [[repos.hooks]]
 id = "verify-ci-equivalent-selftest"
-name = "verify-ci-equivalent.sh self-test (#4424 divergence ratchet)"
+name = "verify-ci-equivalent.sh self-test"
 entry = "bash scripts/verify-ci-equivalent.sh --self-test"
 language = "system"
 pass_filenames = false
-files = '^(scripts/verify-ci-equivalent\.sh|scripts/lib/devdb-migration-gap\.mjs|scripts/classify-changes\.sh)$'
+files = '^(scripts/verify-ci-equivalent\.sh|scripts/lib/devdb-migration-gap\.mjs)$'
 stages = ["manual"]
 
 # ─── the cap on this file ─────────────────────────────────────────

@@ -101,7 +101,7 @@
 // (bad args, absent/unparseable `needs` payload, a `gh` call failing).
 
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -1438,15 +1438,7 @@ function writeNotifyOrSync({
   )
 }
 
-// Entry-point detection in the one sanctioned form (#3373): both sides
-// realpath'd. The banned `file://` template form was live here when #3374's
-// watchdog was verified against a checkout whose `scripts/` was a symlink —
-// this script exited 0 having filed nothing, silently, the exact bug class the
-// reporter exists to remove. #3376 landed the same fix on `main` first, so
-// this note is all that remains of it here.
-const isMainModule =
-  !!process.argv[1] && realpathSync(import.meta.filename) === realpathSync(process.argv[1])
-if (isMainModule) {
+if (import.meta.main) {
   try {
     main()
   } catch (err) {

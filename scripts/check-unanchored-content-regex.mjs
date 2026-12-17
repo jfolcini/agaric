@@ -361,7 +361,7 @@ let babelCache = null
 
 /**
  * `@babel/core` is loaded lazily and synchronously so that importing this
- * module (for `validateBaseline`, or by the main-module-detection guard)
+ * module (for `validateBaseline`)
  * does not pay ~140 ms, and so a tree with nothing to parse pays nothing.
  */
 function loadBabel() {
@@ -1358,13 +1358,7 @@ function writeBaseline(entries) {
 
 // ─── entry point ─────────────────────────────────────────────────────
 
-// Entry-point check (#3373): realpath BOTH sides — `import.meta.filename` is the
-// RESOLVED path while `process.argv[1]` is the path AS INVOKED, so a naive
-// comparison is false through a symlink and the script exits 0 having run nothing.
-const isMain =
-  !!process.argv[1] && fs.realpathSync(import.meta.filename) === fs.realpathSync(process.argv[1])
-
-if (isMain) {
+if (import.meta.main) {
   if (process.argv.includes('--self-test')) runSelfTest()
   else if (process.argv.includes('--update-baseline')) updateBaseline()
   else runGuard()

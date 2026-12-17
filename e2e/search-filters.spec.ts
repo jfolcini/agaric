@@ -132,9 +132,9 @@ test.describe('Filter chip lifecycle @search', () => {
 // ===========================================================================
 
 const MARK = 'quokka'
-const TAG_WORK_ID = '000000000000000000000TAG01'
-const TAG_PERSONAL_ID = '000000000000000000000TAG02'
-const PAGE_MEETINGS = '00000000000000000000PAGE05'
+const TAG_WORK_ID = SEED_IDS.TAG_WORK
+const TAG_PERSONAL_ID = SEED_IDS.TAG_PERSONAL
+const PAGE_MEETINGS = SEED_IDS.PAGE_MEETINGS
 
 type Seed = Omit<SearchSeed, 'content'>
 

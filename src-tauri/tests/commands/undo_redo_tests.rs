@@ -1888,7 +1888,7 @@ async fn restore_page_to_op_finds_delete_attachment_in_page_scope() {
         .unwrap();
     let target_seq = ops.last().unwrap().seq;
 
-    // Delete the attachment AFTER the target point (soft-delete, keeping the
+    // Delete the attachment AFTER the target point (the op only, keeping the
     // row so the attachments-based EXISTS subquery can still resolve it).
     let del_ts = agaric_lib::db::now_ms();
     op_log::append_local_op_at(
@@ -1903,13 +1903,6 @@ async fn restore_page_to_op_finds_delete_attachment_in_page_scope() {
     )
     .await
     .unwrap();
-
-    sqlx::query("UPDATE attachments SET deleted_at = ? WHERE id = ?")
-        .bind(del_ts)
-        .bind(att_id)
-        .execute(&pool)
-        .await
-        .unwrap();
 
     // Also edit the child block after target (reversible)
     edit_block_inner(&pool, DEV, &mat, child.id.clone(), "child edited".into())

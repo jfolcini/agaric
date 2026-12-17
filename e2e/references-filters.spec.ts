@@ -27,9 +27,9 @@ import {
 
 // `SEED_IDS` in src/lib/tauri-mock/seed.ts. Quick Notes' seeded block already
 // links to Getting Started, so the panel lists five references.
-const GETTING_STARTED = '00000000000000000000PAGE01'
-const MEETINGS = '00000000000000000000PAGE05'
-const TAG_WORK = '000000000000000000000TAG01'
+const GETTING_STARTED = SEED_IDS.PAGE_GETTING_STARTED
+const MEETINGS = SEED_IDS.PAGE_MEETINGS
+const TAG_WORK = SEED_IDS.TAG_WORK
 
 /** Tasks on Projects (A, B, C) and Meetings (D), each linking to Getting Started. */
 async function seedTasks(page: Page): Promise<void> {

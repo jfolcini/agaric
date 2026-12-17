@@ -264,7 +264,6 @@ import {
   mkdtempSync,
   readFileSync,
   readdirSync,
-  realpathSync,
   rmSync,
   writeFileSync,
 } from 'node:fs'
@@ -1880,13 +1879,7 @@ export function validateBaseline(baseline) {
 
 // ─── entry point ──────────────────────────────────────────────────────
 
-// Entry-point check (#3373): realpath BOTH sides — `import.meta.filename` is the
-// RESOLVED path while `process.argv[1]` is the path AS INVOKED, so a naive
-// comparison is false through a symlink and the script exits 0 having run nothing.
-const isMainModule =
-  !!process.argv[1] && realpathSync(import.meta.filename) === realpathSync(process.argv[1])
-
-if (isMainModule) {
+if (import.meta.main) {
   const argv = process.argv.slice(2)
   const rootFlag = argv.indexOf('--root')
   const root = rootFlag >= 0 ? path.resolve(argv[rootFlag + 1] ?? '') : ROOT

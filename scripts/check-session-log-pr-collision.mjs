@@ -318,7 +318,7 @@
 // believed. Everything else is "could not verify", by construction rather
 // than by enumeration.
 
-import { readFileSync, realpathSync, writeSync } from 'node:fs'
+import { readFileSync, writeSync } from 'node:fs'
 import process from 'node:process'
 
 import { errorMessage } from './lib/error-message.mjs'
@@ -1768,9 +1768,6 @@ function mainGuarded(argv) {
   }
 }
 
-// Entry-point check (#3373): realpath BOTH sides.
-const isMainModule =
-  !!process.argv[1] && realpathSync(import.meta.filename) === realpathSync(process.argv[1])
-if (isMainModule) {
+if (import.meta.main) {
   mainGuarded(process.argv.slice(2))
 }

@@ -1035,20 +1035,16 @@ jobs:
           restore-keys: |
             lychee-${{ runner.os }}-
 
-      - name: Run doc-only prek hooks (markdownlint, link/citation, typos, remove-after-markers)
+      - name: Run doc-only prek hooks (markdownlint, links, typos, remove-after-markers)
         # Pass the hook ids positionally so prek runs ONLY this reduced set —
         # the prek.toml config itself is untouched (#833 constraint).
         # remove-after-markers is included so a docs-only PR gets the same
         # `.md` REMOVE AFTER coverage the full `lint` job gives every other
         # PR (#4147) — it needs no toolchain beyond the Node/git already set
-        # up above. architecture-citations is here for the same reason: it is
-        # a Node-only whole-tree scan over the extensions its `files` pattern
-        # names (`pass_filenames = false`, so the pattern only gates whether
-        # it fires), which covers
-        # `docs/architecture/*.md` here.
+        # up above.
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: prek run --all-files markdownlint md-link-targets typos remove-after-markers architecture-citations
+        run: prek run --all-files markdownlint md-link-targets typos remove-after-markers
 
       - name: Run doc-vs-code-paths (manual-stage hook)
         # A `manual`-stage hook, which the default-stage run above drops

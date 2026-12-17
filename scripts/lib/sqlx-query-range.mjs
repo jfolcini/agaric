@@ -12,7 +12,6 @@
 // that newly compiles an unchanged query; CI's `lint` job is the gate.
 
 import { execFileSync } from 'node:child_process'
-import { realpathSync } from 'node:fs'
 
 import { stripRustComments } from './rust-scan.mjs'
 
@@ -304,10 +303,7 @@ function findWrappers(head, git) {
   return names
 }
 
-const isMainModule =
-  !!process.argv[1] && realpathSync(import.meta.filename) === realpathSync(process.argv[1])
-
-if (isMainModule) {
+if (import.meta.main) {
   const [base, head, ...extra] = process.argv.slice(2)
   if (!base || !head || extra.length > 0) {
     process.stderr.write('usage: sqlx-query-range.mjs <base> <head>\n')

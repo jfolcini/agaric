@@ -84,6 +84,8 @@ export const COMMANDS_BACKEND_ONLY: Readonly<Record<string, string>> = {
   revert_ops: MOCK_STUB,
   restore_page_to_op: MOCK_STUB,
   compact_op_log_cmd: MOCK_STUB,
+  edit_blocks_batch: MOCK_STUB,
+  import_bibliography: MOCK_STUB,
 }
 
 /** MUST match `RETURN_SHAPE` in the Rust twin. */

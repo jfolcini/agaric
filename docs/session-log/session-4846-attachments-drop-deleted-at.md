@@ -1,0 +1,10 @@
+# Session 4846 — drop the dead `attachments.deleted_at` column (#7457)
+
+Item BE-STORE-3 of the 2026-12-16 architecture review, maintainer-approved: nothing in production ever wrote `attachments.deleted_at` (`delete_attachment` and its op handler hard-delete), so every reader filtered on a value that was always NULL.
+
+- **Migration 0139** is a plain `ALTER TABLE attachments DROP COLUMN deleted_at`. No index, trigger, view, CHECK or FK names the column (0094 dropped the last partial index over it), so no table rebuild. The tauri mock never modelled the column.
+- **Readers removed:** the `deleted_at IS NULL` filters in `sync_files::find_missing_attachments`, `markdown_export` (both `held` queries), `markdown_import_merge_source::held_files`, `mirror::assets::attachments`, the blob backfill's candidate SELECT (its live-before-tombstone canonical sort became `ORDER BY id`), the reconciliation oracle's `BaseAttachment.deleted_at` / `soft_deleted_referrer_ids`, the oracle harness's `soft_deleted_attachment_rows`, the bench, and the test queries that carried the filter.
+- **Tests deleted** because they only pinned the dead column: `soft_deleted_attachment_row_still_holds_its_blob_and_bytes`, `oracle_reports_a_blob_row_missing_for_a_tombstoned_referrer`, `list_attachments_returns_rows_with_deleted_at_set`, `find_missing_excludes_deleted_attachments`. `undo_redo_tests` no longer stamps the column before a page restore.
+- **Left alone:** the Loro engine's attachment `deleted_at` field (`loro/engine/attachments.rs`) and every reader of it (`repair.rs`, `repair/attachments.rs`, the oracle's `engine.attachments.deleted_at` divergence). It is the engine's live tombstone that keeps a delete from losing to a concurrent add, a different concept from the dead SQL column. `db/recovery.rs` reads no `attachments.deleted_at`.
+
+Red: `just test-be -E 'test(attachments_0139_drop_deleted_at_keeps_rows_7457)'` before the migration existed failed on the column-list assertion (`deleted_at` still present). Verification: `just gen-sqlx`, the targeted `test(attachment) | test(migration) | test(reconciliation)` run, `just clippy`.

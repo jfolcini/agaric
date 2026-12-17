@@ -179,7 +179,7 @@ export const MODULES = {
   'vault-import': {
     setup: true,
     src: 'src/lib/vault-import.ts',
-    tests: ['src/lib/vault-import.test.ts'],
+    tests: ['src/lib/__tests__/vault-import.test.ts'],
   },
   // Exporter: the inverse. A survivor here is a lossy backup.
   'export-graph': {

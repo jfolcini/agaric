@@ -6,7 +6,7 @@
 //! that reads the `op_log` (and, for the materializer proptests (#1683), the materialised tables)
 //! rather than pure in-memory functions.
 //!
-//! Tier A proptests (`word_diff`, `space_filter_canonical`,
+//! Tier A proptests (`word_diff`,
 //! `loro::engine_proptest`) drive pure functions / a bare `LoroEngine`.
 //! Tier B is different: the function under test (`reverse::compute_reverse`,
 //! and later the materializer / sync apply paths) needs a *seeded op_log

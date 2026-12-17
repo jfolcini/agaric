@@ -9,11 +9,12 @@
 import type { Page } from '@playwright/test'
 import { devices } from '@playwright/test'
 
+import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import { activePopover, expect, test, waitForBoot } from './helpers'
 
 // SEED_IDS.BLOCK_PROJ_2 (src/lib/tauri-mock/seed.ts): "Fix login bug" on Projects, due
 // today with no scheduled date, so a reschedule writes its due date.
-const FIX_LOGIN_BUG = '0000000000000000000B10CK14'
+const FIX_LOGIN_BUG = SEED_IDS.BLOCK_PROJ_2
 
 const iPhone13 = devices['iPhone 13']
 

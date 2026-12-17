@@ -22,8 +22,8 @@ import {
  */
 
 const PAGE = 'Getting Started'
-const GS1 = '0000000000000000000B10CK01'
-const GS2 = '0000000000000000000B10CK02'
+const GS1 = SEED_IDS.BLOCK_GS_1
+const GS2 = SEED_IDS.BLOCK_GS_2
 const TAG_REF = /#\[([0-9A-Z]{26})\]/g
 
 interface TagRow {

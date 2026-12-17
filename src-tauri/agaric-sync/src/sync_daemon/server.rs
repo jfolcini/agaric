@@ -688,7 +688,6 @@ async fn offer_snapshot_catchup(
     let loro_state = orch.loro_state();
     match super::snapshot_transfer::try_offer_loro_snapshot_catchup(
         &mut session.send,
-        &mut session.recv,
         ctx.pool,
         &loro_state.registry,
         ctx.event_sink,
@@ -1299,8 +1298,7 @@ async fn handle_incoming_sync_inner(
     // before the flag is cleared on unwind.
     let mut _session_activity = None;
 
-    let event_sink_box: Box<dyn SyncEventSink> =
-        Box::new(super::SharedEventSink(Arc::clone(&event_sink)));
+    let event_sink_box: Box<dyn SyncEventSink> = Box::new(Arc::clone(&event_sink));
 
     let Some((opening, parts)) = recv_opening(&ctx, &mut session).await? else {
         return Ok(false);

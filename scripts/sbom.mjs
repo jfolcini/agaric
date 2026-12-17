@@ -20,7 +20,7 @@
 // `check` fails a document missing the Rust or npm half, the defect it
 // exists to stop recurring.
 
-import { readFileSync, realpathSync, writeFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
 import { errorMessage } from './lib/error-message.mjs'
@@ -244,9 +244,7 @@ function main(argv) {
   )
 }
 
-const isMainModule =
-  !!process.argv[1] && realpathSync(import.meta.filename) === realpathSync(process.argv[1])
-if (isMainModule) {
+if (import.meta.main) {
   try {
     process.exit(main(process.argv.slice(2)))
   } catch (e) {

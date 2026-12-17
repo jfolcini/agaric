@@ -11,6 +11,7 @@ import {
   expect,
   focusBlock,
   getConsoleErrors,
+  ipc,
   navigateToView,
   openPage,
   openPagePropertiesFromMenu,
@@ -40,19 +41,7 @@ import {
  *     context (text), project (select: alpha, beta, gamma)
  */
 
-const QUICK_NOTES = '00000000000000000000PAGE02'
-
-function ipc<T>(page: Page, cmd: string, args: unknown): Promise<T> {
-  return page.evaluate(
-    ({ c, a }) =>
-      (
-        window as unknown as {
-          __TAURI_INTERNALS__: { invoke: (c: string, a?: unknown) => Promise<unknown> }
-        }
-      ).__TAURI_INTERNALS__.invoke(c, a),
-    { c: cmd, a: args },
-  ) as Promise<T>
-}
+const QUICK_NOTES = SEED_IDS.PAGE_QUICK_NOTES
 
 function storedDefinition(page: Page, key: string): Promise<unknown> {
   return ipc(page, 'get_property_def', { spaceId: SEED_IDS.SPACE_PERSONAL, key })
@@ -641,8 +630,8 @@ test.describe('Per-space property definitions @editor @spaces @settings', () => 
 // ===========================================================================
 
 test.describe('Property definitions view usage count @editor @settings', () => {
-  const MTG_1 = '0000000000000000000B10CK17'
-  const MTG_2 = '0000000000000000000B10CK18'
+  const MTG_1 = SEED_IDS.BLOCK_MTG_1
+  const MTG_2 = SEED_IDS.BLOCK_MTG_2
 
   test.beforeEach(async ({ page }) => {
     await waitForBoot(page)
@@ -699,7 +688,7 @@ test.describe('Property definitions view usage count @editor @settings', () => {
 // ===========================================================================
 
 test.describe('Property definitions made and edited in Settings @settings @editor', () => {
-  const MTG_1 = '0000000000000000000B10CK17'
+  const MTG_1 = SEED_IDS.BLOCK_MTG_1
 
   test.beforeEach(async ({ page }) => {
     await waitForBoot(page)

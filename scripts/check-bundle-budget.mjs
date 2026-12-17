@@ -23,7 +23,7 @@
 // Exit: 0 = every chunk within budget; 1 = at least one chunk over, or a
 //       declared vendor chunk or its budget is missing.
 // ─────────────────────────────────────────────────────────────────────
-import { existsSync, readFileSync, readdirSync, realpathSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { gzipSync } from 'node:zlib'
 
@@ -198,6 +198,4 @@ function main() {
   return 0
 }
 
-const isMainModule =
-  !!process.argv[1] && realpathSync(import.meta.filename) === realpathSync(process.argv[1])
-if (isMainModule) process.exit(main())
+if (import.meta.main) process.exit(main())

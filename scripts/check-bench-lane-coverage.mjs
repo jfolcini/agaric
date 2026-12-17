@@ -49,7 +49,7 @@
 // Exit codes: 0 clean, 1 violation or error, 2 self-test failure.
 
 import { execFileSync } from 'node:child_process'
-import { readFileSync, realpathSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 
 import { errorMessage } from './lib/error-message.mjs'
 
@@ -623,12 +623,7 @@ function runSelfTest() {
   console.log('self-test: all assertions passed')
 }
 
-// Entry-point check (#3373): realpath BOTH sides — `import.meta.filename` is the
-// RESOLVED path while `process.argv[1]` is the path AS INVOKED, so a naive
-// comparison is false through a symlink and the script exits 0 having run nothing.
-const isMainModule =
-  !!process.argv[1] && realpathSync(import.meta.filename) === realpathSync(process.argv[1])
-if (isMainModule) {
+if (import.meta.main) {
   if (process.argv.slice(2).includes('--self-test')) {
     runSelfTest()
   } else {

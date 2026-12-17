@@ -29,11 +29,11 @@ import {
 
 const PAGE = 'Getting Started'
 // SEED_IDS in src/lib/tauri-mock/seed.ts
-const GS_1 = '0000000000000000000B10CK01'
-const GS_2 = '0000000000000000000B10CK02'
-const GS_3 = '0000000000000000000B10CK03'
-const GS_4 = '0000000000000000000B10CK04'
-const GS_5 = '0000000000000000000B10CK05'
+const GS_1 = SEED_IDS.BLOCK_GS_1
+const GS_2 = SEED_IDS.BLOCK_GS_2
+const GS_3 = SEED_IDS.BLOCK_GS_3
+const GS_4 = SEED_IDS.BLOCK_GS_4
+const GS_5 = SEED_IDS.BLOCK_GS_5
 
 const row = (page: Page, id: string) =>
   page.locator(`[data-testid="sortable-block"][data-block-id="${id}"]`)

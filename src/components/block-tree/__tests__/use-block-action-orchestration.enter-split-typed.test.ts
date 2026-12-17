@@ -46,8 +46,6 @@ function makeEditor(blockId: string, doc: string, split: { before: string; after
       stored = markdown
       baseline = markdown
     }),
-    updateListMarker: vi.fn(),
-    listMarker: vi.fn(() => ({ style: 'none' as const, ordinal: undefined })),
     unmount: vi.fn(() => {
       const changed = active !== null && (text !== stored || text !== baseline) ? text : null
       active = null
@@ -120,6 +118,7 @@ async function splitAndLeave(
         collapsedVisible: pageStore.getState().blocks as unknown as MountedBlocks,
         blocks: pageStore.getState().blocks,
         rovingEditor: handle,
+        listStyleOf: () => 'none',
         setFocused,
         setSelected: vi.fn(),
         handleFlush,

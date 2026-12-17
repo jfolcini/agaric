@@ -40,11 +40,7 @@ import {
 
 const PERSONAL = SEED_IDS.SPACE_PERSONAL
 // SEED_IDS (src/lib/tauri-mock/seed.ts): BLOCK_DAILY_3, BLOCK_PROJ_2, BLOCK_PROJ_4.
-const ERRAND_TASKS = [
-  '0000000000000000000B10CK10',
-  '0000000000000000000B10CK14',
-  '0000000000000000000B10CK16',
-]
+const ERRAND_TASKS = [SEED_IDS.BLOCK_DAILY_3, SEED_IDS.BLOCK_PROJ_2, SEED_IDS.BLOCK_PROJ_4]
 
 const ALL_TASKS = [
   'Buy groceries',
@@ -96,7 +92,7 @@ function check(choice: string) {
 }
 
 async function pickErrand(popover: Locator): Promise<void> {
-  await popover.getByRole('combobox', { name: 'Tag name', exact: true }).fill('errand')
+  await popover.getByRole('combobox', { name: 'Search tags...', exact: true }).fill('errand')
   await popover.getByRole('option', { name: /^errand/ }).click()
 }
 
@@ -176,11 +172,7 @@ test.describe('Agenda filter builder narrows the rendered list (#5366) @journal 
  */
 test.describe('Agenda date preset and property filter (#5735) @journal @search @editor', () => {
   // SEED_IDS (src/lib/tauri-mock/seed.ts): BLOCK_PROJ_1, BLOCK_PROJ_2, BLOCK_PROJ_4.
-  const OFFICE_TASKS = [
-    '0000000000000000000B10CK13',
-    '0000000000000000000B10CK14',
-    '0000000000000000000B10CK16',
-  ]
+  const OFFICE_TASKS = [SEED_IDS.BLOCK_PROJ_1, SEED_IDS.BLOCK_PROJ_2, SEED_IDS.BLOCK_PROJ_4]
   const DEFAULT_LIST = [
     'Buy groceries',
     'Review pull requests',

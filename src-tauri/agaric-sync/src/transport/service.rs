@@ -152,8 +152,7 @@ pub const SYNC_ALPN: &[u8] = b"agaric/sync/0";
 /// machinery this port deleted. Carrying the constant forward would have left an orphan
 /// whose only consumer is this bound, and tuning it for the TLS story it was named after
 /// would silently retune QUIC connection setup — so it went with the transport and the
-/// number is stated here. Same reasoning as `driver`'s `RECV_TIMEOUT` and `CLOSE_WAIT`:
-/// the number moves with the responsibility, not with the name.
+/// number is stated here. Same reasoning as `driver`'s `CLOSE_WAIT`: the number moves with the responsibility, not with the name.
 const CONNECTION_SETUP_TIMEOUT: Duration = Duration::from_secs(10);
 
 /// Wall-clock budget for the peer's *first frame*, which is what makes `accept_bi`
@@ -176,9 +175,9 @@ const CONNECTION_SETUP_TIMEOUT: Duration = Duration::from_secs(10);
 /// covered TLS plus the WebSocket upgrade, neither of which required the initiator to
 /// touch the database, so it was never the right analogy for this half.
 ///
-/// The value is therefore `RECV_TIMEOUT`'s, restated for the same reason `driver`
-/// restates it: it is the budget a first message has always had, and it should not move
-/// because the transport underneath it changed.
+/// The value is therefore `RECV_TIMEOUT`'s, restated because it is the budget a first
+/// message has always had, and it should not move because the transport underneath it
+/// changed.
 ///
 /// This is the same defect as #3481 in the opposite direction — there a constant kept
 /// its value while its scope *widened*; here one was applied to a scope it never

@@ -7185,65 +7185,6 @@ async fn list_attachments_batch_attachment_row_shape_matches_list_attachments() 
     mat.shutdown();
 }
 
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn list_attachments_returns_rows_with_deleted_at_set() {
-    // `attachments.deleted_at` is dead code — no production path ever
-    // writes a non-NULL value (both `delete_attachment_inner` and the
-    // materializer's `DeleteAttachment` handler hard-delete). The historical
-    // `AND deleted_at IS NULL` filter in `list_attachments_inner` was
-    // therefore a no-op on real data.
-    //
-    // This test pins that the filter is gone: we bypass the normal command
-    // path and write a row with `deleted_at` populated directly. Pre-fix,
-    // the filter would have hidden it; post-fix, the row must come back.
-    let (pool, _dir) = test_pool().await;
-    let mat = Materializer::new(pool.clone());
-
-    let block = create_block_inner(
-        &pool,
-        DEV,
-        &mat,
-        "content".into(),
-        "m28 block".into(),
-        None,
-        Some(1),
-    )
-    .await
-    .unwrap();
-
-    // Insert a row directly into `attachments` with `deleted_at` set.
-    // This simulates the (unreachable in production) state the old filter
-    // was guarding against.
-    sqlx::query(
-        "INSERT INTO attachments \
-         (id, block_id, mime_type, filename, size_bytes, fs_path, created_at, deleted_at) \
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-    )
-    .bind("01HZ000000000000000000ATM28")
-    .bind(&block.id)
-    .bind("image/png")
-    .bind("ghost.png")
-    .bind(42_i64)
-    .bind("attachments/ghost.png")
-    .bind(1_735_689_600_000_i64)
-    .bind("2025-01-02T00:00:00Z")
-    .execute(&pool)
-    .await
-    .unwrap();
-
-    let rows = list_attachments_inner(&pool, block.id.clone())
-        .await
-        .unwrap();
-    assert_eq!(
-        rows.len(),
-        1,
-        "row with deleted_at set must be returned (the old filter was a no-op)"
-    );
-    assert_eq!(rows[0].filename, "ghost.png");
-
-    mat.shutdown();
-}
-
 /// #1993 ingest dedup via `add_attachment_with_bytes_inner`: adding the SAME
 /// bytes to two different blocks produces TWO `attachments` rows, ONE
 /// `attachment_blobs` row, ONE file on disk, and BOTH rows read the bytes.

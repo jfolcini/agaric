@@ -154,9 +154,7 @@ pub async fn get_page_inner(
     // `split_position_keyset_page` helpers, so the has_more / next_cursor /
     // cursor-format logic has one source of truth across `list_children`,
     // this site, and the markdown export. The keyset SQL itself stays inlined
-    // (`sqlx::query_as!` needs a literal) and is guarded against drift by
-    // `pagination::POSITION_KEYSET_WHERE_CANONICAL` /
-    // `POSITION_KEYSET_ORDER_CANONICAL`'s parity walk.
+    // (`sqlx::query_as!` needs a literal).
     let (cursor_flag, cursor_pos, cursor_id) = position_keyset_binds(page_req.after.as_ref());
 
     // Liveness: `deleted_at IS NULL` is the sole guard for which blocks

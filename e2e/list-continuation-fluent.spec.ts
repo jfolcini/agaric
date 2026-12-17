@@ -6,6 +6,7 @@ import {
   openPage,
   reopenPage,
   test,
+  typeSlashCommand,
   waitForBoot,
   waitForStableBlockRows,
 } from './helpers'
@@ -45,4 +46,32 @@ test('Enter typed right after "- milk" continues the bullet list @editor', async
   await expect(marker(rows(page).nth(SEED_ROWS))).toHaveText('•')
   await expect(marker(rows(page).nth(SEED_ROWS + 1))).toHaveText('•')
   await expect(rows(page).nth(SEED_ROWS + 1)).toContainText('eggs')
+})
+
+test('Enter typed right after a slash-command list style continues the list @editor', async ({
+  page,
+}) => {
+  await waitForBoot(page)
+  await openPage(page, 'Getting Started')
+  await waitForStableBlockRows(page, SEED_ROWS)
+  await focusBlock(page, SEED_ROWS - 1)
+  await page.keyboard.press('Control+End')
+  await page.keyboard.press('Enter')
+  await waitForStableBlockRows(page, SEED_ROWS + 1)
+  await expect(rows(page).nth(SEED_ROWS).locator('[data-testid="block-editor"]')).toBeVisible()
+
+  await page.keyboard.type('milk')
+  await typeSlashCommand(page, 'bullet')
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('End')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('eggs')
+  await page.keyboard.press('Escape')
+  await waitForStableBlockRows(page, SEED_ROWS + 2)
+
+  await reopenPage(page, 'Getting Started')
+  await waitForStableBlockRows(page, SEED_ROWS + 2)
+  await expect(marker(rows(page).nth(SEED_ROWS))).toHaveText('•')
+  await expect(rows(page).nth(SEED_ROWS + 1)).toContainText('eggs')
+  await expect(marker(rows(page).nth(SEED_ROWS + 1))).toHaveText('•')
 })

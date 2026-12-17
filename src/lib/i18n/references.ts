@@ -511,8 +511,6 @@ export const references: Record<string, string> = {
   // and the Has Tag picker (search placeholder, empty result, button text before a tag is chosen).
   'backlink.propertyValueLabel': 'Property value',
   'backlink.tagPrefixPlaceholder': 'Tag prefix...',
-  'backlink.searchTagPlaceholder': 'Search tags...',
-  'backlink.noTagsFound': 'No tags found',
   'backlink.selectTag': 'Select tag',
 
   // Translators: References panel filter bar: button that removes every filter and the sort
