@@ -42,7 +42,6 @@ import { isDateFormattedPage } from '@/lib/date-utils'
 import { logger } from '@/lib/logger'
 import { tagOfPageTitle } from '@/lib/name-tokens'
 import { notify } from '@/lib/notify'
-import { scrollElementIntoView } from '@/lib/scroll-into-view'
 import { cn } from '@/lib/utils'
 import { useBlockStore } from '@/stores/blocks'
 import { addBlockAtEnd } from '@/stores/empty-block-cleanup'
@@ -160,7 +159,7 @@ function PageEditorInner({ pageId, title, onNavigateToPage }: PageEditorProps): 
         // change of its own reveal state.
         if (!el) return
         pendingRevealBlockIdRef.current = null
-        scrollElementIntoView(el, { behavior: 'smooth', block: 'center' })
+        el.scrollIntoView({ block: 'center' })
         clearSelection()
         return
       }
@@ -212,7 +211,10 @@ function PageEditorInner({ pageId, title, onNavigateToPage }: PageEditorProps): 
     // flash, and nothing for `onRevealSettled` to do.
     const immediateEl = document.querySelector(`[data-block-id="${selectedBlockId}"]`)
     if (immediateEl) {
-      scrollElementIntoView(immediateEl, { behavior: 'smooth', block: 'center' })
+      // Not smooth, here and in `handleRevealSettled`: the focused row's own `nearest` scroll
+      // (`useScrollIntoViewOnFocus`) lands a frame later and cuts a smooth one short, leaving the
+      // block on the fold (#7473).
+      immediateEl.scrollIntoView({ block: 'center' })
       clearSelection()
       return
     }

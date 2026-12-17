@@ -1,0 +1,9 @@
+# Session 4839 — Three bridge-lane flakes, fixed at their cause
+
+Set out to fix every flake seen on recent CI runs: #7478, #7473 and an unfiled one on `advanced-query-board.spec.ts`. Each was read from its CI trace, then reproduced on a locally built bridge.
+
+- **#7478, canvas connector undo after a reopen.** Leaving the page clears its undo stack, so Ctrl+Z after the return is the positional undo, which takes every op chained within `UNDO_GROUP_WINDOW_MS`. In the failing trace the delete landed 360 ms after the seed's last write, so the undo took the seed's connector too. The spec now waits the window out after seeding (`outlastUndoGroup`, as its canvas siblings already do). Test-only: a real user does not seed by IPC.
+- **#7473, search result reveal.** Scroll logging showed the reveal's smooth `center` scroll is cut short every time by the focused row's own `nearest` scroll (`useScrollIntoViewOnFocus`) a frame later, so the block always ended on the bottom edge; rows above it rendering out of their placeholders then pushed it out of view, under load. `PageEditor` now reveals with an instant `center` scroll, which the `nearest` one leaves alone. The spec now also asserts the row is centred.
+- **Phone-width board.** `navigateToView` chose the desktop sidebar when the hamburger was not visible yet, right after `setViewportSize`. A width under 768 now goes through the hamburger, which waits for it.
+
+**Ran.** #7478: old spec red at the predicted `toHaveCount(1)` with the window raised to 3 s, new spec green. #7473: with both reveal calls back to smooth, the centring assertion is red 3 of 3; the old spec failed 1 in 24 under CPU load. 115 runs of the three tests on the bridge under load, all green. vitest over `src/components/pages` and the BlockTree reveal tests (1064 passed), typecheck, oxlint.

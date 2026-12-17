@@ -6,6 +6,7 @@ import {
   expect,
   ipc,
   openPage,
+  outlastUndoGroup,
   reopenPage,
   settleBackend,
   test,
@@ -202,6 +203,8 @@ test.describe('Canvas connectors: select and style (#7214) @canvas @pages @edito
     page,
   }) => {
     const { alpha, beta } = await seedBoard(page)
+    // The return leaves only the positional undo, which would take the seed's writes with the delete.
+    await outlastUndoGroup()
     await openBoard(page)
 
     await clickConnector(page)
