@@ -13,7 +13,7 @@ Embeds, zoom, dialogs and anything that blurs on purpose race the focus-leave cl
 
 ## The empty-block cleanup
 
-"Carries nothing" is implemented twice: `carriesNothing` (`src/stores/empty-block-cleanup.ts`) and `select_candidates` (`src-tauri/agaric-engine/src/empty_blocks.rs`, the boot sweep). Anything new that makes a text-empty block worth keeping (an attachment, a property line, an embed) goes in both. A save whose text write lands only after an IPC answers registers through `trackPendingSave` (`src/stores/unmount-flush.ts`), which the cleanup awaits through `settlePendingSaves`; otherwise it deletes the block from under the save.
+"Carries nothing" is implemented twice: `carriesNothing` (`src/stores/empty-block-cleanup.ts`) and `select_candidates` (`src-tauri/agaric-engine/src/empty_blocks.rs`, the boot sweep). Anything new that makes a text-empty block worth keeping (an attachment, a property line, an embed) goes in both. A save with a part that lands only after an IPC answers (a task state, a property, a paste), even when its text is written first, registers through `trackPendingSave` (`src/stores/unmount-flush.ts`), which the cleanup awaits through `settlePendingSaves`; otherwise it deletes the block from under the save.
 
 ## Node views
 

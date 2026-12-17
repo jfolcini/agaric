@@ -74,7 +74,7 @@ Cloud sessions run setup automatically; their disk, memory, and hook-wiring limi
 7. **`PRAGMA foreign_keys = ON`** on every connection.
 8. **ULIDs are uppercase** (Crockford base32), for hash determinism.
 9. **Recursive CTEs over `blocks` bound `depth < 100`.** Active-block listings return the `ActiveBlockId` newtype, constructed via `verify_active(pool, &BlockId)`; the `From<String>` impl is for test fixtures only. Soft-deleted rows surface only through `list_trash` / `count_trash`.
-10. **Pagination `limit` is validated, not clamped.** Backend IPCs reject out-of-range limits with `AppError::Validation`; frontend call sites take the `SafeLimit` brand from `src/lib/safe-limit.ts`. Caps: `list_blocks` 100, `PageRequest::new` 200, `list_projected_agenda` 500, MCP `list_pages` / `get_page` 100. "All of X" goes through a dedicated no-limit IPC (`list_all_pages_in_space`, `list_all_tags_in_space`, `load_page_subtree`, …). Details: `docs/architecture/queries.md`.
+10. **Pagination `limit` is validated, not clamped.** Backend IPCs reject out-of-range limits with `AppError::Validation`; the generated bindings take a plain `number`, so the `SafeLimit` brand (`src/lib/safe-limit.ts`) gates only the two `ipc-helpers` parameters, and `src/__tests__/limit-literal-guard.test.ts` rejects a literal `limit` at a `commands.*` call. Caps: `list_blocks` 100, `PageRequest::new` 200, `list_projected_agenda` 500, MCP `list_pages` / `get_page` 100. "All of X" goes through a dedicated no-limit IPC (`list_all_pages_in_space`, `list_all_tags_in_space`, `load_page_subtree`, …). Details: `docs/architecture/queries.md`.
 
 ## Architectural Stability
 
@@ -286,7 +286,7 @@ Detail: [`docs/architecture/pages-view.md`](docs/architecture/pages-view.md).
 
 ## Filters
 
-Detail: [`docs/architecture/filters.md`](docs/architecture/filters.md). A `FilterPrimitive` (`src-tauri/agaric-store/src/filters/primitive.rs`) is a value; a `Projection` compiles it per surface. Adding a primitive to a surface is a deliberate change in both that surface's `ALLOWED_KEYS` set and its `Projection` impl. New search filter dimensions go through `SearchProjection`, not the legacy fragments in `fts/filter_builder.rs`.
+Detail: [`docs/architecture/filters.md`](docs/architecture/filters.md). A `FilterPrimitive` (`src-tauri/agaric-store/src/filters/primitive.rs`) is a value; a `Projection` compiles it per surface. Adding a primitive to a surface is a deliberate change in both that surface's `ALLOWED_KEYS` set and its `Projection` impl. New search filter dimensions go through `SearchProjection`.
 
 ## Android
 
