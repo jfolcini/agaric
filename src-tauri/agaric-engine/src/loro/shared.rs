@@ -39,13 +39,6 @@
 //!   "executes each individual test in a separate process" (nexte.st,
 //!   "How nextest works"), not under concurrent plain `cargo test`, which
 //!   runs a whole test binary in ONE process with the tests on threads.
-//!   Note that the `[test-groups.spy-counter-serial]` `max-threads = 1`
-//!   entry in `src-tauri/.config/nextest.toml` is NOT what supplies that:
-//!   a test group is a concurrency semaphore over its members, so one
-//!   permit serialises the group — nextest gives every test its own
-//!   process regardless of group membership. (That file's own rationale
-//!   for the group predates this correction and still reads in
-//!   same-process terms; it carries an OPEN QUESTION block saying so.)
 //!
 //!   This paragraph is the CANONICAL statement of the mechanism (#3983 —
 //!   it used to be duplicated near-verbatim across seven places and drifted
