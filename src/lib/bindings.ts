@@ -11,7 +11,7 @@ export const commands = {
 	 *  [`create_block_inner_with_space`] which enforces the
 	 *  "every page and tag has a space" invariant at the IPC boundary.
 	 * 
-	 *  The response carries the produced op ref(s) (`WithOps` — a
+	 *  #2468: the response carries the produced op ref(s) (`WithOps` — a
 	 *  flattened, strict superset of the previous `BlockRow` shape) so the
 	 *  frontend undo stack can address the action by exact ref (`undo_op`).
 	 */
@@ -23,7 +23,7 @@ export const commands = {
 	 *  `src/lib/template-utils.ts::insertTemplateBlocks` inserts a whole
 	 *  template through it, in one round-trip and one writer-lock window.
 	 * 
-	 *  The response carries the produced op refs (`WithOps`, one per
+	 *  #5140: the response carries the produced op refs (`WithOps`, one per
 	 *  appended op in append order) so the frontend undo stack can address the
 	 *  batch by exact ref, as for [`create_block`].
 	 */
@@ -44,7 +44,7 @@ export const commands = {
 	 *  [`edit_block_inner_with_base`]; `base_text` is the text an editor started
 	 *  from, and the returned row carries the text written, which differs from
 	 *  `to_text` when the edit was rebased.
-	 *  The response carries the produced op ref(s) — see [`create_block`].
+	 *  #2468: the response carries the produced op ref(s) — see [`create_block`].
 	 */
 	editBlock: (blockId: BlockId, toText: string, baseText: string | null, options?: InvokeOptions) => typedError<WithOps<BlockRow>, AppError>(__TAURI_INVOKE("edit_block", { blockId, toText, baseText }, options)),
 	/**
@@ -54,8 +54,8 @@ export const commands = {
 	editBlocksBatch: (edits: BlockEdit[], options?: InvokeOptions) => typedError<WithOps<EditBlocksBatchResponse>, AppError>(__TAURI_INVOKE("edit_blocks_batch", { edits }, options)),
 	/**
 	 *  Tauri command: soft-delete a block and descendants. Delegates to [`delete_block_inner`].
-	 *  The response carries the produced op ref(s) — see [`create_block`].
-	 *  It also carries `affected_page_ids`, the page ids inside the cascade
+	 *  #2468: the response carries the produced op ref(s) — see [`create_block`].
+	 *  #4523: it also carries `affected_page_ids`, the page ids inside the cascade
 	 *  — the frontend cannot see the cascade, so it cannot evict the nested pages
 	 *  the cascade swept out of the `[[` picker's cache without being told.
 	 */
@@ -113,7 +113,7 @@ export const commands = {
 	 *  (#400). `new_index` is an insertion slot among the target parent's other
 	 *  children; slot 0 is "first child" / "top". Delegates to [`move_block_inner`].
 	 * 
-	 *  The response carries the produced op ref(s) (`WithOps` — a
+	 *  #2468: the response carries the produced op ref(s) (`WithOps` — a
 	 *  flattened, strict superset of the previous `MoveResponse` shape) so the
 	 *  frontend undo stack can address the action by exact ref (`undo_op`).
 	 */
@@ -125,7 +125,7 @@ export const commands = {
 	 *  run at base position `new_index` (0-based, counted over the target parent's
 	 *  non-selected children — Refs #914 / Closes #2305).
 	 * 
-	 *  The response carries the produced op refs (`WithOps`, one per
+	 *  #5140: the response carries the produced op refs (`WithOps`, one per
 	 *  moved root in input order) — see [`move_block`].
 	 */
 	moveBlocksBatch: (blockIds: string[], newParentId: string | null, newIndex: number, options?: InvokeOptions) => typedError<WithOps<MovedBlocks>, AppError>(__TAURI_INVOKE("move_blocks_batch", { blockIds, newParentId, newIndex }, options)),
@@ -179,7 +179,7 @@ export const commands = {
 	/**
 	 *  Tauri command: add a tag to a block. Delegates to [`add_tag_inner`].
 	 * 
-	 *  The response carries the produced op ref(s) (`WithOps` — a
+	 *  #2468: the response carries the produced op ref(s) (`WithOps` — a
 	 *  flattened, strict superset of the previous `TagResponse` shape) so the
 	 *  frontend undo stack can address the action by exact ref (`undo_op`).
 	 *  An already-present tag is REJECTED (`InvalidOperation("tag already
@@ -293,7 +293,7 @@ export const commands = {
 	 *  Typed value fields are bundled into [`SetPropertyArgs`] so the
 	 *  IPC signature stays at 7 positional args (under specta's 10-arg cap).
 	 *  Adding `value_bool` as a 5th flat field would have exceeded the limit.
-	 *  The response carries the produced op ref(s) (`WithOps` — a
+	 *  #2468: the response carries the produced op ref(s) (`WithOps` — a
 	 *  flattened, strict superset of the previous `BlockRow` shape) so the
 	 *  frontend undo stack can address the action by exact ref (`undo_op`).
 	 */
@@ -301,7 +301,7 @@ export const commands = {
 	/**
 	 *  Tauri command: set todo state on a block. Delegates to [`set_todo_state_inner`].
 	 * 
-	 *  The reply carries the refs of every op it appended, the stamps' and
+	 *  #6156: the reply carries the refs of every op it appended, the stamps' and
 	 *  the next occurrence's among them, so the frontend undoes it by those refs.
 	 */
 	setTodoState: (blockId: BlockId, state: string | null, options?: InvokeOptions) => typedError<WithOps<TodoStateSet>, AppError>(__TAURI_INVOKE("set_todo_state", { blockId, state }, options)),
@@ -317,7 +317,7 @@ export const commands = {
 	 *  or not ([`property_changed_events`]), so the per-block listeners
 	 *  (e.g. agenda recompute, property drawer) get the single-row signal.
 	 * 
-	 *  The reply carries the refs of every op the batch appended, the
+	 *  #6156: the reply carries the refs of every op the batch appended, the
 	 *  stamps' among them, so the frontend undoes it by those refs.
 	 */
 	setTodoStateBatch: (blockIds: BlockId[], state: string | null, options?: InvokeOptions) => typedError<WithOps<TodoStateBatch>, AppError>(__TAURI_INVOKE("set_todo_state_batch", { blockIds, state }, options)),
@@ -353,7 +353,7 @@ export const commands = {
 	/**
 	 *  Tauri command: delete a property from a block. Delegates to [`delete_property_inner`].
 	 * 
-	 *  Previously returned unit; now echoes `(block_id, key)` plus the
+	 *  #2468: previously returned unit; now echoes `(block_id, key)` plus the
 	 *  produced op ref(s) (`WithOps<DeletePropertyResponse>`) so the frontend
 	 *  undo stack can address the action by exact ref (`undo_op`). The wire
 	 *  change is `null` → an object — additive for every existing caller (all
@@ -404,7 +404,7 @@ export const commands = {
 	 *  historical_seq)`) and its current live content. Delegates to
 	 *  [`compute_block_vs_current_diff_inner`].
 	 * 
-	 *  The caller passes BOTH `historical_created_at` and
+	 *  #382: the caller passes BOTH `historical_created_at` and
 	 *  `historical_seq` (the history entry already carries both columns) so
 	 *  the historical lookup can bound on the canonical `(created_at, seq)`
 	 *  keyset instead of bare per-device `seq`, which is not a valid global
@@ -790,7 +790,7 @@ export const commands = {
 	 *  Without its space property (invariant). Validation against a
 	 *  live space block happens TOCTOU-safe inside the same transaction.
 	 * 
-	 *  `progress` streams per-block import
+	 *  #128 — `progress` streams per-block import
 	 *  progress to the frontend. The frontend always supplies a
 	 *  `Channel<ImportProgressUpdate>` (mirroring `start_sync`); sends are
 	 *  best-effort, so a dropped channel never aborts the import.
@@ -851,7 +851,7 @@ export const commands = {
 	 *  frontend GraphView passes its active tag filter here so the backend
 	 *  no longer ships every space-wide edge for the renderer to discard.
 	 * 
-	 *  The edge set is capped at [`PAGE_LINKS_EDGE_CAP`] (strongest
+	 *  #2298 — the edge set is capped at [`PAGE_LINKS_EDGE_CAP`] (strongest
 	 *  edges first); the response carries the true `total` and a `truncated`
 	 *  flag so the FE can show a "showing N of M" affordance.
 	 */
@@ -981,7 +981,7 @@ export const commands = {
 	 *  device id, recent ERROR/WARN log lines). Delegates to
 	 *  [`collect_bug_report_metadata_inner`].
 	 * 
-	 *  Redaction inputs (home dir, peer device ids) are
+	 *  #609: redaction inputs (home dir, peer device ids) are
 	 *  resolved here — same sources as [`read_logs_for_report`] — so the
 	 *  recent-error tail embedded in the prefilled public GitHub issue body
 	 *  goes through the same redaction pipeline as the ZIP export.
@@ -1056,7 +1056,7 @@ export const commands = {
 	 *  Tauri command: return the most recent MCP tool-call activity entries
 	 *  (oldest first, capped at the ring's 100-entry capacity).
 	 * 
-	 *  Read surface for the activity ring. The ring is the
+	 *  #695 — read surface for the activity ring. The ring is the
 	 *  shared [`McpActivityRing`] managed state the serve task writes, so late
 	 *  subscribers (a Settings tab opened after
 	 *  the calls happened) and diagnostics can inspect recent history
@@ -1758,7 +1758,7 @@ export type Base64Bytes = string;
 /**
  *  Reply of the batch soft-delete [`delete_blocks_by_ids`].
  * 
- *  This used to be a bare `i64` count. A count is enough to word a
+ *  #4480 — this used to be a bare `i64` count. A count is enough to word a
  *  toast, but not to invalidate anything: the cascade tombstones the whole
  *  `parent_id` subtree of every root, and that walk does NOT stop at a nested
  *  page boundary ([`agaric_store::block_descendants::collect_subtree_ids_unbounded`]
@@ -1806,7 +1806,7 @@ export type BatchDeleteResponse = {
 };
 
 /**
- *  Durable, user-visible "the sync listener may be reachable from off
+ *  #3864: durable, user-visible "the sync listener may be reachable from off
  *  the LAN" status.
  * 
  *  Mirrors [`SyncEvent::InternetFacingBind`] and is returned by the
@@ -1931,13 +1931,13 @@ export type BugReport = {
 	 *  `agaric.log.YYYY-MM-DD` files, newest last. Lines that differ only in
 	 *  their timestamp appear once, at the newest, prefixed `[logged N×]`.
 	 * 
-	 *  This is a recency window, not a calendar-day one — the walk
+	 *  #4216: this is a recency window, not a calendar-day one — the walk
 	 *  crosses UTC day boundaries backwards until the cap is full or the
 	 *  bundle's own `MAX_ROLLED_AGE_DAYS` retention runs out, so a report
 	 *  filed minutes after midnight still shows the errors that prompted
 	 *  it. See `recent_errors_from_log_dir`.
 	 * 
-	 *  ALWAYS redacted through the same pipeline as the ZIP export
+	 *  #609: ALWAYS redacted through the same pipeline as the ZIP export
 	 *  (`redact_line_with_redactor`) — the frontend embeds these lines
 	 *  verbatim into the prefilled PUBLIC GitHub issue body
 	 *  (`src/lib/bug-report.ts::formatReportBody`), and unlike the ZIP
@@ -1945,13 +1945,13 @@ export type BugReport = {
 	 */
 	recent_errors: string[],
 	/**
-	 *  The derived-state backstop's own backlog, or `None` when the
+	 *  #4854 — the derived-state backstop's own backlog, or `None` when the
 	 *  read failed. `None` and a zero `depth` are different answers and the
 	 *  report must not conflate them.
 	 */
 	retry_queue: RetryQueueSummary | null,
 	/**
-	 *  What the op log costs on disk, or absent when the read failed
+	 *  #6563 — what the op log costs on disk, or absent when the read failed
 	 *  or the backend has no SQLite file to measure (the browser mock).
 	 */
 	op_log?: OpLogSummary | null,
@@ -2170,7 +2170,7 @@ export type DateFilter =
 export type DateOp = "lt" | "lte" | "eq" | "gte" | "gt";
 
 /**
- *  A predicate over a TEXT-ISO date column (`blocks.due_date`,
+ *  #1280 — a predicate over a TEXT-ISO date column (`blocks.due_date`,
  *  `blocks.scheduled_date`, or any `YYYY-MM-DD[...]` column). Comparisons
  *  are **lexical**: ISO-8601 dates sort the same byte-wise as
  *  chronologically, so `'2026-01-02' > '2026-01-01'` holds as a string
@@ -2216,7 +2216,7 @@ export type DateRange = {
 };
 
 /**
- *  Echo payload for `delete_property` (previously returned unit).
+ *  #2468: echo payload for `delete_property` (previously returned unit).
  *  Exists so the command can ride the [`WithOps`] flatten (a unit can't be
  *  flattened) and surface the produced op ref to the frontend undo stack.
  */
@@ -2309,7 +2309,7 @@ export type Draft = {
 	/**  Epoch-ms (block_drafts.updated_at is INTEGER since migration 0082). */
 	updated_at: number,
 	/**
-	 *  MONOTONIC supersession anchor. The local device's op-log
+	 *  #1256: MONOTONIC supersession anchor. The local device's op-log
 	 *  high-water (`MAX(seq)`) at the moment this draft was saved — "every op
 	 *  up to this seq is already reflected in the draft's view." Recovery
 	 *  treats the draft as superseded iff a block-scoped op exists with
@@ -2319,7 +2319,7 @@ export type Draft = {
 	 */
 	draft_anchor_seq: number,
 	/**
-	 *  Which device's per-device `seq` space `draft_anchor_seq` lives
+	 *  #1256: which device's per-device `seq` space `draft_anchor_seq` lives
 	 *  in. `None` (legacy/backfill) is treated by the recovery query as
 	 *  "matches the recovering device".
 	 */
@@ -2416,14 +2416,14 @@ export type FilterPrimitive =
  */
 { type: "Priority"; values: string[]; is_null?: boolean; exclude?: boolean } | 
 /**
- *  Block's `todo_state` is in `values` (or IS NULL when
+ *  #1280 — block's `todo_state` is in `values` (or IS NULL when
  *  `is_null`). `exclude=true` negates the membership test. Multi-value
  *  to support the chip vocabulary; the single-value backlink `TodoState`
  *  leaf routes to `{ values: [state], is_null: false, exclude: false }`.
  */
 { type: "State"; values: string[]; is_null?: boolean; exclude?: boolean } | 
 /**
- *  Block's `block_type` is in `values`. `exclude=true` negates.
+ *  #1280 — block's `block_type` is in `values`. `exclude=true` negates.
  *  The single-value backlink `BlockType` leaf routes to
  *  `{ values: [block_type], exclude: false }`.
  */
@@ -2433,28 +2433,28 @@ export type FilterPrimitive =
 /**  #1280 — block's `scheduled_date` matches the date predicate. */
 { type: "Scheduled"; predicate: DatePredicate } | 
 /**
- *  Block was created (by ULID-prefix range) at or after `after`
+ *  #1280 — block was created (by ULID-prefix range) at or after `after`
  *  and before `before`. Bounds are ISO dates; the projection converts
  *  each to a ULID prefix and compares `b.id`. Routes the backlink
  *  `CreatedInRange` leaf.
  */
 { type: "Created"; after: string | null; before: string | null } | 
 /**
- *  Block has an OUTBOUND link to the concrete `target` block id:
+ *  #1455 — block has an OUTBOUND link to the concrete `target` block id:
  *  `EXISTS (SELECT 1 FROM block_links l WHERE l.source_id = b.id AND
  *  l.target_id = ?)`. The richer "target is itself a `FilterExpr`" form
  *  is a deliberate follow-up; this leaf takes a concrete id.
  */
 { type: "LinksTo"; target: string } | 
 /**
- *  Block has an INBOUND link FROM the page `source`: a link held
+ *  #1455 — block has an INBOUND link FROM the page `source`: a link held
  *  by any live block on that page, its title row included (links are
  *  stored against the block that holds them). The richer FilterExpr-source
  *  form is a follow-up; this leaf takes a concrete page id.
  */
 { type: "LinkedFrom"; source: string } | 
 /**
- *  Block's PARENT row satisfies the nested `matcher` expression:
+ *  #1455 — block's PARENT row satisfies the nested `matcher` expression:
  *  `EXISTS (SELECT 1 FROM blocks p WHERE p.id = b.parent_id AND
  *  (<matcher compiled against the parent row `p`>))`. The boxed
  *  [`FilterExpr`](crate::filters::FilterExpr) is compiled against the parent alias `p` rather than the
@@ -3082,7 +3082,7 @@ export type McpStatus = {
 };
 
 /**
- *  Durable, user-visible mDNS peer-discovery status.
+ *  #2506: durable, user-visible mDNS peer-discovery status.
  * 
  *  Derived from the [`SyncEvent::MdnsDisabled`] event (whose `reason` field
  *  it mirrors) and returned by the `get_mdns_status` command so a frontend
@@ -3292,7 +3292,7 @@ export type OpTypeUsage = {
 };
 
 /**
- *  What the platform says about this app's network **right now**.
+ *  #4035: what the platform says about this app's network **right now**.
  * 
  *  Unlike [`MdnsStatus`] and [`BindExposureStatus`], this is not a record of a
  *  past emission, and it deliberately has no `…State` holder written by the
@@ -3553,7 +3553,7 @@ export type PageSourceReport = {
  *  set plus an honest truncation signal so the FE can surface a
  *  non-blocking notice instead of silently dropping descendants.
  * 
- *  The loader caps its returned set at [`PAGE_SUBTREE_MAX_BLOCKS`]
+ *  #1258 — the loader caps its returned set at [`PAGE_SUBTREE_MAX_BLOCKS`]
  *  by flat `(position, id)` order, which is NOT structure-preserving: a
  *  surviving deeply-nested child whose parent row was cut becomes an
  *  orphan that `buildFlatTree`'s DFS can never reach. Before, the only
@@ -3980,7 +3980,7 @@ export type PropertyPredicate =
  */
 { type: "Ne"; value: PropertyValue } | 
 /**
- *  Property value is strictly less than the operand. The
+ *  #1280 — property value is strictly less than the operand. The
  *  compared column is chosen from the [`PropertyValue`] variant (see
  *  `property_value_column`).
  */
@@ -3992,12 +3992,12 @@ export type PropertyPredicate =
 /**  #1280 — property value is greater than or equal to the operand. */
 { type: "Gte"; value: PropertyValue } | 
 /**
- *  Property value contains the operand as a substring
+ *  #1280 — property value contains the operand as a substring
  *  (`LIKE '%v%' ESCAPE '\'`). Meaningless on a `Num` value → `1=0`.
  */
 { type: "Contains"; value: PropertyValue } | 
 /**
- *  Property value starts with the operand (`LIKE 'v%' ESCAPE
+ *  #1280 — property value starts with the operand (`LIKE 'v%' ESCAPE
  *  '\'`). Meaningless on a `Num` value → `1=0`.
  */
 { type: "StartsWith"; value: PropertyValue };
@@ -4082,12 +4082,12 @@ export type PropertyValue = { type: "Text"; value: string } |
 /**  References another block via `block_properties.value_ref`. */
 { type: "Ref"; value: string } | 
 /**
- *  A numeric value compared against `block_properties.value_num`.
+ *  #1280 — a numeric value compared against `block_properties.value_num`.
  *  Bound as [`Bind::Real`] so it keeps its native SQLite REAL affinity.
  */
 { type: "Num"; value: number | null } | 
 /**
- *  An ISO-TEXT date value compared against
+ *  #1280 — an ISO-TEXT date value compared against
  *  `block_properties.value_date` (a TEXT column). Bound as
  *  [`Bind::Text`] — lexical ISO comparison, same as the backlink
  *  `PropertyDate` leaf.
@@ -4294,7 +4294,7 @@ export type ReconciliationReport = {
 };
 
 /**
- *  Durable, user-visible boot-recovery status.
+ *  #1255: durable, user-visible boot-recovery status.
  * 
  *  Emitted as the [`EVENT_RECOVERY_DEGRADED`] payload AND returned by the
  *  `get_recovery_status` command so a frontend that mounts after boot can
@@ -4318,7 +4318,7 @@ export type RecoveryStatus = {
 	 */
 	replay_errors: string[],
 	/**
-	 *  Inbound sync deltas THIS boot moved to quarantine (the same as
+	 *  #6057: inbound sync deltas THIS boot moved to quarantine (the same as
 	 *  [`RecoveryReport::sync_inbox_quarantined`]). The frontend warns once on
 	 *  the boot that quarantined something, not on every boot with a standing
 	 *  backlog, because nothing can delete a quarantined delta.
@@ -4406,7 +4406,7 @@ export type RestoreToOpResult = {
 /**
  *  `materializer_retry_queue` reduced to the shape a bug report can carry.
  * 
- *  Derived views (`pages_cache`, `fts_blocks`, `block_links`,
+ *  #4854 — derived views (`pages_cache`, `fts_blocks`, `block_links`,
  *  `agenda_cache`, `blocks.space_id`) are rebuilt by background tasks, and a
  *  task that failed or that a saturated queue shed lands in this table to be
  *  retried with backoff. A vault whose queue is deep, or whose oldest entry is
@@ -4687,7 +4687,7 @@ export type SearchFilter = {
 	 */
 	excludedTagIds?: string[],
 	/**
-	 *  The filters of a search whose `OR` joins filters, as one tree,
+	 *  #6742 — the filters of a search whose `OR` joins filters, as one tree,
 	 *  AND-ed with the fields above (which the app leaves empty beside it).
 	 *  Compiled through [`crate::filters::SearchProjection`]; only the leaves
 	 *  the search syntax writes are accepted (`prepare_metadata`).
@@ -5092,7 +5092,7 @@ export type StatusInfo = {
 	 */
 	retry_queue_pending: number | null,
 	/**
-	 *  Persistent-enqueue events of the `ApplyOp` **correctness**
+	 *  #2509: persistent-enqueue events of the `ApplyOp` **correctness**
 	 *  class since process start (fresh INSERT + every escalating UPSERT).
 	 *  The signal that the durable tier is protecting a real primary-state
 	 *  write, not just cache freshness — expected to track boots with a
@@ -5102,7 +5102,7 @@ export type StatusInfo = {
 	 */
 	retry_persist_apply_op: number,
 	/**
-	 *  Persistent-enqueue events of the idempotent **cache-rebuild**
+	 *  #2509: persistent-enqueue events of the idempotent **cache-rebuild**
 	 *  class (per-block + global) since process start. This is the class
 	 *  #2509 proposes could move to "mark dirty, rebuild on next boot/idle
 	 *  tick"; a near-zero field value is the evidence that would sanction
@@ -5110,12 +5110,12 @@ export type StatusInfo = {
 	 */
 	retry_persist_cache: number,
 	/**
-	 *  Subset of `retry_persist_cache` attributable to **global**
+	 *  #2509: subset of `retry_persist_cache` attributable to **global**
 	 *  cache rebuilds (`'__GLOBAL__'` sentinel).
 	 */
 	retry_persist_cache_global: number,
 	/**
-	 *  Persistent-enqueue events that reached the **1h backoff-cap**
+	 *  #2509: persistent-enqueue events that reached the **1h backoff-cap**
 	 *  tier (`attempts >= 4` on the failure ladder; a shed row's 5 min cap
 	 *  is not counted). #2509 measure-item 2: if this stays ~0 in the
 	 *  field, no failure mode ever exercises the deep backoff schedule and
@@ -5151,11 +5151,11 @@ export type StatusInfo = {
 	 */
 	sql_only_fallback_count: number,
 	/**
-	 *  Process-global count of descendant fan-out
+	 *  #2031: process-global count of descendant fan-out
 	 *  skips that left the Loro engine potentially divergent from SQL.
 	 *  Bumped whenever `super::handlers::apply::dispatch_restore_descendants`,
 	 *  `super::handlers::apply::dispatch_delete_descendants` or — since
-	 *  `super::handlers::apply::dispatch_unswept_cohort` aborts at a
+	 *  #4390 — `super::handlers::apply::dispatch_unswept_cohort` aborts at a
 	 *  divergence-leaving early-return: a malformed root payload, a
 	 *  `resolve_block_space` error, or a missing space (for the un-sweep
 	 *  fan-out, a `resolve_soft_deleted_block_space` that answered `None`).
@@ -5169,7 +5169,7 @@ export type StatusInfo = {
 	 */
 	descendant_fanout_dropped: number,
 	/**
-	 *  Process-global, cross-session count of sync snapshot-fallbacks
+	 *  #1319: process-global, cross-session count of sync snapshot-fallbacks
 	 *  taken because a peer advertised a `from_vv` unreachable from our local
 	 *  `oplog_vv()`. Monotonic, never reset. A steadily rising
 	 *  value means sync keeps falling back to snapshot catch-up instead of
@@ -5180,7 +5180,7 @@ export type StatusInfo = {
 	 */
 	snapshot_fallback_count: number,
 	/**
-	 *  The most recent sync snapshot-fallback occurrence (peer id,
+	 *  #1319: the most recent sync snapshot-fallback occurrence (peer id,
 	 *  space id, diagnostic reason, monotonic occurrence ordinal), or `None`
 	 *  if none has happened in this process. Lets an operator correlate a
 	 *  recurring fallback pattern without scraping per-session log lines.
@@ -5189,7 +5189,7 @@ export type StatusInfo = {
 	 */
 	snapshot_fallback_last: SnapshotFallbackLast | null,
 	/**
-	 *  Process-global count of replicated audit op records left for the
+	 *  #3727: process-global count of replicated audit op records left for the
 	 *  peer to re-ship because a transient DB failure hit their device's chain
 	 *  (`BatchIngestOutcome::deferred`, summed over every pull session).
 	 *  Monotonic, never reset. A few is an ordinary busy writer; a total that
@@ -5202,14 +5202,14 @@ export type StatusInfo = {
 	 */
 	audit_ingest_deferred: number,
 	/**
-	 *  Process-global count of *stall events* — one per device whose
+	 *  #3727: process-global count of *stall events* — one per device whose
 	 *  chain was deferred in a batch, as opposed to `audit_ingest_deferred`,
 	 *  which counts the records that cost. Monotonic, never reset. Sourced from
 	 *  `sync_protocol::audit_ingest_metrics::stalls`.
 	 */
 	audit_ingest_stalls: number,
 	/**
-	 *  Process-global count of replicated audit records presented out of
+	 *  #3726: process-global count of replicated audit records presented out of
 	 *  ascending-`seq` order for their device. Monotonic, never reset, and
 	 *  **expected to stay zero** — `collect_ops_for_peer` emits
 	 *  `ORDER BY device_id ASC, seq ASC` and the ingest buffer preserves it. A
@@ -5221,7 +5221,7 @@ export type StatusInfo = {
 	 */
 	audit_ingest_out_of_order: number,
 	/**
-	 *  The most recent audit-ingest stall (peer, op device, faulting
+	 *  #3727: the most recent audit-ingest stall (peer, op device, faulting
 	 *  seq, consecutive-batch run, rendered error), or `None` if none has
 	 *  happened in this process. `consecutive` is the field that separates a
 	 *  passing busy writer from a device whose audit history is frozen.
@@ -5289,7 +5289,7 @@ export type SyncErrorCode =
  */
 export type SyncEvent = { type: "progress"; state: string; remote_device_id: string; ops_received: number; ops_sent: number } | { type: "complete"; remote_device_id: string; ops_received: number; ops_sent: number; 
 /**
- *  Deduped set of owning *page* ids (page-root block ids)
+ *  #1071: deduped set of owning *page* ids (page-root block ids)
  *  touched by the ops applied during this sync session. The frontend
  *  reloads ONLY the mounted page stores whose id is in this set (and
  *  gates the resolve preload on it being non-empty), falling back to
@@ -5299,7 +5299,7 @@ export type SyncEvent = { type: "progress"; state: string; remote_device_id: str
  */
 changed_page_ids?: string[]; 
 /**
- *  How many blocks this session actually changed or purged —
+ *  #4305: how many blocks this session actually changed or purged —
  *  the **only** field on this event that answers "did anything
  *  happen", and the only one a "N changes" string may be built from.
  * 
@@ -5358,7 +5358,7 @@ peer_is_older?: boolean | null } |
  */
 { type: "mdns_disabled"; reason: string } | 
 /**
- *  Emitted each time the sync endpoint binds a
+ *  #3864: emitted each time the sync endpoint binds a
  *  **globally-routable** address, so the QUIC listener may be reachable
  *  from outside the local network.
  * 
@@ -5386,7 +5386,7 @@ port: number } |
  */
 { type: "endpoint_binding" } | 
 /**
- *  The operating system says it is blocking (or has stopped
+ *  #3852: the operating system says it is blocking (or has stopped
  *  blocking) **this application's** network traffic.
  * 
  *  Android 15+ runs a per-uid background firewall
@@ -5627,7 +5627,7 @@ export type UndoResult = {
 	/**  Whether this was a redo (true) or undo (false). */
 	is_redo: boolean,
 	/**
-	 *  On the reverse of one half of a tag and page rename, the tag
+	 *  #6755 — on the reverse of one half of a tag and page rename, the tag
 	 *  or page that half renamed: a page's undo counts only its own half
 	 *  toward its positional depth (#6971). Null otherwise.
 	 */
@@ -5832,7 +5832,7 @@ export type VaultImport = {
 };
 
 /**
- *  A mutating command's response plus the `OpRef`(s) of the op-log
+ *  #2468: a mutating command's response plus the `OpRef`(s) of the op-log
  *  rows the command appended, so the frontend can seed its undo stack with
  *  exact refs at `notifyUndoNewAction` time (ref-addressed undo via
  *  `undo_op` / `undo_ops`) instead of positional depth accounting.
