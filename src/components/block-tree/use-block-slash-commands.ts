@@ -173,7 +173,12 @@ export function useBlockSlashCommands({
     pageStore,
     t,
   })
-  const handleListStyleSyntax = useListStyleSyntax({ focusedBlockId, t, pageStore })
+  const handleListStyleSyntax = useListStyleSyntax({
+    focusedBlockId,
+    t,
+    pageStore,
+    rovingEditor,
+  })
   const [tablePickerOpen, setTablePickerOpen] = useState(false)
   const openTablePicker = () => setTablePickerOpen(true)
 

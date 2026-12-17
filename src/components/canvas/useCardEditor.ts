@@ -36,6 +36,7 @@ import type { CanvasStore } from '@/components/canvas/engine/store'
 import type { CanvasController } from '@/components/canvas/engine/useCanvasController'
 import type { CardClick, CardEditing } from '@/components/canvas/engine/useCanvasGestures'
 import { useNewCard } from '@/components/canvas/useNewCard'
+import { persistUnmount } from '@/components/editor/EditableBlock'
 import { useLazyRovingEditor } from '@/components/editor/useLazyRovingEditor'
 import { getActiveEditor, setActiveEditor } from '@/editor/active-editor'
 import { textPointAtClick } from '@/editor/click-caret'
@@ -139,6 +140,20 @@ export function useCardEditor(
       return null
     }
   }, [])
+
+  // A view change taken while a card is edited unmounts the canvas with no blur: the card is left
+  // here, as `BlockTree` leaves its row, while the editor is alive. A card is one block, so the
+  // split is an edit, as in its `EditableBlock`.
+  const leaveOnUnmount = useRef(() => {})
+  useLayoutEffect(() => {
+    leaveOnUnmount.current = () => {
+      const id = handle.current.activeBlockId
+      if (id === null) return
+      const { edit, rootParentId } = pageStore.getState()
+      persistUnmount(handle.current, id, edit, edit, rootParentId, pageStore)
+    }
+  })
+  useLayoutEffect(() => () => leaveOnUnmount.current(), [])
 
   // Published on focus, as `BlockTree` publishes its own: app-level editor access finds the
   // editor the user is in.

@@ -155,10 +155,10 @@ async function editOps(
 
 /**
  * Leave the page through the global "focus search" chord while the block is
- * still focused. The view swap unmounts the block with no blur reaching it,
- * so Effect B's unmount-while-focused branch runs and the block stays live.
- * Resolves once that branch has dispatched its draft IPC; the mock applies a
- * command synchronously, so the effect is visible from then on.
+ * still focused. The view swap unmounts the tree with no blur reaching the
+ * block, so the tree's unmount leave saves it (`persistUnmount`), which drops
+ * its draft row once the save landed. Resolves once that row is dropped, so
+ * the save is visible from then on.
  */
 async function navigateAwayWithoutBlur(
   page: import('@playwright/test').Page,

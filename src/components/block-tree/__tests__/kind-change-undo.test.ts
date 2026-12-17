@@ -333,7 +333,18 @@ describe('a typed list marker', () => {
       blocks: [makeBlock({ id: 'BLOCK_1' }), makeBlock({ id: 'BLOCK_2', todo_state: 'TODO' })],
     })
     const typed = (focusedBlockId: string) =>
-      renderHook(() => useListStyleSyntax({ focusedBlockId, t, pageStore })).result.current
+      renderHook(() =>
+        useListStyleSyntax({
+          focusedBlockId,
+          t,
+          pageStore,
+          rovingEditor: {
+            activeBlockId: null,
+            listMarker: () => ({ style: 'none', ordinal: undefined }),
+            updateListMarker: vi.fn(),
+          },
+        }),
+      ).result.current
 
     const onPlain = typed('BLOCK_1')
     act(() => onPlain('bullet'))

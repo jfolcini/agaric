@@ -759,6 +759,71 @@ describe('useEditorBlur', () => {
       expect(mockGetMarkdown).not.toHaveBeenCalled()
       expect(mockEdit).not.toHaveBeenCalled()
     })
+
+    describe('repeated blurs into a picker', () => {
+      /** A new block whose editor holds `doc`, blurred with a picker open. */
+      function blurIntoPicker(edit: (id: string, content: string) => Promise<boolean>) {
+        const editor = { state: { doc: {} } }
+        const roving = makeRovingEditor({
+          activeBlockId: 'B1',
+          getMarkdown: () => 'typed text',
+          originalMarkdown: '',
+          editor: editor as unknown as RovingEditorHandle['editor'],
+        })
+        const popup = document.createElement('div')
+        popup.setAttribute('data-editor-portal', '')
+        ;(popup as unknown as { checkVisibility: () => boolean }).checkVisibility = () => true
+        document.body.append(popup)
+        const { result } = renderHook(() =>
+          useEditorBlur({
+            rovingEditor: roving,
+            blockId: 'B1',
+            edit,
+            splitBlock: vi.fn(),
+            setFocused: vi.fn(),
+            discardDraft: vi.fn(),
+          }),
+        )
+        const blur = () =>
+          act(() => {
+            result.current.handleBlur(makeFocusEvent())
+          })
+        return { editor, blur }
+      }
+
+      it('writes an unchanged document once', async () => {
+        const edit = vi.fn(() => Promise.resolve(true))
+        const { blur } = blurIntoPicker(edit)
+
+        blur()
+        await act(async () => {})
+        blur()
+
+        expect(edit).toHaveBeenCalledExactlyOnceWith('B1', 'typed text')
+      })
+
+      it('writes again once the document changed', () => {
+        const edit = vi.fn(() => Promise.resolve(true))
+        const { editor, blur } = blurIntoPicker(edit)
+
+        blur()
+        editor.state.doc = {}
+        blur()
+
+        expect(edit).toHaveBeenCalledTimes(2)
+      })
+
+      it('writes again after the first write failed', async () => {
+        const edit = vi.fn(() => Promise.resolve(false))
+        const { blur } = blurIntoPicker(edit)
+
+        blur()
+        await act(async () => {})
+        blur()
+
+        expect(edit).toHaveBeenCalledTimes(2)
+      })
+    })
   })
 
   // -- discardDraft -------------------------------------------------------
