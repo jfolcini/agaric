@@ -21,7 +21,7 @@ use agaric_sync::sync_events::{
 use agaric_sync::sync_protocol::loro_sync_quarantine::{
     QuarantinedSlot, count_quarantined_slots, list_quarantined_slots, readmit_quarantined_slot,
 };
-use agaric_sync::sync_scheduler::SyncScheduler;
+use agaric_sync::sync_scheduler::{SessionSinkWrapper, SyncScheduler};
 
 use super::*;
 
@@ -370,25 +370,27 @@ pub async fn cancel_pairing_inner(
 /// Probes the daemon's per-peer lock and wakes the SyncDaemon to sync now.
 /// Actual network sync happens in the daemon; this returns immediately with a
 /// "queued" status, because no session has run yet. The session's outcome
-/// arrives later as the terminal update on the progress channel `start_sync`
-/// registered.
+/// arrives later as the terminal update on `progress`, which is registered
+/// only for that queued session.
 ///
 /// A peer in backoff is dialled only when `user_initiated`: a press clears the
 /// backoff, so it reports that dial's result (#6523). A scheduled call leaves
 /// the backoff alone and returns "backoff", which is the peer waiting, not a
-/// failure.
+/// failure. A peer the daemon is mid-session with returns "in_progress": that
+/// session is the sync asked for, so it is not a failure either (#7457).
 ///
 /// It takes a pool because the daemon keys its per-peer lock on the peer's
 /// bound `endpoint_id`, which only `peer_refs` knows; the key comes from
 /// [`agaric_sync::sync_daemon::peer_lock_key_from_stored`], the same derivation
 /// the daemon's two roles use, so the probe and the lock agree by construction.
-#[instrument(skip(pool, scheduler), err(level = "info"))]
+#[instrument(skip(pool, scheduler, progress), err(level = "info"))]
 pub async fn start_sync_inner(
     pool: &SqlitePool,
     scheduler: &SyncScheduler,
     device_id: &str,
     peer_id: String,
     user_initiated: bool,
+    progress: SessionSinkWrapper,
 ) -> Result<SyncSessionInfo, AppError> {
     let info = |state: &str, peer_id: String| SyncSessionInfo {
         state: state.into(),
@@ -406,7 +408,7 @@ pub async fn start_sync_inner(
     }
 
     // A probe, not an exclusion lock: it turns "the daemon is mid-session with
-    // this peer" into a message instead of a silent "queued". The guard drops at
+    // this peer" into "in_progress" instead of a silent "queued". The guard drops at
     // the end of this block, so it does not serialise concurrent calls; real
     // per-peer exclusion lives in the daemon. For those microseconds a concurrent
     // inbound session for the same endpoint is refused as busy, which the remote
@@ -421,11 +423,15 @@ pub async fn start_sync_inner(
         .and_then(|peer| peer.endpoint_id)
     {
         let lock_key = agaric_sync::sync_daemon::peer_lock_key_from_stored(&endpoint_id)?;
-        let _health_check_only_guard = scheduler.try_lock_peer(&lock_key).ok_or_else(|| {
-            AppError::InvalidOperation("Sync already in progress for this peer".into())
-        })?;
+        if scheduler.try_lock_peer(&lock_key).is_none() {
+            return Ok(info("in_progress", peer_id));
+        }
     }
 
+    // Only a queued session takes the channel: one registered on an early return
+    // would be taken by the next, unrelated session with the peer. It goes in
+    // before the wake, so the session the wake starts finds it.
+    scheduler.register_channel(&peer_id, progress);
     // A call the user did not start clears no backoff here: the daemon's
     // success path does, once the sync has run.
     scheduler.notify_change();
@@ -592,15 +598,12 @@ pub async fn start_sync<R: tauri::Runtime>(
     // out of the sync layer. Build the wrapper here (where Tauri is available):
     // it wraps the daemon's base event sink in a `ChannelEventSink` that streams
     // progress to this command's `progress` channel.
-    scheduler.register_channel(
-        &peer_id,
-        Box::new(move |inner| {
-            std::sync::Arc::new(crate::sync_event_sinks::ChannelEventSink {
-                inner,
-                channel: crate::main_thread::UiChannel::new(app, progress),
-            })
-        }),
-    );
+    let progress: SessionSinkWrapper = Box::new(move |inner| {
+        Arc::new(crate::sync_event_sinks::ChannelEventSink {
+            inner,
+            channel: crate::main_thread::UiChannel::new(app, progress),
+        })
+    });
     // #3550: the read pool is here so the busy probe can resolve the peer's bound
     // `endpoint_id` and take the per-peer lock key the daemon actually locks under. Read
     // rather than write — this only ever `SELECT`s a `peer_refs` row.
@@ -610,6 +613,7 @@ pub async fn start_sync<R: tauri::Runtime>(
         device_id.as_str(),
         peer_id,
         user_initiated,
+        progress,
     )
     .await
     .map_err(sanitize_internal_error)

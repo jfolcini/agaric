@@ -1,0 +1,926 @@
+{
+  "description": "#7458 — `validate_move_in_tx`'s refusals, in its order, for `move_block` and `move_blocks_batch`: self-parent (`invalid_operation`), a missing or trashed block and a missing or trashed parent (`not_found`), a tag parent, a cycle, and the depth cap (`validation`). The mock's `validateMove` mirrors it (#7453). S4 is in the trash and S8 was purged. S10–S29 is a chain under S1 with S29 at depth 20. A batch is refused whole when one member is, and a move that lands exactly at the cap succeeds.",
+  "expected": {
+    "block_tags": [],
+    "blocks": [
+      {
+        "block_type": "page",
+        "content": "Home",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B1",
+        "page_id": "B1",
+        "parent_id": null,
+        "position": 1,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "parent",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B2",
+        "page_id": "B1",
+        "parent_id": "B1",
+        "position": 1,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "child",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B3",
+        "page_id": "B1",
+        "parent_id": "B2",
+        "position": 1,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "trashed",
+        "deleted_at": "DELETED",
+        "due_date": null,
+        "id": "B4",
+        "page_id": "B1",
+        "parent_id": "B1",
+        "position": 2,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "tag",
+        "content": "label",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B5",
+        "page_id": "B5",
+        "parent_id": null,
+        "position": 2,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "loose",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B6",
+        "page_id": "B1",
+        "parent_id": "B1",
+        "position": 3,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "fits",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B7",
+        "page_id": "B1",
+        "parent_id": "B27",
+        "position": 1,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "level 1",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B9",
+        "page_id": "B1",
+        "parent_id": "B1",
+        "position": 4,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "level 2",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B10",
+        "page_id": "B1",
+        "parent_id": "B9",
+        "position": 1,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "level 3",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B11",
+        "page_id": "B1",
+        "parent_id": "B10",
+        "position": 1,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "level 4",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B12",
+        "page_id": "B1",
+        "parent_id": "B11",
+        "position": 1,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "level 5",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B13",
+        "page_id": "B1",
+        "parent_id": "B12",
+        "position": 1,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "level 6",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B14",
+        "page_id": "B1",
+        "parent_id": "B13",
+        "position": 1,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "level 7",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B15",
+        "page_id": "B1",
+        "parent_id": "B14",
+        "position": 1,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "level 8",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B16",
+        "page_id": "B1",
+        "parent_id": "B15",
+        "position": 1,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "level 9",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B17",
+        "page_id": "B1",
+        "parent_id": "B16",
+        "position": 1,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "level 10",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B18",
+        "page_id": "B1",
+        "parent_id": "B17",
+        "position": 1,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "level 11",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B19",
+        "page_id": "B1",
+        "parent_id": "B18",
+        "position": 1,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "level 12",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B20",
+        "page_id": "B1",
+        "parent_id": "B19",
+        "position": 1,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "level 13",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B21",
+        "page_id": "B1",
+        "parent_id": "B20",
+        "position": 1,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "level 14",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B22",
+        "page_id": "B1",
+        "parent_id": "B21",
+        "position": 1,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "level 15",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B23",
+        "page_id": "B1",
+        "parent_id": "B22",
+        "position": 1,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "level 16",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B24",
+        "page_id": "B1",
+        "parent_id": "B23",
+        "position": 1,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "level 17",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B25",
+        "page_id": "B1",
+        "parent_id": "B24",
+        "position": 1,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "level 18",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B26",
+        "page_id": "B1",
+        "parent_id": "B25",
+        "position": 1,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "level 19",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B27",
+        "page_id": "B1",
+        "parent_id": "B26",
+        "position": 1,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      },
+      {
+        "block_type": "content",
+        "content": "level 20",
+        "deleted_at": null,
+        "due_date": null,
+        "id": "B28",
+        "page_id": "B1",
+        "parent_id": "B27",
+        "position": 2,
+        "priority": null,
+        "scheduled_date": null,
+        "todo_state": null
+      }
+    ],
+    "op_log_digest": {
+      "count": 4,
+      "ops": [
+        {
+          "op_type": "delete_block"
+        },
+        {
+          "op_type": "delete_block"
+        },
+        {
+          "op_type": "purge_block"
+        },
+        {
+          "op_type": "move_block"
+        }
+      ]
+    },
+    "page_links": [],
+    "properties": []
+  },
+  "expected_ops": [
+    {
+      "code": null,
+      "error": "invalid_operation",
+      "name": "move_block_self_parent",
+      "returns": []
+    },
+    {
+      "code": null,
+      "error": "not_found",
+      "name": "move_block_missing_block",
+      "returns": []
+    },
+    {
+      "code": null,
+      "error": "not_found",
+      "name": "move_block_trashed_block",
+      "returns": []
+    },
+    {
+      "code": null,
+      "error": "not_found",
+      "name": "move_block_missing_parent",
+      "returns": []
+    },
+    {
+      "code": null,
+      "error": "not_found",
+      "name": "move_block_trashed_parent",
+      "returns": []
+    },
+    {
+      "code": null,
+      "error": "validation",
+      "name": "move_block_tag_parent",
+      "returns": []
+    },
+    {
+      "code": null,
+      "error": "validation",
+      "name": "move_block_cycle",
+      "returns": []
+    },
+    {
+      "code": null,
+      "error": "validation",
+      "name": "move_block_depth_cap",
+      "returns": []
+    },
+    {
+      "code": null,
+      "error": "invalid_operation",
+      "name": "move_blocks_batch_self_parent",
+      "returns": []
+    },
+    {
+      "code": null,
+      "error": "not_found",
+      "name": "move_blocks_batch_missing_block",
+      "returns": []
+    },
+    {
+      "code": null,
+      "error": "not_found",
+      "name": "move_blocks_batch_trashed_block",
+      "returns": []
+    },
+    {
+      "code": null,
+      "error": "not_found",
+      "name": "move_blocks_batch_missing_parent",
+      "returns": []
+    },
+    {
+      "code": null,
+      "error": "not_found",
+      "name": "move_blocks_batch_trashed_parent",
+      "returns": []
+    },
+    {
+      "code": null,
+      "error": "validation",
+      "name": "move_blocks_batch_tag_parent",
+      "returns": []
+    },
+    {
+      "code": null,
+      "error": "validation",
+      "name": "move_blocks_batch_cycle",
+      "returns": []
+    },
+    {
+      "code": null,
+      "error": "validation",
+      "name": "move_blocks_batch_depth_cap",
+      "returns": []
+    },
+    {
+      "code": null,
+      "error": "validation",
+      "name": "move_blocks_batch_refuses_all_for_one",
+      "returns": []
+    },
+    {
+      "code": null,
+      "error": null,
+      "name": "move_block_to_the_depth_cap",
+      "returns": ["B7#new_parent_id=B27#new_position=1"]
+    }
+  ],
+  "name": "move_refusals",
+  "ops": [
+    {
+      "args": {
+        "blockId": "S4"
+      },
+      "command": "delete_block"
+    },
+    {
+      "args": {
+        "blockId": "S8"
+      },
+      "command": "delete_block"
+    },
+    {
+      "args": {
+        "blockId": "S8"
+      },
+      "command": "purge_block"
+    },
+    {
+      "args": {
+        "blockId": "S2",
+        "newIndex": 0,
+        "newParentId": "S2"
+      },
+      "command": "move_block",
+      "comment": "S2 under itself: the self-parent check runs first, before any read.",
+      "expect_error": "invalid_operation",
+      "name": "move_block_self_parent",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "S8",
+        "newIndex": 0,
+        "newParentId": "S1"
+      },
+      "command": "move_block",
+      "comment": "S8 was purged, so no block has its id.",
+      "expect_error": "not_found",
+      "name": "move_block_missing_block",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "S4",
+        "newIndex": 0,
+        "newParentId": "S1"
+      },
+      "command": "move_block",
+      "comment": "S4 is in the trash.",
+      "expect_error": "not_found",
+      "name": "move_block_trashed_block",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "S6",
+        "newIndex": 0,
+        "newParentId": "S8"
+      },
+      "command": "move_block",
+      "comment": "The parent S8 was purged.",
+      "expect_error": "not_found",
+      "name": "move_block_missing_parent",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "S6",
+        "newIndex": 0,
+        "newParentId": "S4"
+      },
+      "command": "move_block",
+      "comment": "The parent S4 is in the trash.",
+      "expect_error": "not_found",
+      "name": "move_block_trashed_parent",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "S6",
+        "newIndex": 0,
+        "newParentId": "S5"
+      },
+      "command": "move_block",
+      "comment": "A tag holds the blocks tagged with it, never children (#4725).",
+      "expect_error": "validation",
+      "name": "move_block_tag_parent",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "S2",
+        "newIndex": 0,
+        "newParentId": "S3"
+      },
+      "command": "move_block",
+      "comment": "S3 is S2's child.",
+      "expect_error": "validation",
+      "name": "move_block_cycle",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "S6",
+        "newIndex": 0,
+        "newParentId": "S29"
+      },
+      "command": "move_block",
+      "comment": "S29 is at depth 20, so S6 would land at 21, past `MAX_BLOCK_DEPTH`.",
+      "expect_error": "validation",
+      "name": "move_block_depth_cap",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockIds": ["S2"],
+        "newIndex": 0,
+        "newParentId": "S2"
+      },
+      "command": "move_blocks_batch",
+      "comment": "S2 under itself: the self-parent check runs first, before any read.",
+      "expect_error": "invalid_operation",
+      "name": "move_blocks_batch_self_parent",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockIds": ["S8"],
+        "newIndex": 0,
+        "newParentId": "S1"
+      },
+      "command": "move_blocks_batch",
+      "comment": "S8 was purged, so no block has its id.",
+      "expect_error": "not_found",
+      "name": "move_blocks_batch_missing_block",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockIds": ["S4"],
+        "newIndex": 0,
+        "newParentId": "S1"
+      },
+      "command": "move_blocks_batch",
+      "comment": "S4 is in the trash.",
+      "expect_error": "not_found",
+      "name": "move_blocks_batch_trashed_block",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockIds": ["S6"],
+        "newIndex": 0,
+        "newParentId": "S8"
+      },
+      "command": "move_blocks_batch",
+      "comment": "The parent S8 was purged.",
+      "expect_error": "not_found",
+      "name": "move_blocks_batch_missing_parent",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockIds": ["S6"],
+        "newIndex": 0,
+        "newParentId": "S4"
+      },
+      "command": "move_blocks_batch",
+      "comment": "The parent S4 is in the trash.",
+      "expect_error": "not_found",
+      "name": "move_blocks_batch_trashed_parent",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockIds": ["S6"],
+        "newIndex": 0,
+        "newParentId": "S5"
+      },
+      "command": "move_blocks_batch",
+      "comment": "A tag holds the blocks tagged with it, never children (#4725).",
+      "expect_error": "validation",
+      "name": "move_blocks_batch_tag_parent",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockIds": ["S2"],
+        "newIndex": 0,
+        "newParentId": "S3"
+      },
+      "command": "move_blocks_batch",
+      "comment": "S3 is S2's child.",
+      "expect_error": "validation",
+      "name": "move_blocks_batch_cycle",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockIds": ["S6"],
+        "newIndex": 0,
+        "newParentId": "S29"
+      },
+      "command": "move_blocks_batch",
+      "comment": "S29 is at depth 20, so S6 would land at 21, past `MAX_BLOCK_DEPTH`.",
+      "expect_error": "validation",
+      "name": "move_blocks_batch_depth_cap",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockIds": ["S6", "S2"],
+        "newIndex": 0,
+        "newParentId": "S3"
+      },
+      "command": "move_blocks_batch",
+      "comment": "S6 alone could move under S3, but S2 cycles: every member is validated before the first moves, so S6 stays under S1.",
+      "expect_error": "validation",
+      "name": "move_blocks_batch_refuses_all_for_one",
+      "via": "command"
+    },
+    {
+      "args": {
+        "blockId": "S7",
+        "newIndex": 0,
+        "newParentId": "S28"
+      },
+      "command": "move_block",
+      "comment": "S28 is at depth 19, so S7 lands at exactly `MAX_BLOCK_DEPTH`: the cap is inclusive.",
+      "name": "move_block_to_the_depth_cap",
+      "via": "command"
+    }
+  ],
+  "seed": {
+    "blocks": [
+      {
+        "block_type": "page",
+        "content": "Home",
+        "id": "S1",
+        "parent_id": null,
+        "position": 1
+      },
+      {
+        "block_type": "content",
+        "content": "parent",
+        "id": "S2",
+        "parent_id": "S1",
+        "position": 1
+      },
+      {
+        "block_type": "content",
+        "content": "child",
+        "id": "S3",
+        "parent_id": "S2",
+        "position": 1
+      },
+      {
+        "block_type": "content",
+        "content": "trashed",
+        "id": "S4",
+        "parent_id": "S1",
+        "position": 2
+      },
+      {
+        "block_type": "tag",
+        "content": "label",
+        "id": "S5",
+        "parent_id": null,
+        "position": 2
+      },
+      {
+        "block_type": "content",
+        "content": "loose",
+        "id": "S6",
+        "parent_id": "S1",
+        "position": 3
+      },
+      {
+        "block_type": "content",
+        "content": "fits",
+        "id": "S7",
+        "parent_id": "S1",
+        "position": 4
+      },
+      {
+        "block_type": "content",
+        "content": "purged",
+        "id": "S8",
+        "parent_id": "S1",
+        "position": 5
+      },
+      {
+        "block_type": "content",
+        "content": "level 1",
+        "id": "S10",
+        "parent_id": "S1",
+        "position": 6
+      },
+      {
+        "block_type": "content",
+        "content": "level 2",
+        "id": "S11",
+        "parent_id": "S10",
+        "position": 1
+      },
+      {
+        "block_type": "content",
+        "content": "level 3",
+        "id": "S12",
+        "parent_id": "S11",
+        "position": 1
+      },
+      {
+        "block_type": "content",
+        "content": "level 4",
+        "id": "S13",
+        "parent_id": "S12",
+        "position": 1
+      },
+      {
+        "block_type": "content",
+        "content": "level 5",
+        "id": "S14",
+        "parent_id": "S13",
+        "position": 1
+      },
+      {
+        "block_type": "content",
+        "content": "level 6",
+        "id": "S15",
+        "parent_id": "S14",
+        "position": 1
+      },
+      {
+        "block_type": "content",
+        "content": "level 7",
+        "id": "S16",
+        "parent_id": "S15",
+        "position": 1
+      },
+      {
+        "block_type": "content",
+        "content": "level 8",
+        "id": "S17",
+        "parent_id": "S16",
+        "position": 1
+      },
+      {
+        "block_type": "content",
+        "content": "level 9",
+        "id": "S18",
+        "parent_id": "S17",
+        "position": 1
+      },
+      {
+        "block_type": "content",
+        "content": "level 10",
+        "id": "S19",
+        "parent_id": "S18",
+        "position": 1
+      },
+      {
+        "block_type": "content",
+        "content": "level 11",
+        "id": "S20",
+        "parent_id": "S19",
+        "position": 1
+      },
+      {
+        "block_type": "content",
+        "content": "level 12",
+        "id": "S21",
+        "parent_id": "S20",
+        "position": 1
+      },
+      {
+        "block_type": "content",
+        "content": "level 13",
+        "id": "S22",
+        "parent_id": "S21",
+        "position": 1
+      },
+      {
+        "block_type": "content",
+        "content": "level 14",
+        "id": "S23",
+        "parent_id": "S22",
+        "position": 1
+      },
+      {
+        "block_type": "content",
+        "content": "level 15",
+        "id": "S24",
+        "parent_id": "S23",
+        "position": 1
+      },
+      {
+        "block_type": "content",
+        "content": "level 16",
+        "id": "S25",
+        "parent_id": "S24",
+        "position": 1
+      },
+      {
+        "block_type": "content",
+        "content": "level 17",
+        "id": "S26",
+        "parent_id": "S25",
+        "position": 1
+      },
+      {
+        "block_type": "content",
+        "content": "level 18",
+        "id": "S27",
+        "parent_id": "S26",
+        "position": 1
+      },
+      {
+        "block_type": "content",
+        "content": "level 19",
+        "id": "S28",
+        "parent_id": "S27",
+        "position": 1
+      },
+      {
+        "block_type": "content",
+        "content": "level 20",
+        "id": "S29",
+        "parent_id": "S28",
+        "position": 1
+      }
+    ],
+    "properties": [],
+    "tags": []
+  }
+}

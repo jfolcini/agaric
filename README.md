@@ -186,7 +186,7 @@ npx playwright test                              # end-to-end tests on the mock 
 
 Each desktop platform is built on that platform; Android builds on Linux. Releases are cut by the maintainer with `scripts/release.sh`.
 
-- [docs/BUILD.md](docs/BUILD.md): prerequisites per platform, Android, testing, CI, releasing, troubleshooting. The optional [`justfile`](justfile) wraps the same commands (`just --list`).
+- [docs/BUILD.md](docs/BUILD.md): prerequisites per platform, Android, testing, CI, releasing, troubleshooting. The [`justfile`](justfile) wraps the same commands (`just --list`).
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): the data model, the op log, the editor, sync, search.
 - [AGENTS.md](AGENTS.md): conventions and invariants for contributors, human or not. [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md) cover the rest.
 - [docs/UX.md](docs/UX.md) and [docs/UI-MAP.md](docs/UI-MAP.md): interface conventions and vocabulary.

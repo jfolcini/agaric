@@ -619,3 +619,72 @@ describe('moveTab', () => {
     expect(labels()).toEqual(['A', 'B', 'C', 'D'])
   })
 })
+
+describe('zoom on a page entry (#7455)', () => {
+  function seed(): void {
+    useTabsStore.setState({
+      tabs: [
+        {
+          id: '1',
+          pageStack: [
+            { pageId: 'P1', title: 'One' },
+            { pageId: 'P2', title: 'Two' },
+          ],
+          label: 'Two',
+        },
+      ],
+      activeTabIndex: 0,
+      tabsBySpace: {},
+      activeTabIndexBySpace: {},
+      closedTabs: [],
+    })
+  }
+
+  const top = () => selectPageStack(useTabsStore.getState()).at(-1)
+
+  beforeEach(() => {
+    useSpaceStore.setState({ currentSpaceId: null })
+    useNavigationStore.setState({ currentView: 'page-editor', selectedBlockId: null })
+    seed()
+  })
+
+  it('zooms the top entry of the active tab, and only when it shows that page', () => {
+    useTabsStore.getState().setZoom('P2', 'B1')
+    expect(top()).toEqual({ pageId: 'P2', title: 'Two', zoomedBlockId: 'B1' })
+
+    useTabsStore.getState().setZoom('P1', 'B9')
+    expect(top()?.zoomedBlockId).toBe('B1')
+
+    useTabsStore.getState().setZoom('P2', null)
+    expect(top()).toEqual({ pageId: 'P2', title: 'Two' })
+  })
+
+  it('survives a persist round-trip and drops a malformed zoom', () => {
+    const result = run({
+      tabs: [
+        {
+          id: '1',
+          pageStack: [
+            { pageId: 'P1', title: 'One', zoomedBlockId: 'B1' },
+            { pageId: 'P2', title: 'Two', zoomedBlockId: 7 },
+          ],
+          label: 'Two',
+        },
+      ],
+    })
+    expect(result.tabs[0]?.pageStack).toEqual([
+      { pageId: 'P1', title: 'One', zoomedBlockId: 'B1' },
+      { pageId: 'P2', title: 'Two' },
+    ])
+  })
+
+  it('survives a rename and a reopened tab', () => {
+    useTabsStore.getState().setZoom('P2', 'B1')
+    useTabsStore.getState().renamePage('P2', 'Renamed')
+    expect(top()).toEqual({ pageId: 'P2', title: 'Renamed', zoomedBlockId: 'B1' })
+
+    useTabsStore.getState().closeTab(0)
+    useTabsStore.getState().reopenClosedTab()
+    expect(top()).toEqual({ pageId: 'P2', title: 'Renamed', zoomedBlockId: 'B1' })
+  })
+})

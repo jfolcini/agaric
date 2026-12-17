@@ -17,16 +17,21 @@
  * save as a plain edit.
  *
  * Caller hooks: `invokeSync` wraps the synchronous split and edit calls (the
- * blur path's `flushSync`), never the async branches. `onWillSplit` fires just
- * before `splitBlock`, to capture state before the split lands. `dedupe` skips
- * a plain edit byte-identical to one already issued (#1062); the other branches
- * always run, as their processing has not happened on the early raw copy.
+ * blur path's `flushSync`), the other branches' first text write included.
+ * `onWillSplit` fires just before `splitBlock`, to capture state before the
+ * split lands. `dedupe` skips a text write byte-identical to one already issued
+ * (#1062); the other branches always run, as their processing has not happened
+ * on the early raw copy.
  */
 
 import { shouldSplitOnBlur } from '@/editor/content-delta'
 import { parse } from '@/editor/markdown-parse'
 import { processCheckboxSyntax } from '@/lib/block-utils'
-import { type InlinePropertyLine, parseInlineProperties } from '@/lib/inline-property-parse'
+import {
+  type InlinePropertyLine,
+  parseInlineProperties,
+  stripPropertyLines,
+} from '@/lib/inline-property-parse'
 import { scanNameTokens, type TagToken } from '@/lib/name-tokens'
 import type { TodoState } from '@/lib/task-states'
 import {
@@ -39,14 +44,14 @@ import {
 } from '@/stores/inline-property-commit'
 import { trackPageFlush } from '@/stores/page-blocks'
 
-// Saves whose text write lands only after an IPC answers (the checkbox and
-// property branches, a paste into the block), by block id (#5448, #6952). Until
-// then the page store shows the pre-edit content, blank for a new block, so the
-// empty-block cleanup awaits this (`settlePendingSaves`) rather than delete
-// under the commit.
+// Saves that land only once an IPC answers (the checkbox and property
+// branches, a paste into the block), by block id (#5448, #6952). Until then a
+// new block can be blank with its task state or property not yet stored, so
+// the empty-block cleanup awaits this (`settlePendingSaves`) rather than
+// delete under the commit.
 const pendingSaves = new Map<string, Promise<unknown>>()
 
-/** Register `outcome` as a save of `blockId` that defers its text write. */
+/** Register `outcome` as a save of `blockId` that lands only once an IPC answers. */
 export function trackPendingSave<T>(blockId: string, outcome: Promise<T>): Promise<T> {
   pendingSaves.set(blockId, outcome)
   // By identity, so a newer save that replaced this entry is kept.
@@ -57,7 +62,7 @@ export function trackPendingSave<T>(blockId: string, outcome: Promise<T>): Promi
   return outcome
 }
 
-/** Resolves once no save of `blockId` that defers its text write is in flight. */
+/** Resolves once no save of `blockId` that lands only once an IPC answers is in flight. */
 export async function settlePendingSaves(blockId: string): Promise<void> {
   for (let pending = pendingSaves.get(blockId); pending; pending = pendingSaves.get(blockId)) {
     await pending
@@ -128,11 +133,11 @@ export interface UnmountFlushDeps {
   rootParentId: string | null
   /** Needed only for the checkbox branch's optimistic write. */
   pageStore?: PageBlockStoreLike | undefined
-  /** Wraps the split/edit branches' synchronous store call. Default: plain call. */
+  /** Wraps each branch's synchronous store call. Default: plain call. */
   invokeSync?: <T>(fn: () => T) => T
   /** Fires just before `splitBlock` in the split branch. */
   onWillSplit?: () => void
-  /** Skips the plain edit when `changed` matches (#1062). */
+  /** Skips the first text write when it matches (#1062). */
   dedupe?: { content: string; outcome: Promise<boolean> | void } | undefined
 }
 
@@ -166,7 +171,7 @@ export function runUnmountFlush(deps: UnmountFlushDeps): UnmountFlushResult {
   if (classified.kind !== 'edit') {
     const mySeq = bumpFlushSeq(blockId)
     const typed = commitTyped(deps, classified, mySeq, invokeSync)
-    // The marker and property commits write the text only after their IPCs answer.
+    // The marker and property commits land only once their IPCs answer.
     const outcome = classified.kind === 'tag' ? typed : trackPendingSave(blockId, typed)
     if (deps.rootParentId !== null) trackPageFlush(deps.rootParentId, outcome)
     return { kind: classified.kind, outcome }
@@ -186,10 +191,12 @@ export function runUnmountFlush(deps: UnmountFlushDeps): UnmountFlushResult {
 
 /**
  * Commit the task marker, `key:: value` lines and tags the edit typed, in that
- * order, each on the text the one before wrote. A failed text write does not
- * stop the property commit, whose write carries that text too; tags wait for
- * saved text. Stops once a newer save started. Resolves `false` only when the
- * last step's text was not saved.
+ * order, each on the text the one before wrote. The text they produce when
+ * every write succeeds is written first, before their IPCs: the page store,
+ * an editor reopened on the block and a newer save then start from it, and a
+ * run that newer save supersedes has already written it (#7457). A step whose
+ * write fails writes its text back; tags wait for saved text. Stops once a
+ * newer save started. Resolves `false` only when the last text write failed.
  */
 async function commitTyped(
   deps: UnmountFlushDeps,
@@ -198,35 +205,44 @@ async function commitTyped(
   invokeSync: <T>(fn: () => T) => T,
 ): Promise<boolean> {
   const { blockId, loaded, changed, edit, pageStore, rootParentId, dedupe } = deps
-  let content = changed
-  let lastWrite: Promise<boolean> | void | undefined
+  const folded = classified.kind === 'checkbox' ? classified.cleanContent : changed
+  const added = addedInlineProperties(loaded, folded)
+  let content = stripPropertyLines(folded, new Set(added.map((prop) => prop.lineIndex)))
+  let lastWrite =
+    dedupe?.content === content ? dedupe.outcome : invokeSync(() => edit(blockId, content))
   // The text each step writes is the next step's; the same text twice is one write.
   const write = (id: string, next: string): Promise<boolean> | void => {
-    if (lastWrite !== undefined && next === content) return lastWrite
+    if (next === content) return lastWrite
     content = next
     lastWrite = edit(id, next)
     return lastWrite
   }
   const current = () => readFlushSeq(blockId) === mySeq
   let ok = true
+  // The text the property step reads: the marker folded once the state is set.
+  let typed = changed
   if (classified.kind === 'checkbox') {
     ok = await commitCheckboxState({
       blockId,
-      content,
-      cleanContent: classified.cleanContent,
+      content: changed,
+      cleanContent: folded,
       todoState: classified.todoState,
       mySeq,
-      edit: write,
+      // The folded text is already written, its property lines stripped.
+      edit: (id, next) => {
+        typed = next
+        return next === folded ? lastWrite : write(id, next)
+      },
       pageStore,
       rootParentId,
     })
     if (!current()) return true
   }
-  const inlineProps = addedInlineProperties(loaded, content)
+  const inlineProps = addedInlineProperties(loaded, typed)
   if (inlineProps.length > 0) {
     ok = await commitInlineProperties({
       blockId,
-      content,
+      content: typed,
       inlineProps,
       mySeq,
       edit: write,
@@ -236,10 +252,6 @@ async function commitTyped(
   }
   const tags = tagsWrittenAsText(content)
   if (tags.length === 0) return ok
-  if (lastWrite === undefined) {
-    lastWrite =
-      dedupe?.content === changed ? dedupe.outcome : invokeSync(() => edit(blockId, changed))
-  }
   return commitTypedTags({
     blockId,
     content,

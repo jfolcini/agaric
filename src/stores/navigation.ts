@@ -26,12 +26,19 @@ export type { View } from '@/types/view'
 
 /**
  * One step of the header's Back / Forward history: a journal period, a page
- * in a given tab, or any other view. Recorded and replayed by
+ * in a given tab and its zoom, or any other view. Recorded and replayed by
  * `@/stores/navigation-history`.
  */
 export type NavLocation =
   | { kind: 'journal'; mode: JournalMode; date: string }
-  | { kind: 'page'; tabId: string; pageId: string; title: string }
+  | {
+      kind: 'page'
+      tabId: string
+      pageId: string
+      title: string
+      /** The block the page is zoomed into, absent at the page root (#7455). */
+      zoomedBlockId?: string | undefined
+    }
   | { kind: 'view'; view: Exclude<View, 'journal' | 'page-editor'> }
 
 /** The page a History view is scoped to. */

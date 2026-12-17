@@ -108,7 +108,7 @@ export const pages: Record<string, string> = {
   'templates.journalIndicator': 'Journalvorlage',
   'templates.pageIndicator': 'Seitenvorlage',
   'templates.pageTooltip':
-    'Eine Seitenvorlage – beim Einfügen wird aus diesem Inhalt eine neue Seite erstellt.',
+    'Eine Seitenvorlage – beim Einfügen werden die Blöcke dieses Inhalts zur aktuellen Seite hinzugefügt.',
   'templates.scopeInfoLabel': 'Über den Vorlagentyp von {{name}}',
   'templates.navigateLabel': 'Vorlage {{name}} öffnen',
   'templates.removeTemplateLabel': 'Vorlagenstatus von {{name}} entfernen',

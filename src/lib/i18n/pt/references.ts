@@ -340,7 +340,7 @@ export const references: Record<string, string> = {
   'search.filterHelper.back': 'Voltar',
   'search.filterHelper.add': 'Adicionar',
   'search.filterHelper.tagResultsLabel': 'Sugestões de etiquetas',
-  'search.filterHelper.pathPlaceholder': 'Journal/2026-*',
+  'search.filterHelper.pathPlaceholder': '2026-01-*',
   'search.filterHelper.matchMode': 'Modo de correspondência',
   'search.filterHelper.include': 'Incluir',
   'search.filterHelper.exclude': 'Excluir',
@@ -569,14 +569,14 @@ export const references: Record<string, string> = {
   'search.help.filter.cell.phrase': 'Frase entre aspas — passada literalmente ao FTS5.',
   'search.help.filter.cell.boolean': 'Operadores booleanos (em maiúsculas) — passados ao FTS5.',
   'search.help.filter.datePredicates':
-    '<strong>Predicados de data</strong>: as palavras-chave de intervalo são <mono>today</mono>, <mono>yesterday</mono>, <mono>overdue</mono>, <mono>this-week</mono>, <mono>this-month</mono>, <mono>next-week</mono>, <mono>older</mono>, <mono>none</mono>. As semanas começam na segunda-feira.',
+    '<strong>Predicados de data</strong>: as palavras-chave de intervalo são <mono>today</mono>, <mono>yesterday</mono>, <mono>overdue</mono>, <mono>this-week</mono>, <mono>this-month</mono>, <mono>next-week</mono>, <mono>older</mono>, <mono>none</mono>. As semanas começam no dia definido nas configurações de início da semana.',
   'search.help.filter.propertyFilters':
     '<strong>Filtros de propriedade</strong>: <mono>prop:KEY=VALUE</mono> corresponde a um valor de propriedade armazenado; um valor vazio (<mono>prop:KEY=</mono>) verifica apenas a presença da chave. As chaves de propriedade <strong>diferenciam maiúsculas de minúsculas</strong>.',
   'search.help.filter.globs':
     'Os filtros glob <strong>não diferenciam maiúsculas de minúsculas</strong> e são comparados com o título da página. Um token simples como <mono>path:Journal</mono> vira <mono>*Journal*</mono> (correspondência de substring); adicione <mono>*</mono>, <mono>?</mono> ou <mono>[...]</mono> para usar a sintaxe glob explícita. A expansão de chaves <mono>{{brace}}</mono> é suportada (sem aninhamento).',
   'search.help.filter.examplesIntro': 'Exemplos:',
   'search.help.filter.example.todo':
-    '<mono>TODO path:Journal/2026-* tag:#urgent</mono> — TODOs em páginas do diário de janeiro de 2026 com a etiqueta #urgent.',
+    '<mono>TODO path:2026-01-* tag:#urgent</mono> — TODOs em páginas do diário de janeiro de 2026 com a etiqueta #urgent.',
   'search.help.filter.example.meeting':
     '<mono>tag:#meeting not-path:Archive/**</mono> — reuniões fora de Archive.',
   'search.help.filter.example.brace':
@@ -592,7 +592,7 @@ export const references: Record<string, string> = {
   'search.help.toggles.notes.caseSensitive':
     'Força uma passagem depois do FTS — tem custo mesmo com os outros modos desativados.',
   'search.help.toggles.notes.wholeWord':
-    'Limite de palavra apenas ASCII. Conteúdo CJK não corresponde.',
+    'Nenhuma letra de qualquer escrita, dígito ou sublinhado pode encostar na correspondência: caf não encontra café.',
   'search.help.toggles.notes.regex':
     'Ignora o índice FTS — o restante do texto livre vira um padrão regex do Rust; os filtros estruturais (tag:, path:, …) continuam valendo.',
   'search.help.regex.intro':

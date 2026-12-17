@@ -4,8 +4,10 @@
 // Runs against the REAL Agaric binary in a WebKitWebView via tauri-driver, so
 // every step here exercises the genuine Rust backend over real Tauri IPC — NOT
 // the JS mock the Playwright `e2e/` suite uses. It is the lane's canary: if
-// the app boots, the frontend renders, and a block round-trips through the
-// live backend, the harness itself is healthy.
+// the app boots, the frontend renders, and a block created through the live
+// backend takes typed text and renders committed, the harness itself is
+// healthy. Nothing here re-reads the block from the backend, so it does not
+// show that the text persisted.
 //
 // Selectors are deliberately resilient and reuse the app's real testids /
 // accessible names (the same ones the Playwright specs and `e2e/helpers.ts`
@@ -75,8 +77,8 @@ describe('Agaric real-backend smoke (#155) @boot @editor @journal', () => {
     // 6. Diagnostics probe (#155 harness hardening): before the strict marker
     //    assert, log how many editor vs. committed (static) block rows exist.
     //    This makes a failure at step 7 self-diagnosing — 0 static rows means
-    //    the block never committed through the live backend; a static row
-    //    present but without our marker means "committed, text mismatch".
+    //    the block never committed; a static row present but without our
+    //    marker means "committed, text mismatch".
     //    `getElements()` resolves the lazy `$$` chain into a plain array, as
     //    `e2e-tauri/helpers.ts` does. WDIO types `$$` as a NON-thenable
     //    chainable whose `.length` is a `Promise<number>`, so `await $$(…)`
@@ -87,10 +89,10 @@ describe('Agaric real-backend smoke (#155) @boot @editor @journal', () => {
       `[smoke probe] block-static=${staticBlocks.length} block-editor=${editorBlocks.length} marker=${JSON.stringify(marker)}`,
     )
 
-    // 7. Assert the block persisted and rendered: a committed (non-focused)
+    // 7. Assert the block committed and rendered: a committed (non-focused)
     //    block renders as StaticBlock (`data-testid="block-static"`) now
-    //    containing our marker text. This only passes if the real backend
-    //    accepted the create op and the frontend reprojected it.
+    //    containing our marker text. The row renders from the frontend's
+    //    store, not from a re-query, so this is not a persistence check.
     const persisted = $(`[data-testid="block-static"]*=${marker}`)
     await expect(persisted).toBeDisplayed()
   })

@@ -22,9 +22,8 @@
  * fixed `id` per source, so a burst updates one toast in place.
  *
  * Future cross-cutting concerns (i18n fallback, provider swap, durations)
- * land here in one place. A prek hook bans `from 'sonner'`
- * outside this file + the `Toaster` UI primitive + test scaffolding so
- * the chokepoint stays durable.
+ * land here in one place. oxlint's `no-restricted-imports` bans `sonner`
+ * outside this file, the `Toaster` UI primitive and tests.
  */
 
 import type { ExternalToast } from 'sonner'

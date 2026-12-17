@@ -297,7 +297,7 @@ describe('pageFilterSummary', () => {
 
   // #4553 review, note 1 — a `Ref`-valued property operand is a page ULID, the
   // same kind of id the relational `LinksTo`/`LinkedFrom` chips already resolve.
-  // `PropertyRefValueInput` emits the picked page's id, so without the resolver
+  // `PageRefInput` emits the picked page's id, so without the resolver
   // the chip for "owner is Roadmap" reads `owner = 01ARZ…`.
   it('resolves a Ref-valued property operand through refResolver (4th arg)', () => {
     const filter: FilterPrimitive = {

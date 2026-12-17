@@ -218,8 +218,122 @@
     "typescript/no-misused-promises": "error"
   },
   "overrides": [
+    // A later override replaces an earlier one's options for the same rule, so each
+    // no-restricted-imports entry below spells out every path and pattern that applies.
     {
       "files": ["src/**/*.ts", "src/**/*.tsx"],
+      "rules": {
+        "eslint/no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "@tauri-apps/api/core",
+                "importNames": ["invoke"],
+                "message": "Call commands through the typed `commands.*` bindings in @/lib/bindings; a raw invoke() fails only at runtime (#3993)."
+              },
+              {
+                "name": "sonner",
+                "message": "Import toasts from @/lib/notify, the one sonner chokepoint."
+              }
+            ],
+            "patterns": [
+              {
+                "regex": "^\\.\\.?/",
+                "message": "Use the @/ alias for intra-src imports (#2699)."
+              }
+            ]
+          }
+        ],
+        "eslint/no-restricted-properties": [
+          "error",
+          {
+            "object": "localStorage",
+            "property": "getItem",
+            "message": "Declare the preference in PREFERENCES (@/lib/preferences) and use readPreference/usePreference (#2466)."
+          },
+          {
+            "object": "localStorage",
+            "property": "setItem",
+            "message": "Declare the preference in PREFERENCES (@/lib/preferences) and use writePreference (#2466)."
+          },
+          {
+            "object": "localStorage",
+            "property": "removeItem",
+            "message": "Declare the preference in PREFERENCES (@/lib/preferences) and use removePreference (#2466)."
+          },
+          {
+            "object": "localStorage",
+            "property": "clear",
+            "message": "Remove each preference with removePreference (@/lib/preferences) (#2466)."
+          },
+          {
+            "object": "window",
+            "property": "localStorage",
+            "message": "Write the bare `localStorage` global; reads and writes go through readPreference/writePreference in @/lib/preferences (#2466)."
+          }
+        ]
+      }
+    },
+    {
+      // UI primitives are stateless: state-dependent logic moves up to src/components/ or src/hooks/.
+      "files": ["src/components/ui/**"],
+      "rules": {
+        "eslint/no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "@tauri-apps/api/core",
+                "importNames": ["invoke"],
+                "message": "Call commands through the typed `commands.*` bindings in @/lib/bindings; a raw invoke() fails only at runtime (#3993)."
+              },
+              {
+                "name": "sonner",
+                "message": "Import toasts from @/lib/notify, the one sonner chokepoint."
+              }
+            ],
+            "patterns": [
+              {
+                "regex": "^\\.\\.?/",
+                "message": "Use the @/ alias for intra-src imports (#2699)."
+              },
+              {
+                "regex": "^@/stores(/|$)",
+                "message": "UI primitives are stateless: move state-dependent logic up to src/components/ or src/hooks/."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      // The one sanctioned raw invoke: `readAttachment` returns raw bytes, so
+      // it has no generated binding (#2654).
+      "files": ["src/lib/ipc-helpers.ts"],
+      "rules": {
+        "eslint/no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "sonner",
+                "message": "Import toasts from @/lib/notify, the one sonner chokepoint."
+              }
+            ],
+            "patterns": [
+              {
+                "regex": "^\\.\\.?/",
+                "message": "Use the @/ alias for intra-src imports (#2699)."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      // The sonner chokepoint itself.
+      "files": ["src/lib/notify.ts"],
       "rules": {
         "eslint/no-restricted-imports": [
           "error",
@@ -242,21 +356,53 @@
       }
     },
     {
-      // The one sanctioned raw invoke: `readAttachment` returns raw bytes, so
-      // it has no generated binding (#2654).
-      "files": ["src/lib/ipc-helpers.ts"],
+      // The Toaster primitive renders sonner's own component.
+      "files": ["src/components/ui/sonner.tsx"],
       "rules": {
         "eslint/no-restricted-imports": [
           "error",
           {
+            "paths": [
+              {
+                "name": "@tauri-apps/api/core",
+                "importNames": ["invoke"],
+                "message": "Call commands through the typed `commands.*` bindings in @/lib/bindings; a raw invoke() fails only at runtime (#3993)."
+              }
+            ],
             "patterns": [
               {
                 "regex": "^\\.\\.?/",
                 "message": "Use the @/ alias for intra-src imports (#2699)."
+              },
+              {
+                "regex": "^@/stores(/|$)",
+                "message": "UI primitives are stateless: move state-dependent logic up to src/components/ or src/hooks/."
               }
             ]
           }
         ]
+      }
+    },
+    {
+      // Raw localStorage call sites the preferences registry cannot express (#2466):
+      // the registry and storage layers themselves; hooks that dispatch a synthetic
+      // StorageEvent carrying the raw old/new string; a parse cache keyed on the raw
+      // string; a migration that tells an absent key from an empty one; a legacy-format
+      // detector on the read path.
+      "files": [
+        "src/lib/preferences.ts",
+        "src/lib/local-storage-preference.ts",
+        "src/lib/guarded-storage.ts",
+        "src/hooks/useTheme.ts",
+        "src/hooks/useWeekStart.ts",
+        "src/hooks/useJournalDateFormat.ts",
+        "src/hooks/useExternalImagePolicy.ts",
+        "src/lib/keyboard-config/storage.ts",
+        "src/hooks/useEmojiRecents.ts",
+        "src/components/graph/GraphFilterBar.tsx"
+      ],
+      "rules": {
+        "eslint/no-restricted-properties": "off"
       }
     },
     {

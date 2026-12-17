@@ -269,6 +269,36 @@ describe('AddFilterPopover', () => {
     })
   })
 
+  // An unclosed `[` is refused here with the Search parser's rule, not only
+  // once the backend rejects the applied chip.
+  it('shows a malformed glob inline and refuses to apply it', async () => {
+    const user = userEvent.setup()
+    const onAddFilter = vi.fn<(f: FilterPrimitive) => void>()
+    render(<AddFilterPopover onAddFilter={onAddFilter} />)
+    await openPopover(user)
+
+    await user.click(screen.getByText('Page path'))
+    const input = screen.getByLabelText('e.g. Projects/*')
+    // `[[` is user-event's escape for a literal `[`.
+    await user.type(input, 'Projects/[[ab')
+
+    expect(screen.getByRole('alert')).toHaveTextContent('unbalanced bracket')
+    expect(input).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByRole('button', { name: 'Apply' })).toBeDisabled()
+    await user.type(input, '{Enter}')
+    expect(onAddFilter).not.toHaveBeenCalled()
+    expect(await axe(document.body)).toHaveNoViolations()
+
+    await user.type(input, ']')
+    expect(screen.queryByRole('alert')).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Apply' }))
+    expect(onAddFilter).toHaveBeenCalledWith({
+      type: 'PathGlob',
+      pattern: 'Projects/[ab]',
+      exclude: false,
+    })
+  })
+
   // The default op is Eq; key + value → Eq with a Text payload.
   it('emits HasProperty with an Eq predicate when a value is given (default op)', async () => {
     const user = userEvent.setup()
@@ -738,8 +768,8 @@ describe('AddFilterPopover', () => {
 
   // ── #4553 Phase 1 — tiered property-predicate exposure: the operator set +
   // `PropertyValue` variant are DERIVED from the key's declared `value_type`
-  // (via `listPropertyDefs`) on the advanced surface, and pinned to the
-  // classic 4-op/Text pair on the Pages browser. ─────────────────────────────
+  // (via `listPropertyDefs`); the Pages browser keeps only its four
+  // operators of that set. ───────────────────────────────────────────────────
   describe('tiered property-predicate exposure (#4553 Phase 1)', () => {
     function mockPropertyDef(key: string, valueType: string) {
       vi.mocked(invoke).mockImplementation(
@@ -897,11 +927,11 @@ describe('AddFilterPopover', () => {
 
       // The picker, not a bare text box: no plain "Value" text input, and the
       // shared page-search UI (same testid `LinkTargetEditor` builds on) mounts.
-      expect(screen.getByTestId('property-ref-value-input')).toBeInTheDocument()
+      expect(screen.getByTestId('page-ref-input')).toBeInTheDocument()
       await screen.findByText('Roadmap')
       await user.click(screen.getByText('Roadmap'))
       // The "you picked this" readout appears once a page is chosen.
-      expect(screen.getByTestId('property-ref-selected')).toBeInTheDocument()
+      expect(screen.getByTestId('page-ref-selected')).toBeInTheDocument()
 
       await user.click(screen.getByRole('button', { name: 'Apply' }))
 
@@ -1097,22 +1127,24 @@ describe('AddFilterPopover', () => {
       })
     })
 
-    // AC7 — the Pages browser (no `showAdvancedFacets`) must keep its classic
-    // behaviour EVEN when the registry would say otherwise: this popover never
-    // fetches `list_property_defs` at all (an unstubbed call fails the test
-    // per the strict-invoke harness), so a leak across the boundary would fail
-    // loudly rather than silently widening.
-    it('AC7 — the Pages browser never widens, and never calls list_property_defs', async () => {
+    // AC7 — the Pages browser (no `showAdvancedFacets`) keeps its four
+    // operators, but the operand carries the key's declared type: a Text
+    // operand against a number property compares `value_text`, which is NULL
+    // there, so **is** never matched and **is not** always did.
+    it('AC7 — the Pages browser keeps four operators and emits the declared type', async () => {
+      useSpaceStore.setState({ currentSpaceId: 'SPACE_PAGES' })
+      mockPropertyDef('estimate', 'number')
       const user = userEvent.setup()
       const onAddFilter = vi.fn<(f: FilterPrimitive) => void>()
-      // No invoke mock installed at all — an unstubbed `list_property_defs`
-      // call would fail this test via the global afterEach in test-setup.ts.
       render(<AddFilterPopover onAddFilter={onAddFilter} />)
       await openPopover(user)
 
       await user.click(screen.getByText('Has property'))
       await user.type(screen.getByLabelText('Property key'), 'estimate')
 
+      await waitFor(() => {
+        expect(screen.getByLabelText('Value')).toHaveAttribute('type', 'number')
+      })
       const select = screen.getByLabelText('Comparison') as HTMLSelectElement
       expect(Array.from(select.options).map((o) => o.value)).toEqual([
         'Eq',
@@ -1126,7 +1158,23 @@ describe('AddFilterPopover', () => {
       expect(onAddFilter).toHaveBeenCalledWith({
         type: 'HasProperty',
         key: 'estimate',
-        predicate: { type: 'Eq', value: { type: 'Text', value: '3' } },
+        predicate: { type: 'Eq', value: { type: 'Num', value: 3 } },
+      })
+    })
+
+    it('AC7 — the Pages browser offers a boolean-declared key existence only', async () => {
+      useSpaceStore.setState({ currentSpaceId: 'SPACE_PAGES' })
+      mockPropertyDef('archived', 'boolean')
+      const user = userEvent.setup()
+      render(<AddFilterPopover onAddFilter={vi.fn()} />)
+      await openPopover(user)
+
+      await user.click(screen.getByText('Has property'))
+      await user.type(screen.getByLabelText('Property key'), 'archived')
+
+      const select = screen.getByLabelText('Comparison') as HTMLSelectElement
+      await waitFor(() => {
+        expect(Array.from(select.options).map((o) => o.value)).toEqual(['Exists', 'NotExists'])
       })
     })
 

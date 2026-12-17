@@ -1,5 +1,5 @@
 {
-  "description": "#6054 D3 — the edge into DONE makes a repeating task's next occurrence (`set_todo_state_in_tx` -> `build_recurrence_sibling_in_tx`), on both callers that write one state: `set_todo_state` and `set_property` with key `todo_state`. The occurrence is appended under the original's parent (`create_block`), then written in the backend's order: `todo_state` TODO, `repeat`, the shifted `due_date` and `scheduled_date`, `repeat-origin`; the digest pins that order. Every rule here is `+` mode, which shifts from the task's own date: `daily`, `weekly` across a year end on both dates, `monthly` from Jan 31 (clamped to Feb 28, and the clamp sticks on the next completion), and `+3d`. The `.+` and `++` modes shift from `chrono::Local::now()`, so no fixture can pin their dates; the mock's unit tests pin them with a fixed now. A DONE task completed again makes nothing, an undated task's occurrence has no dates, and an occurrence's own occurrence points `repeat-origin` at the first task of the chain. Payload-replayed ops do not run recurrence on the backend, so every DONE here rides `via: \"command\"`. Seed: S1 (Chores) > S2 (daily), S3 (weekly), S4 (monthly), S5 (+3d), S6 > [S7 (daily, undated), S8]. Re-author `expected` / `expected_ops` / `expected_queries` via CONFORMANCE_UPDATE=1.",
+  "description": "#6054 D3 — the edge into DONE makes a repeating task's next occurrence (`set_todo_state_in_tx` -> `build_recurrence_sibling_in_tx`), on both callers that write one state: `set_todo_state` and `set_property` with key `todo_state`. The occurrence is appended under the original's parent (`create_block`), then written in the backend's order: `todo_state` TODO, `repeat`, the shifted `due_date` and `scheduled_date`, `repeat-origin`; the digest pins that order. Every rule here is `+` mode, which shifts from the task's own date: `daily`, `weekly` across a year end on both dates, `monthly` from Jan 31 (clamped to Feb 28, and the clamp sticks on the next completion), and `+3d`. The `.+` and `++` modes shift from `chrono::Local::now()`, so no fixture can pin their dates; the mock's unit tests pin them with a fixed now. A DONE task completed again makes nothing, a nested task's occurrence is appended under its parent, and an occurrence's own occurrence points `repeat-origin` at the first task of the chain. Payload-replayed ops do not run recurrence on the backend, so every DONE here rides `via: \"command\"`. Seed: S1 (Chores) > S2 (daily), S3 (weekly), S4 (monthly), S5 (+3d), S6 > [S7 (daily), S8]. Re-author `expected` / `expected_ops` / `expected_queries` via CONFORMANCE_UPDATE=1.",
   "expected": {
     "block_tags": [],
     "blocks": [
@@ -85,7 +85,7 @@
         "block_type": "content",
         "content": "weed",
         "deleted_at": null,
-        "due_date": null,
+        "due_date": "2025-06-15",
         "id": "B7",
         "page_id": "B1",
         "parent_id": "B6",
@@ -176,7 +176,7 @@
         "block_type": "content",
         "content": "weed",
         "deleted_at": null,
-        "due_date": null,
+        "due_date": "2025-06-16",
         "id": "B14",
         "page_id": "B1",
         "parent_id": "B6",
@@ -187,7 +187,7 @@
       }
     ],
     "op_log_digest": {
-      "count": 48,
+      "count": 50,
       "ops": [
         {
           "key": "repeat",
@@ -216,57 +216,60 @@
           "op_type": "set_due_date"
         },
         {
-          "op_type": "set_scheduled_date"
-        },
-        {
-          "op_type": "set_due_date"
-        },
-        {
-          "op_type": "set_due_date"
-        },
-        {
-          "op_type": "set_todo_state"
-        },
-        {
-          "op_type": "create_block"
-        },
-        {
-          "op_type": "set_todo_state"
-        },
-        {
-          "key": "repeat",
-          "op_type": "set_property"
-        },
-        {
-          "op_type": "set_due_date"
-        },
-        {
-          "key": "repeat-origin",
-          "op_type": "set_property"
-        },
-        {
-          "op_type": "set_todo_state"
-        },
-        {
-          "op_type": "set_todo_state"
-        },
-        {
-          "op_type": "create_block"
-        },
-        {
-          "op_type": "set_todo_state"
-        },
-        {
-          "key": "repeat",
-          "op_type": "set_property"
-        },
-        {
           "op_type": "set_due_date"
         },
         {
           "op_type": "set_scheduled_date"
         },
         {
+          "op_type": "set_due_date"
+        },
+        {
+          "op_type": "set_due_date"
+        },
+        {
+          "op_type": "set_todo_state"
+        },
+        {
+          "op_type": "create_block"
+        },
+        {
+          "op_type": "set_todo_state"
+        },
+        {
+          "key": "repeat",
+          "op_type": "set_property"
+        },
+        {
+          "op_type": "set_due_date"
+        },
+        {
+          "key": "repeat-origin",
+          "op_type": "set_property"
+        },
+        {
+          "op_type": "set_todo_state"
+        },
+        {
+          "op_type": "set_todo_state"
+        },
+        {
+          "op_type": "create_block"
+        },
+        {
+          "op_type": "set_todo_state"
+        },
+        {
+          "key": "repeat",
+          "op_type": "set_property"
+        },
+        {
+          "op_type": "set_due_date"
+        },
+        {
+          "op_type": "set_scheduled_date"
+        },
+        {
           "key": "repeat-origin",
           "op_type": "set_property"
         },
@@ -345,6 +348,9 @@
         {
           "key": "repeat",
           "op_type": "set_property"
+        },
+        {
+          "op_type": "set_due_date"
         },
         {
           "key": "repeat-origin",
@@ -505,14 +511,14 @@
       "code": null,
       "error": null,
       "events": ["block:properties-changed#block_id=B7#changed_keys=[\"todo_state\"]"],
-      "name": "undated_task_starts",
+      "name": "nested_task_starts",
       "returns": ["B7#todo_state=DOING"]
     },
     {
       "code": null,
       "error": null,
       "events": ["block:properties-changed#block_id=B7#changed_keys=[\"todo_state\"]"],
-      "name": "undated_done_appends_under_its_parent",
+      "name": "nested_done_appends_under_its_parent",
       "returns": ["B7#todo_state=DONE"]
     }
   ],
@@ -570,6 +576,13 @@
     {
       "args": {
         "blockId": "S2",
+        "date": "2025-06-15"
+      },
+      "command": "set_due_date"
+    },
+    {
+      "args": {
+        "blockId": "S7",
         "date": "2025-06-15"
       },
       "command": "set_due_date"
@@ -672,7 +685,7 @@
       },
       "command": "set_todo_state",
       "comment": "DOING first, so the edge into DONE below starts from an open state.",
-      "name": "undated_task_starts",
+      "name": "nested_task_starts",
       "via": "command"
     },
     {
@@ -681,8 +694,8 @@
         "state": "DONE"
       },
       "command": "set_todo_state",
-      "comment": "C6 under S6 after S8, with no dates: nothing to shift.",
-      "name": "undated_done_appends_under_its_parent",
+      "comment": "C6 under S6 after S8, due 2025-06-16.",
+      "name": "nested_done_appends_under_its_parent",
       "via": "command"
     }
   ],

@@ -4175,7 +4175,11 @@ describe('BlockTree Turn-into / Duplicate flush the dirty focused editor', () =>
   // `false` on a write failure, so `handleTurnInto`'s `if (!ok) return` guard
   // must skip the remount + `load()` it would otherwise perform on success.
   it('Turn into does not remount or reload when the write fails', async () => {
-    stubBlockTree({ edit_block: () => Promise.reject(new Error('backend rejected the write')) })
+    stubBlockTree({
+      edit_block: () => Promise.reject(new Error('backend rejected the write')),
+      // The tree's unmount leave keeps the failed text as a draft.
+      save_draft: () => null,
+    })
 
     pageStore.setState({ blocks: [makeBlock({ id: 'b1', content: 'hello' })], loading: false })
     useBlockStore.setState({ focusedBlockId: 'b1' })
@@ -5568,9 +5572,10 @@ describe('BlockTree leaked-empty-block cleanup', () => {
   })
 
   // #5448 — Escape on a new block whose only text is a `key:: value` line
-  // takes the property branch of the flush, which writes the stripped (or
-  // kept) text only after `set_property` answers; the cleanup used to see a
-  // blank block with no property in that window and delete it.
+  // takes the property branch of the flush, which stores the property (or
+  // writes the refused line back) only after `set_property` answers; the
+  // cleanup used to see a blank block with no property in that window and
+  // delete it.
   describe('a new block holding only a `key:: value` line, left with Escape (#5448)', () => {
     function arrange(answer: 'accept' | 'refuse') {
       const answered = deferred<undefined>()

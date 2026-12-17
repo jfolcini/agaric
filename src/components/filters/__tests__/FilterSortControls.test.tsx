@@ -17,6 +17,7 @@ import type { BacklinkSort, PropertyDefinition } from '@/lib/bindings'
 import { INTERNAL_PROPERTY_KEYS } from '@/lib/block-utils'
 import { t } from '@/lib/i18n'
 import { logger } from '@/lib/logger'
+import { invalidatePropertyCaches } from '@/lib/property-caches'
 import { queryClient } from '@/lib/query-client'
 import { useSpaceStore } from '@/stores/space'
 
@@ -181,6 +182,18 @@ describe('FilterSortControls', () => {
     const toggle = directionButton('ascending')
     expect(toggle).toHaveClass('coarse:size-9', 'touch-hit-area')
     expect(toggle.className).not.toContain('coarse:size-(--touch-target)')
+  })
+
+  it('offers a property defined elsewhere while the controls are open', async () => {
+    renderControls()
+    await waitFor(() => expect(optionValues()).toContain('prop:estimate'))
+
+    // A definition from sync or MCP arrives through the change feed's
+    // `property_defs` domain, which calls `invalidatePropertyCaches`.
+    stubDefs([...DEFS, def('rank', 'number')])
+    invalidatePropertyCaches()
+
+    await waitFor(() => expect(optionValues()).toContain('prop:rank'))
   })
 
   it('loads no property definitions until asked', () => {

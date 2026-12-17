@@ -376,6 +376,33 @@ describe('compileQueryText: the tokens a query block refused before #6742', () =
     })
   })
 
+  it('a week follows the week-start setting: a Sunday start runs Sunday to Saturday', () => {
+    localStorage.setItem('week-start-preference', '0')
+    try {
+      expect(run('due:this-week').filter).toEqual(
+        built({
+          type: 'DueDate',
+          predicate: { type: 'Between', from: '2026-11-15', to: '2026-11-21' },
+        }),
+      )
+      expect(run('due:next-week').filter).toEqual(
+        built({
+          type: 'DueDate',
+          predicate: { type: 'Between', from: '2026-11-22', to: '2026-11-28' },
+        }),
+      )
+      // On a Sunday its own week starts that day.
+      expect(compileQueryTextWithTags('due:this-week', [], new Date(2026, 10, 22))).toMatchObject({
+        filter: built({
+          type: 'DueDate',
+          predicate: { type: 'Between', from: '2026-11-22', to: '2026-11-28' },
+        }),
+      })
+    } finally {
+      localStorage.removeItem('week-start-preference')
+    }
+  })
+
   it('free text is the full-text term, beside the filters and alone', () => {
     expect(run('state:TODO meeting notes')).toEqual({
       ok: true,

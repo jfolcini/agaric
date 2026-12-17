@@ -449,6 +449,55 @@ describe('PageBrowser', () => {
       ).not.toBeInTheDocument()
     })
 
+    it('a page-valued property chip and its removal announcement show the page title', async () => {
+      const user = userEvent.setup()
+      useResolveStore.getState().set('01PAGEROADMAP', 'Roadmap', false)
+      usePageBrowserFiltersStore.setState({
+        filtersBySpace: {
+          SPACE_TEST: [
+            {
+              type: 'HasProperty',
+              key: 'owner',
+              predicate: { type: 'Eq', value: { type: 'Ref', value: '01PAGEROADMAP' } },
+              _addId: 1,
+            },
+          ],
+        },
+        nextAddId: 1,
+      })
+      mockedInvoke.mockImplementation(
+        mockInvokeCommands(
+          {
+            resolve_page_by_alias: () => null,
+            list_pages_with_metadata: () => ({
+              items: [metaPage('P1', 'Apple')],
+              next_cursor: null,
+              has_more: false,
+              total_count: 1,
+            }),
+          },
+          { fallback: pageRowInvokeFallback },
+        ),
+      )
+
+      render(<PageBrowser />)
+      await screen.findByText('Apple')
+
+      const chip = screen.getByRole('group', {
+        name: t('pageBrowser.filter.filterGroup', { label: 'owner = Roadmap' }),
+      })
+      await user.click(
+        within(chip).getByRole('button', {
+          name: t('pageBrowser.filter.removeFilter', { label: 'owner = Roadmap' }),
+        }),
+      )
+      await waitFor(() =>
+        expect(screen.getByTestId('filter-announcement')).toHaveTextContent(
+          t('pageBrowser.filter.announceRemoved', { label: 'owner = Roadmap' }),
+        ),
+      )
+    })
+
     it('an unresolved tag id falls back to the raw id (no broken placeholder)', async () => {
       const user = userEvent.setup()
       mockedInvoke.mockImplementation((cmd: string, args?: unknown) => {

@@ -90,6 +90,8 @@ export const block: Record<string, string> = {
   'repeat.everyMonths_other': 'tous les {{count}} mois',
   'repeat.everyYears_one': 'à {{count}} an d’intervalle',
   'repeat.everyYears_other': 'tous les {{count}} ans',
+  'repeat.needsDate':
+    'Pas d’occurrence suivante : la répétition a besoin d’une date d’échéance ou planifiée.',
   'callout.info': 'Information',
   'callout.warning': 'Avertissement',
   'callout.tip': 'Astuce',
@@ -105,7 +107,7 @@ export const block: Record<string, string> = {
   'status.addressInvalidWithFormat':
     'Format d’adresse non valide. Utilisez host:port (par ex. {{format}}).',
   'status.manualIpHint':
-    'L’association nécessite que les deux appareils soient sur le même réseau local\u00A0; vous ne pouvez pas associer un appareil en saisissant une adresse. Si un appareil associé sur ce réseau n’est plus détecté par la suite, définissez son adresse ci-dessous.',
+    'Associez les appareils sur le même réseau local, ou par Internet avec un code QR ou un code d’association si le secours par Internet est activé sur les deux appareils\u00A0; vous ne pouvez pas associer un appareil en saisissant une adresse. Si un appareil associé sur ce réseau n’est plus détecté par la suite, définissez son adresse ci-dessous.',
   'status.importTitle': 'Importation',
   'status.importDesc':
     'Importez des fichiers Logseq ou Markdown. Les pages sont créées à partir des noms de fichiers, les blocs à partir des éléments de liste en retrait.',

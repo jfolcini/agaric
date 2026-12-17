@@ -102,7 +102,7 @@ export const sync: Record<string, string> = {
   'device.mdnsDisabledHint':
     'La detección automática no está disponible: {{reason}}. Empareja un dispositivo nuevo escaneando su código QR; puede que los dispositivos que ya has emparejado sigan sincronizándose.',
   'device.internetFacingBindHint':
-    'La sincronización escucha en {{address}}, puerto UDP {{port}} — fuera de los rangos de red privada, así que puede ser accesible desde fuera de tu red local. Es lo esperado si tu router asigna direcciones públicas. En un VPS u otro servidor público, bloquea el tráfico UDP entrante a este dispositivo o desactiva la sincronización. El puerto cambia cada vez que se reinicia.',
+    'La sincronización escucha en {{address}}, puerto UDP {{port}} — fuera de los rangos de red privada, así que puede ser accesible desde fuera de tu red local. Es lo esperado si tu router asigna direcciones públicas. En un VPS u otro servidor público, bloquea el tráfico UDP entrante a este dispositivo o desactiva la sincronización. El puerto se mantiene entre reinicios.',
   'device.internetFacingBindAck': 'Entendido',
   'device.internetFacingBindAckLabel':
     'Confirmar esta dirección de sincronización; el aviso volverá si la dirección cambia',
@@ -162,6 +162,7 @@ export const sync: Record<string, string> = {
   'device.syncComplete': 'Sincronización completada',
   'device.syncFailed': 'La sincronización ha fallado',
   'sync.failedForDevice': 'La sincronización con {{name}} ha fallado',
+  'sync.alreadySyncing': 'Ya se está sincronizando con {{name}}',
   'sync.failed': 'La sincronización ha fallado: {{message}}',
   'sync.localTextKept_one':
     'Otro dispositivo ha eliminado o movido “{{title}}”. Los bloques que le añadiste en este dispositivo y que aún no se habían sincronizado están en la papelera.',

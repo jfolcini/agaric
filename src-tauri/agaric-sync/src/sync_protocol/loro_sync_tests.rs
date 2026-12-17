@@ -7825,3 +7825,129 @@ async fn swept_tombstones_are_saved_with_their_engine_write_6521() {
         "the engine equals its saved rows"
     );
 }
+
+fn payload(msg: Option<LoroSyncMessage>) -> Vec<u8> {
+    match msg.expect("the freshness gate must not refuse a consistent engine") {
+        LoroSyncMessage::Snapshot { bytes, .. } | LoroSyncMessage::Update { bytes, .. } => bytes,
+    }
+}
+
+fn live_ids(engine: &LoroEngine) -> Vec<String> {
+    let mut ids = engine.live_block_ids().expect("live ids");
+    ids.sort();
+    ids
+}
+
+/// `block` written to `space`'s engine by a transaction that has neither
+/// committed nor rolled back: the returned log holds its checkpoint.
+fn write_in_an_open_transaction(
+    registry: &LoroEngineRegistry,
+    space: &SpaceId,
+    block: &str,
+) -> agaric_engine::loro::revert::RevertLog {
+    let log = agaric_engine::loro::revert::RevertLog::new();
+    log.arm();
+    registry
+        .for_space_recording(space, "device-A", &log)
+        .expect("engine")
+        .engine_mut()
+        .apply_create_block(block, "content", "from-A", None, 0)
+        .expect("create");
+    log
+}
+
+/// #7457 — a command writes the engine before it commits, and a rollback
+/// rewinds the engine under the same peer id, so the next write reuses the
+/// rolled-back op ids. A peer sent the rolled-back write would keep it and drop
+/// the write that reuses its ids. So an export waits for the transaction to
+/// settle: it carries a write that committed, and never one that rolled back.
+async fn an_export_waits_for_an_open_transaction(peer_holds_the_space: bool) {
+    let (pool, _dir) = fresh_pool().await;
+    let space = SpaceId::from_trusted(SPACE_A);
+    let registry = sender_with_block_a(&space);
+    let no_tombstones = std::collections::HashSet::new();
+    let mut peer = LoroEngine::with_peer_id("device-B").expect("engine");
+    let export_for = async |peer: &LoroEngine, known: bool| {
+        let vv = known.then(|| peer.version_vector());
+        let msg = prepare_outgoing(
+            &pool,
+            &registry,
+            &space,
+            "device-A",
+            vv.as_deref(),
+            &no_tombstones,
+        )
+        .await
+        .expect("export");
+        payload(msg)
+    };
+    if peer_holds_the_space {
+        let snapshot = export_for(&peer, false).await;
+        peer.import(&snapshot).expect("import");
+    }
+
+    let rolled_back = write_in_an_open_transaction(&registry, &space, BLOCK_B);
+    let (sent, ()) = tokio::join!(export_for(&peer, peer_holds_the_space), async {
+        tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+        rolled_back.detach().revert();
+    });
+    peer.import(&sent).expect("import");
+    engine_create(&registry, &space, BLOCK_C, None);
+    let update = export_for(&peer, true).await;
+    peer.import(&update).expect("import");
+    assert_eq!(
+        live_ids(&peer),
+        sorted_ids(&[BLOCK_A, BLOCK_C]),
+        "the peer holds what this device committed, and not the write it rolled back"
+    );
+
+    let committed = write_in_an_open_transaction(&registry, &space, BLOCK_D);
+    let (sent, ()) = tokio::join!(export_for(&peer, true), async {
+        tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+        drop(committed.detach());
+    });
+    peer.import(&sent).expect("import");
+    assert_eq!(
+        live_ids(&peer),
+        sorted_ids(&[BLOCK_A, BLOCK_C, BLOCK_D]),
+        "the export that waited carries the write that committed"
+    );
+}
+
+#[tokio::test]
+async fn a_snapshot_export_waits_for_an_open_transaction_7457() {
+    an_export_waits_for_an_open_transaction(false).await;
+}
+
+#[tokio::test]
+async fn an_update_export_waits_for_an_open_transaction_7457() {
+    an_export_waits_for_an_open_transaction(true).await;
+}
+
+/// #7457 — a transaction that never settles fails the export, as it fails a
+/// writer waiting for the write lock it holds; nothing is sent.
+#[tokio::test]
+async fn an_export_gives_up_on_a_transaction_that_stays_open_7457() {
+    let (pool, _dir) = fresh_pool().await;
+    let space = SpaceId::from_trusted(SPACE_A);
+    let registry = sender_with_block_a(&space);
+    let _open = write_in_an_open_transaction(&registry, &space, BLOCK_B);
+    // Paused after the pool is built: the wait then costs no wall time.
+    tokio::time::pause();
+
+    for peer_vv in [None, Some(engine_vv(&registry, &space))] {
+        let export = prepare_outgoing(
+            &pool,
+            &registry,
+            &space,
+            "device-A",
+            peer_vv.as_deref(),
+            &std::collections::HashSet::new(),
+        )
+        .await;
+        assert!(
+            matches!(export, Err(AppError::PoolTimedOut)),
+            "an export must not carry a write that may yet roll back: {export:?}"
+        );
+    }
+}
