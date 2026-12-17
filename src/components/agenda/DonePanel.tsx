@@ -53,20 +53,17 @@ export function DonePanel({
   const [collapsed, setCollapsed] = useState(false)
   const [pageTitles, setPageTitles] = useState<Map<string, string>>(new Map())
 
-  // #2634 — migrated off `usePaginatedQuery` onto TanStack `useInfiniteQuery`
-  // directly (staged retirement of the generic hook; matching the merged
-  // `useBacklinkGroups` / `useUnlinkedReferences` pattern). The query key carries
-  // the real fetch inputs (space / date / excludePageId / invalidationKey), so a
-  // change to any is a fresh query — reproducing the old request-id guard: a late
-  // load-more response for a superseded day/space lands in that key's (now
-  // observer-less) cache entry instead of being grafted onto the new day's list
-  // (#2210). `invalidationKey` (a block-property change) is a fetch input, so it
-  // sits in the key to force a refetch when it bumps.
+  // The query key carries the fetch inputs (space / date / excludePageId /
+  // invalidationKey), so a change to any is a fresh query: a late load-more
+  // response for a superseded day/space lands in that key's observer-less
+  // cache entry instead of being grafted onto the new day's list.
+  // `invalidationKey` (a block-property change) sits in the key to force a
+  // refetch when it bumps.
   //
   // `excludeParentId` and `contentNonEmpty` are passed straight to the backend so
   // cursor pagination, `has_more`, and the header count reflect the visible
   // (post-filter) set rather than the raw page. `queryByProperty` takes no
-  // AbortSignal, so — as before migration — none is forwarded.
+  // AbortSignal, so none is forwarded.
   const {
     data,
     isFetching,
@@ -86,7 +83,7 @@ export function DonePanel({
         invalidationKey,
       ],
       queryFn: async ({ pageParam }): Promise<PageResponse<BlockRow>> => {
-        // #5415 — no active space: nothing to list, never dispatch.
+        // No active space: nothing to list, never dispatch.
         if (currentSpaceId == null) {
           return { items: [], next_cursor: null, has_more: false, total_count: null }
         }
@@ -117,18 +114,12 @@ export function DonePanel({
       },
       initialPageParam: undefined as string | undefined,
       getNextPageParam: (lastPage) => (lastPage.has_more ? lastPage.next_cursor : undefined),
-      // usePaginatedQuery re-fetched page 1 on every mount; preserve that.
+      // Page 1 is re-fetched on every mount.
       refetchOnMount: 'always',
-      // Stale-while-revalidate parity: usePaginatedQuery's deps-change path reset
-      // the cursor but NEVER cleared `items` — only a successful response
-      // overwrote them, so the list stayed visible during a refetch. With the
-      // fetch inputs now in the query key, a change (esp. the debounced
-      // `invalidationKey` on every `block:properties-changed`) switches to a
-      // fresh empty entry; without this the panel would vanish and lose
-      // scroll/focus on every task edit. `keepPreviousData`
-      // retains the prior key's pages until the new fetch resolves (per-key
-      // cache writes are unchanged, so the #2210 stale-guard still holds).
-      // Mirrors the sibling `useAdvancedQuery` migration.
+      // A key change (esp. the debounced `invalidationKey` on every
+      // `block:properties-changed`) switches to a fresh empty entry; keeping
+      // the prior key's pages until the new fetch resolves stops the panel
+      // vanishing and losing scroll/focus on every task edit.
       placeholderData: keepPreviousData,
     },
     queryClient,
@@ -142,9 +133,7 @@ export function DonePanel({
   // v5 a fetch error flips `status` to `error` (→ `isError`) even when `data` is
   // retained (a failed load-more, or a failed refetch under keepPreviousData), so
   // `isError` alone is NOT an initial-vs-load-more discriminator. The render
-  // gates the panel on `error != null && blocks.length === 0` — with items
-  // present (real or placeholder) the panel stays hidden and the list stays
-  // visible, matching the old hook's identical guard.
+  // gates the panel on `error != null && blocks.length === 0`.
   const error = isError ? queryError : null
 
   // Resolve parent-page titles for the loaded blocks. Kept SEPARATE from the

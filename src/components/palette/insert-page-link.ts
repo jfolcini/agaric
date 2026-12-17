@@ -19,7 +19,7 @@ import { logger } from '@/lib/logger'
  *     (`range.insertNode`), which does NOT join the undo stack ("Path A"
  *     trade-off); such surfaces are rare.
  *
- * Phase 3.U8 — when the palette opened, the store snapshotted
+ * When the palette opened, the store snapshotted
  * the live selection range BEFORE focus moved into the palette input.
  * The TipTap branch does not need it (ProseMirror restores its own
  * selection on `.focus()`); the Range fallback restores the snapshot so
@@ -75,7 +75,7 @@ export function insertPageLinkInto(
   // trade-off), but such surfaces are rare and forward-compatibility
   // beats undo fidelity here.
   if (target.isContentEditable) {
-    // Phase 3.U8 — restore the snapshotted caret position first,
+    // Restore the snapshotted caret position first,
     // but only if its container is still in the live DOM (the user may
     // have edited the document while the palette was open).
     if (snapshotRange != null) {

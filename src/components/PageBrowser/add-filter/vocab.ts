@@ -29,14 +29,14 @@ export type EditorKey =
   | 'hasParent'
   | null
 
-/** The ten predicate kinds `PropertyPredicate` defines (#4553 Phase 1 — was 4). */
+/** The ten predicate kinds `PropertyPredicate` defines (was 4). */
 export type PropertyOpKind = PropertyPredicate['type']
 
 /** The four `PropertyValue` variants a `HasProperty` predicate can carry. */
 export type PropertyValueKind = PropertyValue['type']
 
 /**
- * #4553 Phase 1 — the declared arity of each `PropertyPredicate` operator:
+ * The declared arity of each `PropertyPredicate` operator:
  * whether the emitted predicate carries a `PropertyValue` operand
  * (`Exists`/`NotExists` never do; every comparison operator always does).
  *
@@ -92,11 +92,10 @@ export const VALUE_BEARING_OPS: ReadonlySet<PropertyOpKind> = new Set(
  * are excluded by type because they render as their own whole sentence
  * (`summaryHasProperty` / `summaryNotHasProperty`), not as an infix.
  *
- * Why a table and not a ternary: the renderer used to pick the glyph inline as
- * `predicate.type === 'Ne' ? '≠' : '='`, which was complete only while `Eq`/`Ne`
- * were the sole emittable value-bearing ops. #4553 Phase 1 made six more
- * emittable and every one of them fell into that `'='` branch, so `estimate > 3`
- * and `estimate < 3` rendered byte-identical chips. A total `Record` over the
+ * Why a table and not a ternary: a ternary such as
+ * `predicate.type === 'Ne' ? '≠' : '='` sends every other value-bearing op to
+ * the `'='` branch, so `estimate > 3` and `estimate < 3` would render
+ * byte-identical chips. A total `Record` over the
  * derived key type cannot go stale that way: a ninth operator classified
  * `'unary'` in {@link PROPERTY_OP_ARITY} widens `ValueBearingOpKind` and this
  * object stops type-checking until it is given a rendering.
@@ -150,8 +149,8 @@ export const LAST_EDITED_BUCKETS: ReadonlyArray<{ key: string; spec: FilterPrimi
 ]
 
 /**
- * All ten `PropertyPredicate` operators the engine supports (#4553 Phase 1 —
- * `src-tauri/agaric-store/src/filters/primitive.rs`), in a single fixed
+ * All ten `PropertyPredicate` operators the engine supports
+ * (`src-tauri/agaric-store/src/filters/primitive.rs`), in a single fixed
  * display order. Both {@link PROPERTY_OPS} (the Pages browser's classic
  * 4-operator subset) and {@link propertyOpsForValueType} (the advanced
  * surface's type-driven subset, via {@link propertyOpsForValueKind}) filter
@@ -187,7 +186,7 @@ export const PROPERTY_OPS: ReadonlyArray<{ value: PropertyOpKind; labelKey: stri
   )
 
 /**
- * #4553 Phase 1 — the operators offered per `PropertyValue` variant, per the
+ * The operators offered per `PropertyValue` variant, per the
  * issue's tiered-exposure table. Ordered comparisons (`Lt`/`Lte`/`Gt`/`Gte`)
  * are offered only for `Num`/`Date`, where the compared column
  * (`property_value_column`, `src-tauri/agaric-store/src/filters/primitive.rs`)
@@ -243,7 +242,7 @@ export function propertyOpsForValueType(
 }
 
 /**
- * #4553 Phase 1 — map a property's declared `value_type` (from
+ * Map a property's declared `value_type` (from
  * `PropertyDefinition.value_type`, the schema registry surfaced by
  * `commands.listPropertyDefs()`) to the `PropertyValue` variant an emitted
  * `HasProperty` predicate should carry.

@@ -590,10 +590,9 @@ export function useBlockResolve(): UseBlockResolveReturn {
         // pinned by 'a rename landing while parked on another space still
         // rejects the survivor fetch' right below it — is that ANY genuine
         // mutation bumps the generation regardless of which space was active
-        // when it fired. The bump is a correctness
-        // mechanism about STALENESS, not about relevance; only the apply is
-        // about relevance. Cost of bumping on a foreign event is one refetch,
-        // which is precisely the pre-#4391 behaviour.
+        // when it fired. The bump is a correctness mechanism about STALENESS,
+        // not about relevance; only the apply is about relevance. Cost of
+        // bumping on a foreign event is one refetch.
         nameChangeGenerationRef.current += 1
         // #4391 — every kind but 'invalidated' carries the space the
         // publisher had in hand when it decided to act. Drop the event
@@ -1010,7 +1009,7 @@ export function useBlockResolve(): UseBlockResolveReturn {
   }, [])
 
   const onCreatePage = useCallback(async (label: string): Promise<string> => {
-    // Phase 2 — every page must belong to a space. Route the
+    // Every page must belong to a space. Route the
     // creation through the atomic `createPageInSpace` Tauri command so
     // CreateBlock + SetProperty('space') are committed together.
     // The `!isReady` branch is defensive — the roving editor doesn't

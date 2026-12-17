@@ -1,5 +1,5 @@
 /**
- * Phase 1 — Caret-anchored autocomplete popover.
+ * Caret-anchored autocomplete popover.
  *
  * Renders a Radix Popover anchored at a caller-supplied `DOMRect`
  * (the caret pixel position) containing a cmdk-based list of value
@@ -161,9 +161,7 @@ export function AutocompletePopover({
     lastEmittedKeyRef.current = key
     onAriaIdsChange({ listboxId: listbox.id, activeDescendantId: activeId })
   }, [onAriaIdsChange])
-  // Phase 4.M7 — investigated removing this no-deps post-commit
-  // effect as "redundant with the SelectedItemBridge below". It is NOT
-  // redundant: the bridge fires from INSIDE `<Command>` (a child of
+  // Not redundant with the SelectedItemBridge below: the bridge fires from INSIDE `<Command>` (a child of
   // PopoverContent), whose first effect runs before the listbox's DOM
   // id is queryable from the contentRef root in some commit orderings.
   // The parent-component no-deps effect runs after the full commit
@@ -228,7 +226,7 @@ export function AutocompletePopover({
                   key={item.value}
                   value={item.value}
                   onSelect={() => onSelect(item.value)}
-                  // Phase 3.U5 follow-up — keep the search input
+                  // Keep the search input
                   // focused through the click. Without this, the input's
                   // synchronous `onInputBlur` flips `inputFocused` → false
                   // on mousedown, which closes `autocompleteOpen` (gated

@@ -14,16 +14,12 @@
  *  - The delete flow via `usePageDelete`, with the count-decrementing
  *    `setPagesForDelete` interceptor over `removeFromCache`.
  *
- * #2634 — migrated off `usePaginatedQuery` onto TanStack `useInfiniteQuery`
- * directly (staged retirement of the generic hook; matching the merged
- * `HistoryPanel` / `DonePanel` / `useUnlinkedReferences` pattern). The query key
- * carries the real fetch inputs (space / sort / wireFilters), so a change to any
- * is a fresh query — reproducing the old request-id guard: a late load-more
- * response for a superseded basis lands in that key's (now observer-less) cache
- * entry instead of being grafted onto the new result set. The client is passed
- * EXPLICITLY as the 2nd arg so no `QueryClientProvider` ancestor is required
- * (bare `renderHook` / `render` tests need no wrapper). `listPagesWithMetadata`
- * takes no AbortSignal, so — as before migration — none is forwarded.
+ * The query key carries the fetch inputs (space / sort / wireFilters), so a
+ * change to any is a fresh query: a late load-more response for a superseded
+ * basis lands in that key's observer-less cache entry instead of being grafted
+ * onto the new result set. The client is passed EXPLICITLY as the 2nd arg so no
+ * `QueryClientProvider` ancestor is required. `listPagesWithMetadata` takes no
+ * AbortSignal, so none is forwarded.
  */
 
 import { type InfiniteData, keepPreviousData, useInfiniteQuery } from '@tanstack/react-query'
@@ -47,7 +43,7 @@ import { queryClient } from '@/lib/query-client'
 import { ValidationCode } from '@/lib/search-query/validation-codes'
 
 /**
- * Phase 3 — wrap a paginating IPC call so that a v2 cursor
+ * Wrap a paginating IPC call so that a v2 cursor
  * rejection (`AppError::Validation` carrying the structured
  * `RequiresRefresh` code, #2251) automatically retries once with no
  * cursor. The cursor format bumped from v1 → v2 alongside the new sort
@@ -179,7 +175,7 @@ export function usePageBrowserData({
           return { items: [], next_cursor: null, has_more: false, total_count: null }
         }
         const spaceId = currentSpaceId
-        // Phase 3 — metadata-rich payload; the server orders every page
+        // Metadata-rich payload; the server orders every page
         // (`pageSortWireFor` names the wire sort).
         return withCursorRecovery(
           (c) =>
@@ -217,33 +213,22 @@ export function usePageBrowserData({
       initialPageParam: undefined as string | undefined,
       getNextPageParam: (lastPage) => (lastPage?.has_more ? lastPage.next_cursor : undefined),
       enabled: spaceIsReady,
-      // #5446 — returning to an unchanged list sends no IPC. A write or a
-      // failed fetch invalidates the query, and only then does a mount refetch.
-      // That holds while the list is cached: past the client's `gcTime` a
-      // return loads page 1 afresh.
-      // #5371 — "Last opened" moves on every page open, which marks nothing
-      // stale (`record_page_open` is a non-note write), so it always refetches.
+      // Returning to an unchanged list sends no IPC. A write or a failed fetch
+      // invalidates the query, and only then does a mount refetch. That holds
+      // while the list is cached: past the client's `gcTime` a return loads
+      // page 1 afresh. "Last opened" moves on every page open, which marks
+      // nothing stale (`record_page_open` is a non-note write), so it always
+      // refetches.
       refetchOnMount: (query) => query.state.isInvalidated || sortOption === 'recent',
-      // usePaginatedQuery ALSO re-ran the IPC on every deps change, even when
-      // switching back to a previously-fetched basis (e.g. removing a filter
-      // chip returns to the earlier `filters: []` query). Under the client's
-      // `staleTime: Infinity` TanStack would serve that cached page without
-      // re-hitting the backend, so a chip add→remove round-trip would never
-      // re-issue the unfiltered IPC. Overriding `staleTime: 0` marks each key
-      // immediately stale, so observing an already-cached basis triggers a
-      // background refetch (shown stale-while-revalidate via keepPreviousData)
-      // — matching the old always-refetch-on-deps-change contract. There is
-      // no server to poll and window/reconnect refetch stay off (client
-      // defaults), so this adds no time-based churn beyond that.
+      // Switching back to a previously-fetched basis (e.g. removing a filter
+      // chip returns to the earlier `filters: []` query) must re-issue the IPC,
+      // but under the client's `staleTime: Infinity` TanStack would serve the
+      // cached page. `staleTime: 0` marks each key immediately stale, so
+      // observing an already-cached basis refetches in the background; window
+      // and reconnect refetch stay off (client defaults).
       staleTime: 0,
-      // Stale-while-revalidate parity: usePaginatedQuery reset the cursor on a
-      // deps change but NEVER cleared `items` — only a successful response
-      // overwrote them, so the list stayed visible during a refetch. With the
-      // fetch inputs now in the query key, a change switches to a fresh empty
-      // entry; without this the list would blank to a skeleton on every space
-      // / sort / chip change. `keepPreviousData` retains the prior key's pages
-      // until the new fetch resolves (per-key cache writes unchanged, so the
-      // stale-guard still holds).
+      // Keep the prior key's pages visible until the new fetch resolves, so the
+      // list does not blank to a skeleton on every space / sort / chip change.
       placeholderData: keepPreviousData,
     },
     queryClient,
@@ -254,11 +239,8 @@ export function usePageBrowserData({
   // Malformed-response retention: a `null`/`undefined` page means the IPC
   // resolved to a non-`PageResponse`. The real backend always returns a
   // `PageResponse`, so this is only reachable via a stubbed IPC mock — but when
-  // it happens we must NOT blank the list. The pre-migration hook's
-  // `setItems(resp.items)` threw on such a response and fell into its caught
-  // error path, leaving the prior `items` untouched (stale-while-revalidate).
-  // We reproduce that by retaining the last successfully-flattened list; a
-  // genuinely empty *valid* response (`{ items: [], … }`) still clears it.
+  // it happens we must NOT blank the list, so the last successfully-flattened
+  // list is retained; a genuinely empty *valid* response still clears it.
   // #4406 — a `useMemo` cache: `lastGoodPagesRef` is both written and read
   // inside this same memo, within the same render (docs/architecture/
   // frontend.md § Latest-value mirrors' "different hazard" bucket — a ref
@@ -278,10 +260,9 @@ export function usePageBrowserData({
     lastGoodPagesRef.current = flat
     return flat
   }, [data])
-  // usePaginatedQuery's `loading` was true during ANY in-flight fetch (initial
-  // AND load-more), driving both the skeleton and the LoadMoreButton busy state
-  // — `isFetching` reproduces that (`isLoading` would be false during
-  // load-more).
+  // `loading` is true during ANY in-flight fetch (initial AND load-more),
+  // driving both the skeleton and the LoadMoreButton busy state (`isLoading`
+  // would be false during load-more).
   const loading = isFetching
   const hasMore = hasNextPage
   // Mutable local count used for first-page adoption and optimistic deletion.
@@ -347,12 +328,11 @@ export function usePageBrowserData({
 
   // Locally-retained total for the count chip.
   //
-  // The backend now computes `total_count` only on the
-  // first page (`req.after.is_none()`) and returns `null` on cursor
-  // pages. `usePaginatedQuery` is last-write-wins, so a cursor page would
-  // blank the hook's `totalCount`. We retain the first-page value here
-  // and only overwrite it when the hook reports a fresh number, so the
-  // chip keeps showing the total across load-more.
+  // The backend computes `total_count` only on the first page
+  // (`req.after.is_none()`) and returns `null` on cursor pages, which would
+  // blank the chip. We retain the first-page value here and only overwrite it
+  // when the query reports a fresh number, so the chip keeps showing the total
+  // across load-more.
   //
   // The chip must also drop by one on an optimistic delete (the
   // delete path mutates `pages` directly, never re-running the COUNT), so

@@ -1,8 +1,8 @@
 /**
- * Palette command registry (Phase 8).
+ * Palette command registry.
  *
  * Extracted from `CommandPalette.tsx`'s in-component `useMemo` so the
- * registry is reachable from outside the palette body. Phase 8's
+ * registry is reachable from outside the palette body. The
  * "run last command" global shortcut (`runLastCommand`, `Cmd+.`)
  * needs to execute a command by id without first mounting the
  * palette dialog; this module is that bridge.
@@ -17,9 +17,6 @@
  *     no-op; `onEscalate` does the same nav-store handoff (`open$`
  *     was never called, so there's nothing to close).
  *
- * Future phases (Phase 4 pinned recents, Phase 5 action menu) will
- * also read from `PALETTE_COMMANDS` rather than maintaining their
- * own copies.
  */
 
 import {
@@ -257,7 +254,7 @@ export const PALETTE_COMMANDS: readonly PaletteCommandSpec[] = [
     labelKey: 'palette.cmdSearchEverywhere',
     category: 'action',
     icon: FileSearch,
-    // Phase 1 — `focusSearch` is the find-in-files chord
+    // `focusSearch` is the find-in-files chord
     // (Ctrl+Shift+F by default). This command produces the same
     // outcome from the palette.
     shortcutId: 'focusSearch',

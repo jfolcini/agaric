@@ -320,7 +320,7 @@ function historyEntries(keep: (entry: MockOpLogEntry) => boolean): Record<string
     op_type: o.op_type,
     payload: o.payload,
     created_at: o.created_at,
-    // #2481 phase 2: foreign audit ops carry is_replicated=1; the mock
+    // Foreign audit ops carry is_replicated=1; the mock
     // op log is local-authored unless a row seeds it otherwise.
     is_replicated: (o as { is_replicated?: boolean }).is_replicated ?? false,
     // The backend's `CASE WHEN origin LIKE 'agent:%'`.
@@ -487,18 +487,17 @@ export const historyHandlers = {
     const redoPayload = reversePayloadFor(undoOp)
     applyRevertForOp(undoOp, blocks, { properties, blockTags, attachments, pageAliases })
 
-    // #4868 — `is_undo = 0`: a redo's effect is forward-equivalent
-    // (`src-tauri/src/commands/history.rs:2401`), so it is itself undoable.
+    // `is_undo = 0`: a redo's effect is forward-equivalent
+    // (`src-tauri/src/commands/history.rs`), so it is itself undoable.
     // `re_applied` rides along for `resolveUndoTarget`'s hop back to the
     // original.
     const newOp = pushOp(redoOpType, { ...redoPayload, re_applied: originalOp }, false)
-    // #5057 — BOTH identity fields name the UNDO row this call was handed, not
-    // the original op it re-applies. `redo_page_op_inner` reads
-    // `reversed_op_type` off `undo_row.op_type` and answers `undo_ref`
-    // (history.rs:2554, 2605), and `UndoResult`'s own doc says as much: "the
-    // original op for undo, the undo-op for redo". Naming the original here
-    // made the FE toast say "Redid create" where the backend says "Redid
-    // delete" — visible for every op type whose reverse is not itself.
+    // BOTH identity fields name the UNDO row this call was handed, not the
+    // original op it re-applies: `redo_page_op_inner` reads `reversed_op_type`
+    // off `undo_row.op_type` and answers `undo_ref`, and `UndoResult`'s own doc
+    // says "the original op for undo, the undo-op for redo". Naming the
+    // original would make the toast say "Redid create" where the backend says
+    // "Redid delete".
     return {
       reversed_op: { device_id: undoOp.device_id, seq: undoOp.seq },
       reversed_op_type: undoOp.op_type,

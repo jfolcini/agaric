@@ -68,18 +68,12 @@ export function TrashView(): React.ReactElement {
   const onTagClick = useTagClickHandler()
   const currentSpaceId = useSpaceStore((s) => s.currentSpaceId)
 
-  // #2634 — migrated off `usePaginatedQuery` onto TanStack `useInfiniteQuery`
-  // directly (staged retirement of the generic hook; matching the merged
-  // `HistoryPanel` / `DonePanel` / `useUnlinkedReferences` pattern). The query key
-  // carries the sole real fetch input the old `queryFn` closed over (the active
-  // space), so a space switch is a fresh query — reproducing the old request-id
-  // guard: a late load-more response for a superseded space lands in that key's
-  // (now observer-less) cache entry instead of being grafted onto the new space's
-  // list. There is no `invalidationKey` (the old hook subscribed to no property
-  // events), so the key is stable within a space. The client is passed EXPLICITLY
-  // as the 2nd arg so no `QueryClientProvider` ancestor is required (bare
-  // `render()` tests need no wrapper). `listTrash`
-  // takes no AbortSignal, so — as before migration — none is forwarded.
+  // The query key carries the active space, so a space switch is a fresh
+  // query: a late load-more response for a superseded space lands in that
+  // key's observer-less cache entry instead of being grafted onto the new
+  // space's list. The client is passed EXPLICITLY as the 2nd arg so no
+  // `QueryClientProvider` ancestor is required. `listTrash` takes no
+  // AbortSignal, so none is forwarded.
   const queryKey = useMemo(() => [TRASH_QUERY_ROOT, currentSpaceId], [currentSpaceId])
   const { data, isFetching, isError, hasNextPage, fetchNextPage, isFetchingNextPage, refetch } =
     useInfiniteQuery(
@@ -87,10 +81,8 @@ export function TrashView(): React.ReactElement {
         queryKey,
         queryFn: async ({ pageParam }): Promise<PageResponse<BlockRow>> => {
           // Trash is scoped to the active space (each space owns its own deletion
-          // set). #2248 — with no active space there is nothing to list, so resolve
-          // to an empty page locally instead of passing an empty-string sentinel to
-          // the backend (which now rejects a malformed `Active('')` scope rather
-          // than treating it as a no-match).
+          // set). With no active space there is nothing to list, so resolve to an
+          // empty page locally; the backend rejects a malformed `Active('')` scope.
           if (currentSpaceId == null) {
             return { items: [], next_cursor: null, has_more: false, total_count: null }
           }
@@ -104,24 +96,15 @@ export function TrashView(): React.ReactElement {
         },
         initialPageParam: undefined as string | undefined,
         getNextPageParam: (lastPage) => (lastPage.has_more ? lastPage.next_cursor : undefined),
-        // usePaginatedQuery re-fetched page 1 on every mount; preserve that.
+        // Page 1 is re-fetched on every mount.
         refetchOnMount: 'always',
-        // #2639 — space switching is an in-place `setCurrentSpace` (no route
-        // remount), so `refetchOnMount` alone doesn't re-hit the backend on an
-        // A→B→A switch: TanStack would serve space A's cached, possibly-stale trash
-        // (a block deleted from another view / device sync landed in trash while we
-        // showed B). `staleTime: 0` marks each key immediately stale, so
-        // re-observing a cached space triggers a background refetch — restoring the
-        // old always-refetch-on-basis-change freshness. Window/reconnect refetch
-        // stay off (client defaults), so this adds no time-based churn.
+        // Space switching is an in-place `setCurrentSpace` (no route remount),
+        // so `refetchOnMount` alone would serve space A's cached, possibly-stale
+        // trash on an A→B→A switch. `staleTime: 0` makes re-observing a cached
+        // space refetch in the background; window/reconnect refetch stay off.
         staleTime: 0,
-        // Stale-while-revalidate parity: usePaginatedQuery's deps-change path reset
-        // the cursor but NEVER cleared `items` — only a successful response
-        // overwrote them, so the trash list stayed visible during a refetch. With
-        // the space now in the key, a space switch would otherwise blank the list to
-        // a skeleton until the refetch resolves; `keepPreviousData` retains the
-        // prior key's pages until the new fetch resolves (per-key cache writes are
-        // unchanged, so the stale-guard still holds).
+        // Keep the prior key's pages visible until the new fetch resolves, so a
+        // space switch does not blank the list to a skeleton.
         placeholderData: keepPreviousData,
       },
       queryClient,
@@ -136,19 +119,15 @@ export function TrashView(): React.ReactElement {
   const loadMore = useCallback(() => {
     if (hasNextPage && !isFetchingNextPage) void fetchNextPage()
   }, [hasNextPage, isFetchingNextPage, fetchNextPage])
-  // Old `reload` re-fetched page 1 (discarding later pages); `refetch` refetches
-  // the loaded pages in place — same observable result for the batch-action
-  // callers below (they reload to reflect a just-applied write).
+  // The batch-action callers below reload to reflect a just-applied write.
   const reload = useCallback(() => {
     void refetch()
   }, [refetch])
 
-  // `setItems` replacement (optimistic removal after single-item restore/purge).
-  // The old setter mutated local state; here the same `(prev) => prev.filter(...)`
-  // updater is applied per cached page via `setQueryData`, dropping the block
-  // from whichever page holds it (filter-of-concat === concat-of-filtered, so the
-  // flat list loses exactly that block). Fresh page objects, no mutation (#1529).
-  // The removal shows at once; the refetch behind it (`reload`, then the change
+  // Optimistic removal after single-item restore/purge: the `updater` is
+  // applied per cached page via `setQueryData`, dropping the block from
+  // whichever page holds it (filter-of-concat === concat-of-filtered). Fresh
+  // page objects, no mutation. The removal shows at once; the refetch behind it (`reload`, then the change
   // feed's `structure` invalidation) brings what it cannot know, such as a
   // restored ancestor or purged descendants.
   const setBlocks = useCallback(

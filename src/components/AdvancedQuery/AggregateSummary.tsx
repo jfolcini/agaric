@@ -37,7 +37,7 @@ function targetsEqual(
 }
 
 /**
- * #4553 Phase 1 — "show the contributing count beside each average" (`avg`
+ * "show the contributing count beside each average" (`avg`
  * divides by the NUMERIC count, not the row count, so the denominator would
  * otherwise be invisible; the same applies to `sum`/`min`/`max` skipping
  * non-numeric rows). Rather than inventing a second backend round trip, this
@@ -68,8 +68,8 @@ export interface AggregateSummaryProps {
   /** The computed aggregate results, in request order. */
   results: AggregateResult[]
   /**
-   * The request specs that produced `results`, in the SAME order (#4553
-   * Phase 1). Optional — omit it (as the per-group chips in `GroupedResults`
+   * The request specs that produced `results`, in the SAME order.
+   * Optional — omit it (as the per-group chips in `GroupedResults`
    * still do) to render exactly as before, with no contributing-count
    * suffix. When supplied and its length matches `results`, a fold-op chip
    * (`sum`/`avg`/`min`/`max`) whose target has a sibling `Count` request

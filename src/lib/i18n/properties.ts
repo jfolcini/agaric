@@ -186,7 +186,7 @@ export const properties: Record<string, string> = {
   'advancedQuery.aggregate.target.none': 'Rows',
   'advancedQuery.aggregate.target.priority': 'Priority',
   'advancedQuery.aggregate.target.position': 'Position',
-  // #4553 Phase 1 — `AggregateTarget::Property`: sum/avg/min/max over a
+  // `AggregateTarget::Property`: sum/avg/min/max over a
   // named property's numeric value, not just the two fixed columns above.
   'advancedQuery.aggregate.target.property': 'Property',
   'advancedQuery.aggregate.propertyKeyLabel': 'Property to summarize',
@@ -194,7 +194,7 @@ export const properties: Record<string, string> = {
 
   // Translators: Advanced Query summary chip suffix, after a chip like "Average: 2.5". Keep the
   // math notation "n="; {{n}} = how many numeric values were counted.
-  // #4553 Phase 1 — the contributing NUMERIC count beside a sum/avg/min/max
+  // The contributing NUMERIC count beside a sum/avg/min/max
   // chip, when the request also asked for a matching Count over the same
   // target (`avg` divides by this, not the total row count).
   // Interpolated as `{{n}}`, deliberately NOT `{{count}}`. i18next keys its

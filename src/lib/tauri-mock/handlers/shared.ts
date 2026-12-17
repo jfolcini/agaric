@@ -2732,11 +2732,11 @@ export function applyUndoForTarget(effective: MockOpLogEntry): Record<string, un
   }
 }
 
-/** `pagination::MAX_PAGE_SIZE` (`src-tauri/agaric-store/src/pagination/mod.rs:55`) —
+/** `pagination::MAX_PAGE_SIZE` (`src-tauri/agaric-store/src/pagination/mod.rs`) —
  *  the upper end of the range `PageRequest::new` accepts. */
 const PAGINATION_MAX_PAGE_SIZE = 200
 
-/** `pagination::DEFAULT_PAGE_SIZE` (`src-tauri/agaric-store/src/pagination/mod.rs:52`) — what an OMITTED `limit`
+/** `pagination::DEFAULT_PAGE_SIZE` (`src-tauri/agaric-store/src/pagination/mod.rs`) — what an OMITTED `limit`
  *  (serde `None`) falls through to. An omitted limit is not an out-of-range
  *  one: it skips the range check entirely. */
 const PAGINATION_DEFAULT_PAGE_SIZE = 50

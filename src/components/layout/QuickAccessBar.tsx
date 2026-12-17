@@ -5,7 +5,7 @@
  * recents list — `<ScrollArea orientation="horizontal">`, wheel-to-horizontal
  * handler, overflow mask, MRU exclusion of the currently-open page. Click →
  * `navigateToPage`, Ctrl/Cmd/middle → a background tab. Recents are per-space
- * (Phase 3). Chips stay text-only (history).
+ *. Chips stay text-only (history).
  *
  * The former "destinations cluster" (a hard-coded Pages/Tags/Graph/Search
  * allowlist) was removed (#83): those four entries duplicated the left sidebar
@@ -48,7 +48,7 @@ import { selectActiveTabIndexForSpace, selectTabsForSpace, useTabsStore } from '
 export function QuickAccessBar(): React.ReactElement | null {
   const { t } = useTranslation()
 
-  // Phase 3 — recents are per-space.
+  // Recents are per-space.
   const currentSpaceId = useSpaceStore((s) => s.currentSpaceId)
   const recentPages = useRecentPagesStore((s) => selectRecentPagesForSpace(s, currentSpaceId))
 

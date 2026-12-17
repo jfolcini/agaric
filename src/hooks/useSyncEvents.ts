@@ -1,23 +1,17 @@
 /**
  * useSyncEvents — listens to Tauri sync events and updates the sync store.
  *
- * Handles two event types from the Rust backend:
+ * Handles three events from the Rust backend:
  * - sync:complete — resets to idle and reloads blocks if data changed
  * - sync:error — sets error state; a user cancel resets to idle, and an away
  *   peer sets the neutral waiting state
+ * - blocks:changed — reloads the pages an out-of-band local write touched
  *
- * Per-state-transition progress (`sync:progress` in Phase 1) was dropped
- * By Phase 2 — `useSyncTrigger` now consumes the Channel<T>
- * `onProgress` callback set up by `startSync` for that. The two event
- * listeners that remain carry post-sync side effects (toast / page reload
- * on complete; error toast on failure) that the channel-stream callback
- * does not duplicate; if those side effects move to the channel path in a
- * later cleanup, this hook can shrink further.
+ * Per-state-transition progress arrives on the `startSync` channel, consumed
+ * by `useSyncTrigger`; the listeners here carry the post-sync side effects.
  *
  * No-op in browser mode (when Tauri APIs are unavailable).
  * Call once at app root (App.tsx).
- *
- * Resolves issues #276, #386, #378.
  */
 
 import { invalidateDerivedCaches, invalidateDomains } from '@/hooks/derived-caches'
@@ -85,12 +79,11 @@ export function codedSyncErrorMessage(payload: SyncError): string | null {
 }
 
 /**
- * #1071 / #2505 — the shared targeted page-store reload. Given the set of
- * owning-page ids touched by an out-of-band write (a remote sync session or an
- * MCP write), reload + undo-re-anchor (unless `reanchorUndo: false`) ONLY the
- * mounted page stores whose id is in the set, then run one resolve-cache
- * preload and `invalidateDerivedCaches`.
- * `QuickCaptureDialog` calls it for its own write too (#5291).
+ * The shared targeted page-store reload. Given the set of owning-page ids
+ * touched by an out-of-band write (a remote sync session or an MCP write),
+ * reload and undo-re-anchor (unless `reanchorUndo: false`) ONLY the mounted
+ * page stores whose id is in the set, then run one resolve-cache preload and
+ * `invalidateDerivedCaches`. `QuickCaptureDialog` calls it for its own write too.
  *
  * FALLBACK: when `changedPageIds` is absent or empty (an older peer, the
  * snapshot-catch-up path, or an MCP write whose block had no resolvable page
@@ -110,37 +103,26 @@ export function reloadChangedPageStores(
   const targeted =
     Array.isArray(changedPageIds) && changedPageIds.length > 0 ? new Set(changedPageIds) : null
 
-  // #4550 — reload EVERY live provider store for a changed page, not only
-  // the registry slot's. A page can legitimately have two mounted stores (it
-  // is open in a tab AND embedded elsewhere, or a #1560 transient remount is
-  // in flight); `forEachPageStore` hands out only the most-recently-mounted
-  // one, so the other would keep serving the pre-sync snapshot for the rest
-  // of the session. Reloading each of them is the belt; the registry's
-  // block-state fan-out (`mirrorToSiblings`) is the braces — this path stays
-  // correct even if that fan-out is ever bypassed.
+  // Reload EVERY live provider store for a changed page, not only the
+  // registry slot's: a page open in a tab AND embedded elsewhere has two, and
+  // `forEachPageStore` hands out only the most recently mounted one.
   forEachLivePageStoreGroup((pageId, pageStores) => {
-    // In targeted mode, skip stores whose page wasn't touched — they cannot
-    // have changed, so reloading them is pure waste. In fallback mode
-    // (`targeted == null`) reload every store.
+    // In targeted mode, skip stores whose page wasn't touched; in fallback
+    // mode (`targeted == null`) reload every store.
     if (targeted && !targeted.has(pageId)) return
-    // #731 — re-anchor this page's positional undo state BEFORE the reload.
-    // The out-of-band ops just applied shifted the backend op-log indexing
-    // that `undoDepth` addresses; without this reset the next Ctrl+Z would
-    // reverse the wrong op. Keyed by the same pageId the block reload uses,
-    // and fired ONCE per page however many provider stores it has.
+    // Re-anchor this page's positional undo state BEFORE the reload: the
+    // out-of-band ops shifted the op-log indexing that `undoDepth` addresses,
+    // so without this the next Ctrl+Z would reverse the wrong op. Fired once
+    // per page however many provider stores it has.
     if (reanchorUndo) reanchor(pageId)
     // The store's `load` logs its own failure; never rejects.
     for (const pageStore of pageStores) void pageStore.getState().load()
   })
 
   // Resolve-cache preload — a changed page's / tag's title may have moved.
-  // Takes the active space id so the re-fetch only re-keys current-space pages.
-  //
-  // #3321 — forward the SAME `targeted` set used above instead of discarding
-  // it. The preload's page half then re-resolves exactly those ids in one
-  // `batchResolve` instead of listing every page in the space on every inbound
-  // sync; its tag half still runs unconditionally because tags carry no
-  // changed-id signal. `null` (the fallback branch) keeps the full scan.
+  // Forwarding `targeted` lets the page half re-resolve just those ids; the
+  // tag half always runs because tags carry no changed-id signal, and `null`
+  // (the fallback branch) keeps the full scan.
   const refreshSpaceId = useSpaceStore.getState().currentSpaceId
   // `preload` catches its scan failures internally; never rejects.
   void useResolveStore
@@ -153,11 +135,11 @@ export function reloadChangedPageStores(
       logger.warn('useSyncEvents', 'retitling tabs and recents after sync failed', undefined, err)
     })
 
-  // #6049 — and everything derived from blocks: links, task state, properties,
+  // And everything derived from blocks: links, task state, properties,
   // names, attachments, the Pages list and the journal's day map.
   invalidateDerivedCaches()
 
-  // #5283 — and spaces: a peer can create, rename, recolour or delete one. The
+  // And spaces: a peer can create, rename, recolour or delete one. The
   // refresh never rejects, and it moves off an active space a peer deleted.
   void useSpaceStore.getState().refreshAvailableSpaces()
 }
@@ -199,10 +181,6 @@ export function useSyncEvents(): void {
   // registration entirely.
   const enabled = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window
 
-  // Phase 2 — `sync:progress` listener removed. The
-  // Channel<SyncProgressUpdate> opened by `startSync` is now the
-  // canonical source for per-state-transition progress; see
-  // `useSyncTrigger` for the consumer.
   useTauriEventListener<SyncComplete>(
     EVENT_SYNC_COMPLETE,
     (event) => {
@@ -210,40 +188,24 @@ export function useSyncEvents(): void {
         const { ops_received, ops_sent, changed_page_ids, changed_blocks } = event.payload
         const store = useSyncStore.getState()
         // The store writes are unconditional: `ops_*` feed the status panel's
-        // honestly-labelled sync-message counters, and `lastSynced` is the
-        // liveness signal that makes silence safe. A converged no-op tick still
-        // moved the "last synced" clock and the sidebar's Sync row —
-        // the user is not being kept in the dark, they are being kept quiet.
+        // sync-message counters, and `lastSynced` is the liveness signal that
+        // makes silence safe.
         store.setState('idle')
         store.setOpsReceived(ops_received)
         store.setOpsSent(ops_sent)
         store.updateLastSynced(new Date().toISOString())
 
-        // #4305 — a converged sync that moved nothing reloads nothing.
-        // `changed_blocks === 0` is the backend stating exactly that;
-        // `ops_received > 0` (the old gate) is true on every tick of a
-        // perfectly healthy pair, because it counts one message per space.
-        //
-        // The pre-#4305 gate reloaded on it: an empty `changed_page_ids`
-        // fell through to `reloadChangedPageStores`'s FULL-reload branch, so an
-        // idle pair reloaded every mounted page store and re-ran the resolve
-        // preload once a minute, forever, for nothing.
+        // A converged sync that moved nothing reloads nothing: `changed_blocks`
+        // is the backend stating that, where `ops_received > 0` is true on
+        // every tick of a healthy pair (one message per space), and an empty
+        // `changed_page_ids` would otherwise trigger the full reload.
         if (changed_blocks === 0) return
 
-        // #1071 — TARGETED invalidation via the shared `reloadChangedPageStores`
-        // helper: when `changed_page_ids` is present and non-empty, reload
-        // ONLY the mounted page stores in the set; otherwise fall
-        // back to reloading every mounted store. The same helper backs the
-        // #2505 `blocks:changed` (MCP-write) listener, so both out-of-band
-        // write sources share one reconciliation path.
+        // Reached whenever anything changed, including the snapshot catch-up
+        // path (`changed_blocks: null` + empty page-id set), which is the
+        // full-reload case.
         //
-        // #4305: reached whenever anything changed — including the snapshot
-        // catch-up path, whose `changed_blocks: null` + empty page-id set is
-        // precisely the full-reload case. Before #4305 that path emitted
-        // `ops_received: 0` and so reloaded nothing at all, despite its own
-        // comment promising the frontend would fall back to a full reload.
-        //
-        // #6541 — a session appends only the peer's ops, replicated rows the
+        // A session appends only the peer's ops, replicated rows the
         // positional undo does not number, so each page keeps its undo and
         // redo. A placement or repair after it says so on `blocks:changed`.
         reloadChangedPageStores(changed_page_ids, { reanchorUndo: false })
@@ -280,21 +242,12 @@ export function useSyncEvents(): void {
         // also what the status panel reflects. Only the *toast* is
         // conditional below.
         useSyncStore.getState().setState('error', message, event.payload.remote_device_id)
-        // #3505 — a pairing-window refusal is the handshake working, not a
-        // failed sync, and shouting "Sync failed" about it is worst exactly
-        // where it happens: both dialogs arm their marker on open, so both
-        // devices dial and refuse each other BEFORE either user has typed a
-        // passphrase. Both users then got a red "Sync failed: pairing
-        // passphrase proof required" at the precise moment they were being
-        // asked to trust the pairing flow. Since #3491 the device that
-        // *detects* the mismatch raises the same string locally, so the toast
-        // fired on both ends for a single doomed cross-dial.
-        //
-        // Suppressed here rather than by not emitting the event, because the
-        // event is load-bearing — see the store write above. The dialog is the
-        // surface the user is looking at during a pairing window, and it owns
-        // the story: "wrong code" on the proof rejection, its own countdown
-        // otherwise.
+        // A pairing-window refusal is the handshake working, not a failed
+        // sync: both dialogs arm their marker on open, so both devices dial and
+        // refuse each other before either user has typed a passphrase. The
+        // dialog owns that story ("wrong code", its own countdown), so the
+        // toast is suppressed here rather than by not emitting the event, which
+        // is load-bearing (see the store write above).
         if (isPairingWindowRejection(message)) {
           logger.debug('useSyncEvents', 'suppressed a pairing-window rejection toast', { message })
           return
@@ -328,22 +281,20 @@ export function useSyncEvents(): void {
     },
   )
 
-  // #2505 — `blocks:changed` is the out-of-band local-write signal. An MCP
-  // read-write tool commits and emits this event; unlike a page store's own
-  // optimistic write, no mounted store learns about it otherwise (the write
-  // is local, so `sync:complete` never fires). Route it through the SAME
-  // targeted-reload path the `sync:complete` handler uses so the affected
-  // page updates without navigation — no toast, no ops counter, just the
-  // reconciliation. #5251: the backend also sends it after a sync session
-  // once its post-sync cache rebuild has drained, so the graph and the Pages
-  // list refetch with `page_id` / `page_link_cache` current. #6541: undo
-  // re-anchors unless the event says no local ops were appended.
+  // `blocks:changed` is the out-of-band local-write signal: an MCP read-write
+  // tool commits and emits it, and no mounted store learns of the write
+  // otherwise (it is local, so `sync:complete` never fires). It takes the
+  // same targeted-reload path as `sync:complete`, with no toast or counter.
+  // The backend also sends it after a sync session once its post-sync cache
+  // rebuild has drained, so the graph and the Pages list refetch with
+  // `page_id` / `page_link_cache` current. Undo re-anchors unless the event
+  // says no local ops were appended.
   useTauriEventListener<BlocksChangedEvent>(
     EVENT_BLOCKS_CHANGED,
     (event) => {
       try {
-        // #6545: the change feed's event for local commits. The page stores
-        // already hold those writes, and a reload would remount the editor.
+        // The change feed's event for local commits: the page stores already
+        // hold those writes, and a reload would remount the editor.
         if (event.payload.local_command === true) {
           invalidateDomains(event.payload.domains)
           return

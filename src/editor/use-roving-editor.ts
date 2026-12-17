@@ -100,53 +100,31 @@ const suggestionPluginKeys = [
   slashCommandPluginKey,
 ]
 
-// -- Pure content-delta helpers (moved to a TipTap-free module, #2939) ---------
-// `computeContentDelta` / `shouldSplitOnBlur` / `ContentDelta` now live in
-// `content-delta.ts` so the render-path modules (`EditableBlock`,
-// `useEditorBlur`) can import them WITHOUT statically pulling this file's full
-// TipTap extension graph onto the cold-start path. Re-exported here so the
-// existing `use-roving-editor.test.ts` suite keeps importing them from this
-// module unchanged.
+// The content-delta helpers live in the TipTap-free `content-delta.ts`, so the
+// render-path modules (`EditableBlock`, `useEditorBlur`) do not pull this file's
+// extension graph onto the cold-start path. Re-exported here only for
+// `compute-content-delta-canonicalization.test.ts`.
 export { computeContentDelta, shouldSplitOnBlur }
-/**
- * @public Re-exported so this module's surface stays unchanged; no in-repo
- * caller names this type directly today (call sites consume
- * `computeContentDelta`'s return value structurally), but removing it would
- * silently narrow the facade this file's own comment above promises to keep.
- */
+/** @public Re-exported with the helpers above. */
 export type { ContentDelta }
 
 // Share the curated lowlight instance with `RichContentRenderer` so bundlers
 // only ship one copy of the grammars (see `src/lib/lowlight-curated.ts`).
 const lowlight = curatedLowlight
 
-// #726 — `editorProps` and the initial `content` are STATIC. They were inline
-// object literals inside the `useEditor({...})` call, so each render produced
-// fresh identities. `@tiptap/react`'s `useEditor` (empty-deps path) diffs the
-// supplied options against the live editor's via `compareOptions`, which does a
-// reference check (`a[key] !== b[key]`) on `content` and `editorProps`. Fresh
-// literals therefore failed the diff every render → `setOptions` + view churn on
-// every BlockTree render, independent of the extensions array. Hoisting both to
-// module-level constants gives them stable identities so the diff short-circuits.
-// #4555 — the aria-label now resolves via `t()` instead of a hardcoded
-// English literal. It is still read at MODULE INIT time (not per-render),
-// same as before: `EDITOR_PROPS` must stay a single, stable object
-// reference (see the #726 note above — `useEditor`'s `compareOptions` diffs
-// `editorProps` by reference, so a fresh object every render forces
-// `setOptions` + view churn). A ProseMirror `EditorProps.attributes`
-// function *would* let this re-resolve per apply, but TipTap's own
-// `createView` does `attributes: { role: 'textbox', ...editorProps
-// ?.attributes }` — a plain-object SPREAD — so a function here silently
-// discards every attribute (confirmed by this file's own
-// use-roving-editor.test.ts: soft-keyboard attrs go missing when
-// `attributes` is a function). Given that constraint, and that Phase 0
-// ships no language switch (`lng` stays pinned to 'en' — no `changeLanguage`
-// call exists in production yet), the module-scope read is a knowingly
-// accepted Phase-0 trade-off, not an oversight: this ONE label needs a
-// TipTap instance recreated (which already happens on block focus/blur —
-// see the file docblock) to pick up a future language change, matching the
-// #752 "shortcut bindings are frozen at editor creation" precedent already
-// accepted in this file.
+// `editorProps` and the initial `content` are STATIC module-level constants.
+// `@tiptap/react`'s `useEditor` (empty-deps path) diffs the supplied options
+// against the live editor's by reference (`compareOptions`), so fresh inline
+// literals would trigger `setOptions` + view churn on every BlockTree render.
+//
+// The aria-label resolves via `t()` at MODULE INIT time, which keeps
+// `EDITOR_PROPS` a single stable object. A ProseMirror `EditorProps.attributes`
+// function would re-resolve per apply, but TipTap's `createView` SPREADS
+// `editorProps.attributes` as a plain object, so a function silently discards
+// every attribute (pinned by `use-roving-editor.test.ts`). There is no
+// language switch in production (`lng` stays 'en'), so the module-scope read is
+// an accepted trade-off: a future language change takes effect when the editor
+// is recreated, like the frozen shortcut bindings below.
 const EDITOR_PROPS = {
   attributes: {
     role: 'textbox',
@@ -154,8 +132,7 @@ const EDITOR_PROPS = {
     'aria-label': t('editor.blockEditorLabel'),
     // The block's content runs and mirrors in the direction of its first strong letter (#7040).
     dir: 'auto',
-    // #925 — deliberate soft-keyboard configuration for the prose-first
-    // block editor (previously unset, so mobile keyboards guessed). Enter
+    // Soft-keyboard configuration for the prose-first block editor. Enter
     // creates a new block, so hint the keyboard's action key as "enter";
     // notes are prose, so capitalize sentences and enable autocorrect /
     // spellcheck. `inputmode: text` keeps the standard text keyboard.
@@ -187,17 +164,14 @@ const EDITOR_PROPS = {
 const INITIAL_CONTENT: Content = { type: 'doc', content: [{ type: 'paragraph' }] }
 
 // ── Configurable formatting shortcuts ────────────────────────────────────
-// NOTE (#752): the bindings below are FROZEN at editor creation. TipTap
-// builds its keymap exactly once from `addKeyboardShortcuts()`, so
-// `getShortcutKeys(...)` is read a single time when the Editor instance is
-// constructed. A Settings rebind therefore only applies to editors created
-// afterwards (in practice: after an app reload) — unlike the document-level
-// listeners that route through `matchesShortcutBinding` on every keydown
-// and pick rebinds up live. This freeze is pinned by the
-// "shortcut bindings are frozen at editor creation (#752)" test in
-// `__tests__/use-roving-editor.test.ts`; if live rebinding is ever wanted
-// here, the extensions must dispatch through a `handleKeyDown` plugin prop
-// instead of a static keymap.
+// NOTE: the bindings below are FROZEN at editor creation. TipTap builds its
+// keymap exactly once from `addKeyboardShortcuts()`, so a Settings rebind only
+// applies to editors created afterwards (in practice: after an app reload) —
+// unlike the document-level listeners that route through
+// `matchesShortcutBinding` on every keydown. Pinned by the "shortcut bindings
+// are frozen at editor creation (#752)" test in
+// `__tests__/use-roving-editor.test.ts`; live rebinding would need a
+// `handleKeyDown` plugin prop instead of a static keymap.
 
 /** Inline Code with configurable shortcut to toggle inline code. @internal Exported for testing. */
 export const CodeWithShortcut = Code.extend({
@@ -238,26 +212,17 @@ export const HighlightWithShortcut = Highlight.extend({
 /**
  * Heading with its own default keyboard shortcuts stripped. @internal Exported for testing.
  *
- * #2679 — `@tiptap/extension-heading` ships hardcoded `Mod-Alt-1`…`Mod-Alt-6`
- * bindings (`toggleHeading`) baked into its own `addKeyboardShortcuts()`,
- * registered as a ProseMirror keymap directly on the editor DOM. When the
- * catalog's `heading1`-`heading6` defaults moved from `Ctrl+1`-`Ctrl+6` to
- * `Ctrl+Alt+1`-`Ctrl+Alt+6` (to stop colliding with `switchSpace1`-`switchSpace6`),
- * that chord became IDENTICAL to this stock TipTap binding. ProseMirror's
- * keymap plugin only calls `preventDefault()`, not `stopPropagation()` (see
- * `prosemirror-view`'s `editHandlers.keydown`), so the keydown still bubbles to
- * `document` afterward — where `useBlockTreeKeyboardShortcuts`'s own
- * `heading{level}` handler (routed through `matchesShortcutBinding`, so it
- * honors a live Settings rebind) ALSO matches and calls `handleSlashCommand`,
- * which converts the block via a completely separate markdown-text path
- * (`applyContentEdit`). Left alone, a single Ctrl+Alt+1 would fire BOTH
- * mechanisms back-to-back on the same keystroke. Stripping TipTap's own
- * shortcuts here (rather than wrapping them with `tipTapShortcutMap`, like
- * `CodeWithShortcut`/`StrikeWithShortcut`/`HighlightWithShortcut` do) keeps
- * headings on the single, live-rebindable `useBlockTreeKeyboardShortcuts`
- * path they already used before this collision existed — `tipTapShortcutMap`
- * bindings are frozen at editor-creation time (see the NOTE above), which
- * would silently regress "rebind heading1 in Settings" for existing editors.
+ * `@tiptap/extension-heading` ships hardcoded `Mod-Alt-1`…`Mod-Alt-6`
+ * bindings, the same chord as the catalog's `heading1`-`heading6` defaults.
+ * ProseMirror's keymap plugin only calls `preventDefault()`, not
+ * `stopPropagation()`, so the keydown still bubbles to `document`, where
+ * `useBlockTreeKeyboardShortcuts`'s own `heading{level}` handler (via
+ * `matchesShortcutBinding`, so it honors a live Settings rebind) ALSO matches
+ * and converts the block through a separate markdown-text path
+ * (`applyContentEdit`): one keystroke would fire BOTH. Stripping TipTap's
+ * shortcuts here, rather than wrapping them with `tipTapShortcutMap` (frozen at
+ * editor creation, see the NOTE above), keeps headings on the single,
+ * live-rebindable path.
  */
 export const HeadingWithoutDefaultShortcuts = Heading.extend({
   addKeyboardShortcuts() {
@@ -295,17 +260,12 @@ function patchClassTokens(el: Element, prev: string | undefined, next: string | 
   for (const token of nextTokens) if (!prevTokens.includes(token)) el.classList.add(token)
   // `classList.remove` leaves `class=""` behind where the spec render would
   // have emitted no attribute at all; drop it so the live DOM still matches
-  // what `getHTML()` serializes (the `class: null` parity #4316 pinned).
+  // what `getHTML()` serializes (`class: null` parity).
   //
-  // This fires unconditionally, so it can't distinguish that case from a spec
-  // that legitimately renders `class: ''` (as opposed to `class: null`): the
-  // live `<pre>` would lose the attribute while `renderSpec` still emits
-  // `class=""`, the same live-vs-`getHTML()` divergence this line exists to
-  // prevent, just in the other direction. Only reachable on a non-empty→empty
-  // transition, no in-tree writer produces `''` today, and the sibling sweep
-  // in `syncContentAttributes` (which sets any non-`null` value, `class=""`
-  // included) would disagree with this one if it ever became reachable. Not
-  // fixed here — the right fix direction isn't obvious and it's unreachable.
+  // Known hole: this fires unconditionally, so a spec that legitimately renders
+  // `class: ''` would lose the attribute while `renderSpec` still emits
+  // `class=""`. Only reachable on a non-empty→empty transition, and no in-tree
+  // writer produces `''`.
   if (el.getAttribute('class') === '') el.removeAttribute('class')
 }
 
@@ -340,11 +300,7 @@ function patchStyleProperties(
     if (!nextProps.includes(prop)) el.style.removeProperty(prop)
   }
   if (next) el.style.cssText += `;${next}`
-  // Same unconditional cleanup as `patchClassTokens`, with the same latent
-  // hole: a spec legitimately rendering `style: ''` (vs. `style: null`) would
-  // lose the attribute here while `renderSpec` still emits `style=""`. Only
-  // reachable on a non-empty→empty transition, no in-tree writer produces
-  // `''` today. Left as-is — see the comment in `patchClassTokens`.
+  // Same unconditional cleanup, with the same known hole, as `patchClassTokens`.
   if (el.getAttribute('style') === '') el.removeAttribute('style')
 }
 
@@ -377,42 +333,31 @@ export const CodeBlockWithShortcut = CodeBlockLowlight.extend({
       }),
     }
   },
-  // #1438 — render a code block via a React node view. For language `mermaid`
-  // it shows the rendered diagram (reusing MermaidDiagram) with a raw-source
-  // toggle. The block is still a plain `codeBlock(language=mermaid)`, so it
-  // round-trips to a ```mermaid fence via the existing markdown serializer.
+  // A code block with language `mermaid` renders via a React node view: the
+  // rendered diagram (reusing MermaidDiagram) with a raw-source toggle. The
+  // block is still a plain `codeBlock(language=mermaid)`, so it round-trips to a
+  // ```mermaid fence via the existing markdown serializer.
   //
-  // ONLY mermaid gets the React node view. Routing every language through it
-  // froze the editor permanently on mobile: a React node view rewrites its own
-  // subtree on re-render, prosemirror-view records those mutations and flushes,
-  // the flush re-renders the node view, and the cycle never terminates. Any code
-  // block — typed as ```␣, inserted from the slash menu, or picked in the
-  // language selector — locked the app until it was killed.
-  //
-  // The gate was @tiptap/core's default `NodeView.ignoreMutation`, and why it
-  // was user-agent specific is spelled out in
-  // `__tests__/node-view-mobile-freeze.test.ts`, where the assertions pinning
-  // it live. 3.31.3 fixed it upstream, and #5059 deleted the `ignoreMutation`
-  // override mermaid used to carry: it answered what the narrowed default
-  // already answers, for every input.
+  // ONLY mermaid gets the React node view: routing every language through it
+  // froze the editor on mobile (a React node view's re-render mutates its own
+  // subtree, prosemirror-view records and flushes the mutations, and the flush
+  // re-renders the node view without end). The mechanism is spelled out in
+  // `__tests__/node-view-mobile-freeze.test.ts`.
   //
   // Non-mermaid therefore uses a plain DOM node view, built from the node SPEC
-  // rather than hand-copied from `renderHTML` (#4316 — see `renderFromSpec`).
+  // rather than hand-copied from `renderHTML` (see `renderFromSpec`).
   // Lowlight's highlighting is applied as decorations inside `contentDOM` and is
   // unaffected.
   addNodeView() {
     const nodeType = this.type
     const isMermaid = (node: PMNode): boolean => node.attrs['language'] === 'mermaid'
 
-    // `spec.toDOM` IS the compiled `renderHTML`: tiptap sets
-    // `schema.toDOM = node => renderHTML({ node, HTMLAttributes: getRenderedAttributes(…) })`
-    // when it builds the schema, so it carries the extension's configured
-    // `HTMLAttributes` AND every `addGlobalAttributes` rule that targets
-    // `codeBlock`. Deriving the node view's DOM from it is what keeps the
-    // on-screen DOM from drifting away from serialized HTML (copy/paste, export)
-    // when either of those grows an entry. A missing `toDOM` would mean the
-    // extension lost its `renderHTML` entirely — fail loudly at editor creation
-    // rather than silently render a different `<pre>` than we serialize.
+    // `spec.toDOM` IS the compiled `renderHTML`, so it carries the extension's
+    // configured `HTMLAttributes` AND every `addGlobalAttributes` rule that
+    // targets `codeBlock`. Deriving the node view's DOM from it keeps the
+    // on-screen DOM from drifting away from serialized HTML (copy/paste,
+    // export). A missing `toDOM` means the extension lost its `renderHTML`:
+    // fail loudly at editor creation.
     const toDOM = nodeType.spec.toDOM
     if (!toDOM) throw new Error('codeBlock node spec has no toDOM — renderHTML is missing')
 
@@ -425,16 +370,13 @@ export const CodeBlockWithShortcut = CodeBlockLowlight.extend({
         document,
         toDOM(node),
         null,
-        // #4357 — `blockArraysIn`. `prosemirror-model@1.25.11` declares
-        // `renderSpec(doc, structure, xmlNS?)` in its `.d.ts` but implements a
-        // FOURTH parameter, and its own `serializeNodeInner` passes `node.attrs`
-        // there to arm the guard that rejects an attribute value being reused as
-        // a DOM spec ("Using an array from an attribute object as a DOM spec…" —
-        // the XSS defence). Without it this node view would render the same spec
-        // with the guard DISARMED while copy/paste and export render it armed.
-        // The directive is deliberately narrow and self-removing: when upstream
-        // fixes the declaration, `@ts-expect-error` becomes unused and fails the
-        // build, which is the signal to delete these lines.
+        // `blockArraysIn`: prosemirror-model's `.d.ts` declares `renderSpec`
+        // with three parameters but implements a FOURTH, which its own
+        // `serializeNodeInner` passes (`node.attrs`) to arm the guard against an
+        // attribute value being reused as a DOM spec. Without it this node view
+        // would render with the guard disarmed while copy/paste and export
+        // render armed. When upstream fixes the declaration, the
+        // `@ts-expect-error` becomes unused and fails the build: delete it then.
         // @ts-expect-error — upstream .d.ts omits the implemented 4th parameter
         node.attrs,
       )
@@ -446,21 +388,18 @@ export const CodeBlockWithShortcut = CodeBlockLowlight.extend({
     // The mirror image of the plain view's `update` below: tiptap's default
     // `NodeView.update` only refuses when the node TYPE changes, and switching
     // `language` off `mermaid` is an attribute-only change on the SAME type.
-    // Without this guard the React view survived mermaid→javascript and then
-    // re-rendered into MermaidCodeBlockView's non-mermaid branch — a React node
-    // view around a `<pre><code>`, i.e. exactly the DOMObserver flush loop this
-    // whole node view exists to avoid. Returning false makes prosemirror
-    // destroy it and rebuild the plain DOM view.
+    // Without this guard the React view would survive mermaid→javascript as a
+    // React node view around a `<pre><code>`, the DOMObserver flush loop this
+    // node view exists to avoid. Returning false makes prosemirror rebuild the
+    // plain DOM view.
     const renderReact = ReactNodeViewRenderer(MermaidCodeBlockView, {
       update: ({ oldNode, newNode, updateProps }) => {
         if (!isMermaid(newNode)) return false
-        // Mirror the default's `nodeChanged` short-circuit. Supplying `update`
-        // REPLACES tiptap's own body, and that body re-renders the React
-        // component only when the node identity actually changed. Calling
-        // `updateProps()` unconditionally re-renders on every transaction
-        // (selection moves, decoration changes), each render rewrites the
-        // contentDOM, and the DOMObserver flushes it straight back — the same
-        // never-terminating cycle, just confined to mermaid blocks.
+        // Supplying `update` REPLACES tiptap's own body, which re-renders the
+        // React component only when the node identity changed. Calling
+        // `updateProps()` unconditionally would re-render on every transaction,
+        // rewriting the contentDOM that the DOMObserver flushes straight back —
+        // the same never-terminating cycle, confined to mermaid blocks.
         if (oldNode !== newNode) updateProps()
         return true
       },
@@ -472,12 +411,10 @@ export const CodeBlockWithShortcut = CodeBlockLowlight.extend({
       const { dom, contentDOM } = renderFromSpec(props.node)
 
       // `update()` re-derives attributes from the same spec instead of
-      // re-rendering into the live tree: `renderSpec` builds a FRESH element
-      // tree (a `createElement` per tag plus a `setAttribute` loop — cheap, but
-      // new objects), and a node view may not swap its `dom` or `contentDOM`
-      // after mount without discarding the ProseMirror-managed children and the
-      // selection inside them. So the throwaway render is used as the source of
-      // truth for attributes only.
+      // re-rendering into the live tree: a node view may not swap its `dom` or
+      // `contentDOM` after mount without discarding the ProseMirror-managed
+      // children and the selection inside them. So the throwaway render is the
+      // source of truth for attributes only.
       const syncContentAttributes = (fresh: HTMLElement): void => {
         for (const name of contentDOM.getAttributeNames()) {
           if (!fresh.hasAttribute(name)) contentDOM.removeAttribute(name)
@@ -490,40 +427,26 @@ export const CodeBlockWithShortcut = CodeBlockLowlight.extend({
         }
       }
 
-      // #4356 — the outer `<pre>` needs the same treatment as the content hole,
-      // but it CANNOT be swept the way `contentDOM` is: after mount the `<pre>`
-      // is shared. prosemirror-view writes its own attributes there (node
-      // decorations via `patchOuterDeco`, `ProseMirror-selectednode` via
-      // `selectNode`), so "remove everything the spec did not produce" would
-      // delete them. What this node view owns is exactly the set of names the
-      // SPEC produced, which is why the sweep below is driven by
-      // `specAttrs` — the previous spec render's attributes — rather than by
-      // the live element.
+      // The outer `<pre>` needs the same treatment as the content hole, but it
+      // CANNOT be swept the way `contentDOM` is: after mount the `<pre>` is
+      // shared with prosemirror-view, which writes its own attributes there
+      // (node decorations, `ProseMirror-selectednode`). What this node view owns
+      // is exactly the set of names the SPEC produced, so the sweep is driven by
+      // `specAttrs`, the previous spec render's attributes, which rolls forward
+      // on every sync.
       //
-      // `specAttrs` rolls forward on every sync rather than being frozen at
-      // mount: an attribute the spec only starts producing on a later render
-      // (a global attribute that renders nothing while its node attr is null)
-      // must become removable too, and a name the spec just produced is by
-      // construction not one of prosemirror-view's.
+      // `class` and `style` are SHARED namespaces: prosemirror-view merges into
+      // them token-wise and never re-applies them once decorations stop
+      // changing, so a blanket `setAttribute('class', …)` would drop
+      // `ProseMirror-selectednode` and every decoration class for good. Both are
+      // diffed at the token / property level, spec-render against spec-render:
+      // what this node view put there last time is removed, what the spec
+      // produces now is added, and anything another writer contributed is left
+      // alone.
       //
-      // NOT a name allowlist alone, which is what a first reading suggests.
-      // `class` and `style` are SHARED namespaces, not owned attributes:
-      // prosemirror-view merges into them token-wise (`classList.add/remove`,
-      // `style.cssText +=`) and, once decorations stop changing,
-      // `updateOuterDeco` short-circuits and never re-applies them — so a
-      // blanket `setAttribute('class', …)` here would silently drop
-      // `ProseMirror-selectednode` and every decoration class with no second
-      // chance to restore them. Both are therefore diffed at the token /
-      // property level, spec-render against spec-render, exactly as
-      // prosemirror-view diffs its own: whatever this node view put there last
-      // time is removed, whatever the spec produces now is added, and anything
-      // another writer contributed is left alone.
-      //
-      // The one case that is NOT left alone is a token/property BOTH writers
-      // contributed — neither side refcounts, so the spec dropping `foo` removes
-      // the `foo` a decoration also wanted. prosemirror-view's `patchAttributes`
-      // has the identical hole in the other direction; sharing a namespace
-      // without a refcount cannot do better, and no writer here shares a name.
+      // Known hole: a token/property BOTH writers contributed is removed when
+      // the spec drops it, as neither side refcounts (prosemirror-view's
+      // `patchAttributes` has the same hole); no writer here shares a name.
       let specAttrs = attributeMap(dom)
       const syncOuterAttributes = (fresh: HTMLElement): void => {
         const next = attributeMap(fresh)
@@ -533,13 +456,10 @@ export const CodeBlockWithShortcut = CodeBlockLowlight.extend({
         }
         for (const name of Object.keys(specAttrs)) {
           if (name === 'class' || name === 'style') continue
-          // `Object.hasOwn`, not `name in next`: `next` is an ordinary object
-          // keyed by extension-supplied attribute NAMES, and `in` walks the
-          // prototype chain — so a `<pre constructor="…">` the spec has STOPPED
-          // producing reads as still-produced (`'constructor' in {}` is true)
-          // and is never removed, which is the exact staleness this sync exists
-          // to fix. (prosemirror-view's own `patchAttributes` uses `in` here and
-          // has the same hole.)
+          // `Object.hasOwn`, not `name in next`: `in` walks the prototype chain,
+          // so a `<pre constructor="…">` the spec has STOPPED producing would
+          // read as still-produced (`'constructor' in {}` is true) and never be
+          // removed.
           if (!Object.hasOwn(next, name)) dom.removeAttribute(name)
         }
         patchClassTokens(dom, specAttrs['class'], next['class'])
@@ -555,10 +475,7 @@ export const CodeBlockWithShortcut = CodeBlockLowlight.extend({
           // update so prosemirror rebuilds this one.
           if (node.type !== props.node.type || isMermaid(node)) return false
           // One render serves both syncs: `contentDOM` is the content hole
-          // INSIDE `dom` from this same `renderFromSpec` call, and both
-          // helpers only read attribute names/values off the fresh tree —
-          // neither mutates it — so there's nothing for a second render to
-          // provide that this one doesn't already have.
+          // INSIDE `dom`, and both helpers only read from the fresh tree.
           const fresh = renderFromSpec(node)
           syncContentAttributes(fresh.contentDOM)
           syncOuterAttributes(fresh.dom)
@@ -600,7 +517,7 @@ export const PriorityShortcuts = Extension.create({
 })
 
 /**
- * Table cells hold paragraphs only (#6530, decided 2026-11-11): a Markdown
+ * Table cells hold paragraphs only (#6530): a Markdown
  * table row stores each cell as one line of inline text (`serializeTable`), so
  * a quote, list, heading or code block typed, pasted or toggled into a cell
  * stays its text instead of failing to save.
@@ -649,8 +566,8 @@ export function contentExtensions(o: ContentExtensionOptions) {
         BulletList.extend({ addInputRules: () => [] }),
       ]
   const text: Extensions = [
-    // #1481 — Paragraph carrying the GFM task `todoState` attr so parsed
-    // checkbox state survives `nodeFromJSON` (the stock Paragraph drops it).
+    // Paragraph carrying the GFM task `todoState` attr so parsed checkbox
+    // state survives `nodeFromJSON` (the stock Paragraph drops it).
     TaskParagraph,
     Text,
     withFlankingShortcuts(Bold, ['**', '__']),
@@ -662,7 +579,7 @@ export function contentExtensions(o: ContentExtensionOptions) {
   ]
   const lists: Extensions = [
     CalloutBlockquote,
-    // #1436 — bullet/unordered lists share `ListItem` with ordered ones.
+    // Bullet/unordered lists share `ListItem` with ordered ones.
     ...listTypes,
     ListItem,
   ]
@@ -683,12 +600,12 @@ export function contentExtensions(o: ContentExtensionOptions) {
   const inline: Extensions = [
     ExternalLink,
     IssueStatusIcon,
-    // #1437 — KaTeX math: inline `$…$` and block `$$…$$` atoms (lazy KaTeX).
+    // KaTeX math: inline `$…$` and block `$$…$$` atoms (lazy KaTeX).
     MathInline,
     MathBlock,
-    // #1434 — markdown `![alt](url)` image (inline atom, broken-image fallback).
+    // Markdown `![alt](url)` image (inline atom, broken-image fallback).
     Image,
-    // #6033 — a `[^label]` footnote reference, numbered by the page.
+    // A `[^label]` footnote reference, numbered by the page (#6033).
     FootnoteRef.configure({
       ...(o.footnotes === undefined ? {} : { footnotes: o.footnotes }),
       onNavigate: o.onNavigate,
@@ -706,12 +623,12 @@ export function contentExtensions(o: ContentExtensionOptions) {
       onNavigate: o.onNavigate,
     }),
     BlockRef.configure({
-      // #4551 — `resolveBlockTitle` is the SAME resolver `BlockLink` gets, so a
-      // miss comes back `unresolvedBlockLabel`-shaped (`[[id…]]`, PAGE-link
-      // shaped) even for a `((ULID))` block ref. Mirrors `renderBlockRef`'s
-      // by-value substitution (`@/components/RichContentRenderer/marks/blockRef.tsx`)
-      // so the editing surface and the read-only renderer show the same
-      // `(( id… ))` shape for the same broken ref instead of disagreeing on click.
+      // `resolveBlockTitle` is the SAME resolver `BlockLink` gets, so a miss
+      // comes back `unresolvedBlockLabel`-shaped (`[[id…]]`) even for a
+      // `((ULID))` block ref. Mirrors `renderBlockRef`'s by-value substitution
+      // (`@/components/RichContentRenderer/marks/blockRef.tsx`) so the editing
+      // surface and the read-only renderer show the same `(( id… ))` shape for
+      // the same broken ref.
       resolveContent: (id: string) => {
         const resolved = o.resolveBlockTitle(id)
         return resolved === unresolvedBlockLabel(id) ? unresolvedBlockRefLabel(id) : resolved
@@ -822,11 +739,11 @@ export interface RovingEditorHandle {
   /**
    * Mount the editor into a block. Parses markdown → PM doc → setContent.
    * Undo history is reset — Ctrl+Z never crosses the mount boundary.
-   * `opts.cursorPlacement` positions the caret after focus (#752).
+   * `opts.cursorPlacement` positions the caret after focus.
    */
   mount: (blockId: string, markdown: string, opts?: MountOptions) => void
   /**
-   * #3000 — set the focused block's list marker (bullet / computed ordinal, or
+   * Set the focused block's list marker (bullet / computed ordinal, or
    * `none`). No-op when the editor is unmounted. Called by the focused
    * `EditableBlock` on mount and whenever its listStyle/ordinal changes, so the
    * in-editor marker matches the read-only `StaticBlock` marker. The marker is
@@ -865,7 +782,7 @@ export interface RovingEditorHandle {
   /**
    * Register a callback invoked on every TipTap `update` event while the editor
    * is mounted, as a pure change SIGNAL (no arguments). Pass `null` to
-   * unregister. #2938 — the callback receives NO serialized markdown: it only
+   * unregister. The callback receives NO serialized markdown: it only
    * signals that the document changed so consumers can (re)arm their debounce
    * timers and serialize the live editor on demand at fire time (via
    * `getMarkdown()`), instead of paying a per-keystroke serialize + React
@@ -873,7 +790,7 @@ export interface RovingEditorHandle {
    */
   setOnUpdate: (cb: (() => void) | null) => void
   /**
-   * #2600 — rebase the "original markdown" baseline to `markdown` WITHOUT
+   * Rebase the "original markdown" baseline to `markdown` WITHOUT
    * unmounting. After a mid-typing debounced commit persists the current
    * content as an `edit_block` op, the caller marks it committed so a
    * subsequent blur `unmount()` (and the next debounce tick) compute their
@@ -911,16 +828,15 @@ const noBlockRefs = (): Promise<PickerItem[]> => Promise.resolve([])
 export function useRovingEditor(options: RovingEditorOptions = {}): RovingEditorHandle {
   const {
     resolveTagName = (id: string) => `#${id.slice(0, 8)}...`,
-    // #4551 — was a local `[[id…]]` literal duplicating `unresolvedBlockLabel`;
-    // now the same helper every real resolver's own miss-fallback calls, so
-    // this default and the app's resolvers can't drift on the shape.
+    // The same helper every real resolver's miss-fallback calls, so this
+    // default and the app's resolvers can't drift on the shape.
     resolveBlockTitle = (id: string) => unresolvedBlockLabel(id),
     resolveBlockStatus = () => 'active',
     resolveTagStatus = () => 'active',
-    // / #544: callers own the placeholder text and pass the
-    // i18n-keyed translation (e.g. BlockTree → t('block.emptyPlaceholder')).
-    // The default is empty rather than a hardcoded English string so a caller
-    // that forgets to pass it shows no hint instead of bypassing i18n.
+    // Callers own the placeholder text and pass the i18n-keyed translation
+    // (e.g. BlockTree → t('block.emptyPlaceholder')). The default is empty
+    // rather than a hardcoded English string so a caller that forgets it shows
+    // no hint instead of bypassing i18n.
     placeholder = '',
     searchTags = () => [],
     searchPages = () => [],
@@ -940,9 +856,8 @@ export function useRovingEditor(options: RovingEditorOptions = {}): RovingEditor
   const activeBlockIdRef = useRef<string | null>(null)
   const originalMarkdownRef = useRef<string>('')
   const storedMarkdownRef = useRef<string>('')
-  // #2938 — a pure change SIGNAL fired on every TipTap `update` while mounted.
-  // It carries NO serialized markdown: serializing per keystroke (previously
-  // once per animation frame) is the typing-latency tax this issue removes.
+  // A pure change SIGNAL fired on every TipTap `update` while mounted. It
+  // carries NO serialized markdown, to avoid a per-keystroke serialize.
   // Consumers (draft-autosave, content-commit) merely (re)arm their debounce
   // timers here and serialize the live editor ON DEMAND at fire/flush time.
   const onUpdateRef = useRef<(() => void) | null>(null)
@@ -951,10 +866,10 @@ export function useRovingEditor(options: RovingEditorOptions = {}): RovingEditor
   // time but the refs always point to the current versions, preventing
   // stale closures inside NodeViews.
   const resolveTagNameRef = useRef(resolveTagName)
-  // #921 — the placeholder is computed live per focused block (template hint vs
-  // slash-command hint) but the editor is created once, so a captured string
-  // froze at creation. Keep it in a ref and read it via Placeholder's function
-  // form so the decoration reflects the CURRENT placeholder on every commit.
+  // The placeholder is computed live per focused block (template hint vs
+  // slash-command hint) but the editor is created once. Keep it in a ref and
+  // read it via Placeholder's function form so the decoration reflects the
+  // CURRENT placeholder on every commit.
   const placeholderRef = useRef(placeholder)
   const resolveBlockTitleRef = useRef(resolveBlockTitle)
   const resolveBlockStatusRef = useRef(resolveBlockStatus)
@@ -1000,19 +915,15 @@ export function useRovingEditor(options: RovingEditorOptions = {}): RovingEditor
     footnotesRef.current = options.footnotes
   })
 
-  // #726 — build the extensions array EXACTLY ONCE and keep its identity stable
-  // across renders. `@tiptap/react`'s `useEditor` (called below with the default
-  // empty deps array) takes the `deps.length === 0` path: on every render it
-  // diffs the supplied options against the live editor's via `compareOptions`,
-  // which compares the extensions array element-by-element by reference. A fresh
-  // array of fresh `.configure()` instances each render therefore failed the
-  // diff unconditionally → `setOptions` + `view.updateState` churned on EVERY
-  // BlockTree render. This file is plain `.ts` (no JSX), so the React Compiler —
-  // which only transforms `.tsx`/`.jsx` — does NOT auto-memoize it; the churn is
-  // genuine. Every configured option already reads from a ref (`*.current`), so
-  // the instances have no reactive inputs: the placeholder, callbacks and
-  // resolvers all stay live via their refs. `listInputRules` is the one dep, and
-  // a caller never changes it.
+  // Build the extensions array EXACTLY ONCE and keep its identity stable across
+  // renders. `useEditor` (called below with the default empty deps array) diffs
+  // the supplied options against the live editor's via `compareOptions`, which
+  // compares the extensions array element-by-element by reference, so fresh
+  // `.configure()` instances each render would churn `setOptions` +
+  // `view.updateState` on EVERY BlockTree render. This file is plain `.ts`, so
+  // the React Compiler does NOT auto-memoize it. Every configured option reads
+  // from a ref (`*.current`), so the instances have no reactive inputs.
+  // `listInputRules` is the one dep, and a caller never changes it.
   const extensions = useMemo(() => {
     // oxlint-disable-next-line react/refs -- every ref here is read inside a closure TipTap invokes at edit/paste/render time, never during this render; handing a ref to a consumer that defers the read is the intended use — the resolvers, click handlers, pickers' searches and their creates; see #4406
     const content = contentExtensions({
@@ -1043,17 +954,17 @@ export function useRovingEditor(options: RovingEditorOptions = {}): RovingEditor
     return [
       Document,
       ...content.text,
-      // #5689 — the caret's inline marks show their Markdown markers, behind the
+      // The caret's inline marks show their Markdown markers, behind the
       // `revealMarkdownSyntax` preference.
       MarkdownReveal,
       ...content.lists,
-      // #3000 — paints the focused block's list marker (bullet / computed
-      // ordinal) as a widget decoration, fed via `updateListMarker`.
+      // Paints the focused block's list marker (bullet / computed ordinal) as a
+      // widget decoration, fed via `updateListMarker`.
       ListMarkerDecoration,
-      // #6156 — Ctrl+Z here of a change that took the block's list style off gives it back.
+      // Ctrl+Z here of a change that took the block's list style off gives it back.
       ListStyleUndo,
       ...content.blocks,
-      // #1439 — convert pasted clipboard HTML to Agaric markdown. MUST precede
+      // Convert pasted clipboard HTML to Agaric markdown. MUST precede
       // ExternalLink and TaskPaste in the handlePaste chain: it only claims the
       // paste when there is usable `text/html`, otherwise returns false so those
       // handlers (and the plain-text fallback) run unchanged.
@@ -1073,10 +984,10 @@ export function useRovingEditor(options: RovingEditorOptions = {}): RovingEditor
         items: (query: string) => searchPropertyKeysRef.current(query),
         onSelect: (item: PickerItem) => onPropertySelectRef.current?.(item),
       }),
-      // #130 — inline `:` emoji picker. Self-contained (static emoji data +
+      // Inline `:` emoji picker. Self-contained (static emoji data +
       // internal insert), so no options to wire.
       EmojiPicker,
-      // #907 — passive inline `{{query …}}` syntax hint. Ghost-text only
+      // Passive inline `{{query …}}` syntax hint. Ghost-text only
       // (no `.suggestion-popup`), Tab-to-accept; never intercepts Enter, so
       // block-save always works. Self-contained (vocabulary from query-utils).
       QueryHint,
@@ -1095,7 +1006,7 @@ export function useRovingEditor(options: RovingEditorOptions = {}): RovingEditor
             CheckboxInputRule.configure({
               onCheckbox: (state: TodoState) => onCheckboxRef.current?.(state),
             }),
-            // #4552 slice 2 — block-level `1. ` / `- ` list-marker syntax. Its
+            // Block-level `1. ` / `- ` list-marker syntax. Its
             // bullet rule excludes a leading `[` precisely so it never competes
             // with CheckboxInputRule's `- [ ] ` unwrap rules above (see this
             // extension's own doc comment for why BulletList/OrderedList's stock
@@ -1106,7 +1017,7 @@ export function useRovingEditor(options: RovingEditorOptions = {}): RovingEditor
             }),
           ]
         : []),
-      // #1481 — route a pasted single-line GFM task (`- [ ] x`) through the
+      // Route a pasted single-line GFM task (`- [ ] x`) through the
       // markdown parser so it becomes a task paragraph (carrying `todoState`)
       // instead of literal `- [ ] x` text. Narrowly scoped to task lines on an
       // empty selection; every other paste falls through to default handling.
@@ -1114,33 +1025,16 @@ export function useRovingEditor(options: RovingEditorOptions = {}): RovingEditor
     ]
   }, [listInputRules])
 
-  // #3134 — `immediatelyRender: false` is load-bearing, not a perf tweak.
-  //
-  // With TipTap's default (`true`), `EditorInstanceManager` constructs the
-  // `Editor` inside a `useState` initialiser — i.e. during render — and
-  // immediately arms a 1 ms `scheduleDestroy()` timer to reclaim it if the
-  // render is never committed. That timer is only disarmed by the passive
-  // effect that flips `isComponentMounted`, and React flushes passive effects
-  // asynchronously (a separate scheduler task from the commit). On a slow cold
-  // boot — this editor pulls a ~50-extension graph, and `RovingEditorHost` sits
-  // behind `React.lazy` + `Suspense` — more than 1 ms can elapse between the
-  // commit and that flush, so the timer fires first and destroys the editor
-  // that `useLazyRovingEditor` had already adopted in its layout effect.
-  //
-  // `Editor.destroy()` nulls `commandManager` while leaving the instance itself
-  // non-null and still referenced by `EditorSurface`, so the next render of
-  // `FormattingToolbar`'s `useEditorState` selector threw "Cannot read
-  // properties of null (reading 'can')" and the Journal error boundary replaced
-  // the entire panel. (TipTap rebuilt an instance moments later, which is why
-  // it only ever showed up as e2e flake: fail once, pass on retry.)
-  //
-  // Deferring construction to the passive effect removes the race outright:
-  // the constructor's timer has no editor to reclaim, and every later
-  // arm/disarm pair runs back-to-back inside one synchronous effect flush.
-  // Both `useRovingEditor` and `useLazyRovingEditor` already treat a null
-  // editor as "not live yet" (the stub buffers mounts and replays them on
-  // adopt), so the extra render with `editor === null` is an already-supported
-  // state, not a new one.
+  // `immediatelyRender: false` is load-bearing, not a perf tweak. With TipTap's
+  // default, `EditorInstanceManager` constructs the `Editor` during render and
+  // arms a 1 ms `scheduleDestroy()` timer, disarmed only by a passive effect.
+  // On a slow cold boot (this editor pulls a large extension graph and
+  // `RovingEditorHost` sits behind `React.lazy` + `Suspense`) the timer can
+  // fire first and destroy the editor that `useLazyRovingEditor` already
+  // adopted; `FormattingToolbar`'s `useEditorState` selector then throws on the
+  // destroyed instance's null `commandManager`. Deferring construction to the
+  // passive effect removes the race. Both `useRovingEditor` and
+  // `useLazyRovingEditor` already treat a null editor as "not live yet".
   const editor = useEditor({
     extensions,
     editable: true,
@@ -1149,11 +1043,10 @@ export function useRovingEditor(options: RovingEditorOptions = {}): RovingEditor
     immediatelyRender: false,
   })
 
-  // Cleanup on unmount — when the host component unmounts
-  // (e.g. an exception during render that swaps the tree, fast tab switch),
-  // TipTap's `useEditor` destroys the editor without going through the
-  // suggestion plugin's `onExit`, which can leave orphan popup DOM. Sweep
-  // any survivors here so the next mount of the editor never reuses stale
+  // When the host component unmounts (e.g. an exception during render that
+  // swaps the tree, fast tab switch), TipTap's `useEditor` destroys the editor
+  // without going through the suggestion plugin's `onExit`, which can leave
+  // orphan popup DOM. Sweep any survivors so the next mount never reuses stale
   // popups.
   useEffect(
     () => () => {
@@ -1162,18 +1055,13 @@ export function useRovingEditor(options: RovingEditorOptions = {}): RovingEditor
     [],
   )
 
-  // Fires on every TipTap `update` while mounted — replaces the old 500ms
-  // polling interval in EditableBlock (#536).
-  //
-  // #2938 — this is now a PURE SIGNAL. It does NOT serialize the document and
-  // does NOT touch React state; it only notifies the registered listener that
-  // "something changed" so that listener can (re)arm its debounce timers. The
-  // actual `getJSON()` + `serialize(...)` happens ON DEMAND when a debounce
-  // timer (draft-autosave 2000ms / content-commit 700ms) or a flush fires,
-  // reading the live editor at that moment. Because the handler performs no
-  // React commit, it cannot re-enter ProseMirror's dispatch via the
-  // `DOMObserver` (the #1489 "setState inside dispatch → render → DOM write →
-  // dispatch" loop) — there is no render here to begin with.
+  // Fires on every TipTap `update` while mounted, as a PURE SIGNAL: it does NOT
+  // serialize the document and does NOT touch React state; it only notifies the
+  // registered listener that "something changed" so it can (re)arm its debounce
+  // timers. The `getJSON()` + `serialize(...)` happens ON DEMAND when a debounce
+  // timer or a flush fires, reading the live editor then. With no React commit
+  // here, the handler cannot re-enter ProseMirror's dispatch via the
+  // `DOMObserver` ("setState inside dispatch → render → DOM write → dispatch").
   const handleEditorUpdate = useCallback(() => {
     onUpdateRef.current?.()
   }, [])
@@ -1184,21 +1072,17 @@ export function useRovingEditor(options: RovingEditorOptions = {}): RovingEditor
 
       // Detach the update listener before swapping in the new block's document:
       // it is re-attached at the END of mount. If a prior mount left it attached
-      // (the no-unmount path — the consumer can reach mount without a preceding
-      // unmount when `activeBlockId` is null), mount's own `replaceDocSilently`
-      // / focus dispatches below would fire `handleEditorUpdate` and signal a
-      // change for the just-swapped-in document — and `editor.on` would stack a
-      // SECOND listener copy. `off` is idempotent, so this is a no-op on the
-      // normal unmount→mount path where unmount already detached it. (#2938 —
-      // the signal no longer serializes, so there is no queued serialize frame
-      // to cancel here anymore.)
+      // (the consumer can reach mount without a preceding unmount when
+      // `activeBlockId` is null), mount's own `replaceDocSilently` / focus
+      // dispatches below would signal a change for the just-swapped-in document,
+      // and `editor.on` would stack a SECOND listener copy. `off` is idempotent,
+      // so this is a no-op on the normal unmount→mount path.
       editor.off('update', handleEditorUpdate)
 
-      // Exit all suggestion plugins BEFORE replacing the
-      // document so setMeta({ exit: true }) fires while decorations still
-      // exist and the plugin can cleanly call onExit(). Previously this
-      // block ran after replaceDocSilently, which destroyed the decorations
-      // first and could leave the plugin in a corrupted active state.
+      // Exit all suggestion plugins BEFORE replacing the document so
+      // setMeta({ exit: true }) fires while decorations still exist and the
+      // plugin can cleanly call onExit(); afterwards the decorations are gone
+      // and the plugin could be left in a corrupted active state.
       {
         const { tr: suggTr } = editor.state
         for (const key of suggestionPluginKeys) {
@@ -1229,20 +1113,15 @@ export function useRovingEditor(options: RovingEditorOptions = {}): RovingEditor
         }
       }
 
-      // Remove any orphaned popup DOM elements that
-      // survived a broken onExit() lifecycle (e.g. outside-click handler
-      // that did not exit the plugin, or any future edge case).
+      // Remove any orphaned popup DOM elements that survived a broken onExit()
+      // lifecycle (e.g. an outside-click handler that did not exit the plugin).
       cleanupOrphanedPopups()
 
-      // #2275 — parse + replace the document BEFORE committing the identity
-      // refs, guarded. `replaceDocSilently` → `editor.schema.nodeFromJSON`
-      // throws on schema-invalid JSON; if it does after the refs were already
-      // advanced, the editor still holds the OLD block's document while the
-      // refs name the NEW block, so the next blur/flush serializes the old
-      // content under the new id (silent overwrite). Committing the refs only
-      // after a successful replace keeps the prior block's identity intact on
-      // failure — the same invariant the #727 suggestion-exit abort gate above
-      // protects.
+      // Parse + replace the document BEFORE committing the identity refs.
+      // `replaceDocSilently` → `editor.schema.nodeFromJSON` throws on
+      // schema-invalid JSON; if it did after the refs were advanced, the editor
+      // would hold the OLD block's document under the NEW block's id, and the
+      // next blur/flush would silently overwrite the new block with it.
       try {
         const doc = parse(markdown)
         replaceDocSilently(editor, doc as unknown as Record<string, unknown>)
@@ -1256,15 +1135,10 @@ export function useRovingEditor(options: RovingEditorOptions = {}): RovingEditor
         return
       }
 
-      // #727 — commit the identity refs ONLY after every abort gate (the
-      // suggestion-exit dispatch and the doc replace above) has passed. They
-      // were previously written at the top of mount(), before the guarded
-      // dispatch; when that dispatch threw and we returned, the refs already
-      // pointed at the NEW block while the document still held the OLD block's
-      // content. The next blur/flush serializes the old doc and attributes it
-      // to the new block's id (use-block-flush trusts `handle.activeBlockId`),
-      // silently overwriting it. Writing them here means an aborted mount
-      // leaves the prior block's identity intact.
+      // Commit the identity refs ONLY after every abort gate (the suggestion-exit
+      // dispatch and the doc replace above) has passed: use-block-flush trusts
+      // `handle.activeBlockId`, so an aborted mount must leave the prior block's
+      // identity intact.
       activeBlockIdRef.current = blockId
       originalMarkdownRef.current = markdown
       storedMarkdownRef.current = markdown
@@ -1286,9 +1160,7 @@ export function useRovingEditor(options: RovingEditorOptions = {}): RovingEditor
         tr.setMeta('addToHistory', false)
         editor.view.dispatch(tr)
       }
-      // #752 — honour the caller's cursor-placement hint (previously the
-      // `DeleteBlockOpts.cursorPlacement` contract was documented + passed
-      // but silently dropped by this bare `focus()`).
+      // Honour the caller's cursor-placement hint.
       const hadFocus = editor.view.hasFocus()
       const placement = opts?.cursorPlacement ?? null
       editor.commands.focus(
@@ -1303,10 +1175,9 @@ export function useRovingEditor(options: RovingEditorOptions = {}): RovingEditor
           if (!editor.isDestroyed) editor.view.focus()
         })
       }
-      // #3000 — reset the list marker to `none` so the freshly-mounted block
-      // does not inherit the previous block's marker. The focused
-      // `EditableBlock` immediately re-sets the correct marker via its effect
-      // (→ `updateListMarker`) after this mount completes.
+      // Reset the list marker to `none` so the freshly-mounted block does not
+      // inherit the previous block's marker; the focused `EditableBlock`
+      // re-sets it via `updateListMarker` after this mount completes.
       const markerTr = setListMarkerMeta(editor.state.tr, { style: 'none', ordinal: undefined })
       markerTr.setMeta('addToHistory', false)
       editor.view.dispatch(markerTr)
@@ -1315,7 +1186,7 @@ export function useRovingEditor(options: RovingEditorOptions = {}): RovingEditor
     [editor, handleEditorUpdate],
   )
 
-  // #3000 — push the focused block's list marker into the decoration plugin.
+  // Push the focused block's list marker into the decoration plugin.
   const updateListMarker = useCallback(
     (style: ListMarkerState['style'], ordinal: number | undefined) => {
       if (!editor) return
@@ -1334,21 +1205,20 @@ export function useRovingEditor(options: RovingEditorOptions = {}): RovingEditor
     // against the about-to-be-replaced document.
     editor.off('update', handleEditorUpdate)
 
-    // Exit all suggestion plugins before wiping the
-    // document.  Without this, blur → unmount → replaceDocSilently
-    // destroys decorations while the plugin may still be active.
+    // Exit all suggestion plugins before wiping the document, or
+    // blur → unmount → replaceDocSilently destroys decorations while the plugin
+    // may still be active.
     {
       const { tr: suggTr } = editor.state
       for (const key of suggestionPluginKeys) {
         suggTr.setMeta(key, { exit: true })
       }
       suggTr.setMeta('addToHistory', false)
-      // #727 — guard the dispatch exactly like mount()'s identical exit
-      // Dispatch. It can throw when the view is torn down between
-      // block-switch frames; unguarded, that throw escaped unmount() ENTIRELY,
-      // skipping the serialize-with-plain-text-fallback below — the very
-      // data-loss protection it exists for. Unlike mount we do NOT abort on
-      // throw: we swallow it and fall through so the content is still captured.
+      // Guard the dispatch like mount()'s identical exit dispatch: it can throw
+      // when the view is torn down between block-switch frames, and unguarded
+      // that would skip the serialize-with-plain-text-fallback below, the
+      // data-loss protection. Unlike mount we do NOT abort on throw: we swallow
+      // it and fall through so the content is still captured.
       try {
         editor.view.dispatch(suggTr)
       } catch (err) {
@@ -1413,7 +1283,7 @@ export function useRovingEditor(options: RovingEditorOptions = {}): RovingEditor
     return serialize(json, notifyUnknownNodeTypeToast)
   }, [editor])
 
-  // #909 — split the document at the collapsed caret. Returns the markdown of
+  // Split the document at the collapsed caret. Returns the markdown of
   // everything BEFORE the caret and everything AFTER it, so Enter can leave the
   // before-text in the current block and seed the new block with the after-text
   // (ProseMirror's splitBlock semantics; marks spanning the caret are carried
@@ -1433,21 +1303,11 @@ export function useRovingEditor(options: RovingEditorOptions = {}): RovingEditor
     return { before, after }
   }, [editor])
 
-  // Memoize the returned handle so its object identity is stable across
-  // renders that don't change `editor` / `mount` / `unmount` / `getMarkdown`.
-  // The two `activeBlockId` / `originalMarkdown` getters read from refs, so
-  // they remain live regardless of memo freshness — consumers that need
-  // up-to-date values either read them via the getters or capture the
-  // handle in a ref (e.g. `src/components/editor/EditableBlock.tsx:273`, `src/components/editor/BlockTree.tsx:508`).
-  //
-  // Without this, every parent re-render produced a fresh handle object
-  // that propagated to `SortableBlockWrapper` and defeated its `React.memo`
-  // (design-system-perf-review-2026-05-09.md item 5.)
   const setOnUpdate = useCallback((cb: (() => void) | null) => {
     onUpdateRef.current = cb
   }, [])
 
-  // #2600 — rebase the delta baseline after a mid-typing debounced commit.
+  // Rebase the delta baseline after a mid-typing debounced commit.
   // Guarded on a live mount so a late callback (block already switched away)
   // can't stamp the wrong block's baseline; the unmount path resets it to ''.
   const markCommitted = useCallback((markdown: string) => {
@@ -1461,6 +1321,11 @@ export function useRovingEditor(options: RovingEditorOptions = {}): RovingEditor
     if (activeBlockIdRef.current !== null) originalMarkdownRef.current = untyped
   }, [])
 
+  // Memoize the returned handle so its identity is stable across renders that
+  // don't change its callbacks; otherwise every parent re-render would hand
+  // `SortableBlockWrapper` a fresh handle and defeat its `React.memo`. The
+  // `activeBlockId` / `originalMarkdown` / `storedMarkdown` getters read from
+  // refs, so they stay live regardless of memo freshness.
   return useMemo<RovingEditorHandle>(
     () => ({
       editor,

@@ -1440,7 +1440,7 @@ export function pruneImageCollapse(): void {
 type PageSourceDraft =
   /**
    * The text, in the Document dialect (#5691), and the id each of its lines
-   * carries (#5160 phase 5), and the buffer the edit started from.
+   * Carries, and the buffer the edit started from.
    */
   | { dialect: 'document'; base: PageBuffer; text: string; lineIds: Array<string | null> }
   /** A draft an earlier version wrote, which this one shows only to copy from. */
@@ -1481,7 +1481,7 @@ function parsePageSourceDraft(raw: string): PageSourceDraft {
 
 /**
  * A draft with line ids but no dialect was written in the Source dialect
- * (#5160 phase 5), whose plain line is a bullet's text: read as a Document
+ *, whose plain line is a bullet's text: read as a Document
  * buffer, a save of it would restyle its blocks (#5691). It becomes a draft
  * of an earlier version, its text shown to copy from.
  */

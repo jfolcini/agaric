@@ -1,5 +1,5 @@
 /**
- * SpaceSwitcher — sidebar-top space selector (Phase 1 + Phase 6).
+ * SpaceSwitcher — sidebar-top space selector.
  *
  * Renders a Radix Select bound to `useSpaceStore`. Changing the selection
  * updates `currentSpaceId` synchronously; downstream panels (PageBrowser,

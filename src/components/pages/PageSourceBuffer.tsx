@@ -1,5 +1,5 @@
 /**
- * PageSourceBuffer — the text of *Edit as Markdown* (#5160 phase 5): a
+ * PageSourceBuffer — the text of *Edit as Markdown*: a
  * plain-text TipTap editor whose lines carry their block ids
  * (`@/editor/source-buffer`), with the block editor's `[[`, `#` and `((`
  * searches behind its pickers and its toolbar above it (`PageSourceToolbar`).

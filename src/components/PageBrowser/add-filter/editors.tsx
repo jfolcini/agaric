@@ -126,7 +126,7 @@ export function PathEditor({
  * enabled on a non-empty key alone. The predicate shape is built by the
  * parent's `applyProperty`.
  *
- * #4553 Phase 1 — `ops` and `valueKind` are now passed in by the caller
+ * `ops` and `valueKind` are now passed in by the caller
  * (derived from the property's declared `value_type`; the Pages browser
  * keeps only the classic four operators of that set) rather
  * than hardcoded here, so this editor renders whatever comparison set and
@@ -541,7 +541,7 @@ const NO_PAGES: readonly PageHeading[] = []
  * Shared page list + search-by-title state for a page/block picker: the
  * space's page index (`src/lib/page-index.ts`), filtered client-side with the
  * Unicode-aware fold.
- * Extracted (#4553 Phase 1) so `LinkTargetEditor` (the LinksTo/LinkedFrom
+ * Extracted so `LinkTargetEditor` (the LinksTo/LinkedFrom
  * facets) and `PageRefInput` (the `Ref`-valued property and backlink-target picker)
  * share ONE "search pages by title, resolve missing titles" implementation
  * rather than growing a second, drifting copy.
@@ -582,7 +582,7 @@ function usePagePicker(search: string): {
 
 /**
  * Renders the scrollable page-picker list body (spinner / empty state / rows)
- * shared by `LinkTargetEditor` and `PageRefInput` (#4553 Phase 1).
+ * Shared by `LinkTargetEditor` and `PageRefInput`.
  */
 function PagePickerResults({
   filtered,
@@ -677,7 +677,7 @@ export function LinkTargetEditor({
 }
 
 /**
- * #4553 Phase 1 — the value control `PropertyEditor` renders for a `Ref`-kind
+ * The value control `PropertyEditor` renders for a `Ref`-kind
  * property (a `HasProperty` predicate whose `PropertyValue` is `Ref`,
  * compared against `block_properties.value_ref`), and the query builder's
  * backlink target. Reuses `usePagePicker` +

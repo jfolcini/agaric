@@ -1,6 +1,6 @@
 /**
  * SearchResultBlockRow — single result row inside a page-grouped result
- * Listbox (Phase 1).
+ * Listbox.
  *
  * Renders the matched block's snippet (with `<mark>` highlights via
  * `SnippetHighlight`); for a short term, which carries match offsets instead,
@@ -183,7 +183,7 @@ function SearchResultBlockRowImpl({
 }
 
 /**
- * Phase 4.P1 — memoised. The parent `SearchResultGroups`
+ * Memoised. The parent `SearchResultGroups`
  * re-renders on every focus move (it owns `focusedRowId`); without
  * memoisation, every visible row re-runs `useMemo` + reflows its
  * `<mark>` highlights even though only the two rows whose `isFocused`

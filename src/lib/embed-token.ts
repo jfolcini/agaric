@@ -1,5 +1,5 @@
 /**
- * `{{embed …}}` block-content token — parse / build (#4550, phase 1).
+ * `{{embed …}}` block-content token — parse / build.
  *
  * An embed is stored as block-content markup, exactly the way `{{query …}}`
  * is: no migration, no op type, no store. That is what buys backlinks for

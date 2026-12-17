@@ -1,9 +1,8 @@
 /**
  * CommandPalette — Cmd/Ctrl+K command surface.
  *
- * Successor to `SearchPalette`. Same UX contract for the
- * `'search'` mode (8 page-groups x 2 matches, fuzzy rescoring, [[page]]
- * autocomplete, escalation footer, recent-pages empty state) plus a new
+ * `'search'` mode (page-groups of matches, fuzzy rescoring, [[page]]
+ * autocomplete, escalation footer, recent-pages empty state) plus a
  * `'commands'` mode reachable via the `>` input prefix (matching
  * VSCode's Cmd+P convention).
  *
@@ -14,8 +13,7 @@
  *
  *  - `<Command shouldFilter={false}>` — the visible item list IS the
  *    answer (debounced FTS + fuzzy rescore already filtered upstream).
- *  - cmdk owns Arrow / Enter keyboard nav + `aria-activedescendant`,
- * Replacing the hand-rolled roving-focus model in.
+ *  - cmdk owns Arrow / Enter keyboard nav + `aria-activedescendant`.
  *  - `<CommandItem value={...}>` carries the unique selection id;
  *    `onSelect` fires on Enter or click. A Ctrl/Cmd+Enter or click
  *    opens the page in a background tab, detected via the same listener
@@ -26,10 +24,10 @@
  * outer Dialog/Sheet wrapper in `CommandPalette` is the desktop Cmd+K
  * surface only; the search-sheet sibling provides its own chrome.
  *
- * #751 — the command registry, prefix routing, ranking, `[[page]]`
+ * The command registry, prefix routing, ranking, `[[page]]`
  * insertion, action-menu action-set, and the per-mode render bodies
- * are extracted into `components/palette/`. The search-mode empty-state
- * groups and the mobile escalation CTA are extracted into the sibling
+ * live in `components/palette/`. The search-mode empty-state
+ * groups and the mobile escalation CTA live in the sibling
  * `components/common/command-palette/` directory. `CommandPalette` /
  * `PaletteBody` remain the stable public entry points (App.tsx and
  * SearchSheet.tsx import them from here); `mergeAndRankGroups` lives in
@@ -210,7 +208,7 @@ export function PaletteBody({
   const spaceIsReady = useSpaceStore((s) => s.isReady)
   const navigateToPage = useTabsStore((s) => s.navigateToPage)
   const openInBackgroundTab = useOpenInBackgroundTab()
-  // #2850 — warm the highlighted result's page subtree as arrow-key
+  // Warm the highlighted result's page subtree as arrow-key
   // traversal / mouse hover moves cmdk's active row. Debounced (shared dwell
   // constant) so fast traversal can't fan out one IPC per row; the
   // concurrency cap in `prefetch-page-subtree.ts` backstops the same case.
@@ -250,13 +248,10 @@ export function PaletteBody({
   )
 
   // ── Mode router (one-way, prefix-as-entry-shortcut) ─────────────
-  // Typing `>` at the start of an empty/whitespace
-  // query enters commands mode AND strips the prefix from the
-  // input (the chip in `ModeChipRow` is the visible mode indicator).
-  // Once in commands mode, the user exits via Escape (close) or the
-  // chip (toggle) — not by backspacing the input. This removes the
-  // round-trip where the chip click had to fake-type a literal `'> '`
-  // into the query.
+  // Typing `>` at the start of an empty/whitespace query enters commands mode
+  // AND strips the prefix from the input (the chip in `ModeChipRow` is the
+  // visible mode indicator). Once in commands mode, the user exits via Escape
+  // (close) or the chip (toggle) — not by backspacing the input.
   //
   // `enterModeWithQuery` (rather than setMode + setQuery) clears the
   // search slot's `queryByMode` entry as part of the transition. Without
@@ -264,8 +259,8 @@ export function PaletteBody({
   // text and re-fire this router → loop.
   //
   // `#` enters tags mode (block_type=tag search) and `?` enters help mode
-  // (keyboard-shortcut catalog). Same
-  // prefix-strip-and-restore semantics as `>`. Picker-trigger chars
+  // (keyboard-shortcut catalog), with the same prefix-strip semantics as
+  // `>`. Picker-trigger chars
   // (`/`, `@`, `[[`, `((`, `::`) remain owned by the editor and
   // never enter palette modes — they're scoped to the editor, not
   // the palette input.
@@ -275,16 +270,13 @@ export function PaletteBody({
     if (route != null) enterModeWithQuery(route.next, route.q)
   }, [query, mode, enterModeWithQuery])
 
-  // Autofocus before paint via useLayoutEffect:
-  // useEffect runs after paint, leaving a one-frame flash on slow
-  // mounts where the user sees the unfocused input and then watches
-  // the caret jump in. Matches the InPageFind.tsx:155 pattern.
+  // Autofocus before paint via useLayoutEffect: useEffect runs after paint,
+  // leaving a one-frame flash where the caret jumps in.
   useLayoutEffect(() => {
     inputRef.current?.focus()
   }, [])
 
-  // Debounced query mirror — the IPC fires off this. 80 ms per the
-  // plan. Initialised from the store so a seeded query (e.g. the
+  // Debounced query mirror — the IPC fires off this. Initialised from the store so a seeded query (e.g. the
   // mobile search sheet switching from in-page → all-pages with a
   // populated query) drives the IPC immediately on mount instead of
   // waiting for a keystroke. Trimmed for parity with
@@ -300,7 +292,7 @@ export function PaletteBody({
   }, PALETTE_DEBOUNCE_MS)
 
   // Distinguish user-initiated query changes (which should
-  // respect the 80 ms debounce above) from external writes to the
+  // respect the debounce above) from external writes to the
   // store (e.g. the mobile search sheet's bridge seeding the palette
   // on segment switch). The ref is updated synchronously inside
   // `handleInputChange`, so the sync effect below sees `query ===
@@ -345,63 +337,53 @@ export function PaletteBody({
   const surfaceFailureOnce = useFailedOnce()
   const [pages, setPages] = useState<SearchBlockRow[]>([])
   const [blocks, setBlocks] = useState<SearchBlockRow[]>([])
-  // `loading` gates the escalation footer + the
-  // no-results empty copy so neither mounts during the brief window
-  // between debounce-settle and IPC-resolve. Without this, the
-  // escalation footer can register with cmdk before the search
-  // results do, and cmdk's `selectFirstItem` snaps highlight onto
-  // the footer (stealing Enter from the page header).
+  // `loading` gates the escalation footer + the no-results empty copy so
+  // neither mounts between debounce-settle and IPC-resolve. Otherwise the
+  // escalation footer can register with cmdk before the search results do, and
+  // cmdk's `selectFirstItem` snaps highlight onto the footer (stealing Enter
+  // from the page header).
   const [loading, setLoading] = useState(false)
 
   // `[[page]]` autocomplete sub-mode — only active inside `'search'` mode.
   const linkMode = mode === 'search' && isPageLinkMode(query)
   const linkQuery = useMemo(() => (linkMode ? pageLinkQuery(query).trim() : ''), [linkMode, query])
   const effectiveQuery = linkMode ? linkQuery : debouncedQuery
-  // Hoisted above the IPC effect (was declared alongside the empty-state
-  // gates further down) — #2853 needs it both for the live local-ranking
-  // query below AND the recents-visibility gate near the bottom of this
-  // component.
+  // Declared above the IPC effect: it feeds both the live local-ranking query
+  // below AND the recents-visibility gate near the bottom of this component.
   const trimmedQuery = query.trim()
 
   // ── IPC ──────────────────────────────────────────────────────────
   // One `searchBlocksPartitioned` round-trip returns both partitions
   // ({ pages, blocks }) from a single FTS scan.
   //
-  // The partitioned IPC runs two parallel scans
-  // server-side (page-only + unrestricted), each with its own
-  // `limit + 1` probe. The pages partition is guaranteed to surface
-  // matching pages regardless of how many content rows out-rank them,
-  // so `[[page]]` autocomplete no longer needs a dedicated
-  // `searchBlocks({ blockTypeFilter: 'page' })` round-trip. linkMode
-  // simply asks for zero blocks and reads the pages partition.
+  // The partitioned IPC runs two parallel scans server-side (page-only +
+  // unrestricted), each with its own `limit + 1` probe. The pages partition is
+  // guaranteed to surface matching pages regardless of how many content rows
+  // out-rank them, so `[[page]]` autocomplete needs no dedicated page-only
+  // search. linkMode simply asks for zero blocks and reads the pages partition.
   useEffect(() => {
     if (mode !== 'search') {
-      // #736 hardening — leaving search mode (typing the `>`/`#`/`?`
-      // prefix) mid-flight is the same race as clearing the input: no
-      // new IPC fires, so without a bump the in-flight response still
-      // passes `isCurrent` and silently updates pages/blocks while the
-      // commands/tags/help body is shown — then flashes as stale groups
-      // when the user toggles back to search (the restored query is
-      // empty, so the clear below only runs AFTER the first paint).
-      // Palette close needs no equivalent: `CommandPalette` unmounts
-      // `PaletteBody` entirely (`if (!open) return null`).
+      // Leaving search mode (typing the `>`/`#`/`?` prefix) mid-flight is the
+      // same race as clearing the input: no new IPC fires, so without a bump
+      // the in-flight response still passes `isCurrent` and silently updates
+      // pages/blocks while the commands/tags/help body is shown, then flashes
+      // as stale groups when the user toggles back to search. Palette close
+      // needs no equivalent: `CommandPalette` unmounts `PaletteBody` entirely.
       searchGen.next()
       // oxlint-disable-next-line react/set-state-in-effect -- drops the search spinner when the palette leaves search mode, cancelling the in-flight `searchBlocksPartitioned` round-trip alongside `searchGen.next()`; see #4407
       setLoading(false)
       return
     }
-    // #2248 c — a null space means "don't search" (searchBlocksPartitioned
+    // A null space means "don't search" (searchBlocksPartitioned
     // rejects an empty scope). `spaceIsReady` can be true while `currentSpaceId`
     // is still null, so guard on the id too.
     if (!spaceIsReady || currentSpaceId == null) return
     if (effectiveQuery.length === 0) {
-      // #736 — also invalidate any in-flight search and drop the loading
-      // shimmer. Without the bump, the previous keystroke's
-      // `searchBlocksPartitioned` response still passes `isCurrent` below
-      // and repopulates pages/blocks UNDER the recents/welcome empty state
-      // (groups render regardless of query length). Mirrors the
-      // invalidation in `usePaginatedQuery` for the same clear-mid-flight
-      // race.
+      // Also invalidate any in-flight search and drop the loading shimmer.
+      // Without the bump, the previous keystroke's `searchBlocksPartitioned`
+      // response still passes `isCurrent` below and repopulates pages/blocks
+      // UNDER the recents/welcome empty state (groups render regardless of
+      // query length).
       searchGen.next()
       setPages([])
       setBlocks([])
@@ -432,12 +414,9 @@ export function PaletteBody({
       })
       .catch((err) => {
         if (!searchGen.isCurrent(gen)) return
-        // Swallow backend cancellations silently.
-        // They fire on every superseded keystroke when a fast
-        // typist races the read pool, and the stale-generation guard
-        // above already discards the (non-existent) result. Toasting on
-        // every cancelled IPC would spam the user with what is the
-        // expected case, not an error.
+        // Swallow backend cancellations silently: they fire on every
+        // superseded keystroke when a fast typist races the read pool, so a
+        // toast on each would be spam for the expected case.
         if (isCancellation(err)) return
         logger.warn(
           'CommandPalette',
@@ -462,17 +441,13 @@ export function PaletteBody({
     t,
   ])
 
-  // #2853 — rank against the LIVE query, not the debounced
-  // `effectiveQuery`. The IPC fetch above stays keyed on `effectiveQuery`
-  // (debounced), but rendering must not wait on it: already-loaded
-  // `pages`/`blocks` (from the previous keystroke's response, or a still
-  // in-flight one) re-rank/re-fuzzy against `liveQuery` synchronously on
-  // every keystroke, so the panel never freezes on stale ordering while a
-  // fresh FTS response streams in. When it lands, `setPages`/`setBlocks`
-  // above replace the arrays this memo reads and the same live query
-  // re-ranks the new rows — that's the merge point. In `linkMode`,
-  // `linkQuery` is already derived from the live `query` (not debounced),
-  // so it doubles as the live query there too.
+  // Rank against the LIVE query, not the debounced `effectiveQuery`. The IPC
+  // fetch above stays keyed on `effectiveQuery`, but rendering must not wait on
+  // it: already-loaded `pages`/`blocks` re-rank against `liveQuery`
+  // synchronously on every keystroke, so the panel never freezes on stale
+  // ordering while a fresh FTS response streams in; when it lands, the same
+  // live query re-ranks the new rows. In `linkMode`, `linkQuery` is already
+  // derived from the live `query`, so it doubles as the live query there too.
   const liveQuery = linkMode ? linkQuery : trimmedQuery
 
   // A block row names only its page, so the resolve cache, preloaded with every page title in the
@@ -495,10 +470,9 @@ export function PaletteBody({
     [pages, blocks, liveQuery, blockPageTitles],
   )
 
-  // Recent pages — empty-state list when no query. #1149 — sourced from the
-  // reactive zustand store (single source of truth shared with SearchPanel /
-  // QuickAccessBar); the selector re-renders on every pin/remove/add so the
-  // list stays live without a manual `setRecents(getRecentPages())` re-read.
+  // Recent pages — empty-state list when no query, sourced from the reactive
+  // zustand store (shared with SearchPanel / QuickAccessBar), so the list stays
+  // live on every pin/remove/add.
   const addRecentPage = useRecentPagesStore((s) => s.addRecentPage)
   const removeRecentPage = useRecentPagesStore((s) => s.removeRecentPage)
   // The one bookmark list, shared with the page header, the Pages browser and
@@ -507,18 +481,17 @@ export function PaletteBody({
   const recentPageRefs = useRecentPagesStore((s) => selectRecentPagesForSpace(s, currentSpaceId))
   const recents: RecentPage[] = recentPageRefs.map(toRecentPage)
 
-  // #131 — recent search TERMS (distinct from recent pages). Surfaced
-  // in the mobile empty state so a tap re-runs a prior query. Mobile
-  // only: desktop search already has the find-in-files history surface.
+  // Recent search TERMS (distinct from recent pages). Surfaced in the mobile
+  // empty state so a tap re-runs a prior query. Mobile only: desktop search
+  // already has the find-in-files history surface.
   const [recentSearches, setRecentSearches] = useState<string[]>([])
   useEffect(() => {
     // oxlint-disable-next-line react/set-state-in-effect -- reads the recent-terms list from localStorage when the palette becomes a phone's sheet; `rememberSearch` also writes it; see #4407
     if (phoneLayout) setRecentSearches(getRecentSearches())
   }, [phoneLayout])
 
-  // #131 — record a run term so it shows up next time. Called on
-  // escalation (the user committed to this query) and when tapping a
-  // recent term re-runs it.
+  // Record a run term so it shows up next time. Called on escalation (the user
+  // committed to this query) and when tapping a recent term re-runs it.
   function rememberSearch(term: string): void {
     const trimmed = term.trim()
     if (trimmed.length === 0) return
@@ -556,11 +529,9 @@ export function PaletteBody({
         onClose()
         return
       }
-      // Cold-open `[[page]]` (no editor focus when
-      // Cmd+K fired) used to silently close. Fall through to plain
-      // page navigation so the user gets *something* from the
-      // selection — matches the docstring promise in
-      // `useCommandPaletteStore`.
+      // Cold-open `[[page]]` (no editor focus when Cmd+K fired): fall through
+      // to plain page navigation so the selection still does something, as
+      // `useCommandPaletteStore` documents.
       logger.info(
         'CommandPalette',
         'no previously-focused target for [[page]] insert; navigating to page',
@@ -585,8 +556,8 @@ export function PaletteBody({
   }
 
   function escalate(q: string): void {
-    // #131 — escalating is the clearest "I committed to this query"
-    // signal; record it so it surfaces in the recent-searches list.
+    // Escalating is the clearest "I committed to this query" signal; record it
+    // so it surfaces in the recent-searches list.
     rememberSearch(q)
     setPendingViewQuery(q)
     onClose()
@@ -648,12 +619,11 @@ export function PaletteBody({
     return { type: value.slice(0, idx), id: value.slice(idx + 1) }
   }
 
-  // #2850 — cmdk's `onValueChange` fires whenever the active row changes
-  // (arrow keys OR mouse hover, uncontrolled). `page:`/`recent:` values
-  // carry a page id directly; every other row type (`block:` — a search
-  // hit inside a page group, `more:`, `cmd:`, `tag:`, `help:`,
-  // `__escalate__`) is left alone — those either aren't a direct page
-  // navigation or would need an extra id→page lookup this pass doesn't add.
+  // cmdk's `onValueChange` fires whenever the active row changes (arrow keys OR
+  // mouse hover, uncontrolled). `page:`/`recent:` values carry a page id
+  // directly; every other row type (`block:`, `more:`, `cmd:`, `tag:`, `help:`,
+  // `__escalate__`) is left alone: it is not a direct page navigation, or
+  // would need an extra id→page lookup.
   function handlePaletteValueChange(value: string): void {
     const parsed = parseRowValue(value)
     if (parsed && (parsed.type === 'page' || parsed.type === 'recent')) {
@@ -663,9 +633,8 @@ export function PaletteBody({
     }
   }
 
-  // Extracted out of `handleListKeyDown` so the top-level dispatcher
-  // stays under oxlint's eslint/complexity budget (≤ 25). Returns true
-  // if the Tab was consumed (caller
+  // Extracted out of `handleListKeyDown` to keep the dispatcher under oxlint's
+  // eslint/complexity budget. Returns true if the Tab was consumed (caller
   // should `return` early).
   function tryOpenActionMenuOnTab(e: React.KeyboardEvent<HTMLDivElement>): boolean {
     if (e.key !== 'Tab' || e.shiftKey || actionMenu != null) return false
@@ -674,9 +643,8 @@ export function PaletteBody({
     const parsed = parseRowValue(active.getAttribute('data-value') ?? '')
     if (parsed == null) return false
     if (parsed.type !== 'recent' && parsed.type !== 'page' && parsed.type !== 'block') {
-      // No action menu for `more:`, `__escalate__`, `cmd:`, `tag:`,
-      // `help:` rows in v1 — their behaviour is already a single
-      // action (Enter). Future phases can wire them in.
+      // No action menu for `more:`, `__escalate__`, `cmd:`, `tag:`, `help:`
+      // rows — their behaviour is already a single action (Enter).
       return false
     }
     e.preventDefault()
@@ -713,9 +681,8 @@ export function PaletteBody({
       return
     }
     if (e.key === 'Backspace') {
-      // Backspace on an empty input in commands mode
-      // returns to search mode (mirrors VSCode's Cmd+P ↔ Cmd+Shift+P
-      // toggle). The chip stays the visible toggle for everyone else.
+      // Backspace on an empty input in commands mode returns to search mode
+      // (mirrors VSCode's Cmd+P ↔ Cmd+Shift+P toggle).
       if (mode === 'commands' && query.length === 0) {
         e.preventDefault()
         setMode('search')
@@ -743,9 +710,7 @@ export function PaletteBody({
   )
 
   // Clipboard write with a uniform success/failure toast pair so every
-  // "Copy …" action looks the same. Extracted
-  // outside the row-type handlers so `notify` is the single source of
-  // user-visible state for these actions.
+  // "Copy …" action looks the same.
   function copyToClipboard(value: string, successKey: string): void {
     writeText(value)
       .then(() => notify.success(t(successKey)))
@@ -755,9 +720,8 @@ export function PaletteBody({
       })
   }
 
-  // Centralised "reveal in pages view" so all three row-type handlers
-  // route through a single seed-and-flip call. Extracting also drops
-  // PaletteBody's cognitive-complexity score below the 25 budget.
+  // One "reveal in pages view" seed-and-flip call for all three row-type
+  // handlers.
   function revealInPagesView(title: string): void {
     if (isDateFormattedPage(title)) removeExcludeJournalPagesFilter(currentSpaceId)
     useNavigationStore.getState().setPendingPageBrowserFilter(title)
@@ -779,7 +743,7 @@ export function PaletteBody({
     const page = recents.find((p) => p.id === rowId)
     if (page == null) return
     if (actionId === 'copy-page-link') {
-      // #1521 — copy a pasteable `[[ULID]]` page link, not a bare ULID.
+      // Copy a pasteable `[[ULID]]` page link, not a bare ULID.
       copyToClipboard(`[[${page.id}]]`, 'palette.copyPageLinkSuccess')
       return
     }
@@ -796,7 +760,7 @@ export function PaletteBody({
     const group = groups.find((g) => g.pageId === rowId)
     if (group == null) return
     if (actionId === 'copy-page-link') {
-      // #1521 — copy a pasteable `[[ULID]]` page link, not a bare ULID.
+      // Copy a pasteable `[[ULID]]` page link, not a bare ULID.
       copyToClipboard(`[[${group.pageId}]]`, 'palette.copyPageLinkSuccess')
       return
     }
@@ -849,36 +813,29 @@ export function PaletteBody({
     handleBlockRowAction(actionId, rowId, newTab)
   }
 
-  // #2853 — local substring filter over the in-memory recents, applied
-  // whenever the recents/recent-searches groups are shown mid-typing (see
-  // `showRecents`/`showRecentSearches` below). `.includes('')` is `true`
-  // for any string, so this is a no-op filter on the cold-open (empty
-  // query) path — one expression covers both branches.
+  // Local substring filter over the in-memory recents, applied whenever the
+  // recents/recent-searches groups are shown mid-typing (see
+  // `showRecents`/`showRecentSearches` below). `.includes('')` is `true` for any
+  // string, so it is a no-op on the cold-open (empty query) path.
   const liveQueryLower = trimmedQuery.toLowerCase()
   const filteredRecents = recents.filter((p) => p.title.toLowerCase().includes(liveQueryLower))
   const filteredRecentSearches = recentSearches.filter((term) =>
     term.toLowerCase().includes(liveQueryLower),
   )
 
-  // Empty / no-result detection for the search-mode placeholder.
-  // #2853 — recents used to hard-gate on `query.length === 0` (vanishing
-  // the instant the user typed a character, with nothing local to replace
-  // them until the debounced FTS settled). Now they also stay up
-  // (filtered by `liveQueryLower` above) through the
-  // `loading && groups.length === 0` window — debounce-fired, IPC
-  // in-flight, no local rows re-ranked into `groups` yet — so the panel
-  // has a non-blank first frame sourced entirely from memory. The moment
-  // real `groups` land (local re-rank or fresh FTS), `groups.length > 0`
-  // flips this off and the real results take over. `!linkMode` keeps this
-  // scoped to plain search — link-autocomplete has its own
-  // `showNoLinkMatch` empty state.
+  // Empty / no-result detection for the search-mode placeholder. Recents stay
+  // up (filtered by `liveQueryLower` above) through the
+  // `loading && groups.length === 0` window — debounce-fired, IPC in-flight, no
+  // local rows re-ranked into `groups` yet — so the panel has a non-blank first
+  // frame sourced entirely from memory. The moment real `groups` land,
+  // `groups.length > 0` flips this off. `!linkMode` keeps this scoped to plain
+  // search — link-autocomplete has its own `showNoLinkMatch` empty state.
   const showRecents =
     mode === 'search' &&
     !linkMode &&
     (query.length === 0 || (loading && groups.length === 0)) &&
     filteredRecents.length > 0
-  // #131 — recent search terms, mobile-only. Same relaxed gate as
-  // `showRecents` above (#2853).
+  // Recent search terms, mobile-only. Same relaxed gate as `showRecents` above.
   const showRecentSearches =
     phoneLayout &&
     mode === 'search' &&
@@ -887,7 +844,7 @@ export function PaletteBody({
     filteredRecentSearches.length > 0
   const showNoLinkMatch = linkMode && groups.length === 0 && linkQuery.length > 0
   // A cold open with nothing recent lists the Navigate commands on a desktop. The placeholder and
-  // the mode row's hint say what to type, so no third hint sits above them (#7040).
+  // the mode row's hint say what to type, so no third hint sits above them.
   const showNavigateCommands =
     !phoneLayout &&
     mode === 'search' &&
@@ -902,26 +859,23 @@ export function PaletteBody({
     trimmedQuery.length > 0 &&
     groups.length === 0 &&
     debouncedQuery.length > 0
-  // Escalation footer — search mode only, query non-empty, not link
-  // Mode. moved INSIDE `<CommandList>` as a `<CommandItem>`
-  // so the cmdk keyboard model (Arrow + Enter) can reach it. Gated on
-  // `!loading && (groups.length > 0 || showNoResults)` so the footer
-  // never mounts ahead of the search results during the debounce →
-  // IPC window — without this guard cmdk's `selectFirstItem` picks
-  // the escalation row as the initial selection (because it registers
-  // before the IPC resolves), stealing Enter from the page-header.
+  // Escalation footer — search mode only, query non-empty, not link mode. It is
+  // a `<CommandItem>` INSIDE `<CommandList>` so the cmdk keyboard model (Arrow +
+  // Enter) can reach it. Gated on `!loading && (groups.length > 0 ||
+  // showNoResults)` so it never mounts ahead of the search results during the
+  // debounce → IPC window; otherwise cmdk's `selectFirstItem` picks it as the
+  // initial selection (it registers before the IPC resolves), stealing Enter
+  // from the page-header.
   const showEscalationFooter =
     mode === 'search' &&
     !linkMode &&
     !loading &&
     trimmedQuery.length > 0 &&
     (groups.length > 0 || showNoResults)
-  // The mobile all-pages sheet ALWAYS surfaces the
-  // escalation CTA, independent of query text / results. The full
-  // search view is where filters, regex, and history live; gating the
-  // CTA on a non-empty query hid it exactly when a cold-open user most
-  // needs to discover those features. Mobile-only — desktop keeps the
-  // query-gated inline cmdk footer (`showEscalationFooter`).
+  // The mobile all-pages sheet ALWAYS surfaces the escalation CTA, independent
+  // of query text / results: the full search view is where filters, regex, and
+  // history live, and a cold-open user most needs to discover them. Mobile-only
+  // — desktop keeps the query-gated inline cmdk footer (`showEscalationFooter`).
   const showMobileEscalation = mode === 'search' && !linkMode && phoneLayout
 
   return (

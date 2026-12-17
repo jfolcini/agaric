@@ -717,7 +717,7 @@ export const DEFAULT_SHORTCUTS: ShortcutBinding[] = [
     // wildcard always-on listener uses still surfaces.
     condition: 'keyboard.condition.whenOverlayOpen',
   },
-  // Phase 8 — re-run the most recently invoked palette command
+  // Re-run the most recently invoked palette command
   // without opening the dialog. Mirrors Raycast's `⌘.` shortcut. When
   // there is no recent command yet the binding falls through to
   // opening the palette in commands mode (see `useAppKeyboardShortcuts`).

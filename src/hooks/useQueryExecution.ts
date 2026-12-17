@@ -388,9 +388,8 @@ export function useQueryExecution(options: UseQueryExecutionOptions): UseQueryEx
             titles,
           }
         } catch (e) {
-          // Preserve the pre-migration hook's observability: it logged every
-          // fetch failure via `logger.warn` before surfacing the error. Log
-          // here, then rethrow so TanStack still captures it into `error`.
+          // Log every fetch failure, then rethrow so TanStack captures it into
+          // `error`.
           logger.warn('useQueryExecution', 'query execution failed', { expression }, e)
           throw e
         }

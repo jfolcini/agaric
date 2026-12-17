@@ -6,10 +6,7 @@
  * to prevent double-creation on the same page (idempotent per
  * `rootParentId`).
  *
- * Extracted from BlockTree.tsx as part of the Phase 3 structural carve-out.
- * The body is identical to the previous inline `useEffect`; the only
- * change is that the per-page idempotency ref now lives next to the
- * effect rather than at the top of BlockTree's render.
+ * The per-page idempotency ref lives next to the effect.
  */
 
 import type { TFunction } from 'i18next'

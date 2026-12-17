@@ -47,17 +47,17 @@ const INTERNET_RELAY_KEY = 'sync.internet_relay'
 //      success effect can never see it as new and the wait DEADLOCKS
 //      until the 5-minute TTL.
 //   2. the immediate fetch `usePollingQuery` fires the instant `enabled`
-//      flips true (usePollingQuery.ts:108 — the effect calls `load()`
-//      before arming its interval). A peer present here resolves the wait
-//      in the same frame it opened, which is the pre-#3469 "claim success
-//      the moment `pair()` returned" lie wearing a poll's clothes.
+//      flips true (`usePollingQuery`'s effect calls `load()` before arming
+//      its interval). A peer present here resolves the wait in the same
+//      frame it opened, as if success were claimed the moment `pair()`
+//      returned.
 // The third read is the first 2s interval tick, and that is where the
 // peer legitimately appears — one full poll interval of honest waiting.
 //
-// ASSUMPTION this count depends on (#3499 review): the counter is mutated
+// ASSUMPTION this count depends on: the counter is mutated
 // on READ, so `3` silently encodes "the pairing dialog is the only caller
 // of `list_peer_refs` during the wait". True today — `DeviceManagement`'s
-// load is mount/close-driven and `src/hooks/useSyncTrigger.ts:239` / `src/App.tsx:355`
+// load is mount/close-driven and `useSyncTrigger` / `App.tsx`
 // are event-driven — but any added interval refresh of the device list
 // consumes a read, shifting the reveal one tick earlier and turning the
 // E2E spec's "waiting state persists" assertion into an instant success.

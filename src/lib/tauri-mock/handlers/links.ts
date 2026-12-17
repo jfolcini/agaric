@@ -436,43 +436,28 @@ function compareBacklinkMembers(
  * a needle — the backend's early return.
  */
 function unlinkedSources(pageId: string, spaceId: string): Record<string, unknown>[] | null {
-  // #4159 item 3 — the TITLE lookup is guarded:
-  // `SELECT content FROM blocks WHERE id = ?1 AND block_type = 'page' AND
-  // deleted_at IS NULL` (`agaric-store/src/backlink/grouped.rs:588-591`),
-  // and the guard is there so a conflict-copy page id never resolves to a
-  // title that drives the search. `fetch_optional` answering `None` is not
-  // an early return on the backend: `title` falls back to the empty string
-  // (`:594-598`) and the ALIAS half still runs. So a `pageId` naming a
-  // content block or a soft-deleted page contributes NO title term here,
-  // exactly as it contributes none there — while a live alias row on that
-  // same id still searches, because `SELECT alias FROM page_aliases WHERE
-  // page_id = ?1` (`:601-605`) carries neither predicate on either side.
-  //
-  // This replaces a `blocks.get(pageId)` that applied neither predicate AND
-  // early-returned on a miss, so it was wrong in both directions: a
-  // content-block id searched on that block's text, and an id with only an
-  // alias row answered empty.
+  // The TITLE lookup is guarded as on the backend (`eval_unlinked_references`
+  // in `agaric-store/src/backlink/grouped.rs`): `block_type = 'page' AND
+  // deleted_at IS NULL`, so a conflict-copy page id never resolves to a title
+  // that drives the search. A miss is not an early return there: `title`
+  // falls back to the empty string and the ALIAS half still runs. So a
+  // `pageId` naming a content block or a soft-deleted page contributes NO
+  // title term, while a live alias row on that id still searches (the alias
+  // query carries neither predicate on either side).
   const page = blocks.get(pageId)
   const pageTitle =
     page && page['block_type'] === 'page' && !page['deleted_at']
       ? ((page['content'] as string | null) ?? '')
       : ''
-  // #4036 item 1 — the needle set is the page TITLE **OR** every one of its
-  // `page_aliases` rows, not the title alone. `eval_unlinked_references`
-  // builds `terms` from the sanitized title and then from each sanitized,
-  // trimmed alias, and ORs them into one FTS5 query — `(t1) OR (t2) …`
-  // (`agaric-store/src/backlink/grouped.rs:598-645`). A block reading "see
-  // getting-started for setup" is an unlinked reference to the
-  // `getting-started`-aliased page on the backend; here it was a false
-  // negative, and not hypothetically — `pageAliases` is a seeded store
-  // (`src/lib/tauri-mock/seed.ts:653`).
+  // The needle set is the page TITLE **OR** every one of its `page_aliases`
+  // rows, as `eval_unlinked_references` ORs the sanitized title and each
+  // sanitized, trimmed alias into one FTS5 query (`(t1) OR (t2) …`).
   //
-  // The `trim()` on each term is the backend's own (`alias.trim()`,
-  // grouped.rs:614) plus, for the title, the `sanitize_fts_query` empty
-  // check: a whitespace-only title contributes NO term, so it neither
-  // early-returns on its own nor runs as a literal substring needle that
-  // would match every block containing a space. The early return fires only
-  // when the COMBINED term list is empty (grouped.rs:625-635) — a blank
+  // The `trim()` on each term is the backend's own plus, for the title, the
+  // `sanitize_fts_query` empty check: a whitespace-only title contributes NO
+  // term, so it neither early-returns on its own nor runs as a literal
+  // substring needle that would match every block containing a space. The
+  // early return fires only when the COMBINED term list is empty, so a blank
   // title with a live alias still searches.
   const terms = [pageTitle, ...(pageAliases.get(pageId) ?? [])]
     .map((t) => t.trim())
@@ -480,18 +465,14 @@ function unlinkedSources(pageId: string, spaceId: string): Record<string, unknow
   if (terms.length === 0) return null
   // Find blocks that mention the page title as text but don't have a [[link]].
   //
-  // #4022 — `eval_unlinked_references` runs `WHERE fts_blocks MATCH ?1`
-  // (`agaric-store/src/backlink/grouped.rs:682-697`) over the sanitized
-  // title, so the haystack is `fts_blocks.stripped` ({@link stripForFts})
-  // and the fold is the trigram tokenizer's case-only one
-  // ({@link matchesFtsIndex}) — the same index `search_blocks` reads, not a
-  // `LIKE` scan over `blocks.content`. This was `matchesSearchFolded` over
-  // raw content, which surfaced diacritic-folded mentions the backend never
-  // returns and missed mentions hidden behind markup or supplied by a
-  // resolved `[[ULID]]` title.
+  // `eval_unlinked_references` runs `WHERE fts_blocks MATCH ?1` over the
+  // sanitized title, so the haystack is `fts_blocks.stripped`
+  // ({@link stripForFts}) and the fold is the trigram tokenizer's case-only
+  // one ({@link matchesFtsIndex}) — the index `search_blocks` reads, not a
+  // `LIKE` scan over `blocks.content`.
   return [...blocks.values()].filter((b) => {
     if (b['deleted_at']) return false
-    // `AND b.block_type != 'page'` (grouped.rs:688) — title blocks are
+    // `AND b.block_type != 'page'` — title blocks are
     // dropped from the base set GLOBALLY, not just for descendants of this
     // page. The trigram tokenizer is substring-based, so a child page
     // `Notes/2026` would otherwise surface as an unlinked reference to

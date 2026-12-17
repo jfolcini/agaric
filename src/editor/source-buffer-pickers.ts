@@ -1,5 +1,5 @@
 /**
- * The *Edit as Markdown* buffer's `[[`, `#` and `((` pickers (#5160 phase 5):
+ * The *Edit as Markdown* buffer's `[[`, `#` and `((` pickers:
  * the block editor's pickers, opening where they open and searching as they
  * search, but a choice is written as the markdown that reads back as it,
  * `[[Title]]`, `#name` or `#[[name]]`, and `((ULID))`, so the save resolves it

@@ -184,10 +184,9 @@ export function LinkedReferences({
   )
   const seededIdentityRef = useRef<string | null>(null)
   // useLayoutEffect (not useEffect) so the seed is applied after the DOM commit
-  // but BEFORE the browser paints — the pre-migration component set `groups` and
-  // `groupExpanded` in one synchronous `setState` batch, so groups never painted
-  // in their unseeded (collapsed) state. Running post-paint would flash
-  // collapsed→expanded on first load; useLayoutEffect keeps that atomic.
+  // but BEFORE the browser paints, so groups never paint in their unseeded
+  // (collapsed) state. Running post-paint would flash collapsed→expanded on
+  // first load.
   useLayoutEffect(() => {
     if (groups.length === 0) return
     if (seededIdentityRef.current !== queryIdentity) {

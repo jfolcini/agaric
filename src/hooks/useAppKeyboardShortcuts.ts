@@ -148,7 +148,7 @@ interface TabShortcut {
  * specific — without the ordering the nextTab matcher would fire first and
  * Shift+Tab would be misrouted once the user rebound one of them.
  *
- * Phase 3 — every action reads tabs through the per-space selectors
+ * Every action reads tabs through the per-space selectors
  * (passing the current `currentSpaceId`) so cycling/closing only sees the
  * tabs that belong to the active space.
  */
@@ -279,7 +279,7 @@ function tryFocusSearch(e: KeyboardEvent): boolean {
 }
 
 /**
- * Phase 8 — `runLastCommand` (Cmd+. by default) re-runs the most
+ * `runLastCommand` (Cmd+. by default) re-runs the most
  * recent palette command without mounting the dialog. Falls back to opening
  * the palette in commands mode when no recent command exists yet (cold start)
  * or when the recent id no longer maps to a registered command (registry
@@ -464,7 +464,7 @@ export function useAppKeyboardShortcuts({ t, isTouchPhone }: UseAppKeyboardShort
       for (let n = 1; n <= 9; n++) {
         if (!matchesShortcutBinding(e, `switchSpace${n}`)) continue
         e.preventDefault()
-        // Phase 1 — `availableSpaces` is server-truth alphabetical
+        // `availableSpaces` is server-truth alphabetical
         // by name. Out-of-range index is a deliberate silent no-op
         // (`Alt+5` with three spaces does nothing, no toast, no error).
         const { availableSpaces, currentSpaceId, setCurrentSpace } = useSpaceStore.getState()
@@ -545,7 +545,7 @@ export function useAppKeyboardShortcuts({ t, isTouchPhone }: UseAppKeyboardShort
       // silently do nothing. Surface a toast so the user gets feedback
       // instead of a silent failure. The other tab shortcuts (close,
       // next, previous) are well-defined regardless of stack state.
-      // Phase 3 — read the active tab through the per-space
+      // Read the active tab through the per-space
       // selector so the toast fires when the active SPACE has no
       // open page, not just the legacy flat list.
       if (shortcut.binding === 'openInNewTab') {

@@ -1,5 +1,5 @@
 /**
- * PageBrowserFilterRow — Phase 3. Renders the active compound-filter
+ * PageBrowserFilterRow — renders the active compound-filter
  * chips for the Pages view plus the Add-Filter affordance.
  *
  * Each `FilterPrimitive` renders as a removable `FilterPill` (reused verbatim
@@ -113,11 +113,8 @@ function hasPropertySummary(
   if (predicate.type === 'Exists') return t('pageBrowser.filter.summaryHasProperty', { key })
   if (predicate.type === 'NotExists') return t('pageBrowser.filter.summaryNotHasProperty', { key })
 
-  // #4553 Phase 1 made Lt/Gt/Lte/Gte/Contains/StartsWith emittable from the
-  // advanced surface. This used to be `predicate.type === 'Ne' ? '≠' : '='`,
-  // so all six rendered as `=` and `estimate > 3` / `estimate < 3` produced
-  // byte-identical chips. The glyph now comes from the total `PROPERTY_OP_CHIP`
-  // table, which cannot silently absorb a ninth operator (see its doc comment).
+  // The glyph comes from the total `PROPERTY_OP_CHIP` table, which cannot
+  // silently absorb a ninth operator (see its doc comment).
   const chip = PROPERTY_OP_CHIP[predicate.type]
   const op = 'glyph' in chip ? chip.glyph : t(chip.labelKey)
   // The operand is `predicate.value.value` for every `PropertyValue` variant
@@ -272,7 +269,7 @@ export function pageFilterSummary(
   tagResolver?: (id: string) => string,
   /**
    * #1478 — resolves a page/block ULID to its title for the relational
-   * `LinksTo` / `LinkedFrom` chips, and (#4553 Phase 1) for a `Ref`-valued
+   * `LinksTo` / `LinkedFrom` chips, and for a `Ref`-valued
    * `HasProperty` operand, which is a page ULID for the same reason. SEPARATE
    * from `tagResolver` because the relational ids are page/block ids (resolved
    * via the global resolve store), not tag ids; conflating them would route the

@@ -5,7 +5,7 @@ import { paginationLimit, type SafeLimit } from '@/lib/safe-limit'
  *
  * Typed as {@link SafeLimit} so it satisfies the typed-boundary
  * contract on every IPC wrapper without an explicit `safeLimit(...)`
- * call at each site (limit-clamp-followup Phase 3).
+ * call at each site.
  */
 export const PAGINATION_LIMIT: SafeLimit = paginationLimit(50)
 

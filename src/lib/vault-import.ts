@@ -434,7 +434,7 @@ export function resolveVaultRef(
  * file is omitted — the backend warns).
  *
  * Returns `null` when there is nothing to ship (no refs, or none resolved) so
- * the wrapper sends `null` ⇒ the pre-#1925 behaviour. Reading is async (
+ * the wrapper sends `null` (no vault files). Reading is async (
  * `blobToBase64`), so matched files are read in parallel.
  */
 export async function collectVaultFiles(

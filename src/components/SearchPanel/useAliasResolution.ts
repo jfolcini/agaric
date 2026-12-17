@@ -1,12 +1,6 @@
 /**
  * useAliasResolution — supplements FTS results with `[[alias]]` matches.
  *
- * Extracted from `SearchPanel.tsx` (lines 193-228 of the
- * original 672-line file). Behaviour-preserving lift: the effect body,
- * the cancellation-flag pattern, the `currentSpaceId` scoping
- *and the dedup-vs-results guard are all
- * unchanged.
- *
  * Returns `{ aliasMatch, aliasQuery }` for the caller to render. When
  * the query matches one of the FTS results we return `null` for
  * `aliasMatch` so the panel does not render a duplicate row.

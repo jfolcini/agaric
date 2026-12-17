@@ -10,9 +10,9 @@ import { logger } from '@/lib/logger'
 const DRAFT_DEBOUNCE_MS = 2000
 
 /**
- * Max-latency cap on the trailing debounce (finding: continuous typing resets
- * the timer on every keystroke, so an uninterrupted run never persisted a
- * draft row and a webview kill lost the whole run). Once a save has been
+ * Max-latency cap on the trailing debounce: continuous typing resets the timer
+ * on every keystroke, so without a cap an uninterrupted run never persists a
+ * draft row and a webview kill loses the whole run. Once a save has been
  * pending longer than this, it fires immediately instead of re-arming.
  */
 export const DRAFT_MAX_LATENCY_MS = 5000
@@ -20,20 +20,20 @@ export const DRAFT_MAX_LATENCY_MS = 5000
 /**
  * Autosave hook for block draft content.
  *
- * #2938 — driven by a change SIGNAL (`onContentChange`, called from the
- * editor's `update` event via EditableBlock), NOT by a per-frame mirrored
- * `liveContent` prop. The signal only (re)arms timers; the block's markdown is
- * serialized ON DEMAND from the live roving editor (`rovingEditorRef`) at
- * debounce-fire time and at every flush (unmount, background/close). This
- * removes the per-keystroke serialize + React commit that taxed typing latency.
+ * Driven by a change SIGNAL (`onContentChange`, called from the editor's
+ * `update` event via EditableBlock), not a mirrored `liveContent` prop. The
+ * signal only (re)arms timers; the block's markdown is serialized ON DEMAND from
+ * the live roving editor (`rovingEditorRef`) at debounce-fire time and at every
+ * flush (unmount, background/close), so typing pays no per-keystroke serialize
+ * or React commit.
  *
  * Debounces `saveDraft` calls with a 2-second interval while the user is
  * typing. The persisted draft row is flushed (written as an `edit_block` op
  * and removed from the drafts table) ONLY when `blockId` changes to another
  * block or the component unmounts while still focused — never per keystroke
- * (#715: the flush effect is keyed on `blockId` alone, so content changes
- * while the same block stays focused can never trigger a flush; an older
- * persisted draft row is simply superseded by later `saveDraft` writes).
+ * (the flush effect is keyed on `blockId` alone, so content changes while the
+ * same block stays focused can never trigger a flush; an older persisted draft
+ * row is simply superseded by later `saveDraft` writes).
  *
  * Blur is deliberately NOT a flush path: when `blockId` goes to null the
  * caller's blur handler (`useEditorBlur`) has already saved the editor
@@ -43,27 +43,23 @@ export const DRAFT_MAX_LATENCY_MS = 5000
  * Call `discardDraft()` after a successful normal save to remove the draft
  * row without flushing it as an op.
  *
- * A version counter prevents the race condition where a previously-dispatched
- * `saveDraft` completes after `discardDraft` has already deleted the draft.
+ * A version counter prevents a previously-dispatched `saveDraft` that completes
+ * after `discardDraft` from resurrecting the draft.
  *
- * #1065 — `discardDraft` ALSO records the block id in a synchronous
- * `discardedRef` set. Effect B's cleanup consults that set and skips the
- * flush for any discarded block, regardless of whether the cleanup is driven
- * by a re-render-to-null (blur) or by a bare unmount that coincides with blur
- * while `isFocused` is still true (so `blockIdRef` still holds the id). This
- * closes the window where a coinciding unmount could flush the ~2s-stale
- * debounced draft as the LATEST `edit_block` op while `discardDraft`'s
- * `deleteDraft` is still backing off on `pool_busy` — a silent content
- * regression. (The version counter alone is insufficient here: it is also
- * bumped by every normal save cycle.) Effect A clears the marker on a genuine
- * fresh save, so a real edit made after a discard is not suppressed.
+ * `discardDraft` ALSO records the block id in a synchronous `discardedRef` set.
+ * The flush effect's cleanup skips any discarded block, whether the cleanup is
+ * driven by a re-render-to-null (blur) or by a bare unmount that coincides with
+ * blur while `isFocused` is still true (so `blockIdRef` still holds the id).
+ * Otherwise the ~2s-stale debounced draft could be flushed as the LATEST
+ * `edit_block` op while `discardDraft`'s `deleteDraft` is still backing off on
+ * `pool_busy`. (The version counter alone is insufficient: every normal save
+ * cycle bumps it too.) A genuine fresh save clears the marker, so a real edit
+ * made after a discard is not suppressed.
  *
- * Issue #106 — every IPC call here is wrapped in {@link retryOnPoolBusy}.
- * The sqlx connection pool can transiently return `pool_busy` under load
- * (every write holds a connection for the duration of its
- * transaction); a short backoff lets autosave ride out that blip
- * silently rather than logging a misleading "saveDraft failed" warning
- * on every key release.
+ * Every IPC call here is wrapped in {@link retryOnPoolBusy}: the sqlx
+ * connection pool can transiently return `pool_busy` under load, and a short
+ * backoff lets autosave ride out that blip silently rather than logging a
+ * misleading "saveDraft failed" warning on every key release.
  */
 export function useDraftAutosave(
   blockId: string | null,
@@ -73,12 +69,11 @@ export function useDraftAutosave(
   const blockIdRef = useRef(blockId)
   // oxlint-disable-next-line react/refs -- render-phase mirror kept as is: it decides which block a draft save or discard targets, and moving the write to a layout effect changes what a read before this commit's layout effects sees, a timing change on a data-loss path that a lint fix should not take on; see #4406
   blockIdRef.current = blockId
-  // #2938 — serialize the live editor ON DEMAND (only at debounce-fire / flush
-  // time), instead of consuming a per-frame mirrored `liveContent`. `readLive`
-  // reads the authoritative markdown from whatever the roving editor currently
-  // holds; callers guard block identity so a cross-block read never lands under
-  // the wrong id. `isEditorEmpty` is a CHEAP structural check (no serialize)
-  // used for the clear-detection transition (#770 gap 3).
+  // The live editor is serialized ON DEMAND (only at debounce-fire / flush
+  // time). `readLive` reads the markdown from whatever the roving editor
+  // currently holds; callers guard block identity so a cross-block read never
+  // lands under the wrong id. `isEditorEmpty` is a CHEAP structural check (no
+  // serialize) used for clear-detection.
   const readLive = useCallback(
     (): string => rovingEditorRef.current?.getMarkdown() ?? '',
     [rovingEditorRef],
@@ -95,21 +90,19 @@ export function useDraftAutosave(
     (): boolean => rovingEditorRef.current?.editor?.isEmpty ?? true,
     [rovingEditorRef],
   )
-  // #770 gap 3 — whether this block has been observed holding non-empty content
-  // during the current focus session, so `onContentChange` can distinguish a
-  // genuine "user cleared the text" transition (non-empty → empty) from a block
-  // that merely STARTED empty (fresh focus / refocus, or a switch landing on an
-  // empty block). Reset on every block change by the reset effect below.
+  // Whether this block has been observed holding non-empty content during the
+  // current focus session, so `onContentChange` can distinguish a genuine "user
+  // cleared the text" transition (non-empty → empty) from a block that merely
+  // STARTED empty (fresh focus / refocus, or a switch landing on an empty
+  // block). Reset on every block change by the reset effect below.
   const hadContentRef = useRef(false)
   const versionRef = useRef(0)
-  // #1065 — per-block "discarded" markers. Set synchronously by
-  // `discardDraft`, consulted by Effect B's cleanup to skip the flush, and
-  // cleared by Effect A on a genuine fresh save (so a later real edit is not
-  // suppressed).
+  // Per-block "discarded" markers. Set synchronously by `discardDraft`,
+  // consulted by the flush effect's cleanup to skip the flush, and cleared by a
+  // genuine fresh save (so a later real edit is not suppressed).
   const discardedRef = useRef<Set<string>>(new Set())
-  // Max-latency cap (see DRAFT_MAX_LATENCY_MS) — when the current continuous
-  // typing run first armed a (since-reset) debounce timer; null when no save
-  // is pending.
+  // When the current continuous typing run first armed a (since-reset) debounce
+  // timer, for the max-latency cap; null when no save is pending.
   const pendingSinceRef = useRef<number | null>(null)
   // Blocks this hook has written a draft row for that no delete or flush has
   // removed since. A tick whose text a commit stored skips its save only when
@@ -127,22 +120,21 @@ export function useDraftAutosave(
 
   /**
    * Discard the current block's draft: cancel any pending save, mark the
-   * block discarded (#1065), and fire `deleteDraft`. Defined ahead of the
-   * effects so Effect A's empty-content path (#770 gap 3) can reuse it.
+   * block discarded, and fire `deleteDraft`. Defined ahead of the effects so
+   * the empty-content path in `onContentChange` can reuse it.
    *
    * Takes the target id explicitly so the empty-content path can discard the
-   * block it observed in render (rather than `blockIdRef.current`, which is
-   * already correct here but kept explicit for clarity at the two call sites).
+   * block it observed in render.
    *
-   * Findings 2/48 — when the caller dispatched a save during this discard
-   * (blur's `edit_block`), it passes the save's outcome promise (`edit`
-   * resolves `false` on failure, never rejects). The cancel + #1065 marker
-   * stay synchronous, but the row DELETE is deferred until the outcome
-   * resolves true: deleting concurrently with the in-flight IPC destroyed
-   * both copies of the typed text when the save failed (store rollback +
-   * hard row DELETE, nothing left for boot-time `flush_all_drafts`). On
-   * failure the row is kept and the exact failed content is re-saved so
-   * recovery works even when no debounce tick ever wrote a row.
+   * When the caller dispatched a save during this discard (blur's
+   * `edit_block`), it passes the save's outcome promise (`edit` resolves
+   * `false` on failure, never rejects). The cancel + discarded marker stay
+   * synchronous, but the row DELETE is deferred until the outcome resolves
+   * true: deleting concurrently with a failing save would destroy both copies
+   * of the typed text (store rollback + hard row DELETE, nothing left for
+   * boot-time `flush_all_drafts`). On failure the row is kept and the exact
+   * failed content is re-saved so recovery works even when no debounce tick
+   * ever wrote a row.
    */
   const discardDraftFor = (
     id: string,
@@ -152,8 +144,8 @@ export function useDraftAutosave(
     versionRef.current++ // invalidate any pending save
     if (timerRef.current) clearTimeout(timerRef.current)
     pendingSinceRef.current = null
-    // #1065 — mark this block discarded so Effect B's cleanup skips the
-    // flush even if an unmount coincides with blur (blockIdRef still set).
+    // Mark this block discarded so the flush effect's cleanup skips the flush
+    // even if an unmount coincides with blur (blockIdRef still set).
     discardedRef.current.add(id)
     if (!saveOutcome) {
       deleteDraftRow(id).catch((err: unknown) => {
@@ -207,31 +199,27 @@ export function useDraftAutosave(
   // oxlint-disable-next-line react/refs -- render-phase mirror, written alongside `blockIdRef` for the same reason; see that line's note
   discardDraftForRef.current = discardDraftFor
 
-  // #2938 — the debounced-saveDraft driver, formerly "Effect A" (keyed on
-  // `[blockId, content]`), is now imperative: `onContentChange` is called from
-  // the editor's `update` change SIGNAL (via EditableBlock) on every keystroke.
-  // It only (re)arms a timer — NO per-keystroke serialize, NO React commit. The
-  // actual markdown is serialized ON DEMAND (`readLive`) when the timer fires.
+  // The debounced-saveDraft driver: `onContentChange` is called from the
+  // editor's `update` change SIGNAL (via EditableBlock) on every keystroke. It
+  // only (re)arms a timer — NO per-keystroke serialize, NO React commit. The
+  // markdown is serialized ON DEMAND (`readLive`) when the timer fires.
   //
-  // It must never flush: flushing here would fire one write-lock-acquiring
-  // `flush_draft` IPC per keystroke (#715).
+  // It must never flush: that would fire one write-lock-acquiring `flush_draft`
+  // IPC per keystroke.
   const onContentChange = useCallback(() => {
     const id = blockIdRef.current
     if (!id) return
 
-    // #770 gap 3 — emptying a block's text must NOT leave the previous draft
-    // row behind (a hard kill would resurrect it as old text at boot via
-    // `flush_all_drafts` → `edit_block`). Detect the clear via the CHEAP
-    // structural `isEditorEmpty` check (no serialize) so this stays off the
-    // per-keystroke hot path.
+    // Emptying a block's text must NOT leave the previous draft row behind (a
+    // hard kill would resurrect it as old text at boot via `flush_all_drafts` →
+    // `edit_block`). Detect the clear via the CHEAP structural `isEditorEmpty`
+    // check (no serialize) so this stays off the per-keystroke hot path.
     if (isEditorEmpty()) {
       // Discard ONLY on a genuine clear: this block was observed non-empty and
-      // is now empty. A block that merely STARTED empty (fresh focus / refocus,
-      // or a switch landing on an empty block) must not discard — there is no
-      // user-authored row to drop, and firing a discard there would set the
-      // #1065 marker and wrongly suppress a later unmount flush (regressing
-      // #715's refocus test). `discardDraftFor` cancels the pending timer and
-      // resets the max-latency clock.
+      // is now empty. A block that merely STARTED empty has no user-authored row
+      // to drop, and a discard there would set the discarded marker and wrongly
+      // suppress a later unmount flush. `discardDraftFor` cancels the pending
+      // timer and resets the max-latency clock.
       if (hadContentRef.current) {
         hadContentRef.current = false
         discardDraftForRef.current(id)
@@ -258,17 +246,17 @@ export function useDraftAutosave(
       () => {
         if (versionRef.current !== capturedVersion) return // stale — discardDraft was called
         pendingSinceRef.current = null
-        // #2938 — serialize the live editor at FIRE time. Guard block identity:
-        // if the roving editor switched away between arming and firing, the
-        // live doc holds another block's content — skip rather than persist it
-        // under `id` (blur/persistUnmount own the outgoing block's save).
+        // Serialize the live editor at FIRE time. Guard block identity: if the
+        // roving editor switched away between arming and firing, the live doc
+        // holds another block's content — skip rather than persist it under
+        // `id` (blur/persistUnmount own the outgoing block's save).
         const re = rovingEditorRef.current
         if (!re || re.activeBlockId !== id) return
         const md = readLive()
         if (!md) return
-        // #1065 — a real edit for this block clears any prior "discarded"
-        // marker so an unmount can flush what is typed after it, whether or not
-        // this tick writes a row.
+        // A real edit for this block clears any prior "discarded" marker so an
+        // unmount can flush what is typed after it, whether or not this tick
+        // writes a row.
         discardedRef.current.delete(id)
         if (md === readBaseline() && !draftRowIdsRef.current.has(id)) return
         draftRowIdsRef.current.add(id)
@@ -280,10 +268,9 @@ export function useDraftAutosave(
             })
           },
         }).catch((err: unknown) => {
-          // After exhausting the pool_busy retries the helper bubbles the
-          // last error untouched, so `database` / exhausted `pool_busy`
-          // both land here. Keep the existing log-only behaviour (autosave
-          // is best-effort; the user retries by typing one more char).
+          // After exhausting the pool_busy retries the helper bubbles the last
+          // error untouched, so `database` / exhausted `pool_busy` both land
+          // here. Log only: autosave is best-effort.
           const label = isPoolBusy(err)
             ? 'saveDraft exhausted pool_busy retries'
             : 'saveDraft failed'
@@ -294,10 +281,9 @@ export function useDraftAutosave(
     )
   }, [isEditorEmpty, readBaseline, readLive, rovingEditorRef])
 
-  // #2938 — per-block reset. A block change (or unmount) starts a fresh typing
-  // run for the max-latency cap and clear-detection, and cancels any pending
-  // debounce so it never fires against a superseded block. (Formerly folded
-  // into Effect A's per-render bookkeeping + cleanup.)
+  // Per-block reset. A block change (or unmount) starts a fresh typing run for
+  // the max-latency cap and clear-detection, and cancels any pending debounce so
+  // it never fires against a superseded block.
   useEffect(() => {
     pendingSinceRef.current = null
     hadContentRef.current = false
@@ -306,12 +292,12 @@ export function useDraftAutosave(
     }
   }, [blockId])
 
-  // Effect B — flush on block change / unmount only. Keyed on `blockId`
-  // alone so content changes can never re-trigger it (#715).
+  // Flush on block change / unmount only. Keyed on `blockId` alone so content
+  // changes can never re-trigger it.
   //
-  // The cleanup distinguishes its three trigger paths via `blockIdRef`,
-  // which the render-phase assignment above has already updated to the
-  // NEXT value by the time a re-render-driven cleanup runs:
+  // The cleanup distinguishes its three trigger paths via `blockIdRef`, which
+  // the render-phase assignment above has already updated to the NEXT value by
+  // the time a re-render-driven cleanup runs:
   // - blur (`blockId` → null): ref is null → skip. `useEditorBlur` has
   //   already saved via `edit_block` and called `discardDraft()`.
   // - block switch (`blockId` → other id): ref is non-null → flush the
@@ -321,11 +307,11 @@ export function useDraftAutosave(
   //   the committed baseline. (Unmount while blurred never registers a
   //   cleanup — the effect early-returns on null.)
   //
-  // #1065 — additionally skip the flush when this block was discarded
-  // (`discardedRef.current.has(blockId)`). This covers the unmount-coincides-
-  // with-blur case where `blockIdRef` still holds the id, which the
-  // null-ref check above would NOT catch — preventing the stale draft from
-  // racing `discardDraft`'s in-flight `deleteDraft`.
+  // The flush is also skipped when this block was discarded
+  // (`discardedRef.current.has(blockId)`): the unmount-coincides-with-blur case
+  // leaves `blockIdRef` holding the id, which the null-ref check would not
+  // catch, and the stale draft would race `discardDraft`'s in-flight
+  // `deleteDraft`.
   useEffect(() => {
     if (!blockId) return
     // Capture the discarded-marker Set up front: it is mutated in place
@@ -336,48 +322,28 @@ export function useDraftAutosave(
     return () => {
       if (blockIdRef.current === null) return
       if (discarded.has(blockId)) return
-      // #770 gap 2 — final save of the latest live content before the flush,
-      // scoped to the UNMOUNT-WHILE-FOCUSED path only.
-      //
-      // Effect B fires its cleanup on two paths: a block switch (a re-render
-      // moved `blockId` to another id) and an unmount while focused (no
-      // re-render — `blockIdRef.current` still equals this closure's
-      // `blockId`). #2938 — on a block switch the roving editor has ALREADY
-      // re-mounted the NEW block, so serializing it here (`readLive()`) would
-      // yield the NEW block's text and corrupt the OLD block's row (flushing it
-      // as `edit_block(oldBlock, newBlockText)`). The block-switch path's flush
-      // must therefore read the existing stored row untouched — the editor
-      // content for the old block was already persisted by
-      // `useEditorBlur`/`persistUnmount`'s `edit_block` on the way out. We only
-      // do the final live-serialize save when `blockIdRef.current === blockId`
-      // (the unmount path), where the editor genuinely still holds this block's
-      // latest content.
+      // Final save of the latest live content before the flush, scoped to the
+      // UNMOUNT-WHILE-FOCUSED path only (`blockIdRef.current === blockId`),
+      // where the editor genuinely still holds this block's document (children
+      // unmount before the ancestor that owns `useEditor`, so it is still
+      // alive). On a block switch the roving editor has ALREADY re-mounted the
+      // NEW block, so serializing it would flush `edit_block(oldBlock,
+      // newBlockText)`; that path flushes the stored row untouched, since
+      // `useEditorBlur`/`persistUnmount` already persisted the old block's
+      // content on the way out.
       //
       // On the unmount path the debounced `saveDraft` row may be up to ~2 s
-      // behind the editor, so we persist the LATEST live content AND ensure it
-      // lands in `block_drafts` BEFORE `flush_draft_inner`'s `BEGIN IMMEDIATE`
-      // reads the row. The write pool is `max_connections(2)`, NOT a single
-      // serialized writer, and Tauri v2 spawns each command as an independent
-      // async task, so firing `saveDraft` and `flushDraft` as two un-awaited
-      // calls does NOT guarantee the save's INSERT runs before the flush's
-      // `BEGIN IMMEDIATE` acquires the write lock — e.g. if `saveDraft` is in
-      // its `pool_busy` backoff while `flushDraft` grabs the free connection,
-      // the flush reads the OLD row. So we CHAIN: only dispatch the flush once
-      // the save's IPC promise has resolved (the autocommit INSERT committed).
+      // behind the editor, so the LATEST live content must land in
+      // `block_drafts` BEFORE `flush_draft_inner`'s `BEGIN IMMEDIATE` reads the
+      // row. The write pool has two connections and Tauri spawns each command
+      // as an independent async task, so two un-awaited calls could run in
+      // either order (e.g. `saveDraft` in its `pool_busy` backoff while
+      // `flushDraft` takes the free connection and reads the OLD row). So we
+      // CHAIN: the flush is dispatched only once the save's IPC promise has
+      // resolved.
       //
-      // #2938 — the "latest live content" is now serialized ON DEMAND from the
-      // roving editor at THIS cleanup moment (children unmount before their
-      // ancestor that owns `useEditor`, so the editor is still alive here),
-      // rather than read from a per-frame mirrored ref. Restricted to the
-      // unmount-while-focused path (`blockIdRef.current === blockId`): there the
-      // editor still holds THIS block's document. On a block switch `blockIdRef`
-      // has already advanced and the editor may hold the NEW block's doc, so we
-      // must flush the OLD block's stored row untouched (reading the live editor
-      // would corrupt it as `edit_block(oldBlock, newBlockText)`).
-      //
-      // Empty content is handled by `onContentChange`'s discard path (#770 gap
-      // 3) — which sets the discarded marker, so we never reach here with empty
-      // content for that block (and `readLive()` returning '' also short-circuits
+      // Empty content is handled by `onContentChange`'s discard path, which sets
+      // the discarded marker (and `readLive()` returning '' also short-circuits
       // the save below).
       const isUnmountWhileFocused = blockIdRef.current === blockId
       // The view's unmount leave (`persistUnmount`) already left the block,
@@ -405,25 +371,23 @@ export function useDraftAutosave(
         }),
       )
     }
-    // oxlint-disable-next-line react-hooks/exhaustive-deps -- #715/#770 gap 2: keyed on `blockId` ALONE so content changes can never re-trigger the flush. `readLive` and `readBaseline` are referentially stable (memoized on the stable `rovingEditorRef`), so listing them would not change re-run behavior; both are read on demand at cleanup time.
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- keyed on `blockId` ALONE so content changes can never re-trigger the flush. `readLive` and `readBaseline` are referentially stable (memoized on the stable `rovingEditorRef`), so listing them would not change re-run behavior; both are read on demand at cleanup time.
   }, [blockId])
 
-  // Effect C — background/close flush of the live content. The debounced
-  // draft row is the ONLY crash/kill safety net, and a trailing debounce
-  // means it can be missing (continuous typing — Effect A's cleanup resets
-  // the timer on every keystroke) or ~2s stale at the moment the OS
-  // backgrounds-then-kills the webview (mobile) or the window is torn down.
-  // While a block is focused, persist the latest live content the moment the
-  // page is hidden (visibilitychange) or unloading (pagehide) so boot-time
-  // `flush_all_drafts` can recover it. Fire-and-forget: the process may die
-  // at any moment, and the IPC completes on the Rust side once dispatched.
+  // Background/close flush of the live content. The debounced draft row is the
+  // ONLY crash/kill safety net, and a trailing debounce means it can be missing
+  // (continuous typing resets the timer on every keystroke) or ~2s stale when
+  // the OS backgrounds-then-kills the webview (mobile) or the window is torn
+  // down. While a block is focused, persist the latest live content the moment
+  // the page is hidden (visibilitychange) or unloading (pagehide) so boot-time
+  // `flush_all_drafts` can recover it. Fire-and-forget: the process may die at
+  // any moment, and the IPC completes on the Rust side once dispatched.
   useEffect(() => {
     if (!blockId) return
     const persistLatest = () => {
-      // #2938 — serialize the live editor ON DEMAND at the moment the page is
-      // hidden / unloading. Guard block identity: only persist when the roving
-      // editor is still mounted on THIS block, otherwise the live document
-      // belongs to another block and would be saved under the wrong id.
+      // Guard block identity: only persist when the roving editor is still
+      // mounted on THIS block, otherwise the live document belongs to another
+      // block and would be saved under the wrong id.
       const re = rovingEditorRef.current
       if (!re || re.activeBlockId !== blockId) return
       const latest = readLive()

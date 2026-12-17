@@ -57,10 +57,7 @@ import { useResolveStore } from '@/stores/resolve'
 import { resolveTitles } from '@/stores/resolve-titles'
 import { useTabsStore } from '@/stores/tabs'
 
-/**
- * The accumulated-results ceiling, matching the retired `usePaginatedQuery`'s
- * default `maxItems`. See the capped derive below for the reproduced semantics.
- */
+/** The accumulated-results ceiling. See the capped derive below. */
 const MAX_ITEMS = 5000
 
 export interface UseSearchResultsOptions {
@@ -149,34 +146,24 @@ export function useSearchResults({
     const excludedTagIds = [...excluded.tagIds, ...excluded.tagAnyOf.flat()]
     return astFilterParams(debouncedProjection, tagIds, tagAnyOf, excludedTagIds)
   }, [debouncedAst, debouncedProjection, tagIds, tagAnyOf, byName, excluded])
-  // #2634 — migrated off `usePaginatedQuery` onto TanStack `useInfiniteQuery`
-  // directly (staged retirement of the generic hook; matching the merged
-  // `DonePanel` / `usePageBrowserData` pattern). The query key
-  // carries every input the old `queryFn` `useCallback` closed over (space / free
-  // text / the projected `filterParams` bundle / the three toggles), so a real
-  // input change is a fresh query — reproducing the old request-id guard: a late
-  // load-more response for a superseded query lands in that key's (now
-  // observer-less) cache entry instead of being grafted onto the new list.
+  // The query key carries every input of the fetch (space / free text / the
+  // projected `filterParams` bundle / the three toggles), so a real input change
+  // is a fresh query: a late load-more response for a superseded query lands in
+  // that key's observer-less cache entry instead of being grafted onto the new
+  // list. `hashKey` deep-hashes the `filterParams` object deterministically.
   //
-  // EVENT-DRIVEN LIVE-REFRESH (the deliberate #2634 search decision) — the
-  // module-level, debounced `invalidationKey` (bumped on every
-  // `block:properties-changed` Tauri event) is folded into the key. This REPLACES
-  // `usePaginatedQuery`'s implicit refetch-on-deps-change model with EVENT-DRIVEN
-  // invalidation: a block-property mutation mints a new key and re-runs the
-  // visible search against the mutated data, so results stay live. In jsdom the
-  // hook returns 0, so the key is stable under test. `hashKey` deep-hashes the
-  // `filterParams` object deterministically, so a filter edit mints a distinct
-  // key just as the old deps-change re-fetch did.
+  // EVENT-DRIVEN LIVE-REFRESH: the module-level, debounced `invalidationKey`
+  // (bumped on every `block:properties-changed` Tauri event) is folded into the
+  // key, so a block-property mutation re-runs the visible search against the
+  // mutated data. In jsdom the hook returns 0, so the key is stable under test.
   //
   // Tradeoff (accepted): because a bump mints a NEW key, a refresh restarts from
   // `initialPageParam` (page 1), so a session that had paged deep via "Load more"
   // collapses back to the first page on the next property change anywhere in the
   // workspace (`keepPreviousData` masks the collapse until the page-1 refetch
-  // resolves). The alternative — a stable key + an `invalidateQueries` effect that
-  // refetches all loaded pages in place — preserves depth but re-runs N backend
-  // search scans per bump; for a potentially expensive full-text scan the page-1
-  // reset is the cheaper, and freshness (not scroll depth) is the point of the
-  // live-refresh. Tracked as a follow-up if deep-scroll preservation is wanted.
+  // resolves). A stable key + an `invalidateQueries` effect would preserve depth
+  // but re-run N backend search scans per bump; for a potentially expensive
+  // full-text scan the page-1 reset is cheaper.
   const { invalidationKey } = useBlockPropertyEvents()
   const queryKey = useMemo(
     () =>
@@ -201,16 +188,16 @@ export function useSearchResults({
     ],
   )
   // Held in a ref too so the stable `setItems` setter can target this exact cache
-  // entry without re-deriving the key (mirrors usePageBrowserData / TrashView).
-  // Mirrored from a layout effect with no dep array — refreshed on every
-  // commit, before any passive effect or user event can read it.
+  // entry without re-deriving the key. Mirrored from a layout effect with no dep
+  // array — refreshed on every commit, before any passive effect or user event
+  // can read it.
   const queryKeyRef = useRef(queryKey)
   useLayoutEffect(() => {
     queryKeyRef.current = queryKey
   })
 
   // Fire when there is a free-text pattern OR at least one structural
-  // filter (filter-only search). #717 — HOLD while tag name→id resolution is in
+  // filter (filter-only search). HOLD while tag name→id resolution is in
   // flight: firing now would send the query without the tag constraint (a
   // transient unfiltered flash, replaced when resolution settles). Doubles as the
   // `hasQuery`-style guard for the disabled-clear derive below.
@@ -232,12 +219,12 @@ export function useSearchResults({
   } = useInfiniteQuery(
     {
       queryKey,
-      // #2110 (M4) — trace the search interaction. `searchBlocks` is dispatched
+      // Trace the search interaction. `searchBlocks` is dispatched
       // synchronously inside the callback, so the invoke patch parents the backend
       // command span under this span. Attributes are opaque booleans — never the
       // query text. `is_paged` distinguishes first-page from loadMore.
       queryFn: async ({ pageParam, signal }): Promise<PageResponse<SearchBlockRow>> => {
-        // #5415 — the `enabled` guard already holds the query until a space is
+        // The `enabled` guard already holds the query until a space is
         // active; this is the same decision at the dispatch point, never `''`.
         if (currentSpaceId == null) {
           return { items: [], next_cursor: null, has_more: false, total_count: null }
@@ -245,7 +232,7 @@ export function useSearchResults({
         return traceInteraction(
           INTERACTIONS.SEARCH,
           () =>
-            // FORWARD the AbortSignal (search-cancellation parity): TanStack aborts
+            // FORWARD the AbortSignal: TanStack aborts
             // a superseded fetch's `signal` on a key change, so `searchBlocks` stops
             // waiting on its backend scan instead of running it to completion.
             searchBlocks(
@@ -273,17 +260,12 @@ export function useSearchResults({
       getNextPageParam: (last) =>
         last.has_more && last.next_cursor != null ? last.next_cursor : undefined,
       enabled: queryEnabled,
-      // Stale-while-revalidate parity: usePaginatedQuery never blanked `items` on a
-      // deps change (only a successful response overwrote them). With the fetch
-      // inputs now in the key — and `invalidationKey` minting a fresh key on every
-      // block-property change — a bump would switch to a fresh empty entry and flash
-      // a skeleton mid-search; `keepPreviousData` retains the prior key's pages
-      // until the new fetch resolves (per-key cache writes unchanged, so the
-      // stale-guard still holds). The `!queryEnabled` derive below reproduces the
-      // old `setItems([])` clear so a retained placeholder can't survive an emptied
-      // query.
+      // `invalidationKey` mints a fresh key on every block-property change, which
+      // would flash a skeleton mid-search; `keepPreviousData` retains the prior
+      // key's pages until the new fetch resolves. The `!queryEnabled` derive
+      // below keeps a retained placeholder from surviving an emptied query.
       placeholderData: keepPreviousData,
-      // usePaginatedQuery re-fetched page 1 on every mount; preserve that.
+      // Page 1 is re-fetched on every mount.
       refetchOnMount: 'always',
       // A content edit fires no event the key folds in, so a query asked again
       // re-reads the backend instead of a cached answer.
@@ -292,8 +274,7 @@ export function useSearchResults({
     queryClient,
   )
 
-  // Flatten the accumulated pages. The `!queryEnabled` guard reproduces the old
-  // explicit `setItems([])` clear: `keepPreviousData` would otherwise retain the
+  // Flatten the accumulated pages. `keepPreviousData` would otherwise retain the
   // last query's pages as a placeholder after the input empties, so derive `[]`
   // directly when the query is inactive.
   //
@@ -314,50 +295,35 @@ export function useSearchResults({
     () => (keepRow ? candidates.filter(keepRow) : candidates),
     [candidates, keepRow],
   )
-  // usePaginatedQuery's `loading` was true during ANY in-flight fetch (initial AND
-  // load-more), driving the skeleton and the LoadMoreButton busy state alike —
-  // `isFetching` reproduces that (`isLoading` would be false during load-more).
+  // `loading` is true during ANY in-flight fetch (initial AND load-more), driving
+  // the skeleton and the LoadMoreButton busy state alike (`isLoading` would be
+  // false during load-more).
   //
-  // #717 — the base signal is `isFetching`, but it is OR'd with
-  // `tagResolutionPending` to keep the busy state continuous across the
-  // tag-resolution→search handoff. The query is HELD (disabled) until tag name→id
-  // resolution settles, so `isFetching` is false during that window; on its own it
-  // would let the pipeline report "not loading, zero results" between submit and
-  // the search firing, surfacing a transient "No results" frame that then flickers
-  // back to "Searching…" the instant the query enables. usePaginatedQuery hid this
-  // behind a state-batching quirk (`loading` never committed for the fast fetch);
-  // folding the pending flag in reproduces that stable, single-transition busy
-  // signal, so the empty state appears exactly once — after the search settles.
+  // It is OR'd with `tagResolutionPending` to keep the busy state continuous
+  // across the tag-resolution→search handoff. The query is HELD (disabled) until
+  // tag name→id resolution settles, so `isFetching` alone is false in that window
+  // and would surface a transient "No results" frame that flickers back to
+  // "Searching…" the instant the query enables.
   const searchLoading = tagResolutionPending || isFetching
 
-  // CAPPED (maxItems=5000) — usePaginatedQuery stopped accumulating once the set
-  // would exceed 5000, set `capped`, and killed pagination (no further `loadMore`).
-  // We reproduce that by GATING `loadMore` / `hasMore` on `flat.length < MAX_ITEMS`:
-  // once the flattened set reaches the cap with more pages available, no further
-  // page is fetched and `capped` latches true.
+  // CAPPED at `MAX_ITEMS`: `loadMore` / `hasMore` are GATED on
+  // `candidates.length < MAX_ITEMS`, so once the set reaches the cap with more
+  // pages available, no further page is fetched and `capped` latches true.
   //
-  // Note the shape differs subtly from the old hook at an uneven page boundary: the
-  // old hook REFUSED the overflowing page (held at the pre-overflow count), whereas
-  // here the page that crosses 5000 is already appended before the gate closes, so
-  // the set can OVERSHOOT the cap by up to one page. In production this is exact —
-  // `PAGINATION_LIMIT` (50) divides `MAX_ITEMS` (5000) evenly, so the accumulation
-  // lands on 5000 precisely — and either way the observable outcome (stop loading
-  // near 5000, show the cap notice) is identical. The arithmetic is pinned by
-  // `useSearchResults.capped.test.ts` (the retired `usePaginatedQuery.test.ts`
-  // covered the OLD hook's different implementation).
+  // The page that crosses the cap is already appended before the gate closes, so
+  // the set can OVERSHOOT by up to one page; `PAGINATION_LIMIT` divides
+  // `MAX_ITEMS` evenly, so in production it lands on the cap exactly. The
+  // arithmetic is pinned by `useSearchResults.capped.test.ts`.
   const hasMore = queryEnabled && hasNextPage && candidates.length < MAX_ITEMS
   const capped = hasNextPage && candidates.length >= MAX_ITEMS
 
-  // #2251 — the raw structured IPC `AppError` behind a failure, or null; `regexError`
-  // below discriminates its `InvalidRegex` validation code. Mirrors the old hook's
-  // `errorDetail`.
+  // The raw structured IPC `AppError` behind a failure, or null; `regexError`
+  // below discriminates its `InvalidRegex` validation code.
   const errorDetail: TypedAppError | null = isError && isAppError(rawError) ? rawError : null
-  // Display error string — reproduces the old `deriveErrorState` with `onError`
-  // undefined AND swallowing cancellations: a cancelled request surfaces NO error
-  // (returns null), otherwise the message is read off the `Error` / `AppError`
-  // shape. TanStack already drops a fetch aborted by a key change, but a backend
-  // `{ kind: 'cancelled' }` AppError that resolves into `error` must still be
-  // filtered here.
+  // Display error string. A cancelled request surfaces NO error (null); otherwise
+  // the message is read off the `Error` / `AppError` shape. TanStack already
+  // drops a fetch aborted by a key change, but a backend `{ kind: 'cancelled' }`
+  // AppError that resolves into `error` must still be filtered here.
   const error: string | null =
     isError && !isCancellation(rawError)
       ? rawError instanceof Error
@@ -370,19 +336,17 @@ export function useSearchResults({
     if (hasNextPage && !isFetchingNextPage && candidates.length < MAX_ITEMS) void fetchNextPage()
   }, [hasNextPage, isFetchingNextPage, fetchNextPage, candidates.length])
 
-  // #2059 — re-fire the current query from page 1 (the error-recovery affordance).
+  // Re-fire the current query from page 1 (the error-recovery affordance).
   const reload = useCallback(() => {
     void refetch()
   }, [refetch])
 
-  // SearchPanel still calls `setItems([])` to clear results when the input is
-  // emptied. Reproduce the old direct setter as a `queryClient.setQueryData`
-  // wrapper on the CURRENT key (read from a ref for stable identity, mirroring
-  // usePageBrowserData / TrashView). Its visible clear is ALSO covered by the
-  // `!queryEnabled` derive above, but the export is kept so the SearchPanel call
-  // site stays byte-for-byte unchanged. An empty next set collapses to a single
-  // empty page with pagination killed (the `[]` clear); a non-empty set carries
-  // the last page's pagination so `loadMore` still resolves the next cursor.
+  // SearchPanel calls `setItems([])` to clear results when the input is emptied:
+  // a `queryClient.setQueryData` wrapper on the CURRENT key (read from a ref for
+  // stable identity). Its visible clear is ALSO covered by the `!queryEnabled`
+  // derive above. An empty next set collapses to a single empty page with
+  // pagination killed; a non-empty set carries the last page's pagination so
+  // `loadMore` still resolves the next cursor.
   const setItems = useCallback<Dispatch<SetStateAction<SearchBlockRow[]>>>((action) => {
     queryClient.setQueryData<InfiniteData<PageResponse<SearchBlockRow>>>(
       queryKeyRef.current,
@@ -453,7 +417,7 @@ export function useSearchResults({
     resolveTitles(currentSpaceId, parentIds)
       .then((titles) => {
         setPageTitles((prev) => {
-          // Phase 4.P2 — stabilise Map identity so the `groupResultsByPage`
+          // Stabilise Map identity so the `groupResultsByPage`
           // memo doesn't invalidate on every resolve. Only allocate a new Map
           // if a title changed.
           if ([...titles].every(([id, title]) => prev.get(id) === title)) return prev
@@ -514,7 +478,7 @@ export function useSearchResults({
     [addRecentPage, navigateToPage, t],
   )
 
-  // Phase 1 — page-group results. Groups are derived from the flat
+  // Page-group results. Groups are derived from the flat
   // list each render; their expand state lives in `expandedGroups` so it
   // persists across re-renders but resets on a new query (effect below).
   const groups = useMemo(() => groupResultsByPage(results, pageTitles), [results, pageTitles])
@@ -529,7 +493,7 @@ export function useSearchResults({
     setExpandedGroups({})
   }, [debouncedQuery])
 
-  // Phase 1 — flatten visible (expanded) rows for the keyboard nav
+  // Flatten visible (expanded) rows for the keyboard nav
   // hook. Collapsed groups contribute zero rows.
   const visibleRows = useMemo(() => {
     const out: SearchBlockRow[] = []

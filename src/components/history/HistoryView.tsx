@@ -5,7 +5,7 @@
  * states, and composes `HistoryFilterBar` + `HistorySelectionToolbar`
  * + `HistoryListView` + the revert / restore dialogs. Selection,
  * keyboard navigation, list rendering, and the dialog IPCs each live
- * In their own hook / sibling component.
+ * in their own hook / sibling component.
  */
 
 import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query'
@@ -75,20 +75,16 @@ export function HistoryView(): React.ReactElement {
   const listRef = useRef<HTMLDivElement>(null)
   // Register the list container as the primary focus target so switching to
   // History via sidebar lands focus on the entries list (not #main-content),
-  // Letting the user immediately arrow-navigate.
+  // letting the user immediately arrow-navigate.
   useRegisterPrimaryFocus(listRef)
 
   // ── Data loading ─────────────────────────────────────────────────
-  // #2634 — migrated off `usePaginatedQuery` onto TanStack `useInfiniteQuery`
-  // directly (staged retirement of the generic hook; matching the merged
-  // `HistoryPanel` / `DonePanel` pattern). The query key carries the real fetch
-  // inputs (op-type filter + active space), so a filter/scope change is a
-  // fresh query — reproducing the old request-id guard: a late load-more
-  // response for a superseded filter/scope lands in that key's (now
-  // observer-less) cache entry instead of being grafted onto the new list
-  // (#2256). `listPageHistory` takes no AbortSignal, so — as before migration —
-  // none is forwarded. Exported so `reloadAfterMutation` can reset this exact
-  // cache entry without re-deriving (and risking drift from) the key.
+  // The query key carries the fetch inputs (op-type filter + active space), so a
+  // filter/scope change is a fresh query: a late load-more response for a
+  // superseded filter/scope lands in that key's observer-less cache entry
+  // instead of being grafted onto the new list. `listPageHistory` takes no
+  // AbortSignal, so none is forwarded. `reloadAfterMutation` resets this exact
+  // cache entry, so the key is built once here.
   const queryKey = useMemo(
     () => ['pageHistory', historyPageId, opTypeFilter, currentSpaceId],
     [historyPageId, opTypeFilter, currentSpaceId],
@@ -106,7 +102,7 @@ export function HistoryView(): React.ReactElement {
     {
       queryKey,
       queryFn: async ({ pageParam }): Promise<PageResponse<HistoryEntry>> => {
-        // #5415 — no active space: nothing to list, never dispatch.
+        // No active space: nothing to list, never dispatch.
         if (currentSpaceId == null) {
           return { items: [], next_cursor: null, has_more: false, total_count: null }
         }
@@ -142,43 +138,34 @@ export function HistoryView(): React.ReactElement {
       },
       initialPageParam: undefined as string | undefined,
       getNextPageParam: (lastPage) => (lastPage.has_more ? lastPage.next_cursor : undefined),
-      // usePaginatedQuery re-fetched page 1 on every mount; preserve that.
+      // Page 1 is re-fetched on every mount.
       refetchOnMount: 'always',
-      // #2639 — the op-type filter / space scope switch in place (no remount), so
+      // The op-type filter / space scope switch in place (no remount), so
       // `refetchOnMount` alone doesn't re-hit the backend when returning to a
       // previously-viewed filter/scope, and `reloadAfterMutation` only resets the
       // CURRENT key — a cached other-filter view could show pre-mutation pages.
-      // `staleTime: 0` marks each key immediately stale, so re-observing a cached
-      // basis triggers a background refetch, restoring the old
-      // always-refetch-on-basis-change freshness (window/reconnect refetch stay
-      // off, so no time-based churn).
+      // `staleTime: 0` makes re-observing a cached basis refetch in the
+      // background (window/reconnect refetch stay off).
       staleTime: 0,
-      // Stale-while-revalidate parity: usePaginatedQuery never cleared `entries`
-      // on a deps change (only a successful response overwrote them). With the
-      // inputs now in the key, an op-type/scope change would otherwise blank the
-      // list to a skeleton until the refetch resolves; `keepPreviousData` keeps
-      // the prior entries visible (per-key cache writes unchanged, so the #2256
-      // stale-guard still holds).
+      // Keep the prior entries visible while an op-type/scope change refetches,
+      // instead of blanking the list to a skeleton.
       placeholderData: keepPreviousData,
     },
     queryClient,
   )
 
   const entries = useMemo<HistoryEntry[]>(() => data?.pages.flatMap((p) => p.items) ?? [], [data])
-  // usePaginatedQuery's `loading` was true during ANY in-flight fetch (initial
-  // AND load-more), driving both the skeleton and the LoadMoreButton busy state —
-  // `isFetching` reproduces that (`isLoading` would be false during load-more).
+  // `loading` is true during ANY in-flight fetch (initial AND load-more),
+  // driving both the skeleton and the LoadMoreButton busy state (`isLoading`
+  // would be false during load-more).
   const loading = isFetching
   const hasMore = hasNextPage
-  // Sub-fix 7: the categorised failure drives the banner's server/unknown
-  // detail line. #2639 — DERIVED from the query error (not component state set
-  // inside the queryFn): the cached error survives across remount, so deriving it
-  // keeps the detail line correct immediately on reopen. The old component-state
-  // reset to `null` on remount, briefly showing the `unknown` fallback against a
-  // cached backend failure until `refetchOnMount` re-ran the queryFn.
+  // The categorised failure drives the banner's server/unknown detail line. It
+  // is DERIVED from the query error (not component state set inside the
+  // queryFn) because the cached error survives a remount, so the detail line is
+  // correct immediately on reopen.
   const errorCategory: HistoryErrorCategory | null =
     isError && queryError != null ? categorizeHistoryError(queryError) : null
-  // usePaginatedQuery exposed `error` as the `onError` string on failed loads.
   // A typed cancellation is expected control flow, so its null category also
   // suppresses the banner and retry affordance instead of inventing a fourth
   // display category for it.
@@ -186,8 +173,7 @@ export function HistoryView(): React.ReactElement {
   const loadMore = useCallback(() => {
     if (hasNextPage && !isFetchingNextPage) void fetchNextPage()
   }, [hasNextPage, isFetchingNextPage, fetchNextPage])
-  // usePaginatedQuery's `reload` reset the cursor and re-issued page 1 without
-  // clearing items — `refetch()` re-runs the query for the retry button.
+  // `refetch()` re-runs the query for the retry button.
   const reload = useCallback(() => {
     void refetch()
   }, [refetch])
@@ -235,19 +221,16 @@ export function HistoryView(): React.ReactElement {
     setConfirmRestore(true)
   }, [])
 
-  // Post-revert / post-restore reload — clears local pagination state
-  // and re-issues the initial query. The old hook did `setItems([])` (blank the
-  // list) then `reload()` (reset the cursor, refetch page 1). `resetQueries`
-  // reproduces both: it restores this entry to its pre-fetch state (entries →
-  // []) and refetches from `initialPageParam` (page 1 only) — `refetch()` alone
-  // would re-request every loaded page and keep the stale list visible under
-  // `keepPreviousData`.
+  // Post-revert / post-restore reload. `resetQueries` restores this entry to
+  // its pre-fetch state (entries → []) and refetches from `initialPageParam`
+  // (page 1 only); `refetch()` alone would re-request every loaded page and
+  // keep the stale list visible under `keepPreviousData`.
   const reloadAfterMutation = useCallback(() => {
     clearSelection()
     void queryClient.resetQueries({ queryKey })
-    // #5276 — a revert rewrites pages behind every store's back and no event names
+    // A revert rewrites pages behind every store's back and no event names
     // which, so reload everything held, as a sync without page ids does; that also
-    // drops every derived cache, attachments included (#4335, #6049).
+    // drops every derived cache, attachments included.
     reloadChangedPageStores()
   }, [clearSelection, queryKey])
 

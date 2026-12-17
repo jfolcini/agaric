@@ -19,8 +19,7 @@ import { getAppLocaleTag } from '@/lib/date-locale'
  * `date-fns` call resolve from, so none of the three can ever disagree.
  *
  * @param value - either an ISO 8601 string or epoch-milliseconds number
- *   (#109 Phase 2 migrates several columns from ISO TEXT to INTEGER ms;
- *   `new Date(value)` accepts both forms)
+ *   (some columns are ISO TEXT, others INTEGER ms; `new Date(value)` accepts both)
  * @param style - 'full' (date + time) or 'date' (date only)
  */
 export function formatTimestamp(value: string | number, style: 'full' | 'date' = 'full'): string {

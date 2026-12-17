@@ -61,7 +61,7 @@ export function useSearchHistoryControls({
   const historyEnabled = useSearchHistoryStore((s) => s.historyEnabled)
   const setHistoryEnabled = useSearchHistoryStore((s) => s.setHistoryEnabled)
   const cycling = useSearchHistoryCycling(historyEntries, query, setQueryAndCaret)
-  // Phase 3.U2 — stable id for the history listbox so the owning
+  // Stable id for the history listbox so the owning
   // input can wire `aria-controls` and `aria-activedescendant`.
   const historyListboxId = useId()
 

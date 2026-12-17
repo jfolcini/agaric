@@ -8,22 +8,17 @@
  *   descendants, and a heading's section, `section-fold.ts`)
  * - hasChildren and foldable lookup sets
  *
- * Persistence (#752): one localStorage entry PER PAGE (`collapsed_ids:<pageKey>`),
- * pruned on every write to ids that still exist on the page. The pre-#752
- * scheme was a single global `collapsed_ids` key shared across all pages and
- * spaces — unbounded and never pruned (every block id ever collapsed anywhere
- * accumulated forever, and concurrent journal trees raced each other's
- * writes). The legacy key is still READ as a one-way migration fallback when
+ * Persistence: one localStorage entry PER PAGE (`collapsed_ids:<pageKey>`),
+ * pruned on every write to ids that still exist on the page. The legacy single
+ * global `collapsed_ids` key is still READ as a one-way migration fallback when
  * a page has no scoped entry yet, but is never written again.
  *
- * Two layers of collapse state (#4002): the PERSISTED set is the user's saved
+ * Two layers of collapse state: the PERSISTED set is the user's saved
  * layout — only their own toggles write it — and a TRANSIENT `revealedIds`
  * overlay temporarily un-collapses the ancestors hiding a navigation target
  * (`expandAncestors`). Consumers see the effective set (persisted minus
- * revealed); localStorage only ever sees the persisted one. Before #4002 the
- * reveal went through the persisting setter, so following a single backlink
- * into a collapsed subtree permanently deleted those ancestors from the saved
- * layout, with no undo and across reloads.
+ * revealed); localStorage only ever sees the persisted one, so following a
+ * backlink into a collapsed subtree never rewrites the saved layout.
  */
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -45,9 +40,9 @@ import type { FlatBlock } from '@/lib/tree-utils'
  * Load persisted collapsed ids for a page. Scoped key first; falls back to
  * the legacy global key (pre-#752 data) so existing users keep their
  * collapse state until the page's first scoped write. `hasPreference` (not
- * merely "the scoped list is non-empty") mirrors the original presence
- * check — a page that scoped-wrote an empty list (everything expanded)
- * must NOT fall through to the legacy list. Page mode reads the same layout.
+ * merely "the scoped list is non-empty") is the presence check — a page that
+ * scoped-wrote an empty list (everything expanded) must NOT fall through to
+ * the legacy list. Page mode reads the same layout.
  */
 export function loadCollapsedIds(pageKey: string | null | undefined): Set<string> {
   if (pageKey && hasPreference(PREFERENCES.blockCollapse, pageKey)) {

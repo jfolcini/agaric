@@ -25,8 +25,7 @@ import { useNavigationStore } from '@/stores/navigation'
 import { useSpaceStore } from '@/stores/space'
 import { useTabsStore } from '@/stores/tabs'
 
-// #214 Phase 1B — three concrete workflow rows replace the earlier six
-// abstract feature blurbs. Each teaches one core gesture a new user can
+// Three concrete workflow rows. Each teaches one core gesture a new user can
 // try immediately: the slash menu, links/tags, and inline formatting.
 // A touch phone gets its own wording where the desktop one names a key (#6520).
 const FEATURES: readonly {

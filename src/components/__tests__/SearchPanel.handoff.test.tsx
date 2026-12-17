@@ -9,7 +9,7 @@
  * `''` (empty-string escalation seed) → seed nothing but
  *    STILL clear the slot.
  *
- * Unlike the capped test, we do NOT mock `usePaginatedQuery`; the real hook
+ * Unlike the capped test, we do NOT mock `useSearchResults`; the real hook
  * runs against the `invoke` / `../../lib/tauri` stub so we can assert the IPC
  * fired (or didn't).
  */

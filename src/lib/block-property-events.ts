@@ -41,8 +41,7 @@ export { EVENT_PROPERTY_CHANGED }
  */
 export type { PropertyChangedPayload }
 
-/** Debounce window: batch rapid consecutive property changes (matches the
- *  pre-#1818 per-component behavior). */
+/** Debounce window: batch rapid consecutive property changes. */
 export const DEBOUNCE_MS = 150
 
 let invalidationKey = 0

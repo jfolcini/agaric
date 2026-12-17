@@ -1,5 +1,5 @@
 /**
- * The *Edit as Markdown* buffer's outline keys (#5160 phase 5): the keyboard
+ * The *Edit as Markdown* buffer's outline keys: the keyboard
  * catalog's indent, dedent, task-cycle, move and heading bindings by id, user overrides
  * included, acting on the blocks the selection touches as the block editor acts on
  * blocks (`source-buffer-blocks`). Tab and Shift+Tab indent and dedent too while

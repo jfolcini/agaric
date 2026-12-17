@@ -452,7 +452,7 @@ function dropTitleLine(md: string, title: string): string {
 /**
  * Export all pages of the active space as a ZIP of markdown files.
  *
- * `spaceId` (Phase 4) — only pages in the active space are
+ * `spaceId` — only pages in the active space are
  * included in the export. The caller (DataTab) guards on a null active
  * space and short-circuits to an empty export before reaching this
  * function, since listAllPagesInSpace now requires an active

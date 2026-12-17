@@ -72,7 +72,7 @@ export function CommandsModeBody({
   const query = useCommandPaletteStore((s) => s.query)
   const filter = query.toLowerCase().trim()
 
-  // Phase 8 — registry hoisted to `hooks/palette-commands.ts`
+  // The registry lives in `hooks/palette-commands.ts`
   // so the global `runLastCommand` shortcut can execute by id without
   // mounting the palette body. Here we adapt each spec into the
   // shape the rest of the body expects: a flat `label` (resolved via
@@ -109,7 +109,7 @@ export function CommandsModeBody({
     [commands, filter],
   )
 
-  // Phase 2 — Recent commands strip. Only rendered when the
+  // Recent commands strip. Only rendered when the
   // filter is empty (typed input hides it so the registry filter has
   // the floor). Read once at mount; the list is small and the palette
   // re-mounts every open.

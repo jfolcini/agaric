@@ -13,13 +13,12 @@
  * `./SearchPanel/useAliasResolution.ts` owns the `[[alias]]`
  * resolution effect.
  *
- * Phase 3b — JSX presentation lifted into siblings:
+ * JSX presentation lifted into siblings:
  *  - `./SearchPanel/SearchHeader.tsx` owns the input form + activity indicators.
  *  - `./search/FilterChipRow.tsx` + `./search/FilterHelperPopover.tsx` own the
  *    filter chip bar and the Add filter popover.
  *  - `./SearchPanel/SearchStatusRegion.tsx` owns the aria-live status announcer.
- *  - The result listbox now lives in `./search/SearchResultGroups.tsx`
- * (Phase 4.M4 removed the stub `SearchResultList.tsx`).
+ *  - The result listbox lives in `./search/SearchResultGroups.tsx`.
  */
 
 import { FilterX, RefreshCw, Search } from 'lucide-react'
@@ -217,7 +216,7 @@ function onReplaceShortcut(e: React.KeyboardEvent, toggle: () => void): void {
 export function SearchPanel(): React.ReactElement {
   const { t } = useTranslation()
 
-  // Phase 2 — scope search to the current space. Render a skeleton
+  // Scope search to the current space. Render a skeleton
   // until the SpaceStore has hydrated so the first `searchBlocks` call never
   // leaks cross-space results.
   const currentSpaceId = useSpaceStore((s) => s.currentSpaceId)
@@ -401,7 +400,7 @@ export function SearchPanel(): React.ReactElement {
   }
 
   // Auto-focus search input on mount.
-  // Phase 3.U4 — useLayoutEffect to focus before paint, matching
+  // useLayoutEffect to focus before paint, matching
   // CommandPalette + InPageFind (avoids the one-frame unfocused flash).
   const searchInputRef = useRef<HTMLInputElement>(null)
   useRegisterPrimaryFocus(searchInputRef)
@@ -487,7 +486,7 @@ export function SearchPanel(): React.ReactElement {
       // Push on submit, not on every keystroke. Per-space
       // partitioning is owned by the store.
       pushHistory(currentSpaceId, trimmed)
-      // Phase 2 — record each path glob (include + exclude) in the
+      // Record each path glob (include + exclude) in the
       // per-space MRU so the next caret-anchored `path:` autocomplete surfaces
       // them.
       for (const filter of ast.filters) {
@@ -600,7 +599,7 @@ export function SearchPanel(): React.ReactElement {
     patchQuery((a) => addFilter(a, token))
   }
 
-  // Phase 2 — render a skeleton while the SpaceStore hydrates so we
+  // Render a skeleton while the SpaceStore hydrates so we
   // never fire a `searchBlocks` call with an unresolved `spaceId`.
   if (!spaceIsReady) {
     return (
@@ -616,7 +615,7 @@ export function SearchPanel(): React.ReactElement {
       className="search-panel mx-auto w-full max-w-list space-y-4"
       onKeyDown={(e) => onReplaceShortcut(e, toggleReplace)}
     >
-      {/*  Phase 3b — input form lifted into `SearchHeader`. */}
+      {/* Input form lifted into `SearchHeader`. */}
       {/* append toggle row + history dropdown + regex error slot. */}
       <SearchHeader
         inputRef={searchInputRef}
@@ -627,7 +626,7 @@ export function SearchPanel(): React.ReactElement {
         typing={typing}
         onInputKeyDown={handleInputKeyDown}
         onInputFocus={() => setInputFocused(true)}
-        // Phase 3.U5 — synchronous blur. The history dropdown's rows
+        // Synchronous blur. The history dropdown's rows
         // preventDefault on mousedown, which keeps the input focused through
         // the click; no defer needed. So do the controls below the dropdown
         // (filter chips, Add filter, Recent rows), which its closing would
@@ -735,7 +734,7 @@ export function SearchPanel(): React.ReactElement {
         <LoadingSkeleton count={2} height="h-12" className="search-loading" />
       )}
 
-      {/*  Phase 3b — status region lifted into `SearchStatusRegion`. */}
+      {/* Status region lifted into `SearchStatusRegion`. */}
       <SearchStatusRegion
         searched={searched}
         searchLoading={searchLoading}
@@ -836,7 +835,7 @@ export function SearchPanel(): React.ReactElement {
         </section>
       )}
 
-      {/*  Phase 1 — page-grouped result tree. The summary count sits
+      {/* Page-grouped result tree. The summary count sits
           above the first group (rendered inside `SearchResultGroups`).
           Per-group listboxes preserve the existing `useListKeyboardNavigation`
           roving model. */}

@@ -1,7 +1,7 @@
 /**
  * SearchHeader — input form + activity indicators for SearchPanel.
  *
- * Phase 3b — extracted from `SearchPanel.tsx` to keep the
+ * Extracted from `SearchPanel.tsx` to keep the
  * orchestrator under 450 LOC. Owns only the `ViewHeader`-hosted form:
  * the `SearchInput`, submit button, and typing/searching indicators.
  *
@@ -42,7 +42,7 @@ export interface SearchHeaderProps {
   /** focus / blur tracking for the history dropdown. */
   onInputFocus?: () => void
   onInputBlur?: () => void
-  /** Phase 1 a11y — ARIA combobox-with-listbox attrs applied
+  /** ARIA combobox-with-listbox attrs applied
    *  to the input (role / aria-expanded / aria-controls /
    *  aria-activedescendant / aria-autocomplete / aria-haspopup).
    *  Computed by the orchestrator from autocomplete-popover state. */

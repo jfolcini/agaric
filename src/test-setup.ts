@@ -120,7 +120,7 @@ setLogLevel('warn')
 
 // The a11y convention across the suite runs `axe(container)` inside a
 // `waitFor(async …)` block. `axe` is CPU-heavy, and the pre-push gate
-// (`scripts/verify-ci-equivalent.sh`, Phase 2a) runs vitest *concurrently*
+// (`scripts/verify-ci-equivalent.sh`) runs vitest *concurrently*
 // with `cargo nextest`, which saturates every core. Under that starvation a
 // single `axe` pass can exceed Testing Library's default 1000ms `waitFor`
 // timeout, so the audit times out before completing even once — a pure

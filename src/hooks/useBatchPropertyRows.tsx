@@ -224,8 +224,7 @@ export function BatchPropertiesProvider({
     // `invalidate()` bumped the token, or the caller's `invalidationKey`
     // changed (e.g. a `block:properties-changed` event or a space switch)
     // since the last run — force a refetch of every currently-windowed id
-    // (preserves the pre-#2701 whole-batch refresh semantics) rather than
-    // only the ones missing from the cache. The OLD cached rows are still
+    // (a whole-batch refresh) rather than only the ones missing from the cache. The OLD cached rows are still
     // used for comparison below, so a refetch that returns byte-identical
     // data for an id still skips the Map replacement for that id.
     const invalidationSignal = `${invalidationToken}|${invalidationKey ?? ''}`

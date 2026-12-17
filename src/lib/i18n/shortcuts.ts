@@ -26,7 +26,7 @@ export const shortcuts: Record<string, string> = {
 
   // Translators: "Essential" table at the top of the help sheet, a quick-start list for new
   // users: its heading, then what each basic key does (undo, typing "/", "[[", "@", search).
-  // #214 Phase 3 — "Essential" group surfaced at the top of the help
+  // "Essential" group surfaced at the top of the help
   // sheet so new users discover the five core triggers (undo, slash,
   // link, tag, search) before the long per-category list.
   'keyboard.category.essential': 'Essential',
@@ -267,7 +267,7 @@ export const shortcuts: Record<string, string> = {
   'keyboard.syntax.pageLink': 'Page link',
   'keyboard.syntax.blockReference': 'Block reference',
   'keyboard.syntax.slashCommand': 'Slash command menu',
-  // #214 Phase 3 — previously undocumented inline-syntax triggers.
+  // Previously undocumented inline-syntax triggers.
   'keyboard.syntax.emoji': 'Emoji picker',
   'keyboard.syntax.properties': 'Block properties',
   'keyboard.syntax.underline': 'Underline',

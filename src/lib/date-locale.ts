@@ -2,7 +2,7 @@
  * getDateLocale / getAppLocaleTag — the single resolution point every date
  * format in the app reads from.
  *
- * #4555 Phase 0 — before this module existed, date formatting ran through
+ * Before this module existed, date formatting ran through
  * TWO independent systems that each guessed the locale their own way:
  * `Intl`/`toLocaleDateString(undefined, …)` sites resolved the OS/browser
  * locale, while every `date-fns` `format()` call was implicitly `en-US`

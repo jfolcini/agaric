@@ -4,7 +4,7 @@
  * Owns the alias list, the inline-edit input, the editing flag, the
  * initial fetch effect, and the add/remove handlers. Extracted from
  * `PageHeader.tsx` during the design-system maintainability pass
- * (Phase 3b) to keep the orchestrator lean.
+ * To keep the orchestrator lean.
  *
  * The persistence layer (`commands.getPageAliases` / `commands.setPageAliases`) and the
  * accessibility announcements (`announce`) live behind module imports

@@ -1,21 +1,15 @@
 /**
  * `notify` — single chokepoint for user-facing toast notifications.
  *
- * Before Phase 3a (design-system-maintainability), every component imported
- * `toast` directly from `sonner` and called `toast.success(...)` /
- * `toast.error(...)` inline at the call site. ~86 production files, ~275
- * call sites. That made it impossible to change the underlying provider,
- * enforce i18n on the message string, or dedup repeated errors without
- * touching every consumer.
+ * One place to change the underlying provider, enforce i18n on the message
+ * string, or dedup repeated errors, instead of every consumer calling `toast`
+ * from `sonner` directly.
  *
  * The wrapper is intentionally a thin pass-through to sonner's API. Each
- * method's signature mirrors sonner's so the codemod from
- * `toast.METHOD(args)` → `notify.METHOD(args)` is mechanical, and the
- * underlying sonner mock in `src/__tests__/mocks/sonner.ts` keeps
- * observing every call (existing `vi.mocked(toast.error).toHaveBeenCalledWith(...)`
- * assertions still match because the wrapper forwards args with the
- * same arity — `opts` is spread, never explicitly passed as
- * `undefined`).
+ * method's signature mirrors sonner's, and the underlying sonner mock in
+ * `src/__tests__/mocks/sonner.ts` keeps observing every call because the
+ * wrapper forwards args with the same arity — `opts` is spread, never
+ * explicitly passed as `undefined`.
  *
  * When to raise a toast, and what it says: docs/UX.md § Toasts. A toast
  * that can recur (a file read back, a report from another device) passes a

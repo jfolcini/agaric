@@ -57,8 +57,7 @@ export function usePollingQuery<T>(
     optionsRef.current = options
   })
 
-  // #755 — stale-response guard (same pattern as usePaginatedQuery's
-  // requestIdRef). For fixed-params polling a stale write self-corrects
+  // Stale-response guard. For fixed-params polling a stale write self-corrects
   // on the next tick, but consumers whose `queryFn` varies with params
   // (reference changes restart polling) could see an older, slower
   // request overwrite the newer response. Each load claims an id; only

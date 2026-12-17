@@ -94,7 +94,7 @@ export async function loadJournalTemplate(spaceId: string | null): Promise<{
  * Load template pages with a preview of their first child's content.
  * Returns the page data plus a truncated preview string.
  *
- * `spaceId` (Phase 4) — when set, restricts templates to the
+ * `spaceId` — when set, restricts templates to the
  * active space.
  *
  * Collapses the previous N+1
@@ -136,7 +136,7 @@ export async function loadTemplatePagesWithPreview(
 }
 
 /**
- * #1450 Phase 1 — context handed to every legacy `<% %>` resolver.
+ * Context handed to every legacy `<% %>` resolver.
  *
  * `now` is injectable purely for deterministic tests (mirrors the #1442
  * `{{ }}` `TemplateVariableContext.now`); production always omits it so each
@@ -196,14 +196,14 @@ function legacyDefaults(now: Date): {
 }
 
 /**
- * Token → resolver map for the legacy `<% %>` template system (#1450 Phase 1).
+ * Token → resolver map for the legacy `<% %>` template system.
  *
  * Each entry's key is the lower-cased token name (whitespace inside the
  * token name is collapsed to a single space before lookup, so `<% page  title %>`
  * still matches `page title`). The resolver receives the optional `:FORMAT`
  * argument (or `null`), the resolved `now`, and the insertion context.
  *
- * Phase 1 deliberately leaves the separate `{{ }}` grammar
+ * The legacy system deliberately leaves the separate `{{ }}` grammar
  * (`substituteTemplateVariables`) untouched — the two systems coexist by
  * design.
  */
@@ -214,7 +214,7 @@ const LEGACY_RESOLVERS: Readonly<Record<string, LegacyResolver>> = {
   datetime: (arg, now) => formatWithFallback(now, arg, legacyDefaults(now).datetime),
   'page title': (_arg, _now, ctx) => ctx.pageTitle ?? '',
 
-  // --- New built-ins (#1450 Phase 1). ---
+  // --- New built-ins. ---
   weekday: (arg, now) =>
     formatWithFallback(now, arg, formatDateFns(now, 'EEEE', { locale: getDateLocale() })),
   month: (arg, now) =>
@@ -257,7 +257,7 @@ function resolveLegacyToken(body: string, now: Date, ctx: LegacyTemplateContext)
 }
 
 /**
- * Expand template variables in content (legacy `<% %>` system, #1450 Phase 1).
+ * Expand template variables in content (legacy `<% %>` system).
  *
  * Built on a token → resolver map (`LEGACY_RESOLVERS` + `resolveLegacyToken`)
  * rather than a hardcoded `.replace()` chain.

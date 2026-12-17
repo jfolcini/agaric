@@ -1,6 +1,6 @@
 /**
- * PageSourceToolbar — the block editor's toolbar on *Edit as Markdown*
- * (#5160 phase 5): the same buttons, frame and overflow, each doing what the
+ * PageSourceToolbar — the block editor's toolbar on *Edit as Markdown*:
+ * the same buttons, frame and overflow, each doing what the
  * buffer does for it (`source-toolbar-actions`), plus the block-menu button
  * (`BlockMenuButton`). On touch it also carries Save and Cancel, so a
  * phone with no keyboard can finish (X9).

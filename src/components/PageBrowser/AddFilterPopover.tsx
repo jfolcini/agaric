@@ -1,5 +1,5 @@
 /**
- * AddFilterPopover — Phase 4. The discovery affordance for the
+ * AddFilterPopover — the discovery affordance for the
  * Pages-view compound-filter chip-row.
  *
  * Modelled on `GraphFilterBar`'s Add-Filter popover: a trigger button
@@ -138,7 +138,7 @@ export function AddFilterPopover({
   // #1478 — relational link picker state (shared by the links-to / linked-from
   // editors; `linkKind` says which primitive the open editor emits).
   const [linkKind, setLinkKind] = useState<'LinksTo' | 'LinkedFrom'>('LinksTo')
-  // #4553 Phase 1 — `key -> value_type` from the schema registry
+  // `key -> value_type` from the schema registry
   // (`listPropertyDefs`), fetched lazily (see the effect below) so the
   // operator set + `PropertyValue` variant the property editor offers can be
   // DERIVED from the property's declared type instead of hardcoded to Text.
@@ -147,7 +147,7 @@ export function AddFilterPopover({
   )
   const triggerRef = useRef<HTMLButtonElement>(null)
 
-  // #4553 Phase 1 — fetch the property-defs registry once the has-property
+  // Fetch the property-defs registry once the has-property
   // editor opens. `listPropertyDefs` is paginated; this popover reads one page
   // (mirrors `QueryBuilderModal`'s datalist fetch) — a key beyond it falls
   // back to the undeclared (Text) behaviour rather than blocking on a full walk.
@@ -276,7 +276,7 @@ export function AddFilterPopover({
   // Centralise the emit so both the Apply button and Enter-to-apply share one
   // guard, and so the predicate shape is built in one place.
   //
-  // #4553 Phase 1 — the emitted `PropertyValue` variant is `propertyValueKind`
+  // The emitted `PropertyValue` variant is `propertyValueKind`
   // (derived above from the key's declared `value_type`), NOT hardcoded to
   // Text.
   const applyProperty = useCallback(() => {

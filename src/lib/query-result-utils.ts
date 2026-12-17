@@ -52,7 +52,7 @@ const CACHE_MISS_FALLBACK_PATTERN = /^\[\[[0-9A-Z]{1,12}\.{3}\]\]$/
  * "Untitled" for the same block, which is correct FOR A CHIP; the two
  * surfaces are allowed to differ because they read the same stored title
  * with different budgets. Treating the placeholder as synthetic restores the
- * pre-#4228 row for both shapes without reintroducing a second normaliser.
+ * the content-derived row for both shapes without a second normaliser.
  *
  * A page genuinely TITLED "Untitled" is unaffected: its content fallback
  * truncates to the same word.

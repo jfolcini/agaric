@@ -5,7 +5,7 @@
  * Extracted from `inline-query-spec.ts` (#3863) because a SECOND consumer now
  * needs the identical codec: the tauri mock's `run_advanced_query` keyset
  * cursor must byte-match the engine's `QueryCursor::encode`
- * (`agaric-store/src/query/engine.rs:176`), which is
+ * (`agaric-store/src/query/engine.rs`), which is
  * `URL_SAFE_NO_PAD.encode(json.as_bytes())` — the UTF-8 bytes of the JSON.
  *
  * Why a leaf module rather than exporting these from `inline-query-spec.ts`:

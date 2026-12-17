@@ -8,7 +8,7 @@
  * that are neither the dragged nor the over-row.
  *
  * Fallback: when no provider is present (standalone unit renders), the caller's
- * DnD props are used instead, preserving the pre-#1267 prop contract.
+ * DnD props are used instead.
  */
 
 import { useCallback, useContext, useSyncExternalStore } from 'react'

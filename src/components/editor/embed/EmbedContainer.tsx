@@ -1,7 +1,7 @@
 /**
  * `EmbedContainer` — the block-level `{{embed …}}` render (#4550).
  *
- * **Read-only until the user unlocks this one embed** (phase 2). The default
+ * **Read-only until the user unlocks this one embed**. The default
  * is not timidity, it is `AGENTS.md` invariant #4: one roving TipTap instance
  * per mounted `BlockTree`, with GLOBAL focus (`useBlockStore` holds
  * `focusedBlockId` app-wide). `storeOwnsBlock` / `addOwnedBlockListener` keep
@@ -26,8 +26,8 @@
  *    embed. Relocking, or focus leaving the embed, returns it to read-only.
  *  - Unlocking MOVES the focus to the embed's first editable row, which is
  *    what makes the feature keyboard-operable at all: embedded rows carry no
- *    tab stop, and phase 1 deliberately kept arrow-key outline navigation from
- *    descending into an embed, so the toggle is the only way in. **Escape** is
+ *    tab stop, and arrow-key outline navigation deliberately does not
+ *    descend into an embed, so the toggle is the only way in. **Escape** is
  *    the way out: it relocks and returns focus to the container, this region's
  *    one tab stop, so Tab moves on from there. It SAVES, as Escape in a host
  *    row does (#5160 D17): relocking clears the focus, and `useEditorBlur`
@@ -364,7 +364,7 @@ function EmbedBody({
 }: EmbedBodyProps): React.ReactElement {
   const { t } = useTranslation()
   const store = usePageBlockStoreApi()
-  // #4550 phase 2 — the per-embed unlock. Component state, deliberately:
+  // The per-embed unlock. Component state, deliberately:
   // session-scoped and never persisted, so a reload, a re-mount, or a second
   // view of the same source page all start locked. Two embeds of one block
   // unlock independently because each holds its own.
@@ -427,7 +427,7 @@ function EmbedBody({
     [sourcePageTitle, ancestors, t],
   )
 
-  // #4550 phase 2 — "blurring returns to read-only". The signal is the GLOBAL
+  // "blurring returns to read-only". The signal is the GLOBAL
   // focused block, not DOM focusout: swapping a row between its read-only div
   // and the editable one detaches the old node mid-click, and a focusout with
   // a null `relatedTarget` there would relock the embed the user just entered.
@@ -539,7 +539,7 @@ function EmbedBody({
     setUnlocked(true)
     // Unlocking moves the focus INTO the embed. Without it the feature is
     // pointer-only: embedded rows carry no tab stop, and arrow-key outline
-    // navigation deliberately does not descend into an embed (phase 1), so a
+    // Navigation deliberately does not descend into an embed, so a
     // keyboard user who reaches this toggle has no way to reach a row.
     if (firstEditableRowId != null) setFocused(firstEditableRowId)
   }, [unlocked, focusedBlockId, rowIds, setFocused, firstEditableRowId, embedInstanceId])
@@ -623,14 +623,14 @@ function EmbedShell({
   onOpenSource: (() => void) | null
   testId: string
   action?: React.ReactNode
-  /** #4550 phase 2 — this embed is editable in place right now. */
+  /** This embed is editable in place right now. */
   unlocked?: boolean
   /** `null` in every state with nothing to edit (loading / deleted / stub). */
   onToggleUnlock?: (() => void) | null
   /** Polite announcement text; empty while locked. */
   announcement?: string
   /**
-   * #4550 phase 2 — fires before the blur a click inside an unlocked embed
+   * Fires before the blur a click inside an unlocked embed
    * causes, so the container can tell "moving between my rows" from "the user
    * left". Capture phase, because the rows below stop nothing but do own the
    * click that follows.
@@ -760,8 +760,8 @@ function EmbedShell({
         </nav>
         {action}
         {onToggleUnlock && (
-          // The ONE control in the strip that is its own tab stop. Phase 1
-          // gave the whole region a single stop because it was read-only and
+          // The ONE control in the strip that is its own tab stop. The region
+          // as a whole has a single stop because it is read-only by default and
           // usually skipped past; an editable region's way IN has to be
           // reachable without first landing on the container and guessing a
           // key. The other two controls stay opted out.

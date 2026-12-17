@@ -537,9 +537,7 @@ const FINAL_SIGMA_RE = /ς/g
  * like: `İ` U+0130 is ordinary Turkish orthography, so on Turkish content most
  * text nodes fold code point at a time, on every keystroke while find is open.
  *
- * Verified equivalent to the unguarded form, and to the pre-#4507 form, over
- * every code point in the BMP and beyond — 0 disagreements in both directions
- * across all 1,112,064 scalar values.
+ * Verified equivalent to the unguarded form over every Unicode scalar value.
  */
 function foldForMatch(s: string): string {
   const lowered = s.toLowerCase()

@@ -2,7 +2,7 @@
  * SnippetHighlight — render a FTS5 `snippet()` string with #828 PUA
  * sentinel boundaries as React nodes (no `dangerouslySetInnerHTML`).
  *
- * Phase 1 / #828. The backend emits snippets shaped like
+ * The backend emits snippets shaped like
  *
  *   "kicked off the \u{E000}alpha\u{E001} review …"
  *
@@ -107,7 +107,7 @@ export interface SnippetHighlightProps {
 /**
  * Render a snippet string as alternating `<span>` / `<mark>` React nodes.
  * The marked spans carry the `.search-result-mark` class declared in
- * `src/index.css` (Phase 1).
+ * `src/index.css`.
  */
 export function SnippetHighlight({
   snippet,

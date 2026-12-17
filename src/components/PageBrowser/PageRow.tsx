@@ -81,8 +81,8 @@ export interface PageRowProps {
    */
   duplicateTitle: boolean
 
-  // ── Typed metadata primitives (Phase 1 IPC columns) ────────
-  /** Epoch-ms from `last_modified_at` (#109 Phase 2). `null` renders "never". */
+  // ── Typed metadata primitives (IPC columns) ────────
+  /** Epoch-ms from `last_modified_at`. `null` renders "never". */
   lastModifiedAt: number | null
   /** Inbound link count. Zero suppresses the badge. */
   inboundLinkCount: number
@@ -154,7 +154,7 @@ const YEAR_MS = 365 * DAY_MS
  * not import it elsewhere.
  */
 export function formatRelativeShort(
-  // #109 Phase 2: `lastModifiedAt` is INTEGER epoch-ms; still accept ISO
+  // `lastModifiedAt` is INTEGER epoch-ms; still accept ISO
   // strings for any other caller.
   value: string | number | null,
   now: number = Date.now(),

@@ -330,9 +330,8 @@ export function useAdvancedQuery(options: UseAdvancedQueryOptions): UseAdvancedQ
             titles,
           }
         } catch (e) {
-          // Preserve the pre-migration hook's observability: it logged every
-          // fetch failure via `logger.warn` before surfacing the error. Log
-          // here, then rethrow so TanStack captures it into `error`.
+          // Log every fetch failure, then rethrow so TanStack captures it into
+          // `error`.
           logger.warn('useAdvancedQuery', 'advanced query failed', { filtersKey }, e)
           throw e
         }

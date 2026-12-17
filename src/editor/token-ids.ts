@@ -1,5 +1,5 @@
 /**
- * Block ids that follow text (#5160 phase 5, #5691): the rules the *Edit as
+ * Block ids that follow text: the rules the *Edit as
  * Markdown* buffer (`source-buffer.ts`, one block per `line`) and page mode
  * (`page-mode/page-block-ids.ts`, one per `pageBlock`) share. A block's id
  * belongs to its first token, a character or, empty, its end, and follows it

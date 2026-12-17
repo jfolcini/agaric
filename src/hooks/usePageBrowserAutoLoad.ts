@@ -14,13 +14,8 @@
  *    `lastVisibleIndex` stays pinned at a low index.
  *
  * Both triggers short-circuit on `!hasMore || loading` so concurrent
- * firings collapse to one `loadMore()` call (which `usePaginatedQuery`
- * additionally guards on `nextCursor && !loading`). The
- * `<LoadMoreButton>` stays rendered as the a11y / no-JS / reduced-motion
- * fallback.
- *
- * Extracted verbatim from `PageBrowser.tsx` (#1263). Pure move — same
- * effects, same deps, same timing.
+ * firings collapse to one `loadMore()` call. The `<LoadMoreButton>` stays
+ * rendered as the a11y / no-JS / reduced-motion fallback.
  */
 
 import { type RefObject, useEffect, useEffectEvent } from 'react'

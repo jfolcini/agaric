@@ -108,7 +108,7 @@ function isLegacyGraphFilter(value: unknown): value is GraphFilter {
  * truth at the persistence boundary; `GraphView` / `applyGraphFilters` and the
  * `GraphFilter[]` prop contract are unchanged.
  *
- * A legacy stored value (pre-migration `GraphFilter[]`, lacking a `kind`
+ * A legacy stored value (a bare `GraphFilter[]`, lacking a `kind`
  * discriminant) is still accepted: it is read straight through as
  * `GraphFilter[]`, then re-persisted in canonical form on the next write.
  *

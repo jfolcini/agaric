@@ -102,11 +102,10 @@ function formatNamespacedLabel(title: string): {
  * (`searchPagesViaCache`'s fallback fetch, below) store the RAW title (`''`
  * for NULL content), matching the backend's `COALESCE(b.content, '')` so
  * `comparePageRows` sorts a NULL-content page exactly where a refetch would.
- * Baking `'Untitled'` into the stored title instead (the pre-#4138 shape)
- * made it sort under `U` locally and under `''` (first) on the backend — the
- * seed silently drifted from the comparator #4134/#4131 made exact. The
- * placeholder still needs to be SHOWN, so it is applied here, once, at
- * display time, rather than at every seed site.
+ * Baking `'Untitled'` into the stored title instead would sort it under `U`
+ * locally and under `''` (first) on the backend. The placeholder still needs
+ * to be SHOWN, so it is applied here, once, at display time, rather than at
+ * every seed site.
  *
  * `untitledOr` / `blockFirstLineOr` live in `@/lib/block-title` now (#4228)
  * — shared with the resolve-store BLOCK title seed (`searchBlockRefs`
@@ -126,7 +125,7 @@ function makePagePickerItem(id: string, title: string): PickerItem {
  * Lazily falls back to `listAllPagesInSpace` when the cache is empty,
  * populating `pagesListRef` as a side effect for subsequent calls.
  *
- * Phase 2 — the lazy fallback is scoped to the current space via
+ * The lazy fallback is scoped to the current space via
  * `spaceId`. Cross-space `[[ULID]]` targets that are already in the
  * document continue to resolve via the shared resolve cache, they just
  * don't appear as new suggestions.
@@ -139,10 +138,8 @@ async function searchPagesViaCache(
 ): Promise<PageRow[]> {
   let source = pagesListRef.current
   if (source.length === 0) {
-    // limit-clamp-followup — replaced the silently-clamped
-    // `listBlocks({ limit: 500 })` call with `listAllPagesInSpace`, the
-    // no-pagination IPC that returns every page in the space.
-    // b1 — `listAllPagesInSpace` is required-active: with no active space
+    // `listAllPagesInSpace` (the no-pagination IPC that returns every page in
+    // the space) is required-active: with no active space
     // there are no page suggestions to offer, so short-circuit to an empty
     // list instead of dispatching (a Global scope is rejected by the
     // backend).
@@ -436,7 +433,7 @@ function partitionPageRows(
  * than 5 results and the preloaded cache is non-empty, supplements the result
  * set from cache (deduped, capped at 20 total).
  *
- * Phase 2 — the FTS call is scoped to the current space.
+ * The FTS call is scoped to the current space.
  */
 async function searchPagesViaFts(q: string, pagesListRef: PagesListRef): Promise<PageRow[]> {
   // #2248 c — `searchBlocks` is space-scoped and rejects an empty scope. No

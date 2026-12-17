@@ -16,9 +16,9 @@
  * `|label` of #5160 D9 (`linkTokenRe` captures it as group 2), or `\|label` as
  * a table cell escapes it.
  *
- * #4551 — TWO token regexes live here now, mirroring the backend's split
+ * TWO token regexes live here, mirroring the backend's split
  * between `PAGE_LINK_RE` (`[[ULID]]` only) and `ULID_LINK_RE` (`[[ULID]]` OR
- * `((ULID))`, `src-tauri/agaric-store/src/cache/mod.rs:53-69`):
+ * `((ULID))`, `src-tauri/agaric-store/src/cache/mod.rs`):
  *
  *   - {@link linkTokenRe} — `PAGE_LINK_RE`-shaped. Its one consumer is
  *     `stripForFts` (`fts-text.ts`), which models
@@ -57,7 +57,7 @@ export function linkTokenRe(): RegExp {
 
 /**
  * Build a fresh `[[ULID]]` OR `((ULID))` scanner — byte-identical in shape to
- * the backend's `ULID_LINK_RE` (`src-tauri/agaric-store/src/cache/mod.rs:68`),
+ * the backend's `ULID_LINK_RE` (`src-tauri/agaric-store/src/cache/mod.rs`),
  * including its deliberate mixed-delimiter tolerance. See the module docblock
  * for why `scanLinkTargets` / `contentLinksTo` / `deriveLinkEdges` use this
  * one and `stripForFts` deliberately does not.

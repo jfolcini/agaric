@@ -319,7 +319,7 @@ export function foldForFtsIndex(s: string): string {
  * An empty needle admits every row. The `Contains` filter of
  * `list_backlinks_grouped` does NOT (`handlers/links.ts`), so that branch IS
  * reachable — and the backend
- * returns an EMPTY set there instead (`src-tauri/agaric-store/src/backlink/filters.rs:382`, `:957`, on
+ * returns an EMPTY set there instead (`src-tauri/agaric-store/src/backlink/filters.rs`, on
  * `query.trim().is_empty()`). Note `trim()`: a whitespace-only query is
  * blank to the backend and a three-space substring test here. Both gaps are
  * query-side, predate the #4022 seam, and are named at that call site.

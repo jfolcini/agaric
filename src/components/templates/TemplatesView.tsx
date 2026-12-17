@@ -54,7 +54,7 @@ interface TemplateItem {
  * hint row beneath the list so users discover them without reading source
  * comments: the first `SHOWN_VARIABLES` verbatim and a count of the rest. `token` is the literal syntax; `descKey` names the i18n
  * description shown in the ⓘ popover. Keep in sync with the `LEGACY_RESOLVERS`
- * token → resolver map in `expandTemplateVariables` (#1450 Phase 1), plus the
+ * Token → resolver map in `expandTemplateVariables`, plus the
  * `<% recording %>` placeholder, which `insertTemplateBlocks` reads.
  */
 const TEMPLATE_VARIABLES: ReadonlyArray<{ token: string; descKey: string }> = [

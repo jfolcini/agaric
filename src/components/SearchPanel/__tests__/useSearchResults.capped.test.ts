@@ -1,9 +1,7 @@
 /**
  * Cap-arithmetic tests for useSearchResults (#2634).
  *
- * The retired `usePaginatedQuery` capped accumulation at `maxItems` (5000) and
- * its `usePaginatedQuery.test.ts` covered that arithmetic. After the TanStack
- * migration the cap lives in `useSearchResults` itself (`hasMore` / `loadMore`
+ * The cap lives in `useSearchResults` itself (`hasMore` / `loadMore`
  * gated on `results.length < MAX_ITEMS`, `capped` latching once the set reaches
  * the cap with more pages available), so it needs its own coverage — the
  * panel-level `SearchPanel.capped.test.tsx` only asserts the NOTICE renders when

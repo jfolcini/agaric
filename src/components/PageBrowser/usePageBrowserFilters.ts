@@ -65,7 +65,7 @@ interface UsePageBrowserFiltersResult {
 export function usePageBrowserFilters(currentSpaceId: string | null): UsePageBrowserFiltersResult {
   const { t } = useTranslation()
 
-  // Phase 3 — compound filters. Chips live in a per-space store
+  // Compound filters. Chips live in a per-space store
   // (`usePageBrowserFiltersStore`) rather than local component state so they
   // survive a navigation round-trip — creating a page opens the editor, which
   // unmounts this view (`ViewDispatcher` is a `switch` over `currentView`) —
@@ -120,7 +120,7 @@ export function usePageBrowserFilters(currentSpaceId: string | null): UsePageBro
   )
   const wireFiltersKey = useMemo(() => JSON.stringify(wireFilters), [wireFilters])
 
-  // Phase 5 follow-up — consume the palette's "Reveal in Pages
+  // Consume the palette's "Reveal in Pages
   // view" handoff slot on mount. The slot is single-shot: we read it,
   // seed the filter, then clear it so a subsequent natural navigation
   // to Pages does not re-apply the old filter.

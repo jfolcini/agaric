@@ -43,7 +43,7 @@ export const OVERFLOW_TRIGGER_WIDTH_PX = 28
 /**
  * Reserve added to popover-trigger items (heading, code block) to absorb
  * width drift caused by the variable inner badge (level number /
- * Language label). Plan line 429-436.
+ * Language label).
  */
 export const POPOVER_TRIGGER_VARIABLE_RESERVE_PX = 24
 

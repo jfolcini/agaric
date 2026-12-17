@@ -9,7 +9,6 @@
  * previous inline implementation 1:1 — adding or removing a callback
  * here MUST also touch the matching dep array.
  *
- * Extracted from BlockTree.tsx as part of the Phase 3 structural carve-out.
  * The hook takes every individual callback as a separate parameter so the
  * memo deps stay observable at the call site (rather than hiding them
  * behind a single object — which would defeat the memo by changing

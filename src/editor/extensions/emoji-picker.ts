@@ -1,5 +1,5 @@
 /**
- * TipTap extension: `:` inline emoji picker (#130 Phase 2).
+ * TipTap extension: `:` inline emoji picker.
  *
  * The 6th suggestion trigger (after `@`, `[[`, `((`, `::`, `/`). Typing
  * `:shortcode` opens a fuzzy-matched emoji list; Enter/click replaces the
