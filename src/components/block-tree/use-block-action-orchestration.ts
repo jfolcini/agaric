@@ -12,14 +12,14 @@ import { pmEndOfFirstBlock } from '@/editor/types'
 import type { DeleteBlockOpts } from '@/editor/use-block-keyboard'
 import type { RovingEditorHandle } from '@/editor/use-roving-editor'
 import { announce } from '@/lib/announcer'
-import { unwrap } from '@/lib/app-error'
-import { commands, type OpRef } from '@/lib/bindings'
+import type { OpRef } from '@/lib/bindings'
 import { newBlockId } from '@/lib/block-id'
 import { logLatencySample } from '@/lib/latency-sample'
 import type { ListStyle } from '@/lib/list-style'
 import { clearListStyle, setListStyle } from '@/lib/list-style'
 import { logger } from '@/lib/logger'
 import { notify } from '@/lib/notify'
+import { setTodoState } from '@/lib/repeat-utils'
 import type { FlatBlock } from '@/lib/tree-utils'
 import type { MountedBlocks } from '@/lib/zoom-scope'
 import { useBlockStore } from '@/stores/blocks'
@@ -526,7 +526,7 @@ export function useBlockActionOrchestration({
     (blockId: string, state: string | null): Promise<void> =>
       pageStore.getState().optimisticWrite(blockId, () => ({
         patch: { todo_state: state },
-        send: async () => unwrap(await commands.setTodoState(blockId, state)).op_refs,
+        send: async () => (await setTodoState(blockId, state)).op_refs,
         failed: (err: unknown) => {
           // The rollback put back what `showTask` showed, which was never written.
           if (state !== null) showTask(blockId, state, null)

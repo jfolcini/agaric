@@ -192,16 +192,9 @@ test.describe('FilterHelperPopover +Filter (#1171 surface 3) @search', () => {
 // 4. JournalCalendarDropdown (journal date picker)
 // ===========================================================================
 //
-// JournalControls (src/components/journal/JournalControls.tsx) renders the
-// calendar icon button (aria-label "Open calendar picker",
-// journal.openCalendar / pages.ts:40) which toggles the
-// JournalCalendarDropdown. The dropdown is a non-modal role="dialog"
-// (JournalCalendarDropdown.tsx line 217, aria-label "Date picker"). It owns
-// its own Escape handler (lines 181-190) and restores focus to the opener on
-// unmount (lines 173-178). Selecting a non-selected, in-month day fires
-// onSelectDate (Calendar onSelect, line 233) → navigateToDate + close. The app
-// boots into the journal daily view, so the control is present without extra
-// navigation.
+// The date chip in JournalControls opens the calendar, a Popover holding a
+// role="dialog" labelled "Date picker". The app boots into the journal daily
+// view, so the chip is present without extra navigation.
 
 test.describe('JournalCalendarDropdown (#1171 surface 4) @journal', () => {
   test('open → pick a date → dropdown closes and focus restores to the calendar button', async ({
@@ -237,8 +230,7 @@ test.describe('JournalCalendarDropdown (#1171 surface 4) @journal', () => {
     await expect(day).toBeVisible()
     await day.click()
 
-    // Selecting a date unmounts the dropdown (setCalendarOpen(false)) — the
-    // change fired. Focus restores to the opener via the unmount effect.
+    // Selecting a date closes the calendar and focus returns to the opener.
     await expect(page.getByRole('dialog', { name: 'Date picker' })).toHaveCount(0)
     await expect(calBtn).toBeFocused()
   })
@@ -250,13 +242,12 @@ test.describe('JournalCalendarDropdown (#1171 surface 4) @journal', () => {
     await calBtn.click()
     await expect(page.getByRole('dialog', { name: 'Date picker' })).toBeVisible()
 
-    // The dropdown's own keydown handler closes on Escape (lines 181-190).
     await page.keyboard.press('Escape')
     await expect(page.getByRole('dialog', { name: 'Date picker' })).toHaveCount(0)
     await expect(calBtn).toBeFocused()
   })
 
-  test('outside-click (backdrop) closes the JournalCalendarDropdown', async ({ page }) => {
+  test('an outside click closes the JournalCalendarDropdown', async ({ page }) => {
     await waitForBoot(page)
 
     const calBtn = page.getByRole('button', { name: 'Open calendar picker' })
@@ -264,11 +255,24 @@ test.describe('JournalCalendarDropdown (#1171 surface 4) @journal', () => {
     const dropdown = page.getByRole('dialog', { name: 'Date picker' })
     await expect(dropdown).toBeVisible()
 
-    // The dropdown renders a fixed full-screen backdrop (role="presentation",
-    // line 213) whose onClick fires onClose. Click the top-left corner, away
-    // from the anchored calendar panel (which sits at the top-right).
+    // The top-left corner, away from the calendar at the top-right.
     await page.mouse.click(8, 8)
     await expect(page.getByRole('dialog', { name: 'Date picker' })).toHaveCount(0)
+  })
+
+  test('the click that closes the calendar also presses the control it lands on', async ({
+    page,
+  }) => {
+    await waitForBoot(page)
+    const dateDisplay = page.getByTestId('date-display')
+    const before = await dateDisplay.textContent()
+
+    await page.getByRole('button', { name: 'Open calendar picker' }).click()
+    await expect(page.getByRole('dialog', { name: 'Date picker' })).toBeVisible()
+
+    await page.getByRole('button', { name: 'Previous day' }).click()
+    await expect(page.getByRole('dialog', { name: 'Date picker' })).toHaveCount(0)
+    await expect(dateDisplay).not.toHaveText(before ?? '')
   })
 })
 

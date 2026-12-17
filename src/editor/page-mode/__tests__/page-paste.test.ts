@@ -82,6 +82,24 @@ function pasteHtml(ed: Editor, html: string, text: string): void {
   ed.view.dom.dispatchEvent(event)
 }
 
+/**
+ * Paste into `ed` and close it before the paste's HTML is read, then wait until the same paste,
+ * begun after it in a page left open, has landed: the closed page's read has finished by then.
+ */
+async function pasteThenClose(ed: Editor, html: string, text: string): Promise<void> {
+  pasteHtml(ed, html, text)
+  ed.destroy()
+  editor = null
+  const other = openPage([[B, 0, '']], idMinter())
+  try {
+    caret(other, 0, 0)
+    pasteHtml(other, html, text)
+    await vi.waitFor(() => expect(other.state.doc.textContent).not.toBe(''))
+  } finally {
+    other.destroy()
+  }
+}
+
 describe('pastedBlocks', () => {
   it('reads list items, nested ones one deeper, and the paragraph after them', () => {
     const blocks = pastedBlocks('- a\n  - b\n    - c\n- d\n\npara')
@@ -845,11 +863,11 @@ describe('HTML pasted in page mode', () => {
     const warn = vi.spyOn(logger, 'warn')
     const ed = open([[A, 0, '']])
     caret(ed, 0, 0)
-    pasteHtml(ed, '<ul><li>a</li><li>b</li></ul>', 'a\nb')
-    ed.destroy()
-    editor = null
+    const dispatch = vi.spyOn(ed.view, 'dispatch')
 
-    await new Promise((resolve) => setTimeout(resolve, 50))
+    await pasteThenClose(ed, '<ul><li>a</li><li>b</li></ul>', 'a\nb')
+
+    expect(dispatch).not.toHaveBeenCalled()
     expect(warn).not.toHaveBeenCalled()
     warn.mockRestore()
   })
@@ -857,11 +875,9 @@ describe('HTML pasted in page mode', () => {
   it('gives no list style once the page closed before the list was read', async () => {
     const { editor: ed, lists } = openWithLists([[A, 0, '']])
     caret(ed, 0, 0)
-    pasteHtml(ed, '<ul><li>a</li></ul>', 'a')
-    ed.destroy()
-    editor = null
 
-    await new Promise((resolve) => setTimeout(resolve, 50))
+    await pasteThenClose(ed, '<ul><li>a</li></ul>', 'a')
+
     expect(lists.styleOf(A)).toBe('none')
   })
 

@@ -21,6 +21,7 @@ import { axe } from 'vitest-axe'
 
 import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import { JournalCalendarDropdown } from '@/components/journal/JournalCalendarDropdown'
+import { Popover } from '@/components/ui/popover'
 import { __resetCalendarPageDatesForTests } from '@/hooks/useCalendarPageDates'
 import { useSpaceStore } from '@/stores/space'
 
@@ -45,7 +46,15 @@ const defaultProps = {
   currentDate: CURRENT_DATE,
   onSelectDate: vi.fn(),
   onSelectWeek: vi.fn(),
-  onClose: vi.fn(),
+}
+
+/** The dropdown is a `PopoverContent`: its opener (`JournalControls`) owns the root. */
+function renderOpen() {
+  return render(
+    <Popover open>
+      <JournalCalendarDropdown {...defaultProps} />
+    </Popover>,
+  )
 }
 
 /** Every `count_agenda_batch_by_source` call's `dates` payload, in call order. */
@@ -93,7 +102,7 @@ async function pageToNextMonth(user: ReturnType<typeof userEvent.setup>): Promis
 describe('JournalCalendarDropdown month paging (#3340)', () => {
   it('refetches the agenda indicators for the month the user paged to', async () => {
     const user = userEvent.setup()
-    render(<JournalCalendarDropdown {...defaultProps} />)
+    renderOpen()
 
     await waitFor(() => {
       expect(agendaFetchWindows()).toHaveLength(1)
@@ -120,7 +129,7 @@ describe('JournalCalendarDropdown month paging (#3340)', () => {
 
   it('refetches the journal-page highlights for the month the user paged to', async () => {
     const user = userEvent.setup()
-    render(<JournalCalendarDropdown {...defaultProps} />)
+    renderOpen()
 
     await waitFor(() => {
       expect(pageRangeFetches()).toHaveLength(1)
@@ -153,7 +162,7 @@ describe('JournalCalendarDropdown month paging (#3340)', () => {
       }),
     )
 
-    render(<JournalCalendarDropdown {...defaultProps} />)
+    renderOpen()
 
     const dialog = screen.getByRole('dialog', { name: /date picker/i })
     await waitFor(() => {
@@ -186,7 +195,7 @@ describe('JournalCalendarDropdown month paging (#3340)', () => {
       }),
     )
 
-    render(<JournalCalendarDropdown {...defaultProps} />)
+    renderOpen()
     await waitFor(() => {
       expect(agendaFetchWindows()).toHaveLength(1)
     })
@@ -203,7 +212,7 @@ describe('JournalCalendarDropdown month paging (#3340)', () => {
 
   it('has no a11y violations after paging to the next month', async () => {
     const user = userEvent.setup()
-    const { container } = render(<JournalCalendarDropdown {...defaultProps} />)
+    renderOpen()
 
     await waitFor(() => {
       expect(agendaFetchWindows()).toHaveLength(1)
@@ -213,7 +222,7 @@ describe('JournalCalendarDropdown month paging (#3340)', () => {
       expect(agendaFetchWindows()).toHaveLength(2)
     })
 
-    const results = await axe(container)
+    const results = await axe(screen.getByRole('dialog'))
     expect(results).toHaveNoViolations()
   })
 })

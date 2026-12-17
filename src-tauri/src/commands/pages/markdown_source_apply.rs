@@ -276,6 +276,7 @@ async fn apply_page_source_in_tx(
     names_created.extend(tags);
     let deletes = Box::pin(delete_dropped(&mut tx, &mut save, &base, &buffer)).await?;
     save.report.names_created = names_created;
+    warnings.append(&mut save.report.warnings);
     save.report.warnings = warnings;
     Ok((tx, save.report, deletes))
 }
@@ -1098,7 +1099,13 @@ async fn write_properties(
             &mut save.report.properties_deleted
         };
         *counter += 1;
-        set_todo_state_in_tx(tx, loro, save.device_id, id.to_owned(), prior, state).await?;
+        let set = set_todo_state_in_tx(tx, loro, save.device_id, id.to_owned(), prior, state);
+        if set.await?.repeat_needs_date {
+            save.report.warnings.push(
+                "a repeating task has no due or scheduled date, so no next occurrence was made"
+                    .to_owned(),
+            );
+        }
     }
     let set = apply_block_properties(
         tx,

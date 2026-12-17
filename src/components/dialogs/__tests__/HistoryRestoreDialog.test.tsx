@@ -10,6 +10,7 @@
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { axe } from 'vitest-axe'
 
 import { HistoryRestoreDialog } from '@/components/dialogs/HistoryRestoreDialog'
 import { announce } from '@/lib/announcer'
@@ -56,6 +57,19 @@ afterEach(() => {
 })
 
 describe('HistoryRestoreDialog', () => {
+  it('has no a11y violations when open', async () => {
+    render(
+      <HistoryRestoreDialog
+        open
+        onOpenChange={vi.fn()}
+        restoreTarget={TARGET}
+        onSuccess={vi.fn()}
+      />,
+    )
+    // The dialog portals out of the render container.
+    expect(await axe(document.body)).toHaveNoViolations()
+  })
+
   it('confirming the restore fires restorePageToOp and toasts success', async () => {
     const user = userEvent.setup()
     mockRestore.mockResolvedValue(ok({ ops_reverted: 3, non_reversible_skipped: 0 }))

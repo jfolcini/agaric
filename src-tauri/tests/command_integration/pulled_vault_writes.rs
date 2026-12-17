@@ -377,13 +377,14 @@ async fn pull(app: &Device, peer: &Device, block: &str) -> Duration {
         // restarts the scheduler's debounce.
         let due = pressed.is_none_or(|at| at.elapsed() > Duration::from_secs(2));
         if !held && due && !app.scheduler.has_active_session() {
-            // Refused while a session with the peer runs, which is a pull too.
+            // Answered `in_progress` while a session with the peer runs, which is a pull too.
             let _ = start_sync_inner(
                 &app.pools.read,
                 &app.scheduler,
                 &app.id,
                 peer.id.clone(),
                 true,
+                Box::new(|sink| sink),
             )
             .await;
             pressed = Some(Instant::now());

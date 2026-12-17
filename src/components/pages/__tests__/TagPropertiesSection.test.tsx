@@ -14,6 +14,7 @@ import { axe } from 'vitest-axe'
 
 import { TagPropertiesSection } from '@/components/pages/TagPropertiesSection'
 import { t } from '@/lib/i18n'
+import { invalidatePropertyCaches } from '@/lib/property-caches'
 import { queryClient } from '@/lib/query-client'
 import { dispatch } from '@/lib/tauri-mock/handlers'
 import { blocks, properties, SEED_IDS, seedBlocks } from '@/lib/tauri-mock/seed'
@@ -60,6 +61,41 @@ describe('TagPropertiesSection', () => {
 
     await user.click(await screen.findByRole('button', { name: removeLabel('context') }))
     await waitFor(() => expect(tagKeys()).toEqual(['project']))
+  })
+
+  it('offers a definition written elsewhere while the section is open', async () => {
+    const user = userEvent.setup()
+    render(<TagPropertiesSection tagId={WORK} />)
+    await user.click(await screen.findByRole('button', { name: t('property.addProperty') }))
+    expect(await screen.findByText('Project')).toBeInTheDocument()
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByText('Project')).not.toBeInTheDocument())
+
+    // A definition from sync or MCP reaches the app through the change feed's
+    // `property_defs` domain, which calls `invalidatePropertyCaches`.
+    await dispatch('create_property_def', {
+      spaceId: useSpaceStore.getState().currentSpaceId,
+      key: 'budget_code',
+      valueType: 'text',
+      options: null,
+      multiple: null,
+      description: null,
+    })
+    invalidatePropertyCaches()
+
+    await user.click(screen.getByRole('button', { name: t('property.addProperty') }))
+    expect(await screen.findByText('Budget Code')).toBeInTheDocument()
+  })
+
+  it('reports a failed read of the definitions', async () => {
+    mockedInvoke.mockImplementation(async (cmd: string, args?: InvokeArgs) => {
+      if (cmd === 'list_property_defs') return Promise.reject(new Error('defs down'))
+      return dispatch(cmd, args)
+    })
+    render(<TagPropertiesSection tagId={WORK} />)
+    await waitFor(() =>
+      expect(vi.mocked(toast.error)).toHaveBeenCalledWith(t('tagProperties.loadFailed')),
+    )
   })
 
   it('sets a value on the tagged blocks after confirming the counts', async () => {

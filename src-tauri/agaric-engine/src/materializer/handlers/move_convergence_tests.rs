@@ -64,8 +64,7 @@
 //! `sql_only_fallback::count()` counter, a monotonic `AtomicU64` shared by
 //! every test running in the SAME process. For why that read is still
 //! sound under `cargo nextest run` and NOT under concurrent plain
-//! `cargo test` — and why `[test-groups.spy-counter-serial]`'s
-//! `max-threads = 1` is not what supplies that — see
+//! `cargo test` — see
 //! `crate::loro::shared`'s module docs (the canonical statement,
 //! #3983); this file does not restate the mechanism.
 

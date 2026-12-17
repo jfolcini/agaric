@@ -27,6 +27,7 @@ import { JournalModeMenu } from '@/components/journal/JournalModeMenu'
 import { Button } from '@/components/ui/button'
 import { IconButton } from '@/components/ui/icon-button'
 import { Kbd } from '@/components/ui/kbd'
+import { Popover, PopoverTrigger } from '@/components/ui/popover'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { getDateLocale } from '@/lib/date-locale'
@@ -219,137 +220,137 @@ export function JournalControls(): React.ReactElement {
 
       {/* Date navigation — prev/next/date-display hidden in agenda mode (no
           date context), but Today + calendar stay visible so the user can
-          jump back into dated views.
-          `relative` anchors the calendar dropdown to the whole cluster: the
-          trigger is the date chip in dated modes and the standalone icon in
-          agenda/stream, and anchoring the popover to their shared parent lets
-          both use ONE dropdown instance (right-aligned to the cluster, which
-          is where it already sat when the icon was the only trigger). */}
-      <div className="relative flex min-w-0 items-center gap-1">
-        {/* Surface the current configurable bindings so users discover the
+          jump back into dated views. The calendar opens from the date chip in
+          dated modes and from the standalone icon in agenda/stream: one
+          Popover, whichever of the two is mounted is its trigger. */}
+      <Popover
+        open={calendarOpen}
+        onOpenChange={setCalendarOpen}
+        sheetTitle={t('journal.datePickerLabel')}
+      >
+        <div className="flex min-w-0 items-center gap-1">
+          {/* Surface the current configurable bindings so users discover the
             shortcuts without opening the KeyboardShortcuts sheet. */}
-        {!hidesDateNav && (
-          <>
-            <IconButton
-              variant="ghost"
-              size="icon-xs"
-              ariaLabel={navLabels.prev}
-              aria-keyshortcuts={toAriaKeyshortcuts(previousShortcut)}
-              tooltip={navLabels.prev}
-              shortcut={previousShortcut}
-              onClick={goPrev}
-              disabled={!canGoPrev}
-            >
-              <ChevronLeft />
-            </IconButton>
-            {/* The date IS the calendar trigger. It used to be inert text
+          {!hidesDateNav && (
+            <>
+              <IconButton
+                variant="ghost"
+                size="icon-xs"
+                ariaLabel={navLabels.prev}
+                aria-keyshortcuts={toAriaKeyshortcuts(previousShortcut)}
+                tooltip={navLabels.prev}
+                shortcut={previousShortcut}
+                onClick={goPrev}
+                disabled={!canGoPrev}
+              >
+                <ChevronLeft />
+              </IconButton>
+              {/* The date IS the calendar trigger. It used to be inert text
                 with a separate calendar IconButton pinned to the end of the
                 row; that button cost a further 44px on a phone, and the date
                 was already the thing a user taps at. Merging them is what
                 buys the row its last control. In agenda/stream (no date
                 chip) the standalone icon below takes over. */}
-            <Button
-              variant="ghost"
-              size="xs"
-              // `shrink` (the Button base is `shrink-0`) makes the chip the
-              // ONE elastic item on the row: every other control is a fixed
-              // width, so whatever the viewport cannot afford comes out of
-              // the date text, which truncates. That is what makes "no
-              // horizontal overflow" structural instead of a pixel budget
-              // that a longer locale string could blow.
-              className="min-w-0 shrink gap-1 text-sm font-medium max-sm:px-0! coarse:h-(--touch-target) coarse:min-w-(--touch-target)"
-              aria-label={`${dateDisplay} · ${t('journal.openCalendar')}`}
-              aria-expanded={calendarOpen}
-              aria-haspopup="dialog"
-              onClick={() => setCalendarOpen((o) => !o)}
-            >
-              <CalendarIcon className="max-sm:hidden" aria-hidden="true" />
-              <span
-                className="truncate max-sm:hidden lg:min-w-[100px] text-center"
-                data-testid="date-display"
-              >
-                {dateDisplay}
-              </span>
-              {/* Phone-width label. `aria-hidden` keeps it out of the
+              <PopoverTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="xs"
+                  // `shrink` (the Button base is `shrink-0`) makes the chip the
+                  // ONE elastic item on the row: every other control is a fixed
+                  // width, so whatever the viewport cannot afford comes out of
+                  // the date text, which truncates. That is what makes "no
+                  // horizontal overflow" structural instead of a pixel budget
+                  // that a longer locale string could blow.
+                  className="min-w-0 shrink gap-1 text-sm font-medium max-sm:px-0! coarse:h-(--touch-target) coarse:min-w-(--touch-target)"
+                  aria-label={`${dateDisplay} · ${t('journal.openCalendar')}`}
+                >
+                  <CalendarIcon className="max-sm:hidden" aria-hidden="true" />
+                  <span
+                    className="truncate max-sm:hidden lg:min-w-[100px] text-center"
+                    data-testid="date-display"
+                  >
+                    {dateDisplay}
+                  </span>
+                  {/* Phone-width label. `aria-hidden` keeps it out of the
                   accessible name (the `aria-label` above already carries the
                   full date) and out of axe's label-in-name comparison. */}
-              <span className="truncate sm:hidden" aria-hidden="true">
-                {getCompactDateDisplay()}
-              </span>
-            </Button>
-            <IconButton
-              variant="ghost"
-              size="icon-xs"
-              ariaLabel={navLabels.next}
-              aria-keyshortcuts={toAriaKeyshortcuts(nextShortcut)}
-              tooltip={navLabels.next}
-              shortcut={nextShortcut}
-              onClick={goNext}
-              disabled={!canGoNext}
-            >
-              <ChevronRight />
-            </IconButton>
-          </>
-        )}
-        {/* Always shown, on every mode and date: today's page is where most
+                  <span className="truncate sm:hidden" aria-hidden="true">
+                    {getCompactDateDisplay()}
+                  </span>
+                </Button>
+              </PopoverTrigger>
+              <IconButton
+                variant="ghost"
+                size="icon-xs"
+                ariaLabel={navLabels.next}
+                aria-keyshortcuts={toAriaKeyshortcuts(nextShortcut)}
+                tooltip={navLabels.next}
+                shortcut={nextShortcut}
+                onClick={goNext}
+                disabled={!canGoNext}
+              >
+                <ChevronRight />
+              </IconButton>
+            </>
+          )}
+          {/* Always shown, on every mode and date: today's page is where most
             writing happens, so the way back to it never moves or vanishes.
             Below `md` it is a ghost icon: the word squeezes the date chip to
             one letter on a 360px phone. `!` because the outline variant's own
             classes otherwise win on source order. */}
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              variant="outline"
-              size="xs"
-              className="max-md:border-transparent! max-md:bg-transparent! max-md:shadow-none! max-md:active:bg-accent/80! coarse:h-(--touch-target) coarse:min-w-(--touch-target)"
-              onClick={goToToday}
-              aria-label={t('journal.goToToday')}
-              aria-keyshortcuts={toAriaKeyshortcuts(todayShortcut)}
-            >
-              <House className="size-4 md:hidden" aria-hidden="true" />
-              <span className="max-md:hidden">{t('journal.today')}</span>
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>
-            {t('journal.goToToday')}{' '}
-            <Kbd keys={todayShortcut} className="ml-1" aria-hidden="true" />
-          </TooltipContent>
-        </Tooltip>
-        {/* Agenda / stream have no date chip to hang the picker on, so they
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="outline"
+                size="xs"
+                className="max-md:border-transparent! max-md:bg-transparent! max-md:shadow-none! max-md:active:bg-accent/80! coarse:h-(--touch-target) coarse:min-w-(--touch-target)"
+                onClick={goToToday}
+                aria-label={t('journal.goToToday')}
+                aria-keyshortcuts={toAriaKeyshortcuts(todayShortcut)}
+              >
+                <House className="size-4 md:hidden" aria-hidden="true" />
+                <span className="max-md:hidden">{t('journal.today')}</span>
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>
+              {t('journal.goToToday')}{' '}
+              <Kbd keys={todayShortcut} className="ml-1" aria-hidden="true" />
+            </TooltipContent>
+          </Tooltip>
+          {/* Agenda / stream have no date chip to hang the picker on, so they
             keep the standalone calendar icon. Every other mode reaches the
             same dropdown through the date chip above. */}
-        {hidesDateNav && (
-          <IconButton
-            variant="ghost"
-            size="icon-xs"
-            ariaLabel={t('journal.openCalendar')}
-            tooltip={t('journal.openCalendar')}
-            aria-expanded={calendarOpen}
-            aria-haspopup="dialog"
-            onClick={() => setCalendarOpen((o) => !o)}
-          >
-            <CalendarIcon />
-          </IconButton>
-        )}
-        {calendarOpen && (
-          <Suspense fallback={null}>
-            <JournalCalendarDropdown
-              currentDate={currentDate}
-              onSelectDate={(day) => {
-                navigateToDate(day, 'daily')
-                setCalendarOpen(false)
-              }}
-              onSelectWeek={(dates) => {
-                if (dates.length > 0) {
-                  navigateToDate(dates[0] as Date, 'weekly')
+          {hidesDateNav && (
+            <PopoverTrigger asChild>
+              <IconButton
+                variant="ghost"
+                size="icon-xs"
+                ariaLabel={t('journal.openCalendar')}
+                tooltip={t('journal.openCalendar')}
+              >
+                <CalendarIcon />
+              </IconButton>
+            </PopoverTrigger>
+          )}
+          {calendarOpen && (
+            <Suspense fallback={null}>
+              <JournalCalendarDropdown
+                currentDate={currentDate}
+                onSelectDate={(day) => {
+                  navigateToDate(day, 'daily')
                   setCalendarOpen(false)
-                }
-              }}
-              onClose={() => setCalendarOpen(false)}
-            />
-          </Suspense>
-        )}
-      </div>
+                }}
+                onSelectWeek={(dates) => {
+                  if (dates.length > 0) {
+                    navigateToDate(dates[0] as Date, 'weekly')
+                    setCalendarOpen(false)
+                  }
+                }}
+              />
+            </Suspense>
+          )}
+        </div>
+      </Popover>
     </div>
   )
 }
