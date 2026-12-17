@@ -671,7 +671,13 @@ describe('useJournalAutoCreate', () => {
   describe('when the today probe fails', () => {
     it('logs a warning and does not create the page', async () => {
       const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {})
-      mockedInvoke.mockRejectedValue(new Error('probe down'))
+      mockedInvoke.mockImplementation(
+        mockInvokeCommands({
+          get_journal_page_by_date: () => {
+            throw new Error('probe down')
+          },
+        }),
+      )
       const opts = makeOptions()
       renderHook(() => useJournalAutoCreate(opts))
       await waitFor(() => {
