@@ -308,7 +308,7 @@ export function GraphView(): React.ReactElement {
       .listAllTagsInSpace(requireActiveScope(currentSpaceId))
       .then(unwrap)
       .then((result) => {
-        if (!cancelled) setTags(result ?? [])
+        if (!cancelled) setTags(result)
       })
       .catch((err) => {
         if (cancelled) return

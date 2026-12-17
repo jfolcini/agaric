@@ -88,9 +88,11 @@ export function computeNextSyncDelay(current: number, hadFailure: boolean): numb
  */
 type SessionEnd = 'complete' | 'failed' | 'reported'
 
+/** `busy`: a session with the peer was already running, so none was queued (#7457). */
+type PeerSyncOutcome = 'synced' | 'busy' | 'failed'
+
 /**
- * Syncs a single peer with a timeout guard. Returns `true` on success, `false`
- * on failure.
+ * Syncs a single peer with a timeout guard.
  *
  * #6870: while a pressed sync runs its peer is in `pressedSyncPeers`, so a
  * failure the backend reports on `sync:error` is toasted there; one it does not
@@ -105,6 +107,9 @@ type SessionEnd = 'complete' | 'failed' | 'reported'
  *
  * #6523: `pressed` also tells the backend to dial a peer it is backing off
  * from, so the press reports that dial. The tick leaves the backoff alone.
+ *
+ * #7457: a peer the daemon is already syncing with is answered `in_progress`
+ * and gets no channel, so a press is answered at once and is no failure.
  *
  * Per-peer failures are transient (network, peer-offline, timeout)
  * so the failure toast carries a Retry action that re-runs `startSync`
@@ -122,7 +127,7 @@ async function syncOnePeerWithToast(
   peer: PeerRef,
   shouldToast: () => boolean = () => true,
   pressed = false,
-): Promise<boolean> {
+): Promise<PeerSyncOutcome> {
   const peerId = peer.peer_id
   if (pressed) pressedSyncPeers.add(peerId)
   try {
@@ -131,7 +136,7 @@ async function syncOnePeerWithToast(
     const sessionEnd = new Promise<SessionEnd>((resolve) => {
       endSession = resolve
     })
-    const run = async (): Promise<SessionEnd> => {
+    const run = async (): Promise<SessionEnd | 'busy'> => {
       const onProgress = (update: SyncProgressUpdate) => {
         store.recordPeerProgress(peerId, update)
         if (update.kind === 'sync') {
@@ -149,17 +154,26 @@ async function syncOnePeerWithToast(
           if (update.state === 'error') endSession(unanswered ? 'failed' : 'reported')
         }
       }
-      await startSync(peerId, onProgress, pressed)
+      const { state } = await startSync(peerId, onProgress, pressed)
+      if (state === 'in_progress') return 'busy'
       return pressed ? sessionEnd : 'complete'
     }
     const ending = await runWithTimeout(run(), SYNC_TIMEOUT_MS, new Error('Sync timeout'))
-    if (ending === 'reported') return false
+    if (ending === 'busy') {
+      if (pressed) {
+        notify.info(i18n.t('sync.alreadySyncing', { name: peerDisplayName(peer) }), {
+          id: `sync-peer-busy:${peerId}`,
+        })
+      }
+      return 'busy'
+    }
+    if (ending === 'reported') return 'failed'
     if (ending === 'failed') throw new Error('Sync session failed')
-    return true
+    return 'synced'
   } catch {
     // #748: a superseded (resume-invalidated) run swallows its toast but
     // still reports failure so the caller's backoff bookkeeping is honest.
-    if (!pressed || !shouldToast()) return false
+    if (!pressed || !shouldToast()) return 'failed'
     notify.error(i18n.t('sync.failedForDevice', { name: peerDisplayName(peer) }), {
       // One toast per peer: a second press on a peer that still fails
       // updates it rather than stacking another.
@@ -173,29 +187,26 @@ async function syncOnePeerWithToast(
         },
       },
     })
-    return false
+    return 'failed'
   } finally {
     if (pressed) pressedSyncPeers.delete(peerId)
   }
 }
 
 /**
- * Syncs every peer at once. Returns `true` if any peer failed.
+ * Syncs every peer at once.
  *
  * #6551: at once, not one by one, because one `start_sync` wakes a daemon round
  * with every paired peer. Every peer's channel is registered before that round
  * starts; one by one, a later peer's session from the first round could still
- * be running and refuse its `start_sync` as already in progress.
+ * be running, which answers its `start_sync` `in_progress` with no channel.
  */
 async function syncAllPeers(
   peers: ReadonlyArray<PeerRef>,
   shouldToast: () => boolean,
   pressed: boolean,
-): Promise<boolean> {
-  const results = await Promise.all(
-    peers.map((peer) => syncOnePeerWithToast(peer, shouldToast, pressed)),
-  )
-  return results.includes(false)
+): Promise<PeerSyncOutcome[]> {
+  return Promise.all(peers.map((peer) => syncOnePeerWithToast(peer, shouldToast, pressed)))
 }
 
 /**
@@ -278,7 +289,8 @@ export function useSyncTrigger() {
           setState('idle')
           return
         }
-        hadFailure = await syncAllPeers(peers, shouldToast, userInitiated)
+        const outcomes = await syncAllPeers(peers, shouldToast, userInitiated)
+        hadFailure = outcomes.includes('failed')
         if (!mountedRef.current) return
         intervalRef.current = computeNextSyncDelay(intervalRef.current, hadFailure)
         // #4305 — the confirmation belongs to the button press, not to the
@@ -286,7 +298,8 @@ export function useSyncTrigger() {
         // want "Sync completed" read out once a minute either.
         if (userInitiated && !hadFailure) {
           setState('idle')
-          notify.success(i18n.t('device.syncComplete'))
+          // A peer still syncing has its own toast; its session has not completed.
+          if (!outcomes.includes('busy')) notify.success(i18n.t('device.syncComplete'))
         } else if (userInitiated && useSyncStore.getState().state === 'syncing') {
           // A session that never reported (timed out) leaves the press's own `syncing`.
           setState('idle')

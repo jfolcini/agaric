@@ -9,7 +9,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { withOps } from '@/__tests__/fixtures'
 import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
-import type { PropertyDefinition } from '@/lib/bindings'
+import type { PropertyDefinition, PropertyList } from '@/lib/bindings'
 import { enexNoteToMarkdown, type EnexNote } from '@/lib/enex-import'
 import { t } from '@/lib/i18n'
 import { jexNoteToMarkdown, type JexNote } from '@/lib/jex-import'
@@ -999,6 +999,166 @@ describe('restoring a space file', () => {
     )
   })
 
+  // #7454 — a tag's colour and offered keys come back on the tag of its name.
+  describe('tags', () => {
+    type Props = Map<string, { value_text: string | null; value_list: PropertyList | null }>
+
+    /**
+     * Serve the space's tags as the backend keeps them: `create_block` of a tag
+     * answers the one of that name or makes it, and each tag's properties are
+     * kept by id. `refused` names tags whose properties cannot be written.
+     */
+    function serveTags(tags: Map<string, Props>, refused: readonly string[] = []): void {
+      const names = () => [...tags.keys()]
+      const nameOf = (id: string) => names()[Number(id.slice('TAG'.length))] ?? ''
+      const row = (
+        key: string,
+        value: { value_text: string | null; value_list: PropertyList | null },
+      ) => ({
+        key,
+        value_num: null,
+        value_date: null,
+        value_ref: null,
+        value_bool: null,
+        ...value,
+      })
+      vi.mocked(invoke).mockImplementation(
+        mockInvokeCommands({
+          list_property_defs: () => ({
+            items: [],
+            next_cursor: null,
+            has_more: false,
+            total_count: 0,
+          }),
+          create_block: (args) => {
+            expect(args['blockType']).toBe('tag')
+            expect(args['scope']).toEqual({ kind: 'active', space_id: 'SPACE' })
+            const name = args['content'] as string
+            if (!tags.has(name)) tags.set(name, new Map())
+            return withOps({ id: `TAG${names().indexOf(name)}` }) as never
+          },
+          get_properties: (args) =>
+            [...(tags.get(nameOf(args['blockId'] as string)) ?? new Map())].map(([key, value]) =>
+              row(key, value),
+            ),
+          set_property: (args) => {
+            const name = nameOf(args['blockId'] as string)
+            if (refused.includes(name)) {
+              return Promise.reject({ kind: 'validation', message: `cannot set ${name}` })
+            }
+            const value = args['value'] as { value_text: string | null; value_list?: PropertyList }
+            tags.get(name)?.set(args['key'] as string, {
+              value_text: value.value_text,
+              value_list: value.value_list ?? null,
+            })
+            return withOps({ id: args['blockId'] }) as never
+          },
+        }),
+      )
+    }
+
+    /** Each tag's colour and offered keys, re-queried by name. */
+    async function tagSettings(
+      tags: Map<string, Props>,
+    ): Promise<Record<string, { color?: string | null; properties?: PropertyList | null }>> {
+      const out: Record<string, { color?: string | null; properties?: PropertyList | null }> = {}
+      for (const [index, name] of [...tags.keys()].entries()) {
+        const rows = (await invoke('get_properties', { blockId: `TAG${index}` })) as Array<{
+          key: string
+          value_text: string | null
+          value_list: PropertyList | null
+        }>
+        const color = rows.find((r) => r.key === 'color')?.value_text
+        const properties = rows.find((r) => r.key === 'tag_properties')?.value_list
+        out[name] = {
+          ...(color === undefined ? {} : { color }),
+          ...(properties === undefined ? {} : { properties }),
+        }
+      }
+      return out
+    }
+
+    it('gives each tag of the space file its colour and offered keys, making the tag it lacks', async () => {
+      const tags = new Map<string, Props>()
+      serveTags(tags)
+
+      const restored = await restoreSpaceFile(
+        spaceFile({
+          propertyDefinitions: [],
+          titles: {},
+          tags: [
+            { name: 'work', color: 'accent-blue', properties: ['effort', 'owner'] },
+            { name: 'work/meeting', properties: ['agenda'] },
+            { name: 'red', color: '#ff0000' },
+          ],
+        }),
+        'SPACE',
+      )
+
+      expect(restored.warnings).toEqual([])
+      expect(await tagSettings(tags)).toEqual({
+        work: { color: 'accent-blue', properties: ['effort', 'owner'] },
+        'work/meeting': { properties: ['agenda'] },
+        red: { color: '#ff0000' },
+      })
+    })
+
+    it('leaves alone the colour and offered keys a tag of the space already holds', async () => {
+      const tags = new Map<string, Props>([
+        [
+          'work',
+          new Map([
+            ['color', { value_text: 'accent-green', value_list: null }],
+            ['tag_properties', { value_text: null, value_list: ['mine'] }],
+          ]),
+        ],
+      ])
+      serveTags(tags)
+
+      await restoreSpaceFile(
+        spaceFile({
+          propertyDefinitions: [],
+          titles: {},
+          tags: [{ name: 'work', color: 'accent-blue', properties: ['effort'] }],
+        }),
+        'SPACE',
+      )
+
+      expect(await tagSettings(tags)).toEqual({
+        work: { color: 'accent-green', properties: ['mine'] },
+      })
+    })
+
+    it('warns of and logs a tag it cannot restore, and restores the others', async () => {
+      const tags = new Map<string, Props>()
+      serveTags(tags, ['bad'])
+      const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {})
+
+      const restored = await restoreSpaceFile(
+        spaceFile({
+          propertyDefinitions: [],
+          titles: {},
+          tags: [
+            { name: 'bad', color: 'accent-blue' },
+            { name: 'good', color: 'accent-red' },
+          ],
+        }),
+        'SPACE',
+      )
+
+      expect(restored.warnings).toEqual([
+        t('data.importTagFailed', { name: 'bad', reason: 'cannot set bad' }),
+      ])
+      expect(await tagSettings(tags)).toEqual({ bad: {}, good: { color: 'accent-red' } })
+      expect(warn).toHaveBeenCalledWith(
+        'vault-import',
+        'tag restore failed',
+        { name: 'bad' },
+        { kind: 'validation', message: 'cannot set bad' },
+      )
+    })
+  })
+
   it.each([
     ['titles that are a string', { propertyDefinitions: [], titles: 'ab' }, 'not a space file'],
     [
@@ -1007,6 +1167,27 @@ describe('restoring a space file', () => {
       'not a space file',
     ],
     ['a null definition', { propertyDefinitions: [null], titles: {} }, 'not a property definition'],
+    [
+      'a tag without a name',
+      { propertyDefinitions: [], titles: {}, tags: [{ color: 'accent-blue' }] },
+      'not a tag',
+    ],
+    [
+      'a colour that is no string',
+      { propertyDefinitions: [], titles: {}, tags: [{ name: 'a', color: 1 }] },
+      'not a tag',
+    ],
+    [
+      'an offered key that is no string',
+      { propertyDefinitions: [], titles: {}, tags: [{ name: 'a', properties: ['k', 1] }] },
+      'not a tag',
+    ],
+    [
+      'tags that are no list',
+      { propertyDefinitions: [], titles: {}, tags: {} },
+      'not a space file',
+    ],
+
     [
       'a flag that is not a boolean',
       {

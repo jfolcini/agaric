@@ -36,7 +36,7 @@ Tags are first-class entities — each tag is a record with its own page in the 
   Every block tagged with the tag directly, attached or written inline, then shows each listed key it does not hold as an empty row of the key's type, marked *from #tag*, in the property drawer and the page's Properties table; nothing is written until you fill a row, and its × hides it for now.
   A tag nested under another, `book/novel` under `book`, also offers the keys `book` lists, at any depth and whether or not `book` exists as a tag; a key two tags list shows once, from the first by name.
   A block that only inherits the tag, a block in the Trash, a template page and a saved view are offered nothing.
-  The list is not exported, since a tag has no file, and renaming or merging a key does not rewrite it: the tag then offers the old key, as a text row.
+  The list travels in a space export's `.agaric/space.json`, since a tag has no file ([import-export.md](import-export.md#export-as-zip-settings--data)), and renaming or merging a key does not rewrite it: the tag then offers the old key, as a text row.
 - **Set on tagged blocks**: the same section sets one of the tag's keys on every block tagged with it: pick the key (not a page reference, nor a key that holds several values) and a value, and, if you want, *Also blocks tagged with nested tags* and *Overwrite existing values* (off: only blocks without the key get it).
   The confirmation counts the blocks that will get it and, with overwrite, the values that will change; a block already holding that value is not counted, and when nothing would change a toast says so.
   Confirming writes them all at once, and the toast's Undo takes every block back, an overwritten value included.
@@ -52,7 +52,7 @@ Tags are first-class entities — each tag is a record with its own page in the 
   The hierarchy is read from the names alone, so renaming a tag moves it.
   Nothing is written to the block: tagging one `projects/website` does not attach `projects`, and a tag's own page lists and counts only the blocks carrying that exact tag.
 - **Tag colour**: assign a colour in the Tags view; the chip uses it everywhere.
-  The colour is the tag's `color` property, so it syncs to your other devices and survives a reinstall.
+  The colour is the tag's `color` property, so it syncs to your other devices, survives a reinstall, and travels in a space export.
 - **Usage count**: the Tags view shows how many pages and blocks carry each tag, attached or written inline: the rows the tag's own page lists.
   A template page and the blocks on it are not counted, as that page leaves them out.
 - **Rename**: edit the title in the Tags view → tag page header, or rename the tag's notes page within `Tag/`: `Tag/old` to `Tag/new` renames the tag to `new`.

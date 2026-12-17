@@ -35,10 +35,9 @@ edition = "2024"
 rust-version = "1.98"
 license = "GPL-3.0-or-later"
 publish = false
-# Two binaries in this crate — `agaric` (the Tauri app, implicit via
-# src/main.rs) and `agaric-mcp` (the MCP stub, explicit [[bin]] entry
-# further down). `cargo tauri build` needs an unambiguous main-binary
-# pointer when multiple targets exist.
+# Two binaries in this crate — `agaric` (the Tauri app) and `agaric-mcp`
+# (the MCP stub), both [[bin]] entries further down. `cargo tauri build`
+# needs an unambiguous main-binary pointer when multiple targets exist.
 default-run = "agaric"
 # `tests/` is the `agaric-tests` package, which holds this crate's integration
 # tests; discovering its binaries here would build them twice.
@@ -683,9 +682,15 @@ name = "loro_vs_sql_reads"
 harness = false
 required-features = ["test-util"]
 
-# Stdio ↔ MCP socket bridge binary shipped alongside the Tauri app.
-# The main Tauri binary is `src/main.rs` (auto-detected); this extra bin is
-# a small standalone forwarder that MCP clients spawn as a stdio subprocess.
+# The Tauri app. It has no tests, and a test target would link one more
+# binary for nothing.
+[[bin]]
+name = "agaric"
+path = "src/main.rs"
+test = false
+
+# Stdio ↔ MCP socket bridge binary shipped alongside the Tauri app: a small
+# standalone forwarder that MCP clients spawn as a stdio subprocess.
 [[bin]]
 name = "agaric-mcp"
 path = "src/bin/agaric-mcp.rs"

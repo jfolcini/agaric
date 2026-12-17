@@ -97,8 +97,6 @@ export const NO_PATHS = {
 export const EMBEDDED_SOURCES = [
   // Sanctioned raw-transaction sites. Mixed exact paths and `**` globs.
   ['scripts/check-raw-tx.mjs', 'ALLOWLIST_GLOBS', '.'],
-  // Sanctioned raw `localStorage` seams.
-  ['scripts/check-raw-local-storage.mjs', 'EXEMPT_FILES', '.'],
   // Components allowed to have no IPC error-path test.
   ['scripts/check-ipc-error-path.mjs', 'NO_TEST_ALLOWLIST', '.'],
 ]

@@ -41,7 +41,8 @@ import {
 import { holdsLogseqQuery, logseqTagNames, translateLogseqQueries } from '@/lib/logseq-query'
 import { isNotionExport, notionToMarkdown, stripNotionIds } from '@/lib/notion-import'
 import { type OrgLinkTargets, type OrgPage, orgToMarkdown } from '@/lib/org-import'
-import { listAllPropertyDefs } from '@/lib/property-save-utils'
+import { listAllPropertyDefs, savePropertyList } from '@/lib/property-save-utils'
+import { requireActiveScope } from '@/lib/space-scope'
 
 /**
  * Source format accepted by the `import_bibliography` command (#1454).
@@ -114,8 +115,10 @@ export const SPACE_FILE_PATH = `${AGARIC_DIR}space.json`
  * The contents of {@link SPACE_FILE_PATH}: the space's name (only an
  * all-spaces export writes it), its own property definitions (`multiple` only
  * on one that holds several values, #6741, `description` only on one that has
- * one), and the title of each file whose
- * path does not read back as it ({@link pathTitle}), keyed by that path.
+ * one), the title of each file whose
+ * path does not read back as it ({@link pathTitle}), keyed by that path, and
+ * each tag that has a colour or offers its blocks keys (`tag_properties`),
+ * which no note carries (#7454; absent from an older export).
  */
 export interface SpaceFile {
   name?: string
@@ -127,6 +130,33 @@ export interface SpaceFile {
     description?: string
   }[]
   titles: Record<string, string>
+  tags?: SpaceTag[]
+}
+
+/** A tag of a {@link SpaceFile}: its name, its colour and the keys it offers, each only when set. */
+export interface SpaceTag {
+  name: string
+  color?: string
+  properties?: string[]
+}
+
+/** `value` as a {@link SpaceTag}, or a thrown `TypeError` when it is not one. */
+function parseSpaceTag(value: unknown): SpaceTag {
+  if (
+    !isRecord(value) ||
+    typeof value['name'] !== 'string' ||
+    (value['color'] !== undefined && typeof value['color'] !== 'string') ||
+    (value['properties'] !== undefined &&
+      (!Array.isArray(value['properties']) ||
+        !value['properties'].every((key) => typeof key === 'string')))
+  ) {
+    throw new TypeError('not a tag')
+  }
+  return {
+    name: value['name'],
+    ...(typeof value['color'] === 'string' ? { color: value['color'] } : {}),
+    ...(Array.isArray(value['properties']) ? { properties: value['properties'] as string[] } : {}),
+  }
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -162,19 +192,24 @@ function parseSpaceFile(text: string): SpaceFile {
   if (!isRecord(titles) || !Object.values(titles).every((title) => typeof title === 'string')) {
     throw new TypeError('not a space file')
   }
+  const tags = value['tags']
+  if (tags !== undefined && !Array.isArray(tags)) throw new TypeError('not a space file')
   const name = value['name']
   return {
     ...(typeof name === 'string' ? { name } : {}),
     propertyDefinitions,
     titles: titles as Record<string, string>,
+    ...(tags === undefined ? {} : { tags: tags.map(parseSpaceTag) }),
   }
 }
 
 /**
  * Restore a folder pick's {@link SPACE_FILE_PATH} into `spaceId`: create each
  * definition the space lacks (one it has is left alone), so the notes' typed
- * values land typed, and answer the recorded titles by path. Each failure is
- * logged and answered as a warning; the notes import either way.
+ * values land typed, give each listed tag, made when the space lacks it, the
+ * colour and offered keys it lacks, and answer the recorded titles by path.
+ * Each failure is logged and answered as a warning; the notes import either
+ * way.
  */
 export async function restoreSpaceFile(
   files: readonly VaultEntry[],
@@ -218,7 +253,42 @@ export async function restoreSpaceFile(
     logger.warn('vault-import', 'property definitions unreadable', undefined, err)
     warnings.push(t('data.importSpaceFileFailed', { reason: formatErrorForDisplay(err) }))
   }
+  for (const tag of space.tags ?? []) {
+    try {
+      await restoreTag(tag, spaceId)
+    } catch (err) {
+      logger.warn('vault-import', 'tag restore failed', { name: tag.name }, err)
+      warnings.push(
+        t('data.importTagFailed', { name: tag.name, reason: formatErrorForDisplay(err) }),
+      )
+    }
+  }
   return { titles: new Map(Object.entries(space.titles)), warnings }
+}
+
+/**
+ * Give the tag `tag` names in `spaceId` the colour and offered keys it lacks;
+ * creating a tag the space holds answers that tag.
+ */
+async function restoreTag(tag: SpaceTag, spaceId: string): Promise<void> {
+  const { id } = unwrap(
+    await commands.createBlock('tag', tag.name, null, null, requireActiveScope(spaceId), null),
+  )
+  const held = new Set(unwrap(await commands.getProperties(id)).map((row) => row.key))
+  if (tag.color !== undefined && !held.has('color')) {
+    unwrap(
+      await commands.setProperty(id, 'color', {
+        value_text: tag.color,
+        value_num: null,
+        value_date: null,
+        value_ref: null,
+        value_bool: null,
+      }),
+    )
+  }
+  if (tag.properties !== undefined && tag.properties.length > 0 && !held.has('tag_properties')) {
+    await savePropertyList(id, 'tag_properties', tag.properties)
+  }
 }
 
 /** One space of an all-spaces export: its name and its folder's files. */

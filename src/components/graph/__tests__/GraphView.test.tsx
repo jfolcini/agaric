@@ -23,6 +23,8 @@ import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
+import { makePageHeading } from '@/__tests__/fixtures'
+import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import {
   clearGraphCache,
   getGraphCacheEntry,
@@ -33,6 +35,7 @@ import {
   setGraphLayoutEntry,
 } from '@/components/graph/GraphView'
 import { useShouldShowMobileChrome } from '@/hooks/useShouldShowMobileChrome'
+import type { PageHeading, PageLink, PageLinksResponse } from '@/lib/bindings'
 import {
   _resetBlockPropertyEventsForTest,
   getBlockPropertyInvalidationKey,
@@ -279,9 +282,9 @@ const mockedInvoke = vi.mocked(invoke)
  * pass `overrides` to simulate a fetch where the backend edge cap fired.
  */
 function linksOf(
-  edges: Array<Record<string, unknown>>,
+  edges: PageLink[],
   overrides?: { total?: number; truncated?: boolean },
-) {
+): PageLinksResponse {
   return {
     edges,
     total: overrides?.total ?? edges.length,
@@ -341,12 +344,14 @@ describe('GraphView', () => {
   })
 
   it('shows empty state when no pages exist', async () => {
-    mockedInvoke.mockImplementation((cmd: string) => {
-      if (cmd === 'list_all_pages_in_space') return Promise.resolve([])
-      if (cmd === 'list_page_links') return Promise.resolve(linksOf([]))
-      if (cmd === 'list_template_page_ids_in_space') return Promise.resolve([])
-      return Promise.resolve(null)
-    })
+    mockedInvoke.mockImplementation(
+      mockInvokeCommands({
+        list_all_pages_in_space: () => [],
+        list_page_links: () => linksOf([]),
+        list_template_page_ids_in_space: () => [],
+        list_all_tags_in_space: () => [],
+      }),
+    )
 
     render(<GraphView />)
 
@@ -356,21 +361,23 @@ describe('GraphView', () => {
   it('renders SVG when pages and links are loaded', async () => {
     const pagesResponse = {
       items: [
-        { id: 'page-1', content: 'Page One', block_type: 'page' },
-        { id: 'page-2', content: 'Page Two', block_type: 'page' },
+        makePageHeading({ id: 'page-1', content: 'Page One' }),
+        makePageHeading({ id: 'page-2', content: 'Page Two' }),
       ],
       next_cursor: null,
       has_more: false,
       total_count: null,
     }
-    const linksResponse = [{ source_id: 'page-1', target_id: 'page-2' }]
+    const linksResponse = [{ source_id: 'page-1', target_id: 'page-2', ref_count: 1 }]
 
-    mockedInvoke.mockImplementation((cmd: string) => {
-      if (cmd === 'list_all_pages_in_space') return Promise.resolve(pagesResponse.items)
-      if (cmd === 'list_page_links') return Promise.resolve(linksOf(linksResponse))
-      if (cmd === 'list_template_page_ids_in_space') return Promise.resolve([])
-      return Promise.resolve(null)
-    })
+    mockedInvoke.mockImplementation(
+      mockInvokeCommands({
+        list_all_pages_in_space: () => pagesResponse.items,
+        list_page_links: () => linksOf(linksResponse),
+        list_template_page_ids_in_space: () => [],
+        list_all_tags_in_space: () => [],
+      }),
+    )
 
     render(<GraphView />)
 
@@ -387,16 +394,17 @@ describe('GraphView', () => {
 
   it('hides journal pages by default in a space with no stored filters (#5370)', async () => {
     localStorage.removeItem('agaric:graph-filters:SPACE_TEST')
-    mockedInvoke.mockImplementation((cmd: string) => {
-      if (cmd === 'list_all_pages_in_space')
-        return Promise.resolve([
-          { id: 'page-1', content: 'Page One', block_type: 'page' },
-          { id: 'journal', content: '2026-10-08', block_type: 'page' },
-        ])
-      if (cmd === 'list_page_links') return Promise.resolve(linksOf([]))
-      if (cmd === 'list_template_page_ids_in_space') return Promise.resolve([])
-      return Promise.resolve(null)
-    })
+    mockedInvoke.mockImplementation(
+      mockInvokeCommands({
+        list_all_pages_in_space: () => [
+          makePageHeading({ id: 'page-1', content: 'Page One' }),
+          makePageHeading({ id: 'journal', content: '2026-10-08' }),
+        ],
+        list_page_links: () => linksOf([]),
+        list_template_page_ids_in_space: () => [],
+        list_all_tags_in_space: () => [],
+      }),
+    )
 
     render(<GraphView />)
 
@@ -413,18 +421,19 @@ describe('GraphView', () => {
   // the rendered (capped) edge count.
   it('surfaces the edge-truncation notice when the backend edge cap fired (#2298)', async () => {
     const pages = [
-      { id: 'page-1', content: 'Page One', block_type: 'page' },
-      { id: 'page-2', content: 'Page Two', block_type: 'page' },
+      makePageHeading({ id: 'page-1', content: 'Page One' }),
+      makePageHeading({ id: 'page-2', content: 'Page Two' }),
     ]
     const cappedEdges = [{ source_id: 'page-1', target_id: 'page-2', ref_count: 1 }]
 
-    mockedInvoke.mockImplementation((cmd: string) => {
-      if (cmd === 'list_all_pages_in_space') return Promise.resolve(pages)
-      if (cmd === 'list_page_links')
-        return Promise.resolve(linksOf(cappedEdges, { total: 4321, truncated: true }))
-      if (cmd === 'list_template_page_ids_in_space') return Promise.resolve([])
-      return Promise.resolve(null)
-    })
+    mockedInvoke.mockImplementation(
+      mockInvokeCommands({
+        list_all_pages_in_space: () => pages,
+        list_page_links: () => linksOf(cappedEdges, { total: 4321, truncated: true }),
+        list_template_page_ids_in_space: () => [],
+        list_all_tags_in_space: () => [],
+      }),
+    )
 
     render(<GraphView />)
 
@@ -436,17 +445,19 @@ describe('GraphView', () => {
 
   it('does not render the edge-truncation notice on an uncapped fetch (#2298)', async () => {
     const pages = [
-      { id: 'page-1', content: 'Page One', block_type: 'page' },
-      { id: 'page-2', content: 'Page Two', block_type: 'page' },
+      makePageHeading({ id: 'page-1', content: 'Page One' }),
+      makePageHeading({ id: 'page-2', content: 'Page Two' }),
     ]
     const linksResponse = [{ source_id: 'page-1', target_id: 'page-2', ref_count: 1 }]
 
-    mockedInvoke.mockImplementation((cmd: string) => {
-      if (cmd === 'list_all_pages_in_space') return Promise.resolve(pages)
-      if (cmd === 'list_page_links') return Promise.resolve(linksOf(linksResponse))
-      if (cmd === 'list_template_page_ids_in_space') return Promise.resolve([])
-      return Promise.resolve(null)
-    })
+    mockedInvoke.mockImplementation(
+      mockInvokeCommands({
+        list_all_pages_in_space: () => pages,
+        list_page_links: () => linksOf(linksResponse),
+        list_template_page_ids_in_space: () => [],
+        list_all_tags_in_space: () => [],
+      }),
+    )
 
     render(<GraphView />)
 
@@ -463,18 +474,19 @@ describe('GraphView', () => {
   it('reports the client-filtered edge count as N in the truncation notice (#2298)', async () => {
     forceEmptyFilter = true
     const pages = [
-      { id: 'page-1', content: 'Page One', block_type: 'page' },
-      { id: 'page-2', content: 'Page Two', block_type: 'page' },
+      makePageHeading({ id: 'page-1', content: 'Page One' }),
+      makePageHeading({ id: 'page-2', content: 'Page Two' }),
     ]
     const cappedEdges = [{ source_id: 'page-1', target_id: 'page-2', ref_count: 1 }]
 
-    mockedInvoke.mockImplementation((cmd: string) => {
-      if (cmd === 'list_all_pages_in_space') return Promise.resolve(pages)
-      if (cmd === 'list_page_links')
-        return Promise.resolve(linksOf(cappedEdges, { total: 4321, truncated: true }))
-      if (cmd === 'list_template_page_ids_in_space') return Promise.resolve([])
-      return Promise.resolve(null)
-    })
+    mockedInvoke.mockImplementation(
+      mockInvokeCommands({
+        list_all_pages_in_space: () => pages,
+        list_page_links: () => linksOf(cappedEdges, { total: 4321, truncated: true }),
+        list_template_page_ids_in_space: () => [],
+        list_all_tags_in_space: () => [],
+      }),
+    )
 
     render(<GraphView />)
 
@@ -496,21 +508,23 @@ describe('GraphView', () => {
 
     const pagesResponse = {
       items: [
-        { id: 'page-1', content: 'Page One', block_type: 'page' },
-        { id: 'page-2', content: 'Page Two', block_type: 'page' },
+        makePageHeading({ id: 'page-1', content: 'Page One' }),
+        makePageHeading({ id: 'page-2', content: 'Page Two' }),
       ],
       next_cursor: null,
       has_more: false,
       total_count: null,
     }
-    const linksResponse = [{ source_id: 'page-1', target_id: 'page-2' }]
+    const linksResponse = [{ source_id: 'page-1', target_id: 'page-2', ref_count: 1 }]
 
-    mockedInvoke.mockImplementation((cmd: string) => {
-      if (cmd === 'list_all_pages_in_space') return Promise.resolve(pagesResponse.items)
-      if (cmd === 'list_page_links') return Promise.resolve(linksOf(linksResponse))
-      if (cmd === 'list_template_page_ids_in_space') return Promise.resolve([])
-      return Promise.resolve(null)
-    })
+    mockedInvoke.mockImplementation(
+      mockInvokeCommands({
+        list_all_pages_in_space: () => pagesResponse.items,
+        list_page_links: () => linksOf(linksResponse),
+        list_template_page_ids_in_space: () => [],
+        list_all_tags_in_space: () => [],
+      }),
+    )
 
     render(<GraphView />)
 
@@ -551,13 +565,14 @@ describe('GraphView', () => {
   // the dropdown empty with no user feedback. It must now surface a deduped
   // toast like the main graph fetch does.
   it('surfaces a toast when the tag-filter fetch fails (#2545)', async () => {
-    mockedInvoke.mockImplementation((cmd: string) => {
-      if (cmd === 'list_all_tags_in_space') return Promise.reject(new Error('tags IPC offline'))
-      if (cmd === 'list_all_pages_in_space') return Promise.resolve([])
-      if (cmd === 'list_page_links') return Promise.resolve(linksOf([]))
-      if (cmd === 'list_template_page_ids_in_space') return Promise.resolve([])
-      return Promise.resolve(null)
-    })
+    mockedInvoke.mockImplementation(
+      mockInvokeCommands({
+        list_all_tags_in_space: () => Promise.reject(new Error('tags IPC offline')),
+        list_all_pages_in_space: () => [],
+        list_page_links: () => linksOf([]),
+        list_template_page_ids_in_space: () => [],
+      }),
+    )
 
     render(<GraphView />)
 
@@ -573,18 +588,18 @@ describe('GraphView', () => {
   // space's id would match nothing in the new graph.
   it("offers the new space's tags in the tag filter after a space switch (#5274)", async () => {
     const tagNameBySpace: Record<string, string> = { SPACE_TEST: 'work', SPACE_OTHER: 'home' }
-    mockedInvoke.mockImplementation((cmd: string, args?: unknown) => {
-      if (cmd === 'list_all_tags_in_space') {
-        const { scope } = args as { scope: { space_id: string } }
-        const name = tagNameBySpace[scope.space_id]
-        return Promise.resolve([{ tag_id: `TAG_${name}`, name, usage_count: 1, updated_at: '' }])
-      }
-      if (cmd === 'list_all_pages_in_space')
-        return Promise.resolve([{ id: 'page-1', content: 'Page One' }])
-      if (cmd === 'list_page_links') return Promise.resolve(linksOf([]))
-      if (cmd === 'list_template_page_ids_in_space') return Promise.resolve([])
-      return Promise.resolve(null)
-    })
+    mockedInvoke.mockImplementation(
+      mockInvokeCommands({
+        list_all_tags_in_space: (args) => {
+          const { scope } = args as { scope: { space_id: string } }
+          const name = tagNameBySpace[scope.space_id] ?? ''
+          return Promise.resolve([{ tag_id: `TAG_${name}`, name, usage_count: 1, updated_at: '' }])
+        },
+        list_all_pages_in_space: () => [makePageHeading({ id: 'page-1', content: 'Page One' })],
+        list_page_links: () => linksOf([]),
+        list_template_page_ids_in_space: () => [],
+      }),
+    )
 
     render(<GraphView />)
     fireEvent.click(await screen.findByRole('button', { name: t('graph.filter.addFilter') }))
@@ -603,12 +618,14 @@ describe('GraphView', () => {
   })
 
   it('shows error state on fetch failure', async () => {
-    mockedInvoke.mockImplementation((cmd: string) => {
-      if (cmd === 'list_all_pages_in_space') return Promise.reject(new Error('network failure'))
-      if (cmd === 'list_page_links') return Promise.reject(new Error('network failure'))
-      if (cmd === 'list_template_page_ids_in_space') return Promise.resolve([])
-      return Promise.resolve(null)
-    })
+    mockedInvoke.mockImplementation(
+      mockInvokeCommands({
+        list_all_pages_in_space: () => Promise.reject(new Error('network failure')),
+        list_page_links: () => Promise.reject(new Error('network failure')),
+        list_template_page_ids_in_space: () => [],
+        list_all_tags_in_space: () => [],
+      }),
+    )
 
     render(<GraphView />)
 
@@ -630,12 +647,14 @@ describe('GraphView', () => {
   // primitive should render with the localized error message and the graph
   // SVG should NOT be in the DOM (the error branch returns early).
   it('renders the EmptyState fallback (not the SVG) on fetch failure', async () => {
-    mockedInvoke.mockImplementation((cmd: string) => {
-      if (cmd === 'list_all_pages_in_space') return Promise.reject(new Error('network failure'))
-      if (cmd === 'list_page_links') return Promise.reject(new Error('network failure'))
-      if (cmd === 'list_template_page_ids_in_space') return Promise.resolve([])
-      return Promise.resolve(null)
-    })
+    mockedInvoke.mockImplementation(
+      mockInvokeCommands({
+        list_all_pages_in_space: () => Promise.reject(new Error('network failure')),
+        list_page_links: () => Promise.reject(new Error('network failure')),
+        list_template_page_ids_in_space: () => [],
+        list_all_tags_in_space: () => [],
+      }),
+    )
 
     render(<GraphView />)
 
@@ -659,19 +678,23 @@ describe('GraphView', () => {
   it('#3315 item 4: the graph load failure offers a retry that re-runs the fetch', async () => {
     let failNext = true
     const pages = [
-      { id: 'page-1', content: 'Page One', block_type: 'page' },
-      { id: 'page-2', content: 'Page Two', block_type: 'page' },
+      makePageHeading({ id: 'page-1', content: 'Page One' }),
+      makePageHeading({ id: 'page-2', content: 'Page Two' }),
     ]
-    mockedInvoke.mockImplementation((cmd: string) => {
-      if (cmd === 'list_all_pages_in_space')
-        return failNext ? Promise.reject(new Error('network failure')) : Promise.resolve(pages)
-      if (cmd === 'list_page_links')
-        return failNext
-          ? Promise.reject(new Error('network failure'))
-          : Promise.resolve(linksOf([{ source_id: 'page-1', target_id: 'page-2' }]))
-      if (cmd === 'list_template_page_ids_in_space') return Promise.resolve([])
-      return Promise.resolve(null)
-    })
+    mockedInvoke.mockImplementation(
+      mockInvokeCommands({
+        list_all_pages_in_space: () =>
+          failNext ? Promise.reject(new Error('network failure')) : Promise.resolve(pages),
+        list_page_links: () =>
+          failNext
+            ? Promise.reject(new Error('network failure'))
+            : Promise.resolve(
+                linksOf([{ source_id: 'page-1', target_id: 'page-2', ref_count: 1 }]),
+              ),
+        list_template_page_ids_in_space: () => [],
+        list_all_tags_in_space: () => [],
+      }),
+    )
 
     render(<GraphView />)
 
@@ -693,12 +716,14 @@ describe('GraphView', () => {
   })
 
   it('has no a11y violations with empty state', async () => {
-    mockedInvoke.mockImplementation((cmd: string) => {
-      if (cmd === 'list_all_pages_in_space') return Promise.resolve([])
-      if (cmd === 'list_page_links') return Promise.resolve(linksOf([]))
-      if (cmd === 'list_template_page_ids_in_space') return Promise.resolve([])
-      return Promise.resolve(null)
-    })
+    mockedInvoke.mockImplementation(
+      mockInvokeCommands({
+        list_all_pages_in_space: () => [],
+        list_page_links: () => linksOf([]),
+        list_template_page_ids_in_space: () => [],
+        list_all_tags_in_space: () => [],
+      }),
+    )
 
     const { container } = render(<GraphView />)
 
@@ -711,21 +736,23 @@ describe('GraphView', () => {
   it('has no a11y violations with data loaded', async () => {
     const pagesResponse = {
       items: [
-        { id: 'page-1', content: 'Page One', block_type: 'page' },
-        { id: 'page-2', content: 'Page Two', block_type: 'page' },
+        makePageHeading({ id: 'page-1', content: 'Page One' }),
+        makePageHeading({ id: 'page-2', content: 'Page Two' }),
       ],
       next_cursor: null,
       has_more: false,
       total_count: null,
     }
-    const linksResponse = [{ source_id: 'page-1', target_id: 'page-2' }]
+    const linksResponse = [{ source_id: 'page-1', target_id: 'page-2', ref_count: 1 }]
 
-    mockedInvoke.mockImplementation((cmd: string) => {
-      if (cmd === 'list_all_pages_in_space') return Promise.resolve(pagesResponse.items)
-      if (cmd === 'list_page_links') return Promise.resolve(linksOf(linksResponse))
-      if (cmd === 'list_template_page_ids_in_space') return Promise.resolve([])
-      return Promise.resolve(null)
-    })
+    mockedInvoke.mockImplementation(
+      mockInvokeCommands({
+        list_all_pages_in_space: () => pagesResponse.items,
+        list_page_links: () => linksOf(linksResponse),
+        list_template_page_ids_in_space: () => [],
+        list_all_tags_in_space: () => [],
+      }),
+    )
 
     const { container } = render(<GraphView />)
 
@@ -748,18 +775,20 @@ describe('GraphView', () => {
     })
 
     const pagesResponse = {
-      items: [{ id: 'page-1', content: 'Page One', block_type: 'page' }],
+      items: [makePageHeading({ id: 'page-1', content: 'Page One' })],
       next_cursor: null,
       has_more: false,
       total_count: null,
     }
 
-    mockedInvoke.mockImplementation((cmd: string) => {
-      if (cmd === 'list_all_pages_in_space') return Promise.resolve(pagesResponse.items)
-      if (cmd === 'list_page_links') return Promise.resolve(linksOf([]))
-      if (cmd === 'list_template_page_ids_in_space') return Promise.resolve([])
-      return Promise.resolve(null)
-    })
+    mockedInvoke.mockImplementation(
+      mockInvokeCommands({
+        list_all_pages_in_space: () => pagesResponse.items,
+        list_page_links: () => linksOf([]),
+        list_template_page_ids_in_space: () => [],
+        list_all_tags_in_space: () => [],
+      }),
+    )
 
     render(<GraphView />)
 
@@ -775,20 +804,22 @@ describe('GraphView', () => {
 
   it('filters edges where source or target nodes do not exist', async () => {
     const pagesResponse = {
-      items: [{ id: 'page-1', content: 'Page One', block_type: 'page' }],
+      items: [makePageHeading({ id: 'page-1', content: 'Page One' })],
       next_cursor: null,
       has_more: false,
       total_count: null,
     }
     // Link references a non-existent page — should be filtered out
-    const linksResponse = [{ source_id: 'page-1', target_id: 'page-nonexistent' }]
+    const linksResponse = [{ source_id: 'page-1', target_id: 'page-nonexistent', ref_count: 1 }]
 
-    mockedInvoke.mockImplementation((cmd: string) => {
-      if (cmd === 'list_all_pages_in_space') return Promise.resolve(pagesResponse.items)
-      if (cmd === 'list_page_links') return Promise.resolve(linksOf(linksResponse))
-      if (cmd === 'list_template_page_ids_in_space') return Promise.resolve([])
-      return Promise.resolve(null)
-    })
+    mockedInvoke.mockImplementation(
+      mockInvokeCommands({
+        list_all_pages_in_space: () => pagesResponse.items,
+        list_page_links: () => linksOf(linksResponse),
+        list_template_page_ids_in_space: () => [],
+        list_all_tags_in_space: () => [],
+      }),
+    )
 
     render(<GraphView />)
 
@@ -801,21 +832,23 @@ describe('GraphView', () => {
   it('renders zoom control buttons', async () => {
     const pagesResponse = {
       items: [
-        { id: 'page-1', content: 'Page One', block_type: 'page' },
-        { id: 'page-2', content: 'Page Two', block_type: 'page' },
+        makePageHeading({ id: 'page-1', content: 'Page One' }),
+        makePageHeading({ id: 'page-2', content: 'Page Two' }),
       ],
       next_cursor: null,
       has_more: false,
       total_count: null,
     }
-    const linksResponse = [{ source_id: 'page-1', target_id: 'page-2' }]
+    const linksResponse = [{ source_id: 'page-1', target_id: 'page-2', ref_count: 1 }]
 
-    mockedInvoke.mockImplementation((cmd: string) => {
-      if (cmd === 'list_all_pages_in_space') return Promise.resolve(pagesResponse.items)
-      if (cmd === 'list_page_links') return Promise.resolve(linksOf(linksResponse))
-      if (cmd === 'list_template_page_ids_in_space') return Promise.resolve([])
-      return Promise.resolve(null)
-    })
+    mockedInvoke.mockImplementation(
+      mockInvokeCommands({
+        list_all_pages_in_space: () => pagesResponse.items,
+        list_page_links: () => linksOf(linksResponse),
+        list_template_page_ids_in_space: () => [],
+        list_all_tags_in_space: () => [],
+      }),
+    )
 
     render(<GraphView />)
 
@@ -832,19 +865,21 @@ describe('GraphView', () => {
   // the accessible name so users know the hotkey without opening settings.
   describe('zoom button shortcut bindings', () => {
     const pagesResponse = {
-      items: [{ id: 'page-1', content: 'Page One', block_type: 'page' }],
+      items: [makePageHeading({ id: 'page-1', content: 'Page One' })],
       next_cursor: null,
       has_more: false,
       total_count: null,
     }
 
     function mockGraphData() {
-      mockedInvoke.mockImplementation((cmd: string) => {
-        if (cmd === 'list_all_pages_in_space') return Promise.resolve(pagesResponse.items)
-        if (cmd === 'list_page_links') return Promise.resolve(linksOf([]))
-        if (cmd === 'list_template_page_ids_in_space') return Promise.resolve([])
-        return Promise.resolve(null)
-      })
+      mockedInvoke.mockImplementation(
+        mockInvokeCommands({
+          list_all_pages_in_space: () => pagesResponse.items,
+          list_page_links: () => linksOf([]),
+          list_template_page_ids_in_space: () => [],
+          list_all_tags_in_space: () => [],
+        }),
+      )
     }
 
     it('zoom-in button accessible name contains the shortcut binding', async () => {
@@ -947,21 +982,23 @@ describe('GraphView', () => {
   it('SVG has tabindex for keyboard focus', async () => {
     const pagesResponse = {
       items: [
-        { id: 'page-1', content: 'Page One', block_type: 'page' },
-        { id: 'page-2', content: 'Page Two', block_type: 'page' },
+        makePageHeading({ id: 'page-1', content: 'Page One' }),
+        makePageHeading({ id: 'page-2', content: 'Page Two' }),
       ],
       next_cursor: null,
       has_more: false,
       total_count: null,
     }
-    const linksResponse = [{ source_id: 'page-1', target_id: 'page-2' }]
+    const linksResponse = [{ source_id: 'page-1', target_id: 'page-2', ref_count: 1 }]
 
-    mockedInvoke.mockImplementation((cmd: string) => {
-      if (cmd === 'list_all_pages_in_space') return Promise.resolve(pagesResponse.items)
-      if (cmd === 'list_page_links') return Promise.resolve(linksOf(linksResponse))
-      if (cmd === 'list_template_page_ids_in_space') return Promise.resolve([])
-      return Promise.resolve(null)
-    })
+    mockedInvoke.mockImplementation(
+      mockInvokeCommands({
+        list_all_pages_in_space: () => pagesResponse.items,
+        list_page_links: () => linksOf(linksResponse),
+        list_template_page_ids_in_space: () => [],
+        list_all_tags_in_space: () => [],
+      }),
+    )
 
     render(<GraphView />)
 
@@ -984,18 +1021,20 @@ describe('GraphView', () => {
   // opaque `img`.
   it('SVG is the named listbox that owns the nodes', async () => {
     const pagesResponse = {
-      items: [{ id: 'page-1', content: 'Page One', block_type: 'page' }],
+      items: [makePageHeading({ id: 'page-1', content: 'Page One' })],
       next_cursor: null,
       has_more: false,
       total_count: null,
     }
 
-    mockedInvoke.mockImplementation((cmd: string) => {
-      if (cmd === 'list_all_pages_in_space') return Promise.resolve(pagesResponse.items)
-      if (cmd === 'list_page_links') return Promise.resolve(linksOf([]))
-      if (cmd === 'list_template_page_ids_in_space') return Promise.resolve([])
-      return Promise.resolve(null)
-    })
+    mockedInvoke.mockImplementation(
+      mockInvokeCommands({
+        list_all_pages_in_space: () => pagesResponse.items,
+        list_page_links: () => linksOf([]),
+        list_template_page_ids_in_space: () => [],
+        list_all_tags_in_space: () => [],
+      }),
+    )
 
     render(<GraphView />)
 
@@ -1013,18 +1052,20 @@ describe('GraphView', () => {
   // so ATs surface "Tab → Enter/Space" alongside the accessible name.
   it('SVG is described by the visually-hidden keyboard hint', async () => {
     const pagesResponse = {
-      items: [{ id: 'page-1', content: 'Page One', block_type: 'page' }],
+      items: [makePageHeading({ id: 'page-1', content: 'Page One' })],
       next_cursor: null,
       has_more: false,
       total_count: null,
     }
 
-    mockedInvoke.mockImplementation((cmd: string) => {
-      if (cmd === 'list_all_pages_in_space') return Promise.resolve(pagesResponse.items)
-      if (cmd === 'list_page_links') return Promise.resolve(linksOf([]))
-      if (cmd === 'list_template_page_ids_in_space') return Promise.resolve([])
-      return Promise.resolve(null)
-    })
+    mockedInvoke.mockImplementation(
+      mockInvokeCommands({
+        list_all_pages_in_space: () => pagesResponse.items,
+        list_page_links: () => linksOf([]),
+        list_template_page_ids_in_space: () => [],
+        list_all_tags_in_space: () => [],
+      }),
+    )
 
     render(<GraphView />)
 
@@ -1044,18 +1085,20 @@ describe('GraphView', () => {
 
   it('SVG is absolutely positioned to fill the relative parent', async () => {
     const pagesResponse = {
-      items: [{ id: 'page-1', content: 'Page One', block_type: 'page' }],
+      items: [makePageHeading({ id: 'page-1', content: 'Page One' })],
       next_cursor: null,
       has_more: false,
       total_count: null,
     }
 
-    mockedInvoke.mockImplementation((cmd: string) => {
-      if (cmd === 'list_all_pages_in_space') return Promise.resolve(pagesResponse.items)
-      if (cmd === 'list_page_links') return Promise.resolve(linksOf([]))
-      if (cmd === 'list_template_page_ids_in_space') return Promise.resolve([])
-      return Promise.resolve(null)
-    })
+    mockedInvoke.mockImplementation(
+      mockInvokeCommands({
+        list_all_pages_in_space: () => pagesResponse.items,
+        list_page_links: () => linksOf([]),
+        list_template_page_ids_in_space: () => [],
+        list_all_tags_in_space: () => [],
+      }),
+    )
 
     render(<GraphView />)
 
@@ -1076,18 +1119,20 @@ describe('GraphView', () => {
   describe('data fetch edge cases', () => {
     it('refetches when cache is stale', async () => {
       const pagesResponse = {
-        items: [{ id: 'page-1', content: 'Page One', block_type: 'page' }],
+        items: [makePageHeading({ id: 'page-1', content: 'Page One' })],
         next_cursor: null,
         has_more: false,
         total_count: null,
       }
 
-      mockedInvoke.mockImplementation((cmd: string) => {
-        if (cmd === 'list_all_pages_in_space') return Promise.resolve(pagesResponse.items)
-        if (cmd === 'list_page_links') return Promise.resolve(linksOf([]))
-        if (cmd === 'list_template_page_ids_in_space') return Promise.resolve([])
-        return Promise.resolve(null)
-      })
+      mockedInvoke.mockImplementation(
+        mockInvokeCommands({
+          list_all_pages_in_space: () => pagesResponse.items,
+          list_page_links: () => linksOf([]),
+          list_template_page_ids_in_space: () => [],
+          list_all_tags_in_space: () => [],
+        }),
+      )
 
       // First render populates cache
       const { unmount } = render(<GraphView />)
@@ -1102,12 +1147,14 @@ describe('GraphView', () => {
 
       vi.clearAllMocks()
       MockWorker.instances = []
-      mockedInvoke.mockImplementation((cmd: string) => {
-        if (cmd === 'list_all_pages_in_space') return Promise.resolve(pagesResponse.items)
-        if (cmd === 'list_page_links') return Promise.resolve(linksOf([]))
-        if (cmd === 'list_template_page_ids_in_space') return Promise.resolve([])
-        return Promise.resolve(null)
-      })
+      mockedInvoke.mockImplementation(
+        mockInvokeCommands({
+          list_all_pages_in_space: () => pagesResponse.items,
+          list_page_links: () => linksOf([]),
+          list_template_page_ids_in_space: () => [],
+          list_all_tags_in_space: () => [],
+        }),
+      )
 
       // Second render: stale cache → serves cached data but refetches in background
       render(<GraphView />)
@@ -1140,18 +1187,20 @@ describe('GraphView', () => {
     // exactly once total — so the post-bump assertion (>= 2 calls) would fail.
     it('refetches on a graph-structure mutation but not on a fresh remount (#1530)', async () => {
       const pagesResponse = {
-        items: [{ id: 'page-1', content: 'Page One', block_type: 'page' }],
+        items: [makePageHeading({ id: 'page-1', content: 'Page One' })],
         next_cursor: null,
         has_more: false,
         total_count: null,
       }
 
-      mockedInvoke.mockImplementation((cmd: string) => {
-        if (cmd === 'list_all_pages_in_space') return Promise.resolve(pagesResponse.items)
-        if (cmd === 'list_page_links') return Promise.resolve(linksOf([]))
-        if (cmd === 'list_template_page_ids_in_space') return Promise.resolve([])
-        return Promise.resolve(null)
-      })
+      mockedInvoke.mockImplementation(
+        mockInvokeCommands({
+          list_all_pages_in_space: () => pagesResponse.items,
+          list_page_links: () => linksOf([]),
+          list_template_page_ids_in_space: () => [],
+          list_all_tags_in_space: () => [],
+        }),
+      )
 
       const fetchCalls = () =>
         mockedInvoke.mock.calls.filter((c) => c[0] === 'list_all_pages_in_space').length
@@ -1199,18 +1248,20 @@ describe('GraphView', () => {
     // must not leave the graph stale on return).
     it('refetches on remount when a structure mutation fired while unmounted (#1530)', async () => {
       const pagesResponse = {
-        items: [{ id: 'page-1', content: 'Page One', block_type: 'page' }],
+        items: [makePageHeading({ id: 'page-1', content: 'Page One' })],
         next_cursor: null,
         has_more: false,
         total_count: null,
       }
 
-      mockedInvoke.mockImplementation((cmd: string) => {
-        if (cmd === 'list_all_pages_in_space') return Promise.resolve(pagesResponse.items)
-        if (cmd === 'list_page_links') return Promise.resolve(linksOf([]))
-        if (cmd === 'list_template_page_ids_in_space') return Promise.resolve([])
-        return Promise.resolve(null)
-      })
+      mockedInvoke.mockImplementation(
+        mockInvokeCommands({
+          list_all_pages_in_space: () => pagesResponse.items,
+          list_page_links: () => linksOf([]),
+          list_template_page_ids_in_space: () => [],
+          list_all_tags_in_space: () => [],
+        }),
+      )
 
       const fetchCalls = () =>
         mockedInvoke.mock.calls.filter((c) => c[0] === 'list_all_pages_in_space').length
@@ -1252,18 +1303,20 @@ describe('GraphView', () => {
     // behavior: both axes invalidate.
     it('still refetches on a block-property change (property backstop, #1530)', async () => {
       const pagesResponse = {
-        items: [{ id: 'page-1', content: 'Page One', block_type: 'page' }],
+        items: [makePageHeading({ id: 'page-1', content: 'Page One' })],
         next_cursor: null,
         has_more: false,
         total_count: null,
       }
 
-      mockedInvoke.mockImplementation((cmd: string) => {
-        if (cmd === 'list_all_pages_in_space') return Promise.resolve(pagesResponse.items)
-        if (cmd === 'list_page_links') return Promise.resolve(linksOf([]))
-        if (cmd === 'list_template_page_ids_in_space') return Promise.resolve([])
-        return Promise.resolve(null)
-      })
+      mockedInvoke.mockImplementation(
+        mockInvokeCommands({
+          list_all_pages_in_space: () => pagesResponse.items,
+          list_page_links: () => linksOf([]),
+          list_template_page_ids_in_space: () => [],
+          list_all_tags_in_space: () => [],
+        }),
+      )
 
       const fetchCalls = () =>
         mockedInvoke.mock.calls.filter((c) => c[0] === 'list_all_pages_in_space').length
@@ -1298,18 +1351,20 @@ describe('GraphView', () => {
     // so it survives unmount; the remount reads the bumped key and refetches.
     it('refetches on remount when a mutation fired while unmounted (#1818)', async () => {
       const pagesResponse = {
-        items: [{ id: 'page-1', content: 'Page One', block_type: 'page' }],
+        items: [makePageHeading({ id: 'page-1', content: 'Page One' })],
         next_cursor: null,
         has_more: false,
         total_count: null,
       }
 
-      mockedInvoke.mockImplementation((cmd: string) => {
-        if (cmd === 'list_all_pages_in_space') return Promise.resolve(pagesResponse.items)
-        if (cmd === 'list_page_links') return Promise.resolve(linksOf([]))
-        if (cmd === 'list_template_page_ids_in_space') return Promise.resolve([])
-        return Promise.resolve(null)
-      })
+      mockedInvoke.mockImplementation(
+        mockInvokeCommands({
+          list_all_pages_in_space: () => pagesResponse.items,
+          list_page_links: () => linksOf([]),
+          list_template_page_ids_in_space: () => [],
+          list_all_tags_in_space: () => [],
+        }),
+      )
 
       const fetchCalls = () =>
         mockedInvoke.mock.calls.filter((c) => c[0] === 'list_all_pages_in_space').length
@@ -1349,13 +1404,14 @@ describe('GraphView', () => {
     })
 
     it('handles partial failure (listBlocks succeeds, listPageLinks fails)', async () => {
-      mockedInvoke.mockImplementation((cmd: string) => {
-        if (cmd === 'list_all_pages_in_space')
-          return Promise.resolve([{ id: 'page-1', content: 'Page One', block_type: 'page' }])
-        if (cmd === 'list_page_links') return Promise.reject(new Error('link fetch failed'))
-        if (cmd === 'list_template_page_ids_in_space') return Promise.resolve([])
-        return Promise.resolve(null)
-      })
+      mockedInvoke.mockImplementation(
+        mockInvokeCommands({
+          list_all_pages_in_space: () => [makePageHeading({ id: 'page-1', content: 'Page One' })],
+          list_page_links: () => Promise.reject(new Error('link fetch failed')),
+          list_template_page_ids_in_space: () => [],
+          list_all_tags_in_space: () => [],
+        }),
+      )
 
       render(<GraphView />)
 
@@ -1367,16 +1423,17 @@ describe('GraphView', () => {
     })
 
     it('handles pages with no links', async () => {
-      mockedInvoke.mockImplementation((cmd: string) => {
-        if (cmd === 'list_all_pages_in_space')
-          return Promise.resolve([
-            { id: 'page-1', content: 'Page One', block_type: 'page' },
-            { id: 'page-2', content: 'Page Two', block_type: 'page' },
-          ])
-        if (cmd === 'list_page_links') return Promise.resolve(linksOf([]))
-        if (cmd === 'list_template_page_ids_in_space') return Promise.resolve([])
-        return Promise.resolve(null)
-      })
+      mockedInvoke.mockImplementation(
+        mockInvokeCommands({
+          list_all_pages_in_space: () => [
+            makePageHeading({ id: 'page-1', content: 'Page One' }),
+            makePageHeading({ id: 'page-2', content: 'Page Two' }),
+          ],
+          list_page_links: () => linksOf([]),
+          list_template_page_ids_in_space: () => [],
+          list_all_tags_in_space: () => [],
+        }),
+      )
 
       render(<GraphView />)
 
@@ -1411,18 +1468,20 @@ describe('GraphView', () => {
       })
 
       const pagesResponse = {
-        items: [{ id: 'page-1', content: 'Page One', block_type: 'page' }],
+        items: [makePageHeading({ id: 'page-1', content: 'Page One' })],
         next_cursor: null,
         has_more: false,
         total_count: null,
       }
 
-      mockedInvoke.mockImplementation((cmd: string) => {
-        if (cmd === 'list_all_pages_in_space') return Promise.resolve(pagesResponse.items)
-        if (cmd === 'list_page_links') return Promise.resolve(linksOf([]))
-        if (cmd === 'list_template_page_ids_in_space') return Promise.resolve([])
-        return Promise.resolve(null)
-      })
+      mockedInvoke.mockImplementation(
+        mockInvokeCommands({
+          list_all_pages_in_space: () => pagesResponse.items,
+          list_page_links: () => linksOf([]),
+          list_template_page_ids_in_space: () => [],
+          list_all_tags_in_space: () => [],
+        }),
+      )
 
       render(<GraphView />)
 
@@ -1447,18 +1506,20 @@ describe('GraphView', () => {
 
     it('+ key zooms in', async () => {
       const pagesResponse = {
-        items: [{ id: 'page-1', content: 'Page One', block_type: 'page' }],
+        items: [makePageHeading({ id: 'page-1', content: 'Page One' })],
         next_cursor: null,
         has_more: false,
         total_count: null,
       }
 
-      mockedInvoke.mockImplementation((cmd: string) => {
-        if (cmd === 'list_all_pages_in_space') return Promise.resolve(pagesResponse.items)
-        if (cmd === 'list_page_links') return Promise.resolve(linksOf([]))
-        if (cmd === 'list_template_page_ids_in_space') return Promise.resolve([])
-        return Promise.resolve(null)
-      })
+      mockedInvoke.mockImplementation(
+        mockInvokeCommands({
+          list_all_pages_in_space: () => pagesResponse.items,
+          list_page_links: () => linksOf([]),
+          list_template_page_ids_in_space: () => [],
+          list_all_tags_in_space: () => [],
+        }),
+      )
 
       render(<GraphView />)
 
@@ -1475,18 +1536,20 @@ describe('GraphView', () => {
 
     it('- key zooms out', async () => {
       const pagesResponse = {
-        items: [{ id: 'page-1', content: 'Page One', block_type: 'page' }],
+        items: [makePageHeading({ id: 'page-1', content: 'Page One' })],
         next_cursor: null,
         has_more: false,
         total_count: null,
       }
 
-      mockedInvoke.mockImplementation((cmd: string) => {
-        if (cmd === 'list_all_pages_in_space') return Promise.resolve(pagesResponse.items)
-        if (cmd === 'list_page_links') return Promise.resolve(linksOf([]))
-        if (cmd === 'list_template_page_ids_in_space') return Promise.resolve([])
-        return Promise.resolve(null)
-      })
+      mockedInvoke.mockImplementation(
+        mockInvokeCommands({
+          list_all_pages_in_space: () => pagesResponse.items,
+          list_page_links: () => linksOf([]),
+          list_template_page_ids_in_space: () => [],
+          list_all_tags_in_space: () => [],
+        }),
+      )
 
       render(<GraphView />)
 
@@ -1503,18 +1566,20 @@ describe('GraphView', () => {
 
     it('0 key fits the graph to the view', async () => {
       const pagesResponse = {
-        items: [{ id: 'page-1', content: 'Page One', block_type: 'page' }],
+        items: [makePageHeading({ id: 'page-1', content: 'Page One' })],
         next_cursor: null,
         has_more: false,
         total_count: null,
       }
 
-      mockedInvoke.mockImplementation((cmd: string) => {
-        if (cmd === 'list_all_pages_in_space') return Promise.resolve(pagesResponse.items)
-        if (cmd === 'list_page_links') return Promise.resolve(linksOf([]))
-        if (cmd === 'list_template_page_ids_in_space') return Promise.resolve([])
-        return Promise.resolve(null)
-      })
+      mockedInvoke.mockImplementation(
+        mockInvokeCommands({
+          list_all_pages_in_space: () => pagesResponse.items,
+          list_page_links: () => linksOf([]),
+          list_template_page_ids_in_space: () => [],
+          list_all_tags_in_space: () => [],
+        }),
+      )
 
       render(<GraphView />)
 
@@ -1544,18 +1609,20 @@ describe('GraphView', () => {
       )
       try {
         const pagesResponse = {
-          items: [{ id: 'page-1', content: 'Page One', block_type: 'page' }],
+          items: [makePageHeading({ id: 'page-1', content: 'Page One' })],
           next_cursor: null,
           has_more: false,
           total_count: null,
         }
 
-        mockedInvoke.mockImplementation((cmd: string) => {
-          if (cmd === 'list_all_pages_in_space') return Promise.resolve(pagesResponse.items)
-          if (cmd === 'list_page_links') return Promise.resolve(linksOf([]))
-          if (cmd === 'list_template_page_ids_in_space') return Promise.resolve([])
-          return Promise.resolve(null)
-        })
+        mockedInvoke.mockImplementation(
+          mockInvokeCommands({
+            list_all_pages_in_space: () => pagesResponse.items,
+            list_page_links: () => linksOf([]),
+            list_template_page_ids_in_space: () => [],
+            list_all_tags_in_space: () => [],
+          }),
+        )
 
         render(<GraphView />)
 
@@ -1581,12 +1648,14 @@ describe('GraphView', () => {
 
   describe('error handling', () => {
     it('logs error when data fetch fails', async () => {
-      mockedInvoke.mockImplementation((cmd: string) => {
-        if (cmd === 'list_all_pages_in_space') return Promise.reject(new Error('network failure'))
-        if (cmd === 'list_page_links') return Promise.reject(new Error('network failure'))
-        if (cmd === 'list_template_page_ids_in_space') return Promise.resolve([])
-        return Promise.resolve(null)
-      })
+      mockedInvoke.mockImplementation(
+        mockInvokeCommands({
+          list_all_pages_in_space: () => Promise.reject(new Error('network failure')),
+          list_page_links: () => Promise.reject(new Error('network failure')),
+          list_template_page_ids_in_space: () => [],
+          list_all_tags_in_space: () => [],
+        }),
+      )
 
       render(<GraphView />)
 
@@ -1603,12 +1672,14 @@ describe('GraphView', () => {
     })
 
     it('does not crash on empty response', async () => {
-      mockedInvoke.mockImplementation((cmd: string) => {
-        if (cmd === 'list_all_pages_in_space') return Promise.resolve([])
-        if (cmd === 'list_page_links') return Promise.resolve(linksOf([]))
-        if (cmd === 'list_template_page_ids_in_space') return Promise.resolve([])
-        return Promise.resolve(null)
-      })
+      mockedInvoke.mockImplementation(
+        mockInvokeCommands({
+          list_all_pages_in_space: () => [],
+          list_page_links: () => linksOf([]),
+          list_template_page_ids_in_space: () => [],
+          list_all_tags_in_space: () => [],
+        }),
+      )
 
       render(<GraphView />)
 
@@ -1617,12 +1688,14 @@ describe('GraphView', () => {
 
     it('clears a stale error once a later refetch succeeds (sticky-error regression)', async () => {
       // First load fails → the error EmptyState is shown.
-      mockedInvoke.mockImplementation((cmd: string) => {
-        if (cmd === 'list_all_pages_in_space') return Promise.reject(new Error('network failure'))
-        if (cmd === 'list_page_links') return Promise.reject(new Error('network failure'))
-        if (cmd === 'list_template_page_ids_in_space') return Promise.resolve([])
-        return Promise.resolve(null)
-      })
+      mockedInvoke.mockImplementation(
+        mockInvokeCommands({
+          list_all_pages_in_space: () => Promise.reject(new Error('network failure')),
+          list_page_links: () => Promise.reject(new Error('network failure')),
+          list_template_page_ids_in_space: () => [],
+          list_all_tags_in_space: () => [],
+        }),
+      )
 
       const prevSpaceId = useSpaceStore.getState().currentSpaceId
       try {
@@ -1630,13 +1703,14 @@ describe('GraphView', () => {
         await screen.findByRole('heading', { level: 2, name: 'Failed to load graph data' })
 
         // A subsequent fetch (triggered by a space switch) succeeds.
-        mockedInvoke.mockImplementation((cmd: string) => {
-          if (cmd === 'list_all_pages_in_space')
-            return Promise.resolve([{ id: 'page-1', content: 'Page One', block_type: 'page' }])
-          if (cmd === 'list_page_links') return Promise.resolve(linksOf([]))
-          if (cmd === 'list_template_page_ids_in_space') return Promise.resolve([])
-          return Promise.resolve(null)
-        })
+        mockedInvoke.mockImplementation(
+          mockInvokeCommands({
+            list_all_pages_in_space: () => [makePageHeading({ id: 'page-1', content: 'Page One' })],
+            list_page_links: () => linksOf([]),
+            list_template_page_ids_in_space: () => [],
+            list_all_tags_in_space: () => [],
+          }),
+        )
         await act(async () => {
           useSpaceStore.setState({ currentSpaceId: 'SPACE_RECOVER' })
         })
@@ -1658,21 +1732,23 @@ describe('GraphView', () => {
 
   describe('cleanup', () => {
     it('cancels fetch on unmount', async () => {
-      let resolveBlocks!: (v: unknown) => void
-      let resolveLinks!: (v: unknown) => void
+      let resolveBlocks!: (v: PageHeading[]) => void
+      let resolveLinks!: (v: PageLinksResponse) => void
 
-      mockedInvoke.mockImplementation((cmd: string) => {
-        if (cmd === 'list_all_pages_in_space')
-          return new Promise((resolve) => {
-            resolveBlocks = resolve
-          })
-        if (cmd === 'list_page_links')
-          return new Promise((resolve) => {
-            resolveLinks = resolve
-          })
-        if (cmd === 'list_template_page_ids_in_space') return Promise.resolve([])
-        return Promise.resolve(null)
-      })
+      mockedInvoke.mockImplementation(
+        mockInvokeCommands({
+          list_all_pages_in_space: () =>
+            new Promise((resolve) => {
+              resolveBlocks = resolve
+            }),
+          list_page_links: () =>
+            new Promise((resolve) => {
+              resolveLinks = resolve
+            }),
+          list_template_page_ids_in_space: () => [],
+          list_all_tags_in_space: () => [],
+        }),
+      )
 
       const { unmount } = render(<GraphView />)
 
@@ -1692,12 +1768,7 @@ describe('GraphView', () => {
       // of a bare 0 ms `setTimeout` flush which AGENTS.md flags as a
       // wall-clock wait that "the test cannot tell broken from slow".
       await act(async () => {
-        resolveBlocks({
-          items: [{ id: 'page-1', content: 'Page One', block_type: 'page' }],
-          next_cursor: null,
-          has_more: false,
-          total_count: null,
-        })
+        resolveBlocks([makePageHeading({ id: 'page-1', content: 'Page One' })])
         resolveLinks(linksOf([]))
       })
 
@@ -1710,8 +1781,8 @@ describe('GraphView', () => {
     it('spawns a Worker and posts start message with graph data', async () => {
       const pagesResponse = {
         items: [
-          { id: 'page-1', content: 'Page One', block_type: 'page' },
-          { id: 'page-2', content: 'Page Two', block_type: 'page' },
+          makePageHeading({ id: 'page-1', content: 'Page One' }),
+          makePageHeading({ id: 'page-2', content: 'Page Two' }),
         ],
         next_cursor: null,
         has_more: false,
@@ -1719,12 +1790,14 @@ describe('GraphView', () => {
       }
       const linksResponse = [{ source_id: 'page-1', target_id: 'page-2', ref_count: 1 }]
 
-      mockedInvoke.mockImplementation((cmd: string) => {
-        if (cmd === 'list_all_pages_in_space') return Promise.resolve(pagesResponse.items)
-        if (cmd === 'list_page_links') return Promise.resolve(linksOf(linksResponse))
-        if (cmd === 'list_template_page_ids_in_space') return Promise.resolve([])
-        return Promise.resolve(null)
-      })
+      mockedInvoke.mockImplementation(
+        mockInvokeCommands({
+          list_all_pages_in_space: () => pagesResponse.items,
+          list_page_links: () => linksOf(linksResponse),
+          list_template_page_ids_in_space: () => [],
+          list_all_tags_in_space: () => [],
+        }),
+      )
 
       render(<GraphView />)
 
@@ -1744,18 +1817,20 @@ describe('GraphView', () => {
 
     it('terminates the Worker on component unmount', async () => {
       const pagesResponse = {
-        items: [{ id: 'page-1', content: 'Page One', block_type: 'page' }],
+        items: [makePageHeading({ id: 'page-1', content: 'Page One' })],
         next_cursor: null,
         has_more: false,
         total_count: null,
       }
 
-      mockedInvoke.mockImplementation((cmd: string) => {
-        if (cmd === 'list_all_pages_in_space') return Promise.resolve(pagesResponse.items)
-        if (cmd === 'list_page_links') return Promise.resolve(linksOf([]))
-        if (cmd === 'list_template_page_ids_in_space') return Promise.resolve([])
-        return Promise.resolve(null)
-      })
+      mockedInvoke.mockImplementation(
+        mockInvokeCommands({
+          list_all_pages_in_space: () => pagesResponse.items,
+          list_page_links: () => linksOf([]),
+          list_template_page_ids_in_space: () => [],
+          list_all_tags_in_space: () => [],
+        }),
+      )
 
       const { unmount } = render(<GraphView />)
 
@@ -1778,20 +1853,22 @@ describe('GraphView', () => {
 
       const pagesResponse = {
         items: [
-          { id: 'page-1', content: 'Page One', block_type: 'page' },
-          { id: 'page-2', content: 'Page Two', block_type: 'page' },
+          makePageHeading({ id: 'page-1', content: 'Page One' }),
+          makePageHeading({ id: 'page-2', content: 'Page Two' }),
         ],
         next_cursor: null,
         has_more: false,
         total_count: null,
       }
 
-      mockedInvoke.mockImplementation((cmd: string) => {
-        if (cmd === 'list_all_pages_in_space') return Promise.resolve(pagesResponse.items)
-        if (cmd === 'list_page_links') return Promise.resolve(linksOf([]))
-        if (cmd === 'list_template_page_ids_in_space') return Promise.resolve([])
-        return Promise.resolve(null)
-      })
+      mockedInvoke.mockImplementation(
+        mockInvokeCommands({
+          list_all_pages_in_space: () => pagesResponse.items,
+          list_page_links: () => linksOf([]),
+          list_template_page_ids_in_space: () => [],
+          list_all_tags_in_space: () => [],
+        }),
+      )
 
       render(<GraphView />)
 
@@ -1818,20 +1895,22 @@ describe('GraphView', () => {
     it('falls back to main-thread simulation when worker dispatches error event', async () => {
       const pagesResponse = {
         items: [
-          { id: 'page-1', content: 'Page One', block_type: 'page' },
-          { id: 'page-2', content: 'Page Two', block_type: 'page' },
+          makePageHeading({ id: 'page-1', content: 'Page One' }),
+          makePageHeading({ id: 'page-2', content: 'Page Two' }),
         ],
         next_cursor: null,
         has_more: false,
         total_count: null,
       }
 
-      mockedInvoke.mockImplementation((cmd: string) => {
-        if (cmd === 'list_all_pages_in_space') return Promise.resolve(pagesResponse.items)
-        if (cmd === 'list_page_links') return Promise.resolve(linksOf([]))
-        if (cmd === 'list_template_page_ids_in_space') return Promise.resolve([])
-        return Promise.resolve(null)
-      })
+      mockedInvoke.mockImplementation(
+        mockInvokeCommands({
+          list_all_pages_in_space: () => pagesResponse.items,
+          list_page_links: () => linksOf([]),
+          list_template_page_ids_in_space: () => [],
+          list_all_tags_in_space: () => [],
+        }),
+      )
 
       render(<GraphView />)
 
@@ -1880,18 +1959,20 @@ describe('GraphView', () => {
 
     it('falls back when worker dispatches messageerror event', async () => {
       const pagesResponse = {
-        items: [{ id: 'page-1', content: 'Page One', block_type: 'page' }],
+        items: [makePageHeading({ id: 'page-1', content: 'Page One' })],
         next_cursor: null,
         has_more: false,
         total_count: null,
       }
 
-      mockedInvoke.mockImplementation((cmd: string) => {
-        if (cmd === 'list_all_pages_in_space') return Promise.resolve(pagesResponse.items)
-        if (cmd === 'list_page_links') return Promise.resolve(linksOf([]))
-        if (cmd === 'list_template_page_ids_in_space') return Promise.resolve([])
-        return Promise.resolve(null)
-      })
+      mockedInvoke.mockImplementation(
+        mockInvokeCommands({
+          list_all_pages_in_space: () => pagesResponse.items,
+          list_page_links: () => linksOf([]),
+          list_template_page_ids_in_space: () => [],
+          list_all_tags_in_space: () => [],
+        }),
+      )
 
       render(<GraphView />)
 
@@ -1921,18 +2002,20 @@ describe('GraphView', () => {
 
     it('does not repeat the warn log or respawn the worker after failure', async () => {
       const pagesResponse = {
-        items: [{ id: 'page-1', content: 'Page One', block_type: 'page' }],
+        items: [makePageHeading({ id: 'page-1', content: 'Page One' })],
         next_cursor: null,
         has_more: false,
         total_count: null,
       }
 
-      mockedInvoke.mockImplementation((cmd: string) => {
-        if (cmd === 'list_all_pages_in_space') return Promise.resolve(pagesResponse.items)
-        if (cmd === 'list_page_links') return Promise.resolve(linksOf([]))
-        if (cmd === 'list_template_page_ids_in_space') return Promise.resolve([])
-        return Promise.resolve(null)
-      })
+      mockedInvoke.mockImplementation(
+        mockInvokeCommands({
+          list_all_pages_in_space: () => pagesResponse.items,
+          list_page_links: () => linksOf([]),
+          list_template_page_ids_in_space: () => [],
+          list_all_tags_in_space: () => [],
+        }),
+      )
 
       render(<GraphView />)
       await waitFor(() => {
@@ -1962,24 +2045,24 @@ describe('GraphView', () => {
     it('renders the graph filter bar', async () => {
       const pagesResponse = {
         items: [
-          { id: 'page-1', content: 'Page One', block_type: 'page' },
-          { id: 'page-2', content: 'Page Two', block_type: 'page' },
+          makePageHeading({ id: 'page-1', content: 'Page One' }),
+          makePageHeading({ id: 'page-2', content: 'Page Two' }),
         ],
         next_cursor: null,
         has_more: false,
         total_count: null,
       }
 
-      mockedInvoke.mockImplementation((cmd: string) => {
-        if (cmd === 'list_all_pages_in_space') return Promise.resolve(pagesResponse.items)
-        if (cmd === 'list_page_links') return Promise.resolve(linksOf([]))
-        if (cmd === 'list_all_tags_in_space')
-          return Promise.resolve([
+      mockedInvoke.mockImplementation(
+        mockInvokeCommands({
+          list_all_pages_in_space: () => pagesResponse.items,
+          list_page_links: () => linksOf([]),
+          list_all_tags_in_space: () => [
             { tag_id: 'tag-1', name: 'Work', usage_count: 5, updated_at: '' },
-          ])
-        if (cmd === 'list_template_page_ids_in_space') return Promise.resolve([])
-        return Promise.resolve(null)
-      })
+          ],
+          list_template_page_ids_in_space: () => [],
+        }),
+      )
 
       render(<GraphView />)
 
@@ -1997,24 +2080,24 @@ describe('GraphView', () => {
     it('loads templates and pages on mount', async () => {
       const pagesResponse = {
         items: [
-          { id: 'page-1', content: 'Page One', block_type: 'page' },
-          { id: 'page-2', content: 'Page Two', block_type: 'page' },
+          makePageHeading({ id: 'page-1', content: 'Page One' }),
+          makePageHeading({ id: 'page-2', content: 'Page Two' }),
         ],
         next_cursor: null,
         has_more: false,
         total_count: null,
       }
 
-      mockedInvoke.mockImplementation((cmd: string) => {
-        if (cmd === 'list_all_pages_in_space') return Promise.resolve(pagesResponse.items)
-        if (cmd === 'list_page_links') return Promise.resolve(linksOf([]))
-        if (cmd === 'list_all_tags_in_space')
-          return Promise.resolve([
+      mockedInvoke.mockImplementation(
+        mockInvokeCommands({
+          list_all_pages_in_space: () => pagesResponse.items,
+          list_page_links: () => linksOf([]),
+          list_all_tags_in_space: () => [
             { tag_id: 'tag-1', name: 'Work', usage_count: 5, updated_at: '' },
-          ])
-        if (cmd === 'list_template_page_ids_in_space') return Promise.resolve([])
-        return Promise.resolve(null)
-      })
+          ],
+          list_template_page_ids_in_space: () => [],
+        }),
+      )
 
       render(<GraphView />)
 
@@ -2039,20 +2122,20 @@ describe('GraphView', () => {
       // response only contains pages.  The mock returns the post-filter
       // shape: PageHeading rows.
       const pagesItems = [
-        { id: 'page-1', content: 'Page One' },
-        { id: 'page-2', content: 'Page Two' },
+        makePageHeading({ id: 'page-1', content: 'Page One' }),
+        makePageHeading({ id: 'page-2', content: 'Page Two' }),
       ]
 
-      mockedInvoke.mockImplementation((cmd: string) => {
-        if (cmd === 'list_all_pages_in_space') return Promise.resolve(pagesItems)
-        if (cmd === 'list_page_links') return Promise.resolve(linksOf([]))
-        if (cmd === 'list_all_tags_in_space')
-          return Promise.resolve([
+      mockedInvoke.mockImplementation(
+        mockInvokeCommands({
+          list_all_pages_in_space: () => pagesItems,
+          list_page_links: () => linksOf([]),
+          list_all_tags_in_space: () => [
             { tag_id: 'tag-1', name: 'Work', usage_count: 5, updated_at: '' },
-          ])
-        if (cmd === 'list_template_page_ids_in_space') return Promise.resolve([])
-        return Promise.resolve(null)
-      })
+          ],
+          list_template_page_ids_in_space: () => [],
+        }),
+      )
 
       render(<GraphView />)
 
@@ -2072,17 +2155,17 @@ describe('GraphView', () => {
     // overlay surfaces, and the simulation is torn down by the hook.
     it('shows the no-matches overlay when filters exclude every page (#746)', async () => {
       forceEmptyFilter = true
-      mockedInvoke.mockImplementation((cmd: string) => {
-        if (cmd === 'list_all_pages_in_space')
-          return Promise.resolve([
-            { id: 'page-1', content: 'Page One' },
-            { id: 'page-2', content: 'Page Two' },
-          ])
-        if (cmd === 'list_page_links') return Promise.resolve(linksOf([]))
-        if (cmd === 'list_all_tags_in_space') return Promise.resolve([])
-        if (cmd === 'list_template_page_ids_in_space') return Promise.resolve([])
-        return Promise.resolve(null)
-      })
+      mockedInvoke.mockImplementation(
+        mockInvokeCommands({
+          list_all_pages_in_space: () => [
+            makePageHeading({ id: 'page-1', content: 'Page One' }),
+            makePageHeading({ id: 'page-2', content: 'Page Two' }),
+          ],
+          list_page_links: () => linksOf([]),
+          list_all_tags_in_space: () => [],
+          list_template_page_ids_in_space: () => [],
+        }),
+      )
 
       render(<GraphView />)
 
@@ -2099,14 +2182,14 @@ describe('GraphView', () => {
 
     it('does not show the no-matches overlay when pages do match', async () => {
       forceEmptyFilter = false
-      mockedInvoke.mockImplementation((cmd: string) => {
-        if (cmd === 'list_all_pages_in_space')
-          return Promise.resolve([{ id: 'page-1', content: 'Page One' }])
-        if (cmd === 'list_page_links') return Promise.resolve(linksOf([]))
-        if (cmd === 'list_all_tags_in_space') return Promise.resolve([])
-        if (cmd === 'list_template_page_ids_in_space') return Promise.resolve([])
-        return Promise.resolve(null)
-      })
+      mockedInvoke.mockImplementation(
+        mockInvokeCommands({
+          list_all_pages_in_space: () => [makePageHeading({ id: 'page-1', content: 'Page One' })],
+          list_page_links: () => linksOf([]),
+          list_all_tags_in_space: () => [],
+          list_template_page_ids_in_space: () => [],
+        }),
+      )
 
       render(<GraphView />)
 
@@ -2219,18 +2302,18 @@ describe('kept graph layout (#5434)', () => {
   }
 
   beforeEach(() => {
-    mockedInvoke.mockImplementation((cmd: string) => {
-      if (cmd === 'list_all_pages_in_space')
-        return Promise.resolve([
-          { id: 'page-1', content: 'Page One', block_type: 'page' },
-          { id: 'page-2', content: 'Page Two', block_type: 'page' },
-        ])
-      if (cmd === 'list_page_links')
-        return Promise.resolve(linksOf([{ source_id: 'page-1', target_id: 'page-2' }]))
-      if (cmd === 'list_all_tags_in_space') return Promise.resolve([])
-      if (cmd === 'list_template_page_ids_in_space') return Promise.resolve([])
-      return Promise.resolve(null)
-    })
+    mockedInvoke.mockImplementation(
+      mockInvokeCommands({
+        list_all_pages_in_space: () => [
+          makePageHeading({ id: 'page-1', content: 'Page One' }),
+          makePageHeading({ id: 'page-2', content: 'Page Two' }),
+        ],
+        list_page_links: () =>
+          linksOf([{ source_id: 'page-1', target_id: 'page-2', ref_count: 1 }]),
+        list_all_tags_in_space: () => [],
+        list_template_page_ids_in_space: () => [],
+      }),
+    )
   })
 
   it('a remount in the same space starts from where the nodes settled', async () => {
