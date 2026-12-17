@@ -1,21 +1,16 @@
 //! Persistent retry queue for failed background materializer tasks.
 //!
 //! In-memory retries (`run_background` in `consumer.rs`) cover transient WAL
-//! lock contention, but a cache-rebuild task that keeps failing past the
-//! retry budget would historically be silently dropped — leaving per-block
-//! caches permanently stale. This module persists exhausted tasks to
-//! `materializer_retry_queue` so a periodic sweeper can re-enqueue them on
-//! an exponential backoff.
+//! lock contention. This module persists tasks that exhaust that budget to
+//! `materializer_retry_queue` so a periodic sweeper can re-enqueue them on an
+//! exponential backoff, rather than leaving per-block caches permanently stale.
 //!
-//! Scope: idempotent per-block tasks (`UpdateFtsBlock`,
-//! `ReindexBlockLinks`, `ReindexBlockTagRefs`) AND idempotent global
-//! cache rebuilds (`RebuildTagsCache`, `RebuildPagesCache`,
-//! `RebuildAgendaCache`, `RebuildProjectedAgendaCache`,
-//! `RebuildTagInheritanceCache`, `RebuildPageIds`,
-//! `RebuildBlockTagRefsCache`). The latter were silently dropped on
-//! queue saturation before this queue existed; they're now persisted under the
-//! sentinel `block_id = '__GLOBAL__'` so the sweeper re-enqueues them on
-//! the same exponential-backoff schedule.
+//! Scope: idempotent per-block tasks (`UpdateFtsBlock`, `ReindexBlockLinks`,
+//! `ReindexBlockTagRefs`) AND idempotent global cache rebuilds
+//! (`RebuildTagsCache`, `RebuildPagesCache`, `RebuildAgendaCache`,
+//! `RebuildProjectedAgendaCache`, `RebuildTagInheritanceCache`,
+//! `RebuildPageIds`, `RebuildBlockTagRefsCache`), persisted under the sentinel
+//! `block_id = '__GLOBAL__'`.
 //!
 //! A row is also written ahead of any failure, as an obligation: a writer
 //! whose dependent maintenance runs outside its transaction seeds the row in
@@ -24,29 +19,25 @@
 //!
 //! Backoff schedule: 1 min → 5 min → 30 min → 1 h (cap) for a task that ran
 //! and failed; 1 min → 2 min → 3 min → 5 min (cap) for one persisted by a
-//! SHED, which never ran (#4208 — see `BackoffClass`).
+//! SHED, which never ran (see `BackoffClass`).
 //!
 //! ## Two-tier retry semantics
 //!
-//! This persistent schedule is the **second tier** of the materializer's
-//! retry pipeline. The first tier — the in-memory
-//! `super::consumer::retry_with_backoff` loop — runs on a much shorter
-//! ms-scale budget (foreground: 1 retry × 100 ms; background: 2 retries
-//! × 150/300 ms exponential) and clears transient WAL contention before
-//! the task ever reaches `materializer_retry_queue`. The handoff:
+//! This persistent schedule is the **second tier** of the materializer's retry
+//! pipeline. The first tier, the in-memory `super::consumer::retry_with_backoff`
+//! loop, runs on a ms-scale budget and clears transient WAL contention before a
+//! task reaches `materializer_retry_queue`. The handoff:
 //!
-//! 1. `run_background` invokes the task via `retry_with_backoff` with
-//!    its in-memory schedule.
-//! 2. On exhaustion (`outcome.succeeded == false`), an idempotent
-//!    per-block task is passed to [`record_failure`], which appends or
-//!    bumps a row in `materializer_retry_queue`.
+//! 1. `run_background` invokes the task via `retry_with_backoff` with its
+//!    in-memory schedule.
+//! 2. On exhaustion, a retryable task is passed to [`record_failure`], which
+//!    appends or bumps a row in `materializer_retry_queue`.
 //! 3. The boot-time / periodic sweeper reads rows whose
-//!    `next_attempt_at <= now()` and re-enqueues them onto the live
-//!    background queue, where the first tier runs again.
+//!    `next_attempt_at <= now()` and re-enqueues them onto the live background
+//!    queue, where the first tier runs again.
 //!
-//! Both tiers are observability-instrumented but otherwise independent:
-//! tightening one schedule does not change the other. See the module
-//! doc-comment on `super::consumer` for the full table.
+//! The tiers are independent: tightening one schedule does not change the
+//! other. See the module doc of `super::consumer` for the full contract.
 
 use crate::materializer::MaterializeTask;
 use agaric_core::error::AppError;
@@ -56,78 +47,68 @@ use std::sync::Arc;
 use tracing::instrument;
 
 /// Sentinel literal stored in the `block_id` column for the global cache
-/// `Rebuild*` tasks. SQLite's `STRICT` mode forbids `NULL` in
-/// `PRIMARY KEY` columns, so a literal stand-in is used instead. The
-/// sentinel cannot collide with a real ULID block id (ULIDs are
-/// 26-char Crockford base32 uppercase; the sentinel is lowercase
-/// + underscores).
+/// `Rebuild*` tasks. SQLite's `STRICT` mode forbids `NULL` in `PRIMARY KEY`
+/// columns, so a literal stand-in is used. It cannot collide with a real ULID
+/// (26-char Crockford base32 uppercase; the sentinel is lowercase + underscores).
 pub const GLOBAL_TASK_SENTINEL: &str = "__GLOBAL__";
 
-/// Sentinel literal stored in the `block_id` column for foreground
-/// `ApplyOp` failure rows. Mirrors [`GLOBAL_TASK_SENTINEL`]:
-/// the composite key for an apply-op failure is
-/// `(device_id, seq)`, packed into the `task_kind` column as
-/// `"ApplyOp:<seq>:<device_id>"` (`"ReplayApplyOp:…"` for a replayed op,
-/// #5647). The sentinel cannot collide with a
-/// real ULID block id (ULIDs are 26-char Crockford base32 uppercase;
-/// the sentinel is lowercase + underscores).
+/// Sentinel literal stored in the `block_id` column for foreground `ApplyOp`
+/// failure rows. Mirrors [`GLOBAL_TASK_SENTINEL`]: the key for an apply-op
+/// failure is `(device_id, seq)`, packed into the `task_kind` column as
+/// `"ApplyOp:<seq>:<device_id>"` (`"ReplayApplyOp:…"` for a replayed op). It
+/// cannot collide with a real ULID.
 pub(crate) const APPLY_OP_TASK_SENTINEL: &str = "__APPLY_OP__";
 
-/// #2541: distinct `last_error` marker for a task persisted because it was
-/// SHED at enqueue time (`try_enqueue_background` hit a full channel) — the
-/// task never executed, so this is a capacity signal, not an execution
-/// failure. `give_up_reason` consults the marker to keep shed-driven
-/// `attempts` increments from burning the `MAX_ATTEMPTS` give-up budget:
-/// under sustained backpressure a task could previously hit the give-up
-/// threshold with ZERO executions and be permanently dropped. This is a
-/// value-level convention on the existing nullable `last_error` column — no
-/// schema change; the `attempts` column still counts every persistence
-/// (shed or execution failure), only the give-up guard's interpretation
-/// changes.
+/// `last_error` marker for a task persisted because it was SHED at enqueue time
+/// (`try_enqueue_background` hit a full channel): the task never executed, so
+/// this is a capacity signal, not an execution failure. `give_up_reason`
+/// consults it so shed-driven `attempts` increments cannot burn the
+/// `MAX_ATTEMPTS` give-up budget; under sustained backpressure a task would
+/// otherwise be dropped with ZERO executions. A value-level convention on the
+/// existing nullable `last_error` column: `attempts` still counts every
+/// persistence, only the give-up guard's interpretation changes.
 ///
-/// #4208: `BackoffClass::of` reads the same marker to put shed rows on a
-/// much shorter re-attempt ladder — a task that never ran is waiting on
-/// capacity, not on a fix — and `lease_entry` restarts `attempts` at 1
-/// once such a row wins a slot, so the sheds never spend the execution
-/// budget.
+/// `BackoffClass::of` reads the same marker to put shed rows on a much shorter
+/// re-attempt ladder (a task that never ran is waiting on capacity, not on a
+/// fix), and `lease_entry` restarts `attempts` at 1 once such a row wins a slot,
+/// so sheds never spend the execution budget.
 pub const SHED_LAST_ERROR: &str = "shed: background queue full (task never executed)";
 
 /// Rows one pass fetches, and the loop bound in
 /// [`sweep_until_no_progress`].
 const SWEEP_BATCH_LIMIT: u32 = 64;
 
-/// #2831: `last_error` marker for a `RefreshTagUsageCount` row that was
-/// *pre-seeded* by the `ReindexBlockTagRefs` handler (as a durable refresh
-/// obligation) rather than recorded from an execution failure. Distinct
-/// from [`SHED_LAST_ERROR`] so it does not trip the shed give-up exemption;
-/// a later real failure overwrites it via `record_failure`.
+/// `last_error` marker for a `RefreshTagUsageCount` row *pre-seeded* by the
+/// `ReindexBlockTagRefs` handler as a durable refresh obligation rather than
+/// recorded from an execution failure. Distinct from [`SHED_LAST_ERROR`] so it
+/// does not trip the shed give-up exemption; a later real failure overwrites it
+/// via `record_failure`.
 pub(crate) const SEED_OBLIGATION_LAST_ERROR: &str =
     "seed: usage_count refresh owed by reindex (not yet attempted)";
 
-/// #3842: `last_error` marker for a `ReindexBlockLinks` row pre-seeded by the
+/// `last_error` marker for a `ReindexBlockLinks` row pre-seeded by the
 /// `SetBlockPageId` handler as a durable "the `page_link_cache` roll-up owes a
 /// repair" obligation. Same role as [`SEED_OBLIGATION_LAST_ERROR`], different
 /// text so a queue dump distinguishes the two seeds.
 pub(crate) const SEED_PAGE_LINK_REPAIR_LAST_ERROR: &str =
     "seed: page_link_cache rollup repair owed by SetBlockPageId (not yet attempted)";
 
-/// #3842: `last_error` marker for the `RebuildPageLinkCache` row seeded when
+/// `last_error` marker for the `RebuildPageLinkCache` row seeded when
 /// `SetBlockPageId` observes a `page_id` move the per-block stale-key sweep
-/// cannot cover (a real page → real page move). See the `SetBlockPageId` arm
-/// in `handlers::task_handlers` for why that is unreachable today and why the
+/// cannot cover (a real page → real page move). See the `SetBlockPageId` arm in
+/// `handlers::task_handlers` for why that is unreachable today and why the
 /// fallback exists anyway.
 pub(crate) const SEED_PAGE_LINK_FULL_REBUILD_LAST_ERROR: &str =
     "seed: page_link_cache full rebuild owed by an unexpected page_id move (#3842)";
 
-/// #4118: `last_error` marker for a `ReindexBlockLinks` row seeded on behalf
-/// of a REFERRER when the block it references has just become linkable.
+/// `last_error` marker for a `ReindexBlockLinks` row seeded on behalf of a
+/// REFERRER when the block it references has just become linkable.
 ///
-/// Distinct text from `SEED_PAGE_LINK_REPAIR_LAST_ERROR` because the two
-/// seeds are keyed on different blocks for different reasons: that one repairs
-/// the roll-up key of the block whose own `page_id` moved, this one repairs an
-/// edge belonging to a DIFFERENT block that has not changed at all. A queue
-/// dump that could not tell them apart would attribute a pile of referrer rows
-/// to a `page_id` move that never happened.
+/// Distinct from `SEED_PAGE_LINK_REPAIR_LAST_ERROR`: that one repairs the
+/// roll-up key of the block whose own `page_id` moved, this one repairs an edge
+/// belonging to a DIFFERENT block that has not changed. A queue dump that could
+/// not tell them apart would attribute referrer rows to a `page_id` move that
+/// never happened.
 pub const SEED_UNRESOLVED_LINK_LAST_ERROR: &str =
     "seed: block_links edge owed to a referrer whose target just became linkable (#4118)";
 
@@ -140,22 +121,18 @@ pub(crate) const SEED_INBOUND_SYNC_LAST_ERROR: &str =
 /// Task kinds that may be persisted to the retry queue.
 ///
 /// Three families:
-/// - **Per-block** idempotent tasks (`UpdateFtsBlock`,
-///   `ReindexBlockLinks`, `ReindexBlockTagRefs`) — keyed by their
-///   real block id.
-/// - **Global** cache rebuilds — keyed by the
-///   [`GLOBAL_TASK_SENTINEL`] literal so the composite primary key
-///   `(block_id, task_kind)` enforces dedup naturally without
-///   requiring a NULL column.
-/// - **Foreground apply-op** failures — keyed by the
-///   composite `(device_id, seq)` packed into the `task_kind` column
-///   as `"ApplyOp:<seq>:<device_id>"`, or `"ReplayApplyOp:<seq>:<device_id>"`
-///   for a boot-replay op, with `block_id` set to
-///   [`APPLY_OP_TASK_SENTINEL`]. Reconstruction requires a fresh
-///   `OpRecord` lookup against `op_log` (handled in [`sweep_once_counted`]).
+/// - **Per-block** idempotent tasks (`UpdateFtsBlock`, `ReindexBlockLinks`,
+///   `ReindexBlockTagRefs`), keyed by their real block id.
+/// - **Global** cache rebuilds, keyed by the [`GLOBAL_TASK_SENTINEL`] literal so
+///   the composite primary key `(block_id, task_kind)` dedups naturally without
+///   a NULL column.
+/// - **Foreground apply-op** failures, keyed by the composite `(device_id, seq)`
+///   packed into the `task_kind` column as `"ApplyOp:<seq>:<device_id>"` (or
+///   `"ReplayApplyOp:<seq>:<device_id>"` for a boot-replay op), with `block_id`
+///   set to [`APPLY_OP_TASK_SENTINEL`]. Reconstruction needs a fresh `OpRecord`
+///   lookup against `op_log` (see [`sweep_once_counted`]).
 ///
-/// The enum carries owned data on the apply-op variant, so
-/// `RetryKind` is no longer `Copy`. Methods take `&self`.
+/// The apply-op variant carries owned data, so `RetryKind` is not `Copy`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum RetryKind {
     // --- Per-block ---
@@ -195,12 +172,11 @@ pub(crate) enum RetryKind {
     /// Mirror of [`MaterializeTask::RebuildPageLinkCache`] (the page-link roll-up cache).
     RebuildPageLinkCache,
     // --- Foreground apply-op ---
-    /// Mirror of a failed [`MaterializeTask::ApplyOp`] task whose
-    /// foreground retry budget was exhausted. Identifies the op by
-    /// its `(device_id, seq)` coordinates so the sweeper can re-load
-    /// the `OpRecord` from `op_log` and re-enqueue onto the
-    /// foreground queue. `BatchApplyOps` failures persist one
-    /// `ApplyOp` row per record in the batch.
+    /// Mirror of a failed [`MaterializeTask::ApplyOp`] whose foreground retry
+    /// budget was exhausted. Identifies the op by `(device_id, seq)` so the
+    /// sweeper can re-load the `OpRecord` from `op_log` and re-enqueue onto the
+    /// foreground queue. `BatchApplyOps` failures persist one `ApplyOp` row per
+    /// record in the batch.
     ApplyOp {
         device_id: String,
         seq: i64,
@@ -212,13 +188,11 @@ pub(crate) enum RetryKind {
 }
 
 impl RetryKind {
-    /// String form of the kind suitable for binding to the
-    /// `task_kind` column of `materializer_retry_queue`.
-    ///
-    /// For unit variants this is a static `&'static str`; for
-    /// [`Self::ApplyOp`] this is the dynamic
-    /// `"ApplyOp:<seq>:<device_id>"` / `"ReplayApplyOp:<seq>:<device_id>"`
-    /// packing, returned as [`Cow::Owned`].
+    /// String form of the kind for the `task_kind` column of
+    /// `materializer_retry_queue`: a static `&'static str` for unit variants,
+    /// the dynamic `"ApplyOp:<seq>:<device_id>"` /
+    /// `"ReplayApplyOp:<seq>:<device_id>"` packing ([`Cow::Owned`]) for
+    /// [`Self::ApplyOp`].
     pub(crate) fn task_kind_str(&self) -> Cow<'static, str> {
         match self {
             Self::UpdateFtsBlock => Cow::Borrowed("UpdateFtsBlock"),
@@ -326,16 +300,13 @@ impl RetryKind {
         )
     }
 
-    /// Reconstruct a [`MaterializeTask`] from the persisted row,
-    /// when the variant carries enough information on its own.
+    /// Reconstruct a [`MaterializeTask`] from the persisted row, when the
+    /// variant carries enough information on its own.
     ///
-    /// For per-block kinds, `block_id` is the real block id read off
-    /// the row. For global kinds, callers pass [`GLOBAL_TASK_SENTINEL`]
-    /// (or any string — the value is ignored). For
-    /// [`Self::ApplyOp`], reconstruction requires loading the
-    /// `OpRecord` from `op_log` (sweep-side concern), so this method
-    /// returns `None` for that arm — callers must dispatch on the
-    /// variant before invoking [`Self::to_task`].
+    /// For per-block kinds, `block_id` is the real block id read off the row.
+    /// For global kinds the value is ignored. [`Self::ApplyOp`] needs an
+    /// `OpRecord` loaded from `op_log` (a sweep-side concern), so it returns
+    /// `None`: callers dispatch on the variant before invoking this.
     pub(crate) fn to_task(&self, block_id: String) -> Option<MaterializeTask> {
         match self {
             Self::UpdateFtsBlock => Some(MaterializeTask::UpdateFtsBlock {
@@ -377,27 +348,22 @@ impl RetryKind {
         }
     }
 
-    /// Extract retry kind + persistable `block_id` from a
-    /// [`MaterializeTask`] if it is retryable. Returns `None` for
-    /// non-retryable tasks (`BatchApplyOps`, `Barrier`,
-    /// `RebuildFtsIndex`, `FtsOptimize`, `CleanupOrphanedAttachments`,
+    /// Extract retry kind + persistable `block_id` from a [`MaterializeTask`] if
+    /// it is retryable. Returns `None` for non-retryable tasks (`BatchApplyOps`,
+    /// `Barrier`, `RebuildFtsIndex`, `FtsOptimize`, `CleanupOrphanedAttachments`,
     /// `RemoveFtsBlock`).
     ///
-    /// For per-block variants, returns the block id as a `String` for
-    /// direct binding to the retry-queue SQL writes; the inbound
-    /// `Arc<str>` is materialised once on the failure path (cold),
-    /// keeping the hot in-memory task-clone path Arc-only. For global
-    /// variants, returns the [`GLOBAL_TASK_SENTINEL`] literal so the
-    /// composite PK `(block_id, task_kind)` dedups failures of the
-    /// same global task without ambiguity. For foreground apply-op
-    /// Variants, returns the [`APPLY_OP_TASK_SENTINEL`]
-    /// literal — the per-op identity is encoded in the kind itself
-    /// (`device_id` + `seq`) and surfaces via [`Self::task_kind_str`].
+    /// Per-block variants return the block id as a `String` for the retry-queue
+    /// SQL writes (the `Arc<str>` is materialised once on the cold failure
+    /// path). Global variants return [`GLOBAL_TASK_SENTINEL`] so the composite
+    /// PK `(block_id, task_kind)` dedups failures of the same global task.
+    /// Foreground apply-op variants return [`APPLY_OP_TASK_SENTINEL`]; the
+    /// per-op identity (`device_id` + `seq`) is in the kind itself, via
+    /// [`Self::task_kind_str`].
     ///
-    /// `BatchApplyOps` returns `None` here because a batch failure
-    /// must persist *one row per record*, not a single composite —
-    /// callers iterate the batch and call [`record_failure`] per
-    /// record wrapped as [`MaterializeTask::ApplyOp`].
+    /// `BatchApplyOps` returns `None` because a batch failure must persist *one
+    /// row per record*, not a composite: callers iterate the batch and call
+    /// [`record_failure`] per record wrapped as [`MaterializeTask::ApplyOp`].
     pub(crate) fn from_task(task: &MaterializeTask) -> Option<(Self, String)> {
         let global = |kind| Some((kind, GLOBAL_TASK_SENTINEL.to_string()));
         match task {
@@ -435,10 +401,9 @@ impl RetryKind {
             }
             MaterializeTask::RebuildBlockTagRefsCache => global(Self::RebuildBlockTagRefsCache),
             MaterializeTask::RebuildPageLinkCache => global(Self::RebuildPageLinkCache),
-            // #5647: a `ReplayApplyOp` that exhausts retries keeps its replay
-            // flag, so the sweep brings it back with replay routing (the
-            // sink is dropped: the re-apply runs after replay and reprojects
-            // inline).
+            // A `ReplayApplyOp` that exhausts retries keeps its replay flag, so
+            // the sweep brings it back with replay routing (the sink is dropped:
+            // the re-apply runs after replay and reprojects inline).
             MaterializeTask::ApplyOp(record) => Some((
                 Self::ApplyOp {
                     device_id: record.device_id.clone(),
@@ -460,10 +425,10 @@ impl RetryKind {
     }
 }
 
-/// #4208: which backoff ladder a row is on. A row persisted by a SHED
-/// ([`SHED_LAST_ERROR`]) never executed — it lost a race for a queue slot,
-/// which the next sweep can win — so it must not wait out the schedule built
-/// for a task that keeps erroring.
+/// Which backoff ladder a row is on. A row persisted by a SHED
+/// ([`SHED_LAST_ERROR`]) never executed (it lost a race for a queue slot, which
+/// the next sweep can win), so it must not wait out the schedule built for a
+/// task that keeps erroring.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum BackoffClass {
     /// The task ran and failed. Long ladder: something is wrong with it.
@@ -483,19 +448,19 @@ impl BackoffClass {
     }
 }
 
-/// Compute the delay before the next attempt for a task with `attempts`
-/// prior persistences (including the one we just recorded). Schedules:
+/// Compute the delay before the next attempt for a task with `attempts` prior
+/// persistences (including the one just recorded):
 ///   - [`BackoffClass::Failure`]: 1 → +1 min, 2 → +5 min, 3 → +30 min,
 ///     4+ → +1 hour cap.
-///   - [`BackoffClass::Shed`] (#4208): 1 → +1 min, 2 → +2 min, 3 → +3 min,
+///   - [`BackoffClass::Shed`]: 1 → +1 min, 2 → +2 min, 3 → +3 min,
 ///     4+ → +5 min cap.
 ///
-/// Both ladders start at 1 minute — the sweeper's tick interval, the floor
-/// [`lease_entry`] relies on and the point below which a shorter delay buys
-/// nothing because no sweep runs to consume it. The shed ladder still
-/// escalates, so a permanently saturated queue re-offers a row at most every
-/// 5 minutes instead of spinning. Only the failure ladder's cap counts toward
-/// `retry_persist_capped`; a shed row never ran.
+/// Both ladders start at 1 minute, the sweeper's tick interval and the floor
+/// [`lease_entry`] relies on (a shorter delay buys nothing because no sweep
+/// runs to consume it). The shed ladder still escalates, so a permanently
+/// saturated queue re-offers a row at most every 5 minutes instead of spinning.
+/// Only the failure ladder's cap counts toward `retry_persist_capped`; a shed
+/// row never ran.
 pub(crate) fn backoff_delay_for(attempts: i64, class: BackoffClass) -> chrono::Duration {
     match class {
         BackoffClass::Failure => match attempts {
@@ -514,54 +479,39 @@ pub(crate) fn backoff_delay_for(attempts: i64, class: BackoffClass) -> chrono::D
 }
 
 /// Record a task that failed all in-memory retries. Inserts a new row or
-/// updates the existing row (incrementing `attempts`, extending the
-/// backoff). Non-retryable tasks are silently ignored.
+/// updates the existing row (incrementing `attempts`, extending the backoff).
+/// Non-retryable tasks are silently ignored.
 ///
-/// Global cache rebuilds (`RebuildTagsCache`, etc.) are
-/// recorded with `block_id = '__GLOBAL__'` so the composite PK
-/// `(block_id, task_kind)` dedups failures of the same rebuild without
-/// requiring a NULL column. Per-block tasks pass through unchanged.
+/// Global cache rebuilds are recorded with `block_id = '__GLOBAL__'` so the
+/// composite PK `(block_id, task_kind)` dedups failures of the same rebuild.
 ///
-/// Implemented as a single `INSERT... ON CONFLICT(block_id,
-/// task_kind) DO UPDATE` that increments `attempts` SQL-side via
-/// `materializer_retry_queue.attempts + 1` (instead of binding the new
-/// value from a prior `SELECT`). This eliminates the SELECT-then-INSERT
-/// race where two concurrent failure inserts both observe `prior = None`,
-/// both compute `attempts = 1`, and both INSERT — the second triggering
-/// `ON CONFLICT` and overwriting with the same `excluded.attempts = 1`,
-/// silently losing one increment.
+/// A single `INSERT ... ON CONFLICT(block_id, task_kind) DO UPDATE` increments
+/// `attempts` SQL-side (`materializer_retry_queue.attempts + 1`) rather than
+/// binding a value from a prior `SELECT`, so two concurrent failure inserts
+/// cannot both observe `prior = None` and lose an increment.
 ///
-/// R3 (#347): the backoff is now folded into the same statement. The
-/// previous form learned `attempts` via `RETURNING` and, on the
-/// escalation path, issued a *second* non-atomic `UPDATE` to fix
-/// `next_attempt_at` — a window where the row was visible to the sweeper
-/// with the wrong (too-short) backoff. A `CASE` on the post-increment
-/// `attempts + 1` computes the correct delay inline, so the whole
-/// failure record is one atomic statement (and one round-trip) for both
-/// the first-failure and escalation paths. The `CASE` selects among four
-/// delays bound from `backoff_delay_for`, so the schedule stays defined
-/// in exactly one place.
+/// The backoff is folded into the same statement: a `CASE` on the
+/// post-increment `attempts + 1` computes the delay inline, so the row is never
+/// visible to the sweeper with a too-short backoff. The `CASE` selects among
+/// four delays bound from `backoff_delay_for`, keeping the schedule defined in
+/// one place.
 ///
-/// #4208: which of the two ladders those four delays come from is decided
-/// by `last_error` — a shed persistence ([`SHED_LAST_ERROR`]) gets the short
-/// `BackoffClass::Shed` ladder, because the task never ran and is waiting
-/// on capacity, not on a fix. The SQL is identical either way; only the
+/// Which of the two ladders those delays come from is decided by `last_error`:
+/// a shed persistence ([`SHED_LAST_ERROR`]) gets the short `BackoffClass::Shed`
+/// ladder because the task never ran. The SQL is identical either way; only the
 /// bound constants differ.
 ///
-/// Issue #378: the `DO UPDATE` branch deliberately does NOT assign
-/// `created_at`, so the original first-failure timestamp is preserved
-/// across every re-failure. Combined with the sweeper no longer
-/// pre-clearing the row on enqueue (it leases instead — see
-/// `lease_entry` / `sweep_once_counted`), a fail-on-run task now keeps the
-/// SAME row across cycles: `attempts` accumulates (1, 2, 3, …) and
-/// `created_at` ages, so both `give_up_reason` triggers
-/// (`attempts >= MAX_ATTEMPTS`, `now - created_at >= GIVE_UP_AGE_DAYS`)
-/// can finally fire. The `created_at` default (migration 0077) only
-/// applies on the INSERT (first-failure) branch.
-/// #4499: `pub`, like `sweep_once` (test-util) and [`spawn_sweeper`], because the
-/// command-status tests now live in the `commands` integration binary and seed
-/// a retry row through the same path the consumer uses rather than hand-writing
-/// the schema.
+/// The `DO UPDATE` branch deliberately does NOT assign `created_at`, so the
+/// first-failure timestamp is preserved across every re-failure. Since the
+/// sweeper leases a row rather than pre-clearing it (see `lease_entry` /
+/// `sweep_once_counted`), a fail-on-run task keeps the SAME row across cycles:
+/// `attempts` accumulates and `created_at` ages, so both `give_up_reason`
+/// triggers (`attempts >= MAX_ATTEMPTS`, `now - created_at >= GIVE_UP_AGE_DAYS`)
+/// can fire. The `created_at` default (migration 0077) applies only on INSERT.
+///
+/// `pub`, like `sweep_once` (test-util) and [`spawn_sweeper`], because the
+/// command-status tests live in the `commands` integration binary and seed a
+/// retry row through the same path the consumer uses.
 pub async fn record_failure(
     pool: &SqlitePool,
     task: &MaterializeTask,
@@ -574,13 +524,12 @@ pub async fn record_failure(
     let kind_string = kind.task_kind_str();
     let kind_str: &str = kind_string.as_ref();
 
-    // #109 Phase 2: next_attempt_at is epoch-ms. The backoff schedule is
-    // computed SQL-side from the post-increment attempts count so the
-    // INSERT and DO UPDATE branches stay consistent and atomic. The four
-    // delay constants are bound from `backoff_delay_for` to keep the
-    // schedule defined in exactly one place (the Rust fn) — the
-    // `retry_backoff_matches_schedule` test asserts the SQL CASE and the
-    // fn agree.
+    // `next_attempt_at` is epoch-ms. The backoff schedule is computed SQL-side
+    // from the post-increment attempts count so the INSERT and DO UPDATE
+    // branches stay consistent and atomic. The four delay constants are bound
+    // from `backoff_delay_for` so the schedule is defined in one place; the
+    // `retry_backoff_matches_schedule` test asserts the SQL CASE and the fn
+    // agree.
     let now = agaric_store::db::now_ms();
     let class = BackoffClass::of(Some(last_error));
     let d1 = backoff_delay_for(1, class).num_milliseconds();
@@ -617,12 +566,9 @@ pub async fn record_failure(
     .fetch_one(pool)
     .await?;
 
-    // #2187: bump the pending-retry gauge ONLY on the INSERT (fresh-row)
-    // branch. The UPSERT's `RETURNING attempts` disambiguates the two
-    // branches: a first-failure INSERT lands `attempts == 1`, while the
-    // `DO UPDATE` branch increments an existing row so it always returns
-    // `attempts >= 2`. A DO UPDATE did not add a row, so the gauge must
-    // not move for it.
+    // Bump the pending-retry gauge ONLY on the INSERT (fresh-row) branch: the
+    // UPSERT's `RETURNING attempts` is 1 for a first-failure INSERT and `>= 2`
+    // for the `DO UPDATE` branch, which added no row.
     if row.attempts == 1 {
         metrics.note_retry_row_inserted();
     }
@@ -633,12 +579,11 @@ pub async fn record_failure(
         clear_entry(pool, &block_id, other.task_kind_str().as_ref(), metrics).await?;
     }
 
-    // #2509: classify this persistent-enqueue event so the field can answer
-    // "is the durable tier earning its keep?" — the `ApplyOp` correctness
-    // class (durable retry protects a primary-state write the next boot's
-    // MAX-cursor replay could permanently strand) vs. the idempotent
-    // cache-rebuild class (the "mark dirty, rebuild on boot/idle" candidate).
-    // Recorded on every reach (INSERT + escalating UPSERT).
+    // Classify this persistent-enqueue event so the field can answer "is the
+    // durable tier earning its keep?": the `ApplyOp` correctness class (durable
+    // retry protects a primary-state write the next boot's MAX-cursor replay
+    // could strand) vs. the idempotent cache-rebuild class. Recorded on every
+    // reach (INSERT + escalating UPSERT).
     let persist_class = if matches!(kind, RetryKind::ApplyOp { .. }) {
         super::metrics::RetryPersistClass::ApplyOp
     } else if kind.is_global() {
@@ -665,18 +610,14 @@ pub async fn record_failure(
     Ok(())
 }
 
-/// Count of pending retry rows — used for observability (via
-/// `bg_dropped` / `StatusInfo`).
+/// Count of pending retry rows, for observability (`bg_dropped` /
+/// `StatusInfo`).
 ///
-/// I-Materializer-2: visibility tightened from `pub` to `pub(crate)` to
-/// match the sibling helpers in this module (`record_failure`,
-/// `fetch_due`, `clear_entry`, `task_from_row`, `RetryKind`). Only
-/// `spawn_sweeper` retains `pub` as the module's integration point; since
-/// #4208 it drives `sweep_until_no_progress`, and `sweep_once` is a
-/// `#[cfg(test)]` wrapper over one pass for the tests. The
-/// `cfg_attr(not(test), allow(dead_code))` keeps lib-only builds quiet
-/// while preserving the function for the planned `StatusInfo` wiring;
-/// it is exercised by the unit tests in this module.
+/// `pub(crate)` like the sibling helpers; only `spawn_sweeper` is `pub` as the
+/// module's integration point. It drives `sweep_until_no_progress`, and
+/// `sweep_once` is a `#[cfg(test)]` wrapper over one pass. The
+/// `cfg_attr(not(test), allow(dead_code))` keeps lib-only builds quiet while
+/// the unit tests exercise it.
 #[cfg_attr(not(test), allow(dead_code))]
 pub(crate) async fn pending_count(pool: &SqlitePool) -> Result<i64, AppError> {
     let n = sqlx::query_scalar!("SELECT COUNT(*) as \"n!: i64\" FROM materializer_retry_queue")
@@ -700,50 +641,42 @@ pub async fn has_parked_apply_ops(pool: &SqlitePool) -> Result<bool, AppError> {
     Ok(parked)
 }
 
-/// Issue #157 sub-item D — give-up trigger thresholds.
+/// Give-up trigger thresholds.
 ///
-/// A row hitting either trigger is permanently dropped by the sweeper:
-/// the underlying task is no longer retried, the row is deleted, the
-/// give-up is logged with the trigger reason, and
-/// `metrics.retry_queue_giveup_total` increments. The two triggers exist
-/// because they cover different shapes of "this will never succeed":
+/// A row hitting either trigger is permanently dropped by the sweeper: the task
+/// is no longer retried, the row is deleted, the give-up is logged with the
+/// trigger reason, and `metrics.retry_queue_giveup_total` increments. The two
+/// triggers cover different shapes of "this will never succeed":
 ///
-/// - `MAX_ATTEMPTS` bounds the *active* failure case — a task that keeps
-///   landing in the retry queue and being re-tried. The 2026-05-19 log
-///   spike (8286 warn lines from one permanently-broken op looping every
-///   60 s for days) is the canonical example.
-/// - `GIVE_UP_AGE_DAYS` bounds the *stale* case — a row whose
-///   `next_attempt_at` is so far in the past relative to `created_at`
-///   that it has clearly been abandoned (a sync replay against a peer
-///   that's been offline for a week, an op that depends on a block the
-///   user has since permanently purged, etc.). Without this clock-based
-///   trigger, a row with `attempts < MAX_ATTEMPTS` could sit in the
-///   queue forever if the sweeper kept hitting transient enqueue
-///   failures.
+/// - `MAX_ATTEMPTS` bounds the *active* failure case: a task that keeps landing
+///   in the retry queue and being re-tried (a permanently-broken op looping
+///   every 60 s for days).
+/// - `GIVE_UP_AGE_DAYS` bounds the *stale* case: a row whose `next_attempt_at`
+///   is so far in the past relative to `created_at` that it has clearly been
+///   abandoned (a sync replay against a peer offline for a week, an op that
+///   depends on a block since permanently purged). Without this clock-based
+///   trigger a row with `attempts < MAX_ATTEMPTS` could sit in the queue
+///   forever if the sweeper kept hitting transient enqueue failures.
 const MAX_ATTEMPTS: i64 = 10;
 const GIVE_UP_AGE_DAYS: i64 = 7;
 
-/// Issue #157 sub-item D — return the give-up trigger reason for a row,
-/// or `None` if the row should still be retried.
+/// Return the give-up trigger reason for a row, or `None` if it should still be
+/// retried.
 ///
-/// `attempts` exceeding [`MAX_ATTEMPTS`] takes precedence over age — a
-/// permanently-failing task is the canonical case the trigger was
-/// designed for, and the metric/log labels are more useful with the
-/// failure-count signal when both apply.
+/// `attempts` exceeding [`MAX_ATTEMPTS`] takes precedence over age: the
+/// failure-count signal makes better metric/log labels when both apply.
 ///
-/// A future `created_at` (clock skew) yields a negative age and is treated
-/// as fresh — the conservative bias of the rest of the module.
+/// A future `created_at` (clock skew) yields a negative age and is treated as
+/// fresh, the conservative bias of the rest of the module.
 ///
-/// #2541: a row whose most recent persistence was a SHED
-/// ([`SHED_LAST_ERROR`]) is exempt from the `max_attempts` trigger — its
-/// latest `attempts` increments came from queue saturation, not from the
-/// task actually running and failing, so dropping it would permanently lose
-/// a task that may have ZERO executions. The moment the task runs and fails
-/// for real, `record_failure` overwrites `last_error` with the execution
-/// error and the trigger arms again, counting from the `attempts = 1` the
-/// lease left (#4208). The `age_exceeded` trigger still
-/// applies unconditionally: it bounds abandonment by wall clock, which a
-/// shed loop should not evade forever.
+/// A row whose most recent persistence was a SHED ([`SHED_LAST_ERROR`]) is
+/// exempt from the `max_attempts` trigger: its latest `attempts` increments
+/// came from queue saturation, not from the task running and failing, so
+/// dropping it would lose a task that may have ZERO executions. When the task
+/// runs and fails for real, `record_failure` overwrites `last_error` and the
+/// trigger arms again, counting from the `attempts = 1` the lease left. The
+/// `age_exceeded` trigger still applies unconditionally: it bounds abandonment
+/// by wall clock, which a shed loop should not evade forever.
 fn give_up_reason(row: &DueRow) -> Option<&'static str> {
     let last_was_shed = row.last_error.as_deref() == Some(SHED_LAST_ERROR);
     if row.attempts >= MAX_ATTEMPTS && !last_was_shed {
@@ -779,13 +712,12 @@ pub(crate) struct DueRow {
 pub(crate) async fn fetch_due(pool: &SqlitePool, limit: i64) -> Result<Vec<DueRow>, AppError> {
     let now = agaric_store::db::now_ms();
     let rows = sqlx::query!(
-        // IX1 (#347): `(block_id, task_kind)` tiebreaker makes the swept
-        // order deterministic under `LIMIT` — an equal-`next_attempt_at`
-        // pool would otherwise drain in engine-dependent order, starving
-        // some rows across sweeps. The trio
-        // `(next_attempt_at, block_id, task_kind)` is exactly the covering
-        // index `idx_materializer_retry_queue_due` (migration 0063), so
-        // the added sort keys are satisfied by the index — no extra sort.
+        // The `(block_id, task_kind)` tiebreaker makes the swept order
+        // deterministic under `LIMIT`; an equal-`next_attempt_at` pool would
+        // otherwise drain in engine-dependent order, starving some rows across
+        // sweeps. `(next_attempt_at, block_id, task_kind)` is exactly the
+        // covering index `idx_materializer_retry_queue_due` (migration 0063), so
+        // the sort keys cost nothing.
         "SELECT block_id, task_kind, attempts, created_at, last_error \
          FROM materializer_retry_queue \
          WHERE next_attempt_at <= ? \
@@ -831,15 +763,13 @@ pub(crate) async fn fetch_shed(pool: &SqlitePool) -> Result<Vec<DueRow>, AppErro
 
 /// Delete a retry row after a confirmed, durable successful re-run.
 ///
-/// Issue #378: this is the canonical clear site. It is called from the
-/// consumer's *durable-success* path (after the apply/work has been
-/// committed) for any task that is retryable
+/// The canonical clear site: called from the consumer's *durable-success* path
+/// (after the work has committed) for any retryable task
 /// ([`RetryKind::from_task`] returns `Some`), and from [`sweep_once_counted`]
-/// only on the give-up / unknown-kind retirement paths. The sweeper no
-/// longer pre-clears a row on successful *enqueue* — see
-/// [`lease_entry`] and the [`sweep_once_counted`] doc-comment for why that broke
-/// attempt accumulation and the give-up triggers (the issue #157 / #378
-/// infinite-loop pathology).
+/// only on the give-up / unknown-kind retirement paths. The sweeper does not
+/// pre-clear a row on successful *enqueue*: see [`lease_entry`] and
+/// [`sweep_once_counted`] for why that broke attempt accumulation and the
+/// give-up triggers.
 pub(crate) async fn clear_entry(
     pool: &SqlitePool,
     block_id: &str,
@@ -859,19 +789,17 @@ pub(crate) async fn clear_entry(
     Ok(())
 }
 
-/// Issue #378: clear the retry row for a task that has just completed
-/// **durably and successfully** on a sweep-driven re-run.
+/// Clear the retry row for a task that has just completed **durably and
+/// successfully** on a sweep-driven re-run.
 ///
-/// This is a thin wrapper over [`clear_entry`] that first checks the
-/// task is retryable (so callers on the hot consumer success path can
-/// blindly hand it any [`MaterializeTask`] — non-retryable tasks never
-/// created a row and are a cheap no-op). It is the ONLY confirmed-success
-/// clear site now that [`sweep_once_counted`] leases instead of pre-clearing.
+/// A thin wrapper over [`clear_entry`] that first checks the task is retryable,
+/// so the hot consumer success path can hand it any [`MaterializeTask`]
+/// (non-retryable tasks never created a row; a cheap no-op). It is the ONLY
+/// confirmed-success clear site, since [`sweep_once_counted`] leases instead of
+/// pre-clearing.
 ///
-/// MUST be called only after the work is committed — clearing before
-/// durable success risks losing the retry entry on a crash, trading the
-/// old infinite-retry bug for a silent never-retry. See the consumer
-/// success-path call sites in `consumer.rs`.
+/// MUST be called only after the work is committed: clearing earlier risks
+/// losing the retry entry on a crash. See the call sites in `consumer.rs`.
 pub(crate) async fn clear_on_success(
     pool: &SqlitePool,
     task: &MaterializeTask,
@@ -880,14 +808,12 @@ pub(crate) async fn clear_on_success(
     let Some((kind, block_id)) = RetryKind::from_task(task) else {
         return Ok(());
     };
-    // #2187: fast-path skip. The overwhelming majority of tasks never fail,
-    // so the retry queue is almost always empty and this per-success DELETE
-    // is pure waste. Consult the pending-retry gauge and skip the DELETE
-    // entirely when it says there is nothing to clear. The gauge is only
-    // ever read to SKIP work, so its bias is safe: a stale-high value costs
-    // one idempotent (0-row) DELETE, and a stale-low value costs a redundant
-    // idempotent re-run of a leftover row's task once the sweeper's next tick
-    // has recounted the gauge — never a lost task (see `metrics.rs`,
+    // Fast-path skip: the overwhelming majority of tasks never fail, so the
+    // retry queue is almost always empty and this per-success DELETE is waste.
+    // The pending-retry gauge is only ever read to SKIP work, so its bias is
+    // safe: stale-high costs one idempotent 0-row DELETE, stale-low costs a
+    // redundant idempotent re-run of a leftover row once the sweeper's next tick
+    // recounts the gauge, never a lost task (see `metrics.rs`,
     // `pending_retry_rows`).
     if !metrics.has_pending_retry_rows() {
         return Ok(());
@@ -899,34 +825,32 @@ pub(crate) async fn clear_on_success(
     clear_entry(pool, &block_id, kind.task_kind_str().as_ref(), metrics).await
 }
 
-/// Issue #378: lease a due row by pushing its `next_attempt_at` forward
-/// so the sweeper does not re-sweep (double-dispatch) the same row while
-/// the just-enqueued re-run is still in flight.
+/// Lease a due row by pushing its `next_attempt_at` forward so the sweeper does
+/// not re-sweep (double-dispatch) the same row while the just-enqueued re-run is
+/// still in flight.
 ///
-/// The lease interval reuses the existing backoff schedule
-/// ([`backoff_delay_for`]) keyed on the row's *current* `attempts` and
-/// `class` (#4208: a shed row's lease is the shed ladder's first rung, a
-/// minute, because its `attempts` restart below). The minimum delay in both schedules is 1 minute
-/// and the re-run's in-memory retry budget is sub-second, so by the time the
-/// row is due again it has resolved: on failure `record_failure` has already
-/// bumped `next_attempt_at` to its own (longer) backoff. The lease is
-/// therefore a lower bound: a subsequent `record_failure` UPSERT overwrites
-/// it with the attempts-appropriate delay, and a subsequent
-/// `clear_on_success` deletes the row outright. A tick that drains past a
-/// minute ([`sweep_until_no_progress`]) can dispatch a leased row again while
-/// it is in flight; the handlers are idempotent, so that is wasted work only.
+/// The lease interval reuses the backoff schedule ([`backoff_delay_for`]) keyed
+/// on the row's *current* `attempts` and `class` (a shed row's lease is the shed
+/// ladder's first rung, a minute, because its `attempts` restart below). The
+/// minimum delay in both schedules is 1 minute and the re-run's in-memory retry
+/// budget is sub-second, so by the time the row is due again it has resolved: on
+/// failure `record_failure` has already bumped `next_attempt_at` to its own
+/// longer backoff. The lease is a lower bound: a later `record_failure` UPSERT
+/// overwrites it, and a later `clear_on_success` deletes the row outright. A
+/// tick that drains past a minute ([`sweep_until_no_progress`]) can dispatch a
+/// leased row again while it is in flight; the handlers are idempotent, so that
+/// is wasted work only.
 ///
-/// The lease does not touch `last_error` or `created_at`, and leaves a
-/// failure row's `attempts` alone — accumulation is `record_failure`'s. A
-/// shed row's `attempts` restart at 1 (#4208): its last persistence lost a
-/// queue slot, and the slot is won now, so the execution budget
-/// `give_up_reason` counts starts here. Otherwise ten sheds in 41 minutes of
-/// backpressure followed by one real failure would retire the row with no
+/// The lease does not touch `last_error` or `created_at`, and leaves a failure
+/// row's `attempts` alone (accumulation is `record_failure`'s). A shed row's
+/// `attempts` restart at 1: its last persistence lost a queue slot, and the slot
+/// is won now, so the execution budget `give_up_reason` counts starts here.
+/// Otherwise ten sheds followed by one real failure would retire the row with no
 /// retry ever made. `attempts` is one counter for both ladders, so a row that
 /// failed for real and was then shed restarts too, and a `record_failure` the
-/// consumer lands between the enqueue and this write is overwritten by it.
-/// Both cost extra retries, never a lost row, and `created_at` still bounds
-/// them by age.
+/// consumer lands between the enqueue and this write is overwritten by it. Both
+/// cost extra retries, never a lost row, and `created_at` still bounds them by
+/// age.
 pub(crate) async fn lease_entry(
     pool: &SqlitePool,
     block_id: &str,
@@ -952,32 +876,30 @@ pub(crate) async fn lease_entry(
     Ok(())
 }
 
-/// #2831: seed a durable, idempotent `RefreshTagUsageCount` obligation for
-/// `tag_id` on the caller-provided connection (typically the same
-/// `BEGIN IMMEDIATE` transaction that commits a `block_tag_refs` diff).
+/// Seed a durable, idempotent `RefreshTagUsageCount` obligation for `tag_id` on
+/// the caller-provided connection (typically the `BEGIN IMMEDIATE` transaction
+/// that commits a `block_tag_refs` diff).
 ///
 /// The obligation decouples "a `usage_count` refresh is owed" from the
 /// transient reindex diff: on a retry the diff is empty, so a diff-coupled
-/// refresh silently no-ops and leaves `tags_cache.usage_count` stale
-/// (#2831). Persisting it inside the diff transaction lets the periodic
-/// sweeper drive the refresh to completion independently of any future
-/// diff, and makes the seed atomic with the diff it depends on.
+/// refresh silently no-ops and leaves `tags_cache.usage_count` stale. Persisting
+/// it inside the diff transaction lets the sweeper drive the refresh to
+/// completion independently of any future diff, atomically with the diff it
+/// depends on.
 ///
-/// Idempotent via `ON CONFLICT(block_id, task_kind) DO NOTHING`: an
-/// existing row (e.g. from a prior real failure, carrying its accumulated
-/// `attempts`/backoff/`created_at`) is preserved untouched. A fresh row
-/// lands with `attempts = 1` and `next_attempt_at = now` so the next sweep
-/// (≤60 s) picks it up immediately IF the inline refresh the caller
-/// attempts next does not durably succeed. `attempts = 1` matches
-/// [`record_failure`]'s first-failure INSERT so the `pending_retry_rows`
-/// gauge stays consistent: the caller bumps the gauge once for a freshly
-/// inserted row (this fn returns `true`), and a later `record_failure` on
-/// the same row takes the `DO UPDATE` branch (`attempts >= 2`), which does
-/// not re-bump.
+/// Idempotent via `ON CONFLICT(block_id, task_kind) DO NOTHING`: an existing row
+/// (e.g. from a prior real failure, carrying its `attempts`/backoff/`created_at`)
+/// is preserved untouched. A fresh row lands with `attempts = 1` and
+/// `next_attempt_at = now`, so the next sweep (≤60 s) picks it up IF the inline
+/// refresh the caller attempts next does not durably succeed. `attempts = 1`
+/// matches [`record_failure`]'s first-failure INSERT so the `pending_retry_rows`
+/// gauge stays consistent: the caller bumps it once for a freshly inserted row
+/// (this fn returns `true`), and a later `record_failure` takes the `DO UPDATE`
+/// branch (`attempts >= 2`), which does not re-bump.
 ///
 /// Returns `true` iff a new row was inserted. The caller MUST bump
-/// `pending_retry_rows` only AFTER the transaction commits — a bump before
-/// commit would over-count on rollback.
+/// `pending_retry_rows` only AFTER the transaction commits; a bump before commit
+/// would over-count on rollback.
 pub(crate) async fn seed_refresh_tag_usage_count_obligation_tx(
     conn: &mut sqlx::SqliteConnection,
     tag_id: &str,
@@ -991,27 +913,24 @@ pub(crate) async fn seed_refresh_tag_usage_count_obligation_tx(
     .await
 }
 
-/// Kind-generic form of [`seed_refresh_tag_usage_count_obligation_tx`].
+/// Kind-generic form of [`seed_refresh_tag_usage_count_obligation_tx`]: any
+/// handler that commits a state change whose dependent maintenance runs OUTSIDE
+/// that write can seed a durable, idempotent obligation for the maintenance in
+/// the SAME transaction, so the "work is owed" signal survives a failure or a
+/// hard kill instead of living in a transient in-memory boolean.
 ///
-/// #3842 generalised the #2831 shape: any handler that commits a state change
-/// whose dependent maintenance runs OUTSIDE that write can seed a durable,
-/// idempotent obligation for the maintenance in the SAME transaction, so the
-/// "work is owed" signal survives a failure or a hard kill instead of living
-/// only in a transient in-memory boolean.
-///
-/// `key` is whatever the kind persists in the `block_id` column: a block id
-/// for per-block kinds, a tag id for [`RetryKind::RefreshTagUsageCount`], or
+/// `key` is whatever the kind persists in the `block_id` column: a block id for
+/// per-block kinds, a tag id for [`RetryKind::RefreshTagUsageCount`], or
 /// [`GLOBAL_TASK_SENTINEL`] for global rebuilds.
 ///
-/// Idempotent via `ON CONFLICT(block_id, task_kind) DO NOTHING`, so an
-/// existing row (with its accumulated `attempts`/backoff/`created_at`) is
-/// preserved untouched. A fresh row lands with `attempts = 1` and
-/// `next_attempt_at = now`, matching [`record_failure`]'s first-failure INSERT
-/// so the `pending_retry_rows` gauge stays consistent.
+/// Idempotent via `ON CONFLICT(block_id, task_kind) DO NOTHING`, so an existing
+/// row (with its accumulated `attempts`/backoff/`created_at`) is preserved. A
+/// fresh row lands with `attempts = 1` and `next_attempt_at = now`, matching
+/// [`record_failure`]'s first-failure INSERT so the `pending_retry_rows` gauge
+/// stays consistent.
 ///
 /// Returns `true` iff a new row was inserted. The caller MUST bump
-/// `pending_retry_rows` only AFTER the transaction commits — a bump before
-/// commit would over-count on rollback.
+/// `pending_retry_rows` only AFTER the transaction commits.
 pub(crate) async fn seed_obligation_tx(
     conn: &mut sqlx::SqliteConnection,
     kind: &RetryKind,
@@ -1055,15 +974,15 @@ pub(crate) async fn seed_obligations_tx(
     Ok(result.rows_affected())
 }
 
-/// #2831: clear the durable `RefreshTagUsageCount` obligation for `tag_id`
-/// after the inline refresh has durably succeeded.
+/// Clear the durable `RefreshTagUsageCount` obligation for `tag_id` after the
+/// inline refresh has durably succeeded.
 ///
-/// Unlike [`clear_on_success`], this does NOT consult the
-/// `pending_retry_rows` gauge fast-path: the caller just seeded a row for
-/// this exact key, so the DELETE-by-PK is always warranted (and cheap
-/// against the tiny single-writer retry-queue table). `metrics` is optional
-/// so the direct-call handler path (unit tests with no live sweeper) can
-/// pass `None`; production passes `Some` so the gauge is re-floored.
+/// Unlike [`clear_on_success`], this does NOT consult the `pending_retry_rows`
+/// fast path: the caller just seeded a row for this exact key, so the
+/// DELETE-by-PK is always warranted (and cheap against the tiny single-writer
+/// retry-queue table). `metrics` is optional so the direct-call handler path
+/// (unit tests with no live sweeper) can pass `None`; production passes `Some`
+/// so the gauge is re-floored.
 pub(crate) async fn clear_refresh_tag_usage_count_obligation(
     pool: &SqlitePool,
     tag_id: &str,
@@ -1072,23 +991,20 @@ pub(crate) async fn clear_refresh_tag_usage_count_obligation(
     clear_obligation(pool, &RetryKind::RefreshTagUsageCount, tag_id, metrics).await
 }
 
-/// Kind-generic form of [`clear_refresh_tag_usage_count_obligation`] (#3842):
-/// delete the durable obligation seeded by [`seed_obligation_tx`] once the
-/// inline attempt has durably succeeded.
+/// Kind-generic form of [`clear_refresh_tag_usage_count_obligation`]: delete
+/// the durable obligation seeded by [`seed_obligation_tx`] once the inline
+/// attempt has durably succeeded.
 ///
-/// Unlike [`clear_on_success`], this does NOT consult the `pending_retry_rows`
-/// gauge fast-path: the caller just seeded a row for this exact key, so the
-/// DELETE-by-PK is always warranted (and cheap against the tiny single-writer
-/// retry-queue table). `metrics` is optional so the direct-call handler path
-/// (unit tests with no live sweeper) can pass `None`.
+/// Like its sibling, it does NOT consult the `pending_retry_rows` fast path.
+/// `metrics` is optional so the direct-call handler path (unit tests with no
+/// live sweeper) can pass `None`.
 ///
 /// The DELETE is unconditional, so it also discards a PRE-EXISTING row: if a
 /// genuine earlier failure had already queued this `(key, kind)`,
 /// [`seed_obligation_tx`]'s `ON CONFLICT DO NOTHING` preserved that row's
-/// `attempts` / backoff, and this call then deletes it outright rather than
-/// only the seed it paired with. The outcome is right — the work just
-/// succeeded durably, so there is nothing left to retry — but the accumulated
-/// attempt count and backoff position are lost, not merged.
+/// `attempts` / backoff, and this call deletes it outright. The outcome is right
+/// (the work just succeeded durably, so nothing is left to retry), but the
+/// accumulated attempt count and backoff position are lost, not merged.
 pub(crate) async fn clear_obligation(
     pool: &SqlitePool,
     kind: &RetryKind,
@@ -1110,15 +1026,13 @@ pub(crate) async fn clear_obligation(
     Ok(())
 }
 
-/// Build a [`MaterializeTask`] from a persisted row. Returns `None` for
-/// unknown `task_kind` strings (migration-forward safety) **and** for
-/// [`RetryKind::ApplyOp`] rows (which need an additional
-/// `OpRecord` lookup against `op_log` — handled inside [`sweep_once_counted`]).
+/// Build a [`MaterializeTask`] from a persisted row. Returns `None` for unknown
+/// `task_kind` strings (migration-forward safety) **and** for
+/// [`RetryKind::ApplyOp`] rows (which need an `OpRecord` lookup against
+/// `op_log`, handled inside [`sweep_once_counted`]).
 ///
-/// For global rebuild kinds (`RebuildTagsCache`, etc.), the
-/// row's `block_id` (which holds [`GLOBAL_TASK_SENTINEL`]) is passed
-/// through to `to_task` and ignored on reconstruction. Per-block kinds
-/// use the row's real block id.
+/// For global rebuild kinds the row's `block_id` ([`GLOBAL_TASK_SENTINEL`]) is
+/// ignored on reconstruction; per-block kinds use the row's real block id.
 pub(crate) fn task_from_row(row: &DueRow) -> Option<MaterializeTask> {
     let kind = RetryKind::from_str(&row.task_kind)?;
     kind.to_task(row.block_id.clone())
@@ -1141,35 +1055,31 @@ struct SweepCounts {
     /// Rows leased after a successful enqueue: the `re_enqueued` log field,
     /// which counts dispatches.
     re_enqueued: usize,
-    /// Rows this pass pushed out of the next `fetch_due` batch — leased, or
-    /// deleted by one of the retirement arms. [`sweep_until_no_progress`]
-    /// needs this rather than `re_enqueued`: a full batch of retirements
-    /// re-enqueues nothing yet is pure forward progress, and stopping there
-    /// would cap retirement at one batch per 60 s tick.
+    /// Rows this pass pushed out of the next `fetch_due` batch: leased, or
+    /// deleted by a retirement arm. [`sweep_until_no_progress`] needs this
+    /// rather than `re_enqueued`: a full batch of retirements re-enqueues
+    /// nothing yet is pure forward progress, and stopping there would cap
+    /// retirement at one batch per 60 s tick.
     advanced: usize,
 }
 
 /// Scan the retry queue once: fetch due rows, re-enqueue each via the
-/// materializer's normal background queue, and on successful enqueue
-/// *lease* the row (push `next_attempt_at` forward) rather than deleting
-/// it. Failures to enqueue leave the row in place so the next sweep can
-/// try again.
+/// materializer's normal background queue, and on successful enqueue *lease* the
+/// row (push `next_attempt_at` forward) rather than deleting it. Failures to
+/// enqueue leave the row in place so the next sweep can try again.
 ///
-/// Issue #378: the row is intentionally NOT cleared on enqueue. The
-/// previous pre-clear meant a re-run that then failed re-INSERTed a fresh
-/// row (`attempts = 1`, `created_at = now`) every cycle, so attempts
-/// never accumulated and the `give_up_reason` triggers could never fire —
-/// a permanently-failing task looped forever. Now the row survives the
-/// re-enqueue; on failure `record_failure` UPSERTs it (attempts += 1,
-/// `created_at` preserved) and on durable success the consumer clears it
-/// via [`clear_on_success`]. The give-up / unknown-kind retirement paths
-/// below are the only places this function itself deletes a row.
+/// The row is intentionally NOT cleared on enqueue. A pre-clear meant a re-run
+/// that then failed re-INSERTed a fresh row (`attempts = 1`, `created_at = now`)
+/// every cycle, so attempts never accumulated, the `give_up_reason` triggers
+/// could never fire, and a permanently-failing task looped forever. Now the row
+/// survives the re-enqueue; on failure `record_failure` UPSERTs it (attempts
+/// += 1, `created_at` preserved) and on durable success the consumer clears it
+/// via [`clear_on_success`]. The give-up / unknown-kind retirement paths below
+/// are the only places this function itself deletes a row.
 ///
-/// I-Materializer-1: split the pool into `read_pool` (for the `fetch_due`
-/// SELECT) and `write_pool` (for the `clear_entry` / `lease_entry`
-/// writes) to match the "background tasks use split read/write pools"
-/// pattern documented in AGENTS.md. Tests pass the same pool for both
-/// arguments.
+/// The pool is split into `read_pool` (the `fetch_due` SELECT) and `write_pool`
+/// (the `clear_entry` / `lease_entry` writes), per the split read/write pattern
+/// for background tasks. Tests pass the same pool for both.
 async fn sweep_once_counted(
     read_pool: &SqlitePool,
     write_pool: &SqlitePool,
@@ -1247,76 +1157,72 @@ enum ApplyOpSweepDisposition {
     /// `INSERT OR IGNORE` with no tombstone/purge check, and the engine
     /// recreates the node).
     SupersededByPurge,
-    /// #2212: a later `purge_block` op targets an ANCESTOR of this block. A
-    /// purge writes a single op_log row for the subtree ROOT; the descendant
-    /// removal is a SQL cascade with NO per-descendant op_log rows, so the
-    /// same-block [`Self::SupersededByPurge`] gate can never see it. Re-applying
-    /// a persisted create/edit for a child of a purged subtree would resurrect
-    /// an orphan under user-destroyed data (or fail the `parent_id` FK on every
-    /// sweep forever). Ancestry is reconstructed from the append-only op_log —
-    /// per hop: the latest `move_block`'s `new_parent_id` (strict LWW) if the
-    /// block was ever moved, else the `create_block` `parent_id` — because the
-    /// live `blocks` chain is already gone at sweep time and a create-only
-    /// walk would mis-handle moved blocks in both directions.
+    /// A later `purge_block` op targets an ANCESTOR of this block. A purge
+    /// writes a single op_log row for the subtree ROOT; the descendant removal
+    /// is a SQL cascade with NO per-descendant op_log rows, so the same-block
+    /// [`Self::SupersededByPurge`] gate can never see it. Re-applying a persisted
+    /// create/edit for a child of a purged subtree would resurrect an orphan
+    /// under user-destroyed data (or fail the `parent_id` FK on every sweep
+    /// forever). Ancestry is reconstructed from the append-only op_log, per hop:
+    /// the latest `move_block`'s `new_parent_id` (strict LWW) if the block was
+    /// ever moved, else the `create_block` `parent_id`, because the live
+    /// `blocks` chain is already gone at sweep time and a create-only walk would
+    /// mis-handle moved blocks in both directions.
     SupersededByAncestorPurge,
-    /// #850: a later `edit_block` op targets the same block; re-applying this
-    /// (stale) op out of order would regress the block's content.
-    /// `apply_edit_block_via_loro` splices `to_text` and projects the
-    /// snapshot, overwriting the newer content in both engine and SQL.
+    /// A later `edit_block` op targets the same block; re-applying this (stale)
+    /// op out of order would regress the block's content.
+    /// `apply_edit_block_via_loro` splices `to_text` and projects the snapshot,
+    /// overwriting the newer content in both engine and SQL.
     SupersededByEdit,
-    /// #3294: a later op on the same block already wrote the SAME logical
-    /// WRITE SLOT this op writes (see [`WriteSlot`]). Re-applying this stale
-    /// op would regress the value the user observed — the property/tag/move
-    /// analogue of [`Self::SupersededByEdit`]. `slot` names the slot family
-    /// for the retirement log line.
+    /// A later op on the same block already wrote the SAME logical WRITE SLOT
+    /// this op writes (see [`WriteSlot`]). Re-applying this stale op would
+    /// regress the value the user observed, the property/tag/move analogue of
+    /// [`Self::SupersededByEdit`]. `slot` names the slot family for the
+    /// retirement log line.
     SupersededByNewerOp { slot: &'static str },
 }
 
-/// #3294: the logical WRITE SLOT a swept op targets — the unit of state that
+/// The logical WRITE SLOT a swept op targets: the unit of state that
 /// re-applying the op would overwrite WHOLESALE.
 ///
-/// This is the generalisation of the #850 `edit_block` gate. #850's scoping
-/// comment ("only a newer edit — not e.g. a delete/restore …") is often read
-/// as "cross-op-type supersession is unsafe"; it is not. What makes a later
-/// `delete_block` a non-superseder of a stale `edit_block` is that the two
-/// write DIFFERENT slots (`deleted_at` vs content), so the stale edit's
-/// content should still land. Supersession is a statement about the SLOT, not
-/// about the op type or the value written into it — two `edit_block`s write
-/// opposite CONTENT into one slot and either supersedes the other, and the
-/// same is true of `set_property`/`delete_property` and `add_tag`/`remove_tag`.
+/// Supersession is a statement about the SLOT, not about the op type or the
+/// value written into it. A later `delete_block` does not supersede a stale
+/// `edit_block` because the two write DIFFERENT slots (`deleted_at` vs content),
+/// so the stale edit's content should still land; two `edit_block`s write
+/// opposite CONTENT into one slot and either supersedes the other, as do
+/// `set_property`/`delete_property` and `add_tag`/`remove_tag`.
 ///
 /// The gate fires only when the later op writes the WHOLE of what the stale op
-/// writes. That is why `create_block` is deliberately absent even though it
-/// also establishes a tree position: its write set is
-/// `{existence, type, content, position}`, a strict SUPERSET of a
-/// `move_block`'s `{position}`, so a later move must NOT retire a stale create
-/// (the block would then never exist at all).
+/// writes. That is why `create_block` is deliberately absent even though it also
+/// establishes a tree position: its write set is
+/// `{existence, type, content, position}`, a strict SUPERSET of a `move_block`'s
+/// `{position}`, so a later move must NOT retire a stale create (the block would
+/// then never exist at all).
 #[derive(Debug, PartialEq, Eq)]
 enum WriteSlot {
-    /// `(block_id, key)` — one property's value. Written by BOTH
-    /// `set_property` (to a value) and `delete_property` (to absent). The two
-    /// are opposite VALUES into one slot, so a later op of EITHER type
-    /// supersedes an earlier op of either type. The projection is an
-    /// unguarded `UPDATE blocks SET {col} = ?` (reserved keys), a
-    /// `blocks.space_id` page-group fan-out (`space`), or a
-    /// `block_properties` UPSERT/DELETE — none of which compare `created_at`.
+    /// `(block_id, key)`: one property's value. Written by BOTH `set_property`
+    /// (to a value) and `delete_property` (to absent). The two are opposite
+    /// VALUES into one slot, so a later op of EITHER type supersedes an earlier
+    /// op of either type. The projection is an unguarded
+    /// `UPDATE blocks SET {col} = ?` (reserved keys), a `blocks.space_id`
+    /// page-group fan-out (`space`), or a `block_properties` UPSERT/DELETE, none
+    /// of which compare `created_at`.
     Property { key: String },
-    /// `(block_id, tag_id)` — one tag-membership bit. `block_tags` is a bare
+    /// `(block_id, tag_id)`: one tag-membership bit. `block_tags` is a bare
     /// `(block_id, tag_id)` PRIMARY KEY with no `inherited` discriminator
-    /// (migration 0061), so membership IS a single boolean and `add_tag` /
+    /// (migration 0061), so membership is a single boolean and `add_tag` /
     /// `remove_tag` write `true` / `false` into it. The descendant fan-out
     /// (`propagate_tag_to_descendants` / `remove_inherited_tag`) is a pure
-    /// function of that bit plus the descendant set at apply time, so the
-    /// later op's own fan-out already established the observed state.
+    /// function of that bit plus the descendant set at apply time, so the later
+    /// op's own fan-out already established the observed state.
     TagMembership { tag_id: String },
-    /// `(block_id)` — the block's tree position (effective parent + sibling
+    /// `(block_id)`: the block's tree position (effective parent + sibling
     /// slot). Written ONLY by `move_block` here. `apply_move_block_via_loro`
-    /// writes `parent_id` + `position` into the engine by per-key register
-    /// LWW (i.e. LAST-APPLIED wins, NOT `created_at` LWW) and then reprojects
-    /// the OLD and NEW sibling groups densely, so a stale re-apply regresses
-    /// not just this block but the ordering of both sibling groups. Everything
-    /// in the move tail — the #4112 tombstoned-ancestor sweep and
-    /// `recompute_subtree_inheritance` — is a function of the resulting
+    /// writes `parent_id` + `position` into the engine by per-key register LWW
+    /// (LAST-APPLIED wins, NOT `created_at` LWW) and then reprojects the OLD and
+    /// NEW sibling groups densely, so a stale re-apply regresses the ordering of
+    /// both sibling groups. Everything in the move tail (the tombstoned-ancestor
+    /// sweep and `recompute_subtree_inheritance`) is a function of the resulting
     /// position, so a later move fully determines all of it.
     TreePosition,
 }
@@ -1331,20 +1237,18 @@ impl WriteSlot {
         }
     }
 
-    /// Classify a swept record's write slot, or `None` when this op type has
-    /// no slot the #3294 gate can decide.
+    /// Classify a swept record's write slot, or `None` when this op type has no
+    /// slot the gate can decide.
     ///
     /// The match over [`OpType`] is EXHAUSTIVE with no catch-all arm, per the
-    /// in-crate invariant on that enum (`agaric_store::op::OpType`): adding a
-    /// new op type must force an explicit decision here rather than silently
-    /// inheriting "no gate". An `op_type` string that does not parse (a
-    /// forward-migrated log) is treated as ungated — conservative, the op
-    /// still re-applies.
+    /// invariant on that enum (`agaric_store::op::OpType`): a new op type must
+    /// force an explicit decision here rather than silently inheriting "no gate".
+    /// An `op_type` string that does not parse (a forward-migrated log) is
+    /// ungated: the op still re-applies.
     ///
-    /// The slot KEY is parsed out of the record's own payload in Rust rather
-    /// than in SQL so that a malformed/absent key degrades to `None`
-    /// (no gate, op re-applies) instead of matching a SQL `NULL` against other
-    /// rows' NULL keys.
+    /// The slot KEY is parsed out of the record's own payload in Rust rather than
+    /// in SQL so that a malformed/absent key degrades to `None` (no gate, op
+    /// re-applies) instead of matching a SQL `NULL` against other rows' NULL keys.
     fn of(record: &agaric_store::op_log::OpRecord) -> Option<Self> {
         use agaric_store::op::OpType;
         use std::str::FromStr;
@@ -1358,32 +1262,27 @@ impl WriteSlot {
                 tag_id: payload_string_field(&record.payload, "tag_id")?,
             }),
             OpType::MoveBlock => Some(WriteSlot::TreePosition),
-            // Deliberately NOT gated by #3294 — each for a stated reason:
+            // Deliberately NOT gated, each for a stated reason:
             //
-            // * `CreateBlock`: its write set strictly CONTAINS a
-            //   `move_block`'s (see the type docstring). Retiring a create
-            //   because the block was later moved would mean the block never
-            //   exists.
-            // * `EditBlock`: already gated by the #850 twin above.
-            // * `PurgeBlock`: terminal, and it is the SUPERSEDER in the #621 /
-            //   #2212 gates — nothing supersedes it.
-            // * `DeleteBlock` / `RestoreBlock`: the `deleted_at` slot is NOT a
-            //   per-block slot. Both cascade over a descendant cohort with NO
-            //   per-descendant op_log rows (the same shape #2212 needed a
-            //   whole ancestry CTE for), and `deleted_at` is a function of the
+            // * `CreateBlock`: its write set strictly CONTAINS a `move_block`'s
+            //   (see the type docs). Retiring a create because the block was
+            //   later moved would mean the block never exists.
+            // * `EditBlock`: gated by its own `SupersededByEdit` arm.
+            // * `PurgeBlock`: terminal, and the SUPERSEDER in the purge gates.
+            // * `DeleteBlock` / `RestoreBlock`: `deleted_at` is not a per-block
+            //   slot. Both cascade over a descendant cohort with NO
+            //   per-descendant op_log rows, and `deleted_at` is a function of the
             //   converged tree rather than of any single op, so a same-block
             //   `created_at` comparison is not the right decision procedure.
-            //   #621 deferred this interplay on purpose; #3294 keeps it
-            //   deferred rather than widening on a guess.
-            // * `AddAttachment` / `DeleteAttachment` / `RenameAttachment`:
-            //   keyed by `attachment_id`, not `block_id` — `DeleteAttachment`
-            //   carries no `block_id` at all — so they are outside this gate's
-            //   `block_id`-scoped predicate entirely.
+            // * `AddAttachment` / `DeleteAttachment` / `RenameAttachment`: keyed
+            //   by `attachment_id`, not `block_id` (`DeleteAttachment` carries no
+            //   `block_id` at all), so they are outside this gate's
+            //   `block_id`-scoped predicate.
             // * `AddPageAlias` / `RemovePageAlias`: no slot family models an
             //   alias yet, so a retried one re-applies.
             // * `SetPropertyDef` / `RenamePropertyKey` / `RewriteProperties` /
-            //   `RenamePropertyOption`: keyed by space, not by block, and no
-            //   slot family models a definition, so a retried one re-applies.
+            //   `RenamePropertyOption`: keyed by space, not by block, and no slot
+            //   family models a definition, so a retried one re-applies.
             OpType::CreateBlock
             | OpType::EditBlock
             | OpType::DeleteBlock
@@ -1402,13 +1301,13 @@ impl WriteSlot {
     }
 }
 
-/// #3294: pull a top-level string field out of a serialized op payload.
+/// Pull a top-level string field out of a serialized op payload.
 ///
 /// `op_log.payload` stores the INNER payload struct only (the `op_type` serde
-/// tag lives in its own column — see
+/// tag lives in its own column; see
 /// `agaric_store::op_log::payload::serialize_inner_payload`), so the fields are
-/// at the JSON root: `$.key`, `$.tag_id`. Returns `None` on a parse failure or
-/// a missing/non-string field, which the caller treats as "no gate".
+/// at the JSON root: `$.key`, `$.tag_id`. Returns `None` on a parse failure or a
+/// missing/non-string field, which the caller treats as "no gate".
 fn payload_string_field(payload: &str, field: &str) -> Option<String> {
     serde_json::from_str::<serde_json::Value>(payload)
         .ok()?
@@ -1417,66 +1316,56 @@ fn payload_string_field(payload: &str, field: &str) -> Option<String> {
         .map(str::to_owned)
 }
 
-/// Re-enqueue a previously-persisted [`MaterializeTask::ApplyOp`]
-/// failure onto the foreground queue.
+/// Re-enqueue a previously-persisted [`MaterializeTask::ApplyOp`] failure onto
+/// the foreground queue.
 ///
 /// Steps:
 ///   1. Load the `OpRecord` from `op_log` by `(device_id, seq)`.
-///   2. #621/#850/#2212: gate on op-log supersession — if a later `purge_block`
-///      targets the same block OR any ANCESTOR of it (#2212: purge cascades
-///      leave no per-descendant op_log row), do NOT re-apply (out-of-order
-///      resurrection); and if the swept op is an `edit_block` with a later
-///      `edit_block` on the same block, do NOT re-apply (out-of-order content
-///      regression).
-///   3. #3294: gate on WRITE-SLOT supersession — if a later op wrote the same
-///      logical slot ([`WriteSlot`]: property key, tag membership, tree
-///      position), do NOT re-apply (out-of-order value regression).
-///   4. Wrap in `Arc` and submit via [`crate::materializer::Materializer::enqueue_foreground`],
-///      as a [`MaterializeTask::ReplayApplyOp`] when `replay` (#5647).
+///   2. Gate on op-log supersession: if a later `purge_block` targets the same
+///      block OR any ANCESTOR of it (purge cascades leave no per-descendant
+///      op_log row), do NOT re-apply (out-of-order resurrection); and if the
+///      swept op is an `edit_block` with a later `edit_block` on the same block,
+///      do NOT re-apply (out-of-order content regression).
+///   3. Gate on WRITE-SLOT supersession: if a later op wrote the same logical
+///      slot ([`WriteSlot`]: property key, tag membership, tree position), do
+///      NOT re-apply (out-of-order value regression).
+///   4. Wrap in `Arc` and submit via
+///      [`crate::materializer::Materializer::enqueue_foreground`], as a
+///      [`MaterializeTask::ReplayApplyOp`] when `replay`.
 ///
 /// A missing op_log row and a purge-/edit-superseded op are reported as
-/// [`ApplyOpSweepDisposition`] values (permanent — the caller retires the
-/// row); transient failures (enqueue / probe errors) propagate as `Err` so
-/// the row survives for the next sweep.
+/// [`ApplyOpSweepDisposition`] values (permanent: the caller retires the row);
+/// transient failures (enqueue / probe errors) propagate as `Err` so the row
+/// survives for the next sweep.
 ///
-/// # The "later than" order, stated once (#4402)
+/// # The "later than" order
 ///
-/// Every gate below asks the same question — *is there an op strictly later
-/// than the swept one?* — so they must all ask it in the SAME total order.
-/// That order is the canonical `(created_at, seq, device_id)` one documented
-/// on [`agaric_store::op_log::BlockEditScan`], and used by
-/// `commands::history`, `agaric_store::pagination::history` and every
-/// `reverse::*` prior-value scan. It is a TOTAL order: `(device_id, seq)` is
-/// the `op_log` PRIMARY KEY and `device_id` is a plain TEXT column (BINARY
-/// collation, migration 0079), so two distinct rows can never tie on all
-/// three, and the strict `>` excludes an op from superseding itself.
+/// Every gate asks the same question, *is there an op strictly later than the
+/// swept one?*, so they must all ask it in the SAME total order: the canonical
+/// `(created_at, seq, device_id)` one documented on
+/// [`agaric_store::op_log::BlockEditScan`], used by `commands::history`,
+/// `agaric_store::pagination::history` and every `reverse::*` prior-value scan.
+/// It is TOTAL: `(device_id, seq)` is the `op_log` PRIMARY KEY and `device_id`
+/// is a plain TEXT column (BINARY collation, migration 0079), so two distinct
+/// rows never tie on all three, and the strict `>` excludes an op from
+/// superseding itself.
 ///
-/// Until #4402 these gates instead compared `(created_at, device_id, seq)`.
-/// Both are total orders, but they rank a cross-device `created_at` collision
-/// in OPPOSITE directions — for two ops sharing a `created_at`, one from
-/// device `aaa` at `seq 100` and one from device `zzz` at `seq 5`, the
-/// canonical order ranks `aaa` newer (100 > 5) while the `device_id`-first
-/// one ranked `zzz` newer. The sweep could therefore retire exactly the op
-/// the history and reverse layers regard as the winning write (a silently
-/// dropped write), or miss a supersession and re-apply a stale value over
-/// the winner (the very regression #850/#3294 added these gates to stop).
-/// `created_at` is wall-clock epoch-MILLISECONDS (`db::now_ms`, migration
-/// 0079), so a cross-device collision needs only two ops in the same
-/// millisecond, not a same-second clock coincidence.
+/// A `(created_at, device_id, seq)` comparison is also total but ranks a
+/// cross-device `created_at` collision in the OPPOSITE direction (device `aaa`
+/// at `seq 100` vs `zzz` at `seq 5` in the same millisecond), so the sweep could
+/// retire exactly the op the history and reverse layers regard as the winning
+/// write, or re-apply a stale value over the winner. `created_at` is wall-clock
+/// epoch-MILLISECONDS (`db::now_ms`, migration 0079), so a collision needs only
+/// two ops in the same millisecond.
 ///
-/// The rewrite is plan-neutral: no `op_log` index leads with `device_id`
-/// after `created_at`, and `idx_op_log_block_key_created` (migration 0098)
-/// carries `(…, created_at, seq, device_id)` — the canonical order — so
-/// `EXPLAIN QUERY PLAN` is byte-identical for both forms on all four gates.
-/// Pinned by the `*_4402` tests below.
+/// The order is plan-neutral: `idx_op_log_block_key_created` (migration 0098)
+/// carries `(…, created_at, seq, device_id)`, so `EXPLAIN QUERY PLAN` is the
+/// same as for the other form on all four gates (pinned by the `*_4402` tests).
 ///
-/// "Stated once" is about the LWW comparator specifically: one other
-/// ordering exists on the op log, `draft_recovery.rs`'s `(created_at ASC,
-/// device_id ASC, seq ASC)` pick of the EARLIEST `create_block` for a
-/// block. That is not a competing LWW answer — it is picking a
-/// deterministic chain root among rows that are supposed to be a unique
-/// `create_block`, not resolving a last-writer-wins conflict — so it is
-/// left alone here and is out of scope for this rewrite.
+/// `draft_recovery.rs` uses `(created_at ASC, device_id ASC, seq ASC)` to pick
+/// the EARLIEST `create_block` for a block. That picks a deterministic chain
+/// root among rows meant to be a unique `create_block`, not a last-writer-wins
+/// answer, so it is not a competing LWW comparator.
 async fn try_reenqueue_apply_op(
     read_pool: &SqlitePool,
     materializer: &crate::materializer::Materializer,
@@ -1497,15 +1386,13 @@ async fn try_reenqueue_apply_op(
         return Ok(ApplyOpSweepDisposition::OpRowMissing);
     };
 
-    // #621: out-of-order-sweep guard. The sweep re-applies minutes-to-hours
-    // after the original failure, after later ops already applied. If a
-    // LATER `purge_block` (#4402: the canonical LWW order `created_at, seq,
-    // device_id`) targets the same block, re-applying this op would
-    // re-insert the purged block in SQL (`INSERT OR IGNORE`, no purge
-    // check) and recreate the node in the engine. The op the user observed
-    // winning is the purge — drop this one. (`purge_block` is excluded from
-    // gating itself only by the strict "later than" comparison: a purge is
-    // never superseded by itself.)
+    // Out-of-order-sweep guard. The sweep re-applies minutes-to-hours after the
+    // original failure, after later ops already applied. If a LATER
+    // `purge_block` (canonical LWW order `created_at, seq, device_id`) targets
+    // the same block, re-applying this op would re-insert the purged block in
+    // SQL (`INSERT OR IGNORE`, no purge check) and recreate the node in the
+    // engine. The op the user observed winning is the purge, so drop this one
+    // (a purge is never superseded by itself: the comparison is strict).
     if let Some(block_id) = record.block_id.as_deref() {
         if purge_supersedes_op(read_pool, block_id, &record).await? {
             return Ok(ApplyOpSweepDisposition::SupersededByPurge);
@@ -1516,29 +1403,22 @@ async fn try_reenqueue_apply_op(
         if edit_supersedes_op(read_pool, block_id, &record).await? {
             return Ok(ApplyOpSweepDisposition::SupersededByEdit);
         }
-        // #3294: the SLOT gate — the generalisation of the #850 twin above to
-        // every op type whose re-apply is an unguarded overwrite of a value a
-        // later op already wrote. `set_property`, `delete_property`,
-        // `add_tag`, `remove_tag` and `move_block` previously fell straight
-        // through to `enqueue_foreground` with NO LWW check, and none of their
-        // projections compares `created_at`, so an op that failed twice under
-        // WAL contention and was persisted here would — up to an hour later —
-        // silently flip `todo_state` back to its old value, jump a block to
-        // its old parent, or resurrect a removed tag, in BOTH the Loro doc and
-        // SQL, and export the regression over sync (ApplyOp rows are exempt
-        // from give-up retirement, so it retries until it lands).
+        // The SLOT gate: the generalisation of the edit gate above to every op
+        // type whose re-apply is an unguarded overwrite of a value a later op
+        // already wrote. `set_property`, `delete_property`, `add_tag`,
+        // `remove_tag` and `move_block` projections compare no `created_at`, so
+        // an op that failed twice under WAL contention and was persisted here
+        // would, up to an hour later, silently flip `todo_state` back, jump a
+        // block to its old parent, or resurrect a removed tag, in BOTH the Loro
+        // doc and SQL, and export the regression over sync (ApplyOp rows are
+        // exempt from give-up retirement, so it retries until it lands).
         //
-        // The predicate is the SAME strict total order as the purge/edit gates
-        // (`created_at, seq, device_id`). It IS total: `(device_id, seq)` is
-        // the `op_log` PRIMARY KEY and `device_id` is a plain TEXT column
-        // (BINARY collation, migration 0079), so two distinct rows can never
-        // tie on all three and the strict `>` excludes the op from superseding
-        // itself.
+        // The predicate is the same strict total order as the purge/edit gates
+        // (see `try_reenqueue_apply_op`).
         //
-        // Retiring — rather than applying-then-losing — is what keeps the two
-        // projections in lockstep: the op is never applied at all, so the
-        // engine and SQL both simply do not see it. This gate can therefore
-        // not introduce engine/SQL divergence, only prevent it.
+        // Retiring rather than applying-then-losing keeps the two projections in
+        // lockstep: the op is never applied at all, so the gate can prevent
+        // engine/SQL divergence and cannot introduce it.
         if let Some(slot) = WriteSlot::of(&record)
             && slot_write_supersedes_op(read_pool, block_id, &record, &slot).await?
         {

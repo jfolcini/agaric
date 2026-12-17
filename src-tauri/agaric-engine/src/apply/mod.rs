@@ -1,9 +1,5 @@
-//! The per-op apply kernel (#2621 THE INVERSION).
-//!
-//! Moved DOWN from the app crate's `materializer::handlers`: the projection
-//! kernel that turns one op-log record into the materialised SQL + drives the
-//! per-space Loro engine. Split across submodules mirroring the old
-//! handler layout:
+//! The per-op apply kernel: the projection that turns one op-log record into
+//! materialised SQL and drives the per-space Loro engine.
 //!
 //! - `kernel`: `apply_op_projected`, `apply_op_tx`, `advance_apply_cursor`,
 //!   the `ChunkAccumulator` / `ApplyEffects` types, and the descendant-cohort
@@ -18,19 +14,12 @@
 //!   re-typing, `RenamePropertyKey`, `RenamePropertyOption`,
 //!   `RewriteProperties`).
 //!
-//! What STAYS app-side (reaches these through re-export shims at the old
-//! `crate::materializer::handlers::…` paths): the `Materializer` coordinator /
-//! queue / retry logic, the REMOTE `apply_op` wrapper (observability timer +
-//! the `dispatch_*_descendants` cohort fan-out), the orphaned-attachment
-//! GC (`cleanup_orphaned_attachments`), and every `#[tauri::command]` wrapper.
-//! The engine stays Tauri-free.
-//!
-//! Depends on Pieces A+B in `agaric-store` (`rederive_page_and_space_ids`,
-//! `cross_space_validation`) plus the sibling engine `loro` / `merge` modules.
+//! The `Materializer` coordinator / queue / retry logic and the REMOTE
+//! `apply_op` wrapper live in [`crate::materializer`]; every
+//! `#[tauri::command]` wrapper stays in the app crate, so the engine stays
+//! Tauri-free.
 
-// Shared prelude — each submodule pulls it in via `use super::*;`, exactly as
-// the app `handlers` module did before the split. Store/core paths replace the
-// old `crate::…` ones.
+// Shared prelude, pulled into each submodule via `use super::*;`.
 use agaric_core::error::AppError;
 use agaric_store::op::{
     AddAttachmentPayload, AddPageAliasPayload, AddTagPayload, CreateBlockPayload,
@@ -48,13 +37,11 @@ pub mod loro_apply;
 pub mod pages_cache;
 pub mod property_defs;
 pub mod sql_only;
-// #1057 SQL-only fallback observability counter — moved down with the
-// `apply_*_via_loro` handlers that record into it (engine-clean: a
-// process-global `AtomicU64` + a `tracing::debug!`). The app re-exports
-// `count` so the coordinator's status builder keeps reading the same static.
+// A process-global counter (`AtomicU64` + `tracing::debug!`) the
+// `apply_*_via_loro` handlers record into when they fall back to SQL-only.
 pub mod sql_only_fallback;
 
-// #4661 — the release-build single-device guard on the apply cursor.
+// The release-build single-device guard on the apply cursor.
 #[cfg(test)]
 mod cursor_guard_tests;
 

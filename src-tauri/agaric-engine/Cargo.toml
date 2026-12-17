@@ -1,13 +1,5 @@
-# agaric-engine — CRDT / document-domain layer for the layered-workspace split
-# (#2621).
-#
-# Wave E0 established the crate with the query-free leaf `bibliography` module.
-# Wave E1 folds in the Loro CRDT runtime (`loro`) — the first query-bearing
-# engine module. Later waves fold in the `dag` materializer. The
-# `agaric` crate depends on this via a version-pinned path dep and re-exports
-# each module (`pub use agaric_engine::{bibliography, loro};` …) so existing
-# `crate::bibliography::…` / `crate::loro::…` paths keep resolving unchanged
-# during the transition.
+# agaric-engine — CRDT / document-domain layer: Loro runtime, apply kernel and
+# materializer. The `agaric` crate depends on it via a version-pinned path dep.
 [package]
 name = "agaric-engine"
 version = "0.1.0"
@@ -19,14 +11,12 @@ publish = false
 
 [features]
 # `test-util` exposes loro's `projection::reproject_call_spy` invocation counter
-# and the materializer's handler seams to downstream crates' test builds. The
-# app crate's `materializer_app_tests` modules enable it (via a dev-dep
-# feature); `materializer::handlers::import_scaling_tests`, the spy's original
-# consumer (#2621, wave E1), lives in this crate since #4502.
-# It also compiles `proptest_db_harness` (#4499 phase 1), which the app's
-# materializer proptests (#1683) and this crate's `tests/reverse_proptest_b1.rs` share, so
-# `proptest` is an optional normal dependency the feature turns on: the lib
-# rlib a test binary links is built without this package's dev-dependencies.
+# and the materializer's handler seams to downstream crates' test builds; the
+# app crate's `materializer_app_tests` enable it through a dev-dep feature.
+# It also compiles `proptest_db_harness`, shared by the app's materializer
+# proptests and this crate's `tests/reverse_proptest_b1.rs`, so `proptest` is an
+# optional normal dependency the feature turns on: the lib rlib a test binary
+# links is built without this package's dev-dependencies.
 test-util = ["dep:proptest"]
 
 [dependencies]
@@ -46,15 +36,15 @@ serde_json = "1"
 # `import`'s markdown parser compiles a handful of `LazyLock<Regex>` patterns
 # (wiki-link / block-ref / frontmatter scanning). Version mirrors the app crate.
 regex = "1"
-# `draft::Draft` derives `Serialize`/`Deserialize` (#2621, wave E2). Version/
-# features mirror the app crate exactly for cargo feature-unification.
+# `draft::Draft` derives `Serialize`/`Deserialize`. Version/features mirror the
+# app crate exactly for cargo feature-unification.
 serde = { version = "1", features = ["derive"] }
 # `draft::Draft` derives `specta::Type` (frontend binding generation). Version/
 # features mirror the app crate exactly for cargo feature-unification.
 specta = { version = "=2.0.0-rc.28", features = ["derive", "chrono"] }
 # The Loro CRDT crate — `LoroEngine` wraps `LoroDoc`, `Frontiers`, tree/map
-# containers. This is the workspace's owning entry since #3120 (the app crate
-# no longer depends on it); agaric-sync mirrors it. Not part of any coupled
+# containers. This is the workspace's owning entry (the app crate does not
+# depend on it); agaric-sync mirrors it. Not part of any coupled
 # dep stack per AGENTS.md §"Coupled Dependency Updates".
 loro = "1.19.1"
 # `loro/engine/mod.rs` derives peer ids + block-content hashes via `xxh3_64`.
@@ -77,9 +67,9 @@ tracing = { version = "0.1.44", features = ["attributes"] }
 # task's `tokio::time::interval` need tokio's timer in prod. Version mirrors the
 # app crate; features are enabled explicitly (the app relies on workspace
 # feature unification to pull them) so the engine builds standalone. The
-# `materializer` (#4502) adds `rt` (its `JoinSet` + the runtime handle the app
-# passes in), `sync` (queue channels / `Notify`), `fs` (the attachment GC walk)
-# and `macros` (`select!`).
+# `materializer` adds `rt` (its `JoinSet` + the runtime handle the app passes
+# in), `sync` (queue channels / `Notify`), `fs` (the attachment GC walk) and
+# `macros` (`select!`).
 tokio = { version = "1", features = ["time", "rt", "sync", "fs", "macros"] }
 # `materializer::handlers::apply` records each op's apply duration to the OTel
 # histogram. Observability depends only on `agaric-core`, so no cycle.
@@ -101,29 +91,29 @@ proptest = { version = "1.11.0", optional = true }
 # dev-dependency on ourselves with the feature on. Dev-dependency features never
 # leak into a normal build.
 agaric-engine = { path = ".", version = "0.1.0", features = ["test-util"] }
-# The moved loro tests use `#[tokio::test]` (single- + multi-thread flavors).
+# The loro tests use `#[tokio::test]` (single- + multi-thread flavors).
 # Version/features mirror the app crate's `[dev-dependencies]` exactly.
 tokio = { version = "1", features = ["macros", "rt", "rt-multi-thread", "test-util"] }
 # `engine_proptest.rs` property tests. Version mirrors the app crate.
 proptest = "1.11.0"
 # `import`'s parse-output / IPC-envelope snapshots and `draft`'s durable
-# anchor shape (#3459). Version/features mirror the app crate's,
+# anchor shape. Version/features mirror the app crate's,
 # `agaric-core`'s and `agaric-store`'s `[dev-dependencies]` so cargo unifies
 # one insta build across the workspace.
 insta = { version = "1.47.0", features = ["yaml", "redactions"] }
 # One `engine/mod.rs` test captures `tracing::warn!` output via an in-process
 # subscriber (`fmt::MakeWriter`). Version/features mirror the app crate.
 tracing-subscriber = { version = "0.3.23", features = ["env-filter", "json"] }
-# The moved DB tests build a migrated temp-file pool via `TempDir`. Version
+# The DB tests build a migrated temp-file pool via `TempDir`. Version
 # mirrors the app crate.
 tempfile = "3.27.0"
 # The loro DB tests build a migrated pool via `agaric_store::test_support::
 # test_pool` — enable the store's `test-util` feature so that module compiles
-# for this crate's test build (#2621, wave E1).
+# for this crate's test build.
 agaric-store = { path = "../agaric-store", version = "0.1.0", features = ["test-util"] }
 # Re-declare agaric-core with `test-util` so the `*::test_id` newtype
-# constructors compile for this crate's test build — the moved `draft` tests
-# build synthetic `BlockId::test_id(..)` fixtures (#2621, wave E2).
+# constructors compile for this crate's test build — the `draft` tests build
+# synthetic `BlockId::test_id(..)` fixtures.
 agaric-core = { path = "../agaric-core", version = "0.1.0", features = ["test-util"] }
 
 # A subset of `[workspace.lints]` (../Cargo.toml), so its own table.
