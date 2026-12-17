@@ -178,7 +178,7 @@ export function PageBrowser({ onPageSelect }: PageBrowserProps): React.ReactElem
     handleAddFilter,
     handleRemoveFilter,
     handleClearAllFilters,
-    tagResolver,
+    filterLabel,
     wireFilters,
     wireFiltersKey,
     filterText,
@@ -625,9 +625,7 @@ export function PageBrowser({ onPageSelect }: PageBrowserProps): React.ReactElem
           onAddFilter={handleAddFilter}
           onRemoveFilter={handleRemoveFilter}
           onClearAll={handleClearAllFilters}
-          // Resolve `tag:` chips to tag names (the chip
-          // previously showed the raw ULID because no resolver was passed).
-          tagResolver={tagResolver}
+          filterLabel={filterLabel}
         />
       )}
 
