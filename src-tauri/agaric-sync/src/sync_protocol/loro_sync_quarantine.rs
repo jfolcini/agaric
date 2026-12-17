@@ -180,7 +180,7 @@ pub async fn note_unresolved_slot(
     // no `op_log` row and no derived cache, and exists ONLY to make the
     // inbox→quarantine MOVE atomic (see the inbox slot rule above), so there is
     // no post-commit materializer dispatch for `CommandTx` to couple to.
-    // allow-raw-tx: System-level write-ahead storage, no op_log write.
+    // allow-raw-tx: system-level write-ahead storage, no op_log write.
     let mut tx = agaric_store::db::begin_immediate_logged(pool, "sync_inbox_quarantine").await?;
 
     // Only the counter is read here; `created_at` is carried into the
@@ -374,7 +374,7 @@ pub async fn readmit_quarantined_slot(
     // The exact mirror of `note_unresolved_slot`'s move, in the other
     // direction. System-level write-ahead storage only: no `op_log` append, no
     // derived cache, nothing to dispatch after commit.
-    // allow-raw-tx: System-level write-ahead storage, no op_log write.
+    // allow-raw-tx: system-level write-ahead storage, no op_log write.
     let mut tx = agaric_store::db::begin_immediate_logged(pool, "sync_quarantine_readmit").await?;
 
     let Some(row) = sqlx::query!(
