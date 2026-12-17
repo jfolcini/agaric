@@ -75,7 +75,6 @@ use crate::transport::service::{SYNC_ALPN, SyncService};
 use agaric_core::error::AppError;
 use agaric_store::peer_refs::{self, PeerRef};
 
-use super::SharedEventSink;
 use super::discovery::{
     DiscoveredPeers, MDNS_STALE_AFTER, mdns_is_reaching_us, mdns_last_seen, peers_for_change_round,
     process_discovery_event, resolve_peer_address,
@@ -2073,8 +2072,7 @@ async fn run_initiator_session(
     recv: &mut RecvStream,
     conn: &Connection,
 ) -> (SyncOrchestrator, Result<(), AppError>) {
-    let event_sink_box: Box<dyn SyncEventSink> =
-        Box::new(SharedEventSink(Arc::clone(ctx.event_sink)));
+    let event_sink_box: Box<dyn SyncEventSink> = Box::new(Arc::clone(ctx.event_sink));
     let mut orch = SyncOrchestrator::new(
         ctx.pool.clone(),
         ctx.device_id.to_string(),
@@ -2665,23 +2663,11 @@ async fn run_snapshot_catchup(
     materializer: &Arc<dyn ApplyHost>,
     event_sink: &Arc<dyn SyncEventSink>,
 ) -> Result<(), AppError> {
-    // Pass the orchestrator's daemon-provided
-    // `expected_remote_id` so the catch-up can mirror the
-    // SyncComplete fallback when `peer_id` is empty (HeadExchange
-    // carried only our own heads).
+    // Pass the orchestrator's daemon-provided `expected_remote_id` so the
+    // catch-up can fall back to it when the session id is empty
+    // (HeadExchange carried only our own heads).
     let expected_remote_id = orch.expected_remote_id().map(str::to_owned);
-    // Mirror `catchup_peer_identity`'s own fallback here too: this
-    // binding is also what the `peer_id = %peer_id` log lines below the
-    // call use, and `try_receive_snapshot_catchup` resolves its
-    // *internal* `remote_device_id` independently, so without this a
-    // never-seeded id would log as "" here while every line inside the
-    // call already named the resolved peer.
-    let remote_device_id = &orch.session().remote_device_id;
-    let peer_id = if !remote_device_id.is_empty() {
-        remote_device_id.clone()
-    } else {
-        expected_remote_id.clone().unwrap_or_default()
-    };
+    let remote_device_id = orch.session().remote_device_id.clone();
     // #607: thread the session's engine state (override-aware in tests,
     // process-global in production) plus our own device id into the
     // catch-up so the Loro merge runs against the live registry under
@@ -2695,22 +2681,18 @@ async fn run_snapshot_catchup(
         paired_peer: orch.peer_paired_at_start(),
     });
     match snapshot_transfer::try_receive_snapshot_catchup(
-        send,
         recv,
         pool,
         materializer.as_ref(),
         event_sink,
-        &peer_id,
+        &remote_device_id,
         expected_remote_id.as_deref(),
         engine_reload,
     )
     .await
     {
         Ok(()) => {
-            tracing::info!(
-                peer_id = %peer_id,
-                "snapshot-driven catch-up complete"
-            );
+            tracing::info!("snapshot-driven catch-up complete");
             // The offering side writes last on the Loro catch-up (it ends with
             // `LoroSync { is_last: true }` and we answer nothing), so it is a
             // round trip ahead of us and nothing of ours is left in flight.
@@ -5013,7 +4995,6 @@ mod tests {
             async {
                 snapshot_transfer::try_offer_loro_snapshot_catchup(
                     &mut server.send,
-                    &mut server.recv,
                     &resp_pool,
                     &resp_registry,
                     &sink,

@@ -55,7 +55,6 @@ async fn try_receive_snapshot_catchup_errors_on_unexpected_message() {
     .unwrap();
 
     let result = try_receive_snapshot_catchup(
-        &mut client.send,
         &mut client.recv,
         &init_pool,
         &materializer,
@@ -115,7 +114,6 @@ async fn try_receive_snapshot_catchup_accepts_empty_offer() {
     let (offer_res, recv_res) = tokio::join!(
         try_offer_loro_snapshot_catchup(
             &mut server.send,
-            &mut server.recv,
             &resp_pool,
             &resp_registry,
             &resp_sink,
@@ -123,7 +121,6 @@ async fn try_receive_snapshot_catchup_accepts_empty_offer() {
             LOCAL_DEV,
         ),
         try_receive_snapshot_catchup(
-            &mut client.send,
             &mut client.recv,
             &init_pool,
             &materializer,
@@ -213,7 +210,6 @@ async fn an_empty_catchup_leaves_what_its_session_deferred_5712() {
     let (sent, recv_res) = tokio::join!(
         send_sync_message(&mut server.send, &nothing_to_offer),
         try_receive_snapshot_catchup(
-            &mut client.send,
             &mut client.recv,
             &init_pool,
             &materializer,
@@ -265,7 +261,6 @@ async fn a_catchup_for_an_unpaired_peer_leaves_it_unpaired() {
     let (sent, recv_res) = tokio::join!(
         send_sync_message(&mut server.send, &nothing_to_offer),
         try_receive_snapshot_catchup(
-            &mut client.send,
             &mut client.recv,
             &init_pool,
             &materializer,
@@ -317,7 +312,6 @@ async fn try_receive_snapshot_catchup_surfaces_peer_error() {
     .unwrap();
 
     let result = try_receive_snapshot_catchup(
-        &mut client.send,
         &mut client.recv,
         &init_pool,
         &materializer,
@@ -391,7 +385,6 @@ async fn run_catchup_with_ids(
 
     let (result, offer_res) = tokio::join!(
         try_receive_snapshot_catchup(
-            &mut client.send,
             &mut client.recv,
             &init_pool,
             &materializer,
@@ -407,7 +400,6 @@ async fn run_catchup_with_ids(
         ),
         try_offer_loro_snapshot_catchup(
             &mut server.send,
-            &mut server.recv,
             &resp_pool,
             &resp_registry,
             &resp_sink,
@@ -818,7 +810,6 @@ async fn loro_snapshot_catchup_merges_and_preserves_unsynced_local_2503() {
     let (offer_res, recv_res) = tokio::join!(
         try_offer_loro_snapshot_catchup(
             &mut server.send,
-            &mut server.recv,
             &resp_pool,
             &resp_registry,
             &resp_sink,
@@ -826,7 +817,6 @@ async fn loro_snapshot_catchup_merges_and_preserves_unsynced_local_2503() {
             LOCAL_DEV,  // the initiator, as the responder sees it
         ),
         try_receive_snapshot_catchup(
-            &mut client.send,
             &mut client.recv,
             &init_pool,
             &init_mat,
@@ -998,7 +988,6 @@ async fn catchup_that_drops_a_block(
     let (offer_res, recv_res) = tokio::join!(
         try_offer_loro_snapshot_catchup(
             &mut server.send,
-            &mut server.recv,
             &resp_pool,
             &resp_registry,
             &resp_sink,
@@ -1006,7 +995,6 @@ async fn catchup_that_drops_a_block(
             LOCAL_DEV,
         ),
         try_receive_snapshot_catchup(
-            &mut client.send,
             &mut client.recv,
             &init_pool,
             &init_mat,
@@ -1252,7 +1240,6 @@ async fn a_pull_ending_during_a_catchup_leaves_what_the_catchup_deferred_5712() 
     let (_, recv_res) = tokio::join!(
         responder,
         try_receive_snapshot_catchup(
-            &mut client.send,
             &mut client.recv,
             &init_pool,
             &init_mat,
@@ -1302,7 +1289,6 @@ async fn loro_snapshot_catchup_empty_registry_offers_nothing_2503() {
     let (offer_res, first) = tokio::join!(
         try_offer_loro_snapshot_catchup(
             &mut server.send,
-            &mut server.recv,
             &resp_pool,
             &resp_registry,
             &sink,
@@ -1367,7 +1353,6 @@ async fn loro_snapshot_catchup_reports_a_space_it_refuses_to_export_6523() {
     let (offer_res, first) = tokio::join!(
         try_offer_loro_snapshot_catchup(
             &mut server.send,
-            &mut server.recv,
             &resp_pool,
             &resp_registry,
             &sink,
@@ -1441,7 +1426,6 @@ async fn a_catchup_offer_is_made_durable_once_6524() {
     let (offer_res, first) = tokio::join!(
         try_offer_loro_snapshot_catchup(
             &mut server.send,
-            &mut server.recv,
             &resp_pool,
             &resp_registry,
             &sink,
@@ -1483,7 +1467,6 @@ async fn a_catchup_offer_whose_barrier_fails_sends_nothing_6524() {
 
     let offer_res = try_offer_loro_snapshot_catchup(
         &mut server.send,
-        &mut server.recv,
         &resp_pool,
         &resp_registry,
         &sink,

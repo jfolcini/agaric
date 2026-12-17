@@ -472,8 +472,9 @@ pub trait SyncEventSink: Send + Sync {
     fn on_sync_event(&self, event: SyncEvent);
 }
 
-/// Blanket impl so `Arc<T: SyncEventSink>` also satisfies the trait.
-impl<T: SyncEventSink> SyncEventSink for std::sync::Arc<T> {
+/// Blanket impl so `Arc<T: SyncEventSink>`, `Arc<dyn SyncEventSink>` included,
+/// also satisfies the trait.
+impl<T: SyncEventSink + ?Sized> SyncEventSink for std::sync::Arc<T> {
     fn on_sync_event(&self, event: SyncEvent) {
         (**self).on_sync_event(event);
     }

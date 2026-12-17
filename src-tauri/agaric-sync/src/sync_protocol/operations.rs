@@ -596,8 +596,7 @@ pub fn peer_advertises_news(
 /// #3326: the frontier is applied **in SQL** (see
 /// `COLLECT_OPS_FOR_PEER_SQL`). Until then this read was
 /// `SELECT … FROM op_log` with no `WHERE` — one full materialisation of the
-/// whole log, payloads included, on every head exchange with an
-/// `op_log_replication`-capable peer — which is every modern peer, on every
+/// whole log, payloads included, on every head exchange, on every
 /// session: every `DEFAULT_RESYNC` idle tick *and* every "Sync now". All of
 /// it only to throw away, in a Rust loop, everything at or below the peer's
 /// frontier — which for a caught-up peer is all of it. The op set returned is
