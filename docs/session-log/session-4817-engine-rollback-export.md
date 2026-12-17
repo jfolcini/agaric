@@ -1,4 +1,4 @@
-# Session 4806 — A sync export waits for an open transaction (#7457)
+# Session 4817 — A sync export waits for an open transaction (#7457)
 
 A command writes the Loro engine before it commits, releasing the engine lock between its writes, and a rollback rewinds the engine under the same peer id. `prepare_outgoing` exported through `with_engine` with no look at the open rollback checkpoints, so a sync round landing between a command's first engine write and its abort (a batch whose second spec fails validation) sent the peer ops this device then rewound and re-minted with other content. The peer kept the rolled-back write and dropped the one that reused its ids.
 
