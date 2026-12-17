@@ -12,7 +12,8 @@
 # a dependent crate's suite) and so passes having run nothing relevant.
 #
 # Mapping, first match wins:
-#   *.md                                   ignored
+#   docs/TROUBLESHOOTING.md                agaric (a test pins an anchor in it)
+#   any other *.md                         ignored
 #   src-tauri/fuzz/**, src-tauri/gen/**    reported as not covered (own
 #                                          workspace / Android project)
 #   migrations, a Cargo.toml or            full suite: every crate
@@ -169,6 +170,7 @@ NOT_COVERED=()
 for file in "${CHANGED[@]}"; do
   [ -n "$file" ] || continue
   case "$file" in
+    docs/TROUBLESHOOTING.md) CRATES+=(agaric) ;;
     *.md) ;;
     src-tauri/fuzz/* | src-tauri/gen/*)
       NOT_COVERED+=("$file")

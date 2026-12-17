@@ -771,6 +771,7 @@ export const common: Record<string, string> = {
   // property definitions and the titles its file names cannot spell.
   'data.importSpaceFileFailed': 'The export’s .agaric/space.json could not be restored: {{reason}}',
   'data.importPropertyDefFailed': 'The property “{{key}}” could not be restored: {{reason}}',
+  'data.importTagFailed': 'The tag “{{name}}” could not be restored: {{reason}}',
 
   // Translators: appended to the import summary after ", " (so lowercase); {{count}} = existing
   // pages the import updated / that were already identical to their file.

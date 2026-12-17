@@ -251,4 +251,4 @@ The backend has a bench-validated envelope (`docs/architecture/operations.md` §
 
 ## Zoom-in
 
-Block zoom is a per-block focus mode. The breadcrumb in the page header shows `Page › Section › Block`; clicking a breadcrumb segment zooms out. Zoom state is ephemeral (not persisted, not synced) — closing the page or navigating away resets to the page root.
+Block zoom is a per-block focus mode. The breadcrumb in the page header shows `Page › Section › Block`; clicking a breadcrumb segment zooms out. A page's zoom is kept on its tab's page entry (persisted with the tabs, not synced), so each zoom is a Back / Forward history step and a switched-to, reopened or restored tab opens zoomed; a held zoom on a block the page no longer has opens at the page root. Journal day trees keep their own zoom, reset when the day changes.

@@ -61,15 +61,19 @@ void test('several command arguments keep their quoting', () => {
   })
 })
 
-void test('a killed run still puts the file back', () => {
-  withFile('limit = 100\n', (file) => {
-    const r = spawnSync('node', [SCRIPT, file, '100', '101', '--', 'kill -TERM $PPID; sleep 2'], {
-      encoding: 'utf8',
+for (const signal of ['TERM', 'HUP']) {
+  void test(`a run killed by SIG${signal} still puts the file back`, () => {
+    withFile('limit = 100\n', (file) => {
+      const r = spawnSync(
+        'node',
+        [SCRIPT, file, '100', '101', '--', `kill -${signal} $PPID; sleep 2`],
+        { encoding: 'utf8' },
+      )
+      assert.equal(r.signal, `SIG${signal}`, r.stdout + r.stderr)
+      assert.equal(readFileSync(file, 'utf8'), 'limit = 100\n')
     })
-    assert.equal(r.signal, 'SIGTERM', r.stdout + r.stderr)
-    assert.equal(readFileSync(file, 'utf8'), 'limit = 100\n')
   })
-})
+}
 
 void test('a replacement with $ patterns is inserted literally', () => {
   withFile('x = 1\n', (file) => {

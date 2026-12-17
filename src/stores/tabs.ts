@@ -28,6 +28,8 @@ import type { View } from '@/types/view'
 export interface PageEntry {
   pageId: string
   title: string
+  /** The block the page is zoomed into (#7455), part of its Back / Forward history entry. */
+  zoomedBlockId?: string | undefined
 }
 
 export interface Tab {
@@ -140,6 +142,11 @@ interface TabsStore {
   switchTab: (tabIndex: number) => void
   /** Move the tab at `from` to `to`, shifting the tabs between; the active tab stays active. */
   moveTab: (from: number, to: number) => void
+  /**
+   * Zoom the active tab's top entry into `blockId`, or out to the page with `null`, when that
+   * entry is `pageId` (#7455). The navigation history records the change as a step.
+   */
+  setZoom: (pageId: string, blockId: string | null) => void
 }
 
 type TabsState = TabsStore
@@ -305,7 +312,12 @@ function coerceTab(raw: unknown): Tab | null {
       if (typeof entry !== 'object' || entry === null) continue
       const e = entry as Record<string, unknown>
       if (typeof e['pageId'] !== 'string' || typeof e['title'] !== 'string') continue
-      pageStack.push({ pageId: e['pageId'], title: e['title'] })
+      const zoomedBlockId = e['zoomedBlockId']
+      pageStack.push({
+        pageId: e['pageId'],
+        title: e['title'],
+        ...(typeof zoomedBlockId === 'string' ? { zoomedBlockId } : {}),
+      })
     }
   }
   // `enteredFrom` reaches `setView`, so only a real `View` may pass.
@@ -535,7 +547,7 @@ export const useTabsStore = create<TabsStore>()(
           }
           changed = true
           const newStack = tab.pageStack.map((entry) =>
-            entry.pageId === pageId ? { pageId, title } : entry,
+            entry.pageId === pageId ? { ...entry, title } : entry,
           )
           // Built field by field (`no-map-spread`): every `Tab` field must be
           // carried here, or a rename drops it.
@@ -713,6 +725,19 @@ export const useTabsStore = create<TabsStore>()(
             moved.findIndex((tab) => tab === active),
           ),
         )
+      },
+
+      setZoom: (pageId: string, blockId: string | null) => {
+        const state = get()
+        const { tabs, activeTabIndex } = readActiveSlice(state)
+        const tab = tabs[activeTabIndex]
+        const top = tab?.pageStack.at(-1)
+        if (tab === undefined || top?.pageId !== pageId) return
+        if ((top.zoomedBlockId ?? null) === blockId) return
+        const entry: PageEntry = { pageId, title: top.title }
+        if (blockId !== null) entry.zoomedBlockId = blockId
+        const pageStack = tab.pageStack.with(-1, entry)
+        set(spliceTabs(state, tabs.with(activeTabIndex, { ...tab, pageStack }), activeTabIndex))
       },
     }),
     {

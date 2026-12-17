@@ -8,6 +8,7 @@ import {
   strictInvokeFallback,
   type TypedInvokeHandlers,
 } from '@/__tests__/helpers/invoke'
+import type { PropertyRow } from '@/lib/bindings'
 import {
   exportAllSpacesAsZip,
   exportGraphAsZip,
@@ -62,7 +63,7 @@ const NO_DEFS = { items: [], next_cursor: null, has_more: false, total_count: nu
 function stubExport(handlers: TypedInvokeHandlers, attachmentBytes?: Uint8Array): void {
   mockedInvoke.mockImplementation(
     mockInvokeCommands(
-      { list_property_defs: () => NO_DEFS, ...handlers },
+      { list_property_defs: () => NO_DEFS, list_all_tags_in_space: () => [], ...handlers },
       {
         fallback: (command) =>
           command === 'read_attachment' && attachmentBytes
@@ -1230,6 +1231,61 @@ describe('the space file and the title line (#6277 decision 8)', () => {
     expect(await spaceFile(unzipped)).toEqual({
       propertyDefinitions: [{ key: 'effort', value_type: 'number', options: null }],
       titles: {},
+    })
+  })
+
+  // #7454 — a tag's colour and offered keys are block properties, which no note carries.
+  it("writes each tag's colour and offered keys, and no tag that has neither", async () => {
+    const tag = (tag_id: string, name: string) => ({
+      tag_id,
+      name,
+      usage_count: 0,
+      updated_at: '2026-01-01T00:00:00.000Z',
+    })
+    const row = (key: string, value: Partial<PropertyRow>): PropertyRow => ({
+      key,
+      value_text: null,
+      value_num: null,
+      value_date: null,
+      value_ref: null,
+      value_bool: null,
+      value_list: null,
+      ...value,
+    })
+    stubExport({
+      list_all_pages_in_space: () => [makePageHeading({ id: 'P1', content: 'Plain' })],
+      export_page_markdown: () => '- body\n',
+      list_all_tags_in_space: () => [
+        tag('T1', 'work'),
+        tag('T2', 'bare'),
+        tag('T3', 'work/meeting'),
+        tag('T4', 'red'),
+      ],
+      get_batch_properties: (args) => {
+        expect(args['blockIds']).toEqual(['T1', 'T2', 'T3', 'T4'])
+        return {
+          T1: [
+            row('color', { value_text: 'accent-blue' }),
+            row('tag_properties', { value_list: ['effort', 'owner'] }),
+          ],
+          T2: [row('note', { value_text: 'kept elsewhere' })],
+          T3: [row('tag_properties', { value_list: ['agenda'] })],
+          T4: [row('color', { value_text: '#ff0000' })],
+        }
+      },
+    })
+
+    const { blob } = await exportGraphAsZip(SPACE_ID)
+    const unzipped = await JSZip.loadAsync(await blob.arrayBuffer())
+
+    expect(await spaceFile(unzipped)).toEqual({
+      propertyDefinitions: [],
+      titles: {},
+      tags: [
+        { name: 'work', color: 'accent-blue', properties: ['effort', 'owner'] },
+        { name: 'work/meeting', properties: ['agenda'] },
+        { name: 'red', color: '#ff0000' },
+      ],
     })
   })
 

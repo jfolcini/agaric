@@ -29,6 +29,11 @@ function view() {
   return useNavigationStore.getState().currentView
 }
 
+function topZoom(): string | undefined {
+  const { tabs, activeTabIndex } = useTabsStore.getState()
+  return tabs[activeTabIndex]?.pageStack.at(-1)?.zoomedBlockId
+}
+
 function topPageId(): string | undefined {
   const { tabs, activeTabIndex } = useTabsStore.getState()
   return tabs[activeTabIndex]?.pageStack.at(-1)?.pageId
@@ -150,6 +155,58 @@ describe('navigation history', () => {
     expect(tabs[activeTabIndex]?.id).toBe('0')
     expect(topPageId()).toBe('P1')
     expect(tabs).toHaveLength(2)
+  })
+
+  it('records a zoom as a step: Back zooms out, Forward zooms back in (#7455)', async () => {
+    useTabsStore.getState().navigateToPage('P1', 'One')
+    await settle()
+    useTabsStore.getState().setZoom('P1', 'B1')
+    await settle()
+    useTabsStore.getState().setZoom('P1', 'B2')
+    await settle()
+    expect(
+      history().entries.map((e) => (e.kind === 'page' ? (e.zoomedBlockId ?? null) : e.kind)),
+    ).toEqual(['journal', null, 'B1', 'B2'])
+
+    navigateBack()
+    await settle()
+    expect(topZoom()).toBe('B1')
+    navigateBack()
+    await settle()
+    expect(view()).toBe('page-editor')
+    expect(topZoom()).toBeUndefined()
+
+    navigateForward()
+    await settle()
+    expect(topZoom()).toBe('B1')
+    expect(history().index).toBe(2)
+    expect(history().entries).toHaveLength(4)
+  })
+
+  it('brings back the zoom of a page Back returns to, and of one Forward reopens (#7455)', async () => {
+    useTabsStore.getState().navigateToPage('P1', 'One')
+    await settle()
+    useTabsStore.getState().setZoom('P1', 'B1')
+    await settle()
+    useTabsStore.getState().navigateToPage('P2', 'Two')
+    await settle()
+    useTabsStore.getState().setZoom('P2', 'B2')
+    await settle()
+
+    navigateBack()
+    await settle()
+    navigateBack()
+    await settle()
+    expect(topPageId()).toBe('P1')
+    expect(topZoom()).toBe('B1')
+
+    navigateForward()
+    await settle()
+    navigateForward()
+    await settle()
+    expect(topPageId()).toBe('P2')
+    expect(topZoom()).toBe('B2')
+    expect(history().entries).toHaveLength(5)
   })
 
   it('steps Back within one tab by popping its page stack', async () => {
