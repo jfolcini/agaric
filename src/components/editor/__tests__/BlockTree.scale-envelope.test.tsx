@@ -1,5 +1,5 @@
 /**
- * #2467 — Measure phase: the block-tree scale envelope.
+ * Measure phase: the block-tree scale envelope.
  *
  * `useBlockMountLimit` (`src/components/block-tree/use-block-mount-limit.ts`) shipped a
  * provisional `INITIAL_MOUNT_LIMIT = 500` mount ceiling as a mitigation, but
@@ -35,7 +35,7 @@
  * regardless of viewport" cost the mount envelope bounds, so the bench needs
  * it real to measure anything meaningful.
  *
- * ## What is measured vs what is ASSERTED (#3700)
+ * ## What is measured vs what is ASSERTED
  * The four timings above are the bench product: they are printed, and the
  * absolute milliseconds are hardware-dependent. They are NOT, any longer, the
  * whole gate.
@@ -65,7 +65,7 @@
  * These do not move when the machine is busy. A 500-row page under a 3x load
  * spike still renders 500 times and reads layout 0 times.
  *
- * ## What used to still use wall-clock, and why it no longer does (#4013)
+ * ## What used to still use wall-clock, and why it no longer does
  * #3700 kept 10K/1K RATIO ceilings for the asymptotic regressions that have no
  * render-count proxy (an accidental O(n^2) in the flatten path), on the sound
  * ground that a ratio of two measurements taken in the same process is far
@@ -78,7 +78,7 @@
  * floor dominated in the common case. The effective bound was a fixed 50 ms
  * wall-clock budget — precisely the thing #3700 says it removed — and it fired
  * as `expected 229.25 to be less than 50` on a full-suite parallel run while
- * the same file passed alone in 3.57 s (#4013). A guard whose verdict depends
+ * the same file passed alone in 3.57 s. A guard whose verdict depends
  * on what else the box is doing is not evidence in either direction.
  *
  * The fix is NOT a third guess at that constant. All four wall-clock ceilings
@@ -98,7 +98,7 @@ import type { BlockRow } from '@/lib/bindings'
 import { buildFlatTree, type FlatBlock } from '@/lib/tree-utils'
 
 /**
- * #3700 — the leaf-render counter. `vi.hoisted` so the `vi.mock` factory below
+ * The leaf-render counter. `vi.hoisted` so the `vi.mock` factory below
  * (hoisted above the imports) can close over it.
  */
 const leafRenders = vi.hoisted(() => ({ count: 0 }))
@@ -202,7 +202,7 @@ function time(fn: () => void): number {
 }
 
 /**
- * #3700 — count synchronous layout reads (`getBoundingClientRect`) until
+ * Count synchronous layout reads (`getBoundingClientRect`) until
  * `stop()`. A per-row layout read during mount is the classic way a render
  * path silently becomes O(n) reflows; unlike wall-clock it is an exact,
  * machine-independent integer.
@@ -220,7 +220,7 @@ function countLayoutReads(): { stop: () => number } {
 }
 
 /**
- * #4013 — replace each row with a structurally identical object whose own
+ * Replace each row with a structurally identical object whose own
  * enumerable properties are counting getters, and tally every read.
  *
  * This is the load-invariant stand-in for the wall-clock ratio ceilings this
@@ -283,7 +283,7 @@ describe('BlockTree scale envelope (#2467 Measure)', () => {
       expect(spliced).toHaveLength(n + 1)
 
       // 3. Initial mount — real SortableBlockWrapper fibers (leaf stubbed).
-      // #3700: the leaf-render and layout-read counters are reset immediately
+      // The leaf-render and layout-read counters are reset immediately
       // before each phase, so each phase's counts are its own.
       let renderResult!: ReturnType<typeof render>
       leafRenders.count = 0
@@ -344,7 +344,7 @@ describe('BlockTree scale envelope (#2467 Measure)', () => {
     )
 
     // ── Assertions ──────────────────────────────────────────────────────
-    // #3700 / #4013 — every guard here is a COUNT, not wall-clock. See the
+    // Every guard here is a COUNT, not wall-clock. See the
     // header for why. Each is an exact integer that depends on the render
     // path and on nothing else the machine happens to be doing.
     expect(measurements).toHaveLength(SCALES.length)
@@ -372,7 +372,7 @@ describe('BlockTree scale envelope (#2467 Measure)', () => {
       // count catches what the timer could not.
       expect(m.mountLayoutReads).toBe(0)
 
-      // #4013 — the four wall-clock ceilings that used to live here
+      // The four wall-clock ceilings that used to live here
       // (`buildFlatTreeMs < 500`, `spliceMs < 200`, and the two
       // `Math.max(first * 40, floor)` ratio bounds) are gone. `buildFlatTreeMs`
       // was measured at 229.25 ms on a loaded box against a 500 ms bound and
@@ -396,7 +396,7 @@ describe('BlockTree scale envelope (#2467 Measure)', () => {
   }, 120_000)
 
   /**
-   * #4013 — the asymptotic guard, as an exact load-invariant COUNT.
+   * The asymptotic guard, as an exact load-invariant COUNT.
    *
    * What the removed wall-clock ratios were for: catching a change of
    * ALGORITHMIC CLASS that the render counters cannot see. The two canonical
@@ -456,7 +456,7 @@ describe('BlockTree scale envelope (#2467 Measure)', () => {
    * than an instrumented one, so it contributes nothing to the tally.
    *
    * Every figure above is an exact multiple of n, reproduced digit-for-digit
-   * on each run taken here. Load-invariance is what the #4013 experiment
+   * on each run taken here. Load-invariance is what the experiment
    * established: 10 consecutive runs — 5 idle, 5 under a deliberate 48-way CPU
    * load spike on a 16-core box — inflated the 10K MOUNT wall-clock from
    * ~0.78 s to 6.0-7.6 s (~8x) and did not move the asserted ratio by a single

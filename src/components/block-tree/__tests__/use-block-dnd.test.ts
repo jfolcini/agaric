@@ -32,7 +32,7 @@ vi.mock('@dnd-kit/sortable', () => ({
   sortableKeyboardCoordinates: vi.fn(),
 }))
 
-// #2200 — `getProjection` was split into `simulateProjection` (structural, memoized
+// `getProjection` was split into `simulateProjection` (structural, memoized
 // off the horizontal offset) + `projectDepth` (cheap offset tail). The hook now
 // calls those two. To keep every existing `mockedGetProjection` assertion valid,
 // the mock routes the split back through a single `getProjection` spy: the sim
@@ -126,7 +126,7 @@ const mockedLoggerWarn = vi.mocked(logger.warn)
 type DnDParams = Parameters<typeof useBlockDnD>[0]
 
 /**
- * #3344 — the hook's `collapsedVisible` is brand-gated (`MountedBlocks`), so a
+ * The hook's `collapsedVisible` is brand-gated (`MountedBlocks`), so a
  * caller cannot hand the drag projection the un-zoomed page list. These tests
  * build plain fixtures rather than running the real `useBlockZoom` derivation,
  * so they stand in for it here.
@@ -206,7 +206,7 @@ beforeEach(() => {
   mockedGetProjection.mockReturnValue(null as unknown as Projection)
   mockedComputeDropIndex.mockReturnValue(0)
   mockedComputeSelectionRoots.mockReturnValue([])
-  // #966 — drain any pre-drag focus captured by a prior test (the module-level
+  // Drain any pre-drag focus captured by a prior test (the module-level
   // store is single-shot but a test that captures without starting a drag would
   // otherwise leak its value into the next test's `handleDragStart`).
   consumePreDragFocus()
@@ -624,7 +624,7 @@ describe('useBlockDnD', () => {
       expect(result.current.activeId).toBeNull()
     })
 
-    // #923 — Esc-cancel restores the block that was being edited before the drag.
+    // Esc-cancel restores the block that was being edited before the drag.
     it('restores the pre-drag focused block on cancel', () => {
       const params = makeDefaultParams({ rovingEditor: { activeBlockId: 'A' } })
       const { result } = renderHook(() => useBlockDnD(params))
@@ -655,7 +655,7 @@ describe('useBlockDnD', () => {
       expect(params.setFocused).not.toHaveBeenCalled()
     })
 
-    // #966 — HANDLE-initiated drag regression. Pressing the gutter grip blurs
+    // HANDLE-initiated drag regression. Pressing the gutter grip blurs
     // the contenteditable, and `useEditorBlur` tears the editor down (unmount +
     // setFocused(null)) BEFORE the 8px threshold fires `handleDragStart`. So by
     // the time `handleDragStart` runs, `rovingEditor.activeBlockId` is ALREADY
@@ -689,7 +689,7 @@ describe('useBlockDnD', () => {
       expect(params.setFocused).toHaveBeenLastCalledWith('A')
     })
 
-    // #966 — the captured focus is single-shot: a handle press that never became
+    // The captured focus is single-shot: a handle press that never became
     // a drag must not leak its snapshot into a LATER keyboard-initiated drag
     // (which never presses the handle and keeps its live focus).
     it('does not leak a stale handle capture into a later keyboard drag', () => {
@@ -1016,7 +1016,7 @@ describe('useBlockDnD', () => {
     })
   })
 
-  // ── 11b. dropAfter (#923) ────────────────────────────────────────────
+  // ── 11b. dropAfter ────────────────────────────────────────────
   describe('dropAfter (#923 finding 3)', () => {
     const blocks = [
       makeBlock({ id: 'A', depth: 0, parent_id: null, position: 0, content: 'Block A' }),
@@ -1086,7 +1086,7 @@ describe('useBlockDnD', () => {
     })
   })
 
-  // ── 11c. computed --indent-width (#929 finding 8) ────────────────────
+  // ── 11c. computed --indent-width ────────────────────
   describe('computed --indent-width (#929 finding 8)', () => {
     it('falls back to INDENT_WIDTH (24) when the CSS var is unset', () => {
       const blocks = [
@@ -1596,7 +1596,7 @@ describe('useBlockDnD', () => {
     })
   })
 
-  // ── 15. Multi-select drag (#914) ─────────────────────────────────────
+  // ── 15. Multi-select drag ─────────────────────────────────────
   describe('handleDragEnd (multi-select drag)', () => {
     const threeBlocks = [
       makeBlock({ id: 'A', depth: 0, parent_id: null, position: 0, content: 'Block A' }),
@@ -1639,7 +1639,7 @@ describe('useBlockDnD', () => {
       expect(params.moveToParent).not.toHaveBeenCalled()
     })
 
-    // #1593 — when the drag IS a multi-select drag but `moveBlocks` is not wired,
+    // When the drag IS a multi-select drag but `moveBlocks` is not wired,
     // the only correct outcome is a no-op + warning. Falling through to the
     // single-block path would silently relocate just the active block's subtree
     // while the rest of the visible selection stays put (looks like a bug).

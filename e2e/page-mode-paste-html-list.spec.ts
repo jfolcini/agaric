@@ -1,5 +1,5 @@
 /**
- * A list pasted into page mode as HTML (#6727), against the mock backend: each
+ * A list pasted into page mode as HTML, against the mock backend: each
  * item is a block with its list style, a nested item one deeper, as block
  * mode's paste makes them (`html-paste-1439.spec.ts`, #6277 E5), read back from
  * the backend and again after leaving the page and coming back.

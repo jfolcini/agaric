@@ -231,7 +231,7 @@ test.describe('Property picker — :: trigger @editor', () => {
   })
 
   // -------------------------------------------------------------------------
-  // #2675 — pick key → type value → blur commits the property
+  // Pick key → type value → blur commits the property
   // -------------------------------------------------------------------------
   test('typing a value after a picked key commits the property on blur (#2675)', async ({
     page,

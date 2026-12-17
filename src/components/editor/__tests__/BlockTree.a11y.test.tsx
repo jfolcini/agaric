@@ -1,5 +1,5 @@
 /**
- * #2246 — real-row accessibility audit for the block tree.
+ * Real-row accessibility audit for the block tree.
  *
  * The BlockTree wiring suites (BlockTree.dnd-autoscroll / BlockTree.zoom-dnd)
  * stub `SortableBlock` to empty <div>s, so an axe audit there is tautological —

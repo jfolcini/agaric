@@ -25,7 +25,7 @@ import { logger } from '@/lib/logger'
 
 /**
  * (Re)configure mermaid for the current app theme before each render, so a
- * theme switch re-renders with the new colours (#758 item 1). The
+ * theme switch re-renders with the new colours. The
  * colours come from the design tokens; when they cannot be resolved
  * the stock light or dark theme is the fallback.
  */

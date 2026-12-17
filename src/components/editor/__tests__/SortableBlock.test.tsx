@@ -152,7 +152,7 @@ vi.mock('lucide-react', () => ({
   Trash2: (props: { size: number }) => (
     <svg data-testid="trash-icon" width={props.size} height={props.size} />
   ),
-  // #1748/#1732: structural-swipe affordance icons.
+  // Structural-swipe affordance icons.
   IndentIncrease: (props: { className?: string }) => (
     <svg data-testid="indent-increase-icon" className={props.className} />
   ),
@@ -204,7 +204,7 @@ const mockGetPropertyDef = vi.fn().mockResolvedValue(null)
 const mockListBlocks = vi
   .fn()
   .mockResolvedValue({ items: [], next_cursor: null, has_more: false, total_count: null })
-// #3275 — the key-rename path in `BlockPropertyEditor` now reads the OLD
+// The key-rename path in `BlockPropertyEditor` now reads the OLD
 // key's raw typed row via `getProperties` instead of re-writing the
 // flattened display string, so it can carry `value_num`/`value_date`/etc.
 // to the new key.
@@ -214,20 +214,20 @@ const mockGetProperties = vi.fn().mockResolvedValue([])
 // four reserved keys (`validate_set_property`, agaric-store/src/op.rs), so a
 // user-defined key has to be deleted.
 const mockDeleteProperty = vi.fn().mockResolvedValue({})
-// #2901 — the swipe-delete toast's Undo op-log probing (depth computation,
+// The swipe-delete toast's Undo op-log probing (depth computation,
 // reversed-ref verification, mis-undo rollback) moved into the undo store's
 // `undoDeleteOf` action (see `src/stores/__tests__/undo.test.ts`); SortableBlock
 // now just delegates to it, so it no longer needs `listPageHistory` /
 // `redoPageOp` mocked here. `loadPageSubtree` is still needed
 // for the `PageBlockStoreProvider` mount below.
 const mockLoadPageSubtree = vi.fn().mockResolvedValue({ blocks: [] })
-// #2927 phase 4 — the real (unmocked) `BlockPropertyEditor` rendered inside
+// The real (unmocked) `BlockPropertyEditor` rendered inside
 // `SortableBlock` now calls `commands.setProperty` from `@/lib/bindings`
 // directly instead of the hand-written wrapper. Route the same spy through
 // the bindings surface, wrapped in the `{status:'ok', data}` envelope.
-// #2927 phase 6 — same for `usePropertyDefForEdit` (also rendered for real
+// Same for `usePropertyDefForEdit` (also rendered for real
 // here), which now calls `commands.getPropertyDef` / `commands.listBlocks`.
-// #2927 phase 7 — `page-blocks`' `load()` moved to
+// `page-blocks`' `load()` moved to
 // `commands.loadPageSubtree` the same way; its wire args are
 // `(rootBlockId, scope)`.
 vi.mock('@/lib/bindings', async (importOriginal) => {
@@ -248,7 +248,7 @@ vi.mock('@/lib/bindings', async (importOriginal) => {
         mockListBlocks(...args).then((data: unknown) => ({ status: 'ok', data })),
       loadPageSubtree: (...args: unknown[]) =>
         mockLoadPageSubtree(...args).then((data: unknown) => ({ status: 'ok', data })),
-      // #6206 — the chips read the space's definitions to mark a value that doesn't fit.
+      // The chips read the space's definitions to mark a value that doesn't fit.
       listPropertyDefs: () =>
         Promise.resolve({
           status: 'ok',
@@ -358,7 +358,7 @@ function makeRovingEditor() {
 describe('SortableBlock', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    // Definitions are per space; the block is in the active one (#5841).
+    // Definitions are per space; the block is in the active one.
     useSpaceStore.setState({ currentSpaceId: 'SPACE_1' })
   })
 
@@ -535,7 +535,7 @@ describe('SortableBlock gutter button pointer-events', () => {
     mockUseSortable.mockReturnValue(makeSortable())
   })
 
-  // #370: the desktop drag handle is hidden at rest (opacity-0 / pointer-events-
+  // The desktop drag handle is hidden at rest (opacity-0 / pointer-events-
   // none from GUTTER_BUTTON_BASE) and revealed only on row hover / focus-within /
   // .block-active — same per-block contract as the other gutter controls. The
   // earlier #217-B2 opacity-30 at-rest tweak made a grip visible on every row at
@@ -630,7 +630,7 @@ describe('SortableBlock collapse/expand chevron', () => {
       />,
     )
 
-    // #1968: the old aria-hidden `w-5 h-5` placeholder is gone. Alignment now
+    // The old aria-hidden `w-5 h-5` placeholder is gone. Alignment now
     // comes from the lane reserving a fixed 2-slot min-width (desktop), with the
     // hover-revealed drag handle filling the text-adjacent slot via justify-end.
     expect(container.querySelector('span.w-5.h-5[aria-hidden]')).not.toBeInTheDocument()
@@ -1399,7 +1399,7 @@ describe('SortableBlock visibility controls', () => {
     expect(container.firstElementChild?.className).not.toContain('block-active')
   })
 
-  // #370: drag handle is hidden at rest (opacity-0), revealed only on row hover /
+  // Drag handle is hidden at rest (opacity-0), revealed only on row hover /
   // focus — not faintly visible on every row (reverts the #217-B2 opacity-30).
   it('drag handle is hidden at rest (opacity-0), revealed on hover', () => {
     render(
@@ -1446,7 +1446,7 @@ describe('SortableBlock visibility controls', () => {
   })
 
   // `block-active` is the gutter-reveal hook on the row; the frame's editing box is the one
-  // highlight (#1243), with no red accent bar or tint beside it.
+  // highlight, with no red accent bar or tint beside it.
   it('focused block: keeps block-active reveal hook, but no red accent bar / sidebar tint', () => {
     const { container } = render(
       <SortableBlock
@@ -1476,7 +1476,7 @@ describe('SortableBlock visibility controls', () => {
     expect(row.className).not.toContain('bg-muted/50')
   })
 
-  // #1243 — an EXPANDED parent hides its chevron at rest (children are already
+  // An EXPANDED parent hides its chevron at rest (children are already
   // visible below; a persistent caret just floats in the empty left gutter). It
   // reveals on the per-block hover / focus-within / .block-active contract, like
   // the gutter controls and zoom bullet.
@@ -1602,7 +1602,7 @@ describe('SortableBlock inline controls', () => {
       />,
     )
 
-    // #7040: the chevron sits just left of the first glyph, out of the lane, so
+    // The chevron sits just left of the first glyph, out of the lane, so
     // the grip, the chevron and the checkbox keep their order for the keyboard.
     const lane = container.querySelector('.block-control-lane') as HTMLElement
     const chevron = container.querySelector('.collapse-toggle') as HTMLElement
@@ -1802,7 +1802,7 @@ describe('SortableBlock a11y enhancements', () => {
     )
 
     const handle = screen.getByRole('button', { name: /reorder block/i })
-    // #995: migrated from the legacy `focus-ring` to canonical `focus-ring-visible`.
+    // Migrated from the legacy `focus-ring` to canonical `focus-ring-visible`.
     expect(handle.className).toContain('focus-ring-visible')
   })
 
@@ -1895,7 +1895,7 @@ describe('SortableBlock a11y enhancements', () => {
 })
 
 // =========================================================================
-// Long-press gesture & context menu tests (#183, #184)
+// Long-press gesture & context menu tests
 // =========================================================================
 
 describe('SortableBlock long-press and context menu', () => {
@@ -2067,7 +2067,7 @@ describe('SortableBlock long-press and context menu', () => {
 })
 
 // =========================================================================
-// Drag-cancels-long-press tests (#116)
+// Drag-cancels-long-press tests
 // =========================================================================
 
 // One hold, then the finger decides: the dnd drag activates at the same 400ms
@@ -2154,7 +2154,7 @@ describe('SortableBlock hold: the finger decides', () => {
 })
 
 // =========================================================================
-// Due date chip tests (#565)
+// Due date chip tests
 // =========================================================================
 
 // =========================================================================
@@ -2541,7 +2541,7 @@ describe('SortableBlock due date chip', () => {
 })
 
 // =========================================================================
-// Scheduled date chip tests (#592)
+// Scheduled date chip tests
 // =========================================================================
 
 describe('SortableBlock scheduled date chip', () => {
@@ -2656,7 +2656,7 @@ describe('SortableBlock scheduled date chip', () => {
     expect(chip).toBeInTheDocument()
   })
 
-  // #7040 — a scheduled date is neutral on a block, in a row and in Week.
+  // A scheduled date is neutral on a block, in a row and in Week.
   it('renders the scheduled date neutral', () => {
     const { container } = render(
       <SortableBlock
@@ -2719,7 +2719,7 @@ describe('SortableBlock property chips', () => {
     expect(screen.getByTestId('property-chip-assignee')).toHaveTextContent('assignee:Alice')
   })
 
-  // #5449 — inside the block tree a title lookup that misses answers
+  // Inside the block tree a title lookup that misses answers
   // `[[xxxxxxxx...]]`, which is what every text and select chip used to show.
   it('shows text and select values as stored inside the block tree resolvers', () => {
     render(
@@ -3123,7 +3123,7 @@ describe('SortableBlock property chip click-to-edit', () => {
 })
 
 // =========================================================================
-// #3275 — inline chip edits must use the REAL property definition
+// Inline chip edits must use the REAL property definition
 //
 // The component-level tests in `BlockPropertyEditor.test.tsx` inject
 // `valueType` as a hard-coded prop, so they cannot see whether
@@ -3150,7 +3150,7 @@ describe('SortableBlock inline chip typed-column wiring (#3275)', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
-    // Definitions are per space; the block is in the active one (#5841).
+    // Definitions are per space; the block is in the active one.
     useSpaceStore.setState({ currentSpaceId: 'SPACE_1' })
     mockUseSortable.mockReturnValue(makeSortable())
     mockSetProperty.mockResolvedValue({})
@@ -3297,7 +3297,7 @@ describe('SortableBlock inline chip typed-column wiring (#3275)', () => {
     // Nothing may be written: not `value_date: '8'` (the stale-type
     // corruption), not `value_text: '8'` either.
     expect(mockSetProperty).not.toHaveBeenCalled()
-    // ...and nothing may be LOST either (#4009): no failure toast for what is
+    // ...and nothing may be LOST either: no failure toast for what is
     // only a lookup that has not come back yet.
     expect(mockNotify.error).not.toHaveBeenCalled()
 
@@ -3510,7 +3510,7 @@ describe('SortableBlock due date chip click-to-edit', () => {
   })
 
   // A chip keeps focus where it was, so it opens the picker for its own block
-  // through the row's action, not the focus-keyed command bus (#5736).
+  // through the row's action, not the focus-keyed command bus.
   it.each([
     ['due', '.due-date-chip', { dueDate: '2026-06-15' }],
     ['schedule', '.scheduled-chip', { scheduledDate: '2026-06-10' }],
@@ -3605,7 +3605,7 @@ describe('SortableBlock property key rename', () => {
   it('renaming a property key creates new key and deletes old key', async () => {
     const user = userEvent.setup()
     mockSetProperty.mockResolvedValue({})
-    // #3275 — the rename now reads the OLD key's raw typed row via
+    // The rename now reads the OLD key's raw typed row via
     // `getProperties` instead of re-writing the flattened `p.value` string.
     mockGetProperties.mockResolvedValue([
       {
@@ -3674,7 +3674,7 @@ describe('SortableBlock ref property picker', () => {
     vi.clearAllMocks()
     mockUseSortable.mockReturnValue(makeSortable())
     mockSetProperty.mockResolvedValue({})
-    // #2248 — the ref-page fetch (`usePropertyDefForEdit`) requires an active
+    // The ref-page fetch (`usePropertyDefForEdit`) requires an active
     // space and short-circuits to an empty list otherwise; seed one so
     // `listBlocks` runs and the page picker populates.
     useSpaceStore.setState({ currentSpaceId: 'SPACE_1' })
@@ -4069,7 +4069,7 @@ describe('SortableBlock mobile gutter hidden', () => {
     expect(dragHandle.className).not.toContain('max-sm:pointer-events-auto')
   })
 
-  // #1968: the old 68px gutter collapsed to 0px below `md` (#918) to claw back
+  // The old 68px gutter collapsed to 0px below `md` to claw back
   // horizontal space on narrow windows. The redesigned lane is already tight
   // (two control slots), and it now also hosts the collapse chevron — which must
   // NOT be clipped away — so the collapse-to-0 behaviour is gone. The lane keeps
@@ -4135,7 +4135,7 @@ describe('SortableBlock error paths', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mockUseSortable.mockReturnValue(makeSortable())
-    // #2248 — seed an active space so the ref-page fetch actually calls
+    // Seed an active space so the ref-page fetch actually calls
     // `listBlocks` (and can exercise its rejection path).
     useSpaceStore.setState({ currentSpaceId: 'SPACE_1' })
   })
@@ -4225,7 +4225,7 @@ describe('SortableBlock error paths', () => {
 
     // listBlocks was called (active space seeded) and rejected — refPages
     // falls back to [].
-    // #2927 phase 6 — the real `list_blocks` wire shape: the `ListBlocksRequest`
+    // The real `list_blocks` wire shape: the `ListBlocksRequest`
     // DTO plus a separate active `SpaceScope` (was the wrapper's params object).
     expect(mockListBlocks).toHaveBeenCalledWith(
       {
@@ -4416,7 +4416,7 @@ describe(' responsive layout', () => {
       </TestBlockActionsOverride>,
     )
 
-    // #1968: the lane is the parent of the drag handle. It replaces the fixed
+    // The lane is the parent of the drag handle. It replaces the fixed
     // 68px gutter (+ its responsive collapse) with a tight reserved min-width
     // and stays put at every breakpoint — the chevron lives here and must not be
     // clipped away.
@@ -4453,7 +4453,7 @@ describe('SortableBlock touch rows (#5332 item 10)', () => {
       removeEventListener: vi.fn(),
       dispatchEvent: vi.fn(),
     }))
-    // #1236: useIsTouch() also requires navigator.maxTouchPoints > 0; the
+    // UseIsTouch() also requires navigator.maxTouchPoints > 0; the
     // coarse-pointer alone (a WebKitGTK mouse) would otherwise resolve to fine.
     Object.defineProperty(navigator, 'maxTouchPoints', {
       value: 5,
@@ -4535,7 +4535,7 @@ describe('SortableBlock touch rows (#5332 item 10)', () => {
     expect(onTouchStart).not.toHaveBeenCalled()
   })
 
-  // #6746 — on a phone a hold on a `((ref))` chip is the peek's: no menu, no lift.
+  // On a phone a hold on a `((ref))` chip is the peek's: no menu, no lift.
   it('on a phone, a hold on a block-ref chip reaches neither the drag nor the menu; on the text it does', () => {
     vi.useFakeTimers()
     const narrow = vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(400)
@@ -4671,7 +4671,7 @@ describe('SortableBlock swipe-to-delete progressive cue', () => {
       removeEventListener: vi.fn(),
       dispatchEvent: vi.fn(),
     }))
-    // #1236: useIsTouch() now also requires navigator.maxTouchPoints > 0.
+    // UseIsTouch() now also requires navigator.maxTouchPoints > 0.
     Object.defineProperty(navigator, 'maxTouchPoints', {
       value: 5,
       writable: true,
@@ -5213,7 +5213,7 @@ describe('SortableBlock selection re-render isolation (#1018)', () => {
   it('does NOT re-render an unrelated row when another block is toggled into the selection', () => {
     // Pre-seed a selection so the children's `hasSelection = length > 0`
     // boolean (BlockGutterControls / BlockInlineControls subscribe to it) is
-    // ALREADY true. This isolates the #1018 bug — a fresh `selectedBlockIds`
+    // ALREADY true. This isolates the bug — a fresh `selectedBlockIds`
     // ARRAY reference per toggle cascading to every row — from the legitimate
     // one-time `length > 0` flip on the very first selection.
     act(() => {
@@ -5311,13 +5311,13 @@ describe('SortableBlock selection re-render isolation (#1018)', () => {
 
 // ── #1346 / #1347 / #1349: swipe-row gesture wiring + a11y ──────────────────
 //
-// #1346 — useBlockSwipeActions implements swipe-to-indent/outdent but the call
+// UseBlockSwipeActions implements swipe-to-indent/outdent but the call
 //   site passed no options, so the gestures were dead. Assert the options are
 //   now wired to the BlockActions onIndent/onDedent.
-// #1347 — the swipe-slide transition was a hardcoded inline `transform 0.2s`
+// The swipe-slide transition was a hardcoded inline `transform 0.2s`
 //   that outranked the prefers-reduced-motion `*` override. Assert it now
 //   rides a token-driven CSS class with no inline transition.
-// #1349 — the row used the raw `aria-description` attribute; assert it now
+// The row used the raw `aria-description` attribute; assert it now
 //   references an sr-only span via `aria-describedby`.
 describe('SortableBlock swipe-row gestures & a11y (#1346/#1347/#1349)', () => {
   const originalMatchMedia = window.matchMedia

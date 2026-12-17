@@ -317,7 +317,7 @@ describe('GraphView local-graph mode (#1429)', () => {
 
     await renderGraph()
 
-    // The #1752 reset ran, and was not written over the stored mode.
+    // The reset ran, and was not written over the stored mode.
     expect(screen.getByTestId('local-graph-toggle')).toHaveAttribute('aria-pressed', 'false')
     expect(readPreference(PREFERENCES.graphLocal, 'SPACE_TEST')).toEqual({ active: true, hops: 1 })
   })

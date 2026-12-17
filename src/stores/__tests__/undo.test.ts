@@ -1058,7 +1058,7 @@ describe('useUndoStore', () => {
   // ---------------------------------------------------------------------------
   // Ref-addressed undo: refs captured from the mutation response at
   // `onNewAction` time are the undo targets; `undoOp` / `undoOps` submit the
-  // EXACT captured refs (killing the #2446 positional race), and the
+  // EXACT captured refs (killing the positional race), and the
   // positional `undoPageGroup` path survives only as the documented fallback
   // for ref-less entries (batch commands) and pre-tracking history.
   // ---------------------------------------------------------------------------
@@ -1379,7 +1379,7 @@ describe('useUndoStore', () => {
         expect(useUndoStore.getState().pages.get('page1')?.undoStack).toEqual([])
 
         // Redo reverses the undo op (seq 6) and appends a redo op (seq 7) —
-        // per the #2468 contract, that redo op's ref is the NEW undo target.
+        // per the contract, that redo op's ref is the NEW undo target.
         mockedRedoPageOp.mockResolvedValueOnce(
           ok(makeUndoResult({ deviceId: 'dev1', seq: 6, newSeq: 7, isRedo: true })),
         )

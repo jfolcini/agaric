@@ -1,5 +1,5 @@
 /**
- * Advanced query happy paths (#5738): a nested AND / OR / NOT tree built from
+ * Advanced query happy paths: a nested AND / OR / NOT tree built from
  * filter leaves, and the controls bar's full-text term plus a sort key, on the
  * real backend (the spec is in `REAL_BACKEND_SPECS`), so a builder or controls
  * regression shows up as a wrong result list here.
@@ -127,7 +127,7 @@ test('a two-character full-text term is found alone and beside a longer word (#6
   await expect(async () => {
     await navigateToView(page, 'Journal')
     await navigateToView(page, 'Advanced query')
-    // From the second pass the term has run, and the form opens folded (#7040).
+    // From the second pass the term has run, and the form opens folded.
     await openQueryForm(page)
     await term.fill('qz')
     await expect(total).toHaveText('2 matching blocks', { timeout: 2_000 })
@@ -141,7 +141,7 @@ test('a two-character full-text term is found alone and beside a longer word (#6
 test('an empty query leaves out template pages and their placeholder blocks @search', async ({
   page,
 }) => {
-  // #6548: the seeded "Meeting Notes Template" page is a template whose blocks
+  // The seeded "Meeting Notes Template" page is a template whose blocks
   // are placeholders, not notes; the agenda already leaves them out.
   await navigateToView(page, 'Advanced query')
 

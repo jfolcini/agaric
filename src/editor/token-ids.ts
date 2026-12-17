@@ -117,7 +117,7 @@ export function holdsId(doc: PMNode, id: string): boolean {
 
 /**
  * `slice` with no id but `pageIds`: a block carrying another page's id is a
- * new block, as a copy is (#5160 D15).
+ * new block, as a copy is.
  */
 export function withPageIds(slice: Slice, pageIds: ReadonlySet<string | null>): Slice {
   const nodes: PMNode[] = []

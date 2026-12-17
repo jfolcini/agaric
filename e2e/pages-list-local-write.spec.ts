@@ -2,7 +2,7 @@ import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import { expect, ipc, navigateToView, test, waitForBoot } from './helpers'
 
 /**
- * #6545 — a page another surface creates (an agent, a script) appears in the
+ * A page another surface creates (an agent, a script) appears in the
  * open Pages list without leaving the view. Nothing in the frontend knows of
  * the raw command, so the list hears of it only through the backend's change
  * feed: the `blocks:changed` it sends for a local command.

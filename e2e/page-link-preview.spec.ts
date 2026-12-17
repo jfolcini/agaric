@@ -1,5 +1,5 @@
 /**
- * #5691 — Ctrl (Cmd) + hover on a `[[page]]` chip previews that page, as
+ * Ctrl (Cmd) + hover on a `[[page]]` chip previews that page, as
  * Obsidian's page preview does in its editor, in block mode and in page mode.
  *
  * Seed (`src/lib/tauri-mock/seed.ts`): the first block of "Quick Notes" links

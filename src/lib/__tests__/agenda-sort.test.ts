@@ -989,7 +989,7 @@ describe('mutation coverage: groupByDate Overdue-before-earlier-raw-date orderin
     // bucket (DONE) and forms its OWN raw-date group keyed '0000-00-00', which
     // therefore *tied* with Overdue — the rendered order fell out of `Map`
     // insertion order, and the raw-date group came first only because the
-    // ascending date pass reached it first (#3790 finding 4).
+    // ascending date pass reached it first.
     //
     // The composite `[rank, date]` key gives Overdue a rank no date string can
     // occupy, so it is now strictly first whatever the raw date is. Kills a
@@ -1709,5 +1709,5 @@ describe('mutation coverage: formatGroupDate malformed input fallback', () => {
  *      Same class, in `formatGroupDate`: `parts.length !== 3` returned two
  *      lines earlier, so all three destructured slots exist and no mutation of
  *      this guard can reach a different arm. Kept for
- *      `noUncheckedIndexedAccess` (#3790 finding 3).
+ *      `noUncheckedIndexedAccess`.
  */

@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------------------
-// Opt-in measurement (#6559): how long Enter and a merge wait on the real
+// Opt-in measurement: how long Enter and a merge wait on the real
 // backend, idle and while a peer's edits sync in, and how long a 300-line
 // paste takes page mode to save.
 //
@@ -20,7 +20,7 @@
 // build such a vault takes about 50 minutes to write and index, and the sync
 // half cannot use one, because the peer's pairing is a pull of the app's vault
 // that `e2e_sync_peer` waits 60 s for, and a peer paired before the seed slows
-// every batch of it past WebDriver's timeout (#6811).
+// every batch of it past WebDriver's timeout.
 //
 // The Enter is a split in the middle of block TARGET's text (`split_block`), a
 // block inside the rows the page mounts at first (`INITIAL_MOUNT_LIMIT`).
@@ -30,7 +30,7 @@
 //
 // The times are the app's own (`logLatencySample`, read from the app's log
 // with debug mode on): from the key's handler to the block taking focus, and
-// to the backend's answer. A phone logs the same line (#6513).
+// to the backend's answer. A phone logs the same line.
 //
 // Under sync, `e2e_sync_peer`, paired after the paste, rewrites the blocks of a
 // page of its own while the samples run, and the app pulls them.
@@ -271,7 +271,7 @@ async function sampleEnterAndMerge(label: string): Promise<void> {
   const lostBefore = lostKeys.length
   for (let n = 0; n < SAMPLES; n++) {
     enter.push(await sampleOf('Enter', 'enter-split', logged++))
-    // The split-off block opens with the caret at its end, not at the split (#6810).
+    // The split-off block opens with the caret at its end, not at the split.
     await placeCaret(0)
     merge.push(await sampleOf('Backspace', 'merge', logged++))
   }

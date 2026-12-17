@@ -14,7 +14,7 @@ import {
 } from './helpers'
 
 /**
- * #6278 — when two live pages of one space share a name, the one with the
+ * When two live pages of one space share a name, the one with the
  * lowest id (the older page) holds it: a pasted `[[Foo]]` links that page
  * rather than staying text, whichever of the two spells the name as typed.
  * The assertions read the mock backend after navigating away and back.

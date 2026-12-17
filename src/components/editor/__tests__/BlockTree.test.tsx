@@ -77,7 +77,7 @@ let mockGetMarkdownReturn: string | null = null
  * Value that mock splitAtCaret() returns. `null` (the default) keeps
  * `handleEnterSave` on its LEGACY flush-and-create-empty-below path, which is
  * what every pre-existing test in this file assumes. Set it to a `{before,
- * after}` pair to drive the #909 caret-split branch.
+ * after}` pair to drive the caret-split branch.
  */
 let mockSplitAtCaretReturn: { before: string; after: string } | null = null
 const mockMount = vi.fn()
@@ -85,7 +85,7 @@ const mockUnmount = vi.fn(() => mockUnmountReturn)
 const mockGetMarkdown = vi.fn(() => mockGetMarkdownReturn)
 const mockSplitAtCaret = vi.fn(() => mockSplitAtCaretReturn)
 
-// #2939 — BlockTree now consumes the roving editor via `useLazyRovingEditor`
+// BlockTree now consumes the roving editor via `useLazyRovingEditor`
 // (which lazily loads the real editor and returns a drop-in handle facade plus a
 // headless `editorHost` and the `editorSurface` component). SortableBlock is
 // mocked in this suite, so the editor UI is never rendered here; return the same
@@ -111,7 +111,7 @@ vi.mock('@/components/editor/useLazyRovingEditor', () => ({
         mount: mockMount,
         unmount: mockUnmount,
         // What the real handle holds before a mount: the flush classifies
-        // `unmount()`'s content against it (#5160 D2).
+        // `unmount()`'s content against it.
         originalMarkdown: '',
         getMarkdown: mockGetMarkdown,
         splitAtCaret: mockSplitAtCaret,
@@ -144,7 +144,7 @@ let capturedBlockKeyboardOpts:
       [key: string]: unknown
     }
   | undefined
-// #4550 phase 2 — the CALLBACKS argument is the structural-chord gate, not the
+// The CALLBACKS argument is the structural-chord gate, not the
 // editor: BlockTree keeps the keymap attached on a block this tree's store does
 // not own and passes the inert set, because the bindings `preventDefault()`
 // before calling back. Detaching would only stop the INTERCEPTION, leaving
@@ -193,7 +193,7 @@ vi.mock('@/hooks/useViewportObserver', () => ({
   }),
 }))
 
-// #1066 — capture the latest `onSelect` identity seen by a rendered row, so a
+// Capture the latest `onSelect` identity seen by a rendered row, so a
 // test can assert the published callback (the bag memo's key) stays
 // referentially stable across an edit that re-allocates `blocks`.
 let capturedOnSelect: ((blockId: string, mode: 'toggle' | 'range') => void) | undefined
@@ -321,7 +321,7 @@ vi.mock('@/lib/list-style', async (importOriginal) => {
   return { ...actual, setListStyle: vi.fn().mockResolvedValue([]) }
 })
 
-// #1016 — wrap the real QueryBuilderModal so a test can drive its `onSave`
+// Wrap the real QueryBuilderModal so a test can drive its `onSave`
 // with controlled timing (re-open the builder for a different block while the
 // save promise is still in flight) and read back `open` to assert whether the
 // dialog was closed. The real component still renders (existing "Build query"
@@ -341,7 +341,7 @@ vi.mock('@/components/dialogs/QueryBuilderModal', async () => {
     }) => {
       capturedQuerySave = props.onSave
       capturedQueryOpen = props.open
-      // #5441 — BlockTreeDialogs unmounts the dialog on close instead of
+      // BlockTreeDialogs unmounts the dialog on close instead of
       // re-rendering it with `open={false}`, so record the unmount as closed.
       useEffect(
         () => () => {
@@ -364,7 +364,7 @@ vi.mock('@/components/ui/calendar', () => ({
 }))
 
 // Minimal mock for @dnd-kit
-// #2943 — capture the `accessibility` prop (announcements + screenReaderInstructions)
+// Capture the `accessibility` prop (announcements + screenReaderInstructions)
 // so tests can call the announcement functions directly and assert they resolve
 // human-readable block text instead of raw ULIDs.
 let capturedDndAccessibility:
@@ -438,14 +438,14 @@ const argBlockId = (args: Record<string, unknown>): string =>
  * Every command a mounted `BlockTree` can fire, answered with the shape the
  * backend really sends. The blanket `mockResolvedValue(null)` / `({})` this
  * replaced answered EVERY command with one literal, so a test could be green
- * against a response no command produces (#4668).
+ * against a response no command produces.
  *
  * `load_page_subtree` rejects by default so the mount-time `load()` fails
  * silently (catch branch) and leaves the seeded `pageStore.blocks` untouched;
  * a test that wants a populated load overrides it.
  */
 const BLOCK_TREE_DEFAULTS: TypedInvokeHandlers = {
-  // #6746 — the page's reference counts, read with the tree.
+  // The page's reference counts, read with the tree.
   count_backlinks_in_page: () => ({}),
   load_page_subtree: () => Promise.reject(new Error('test: load suppressed')),
   list_all_pages_in_space: () => [],
@@ -555,7 +555,7 @@ function stubBlockTree(extra: TypedInvokeHandlers = {}): void {
 }
 
 /**
- * #3306 — `handleNavigate` space-scopes its target through `batch_resolve`
+ * `handleNavigate` space-scopes its target through `batch_resolve`
  * before caching / navigating; echo the requested ids back as in-space so the
  * same-space navigation assertions still apply.
  */
@@ -587,7 +587,7 @@ beforeEach(() => {
   blockTreeHandlers = BLOCK_TREE_DEFAULTS
   stubBlockTree()
   try {
-    // #752 — collapse persistence is scoped per page (`collapsed_ids:<page>`);
+    // Collapse persistence is scoped per page (`collapsed_ids:<page>`);
     // drop every collapse key (legacy global one included) so a collapse
     // toggled in one test can't leak into the next via the shared jsdom
     // localStorage.
@@ -1572,7 +1572,7 @@ describe('BlockTree slash command wiring', () => {
       'turn',
       'duplicate',
       'query',
-      // #4550 — `/embed` sits directly below `/query` and mirrors it.
+      // `/embed` sits directly below `/query` and mirrors it.
       'embed',
       'attach',
       'voice',
@@ -1913,7 +1913,7 @@ describe('BlockTree query builder save (#1016)', () => {
     await waitFor(() => expect(capturedQueryOpen).toBe(true))
   }
 
-  // NOTE on scope (#1016): under React's closure semantics the issue's
+  // NOTE on scope: under React's closure semantics the issue's
   // re-validation `if (queryBuilderBlockId !== blockId) return` is effectively
   // inert — `blockId` is captured from the SAME render's `queryBuilderBlockId`,
   // so the two are always equal inside one in-flight handler (a later render's
@@ -2504,7 +2504,7 @@ describe('BlockTree priority slash commands', () => {
 })
 
 // =========================================================================
-// Repeat slash commands tests (#640)
+// Repeat slash commands tests
 // =========================================================================
 
 describe('BlockTree repeat slash commands', () => {
@@ -2997,7 +2997,7 @@ describe('BlockTree repeat end-condition commands', () => {
 })
 
 // =========================================================================
-// Effort slash commands tests (#645)
+// Effort slash commands tests
 // =========================================================================
 
 describe('BlockTree effort slash commands', () => {
@@ -3110,7 +3110,7 @@ describe('BlockTree due slash command', () => {
 })
 
 // =========================================================================
-// Scheduled date slash command tests (#592)
+// Scheduled date slash command tests
 // =========================================================================
 
 describe('BlockTree schedule slash command', () => {
@@ -3250,7 +3250,7 @@ describe('BlockTree heading slash command execution', () => {
     })
 
     // Mock edit_block call — #2468: resolves a WithOps envelope (op_refs).
-    // #2468 — `edit_block` resolves a `WithOps<BlockRow>` envelope.
+    // `edit_block` resolves a `WithOps<BlockRow>` envelope.
     stubBlockTree({
       edit_block: () => ({
         ...makeBlockRow({ id: 'A', content: '' }),
@@ -3290,7 +3290,7 @@ describe('BlockTree heading slash command execution', () => {
       expect(capturedOnSlashCommand).toBeDefined()
     })
 
-    // #2468 — `edit_block` resolves a `WithOps<BlockRow>` envelope.
+    // `edit_block` resolves a `WithOps<BlockRow>` envelope.
     stubBlockTree({
       edit_block: () => ({
         ...makeBlockRow({ id: 'A', content: '' }),
@@ -3329,7 +3329,7 @@ describe('BlockTree heading slash command execution', () => {
       expect(capturedOnSlashCommand).toBeDefined()
     })
 
-    // #2468 — `edit_block` resolves a `WithOps<BlockRow>` envelope.
+    // `edit_block` resolves a `WithOps<BlockRow>` envelope.
     stubBlockTree({
       edit_block: () => ({
         ...makeBlockRow({ id: 'A', content: '' }),
@@ -3823,8 +3823,8 @@ describe('BlockTree handleMergeWithPrev', () => {
     expect(useBlockStore.getState().focusedBlockId).toBe('A')
   })
 
-  // #1342 — merging away a block that HAS CHILDREN keeps the children: the
-  // backend moves them onto the merge target inside `merge_blocks` (#6531), so
+  // Merging away a block that HAS CHILDREN keeps the children: the
+  // backend moves them onto the merge target inside `merge_blocks`, so
   // its delete cannot cascade onto them. These exercise the REAL page store.
   it('moves the merged-away block’s children onto the target with the merge (#1342)', async () => {
     const tree = [
@@ -4097,7 +4097,7 @@ describe('BlockTree Turn-into / Duplicate flush the dirty focused editor', () =>
     })
   })
 
-  // #6156 — the style write joins the conversion's undo entry.
+  // The style write joins the conversion's undo entry.
   it('Turn into a bullet list records its style write in the undo entry', async () => {
     const styleRef = { device_id: 'dev1', seq: 9 }
     vi.mocked(setListStyle).mockResolvedValueOnce([styleRef])
@@ -4123,10 +4123,10 @@ describe('BlockTree Turn-into / Duplicate flush the dirty focused editor', () =>
     ).toEqual([[styleRef]])
   })
 
-  // #2662 — Turn into must notify the undo store the same way every other
+  // Turn into must notify the undo store the same way every other
   // content-edit mutation does. `pageStore.edit()` funnels every successful
   // write through `notifyUndoNewAction` (page-blocks-reducers.ts), which
-  // resets the page's redo stack (`reanchorAfterRemoteOps` in undo.ts, the #731 note on why
+  // resets the page's redo stack (`reanchorAfterRemoteOps` in undo.ts, the note on why
   // unaccounted-for ops shift the positional indexing). Pre-fix,
   // `handleTurnInto` wrote via a raw `editBlock` IPC call that never touched
   // the undo store, so a conversion left a stale redo entry that could later
@@ -4153,7 +4153,7 @@ describe('BlockTree Turn-into / Duplicate flush the dirty focused editor', () =>
     // `pageStore.getState().rootParentId` is this page's id ('PAGE_1', see
     // the top-level `beforeEach`'s `createPageBlockStore('PAGE_1')`).
     //
-    // #4668 — the refs arm, not the bare-pageId one: `edit_block` answers a
+    // The refs arm, not the bare-pageId one: `edit_block` answers a
     // `WithOps<BlockRow>`, so `op_refs` is always present and
     // `notifyUndoNewAction` forwards it with the content-edit coalesce key
     // (`edit` in page-blocks-reducers.ts). The single-argument shape was reachable
@@ -4163,7 +4163,7 @@ describe('BlockTree Turn-into / Duplicate flush the dirty focused editor', () =>
     })
   })
 
-  // #2662 — a failed conversion must NOT resurrect the pre-conversion doc:
+  // A failed conversion must NOT resurrect the pre-conversion doc:
   // `pageStore.edit()` rolls back its optimistic content update and resolves
   // `false` on a write failure, so `handleTurnInto`'s `if (!ok) return` guard
   // must skip the remount + `load()` it would otherwise perform on success.
@@ -4199,7 +4199,7 @@ describe('BlockTree Turn-into / Duplicate flush the dirty focused editor', () =>
     expect(mockMount).not.toHaveBeenCalledWith('b1', '# hello world')
   })
 
-  // #5140 Phase 3a — the backend copies the STORED rows, so the pending editor
+  // The backend copies the STORED rows, so the pending editor
   // commit must land before `duplicate_block` runs. The stubbed backend copies
   // whatever `edit_block` last stored, and that write is held open.
   it('Duplicate lands the pending editor commit before duplicate_block copies the stored block', async () => {
@@ -4433,7 +4433,7 @@ describe('BlockTree priority keyboard shortcuts', () => {
     })
 
     act(() => {
-      // #1250 — route through the producer path (focus-keyed command bus).
+      // Route through the producer path (focus-keyed command bus).
       dispatchBlockCommand('SET_PRIORITY_1')
     })
 
@@ -4520,7 +4520,7 @@ describe('BlockTree priority keyboard shortcuts', () => {
       expect(screen.getByTestId('sortable-block-A')).toBeInTheDocument()
     })
 
-    // #1250 — the focus-keyed command bus is a no-op when no block is
+    // The focus-keyed command bus is a no-op when no block is
     // focused. Wrap in act(async) so any chained microtask settles before
     // asserting set_priority was not invoked.
     await act(async () => {
@@ -4532,7 +4532,7 @@ describe('BlockTree priority keyboard shortcuts', () => {
 })
 
 // =========================================================================
-// #536: handleDatePick creates date pages in YYYY-MM-DD format
+// HandleDatePick creates date pages in YYYY-MM-DD format
 // =========================================================================
 
 describe('BlockTree handleDatePick date format', () => {
@@ -4570,7 +4570,7 @@ describe('BlockTree handleDatePick date format', () => {
       expect(mockCalendarOnSelect).toBeDefined()
     })
 
-    // #6527 — `handleDateMode` looks the day up by its journal date, then by
+    // `handleDateMode` looks the day up by its journal date, then by
     // its legacy title; neither finds a page here.
     stubBlockTree({
       get_journal_page_by_date: () => null,
@@ -4634,7 +4634,7 @@ describe('BlockTree handleDatePick date format', () => {
       expect(mockCalendarOnSelect).toBeDefined()
     })
 
-    // #6527 — `handleDateMode` looks the day up by its journal date.
+    // `handleDateMode` looks the day up by its journal date.
     stubBlockTree({
       get_journal_page_by_date: () =>
         makeBlockRow({ id: 'EXISTING_DATE_PAGE', block_type: 'page', content: '2025-03-15' }),
@@ -4723,7 +4723,7 @@ describe('BlockTree handleDatePick date format', () => {
 })
 
 // =========================================================================
-// Link / Tag / Code slash command handler tests (#589)
+// Link / Tag / Code slash command handler tests
 // =========================================================================
 
 describe('BlockTree link/tag/code slash commands', () => {
@@ -4808,7 +4808,7 @@ describe('BlockTree link/tag/code slash commands', () => {
       capturedOnSlashCommand?.({ id: 'query', label: 'QUERY — Insert embedded query block' })
     })
 
-    // #215 — the builder opens (deferred a tick); it no longer dumps raw
+    // The builder opens (deferred a tick); it no longer dumps raw
     // `{{query …}}` into the editor. Full flow is covered in query-blocks.spec.ts.
     await waitFor(() => {
       expect(screen.getByText('Build query')).toBeInTheDocument()
@@ -5085,7 +5085,7 @@ describe('guessMimeType', () => {
 })
 
 // =========================================================================
-// Date picker text input integration tests (#599)
+// Date picker text input integration tests
 // =========================================================================
 
 describe('DatePickerOverlay text input', () => {
@@ -5257,7 +5257,7 @@ describe('DatePickerOverlay text input', () => {
 })
 
 // =========================================================================
-// Enter creates new sibling block + empty-block cleanup (#636)
+// Enter creates new sibling block + empty-block cleanup
 // =========================================================================
 
 describe('BlockTree Enter creates new sibling block', () => {
@@ -5295,7 +5295,7 @@ describe('BlockTree Enter creates new sibling block', () => {
       ;(capturedBlockKeyboardOpts as { onEnterSave: () => void }).onEnterSave()
     })
 
-    // #2849 PR2 — createBelow mints the id CLIENT-side and the new block keeps
+    // CreateBelow mints the id CLIENT-side and the new block keeps
     // that client ULID (the mock's server 'NEW_BLOCK_01' is ignored). Capture
     // the id from the store rather than expecting the server id.
     await waitFor(() => {
@@ -5312,7 +5312,7 @@ describe('BlockTree Enter creates new sibling block', () => {
           blockType: 'content',
           content: '',
           parentId: null,
-          // #400: createBelow inserts at afterBlock's slot (0) + 1.
+          // CreateBelow inserts at afterBlock's slot (0) + 1.
           index: 1,
           scope: { kind: 'active', space_id: 'SPACE_TEST' },
           blockId: newId,
@@ -5330,7 +5330,7 @@ describe('BlockTree Enter creates new sibling block', () => {
     expect(newBlock).toBeDefined()
   })
 
-  // #6559 — Enter focuses the new block before `create_block` answers; when it
+  // Enter focuses the new block before `create_block` answers; when it
   // refuses, the row goes, and the user is back in the block Enter left.
   it('a refused create removes the new row and gives the block Enter left back, text intact', async () => {
     const { toast } = await import('sonner')
@@ -5371,7 +5371,7 @@ describe('BlockTree Enter creates new sibling block', () => {
     expect(vi.mocked(toast.error)).toHaveBeenCalledWith('Failed to create block')
   })
 
-  // #6977 — Backspace on the new block before its create answers: the delete
+  // Backspace on the new block before its create answers: the delete
   // waits for the create, and focus has already left the block, so the
   // focus-leave cleanup must not send a second `delete_block` for it.
   it('Backspace before the create answers deletes the new block once, without a toast', async () => {
@@ -5442,7 +5442,7 @@ describe('BlockTree Enter creates new sibling block', () => {
             parent_id: (args['parentId'] as string | null) ?? null,
           }),
         ),
-      // #4729 — the focus-leave cleanup probes for inbound references before
+      // The focus-leave cleanup probes for inbound references before
       // deleting; `get_backlinks` returns a PageResponse, not a bare array.
       get_backlinks: () => emptyPage,
     })
@@ -5550,7 +5550,7 @@ describe('BlockTree Enter creates new sibling block', () => {
 })
 
 // =========================================================================
-// Leaked-empty-block cleanup on focus-leave (#4729 Part 1)
+// Leaked-empty-block cleanup on focus-leave
 // =========================================================================
 
 describe('BlockTree leaked-empty-block cleanup', () => {
@@ -5564,7 +5564,7 @@ describe('BlockTree leaked-empty-block cleanup', () => {
     mockBareBackend()
   })
 
-  // #5448 — Escape on a new block whose only text is a `key:: value` line
+  // Escape on a new block whose only text is a `key:: value` line
   // takes the property branch of the flush, which stores the property (or
   // writes the refused line back) only after `set_property` answers; the
   // cleanup used to see a blank block with no property in that window and
@@ -5707,7 +5707,7 @@ describe('BlockTree leaked-empty-block cleanup', () => {
     })
   })
 
-  // #5278 — a sync reload kept A's pre-sync text while A held focus. Leaving A
+  // A sync reload kept A's pre-sync text while A held focus. Leaving A
   // without typing must show the synced text, or the next edit of A mounts
   // the old text and its save reverts the peer's edit.
   describe('a block a reload kept stale', () => {
@@ -5942,12 +5942,12 @@ describe('BlockTree leaked-empty-block cleanup', () => {
     expect(splitOffBlock()?.content).toBe('the whole line')
   })
 
-  // ── Dialogs that empty the block and then write back into it (#4729) ──
+  // ── Dialogs that empty the block and then write back into it ──
   // The `{{` picker / `/query` slash command DELETE the trigger text and then
   // open a modal, so the block is blank at the moment the modal's focus trap
   // blurs the editor. Deleting it there strands the modal's write-back — the
   // e2e "typing {{ opens the visual builder and inserts a query on save"
-  // (#215) failed exactly this way. Same shape for the other block-targeting
+  // failed exactly this way. Same shape for the other block-targeting
   // dialogs a slash command can open. `data-editor-portal` is what spares the
   // date/template/context-menu overlays and the emoji picker (their blur never
   // fires); these three deliberately do NOT carry it, which is why they need
@@ -6060,7 +6060,7 @@ describe('BlockTree leaked-empty-block cleanup', () => {
     renderBlockTree()
     await waitFor(() => expect(capturedOnSlashCommand).toBeDefined())
 
-    // #2656 — the bare `/assignee` collects its free-text value in the
+    // The bare `/assignee` collects its free-text value in the
     // property drawer, which then writes the property back to this block.
     await act(async () => {
       capturedOnSlashCommand?.({ id: 'assignee', label: 'ASSIGNEE' })
@@ -6132,7 +6132,7 @@ describe('BlockTree leaked-empty-block cleanup', () => {
 })
 
 // =========================================================================
-// Zoom-in to block with breadcrumb trail (#637)
+// Zoom-in to block with breadcrumb trail
 // =========================================================================
 
 describe('BlockTree zoom-in', () => {
@@ -6364,7 +6364,7 @@ describe('BlockTree zoom-in', () => {
 })
 
 // =========================================================================
-// Template slash command tests (#632)
+// Template slash command tests
 // =========================================================================
 
 describe('BlockTree /template slash command', () => {
@@ -6398,7 +6398,7 @@ describe('BlockTree /template slash command', () => {
 })
 
 // =========================================================================
-// Keyboard shortcut wiring: Ctrl+Shift+P → onShowProperties (#645)
+// Keyboard shortcut wiring: Ctrl+Shift+P → onShowProperties
 // =========================================================================
 
 describe('BlockTree Ctrl+Shift+P keyboard shortcut', () => {
@@ -6472,7 +6472,7 @@ describe('BlockTree assignee slash command presets', () => {
     })
   })
 
-  // #2656 — assignee-custom opens the property drawer for value entry instead
+  // Assignee-custom opens the property drawer for value entry instead
   // of persisting an empty `value_text` the real backend rejects.
   it('assignee-custom preset opens the property drawer (no empty set_property)', async () => {
     const tree = [makeBlock({ id: 'A', content: 'Block' })]
@@ -6564,7 +6564,7 @@ describe('BlockTree location slash command presets', () => {
     })
   })
 
-  // #2656 — location-custom opens the property drawer for value entry instead
+  // Location-custom opens the property drawer for value entry instead
   // of persisting an empty `value_text` the real backend rejects.
   it('location-custom preset opens the property drawer (no empty set_property)', async () => {
     const tree = [makeBlock({ id: 'A', content: 'Block' })]
@@ -6596,7 +6596,7 @@ describe('BlockTree location slash command presets', () => {
 })
 
 // =========================================================================
-// Multi-selection tests (#657)
+// Multi-selection tests
 // =========================================================================
 
 describe('BlockTree multi-selection (#657)', () => {
@@ -6625,7 +6625,7 @@ describe('BlockTree multi-selection (#657)', () => {
     expect(useBlockStore.getState().selectedBlockIds).toContain('A')
   })
 
-  // #1063 — Shift+Click range-select must slice the RENDERED rows only.
+  // Shift+Click range-select must slice the RENDERED rows only.
   // Doc order here is A, B (child of A), C. Collapsing A hides B, so the
   // visible rows are [A, C]. A Shift+Click range from A (pre-selected anchor)
   // to C must select ONLY [A, C] — never the hidden B between them in full
@@ -6663,7 +6663,7 @@ describe('BlockTree multi-selection (#657)', () => {
     expect(selected).not.toContain('B')
   })
 
-  // #1066 — perf regression guard. `handleSelect` is published as the
+  // Perf regression guard. `handleSelect` is published as the
   // `onSelect` callback of the `blockActions` context bag, whose identity the
   // bag memo is keyed on. The per-page `edit` reducer re-allocates
   // `state.blocks` (via `.map`) on every flush, which re-derives
@@ -6711,7 +6711,7 @@ describe('BlockTree multi-selection (#657)', () => {
     expect(capturedOnSelect).toBe(onSelectBefore)
   })
 
-  // #1066 + #1063 — the stable `handleSelect` must still read the CURRENT
+  // The stable `handleSelect` must still read the CURRENT
   // visible ids at call time (not a stale snapshot from when it was created).
   // After re-allocating `blocks` to add a new visible row D, a Shift+Click
   // range from A to D must include D — proving the range branch sees the
@@ -6801,7 +6801,7 @@ describe('BlockTree multi-selection (#657)', () => {
 })
 
 // =========================================================================
-// Batch toolbar (#657)
+// Batch toolbar
 // =========================================================================
 
 describe('BlockTree batch toolbar (#657)', () => {
@@ -6827,7 +6827,7 @@ describe('BlockTree batch toolbar (#657)', () => {
     expect(screen.getByText('2 selected')).toBeInTheDocument()
   })
 
-  // #6547 — the block Escape selects acts through its menu and keys.
+  // The block Escape selects acts through its menu and keys.
   it('shows no batch toolbar for one selected block', async () => {
     pageStore.setState({ blocks: [makeBlock({ id: 'A', content: 'Alpha' })], loading: false })
     useBlockStore.setState({ focusedBlockId: null, selectedBlockIds: ['A'] })
@@ -6852,7 +6852,7 @@ describe('BlockTree batch toolbar (#657)', () => {
     expect(screen.queryByText(/selected/)).not.toBeInTheDocument()
   })
 
-  // #5273 — a selection left over from another journal day or space.
+  // A selection left over from another journal day or space.
   it('counts only the selected blocks this tree holds', async () => {
     const tree = [
       makeBlock({ id: 'A', content: 'Alpha' }),
@@ -6951,7 +6951,7 @@ describe('BlockTree batch toolbar (#657)', () => {
       selectedBlockIds: ['A', 'B'],
     })
 
-    // #4480 — `BatchDeleteResponse`, not a bare count.
+    // `BatchDeleteResponse`, not a bare count.
     stubBlockTree({
       delete_blocks_by_ids: () => ({
         deleted_count: 2,
@@ -7205,7 +7205,7 @@ describe('auto-create first block on empty page', () => {
         parentId: 'PAGE_1',
         index: null,
         scope: { kind: 'active', space_id: 'SPACE_TEST' },
-        // #2849 PR2 — auto-create supplies no client id (null).
+        // Auto-create supplies no client id (null).
         blockId: null,
       })
     })
@@ -7365,7 +7365,7 @@ describe('auto-create first block on empty page', () => {
         parentId: 'PAGE_1',
         index: null,
         scope: { kind: 'active', space_id: 'SPACE_TEST' },
-        // #2849 PR2 — auto-create supplies no client id (null).
+        // Auto-create supplies no client id (null).
         blockId: null,
       })
     })
@@ -7388,7 +7388,7 @@ describe('auto-create first block on empty page', () => {
         parentId: 'PAGE_1',
         index: null,
         scope: { kind: 'active', space_id: 'SPACE_TEST' },
-        // #2849 PR2 — auto-create supplies no client id (null).
+        // Auto-create supplies no client id (null).
         blockId: null,
       })
     })
@@ -7553,7 +7553,7 @@ describe('zoom clears focus on invisible block', () => {
   })
 })
 
-// #1258 — page-subtree truncation notice. The backend caps a page at
+// Page-subtree truncation notice. The backend caps a page at
 // PAGE_SUBTREE_MAX_BLOCKS and (before this) dropped the excess silently.
 // `load()` records the true total in `truncatedTotal` (null when not
 // truncated); BlockTree renders a non-blocking notice keyed off it.
@@ -7714,13 +7714,13 @@ describe('#2943: DnD screen-reader announcements resolve block text, not ULIDs',
 })
 
 // =========================================================================
-// #3251 — arrow-key navigation must stay inside the zoomed subtree
+// Arrow-key navigation must stay inside the zoomed subtree
 // =========================================================================
 //
 // `useBlockActionOrchestration`'s document-order neighbour lookups
 // (`handleFocusPrev`/`handleFocusNext`) previously received the page-wide
 // `collapsedVisible` list instead of the zoom-scoped `zoomedVisible` that
-// `useBlockDnD` (#712) and the keyboard range-select `visibleIds` (#922)
+// `useBlockDnD` and the keyboard range-select `visibleIds`
 // already use. Stepping off either end of the zoomed subtree therefore
 // landed focus (and mounted the roving editor) on a row `BlockListRenderer`
 // never renders: the zoom root itself on ArrowUp from the first zoomed
@@ -7737,7 +7737,7 @@ describe('BlockTree zoom × keyboard focus navigation (#3251)', () => {
     stubBlockTree()
   })
 
-  // #2246 — no axe assertion in this suite: SortableBlock is stubbed to a
+  // No axe assertion in this suite: SortableBlock is stubbed to a
   // plain <div>/<button> shell (see the mock above), so an audit here would
   // only ever check that shell, not real row markup. Row a11y is covered by
   // the dedicated a11y suites (BlockTree.a11y.test.tsx).
@@ -7834,7 +7834,7 @@ describe('BlockTree zoom × keyboard focus navigation (#3251)', () => {
     expect(useBlockStore.getState().focusedBlockId).toBe('C3')
   })
 
-  // #3251 review — `handleDeleteBlock`'s last-block guard and post-delete
+  // `handleDeleteBlock`'s last-block guard and post-delete
   // refocus share the SAME `collapsedVisible` binding as the arrow-key
   // handlers above, but were not independently asserted. Cover the delete
   // path too, since a future refactor could regress it without tripping
@@ -7888,7 +7888,7 @@ describe('BlockTree zoom × keyboard focus navigation (#3251)', () => {
     expect(mockedInvoke).toHaveBeenCalledWith('delete_block', { blockId: 'C1' })
   })
 
-  // #3251 review — `handleMergeWithPrev`'s merge-target lookup shares the
+  // `handleMergeWithPrev`'s merge-target lookup shares the
   // same binding. Cover the merge boundary guard: Backspace at the start of
   // the first zoomed row must no-op, not merge into the unrendered zoom root.
   it('Backspace-merge at the first zoomed row does not merge into the (unrendered) zoom root', async () => {
@@ -7942,7 +7942,7 @@ describe('BlockTree zoom × keyboard focus navigation (#3251)', () => {
 })
 
 // =========================================================================
-// #3344 — the zoomed selection is what batch actions act on
+// The zoomed selection is what batch actions act on
 // =========================================================================
 //
 // The structural half of this issue is the `ZoomedIds` brand (see
@@ -8074,7 +8074,7 @@ describe('BlockTree zoom × Ctrl+A × batch actions (#3344)', () => {
     expect(mockedInvoke).toHaveBeenCalledWith('delete_blocks_by_ids', { blockIds: ['Z', 'S'] })
   })
 
-  // #3643 — the branch where `selectAllIds` diverges MOST from what is
+  // The branch where `selectAllIds` diverges MOST from what is
   // rendered. At the page root Ctrl+A is page-wide, so it includes rows the
   // collapse filter kept out of the mounted tree entirely. That divergence is
   // why the brand needed a discriminant kind rather than one "derived here"
@@ -8117,7 +8117,7 @@ describe('BlockTree zoom × Ctrl+A × batch actions (#3344)', () => {
   })
 })
 
-// #4550 phase 2 — an unlocked embed roves THIS tree's single editor onto a
+// An unlocked embed roves THIS tree's single editor onto a
 // block that lives on another page (invariant 4: there is no second editor to
 // give it). Every callback BlockTree wires into `useBlockKeyboard` acts through
 // THIS page's store, so Enter would split, Backspace merge and Tab indent

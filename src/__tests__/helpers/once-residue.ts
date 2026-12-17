@@ -55,7 +55,7 @@
  *
  * ## What it deliberately does NOT catch
  *
- * The #3217 shape — an incidental call (a hover prefetch, a query refetch)
+ * The shape — an incidental call (a hover prefetch, a query refetch)
  * *stealing* a positional slot on the multiplexed `invoke` mock within a
  * single test — is not a cross-test leak: the value was consumed, just by the
  * wrong caller in the same test. That case is covered from the other side by

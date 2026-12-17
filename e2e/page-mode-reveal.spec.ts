@@ -1,5 +1,5 @@
 /**
- * #5974 — "Show Markdown syntax around the cursor" in page mode: the page's
+ * "Show Markdown syntax around the cursor" in page mode: the page's
  * one editable surface draws the markers of the mark, heading or link the
  * caret is in, as block mode does. Backspace after a marker at a block's start
  * removes the mark instead of joining the block, the arrows cross a marker and
@@ -327,7 +327,7 @@ test.describe('Markdown syntax revealed around the cursor in page mode (#5974) @
   test('a mouse drag that starts in bold, a link or a heading not yet revealed selects what it covered', async ({
     page,
   }) => {
-    // `**bold** end`, from the `o` of bold to the `n` of end: a range, which draws no markers (#7040).
+    // `**bold** end`, from the `o` of bold to the `n` of end: a range, which draws no markers.
     await caret(page, 0, 0)
     await drag(page, await charBox(page, 1, 'o'), await charBox(page, 1, 'n'))
     await expect.poll(() => selectedText(page)).toBe('old e')

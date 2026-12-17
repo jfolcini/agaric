@@ -34,7 +34,7 @@ vi.mock('pdfjs-dist', () => ({
   getDocument: vi.fn(),
 }))
 
-// #2035 — the real PdfViewerDialog statically imports pdfjs-dist (+ CSS) with
+// The real PdfViewerDialog statically imports pdfjs-dist (+ CSS) with
 // module-scope side effects. Mock it with a lightweight stub so we can assert
 // when StaticBlock mounts it (only the `open && <Dialog/>` gate flips it in)
 // without dragging the heavy module into the test.
@@ -56,17 +56,17 @@ vi.mock('@tauri-apps/api/core', async () => {
 
 // StaticBlock now reads attachments from the
 // BatchAttachmentsProvider context instead of `useBlockAttachments`.
-// `useBatchAttachmentsLoading` is the #2701 split-out loading context.
+// `useBatchAttachmentsLoading` is the split-out loading context.
 vi.mock('@/hooks/useBatchAttachments', () => ({
   useBatchAttachments: vi.fn(),
   useBatchAttachmentsLoading: vi.fn(() => false),
 }))
 
-// #2270 — StaticBlock reads image_width/alignment/caption from the page-wide
+// StaticBlock reads image_width/alignment/caption from the page-wide
 // BatchPropertiesProvider when present. Default mock returns `null` (no
 // provider) so existing tests exercise the per-block getBatchProperties
-// fallback; the #2270 suite below injects a fake provider value.
-// `useBatchPropertyRowsLoading` is the #2701 split-out loading context.
+// fallback; the suite below injects a fake provider value.
+// `useBatchPropertyRowsLoading` is the split-out loading context.
 vi.mock('@/hooks/useBatchPropertyRows', () => ({
   useBatchPropertyRows: vi.fn(() => null),
   useBatchPropertyRowsLoading: vi.fn(() => false),
@@ -77,14 +77,14 @@ vi.mock('@/editor/markdown-serializer', async (importOriginal) => {
   return { ...mod, parse: vi.fn(mod.parse) }
 })
 
-// #2927 phase 4 / #4411 — the real (unmocked) `ImageResizeToolbar` rendered
+// The real (unmocked) `ImageResizeToolbar` rendered
 // inside `AttachmentRenderer`/`StaticBlockAttachments` calls
 // `commands.setProperty`, and `useImageProperties` calls
 // `commands.getBatchProperties`; both go through `@/lib/bindings` and unwrap
 // the `Result` envelope, so the spies resolve raw data and the mock wraps it.
 const { mockSharedSetProperty, mockGetBatchProperties } = vi.hoisted(() => ({
   mockSharedSetProperty: vi.fn().mockResolvedValue({}),
-  // #543 — `StaticBlock` reads image_width/alignment/caption via a single
+  // `StaticBlock` reads image_width/alignment/caption via a single
   // `getBatchProperties([blockId])` call; default mock returns no rows so
   // tests that don't seed properties fall through to the defaults.
   mockGetBatchProperties: vi.fn((..._blockIds: unknown[]) => Promise.resolve({})),
@@ -138,7 +138,7 @@ function mockBatchProperties(rows: PropertyRow[] | undefined, options: { loading
     get: (id: string) => (id === 'B1' ? rows : undefined),
     invalidate: vi.fn(),
   })
-  // `loading` is a separate context (#2701) — mocked independently so a
+  // `loading` is a separate context — mocked independently so a
   // consumer's `useBatchPropertyRowsLoading()` call reflects `options.loading`.
   mockedUseBatchPropertyRowsLoading.mockReturnValue(options.loading ?? false)
 }
@@ -167,7 +167,7 @@ function mockBatchAttachments(attachments: AttachmentRow[], options: { loading?:
     getCount: (id: string) => (id === 'B1' ? attachments.length : 0),
     invalidate: vi.fn(),
   })
-  // `loading` is a separate context (#2701) — mocked independently so a
+  // `loading` is a separate context — mocked independently so a
   // consumer's `useBatchAttachmentsLoading()` call reflects `options.loading`.
   mockedUseBatchAttachmentsLoading.mockReturnValue(options.loading ?? false)
 }
@@ -220,7 +220,7 @@ const REF_BLOCK = '01NRZ3NDEKTSV4RRFFQ69G5FAV'
 const REF_BLOCK_2 = '01PRZ3NDEKTSV4RRFFQ69G5FAV'
 
 /**
- * Auto-entering IntersectionObserver (#758 item 5).
+ * Auto-entering IntersectionObserver.
  *
  * AttachmentRenderer viewport-gates its IPC byte read; the shared
  * test-setup stub never reports intersection, so images would stay on the
@@ -247,10 +247,10 @@ class AutoEnterIntersectionObserver {
 
 describe('StaticBlock', () => {
   beforeEach(() => {
-    // #5415 — every space-scoped IPC carries the active space.
+    // Every space-scoped IPC carries the active space.
     useSpaceStore.setState({ currentSpaceId: 'SPACE_1' })
     vi.clearAllMocks()
-    // #2193: flush the module-level markdown parse LRU so a `DocNode` cached by
+    // Flush the module-level markdown parse LRU so a `DocNode` cached by
     // an earlier test (real parse) can't be served in place of this test's
     // `mockedParse.mockReturnValueOnce(...)` — the cache is keyed on the markdown
     // string and would otherwise bypass the per-test mock.
@@ -269,7 +269,7 @@ describe('StaticBlock', () => {
     vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
     mockBatchAttachments([])
     // Default: no BatchPropertiesProvider → StaticBlock uses the per-block
-    // getBatchProperties fallback (the #2270 suite overrides this).
+    // getBatchProperties fallback (the suite overrides this).
     mockedUseBatchPropertyRows.mockReturnValue(null)
     mockedUseBatchPropertyRowsLoading.mockReturnValue(false)
     delete (window as unknown as Record<string, unknown>)['__TAURI_INTERNALS__']
@@ -284,7 +284,7 @@ describe('StaticBlock', () => {
     expect(screen.getByText('Hello world')).toBeInTheDocument()
   })
 
-  // #5160 D2 — a stored `\n` is a line inside the block, shown as a break.
+  // A stored `\n` is a line inside the block, shown as a break.
   it('renders a stored line break as a visible break', () => {
     const { container } = render(
       <StaticBlock blockId="B1" content={'hello\nworld'} onFocus={vi.fn()} />,
@@ -348,7 +348,7 @@ describe('StaticBlock', () => {
     const chip = screen.getByText('My Page')
     expect(chip).toBeInTheDocument()
     expect(chip.classList.contains('block-link-chip')).toBe(true)
-    // #1726: with no onNavigate wired the chip is inert (no pointer affordance).
+    // With no onNavigate wired the chip is inert (no pointer affordance).
     expect(chip.classList.contains('cursor-pointer')).toBe(false)
   })
 
@@ -702,7 +702,7 @@ describe('StaticBlock', () => {
   it('renders bold external link with <strong> wrapping the link text (icon outside marks, #1737)', () => {
     const content = '**[click](https://example.com)**'
     const { container } = render(<StaticBlock blockId="B1" content={content} onFocus={vi.fn()} />)
-    // #1737: the link element wraps the marked text — the mark no longer crosses
+    // The link element wraps the marked text — the mark no longer crosses
     // the arrow icon / sr-only affordance.
     const link = container.querySelector('.external-link')
     expect(link).toBeInTheDocument()
@@ -954,7 +954,7 @@ describe('StaticBlock', () => {
     })
 
     // A link appended to a query's or an embed's text would turn it into text:
-    // neither takes the page drop `EditableBlock` hands down (#5691).
+    // neither takes the page drop `EditableBlock` hands down.
     it.each([
       ['a query', '{{query type:tag expr:project}}'],
       ['an embed', '{{embed ((01HZ00000000000000000BLOCK))}}'],
@@ -1067,7 +1067,7 @@ describe('StaticBlock', () => {
       expect(img.getAttribute('alt')).toBe('photo.png')
       expect(img.getAttribute('loading')).toBe('lazy')
       expect(img.getAttribute('src')).toMatch(/^blob:/)
-      // #212 item 1: responsive cap — min(400px, 60vh) with auto width.
+      // Responsive cap — min(400px, 60vh) with auto width.
       // jsdom CSSOM drops the CSS min() function, so assert the inline style attr.
       const style = (img as HTMLElement).getAttribute('style') ?? ''
       expect(style).toContain('max-width: 100%')
@@ -1213,7 +1213,7 @@ describe('StaticBlock', () => {
     })
   })
 
-  // -- PDF viewer dialog gating (#2035) ---------------------------------------
+  // -- PDF viewer dialog gating ---------------------------------------
   //
   // The lazy PdfViewerDialog must NOT be mounted on a normal render — React.lazy
   // triggers the dynamic import (pulling in the ~450KB pdfjs-dist chunk) the
@@ -1330,7 +1330,7 @@ describe('StaticBlock', () => {
     it('applies stored width from properties', async () => {
       ;(window as unknown as Record<string, unknown>)['__TAURI_INTERNALS__'] = {}
       mockBatchAttachments([makeAttachment()])
-      // #543 — image properties come back in one batched call keyed by block id.
+      // Image properties come back in one batched call keyed by block id.
       mockedGetBatchProperties.mockResolvedValueOnce({
         B1: [
           {
@@ -1353,7 +1353,7 @@ describe('StaticBlock', () => {
         expect((wrapper as HTMLElement).style.maxWidth).toBe('50%')
       })
 
-      // Regression pin (#543): the read goes through the single batched
+      // Regression pin: the read goes through the single batched
       // command for the block, not three single-key getProperty round-trips.
       expect(mockedGetBatchProperties).toHaveBeenCalledWith(['B1'])
     })
@@ -1382,7 +1382,7 @@ describe('StaticBlock', () => {
     })
   })
 
-  // -- BatchPropertiesProvider integration (#2270) ----------------------------
+  // -- BatchPropertiesProvider integration ----------------------------
   //
   // When a page-wide BatchPropertiesProvider is mounted (BlockTree), StaticBlock
   // reads image_width/alignment/caption from the shared batch instead of firing
@@ -1418,12 +1418,12 @@ describe('StaticBlock', () => {
         expect(wrapper).not.toBeNull()
         expect((wrapper as HTMLElement).style.maxWidth).toBe('50%')
       })
-      // Caption doubles as the image alt text (#212 item 3) — proves the caption
+      // Caption doubles as the image alt text — proves the caption
       // prop propagated from the provider value.
       const img = await screen.findByRole('img')
       expect(img.getAttribute('alt')).toBe('Sunset')
 
-      // Regression pin (#2270): the per-block batch IPC must NOT fire when the
+      // Regression pin: the per-block batch IPC must NOT fire when the
       // provider supplies the properties.
       expect(mockedGetBatchProperties).not.toHaveBeenCalled()
     })
@@ -1528,11 +1528,11 @@ describe('StaticBlock', () => {
       expect(chip).toBeInTheDocument()
       expect(chip.textContent).toBe('Referenced block content')
       expect(chip.classList.contains('block-ref-chip')).toBe(true)
-      // #1726: with no onNavigate wired the chip is inert (no pointer affordance).
+      // With no onNavigate wired the chip is inert (no pointer affordance).
       expect(chip.classList.contains('cursor-pointer')).toBe(false)
     })
 
-    // #4228 — the first-line/60-char cap moved to the resolve-store SEED
+    // The first-line/60-char cap moved to the resolve-store SEED
     // (`normalizeBlockRefTitle`, `@/lib/block-title`); the chip renderer no
     // longer re-derives or re-caps a first line itself, it renders whatever
     // `resolveBlockTitle` returns verbatim (production always calls it with
@@ -2027,7 +2027,7 @@ describe('StaticBlock', () => {
     })
   })
 
-  // #3000 — the same-line list marker (bullet / computed ordinal), resolved
+  // The same-line list marker (bullet / computed ordinal), resolved
   // from ListMarkerContext by block id.
   describe('list marker', () => {
     it('renders no marker without a provider (plain block)', () => {
@@ -2043,7 +2043,7 @@ describe('StaticBlock', () => {
       )
       const marker = screen.getByTestId('list-marker')
       expect(marker).toHaveTextContent(BULLET_GLYPH)
-      // Same container as the text ⇒ same line, not a split-off row (#2999).
+      // Same container as the text ⇒ same line, not a split-off row.
       expect(marker.parentElement).toHaveTextContent('buy milk')
     })
 

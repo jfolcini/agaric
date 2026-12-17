@@ -46,7 +46,7 @@ function jaro(a: string, b: string): number {
   // Index by Unicode code points, not UTF-16 code units, so astral chars
   // (e.g. 📌, two surrogate units) count as a single character. Converting
   // once per string keeps the inner loops surrogate-safe without per-iteration
-  // decoding (issue #1564).
+  // decoding.
   const aCp = Array.from(a)
   const bCp = Array.from(b)
   const aLen = aCp.length

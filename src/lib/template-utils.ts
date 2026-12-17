@@ -354,7 +354,7 @@ function sortedChildrenByParent(descendants: readonly BlockRow[]): Map<string, B
 
 /**
  * One template block's text with its variables expanded: the legacy `<% %>`
- * family first, then the #1442 `{{ }}` grammar, which also strips a
+ * family first, then the `{{ }}` grammar, which also strips a
  * `{{cursor}}` marker and reports it.
  */
 function expandTemplateBlock(
@@ -413,7 +413,7 @@ export async function loadJournalTemplatePreview(
  * failure rejects).
  *
  * Template variables are expanded during insertion: the legacy
- * `<% today %>` family AND the #1442 `{{date}}`/`{{date:FORMAT}}`/`{{time}}`/
+ * `<% today %>` family AND the `{{date}}`/`{{date:FORMAT}}`/`{{time}}`/
  * `{{title}}` grammar (see `src/editor/template-variables.ts`). A
  * `{{cursor}}` marker in a block records the caret target: it is stripped
  * from the content and, when `context.onCursorBlock` is supplied, the
@@ -471,7 +471,7 @@ export async function insertTemplateBlocks(
         walkChildren(child.id, destParentIndex)
         continue
       }
-      // Two-stage expansion: legacy `<% %>` first, then the #1442 `{{ }}`
+      // Two-stage expansion: legacy `<% %>` first, then the `{{ }}`
       // grammar (which also strips any `{{cursor}}` marker and reports it).
       const { text, hasCursor } = expandTemplateBlock(child.content ?? '', context ?? {})
       const index = specs.length

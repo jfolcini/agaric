@@ -23,7 +23,7 @@ export interface GraphNode extends SimulationNodeDatum {
   /**
    * Inbound-link count for this node, computed from the (possibly
    * server-capped) edge list. `undefined` — rather than `0` — when the
-   * fetch's edge list was truncated (#3314 finding 3): above the cap the
+   * fetch's edge list was truncated: above the cap the
    * backend drops the WEAKEST edges first, so a page with exactly one
    * inbound link can be cut entirely and would otherwise be miscounted
    * as zero. `undefined` here makes `nodeMatchesFilter`'s `hasBacklinks`

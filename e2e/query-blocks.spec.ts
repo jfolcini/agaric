@@ -56,7 +56,7 @@ test.describe('Query block creation @editor @search', () => {
       list.locator('[data-testid="suggestion-item"]', { hasText: 'QUERY' }),
     ).toBeVisible()
 
-    // Selecting it opens the visual builder (#215) instead of dumping raw syntax.
+    // Selecting it opens the visual builder instead of dumping raw syntax.
     await page.keyboard.press('Enter')
     const tagInput = page.getByLabel('Tag prefix')
     await expect(tagInput).toBeVisible()
@@ -200,7 +200,7 @@ test.describe('Tag-based query blocks @editor @search', () => {
       queryResult.locator('[data-testid="query-result-item"]', { hasText: 'Weekly standup notes' }),
     ).toBeVisible()
 
-    // Among a page's blocks the rows stay compact: py-1.5 around a text-sm line (#7040).
+    // Among a page's blocks the rows stay compact: py-1.5 around a text-sm line.
     const row = await queryResult
       .locator('[data-testid="query-result-item"]', { hasText: 'Weekly standup notes' })
       .boundingBox()
@@ -496,7 +496,7 @@ test.describe('Query result interactions @editor @search', () => {
     // Wait for loading to complete
 
     // Seed data: BLOCK_PROJ_1 (TODO), BLOCK_PROJ_2 (DOING) have todo_state set.
-    // A row draws the block's checkbox for its state, and its name says it (#6544).
+    // A row draws the block's checkbox for its state, and its name says it.
     await expect(queryResult.getByTestId('task-checkbox-todo')).toBeVisible()
     await expect(queryResult.getByTestId('task-checkbox-doing')).toBeVisible()
     await expect(queryResult.getByRole('option', { name: /^TODO / })).toHaveCount(1)

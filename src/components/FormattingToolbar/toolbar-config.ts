@@ -209,7 +209,7 @@ export function createRefsAndBlocks(editor: Editor): ToolbarButtonConfig[] {
       },
     },
     {
-      // #213 PR 4 — block-ref creation parity. Mirrors the page-link button
+      // Block-ref creation parity. Mirrors the page-link button
       // above: resolve a selection into a `((ref))`, or insert the `((`
       // trigger to open the BlockRefPicker when there's no selection.
       icon: Parentheses,

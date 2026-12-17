@@ -1,5 +1,5 @@
 /**
- * Shortcut labels tell the truth on the platform they run on (#6548).
+ * Shortcut labels tell the truth on the platform they run on.
  * Playwright's Chromium reports Linux, so a label may not carry a Mac
  * modifier glyph, and the Quick reference must keep each chord alternative
  * on one line without spilling into the Action column.

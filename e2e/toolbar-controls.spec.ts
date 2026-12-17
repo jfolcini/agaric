@@ -166,7 +166,7 @@ test.describe('Secondary selector popovers (#1170) @editor', () => {
     await page.keyboard.press('Control+a')
     await editor.pressSequentially('heading text')
 
-    // #1960 — open the Turn into menu and pick Heading 2.
+    // Open the Turn into menu and pick Heading 2.
     await page
       .getByTestId('formatting-toolbar')
       .getByRole('button', { name: 'Turn into', exact: true })
@@ -199,7 +199,7 @@ test.describe('Secondary selector popovers (#1170) @editor', () => {
     await page.keyboard.press('Control+a')
     await page.keyboard.press('Delete')
 
-    // #3001 — Turn into → Code block is a single-step disclosure: opening it
+    // Turn into → Code block is a single-step disclosure: opening it
     // expands the searchable language picker in place, so type + language are
     // chosen in one interaction (no convert-then-reopen round trip).
     await page

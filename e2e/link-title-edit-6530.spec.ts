@@ -2,7 +2,7 @@ import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import { expect, focusBlockById, ipc, reopenPage, saveBlock, test, waitForBoot } from './helpers'
 
 /**
- * #6530: the first edit of an imported block keeps a link's title. The editor
+ * The first edit of an imported block keeps a link's title. The editor
  * used to drop `"Docs"` from `[the docs](https://e.com "Docs")` once one
  * character was typed anywhere in the block.
  */

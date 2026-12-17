@@ -2,7 +2,7 @@ import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import { expect, ipc, openPage, settleBackend, test, waitForBoot } from './helpers'
 
 /**
- * #6545 — the block "Link it" links appears in the open page's Linked References without leaving
+ * The block "Link it" links appears in the open page's Linked References without leaving
  * the page.
  *
  * "Link it" writes through `edit_block` straight from the Unlinked References panel, not through a

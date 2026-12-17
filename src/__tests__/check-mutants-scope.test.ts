@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest'
 // entire life, and the only reason anyone found out is that #3057 added a
 // guard three weeks ago. Three independent silent failures stacked up:
 // a config file at a path cargo-mutants never reads, globs pointing into
-// packages the lane does not examine (the #2621 arch-wave move), and reader
+// packages the lane does not examine (the arch-wave move), and reader
 // paths one level short of where `--output DIR` actually writes.
 //
 // These assertions live in the GATING vitest suite so the next such drift is

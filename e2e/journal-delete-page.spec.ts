@@ -1,7 +1,7 @@
 import { activeAlertDialog, expect, navigateToView, test, waitForBoot } from './helpers'
 
 /**
- * #5358 — the day's Page actions → Delete page soft-deleted today's page and its
+ * The day's Page actions → Delete page soft-deleted today's page and its
  * blocks, but the day kept rendering them until a reload. Today is the seed's
  * daily page, which holds "Buy groceries".
  */

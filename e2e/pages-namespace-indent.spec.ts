@@ -12,7 +12,7 @@ import { createPageFromPagesView, expect, navigateToView, test, waitForBoot } fr
  * looks like a child of that root. Reported against 0.10.0 on a vault
  * where a top-level `Nico` page read as `workstations/management/Nico`.
  *
- * A flat row's title starts at its padding (#7040 D2), so `TreePageRow`
+ * A flat row's title starts at its padding, so `TreePageRow`
  * insets the tree by that padding alone. These assertions are the pin on
  * both sides — they redden if either side's inset changes alone.
  *
@@ -83,7 +83,7 @@ const iPhone13 = devices['iPhone 13']
 
 /**
  * One namespace level's step in `PageTreeItem` plus the leaf's own inset and
- * its page icon, which a flat row's title has no counterpart for (#7040 D2).
+ * its page icon, which a flat row's title has no counterpart for.
  */
 const MAX_ONE_LEVEL_INSET_PX = 56
 

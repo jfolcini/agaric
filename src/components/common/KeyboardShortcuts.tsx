@@ -68,7 +68,7 @@ function buildShortcutGroups(): { category: string; shortcuts: ShortcutDef[] }[]
 // catalog) so it is the first thing seen in the help sheet. It reads as a
 // quick-start cheat sheet.
 //
-// #1711 — chord entries (undo, search) carry a `shortcutId` so their keys
+// Chord entries (undo, search) carry a `shortcutId` so their keys
 // resolve live from the keybinding registry (`getShortcutKeys`), keeping the
 // cheat sheet in sync with user rebinds — exactly like the catalog list below
 // and like `CommandsModeBody`/`BlockContextMenu`. The platform mod key (⌘ vs
@@ -192,7 +192,7 @@ export function KeyboardShortcuts({
   )
 
   // The global `showShortcuts` keydown listener (default `?`) lives in
-  // `useAppDialogs` (#754) — App.tsx gate-mounts this lazy sheet on
+  // `useAppDialogs` — App.tsx gate-mounts this lazy sheet on
   // `shortcutsOpen`, so an in-sheet listener could never fire while the
   // sheet is closed (it would not be mounted). Keeping a copy here would
   // only add a redundant document listener while the sheet is open.
@@ -461,7 +461,7 @@ export function KeyboardShortcuts({
               // A write failure (storage disabled, private mode etc.) is
               // logged and swallowed by writePreference.
               writePreference(PREFERENCES.settingsActiveTab, 'keyboard')
-              // #734 — ALSO write the store handoff slot SettingsView subscribes
+              // ALSO write the store handoff slot SettingsView subscribes
               // to while mounted. The localStorage write above only lands on a
               // fresh mount; when Settings is already the current view it is
               // ignored, so without this the Keyboard tab never opens. Mirrors

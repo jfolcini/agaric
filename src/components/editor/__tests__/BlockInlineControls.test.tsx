@@ -171,7 +171,7 @@ function makeProps(overrides: Partial<BlockInlineControlsProps> = {}): BlockInli
   }
 }
 
-// #1968: the collapse chevron moved out of BlockInlineControls into the leading
+// The collapse chevron moved out of BlockInlineControls into the leading
 // gutter lane as `BlockCollapseControl`. These helpers drive it directly.
 function renderCollapse(props: BlockCollapseControlProps) {
   return render(
@@ -299,7 +299,7 @@ describe('BlockInlineControls', () => {
     vi.clearAllMocks()
   })
 
-  // #1968: the collapse chevron moved out of BlockInlineControls into
+  // The collapse chevron moved out of BlockInlineControls into
   // `BlockCollapseControl` (see its own describe below). BlockInlineControls now
   // renders ONLY the task marker — it no longer renders any chevron/placeholder.
   it('does not render a collapse chevron (moved to BlockCollapseControl)', () => {
@@ -356,8 +356,8 @@ describe('BlockInlineControls', () => {
   })
 })
 
-// #1968: the collapse chevron, extracted from BlockInlineControls; the row
-// places it just left of the block's text (#7040). A leaf renders nothing.
+// The collapse chevron, extracted from BlockInlineControls; the row
+// places it just left of the block's text. A leaf renders nothing.
 describe('BlockCollapseControl (#1968)', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -423,7 +423,7 @@ describe('BlockCollapseControl (#1968)', () => {
     expect(onToggleCollapse).toHaveBeenCalledWith('BLOCK_1')
   })
 
-  // ── Touch: a plain collapse toggle (#5332 item 10) ──
+  // ── Touch: a plain collapse toggle ──
   it('on touch, the chevron is a plain, always-visible collapse toggle with a 44px hit area', () => {
     renderCollapse(makeCollapseProps({ isTouch: true }))
     const chevron = screen.getByTestId('collapse-toggle')
@@ -470,7 +470,7 @@ describe('BlockMetadataRow', () => {
   })
 
   it('renders null (no row) when the block has no metadata', () => {
-    // Also load-bearing for the row's alignment inset (#4495): the inset must
+    // Also load-bearing for the row's alignment inset: the inset must
     // never show up as a phantom gap under the text, and it cannot, because a
     // block with no metadata renders no row at all.
     const { container } = renderMetadata(makeMetaProps())
@@ -504,7 +504,7 @@ describe('BlockMetadataRow', () => {
   })
 
   // A chip keeps focus where it was, so it must name its own block rather than
-  // go through the focus-keyed command bus (#5736).
+  // go through the focus-keyed command bus.
   it.each([
     ['due', { dueDate: '2099-03-15' }, 'Due Mar 15, 2099'],
     ['schedule', { scheduledDate: '2099-07-01' }, 'Scheduled Jul 1, 2099'],
@@ -574,7 +574,7 @@ describe('BlockMetadataRow', () => {
     expect(screen.getByText('+1')).toBeInTheDocument()
   })
 
-  // #5736 — a ref and a boolean are chips too, and fold into `+N` like the rest.
+  // A ref and a boolean are chips too, and fold into `+N` like the rest.
   it('counts ref and boolean chips toward the inline cap', () => {
     const filtered = [
       { key: 'owner', value: '00000000000000000000PAGE02', kind: 'ref' as const },
@@ -590,7 +590,7 @@ describe('BlockMetadataRow', () => {
     expect(screen.getByTestId('property-overflow')).toHaveTextContent('+1')
   })
 
-  // #6741 — a list's chip shows its items; a key declared `ref` shows its
+  // A list's chip shows its items; a key declared `ref` shows its
   // targets by title, read from the space's definitions.
   it("shows a ref list's chip by its targets' titles, and a text list's by its items", () => {
     const spaceBefore = useSpaceStore.getState().currentSpaceId
@@ -626,7 +626,7 @@ describe('BlockMetadataRow', () => {
     expect(screen.getByTestId('property-chip-tags')).toHaveTextContent('a, b')
   })
 
-  // #6741 — a list's chip is marked only when one of its items doesn't fit.
+  // A list's chip is marked only when one of its items doesn't fit.
   it("marks a list's chip when an item is not one of the options", () => {
     const spaceBefore = useSpaceStore.getState().currentSpaceId
     onTestFinished(() => {
@@ -695,7 +695,7 @@ describe('BlockMetadataRow', () => {
     })
 
     // The pill keeps focus where it was, so it must name its own block rather
-    // than go through the focus-keyed command bus (#5736).
+    // than go through the focus-keyed command bus.
     it('opens the properties of its own block on click', async () => {
       const user = userEvent.setup()
       const onShowProperties = vi.fn()
@@ -742,7 +742,7 @@ describe('BlockMetadataRow', () => {
       expect(overflow.className).toContain('focus-ring-visible')
     })
 
-    // #7040 — the 44 px target is the invisible hit area, never a taller chip.
+    // The 44 px target is the invisible hit area, never a taller chip.
     it('takes its touch target from the hit area, not from padding', () => {
       renderMetadata(makeMetaProps({ filteredProperties: fourProps }))
       const overflow = screen.getByTestId('property-overflow')
@@ -750,7 +750,7 @@ describe('BlockMetadataRow', () => {
       expect(overflow.className).not.toContain('max-sm:py-1')
     })
 
-    // #7040 — the chip stands for more properties, so it is outlined as one is.
+    // The chip stands for more properties, so it is outlined as one is.
     it('is outlined, with no fill', () => {
       renderMetadata(makeMetaProps({ filteredProperties: fourProps }))
       const overflow = screen.getByTestId('property-overflow')
@@ -836,7 +836,7 @@ describe('BlockMetadataRow', () => {
       expect(overflow).toHaveTextContent('+1')
     })
 
-    // A3 (#1021): the responsive limit is now a named, exported contract rather
+    // A3: the responsive limit is now a named, exported contract rather
     // than an inline magic number.
     describe('INLINE_PROPERTY_LIMITS / getInlinePropertyLimit (#1021)', () => {
       it('exposes the mobile and desktop caps as named constants', () => {
@@ -973,7 +973,7 @@ describe('BlockMetadataRow', () => {
     expect(priorityChip.className).toContain('max-sm:')
   })
 
-  // #3882 — `block.attachments`/`block.attachmentsTip`/`block.showAllProperties`
+  // `block.attachments`/`block.attachmentsTip`/`block.showAllProperties`
   // interpolated {{count}} with no _one/_other plural forms, so N=1 rendered
   // the literal "1 attachment(s)"/"Show all 1 properties" text. Hardcoded
   // literal strings here (not re-derived via t()) so a regression in the
@@ -1050,7 +1050,7 @@ describe('BlockInlineControls focus retention (#1498)', () => {
     expect(prevented).toHaveBeenCalled()
   }
 
-  // #1968: the collapse chevron's focus-retention mousedown is covered in the
+  // The collapse chevron's focus-retention mousedown is covered in the
   // BlockCollapseControl describe (it no longer lives in BlockInlineControls).
 
   it('task-marker: prevents default on mousedown and still fires onToggleTodo', async () => {
@@ -1156,7 +1156,7 @@ describe('BlockInlineControls in selection mode', () => {
     useBlockStore.setState({ selectedBlockIds: [] })
   })
 
-  // #6547 — hiding it moved the text left while a block was selected.
+  // Hiding it moved the text left while a block was selected.
   it('keeps the task checkbox while a selection is active', () => {
     useBlockStore.setState({ selectedBlockIds: ['OTHER'] })
     renderControls(makeProps({ todoState: 'TODO' }))
@@ -1169,7 +1169,7 @@ describe('BlockInlineControls in selection mode', () => {
     expect(screen.getByTestId('task-marker')).toBeInTheDocument()
   })
 
-  // #994 / #1968: the collapse chevron is a per-block structural control — it
+  // The collapse chevron is a per-block structural control — it
   // INTENTIONALLY survives selection mode. It now lives in the gutter lane
   // (BlockCollapseControl); assert it still renders with its per-block
   // aria-label while a selection is active.

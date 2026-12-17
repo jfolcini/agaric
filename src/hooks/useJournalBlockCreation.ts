@@ -171,7 +171,7 @@ export function useJournalBlockCreation({
           // this hook inserted the template itself.
           if (first) {
             // Route through setFocused (not a raw setState
-            // partial) so the #2465 focus/selection mutual-exclusivity
+            // partial) so the focus/selection mutual-exclusivity
             // invariant holds: setFocused atomically clears
             // selectedBlockIds/selectionAnchorId/selectionFocusId along
             // with setting focus.

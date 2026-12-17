@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------------------
-// Page mode (#5691) on the real backend: the Blocks | Page switch, the page as
+// Page mode on the real backend: the Blocks | Page switch, the page as
 // one document, and keys typed into it. The document is read from the DOM:
 // each block is a `[data-page-block]` carrying its id and depth.
 //

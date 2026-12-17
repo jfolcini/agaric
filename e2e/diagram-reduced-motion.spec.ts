@@ -1,5 +1,5 @@
 /**
- * #5692 — Mermaid measures its labels while laying a diagram out, so any
+ * Mermaid measures its labels while laying a diagram out, so any
  * transition the reduced-motion reset adds to its nodes makes it measure a
  * mid-transition size and draw the diagram several times too large.
  */

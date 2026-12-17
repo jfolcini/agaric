@@ -4,7 +4,7 @@ import { dirname, join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 /**
- * #2939 — structural guard for the lazy editor mount.
+ * Structural guard for the lazy editor mount.
  *
  * The cold-start win depends on ONE invariant: nothing statically reachable from
  * `BlockTree.tsx` (the always-rendered read-only block tree) may pull the TipTap
@@ -126,7 +126,7 @@ describe('BlockTree lazy-editor import graph (#2939)', () => {
   })
 })
 
-// #5441 — interaction-only dialogs and pickers load on first open, so the boot
+// Interaction-only dialogs and pickers load on first open, so the boot
 // entry must reach them only through `lazy(() => import(…))`.
 describe('boot import graph (#5441)', () => {
   const { visited } = walk(join(SRC, 'main.tsx'))

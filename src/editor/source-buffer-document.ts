@@ -803,8 +803,8 @@ export function readPastedText(text: string): DocumentReading {
 }
 
 /**
- * A Markdown file read into blocks as `import::parse_markdown_file` reads one
- * (#6277 decision 1): as {@link parsePastedText} reads text, but with its front
+ * A Markdown file read into blocks as `import::parse_markdown_file` reads one:
+ * as {@link parsePastedText} reads text, but with its front
  * matter and the `key:: value` lines before its first block the page's, and a
  * trailing `^word` its block's anchor, which an Obsidian link may name.
  */

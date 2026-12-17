@@ -16,7 +16,7 @@ import {
 } from './helpers'
 
 /**
- * E2E — the side pane (#6550): a second page, read-only, beside the view.
+ * E2E — the side pane: a second page, read-only, beside the view.
  *
  * Shift+click on a page link, or the block menu’s entry on one, opens its page
  * there; Escape inside it or its close button closes it. The pane draws the

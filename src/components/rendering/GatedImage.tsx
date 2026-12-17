@@ -13,7 +13,7 @@
  *     "external image blocked" placeholder with no Load affordance.
  *
  * Local / `data:` / `blob:` / `asset:` / same-origin srcs are never gated and
- * render the real `<img>` directly, preserving the #1434 broken-image fallback.
+ * render the real `<img>` directly, preserving the broken-image fallback.
  *
  * An `attachment:<id>` ref (pasted/dropped inline image) is resolved here
  * to the attachment's shared object URL (`useAttachmentObjectUrl`), a local

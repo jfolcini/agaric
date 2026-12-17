@@ -1,6 +1,6 @@
 /**
- * TipTap extension: convert pasted clipboard HTML to Agaric Markdown (#1439),
- * and route pasted markdown text to the block-paste path (#5140, #5160 D4).
+ * TipTap extension: convert pasted clipboard HTML to Agaric Markdown,
+ * and route pasted markdown text to the block-paste path.
  *
  * Pasting from a web page (or another rich editor) carries a `text/html`
  * fragment on the clipboard. The browser's / ProseMirror's default paste either
@@ -18,13 +18,13 @@
  * With no usable HTML, plain text of more than one line — or one list line
  * where it starts the block, our own copy of one block — takes the same route
  * as `{ kind: 'text', … }`, so the backend reads it as the Edit as Markdown
- * buffer is read (#6190) instead of ProseMirror escaping its markers into
+ * buffer is read instead of ProseMirror escaping its markers into
  * literal paragraphs, and so does one line naming a page, as only that route
- * resolves the name (#6033). Any other single line, a list line after text
+ * resolves the name. Any other single line, a list line after text
  * too, is read as inline markdown at the caret (#5160 N11); a lone task line
  * stays with `TaskPaste` and a bare URL with `ExternalLink`.
  *
- * Both routes splice like a text editor (#5160 D4): the payload carries the
+ * Both routes splice like a text editor: the payload carries the
  * block's text before and after the selection, so the first pasted block joins
  * the block at the cursor, a selection is replaced, and the text after the
  * cursor ends the last block. It also carries the block as a plain-text paste
@@ -40,7 +40,7 @@
  * MUST therefore be ordered BEFORE `TaskPaste` and `ExternalLink` in the editor
  * extension list (they share the same `handlePaste` chain).
  *
- * Bundle gate (#750): Turndown is loaded via dynamic `import()` INSIDE the
+ * Bundle gate: Turndown is loaded via dynamic `import()` INSIDE the
  * handler, so it stays out of the main chunk and only loads on the first HTML
  * paste.
  *
@@ -89,7 +89,7 @@ export interface PasteBlocksDetail {
  * wrapper alone (no inner text) is correctly rejected. Returns `null` when
  * unusable or unavailable (no `DOMParser`).
  *
- * #3277 — the single parse point for the whole paste path: `handlePaste`
+ * The single parse point for the whole paste path: `handlePaste`
  * calls this ONCE to both decide usability and obtain the `body` it threads
  * into `convertAndInsert`, instead of the old two-parse split (a boolean
  * `isUsableHtml` gate, then a second, independent `parseHtmlBody` inside the
@@ -100,8 +100,8 @@ export interface PasteBlocksDetail {
  * A `null` return IS `handlePaste`'s "not usable" answer — the handler returns
  * false and the paste falls through to the plain-text path — so the usability
  * assertions belong here and nowhere else (#4008 note 2). A host with no
- * `DOMParser` gets `null` too, so the browser's default paste runs there
- * (#4012 item 2); every environment this app ships to has one.
+ * `DOMParser` gets `null` too, so the browser's default paste runs there;
+ * every environment this app ships to has one.
  *
  * @internal Exported for testing.
  */
@@ -120,7 +120,7 @@ export function parseUsableHtmlBody(html: string): ParentNode | null {
  * silently dropping the user's content.
  *
  * The conversion is async (dynamic `import()` + DOM walk), and the single-block
- * roving editor view is unmounted on blur / navigation / Android suspend (#2033),
+ * roving editor view is unmounted on blur / navigation / Android suspend,
  * so the view may be DESTROYED by the time this resolves. Dispatching against a
  * destroyed view throws, so we early-return on `view.isDestroyed` after the
  * `import()` and in the plain-text fallback, which a rejected `import()` reaches
@@ -129,7 +129,7 @@ export function parseUsableHtmlBody(html: string): ParentNode | null {
  * `targetBlockId` is the focused block captured SYNCHRONOUSLY at paste time; it
  * is threaded into the `PASTE_BLOCKS` payload so the receiver can no-op when
  * focus has since moved to a different block, rather than routing structured
- * content into whatever block happens to be focused at resolution time (#2033).
+ * content into whatever block happens to be focused at resolution time.
  *
  * `precomputedBody` — #3277: `handlePaste` already parses `html` once (via
  * `parseUsableHtmlBody`) to decide usability, so it passes that SAME parsed
@@ -156,7 +156,7 @@ export async function convertAndInsert(
   if (view.isDestroyed) return
   try {
     // Lazy-load Turndown + the converter so they stay out of the main chunk and
-    // only load on the first HTML paste (#750).
+    // only load on the first HTML paste.
     const [{ createInlineTurndown }, outline] = await Promise.all([
       import('@/editor/inline-turndown'),
       import('@/editor/html-to-blocks'),
@@ -188,7 +188,7 @@ export async function convertAndInsert(
       first.listMarker === undefined &&
       !isStructuralLine(first.content)
     if (single || literal) {
-      // #2454 — the single roving TipTap view can be handed to a DIFFERENT block
+      // The single roving TipTap view can be handed to a DIFFERENT block
       // during the async conversion turn WITHOUT being destroyed (the view object
       // survives; only its document / active block changes), so `isDestroyed`
       // does not catch a focus handoff. The inline insert lands at the CURRENT
@@ -196,7 +196,7 @@ export async function convertAndInsert(
       // `targetBlockId` before splicing marks; if focus has moved, abort rather
       // than corrupt whatever block is now focused. Mirrors the multi-block
       // receiver's guard (useBlockTreeEventListeners.ts) and the picker-handoff
-      // precedent (#2428). `targetBlockId == null` keeps prior behaviour.
+      // precedent. `targetBlockId == null` keeps prior behaviour.
       if (targetBlockId != null && useBlockStore.getState().focusedBlockId !== targetBlockId) {
         logger.warn('htmlPaste', 'Discarding inline HTML paste: focus moved since paste', {
           targetBlockId,
@@ -216,7 +216,7 @@ export async function convertAndInsert(
     // BlockTree's `pasteBlocks`, as the Document text a copy of those blocks
     // writes. Routed through the focus-keyed block command bus so exactly the
     // owning tree handles it. The captured `targetBlockId` lets the receiver
-    // reject the paste if focus has since moved (#2033).
+    // reject the paste if focus has since moved.
     const text = outline.outlineToDocument(blocks)
     dispatchPasteBlocks(view, { kind: 'text', text }, plainText, targetBlockId)
   } catch (err) {
@@ -227,12 +227,12 @@ export async function convertAndInsert(
 
 /**
  * A list line with text, `-`, `*`, `+`, `1.` or `1)` and a space: the shape
- * copy writes for one bulleted or numbered block (#6190).
+ * copy writes for one bulleted or numbered block.
  */
 const LIST_LINE_RE = /^[ \t]*(?:[-*+]|\d{1,9}[.)])[ \t]+\S/
 
 /**
- * Plain text to paste as blocks rather than into the editor (#5160 D4): more
+ * Plain text to paste as blocks rather than into the editor: more
  * than one non-blank line, or one list line, our own copy of one block, where
  * it starts the block of the `view` it is pasted into. After text it joins as
  * the text pasted, which the block route would rewrite (`3.` to `1.`, `*` to
@@ -254,7 +254,7 @@ function isBlockPaste(text: string, view?: EditorView): boolean {
 const FOREIGN_FORM_RE = /\^\^|\\[([]|!\[\[/
 
 /**
- * Text only the block path reads in full (#6033): naming a page (`[[Name]]`,
+ * Text only the block path reads in full: naming a page (`[[Name]]`,
  * `[[Name|label]]`, `[label]([[Name]])`), whose name only it resolves, or
  * holding a foreign form only it writes in Agaric's (`^^x^^`, `\(x\)`,
  * `\[x\]`, `![[Note]]`); the block path reads any other text the same, so a
@@ -291,7 +291,7 @@ function hollow(node: PMNode): boolean {
 }
 
 /**
- * The block's text before and after the selection (#5160 D4): the selected
+ * The block's text before and after the selection: the selected
  * range is in neither, so the paste replaces it. `after` ends the last pasted
  * block, so it is text alone: the tail of the selection's textblock as a plain
  * paragraph, then what follows that textblock. A plain `doc.cut` from the
@@ -379,7 +379,7 @@ function isPlainPasteChord(event: KeyboardEvent): boolean {
 
 /**
  * A block that must become its OWN typed block, never inlined into the current
- * paragraph: a heading / bullet / ordered item / task (#1439), or
+ * paragraph: a heading / bullet / ordered item / task, or
  * a multi-line construct (table, fenced code block; they carry a `\n`) or a
  * block-level table / code-fence / blockquote / image leader. Inlining any of
  * these would corrupt them, so they always route through the block-paste path.
@@ -443,7 +443,7 @@ export function pasteOneLine(view: EditorView, text: string): boolean {
 function insertPlainText(view: EditorView, text: string): void {
   if (text.length === 0) return
   // The catch-path fallback: a rejected `import()` lands here after the view
-  // may have been destroyed mid-conversion (#2033).
+  // may have been destroyed mid-conversion.
   if (view.isDestroyed) return
   view.dispatch(view.state.tr.insertText(text))
 }
@@ -482,7 +482,7 @@ export const HtmlPaste = Extension.create({
             }
 
             const html = clipboard.getData('text/html')
-            // #3277 — ONE parse decides usability AND supplies the body
+            // ONE parse decides usability AND supplies the body
             // `convertAndInsert` walks; the old `isUsableHtml` gate parsed
             // the same string again a second time inside the conversion.
             const body = html ? parseUsableHtmlBody(html) : null
@@ -490,7 +490,7 @@ export const HtmlPaste = Extension.create({
             // Capture the focused (paste-target) block id SYNCHRONOUSLY: the
             // conversion is async, so by the time multi-block content is routed
             // through the bus the focus may have moved. Threading the captured
-            // id lets the receiver reject a paste into the wrong block (#2033).
+            // id lets the receiver reject a paste into the wrong block.
             const targetBlockId = useBlockStore.getState().focusedBlockId
 
             if (!body) {

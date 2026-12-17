@@ -2,7 +2,7 @@ import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import { expect, ipc, openPage, test, waitForBoot } from './helpers'
 
 /**
- * #6946 — the page header's select offers an option added to its definition
+ * The page header's select offers an option added to its definition
  * elsewhere (Settings in another window, a synced device, MCP) without leaving
  * the page. The seeded Personal space declares `project` as a select of alpha,
  * beta and gamma. The write goes through IPC so the page stays open; the mock's

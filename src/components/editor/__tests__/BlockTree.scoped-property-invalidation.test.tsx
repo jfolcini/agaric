@@ -1,5 +1,5 @@
 /**
- * #2905 — scoped batch-properties invalidation.
+ * Scoped batch-properties invalidation.
  *
  * `BlockTree` used to fold the app-GLOBAL `useBlockPropertyEvents` counter
  * into its `BatchPropertiesProvider` key, so a `block:properties-changed`
@@ -197,7 +197,7 @@ describe('BlockTree scoped batch-properties invalidation (#2905)', () => {
     })
   })
 
-  // The core fix (#2905).
+  // The core fix.
   it("a property-change event for a block the tree does NOT own does not re-issue that tree's IPC", async () => {
     renderTwoTrees()
     await screen.findByTestId('sortable-block-BLK_A1')

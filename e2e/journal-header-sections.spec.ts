@@ -126,7 +126,7 @@ test.describe('journal on a desktop @journal @pages', () => {
   }) => {
     await waitForBoot(page)
     const due = page.getByTestId('due-panel')
-    // #7155 R7 — the Due panel's counts are on today's tabs, not its header.
+    // The Due panel's counts are on today's tabs, not its header.
     await expect(page.getByTestId('due-panel-header')).toHaveText('Tasks')
     const overdue = due.getByRole('tab', { name: /^Overdue/ })
     await expect(overdue).toHaveText(/^Overdue \d+$/)
@@ -136,7 +136,7 @@ test.describe('journal on a desktop @journal @pages', () => {
     await expect(countOf(done)).toHaveText(/^\d+$/)
   })
 
-  // #7155 R6 — the Day view's title row works like a page's.
+  // The Day view's title row works like a page's.
   test('the day’s title row holds its switch, bookmark and menu, the toolbar beneath it', async ({
     page,
   }) => {

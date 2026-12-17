@@ -1,5 +1,5 @@
 /**
- * #4553 Phase 2 — the group-by picker offers `GroupKey::Property` and
+ * The group-by picker offers `GroupKey::Property` and
  * `GroupKey::DateBucket`.
  *
  * The backend labels a bucket by its value (`(none)` for the seed, which has

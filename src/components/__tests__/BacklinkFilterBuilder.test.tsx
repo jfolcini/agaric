@@ -256,7 +256,7 @@ describe('BacklinkFilterBuilder', () => {
       ])
     })
 
-    // Issue #1647 follow-up — the maintainer UNIFIED the search "State" and
+    // The maintainer UNIFIED the search "State" and
     // backlink "Status" vocabularies into one canonical set. The backlink
     // Status form offers the unified set sourced from the shared
     // `STATE_FILTER_VALUES`, exactly like the search State form. The

@@ -1,5 +1,5 @@
 /**
- * #6528 — the token-coloured chips on a page (priority, highlight, links and refs)
+ * The token-coloured chips on a page (priority, highlight, links and refs)
  * measured by axe in every shipped theme. The vitest contrast test reads the token
  * values; this reads what the browser paints. History's op badges are not here: axe
  * cannot measure text on a `.list-row`, whose tint is a pseudo element, and files it

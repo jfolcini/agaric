@@ -5,7 +5,7 @@ import { blockRow } from './domain'
 import { expect, ipc, openPage, reopenPage, test, waitForBoot } from './helpers'
 
 /**
- * A property chip's editors (#7343): its key renames the property, a select value picks from the
+ * A property chip's editors: its key renames the property, a select value picks from the
  * option list, and a ref value searches pages. Each is read back as the backend stores it, then
  * as the chip shows it after leaving the page and coming back.
  */

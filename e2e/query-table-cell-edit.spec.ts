@@ -1,5 +1,5 @@
 /**
- * #6743 — a cell of a query table edits its block's value in place.
+ * A cell of a query table edits its block's value in place.
  *
  * Seed data: BLOCK_MTG_1 ("Weekly standup notes") carries context=@office and
  * project=alpha; `project` is a select of alpha, beta and gamma, `context` text.

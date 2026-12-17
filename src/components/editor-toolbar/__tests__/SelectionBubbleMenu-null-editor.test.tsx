@@ -12,7 +12,7 @@
  *    component still receives a normal, non-null `editor` object for
  *    everything else it touches at render time. This isolates the exact
  *    code path #3056 changed. (A literal `null` `editor` prop would instead
- *    trip the #3061 gap below, not this one — hence the `{}` stub.)
+ *    trip the gap below, not this one — hence the `{}` stub.)
  *
  * 2. #3061 — the raw `editor` prop itself (not just `ctx.editor` from the
  *    selector) can be transiently null during the same race. The mount
@@ -21,7 +21,7 @@
  *    "Cannot read properties of null (reading 'view')". Covered by the
  *    `#3061` describe block below, which renders with a literal `null`
  *    `editor` prop (the `useEditorState`/`BubbleMenu` mocks above still
- *    apply, so this isolates the raw-dereference fix from the #3056 one).
+ *    apply, so this isolates the raw-dereference fix from the one).
  *
  * 3. #3061 (anchor) — `virtualAnchorRef.current.getBoundingClientRect`
  *    (handed to Radix's `PopoverAnchor virtualRef`) also dereferenced

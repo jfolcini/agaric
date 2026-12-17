@@ -16,7 +16,7 @@ import {
  * The desktop Tauri app is never touch, whatever its pointer reports (#7040 M7).
  *
  * WebKitGTK reports `(pointer: coarse)` for a plain mouse on some Linux
- * machines (#1236). The page here reports a coarse pointer with touch points,
+ * machines. The page here reports a coarse pointer with touch points,
  * as such a webview can, and identifies as the Tauri app as the runtime does,
  * through `window.isTauri`; its user agent is not Android's. CSS (`coarse`,
  * `hover-reveal`) and JS (`useIsTouch`) must both give the desktop layout.

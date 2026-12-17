@@ -1,5 +1,5 @@
 /**
- * #6741 PR 3 — a property comparison holds for a list when it holds for at
+ * A property comparison holds for a list when it holds for at
  * least one item, and "not equals" holds when no item is equal, on every mock
  * evaluator that compares a property value: the advanced-query / Pages /
  * Search `HasProperty` (`hasPropertyMatches`), the References leaves

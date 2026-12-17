@@ -1,5 +1,5 @@
 /**
- * Page mode's gutter (#5691) against the mock backend: the editor's one grip,
+ * Page mode's gutter against the mock backend: the editor's one grip,
  * on the block under the pointer, and a block's chevron, left of its text on
  * its first line, revealed as the pointer reaches the block (and kept while it walks to
  * them), with no axe violations; a drag by the grip moving its block with the

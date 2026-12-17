@@ -1,6 +1,6 @@
 /**
  * Commands-mode body (+ the `ShortcutChips` row affordance). Extracted
- * from CommandPalette.tsx (#751).
+ * from CommandPalette.tsx.
  */
 
 import { RotateCcw } from 'lucide-react'

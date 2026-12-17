@@ -1,5 +1,5 @@
 /**
- * Text typed in page mode (#5691), against the mock backend, each read back
+ * Text typed in page mode, against the mock backend, each read back
  * from it: the mark chords, Markdown typed as text, the `@` picker and an `@`
  * in prose, a `[[Page|label]]` link, and a `key:: value` line the backend
  * refuses.

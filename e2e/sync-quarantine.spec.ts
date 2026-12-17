@@ -1,5 +1,5 @@
 /**
- * #6057 — Settings › Sync & devices lists the sync deltas the boot replay moved
+ * Settings › Sync & devices lists the sync deltas the boot replay moved
  * to quarantine. No command creates one, so the spec seeds the mock through
  * `window.__addMockQuarantinedSlot`. Nothing is paired, which is the case
  * `SyncStatusCard` hides in.

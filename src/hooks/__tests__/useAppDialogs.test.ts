@@ -23,7 +23,7 @@ import {
 } from '@/lib/overlay-events'
 
 beforeEach(() => {
-  // The #754 showShortcuts listener resolves its binding from
+  // The showShortcuts listener resolves its binding from
   // localStorage overrides — keep each test on the defaults.
   localStorage.clear()
 })

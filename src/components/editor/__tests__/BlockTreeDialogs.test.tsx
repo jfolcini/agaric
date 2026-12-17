@@ -1,5 +1,5 @@
 /**
- * BlockTreeDialogs (#5441) — each dialog is lazy and mounts only while open, so
+ * BlockTreeDialogs — each dialog is lazy and mounts only while open, so
  * a BlockTree on screen does not fetch the dialog chunks. The stubs render
  * whenever mounted, which is what the gate controls.
  */

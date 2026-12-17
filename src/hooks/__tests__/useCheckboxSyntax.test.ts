@@ -74,7 +74,7 @@ const mockedToastError = vi.mocked(toast.error)
 describe('useCheckboxSyntax', () => {
   beforeEach(() => {
     // Mock call counts accumulate across tests without an explicit reset;
-    // the #1341 guard tests assert exact `setTodoState` call counts.
+    // the guard tests assert exact `setTodoState` call counts.
     vi.clearAllMocks()
   })
 

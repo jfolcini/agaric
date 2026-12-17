@@ -1,5 +1,5 @@
 /**
- * Page mode on a touch phone (#5691) against the mock backend: *Page actions*
+ * Page mode on a touch phone against the mock backend: *Page actions*
  * opens and leaves it, the header keeping one row, as does *Page* under Edit as
  * Markdown's buffer, and the journal's day has its own *Page actions* menu for
  * it, the day's row of actions keeping to one line. The toolbar is pinned to
@@ -153,7 +153,7 @@ test.describe('page mode on a touch phone (#5691) @editor @pages @mobile @journa
 
     await tapInto(page, ids[1])
     // A finger sliding over a block moves a pointer there, which brings the
-    // grip on a desktop; a phone shows no drag handle (#7040).
+    // grip on a desktop; a phone shows no drag handle.
     const block = await blockText(page, ids[1]).boundingBox()
     await page.mouse.move((block?.x ?? 0) + 20, (block?.y ?? 0) + 6)
     await page.mouse.move((block?.x ?? 0) + 30, (block?.y ?? 0) + 8)
@@ -242,7 +242,7 @@ test.describe('page mode on a touch phone (#5691) @editor @pages @mobile @journa
     await expectEditing(page)
 
     // The title is a text field: no toolbar, and the keyboard it raises on a
-    // phone hides the quick-capture button too (#6789).
+    // phone hides the quick-capture button too.
     await page.getByLabel('Page title').tap()
     await expect(page.getByLabel('Page title')).toBeFocused()
     await expect(toolbar(page)).toHaveCount(0)

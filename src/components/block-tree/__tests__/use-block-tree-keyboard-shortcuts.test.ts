@@ -20,7 +20,7 @@ import type { MountedIds, SelectAllScopeIds } from '@/lib/zoom-scope'
 import { useBlockStore } from '@/stores/blocks'
 import { createPageBlockStore } from '@/stores/page-blocks'
 
-// #913 — block cut/copy/paste reads/writes the system clipboard via the
+// Block cut/copy/paste reads/writes the system clipboard via the
 // app's wrapper. Mock it so the tests assert the copied text without touching
 // a real clipboard.
 const mockWriteText = vi.fn<(text: string) => Promise<void>>().mockResolvedValue(undefined)
@@ -50,7 +50,7 @@ interface StubRow {
 }
 
 /**
- * #713 — page-store stub for the ownership gate and the #913 cut/copy/paste
+ * Page-store stub for the ownership gate and the cut/copy/paste
  * actions. `getState()` exposes `blocksById` (for `storeOwnsBlock`), `blocks`
  * (for the cut's selection roots), and the `removeMany` / `pasteBlocks` spies.
  */
@@ -76,7 +76,7 @@ function makePageStore(
 }
 
 /**
- * #3344 — `visibleIds` is brand-gated (`MountedIds`) and `selectAllIds` carries
+ * `visibleIds` is brand-gated (`MountedIds`) and `selectAllIds` carries
  * the separate `SelectAllScopeIds` kind, so this hook cannot feed the selection
  * anything but the list derived for that specific contract. These tests supply
  * plain fixtures rather than running the real `useBlockZoom` derivation, so
@@ -145,7 +145,7 @@ beforeEach(() => {
     selectionFocusId: null,
   })
   mountedStores.length = 0
-  // #774 — clear the last-interacted-tree registry between tests so a
+  // Clear the last-interacted-tree registry between tests so a
   // marker from a prior test can't leak into the tie-break assertions.
   __resetLastInteractedTreeForTests()
 })
@@ -283,7 +283,7 @@ describe('useBlockTreeKeyboardShortcuts', () => {
     })
 
     it("does not select all while another tree's block is focused", () => {
-      // BlockTree hands this hook only the focus it owns (#5447), so the global
+      // BlockTree hands this hook only the focus it owns, so the global
       // focus must come from the store.
       const opts = makeOptions({ focusedBlockId: null })
       useBlockStore.setState({ focusedBlockId: 'OTHER_TREE_BLOCK' })
@@ -1252,7 +1252,7 @@ describe('useBlockTreeKeyboardShortcuts', () => {
       expect(opts.handleSlashCommand).not.toHaveBeenCalled()
     })
 
-    // #2679 — the bare `Ctrl+1` chord used to fire the heading handler
+    // The bare `Ctrl+1` chord used to fire the heading handler
     // whenever a block was focused, silently converting the block instead
     // of letting the (differently-scoped) `switchSpace1` global hotkey
     // handle the keystroke. `heading1`-`heading6` now live on
@@ -1508,7 +1508,7 @@ describe('useBlockTreeKeyboardShortcuts', () => {
     })
   })
 
-  // #713 — journal week/month mount one BlockTree (and one copy of these
+  // Journal week/month mount one BlockTree (and one copy of these
   // document listeners) per day, all sharing the global focusedBlockId.
   // Only the tree whose page store owns the focused block may act, and a
   // non-handling tree must not swallow the chord via preventDefault.

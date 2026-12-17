@@ -17,7 +17,7 @@ import type { AstFilterProjection, FilterNode, SearchQueryAST } from '@/lib/sear
 import { compileFilterTree } from '@/lib/search-query/compile-filter'
 
 /**
- * Issue #717 — matches-nothing sentinel for unresolvable tag names.
+ * Matches-nothing sentinel for unresolvable tag names.
  *
  * When the query names tags but resolution settled with fewer ids than
  * names (typo'd / nonexistent tag), the tag constraint must NOT be
@@ -90,7 +90,7 @@ export function astFilterParams(
   /** The ids `not-tag:` names resolved to; a name no tag holds excludes nothing. */
   excludedTagIds: string[] = [],
 ): SearchFilterParams {
-  // Issue #2258 — the search surface emits its IPC bundle directly from the
+  // The search surface emits its IPC bundle directly from the
   // parsed `AstFilterProjection`. It previously round-tripped the projection
   // through the canonical `FilterPredicate` model and back, but that round-trip
   // was provably the identity for every projection the parser produces (deep

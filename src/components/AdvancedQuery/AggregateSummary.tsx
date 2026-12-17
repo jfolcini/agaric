@@ -1,5 +1,5 @@
 /**
- * AggregateSummary — renders a row of aggregate-result chips (#1280 D2).
+ * AggregateSummary — renders a row of aggregate-result chips.
  *
  * Used both for the FLAT-mode global summary bar and for the per-group chips in
  * grouped mode. Each chip pairs the requested operator label with its computed

@@ -11,7 +11,7 @@ import {
 } from './helpers'
 
 /**
- * Happy paths for slash commands no other spec drives end to end (#5734):
+ * Happy paths for slash commands no other spec drives end to end:
  * `/cancelled`, `/schedule`, `/bullet-list`, `/code`, `/h2` on a list block,
  * `/duplicate`, and the menu's Recent group. Each test runs the command from the `/` menu and reads
  * its effect back from the mock, which shows a failure of each, so it lives

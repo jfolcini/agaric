@@ -1,5 +1,5 @@
 /**
- * Tests for the #1481 editor wiring of the GFM task-list markdown layer:
+ * Tests for the editor wiring of the GFM task-list markdown layer:
  *   - TaskParagraph: declares the `todoState` schema attr so the parsed value
  *     survives `nodeFromJSON` (round-trip through the live editor schema).
  *   - TaskPaste: routes a pasted single-line GFM task into a task paragraph.

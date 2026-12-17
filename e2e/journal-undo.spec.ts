@@ -16,7 +16,7 @@ import {
 } from './helpers'
 
 /**
- * #6541 — Ctrl+Z / Ctrl+Y in the journal act on the page of the day the user
+ * Ctrl+Z / Ctrl+Y in the journal act on the page of the day the user
  * worked in: the focused block's day, or with none focused the day last worked
  * in. A press never reaches another day's page.
  *

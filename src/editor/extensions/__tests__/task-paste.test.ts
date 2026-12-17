@@ -1,7 +1,7 @@
 /**
  * TaskPaste — code-block context guard.
  *
- * The #1481 take-over guard only checked emptiness + `todoState`, never the
+ * The take-over guard only checked emptiness + `todoState`, never the
  * parent node TYPE, so a GFM task line pasted into an EMPTY code block (size 0,
  * no attrs) passed the guard and `replaceRangeWith` swapped the entire
  * codeBlock node for a task paragraph — the fence (and its language) silently

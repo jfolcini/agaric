@@ -1,6 +1,6 @@
 /**
  * E2E for #1492 — external-image load policy: the default Click placeholder,
- * and each option of the Settings › Editor select (#5733).
+ * and each option of the Settings › Editor select.
  *
  * Under the default `click` policy with an empty allowlist, an external
  * `![](https://host/x.png)` must render the privacy PLACEHOLDER showing the

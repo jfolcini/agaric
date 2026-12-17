@@ -16,14 +16,14 @@ import {
 
 /**
  * E2E — sync pairing: completed pairing, failure/expiry, and the
- * no-peers → pairing entry point (#2704).
+ * no-peers → pairing entry point.
  *
  * `e2e/sync-ui.spec.ts:61-113` only ever asserts the PairingDialog opens,
  * shows the QR/passphrase, has 4 word inputs, and closes — it never
  * completes a pairing, never exercises failure/expiry, and never touches
  * unpair/rename/manual-address.
  *
- * ## The peer surface is stateful now (#3469)
+ * ## The peer surface is stateful now
  *
  * This header used to record the peer surface as STATELESS — `list_peer_refs:
  * () => []` with no backing store, `confirm_pairing: returnUndefined, // no-op
@@ -39,7 +39,7 @@ import {
  * list_peer_refs: reads the peerRefs store, and advances a pending reveal
  * delete_peer_ref: removes from that same store
  * confirm_pairing: arms a pending reveal — adds NO peer synchronously
- * update_peer_name / set_peer_address: write the row (#5057)
+ * update_peer_name / set_peer_address: write the row
  * ```
  *
  * The reveal timing is the load-bearing part, and it is COUNTED IN READS,
@@ -165,7 +165,7 @@ async function openPairNewDevice(
 }
 
 /**
- * #3463: the dialog now opens directly on the host path (this device's own
+ * The dialog now opens directly on the host path (this device's own
  * code) — no upfront chooser question. Pairing is still asymmetric — one
  * device shows a code, the other enters it — and the old symmetric UI (both
  * at once) is why two-device pairing could never succeed. That exclusivity
@@ -196,7 +196,7 @@ async function fillPassphrase(
 test.describe.configure({ mode: 'serial' })
 
 test.describe('Sync pairing flows @sync', () => {
-  // #3469 — this test used to end `await expect(activeDialog(page))
+  // This test used to end `await expect(activeDialog(page))
   // .toHaveCount(0)`: submit the passphrase, dialog closes. That assertion
   // WAS the bug. `confirm_pairing` only arms this device's local proof; it
   // cannot tell a correct passphrase from a typo, because the mismatch is
@@ -265,7 +265,7 @@ test.describe('Sync pairing flows @sync', () => {
     )
   })
 
-  // #7414: two desktops with no camera. The host copies the text its QR
+  // Two desktops with no camera. The host copies the text its QR
   // encodes, and the joiner pastes it into its first word box, which fills the
   // words and hands the host on to the dial as a scan would.
   test('a pairing code copied on the host and pasted on the joiner pairs as a scan would', async ({
@@ -334,7 +334,7 @@ test.describe('Sync pairing flows @sync', () => {
     await expect(waiting).toBeVisible()
   })
 
-  // #7414: a scanned QR names the host's key, so the internet fallback can carry
+  // A scanned QR names the host's key, so the internet fallback can carry
   // the pair across networks. A scanned host that never answers, on a device with
   // the fallback off, gets the offer to turn it on. The camera is a canvas showing
   // the host's QR, drawn with the zxing copy html5-qrcode ships.
@@ -506,7 +506,7 @@ test.describe('Sync pairing flows @sync', () => {
       await expect(errorBanner).toBeVisible()
       await expect(errorBanner).toContainText('Pairing failed: Handshake failed')
 
-      // #430: focus moves to Retry on error.
+      // Focus moves to Retry on error.
       const retryBtn = dialog.locator('.pairing-retry-btn')
       await expect(retryBtn).toBeFocused()
 
@@ -531,7 +531,7 @@ test.describe('Sync pairing flows @sync', () => {
   test('pairing session expiry on the host path shows "Session expired" and offers retry', async ({
     page,
   }) => {
-    // #3463: this test used to assert a countdown AND the passphrase word
+    // This test used to assert a countdown AND the passphrase word
     // inputs on one screen. That screen no longer exists, and its absence is
     // the fix: the countdown belongs to the host (it owns the session being
     // timed) and the word inputs belong to the joiner (it has no session), so
@@ -554,7 +554,7 @@ test.describe('Sync pairing flows @sync', () => {
     await page.getByRole('button', { name: /pair new device/i }).click()
     const dialog = activeDialog(page)
     await expect(dialog.getByText('Pair device')).toBeVisible()
-    // #3463: the dialog opens directly on the host path — no chooser click
+    // The dialog opens directly on the host path — no chooser click
     // needed before the countdown appears.
     await expect(dialog.locator('.pairing-countdown')).toContainText('5:00')
 
@@ -593,7 +593,7 @@ test.describe('Sync pairing flows @sync', () => {
 
     await page.getByTestId('no-peers-dialog-pair').click()
 
-    // #6520 — the CTA is the pairing itself: the QR and four words, no further click.
+    // The CTA is the pairing itself: the QR and four words, no further click.
     await expect(dialog).toHaveCount(0)
     const pairing = activeDialog(page)
     await expect(pairing.getByText('Pair device')).toBeVisible()

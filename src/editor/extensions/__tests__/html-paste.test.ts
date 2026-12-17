@@ -88,7 +88,7 @@ function makeView(isDestroyed: boolean): FakeView {
 
 /**
  * A view that is LIVE at first inspection but becomes destroyed after the
- * `flipAfter`-th read of `isDestroyed`. Models the #2033 race: the view is
+ * `flipAfter`-th read of `isDestroyed`. Models the race: the view is
  * alive when `convertAndInsert` claims the paste (the synchronous guard at the
  * top passes), then the roving editor is torn down (blur / navigation / Android
  * suspend) WHILE the dynamic `import()` is in flight. The post-await re-check
@@ -352,7 +352,7 @@ describe('convertAndInsert — captured paste target (#2033)', () => {
   })
 })
 
-// #3277 finding 4 — `handlePaste` now parses the clipboard HTML once (via
+// `handlePaste` now parses the clipboard HTML once (via
 // `parseUsableHtmlBody`) and threads the result into `convertAndInsert`
 // instead of letting it re-parse the same string a second time.
 describe('convertAndInsert — precomputed body plumbing (#3277)', () => {

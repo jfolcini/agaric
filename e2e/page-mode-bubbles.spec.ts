@@ -1,5 +1,5 @@
 /**
- * The editor's bubble menus (#5691) against the mock backend: page mode's link,
+ * The editor's bubble menus against the mock backend: page mode's link,
  * table and code-block bubbles, and the image bubble that block mode and page mode
  * share. Each change is read back from the backend, then again after leaving the
  * page and coming back.

@@ -9,7 +9,7 @@ import {
 } from './helpers'
 
 /**
- * E2E for drag-layer edge cases the review found untested (#923).
+ * E2E for drag-layer edge cases the review found untested.
  *
  * Asserts on the recorded `move_block` IPC (the deterministic signal — the mock
  * backend is more permissive than the real one, so the slot the UI *sends* is

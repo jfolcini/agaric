@@ -5,7 +5,7 @@ import { blockRow } from './domain'
 import { blurEditors, expect, focusBlockById, ipc, reopenPage, test, waitForBoot } from './helpers'
 
 /**
- * E2E for Duplicate (#976 item 13, #5140 Phase 3a) through its two UI entry
+ * E2E for Duplicate through its two UI entry
  * points: the `Ctrl+Shift+J` chord and the block context-menu row.
  *
  * Duplicate used to serialize the subtree to an indented-markdown outline and
@@ -176,7 +176,7 @@ test.describe('Duplicate block (#5140 Phase 3a) @editor', () => {
     ).toHaveCount(0)
   })
 
-  // The command copies through the Document buffer (#6190), where a bulleted
+  // The command copies through the Document buffer, where a bulleted
   // block is a `- ` item and a task `- [ ] x`: only the real render and read show
   // that the copy keeps its kind.
   test('Ctrl+Shift+J copies a bulleted block bulleted and a task as a task (#6190)', async ({

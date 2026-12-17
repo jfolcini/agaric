@@ -1,5 +1,5 @@
 /**
- * #5691 — "Show Markdown syntax around the cursor" for the block constructs:
+ * "Show Markdown syntax around the cursor" for the block constructs:
  * a callout's `> [!TYPE]`, a quote's `>`, a code block's fences and display
  * math's `$$` show while the cursor is in (or on) them and hide once it
  * leaves, in page mode and in block mode. The caret stays where it was as the

@@ -1,5 +1,5 @@
 /**
- * BlockContextMenu — the *Read aloud* row (#5745), reading from the page store that holds the
+ * BlockContextMenu — the *Read aloud* row, reading from the page store that holds the
  * block: on a block selection the selected blocks with their descendants; on the block being
  * edited with text selected, that text; otherwise the block with its descendants. Absent where
  * *Read aloud* cannot speak, and outside a page store (nothing to read from).

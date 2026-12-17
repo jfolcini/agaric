@@ -110,7 +110,7 @@ export function useSearchResults({
 }: UseSearchResultsOptions): UseSearchResultsValue {
   const { t } = useTranslation()
   const navigateToPage = useTabsStore((s) => s.navigateToPage)
-  // #1149 — recent pages now come from the reactive zustand store (single
+  // Recent pages now come from the reactive zustand store (single
   // source of truth, shared with QuickAccessBar/CommandPalette). The
   // mount-time `getRecentPages()` localStorage seed is gone: the selector
   // re-renders on every `addRecentPage` so the list is always live.
@@ -138,7 +138,7 @@ export function useSearchResults({
   // structural filters are projected and applied as SQL filters server-side;
   // the only difference is the `isRegex` flag and how the backend interprets
   // the free-text remainder.
-  // #6742 — a query whose `OR` joins filters sends them as one tree instead.
+  // A query whose `OR` joins filters sends them as one tree instead.
   const filterParams = useMemo(() => {
     const { expr } = debouncedAst
     if (expr)
@@ -280,7 +280,7 @@ export function useSearchResults({
   //
   // Keep the first occurrence of each id: the bm25-rank cursor shifts when the
   // index changes between two fetches, so a later page can repeat a row an
-  // earlier page already returned (#5659). A shifted cursor can also skip a row;
+  // earlier page already returned. A shifted cursor can also skip a row;
   // that is accepted.
   const candidates = useMemo<SearchBlockRow[]>(() => {
     if (!queryEnabled) return []
@@ -370,7 +370,7 @@ export function useSearchResults({
     )
   }, [])
 
-  // #2251 — discriminate the structured `InvalidRegex` validation code off
+  // Discriminate the structured `InvalidRegex` validation code off
   // the raw IPC error (`{ kind: 'validation', code: 'InvalidRegex' }`) and
   // surface its human reason inline. Derived synchronously (not via an
   // effect) so the status region's generic-error suppression is single-commit.
@@ -389,7 +389,7 @@ export function useSearchResults({
     return t('search.invalidRegex', { message: errorDetail.message })
   }, [errorDetail, t, toggles.isRegex])
 
-  // Issue #153 — every page_id ever fed into `resolveTitles` for
+  // Every page_id ever fed into `resolveTitles` for
   // breadcrumb resolution, regardless of outcome. The breadcrumb
   // `useEffect` below consults this ref before assembling the next
   // batch, so a permanently-unresolvable id (soft-deleted parent,
@@ -398,13 +398,13 @@ export function useSearchResults({
 
   // Resolve page titles for breadcrumbs when results change.
   //
-  // Issue #153 — unresolvable page_ids (soft-deleted, missing) never
+  // Unresolvable page_ids (soft-deleted, missing) never
   // land in `pageTitles`, so without `attemptedBreadcrumbIdsRef` the
   // `!pageTitles.has(id)` filter below would re-fire `resolveTitles` for
   // them on every `loadMore`.
   useEffect(() => {
     // Only resolve page ids we haven't already resolved or
-    // already attempted (#153).
+    // already attempted.
     if (currentSpaceId == null) return
     const parentIds = [
       ...new Set(results.map((b) => b.page_id).filter((id): id is string => id != null)),

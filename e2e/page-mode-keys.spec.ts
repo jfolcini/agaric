@@ -1,5 +1,5 @@
 /**
- * Page mode's keys that change the page's structure (#5691), against the mock
+ * Page mode's keys that change the page's structure, against the mock
  * backend, each read back from it: Delete at a block's end, Enter at and inside
  * a heading, Shift+Enter and Enter in a code block, Backspace and typing over a
  * selection across blocks, the whole page deleted and brought back, and Tab

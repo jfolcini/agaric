@@ -1,5 +1,5 @@
 /**
- * useAdvancedQuery — runs the #1280 advanced-query engine for the dedicated
+ * useAdvancedQuery — runs the advanced-query engine for the dedicated
  * Advanced Query surface.
  *
  * Assembles an `AdvancedQueryRequest` from the active space id (space store) and
@@ -53,7 +53,7 @@ interface UseAdvancedQueryOptions {
   /** The flat conjunction of filter chips to run (the working set). */
   filters: FilterPrimitive[]
   /**
-   * #1280 D3 — a pre-compiled nested boolean `FilterExpr` (from the builder
+   * A pre-compiled nested boolean `FilterExpr` (from the builder
    * tree). When present it is sent as `filter` VERBATIM, bypassing
    * `primitivesToFilterExpr` and the flat `filters` list entirely. Other callers
    * that pass only `filters` keep the legacy flat-conjunction path.
@@ -177,7 +177,7 @@ function buildQueryArgs(
   // afterwards — drop it here so the wire request is always engine-valid.
   const cleanSort =
     trimmedFulltext !== '' ? sortRaw : sortRaw.filter((k) => k.source.type !== 'Relevance')
-  // #1280 D3 — when a pre-compiled boolean `FilterExpr` is supplied (the
+  // When a pre-compiled boolean `FilterExpr` is supplied (the
   // nested-builder surface) send it VERBATIM, bypassing the flat-`filters`
   // conjunction entirely. Other callers pass only `filters`, so `filterExpr` is
   // absent and we wrap the flat list as an `And` of Leaves.
@@ -223,7 +223,7 @@ export function useAdvancedQuery(options: UseAdvancedQueryOptions): UseAdvancedQ
   // settles into its own now-inactive cache entry, they ALSO give us the
   // latest-wins race-guard the old `reqIdRef` provided for free.
   const filtersKey = JSON.stringify(filters)
-  // #1280 D3 — serialise the optional pre-compiled boolean tree the same way so
+  // Serialise the optional pre-compiled boolean tree the same way so
   // the query re-runs whenever the builder tree changes. `undefined` (the
   // flat-`filters` callers) yields a stable `'null'` key, so those callers keep
   // the legacy path and never churn on this dep.
@@ -261,7 +261,7 @@ export function useAdvancedQuery(options: UseAdvancedQueryOptions): UseAdvancedQ
         aggregatesKey,
       ],
       queryFn: async ({ pageParam }): Promise<AdvancedQueryPage> => {
-        // #5415 — the engine requires a space; with none known, nothing runs.
+        // The engine requires a space; with none known, nothing runs.
         if (currentSpaceId == null) {
           return {
             rows: [],
@@ -295,8 +295,8 @@ export function useAdvancedQuery(options: UseAdvancedQueryOptions): UseAdvancedQ
             const memberRows = pageGroups.flatMap((g) => g.members as unknown as BlockRow[])
             // For Tag/Page grouping the bucket key is a raw block id (a tag's /
             // page's block id), not a human label — fold those keys into the
-            // same `batchResolve` so the header renders the resolved title
-            // (#1447). Other dimensions' keys are already display-ready;
+            // same `batchResolve` so the header renders the resolved title.
+            // Other dimensions' keys are already display-ready;
             // `"none"` is the NULL bucket and has no id to resolve.
             const groupKeyType = parsedGroupBy.key.type
             const groupKeyIds =

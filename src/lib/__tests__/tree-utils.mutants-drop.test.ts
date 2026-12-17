@@ -1,5 +1,5 @@
 /**
- * Targeted mutation-kill tests for `computeDropIndex` (issue #3142).
+ * Targeted mutation-kill tests for `computeDropIndex`.
  *
  * Each test is built to assert an EXACT index that differs between the
  * production code and one specific surviving mutant. See inline comments

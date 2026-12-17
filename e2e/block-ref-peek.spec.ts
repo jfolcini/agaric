@@ -1,5 +1,5 @@
 /**
- * #4551 — hovering a `((ULID))` chip opens the peek, which shows what the chip
+ * Hovering a `((ULID))` chip opens the peek, which shows what the chip
  * cannot.
  *
  * The chip is one capped line of the target's title. The peek adds the

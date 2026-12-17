@@ -12,7 +12,7 @@ import {
 } from './helpers'
 
 /**
- * The block-select cursor (#5734): keyboard focus kept apart from the selection,
+ * The block-select cursor: keyboard focus kept apart from the selection,
  * as in a WAI-ARIA multi-select listbox. Ctrl+Space in a block selects it with
  * the cursor on it, Ctrl+ArrowDown moves the cursor without selecting, and
  * Ctrl+Space adds or removes the cursor block. In `e2e/` because the chords are
@@ -36,7 +36,7 @@ const selectBox = (page: Page, id: string) =>
 
 /**
  * The cursor row holds focus and rings its frame in 3px; the row it left draws
- * nothing, and shows its checked checkbox when it is selected (#7165).
+ * nothing, and shows its checked checkbox when it is selected.
  */
 async function expectCursorOn(
   page: Page,
@@ -64,7 +64,7 @@ test.describe('Block-select cursor (#5734) @editor', () => {
 
     await focusBlockById(page, GS1)
     await page.keyboard.press('Control+Space')
-    // One selected block brings no batch bar (#6547).
+    // One selected block brings no batch bar.
     await expect(toolbar).toHaveCount(0)
     // A screen reader hears the selection through the app announcer, and only there.
     await expect(announcer(page)).toHaveText('1 block selected')

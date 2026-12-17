@@ -70,14 +70,14 @@ function defaultSetProperty(...args: unknown[]): Promise<unknown> {
   return Promise.resolve(error ? { status: 'error', error } : { status: 'ok', data: {} })
 }
 
-// #2927 phase 4 — `BlockPropertyEditor` now calls `commands.setProperty`
+// `BlockPropertyEditor` now calls `commands.setProperty`
 // from `@/lib/bindings` directly instead of the hand-written wrapper.
 const mockSetProperty = vi.fn(defaultSetProperty)
-// #3275 — the key-rename path now reads the OLD key's raw typed row via
+// The key-rename path now reads the OLD key's raw typed row via
 // `getProperties` (instead of re-writing the flattened display string) so it
 // can carry `value_num`/`value_date`/etc. over to the new key unmolested.
 const mockGetProperties = vi.fn().mockResolvedValue({ status: 'ok', data: [] })
-// #4009 — the value commit now resolves the definition for THIS key itself
+// The value commit now resolves the definition for THIS key itself
 // when the prop-level `valueType` has not landed yet, instead of discarding
 // what the user typed. #4010 — the key rename carries the old key's
 // definition over, and an emptied chip clears via `deleteProperty`.
@@ -124,7 +124,7 @@ vi.mock('sonner', () => ({
 //
 // Default implementations are named (rather than inlined in the `vi.mock`
 // factory) so `beforeEach` below can re-seed them after `mockReset()` — see
-// the #4040 note there (`computePosition` takes a `mockRejectedValueOnce`
+// the note there (`computePosition` takes a `mockRejectedValueOnce`
 // elsewhere in this file, the same hazard `mockGetPropertyDef` has).
 // `Parameters`/`Awaited<ReturnType<...>>` of the REAL import, not a hand-typed
 // signature, so this cannot silently drift from the library's actual contract.
@@ -173,7 +173,7 @@ beforeEach(() => {
     cb(0)
     return 0
   })
-  // Definitions are per space; the edited block is in the active one (#5841).
+  // Definitions are per space; the edited block is in the active one.
   useSpaceStore.setState({ currentSpaceId: 'SPACE_1' })
 })
 
@@ -196,7 +196,7 @@ function makeProps(overrides: Partial<BlockPropertyEditorProps> = {}): BlockProp
 
 describe('BlockPropertyEditor', () => {
   beforeEach(() => {
-    // #4040 — `clearAllMocks()` clears CALLS but does NOT drain a queued
+    // `clearAllMocks()` clears CALLS but does NOT drain a queued
     // `mockReturnValueOnce`/`mockResolvedValueOnce`. When a test queues one
     // (the `#4009 — late-resolving property definition` tests below do, on
     // `mockGetPropertyDef`) and the code path it exercises does not end up
@@ -349,7 +349,7 @@ describe('BlockPropertyEditor', () => {
     })
   })
 
-  // #3275 — inline chip edits on a user-defined `number`/`date` property used
+  // Inline chip edits on a user-defined `number`/`date` property used
   // to hard-code `value_num: null` / `value_date: null` on every commit,
   // silently dropping the typed column even though the value type was
   // already resolvable (`usePropertyDefForEdit` → `valueType`). These pin the
@@ -433,7 +433,7 @@ describe('BlockPropertyEditor', () => {
       expect(mockSetProperty).not.toHaveBeenCalled()
     })
 
-    // #6758 — the chip edits a datetime as its local `YYYY-MM-DD HH:MM` and saves it as UTC.
+    // The chip edits a datetime as its local `YYYY-MM-DD HH:MM` and saves it as UTC.
     describe('datetime', () => {
       afterEach(() => {
         vi.unstubAllEnvs()
@@ -825,7 +825,7 @@ describe('BlockPropertyEditor', () => {
     })
   })
 
-  // #4009 — the chip editor autofocuses and is designed to be typed into
+  // The chip editor autofocuses and is designed to be typed into
   // immediately, so the user routinely finishes typing BEFORE the per-key
   // `getPropertyDef` lookup lands. #3275's abort was right not to write
   // against a type resolved for a different key, but it also threw the typed
@@ -941,7 +941,7 @@ describe('BlockPropertyEditor', () => {
       expect(mockGetPropertyDef).not.toHaveBeenCalled()
     })
 
-    // A late-resolving `boolean` definition must still get the #4008 note-4
+    // A late-resolving `boolean` definition must still get the note-4
     // refusal, not a coerced `false`: deferring the type decision must not
     // skip the validation that hangs off it.
     it('still refuses arbitrary text on a boolean definition that resolves late', async () => {
@@ -973,7 +973,7 @@ describe('BlockPropertyEditor', () => {
     })
   })
 
-  // #4040 — the tests immediately above queue a `mockGetPropertyDef`
+  // The tests immediately above queue a `mockGetPropertyDef`
   // `mockReturnValueOnce` for the late-resolving-definition race and rely on
   // the render they follow it with to consume it (via blur, on the
   // `valueType === null` path). This pair reproduces the failure mode
@@ -1061,7 +1061,7 @@ describe('BlockPropertyEditor', () => {
     })
   })
 
-  // #4010 — `set_property` never inserts a `property_definitions` row, so a
+  // `set_property` never inserts a `property_definitions` row, so a
   // renamed key had no definition of its own: `getPropertyDef(newKey)` missed,
   // `valueType` fell back to `'text'`, and the NEXT inline edit re-flattened
   // the typed column that the rename had just carried over. The rename now
@@ -1092,7 +1092,7 @@ describe('BlockPropertyEditor', () => {
       mockGetPropertyDef.mockImplementation((_spaceId: string, key: string) =>
         Promise.resolve({ status: 'ok', data: defs.get(key) ?? null }),
       )
-      // `create_property_def_inner` refuses every built-in key (#5841).
+      // `create_property_def_inner` refuses every built-in key.
       mockCreatePropertyDef.mockImplementation(
         (_spaceId: string, key: string, valueType: string, options: string | null) => {
           if (NON_DELETABLE_PROPERTIES.has(key))
@@ -1397,7 +1397,7 @@ describe('BlockPropertyEditor', () => {
       expect(mockToastError).not.toHaveBeenCalled()
     })
 
-    // #6741 — a list is taken only by a key declared to hold several values:
+    // A list is taken only by a key declared to hold several values:
     // the rename declares the new key so and writes the items, or the write
     // is refused and the old key's list stays where it was.
     it('renames a key holding a list, carrying the items and the flag', async () => {
@@ -2512,7 +2512,7 @@ describe('BlockPropertyEditor', () => {
     })
 
     it('renames key on blur with new name, carrying the raw typed row', async () => {
-      // #3275 — the rename reads the OLD key's raw row via `getProperties`
+      // The rename reads the OLD key's raw row via `getProperties`
       // (not the flattened `editingKey.value` display string) so it can
       // carry the exact typed columns to the new key.
       mockGetProperties.mockResolvedValue({

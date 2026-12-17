@@ -1,5 +1,5 @@
 /**
- * #5992 — the view header (a page's title, its Blocks | Page switch, bookmark
+ * The view header (a page's title, its Blocks | Page switch, bookmark
  * and kebab) stays on a mouse window of any width: below `md` it stays pinned
  * above the scroller instead of scrolling away as on a touch phone, and it
  * survives the window crossing `md`. On a touch device crossing `md` swaps

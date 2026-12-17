@@ -74,7 +74,7 @@ const DEFAULT_SEARCH_TOGGLES: SearchToggleState = {
 }
 
 /**
- * #3881 — the default `useLocalStoragePreference` parse is `JSON.parse(raw)
+ * The default `useLocalStoragePreference` parse is `JSON.parse(raw)
  * as SearchToggleState`: a bare type assertion, not a check. A corrupted or
  * hand-edited stored value (e.g. a non-boolean `isRegex`) would otherwise
  * flow straight to `SearchToggleRow` and, worse, `isRegex` feeds a `RegExp`
@@ -159,7 +159,7 @@ function comboboxControlAttrs(args: {
 }
 
 /**
- * #3315 item 1 — regex mode scans a BOUNDED window: `regex_mode_query`
+ * Regex mode scans a BOUNDED window: `regex_mode_query`
  * post-filters only the newest `REGEX_PRE_FILTER_CAP` structurally-filtered
  * rows (`agaric-store/src/fts/toggle_filter.rs`). "No results found" therefore
  * is not the statement it is in FTS mode — the pattern may well occur in older
@@ -171,7 +171,7 @@ function noResultsDescriptionKey(regexMode: boolean): string {
 }
 
 /**
- * #3315 item 1 — regex mode is the one search path whose result set is bounded
+ * Regex mode is the one search path whose result set is bounded
  * by an INVISIBLE scan window: `regex_mode_query` post-filters only the newest
  * `REGEX_PRE_FILTER_CAP` structurally-filtered rows and then reports
  * `has_more: false` with no cursor, so `LoadMoreButton` is hidden and the
@@ -276,7 +276,7 @@ export function SearchPanel(): React.ReactElement {
   // The results pipeline (AST→IPC projection, pagination,
   // breadcrumbs, grouping + collapse, roving keyboard nav, navigation) lives
   // in `useSearchResults`.
-  // #6608 — while the replace row is open, the search fetches the candidates
+  // While the replace row is open, the search fetches the candidates
   // for the typed text and the list shows only the blocks a replace would change.
   const replaceMode = useSearchReplaceMode(debouncedAst, toggles)
   const toggleReplace = (): void => replaceMode.toggle(() => searchInputRef.current?.focus())
@@ -418,7 +418,7 @@ export function SearchPanel(): React.ReactElement {
   // Is either history to recall OR recording is OFF (keeps the Enable
   // toggle + "history is off" footer reachable even with zero entries).
   //
-  // CR-A11Y (#151) — ALSO keep it open while a recall is active
+  // CR-A11Y — ALSO keep it open while a recall is active
   // (`cycling.activeIndex >= 0`). ArrowUp/Down fills the input with the
   // recalled entry, so `query.length` is no longer 0; without this clause the
   // dropdown — and with it the listbox's `aria-activedescendant` and the
@@ -519,7 +519,7 @@ export function SearchPanel(): React.ReactElement {
         setQueryAndCaret('')
         return
       }
-      // CR-A11Y (#151) — keyboard-reachable per-row history delete. While a
+      // CR-A11Y — keyboard-reachable per-row history delete. While a
       // history row is active (roved to via Up/Down, surfaced through the
       // listbox's `aria-activedescendant`), Delete/Backspace removes THAT
       // row. Focus stays on the input the whole time (combobox-with-listbox
@@ -752,7 +752,7 @@ export function SearchPanel(): React.ReactElement {
           icon={Search}
           message={t('search.noResultsHeadline')}
           description={t(noResultsDescriptionKey(toggles.isRegex))}
-          // #1103 — when filter chips over-constrain to zero, offer a one-click
+          // When filter chips over-constrain to zero, offer a one-click
           // recovery instead of forcing a scroll back up to the chip row. No
           // active filters → no action (behavior identical to before).
           {...(ast.filters.length > 0

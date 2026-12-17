@@ -1,5 +1,5 @@
 /**
- * Custom CSS (#6558): Settings › Appearance takes a user stylesheet, applied
+ * Custom CSS: Settings › Appearance takes a user stylesheet, applied
  * after the app's own, with a switch that turns it off. A snippet that sets a
  * documented token changes what it colours; the switch restores it; both stay
  * across navigating away and back. A sheet that hides the whole app is turned

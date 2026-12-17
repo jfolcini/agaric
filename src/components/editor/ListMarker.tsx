@@ -1,5 +1,5 @@
 /**
- * ListMarker (#3000) — the leading, same-line list marker for a block whose
+ * ListMarker — the leading, same-line list marker for a block whose
  * `listStyle` is `bullet` or `ordered` and whose text opens with a paragraph
  * (`contentShowsListMarker`).
  *

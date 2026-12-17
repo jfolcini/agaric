@@ -17,7 +17,7 @@ import {
 } from './helpers'
 
 /**
- * #5366, #5734, #5735, #5736 — repeating tasks: projection, anchoring modes and the drawer.
+ * Repeating tasks: projection, anchoring modes and the drawer.
  *
  * A TODO due today that repeats occurs again later, and the Due panel of that day lists it as a
  * `projected-entry` (DuePanel.tsx) from `list_projected_agenda`; Agenda mode lists the same
@@ -496,7 +496,7 @@ test.describe('Repeating tasks (#5366, #5734, #5735, #5736) @journal @editor', (
   )
 })
 
-// #7343: Agenda mode's projected occurrences page past the first window, and each opens its task.
+// Agenda mode's projected occurrences page past the first window, and each opens its task.
 test.describe('Projected occurrences in Agenda mode (#7343) @journal', () => {
   test.beforeEach(async ({ page }) => {
     await waitForBoot(page)
@@ -557,7 +557,7 @@ test.describe('Projected occurrences in Agenda mode (#7343) @journal', () => {
   )
 })
 
-// #6532: the row's text is one truncated line, and what clips it must not clip the chips' touch area.
+// The row's text is one truncated line, and what clips it must not clip the chips' touch area.
 test.describe('Repeating tasks on a phone (#6532) @journal @mobile', () => {
   test.use({ viewport: { width: 360, height: 780 }, hasTouch: true, isMobile: true })
 
@@ -614,7 +614,7 @@ test.describe('Repeating tasks on a phone (#6532) @journal @mobile', () => {
   )
 })
 
-// #7040: a projected entry is a block's text in a list, which follows the note text size.
+// A projected entry is a block's text in a list, which follows the note text size.
 for (const [size, text] of [
   ['medium', '14px / 20px'],
   ['large', '15.75px / 22.5px'],

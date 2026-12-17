@@ -933,7 +933,7 @@ describe('batch trash — cascaded nested pages (#4480)', () => {
     }
   })
 
-  // End-to-end against the picker cache itself, mirroring the #4450 sibling
+  // End-to-end against the picker cache itself, mirroring the sibling
   // below. `P_STAYS` present alongside `P_NESTED` absent rules out the one
   // alternative explanation that would make the ABSENT arm vacuous — "the
   // cache was never populated" — which is why the `before` assertion checks

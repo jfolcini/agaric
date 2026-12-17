@@ -248,7 +248,7 @@ test.describe('Structured DSL filters narrow the results @search', () => {
     await expectFilterKeeps(page, 'not-path:Proj*', [{ parentId: PAGE_MEETINGS }], [{}])
   })
 
-  // #6742 — OR between filters, the implicit AND binding tighter: a block
+  // OR between filters, the implicit AND binding tighter: a block
   // tagged work at priority 1, or a done one.
   test('OR keeps what either side keeps', async ({ page }) => {
     await expectFilterKeeps(
@@ -268,7 +268,7 @@ test.describe('Structured DSL filters narrow the results @search', () => {
 })
 
 // ===========================================================================
-// The Add filter forms build the token the typed DSL gives (#7343)
+// The Add filter forms build the token the typed DSL gives
 // ===========================================================================
 
 /** Open Add filter and pick `category` from its menu. */

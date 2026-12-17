@@ -1,5 +1,5 @@
 /**
- * #6746 — the reference count a referenced block shows in its metadata row,
+ * The reference count a referenced block shows in its metadata row,
  * and its activation (the caller zooms the block, where its linked references
  * list).
  */

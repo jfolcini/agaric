@@ -17,13 +17,13 @@ import {
 } from './helpers'
 
 /**
- * Pages browser happy paths (#5738): creating a page from a namespace
+ * Pages browser happy paths: creating a page from a namespace
  * folder's `+`, multi-select batch Trash, saved views (pages of their own,
  * #6544, which the list leaves out and the Trash keeps), and a header rename
  * refused for a taken title. Each is one view's state over IPC calls the mock
  * models, so it is shown failing here, in `e2e/`.
  *
- * The default "Exclude journal pages" chip (#5370) stays on, so the seed lists
+ * The default "Exclude journal pages" chip stays on, so the seed lists
  * five pages: Getting Started, Meeting Notes Template, Meetings, Projects,
  * Quick Notes.
  */
@@ -165,7 +165,7 @@ test('a saved view restores its sort and filter chips, stays out of the list, an
   await expect(page.getByTestId('trash-item').filter({ hasText: 'Orphans by size' })).toHaveCount(1)
 })
 
-// A rename onto a free title is covered by `rename-invalidation.spec.ts` (#5250).
+// A rename onto a free title is covered by `rename-invalidation.spec.ts`.
 test('renaming a page in its header onto an existing title is refused and keeps the old title @pages', async ({
   page,
 }) => {
@@ -199,7 +199,7 @@ test('renaming a page in its header onto an existing title is refused and keeps 
   await expect(title).toHaveText('Projects')
 })
 
-// #6278 — a title is one name in any case: another spelling of a taken title
+// A title is one name in any case: another spelling of a taken title
 // is refused the same way.
 test('renaming a page in its header onto another case of a taken title is refused @pages', async ({
   page,

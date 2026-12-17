@@ -1,5 +1,5 @@
 /**
- * Targeted mutation-kill tests for `src/lib/filters/model.ts` (issue #3142).
+ * Targeted mutation-kill tests for `src/lib/filters/model.ts`.
  *
  * These call the internal (but exported) singular conversion functions
  * directly — `graphFilterToCanonical` / `canonicalToGraphFilter` — rather than

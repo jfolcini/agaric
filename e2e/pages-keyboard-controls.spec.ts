@@ -34,7 +34,7 @@ test.describe('Enter and Space press the focused control in the Pages view @page
   test('Enter on a row title opens that page, and on the list the cursor page', async ({
     page,
   }) => {
-    // The row's checkbox follows its title (#7040 D2).
+    // The row's checkbox follows its title.
     await pageRow(page, 'Quick Notes').getByRole('checkbox').focus()
     await page.keyboard.press('Shift+Tab')
     const title = pageRow(page, 'Quick Notes').getByRole('button', { name: /^Quick Notes/ })
@@ -167,7 +167,7 @@ test('a star keeps focus when its toggle moves the page out of view @pages', asy
 })
 
 /**
- * #7040 — keyboard affordances show once the keyboard is in use. At rest the
+ * Keyboard affordances show once the keyboard is in use. At rest the
  * cursor sits on the first row unpainted (a tint and a bar there read as a
  * selection); a key that moves it paints it, and a pointer press puts it back
  * to rest. The search field App focuses on arrival draws no ring, and Tab does.

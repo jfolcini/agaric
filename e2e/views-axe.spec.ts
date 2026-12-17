@@ -1,5 +1,5 @@
 /**
- * #6528 — every top-level view, measured by axe in a real browser in the light and
+ * Every top-level view, measured by axe in a real browser in the light and
  * dark themes. The vitest DOM computes no colours, so this is where a view's
  * contrast and its rendered ARIA are checked as one page.
  */

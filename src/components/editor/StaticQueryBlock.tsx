@@ -51,7 +51,7 @@ export function StaticQueryBlock({
     (e: React.MouseEvent<HTMLDivElement>) => {
       const target = e.target as HTMLElement
       // Let the chevron toggle, edit-query pencil, and PageLink badge
-      // handle their own clicks, and a table cell's open field (#6743). A
+      // handle their own clicks, and a table cell's open field. A
       // click in an overlay a result opened (the column picker, a cell's
       // picker sheet or its scrim) reaches here only through React's portal.
       if (!e.currentTarget.contains(target) || target.closest('button, a, input, [role="link"]')) {

@@ -1,7 +1,7 @@
 import { expect, test } from './helpers'
 
 /**
- * #1243 — In the Journal (Day/Week/Month) views the per-block gutter controls
+ * In the Journal (Day/Week/Month) views the per-block gutter controls
  * (drag handle, history, delete) must reveal ONLY for the block the user is
  * engaging (hover / focus-within / multi-select / open editor), exactly like
  * the page editor. The regression: `DaySection` wrapped the whole `BlockTree`
@@ -61,7 +61,7 @@ test.describe('Journal gutter controls reveal per-block (#1243) @editor @journal
     // Hovering the SECOND block reveals ONLY its own handle …
     await second.hover()
     await expect.poll(() => dragHandleOpacity(second)).toBe(1)
-    // … the sibling row stays hidden (the #1243 regression revealed every
+    // … the sibling row stays hidden (the regression revealed every
     // row at once because a `group` ancestor wrapped the whole day).
     await expect.poll(() => dragHandleOpacity(first)).toBe(0)
   })

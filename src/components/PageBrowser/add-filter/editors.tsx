@@ -239,7 +239,7 @@ export function PropertyEditor({
 }
 
 /**
- * #1280 D2 — shared Back/Apply footer for the advanced facet editors. Mirrors
+ * Shared Back/Apply footer for the advanced facet editors. Mirrors
  * the inline editors' footer (Apply gated/disabled when the editor's
  * required input is incomplete).
  */
@@ -273,7 +273,7 @@ export function EditorFooter({
 }
 
 /**
- * #1280 D2 — a labelled multi-select checkbox row. Each value renders as a
+ * A labelled multi-select checkbox row. Each value renders as a
  * checkbox the user toggles; the parent owns the membership set. Used by both
  * the State and Block-type editors.
  */
@@ -311,7 +311,7 @@ export function MultiSelectGroup({
 }
 
 /**
- * Editor for the `State` facet (#1280 D2). A multi-select of todo-state values
+ * Editor for the `State` facet. A multi-select of todo-state values
  * plus a "none / unset" toggle (`is_null`) and an "exclude" toggle. Apply is
  * gated on at least one selected value OR the is-null toggle (an empty,
  * non-null State matches nothing). Emits
@@ -370,7 +370,7 @@ export function StateEditor({
 }
 
 /**
- * Editor for the `BlockType` facet (#1280 D2). A multi-select of block types
+ * Editor for the `BlockType` facet. A multi-select of block types
  * plus an "exclude" toggle. Apply is gated on at least one selected value.
  * Emits `{ type: 'BlockType', values, exclude }`.
  */
@@ -415,7 +415,7 @@ export function BlockTypeEditor({
 }
 
 /**
- * Editor for the `DueDate` / `Scheduled` facets (#1280 D2). An operator dropdown
+ * Editor for the `DueDate` / `Scheduled` facets. An operator dropdown
  * (is-null / before / after / on-or-before / on-or-after / on / between) plus
  * date input(s) — one for the single-date ops, two for `Between`, none for
  * `IsNull`. Apply is gated on the required date(s) being present. The parent's
@@ -488,7 +488,7 @@ export function DatePredicateEditor({
 }
 
 /**
- * Editor for the `Created` facet (#1280 D2). An after/before date range; either
+ * Editor for the `Created` facet. An after/before date range; either
  * bound may be left blank (→ `null`). Apply is gated on at least one bound being
  * set. Emits `{ type: 'Created', after, before }`.
  */
@@ -563,7 +563,7 @@ function usePagePicker(search: string): {
   const pages = data ?? NO_PAGES
   const loading = currentSpaceId != null && isPending
 
-  // #2276 — compute each row's display label once and filter on that SAME
+  // Compute each row's display label once and filter on that SAME
   // label. A content-less page whose title comes from the resolver used to be
   // filtered out (the filter matched only `content`) even though the row
   // displayed its resolved title — so typing that title made the row vanish.
@@ -629,7 +629,7 @@ function PagePickerResults({
 }
 
 /**
- * #1478 — page picker for the `LinksTo` / `LinkedFrom` relational facets. The
+ * Page picker for the `LinksTo` / `LinkedFrom` relational facets. The
  * value the user picks is a page/block ULID, but the user chooses it BY TITLE,
  * so this mirrors the shared ref-picker UX (`RefEditor`): a search box over the
  * space's page list, each row showing the resolved title. On click it hands
@@ -728,8 +728,7 @@ export function PageRefInput({
 /**
  * Editor for the `Tag` facet. The primitive compiles to `tag_id = ?` on both
  * the Pages and Search surfaces, so it searches by name and emits the row's id:
- * typing the name into a bare box compiled to a filter that matched nothing
- * (#3339).
+ * typing the name into a bare box compiled to a filter that matched nothing.
  */
 export function TagPickerEditor({
   label,

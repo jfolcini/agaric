@@ -1,5 +1,5 @@
 /**
- * #5140 Phase 3a — mock `duplicate_block`. It copies ROWS: the root lands one
+ * Mock `duplicate_block`. It copies ROWS: the root lands one
  * slot after the original, the content subtree follows in pre-order, a nested
  * page stays behind, and the copy keeps the task columns and every property
  * except the ones that describe the original (space, timestamps, recurrence,

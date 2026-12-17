@@ -12,7 +12,7 @@ import {
 } from './helpers'
 
 /**
- * E2E for PDF annotation via pdf.js's prebuilt viewer (#1452).
+ * E2E for PDF annotation via pdf.js's prebuilt viewer.
  *
  * Flow under test:
  *   1. Seed a real (parseable) PDF attachment on a block, with bytes.
@@ -23,7 +23,7 @@ import {
  *      owning block is known; toggling Highlight switches the editor mode.
  *   5. Save is disabled until an annotation exists.
  *
- * The second describe saves a real comment (#6629): the annotated copy
+ * The second describe saves a real comment: the annotated copy
  * replaces the original, and the owning block's `attachment:` link follows it
  * in block mode and in page mode.
  *

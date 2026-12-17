@@ -2,7 +2,7 @@
  * BacklinkStateFilterForm — todo-status selector for the `status` filter
  * category, applied as a `TodoState` filter.
  *
- * Issue #1647 follow-up — the value vocabulary is now the SINGLE canonical
+ * The value vocabulary is now the SINGLE canonical
  * task-state set shared with the search "State" form via
  * `components/filters/forms/stateVocabulary.ts`. This surface previously
  * kept a TODO/DOING/DONE shortlist; the maintainer decided to UNIFY the two

@@ -1,7 +1,7 @@
 /**
  * Palette input-mode parsing — pure functions that map the raw input
  * string to a palette mode and its stripped query. Extracted from
- * CommandPalette.tsx (#751) so the prefix vocabulary is unit-testable
+ * CommandPalette.tsx so the prefix vocabulary is unit-testable
  * in isolation from the React body.
  *
  * Prefix vocabulary:
@@ -66,7 +66,7 @@ export function routePrefixToMode(query: string): { next: PaletteMode; q: string
   // Both the mode detection AND the prefix strip must run on the trimmed
   // input: the extraction helpers `slice(1)` the first char, so feeding them
   // the RAW query strips a leading whitespace char instead of the prefix and
-  // leaves the prefix in the mode query (`'  >set'` → `'>set'`). (#1554)
+  // leaves the prefix in the mode query (`'  >set'` → `'>set'`).
   const trimmed = query.trimStart()
   if (isCommandsModeInput(trimmed)) return { next: 'commands', q: commandsModeQuery(trimmed) }
   if (isTagsModeInput(trimmed)) return { next: 'tags', q: tagsModeQuery(trimmed) }

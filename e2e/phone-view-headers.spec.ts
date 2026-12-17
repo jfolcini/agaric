@@ -1,5 +1,5 @@
 /**
- * #5927 — on a phone the view header scrolls away with the content instead of
+ * On a phone the view header scrolls away with the content instead of
  * pinning a third of the screen, and each screen names its view once.
  *
  * On a touch phone the view header portals into a slot inside App's
@@ -110,7 +110,7 @@ test.describe('phone view headers (#5927) @mobile @pages @journal', () => {
     }
 
     // The ⋮ menu holds saved views and the view shortcuts; Graph, Templates
-    // and Trash are in the drawer (#7040 D2).
+    // and Trash are in the drawer.
     await page.getByTestId('page-browser-more').click()
     const menu = page.getByTestId('saved-views-menu')
     await expect(menu.getByTestId('saved-views-save-current')).toBeVisible()
@@ -131,8 +131,8 @@ test.describe('phone view headers (#5927) @mobile @pages @journal', () => {
     )
   })
 
-  // P5 (#7040): the capture button is the one filled "create" on a phone, so
-  // New page is outlined like the sort button beside it (#7155 R20).
+  // P5: the capture button is the one filled "create" on a phone, so
+  // New page is outlined like the sort button beside it.
   test('Pages: New page is an outlined icon button like sort, beside the filled capture button', async ({
     page,
   }) => {
@@ -148,7 +148,7 @@ test.describe('phone view headers (#5927) @mobile @pages @journal', () => {
     await expect44(newPage, 'New page')
   })
 
-  // #7156: one pair, in both themes: the same glyph size and the same fill.
+  // One pair, in both themes: the same glyph size and the same fill.
   for (const colorScheme of ['light', 'dark'] as const) {
     test(`Pages: New page and sort draw one glyph size and one fill (${colorScheme})`, async ({
       page,

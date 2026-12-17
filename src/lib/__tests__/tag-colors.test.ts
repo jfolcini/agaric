@@ -39,7 +39,7 @@ describe('tag-colors', () => {
     })
 
     it('returns persisted map of tag IDs to colors', () => {
-      // Use accent tokens + a custom hex (non-legacy) so the #1099 migration
+      // Use accent tokens + a custom hex (non-legacy) so the migration
       // is a no-op and we're testing pure round-trip mechanics.
       localStorage.setItem('tag-colors', JSON.stringify({ TAG1: 'accent-rose', TAG2: '#123456' }))
       expect(getTagColors()).toEqual({ TAG1: 'accent-rose', TAG2: '#123456' })

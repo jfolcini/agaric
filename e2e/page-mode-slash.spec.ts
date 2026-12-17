@@ -1,6 +1,6 @@
 /**
- * The slash commands page mode offers leave the backend as block mode's do
- * (#5743), against the mock backend: each command runs on the same block of
+ * The slash commands page mode offers leave the backend as block mode's do,
+ * against the mock backend: each command runs on the same block of
  * two twin pages, one in each mode, and the stored rows are compared with each
  * other and with what the command is meant to write. `/todo`, `/h2`, a date and
  * the property drawer are in `page-mode.spec.ts`. `/table` is page mode's alone

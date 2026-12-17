@@ -22,7 +22,7 @@ import {
  *   - Headings 3–6   → <h3>..<h6>            (1–2 are in slash-commands.spec.ts)
  *   - /quote         → <blockquote>
  *   - /divider       → <hr>
- *   - /numbered-list → `listStyle: ordered` + a rendered `list-marker` (#4552)
+ *   - /numbered-list → `listStyle: ordered` + a rendered `list-marker`
  *   - /turn …        → turn-into conversions (Text, Heading 1, Code block, Quote)
  *
  * Each test drives the command through the real / picker (type `/`, filter,
@@ -167,14 +167,14 @@ test.describe('Slash structural inserts @editor', () => {
       .toMatchObject([{ key: 'listStyle', value: { value_text: 'ordered' } }])
 
     // The focused block gains no list node and no marker text of its own: the
-    // `1.` is the roving editor's widget (#3000), painted once the property
+    // `1.` is the roving editor's widget, painted once the property
     // lands, so wait for it before reading the text beside it.
     await expect(editor.locator('ol, ul, li')).toHaveCount(0)
     await expect(editor.locator('.list-marker')).toHaveText('1.')
     await expect(editor).toHaveText('1.first item')
 
     // Enter (not Escape): nothing in the block is a list node to escape from
-    // any more. The Escape route is its own test below (#4577), where the
+    // any more. The Escape route is its own test below, where the
     // handler's `flushActiveDraft` is what keeps the typed text.
     await saveBlock(page)
     await expect(firstStatic(page)).toContainText('first item')
@@ -189,7 +189,7 @@ test.describe('Slash structural inserts @editor', () => {
   })
 
   /**
-   * #4577 — the same command, exited with ESCAPE instead of Enter.
+   * The same command, exited with ESCAPE instead of Enter.
    *
    * `/numbered-list` writes only the `listStyle` property, so unlike every
    * other structural command it commits no content of its own. The text the

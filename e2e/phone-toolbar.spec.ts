@@ -1,5 +1,5 @@
 /**
- * E2E — the bar above a phone's keyboard (#6532).
+ * E2E — the bar above a phone's keyboard.
  *
  * At phone widths the formatting toolbar keeps only its highest-priority
  * buttons and folds the rest into More. The TODO toggle, the action of a task
@@ -67,7 +67,7 @@ async function reopen(page: Page, title: string): Promise<void> {
   await openPageMobile(page, title)
 }
 
-// New line stays on a phone's bar: its keyboard has no key for a line break (#5160).
+// New line stays on a phone's bar: its keyboard has no key for a line break.
 const PHONES = [
   { name: 'Pixel 7', width: 412, onBar: ['Toggle TODO state', 'Indent', 'Outdent', 'New line'] },
   { name: 'Galaxy S8', width: 360, onBar: ['Toggle TODO state', 'Indent', 'New line'] },

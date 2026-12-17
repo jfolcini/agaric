@@ -1,5 +1,5 @@
 /**
- * In-page replace (#6608): `Ctrl+H` opens the find bar with its replace row.
+ * In-page replace: `Ctrl+H` opens the find bar with its replace row.
  * Replace changes the current match and moves on; Replace all changes every
  * block of a long page, rows not mounted included, through the block save, and
  * one Ctrl+Z takes the whole run back. A match in a chip's label is found and

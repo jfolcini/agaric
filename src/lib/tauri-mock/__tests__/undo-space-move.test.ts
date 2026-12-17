@@ -1,5 +1,5 @@
 /**
- * #5057 review — undoing a cross-space move must return the page to the space
+ * Undoing a cross-space move must return the page to the space
  * it came FROM.
  *
  * `move_blocks_to_space` writes membership to the `blocks.space_id` column

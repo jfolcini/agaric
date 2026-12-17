@@ -140,7 +140,7 @@ describe('PageBlockStore', () => {
       await store.getState().createBelow('A')
 
       // `create_block` answers `WithOps<BlockRow>`, so the refs arm is the one
-      // that fires; the refs themselves are the subject of the #2468 block below.
+      // that fires; the refs themselves are the subject of the block below.
       expect(mockOnNewAction).toHaveBeenCalledWith('PAGE_1', [])
     })
 

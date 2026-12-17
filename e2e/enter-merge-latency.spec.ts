@@ -12,7 +12,7 @@ import {
 
 /**
  * Keys typed while Enter, a Backspace merge or Add block is saving land where
- * they would with an instant backend (#6559). The mock answers every command 50 ms late
+ * they would with an instant backend. The mock answers every command 50 ms late
  * here (`__setMockLatency`); with no delay these keys never raced the saves.
  * Each test types with no pause, then reads the rows, and again after leaving
  * the surface and coming back. The journal day and the page editor each mount

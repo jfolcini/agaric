@@ -1,5 +1,5 @@
 /**
- * `EmbedChainContext` — the cycle / depth guard for nested embeds (#4550).
+ * `EmbedChainContext` — the cycle / depth guard for nested embeds.
  *
  * A embeds B embeds A **will** happen: it is one `/embed` away, and it can
  * also arrive from sync (two devices each add one leg). The renderer is

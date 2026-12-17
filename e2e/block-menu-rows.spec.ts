@@ -14,7 +14,7 @@ import {
 } from './helpers'
 
 /**
- * The block context menu's copy rows and its Collapse / Expand row (#7343), read back from the
+ * The block context menu's copy rows and its Collapse / Expand row, read back from the
  * clipboard, or from the page after leaving it and coming back. Page mode's selection rows are in
  * `page-mode-block-menu.spec.ts`.
  */

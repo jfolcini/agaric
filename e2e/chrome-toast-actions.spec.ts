@@ -20,7 +20,7 @@ import {
 } from './helpers'
 
 /**
- * #7343 — the buttons on toasts that report what happened out of sight: a sync
+ * The buttons on toasts that report what happened out of sight: a sync
  * that failed, sync changes the boot set aside, text a sync kept in the Trash, pages a
  * sync renamed, and a page that failed to load. Each is clicked by its name, and what
  * it does is read back from the app.

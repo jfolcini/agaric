@@ -1,5 +1,5 @@
 /**
- * #6529 — a Playwright worker's bridge to the real backend.
+ * A Playwright worker's bridge to the real backend.
  *
  * With `AGARIC_E2E_BRIDGE` naming the `bridge` binary, each worker starts one
  * bridge process and every test runs the app against it: the real commands on

@@ -1,5 +1,5 @@
 /**
- * #6746 — a page's reference counts come in one read, whatever its size, and
+ * A page's reference counts come in one read, whatever its size, and
  * reach each row through `BlockRefCountsContext`.
  */
 

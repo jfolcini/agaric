@@ -4,7 +4,7 @@ import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import { expect, ipc, openPage, seedSearchBlocks, test, waitForBoot } from './helpers'
 
 /**
- * Happy paths for Tags & links features (#5736), answered by mock handlers
+ * Happy paths for Tags & links features, answered by mock handlers
  * the conformance fixtures pin to the backend, so a broken frontend shows
  * here:
  *

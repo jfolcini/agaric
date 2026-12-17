@@ -1,5 +1,5 @@
 /**
- * E2E — mobile/touch editor coverage (#916).
+ * E2E — mobile/touch editor coverage.
  *
  * The UX review found that NONE of the e2e specs exercise the editor on a
  * mobile/touch viewport — the only mobile specs test Search. This spec proves
@@ -76,7 +76,7 @@ async function typeCodeFence(page: Page, language: string): Promise<void> {
 /**
  * Re-pick the focused CODE BLOCK's language through the toolbar's "Turn into"
  * popover. The block must already be a code block: `TurnIntoMenu` then opens
- * with `CodeLanguageSelector` already expanded (#3001), so this is a single
+ * with `CodeLanguageSelector` already expanded, so this is a single
  * interaction and never has to hit the "Code block" disclosure row.
  *
  * `updateAttributes('codeBlock', …)` — which is what every row below runs — keeps
@@ -148,7 +148,7 @@ function reactNodeViewWrapper(page: Page) {
 }
 
 /**
- * Assert that BOTH conditions that gated the freeze hold *right now* (#4353).
+ * Assert that BOTH conditions that gated the freeze hold *right now*.
  *
  * A node view test that never actually met these would pass for the same reason
  * a node view that never mounted would: vacuously. The freeze reached tiptap's
@@ -307,7 +307,7 @@ test.describe('Mobile editor (iPhone 13 viewport) @editor @mobile @journal', () 
     await expect.poll(() => liveEditorBlockId(page)).toBe(belowId)
   })
 
-  // #5291 — the capture writes past the open journal's page store, which
+  // The capture writes past the open journal's page store, which
   // kept showing the pre-capture day until the user navigated away and back.
   test('Quick capture shows the block on the open journal without navigating', async ({ page }) => {
     const captured = 'call Bob about the lease'
@@ -355,7 +355,7 @@ test.describe('Mobile editor (iPhone 13 viewport) @editor @mobile @journal', () 
   })
 
   /**
-   * The other half of the seam the freeze above lives on (#4312 review).
+   * The other half of the seam the freeze above lives on.
    *
    * Changing a code block's language is an ATTRIBUTE-only edit
    * (`updateAttributes('codeBlock', …)` — see `CodeLanguageSelector`): the node
@@ -395,7 +395,7 @@ test.describe('Mobile editor (iPhone 13 viewport) @editor @mobile @journal', () 
   })
 
   /**
-   * The half of the freeze seam #4312 did NOT change (#4315).
+   * The half of the freeze seam #4312 did NOT change.
    *
    * `language === 'mermaid'` still mounts `MermaidCodeBlockView` through
    * `ReactNodeViewRenderer` — a React node view, on the exact user agent that
@@ -428,7 +428,7 @@ test.describe('Mobile editor (iPhone 13 viewport) @editor @mobile @journal', () 
     // mode (Finding 45) and the editable `NodeViewContent` is on screen.
     await expect(page.locator('[data-testid="block-editor"] pre.mermaid-source')).toBeVisible()
 
-    // #4353 — the discriminator, asserted positively here and negatively in the
+    // The discriminator, asserted positively here and negatively in the
     // image/math tests below: `codeBlock` is NOT a leaf, so tiptap DOES build a
     // React content host for it and its `contentDOM` is non-null. It is the one
     // node view in the app whose DOM prosemirror-view reads at all, which is why
@@ -449,7 +449,7 @@ test.describe('Mobile editor (iPhone 13 viewport) @editor @mobile @journal', () 
   })
 
   /**
-   * #4353 — the other React node views, measured rather than assumed.
+   * The other React node views, measured rather than assumed.
    *
    * #4353's premise is that the code block was simply the one that got reported
    * and that every React node view mounting on a mobile UA while the editor is

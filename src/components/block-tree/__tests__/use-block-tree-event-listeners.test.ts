@@ -1,7 +1,7 @@
 /**
  * Tests for useBlockTreeEventListeners hook.
  *
- * #1250 — the hook no longer installs document listeners; it registers this
+ * The hook no longer installs document listeners; it registers this
  * tree's handlers with the focus-keyed block command bus. A producer's
  * `dispatchBlockCommand` routes through the bus to the single tree whose page
  * store owns the GLOBAL `focusedBlockId` (`useBlockStore`). These tests set
@@ -44,7 +44,7 @@ vi.mock('@/lib/list-style', async (importOriginal) => {
 })
 
 /**
- * #713 — minimal page-store stub that "owns" the given block ids: the bus
+ * Minimal page-store stub that "owns" the given block ids: the bus
  * calls `getState().blocksById.has(id)` via `storeOwnsBlock`.
  */
 function makePageStore(
@@ -96,7 +96,7 @@ const mockedInvoke = vi.mocked(invoke)
  * The commands the dispatched events can reach, each answering what its
  * binding declares; anything else fails by name.
  *
- * #2468 — `edit_block` resolves a `WithOps` envelope whose `op_refs` the
+ * `edit_block` resolves a `WithOps` envelope whose `op_refs` the
  * `applyContentEdit` undo-ref capture reads. `get_property` is here because
  * cycling a task to DONE fires the `blocked_by` dependency warning.
  */
@@ -213,7 +213,7 @@ describe('useBlockTreeEventListeners', () => {
       const opts = makeOptions()
       const { unmount } = renderHook(() => useBlockTreeEventListeners(opts))
 
-      // #1250 — the hook registers with the command bus, not `document`; no
+      // The hook registers with the command bus, not `document`; no
       // block-event keydown/custom listeners are attached at the document level.
       const blockEventListenerAdds = addSpy.mock.calls.filter(([name]) =>
         typeof name === 'string' ? name.includes('-') || name === 'keydown' : false,
@@ -333,7 +333,7 @@ describe('useBlockTreeEventListeners', () => {
     })
   })
 
-  // #253 — these toolbar buttons previously dispatched events with no consumer.
+  // These toolbar buttons previously dispatched events with no consumer.
   describe('structural toolbar inserts (#253)', () => {
     function structuralOpts(content: string) {
       const blocksById = new Map([['BLOCK_1', { id: 'BLOCK_1', content }]])
@@ -507,7 +507,7 @@ describe('useBlockTreeEventListeners', () => {
     })
   })
 
-  // #2033 — the editor's paste handler converts clipboard HTML ASYNCHRONOUSLY,
+  // The editor's paste handler converts clipboard HTML ASYNCHRONOUSLY,
   // then routes multi-block content through the bus. It captures the focused
   // block id at paste time as `detail.targetBlockId`; the receiver must reject
   // the paste when focus has since moved, rather than dumping the content into
@@ -564,10 +564,10 @@ describe('useBlockTreeEventListeners', () => {
     })
   })
 
-  // #713 — journal week/month mount one BlockTree (one registration here) per
+  // Journal week/month mount one BlockTree (one registration here) per
   // day, all sharing the global focusedBlockId. Only the tree whose page store
   // owns the focused block may act; a non-owning tree must perform ZERO side
-  // effects. The focus-keyed bus enforces this by construction (#1250).
+  // effects. The focus-keyed bus enforces this by construction.
   describe('#713 — multi-tree ownership gating', () => {
     /** Two trees with distinct page stores; the global focus is in tree A. */
     function renderTwoTrees() {

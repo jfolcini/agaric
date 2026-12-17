@@ -217,7 +217,7 @@ test.describe('HTML paste → markdown blocks (#1439) @editor', () => {
     ).toBeVisible()
 
     // Task list → two separate task blocks. The `- [ ]` / `- [x]` markers are
-    // CONSUMED by the paste (#5160 D6): the stored row carries the state in
+    // CONSUMED by the paste: the stored row carries the state in
     // `todo_state` and only the label in `content`, so the rendered rows never
     // show the literal `- [ ]` text either.
     await expect.poll(async () => await rowsWithText(page, 'open task').count()).toBeGreaterThan(0)

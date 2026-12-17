@@ -26,7 +26,7 @@ test.describe('Search help dialog @search', () => {
     await expect(dialog.getByRole('heading', { name: 'Toggles' })).toBeVisible()
   })
 
-  // The filter syntax is named under the field for good, not in a one-time toast (#6870).
+  // The filter syntax is named under the field for good, not in a one-time toast.
   test('the search field names the filter syntax under it', async ({ page }) => {
     const hint = 'Filter with tag:#name or path:Journal/*, or use Add filter. Press ? for help.'
     await expect(page.getByText(hint, { exact: true })).toBeVisible()

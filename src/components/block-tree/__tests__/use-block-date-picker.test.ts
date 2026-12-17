@@ -41,7 +41,7 @@ function makeDefaultParams(overrides?: Partial<Parameters<typeof useBlockDatePic
     rovingEditor: {
       editor: null,
     } as { editor: null },
-    // #4319 — the hook is handed `useBlockResolve().registerCreatedPage`,
+    // The hook is handed `useBlockResolve().registerCreatedPage`,
     // not `pagesListRef`. It has no way to reach the picker cache except
     // through this callback, which is where the generation bump and the
     // "only append into an already-filled cache" guard live
@@ -58,7 +58,7 @@ function makeDefaultParams(overrides?: Partial<Parameters<typeof useBlockDatePic
  * binding declares; a test overrides the one it is about. Anything else the
  * hook fires fails by name instead of resolving `undefined`.
  *
- * #2468 — `set_property` (repeat-until mode) resolves a `WithOps` envelope, so
+ * `set_property` (repeat-until mode) resolves a `WithOps` envelope, so
  * the default carries refs and the undo-ref capture path is exercised.
  */
 function stubDatePickerInvoke(overrides: TypedInvokeHandlers = {}): void {
@@ -269,7 +269,7 @@ describe('useBlockDatePicker handleDatePick — schedule mode', () => {
 })
 
 // A date chip keeps focus where it was, so the picker it opens must write the
-// chip's own block, not the focused one (#5736).
+// chip's own block, not the focused one.
 describe('useBlockDatePicker opened from a date chip', () => {
   beforeEach(() => {
     pageStore.setState({ blocks: [makeBlock({ id: 'BLOCK_1' }), makeBlock({ id: 'BLOCK_2' })] })
@@ -322,7 +322,7 @@ describe('useBlockDatePicker opened from a date chip', () => {
   })
 })
 
-// The picker shows the date it edits and can clear it (#6544).
+// The picker shows the date it edits and can clear it.
 describe('useBlockDatePicker on a date the block has', () => {
   beforeEach(() => {
     pageStore.setState({
@@ -502,7 +502,7 @@ describe('useBlockDatePicker handleDatePick — date mode', () => {
     expect(mockedInvoke).not.toHaveBeenCalledWith('create_block', expect.anything())
   })
 
-  // #752 — handleDateMode used to throw/await with no catch anywhere in the
+  // HandleDateMode used to throw/await with no catch anywhere in the
   // chain (BlockTree's onSelect drops the promise), so any failure became an
   // unhandled promise rejection with the picker silently closed. It now owns
   // its error path like the other mode handlers.
@@ -552,7 +552,7 @@ describe('useBlockDatePicker handleDatePick — date mode', () => {
     expect(vi.mocked(toast.error)).toHaveBeenCalledWith('blockTree.insertDateLinkFailed')
   })
 
-  // #4319 — this used to append to a `pagesListRef` passed straight in, and
+  // This used to append to a `pagesListRef` passed straight in, and
   // so was the one creation site carrying neither the generation bump nor
   // the empty-cache guard. It reports the create instead; everything that
   // makes the append correct is `recordCreatedRow`'s.
@@ -595,7 +595,7 @@ describe('useBlockDatePicker handleDatePick — date mode', () => {
   })
 })
 
-// #6527 — a page titled in the pre-ISO `DD/MM/YYYY` form is still the day's
+// A page titled in the pre-ISO `DD/MM/YYYY` form is still the day's
 // page, looked up by title only when the day has no journal page.
 describe('useBlockDatePicker handleDatePick — legacy date title', () => {
   const legacyPage = (args: Record<string, unknown>) => ({

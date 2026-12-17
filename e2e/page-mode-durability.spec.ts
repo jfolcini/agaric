@@ -1,5 +1,5 @@
 /**
- * Page mode keeps what is typed (#5691), against the mock backend: typing that
+ * Page mode keeps what is typed, against the mock backend: typing that
  * never pauses is saved while it goes on, the window hidden or closing saves at
  * once, a save the backend refuses says so and keeps the text for the next one,
  * redo in the document and of the page, an agent's write shown in place and

@@ -19,7 +19,7 @@ import {
  * #5841 S3 — Settings › Properties changes a key's type on every block of the
  * space that holds it. The seeded Personal space declares `context` as text,
  * held by two meeting blocks as `@office` and `@remote`, neither a number nor
- * a date. A value the new type can't hold is kept as text (#6206). The change
+ * a date. A value the new type can't hold is kept as text. The change
  * is read back after leaving the view and coming back: the type from the list,
  * the values from `get_properties`.
  */

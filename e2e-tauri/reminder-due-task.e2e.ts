@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------------------
-// Real-backend OS reminder for a due task (#5741).
+// Real-backend OS reminder for a due task.
 //
 // The reminder is the maintenance job `reminders_tick` (`reminders.rs`): on a
 // run at or after the chosen local time it notifies every open task due on the
@@ -28,7 +28,7 @@
 // switch, while the labels the helpers click are English, and dated after it.
 //
 // The same daemon writes today's snapshot beside the database a little after
-// boot (#6554), and Settings › Data says when: the file on disk, the command
+// boot, and Settings › Data says when: the file on disk, the command
 // that reads its time and the row are three parts only this lane runs
 // together. The snapshot is opened as a database and holds the spaces boot
 // created, so it is a copy of the vault and not an empty file under the name.

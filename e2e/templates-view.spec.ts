@@ -152,7 +152,7 @@ test('removing a template asks first; Cancel keeps it, Confirm drops it from Tem
   await expect(pageRow(page, name)).toBeVisible()
 })
 
-// The Create button sat under the input at full width on a phone (#7040).
+// The Create button sat under the input at full width on a phone.
 test.describe('Templates view on a phone @pages @mobile', () => {
   const pixel = devices['Pixel 7']
   test.use({

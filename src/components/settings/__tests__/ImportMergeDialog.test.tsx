@@ -1,6 +1,6 @@
 /**
  * Tests for `ImportMergeDialog` — the question an import asks before it
- * merges files into existing pages (#6277 decision 7): it lists the pages and
+ * merges files into existing pages: it lists the pages and
  * answers the run, first yes on confirm, first no on cancel or Escape.
  */
 

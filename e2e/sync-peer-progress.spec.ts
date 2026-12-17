@@ -11,7 +11,7 @@ import {
 } from './helpers'
 
 /**
- * E2E — a device row shows its running session's progress (#5842).
+ * E2E — a device row shows its running session's progress.
  *
  * The backend streams progress over the channel `start_sync` registers, after
  * the command itself has returned. The mock answers `start_sync` and streams

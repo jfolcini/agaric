@@ -21,7 +21,7 @@ import {
  *  2. Tag creation via the TagList inline form
  *  3. Tag deletion with confirmation dialog
  *  4. Tag insertion via @ picker in the block editor
- *  5. A tag colour kept by the tag's synced `color` property (#6544)
+ *  5. A tag colour kept by the tag's synced `color` property
  *
  * Seed data (`src/lib/tauri-mock/seed.ts`):
  *   Tags: work, personal, idea
@@ -69,7 +69,7 @@ test.describe('Tags view — seed tags @pages', () => {
   })
 })
 
-// The Add button sat under the input at full width on a phone (#7040).
+// The Add button sat under the input at full width on a phone.
 test.describe('Tags view on a phone @pages @mobile', () => {
   const pixel = devices['Pixel 7']
   test.use({
@@ -300,7 +300,7 @@ test.describe('@ picker — create new tag & Tab autocomplete @pages @editor', (
     await expect(editor.locator('[data-testid="tag-ref-chip"]')).toBeVisible({ timeout: 5000 })
   })
 
-  // #2996/#2997 — the exact lifecycle the fix targets: a tag created via the
+  // The exact lifecycle the fix targets: a tag created via the
   // `@` picker must (a) be space-scoped so a FRESH `@` search finds it as an
   // existing tag (not just a "Create" affordance), and (b) navigate when its
   // pill is clicked. Without the `SetProperty(space)` write in

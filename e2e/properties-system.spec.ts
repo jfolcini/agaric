@@ -383,7 +383,7 @@ test.describe('Property definitions view @editor', () => {
 
     const settingsPanel = page.locator('[data-testid="settings-panel-properties"]')
 
-    // #5057 — deletes `reviewer`, the seeded definition no block uses.
+    // Deletes `reviewer`, the seeded definition no block uses.
     // `delete_property_def` refuses a key that any `block_properties` row still
     // references, and both `context` and `project` are carried by seeded
     // blocks. This spec used to delete `context` and passed only because the
@@ -460,7 +460,7 @@ test.describe('Property definitions view @editor', () => {
     await expect(sheet.getByRole('button', { name: 'Rename option alpha' })).toBeVisible()
   })
 
-  // #5841 — built-in definitions are fixed: a lock, and no edit or delete.
+  // Built-in definitions are fixed: a lock, and no edit or delete.
   test('built-in definitions show a lock and offer no action', async ({ page }) => {
     await page
       .locator('[data-slot="sidebar"]')
@@ -506,7 +506,7 @@ test.describe('Property definitions view @editor', () => {
 })
 
 // ===========================================================================
-// 6. Definitions are per space (#5841)
+// 6. Definitions are per space
 // ===========================================================================
 
 test.describe('Per-space property definitions @editor @spaces @settings', () => {
@@ -684,7 +684,7 @@ test.describe('Property definitions view usage count @editor @settings', () => {
 })
 
 // ===========================================================================
-// 8. Date and URL definitions, and a select's option order (#7343)
+// 8. Date and URL definitions, and a select's option order
 // ===========================================================================
 
 test.describe('Property definitions made and edited in Settings @settings @editor', () => {

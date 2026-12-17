@@ -95,7 +95,7 @@ const KeyboardShortcuts = lazy(() =>
 const WelcomeModal = lazy(() =>
   import('@/components/pages/WelcomeModal').then((m) => ({ default: m.WelcomeModal })),
 )
-// #1422 — first-run mobile gesture coach-mark. Lazy + self-gating on
+// First-run mobile gesture coach-mark. Lazy + self-gating on
 // `useShouldShowMobileChrome()` so the chunk is fetched only on
 // mobile/touch sessions; the component reads its own one-time flag.
 const GestureCoachMark = lazy(() =>
@@ -149,16 +149,16 @@ function preloadSearchOverlays(): void {
 
 /**
  * A phone shows toasts at the bottom, in thumb reach and clear of the header
- * and the search field under it (#5931), on the floating capture button's
+ * and the search field under it, on the floating capture button's
  * line and ending 0.5rem left of it (1rem from the edge, 3.5rem wide), so a
  * toast costs width instead of height; with the button off screen it takes the
  * full width (`index.css`). With the formatting toolbar pinned on
  * the soft keyboard the button hides and a toast sits 1rem above the toolbar
- * instead: the screen's foot is then the keyboard's top (#6790).
+ * instead: the screen's foot is then the keyboard's top.
  *
  * While a bottom sheet is open the toasts move to the top, over the header the
  * sheet's scrim already covers, full width: at the bottom they would lie on the
- * sheet's own buttons, where a retry is tapped (#7165).
+ * sheet's own buttons, where a retry is tapped.
  */
 function AppToaster({ isDark }: { isDark: boolean }): ReactElement {
   const phoneLayout = usePhoneLayout()
@@ -199,7 +199,7 @@ function AppToaster({ isDark }: { isDark: boolean }): ReactElement {
  * App: App is already at its cyclomatic-complexity ceiling, and a render
  * condition is not what that budget is for.
  *
- * #6870: once a device is paired it carries the Sync button's status dot,
+ * Once a device is paired it carries the Sync button's status dot,
  * since that button sits in the closed drawer, and any state but idle as its
  * description, so the dot is never colour alone.
  */
@@ -289,7 +289,7 @@ function syncStateLine(
 
 /**
  * The App-level search overlays, each mounted only while its store's `open`
- * flag is set — the `KeyboardShortcuts` gate (#5441). All three render nothing
+ * flag is set — the `KeyboardShortcuts` gate. All three render nothing
  * while closed, so mounting them at boot fetched and evaluated their chunks on
  * the boot path. They load on the first idle period instead, so the first
  * Cmd+K or sheet tap does not wait on the chunk.
@@ -409,14 +409,14 @@ function App() {
   const { isDark } = useTheme()
   // Apply the editor font-size preference from boot, before Settings mounts.
   useFontSize()
-  // Apply the interface zoom from boot (#5646).
+  // Apply the interface zoom from boot.
   useInterfaceZoom()
-  // Apply the user stylesheet from boot, unless its switch is off (#6558).
+  // Apply the user stylesheet from boot, unless its switch is off.
   useCustomCss()
   // Apply the global animation-speed preference app-wide from boot (the Settings
   // Select mounts the same hook for the control). #animation-speed-tuning
   useMotionPreference()
-  // Apply the UI-language preference app-wide (#4555). `main.tsx` already
+  // Apply the UI-language preference app-wide. `main.tsx` already
   // resolved it before first paint; mounting the hook here is what picks up
   // a change made in ANOTHER window, where no Settings tab is mounted.
   useLanguage()
@@ -450,17 +450,17 @@ function App() {
     newMeetingOpen,
     setNewMeetingOpen,
   } = useAppDialogs()
-  // #754 — first-run gate for the lazy `WelcomeModal`. Read once per
+  // First-run gate for the lazy `WelcomeModal`. Read once per
   // session: when onboarding is already done the modal (and its chunk)
   // never mounts; when it isn't, the modal owns its own open/dismiss
   // lifecycle after mount.
-  // #3308 — the gate is STATE now, so Settings → "Show the welcome tour
+  // The gate is STATE now, so Settings → "Show the welcome tour
   // again" (`resetOnboarding()`) can re-open it mid-session;
   // `welcomeRemountKey` forces the remount that re-runs the modal's own
   // `open` initializer. See `useWelcomeGate`.
   const { show: showWelcome, remountKey: welcomeRemountKey } = useWelcomeGate()
   const mainContentRef = useRef<HTMLDivElement | null>(null)
-  // #754 — the scroll viewport as STATE (alongside the ref) so effects
+  // The scroll viewport as STATE (alongside the ref) so effects
   // that must re-run when the viewport mounts late (it only attaches
   // after the boot gate resolves) actually re-fire. `useScrollRestore`
   // consumes this; the ref alone never re-runs an effect, which left the
@@ -491,7 +491,7 @@ function App() {
   // App.tsx no longer carries the inline `useEffect` clusters.
   useAppSpaceLifecycle()
 
-  // #2944 — single subscriber that announces every `currentView` switch
+  // Single subscriber that announces every `currentView` switch
   // (palette `go-<view>` commands, sidebar clicks, and the `focusSearch`
   // keyboard shortcut all funnel through `setView`) so screen-reader users
   // hear where they landed regardless of which route they used.
@@ -502,7 +502,7 @@ function App() {
   // empty-deps effect with no React state coupling.
   useAppBootRecovery()
 
-  // ── Degraded-boot signal (#1255) ──────────────────────────────────
+  // ── Degraded-boot signal ──────────────────────────────────
   // When the backend's boot op-log replay failed wholesale, the
   // materialized view may be stale. Listen for the `recovery:degraded`
   // event (and backfill via `getRecoveryStatus` on mount, since boot
@@ -510,7 +510,7 @@ function App() {
   // banner. No-op outside Tauri / on a healthy boot.
   useRecoveryStatus()
 
-  // ── Name-tie renames (#6278) ───────────────────────────────────────
+  // ── Name-tie renames ───────────────────────────────────────
   // After a sync, this device renames a newer page it made that shares a
   // name with another page of its space (`Foo (2)`); say so.
   usePageRenameNotices()
@@ -523,7 +523,7 @@ function App() {
   // safe to slot adjacent to the other boot hooks.
   useUpdateCheck()
 
-  // ── Android system back button (#716) ─────────────────────────────
+  // ── Android system back button ─────────────────────────────
   // Bridges hardware/gesture back into the in-app priority chain:
   // overlay-close → zoom-out → page-stack/view back → background at root.
   // No-op on desktop and in browser dev (guards on Android + Tauri).
@@ -556,7 +556,7 @@ function App() {
   useSyncExportRefused()
   useSyncLocalTextKept()
 
-  // ── Markdown mirror ingests (#5363): onto the page's undo stack ────
+  // ── Markdown mirror ingests: onto the page's undo stack ────
   useMirrorIngestEvents()
 
   // ── Deep-link router ─────────────────────────────────────
@@ -567,7 +567,7 @@ function App() {
   // CLI argument BEFORE the React listener registers).  No-op outside
   // Tauri.
   useDeepLinkRouter()
-  // Text shared from another Android app (#6555); after `useAppDialogs`, whose
+  // Text shared from another Android app; after `useAppDialogs`, whose
   // listener opens Quick Capture.
   useAndroidShareTarget()
 
@@ -625,7 +625,7 @@ function App() {
       setShowNoPeersDialog(true)
       return
     }
-    // #4305 — a button press is a question, so it gets an answer. The hook's
+    // A button press is a question, so it gets an answer. The hook's
     // own 60 s tick calls `syncAll()` with no options and stays silent on
     // success; only this path may raise the "Sync complete" toast.
     void syncAll({ userInitiated: true })
@@ -638,7 +638,7 @@ function App() {
     currentView === 'page-editor' && activePage ? `page-editor:${activePage.pageId}` : currentView
 
   // ── Scroll position restoration ──────────────────────────────────
-  // #754 — pass the viewport ELEMENT (state) so the hook attaches as
+  // Pass the viewport ELEMENT (state) so the hook attaches as
   // soon as the boot-gated viewport mounts, not on the first navigation.
   useScrollRestore(mainContentEl, viewKey)
 
@@ -647,7 +647,7 @@ function App() {
   // via CSS once the new view has had a beat to load.
   //
   // `fadeVisible` is DERIVED from which view key has been faded in, never held
-  // as its own boolean (#3388). The boolean version re-armed the fade-in from
+  // as its own boolean. The boolean version re-armed the fade-in from
   // `useEffect(…, [fadeVisible])`, and an effect only sees values React
   // COMMITS: when a second view change coalesced with the pending
   // `setFadeVisible(true)`, the committed value went `false → false`, the
@@ -787,7 +787,7 @@ function App() {
              * autohide guard on `tabs.length <= 1` and the touch-phone gate
              * live inside the component itself.
              *
-             * #735 — boundary so a TabBar render crash degrades to an
+             * Boundary so a TabBar render crash degrades to an
              * inline panel instead of bubbling to the root boundary and
              * blanking the entire app (same for every shell-chrome wrap
              * below: QuickAccessBar, the overlays, the dialogs, Toaster).

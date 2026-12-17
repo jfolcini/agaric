@@ -15,7 +15,7 @@
  *      invoked in a code context — this is what makes the end-to-end behaviour
  *      correct, and what `realEditor*` tests below assert.
  *
- *   2. The #1537 fix ALSO adds a defensive guard at the top of each math
+ *   2. The fix ALSO adds a defensive guard at the top of each math
  *      handler (`doc.resolve(range.from)` → code block / `code` mark check).
  *      Because layer 1 backstops it, this handler guard is effectively
  *      unreachable via the plugin path — but it is real code with real intent,
@@ -177,7 +177,7 @@ describe('math input rules — end-to-end behaviour (#1537)', () => {
   })
 })
 
-// ── Handler-level: directly exercise the #1537 guard the fix added ──────────
+// ── Handler-level: directly exercise the guard the fix added ──────────
 //
 // These call the math input-rule handler with a synthetic resolved-position
 // context so the guard branch is actually executed (the TipTap plugin guard,

@@ -14,7 +14,7 @@ import {
 } from './helpers'
 
 /**
- * #5160 D4 — multi-line text pasted into a block is read as blocks and spliced
+ * Multi-line text pasted into a block is read as blocks and spliced
  * like a text editor: the first block joins the block at the cursor, the rest
  * follow, and the text after the cursor ends the last one. The toast then
  * offers Paste as text, which takes the blocks back and puts the lines into
@@ -75,7 +75,7 @@ test.describe('Pasting text into a block splices blocks (#5160 D4) @editor', () 
 
     await expect.poll(() => contentsOf(page, PAGE_ID)).toContain('## Plan')
     const top = await childrenOf(page, PAGE_ID)
-    // A paste's heading owns nothing (#6190): the answer's blocks follow the anchor as siblings.
+    // A paste's heading owns nothing: the answer's blocks follow the anchor as siblings.
     expect(top).toHaveLength(before.length + 4)
     expect(top[0]).toEqual(expect.objectContaining({ id: GS1, content: 'Hello Here is a plan:' }))
     expect(top.slice(1, 5).map((r) => r.content)).toEqual([

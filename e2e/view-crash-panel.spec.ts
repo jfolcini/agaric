@@ -1,7 +1,7 @@
 import { clearConsoleErrors, emitMockEvent, expect, openPage, test, waitForBoot } from './helpers'
 
 /**
- * #6554 — a view that crashes during render shows its error panel, and the
+ * A view that crashes during render shows its error panel, and the
  * panel stays with that view: every other view still renders, and returning
  * to the crashed view shows its own panel again, not another view's. The
  * same holds between two pages in the page editor.

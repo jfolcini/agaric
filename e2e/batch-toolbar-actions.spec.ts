@@ -18,7 +18,7 @@ import {
 } from './helpers'
 
 /**
- * Multi-select batch actions other than TODO (#5733): the batch toolbar's
+ * Multi-select batch actions other than TODO: the batch toolbar's
  * Delete and Cycle priority, and Indent from the bulk context menu (the
  * toolbar has no indent button). `batch-operations.spec.ts` covers selection
  * and the TODO buttons. Each test re-reads the page after navigating away, so

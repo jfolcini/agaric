@@ -1,5 +1,5 @@
 /**
- * Search: a result for an indented block opens its page with the block focused (#5738).
+ * Search: a result for an indented block opens its page with the block focused.
  *
  * An indented block's `parent_id` is the block above it, not its page. The mock's
  * `load_page_subtree` refuses a content block id, so a click that opens the parent

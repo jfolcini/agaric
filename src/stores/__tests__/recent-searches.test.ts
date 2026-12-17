@@ -1,5 +1,5 @@
 /**
- * Tests for the #131 recent-searches store — per-space, capped, deduped,
+ * Tests for the recent-searches store — per-space, capped, deduped,
  * most-recent-first localStorage list of search terms.
  */
 

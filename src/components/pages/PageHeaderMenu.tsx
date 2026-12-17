@@ -262,7 +262,7 @@ function CanvasToggleRow({
 
 /**
  * A phone's rows for the page's view: its editing mode, and on a canvas page's outline the
- * canvas (#7214), as the header's switch offers them elsewhere.
+ * canvas, as the header's switch offers them elsewhere.
  */
 function ViewRows({
   editMode,
@@ -361,7 +361,7 @@ export function PageHeaderMenu({
   }
   const exportGroupId = useId()
 
-  // CR-A11Y (#151) — roving-tabindex over the menuitems. Items render
+  // CR-A11Y — roving-tabindex over the menuitems. Items render
   // conditionally (open-in-new-tab, move-to-space, the Export rows) and are
   // interleaved with <hr> separators, so we build the ordered id list
   // declaratively below in render order (which is DOM order) rather than
@@ -753,7 +753,7 @@ export function PageHeaderMenu({
   )
 
   // A phone gets the rows as a bottom sheet: the dropdown covered most of
-  // the screen (#5931).
+  // the screen.
   if (phoneLayout) {
     return (
       <MenuSheet

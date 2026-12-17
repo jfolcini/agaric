@@ -1,5 +1,5 @@
 /**
- * Cap-arithmetic tests for useSearchResults (#2634).
+ * Cap-arithmetic tests for useSearchResults.
  *
  * The cap lives in `useSearchResults` itself (`hasMore` / `loadMore`
  * gated on `results.length < MAX_ITEMS`, `capped` latching once the set reaches

@@ -1,14 +1,14 @@
 /**
- * E2E — mobile horizontal-overflow sweep (#1966).
+ * E2E — mobile horizontal-overflow sweep.
  *
  * Opens every reachable top-level view (and a couple of key dialogs) at phone
  * widths and asserts NOTHING overflows the viewport horizontally — the failure
  * mode behind the pairing-dialog report (buttons bleeding off a narrow screen)
  * and the class of bug the user asked to sweep for across the whole UI.
  *
- * RUNS IN CI (#4300). This file was skipped in CI for two successive reasons,
+ * RUNS IN CI. This file was skipped in CI for two successive reasons,
  * both now retired. The first — "low marginal protection" — was already false:
- * the strengthened element-root guard in `helpers.ts` (#3501) immediately
+ * the strengthened element-root guard in `helpers.ts` immediately
  * caught a real defect (KeyboardShortcuts.tsx clipping ~32px off the Action
  * column at 360px). The second was a SEPARATE pre-existing bug: the pairing
  * tests below queried `activeDialog(page)` (`[data-slot="dialog-content"]`)
@@ -171,7 +171,7 @@ for (const profile of PROFILES) {
       expect(size.h, 'hamburger height').toBeGreaterThanOrEqual(44)
 
       const sheet = await openMobileSidebar(page)
-      // Sheets have square corners (#5367).
+      // Sheets have square corners.
       const radii = await sheet.evaluate((el) => {
         const cs = getComputedStyle(el)
         return [cs.borderTopRightRadius, cs.borderBottomRightRadius]
@@ -272,7 +272,7 @@ for (const profile of PROFILES) {
       // Open the pairing dialog and assert the entry-mode toggle (the row that
       // overflowed before #1966) stays within the dialog at this width.
       await pairBtn.click()
-      // #3468 — on phones PairingDialog renders as a bottom Sheet
+      // On phones PairingDialog renders as a bottom Sheet
       // (`useDialogOrSheet('dialog')`, deliberate per #2665), so its content
       // carries `data-slot="sheet-content"`. This test used `activeDialog`
       // (`data-slot="dialog-content"`), which no phone-width run can ever
@@ -284,7 +284,7 @@ for (const profile of PROFILES) {
       const dialog = activeSheet(page)
       await expect(dialog).toBeVisible()
 
-      // #3463: the dialog now opens directly on the host path (this
+      // The dialog now opens directly on the host path (this
       // device's own code) — no upfront chooser — so the host surface is
       // measured as soon as it renders, without a click.
       await expect(
@@ -363,7 +363,7 @@ for (const profile of PROFILES) {
       await expectNoHorizontalOverflow(page, undefined, `Sync panel · paired @ ${profile.name}`)
     })
 
-    // #4307 — the EMPTY-BLOCK PLACEHOLDER, the one piece of overflowing text in
+    // The EMPTY-BLOCK PLACEHOLDER, the one piece of overflowing text in
     // this sweep that no other test could ever reach: it is a `::before`
     // pseudo-element, so the DOM walk in `expectNoHorizontalOverflow` (which
     // enumerates real ELEMENTS) can never enumerate it. It has to be measured
@@ -482,7 +482,7 @@ for (const profile of PROFILES) {
   })
 }
 
-// #5925 — three surfaces that drew past a 360 px screen, each measured against
+// Three surfaces that drew past a 360 px screen, each measured against
 // the viewport or its own cell.
 test.describe('phone at 360 × 780 @mobile @journal @settings @editor', () => {
   test.use({ ...pick(iPhone13), viewport: { width: 360, height: 780 } })
@@ -529,7 +529,7 @@ test.describe('phone at 360 × 780 @mobile @journal @settings @editor', () => {
     // One line per row: the name, its type and use count, with Built-in or a user property's
     // chevron at the right end; todo_state's cycle help sits on the name's line too. Only what
     // the property is for takes a line 2, flush with the name. A user property's row is one
-    // button: a tap on its chevron or its count lands on it (#7040).
+    // button: a tap on its chevron or its count lands on it.
     const misaligned = await rows.evaluateAll((els) =>
       els.flatMap((el) => {
         const key = el.textContent ?? ''

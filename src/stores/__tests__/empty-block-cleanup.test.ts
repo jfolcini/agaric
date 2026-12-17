@@ -1,5 +1,5 @@
 /**
- * #4729 Part 1 — the drop-on-blur predicate for leaked empty blocks.
+ * The drop-on-blur predicate for leaked empty blocks.
  *
  * The vault that motivated the issue exercises NONE of guards 3-6: all 508 of
  * its empty content blocks have no children, no metadata, no properties, no

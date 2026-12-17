@@ -33,24 +33,24 @@
  * with no script in it is mostly paint and is not evidence of a real problem.
  * The run fails only when a journey cannot complete; it has no budgets.
  *
- * `perf: caret moves in a block of 1,000 bold runs (#5689)` is opt-in too: it times caret moves
+ * `perf: caret moves in a block of 1,000 bold runs` is opt-in too: it times caret moves
  * with "Show Markdown syntax around the cursor" on and off, and typing one character as the
  * reference for what laying the block out again costs.
  *
- * `perf: a canvas of 1,000 cards (#7214)` is opt-in too: it times opening a canvas page to its first
+ * `perf: a canvas of 1,000 cards` is opt-in too: it times opening a canvas page to its first
  * card, and the frames of a pan at 100 %, a zoom out to 10 % and back, and a pan with every card
  * drawn, as median [min–max] over `AGARIC_PERF_REPEATS` boots.
  *
- * `perf: boot JS executed share (#5441)` is opt-in too: it loads the app cold and prints how
+ * `perf: boot JS executed share` is opt-in too: it loads the app cold and prints how
  * many JS files and bytes load by the first block and by first block + 2 s, and what share of
- * them V8 ran. So is `perf: boot main-thread profile (#5440)`: script, style and layout time
+ * them V8 ran. So is `perf: boot main-thread profile`: script, style and layout time
  * per source over several cold boots.
  *
  * The other tests are NOT opt-in: rendered-row and IPC counts are
  * deterministic, unlike the timings, so they pin the big page's initial render
- * window (#5329), what opening each list view (#5366) or a page (#5445) costs,
+ * window, what opening each list view or a page costs,
  * that creating a page or picking a date lists no pages, and that a second page
- * picker lists none either (#6527), in every Playwright run.
+ * picker lists none either, in every Playwright run.
  */
 
 import { writeFileSync } from 'node:fs'
@@ -407,7 +407,7 @@ async function seedBigPage(
    * blocks, then three bullets) and a text attachment, every third a
    * scheduled date too, and every tenth an image attachment. One block in
    * 25 is a `{{query …}}` of the mock's `work` tag and another an embed of a
-   * block on another page (#5743).
+   * block on another page.
    */
   tasks = false,
 ): Promise<void> {
@@ -618,7 +618,7 @@ test('perf: core journeys on a seeded vault @editor @pages @journal @search', as
 })
 
 /**
- * #5689 — a caret move in one block of 1,000 bold runs with "Show Markdown
+ * A caret move in one block of 1,000 bold runs with "Show Markdown
  * syntax around the cursor" on and off, timed inside the page. A move into
  * another run draws markers there, so the browser lays the block's lines out
  * again, as typing a character does; a move inside a run changes nothing drawn.
@@ -738,7 +738,7 @@ async function timeToReady(
 }
 
 /**
- * #5444 — the first visit to a view against later ones. A view whose first
+ * The first visit to a view against later ones. A view whose first
  * render suspends shows `ViewFallback`, and React holds the view back until
  * 300 ms after it; the idle preload lets the first visit render without
  * suspending. Times are in-page: Playwright's `waitFor` polls on a backoff
@@ -827,7 +827,7 @@ test('coveredBytes: the innermost range wins and bytes are UTF-8 @editor @pages 
 })
 
 /**
- * #5441 — how much of the JS the page loads at boot actually runs. The window
+ * How much of the JS the page loads at boot actually runs. The window
  * is the issue's: from navigation until the first block renders plus 2 s.
  * Scripts are the module files the page fetched (entry, static imports,
  * dynamic imports); `coverage` is V8 precise coverage over the whole window
@@ -835,7 +835,7 @@ test('coveredBytes: the innermost range wins and bytes are UTF-8 @editor @pages 
  * ranges with a count above 0 (see `coveredBytes`). "Raw" is the decoded file
  * size, so it does not depend on compression.
  *
- * Two windows are reported because main idle-preloads every view chunk (#5525)
+ * Two windows are reported because main idle-preloads every view chunk
  * after mount: `to first block` is what boot needs, `first block + 2 s` adds
  * what that preload fetches. Executed bytes for both are read at +2 s, so a
  * file loaded before the first block counts what it ran by then. Scripts a
@@ -1145,7 +1145,7 @@ function layoutMetrics(boot: BootCapture, add: (metric: string, ms: number) => v
 }
 
 /**
- * #5440 — where boot spends the main thread, from navigation to the first rendered block. Boots
+ * Where boot spends the main thread, from navigation to the first rendered block. Boots
  * `AGARIC_PERF_BOOTS` (default 7) times, each in a fresh context, and prints each metric's median
  * and range in ms: first contentful paint (the BootGate spinner) and first block; script and
  * style+layout time; the style+layout a script forced by reading layout (`forced <source>`, the
@@ -1189,12 +1189,12 @@ test('perf: boot main-thread profile (#5440) @editor @pages @journal @search', a
 })
 
 /**
- * #5329 — the initial render window. Before it, opening the big page rendered
+ * The initial render window. Before it, opening the big page rendered
  * every one of its blocks in full once (`peakBlocks` 500, a 1.2 s frame) and
  * then swapped all but the visible ~22 for placeholders. Now the first commit
  * renders `INITIAL_WINDOW_ROWS` (30) rows and the observer hydrates only what
  * the 720 px viewport plus the 200 px margin reaches — about as many again at
- * the placeholder estimate — a frame-budgeted few at a time (#5330). Twice the
+ * the placeholder estimate — a frame-budgeted few at a time. Twice the
  * window is the bound; a regression to render-everything reads 500.
  */
 const PEAK_RENDERED_BLOCKS_BOUND = 60
@@ -1233,8 +1233,8 @@ test('opening a 500-block page renders only the initial window in full (#5329) @
 })
 
 /**
- * #5366 — opening each list view on `SEEDED_ROWS` rows. The rendered rows stay
- * under the #5329 bound: a view that renders every row reads about 500. The
+ * Opening each list view on `SEEDED_ROWS` rows. The rendered rows stay
+ * under the bound: a view that renders every row reads about 500. The
  * view's IPC from the click until it settles is pinned to the measured count,
  * so a call per row, even per rendered row, fails it. A deliberate change to a
  * view's open path re-measures and updates its `ipcOnOpen`.
@@ -1278,7 +1278,7 @@ const LIST_VIEWS: ListView[] = [
     name: 'Agenda',
     rows: '[data-testid="agenda-results-item"]',
     // list_projected_agenda, filtered_blocks_query, get_batch_properties; page
-    // titles come from the resolve store's boot preload (#5439)
+    // titles come from the resolve store's boot preload
     ipcOnOpen: 3,
     // Seeded through the mock's `__addMockAgendaItems`, which the bridge lacks.
     tag: '@mock-only',
@@ -1294,8 +1294,8 @@ const LIST_VIEWS: ListView[] = [
     name: 'Pages',
     rows: '[id^="page-row-"]',
     // set_title, list_pages_with_metadata, and query_by_property for the
-    // space's saved views. Visible rows prefetch their subtree only on touch
-    // (#5446), and this viewport is a mouse one.
+    // space's saved views. Visible rows prefetch their subtree only on touch,
+    // and this viewport is a mouse one.
     ipcOnOpen: 3,
     seed: (page) =>
       invokeEach(
@@ -1406,7 +1406,7 @@ for (const view of LIST_VIEWS) {
 }
 
 /**
- * #5445 — opening a page from the Pages list, then following a link chip to
+ * Opening a page from the Pages list, then following a link chip to
  * another page. Each pins the IPC sent from the click until the page settles,
  * as a sorted list of command names, so a duplicate fetch or one for a closed
  * panel fails it. A deliberate change re-measures from the failure message.
@@ -1493,7 +1493,7 @@ test('opening a page and following a link chip pin their IPC (#5445) @editor @pa
 })
 
 /**
- * #6527 — creating a page and picking a date each ask about one title, which
+ * Creating a page and picking a date each ask about one title, which
  * the backend answers by itself; the listing of every page in the space they
  * used to send costs a page-heavy vault megabytes of JSON per gesture. The
  * create is measured from Enter: opening the New page dialog still lists every
@@ -1558,7 +1558,7 @@ test('creating a page and picking a date list no pages (#6527) @editor @pages @j
 })
 
 /**
- * #6527 — the pickers that filter a space's whole page list read one shared
+ * The pickers that filter a space's whole page list read one shared
  * page index, so the first to open lists the pages and the next one does not.
  */
 test('a second page picker lists no pages (#6527) @search @pages', async ({ page }) => {
@@ -1590,7 +1590,7 @@ test('a second page picker lists no pages (#6527) @search @pages', async ({ page
 })
 
 // ===========================================================================
-// #5691 — page mode next to block mode
+// Page mode next to block mode
 // ===========================================================================
 
 // Under `PAGE_MODE_BLOCK_CAP`: typing adds a block, and the second mode reopens the page.
@@ -1677,12 +1677,12 @@ interface ModeSample {
 }
 
 /**
- * #5691 — page mode against block mode on the same page, at 500, 2,000 and
+ * Page mode against block mode on the same page, at 500, 2,000 and
  * 4,900 blocks (under `PAGE_MODE_BLOCK_CAP`, with room for the blocks typing adds), every block
  * a task with a priority, a due date, a property, a list style and an
  * attachment, a third with a scheduled date too and a tenth an image, so each
  * carries its checkbox, list marker, badge, chips and previews in both modes,
- * and one in 25 a query and another an embed (#5743). Each size
+ * and one in 25 a query and another an embed. Each size
  * runs `AGARIC_PERF_REPEATS` times (default 3), each on a page of its own
  * seeded after a reload (the bridge's vault outlives the reload and keeps the
  * earlier repeats' pages beside it), alternating which mode opens it first;
@@ -1890,7 +1890,7 @@ function twoHourTranscript(segments: number): string {
 }
 
 /**
- * #5364 — opening a recording's transcript. A transcript under a recording is
+ * Opening a recording's transcript. A transcript under a recording is
  * never capped (`MARKDOWN_PREVIEW_CHAR_CAP` is `MarkdownAttachment`'s): a
  * two-hour meeting's is about 1,500 rows of rich text with a seek button each,
  * around 140 KB, of which only the rows near the view mount. Each repeat boots
@@ -1974,7 +1974,7 @@ test('perf: opening a two-hour transcript (#5364) @attachments', async ({ page }
 })
 
 // ===========================================================================
-// #7214 — a canvas of 1,000 cards
+// A canvas of 1,000 cards
 // ===========================================================================
 
 const CANVAS_CARDS = 1000

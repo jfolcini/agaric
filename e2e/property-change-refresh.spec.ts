@@ -3,7 +3,7 @@ import { blockRow, runSlashCommand, startEditing } from './domain'
 import { expect, saveBlock, test, waitForBoot } from './helpers'
 
 /**
- * #6054 — a property write shows on the open page without a reopen. The
+ * A property write shows on the open page without a reopen. The
  * backend emits `block:properties-changed` once the write commits, and the
  * page's property batch refetches on it; the mock emits the same (pinned by the
  * conformance fixtures). The list-style specs assert after a reopen, which

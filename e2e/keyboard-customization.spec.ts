@@ -1,7 +1,7 @@
 import { activeAlertDialog, expect, test, waitForBoot } from './helpers'
 
 /**
- * E2E — keyboard shortcut customization (#2709).
+ * E2E — keyboard shortcut customization.
  *
  * `e2e/settings.spec.ts:78-88` only asserts the Keyboard tab renders and
  * shows one `<kbd>` element; `e2e/keyboard-shortcuts.spec.ts` and
@@ -156,7 +156,7 @@ test.describe('Keyboard shortcut customization @editor @settings', () => {
     await expect(sidebar).not.toHaveAttribute('data-state', initialState ?? '')
   })
 
-  // #7343 — the binding input's keys and its Cancel button.
+  // The binding input's keys and its Cancel button.
   test('Enter saves the binding input, while Escape and Cancel discard it', async ({ page }) => {
     await openKeyboardSettings(page)
     const row = shortcutRow(page, 'Toggle sidebar')

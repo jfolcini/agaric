@@ -1,5 +1,5 @@
 /**
- * #2467 — frontend mount envelope, wired end-to-end through BlockTree.
+ * Frontend mount envelope, wired end-to-end through BlockTree.
  *
  * Complements the focused unit tests in `useBlockMountLimit.test.ts` and
  * `BlockListRenderer.test.tsx` by pinning the full wiring: a large page's
@@ -307,7 +307,7 @@ describe('BlockTree mount envelope (#2467)', () => {
     expect(screen.queryByTestId('block-tree-mount-boundary')).not.toBeInTheDocument()
   })
 
-  // #4959 follow-up — ArrowDown at the boundary reveals a whole
+  // ArrowDown at the boundary reveals a whole
   // `MOUNT_LIMIT_STEP` batch, not the single row it needs. Each reveal
   // re-identifies `mountedVisible` and rebuilds `mountCapExcludedIds` over the
   // full page, so a per-row reveal would pay that scan on every keystroke of a
@@ -324,7 +324,7 @@ describe('BlockTree mount envelope (#2467)', () => {
       lastKeyboardCallbacks.onFocusNext?.()
     })
 
-    // The focused target alone would come back via the #3276 reveal effect;
+    // The focused target alone would come back via the reveal effect;
     // the rest of the batch only mounts if the reveal was batch-sized.
     expect(screen.getByTestId(`sortable-block-BLK_${INITIAL_MOUNT_LIMIT}`)).toBeInTheDocument()
     expect(screen.getByTestId(`sortable-block-BLK_${total - 1}`)).toBeInTheDocument()
@@ -376,7 +376,7 @@ describe('BlockTree mount envelope (#2467)', () => {
 })
 
 // =========================================================================
-// #2580 — windowedBlocks scoped to the mounted set: mount-cap-excluded rows
+// WindowedBlocks scoped to the mounted set: mount-cap-excluded rows
 // (never mounted, never measured) must not ride along in the batch metadata
 // IPCs. Drives the real `get_batch_properties` IPC (mocked `invoke`) rather
 // than asserting on internal state, mirroring `useViewportWindow.test.tsx`'s
@@ -444,7 +444,7 @@ describe('BlockTree mount envelope x windowed metadata IPCs (#2580)', () => {
     await waitFor(() => {
       expect(lastBatchPropertiesIds()).toContain(`BLK_${INITIAL_MOUNT_LIMIT}`)
     })
-    // #2701: the provider's delta-fetch cache already holds the first
+    // The provider's delta-fetch cache already holds the first
     // `INITIAL_MOUNT_LIMIT` rows (fetched before the boundary expanded), so
     // the fresh IPC is scoped to ONLY the newly-revealed rows, not the
     // whole expanded window.

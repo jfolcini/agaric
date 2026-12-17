@@ -1,11 +1,11 @@
 /**
- * #5332 item 9 — a block's metadata chips stay on their own row under its text
+ * A block's metadata chips stay on their own row under its text
  * at every width, the leading controls (task checkbox, drag handle) sit on the
  * FIRST line of a wrapped block, and the page editor and the journal's block
  * views are capped at the 46rem reading width, centred in the content pane, with
- * their header actions ending at the column's edge (#5354). On desktop a
+ * their header actions ending at the column's edge. On desktop a
  * depth-0 task's checkbox starts where the heading above the tree does, its
- * control lane hanging left of it, clear of the sidebar's resize rail (#7040).
+ * control lane hanging left of it, clear of the sidebar's resize rail.
  * This is geometry, which happy-dom cannot measure, so it asserts real layout
  * boxes.
  */
@@ -232,7 +232,7 @@ test.describe('Reading width, desktop (#5332, #5354) @editor @mobile @journal @p
       await setSidebar(page, sidebar)
       // The journal's own panel: the day's task panel has tabs of its own.
       const panel = page.locator('[role="tabpanel"][id^="journal-panel-"]')
-      // The day's title row ends with its ⋮, after Blocks | Page and the bookmark (#7155 R6).
+      // The day's title row ends with its ⋮, after Blocks | Page and the bookmark.
       const modeSwitch = page.getByRole('radiogroup', { name: 'Editing mode' })
       const dayActions = page.getByRole('button', { name: 'Page actions', exact: true })
 

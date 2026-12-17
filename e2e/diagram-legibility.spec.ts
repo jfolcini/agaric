@@ -1,5 +1,5 @@
 /**
- * #5638 — Mermaid and KaTeX stay readable: wide display math scrolls instead of
+ * Mermaid and KaTeX stay readable: wide display math scrolls instead of
  * being clipped, diagrams meet the contrast targets in every shipped theme and
  * keep their labels legible inline, and both open in a zoomable full-screen
  * viewer without entering edit mode.
@@ -561,7 +561,7 @@ test.describe('diagram viewer gestures outside the diagram (desktop) @editor @mo
 })
 
 // A modal dialog gives each Radix layer above it an inline `pointer-events: auto`, tooltips
-// included, so the wrapper's `pointer-events: none` alone left them hit-testing (#4671).
+// included, so the wrapper's `pointer-events: none` alone left them hit-testing.
 test('a tooltip in the viewer does not hit-test, so clicks reach what it covers @editor', async ({
   page,
 }) => {

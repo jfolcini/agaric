@@ -1,5 +1,5 @@
 /**
- * Regression guard (#130): emoji must work in page titles and tag names.
+ * Regression guard: emoji must work in page titles and tag names.
  *
  * We deliberately did NOT build dedicated page/tag emoji-icon fields
  * (parked: #283, #284) on the basis that a user can already put an emoji

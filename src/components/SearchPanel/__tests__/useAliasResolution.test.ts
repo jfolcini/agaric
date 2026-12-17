@@ -194,7 +194,7 @@ describe('useAliasResolution', () => {
     expect(result.current.aliasQuery).toBe('')
   })
 
-  // Issue #106 — `not_found` from the resolver is the expected empty
+  // `not_found` from the resolver is the expected empty
   // state (the alias points at a deleted / non-existent page). The
   // hook MUST treat it as "no match", not as a system error: state
   // resets to null AND the warn log stays quiet (no toast either,

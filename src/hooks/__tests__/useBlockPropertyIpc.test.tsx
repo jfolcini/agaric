@@ -116,7 +116,7 @@ describe('useBlockPropertyIpc.listPropertyDefs', () => {
     expect(returned).toEqual(page)
   })
 
-  // #976 finding 8 — the single-page happy path above only covers
+  // The single-page happy path above only covers
   // `has_more=false` / `next_cursor=null`. These pin the pagination
   // contract: a NON-terminal page (`has_more=true` + a `next_cursor`) must be
   // surfaced verbatim so a consumer can detect there are more pages.

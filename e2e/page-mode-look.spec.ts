@@ -1,5 +1,5 @@
 /**
- * Page mode's document look (#5691) against the mock backend: a page reads as a
+ * Page mode's document look against the mock backend: a page reads as a
  * document, its frame and footer hint hidden at rest, and a block's property
  * chips and attachment badge hidden at rest, shown on the pointer, the caret or
  * the focus, and reachable by Tab, while its dates and priority stay shown,

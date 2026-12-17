@@ -1,5 +1,5 @@
 /**
- * Tests for `SaveViewDialog` (#2003 piece 1) — name-entry modal for saving
+ * Tests for `SaveViewDialog` — name-entry modal for saving
  * the Pages view's current `{ sort, filters }` tuple.
  *
  * Mirrors `RenameDialog.test.tsx`'s structure: `sanitizeSavedViewName` /

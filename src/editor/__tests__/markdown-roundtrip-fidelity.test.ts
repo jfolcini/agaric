@@ -652,7 +652,7 @@ describe('#4071/#4076: markdown-string convergence on the SECOND pass', () => {
    * pass two — where the recursive parse re-reads the dedented text as a
    * BLOCKQUOTE and only then expands the tabs. The reported top-level form
    * (`> > > \t\t- item`) already converged in one pass; it is this
-   * nested-in-a-list form that the #4052 foreign-import property generated.
+   * nested-in-a-list form that the foreign-import property generated.
    */
   it('#4076.1: a tab-indented blockquote line after a list converges in ONE pass', () => {
     const { once, twice } = passes('   - item\n\t    - item\n\t> > > \t\t- item\n- item')
@@ -844,7 +844,7 @@ describe('#4072: whitespace at a table cell edge and the block-marker escape', (
  * boundary past the space at a dispatched line start only. The parser now
  * reads `*`, `**`, `~~` and `==` by CommonMark flanking, so a delimiter before
  * whitespace is literal everywhere, and `fitMarksToFlanking` moves every such
- * boundary in every context. These are the #4156 shapes under that rule: each
+ * boundary in every context. These are the shapes under that rule: each
  * converges on the first pass, and none becomes a list.
  */
 describe('#4156: an emphasis span wrapping only whitespace', () => {

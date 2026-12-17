@@ -1,5 +1,5 @@
 /**
- * A list that failed to load shows a red alert with a Retry button (#7040). The
+ * A list that failed to load shows a red alert with a Retry button. The
  * button's edge must stand out from the alert's fill by WCAG 1.4.11's 3:1 in
  * every shipped theme; an outline button's grey edge and translucent fill sank
  * into the red. The alert is the failure's one report, with no toast beside it.

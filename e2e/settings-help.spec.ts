@@ -13,7 +13,7 @@ import {
 } from './helpers'
 
 /**
- * Settings › Help (#5741): the debug-mode switch, the welcome-tour reset and
+ * Settings › Help: the debug-mode switch, the welcome-tour reset and
  * the manual update check (absent on a copy a package manager installed), each
  * driven from the About tab and judged by what the user then sees. All are
  * frontend state the mock can show failing.

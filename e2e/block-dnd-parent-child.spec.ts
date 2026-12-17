@@ -10,7 +10,7 @@ import {
 } from './helpers'
 
 /**
- * E2E for MULTI-SELECT drag of a PARENT + its own CHILD (#914, #976 finding 3).
+ * E2E for MULTI-SELECT drag of a PARENT + its own CHILD.
  *
  * `e2e/block-dnd-multi-select.spec.ts` covers sibling multi-select drag but
  * never the parent-child co-selection case. The store/util layer is well
@@ -26,7 +26,7 @@ import {
  * Seed: "Getting Started" → GS_1…GS_5 (flat). We build the parent-child shape
  * at runtime by indenting GS_2 under GS_1 (keyboard), then drag the pair.
  *
- * Correctness is asserted on the recorded `move_block` payloads (#400), matching
+ * Correctness is asserted on the recorded `move_block` payloads, matching
  * the existing dnd specs' approach. The badge is read mid-drag from the
  * `sortable-block-overlay-count` testid.
  */

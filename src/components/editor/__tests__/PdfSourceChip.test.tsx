@@ -1,5 +1,5 @@
 /**
- * #6629 — a highlight block's source chip, drawn by `BlockMetadataRow` from
+ * A highlight block's source chip, drawn by `BlockMetadataRow` from
  * the block's `pdf_attachment` and `pdf_page`: it names the PDF and the page,
  * and opens the reader on that page with the PDF's owning block, so the
  * reader can save as it does from the owner's file chip.

@@ -863,7 +863,7 @@ describe('TagList', () => {
       })
     })
 
-    // Issue #106 — when the backend rejects `create_block` with the new
+    // When the backend rejects `create_block` with the new
     // discriminated `conflict` kind (sqlx UNIQUE-constraint violation),
     // the toast should surface the friendly "already exists" message
     // and NOT the generic "Failed to create tag" fallback.

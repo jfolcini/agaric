@@ -17,14 +17,14 @@ import {
 } from './helpers'
 
 /**
- * #6206 — a value that doesn't fit its key wears a mark wherever it shows: on
+ * A value that doesn't fit its key wears a mark wherever it shows: on
  * a block's chip and in the page's Properties table, and the mark opens the
  * key's values that don't fit in Settings. The seeded Personal space declares
  * `project` as a select of alpha, beta and gamma, held by the Meetings blocks
  * as alpha and beta; the Meetings page itself is given beta, and dropping beta
  * from the options leaves both betas not fitting.
  *
- * #6545 — beta added back from the page header's Edit options clears the block's mark without
+ * Beta added back from the page header's Edit options clears the block's mark without
  * leaving the page. The chip reads the space's shared definitions query, which two paths refresh:
  * the header writes the write's answer into it (`updateDefinitions`, #6946), and the change feed's
  * `properties` / `property_defs` domains invalidate it (`invalidatePropertyCaches`). Either alone

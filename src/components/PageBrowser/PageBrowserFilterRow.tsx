@@ -49,13 +49,13 @@ export interface PageBrowserFilterRowProps {
   /** A chip's label, with tag and page ids resolved to their names; defaults to the bare `pageFilterSummary`. */
   filterLabel?: ((filter: FilterPrimitive) => string) | undefined
   /**
-   * #1280 D1 — forwarded to `AddFilterPopover` to hide the Pages-only facet
+   * Forwarded to `AddFilterPopover` to hide the Pages-only facet
    * group (Orphan / Stub / No inbound links) so non-Pages surfaces (the
    * Advanced Query view) offer only the shared, engine-supported keys.
    */
   hidePagesFacets?: boolean | undefined
   /**
-   * #1280 D2 — forwarded to `AddFilterPopover` to offer the advanced-only facet
+   * Forwarded to `AddFilterPopover` to offer the advanced-only facet
    * group (State / Block type / Due date / Scheduled / Created). The Advanced
    * Query view passes this; the Pages browser does not, so those facets stay
    * off the Pages surface.
@@ -98,7 +98,7 @@ function hasPropertySummary(
   filter: Extract<FilterPrimitive, { type: 'HasProperty' }>,
   t: TFunction,
   /**
-   * #4553 review — the same page/block-id resolver `pageFilterSummary` already
+   * The same page/block-id resolver `pageFilterSummary` already
    * threads to the relational chips. A `Ref`-valued property operand is a ULID,
    * so without this the user picks "Roadmap" in `PageRefInput` and the
    * chip reads `owner = 01ARZ…`.
@@ -127,7 +127,7 @@ function hasPropertySummary(
 }
 
 /**
- * #1280 D2 — human-readable summary for a `DueDate` / `Scheduled` chip. `prefix`
+ * Human-readable summary for a `DueDate` / `Scheduled` chip. `prefix`
  * is the localised facet word ("due" / "scheduled"); the operator + date(s) are
  * appended. Extracted so `pageFilterSummary`'s switch stays under the
  * cognitive-complexity cap.
@@ -165,7 +165,7 @@ function datePredicateSummary(prefix: string, predicate: DatePredicate, t: TFunc
 }
 
 /**
- * #1280 D2 — "state: TODO, DOING" / "state not: …" / appends "none" when the
+ * "state: TODO, DOING" / "state not: …" / appends "none" when the
  * is-null toggle is set. Extracted so `pageFilterSummary` stays under the cap.
  */
 function stateSummary(filter: Extract<FilterPrimitive, { type: 'State' }>, t: TFunction): string {
@@ -223,7 +223,7 @@ function createdSummary(
 /**
  * Per-facet long-form description for the boolean Pages facets, opened from an
  * ⓘ beside the chip so the (necessarily terse) chip label can be explained on a
- * tap (#6895). Mirrors the descriptions shown in the Add-Filter popover. Returns
+ * tap. Mirrors the descriptions shown in the Add-Filter popover. Returns
  * `undefined` for value-bearing facets whose chip label already self-describes.
  */
 export function pageFilterChipInfo(filter: FilterPrimitive, t: TFunction): string | undefined {
@@ -268,7 +268,7 @@ export function pageFilterSummary(
   t: TFunction,
   tagResolver?: (id: string) => string,
   /**
-   * #1478 — resolves a page/block ULID to its title for the relational
+   * Resolves a page/block ULID to its title for the relational
    * `LinksTo` / `LinkedFrom` chips, and for a `Ref`-valued
    * `HasProperty` operand, which is a page ULID for the same reason. SEPARATE
    * from `tagResolver` because the relational ids are page/block ids (resolved
@@ -316,7 +316,7 @@ export function pageFilterSummary(
       return createdSummary(filter, t)
     }
     case 'LinksTo': {
-      // #1478 — `target` is a ULID; resolve to the page title (same resolver the
+      // `target` is a ULID; resolve to the page title (same resolver the
       // grouped-results headers use, #1447), falling back to the raw id.
       return t('pageBrowser.filter.summaryLinksTo', {
         target: resolved(refResolver, filter.target),
@@ -328,7 +328,7 @@ export function pageFilterSummary(
       })
     }
     case 'HasParentMatching': {
-      // #1478 — the matcher is a nested FilterExpr; the chip is a terse
+      // The matcher is a nested FilterExpr; the chip is a terse
       // "has parent matching (…)" placeholder (the full sub-expr is built/edited
       // via the nested mini-builder in the popover, not re-rendered in the chip).
       return t('pageBrowser.filter.summaryHasParentMatching')

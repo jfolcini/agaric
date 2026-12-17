@@ -679,7 +679,7 @@ describe('PageBlockStore', () => {
     })
 
     it('#798 — does not prune a block created+selected while the load was in flight', async () => {
-      // Mirror of the #773 mid-flight guard for selection: a block spliced
+      // Mirror of the mid-flight guard for selection: a block spliced
       // in (and selected) AFTER the load started is absent from the snapshot
       // because the snapshot predates it, NOT because of a remote delete.
       store.setState({ blocks: [makeBlock({ id: 'A', parent_id: 'PAGE_1' })] })
@@ -953,7 +953,7 @@ describe('PageBlockStore', () => {
       // Route `invoke` through the real mock handlers so the rejection is
       // the genuine `load_page_subtree` membership `validation` AppError —
       // pins the `isValidation` branch to the production wire shape
-      // (pattern from the #2792 PagePropertyTable real-dispatch tests).
+      // (pattern from the PagePropertyTable real-dispatch tests).
       seedBlocks()
       useSpaceStore.setState({ currentSpaceId: SEED_IDS.SPACE_PERSONAL })
       mockedInvoke.mockImplementation(async (cmd: string, args?: InvokeArgs) => dispatch(cmd, args))

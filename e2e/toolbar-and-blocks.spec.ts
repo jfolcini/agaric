@@ -578,7 +578,7 @@ test.describe('Block interactions @editor @journal', () => {
     await expect(rows).toHaveCount(4)
   })
 
-  // #370: the drag handle must follow the per-block hover contract — hidden at
+  // The drag handle must follow the per-block hover contract — hidden at
   // rest (opacity 0) on every row, revealed (opacity 1) only on the hovered row.
   // `toBeVisible()` is insufficient here: Playwright treats an `opacity:0`
   // element as visible, so we assert the *computed* opacity transition instead.
@@ -771,7 +771,7 @@ test.describe('Collapse / Expand @editor', () => {
 })
 
 // ===========================================================================
-// 9. Turn-into popover — desktop collision-aware max-height (#4320)
+// 9. Turn-into popover — desktop collision-aware max-height
 // ===========================================================================
 
 /**
@@ -779,7 +779,7 @@ test.describe('Collapse / Expand @editor', () => {
  * `--radix-popover-content-available-height` for every popover. This is the
  * desktop twin of the mobile spec (`formatting-toolbar-mobile.spec.ts`): the
  * tallest real popover (Turn into → Code block, the language list), opened
- * from the view's formatting toolbar under the header (#6562), has less room
+ * from the view's formatting toolbar under the header, has less room
  * below it than it needs, so it must stay on screen and scroll.
  *
  * Deliberately does NOT assert on `getComputedStyle(...).maxHeight`: the CSS

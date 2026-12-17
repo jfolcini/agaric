@@ -15,7 +15,7 @@ import {
 } from './helpers'
 
 /**
- * #5741, #5740 — Settings › App health on a real vault.
+ * Settings › App health on a real vault.
  *
  * The mock answers `get_status` with fixed numbers and the integrity check with "Everything
  * matches" whatever the vault holds, so both tests are `@real-only`. Here the materializer counts
@@ -106,7 +106,7 @@ test.describe('App health on a real vault (#5741, #5740) @boot @settings @markdo
           }
         })
         .toEqual({ idle: true, opsRose: true, backgroundRose: true })
-      // A boot and ordinary edits take the sync engine's path for every write (#6047).
+      // A boot and ordinary edits take the sync engine's path for every write.
       const after = await readMetrics(page)
       expect([
         after['Writes the sync engine missed'],

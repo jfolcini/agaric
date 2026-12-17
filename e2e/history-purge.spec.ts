@@ -15,10 +15,10 @@ import {
 } from './helpers'
 
 /**
- * A purge in History (#7343). `purge_block` deletes its subtree's rows, which is where History
+ * A purge in History. `purge_block` deletes its subtree's rows, which is where History
  * read an op's space from, so History › Purge listed nothing and the purged blocks' earlier ops
  * left the list. The purge op now records the space and the blocks purged with its root, and
- * History reads them there. It records the root's page too (#7394), which the page's own History
+ * History reads them there. It records the root's page too, which the page's own History
  * reads: its listing starts from the page's rows, and the purged block has none.
  */
 

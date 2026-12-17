@@ -1,7 +1,7 @@
 import { expect, test, waitForBoot } from './helpers'
 
 /**
- * #5260 — the Today keyboard shortcut (Alt+T by default) must land where the
+ * The Today keyboard shortcut (Alt+T by default) must land where the
  * header Today button does. Stream and agenda have no day to scroll to, so
  * both land on today's daily page; the shortcut used to only set the date and
  * left the user in the same view.

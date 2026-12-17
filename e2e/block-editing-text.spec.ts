@@ -9,7 +9,7 @@ import {
 } from './helpers'
 
 /**
- * E2E for cross-block caret landing (#911). The two *mobile* search specs and
+ * E2E for cross-block caret landing. The two *mobile* search specs and
  * the existing keyboard specs never assert that an arrow key at a block
  * boundary lands focus on the ADJACENT block — keyboard-shortcuts.spec.ts only
  * checks that focus changed, not the direction. These specs assert direction.
@@ -119,7 +119,7 @@ test.describe('Typing right after an arrow crosses a block boundary @editor', ()
       await expect(live).toBeFocused()
       await page.keyboard.type('Q')
       // ArrowRight / ArrowLeft land at the block's end; ArrowDown / ArrowUp at the
-      // caret's x (#6537), so the Q lands somewhere in the text, exactly once.
+      // caret's x, so the Q lands somewhere in the text, exactly once.
       await expect
         .poll(async () => ((await live.textContent()) ?? '').length)
         .toBe(original.length + 1)

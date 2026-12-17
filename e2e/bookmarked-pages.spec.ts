@@ -39,7 +39,7 @@ import {
  *
  * Five seeded pages, none contain `/` so the namespace tree is empty
  * on mount. A bookmark is the page's `bookmark` property, whose number is its
- * place in the sidebar (#6544).
+ * place in the sidebar.
  */
 
 // Seed ids (`src/lib/tauri-mock/seed.ts`), in the order the reorder specs bookmark them.
@@ -234,7 +234,7 @@ test.describe(' + PageBrowser unified Bookmarks + Pages model @pages @mobile', (
   })
 
   /**
-   * #5075 — the sidebar Bookmarks section renders the same list. A page
+   * The sidebar Bookmarks section renders the same list. A page
    * created during the session is in no resolve-cache scan (`preload` runs on
    * boot, on a space switch and on `sync:complete`), and the section used to
    * drop every bookmark it could not resolve — then claim, to a user whose
@@ -275,7 +275,7 @@ test.describe(' + PageBrowser unified Bookmarks + Pages model @pages @mobile', (
 })
 
 /**
- * #6544 — a bookmark made from the page header is the page's `bookmark`
+ * A bookmark made from the page header is the page's `bookmark`
  * property, listed in the sidebar in the property's order, and a drag there
  * rewrites that order on the page itself, which is what syncs.
  */
@@ -317,7 +317,7 @@ test.describe('Bookmarks as a page property @pages', () => {
 })
 
 /**
- * #5359 — the sidebar is the one surface that shows the stored bookmark order,
+ * The sidebar is the one surface that shows the stored bookmark order,
  * and dragging a row rewrites it. A drag is not a click: the page it moved
  * must not open.
  */

@@ -637,7 +637,7 @@ export function replayFixture(fixture: Fixture): NormalizedSnapshot {
 
 /**
  * {@link replayFixture}, plus the relabelled record of every `via: "command"`
- * op: what the #6054 differential fuzz compares against the backend's.
+ * op: what the differential fuzz compares against the backend's.
  */
 export function replayFixtureWithRecords(fixture: Fixture): {
   snapshot: NormalizedSnapshot

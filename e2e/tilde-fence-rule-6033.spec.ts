@@ -1,5 +1,5 @@
 /**
- * #6033 — stored content holding a `~~~` fence, or a `***` / `___` line, is a
+ * Stored content holding a `~~~` fence, or a `***` / `___` line, is a
  * code block and a rule in the editor, as Rust's grammar reads it, and stays so
  * when the page is opened again.
  */

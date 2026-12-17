@@ -1,7 +1,7 @@
 import { expect, test, waitForBoot } from './helpers'
 
 /**
- * The journal's mode tabs from the keyboard (#5920): the arrow keys move focus
+ * The journal's mode tabs from the keyboard: the arrow keys move focus
  * along the tabs without switching mode, so passing Agenda does not mount it,
  * and Enter or Space switches to the focused tab's view.
  */

@@ -99,7 +99,7 @@ function snakeToCamel(s: string | null | undefined): string {
  * Undo the last page op for `pageId` and surface the standard feedback
  * (per-op-type toast, store reload). Shared by
  * the Ctrl+Z keyboard shortcut and the swipe-to-delete "Undo" toast action
- * (#927 finding 7) so both routes are byte-for-byte identical — the gesture's
+ * so both routes are byte-for-byte identical — the gesture's
  * safety net replays the exact same reverse op the keyboard would.
  *
  * Uses the standalone `t` (not the React `useTranslation` hook) so it is

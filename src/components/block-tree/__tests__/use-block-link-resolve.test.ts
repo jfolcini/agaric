@@ -2,14 +2,14 @@
  * Tests for useBlockLinkResolve — scans loaded blocks for `[[ULID]]`, `((ULID))` and `#[ULID]`
  * tokens not yet in the resolve cache and batch-fetches them via the
  * `batchResolve` IPC. Covers cache-membership filtering, space scoping,
- * answers that land after the rows moved on (#5443), and graceful error
+ * answers that land after the rows moved on, and graceful error
  * handling.
  */
 
 import { renderHook, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-// #2927 phase 5 — the hook now calls the generated `commands.batchResolve`, so
+// The hook now calls the generated `commands.batchResolve`, so
 // mocking only the hand-written wrapper no longer intercepts. Back the
 // generated surface instead, resolving the same typed-result envelope `unwrap`
 // expects.
@@ -96,7 +96,7 @@ describe('collectUncachedLinkIds', () => {
     expect(ids).toEqual(new Set([ULID_B]))
   })
 
-  // #4551 — the bug this widening fixes: a block reference is inserted as
+  // The bug this widening fixes: a block reference is inserted as
   // `((ULID))` (`markdown-serialize.ts`), and before this widening the scan
   // regex only matched `[[ULID]]`, so a `((ULID))` id was never even
   // collected as "uncached" — it was invisible to the scan, not merely
@@ -157,7 +157,7 @@ describe('useBlockLinkResolve', () => {
     })
   })
 
-  // #4551 — the reported defect: a page mounted fresh (empty resolve store,
+  // The reported defect: a page mounted fresh (empty resolve store,
   // as on first load / a hard refresh) whose only reference is a
   // `((ULID))` block ref must still resolve it, exactly as it would for
   // `[[ULID]]`. The empty-store precondition is what makes this
@@ -533,7 +533,7 @@ describe('fetchAndCacheLinks — single-batchSet writeback (#1072)', () => {
       { id: ULID_A, title: 'Linked A', block_type: 'content', deleted: false },
       // resolved, deleted flag preserved.
       { id: ULID_B, title: 'Deleted B', block_type: 'content', deleted: true },
-      // #4228 — resolved with an empty title now gets the SAME "Untitled"
+      // Resolved with an empty title now gets the SAME "Untitled"
       // placeholder every other seed call site uses for blank content
       // (`normalizeBlockRefTitle`, `@/lib/block-title`), not the `[[id…]]`
       // broken-link shape the pre-#4228 seed wrote here — that shape is
@@ -550,7 +550,7 @@ describe('fetchAndCacheLinks — single-batchSet writeback (#1072)', () => {
       deleted: false,
       resolved: true,
     })
-    // #4238 — `deleted: true` and `resolved: true` together, which is the
+    // `deleted: true` and `resolved: true` together, which is the
     // whole reason the cache-miss signal could NOT be folded into `deleted`:
     // a soft-deleted block comes back from `batch_resolve` with its real
     // title, so it is a perfectly ordinary resolution.
@@ -577,7 +577,7 @@ describe('fetchAndCacheLinks — single-batchSet writeback (#1072)', () => {
     })
   })
 
-  // #4228 — the old loop hard-cut at exactly 60 chars with no ellipsis
+  // The old loop hard-cut at exactly 60 chars with no ellipsis
   // (`.slice(0, 60)`); the shared seed normalisation caps at 60 chars
   // WITH a trailing `...` (57 chars of content + `...`), matching what
   // `searchBlockRefs` and `handleNavigate` write for the same-length input.
@@ -658,7 +658,7 @@ describe('fetchAndCacheLinks — single-batchSet writeback (#1072)', () => {
   })
 })
 
-// #5415 — with no active space a link target cannot be verified, so nothing is
+// With no active space a link target cannot be verified, so nothing is
 // dispatched and nothing is cached.
 describe('fetchAndCacheLinks — no active space', () => {
   it('dispatches nothing and caches nothing', async () => {

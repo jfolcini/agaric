@@ -63,7 +63,7 @@ import { notify } from '@/lib/notify'
 // at their definitions in the device-scoped queue that orders them (and bounds
 // them). Nothing here may reach for `commands.startPairing` / `confirmPairing`
 // / `cancelPairing` directly: an unqueued call re-opens the arm-vs-clear
-// ordering races (#3620/#3628) for every caller. Read that module before
+// ordering races for every caller. Read that module before
 // touching any of the call sites below.
 import { pairingMutations } from '@/lib/pairing-mutations'
 // The rejection strings the Rust responder puts on the wire, in the one module
@@ -281,7 +281,7 @@ export function PairingDialog({
   // timing, not a user choice. The two origins are indistinguishable here by
   // design — one matcher, one code path.
   const syncError = useSyncStore((s) => s.error)
-  // The device that sent it, which scopes a host's not-paired refusal (#3504).
+  // The device that sent it, which scopes a host's not-paired refusal.
   const syncErrorPeerId = useSyncStore((s) => s.errorPeerId)
 
   // Host-only: mint a passphrase + QR code via the shared useIpcCommand hook.

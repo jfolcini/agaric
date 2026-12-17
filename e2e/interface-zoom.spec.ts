@@ -1,5 +1,5 @@
 /**
- * #5646 — the interface zoom. The browser mock has no webview to zoom, so the
+ * The interface zoom. The browser mock has no webview to zoom, so the
  * spec records the zoom the app sends to it (`set_webview_zoom`) and reads the
  * level back from Settings › Appearance and across a reload.
  *

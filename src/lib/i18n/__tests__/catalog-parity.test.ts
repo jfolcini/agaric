@@ -185,7 +185,7 @@ function keyExistsInCatalog(key: string, catalog: Record<string, string>): boole
  * nothing at the time this guard was introduced, so a real (not-yet-fixed)
  * gap doesn't block landing the guard itself.
  *
- * Measured at introduction (after the #2917 fix for `history.foreignOp` and
+ * Measured at introduction (after the fix for `history.foreignOp` and
  * `search.filterHelper.dateInvalid`): EMPTY. Every literal `t()`/
  * `translate()` key found by the scan resolves in the merged catalog.
  * Left as an explicit empty array (rather than omitted) so a future

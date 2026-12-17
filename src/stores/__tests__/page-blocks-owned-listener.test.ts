@@ -1,7 +1,7 @@
 /**
  * Tests for `addOwnedBlockListener` — the STRUCTURAL #713 ownership gate.
  *
- * The #713 gate used to be hand-applied (`if (!storeOwnsBlock(...))
+ * The gate used to be hand-applied (`if (!storeOwnsBlock(...))
  * return`) inside every per-tree document listener, surviving only by
  * convention. `addOwnedBlockListener` centralizes it: a listener registered
  * through it can NEVER run for a tree that doesn't own the gate block, so the
@@ -55,7 +55,7 @@ describe('addOwnedBlockListener (#713)', () => {
 
     // Non-tautology: were the gate dropped from `addOwnedBlockListener`, the
     // handler would run and call `preventDefault()`, flipping BOTH assertions
-    // — exactly the #713 contract (no side effects, no preventDefault).
+    // — exactly the contract (no side effects, no preventDefault).
     expect(handler).not.toHaveBeenCalled()
     expect(e.defaultPrevented).toBe(false)
     cleanup()

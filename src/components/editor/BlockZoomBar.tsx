@@ -42,7 +42,7 @@ function stripBreadcrumbMarkup(
   resolveBlockTitle: (id: string) => string | undefined,
 ): string {
   let s = raw
-  // [[ULID]] block-link tokens; a stored `[[ULID|label]]` reads as its label (#5160 D9)
+  // [[ULID]] block-link tokens; a stored `[[ULID|label]]` reads as its label
   s = readLinkLabels(s)
   s = s.replace(/\[\[([^\]]+)\]\]/g, (_match, id: string) => {
     const trimmed = id.trim()

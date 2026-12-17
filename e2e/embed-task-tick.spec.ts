@@ -2,7 +2,7 @@ import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import { expect, ipc, navigateToView, openPage, test, waitForBoot } from './helpers'
 
 /**
- * An embedded task is ticked where it is embedded (#6747): its row draws the
+ * An embedded task is ticked where it is embedded: its row draws the
  * checkbox and the read-only chips the block has, and the tick lands on the
  * page that owns the block.
  *

@@ -191,11 +191,11 @@ export function TrashView(): React.ReactElement {
         unwrap(await commands.restoreBlock(block.id, block.deleted_at))
         recordGraphStructureChange()
         setBlocks((prev) => prev.filter((b) => b.id !== block.id))
-        // #5295 — the restore also brings back a trashed ancestor, which lists
+        // The restore also brings back a trashed ancestor, which lists
         // as its own row.
         reload()
         if (block.block_type === 'page' || block.block_type === 'tag') {
-          // #4239 — the shared gate rather than a local `?? t('common.untitled')`.
+          // The shared gate rather than a local `?? t('common.untitled')`.
           // Two catalogue entries spell the same placeholder (`common.untitled`
           // and the `block.untitled` the seeders use) and this one tested
           // `=== null`, so a whitespace-titled page restored here disagreed
@@ -204,7 +204,7 @@ export function TrashView(): React.ReactElement {
             .getState()
             .set(block.id, resolveStoreTitle(block.block_type, block.content), false)
         }
-        // #5246 — chips into the restored subtree go live.
+        // Chips into the restored subtree go live.
         void useResolveStore.getState().refreshDeleted(currentSpaceId)
         notify.success(t('trash.blockRestored'))
       } catch (err) {
@@ -221,7 +221,7 @@ export function TrashView(): React.ReactElement {
         unwrap(await commands.purgeBlock(blockId))
         setBlocks((prev) => prev.filter((b) => b.id !== blockId))
         // The purge erased the whole subtree, including descendants trashed
-        // earlier that list as their own rows (#5297).
+        // earlier that list as their own rows.
         reload()
         setConfirmPurgeId(null)
         notify.success(t('trash.blockPurged'))
@@ -257,7 +257,7 @@ export function TrashView(): React.ReactElement {
       recordGraphStructureChange()
       for (const block of selectedBlocks) {
         if (block.block_type === 'page' || block.block_type === 'tag') {
-          // #4239 — same gate as the single-row restore above.
+          // Same gate as the single-row restore above.
           useResolveStore
             .getState()
             .set(block.id, resolveStoreTitle(block.block_type, block.content), false)
@@ -270,7 +270,7 @@ export function TrashView(): React.ReactElement {
       // discard the user's selection on an error they couldn't see.
       logger.error('TrashView', 'Batch restore failed', { count: selectedBlocks.length }, err)
       notify.error(takenNameReason(err) ?? t('trash.batchRestoreFailed'))
-      // #3838 — the most likely cause is now a STALE LISTING: the backend
+      // The most likely cause is now a STALE LISTING: the backend
       // refuses a live id, and an id goes live when another window restores
       // it. Retrying the same selection against the same stale rows fails
       // identically every time, so reload before the user can retry. The
@@ -342,7 +342,7 @@ export function TrashView(): React.ReactElement {
       purged = unwrap(await commands.purgeBlocksByIds(selectedIds)).affected_count
     } catch (err) {
       logger.error('TrashView', 'Batch purge failed', { count: selectedIds.length }, err)
-      // #3835 — `purge_blocks_by_ids` (#3832) rejects the WHOLE batch with
+      // `purge_blocks_by_ids` rejects the WHOLE batch with
       // `invalid_operation` when it contains a live (already-restored) id:
       // the listing this selection came from is stale (e.g. a restore on
       // another device/window landed after it rendered). Retrying the same
@@ -374,7 +374,7 @@ export function TrashView(): React.ReactElement {
     }
   }, [selected, reload, clearSelection, t])
 
-  // #2544 — "Empty trash" must only touch the active space's tombstones:
+  // "Empty trash" must only touch the active space's tombstones:
   // the view, its badge, and this very dialog's item count are all
   // space-scoped, so the destructive action behind them must be too.
   // `currentSpaceId == null` mirrors `queryFn`'s guard above — with no
@@ -398,7 +398,7 @@ export function TrashView(): React.ReactElement {
       }
     } catch (err) {
       logger.error('TrashView', 'Failed to empty trash', undefined, err)
-      // #3835 — `purgeAllDeletedInSpace` chunks the purge; each chunk is its
+      // `purgeAllDeletedInSpace` chunks the purge; each chunk is its
       // own committed transaction, so a `PartialPurgeError` with a positive
       // `affectedCount` means SOME of the trash was actually removed before
       // the failing chunk, even though the call rejected. Say so (and
@@ -415,7 +415,7 @@ export function TrashView(): React.ReactElement {
     }
   }, [blocks, currentSpaceId, reload, clearSelection, t])
 
-  // #2544 — same space-scoping as handleEmptyTrash: "Restore all" must not
+  // Same space-scoping as handleEmptyTrash: "Restore all" must not
   // resurrect trashed blocks in spaces other than the one this view shows.
   const handleRestoreAll = useCallback(async () => {
     if (currentSpaceId == null) return
@@ -457,7 +457,7 @@ export function TrashView(): React.ReactElement {
   }, [blocks, currentSpaceId, reload, clearSelection, t])
 
   // ── Scroll focused item into view ────────────────────────────────
-  // #740 — the list is virtualized inside `TrashListView`, which now owns
+  // The list is virtualized inside `TrashListView`, which now owns
   // keeping the keyboard-focused row in view via the virtualizer's
   // `scrollToIndex` (a DOM-index `querySelectorAll('[data-trash-item]')`
   // here would index the *windowed* slice, not the absolute list, and
@@ -639,7 +639,7 @@ export function TrashView(): React.ReactElement {
         blocks={blocks}
         filteredBlocks={filteredBlocks}
         loading={loading}
-        // #3306 — gated on `!isFetching` so a stale cached failure doesn't
+        // Gated on `!isFetching` so a stale cached failure doesn't
         // paint the error card while the `refetchOnMount:'always'`
         // re-validation is still in flight.
         loadError={isError && !isFetching && t('trash.loadFailed')}

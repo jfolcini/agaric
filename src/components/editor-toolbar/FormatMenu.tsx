@@ -23,7 +23,7 @@
  * bubble — not in the Format popover or the toolbar" — established alongside
  * this popover back in #1958, and still documented on `FormattingToolbar`'s
  * own module comment ("The mark toggles + External Link live in
- * `SelectionBubbleMenu`"). The #3276 f3 gap is closed instead in
+ * `SelectionBubbleMenu`"). The f3 gap is closed instead in
  * `SelectionBubbleMenu`'s `shouldShow`: a touch caret resting inside an
  * existing link (no live drag-selection, so it doesn't fight the OS
  * selection handles that justify suppressing the bubble on touch generally)

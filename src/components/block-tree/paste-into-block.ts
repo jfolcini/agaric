@@ -1,5 +1,5 @@
 /**
- * #5160 D4 — land a paste the editor routed to the block path, into the block
+ * Land a paste the editor routed to the block path, into the block
  * it was made in, and offer to take it back.
  *
  * The editor sends the block's text before and after the selection (the
@@ -126,7 +126,7 @@ async function takeBack(
 /** Paste `payload` into the target block; see the module doc. */
 export function pasteIntoBlock(target: PasteIntoBlockTarget, payload: PastePayload): Promise<void> {
   // The block is blank until the paste answers, so an Escape meanwhile must
-  // not let the empty-block cleanup delete it from under the paste (#6952).
+  // not let the empty-block cleanup delete it from under the paste.
   return trackPendingSave(target.blockId, landPaste(target, payload))
 }
 

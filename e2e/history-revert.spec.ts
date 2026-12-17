@@ -22,7 +22,7 @@ import {
 test.describe.configure({ mode: 'serial' })
 
 /**
- * E2E tests for HistoryView batch revert (#137).
+ * E2E tests for HistoryView batch revert.
  *
  * Tests the full flow: perform mutations -> navigate to History ->
  * select entries -> confirm revert -> verify state changed.
@@ -220,7 +220,7 @@ test.describe('HistoryView batch revert @pages', () => {
     expect(await storedText(page, kept)).toBe('the edit to keep')
   })
 
-  // #6051 — reverting a page's delete is refused once a live page of the space
+  // Reverting a page's delete is refused once a live page of the space
   // holds its title: the toast names the title, and nothing is restored.
   test('reverting a delete onto a taken title says so and restores nothing', async ({ page }) => {
     const title = 'Taken title'
@@ -251,7 +251,7 @@ test.describe('HistoryView batch revert @pages', () => {
     await navigateToView(page, 'Trash')
     await expect(page.locator('[data-testid="trash-item"]', { hasText: title })).toHaveCount(1)
   })
-  // #7388 — a purged block's row never comes back, so reverting one of its ops
+  // A purged block's row never comes back, so reverting one of its ops
   // is refused, where it used to report success and append an op that changed nothing.
   test('reverting an op of a block purged from Trash is refused and appends nothing', async ({
     page,

@@ -16,14 +16,14 @@ import {
 } from './helpers'
 
 /**
- * Editing a block's dates through the two date pickers (#5735):
+ * Editing a block's dates through the two date pickers:
  *
  *   - The Agenda due-date chip opens `DateChipEditor` (`BlockListItem.tsx`):
  *     a natural-language input parsed by `parseDate` (`src/lib/parse-date.ts`),
  *     Enter applies the parsed date, Escape closes the popover unchanged.
- *   - The journal Due panel's task rows carry the same chip (#7040): a date
+ *   - The journal Due panel's task rows carry the same chip: a date
  *     set on an Overdue row, due or scheduled, moves the task to the Today
- *     tab (#7155 R7).
+ *     tab.
  *   - The toolbar Date menu's "Set scheduled date" opens `BlockDatePicker`; a calendar
  *     day becomes the block's scheduled date.
  *

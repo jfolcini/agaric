@@ -2,7 +2,7 @@
  * Tests for useQuickCaptureShortcut.
  *
  * The hook owns the quick-capture chord: lazy-init from
- * localStorage, storage-event rebinds, and — the #754 fix — a sequenced
+ * localStorage, storage-event rebinds, and — the fix — a sequenced
  * register/unregister IPC chain so StrictMode / HMR mount cycles can't
  * interleave the async calls and leave the chord dead.
  */

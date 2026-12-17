@@ -152,7 +152,7 @@ describe('useGraphZoom', () => {
     expect(select).toHaveBeenCalled()
   })
 
-  // #3308 finding 3 — d3 transitions are rAF-driven JS, so the global
+  // D3 transitions are rAF-driven JS, so the global
   // reduced-motion CSS rule cannot suppress them; the zoom callbacks must
   // consult `matchMedia` themselves and collapse the duration to 0.
   describe('prefers-reduced-motion (#3308)', () => {

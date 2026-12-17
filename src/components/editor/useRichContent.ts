@@ -95,7 +95,7 @@ export function useRichContent(
   // them would invalidate the memo on every parent render and defeat the
   // optimization.
   const resolveVersion = useResolveStore((s) => s.version)
-  // #6033 — the page's footnote numbering, worked out once per page; only a
+  // The page's footnote numbering, worked out once per page; only a
   // block that can hold a footnote reads it, so no other block re-renders when
   // the page's blocks change.
   const footnotes = usePageBlockStoreOptional((s) =>

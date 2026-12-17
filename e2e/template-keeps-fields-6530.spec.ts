@@ -15,7 +15,7 @@ import {
 } from './helpers'
 
 /**
- * #6530: `/template` copies a template block's task state, priority, due date
+ * `/template` copies a template block's task state, priority, due date
  * and properties, not its text alone, and one Ctrl+Z takes the whole insert
  * back. Every assertion reads the mock backend back.
  */

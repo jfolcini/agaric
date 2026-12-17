@@ -162,7 +162,7 @@ export function DonePanel({
   }, [blocks, currentSpaceId])
 
   // Re-expand the panel for a new day / space / filter. A block-property change
-  // keeps the user's choice (#5445).
+  // keeps the user's choice.
   useEffect(() => {
     // oxlint-disable-next-line react/set-state-in-effect -- re-expands the panel when the day, space or filter changes; `toggleCollapsed` also writes it, so it is user state, not derived; see #4407
     setCollapsed(false)
@@ -279,7 +279,7 @@ export function DonePanel({
       </CollapsiblePanelHeader>
 
       {!collapsed && (
-        // #1520 — roving tabindex: the focused `BlockListItem` row is
+        // Roving tabindex: the focused `BlockListItem` row is
         // the single tab stop (others are `tabIndex=-1`), so the
         // container must NOT carry `tabIndex={0}` or the list would
         // have a doubled keyboard model. The arrow-key handler stays

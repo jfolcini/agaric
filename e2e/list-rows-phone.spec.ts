@@ -108,7 +108,7 @@ test.describe('List rows on a phone @pages @mobile', () => {
     ).toBeLessThanOrEqual(resetBox.height / 2)
   })
 
-  // A row without content showed "· This device" alone on a second line (#7040).
+  // A row without content showed "· This device" alone on a second line.
   test('a History row without content is one line, its device on the meta line', async ({
     page,
   }) => {
@@ -182,7 +182,7 @@ test.describe('List rows on a phone @pages @mobile', () => {
   })
 
   // The touch ↑/↓ pill floats at the bottom of the view; the last row must
-  // clear it once the list is scrolled to its end (#7040).
+  // clear it once the list is scrolled to its end.
   test.describe('on a 412×915 phone', () => {
     test.use({ viewport: { width: 412, height: 915 } })
 

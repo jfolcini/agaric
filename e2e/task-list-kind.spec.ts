@@ -15,7 +15,7 @@ import {
 } from './helpers'
 
 /**
- * A task is a third list kind beside bulleted and numbered (#5691 D3), in
+ * A task is a third list kind beside bulleted and numbered, in
  * block mode and in page mode. A block holding a task state shows its
  * checkbox and no bullet, whatever list style it stores; making a bulleted
  * block a task clears its list style, and making a task bulleted clears its

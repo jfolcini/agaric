@@ -16,7 +16,7 @@
  *    `useFilterAnnouncementSettle`, which needs the post-grouping count
  *    and so runs later in `PageBrowser`.
  *
- * Extracted verbatim from `PageBrowser.tsx` (#1263). Pure move — same
+ * Extracted verbatim from `PageBrowser.tsx`. Pure move — same
  * effects, same deps, same timing, same announcement text.
  */
 
@@ -163,7 +163,7 @@ export function usePageBrowserFilters(currentSpaceId: string | null): UsePageBro
       return
     }
     const myReqId = ++aliasReqIdRef.current
-    // #5415 — no active space: nothing to resolve against, never dispatch.
+    // No active space: nothing to resolve against, never dispatch.
     if (currentSpaceId == null) {
       setAliasMatchId(null)
       return

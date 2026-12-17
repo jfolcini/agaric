@@ -130,7 +130,7 @@ const EDITOR_PROPS = {
     role: 'textbox',
     'aria-multiline': 'true',
     'aria-label': t('editor.blockEditorLabel'),
-    // The block's content runs and mirrors in the direction of its first strong letter (#7040).
+    // The block's content runs and mirrors in the direction of its first strong letter.
     dir: 'auto',
     // Soft-keyboard configuration for the prose-first block editor. Enter
     // creates a new block, so hint the keyboard's action key as "enter";
@@ -169,7 +169,7 @@ const INITIAL_CONTENT: Content = { type: 'doc', content: [{ type: 'paragraph' }]
 // applies to editors created afterwards (in practice: after an app reload) —
 // unlike the document-level listeners that route through
 // `matchesShortcutBinding` on every keydown. Pinned by the "shortcut bindings
-// are frozen at editor creation (#752)" test in
+// are frozen at editor creation" test in
 // `__tests__/use-roving-editor.test.ts`; live rebinding would need a
 // `handleKeyDown` plugin prop instead of a static keymap.
 
@@ -189,7 +189,7 @@ export const StrikeWithShortcut = Strike.extend({
 
 /** Highlight with configurable shortcut to toggle highlight. @internal Exported for testing. */
 export const HighlightWithShortcut = Highlight.extend({
-  // A highlight's colour (#6759): null is the theme's default. Drawn by
+  // A highlight's colour: null is the theme's default. Drawn by
   // `mark[data-highlight-color]` in index.css from its token pair.
   addAttributes() {
     return {
@@ -233,7 +233,7 @@ export const HeadingWithoutDefaultShortcuts = Heading.extend({
 /**
  * `name → value` for every attribute on `el`. Used to snapshot what a spec
  * render produced, so a later sync can tell the node view's OWN attributes
- * apart from whatever else has since written to the live element (#4356).
+ * apart from whatever else has since written to the live element.
  */
 function attributeMap(el: Element): Record<string, string> {
   const out: Record<string, string> = {}
@@ -517,7 +517,7 @@ export const PriorityShortcuts = Extension.create({
 })
 
 /**
- * Table cells hold paragraphs only (#6530): a Markdown
+ * Table cells hold paragraphs only: a Markdown
  * table row stores each cell as one line of inline text (`serializeTable`), so
  * a quote, list, heading or code block typed, pasted or toggled into a cell
  * stays its text instead of failing to save.
@@ -550,7 +550,7 @@ export interface ContentExtensionOptions {
 
 /**
  * The content nodes, marks, chips and pickers block mode's roving editor and
- * page mode's document (#5691) share, in the groups each places its own
+ * page mode's document share, in the groups each places its own
  * extensions between: `text` (paragraphs, marks), `lists` (quotes, lists),
  * `blocks` (rules, tables, code, headings, history), `inline` (links, math,
  * images) and `chips` (tags, page links and block refs, with their pickers).
@@ -590,7 +590,7 @@ export function contentExtensions(o: ContentExtensionOptions) {
     ParagraphTableHeader,
     ParagraphTableCell,
     TableMoveKeys,
-    // Code reads left to right in a right-to-left block too (#7040).
+    // Code reads left to right in a right-to-left block too.
     CodeBlockWithShortcut.configure({ lowlight, HTMLAttributes: { dir: 'ltr' } }),
     HeadingWithoutDefaultShortcuts.configure({ levels: [1, 2, 3, 4, 5, 6] }),
     HardBreak,
@@ -605,7 +605,7 @@ export function contentExtensions(o: ContentExtensionOptions) {
     MathBlock,
     // Markdown `![alt](url)` image (inline atom, broken-image fallback).
     Image,
-    // A `[^label]` footnote reference, numbered by the page (#6033).
+    // A `[^label]` footnote reference, numbered by the page.
     FootnoteRef.configure({
       ...(o.footnotes === undefined ? {} : { footnotes: o.footnotes }),
       onNavigate: o.onNavigate,
@@ -650,7 +650,7 @@ export function contentExtensions(o: ContentExtensionOptions) {
 type Search = (query: string) => PickerItem[] | Promise<PickerItem[]>
 
 /**
- * The `{{embed ` picker's targets (#4550), for both editors: one list covers
+ * The `{{embed ` picker's targets, for both editors: one list covers
  * both kinds, since a page IS a block in this data model, so
  * `{{embed ((ULID))}}` addresses either. Pages lead because "embed this page"
  * is the coarser, more common intent; block hits follow.
@@ -727,7 +727,7 @@ export interface MountOptions {
    * Where to place the caret after the mount focuses the editor.
    * `'end'` → end of the document (e.g. Backspace-delete landing in the
    * previous block); `'start'` → start; a `TextPoint` → where a click on the
-   * static block landed (#6562). Omitted → TipTap's default focus behaviour
+   * static block landed. Omitted → TipTap's default focus behaviour
    * (restore previous selection / document start).
    */
   cursorPlacement?: 'start' | 'end' | TextPoint | undefined
@@ -763,13 +763,13 @@ export interface RovingEditorHandle {
    */
   getMarkdown: () => string | null
   /**
-   * Split the document at the collapsed caret (#909). Returns the markdown
+   * Split the document at the collapsed caret. Returns the markdown
    * before and after the caret, or null when the editor is unmounted or the
    * selection is a non-collapsed range. Does NOT mutate the document.
    */
   splitAtCaret: () => { before: string; after: string } | null
   /**
-   * The text the leave-time flush classifies the edit against (#5160 D2): the
+   * The text the leave-time flush classifies the edit against: the
    * stored text, or the one `readAsTyped` gave.
    */
   originalMarkdown: string
@@ -1289,7 +1289,7 @@ export function useRovingEditor(options: RovingEditorOptions = {}): RovingEditor
   // (ProseMirror's splitBlock semantics; marks spanning the caret are carried
   // into each half by `doc.cut`). Returns null when there is no editor or the
   // selection is a range (a non-collapsed selection has no single split point).
-  // At the very end the tail is '' (#6547): `doc.cut` would keep an empty
+  // At the very end the tail is '': `doc.cut` would keep an empty
   // heading or quote there, serialised as `# ` / `> `, and the sibling Enter
   // creates past a heading's end is a paragraph.
   const splitAtCaret = useCallback((): { before: string; after: string } | null => {

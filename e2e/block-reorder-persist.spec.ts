@@ -15,8 +15,8 @@ import {
 } from './helpers'
 
 /**
- * A reorder by the drag handle, with the mouse and from the keyboard, as the backend stores it
- * (#7343). On `REAL_BACKEND_SPECS`: the move's position is the backend's to assign, which the
+ * A reorder by the drag handle, with the mouse and from the keyboard, as the backend stores it.
+ * On `REAL_BACKEND_SPECS`: the move's position is the backend's to assign, which the
  * mock's own `move_block` cannot show wrong.
  */
 

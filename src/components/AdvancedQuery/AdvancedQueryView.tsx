@@ -1,7 +1,7 @@
 /**
  * AdvancedQueryView — the dedicated advanced-query surface.
  *
- * A builder pane — the #1280 D3 recursive nested-boolean {@link FilterGroup}
+ * A builder pane — the recursive nested-boolean {@link FilterGroup}
  * tree (arbitrary And/Or/Not over filter leaves) — plus the D2 controls bar
  * (full-text / sort / group-by / aggregates), over a results pane that renders
  * the live `run_advanced_query` matches. The builder tree compiles to a wire
@@ -88,7 +88,7 @@ export function AdvancedQueryView({ onNavigate }: AdvancedQueryViewProps): React
   // Per-space working set (not persisted; see the store).
   const currentSpaceId = useSpaceStore((s) => s.currentSpaceId)
   const spaceKey = currentSpaceId ?? LEGACY_SPACE_KEY
-  // The #1280 D3 nested-boolean builder tree (root group) for this space.
+  // The nested-boolean builder tree (root group) for this space.
   const builder = useAdvancedQueryStore((s) =>
     selectAdvancedQueryBuilderForSpace(s, currentSpaceId),
   )

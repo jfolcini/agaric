@@ -1,8 +1,8 @@
 /**
- * Advanced query saved views (#5738): a saved query is listed after leaving
+ * Advanced query saved views: a saved query is listed after leaving
  * the view and coming back, Load restores its tree and results, rename and
  * delete stick, and another space does not list it. A view is a page carrying
- * the `saved_view` property (#6544), left out of the Pages list and the `[[`
+ * the `saved_view` property, left out of the Pages list and the `[[`
  * picker, and a deleted one waits in the Trash. Each is one surface's state
  * over IPC calls the mock models, so the mock lane shows it failing.
  *
@@ -96,7 +96,7 @@ test('a saved view is listed after leaving, loads, renames, deletes to the Trash
   await savedViews(page)
     .getByRole('button', { name: `Load "${VIEW}"` })
     .click()
-  // Loading folds the form under the query's summary (#7040).
+  // Loading folds the form under the query's summary.
   await expect(page.getByTestId('advanced-query-summary')).toHaveText('tag: work')
   await expect(resultRows(page)).toHaveText(WORK_ROWS)
   await openQueryForm(page)

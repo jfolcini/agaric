@@ -1,5 +1,5 @@
 /**
- * Targeted mutation-kill tests for `projectDepth` (issue #3142).
+ * Targeted mutation-kill tests for `projectDepth`.
  *
  * These construct `ProjectionSim` fixtures directly (both `sentinel` and
  * `normal` shapes) rather than going through `simulateProjection`, so each
@@ -268,7 +268,7 @@ describe('projectDepth — normal branch (dead zone + clamps)', () => {
 })
 
 /*
- * Equivalent mutants in `projectDepth` (issue #3765). Each is unkillable by
+ * Equivalent mutants in `projectDepth`. Each is unkillable by
  * construction, so no test is added for them:
  *
  * - tree-utils.ts:383:7 and 410:5 [EqualityOperator]

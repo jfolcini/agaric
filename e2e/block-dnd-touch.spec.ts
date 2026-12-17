@@ -1,5 +1,5 @@
 /**
- * E2E — TOUCH block rows: one hold, then the finger decides (#5332 item 10).
+ * E2E — TOUCH block rows: one hold, then the finger decides.
  *
  * Runs under an iPhone-class coarse-pointer + touch context so the product
  * takes its touch code paths:
@@ -107,7 +107,7 @@ test.describe('Block rows on touch (iPhone viewport) @editor @mobile', () => {
   // A hold on the row body (its static text) past 400 ms, then a vertical move
   // onto the row above, reorders via dnd-kit and records move_block. Drags
   // GS_2 onto GS_1 (the top row): only the first two rows hydrate reliably on
-  // the CI runner (#1045), and a 2-row reorder exercises the whole path.
+  // the CI runner, and a 2-row reorder exercises the whole path.
   test('hold, then move on the row body reorders the block and emits move_block', async ({
     page,
   }) => {

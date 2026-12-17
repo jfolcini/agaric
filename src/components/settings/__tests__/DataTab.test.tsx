@@ -1349,7 +1349,7 @@ describe('DataTab', () => {
 
   // A folder pick made through the Obsidian button flows through the
   // SAME `handleFileImport` path, so a vault-relative `.md` file is imported
-  // with its folder-relative path (the #1446 folder→namespace mapping), proving
+  // with its folder-relative path (the folder→namespace mapping), proving
   // the affordance is wired to the real import pipeline and not a dead button.
   it('imports a picked vault file through the Obsidian affordance (#2510)', async () => {
     mockImportMarkdown.mockResolvedValueOnce({
@@ -1379,7 +1379,7 @@ describe('DataTab', () => {
       expect(mockImportMarkdown).toHaveBeenCalledWith(
         '# Note',
         // The path below the picked folder drives the namespace
-        // mapping; the folder's own name is no part of it (#6277 decision 8).
+        // mapping; the folder's own name is no part of it.
         'Note.md',
         DEFAULT_TEST_SPACE.id,
         'Markdown',

@@ -1875,7 +1875,7 @@ describe('keyboard-config', () => {
         expect(validateBindingInput('Ctrl + E / Shift')).toBe('modifierOnly')
       })
 
-      // #3308 finding 2 — `parseChord` accepts ANY non-empty leftover as the
+      // `parseChord` accepts ANY non-empty leftover as the
       // key, so abbreviations the matcher compares literally against
       // `KeyboardEvent.key` (`esc` !== `escape`) used to validate clean and
       // save a dead override, silently costing the action its shortcut.

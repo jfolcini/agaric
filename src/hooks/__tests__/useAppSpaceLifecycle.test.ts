@@ -36,7 +36,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   document.documentElement.style.removeProperty('--accent-current')
   localStorage.clear()
-  // Only the #5373 suite below runs the text journal template deletion.
+  // Only the suite below runs the text journal template deletion.
   writePreference(PREFERENCES.spaceTextJournalTemplatesDeleted, true)
 
   // The hook's mount effect runs the resolve store's real

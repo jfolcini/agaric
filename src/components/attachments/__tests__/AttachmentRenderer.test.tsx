@@ -1286,7 +1286,7 @@ describe('AttachmentRenderer', () => {
       expect(caption.value).toBe('Old caption')
 
       // Deleting all text is an edit — the dirty flag must distinguish this
-      // deliberate clear from the never-touched '' of the #2214 race.
+      // deliberate clear from the never-touched '' of the race.
       fireEvent.change(caption, { target: { value: '' } })
       fireEvent.blur(caption)
 

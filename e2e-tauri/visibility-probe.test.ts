@@ -131,7 +131,7 @@ describe('probeVisibilityInPage', () => {
   })
 
   it('names the hiding ANCESTOR, and reports checkVisibility() verbatim beside it', () => {
-    // The #4428 failure itself: the tag was in the DOM, an ancestor
+    // The failure itself: the tag was in the DOM, an ancestor
     // view-transition wrapper was stuck at opacity-0.
     document.body.innerHTML = `
       <div class="view-transition" style="opacity: 0">

@@ -4,9 +4,9 @@
  * This is the inner render of `EditableBlock`'s editor `<section>`: the
  * selection bubble menu, the `EditorContent` portal that hosts the roving
  * ProseMirror view, and the drag-drop hint. The formatting toolbar it hands to
- * the view (`useViewToolbar`), which shows one for the whole view (#6562). It is imported ONLY
+ * the view (`useViewToolbar`), which shows one for the whole view. It is imported ONLY
  * by the lazily-loaded editor-runtime chunk (`RovingEditorHost`), so none of its
- * `@tiptap/*` imports reach the cold-start path (#2939).
+ * `@tiptap/*` imports reach the cold-start path.
  *
  * `EditableBlock` renders this via `EditorSurfaceContext`; it never imports this
  * module directly.

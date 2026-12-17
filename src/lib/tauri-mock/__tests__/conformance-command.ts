@@ -1,5 +1,5 @@
 /**
- * The MUTATING-command leg of the #763 conformance harness (TS /
+ * The MUTATING-command leg of the conformance harness (TS /
  * tauri-mock side). Twin of
  * `src-tauri/tests/command_integration/conformance_command.rs`, which carries
  * the rationale.
@@ -242,7 +242,7 @@ const RETURN_SHAPE: Readonly<Record<string, ReturnShape>> = {
     rows: 'created',
   },
   merge_blocks: { idKey: 'id', attrs: ['content'], lists: [], rows: 'block' },
-  // #5140 Phase 3a — the same row list as `create_blocks_batch`: the root copy,
+  // The same row list as `create_blocks_batch`: the root copy,
   // then its descendants in pre-order, so the order is pinned with the rows.
   duplicate_block: {
     idKey: 'id',
@@ -250,7 +250,7 @@ const RETURN_SHAPE: Readonly<Record<string, ReturnShape>> = {
     lists: [],
     rows: 'blocks',
   },
-  // #5140 Phase 3b — the same row list again: the pages and tags the paste
+  // The same row list again: the pages and tags the paste
   // created, then the pasted blocks in document order, so the placement after
   // the anchor and the nesting are pinned with the rows.
   paste_blocks: {
@@ -259,7 +259,7 @@ const RETURN_SHAPE: Readonly<Record<string, ReturnShape>> = {
     lists: [],
     rows: 'blocks',
   },
-  // #5140 Phase 4a — a COUNT envelope with no row identity. `moved` is left
+  // A COUNT envelope with no row identity. `moved` is left
   // out: which blocks of a reordered group move is the backend's
   // longest-in-order choice, and the mock only approximates it; the snapshot
   // pins where they land. The names and warnings are grammar the mock does not
@@ -417,7 +417,7 @@ function declared(
 }
 
 /**
- * The #3946 declaration discipline over a command outcome, mirror of
+ * The declaration discipline over a command outcome, mirror of
  * `check_declaration` in the Rust twin: both arms or neither, for the kind AND
  * for the `ValidationCode`.
  */

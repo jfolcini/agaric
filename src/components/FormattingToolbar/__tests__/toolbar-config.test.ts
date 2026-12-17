@@ -272,7 +272,7 @@ describe('createRefsAndBlocks', () => {
     ])
   })
 
-  // #213 PR 4 — block-ref creation parity (mirrors the page-link button).
+  // Block-ref creation parity (mirrors the page-link button).
   describe('insertBlockRef button', () => {
     it('inserts the "((" trigger when there is no selection', () => {
       const editor = {

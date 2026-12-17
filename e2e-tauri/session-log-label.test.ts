@@ -6,7 +6,7 @@
 // `visibility-probe.test.ts` for why unit tests for `wdio.conf.ts` live under
 // `e2e-tauri/` instead of `src/__tests__/`. Split into a sibling file rather
 // than added to `visibility-probe.test.ts` because that file is scoped to the
-// on-failure VISIBILITY diagnostic (#4428) — its own header comment says so —
+// on-failure VISIBILITY diagnostic — its own header comment says so —
 // and this is a different concern: the log-rescue LABEL namespace `afterTest`
 // and `afterSession` share.
 //

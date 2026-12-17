@@ -1,5 +1,5 @@
 /**
- * Tests for the #4298 device-name display precedence.
+ * Tests for the device-name display precedence.
  *
  * The precedence is three levels deep and every level is reachable in normal
  * use, which is exactly why it lives in one helper: a `??` chain repeated at

@@ -229,7 +229,7 @@ describe('BlockDatePicker', () => {
   })
 })
 
-// #5931 — on a phone the picker is a bottom sheet (`useDialogOrSheet`).
+// On a phone the picker is a bottom sheet (`useDialogOrSheet`).
 describe('BlockDatePicker on a phone', () => {
   const onSelect = vi.fn()
   const onClose = vi.fn()

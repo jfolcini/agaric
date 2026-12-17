@@ -1,7 +1,7 @@
 // ---------------------------------------------------------------------------
 // An agent made in Settings reaches the vault through `agaric-mcp` with the
 // mode and spaces it was given, its writes carry its name, and revoking it or
-// Disconnect all shuts it out (#5667, #5759).
+// Disconnect all shuts it out.
 //
 // Settings › Agent access makes the agent; the real bridge, given its token,
 // reads and writes over the app's socket; Revoke in the same list refuses the

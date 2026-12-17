@@ -331,7 +331,7 @@ describe('mdFilesToUnits', () => {
 
     const loaded = await unit?.load()
     // The path below the picked folder drives the namespace mapping;
-    // the folder's own name is no part of the title (#6277 decision 8).
+    // the folder's own name is no part of the title.
     expect(loaded?.path).toBe('note.md')
     expect(loaded?.vaultFiles).toHaveLength(1)
     expect(loaded?.vaultFiles?.[0]?.path).toBe('assets/diagram.png')

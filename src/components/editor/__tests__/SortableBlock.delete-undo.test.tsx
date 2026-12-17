@@ -1,6 +1,6 @@
 /**
  * The context menu's Delete takes the swipe delete's "Block deleted · Undo"
- * toast (#6547): one rule for every explicit delete of a block.
+ * toast: one rule for every explicit delete of a block.
  */
 
 import { invoke } from '@tauri-apps/api/core'

@@ -1,5 +1,5 @@
 /**
- * Tests for the Import card's merge question (#6277 decision 7): picking a
+ * Tests for the Import card's merge question: picking a
  * Markdown file whose title names an existing page lists that page in a
  * dialog before anything imports, and only a confirm runs the import.
  */

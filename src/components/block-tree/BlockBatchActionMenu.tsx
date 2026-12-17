@@ -28,7 +28,7 @@ interface BlockBatchActionMenuProps {
   batchDeleteConfirm: boolean
   onBatchSetTodo: (state: string | null) => void | Promise<void>
   /**
-   * #1734 — cycle priority across the whole selection. Mirrors the bulk
+   * Cycle priority across the whole selection. Mirrors the bulk
    * priority path already in the right-click context menu so the discoverable
    * toolbar doesn't teach a lower capability ceiling. Optional: omitted callers
    * (e.g. tests / surfaces without a priority handler) simply hide the button.

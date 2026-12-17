@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 /**
- * #4959 — focus-move re-render scoping.
+ * Focus-move re-render scoping.
  *
  * `BlockListRenderer` used to forward the page-wide `focusedBlockId` to every
  * `SortableBlockWrapper`. That value is identical for all N rows and changes on
@@ -10,7 +10,7 @@
  * Passing the derived boolean `isFocused` instead makes the memo hold for the
  * (N − 2) bystander rows.
  *
- * Same probe as `BlockListRendererDragRerender.test.tsx` (#1267): the mocked
+ * Same probe as `BlockListRendererDragRerender.test.tsx`: the mocked
  * leaf `SortableBlock` is a plain function, so a bump in its render count means
  * the memoized wrapper above it actually re-rendered.
  */

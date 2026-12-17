@@ -4,7 +4,7 @@
  *   - search builder `StateFilterForm`   (`state:` / `not-state:`)
  *   - backlink category `BacklinkStateFilterForm` (`TodoState`)
  *
- * Issue #1647 follow-up — the maintainer decided to UNIFY the search
+ * The maintainer decided to UNIFY the search
  * "State" and backlink "Status" vocabularies into one source of truth so
  * they can never drift again. Previously search used the full
  * autocomplete state set while backlink kept a TODO/DOING/DONE

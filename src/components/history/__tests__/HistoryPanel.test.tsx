@@ -76,7 +76,7 @@ function setupInvokeRouter(handlers: Record<string, (args: unknown) => unknown>)
 
 beforeEach(() => {
   vi.clearAllMocks()
-  // Isolate the module-level TanStack singleton between tests (#2634): clear
+  // Isolate the module-level TanStack singleton between tests: clear
   // cached pages so each render refetches through the mocked IPC.
   queryClient.clear()
   useUndoStore.setState({ pages: new Map() })
@@ -788,7 +788,7 @@ describe('HistoryPanel', () => {
           id: 'BLOCK001',
           block_type: 'content',
           content: 'Old content',
-          // #2468 — editBlock resolves WithOps<BlockRow>; the restore threads
+          // EditBlock resolves WithOps<BlockRow>; the restore threads
           // these refs into the undo store (ref-addressed undo entry).
           op_refs: [{ device_id: 'DEVICE01', seq: 77 }],
         }),
@@ -834,7 +834,7 @@ describe('HistoryPanel', () => {
           id: 'BLOCK001',
           block_type: 'content',
           content: 'Old content',
-          // #2468 — editBlock resolves WithOps<BlockRow>; the restore threads
+          // EditBlock resolves WithOps<BlockRow>; the restore threads
           // these refs into the undo store (ref-addressed undo entry).
           op_refs: [{ device_id: 'DEVICE01', seq: 77 }],
         }),
@@ -913,7 +913,7 @@ describe('HistoryPanel', () => {
 
       await waitFor(() => {
         expect(useUndoStore.getState().pages.get('PAGE_1')).toEqual({
-          // #2468 — the restore edit becomes the next undo target, addressed
+          // The restore edit becomes the next undo target, addressed
           // by the op ref the edit_block response carried.
           undoStack: [{ refs: [{ device_id: 'DEVICE01', seq: 77 }], at: expect.any(Number) }],
           redoStack: [],
@@ -962,7 +962,7 @@ describe('HistoryPanel', () => {
       })
       await waitFor(() => {
         expect(useUndoStore.getState().pages.get('PAGE_1')).toEqual({
-          // #2468 — see above: the toast-Undo edit is itself ref-addressed.
+          // See above: the toast-Undo edit is itself ref-addressed.
           undoStack: [{ refs: [{ device_id: 'DEVICE01', seq: 77 }], at: expect.any(Number) }],
           redoStack: [],
           undoDepth: 0,

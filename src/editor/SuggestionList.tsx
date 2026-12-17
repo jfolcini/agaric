@@ -215,7 +215,7 @@ export const SuggestionList = ({
   }, [items, hasCategories])
 
   if (items.length === 0) {
-    // #213 PR 2 — the block-ref search ('((') returns [] for queries under
+    // The block-ref search ('((') returns [] for queries under
     // 2 chars (useBlockResolve `searchBlockRefs`), which reads as "broken"
     // rather than "keep typing". Distinguish that below-threshold case from
     // a genuine no-match and tell the user to keep going. Mirror the

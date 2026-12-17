@@ -1,5 +1,5 @@
 /**
- * The block menu's *Read aloud* row (#5745): offered where the backend speaks through the
+ * The block menu's *Read aloud* row: offered where the backend speaks through the
  * webview, reading the block with its descendants (or a block selection) from the page store.
  */
 

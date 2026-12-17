@@ -9,7 +9,7 @@ import {
 } from './helpers'
 
 /**
- * #5160 D17 — Escape keeps the typed text, leaves editing and selects the
+ * Escape keeps the typed text, leaves editing and selects the
  * block; a second Escape clears the selection, and page-level Ctrl+Z undoes
  * the edit. Every text assertion that matters is re-read after `reopenPage`,
  * which reloads the page from the mock backend.
@@ -43,7 +43,7 @@ test.describe('Escape keeps the text (#5160 D17) @editor', () => {
 
     await expect(page.locator('[data-testid="block-editor"]')).toHaveCount(0)
     await expect(selected).toHaveCount(1)
-    // One selected block brings no batch bar (#6547).
+    // One selected block brings no batch bar.
     await expect(page.getByTestId('batch-toolbar')).toHaveCount(0)
     await expect(row).toHaveText(EDITED)
 

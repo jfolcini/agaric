@@ -1,14 +1,14 @@
 // @vitest-environment jsdom
 
 /**
- * #1267 — drag re-render scoping.
+ * Drag re-render scoping.
  *
  * Proves the per-move DnD state no longer fans out to every row. During a drag,
  * `projected` is a fresh reference on every pointer move; previously
  * BlockListRenderer forwarded it as a prop to every `SortableBlockWrapper`, so
  * the per-row `React.memo` could never short-circuit and ALL visible rows
  * re-rendered on every move. The fix routes the per-move state through a
- * per-id-subscribed `DragStateStore` (mirroring the #1067 viewport store), so
+ * per-id-subscribed `DragStateStore` (mirroring the viewport store), so
  * only the rows whose derived snapshot actually changes (the previous over-row,
  * the new over-row, and the active row) re-render.
  *
@@ -102,7 +102,7 @@ function projection(depth: number): Projection {
  * state (`projected` / `overId` / `dropAfter`) keeps stable identity across
  * rerenders — exactly the production invariant mid-drag (`visibleItems`,
  * `viewport`, `rovingEditor`, the Sets are all stable while only the pointer
- * moves). This isolates the variable under test: without the #1267 fix, the
+ * moves). This isolates the variable under test: without the fix, the
  * fresh `projected` reference alone re-renders every row.
  */
 function makeStableBase(activeId: string, ids: string[]) {
@@ -142,7 +142,7 @@ describe('BlockListRenderer drag re-render scoping (#1267)', () => {
     rerender(<BlockListRenderer {...base} overId="BLK_C" projected={projection(0)} />)
 
     // Bystander row D did NOT re-render despite the fresh `projected` reference —
-    // the #1267 win (pre-fix this would have bumped to 2 like every other row).
+    // the win (pre-fix this would have bumped to 2 like every other row).
     expect(renderCounts.get('BLK_D')).toBe(before.D)
 
     // The two over-rows DID update (B lost the indicator, C gained it).

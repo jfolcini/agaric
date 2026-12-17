@@ -1,5 +1,5 @@
 /**
- * E2E — first-run Welcome modal (#5741): shown on a fresh vault, dismissed with
+ * E2E — first-run Welcome modal: shown on a fresh vault, dismissed with
  * "Get started", and not shown on the next launch.
  *
  * In `e2e/` because the whole contract is frontend: the onboarding flag lives in

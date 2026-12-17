@@ -325,7 +325,7 @@ describe('pageFilterSummary', () => {
 })
 
 /**
- * #4553 review — the BLOCKING finding's class guard.
+ * The BLOCKING finding's class guard.
  *
  * `vocab.test.ts` pins the operator TABLE (`ALL_PROPERTY_OPS` is exhaustive
  * over the bindings union, arity is classified for every member). Nothing

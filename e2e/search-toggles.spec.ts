@@ -148,7 +148,7 @@ test.describe('Search backend-error surface @search', () => {
     clearConsoleErrors(page)
   })
 
-  // #2251 — an invalid regex surfaces inline. The injection is the
+  // An invalid regex surfaces inline. The injection is the
   // structured `{ kind: 'validation', code: 'InvalidRegex' }` wire object a
   // real backend rejection carries, so the panel's code-discriminated
   // `regexError` lights up `search-inline-error` and the body error-state

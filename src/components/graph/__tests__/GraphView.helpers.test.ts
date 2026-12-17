@@ -17,7 +17,7 @@ import { applyGraphFilters } from '@/lib/graph-filters'
 const mockedInvoke = vi.mocked(invoke)
 
 /**
- * Wrap raw edges in the #2298 `PageLinksResponse` count-then-cap envelope
+ * Wrap raw edges in the `PageLinksResponse` count-then-cap envelope
  * (uncapped by default — `total` = edge count, `truncated` = false).
  */
 function linksOf(
@@ -295,7 +295,7 @@ describe('fetchGraphData', () => {
     expect(result.edgesTruncated).toBe(false)
   })
 
-  // #3314 finding 3 — `countBacklinks` only sees the (possibly-capped)
+  // `countBacklinks` only sees the (possibly-capped)
   // `edges` array. Above the cap the backend drops the WEAKEST edges
   // first, so a page with one inbound link can be cut entirely and get
   // miscounted as a true zero rather than "unknown". The fix: when the

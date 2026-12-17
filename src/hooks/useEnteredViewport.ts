@@ -2,7 +2,7 @@ import type React from 'react'
 import { useCallback, useState } from 'react'
 
 /**
- * One-shot viewport gate (#758 item 5): returns `true` once the
+ * One-shot viewport gate: returns `true` once the
  * referenced element has entered the viewport (+ `rootMargin` buffer), then
  * stays `true` — no flip-back, so a brief scroll away doesn't tear down what
  * the caller mounted. `enabled === false` starts entered (eager path).

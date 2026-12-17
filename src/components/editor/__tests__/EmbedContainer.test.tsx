@@ -113,7 +113,7 @@ function installBackend(): void {
         return toRow(b)
       },
       load_page_subtree: (args) => subtreeOf(args['rootBlockId'] as string),
-      // The embed reads its rows' properties in one batch (#6747); these rows carry none.
+      // The embed reads its rows' properties in one batch; these rows carry none.
       get_batch_properties: () => ({}),
       edit_block: (args) => {
         const b = graph.get(args['blockId'] as string)
@@ -511,7 +511,7 @@ describe('container interaction', () => {
     })
   })
 
-  // Review note 3 (#4572): `aria-expanded` used to live only on the
+  // Review note 3: `aria-expanded` used to live only on the
   // tabIndex={-1} collapse button. The container is the element that is
   // ACTUALLY focused when Space fires (see the test above), so it is the
   // container's own `aria-expanded` a screen reader announces a change on —
@@ -581,7 +581,7 @@ describe('container interaction', () => {
     expect(localStorage.getItem(embedKey)).toBe(JSON.stringify(['HOST_SIBLING']))
   })
 
-  // #3881 — the stored value is a `string[]`, and it comes back out of
+  // The stored value is a `string[]`, and it comes back out of
   // `JSON.parse` as `any`. `PREFERENCES.embedCollapse` therefore parses
   // through `parseStringArray`, which CHECKS the shape rather than asserting
   // it. Without that check a stale entry from an older schema (the boolean

@@ -1,5 +1,5 @@
 /**
- * The Advanced query board (#6542): a State grouping laid out as one column
+ * The Advanced query board: a State grouping laid out as one column
  * per task state. Each column runs the mock's flat `run_advanced_query` path
  * with its own `State` leaf, so a column that selects the wrong blocks, or a
  * board that keeps the list's single query, shows up here as cards in the

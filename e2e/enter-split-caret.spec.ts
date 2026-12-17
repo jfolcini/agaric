@@ -12,7 +12,7 @@ import {
 
 /**
  * Enter in the middle of a block leaves the caret at the start of the block it
- * splits off (#6810), where every outliner puts it: what is typed next goes
+ * splits off, where every outliner puts it: what is typed next goes
  * before the moved text, and a Backspace joins the two blocks back.
  */
 

@@ -200,7 +200,7 @@ describe('handlePaste — code-block context guard', () => {
   })
 })
 
-// #3277 finding 4 — the usability check (`handlePaste`'s synchronous
+// The usability check (`handlePaste`'s synchronous
 // `isUsableHtml` gate) and the conversion (`convertAndInsert`'s DOM walk)
 // used to independently `DOMParser().parseFromString()` the SAME clipboard
 // HTML string, so every usable-HTML paste parsed the payload twice. Runs the

@@ -1,6 +1,6 @@
 /**
  * useZoomPan — the zoom-and-pan surface shared by the image lightbox and the
- * diagram viewer (#294 item 7).
+ * diagram viewer.
  *
  * `zoom` is a scale factor and `pan` a CSS-px translation applied before it.
  * The zoomed element takes `style` and `setNode`; the element that receives

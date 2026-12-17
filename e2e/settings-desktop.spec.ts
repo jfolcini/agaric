@@ -1,5 +1,5 @@
 /**
- * E2E — Settings at a desktop width (#7040 D5): the section nav stays in view
+ * E2E — Settings at a desktop width: the section nav stays in view
  * while the content scrolls, its active item reads apart from a hovered one,
  * card headings share one size, the Keyboard rows give their labels the width,
  * and a Properties row draws its metadata chips one way.

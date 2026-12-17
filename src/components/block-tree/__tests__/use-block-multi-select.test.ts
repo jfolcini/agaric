@@ -34,7 +34,7 @@ const wrapper = ({ children }: { children: ReactNode }) =>
   createElement(PageBlockContext.Provider, { value: pageStore }, children)
 
 const originalOnNewAction = useUndoStore.getState().onNewAction
-// #4534 — the undo/redo restore tests stub `undo` (the real one drives the
+// The undo/redo restore tests stub `undo` (the real one drives the
 // ref-addressed op-log through several IPCs; what is under test is the
 // name-cache fan-out `performPageUndo` runs AFTER it settles). Restored here
 // alongside `onNewAction` so a stub can never leak into a later file.
@@ -56,7 +56,7 @@ function makeDefaultParams(overrides?: Partial<Parameters<typeof useBlockMultiSe
     clearSelected: vi.fn(),
     rootParentId: 'PAGE_1' as string | null,
     pageStore,
-    // #4524 — the ORIGIN space every name-cache eviction is scoped to.
+    // The ORIGIN space every name-cache eviction is scoped to.
     currentSpaceId: 'SPACE_TEST' as string | null,
     t: vi.fn((key: string) => key) as unknown as TFunction,
     ...overrides,
@@ -77,7 +77,7 @@ function batchIds(args: Record<string, unknown>): string[] {
  * specific counts to exercise the affected-count branch in the toast logic,
  * and anything else the hook reaches for fails by name.
  *
- * #4480 — `delete_blocks_by_ids` replies with a `BatchDeleteResponse`, not a
+ * `delete_blocks_by_ids` replies with a `BatchDeleteResponse`, not a
  * bare count. The default fixtures are content blocks, so the page cohort is
  * empty.
  */
@@ -452,14 +452,14 @@ describe('useBlockMultiSelect handleBatchDelete', () => {
       await result.current.handleBatchDelete()
     })
 
-    // #6547: the toast carries the Undo, as a single block's delete does.
+    // The toast carries the Undo, as a single block's delete does.
     expect(vi.mocked(toast.success)).toHaveBeenCalledWith(
       'blockTree.deletedMessageUndo',
       expect.objectContaining({ action: expect.objectContaining({ label: 'action.undo' }) }),
     )
   })
 
-  // #6547 — the Undo takes back exactly the deletes this batch appended, by
+  // The Undo takes back exactly the deletes this batch appended, by
   // the refs the delete returned.
   it("the toast's Undo takes back the batch's deletes by their refs and reloads the page", async () => {
     pageStore.setState({
@@ -501,7 +501,7 @@ describe('useBlockMultiSelect handleBatchDelete', () => {
     expect(load).toHaveBeenCalledTimes(1)
   })
 
-  // #2653 — the backend recursive CTE soft-deletes every selected root AND its
+  // The backend recursive CTE soft-deletes every selected root AND its
   // whole subtree, but the selection only ever carries the explicitly-clicked
   // parent ids (never their collapsed/hidden children). The FE reconcile must
   // therefore splice out the parents' non-selected descendants too, or they
@@ -630,7 +630,7 @@ describe('useBlockMultiSelect handleBatchDelete', () => {
     expect(result.current.batchDeleteConfirm).toBe(false)
   })
 
-  // #5246 — a chip to a deleted root, to a child it took along, or to a page
+  // A chip to a deleted root, to a child it took along, or to a page
   // the cascade swept renders deleted; a chip to a surviving row stays live.
   it('marks the deleted subtrees and the cascaded pages deleted in the resolve cache', async () => {
     useSpaceStore.setState({ currentSpaceId: 'SPACE_TEST' })
@@ -928,7 +928,7 @@ describe('useBlockMultiSelect undo notifications', () => {
     expect(onNewActionSpy).not.toHaveBeenCalled()
   })
 
-  // C4 (#217): batch delete appends DeleteBlock ops to the page op-log,
+  // C4: batch delete appends DeleteBlock ops to the page op-log,
   // so the toast advertises Ctrl+Z. The new action carries their refs and
   // resets the redo stack, so the advertised undo lands on a clean slate.
   it('calls onNewAction with the refs after successful batch delete', async () => {
@@ -1114,7 +1114,7 @@ describe('useBlockMultiSelect callback stability (#)', () => {
   })
 })
 
-// #4524 — until now this hook published NOTHING to the name-change bus: not
+// Until now this hook published NOTHING to the name-change bus: not
 // the selected roots, not the descendants the backend cascade swept. The `[[`
 // picker's per-space page cache is filled once from `list_all_pages_in_space`
 // and has no other delete signal, so a page trashed from the block tree went
@@ -1123,7 +1123,7 @@ describe('useBlockMultiSelect callback stability (#)', () => {
 // the Pages-view batch toolbar has published for since #4007.
 //
 // Read these alongside `PageBrowserBatchToolbar.test.tsx`'s
-// `batch trash — cascaded nested pages (#4480)` describe, whose shape they
+// `batch trash — cascaded nested pages` describe, whose shape they
 // follow. The one deliberate divergence is the page-subset filter: the
 // toolbar's selection is pages by construction, this one is mostly CONTENT
 // rows, and publishing those would both waste O(listeners x pages) per id and
@@ -1181,7 +1181,7 @@ describe('useBlockMultiSelect handleBatchDelete — name-cache fan-out (#4524)',
   //   * the selected roots scoped to anything but the origin space →
   //     `spaceId` mismatch.
   //
-  // #4558 — the CASCADED id is published space-lessly (`spaceId: null`) while
+  // The CASCADED id is published space-lessly (`spaceId: null`) while
   // the selected root keeps `SPACE_TEST`.
   it('evicts the selected page roots AND the nested pages the cascade swept, and nothing else', async () => {
     pageStore.setState({
@@ -1211,7 +1211,7 @@ describe('useBlockMultiSelect handleBatchDelete — name-cache fan-out (#4524)',
     }
   })
 
-  // #4391 — the event must carry the space the user ACTED in, which is the
+  // The event must carry the space the user ACTED in, which is the
   // prop closed over when React handed the click its callback, NOT a fresh
   // `useSpaceStore.getState()` read taken after the IPC settles. Those two
   // diverge exactly when the user switches spaces mid-delete, and this drives
@@ -1397,7 +1397,7 @@ describe('useBlockMultiSelect handleBatchDelete — name-cache fan-out (#4524)',
     }
   })
 
-  // #4391 — with no active space there is nothing to scope a per-id event to.
+  // With no active space there is nothing to scope a per-id event to.
   it('publishes nothing for a removed page when there is no active space', async () => {
     pageStore.setState({
       blocks: [makeBlock({ id: 'P_ROOT', block_type: 'page', depth: 0 })],
@@ -1511,7 +1511,7 @@ describe('useBlockMultiSelect handleBatchDelete — name-cache fan-out (#4524)',
     expect(idsAfter).toContain('P_STAYS')
   })
 
-  // #4558 — the cascaded child in ANOTHER SPACE, the block-tree arm of the
+  // The cascaded child in ANOTHER SPACE, the block-tree arm of the
   // defect the two delete arms the issue names share.
   it("a cascaded child in another space is evicted from THAT space's [[ cache", async () => {
     // The user is looking at SPACE_OTHER; these are its pages.
@@ -1561,7 +1561,7 @@ describe('useBlockMultiSelect handleBatchDelete — name-cache fan-out (#4524)',
     expect(idsAfter).toContain('P_STAYS_OTHER')
   })
 
-  // ── The restore half of the pair (#4534) ────────────────────────────────
+  // ── The restore half of the pair ────────────────────────────────
   //
   // The eviction above is only half a feature: `handleBatchDelete` marks the
   // batch undoable two lines later (`onNewAction`) and the toast it raises

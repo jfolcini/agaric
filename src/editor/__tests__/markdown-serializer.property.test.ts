@@ -55,7 +55,7 @@ const NUM_RUNS = 500
 const INTERESTING_CHARS = 'abcXY 012*`#[\\]()_|~=<>u'
 
 /**
- * Multi-character tokens for the #898 alphabet extension — the non-CommonMark
+ * Multi-character tokens for the alphabet extension — the non-CommonMark
  * delimiter families behind the #710/#711 corruption set. Splicing them in as
  * atomic units (rather than relying on the single-char alphabet to randomly
  * assemble them) makes fast-check reliably explore the mark-delimiter
@@ -392,7 +392,7 @@ function normalizeParagraphNode(p: ParagraphNode): ParagraphNode {
  * This is what the parser naturally does — it never produces split text nodes
  * with identical marks. We need this to compare generated docs with parsed
  * docs. Recurses into ordered-list items and table cells (reachable since
- * the #710 alphabet extension added `1. ` / `|` tokens) — e.g. two adjacent
+ * the alphabet extension added `1. ` / `|` tokens) — e.g. two adjacent
  * same-href link nodes in a list item serialize as ONE `[text](url)` and
  * reparse as a single merged node.
  */
@@ -517,7 +517,7 @@ function paragraphStartsWithAmbiguousSyntax(block: ParagraphNode): boolean {
 }
 
 /**
- * The #5160 N9 trigger — see the call site above, and `fitMarksToFlanking` in
+ * The N9 trigger — see the call site above, and `fitMarksToFlanking` in
  * `markdown-serialize.ts` for the production original this mirrors. In these
  * docs the only flanking delimiters are bold and italic, so each mark
  * boundary between two nodes emits one `*` run; every atom (a tag, a page
@@ -1146,7 +1146,7 @@ describe('hasStructuralAmbiguity helpers', () => {
 /**
  * A golden corpus of realistic *stored* markdown — the shape of strings that
  * actually live in the database/content layer. Each snippet exercises one or
- * more of the constructs the #898 alphabet extension targets: headings,
+ * more of the constructs the alphabet extension targets: headings,
  * ordered / unordered lists, tables, strike / highlight / underline, links,
  * inline code & code blocks, blockquotes, nested marks, and hard breaks.
  *
@@ -1215,7 +1215,7 @@ const GOLDEN_CORPUS: readonly string[] = [
 
 describe('serializer idempotence firewall: serialize(parse(x)) is a byte-for-byte fixed point (#711)', () => {
   /**
-   * The #711 "zero-edit rewrite" guarantee at the serializer boundary: once a
+   * The "zero-edit rewrite" guarantee at the serializer boundary: once a
    * stored string has been normalized by one parse→serialize pass, a SECOND
    * pass must be byte-identical. If this ever drifts, opening-and-closing a
    * document silently rewrites its bytes — the exact corruption class behind
@@ -1243,7 +1243,7 @@ describe('serializer idempotence firewall: serialize(parse(x)) is a byte-for-byt
 })
 
 /**
- * The #5160 corpus: real-shaped documents from each tool Agaric imports from,
+ * The corpus: real-shaped documents from each tool Agaric imports from,
  * committed for the Rust grammar's snapshot (`corpus_documents_read_as_snapshotted`
  * in `import/tests.rs`). The editor reads the same text: what it stores must read
  * back as what it read, and be a fixed point from there.

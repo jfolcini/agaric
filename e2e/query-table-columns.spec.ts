@@ -1,5 +1,5 @@
 /**
- * #6544 — a query table shows the columns the user picked, in the order they
+ * A query table shows the columns the user picked, in the order they
  * picked, and the choice is stored in the query block itself.
  *
  * Seed data: BLOCK_MTG_1 carries context=@office, project=alpha and

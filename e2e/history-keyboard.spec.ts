@@ -3,7 +3,7 @@ import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import { expect, navigateToView, seedSearchBlocks, test, waitForBoot } from './helpers'
 
 /**
- * Keyboard cursor in the History list (#5737).
+ * Keyboard cursor in the History list.
  *
  * The list is virtualised, so a jump (End, PageDown) lands on a row the
  * window has not mounted yet. Each step asserts the cursor row exists, is the

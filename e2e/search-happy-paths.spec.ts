@@ -1,5 +1,5 @@
 /**
- * E2E — search happy paths (#5738): Enter commits a search without waiting
+ * E2E — search happy paths: Enter commits a search without waiting
  * for the debounce, and searches again on an unchanged query; a result click
  * opens its page with the block scrolled into view and focused; and the
  * palette's Toggle sidebar and Keyboard shortcuts entries. Each step is one
@@ -98,7 +98,7 @@ test('clicking a result opens its page with the block in view and focused @searc
   await expect(page.locator('[aria-label="Page title"]')).toHaveText('Projects')
   const row = page.locator(`[data-testid="sortable-block"][data-block-id="${target}"]`)
   await expect(row).toBeInViewport()
-  // Centred, not left on the fold, where rows rendering above it push it out of view (#7473).
+  // Centred, not left on the fold, where rows rendering above it push it out of view.
   await expect
     .poll(() =>
       row.evaluate((el) => {

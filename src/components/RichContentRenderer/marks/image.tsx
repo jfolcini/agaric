@@ -14,10 +14,10 @@ import { parseImageAlt } from '@/lib/image-alt-size'
  * #4711 collapse toggle and applies the external-image load policy + per-host
  * allowlist: external `http(s)` images are withheld (placeholder, no
  * network) until the policy/allowlist permits them; local / `data:` / `blob:` /
- * `asset:` / same-origin images load directly and keep the #1434 broken-image
+ * `asset:` / same-origin images load directly and keep the broken-image
  * fallback on load error.
  *
- * The #4711 collapse toggle is a `<button>`, so it is rendered ONLY when the
+ * The collapse toggle is a `<button>`, so it is rendered ONLY when the
  * surface is interactive. `ResultCard` wraps its whole row in a native button
  * and passes `interactive: false` for exactly this reason (see its
  * "keep chips inert to avoid nested-interactive" note); a toggle there would

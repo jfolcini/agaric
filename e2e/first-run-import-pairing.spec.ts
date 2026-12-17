@@ -1,6 +1,6 @@
 /**
  * E2E — the first run names bringing notes in and pairing, and the sidebar
- * Sync button with no paired device reaches pairing in one step (#6520), on a
+ * Sync button with no paired device reaches pairing in one step, on a
  * desktop and on a touch phone.
  *
  * In `e2e/` because every step is frontend: the onboarding flag lives in
@@ -75,7 +75,7 @@ test.describe('first run on a desktop @boot @settings @sync @markdown', () => {
 test.describe('first run on a phone @boot @mobile @sync', () => {
   test.use({ ...phone, ...firstRun })
 
-  // #7040 — the brand, the primaries, then pairing with a computer before import.
+  // The brand, the primaries, then pairing with a computer before import.
   test('the welcome leads with its primaries, then pairing with a computer, and names no key', async ({
     page,
   }) => {

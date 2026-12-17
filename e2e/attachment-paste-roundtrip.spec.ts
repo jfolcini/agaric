@@ -13,7 +13,7 @@ import {
 } from './helpers'
 
 /**
- * #4671, #6539 — a pasted file is stored for its block.
+ * A pasted file is stored for its block.
  *
  * Attachments enter only through a paste or drop on the editor (`add_attachment_with_bytes`): the
  * bytes cross IPC and the backend writes them and their `attachments` row together. A pasted PNG
@@ -22,7 +22,7 @@ import {
  * must be the bytes that were pasted: they cross IPC as one base64 string, and only the bridge
  * decodes it with the backend's decoder.
  *
- * #6545 — a pasted PDF stays a block attachment, and the block's row reads the tree's batch list,
+ * A pasted PDF stays a block attachment, and the block's row reads the tree's batch list,
  * which the paste handler leaves alone: it re-reads on `recordAttachmentInvalidation`, which after a
  * local command only the change feed's `attachments` domain sends. That test never leaves the page,
  * since a reopen would re-read the list by itself.

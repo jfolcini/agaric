@@ -1,8 +1,8 @@
 /**
- * useFindReveal — mount the row holding in-page find's current match (#6557).
+ * useFindReveal — mount the row holding in-page find's current match.
  *
  * Find counts every block in the page store, so its current match can sit
- * under a collapsed block, in a collapsed heading's section (#7040) or past the
+ * under a collapsed block, in a collapsed heading's section or past the
  * mount cap, where no row exists to scroll to or paint. This expands the
  * collapsed blocks whose folds hold it and raises the mount cap to the row;
  * `InPageFind` scrolls it in and paints it once it is in the DOM.

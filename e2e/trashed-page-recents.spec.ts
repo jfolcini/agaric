@@ -2,7 +2,7 @@ import { activeAlertDialog, expect, navigateToView, openPage, test, waitForBoot 
 
 /**
  * E2E — following a recents entry to a page that was deleted from the Pages
- * view (#5243).
+ * view.
  *
  * Deletes leave recents alone and heal lazily when a stale entry is
  * followed. The load of a trashed page used to succeed with no

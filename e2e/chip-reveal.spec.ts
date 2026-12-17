@@ -1,5 +1,5 @@
 /**
- * #5974 — "Show Markdown syntax around the cursor" beside chips: with the
+ * "Show Markdown syntax around the cursor" beside chips: with the
  * caret at (or a selection on) a page link, tag or block-ref chip, the chip's
  * syntax (`[[` `]]`, `#`, `((` `))`) is drawn beside it, in blocks and in page
  * mode. It is read-only: the chip stays one atom, Backspace takes it whole,

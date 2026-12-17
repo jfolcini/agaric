@@ -101,7 +101,7 @@ export function readLines(doc: PMNode): SourceLines {
 }
 
 // Indentation, a list marker, then a task checkbox, each followed by blanks or
-// the end: the one marker a Document line opens with (#5691).
+// the end: the one marker a Document line opens with.
 const LIST_PREFIX = /^[ \t]*(?:[-*+]|\d{1,9}[.)])(?:[ \t]+|$)(?:\[[ xX/-]\](?:[ \t]+|$))?/
 
 /**
@@ -134,8 +134,8 @@ function separateFromList(tr: Transaction): void {
 }
 
 /**
- * Enter: split the line at the cursor, as page mode's Enter makes a new block
- * (#5691 D1). A list line goes on with its marker on the new line, and a line
+ * Enter: split the line at the cursor, as page mode's Enter makes a new block.
+ * A list line goes on with its marker on the new line, and a line
  * holding only its marker loses it, ending the list, as GitHub and Obsidian do
  * (#5160 X6), with a blank line left so what is typed next is a block of its
  * own, and another under the cursor where a list line follows. Any other line
@@ -293,7 +293,7 @@ const SourceBufferBehaviour = Extension.create<SourceBufferOptions>({
           clipboardTextParser: (text, $context) => textLines($context.doc.type.schema, text),
           handlePaste(view, event, slice) {
             const pasted = incoming(view.state.schema, event.clipboardData, slice, pageIds)
-            // A paste that would split a ULID token lands beside it (#5686).
+            // A paste that would split a ULID token lands beside it.
             view.dispatch(pasteLines(clampSelectionToTokens(view.state.tr), pasted))
             return true
           },

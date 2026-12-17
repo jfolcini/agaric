@@ -5,7 +5,7 @@ import { chooseSelectOption, expect, ipc, navigateToView, test, waitForBoot } fr
 
 /**
  * The Pages batch toolbar's Select all, Bookmark / Remove bookmark and Set
- * property (#7343). Add tag is in `tags-lifecycle.spec.ts`, Move to space in
+ * property. Add tag is in `tags-lifecycle.spec.ts`, Move to space in
  * `space-move-property-loss.spec.ts`, Trash in `pages-browser-happy-paths.spec.ts`.
  * Each action writes every selected page through the backend, so the spec runs
  * on the bridge and reads the pages back after leaving the view.

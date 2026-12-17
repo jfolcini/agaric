@@ -2,7 +2,7 @@
  * BacklinkPriorityFilterForm — priority selector for the `priority` filter
  * category, applied as a `Priority` filter.
  *
- * Issue #2281 item 10 — the vocabulary is the same `PRIORITY_LEVELS` set the
+ * The vocabulary is the same `PRIORITY_LEVELS` set the
  * search `priority:` form uses (plus the `none` sentinel), so the option set
  * and value space match across both surfaces. Levels 1/2/3 carry their
  * translated High/Medium/Low labels.

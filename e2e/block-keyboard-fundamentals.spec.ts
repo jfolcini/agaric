@@ -97,7 +97,7 @@ test.describe('Keyboard fundamentals @editor', () => {
     await clearInvokeCalls(page)
     await editor.press('Enter')
 
-    // One `split_block` (#6531): the current block keeps the before-caret text
+    // One `split_block`: the current block keeps the before-caret text
     // and a new block below takes the after-caret text.
     await expect
       .poll(async () => (await lastCall(page, 'split_block'))?.['request'])
@@ -184,7 +184,7 @@ test.describe('Keyboard fundamentals @editor', () => {
     await editor.press('Shift+ArrowUp')
 
     // The editor must NOT move up into GS_1 and drop the selection: at the edge the
-    // selection becomes a block selection of GS_2 and GS_1 (#6537), no editor open.
+    // selection becomes a block selection of GS_2 and GS_1, no editor open.
     await expect(page.locator('[data-testid="block-editor"]')).toHaveCount(0)
     for (const id of [ids[0], ids[1]] as string[]) {
       await expect(

@@ -1,5 +1,5 @@
 /**
- * A zoom into a block is a navigation-history step (#7455): the header's Back
+ * A zoom into a block is a navigation-history step: the header's Back
  * zooms out one level, Forward zooms back in, and the zoom stays with its tab,
  * through a tab switch and a closed tab reopened.
  */

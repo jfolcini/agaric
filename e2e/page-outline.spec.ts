@@ -4,7 +4,7 @@ import { expect, test } from './helpers'
 const TITLE = 'Outline long page'
 
 /**
- * #5329 — rows past a tree's initial render window are placeholders of
+ * Rows past a tree's initial render window are placeholders of
  * estimated height until they scroll into view. An outline click that
  * smooth-scrolled to the center of an unvisited heading hydrated every row on
  * the way, each grew past its estimate, and the heading ended screens below.
@@ -40,7 +40,7 @@ test('the outline brings a heading far down a long page into view @pages', async
   await page.locator('[cmdk-item]').filter({ hasText: TITLE }).first().click()
   await expect(page.locator('[aria-label="Page title"]')).toHaveText(TITLE)
   // The new page's tree has rendered. Not `nth(10)`: only the rows that fit
-  // the viewport hydrate, and at the reading width (#5332) a wrapped row is
+  // the viewport hydrate, and at the reading width a wrapped row is
   // three lines, so nine rows fill 720px.
   await page.locator('[data-testid="block-static"]').filter({ hasText: 'Heading 0' }).waitFor()
 

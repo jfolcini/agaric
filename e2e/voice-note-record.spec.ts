@@ -15,7 +15,7 @@ import {
 
 /**
  * `/voice` on both recording routes. Where `MediaRecorder` records no format,
- * as on WebKitGTK (#5730), the dialog captures through an `AudioWorklet`,
+ * as on WebKitGTK, the dialog captures through an `AudioWorklet`,
  * encodes with WebCodecs `AudioEncoder('opus')` and writes Ogg itself;
  * Chromium's `MediaRecorder` is removed to force that route. Left in place, it
  * records WebM, as on Android and Windows. The fake microphone plays a tone.

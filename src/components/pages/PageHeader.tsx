@@ -78,8 +78,8 @@ export interface PageHeaderProps {
 
 /**
  * The message for each refusal of a rename that is the user's to resolve: a
- * title clash (#4723), a tag name holding whitespace (#6278 I4), a page
- * renamed across a tag's path and a tag whose page cannot follow (#6755).
+ * title clash, a tag name holding whitespace (#6278 I4), a page
+ * renamed across a tag's path and a tag whose page cannot follow.
  */
 const RENAME_REFUSALS: Partial<Record<ValidationCode, string>> = {
   [ValidationCode.DuplicatePageTitle]: 'pageHeader.renameDuplicateTitle',
@@ -174,7 +174,7 @@ export function PageHeader({
       const successKey = action === 'undo' ? 'pageHeader.undone' : 'pageHeader.redone'
       const errorKey = action === 'undo' ? 'pageHeader.undoFailed' : 'pageHeader.redoFailed'
       const undoStore = useUndoStore.getState()
-      // #4391 — capture the active space HERE, in the click's own tick,
+      // Capture the active space HERE, in the click's own tick,
       // rather than letting `renamePage` read it after the undo IPC,
       // `load()` and `getBlock` have all awaited. A space switch during that
       // window would otherwise label this page's rename with the space the
@@ -425,7 +425,7 @@ export function PageHeader({
     const onMoved = () => {
       announcePagesMovedOut([pageId], originSpaceId)
       notify.success(t('space.movedToast', { space: targetName }))
-      // #2785 — do NOT `pageStore.getState().load()` here. `load()`
+      // Do NOT `pageStore.getState().load()` here. `load()`
       // scopes its fetch to `useSpaceStore.getState().currentSpaceId`,
       // which is still the OLD space right after this `await` — the
       // backend's membership check now rejects the (page, old-space)
@@ -504,19 +504,19 @@ export function PageHeader({
         return
       }
       if (newTitle === title) return
-      // #4391 — capture the active space BEFORE the awaited write, so the
+      // Capture the active space BEFORE the awaited write, so the
       // event carries the space this rename was decided in even if the user
       // switches spaces while `editBlock` is in flight. See
       // `@/stores/page-rename`.
       const spaceId = useSpaceStore.getState().currentSpaceId
       try {
-        // #2468 — thread the rename's op ref(s) so Ctrl+Z is ref-addressed.
+        // Thread the rename's op ref(s) so Ctrl+Z is ref-addressed.
         const resp = unwrap(await commands.editBlock(pageId, newTitle, null))
         useUndoStore.getState().onNewAction(pageId, resp.op_refs)
-        // #3322 — one fan-out to every store that holds a title copy (tabs +
+        // One fan-out to every store that holds a title copy (tabs +
         // recents + resolve); see `@/stores/page-rename`.
         renamePage(pageId, newTitle, spaceId)
-        // #6755 — a second op ref is the tag or page renamed with it.
+        // A second op ref is the tag or page renamed with it.
         if (resp.op_refs.length > 1) {
           void renameTagPagePartner(resp.block_type, title, newTitle, spaceId)
         }
@@ -576,7 +576,7 @@ export function PageHeader({
     handleCreateTag,
   } = useBlockTags(pageId)
 
-  // #1423 — direct chips first, then inherited (derived) chips flagged so
+  // Direct chips first, then inherited (derived) chips flagged so
   // the section can render them distinctly. A directly-applied tag never
   // also appears as inherited (the hook dedupes; direct wins).
   const appliedTags = [
@@ -664,7 +664,7 @@ export function PageHeader({
               onToggleCanvas={handleToggleCanvas}
               onExport={() => void handleExport()}
               onSaveMarkdownFile={() => void handleSaveMarkdownFile()}
-              // Not on Android: printing there is out of scope (#6558).
+              // Not on Android: printing there is out of scope.
               onPrint={isAndroid() ? undefined : handlePrint}
               onCopyAppLink={() => void handleCopyAppLink()}
               onEditSource={handleEditSource}

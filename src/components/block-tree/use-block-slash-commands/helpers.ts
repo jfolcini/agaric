@@ -38,7 +38,7 @@ export async function openFamily(ctx: SlashCommandContext, item: PickerItem): Pr
   const { editor } = ctx.rovingEditor
   if (!editor) return
   try {
-    // Imported on use: a static import would put the editor stack on BlockTree's startup graph (#2939).
+    // Imported on use: a static import would put the editor stack on BlockTree's startup graph.
     const { openSlashPicker } = await import('@/editor/extensions/slash-command')
     openSlashPicker(editor, item.id)
   } catch (err) {
@@ -87,7 +87,7 @@ export async function applyContentEdit(
     // user could `Cmd+Z` past a slash command and `Cmd+Shift+Z` would
     // resurrect the wrong content. Mirror the `pageStore.edit()`
     // contract (`edit` in `src/stores/page-blocks-reducers.ts`) by calling `notifyUndo` here.
-    // #2468 — thread the edit's op ref(s) for ref-addressed undo.
+    // Thread the edit's op ref(s) for ref-addressed undo.
     notifyUndo(ctx.rootParentId, resp.op_refs)
     return true
   } catch {

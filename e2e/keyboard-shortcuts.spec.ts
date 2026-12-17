@@ -101,7 +101,7 @@ test.describe('Formatting shortcuts @editor', () => {
     await page.keyboard.up('Shift')
     await page.keyboard.up('Control')
 
-    // #1960 — the toolbar no longer has a code button (Code block lives in the
+    // The toolbar no longer has a code button (Code block lives in the
     // Turn into menu), so verify the code block on the editor itself.
     await expect(editor.locator('pre')).toBeVisible()
   })
@@ -361,7 +361,7 @@ test.describe('Task and priority shortcuts @editor', () => {
   // (use-block-keyboard.ts:405-410), so the document-level collapse listener
   // in `useBlockTreeKeyboardShortcuts` never also fires — no double-toggle.
   // The document-level handler additionally requires `focusedBlockId` to be
-  // set and `storeOwnsBlock` to pass (the #713 ownership gate), so the parent
+  // set and `storeOwnsBlock` to pass (the ownership gate), so the parent
   // MUST stay focused — escaping out (which calls `setFocused(null)`) would
   // make BOTH handlers no-op. We therefore keep the parent focused and press
   // the chord, asserting a single net toggle each press.
@@ -466,7 +466,7 @@ test.describe('Task and priority shortcuts @editor', () => {
     // Zoom-in already called setFocused(null) (it flushes + clears focus before
     // navigating), so no editor holds focus here. Defensively blur any stray
     // active element to document.body, then Escape → zoom out to the page root
-    // (the #774 tie-break path). The breadcrumb trail disappears and all root
+    // (the tie-break path). The breadcrumb trail disappears and all root
     // siblings render again.
     await page.evaluate(() => {
       if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
@@ -536,7 +536,7 @@ test.describe('Global shortcuts @editor @journal @pages @search @settings', () =
     await page.keyboard.press('n')
     await page.keyboard.up('Control')
 
-    // The title field takes focus, so Enter creates at once (#5637).
+    // The title field takes focus, so Enter creates at once.
     const input = page.getByRole('textbox', { name: 'New page title' })
     await expect(input).toBeFocused()
     await input.press('Enter')
@@ -632,7 +632,7 @@ test.describe('Global shortcuts @editor @journal @pages @search @settings', () =
     await expect(page.getByRole('heading', { name: 'Quick reference' })).toBeVisible()
   })
 
-  // #7343 — the chords that work without a catalog entry are listed, the filter
+  // The chords that work without a catalog entry are listed, the filter
   // narrows the rows, and the footer opens Settings › Keyboard.
   test('the help sheet lists every working chord, filters, and opens Settings › Keyboard', async ({
     page,
@@ -679,7 +679,7 @@ test.describe('Global shortcuts @editor @journal @pages @search @settings', () =
     await expect(page.getByTestId('keyboard-settings-tab')).toBeVisible()
   })
 
-  // #7343 — `runLastCommand` shares Ctrl+. with the editor's `collapseExpand`
+  // `runLastCommand` shares Ctrl+. with the editor's `collapseExpand`
   // (pressed above with a block focused); with no block focused the chord is the
   // palette's: a cold start opens it in commands mode, then it re-runs the last.
   test('Ctrl+. with no block focused opens the commands palette, then re-runs the last command', async ({
@@ -731,7 +731,7 @@ test.describe('Link shortcuts @editor', () => {
   })
 })
 
-// #7343 — `createJournalBlock`: today's page is made on arrival, so the chord
+// `createJournalBlock`: today's page is made on arrival, so the chord
 // matters on another day with no page yet, where it is the keyboard's way to
 // start one.
 test.describe('Journal create-block chord @journal', () => {

@@ -14,7 +14,7 @@ import { createBlock } from '@/lib/ipc-helpers'
 import { logger } from '@/lib/logger'
 import { notifyPageAdded } from '@/lib/name-change-bus'
 import { notify } from '@/lib/notify'
-// #754 — the onboarding flag helpers live in `@/lib/onboarding` (outside
+// The onboarding flag helpers live in `@/lib/onboarding` (outside
 // this lazy chunk) so the App shell can gate-mount the modal without
 // fetching this chunk on every boot.
 import { isOnboardingDone, markOnboardingDone } from '@/lib/onboarding'
@@ -27,7 +27,7 @@ import { useTabsStore } from '@/stores/tabs'
 
 // Three concrete workflow rows. Each teaches one core gesture a new user can
 // try immediately: the slash menu, links/tags, and inline formatting.
-// A touch phone gets its own wording where the desktop one names a key (#6520).
+// A touch phone gets its own wording where the desktop one names a key.
 const FEATURES: readonly {
   icon: typeof SquareSlash
   titleKey: string
@@ -95,7 +95,7 @@ async function ensureSamplePage(
     pageId = existing.page_id
   } else {
     pageId = unwrap(await commands.createPageInSpace(null, title, spaceId))
-    // #4338 — only on the CREATE branch: the reuse branch found an existing
+    // Only on the CREATE branch: the reuse branch found an existing
     // page, so any warm cache filled after that page was created already has
     // it. Usually there is no warm cache here at all (first boot), but
     // Settings → "Show the welcome tour again" re-runs this flow mid-session
@@ -214,7 +214,7 @@ export function WelcomeModal() {
       notify.success(t('welcome.samplePagesCreated'))
       // Land the user ON the content that was just created — the flow used
       // to leave them on whatever view they started from, with no pointer
-      // to the new pages (#3308 finding 1).
+      // to the new pages.
       useTabsStore
         .getState()
         .navigateToPage(gettingStartedId, t('welcome.sampleGettingStartedTitle'))
@@ -283,7 +283,7 @@ export function WelcomeModal() {
       {t(touch ? 'welcome.pairComputer' : 'welcome.pairDevice')}
     </Button>
   )
-  // The primaries, then the secondary actions, then the tips (#7040). On a phone, pairing with the
+  // The primaries, then the secondary actions, then the tips. On a phone, pairing with the
   // computer the notes already live on comes before import. They are outlined so they read as
   // actions, not labels.
   const body = (

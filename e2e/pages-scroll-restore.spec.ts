@@ -23,7 +23,7 @@ async function rowBelow(page: Page, fromTop: number) {
 
 /**
  * Coming back to the Pages list puts it where the user left it. The list is
- * still cached then (#5446), so it renders whole on the first frame, and the
+ * still cached then, so it renders whole on the first frame, and the
  * saved offset has to survive that mount rather than wait for a fetch. The
  * page's own scroll restore (`scroll-restore.spec.ts`) is another scroller.
  */

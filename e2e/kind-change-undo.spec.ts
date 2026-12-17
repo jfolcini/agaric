@@ -17,7 +17,7 @@ import {
 
 /**
  * An edit that changes a block's kind is one undo step with the kind it took
- * off (#6156): Ctrl+Z after a bulleted block was made a heading or a task, or
+ * off: Ctrl+Z after a bulleted block was made a heading or a task, or
  * a task made bulleted, brings back the text, the bullet and the task state it
  * had, and leaves the edit made before. In block mode and in page mode, each
  * checked after navigating away and back, against what the backend holds.

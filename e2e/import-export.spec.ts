@@ -33,10 +33,10 @@ import {
  *  3. Export preserves block structure — export page with multiple blocks, verify hierarchy
  *  4. Export includes tags and links — the export names them (backend only)
  *  5. Round-trip fidelity — export a page, verify content matches original blocks
- *  6. Export all pages as ZIP (#2707) — trigger Settings → Data → "Export this space",
+ *  6. Export all pages as ZIP — trigger Settings → Data → "Export this space",
  *     capture the real browser download, and unzip it (via the same `jszip`
  *     package the app itself uses) to assert the namespace hierarchy round-trips.
- *  7. Import warning summary (#2707) — the mock's `import_markdown` handler always
+ *  7. Import warning summary — the mock's `import_markdown` handler always
  *     appends one representative parse warning (handlers.ts, "dev-preview mock:
  *     attachments are not imported"); assert the result panel's warnings
  *     heading + list render it.
@@ -144,7 +144,7 @@ test.describe('Export page as markdown @markdown @pages', () => {
 })
 
 // ===========================================================================
-// 1b. Export all pages as ZIP (#2707)
+// 1b. Export all pages as ZIP
 // ===========================================================================
 //
 // `handleExportAll` (ExportSection.tsx) calls `exportGraphAsZip` (src/lib/export-graph.ts),
@@ -219,7 +219,7 @@ test.describe('Export all pages as ZIP @markdown', () => {
     // Spot-check one entry's content round-trips the same export the
     // per-page "Copy as Markdown" flow produces.
     // The path names the page, so the file drops its `# Title` line, and the
-    // space's typed definitions travel beside it (#6277 decision 8).
+    // space's typed definitions travel beside it.
     const gettingStarted = await zip.file('Getting Started.md')?.async('string')
     expect(gettingStarted).not.toContain('# Getting Started')
     expect(gettingStarted).toContain('\n\nWelcome to Agaric!')
@@ -262,7 +262,7 @@ test.describe('Import markdown @markdown', () => {
     // The import result card should show the page title and block count
     const importResult = page.locator('[data-testid="import-result"]')
     await expect(importResult).toBeVisible()
-    // Title is filename-derived (#1919): 'test-import.md' -> 'test-import'.
+    // Title is filename-derived: 'test-import.md' -> 'test-import'.
     // A leading `# heading` is ordinary content, not a title source.
     await expect(importResult).toContainText('test-import')
     // 4 blocks: the `# Test Import Page` heading line is content (1) plus the
@@ -290,7 +290,7 @@ test.describe('Import markdown @markdown', () => {
       .locator('[data-slot="sidebar"]')
       .getByRole('button', { name: 'Pages', exact: true })
       .click()
-    // Title is filename-derived (#1919): 'my-notes.md' -> 'my-notes'.
+    // Title is filename-derived: 'my-notes.md' -> 'my-notes'.
     await expect(page.getByText('my-notes')).toBeVisible({ timeout: 5000 })
   })
 
@@ -312,7 +312,7 @@ test.describe('Import markdown @markdown', () => {
     await expect(importResult).toContainText('no-heading-page')
   })
 
-  // #2707 — the mock's `import_markdown` handler (handlers.ts) unconditionally
+  // The mock's `import_markdown` handler (handlers.ts) unconditionally
   // appends one representative parse warning to every successful import
   // ("dev-preview mock: attachments are not imported (kept as literal text)";
   // tags resolve since #5160 N4), so the result panel's warnings summary is exercisable on
@@ -350,9 +350,9 @@ test.describe('Import markdown @markdown', () => {
     },
   )
 
-  // #2707 — `key:: value` property lines count into `properties_set`, driving
+  // `key:: value` property lines count into `properties_set`, driving
   // the result summary's ", N properties" suffix. A paragraph, as a `- ` item
-  // also stores its list style (#6190), which the mock does not count.
+  // also stores its list style, which the mock does not count.
   test('import result summary includes the properties-set count', async ({ page }) => {
     await navigateToDataSettings(page)
 
@@ -371,7 +371,7 @@ test.describe('Import markdown @markdown', () => {
 })
 
 // ===========================================================================
-// 2b. Folder import of other formats (#6032). The mock models titles and block
+// 2b. Folder import of other formats. The mock models titles and block
 // text but no property, task keyword or nesting, so the Org task state, the
 // Notion properties and the resolved links are under "The real importer".
 // ===========================================================================
@@ -410,7 +410,7 @@ test.describe('Folder import of Notion, Org and text files @markdown', () => {
       .locator('[data-slot="sidebar"]')
       .getByRole('button', { name: 'Pages', exact: true })
       .click()
-    // The picked folder's own name is no part of a title (#6277 decision 8).
+    // The picked folder's own name is no part of a title.
     for (const title of ['Plan', 'Notes', 'Org Tasks', 'reading']) {
       await expect(page.locator(`span[data-page-title="${title}"]`)).toBeVisible()
     }
@@ -423,7 +423,7 @@ test.describe('Folder import of Notion, Org and text files @markdown', () => {
   })
 })
 
-// #6554 — a folder pick of an unzipped Export all spaces ZIP restores each
+// A folder pick of an unzipped Export all spaces ZIP restores each
 // space; e2e/import-formats.spec.ts runs a real export of it against the backend.
 test.describe('Restore of a whole-vault export @markdown @spaces', () => {
   test.beforeEach(async ({ page }) => {
@@ -684,7 +684,7 @@ test.describe('The real importer @markdown', { tag: '@real-only' }, () => {
     await waitForBoot(page)
   })
 
-  // #4671 — two-space indentation is depth; a `[[link]]` creates its page.
+  // Two-space indentation is depth; a `[[link]]` creates its page.
   test('an indented list keeps its depth, and its [[link]] resolves to the page it creates', async ({
     page,
   }) => {
@@ -705,8 +705,8 @@ test.describe('The real importer @markdown', { tag: '@real-only' }, () => {
     )
   })
 
-  // #5160 — the title line is the title, a heading owns nothing, a fence is one
-  // block, and list items nest by their content column (#6277 decision 1).
+  // The title line is the title, a heading owns nothing, a fence is one
+  // block, and list items nest by their content column.
   test('a README is headings owning nothing, paragraphs, a fence and nested list items', async ({
     page,
   }) => {
@@ -757,7 +757,7 @@ test.describe('The real importer @markdown', { tag: '@real-only' }, () => {
     await expect(rowOf(page, 'readme-doc')).toHaveCount(0)
   })
 
-  // #6751 — a block that is one comment is a comment callout; one inside a sentence stays text.
+  // A block that is one comment is a comment callout; one inside a sentence stays text.
   test('an Obsidian comment block is a comment callout, and one inside a sentence stays text', async ({
     page,
   }) => {
@@ -798,7 +798,7 @@ test.describe('The real importer @markdown', { tag: '@real-only' }, () => {
     await expect(inline.getByTestId('callout-block')).toHaveCount(0)
   })
 
-  // #5160 D12 — one file per IPC, in pick order: a file titled like the empty
+  // One file per IPC, in pick order: a file titled like the empty
   // page an earlier file's link created adopts it, in either order.
   for (const order of ['linker-first', 'target-first'] as const) {
     test(`a second file adopts the page an earlier link created (${order})`, async ({ page }) => {
@@ -821,7 +821,7 @@ test.describe('The real importer @markdown', { tag: '@real-only' }, () => {
     })
   }
 
-  // #6033 — a graph's page and journal titles are Logseq's; the backend makes
+  // A graph's page and journal titles are Logseq's; the backend makes
   // `2026-10-21` that day's journal page and resolves the link to it.
   test('a Logseq graph imports a namespaced page and a journal, the link to it naming its day @journal @pages', async ({
     page,
@@ -859,7 +859,7 @@ test.describe('The real importer @markdown', { tag: '@real-only' }, () => {
     )
   })
 
-  // #6754 — a translatable `{{query}}` is a live query block over the tags and
+  // A translatable `{{query}}` is a live query block over the tags and
   // task states the import stored; any other is kept, counted in one warning.
   test('a Logseq query is a live query block, and one with no equivalent a counted code block @search', async ({
     page,
@@ -890,7 +890,7 @@ test.describe('The real importer @markdown', { tag: '@real-only' }, () => {
     await expect(kept).toContainText('Logseq query, not translated:')
   })
 
-  // #5160 D7 — the keyword, the priority cookie and the planning line are the
+  // The keyword, the priority cookie and the planning line are the
   // stored task state, priority and scheduled date.
   test('a Logseq `TODO [#A]` with a SCHEDULED line is a TODO with a priority and a date', async ({
     page,
@@ -930,7 +930,7 @@ test.describe('The real importer @markdown', { tag: '@real-only' }, () => {
     await expect(block.getByTestId('callout-block')).toHaveAttribute('data-callout-type', 'note')
   })
 
-  // #6032 — what the Markdown the frontend writes for a Notion export or an Org
+  // What the Markdown the frontend writes for a Notion export or an Org
   // file stores: properties, resolved links, task keywords, dates and depth.
   test('a Notion export stores its properties and links, and an Org file its tasks, dates, properties and depth', async ({
     page,
@@ -1118,7 +1118,7 @@ test.describe('Export preserves block structure @markdown', () => {
     })) as string
 
     // Two paragraphs, then three tasks, each a checkbox item (#6277 E2) with its
-    // priority, due date and, done, completion date as Tasks signifiers (#6277 D3).
+    // priority, due date and, done, completion date as Tasks signifiers.
     const blockLines = exportedBlockLines(markdown)
     expect(blockLines.length).toBe(5)
 
@@ -1143,7 +1143,7 @@ test.describe('Export includes tags and links @markdown', () => {
   })
 
   // The export names a link's page and a tag as the user reads them; the mock
-  // keeps the stored ids, as its export writes no names (#5071).
+  // keeps the stored ids, as its export writes no names.
   test(
     'exported Getting Started page names its links and tags',
     { tag: '@real-only' },
@@ -1215,7 +1215,7 @@ test.describe('Round-trip fidelity @markdown', () => {
       mimeType: 'text/markdown',
       buffer: Buffer.from('# Round Trip Test\n\n- Alpha block\n- Beta block\n- Gamma block\n'),
     })
-    // Title is filename-derived (#1919): 'round-trip.md' -> 'round-trip'. 4 blocks:
+    // Title is filename-derived: 'round-trip.md' -> 'round-trip'. 4 blocks:
     // the `# Round Trip Test` heading line is content, plus the three bullets.
     await expect(page.locator('[data-testid="import-result"]')).toContainText(
       'Imported “round-trip”: 4 blocks',
@@ -1230,7 +1230,7 @@ test.describe('Round-trip fidelity @markdown', () => {
     expect(imported).toBeTruthy()
     const exportedMd = await ipc<string>(page, 'export_page_markdown', { pageId: imported?.id })
 
-    // The export header is the (filename-derived) page title (#1919), and the
+    // The export header is the (filename-derived) page title, and the
     // original `# Round Trip Test` heading is ordinary content, a block of its
     // own. The list marker each block opens with is the backend's (#6277 E2):
     // the mock stamps no list style, so its blocks come back as paragraphs.

@@ -363,7 +363,7 @@ describe('PageBlockStore', () => {
       expect(store.getState().blocks.map((b) => b.content)).toEqual(['original'])
     })
 
-    // #976 finding 7 — the `splitInProgress` re-entrancy guard is cleared in a
+    // The `splitInProgress` re-entrancy guard is cleared in a
     // `finally` block, so a `createBelow` failure must NOT leave the block
     // permanently wedged. The existing happy-path "clears guard after
     // completion" test and the rollback test above cover their cases, but
@@ -745,7 +745,7 @@ describe('PageBlockStore', () => {
     })
 
     it('#976 f21 — surfaces a visual toast when an indent is rejected at max depth', async () => {
-      // Same shape as the #928 case: indenting B under S1 would exceed the
+      // Same shape as the case: indenting B under S1 would exceed the
       // depth ceiling. Sighted users previously got a silent no-op; the store
       // now emits a toast so visual + AT feedback reach parity.
       const chain = Array.from({ length: 18 }, (_, d) =>

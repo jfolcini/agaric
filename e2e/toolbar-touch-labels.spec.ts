@@ -1,5 +1,5 @@
 /**
- * #6895 — the formatting toolbar's icon-only buttons name themselves on a
+ * The formatting toolbar's icon-only buttons name themselves on a
  * phone: a press-and-hold shows the tooltip, with the name alone, as a phone
  * has no keyboard for the shortcut. With a mouse, hover shows the name and the
  * shortcut. The bar sits outside the block rows, so the hold is the button's

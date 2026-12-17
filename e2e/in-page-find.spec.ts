@@ -19,7 +19,7 @@ import { SEED_IDS } from '../src/lib/tauri-mock/seed'
  *        notes."
  *   GS_5 "**Use the search panel** to find anything across all your pages."
  *
- * Find searches the page's block text, not the chrome around it (#6557), so
+ * Find searches the page's block text, not the chrome around it, so
  * the case-insensitive substring "block" turns up 3 times: "blocks"+"block"
  * in GS_3 and "blocks" in GS_4. The "Add block" button below the tree and the
  * "Block refs" toggle in Linked References do not count.
@@ -109,7 +109,7 @@ test.describe('In-page find (Ctrl+F) @pages @search', () => {
     await page.getByTestId('in-page-find-input').fill('block')
     await expect.poll(() => highlightSize(page, 'find-match-current')).toBe(1)
 
-    // Not the hover fill, which a hovered row hid, nor the primary, a white slab in dark (#7040).
+    // Not the hover fill, which a hovered row hid, nor the primary, a white slab in dark.
     const paint = await page.evaluate(() => {
       const highlights = (window.CSS as unknown as { highlights?: Map<string, Iterable<Range>> })
         .highlights
@@ -289,7 +289,7 @@ test.describe('In-page find (Ctrl+F) @pages @search', () => {
 })
 
 /**
- * #6557 — find matches the page store's block text, not the DOM, so rows the
+ * Find matches the page store's block text, not the DOM, so rows the
  * viewport paints as placeholders, rows past the mount cap and children of a
  * collapsed block all count, and chrome around the blocks does not.
  */

@@ -1,5 +1,5 @@
 /**
- * Tests for the #135 useLongPress primitive — fires after a held,
+ * Tests for the useLongPress primitive — fires after a held,
  * stationary press; cancels on movement / early release.
  */
 

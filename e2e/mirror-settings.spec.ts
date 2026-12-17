@@ -17,7 +17,7 @@ import {
 } from './helpers'
 
 /**
- * Settings › Data › Markdown mirror (#5363): choosing a folder turns the
+ * Settings › Data › Markdown mirror: choosing a folder turns the
  * mirror on and the card shows it; Turn off clears it. The mock's folder
  * dialog answers a fixed path and keeps the choice as its `app_settings` row,
  * so persistence shows by leaving Settings and coming back.

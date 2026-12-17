@@ -1,5 +1,5 @@
 /**
- * Printing a page (#6558): the page kebab's *Print…* opens the webview's print
+ * Printing a page: the page kebab's *Print…* opens the webview's print
  * dialog, and the print stylesheet leaves out the app chrome (the sidebar, the
  * header, the page toolbar), lets the page run past one screen instead of
  * clipping it to the scroll area, prints on the light palette whatever the

@@ -116,7 +116,7 @@ test.describe('Report-a-bug dialog @settings', () => {
     expect(scrollWidth).toBeLessThanOrEqual(clientWidth + 1)
   })
 
-  // Settings puts a switch right of its label; the bug report put it left (#7040).
+  // Settings puts a switch right of its label; the bug report put it left.
   test('its switches sit right of their labels, as in Settings', async ({ page }) => {
     await page.setViewportSize({ width: 900, height: 800 })
     await page.goto('/')

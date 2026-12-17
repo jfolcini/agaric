@@ -23,7 +23,7 @@ import { cursorShape } from '@/lib/tauri-mock/__tests__/conformance-query'
 /**
  * `URL_SAFE_NO_PAD.encode(json.as_bytes())`, hand-rolled over `TextEncoder`
  * bytes rather than borrowed from `@/lib/base64url` — the same
- * non-tautology rule the #3888 cursor test follows. If the shared codec and
+ * non-tautology rule the cursor test follows. If the shared codec and
  * `cursorShape` ever drifted together, a shared helper here would drift with
  * them and the test would keep passing.
  */
@@ -63,7 +63,7 @@ describe('cursorShape — the engine tuple cursor (QueryCursor)', () => {
     )
   })
 
-  // The #3863 shape exactly: the pre-fix mock carried the id ALONE where the
+  // The shape exactly: the pre-fix mock carried the id ALONE where the
   // engine carries the whole tagged tuple. Arity alone separates them.
   it('separates a one-term tuple from a two-term tuple', () => {
     expect(cursorShape(encode('{"version":1,"values":[{"t":"Text","v":"a"}]}'))).toBe('v1:[Text]')

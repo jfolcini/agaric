@@ -12,7 +12,7 @@ import {
 } from './helpers'
 
 /**
- * Page-level keyboard chords (#5734): Ctrl+Shift+E (export the page as
+ * Page-level keyboard chords: Ctrl+Shift+E (export the page as
  * Markdown), Ctrl+Shift+G (show the page in the local graph), F3 / Shift+F3
  * (step the in-page find match) and the Settings › Editor "Tab indents blocks"
  * switch. The mock-backed build runs each handler unchanged, and its effect

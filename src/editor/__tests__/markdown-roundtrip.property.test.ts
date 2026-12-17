@@ -825,7 +825,7 @@ describe('#4053 hasGreedyAdjacency excludes nested adjacency, not just top-level
 
 // -- #4019: the marker-indent / nesting instrument ----------------------------
 /**
- * The generators that discriminated the #4019 fix, committed so the evidence is
+ * The generators that discriminated the fix, committed so the evidence is
  * reproducible by a reviewer and re-run by CI against future changes.
  *
  * The properties above fuzz DOCUMENTS at one nesting level over our own output.

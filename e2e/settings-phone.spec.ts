@@ -1,5 +1,5 @@
 /**
- * E2E — Settings navigation and the quick-capture button on a phone (#5344, #7040).
+ * E2E — Settings navigation and the quick-capture button on a phone.
  *
  * A phone opens Settings on the list of its sections and drills into one, with
  * Back to the list in the view header; a section asked for (stored or linked)
@@ -97,7 +97,7 @@ test.describe('Settings on a phone @mobile @settings', () => {
   })
 
   test('every section row is a 44px touch target', async ({ page }) => {
-    // A phone with no hardware keyboard, like an Android WebView: no Keyboard row (#7040),
+    // A phone with no hardware keyboard, like an Android WebView: no Keyboard row,
     // and no Agent access row on a phone.
     await page.addInitScript(() => {
       Reflect.deleteProperty(Navigator.prototype, 'keyboard')
@@ -208,7 +208,7 @@ test('Settings at a desktop width shows the tab rail, not the phone section list
 })
 
 /**
- * #7040 — a phone shows no keyboard-only UI until a hardware keyboard shows
+ * A phone shows no keyboard-only UI until a hardware keyboard shows
  * itself with a key press: no Keyboard tab in Settings, no "Press ? for help"
  * under Search. The emulated phone runs on desktop Chromium, whose Keyboard Map
  * API reports the host's keyboard; a real phone's browser has no such API, so

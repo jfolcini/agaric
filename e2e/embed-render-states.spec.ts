@@ -13,7 +13,7 @@ import {
 } from './helpers'
 
 /**
- * `{{embed …}}` render states (#4550, #5736 item 10): a block embed's
+ * `{{embed …}}` render states: a block embed's
  * re-based subtree and header strip, a page embed, collapse, Open source, the
  * Source-deleted shell and its Restore route, and the cycle and depth stubs.
  *
@@ -119,7 +119,7 @@ test.describe('embed render states @editor @pages', () => {
     // The rail's side is square (docs/UX.md § Design tokens, Radius).
     await expect(embed).toHaveCSS('border-top-left-radius', '0px')
     await expect(embed).toHaveCSS('border-bottom-left-radius', '0px')
-    // Each row leads with its text; its property chips follow (#6747).
+    // Each row leads with its text; its property chips follow.
     await expect(embed.locator('[data-embed-block-id]')).toHaveText([
       /^Weekly standup notes/,
       /^Design review feedback/,

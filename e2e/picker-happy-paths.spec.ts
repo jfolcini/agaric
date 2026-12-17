@@ -14,7 +14,7 @@ import {
 } from './helpers'
 
 /**
- * E2E — picker happy paths (#5734): `[[` finding a page by its alias, and the
+ * E2E — picker happy paths: `[[` finding a page by its alias, and the
  * `/link`, `/tag` and `/block-ref` commands opening the picker they name. Each
  * test saves the block, reopens the page and reads the static render, so what
  * it asserts is the stored block. These live in `e2e/` because the mock models

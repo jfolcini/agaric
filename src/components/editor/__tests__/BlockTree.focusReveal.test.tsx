@@ -1,5 +1,5 @@
 /**
- * #3881 — adversarial-review finding 2 on #3276: the BlockTree wiring effect
+ * Adversarial-review finding 2 on #3276: the BlockTree wiring effect
  * (`BlockTree.tsx`, "#3276: reveal a navigation target hidden by collapse or
  * the mount cap") that calls `expandAncestors`/`revealIndex` when
  * `focusedBlockId` changes had ZERO integration coverage. The unit tests for
@@ -206,14 +206,14 @@ describe('BlockTree reveals a focused target hidden by collapse + the mount cap 
     })
     expect(screen.getByTestId('sortable-block-ROOT')).toBeInTheDocument()
 
-    // #4002 — the reveal is EPHEMERAL: the row above is mounted, but the
+    // The reveal is EPHEMERAL: the row above is mounted, but the
     // user's saved layout still has ROOT collapsed. Before the fix this read
     // back `[]` — one backlink click silently deleted the arrangement, with no
     // undo and across reloads.
     expect(readPreference(PREFERENCES.blockCollapse, 'PAGE_1')).toEqual(['ROOT'])
   })
 
-  // #4002 — the reveal is released by the next focus move, which is why the
+  // The reveal is released by the next focus move, which is why the
   // wiring effect calls `expandAncestors` BEFORE its "already mounted" bail.
   // Keeping the call behind that bail would leave the previous target's
   // ancestors expanded on screen indefinitely.
@@ -256,7 +256,7 @@ async function settle(): Promise<void> {
   })
 }
 
-// #4011 — `onRevealSettled` reports the two DECIDABLE end states of the
+// `onRevealSettled` reports the two DECIDABLE end states of the
 // reveal effect above directly, instead of leaving a caller (`PageEditor`) to
 // infer them from elapsed frames. Both arms are proven here against the REAL
 // effect, not a stub of it.

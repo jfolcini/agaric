@@ -13,13 +13,13 @@ import {
 } from './helpers'
 
 /**
- * A deleted page and its tree in the Trash (#5737). Deleting a page soft-deletes its whole
+ * A deleted page and its tree in the Trash. Deleting a page soft-deletes its whole
  * subtree in one cohort (`delete_block`); Trash lists only the cohort's root, with a "+N blocks"
  * badge (`list_trash` + `trash_descendant_counts`); Restore brings the cohort back
  * (`restore_block`) and Purge erases it (`purge_block`). Each case re-reads the result after a
  * view change.
  *
- * #6545 — a bookmarked page restored from Trash is back in the sidebar's Bookmarks without another
+ * A bookmarked page restored from Trash is back in the sidebar's Bookmarks without another
  * navigation. The sidebar's list, read at boot, never held the page, and it is read again only on
  * an `invalidated` name change, which after a local command only the change feed's `names` domain
  * sends (`invalidateNameCaches`).

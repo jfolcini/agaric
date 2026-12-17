@@ -1,7 +1,7 @@
 /**
  * AppSidebar — sidebar shell extracted from App.tsx.
  *
- * #5269 — a header (branding + collapse toggle, space switcher, New page),
+ * A header (branding + collapse toggle, space switcher, New page),
  * the daily surfaces (`SIDEBAR_NAV_ITEMS`) above Bookmarks, Graph and Trash
  * (`SIDEBAR_LOWER_NAV_ITEMS`, #7155 R21) at the foot of the list, and a footer
  * with the Sync and Settings rows (#7040 P11). The other views open from the Pages header or
@@ -265,7 +265,7 @@ function AppSidebarInner({
         ),
       ]
     }
-    // #6532 — the Agenda gets its own row under Journal, one tap from
+    // The Agenda gets its own row under Journal, one tap from
     // anywhere. Journal then always opens a dated mode.
     return [
       renderMenuButton(

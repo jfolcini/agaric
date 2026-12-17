@@ -15,7 +15,7 @@ import {
 } from './helpers'
 
 /**
- * #6540 — *Open a folder of notes*: a folder of Markdown notes, picked once in Settings › Data, is
+ * *Open a folder of notes*: a folder of Markdown notes, picked once in Settings › Data, is
  * imported into a new space through the folder import (the backend serving each file from disk),
  * previewed, and adopted in place as that space's mirror folder. Bytes on disk are the point, so
  * the test is `@real-only`: adopting rewrites, moves and adds no file, and a block edited in

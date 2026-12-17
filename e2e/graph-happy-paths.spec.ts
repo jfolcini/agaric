@@ -13,7 +13,7 @@ import {
 } from './helpers'
 
 /**
- * Graph view happy paths (#5738): the filter pills, the local graph, and the
+ * Graph view happy paths: the filter pills, the local graph, and the
  * keyboard model. Every assertion reads the graph's own DOM (the `g.node`
  * options and their `aria-label`, the live region, the page that opens), so
  * the in-memory mock can show each one failing.

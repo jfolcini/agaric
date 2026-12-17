@@ -16,7 +16,7 @@ import {
 
 /**
  * E2E — surfaces that must refresh when a page title, an alias or a child
- * page changes while they hold an earlier read (#5249, #5250, #5253).
+ * page changes while they hold an earlier read.
  *
  * An open ref property shows its target's new title once an agent renames it: the picker's trigger
  * read the title from the resolve cache without subscribing to it, and the React Compiler keeps its

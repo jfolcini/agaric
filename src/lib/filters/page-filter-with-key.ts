@@ -8,7 +8,7 @@
  * (`advancedQuery.ts`, `pageBrowserFilters.ts`) — a store depending on a
  * component type would mean UI-layer types are reachable from global
  * state, backwards from the intended `lib < stores < hooks < components`
- * flow (#3121 step 2). The shape itself is pure data (no rendering
+ * flow. The shape itself is pure data (no rendering
  * concern), so `lib/` is the correct home; `PageBrowserFilterRow` imports
  * it from here like any other consumer.
  */

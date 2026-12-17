@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------------------
-// Real-backend agent access driven from Settings › Agent access (#5740).
+// Real-backend agent access driven from Settings › Agent access.
 //
 // The switch starts the MCP server, whose path the tab shows; an agent made
 // through the app's own command writes through the real tools on a connection
@@ -16,9 +16,9 @@
 //
 // The tests after those three each make an agent of their own on the same
 // server, for what only the real MCP path shows: a tag `create_tag` makes is
-// offered by the open journal's `#` picker (#6049); History badges an agent's
-// op by name (#6535); `add_meeting`'s files play in WebKitGTK (#5364); a burst
-// of writes leaves the app responsive; and `attach_file`'s files play (#5410).
+// offered by the open journal's `#` picker; History badges an agent's
+// op by name; `add_meeting`'s files play in WebKitGTK; a burst
+// of writes leaves the app responsive; and `attach_file`'s files play.
 //
 // Globals (`$`, `$$`, `browser`, `expect`) come from @wdio/globals — see
 // helpers.ts.
@@ -400,7 +400,7 @@ describe('Agaric real-backend agent access from Settings (#5740) @mcp @settings 
     )
   })
 
-  // #6535 — an agent's op carries `op_log.origin = 'agent:<name>'`, written only
+  // An agent's op carries `op_log.origin = 'agent:<name>'`, written only
   // on the MCP path, which the mock does not model. The agent writes a block,
   // the user rewrites it in the editor, and History lists both ops.
   it("History badges the agent's op with its name and leaves the user's unbadged (#6535)", async () => {
@@ -447,7 +447,7 @@ describe('Agaric real-backend agent access from Settings (#5740) @mcp @settings 
     ).toBe(false)
   })
 
-  // #5364 — `add_meeting` is several writes in one backend transaction (page,
+  // `add_meeting` is several writes in one backend transaction (page,
   // `#meeting`, `meeting_date`, link, files), its files are bytes on disk, and
   // the player decodes them in WebKitGTK; a timestamp seeks the real player.
   it('an agent’s add_meeting files play, with the transcript collapsed under them (#5364)', async () => {
@@ -601,7 +601,7 @@ describe('Agaric real-backend agent access from Settings (#5740) @mcp @settings 
     expect(await blockStaticsByMarker(BURST_MARKER)).toHaveLength(CONNECTIONS)
   })
 
-  // #5410 — `attach_file` reads a file on this device and stores it through the
+  // `attach_file` reads a file on this device and stores it through the
   // app's own attachment write: the agent attaches one-second Ogg Opus, MP3 and
   // M4A tones (`fixtures/`, made with ffmpeg), each stored copy is the file's
   // bytes, the user leaves the page and opens it again, and the Opus and MP3

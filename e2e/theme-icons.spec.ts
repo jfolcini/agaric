@@ -1,5 +1,5 @@
 /**
- * #5368 — the alternate themes paint sidebar nav and ghost / outline button
+ * The alternate themes paint sidebar nav and ghost / outline button
  * icons with their palette `--icon`; Light and Dark keep ink icons, the
  * row's own text color. Each theme also attaches screenshots of the journal
  * (with the sidebar) and of a page header for review.

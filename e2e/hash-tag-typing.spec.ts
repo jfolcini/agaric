@@ -97,7 +97,7 @@ test.describe('Typing # makes a tag (#5160 D8) @editor @pages', () => {
     expect((await tagNames(page)).get(id as string)).toBe('work')
   })
 
-  // #7040 — Create comes last, so Enter on a partial name takes the tag it starts.
+  // Create comes last, so Enter on a partial name takes the tag it starts.
   test('Enter on #wor links the existing tag work and makes no new one', async ({ page }) => {
     const editor = await focusBlockById(page, GS1)
     await editor.press('End')

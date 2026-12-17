@@ -28,7 +28,7 @@ import {
  * Selection mechanics:
  *   - Ctrl+Click on a static block toggles it in/out of selection
  *   - A selected block shows its checked selection checkbox
- *   - Batch toolbar (`.batch-toolbar`) appears from two selected blocks (#6547)
+ *   - Batch toolbar (`.batch-toolbar`) appears from two selected blocks
  *   - Ctrl+A selects all blocks (only when no block is focused/editing)
  */
 
@@ -90,7 +90,7 @@ test.describe('Batch block operations @editor', () => {
       .locator('[data-testid="block-static"]')
       .click({ modifiers: ['Control'], position: { x: 6, y: 6 } })
 
-    // One selected block brings no toolbar (#6547)
+    // One selected block brings no toolbar
     await expect(selectedCheckboxes(blocks.nth(0))).toHaveCount(1)
     await expect(batchToolbar).toHaveCount(0)
 
@@ -155,7 +155,7 @@ test.describe('Batch block operations @editor', () => {
         .nth(0)
         .locator('[data-testid="block-static"]')
         .click({ modifiers: ['Control'], position: { x: 6, y: 6 } })
-      // One selected block brings no bar (#6547), but every row its checkbox.
+      // One selected block brings no bar, but every row its checkbox.
       await expect(selectedCheckboxes(blocks.nth(0))).toHaveCount(1)
       await blocks.nth(2).getByRole('checkbox', { name: 'Select block' }).click()
       await expect(batchToolbar).toContainText('2')

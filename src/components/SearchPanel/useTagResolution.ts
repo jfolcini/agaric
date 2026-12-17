@@ -4,7 +4,7 @@
  * Extracted from the SearchPanel god-component to shrink
  * the orchestrator.
  *
- * Issue #717 — resolution outcomes are tracked per name so the caller can
+ * Resolution outcomes are tracked per name so the caller can
  * distinguish three states instead of silently dropping the tag filter:
  *  - `pending` — at least one name's lookup hasn't settled yet; the caller
  *    must HOLD the search (firing now would run it without the tag

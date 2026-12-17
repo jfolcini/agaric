@@ -3,7 +3,7 @@
  *
  * The renderer delegates to the shared `GatedImage`. For LOCAL srcs (relative /
  * `data:`) it must draw an `<img src alt>` and, on a load error, fall back to a
- * labelled placeholder. The #1492 external-image gating is covered in
+ * labelled placeholder. The external-image gating is covered in
  * `GatedImage.test.tsx`; here we assert local images are never gated and that
  * the static-render wiring passes src/alt through.
  */

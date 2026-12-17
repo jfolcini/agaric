@@ -1,5 +1,5 @@
 /**
- * Replace across pages from the Search view (#6608). With the replace row
+ * Replace across pages from the Search view. With the replace row
  * open, the results are the blocks a replace would change, each ticked. The
  * run is asked for first, writes every ticked block in one command and leaves
  * the rest (an unticked block, a link's label) as they were; the toast's Undo
@@ -194,7 +194,7 @@ test.describe('Replace across pages from Search @search @pages @editor', () => {
     expect(await stored(page, alpha)).toEqual(['first needle', 'second needle'])
   })
 
-  // One list, one cursor: the Search results' list cursor (#7040).
+  // One list, one cursor: the Search results' list cursor.
   test('the cursor on a preview row is the list cursor, bar and ring', async ({ page }) => {
     await openSearchView(page)
     const alpha = await seedPage(page, 'Replace Cursor', ['first needle', 'second needle'])

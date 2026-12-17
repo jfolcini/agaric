@@ -42,7 +42,7 @@ function fetchPages(tagFilterIds: readonly string[], spaceId: string): Promise<P
  * would then miscount it as zero rather than merely "unknown". Since that
  * bias applies across the whole node set (not just the ones that got cut),
  * every node's `backlink_count` is set to `undefined` rather than computed
- * when truncated (#3314 finding 3), so callers to the boolean
+ * when truncated, so callers to the boolean
  * `hasBacklinks` filter dimension can tell "no backlinks" apart from
  * "don't know" (see `nodeMatchesFilter` in `@/lib/graph-filters`).
  */

@@ -19,7 +19,7 @@ import {
 } from './helpers'
 
 /**
- * `/meeting` (#5364): the dialog makes the meeting page from a template, with
+ * `/meeting`: the dialog makes the meeting page from a template, with
  * `#meeting` and the `meeting_date` built-in, puts the files on its recording
  * block and links the page from the block the command ran in. Checked by
  * following the link, then again after leaving the page and coming back.

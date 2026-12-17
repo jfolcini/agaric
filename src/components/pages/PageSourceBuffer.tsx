@@ -119,7 +119,7 @@ export function PageSourceBuffer({
   }, [editor, onKeyDown])
 
   // The title of the ULID token the cursor touches, for assistive tech, which
-  // the hint the stylesheet draws does not reach (#5686).
+  // the hint the stylesheet draws does not reach.
   const [tokenTitle, setTokenTitle] = useState('')
   useEffect(() => {
     if (editor === null) return

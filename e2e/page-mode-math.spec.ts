@@ -1,5 +1,5 @@
 /**
- * Math and Mermaid in page mode (#5691), against the mock backend: typed
+ * Math and Mermaid in page mode, against the mock backend: typed
  * `$…$` renders through KaTeX and is stored as typed, the math source field
  * edits a formula in place, and a Mermaid
  * fence draws its diagram, shows its source to the caret, and saves an edit of

@@ -1,5 +1,5 @@
 /**
- * #5329 / #5330 — the initial render window and frame-budgeted hydration,
+ * The initial render window and frame-budgeted hydration,
  * wired end-to-end through the REAL `useViewportObserver` (the other BlockTree
  * suites mock it away): `BlockListRenderer` marks the rows past
  * `INITIAL_WINDOW_ROWS`, `SortableBlockWrapper` mounts them as placeholders

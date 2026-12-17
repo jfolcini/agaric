@@ -145,8 +145,8 @@ export interface RunOutcome {
 }
 
 /**
- * The existing pages a run would merge its files into, asked before it runs
- * (#6277 decision 7); `answer(true)` lets it run.
+ * The existing pages a run would merge its files into, asked before it runs;
+ * `answer(true)` lets it run.
  */
 export interface MergeQuestion {
   pages: ImportMerge[]

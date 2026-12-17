@@ -380,7 +380,7 @@ describe('tauri-mock error-shape conformance (#2463)', () => {
   })
 
   // ---------------------------------------------------------------------------
-  // Happy-path smoke checks — prove the #2463 error-path fixes above didn't
+  // Happy-path smoke checks — prove the error-path fixes above didn't
   // regress the success path for the same handlers.
   // ---------------------------------------------------------------------------
 

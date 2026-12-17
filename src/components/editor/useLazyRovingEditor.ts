@@ -92,8 +92,8 @@ export function useLazyRovingEditor(options: RovingEditorOptions): UseLazyRoving
   // Buffers for interactions that happen before the live editor is ready.
   const pendingMountRef = useRef<PendingMount | null>(null)
   const pendingOnUpdateRef = useRef<(() => void) | null>(null)
-  // #4377 — deliberately still a render-phase write; the `react/refs`
-  // finding on it is suppressed at the site (#4406), not restructured.
+  // Deliberately still a render-phase write; the `react/refs`
+  // finding on it is suppressed at the site, not restructured.
   // `liveHandleRef` is read by
   // `handleReady` below, which `RovingEditorHost` (a DESCENDANT) calls from its
   // own `useLayoutEffect`. React runs descendants' layout effects before their

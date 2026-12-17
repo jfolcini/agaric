@@ -18,7 +18,7 @@ import {
 } from './helpers'
 
 /**
- * E2E — Settings → Agent access → Agents (#5667): add an agent, copy its
+ * E2E — Settings → Agent access → Agents: add an agent, copy its
  * config, revoke it, with axe on the empty state, the list and the dialog.
  * Focus returns to "Add agent" after each, which the vitest DOM cannot show
  * (Radix's close-time focus).

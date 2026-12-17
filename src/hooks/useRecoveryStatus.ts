@@ -2,7 +2,7 @@
  * useRecoveryStatus — surface a degraded boot to the user.
  *
  * The backend's boot-time op-log replay can fail wholesale (a corrupted
- * `op_log`, a stuck foreground queue, or the #412 multi-device hard-abort).
+ * `op_log`, a stuck foreground queue, or the multi-device hard-abort).
  * Previously that error was downgraded to a `tracing::warn!` and the app
  * booted into an incomplete/stale materialized view with ZERO UI signal —
  * the user kept editing/querying stale data, and writes layered on top

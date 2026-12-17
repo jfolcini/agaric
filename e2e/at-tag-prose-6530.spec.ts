@@ -13,7 +13,7 @@ import {
 } from './helpers'
 
 /**
- * #6530: an `@` in ordinary prose is text. The picker's query ends at the
+ * An `@` in ordinary prose is text. The picker's query ends at the
  * first space unless an existing tag still starts with it, so Enter after
  * `meet @ 5pm tomorrow` splits the block and creates no tag. `@work` and Enter
  * still pick the tag `work`. Read back from the backend, and the text

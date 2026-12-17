@@ -1793,7 +1793,7 @@ describe('resolved flag — the cache-miss signal, off the title string', () => 
 
     const versionAfterFirst = useResolveStore.getState().version
     useResolveStore.getState().set('ECHO_ULID', 'Echoed Title', false)
-    // The #1073 no-op guard still holds with the extra field in the diff.
+    // The no-op guard still holds with the extra field in the diff.
     expect(useResolveStore.getState().version).toBe(versionAfterFirst)
   })
 })

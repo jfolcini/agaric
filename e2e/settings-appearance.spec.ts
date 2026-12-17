@@ -1,6 +1,6 @@
 /**
  * Settings › Appearance: theme, animations and tooltip delay take effect on
- * the live app and survive leaving Settings (#5741). Also the command
+ * the live app and survive leaving Settings. Also the command
  * palette's "Toggle theme" entry.
  *
  * Every one of these is a localStorage preference applied in the browser

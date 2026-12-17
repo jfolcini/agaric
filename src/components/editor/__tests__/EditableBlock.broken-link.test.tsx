@@ -1,5 +1,5 @@
 /**
- * A broken `[[link]]` chip in an unfocused block (#5736): its popover's Remove (#6895) writes
+ * A broken `[[link]]` chip in an unfocused block: its popover's Remove writes
  * the block's content without the link through the page store's `edit`, the
  * same `edit_block` any edit writes, so page-level undo restores it, from
  * Ctrl+Z or the toast's Undo. Real `EditableBlock`, `StaticBlock` and page

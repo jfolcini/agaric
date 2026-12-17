@@ -1,5 +1,5 @@
 /**
- * ListMarkerContext (#3000) — supplies each block's list marker (style +
+ * ListMarkerContext — supplies each block's list marker (style +
  * computed ordinal) to the render layer without prop-drilling.
  *
  * `BlockListRenderer` computes the whole page's `listStyle` map (projected from

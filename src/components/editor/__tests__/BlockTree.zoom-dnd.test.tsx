@@ -1,5 +1,5 @@
 /**
- * #712 — BlockTree × zoom × DnD wiring.
+ * BlockTree × zoom × DnD wiring.
  *
  * `useBlockZoom.zoomedVisible` rebases `depth` to 0 at the zoomed block's
  * children but keeps real `parent_id`s. `getProjection` resolves any depth-0
@@ -9,7 +9,7 @@
  * root and the block is ejected out of the zoomed subtree.
  *
  * The drop-math itself is covered by `src/lib/__tests__/dnd-pipeline.test.ts`
- * ("zoomed view (#712)"); this file pins the wiring: the `rootParentId` that
+ * ("zoomed view"); this file pins the wiring: the `rootParentId` that
  * BlockTree hands to `useBlockDnD` is `zoomedBlockId ?? rootParentId`.
  */
 
@@ -61,7 +61,7 @@ vi.mock('@/components/block-tree/use-block-zoom', () => ({
     zoomToRoot: stableZoomToRoot,
     breadcrumbs: [],
     zoomedVisible: collapseVisible,
-    // #3344 — the real hook derives Ctrl/Cmd+A's scope; mirror it so the
+    // The real hook derives Ctrl/Cmd+A's scope; mirror it so the
     // stubbed zoom does not hand BlockTree an undefined select-all list.
     selectAllIds: collapseVisible.map((b) => b.id),
   }),
@@ -148,7 +148,7 @@ describe('BlockTree zoom × DnD drop-root wiring (#712)', () => {
     expect(capturedDnDParams?.rootParentId).toBe('ZOOMED_BLOCK')
   })
 
-  // #2246: no axe assertion here — this suite stubs SortableBlock to empty
+  // No axe assertion here — this suite stubs SortableBlock to empty
   // <div>s, so an axe audit of the rendered container would be tautological
   // (it never sees the real row markup). Row a11y is covered by a real-row
   // audit in BlockTree.a11y.test.tsx (real SortableBlock + EditableBlock).

@@ -12,7 +12,7 @@
  * Accessibility:
  *   - `role="listbox"` on the container, `role="option"` on each row.
  *   - `aria-label` on the listbox names the section.
- *   - CR-A11Y (#151) — the listbox carries `aria-activedescendant`
+ *   - CR-A11Y — the listbox carries `aria-activedescendant`
  *     pointing at the active row id, matching the established
  *     `VirtualizedResultListbox` convention. The owning input keeps DOM
  *     focus (combobox-with-listbox pattern); Up/Down rove `activeIndex`
@@ -106,7 +106,7 @@ export function SearchHistoryDropdown({
           role="listbox"
           id={listboxId}
           aria-label={listboxLabel}
-          // CR-A11Y (#151) — point at the active row id so screen readers
+          // CR-A11Y — point at the active row id so screen readers
           // announce the roving selection. Matches the
           // `VirtualizedResultListbox` convention (the result-list
           // `role="listbox"` hosts `aria-activedescendant`). `undefined`

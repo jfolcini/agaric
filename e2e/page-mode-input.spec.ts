@@ -1,8 +1,8 @@
 /**
- * Page mode (#5691) takes in what block mode does, against the mock backend:
+ * Page mode takes in what block mode does, against the mock backend:
  * Markdown text pasted from outside comes in as blocks at their depths, with
  * their marks, and a list's items as bulleted blocks as block mode's paste
- * makes them (#6190), read back from the backend and again after leaving the
+ * makes them, read back from the backend and again after leaving the
  * page and coming back; `:` opens the emoji picker, whose Enter inserts the emoji, and
  * which its setting turns off; and the `{{query` hint, whose Tab takes it
  * rather than indenting the block.

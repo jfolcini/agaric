@@ -57,7 +57,7 @@ export type GenerationRef = React.RefObject<number>
  * fills, a separate one for `tagsListRef` fills (`pagesRequestSeqRef` /
  * `tagsRequestSeqRef` in `useBlockResolve`).
  *
- * #4270 — the generation guard above makes a fill correct with respect to
+ * The generation guard above makes a fill correct with respect to
  * *invalidations*, not with respect to *request ORDER*: two fills started in
  * the same generation (no invalidation between them) both pass it, so
  * whichever RESOLVES last wins, even if it was the earlier-STARTED request
@@ -96,7 +96,7 @@ function formatNamespacedLabel(title: string): {
 }
 
 /**
- * #4138 — the single render site for the `'Untitled'` placeholder **on the
+ * The single render site for the `'Untitled'` placeholder **on the
  * page-title picker items built from a page row**, i.e. everything produced
  * by `searchPagesViaCache` and `searchPagesViaFts`. Cache seeds
  * (`searchPagesViaCache`'s fallback fetch, below) store the RAW title (`''`
@@ -107,7 +107,7 @@ function formatNamespacedLabel(title: string): {
  * to be SHOWN, so it is applied here, once, at display time, rather than at
  * every seed site.
  *
- * `untitledOr` / `blockFirstLineOr` live in `@/lib/block-title` now (#4228)
+ * `untitledOr` / `blockFirstLineOr` live in `@/lib/block-title` now
  * — shared with the resolve-store BLOCK title seed (`searchBlockRefs`
  * below, plus the two other seed call sites in
  * `use-block-link-resolve.ts` / `use-block-navigate-to-link.ts`), which is
@@ -145,7 +145,7 @@ async function searchPagesViaCache(
     // backend).
     const spaceId = useSpaceStore.getState().currentSpaceId
     if (spaceId == null) return []
-    // #4055 — capture the name-change-bus generation BEFORE the IPC. The
+    // Capture the name-change-bus generation BEFORE the IPC. The
     // #732 space check below only catches a space switch mid-flight; it says
     // nothing about an invalidation/rename/removal landing on THIS space
     // while the fetch is in flight, which #4042 made a routine background
@@ -155,26 +155,26 @@ async function searchPagesViaCache(
     // this fetch started under — persisting `source` over it would
     // resurrect exactly the stale entries #4007 exists to remove.
     const requestGeneration = generationRef.current
-    // #4270 — capture this fill's own sequence number BEFORE the IPC, same
+    // Capture this fill's own sequence number BEFORE the IPC, same
     // moment as `requestGeneration`. See `RequestSeqRef`'s comment.
     const requestSeq = requestSeqRef.current + 1
     requestSeqRef.current = requestSeq
     const pages = unwrap(await commands.listAllPagesInSpace(requireActiveScope(spaceId), null))
-    // #4138 — seed the RAW title (`''` for NULL content), matching the
+    // Seed the RAW title (`''` for NULL content), matching the
     // backend's `COALESCE(b.content, '')` `ORDER BY`. The `'Untitled'`
     // placeholder is applied at the render site (`makePagePickerItem`)
     // instead, so it never leaks into the sort key or the search-match text.
     source = pages.map((p) => ({ id: p.id, title: p.content ?? '' }))
-    // #732 — only persist the lazy fill while the active space is still
+    // Only persist the lazy fill while the active space is still
     // the one the fetch was issued for. A space switch mid-flight would
     // otherwise re-seed the just-invalidated cache with the OLD space's
     // pages (the hook-level subscriber clears the ref on switch, but it
     // cannot see this in-flight promise).
-    // #4055 — AND only while no name-change-bus event has landed since. See
+    // AND only while no name-change-bus event has landed since. See
     // the comment above `requestGeneration`.
-    // #4270 — AND only while no newer fill for this same list has been
+    // AND only while no newer fill for this same list has been
     // ISSUED since. See `RequestSeqRef`'s comment.
-    // #4344 part 2 — the three conditions are evaluated SEPARATELY rather
+    // The three conditions are evaluated SEPARATELY rather
     // than as one `&&`, because they do not all mean the same thing about
     // the rows that just arrived. Space + generation say whether `source` is
     // still SERVABLE at all (right space, no mutation since it was issued);
@@ -188,11 +188,11 @@ async function searchPagesViaCache(
     } else if (spaceStillActive && generationUnchanged) {
       // LOST THE #4270 TIE-BREAK, but still SERVABLE: return the freshest
       // rows in hand, without persisting. "Freshest in hand" is
-      // `pagesListRef.current` when the #4270 winner has already filled it,
+      // `pagesListRef.current` when the winner has already filled it,
       // and this fill's own `source` otherwise — see the assignment at the
       // end of this branch. Full rationale follows.
       //
-      // #4344 part 2 — the space is unchanged and no name-change-bus event
+      // The space is unchanged and no name-change-bus event
       // has landed, so `source` is a valid snapshot of THIS space at THIS
       // generation: it is merely not the freshest one, and a newer fill has
       // been ISSUED that should own the cache. So: do not PERSIST it (that
@@ -216,9 +216,9 @@ async function searchPagesViaCache(
       // rename/removal/invalidation means `source` carries exactly the
       // stale/deleted row #4055 exists to keep out.
       //
-      // #4344 part 2 review — plain `source` was still wrong in the OTHER
+      // Plain `source` was still wrong in the OTHER
       // resolution order, which no test asserted: when the later-issued
-      // fill (the #4270 winner) resolves FIRST and persists, THIS fill —
+      // fill (the winner) resolves FIRST and persists, THIS fill —
       // the earlier-issued loser, resolving second — used to hand back its
       // own older `source` even though `pagesListRef.current` had just been
       // overwritten with the winner's fresher rows sitting right there.
@@ -252,7 +252,7 @@ async function searchPagesViaCache(
       source = pagesListRef.current
     }
   }
-  // #4152 — a blank row's only searchable text is the DISPLAYED "Untitled"
+  // A blank row's only searchable text is the DISPLAYED "Untitled"
   // placeholder. Matched at FILTER time only: `source`'s rows still carry the
   // raw `''` title, so #4138's sort-key invariant is untouched.
   //
@@ -272,7 +272,7 @@ async function searchPagesViaCache(
   // The blank-row comparison takes no per-row input, so it is hoisted to a
   // single value evaluated once rather than once per blank row: the
   // placeholder is recomputed per call rather than cached at module scope,
-  // because `untitledOr` reads the live i18next instance (#4153) and
+  // because `untitledOr` reads the live i18next instance and
   // `changeLanguage` can fire without a remount.
   //
   // #4337 items 1 and 2 — ONE pass over `source`, and ONE statement of the
@@ -302,12 +302,12 @@ async function searchPagesViaCache(
  * given both sides already folded so neither is recomputed per row.
  *
  * A blank row has no searchable text of its own — only the "Untitled"
- * placeholder it displays (#4152) — and matches that by PREFIX, not
+ * placeholder it displays — and matches that by PREFIX, not
  * substring.
  *
  * The prefix rule is the whole point. A substring test against the
  * placeholder makes every blank row match every substring of it ("unt",
- * "tit", "led", "title"), and because blank titles sort first (#4138) a run
+ * "tit", "led", "title"), and because blank titles sort first a run
  * of them fills a result budget before any genuine match is considered.
  * `title` is a realistic query.
  *
@@ -351,7 +351,7 @@ function foldedUntitledPlaceholder(): string {
 /**
  * The ONE statement of the picker's blank/non-blank page-row branch.
  *
- * #4337 item 1 — this rule used to be restated at every site that needed
+ * This rule used to be restated at every site that needed
  * it: twice in `searchPagesViaCache`'s two `.filter` sweeps, twice in
  * `searchPagesViaFts`'s, and once more (in a different form —
  * `foldForSearch(title)` against a raw `''`) in
@@ -369,9 +369,9 @@ function isBlankPageRow(title: string): boolean {
 
 /**
  * The folded text a page row is MATCHED BY — a blank row by the "Untitled"
- * placeholder it displays (#4152), a real row by its own title.
+ * placeholder it displays, a real row by its own title.
  *
- * #4321 — `appendCreatePageOptionIfNeeded` used to fold the RAW title here
+ * `appendCreatePageOptionIfNeeded` used to fold the RAW title here
  * while the filter folded the placeholder, so the two disagreed about what
  * a blank row's name is. Querying "Untitled" surfaced the matching blank
  * page AND offered to create a second one beside it, because
@@ -400,7 +400,7 @@ function foldedRowMatchText(title: string, foldedPlaceholder: string): string {
  * `matchesBlankRowFolded`'s docstring for the crowd-out this prevents. The
  * caller ranks `real` however it likes and concatenates `blank` after it.
  *
- * #4337 item 2 — one pass, two buckets, at most one `.trim()` per row.
+ * One pass, two buckets, at most one `.trim()` per row.
  * `searchPagesViaFts` used to allocate three intermediate arrays over the
  * whole list per keystroke (a `candidates` array plus a `.filter` per
  * bucket) and `searchPagesViaCache` two, with up to three `.trim()` calls
@@ -464,14 +464,14 @@ async function searchPagesViaFts(q: string, pagesListRef: PagesListRef): Promise
   )
   const matches = resp.items
     .filter((b) => b.block_type === 'page')
-    // #4150 review — carry the raw `''` rather than the placeholder, same as
+    // Carry the raw `''` rather than the placeholder, same as
     // the cache seed above. `makePagePickerItem` maps `''` to `'Untitled'`,
     // so the rendered label is unchanged; this value is only ever a label
     // input (never a sort or match key), which is what makes the two forms
     // interchangeable here and the render site the sole owner of the string.
     .map((b) => ({ id: b.id, title: b.content ?? '' }))
 
-  // #4337 item 3 — KNOWN LIMITATION, deliberately NOT fixed here. This
+  // KNOWN LIMITATION, deliberately NOT fixed here. This
   // early return also means a cold cache defeats the placeholder search on
   // this path: a long query ("untitled") finds no blank row until something
   // has warmed `pagesListRef`, because unlike `searchPagesViaCache` this
@@ -496,7 +496,7 @@ async function searchPagesViaFts(q: string, pagesListRef: PagesListRef): Promise
   // noisy here). `p.title` in the returned row (the `.map` below) stays raw
   // either way.
   //
-  // #4152 — an earlier round partitioned
+  // An earlier round partitioned
   // `searchPagesViaCache`'s ranking (real-content rows first, blank rows
   // only filling what's left) but left THIS supplement as a flat filter +
   // `.slice(0, 10)` over `pagesListRef.current`'s own order, which is
@@ -544,7 +544,7 @@ async function searchPagesViaFts(q: string, pagesListRef: PagesListRef): Promise
  * Active-space scoping: the prefix command is scoped to
  * `useSpaceStore.getState().currentSpaceId` so the picker mirrors the
  * other strategies (`searchPagesViaCache` / `searchPagesViaFts`). With no
- * active space nothing is dispatched (#5415) — there are no aliases to
+ * active space nothing is dispatched — there are no aliases to
  * surface before the store hydrates anyway.
  */
 async function mergeAliasPrefixMatches(matches: PickerItem[], q: string): Promise<AliasRow[]> {
@@ -565,7 +565,7 @@ async function mergeAliasPrefixMatches(matches: PickerItem[], q: string): Promis
       existingPageIds.add(pageId)
       aliasItems.push({
         id: pageId,
-        // #4153 — trimmed + i18n'd, via the same `untitledOr` the render
+        // Trimmed + i18n'd, via the same `untitledOr` the render
         // site uses (see its docblock: whitespace-only titles, not just
         // `null`, and the localised placeholder, not the English literal).
         label: `${untitledOr(title)} (alias: ${alias})`,
@@ -586,7 +586,7 @@ async function mergeAliasPrefixMatches(matches: PickerItem[], q: string): Promis
  * Appends (not prepends) a create-new-page option (`isCreate: true`) when the
  * query doesn't exactly match an existing page. Consumers render the option
  * label via `t('properties.createNewPageAction')` / `t('pageProperty.createButton')`.
- * Create comes last, as in the tag picker (#7040).
+ * Create comes last, as in the tag picker.
  */
 function appendCreatePageOptionIfNeeded(
   matches: PickerItem[],
@@ -596,7 +596,7 @@ function appendCreatePageOptionIfNeeded(
   pagesListRef: PagesListRef,
 ): void {
   if (q.length === 0) return
-  // #4354 — the cold-cache arm is `rows` (this call's RAW page rows), not
+  // The cold-cache arm is `rows` (this call's RAW page rows), not
   // the rendered `matches`. See the note below the fold guard.
   const allSource: readonly PageRow[] =
     pagesListRef.current.length > 0 ? pagesListRef.current : rows
@@ -608,7 +608,7 @@ function appendCreatePageOptionIfNeeded(
   // `t('properties.createNewPageAction')`) would be appended, even
   // though the page does exist.
   const qFolded = foldForSearch(q)
-  // #4150 review — the `q.length === 0` early return above is a check on the
+  // The `q.length === 0` early return above is a check on the
   // RAW query, so it does not cover a non-empty query that FOLDS to empty.
   // `foldForSearch` strips `U+0300..U+036F`, so a combining-mark-only query
   // (`.trim()` does not remove combining marks) survives the length guard and
@@ -622,14 +622,14 @@ function appendCreatePageOptionIfNeeded(
   // #4321 that row's match text is the placeholder, so that half is
   // structurally impossible rather than merely guarded.)
   //
-  // #4321 — read each row's name through `foldedRowMatchText`, the SAME
+  // Read each row's name through `foldedRowMatchText`, the SAME
   // match text the filter above uses, so "does this row match" and "is this
   // query already satisfied by a row" cannot disagree about what a blank
   // row is called. Folding the RAW title here while the filter folded the
   // placeholder is what made the picker offer "Create new page: Untitled"
   // directly beneath the existing blank page it had just matched.
   //
-  // #4354 — BOTH arms compare the page's FULL TITLE. The cold-cache arm
+  // BOTH arms compare the page's FULL TITLE. The cold-cache arm
   // used to read the already-rendered `PickerItem.label`, and
   // `makePagePickerItem` runs every title through `formatNamespacedLabel`,
   // which keeps only the LEAF of a namespaced path. So for a page titled
@@ -706,7 +706,7 @@ export async function matchPages(query: string, cache: PageMatchCache): Promise<
     q.length <= 2
       ? await searchPagesViaCache(q, cache.pagesListRef, cache.generationRef, cache.requestSeqRef)
       : await searchPagesViaFts(q, cache.pagesListRef)
-  // #4239 — the picker items are rendered separately from the rows, so
+  // The picker items are rendered separately from the rows, so
   // `makePagePickerItem`'s leaf/breadcrumb split stays a DISPLAY concern.
   const items = rows.map((r) => makePagePickerItem(r.id, r.title))
   const aliasRows = await mergeAliasPrefixMatches(items, q)

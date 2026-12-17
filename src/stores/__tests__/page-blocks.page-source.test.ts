@@ -1,4 +1,4 @@
-// #5140 Phase 4b — `applyPageSource` saves the page edited as its source
+// `applyPageSource` saves the page edited as its source
 // buffer as one `apply_page_source` command and one undo entry. The success
 // path runs against the REAL tauri-mock dispatch and reads the page back
 // through `load()`; the undo half reads the REAL undo store's stack.

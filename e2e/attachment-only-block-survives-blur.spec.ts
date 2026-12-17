@@ -13,7 +13,7 @@ import {
 } from './helpers'
 
 /**
- * #5412 — a blank block whose only content is an attachment is not an empty block.
+ * A blank block whose only content is an attachment is not an empty block.
  *
  * Leaving a blank block runs the empty-block cleanup (`empty-block-cleanup.ts`), which deletes it
  * unless something marks it as content. A non-image file pasted into a fresh block adds an

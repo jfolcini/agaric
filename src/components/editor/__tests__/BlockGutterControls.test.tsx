@@ -45,7 +45,7 @@ function setMatchMedia(isTouch: boolean) {
       dispatchEvent: vi.fn(),
     })),
   })
-  // #1236: useIsTouch() now requires real touch hardware
+  // UseIsTouch() now requires real touch hardware
   // (navigator.maxTouchPoints > 0) in addition to a coarse pointer. Simulate
   // it for the touch case; callers reset it via resetMaxTouchPoints() on
   // teardown so it doesn't leak to desktop-default tests.
@@ -155,7 +155,7 @@ describe('BlockGutterControls', () => {
     expect(dragHandle).toHaveAttribute('aria-describedby', 'dnd-desc')
   })
 
-  // #966 — pressing the drag handle blurs the editor (tearing focus down)
+  // Pressing the drag handle blurs the editor (tearing focus down)
   // before the drag activates, so the handle must snapshot the pre-drag focus
   // in its own `pointerdown` for restore-on-cancel. It must ALSO still invoke
   // dnd-kit's `onPointerDown` so the drag actually activates.
@@ -197,7 +197,7 @@ describe('BlockGutterControls tooltip visibility', () => {
 })
 
 describe('BlockGutterControls gutter button classes', () => {
-  // #370: the desktop drag handle follows the same per-block hover contract as
+  // The desktop drag handle follows the same per-block hover contract as
   // every other gutter control — hidden at rest (opacity-0 / pointer-events-none
   // from GUTTER_BUTTON_BASE) and revealed only on group-hover / focus-within /
   // .block-active.
@@ -222,7 +222,7 @@ describe('BlockGutterControls gutter button classes', () => {
     expect(screen.getByTestId('drag-handle').className).toContain('touch-target')
   })
 
-  // #995: the gutter is the last consumer migrated off the legacy `focus-ring`
+  // The gutter is the last consumer migrated off the legacy `focus-ring`
   // (2px ring + offset) onto the canonical `focus-ring-visible` (3px inset).
   it('drag handle carries focus-ring-visible (not the legacy focus-ring)', () => {
     renderWithTooltip(<BlockGutterControls blockId="B1" />)
@@ -243,7 +243,7 @@ describe('BlockGutterControls gutter button classes', () => {
     expect(dragHandle.className).not.toContain('hover:bg-accent')
   })
 
-  // #998: the icon-button radius is folded into the shared base token; assert
+  // The icon-button radius is folded into the shared base token; assert
   // it's present once and not bumped to the padded-row `rounded-md`.
   it('gutter icon buttons inherit rounded-sm from the shared base token', () => {
     renderWithTooltip(<BlockGutterControls blockId="B1" />)
@@ -287,7 +287,7 @@ describe('BlockGutterControls multi-select checkbox (B1, #217)', () => {
     renderWithTooltip(<BlockGutterControls blockId="B1" onSelect={vi.fn()} />)
     const checkbox = screen.getByTestId('block-select-checkbox')
     expect(checkbox).toBeInTheDocument()
-    // The design-system Checkbox, not a native input (#7040).
+    // The design-system Checkbox, not a native input.
     expect(checkbox).toHaveAttribute('data-slot', 'checkbox')
     expect(checkbox).toHaveAttribute('aria-label', t('block.selectBlock'))
     expect(checkbox.className).toContain('opacity-0')

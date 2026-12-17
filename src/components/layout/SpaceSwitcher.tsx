@@ -5,7 +5,7 @@
  * updates `currentSpaceId` synchronously; downstream panels (PageBrowser,
  * SearchPanel, …) re-scope their queries when `currentSpaceId` flips.
  *
- * The `t('space.manage')` entry opens Settings › Spaces (#5362). The
+ * The `t('space.manage')` entry opens Settings › Spaces. The
  * MANAGE_SENTINEL value is short-circuited inside `handleValueChange`
  * so selecting it does not switch space.
  *
@@ -56,7 +56,7 @@ const MANAGE_SENTINEL = '__manage__'
  * Settings › Spaces, does not switch space). Rendering the hint as a real
  * SelectItem — rather than a bare `<button>` inside SelectContent — keeps it
  * in Radix Select's roving-focus/type-ahead model so keyboard users can reach
- * it (#2281).
+ * it.
  */
 const CREATE_SENTINEL = '__create__'
 
@@ -288,7 +288,7 @@ export function SpaceSwitcher({ onNavigate }: SpaceSwitcherProps = {}): React.JS
          * to scan past the (lone) space row to the `t('space.manage')`
          * entry below. Rendered as a real `<SelectItem>` (CREATE_SENTINEL)
          * so it joins Radix Select's roving-focus/type-ahead model and is
-         * keyboard-reachable (#2281); `handleValueChange` short-circuits the
+         * keyboard-reachable; `handleValueChange` short-circuits the
          * sentinel and opens Settings › Spaces, as the MANAGE_SENTINEL
          * route does, so selecting it does not switch space.
          */}

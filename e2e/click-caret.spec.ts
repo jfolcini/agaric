@@ -15,7 +15,7 @@ import {
 
 /**
  * A click or tap on a block that is not being edited puts the caret where it
- * landed (#6562), so fixing a typo mid-paragraph takes one click: the marker
+ * landed, so fixing a typo mid-paragraph takes one click: the marker
  * typed after the click lands before the character clicked, across a bold run
  * and after a tag chip, on a page, in the journal and under a touch profile.
  */

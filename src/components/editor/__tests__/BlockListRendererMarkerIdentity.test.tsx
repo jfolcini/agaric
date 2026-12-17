@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 /**
- * #3277 finding 1 — `ListMarkerContext` identity churn.
+ * `ListMarkerContext` identity churn.
  *
  * `listMarkerValue` (BlockListRenderer.tsx) was memoized on `visibleItems`
  * identity, which changes on every committed edit (the store reallocates

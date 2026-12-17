@@ -2,7 +2,7 @@
  * FilterPillRow — renders active backlink filter pills with remove buttons.
  *
  * Each pill shows the filter dimension, operator, value, and a remove button.
- * Extracted from BacklinkFilterBuilder.tsx for testability (#651-R4).
+ * Extracted from BacklinkFilterBuilder.tsx for testability.
  */
 
 import type { TFunction } from 'i18next'

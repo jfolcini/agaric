@@ -13,7 +13,7 @@ import {
 } from './helpers'
 
 /**
- * #6814 — a key typed right after Enter while a peer's edits are pulled in.
+ * A key typed right after Enter while a peer's edits are pulled in.
  *
  * A pull ends in `reloadChangedPageStores`, which reloads the open page. A reload whose snapshot
  * was read before an Enter's create, and answered after it, dropped the block Enter had just made,

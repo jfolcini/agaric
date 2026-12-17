@@ -1,6 +1,6 @@
 /**
  * Mode-chip row + footer hint — the chrome above/below the palette
- * input. Extracted from CommandPalette.tsx (#751).
+ * input. Extracted from CommandPalette.tsx.
  */
 
 import { ArrowLeftRight } from 'lucide-react'
@@ -58,8 +58,8 @@ export function ModeChipRow({
   // Only the search-mode hint surfaces the prefix vocabulary —
   // other modes don't benefit from showing it.
   const hint = mode === 'search' ? t('palette.modeHint') : t('palette.modeBackHint')
-  // A ghost button: at rest the mode reads as a label, not as a second action beside the input
-  // (#7040). Its padding lines its icon up with the input's search icon.
+  // A ghost button: at rest the mode reads as a label, not as a second action beside the input.
+  // Its padding lines its icon up with the input's search icon.
   return (
     <div
       className="flex items-center justify-between border-b py-1 pr-10 pl-0.5 text-xs"

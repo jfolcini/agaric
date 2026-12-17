@@ -47,7 +47,7 @@ export interface PageBrowserRowRendererProps {
   selectedIds: ReadonlySet<string>
   onToggleMultiSelect: (pageId: string, e: React.MouseEvent) => void
   /**
-   * #2850 — shared viewport-intersection observer (mobile/no-hover
+   * Shared viewport-intersection observer (mobile/no-hover
    * prefetch fallback). Threaded down to `<PageRow>` leaf rows only;
    * header/tree-page rows ignore it.
    */

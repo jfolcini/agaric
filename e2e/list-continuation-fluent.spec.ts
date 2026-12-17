@@ -14,7 +14,7 @@ import {
 /**
  * `- milk` typed into a block makes it a bullet item, and an Enter typed right
  * after it continues the list, before the style write has come back as the
- * block's marker (#7457). Seed: "Getting Started" has 5 blocks.
+ * block's marker. Seed: "Getting Started" has 5 blocks.
  */
 
 const SEED_ROWS = 5

@@ -81,7 +81,7 @@ export function migrateTagColors(colors: Record<string, string>): {
 }
 
 /**
- * Read all tag colors from localStorage, applying the #1099 legacy-hex →
+ * Read all tag colors from localStorage, applying the legacy-hex →
  * accent-token migration. If the migration rewrote anything, the migrated
  * shape is persisted back once so subsequent reads are stable.
  */

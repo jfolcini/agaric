@@ -1,6 +1,6 @@
 /**
- * #2244 — direct unit tests for the invariant-critical drag-state store
- * (#1267). This module underpins the per-row `useSyncExternalStore`
+ * Direct unit tests for the invariant-critical drag-state store.
+ * This module underpins the per-row `useSyncExternalStore`
  * subscription that lets bystander rows stay memoized during a drag; the
  * referential-stability contract below is what keeps React from looping.
  *
@@ -45,10 +45,10 @@ describe('deriveRowDragState (truth table)', () => {
     }
     expect(deriveRowDragState('A', state)).toEqual({
       isActiveDragRow: true,
-      // B3 (#217): the active row previews the projected depth, and the tasks above it there.
+      // B3: the active row previews the projected depth, and the tasks above it there.
       projectedDepthOverride: 2,
       projectedTasksOverride: 1,
-      // #923/#991: the indicator + tint never render on the active row.
+      // The indicator + tint never render on the active row.
       showDropIndicator: false,
       dropAfter: false,
       dropIndicatorDepth: 0,

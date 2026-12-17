@@ -174,7 +174,7 @@ describe('renderCodeBlock — highlight size cap (#747 item 3)', () => {
     const block = codeBlock(body, 'typescript')
     const { container } = render(<>{renderCodeBlock(block, 'k')}</>)
 
-    // Deferred off the first paint (same invariant the #2271 tests pin).
+    // Deferred off the first paint (same invariant the tests pin).
     expect(hljsSpans(container)).toHaveLength(0)
 
     await waitFor(() => expect(hljsSpans(container).length).toBeGreaterThan(0))

@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test'
 
 import { expect, test } from './helpers'
 
-// #6488 — the integrity report in plain words. The mock keeps no derived
+// The integrity report in plain words. The mock keeps no derived
 // tables, so it can never diverge; this stubs the two report IPCs with the
 // state a vault indexed before 0.23.0's strip change holds: search rows the
 // old rule wrote, which a rebuild rewrites. That the backend rebuild clears

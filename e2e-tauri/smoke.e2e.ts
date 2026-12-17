@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------------------
-// Real-backend smoke test (issue #155).
+// Real-backend smoke test.
 //
 // Runs against the REAL Agaric binary in a WebKitWebView via tauri-driver, so
 // every step here exercises the genuine Rust backend over real Tauri IPC — NOT

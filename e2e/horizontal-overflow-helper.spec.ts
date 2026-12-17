@@ -1,5 +1,5 @@
 /**
- * Browser-level contract tests for `expectNoHorizontalOverflow` (#3540).
+ * Browser-level contract tests for `expectNoHorizontalOverflow`.
  *
  * Synthetic layout keeps these cases focused on real Chromium geometry. In
  * particular, the nested clip makes the assertion root report equal scroll
@@ -107,7 +107,7 @@ test('marked clip container itself remains measurable when it overflows @mobile'
 })
 
 // ---------------------------------------------------------------------------
-// Containing-block vs. DOM-ancestor meta-tests (#3603).
+// Containing-block vs. DOM-ancestor meta-tests.
 //
 // The suppression walk above must follow the CSS *containing-block* chain
 // for a `position: absolute` node, not its plain DOM-parent chain. Those two
@@ -196,7 +196,7 @@ test('marked clip still suppresses an abs-positioned descendant that is genuinel
 })
 
 // ---------------------------------------------------------------------------
-// Containing-block property coverage (#3609).
+// Containing-block property coverage.
 //
 // `establishesContainingBlock` decides where an abs-positioned node's clipping
 // chain starts. Under-reporting a property makes the walk skip PAST the real
@@ -427,7 +427,7 @@ test('container-type does NOT establish a containing block, so a marked query co
 })
 
 // ---------------------------------------------------------------------------
-// Independent transform properties and content-visibility (#3625).
+// Independent transform properties and content-visibility.
 //
 // `establishesContainingBlock` used to ask only `transform !== 'none'`. The
 // independent transform properties (`translate` / `scale` / `rotate`, CSS

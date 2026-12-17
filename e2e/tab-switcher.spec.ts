@@ -4,7 +4,7 @@ import { expect, openPage, test, waitForBoot } from './helpers'
 
 /**
  * One caret left of the tab strip opens a switcher over every open tab, with
- * a filter input on top that narrows the list as you type (#5993). Tabs are
+ * a filter input on top that narrows the list as you type. Tabs are
  * frontend state, so the mock-backed build can show any of it failing.
  */
 

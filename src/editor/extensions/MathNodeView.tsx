@@ -55,7 +55,7 @@ function MathNodeViewBody({ props, display }: MathNodeViewBodyProps): React.Reac
     if (latex.trim() === '') {
       // Guard the once-only delete against a concurrent block save/unmount
       // (the blur that triggers this can also tear the editor down); acting on
-      // a destroyed editor throws (cf. the #1064 destroyed-editor guards).
+      // a destroyed editor throws (cf. the destroyed-editor guards).
       if (!deletedRef.current && !editor.isDestroyed) {
         deletedRef.current = true
         props.deleteNode()

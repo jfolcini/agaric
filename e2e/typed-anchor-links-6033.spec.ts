@@ -4,7 +4,7 @@ import { SEED_IDS } from '../src/lib/tauri-mock/seed'
 import { blurEditors, expect, ipc, openPage, reopenPage, test, waitForBoot } from './helpers'
 
 /**
- * #6033 — a typed `[[Page#Heading]]` keeps its anchor, against the mock
+ * A typed `[[Page#Heading]]` keeps its anchor, against the mock
  * backend: the heading's block is stored as the block ref `((ULID))`, or for
  * `![[Page#Heading]]` alone in its block as the embed `{{embed ((ULID))}}`, in
  * block mode and in page mode. Durability is read back from the backend after

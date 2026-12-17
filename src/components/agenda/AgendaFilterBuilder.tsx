@@ -86,14 +86,14 @@ function collectIsSetPropertyKeys(filters: AgendaFilter[]): Set<string> {
 // Types
 // ---------------------------------------------------------------------------
 
-// #4006 — moved down to `@/lib/filter-dimension-metadata` (alongside
+// Moved down to `@/lib/filter-dimension-metadata` (alongside
 // `AgendaFilterDimension`, which it already depends on) so `lib/`-tier
 // consumers can import it without reaching into `components/`. Re-exported
 // here unchanged so every existing importer of this module keeps working.
 export type { AgendaFilter } from '@/lib/filter-dimension-metadata'
 
 /**
- * Filter augmented with a frontend-only `_addId` React key (#757).
+ * Filter augmented with a frontend-only `_addId` React key.
  *
  * Two `property` filters are a supported state (`property` is exempt from
  * the dimension dedup in AddFilterPopover), so `key={filter.dimension}`
@@ -356,7 +356,7 @@ export function AgendaFilterBuilder({
   const { t } = useTranslation()
   const existingDimensions = new Set(filters.map((f) => f.dimension))
 
-  // #1746 — property keys that carry a bare is-set chip. A same-key *valued*
+  // Property keys that carry a bare is-set chip. A same-key *valued*
   // chip is then subsumed by that is-set chip (OR-within-dimension) and has
   // no effect on results; it is greyed/disabled below so the user can see the
   // narrower selection is folded in rather than silently no-op'ing. The query
@@ -366,7 +366,7 @@ export function AgendaFilterBuilder({
 
   const handleAdd = useCallback(
     (filter: AgendaFilter) => {
-      // Stamp a per-add monotonic React key (#757) so the chip list's
+      // Stamp a per-add monotonic React key so the chip list's
       // `key={filter._addId}` is collision-free even when two `property`
       // filters coexist. `_addId` is frontend-only; agenda-filters reads
       // dimension/values and ignores the extra field.
@@ -385,7 +385,7 @@ export function AgendaFilterBuilder({
 
   const handleUpdate = useCallback(
     (index: number, values: string[]) => {
-      // #757 — stamp via ensureAddId BEFORE spreading: a prop-sourced filter
+      // Stamp via ensureAddId BEFORE spreading: a prop-sourced filter
       // without `_addId` (e.g. AgendaView's default status filter) would
       // otherwise be replaced by a fresh object, miss the WeakMap, get a new
       // key, and remount the chip — closing the edit popover after every
@@ -420,7 +420,7 @@ export function AgendaFilterBuilder({
               className="contents list-none m-0 p-0"
             >
               {filters.map((rawFilter, idx) => {
-                // #757 — key by the stamped `_addId`, not `filter.dimension`:
+                // Key by the stamped `_addId`, not `filter.dimension`:
                 // two `property` filters are a supported state, and duplicate
                 // keys made React recycle the wrong chip after edit/remove.
                 const filter = ensureAddId(rawFilter)
@@ -429,7 +429,7 @@ export function AgendaFilterBuilder({
                   ? formatPropertyPill(filter.values)
                   : `${dimensionLabel(filter.dimension)}: ${filter.values.join(', ')}`
 
-                // #1746 — a valued property chip is subsumed (and inert) when a
+                // A valued property chip is subsumed (and inert) when a
                 // bare is-set chip exists for the same key. Grey/disable it and
                 // put the reason behind an ⓘ beside it; it stays removable.
                 const propEntry = isProperty ? parsePropertyEntry(filter.values) : null
@@ -462,7 +462,7 @@ export function AgendaFilterBuilder({
                         <button
                           type="button"
                           className="touch-hit-area flex items-center gap-1 rounded-l-full px-2 py-0.5 coarse:py-1 hover:bg-accent cursor-pointer focus-ring-visible"
-                          // #1746 — keep the chip clickable/removable, but flag it
+                          // Keep the chip clickable/removable, but flag it
                           // as inert to AT, with the reason in its name.
                           aria-disabled={isSubsumed || undefined}
                           aria-label={

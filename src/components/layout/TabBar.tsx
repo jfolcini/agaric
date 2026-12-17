@@ -72,7 +72,7 @@ const tabVariants = cva(
   },
 )
 
-// #5441 — lazy: cmdk loads when the switcher first opens.
+// Lazy: cmdk loads when the switcher first opens.
 const TabSwitcherList = lazy(() =>
   import('@/components/layout/TabSwitcherList').then((m) => ({ default: m.TabSwitcherList })),
 )
@@ -179,7 +179,7 @@ function SortableTab({
 
 export function TabBar(): React.ReactElement | null {
   const { t } = useTranslation()
-  // #1448 — DISPLAY-ONLY journal-tab title formatting. `fullPath`/`tab.label`
+  // DISPLAY-ONLY journal-tab title formatting. `fullPath`/`tab.label`
   // remain the canonical ISO identity (used for the hover, switching and
   // close announcements); only the visible leaf label is reformatted.
   const { journalDateFormat } = useJournalDateFormat()

@@ -2,7 +2,7 @@
  * useBlockKeyboard — keyboard boundary handling for the roving editor.
  *
  * ArrowUp on the first visual line → prev block, ArrowDown on the last → next
- * block, at the same x (#6537). ArrowLeft / ArrowRight past the edge they point
+ * block, at the same x. ArrowLeft / ArrowRight past the edge they point
  * at → prev block from the start, next block from the end; in a right-to-left
  * paragraph ArrowRight leaves from the start and ArrowLeft from the end.
  * Shift+ArrowUp/Down at the block's edge → block selection.
@@ -47,7 +47,7 @@ export function isSuggestionPopupVisible(): boolean {
 }
 
 /**
- * #907 — is an inline `{{query …}}` ghost-text hint currently on screen?
+ * Is an inline `{{query …}}` ghost-text hint currently on screen?
  *
  * The QueryHint extension (src/editor/extensions/query-hint.ts) renders its
  * completion as a `.query-hint` widget decoration and accepts it on Tab via
@@ -154,8 +154,8 @@ export interface BlockKeyboardCallbacks {
   /** Follow the page link or block ref at the caret, as a click on it does (default Alt+Enter). */
   onFollowLink?: ((linkId: string) => void) | undefined
   /**
-   * Page-level undo or redo, for a press the editor's own history cannot take
-   * (#6556). Returns whether it took the press; when it did not, the key goes
+   * Page-level undo or redo, for a press the editor's own history cannot take.
+   * Returns whether it took the press; when it did not, the key goes
    * on to ProseMirror.
    */
   onPageHistory?: ((direction: 'undo' | 'redo') => boolean) | undefined
@@ -190,7 +190,7 @@ export interface EditorState {
  * via `doc.resolve` — never `instanceof`, see the anti-pattern note in
  * AGENTS.md). Test doubles without `resolve` keep the numeric fallback.
  *
- * #2939 — the real `Selection` class is reached through `getSelectionProbe()`
+ * The real `Selection` class is reached through `getSelectionProbe()`
  * rather than a static `@tiptap/pm/state` import, so this cold-start-path module
  * stays off the editor chunk. The probe is registered by the editor-runtime
  * chunk on load; a real ProseMirror doc (with `resolve`) can only exist once
@@ -213,7 +213,7 @@ function isProseMirrorState(state: EditorState): state is EditorState & ProseMir
 
 /**
  * The caret is on the block's first (`'up'`) or last (`'down'`) visual line, so
- * that arrow leaves the block (#6537): ProseMirror's `endOfTextblock` for the
+ * that arrow leaves the block: ProseMirror's `endOfTextblock` for the
  * line, in the doc's first / last textblock. Without a view, the doc's start / end.
  */
 function isOnEdgeLine(editor: EditorLike, dir: 'up' | 'down'): boolean {
@@ -299,19 +299,19 @@ export function handleBlockKeyDown(
         ? view.coordsAtPos(editor.state.selection.head).left
         : null,
     isEmpty: editor.isEmpty,
-    // #725 — node-type guards: inside a code block or table, Enter must
+    // Node-type guards: inside a code block or table, Enter must
     // insert a newline/paragraph (ProseMirror's newlineInCode / splitBlock)
     // instead of flushing the block, and Backspace must defer to the node's
     // own handling (e.g. CodeBlock's clear-on-empty) instead of deleting or
     // merging the whole block.
     inCodeBlock: editor.isActive?.('codeBlock') ?? false,
     inTable: editor.isActive?.('table') ?? false,
-    // #2276 — when a multi-item list has been pasted into a block, the caret
+    // When a multi-item list has been pasted into a block, the caret
     // can sit inside a listItem. Enter must defer to ProseMirror's
     // splitListItem so the block can gain items, rather than flushing and
     // creating a new sibling block.
     inList: editor.isActive?.('listItem') ?? false,
-    // #5689 — a revealed Markdown marker beside the caret takes Backspace and the
+    // A revealed Markdown marker beside the caret takes Backspace and the
     // arrow toward it (`markdown-reveal.ts`), so those keys stay in the block.
     markerBeforeCaret: hasMarkerBeside(editor.state, 'before'),
     markerAfterCaret: hasMarkerBeside(editor.state, 'after'),
@@ -368,7 +368,7 @@ interface KeyContext {
  * Which way ArrowLeft / ArrowRight leaves the block, if it does: past the edge
  * it points at, which is the start (`'prev'`) or the end (`'next'`) by the
  * paragraph's direction. An empty block, at both, runs left to right. A
- * revealed marker on that side takes the arrow (#5689).
+ * revealed marker on that side takes the arrow.
  */
 function horizontalExit(e: KeyEvent, ctx: KeyContext): 'prev' | 'next' | null {
   const side = e.key === 'ArrowLeft' ? 'left' : e.key === 'ArrowRight' ? 'right' : null
@@ -390,7 +390,7 @@ interface KeyRule {
  */
 const KEY_RULES: ReadonlyArray<KeyRule> = [
   // The chord rules below are routed through `matchesShortcutBinding`
-  // (#724) so Settings rebinds are honoured. The positional rules further
+  // so Settings rebinds are honoured. The positional rules further
   // down (Enter / Backspace / boundary arrows) stay hardcoded — their
   // semantics are inseparable from those keys and the catalog marks them
   // `rebindable: false`.
@@ -400,7 +400,7 @@ const KEY_RULES: ReadonlyArray<KeyRule> = [
   // flush empties the capture. The boundary-arrow rules below do not flush
   // either: the focus handlers they call save the block once they have a
   // neighbour to step onto, as past the page's edge there is none.
-  // Undo / redo the editor's history cannot take go to the page's (#6556).
+  // Undo / redo the editor's history cannot take go to the page's.
   // `undoLastPageOp` carries no Shift, so it never takes Ctrl+Shift+Z.
   {
     match: (e, ctx) => matchesShortcutBinding(e, 'undoLastPageOp') && !ctx.canHistory('undo'),
@@ -446,12 +446,12 @@ const KEY_RULES: ReadonlyArray<KeyRule> = [
       cb.onDedent()
     },
   },
-  // Tab / Shift+Tab: indent / dedent the current block (#912). Tab is the
+  // Tab / Shift+Tab: indent / dedent the current block. Tab is the
   // universal outliner restructure key (Logseq, Workflowy, Roam, Notion);
   // Ctrl/Cmd+Shift+Arrow above is the secondary alias. When a suggestion
   // popup is open the hook defers Tab to the Suggestion plugin (Tab-to-accept)
   // BEFORE this rule is reached, so this fires only for plain block editing.
-  // #3276 — suppressed inside code blocks/tables, mirroring the Enter rule
+  // Suppressed inside code blocks/tables, mirroring the Enter rule
   // above: a table's own `Tab: goToNextCell`/`Shift-Tab: goToPreviousCell`
   // keymap (@tiptap/extension-table) must run instead of indenting the whole
   // block, and a code block should get browser/keymap focus handling rather
@@ -532,9 +532,9 @@ const KEY_RULES: ReadonlyArray<KeyRule> = [
     },
   },
   // Enter (without Shift): save + create new sibling. Suppressed inside
-  // code blocks and tables (#725) so ProseMirror's own Enter handling runs
+  // code blocks and tables so ProseMirror's own Enter handling runs
   // instead (newlineInCode inserts a newline in the fence; splitBlock adds a
-  // paragraph in the table cell), and inside list items (#2276) so
+  // paragraph in the table cell), and inside list items so
   // splitListItem can add an item to a pasted multi-item list rather than
   // flushing the block. Exiting those nodes still works via
   // Escape / ArrowDown-at-end.
@@ -555,7 +555,7 @@ const KEY_RULES: ReadonlyArray<KeyRule> = [
     },
   },
   // `toggleBlockSelectionKbd` (default Ctrl/Cmd+Space): leave the block as
-  // Escape does, selected and with the block-select cursor on it (#5734). An
+  // Escape does, selected and with the block-select cursor on it. An
   // open picker keeps the chord.
   {
     match: (e) =>
@@ -566,8 +566,8 @@ const KEY_RULES: ReadonlyArray<KeyRule> = [
     },
   },
   // Shift+ArrowUp / Shift+ArrowDown with the selection already at the block's
-  // edge: block selection takes over, from this block and its neighbour (#6537).
-  // Before the edge Shift+Arrow is the text selection's (#910).
+  // edge: block selection takes over, from this block and its neighbour.
+  // Before the edge Shift+Arrow is the text selection's.
   {
     match: (e, ctx) =>
       (e.key === 'ArrowUp' ? ctx.headAtStart : e.key === 'ArrowDown' && ctx.headAtEnd) &&
@@ -584,10 +584,10 @@ const KEY_RULES: ReadonlyArray<KeyRule> = [
   },
   // ArrowUp on the first visual line, ArrowLeft / ArrowRight out of the start
   // (`horizontalExit`) → previous block (suppressed when popup open); ArrowUp
-  // keeps the caret's x (#6537).
-  // #910 — `!e.shiftKey`: Shift+Arrow before the edge extends the text selection
+  // keeps the caret's x.
+  // `!e.shiftKey`: Shift+Arrow before the edge extends the text selection
   // (the rule above takes it at the edge). Plain Arrow still moves block focus.
-  // #921 — `!ctrlKey && !metaKey && !altKey`: word/line-wise motion
+  // `!ctrlKey && !metaKey && !altKey`: word/line-wise motion
   // (Ctrl/Alt+Arrow, Cmd+Arrow) must defer to native caret movement rather than
   // jumping to the adjacent block.
   {
@@ -605,8 +605,8 @@ const KEY_RULES: ReadonlyArray<KeyRule> = [
     },
   },
   // ArrowDown on the last visual line, ArrowLeft / ArrowRight out of the end → next block
-  // (suppressed when popup open); ArrowDown keeps the caret's x (#6537).
-  // #910 — `!e.shiftKey`; #921 — `!ctrlKey && !metaKey && !altKey`: see the
+  // (suppressed when popup open); ArrowDown keeps the caret's x.
+  // `!e.shiftKey`; #921 — `!ctrlKey && !metaKey && !altKey`: see the
   // ArrowUp/ArrowLeft rule above.
   {
     match: (e, ctx) =>
@@ -623,10 +623,10 @@ const KEY_RULES: ReadonlyArray<KeyRule> = [
     },
   },
   // Backspace on empty block → delete block (unless sole remaining block).
-  // Suppressed inside code blocks/tables (#725): an "empty" code block or
+  // Suppressed inside code blocks/tables: an "empty" code block or
   // table should be unwrapped/edited by ProseMirror's Backspace handling
   // (e.g. CodeBlock clears itself back to a paragraph), not deleted whole.
-  // An empty heading's revealed `#` run is deleted first (#5689).
+  // An empty heading's revealed `#` run is deleted first.
   {
     match: (e, ctx) =>
       e.key === 'Backspace' &&
@@ -641,7 +641,7 @@ const KEY_RULES: ReadonlyArray<KeyRule> = [
     },
   },
   // Backspace at start of non-empty block → merge with previous (p2-t11).
-  // Suppressed inside code blocks/tables (#725): merging a fence/table into
+  // Suppressed inside code blocks/tables: merging a fence/table into
   // the previous block as raw text mangles its markdown.
   {
     match: (e, ctx) =>
@@ -720,7 +720,7 @@ export function useBlockKeyboard(editor: Editor | null, callbacks: BlockKeyboard
         if (isSuggestionPopupVisible()) return // let ProseMirror / Suggestion plugin handle it
       }
 
-      // #912 — Tab now indents/dedents blocks. Two reasons to let Tab pass
+      // Tab now indents/dedents blocks. Two reasons to let Tab pass
       // through to the browser/ProseMirror untouched:
       //   1. A suggestion popup is open → defer to the Suggestion plugin's
       //      Tab-to-accept instead of restructuring the outline.
@@ -731,7 +731,7 @@ export function useBlockKeyboard(editor: Editor | null, callbacks: BlockKeyboard
         isTabKey(event) &&
         (isSuggestionPopupVisible() || isQueryHintActive() || !isTabIndentEnabled())
       ) {
-        // The view's toolbar renders outside the block (#6562): Shift+Tab still reaches
+        // The view's toolbar renders outside the block: Shift+Tab still reaches
         // it first, as it did when it headed the block.
         if (
           event.shiftKey &&
@@ -799,7 +799,7 @@ export function useBlockKeyboard(editor: Editor | null, callbacks: BlockKeyboard
     ],
   )
 
-  // #915 — `beforeinput` fallback for IMEs (notably Android Gboard) that report
+  // `beforeinput` fallback for IMEs (notably Android Gboard) that report
   // `keyCode === 229` for Enter/Backspace, so `handleKeyDown` bails before the
   // KEY_RULES run and block create/delete/merge never fires. `beforeinput`
   // carries a reliable semantic `inputType` independent of the keyCode quirk.
@@ -826,7 +826,7 @@ export function useBlockKeyboard(editor: Editor | null, callbacks: BlockKeyboard
       if (isSuggestionPopupVisible()) return
 
       // Inside a code block / table, Enter and Backspace belong to ProseMirror
-      // (newline in the fence, paragraph/cell edits) — same #725 guard as keydown.
+      // (newline in the fence, paragraph/cell edits) — same guard as keydown.
       if ((editor.isActive?.('codeBlock') ?? false) || (editor.isActive?.('table') ?? false)) return
 
       // Structural boundary probe — same fix as the keydown path (see
@@ -834,7 +834,7 @@ export function useBlockKeyboard(editor: Editor | null, callbacks: BlockKeyboard
       const atStart = isAtDocStart(editor.state)
 
       if (it === 'insertParagraph') {
-        // #2276 — inside a list item, defer to ProseMirror's splitListItem so a
+        // Inside a list item, defer to ProseMirror's splitListItem so a
         // pasted multi-item list can gain items (mirrors the keydown Enter
         // guard). Scoped to Enter only; Backspace in a list is unchanged.
         if (editor.isActive?.('listItem') ?? false) return
@@ -884,7 +884,7 @@ export function useBlockKeyboard(editor: Editor | null, callbacks: BlockKeyboard
       const container = dom.parentElement
       if (!container) return
       container.addEventListener('keydown', handleKeyDown, true)
-      // #915 — `beforeinput` fires on the contenteditable itself; capture:true
+      // `beforeinput` fires on the contenteditable itself; capture:true
       // keeps us ahead of ProseMirror's own input handling.
       dom.addEventListener('beforeinput', handleBeforeInput as EventListener, true)
       listenerCleanup = () => {
@@ -899,7 +899,7 @@ export function useBlockKeyboard(editor: Editor | null, callbacks: BlockKeyboard
     return () => {
       // Don't touch a destroyed editor — `editor.off()` on a torn-down editor
       // can no-op and leak the 'mount' listener across destroy/recreate
-      // cycles (#1017). Check `Editor.isDestroyed`, not `editor.view?.isDestroyed`:
+      // cycles. Check `Editor.isDestroyed`, not `editor.view?.isDestroyed`:
       // in TipTap v3 `editor.view` is a Proxy stub once the editor is destroyed
       // and reports `false`. The DOM listeners were attached to the (now-gone)
       // view's container, so they are released with it; on a live editor we

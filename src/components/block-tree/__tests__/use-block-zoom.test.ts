@@ -440,7 +440,7 @@ describe('useBlockZoom', () => {
     })
 
     it('keeps the pane populated when an ANCESTOR of the zoom root is collapsed', () => {
-      // The #4038 defect in isolation: A is collapsed, so the page-wide
+      // The defect in isolation: A is collapsed, so the page-wide
       // `collapseVisible` contains neither B nor C — and the pane, zoomed
       // into B, filtered down to `[]` while still rendering breadcrumbs.
       const collapseVisible = allBlocks.filter((b) => b.id === 'A' || b.id === 'E')
@@ -509,7 +509,7 @@ describe('useBlockZoom', () => {
       const first = result.current.zoomedVisible
       expect(first.map((b) => b.id)).toEqual(['B', 'C', 'D'])
 
-      // Mirrors a store write (#2527): every untouched block keeps its exact
+      // Mirrors a store write: every untouched block keeps its exact
       // prior object reference, only the edited one is replaced.
       const editedD = { ...(allBlocks[3] as FlatBlock), content: 'Other (edited)' }
       const nextBlocks = [...allBlocks.slice(0, 3), editedD, allBlocks[4] as FlatBlock]

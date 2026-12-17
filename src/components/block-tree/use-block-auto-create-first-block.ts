@@ -51,7 +51,7 @@ export function useBlockAutoCreateFirstBlock({
   t,
 }: UseBlockAutoCreateFirstBlockParams): void {
   const autoCreatedForRef = useRef<string | null>(null)
-  // #5415 — the seed is created in the active space; subscribing re-runs the
+  // The seed is created in the active space; subscribing re-runs the
   // effect once the space hydrates (the page load does not).
   const spaceId = useSpaceStore((s) => s.currentSpaceId)
 
@@ -69,7 +69,7 @@ export function useBlockAutoCreateFirstBlock({
         const current = pageStore.getState()
         // Only apply if we're still on the same page
         if (current.rootParentId !== rootParentId) return null
-        // #752 — the `setState` below is a WHOLESALE replace of `blocks`.
+        // The `setState` below is a WHOLESALE replace of `blocks`.
         // If any block appeared while the create IPC was in flight (the
         // user typed Enter on a freshly mounted editor, a sync reload
         // landed), writing `[result]` would clobber it. Skip the store
@@ -109,7 +109,7 @@ export function useBlockAutoCreateFirstBlock({
           err,
         )
         notify.error(t('blockTree.createFirstBlockFailed'))
-        // #1566 — reset the idempotency ref so the guard no longer short-
+        // Reset the idempotency ref so the guard no longer short-
         // circuits and a later re-render retries. Without this the user is
         // stranded on a permanently blank page (the create failed, but the
         // ref still claims this page was seeded, so no block is ever made).

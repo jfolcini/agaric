@@ -14,7 +14,7 @@ import {
 } from './helpers'
 
 /**
- * Moving between blocks from the keyboard (#6537): a keyboard-only user starts
+ * Moving between blocks from the keyboard: a keyboard-only user starts
  * editing a block, Shift+Arrow at a block's edge turns into block selection, and
  * Arrow Up/Down leaves a block from its first or last visual line keeping the
  * caret's horizontal position. In `e2e/` because each needs real key presses,

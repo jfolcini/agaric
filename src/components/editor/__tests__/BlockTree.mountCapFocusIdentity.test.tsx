@@ -1,5 +1,5 @@
 /**
- * #3277 finding 3 — mount-cap exclusion Sets rebuilt over the whole page on
+ * Mount-cap exclusion Sets rebuilt over the whole page on
  * every focus move.
  *
  * `mountCapExcludedIds` (BlockTree.tsx) used to list `focusedBlockId` as a
@@ -14,7 +14,7 @@
  *     overwhelmingly common case) must NOT change the `excludedIds` Set
  *     identity passed into `useViewportWindow` — this is what stops the
  *     cascade.
- *  2. (behaviour preservation) the #2580 carve-out itself still works: a
+ *  2. (behaviour preservation) the carve-out itself still works: a
  *     block the mount cap excluded still gets its metadata IPC once it
  *     becomes the focused row, even though the exclusion Set no longer
  *     encodes that carve-out directly.

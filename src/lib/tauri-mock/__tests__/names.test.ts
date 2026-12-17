@@ -1,5 +1,5 @@
 /**
- * #5160 Phase 3a — the mock's name pass (`resolveInboundNames`), through the
+ * The mock's name pass (`resolveInboundNames`), through the
  * commands that run it: `paste_blocks` and `apply_page_source`. The rule is the
  * backend's (N4): the title under `nameKey`, then an alias, else a new page,
  * and where several pages hold the name, the lowest id; tags resolve by

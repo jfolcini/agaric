@@ -1,5 +1,5 @@
 /**
- * Pastes page mode takes from outside the app (#5691), against the mock backend, each read back
+ * Pastes page mode takes from outside the app, against the mock backend, each read back
  * from it: HTML from a web page with its unsafe link taken off and the Markdown it shows kept as
  * text, a task line into an empty block and into text, and a URL over selected text. Markdown text,
  * list items and names of pages are in `page-mode-input.spec.ts` and
@@ -147,7 +147,7 @@ test.describe('page mode takes pastes from outside (#5691) @editor @pages', () =
     const stored: Array<[string, string | null]> = [
       ['open task', 'TODO'],
       ['finished task', 'DONE'],
-      // Text, as block mode keeps it (#1514): the block is not taken over as a task.
+      // Text, as block mode keeps it: the block is not taken over as a task.
       ['hello- \\[x\\] done world', null],
       ['last', null],
     ]

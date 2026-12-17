@@ -215,7 +215,7 @@ describe('the mock in the Document dialect (#5691)', () => {
       },
     ])
     const own = buffer()
-    // A task's priority is its line's Tasks signifier (#6277 decision 4).
+    // A task's priority is its line's Tasks signifier.
     const edited = own.text.replace('- [ ] task 🔼', '- [x] task 🔽')
 
     const { op_refs: ops } = save(edited, own.line_ids, own.source) as PageSourceReport & {

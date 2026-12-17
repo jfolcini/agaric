@@ -1,5 +1,5 @@
 /**
- * Tests for useBlockAutoCreateFirstBlock (#752).
+ * Tests for useBlockAutoCreateFirstBlock.
  *
  * Validates:
  * - Happy path: creates the first block, writes it to the store (including
@@ -53,7 +53,7 @@ function makeParams(
 
 beforeEach(() => {
   vi.clearAllMocks()
-  // #5415 — a seed block is created in the active space.
+  // A seed block is created in the active space.
   useSpaceStore.setState({ currentSpaceId: 'SPACE_1' })
   pageStore = createPageBlockStore('PAGE_1')
   pageStore.setState({ blocks: [], loading: false })
@@ -82,7 +82,7 @@ describe('useBlockAutoCreateFirstBlock', () => {
     await expect(pageStore.getState().seeding).resolves.toBeNull()
   })
 
-  // #5415 — no active space: no seed is created; hydration is the trigger.
+  // No active space: no seed is created; hydration is the trigger.
   it('creates nothing while there is no active space, then seeds once one hydrates', async () => {
     useSpaceStore.setState({ currentSpaceId: null })
     stubInvoke(mockedInvoke, { create_block: () => created('NEW_1') })
@@ -124,11 +124,11 @@ describe('useBlockAutoCreateFirstBlock', () => {
       parentId: 'PAGE_1',
       index: null,
       scope: { kind: 'active', space_id: 'SPACE_1' },
-      // #2849 PR2 — auto-create supplies no client id (null).
+      // Auto-create supplies no client id (null).
       blockId: null,
     })
     expect(pageStore.getState().blocks[0]).toEqual({ ...newBlock, depth: 0 })
-    // #752 — the wrapped store setState derives blocksById for `{ blocks }`
+    // The wrapped store setState derives blocksById for `{ blocks }`
     // partials, so the O(1) lookup map must contain the new block too.
     expect(pageStore.getState().blocksById.get('NEW_1')).toEqual({ ...newBlock, depth: 0 })
     expect(useBlockStore.getState().focusedBlockId).toBe('NEW_1')
@@ -151,7 +151,7 @@ describe('useBlockAutoCreateFirstBlock', () => {
     })
 
     // After focusing the new block, the stale selection fields must be cleared
-    // to maintain the #2465 invariant: focus and selection are mutually exclusive
+    // to maintain the invariant: focus and selection are mutually exclusive
     expect(useBlockStore.getState().focusedBlockId).toBe('NEW_1')
     expect(useBlockStore.getState().selectedBlockIds).toEqual([])
     expect(useBlockStore.getState().selectionAnchorId).toBeNull()

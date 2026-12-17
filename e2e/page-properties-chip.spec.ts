@@ -1,5 +1,5 @@
 /**
- * #7155 R13 — a page's properties open from a "Properties N" chip at the end of
+ * A page's properties open from a "Properties N" chip at the end of
  * its tags row: a dialog on desktop, a bottom sheet on a phone. A page with none
  * shows no chip; its ⋮ › Properties… opens the same surface, which is how the
  * first one is added. The collapsible that used to sit under the tags is gone.

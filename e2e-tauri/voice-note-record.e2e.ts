@@ -1,17 +1,17 @@
 // ---------------------------------------------------------------------------
-// Real-webview `/voice` on WebKitGTK (#5730).
+// Real-webview `/voice` on WebKitGTK.
 //
 // WebKitGTK's `MediaRecorder` records no format, so the recorder captures
 // through an `AudioWorklet` (a same-origin module, under the app's CSP), encodes
 // with WebCodecs `AudioEncoder('opus')` through GStreamer, and writes Ogg
 // itself. Under `AGARIC_E2E_SANDBOX` the microphone is WebKitGTK's mock
 // capture device, a tone; the first case checks that device delivers a live
-// track (#5717). It cannot pin `allow_capture_permission`: under WebDriver,
+// track. It cannot pin `allow_capture_permission`: under WebDriver,
 // WebKit grants `getUserMedia` itself and never asks the app. The mock-backed
 // `e2e/voice-note-record.spec.ts` runs Chromium's encoder and player; only this
 // lane plays the file in the engine Linux users have, from the bytes on disk.
 //
-// The last case is the image twin (#5365): a pasted PNG is an `attachments` row
+// The last case is the image twin: a pasted PNG is an `attachments` row
 // plus a file, the block holds only an `![name](attachment:<id>)` ref, and
 // GatedImage resolves it with `read_attachment` into a `blob:` URL that WebKitGTK
 // must decode under the app's real CSP. The same ref kept through an Edit-as-

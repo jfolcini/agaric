@@ -1,7 +1,7 @@
 import { expect, focusBlock, openPage, test, waitForBoot } from './helpers'
 
 /**
- * E2E coverage for keyboard-driven TAB MANAGEMENT and BLOCK DRAWERS (#1172).
+ * E2E coverage for keyboard-driven TAB MANAGEMENT and BLOCK DRAWERS.
  *
  * These shortcut paths were previously covered only by unit tests
  * (src/hooks/__tests__/useAppKeyboardShortcuts.test.ts and friends). This
@@ -221,7 +221,7 @@ test.describe('Block drawer shortcuts @editor @pages @settings', () => {
   })
 })
 
-// #7343 — the rest of the tab strip from the keyboard: Ctrl+digit selects a
+// The rest of the tab strip from the keyboard: Ctrl+digit selects a
 // tab, and a focused tab takes arrows, Home, End, Delete and Backspace.
 test.describe('Tab strip keys @pages', () => {
   test.beforeEach(async ({ page }) => {

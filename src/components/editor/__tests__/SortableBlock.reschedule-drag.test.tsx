@@ -10,9 +10,9 @@
 // (5000+ line) SortableBlock.test.tsx.
 
 /**
- * Tests for SortableBlock's reschedule-by-drag row (#2770).
+ * Tests for SortableBlock's reschedule-by-drag row.
  *
- * `RescheduleDropZone` (#2708) has accepted a native HTML5
+ * `RescheduleDropZone` has accepted a native HTML5
  * `application/x-block-reschedule` drag payload since it shipped, but
  * nothing in the app ever SET that payload from a reachable row — agenda's
  * `BlockListItem` sets it, but agenda panels never co-render with the drop
@@ -36,7 +36,7 @@
  *     provider (native HTML5 DnD is desktop-only; touch already owns a
  *     separate gesture vocabulary on this row).
  *  5. A11y: no new violations when the row is a drag source.
- *  6. (#2825) Only task-like rows (non-null `todoState`) become a drag
+ *  6. Only task-like rows (non-null `todoState`) become a drag
  *     source — a plain text / heading row inside the provider stays
  *     reorder-only, since dropping it on a `RescheduleDropZone` would set a
  *     `due_date` on a block with no task metadata to hold it.
@@ -67,7 +67,7 @@ vi.mock('@/components/editor/EditableBlock', () => ({
   ),
 }))
 
-// #2927 phase 7 — the page-blocks store's `load()` moved to
+// The page-blocks store's `load()` moved to
 // `commands.loadPageSubtree` from `@/lib/bindings`. Keep the same empty-page
 // stand-in reachable (a stub on the deleted wrapper layer would now be inert), wrapped
 // in the `{ status: 'ok', data }` envelope `unwrap` expects.

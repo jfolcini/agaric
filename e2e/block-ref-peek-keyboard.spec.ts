@@ -1,5 +1,5 @@
 /**
- * #4551 — `Alt+ArrowDown` on a focused `((ULID))` chip must put focus INSIDE
+ * `Alt+ArrowDown` on a focused `((ULID))` chip must put focus INSIDE
  * the peek, so its `Open` / `Copy reference` actions are reachable without a
  * pointer.
  *
@@ -8,7 +8,7 @@
  * component suite cannot see this). Focus then stayed on the chip and the
  * first `Tab` left the peek entirely, dismissing it through `focusin`.
  *
- * #5086 — Escape must then close it again. This lane is the only one that
+ * Escape must then close it again. This lane is the only one that
  * mounts the App shell, whose `closeOverlays` handler intercepts the key
  * before the peek ever sees it; the component suite renders bare chips and so
  * passed all along.

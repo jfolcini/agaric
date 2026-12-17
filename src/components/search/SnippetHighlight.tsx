@@ -12,8 +12,8 @@
  * a literal `<mark>` typed into a block, or any `<` or `&`) is rendered as
  * text, which React escapes on its own. PUA codepoints cannot occur in
  * user-typed content, so a block whose CONTENT literally contains `<mark>`
- * is rendered verbatim and is NEVER mistaken for a highlight boundary
- * (#828). This keeps the snippet renderer free of `dangerouslySetInnerHTML`
+ * is rendered verbatim and is NEVER mistaken for a highlight boundary.
+ * This keeps the snippet renderer free of `dangerouslySetInnerHTML`
  * and gives us a zero-XSS-surface highlighter regardless of source content.
  *
  * The parser is exported separately (`parseSnippet`) so unit tests can hit
@@ -42,7 +42,7 @@ export interface SnippetFragment {
   marked: boolean
 }
 
-// #828 — PUA sentinels emitted by the backend `snippet()` call. These
+// PUA sentinels emitted by the backend `snippet()` call. These
 // cannot occur in user content, so a literal `<mark>` is never a boundary.
 const OPEN = '\u{E000}'
 const CLOSE = '\u{E001}'

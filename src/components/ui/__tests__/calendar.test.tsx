@@ -130,7 +130,7 @@ describe('Calendar', () => {
       expect(td.matches(ACCENT_GATE)).toBe(false)
 
       // The old ungated `today: 'bg-accent ...'` token must be gone — no bare
-      // `bg-accent` outside a gated/variant form (the #1563 regression).
+      // `bg-accent` outside a gated/variant form (the regression).
       expect(td.className).not.toMatch(/(?<![\]:])\bbg-accent\b/)
     })
 

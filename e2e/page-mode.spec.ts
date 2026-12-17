@@ -1,5 +1,5 @@
 /**
- * Page mode (#5691) against the mock backend, on a 200-block page: the page as
+ * Page mode against the mock backend, on a 200-block page: the page as
  * one document, its keys, its continuous save read back from the backend, undo
  * restoring a deleted block by id, page-level undo by block and of a restore, the switch back to
  * blocks, and axe. Then
@@ -535,7 +535,7 @@ test.describe('page mode keeps the page whole (#5691) @editor @pages', () => {
     }
   })
 
-  // #6533 — the save sends the text page mode last knew the block held, and
+  // The save sends the text page mode last knew the block held, and
   // the backend replays what was typed on the text the peer left.
   test('a block a peer edited while typed in keeps both edits, and shows them', async ({
     page,

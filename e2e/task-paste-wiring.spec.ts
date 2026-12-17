@@ -1,7 +1,7 @@
 import { expect, focusBlock, openPage, pasteText, test, waitForBoot } from './helpers'
 
 /**
- * E2E for the #1481 task-list editor wiring: pasting a GFM task line into the
+ * E2E for the task-list editor wiring: pasting a GFM task line into the
  * LIVE editor turns the block into a task (the markdown layer from #1435 is
  * actually wired into paste, not just unit-tested in isolation).
  *
@@ -25,7 +25,7 @@ const PAGE = 'Getting Started'
 /**
  * `CONTENT_COMMIT_DEBOUNCE_MS` (`src/hooks/useDebouncedContentCommit.ts`) plus
  * headroom. Duplicated as a literal because `e2e/` has no `@/` path mapping;
- * the pause is the SUBJECT of the #4957 case, not a wait for a missing signal.
+ * the pause is the SUBJECT of the case, not a wait for a missing signal.
  */
 const PAST_CONTENT_COMMIT_DEBOUNCE_MS = 700 + 500
 
@@ -99,7 +99,7 @@ test.describe('Task-list editor paste wiring (#1481) @editor', () => {
   })
 
   /**
-   * #4957 — the marker must still fold into `todo_state` when the user PAUSES
+   * The marker must still fold into `todo_state` when the user PAUSES
    * past the content-commit debounce before saving.
    *
    * The debounced commit used to persist the marker verbatim and rebase the

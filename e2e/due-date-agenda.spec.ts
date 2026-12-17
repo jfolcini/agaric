@@ -13,7 +13,7 @@ import {
 } from './helpers'
 
 /**
- * #5365 — a due date and a task state reach the agenda. `/due` writes
+ * A due date and a task state reach the agenda. `/due` writes
  * `due_date`; today's Due panel and the week view's per-day count read
  * `agenda_cache`, which the real backend rebuilds in the background, so a date
  * that saved but never reached the agenda shows only on the bridge. A checkbox

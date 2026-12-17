@@ -185,7 +185,7 @@ describe('BlockListRenderer', () => {
     expect(container.querySelector('.block-tree')).toBeInTheDocument()
   })
 
-  // #5329 — only the first `INITIAL_WINDOW_ROWS` rows render in full on the
+  // Only the first `INITIAL_WINDOW_ROWS` rows render in full on the
   // first commit; every row past them mounts as a placeholder until the
   // viewport observer reports it on screen. The mock viewport answers the
   // start-off-screen flag as the real hook does before any row has attached.
@@ -218,7 +218,7 @@ describe('BlockListRenderer', () => {
     expect(screen.getByTestId('empty-state')).toBeInTheDocument()
   })
 
-  // #976 finding 6 — when `rootParentId` is a non-null (truthy) ULID, the
+  // When `rootParentId` is a non-null (truthy) ULID, the
   // empty state renders the `blockTree.emptyPage` message (the zoomed-in
   // "creating first block" affordance), NOT the page-root `noBlocks` copy.
   // The existing test above asserts only the empty-state PRESENCE for this
@@ -237,7 +237,7 @@ describe('BlockListRenderer', () => {
     )
 
     expect(screen.getByTestId('empty-state-message')).toHaveTextContent(t('blockTree.emptyPage'))
-    // The one empty-state pattern: an icon, but no slash-command hint here (#7040).
+    // The one empty-state pattern: an icon, but no slash-command hint here.
     expect(screen.getByTestId('empty-state-icon')).toBeInTheDocument()
     expect(screen.queryByTestId('empty-state-description')).not.toBeInTheDocument()
   })
@@ -775,7 +775,7 @@ describe('BlockListRenderer', () => {
     const sentinelLi = tree?.querySelector('li[aria-hidden]')
     expect(sentinelLi).toBeInTheDocument()
 
-    // No drag, no spacer: at rest it is a blank band under the list (#5928).
+    // No drag, no spacer: at rest it is a blank band under the list.
     expect(sentinelLi?.querySelector('.min-h-\\[60px\\]')).not.toBeInTheDocument()
   })
 
@@ -833,7 +833,7 @@ describe('BlockListRenderer', () => {
     expect(dropIndicator).toBeInTheDocument()
   })
 
-  // ── Mount envelope boundary (#2467) ───────────────────────
+  // ── Mount envelope boundary ───────────────────────
 
   describe('mount envelope boundary', () => {
     it('does not render a boundary row when hiddenMountCount is 0', () => {
