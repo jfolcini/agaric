@@ -105,6 +105,7 @@ Five properties drive recurrence on a task:
 For the `+` / `.+` / `++` mode semantics, see [journal-and-agenda.md](journal-and-agenda.md) → *Projected entries*.
 
 Marking a repeating task DONE rolls it forward: a new occurrence is generated, `repeat-seq` increments, and the previous occurrence stays as a completed entry in History / the Done panel.
+A repeating task with neither a `due_date` nor a `scheduled_date` is still marked DONE, but no new occurrence is made, and a toast says the repeat needs a due or scheduled date.
 
 Removing `repeat` (`/repeat remove`, its delete button, or its line in *Edit as Markdown*) removes the `repeat-until`, `repeat-count` and `repeat-seq` the task holds with it, in one undo, so a rule set later starts over.
 `repeat-seq` and `repeat-origin` have no delete button of their own; only recurrence writes them.
@@ -268,8 +269,8 @@ The same view is also reachable via the `agaric://settings/properties` deep link
 - **Select options are part of the definition, not the value.**
   Removing an option leaves the values that hold it alone; they keep their text.
   Only *Rename* changes the values with the option.
-- **Repeat with no `due_date` or `scheduled_date` doesn't project.**
-  A repeat rule needs at least one anchor date to know where to start.
+- **Repeat with no `due_date` or `scheduled_date` doesn't project or roll forward.**
+  A repeat rule needs at least one anchor date to know where to start; marking such a task DONE makes no next occurrence.
 - **`repeat-seq` is mutated automatically** when a task is DONE.
   Hand-editing it can confuse the projection.
 - **Natural-language date input** is local to the inline date editor; the underlying storage is always ISO-8601.

@@ -175,6 +175,11 @@ export const block: Record<string, string> = {
   'repeat.everyYears_one': 'every {{count}} year',
   'repeat.everyYears_other': 'every {{count}} years',
 
+  // Translators: Toast after a repeating task is marked done when it has neither a due nor a
+  // scheduled date: the task is done, but no next copy of it was made, since a repeat counts on
+  // from a date.
+  'repeat.needsDate': 'No next occurrence: the repeat needs a due or scheduled date.',
+
   // Translators: Callout types (a coloured box with an icon): the label at the top of the box and
   // the choices in the callout menus. Also inserted as {{name}} in the screen-reader labels of a
   // foldable callout's open/close button, e.g. "Collapse Warning callout".

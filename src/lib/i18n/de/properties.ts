@@ -178,10 +178,7 @@ export const properties: Record<string, string> = {
   'queryBuilder.propertyOperator': 'Operator',
   'queryBuilder.propertyValue': 'Wert',
   'queryBuilder.propertyValuePlaceholder': 'z. B. 1, 2025-04-01',
-  'queryBuilder.backlinkTarget': 'ID der Zielseite',
-  'queryBuilder.backlinkTargetPlaceholder': 'ULID der Seite eingeben',
-  'queryBuilder.backlinkTargetHelper':
-    'Gib die ID der Seite ein, deren Backlinks angezeigt werden sollen',
+  'queryBuilder.backlinkTarget': 'Zielseite',
   'queryBuilder.showAsTable': 'Ergebnisse als Tabelle anzeigen',
   'queryBuilder.preview': 'Vorschau',
   'queryBuilder.readable.tag': 'Seiten mit dem Tag {{expr}}',

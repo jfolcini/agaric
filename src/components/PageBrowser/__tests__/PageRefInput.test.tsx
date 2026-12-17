@@ -38,7 +38,7 @@ describe('PropertyEditor ref value', () => {
         onApply={vi.fn()}
       />,
     )
-    const selected = screen.getByTestId('property-ref-selected')
+    const selected = screen.getByTestId('page-ref-selected')
     expect(selected).toHaveTextContent('Old title')
 
     act(() => cacheTitle('New title'))

@@ -1,30 +1,26 @@
 /**
- * Tests for JournalCalendarDropdown focus restoration (WCAG 2.4.3, #1101).
- *
- * The dropdown is a non-modal role="dialog" popover. On every dismiss path
- * (Escape, backdrop click, date/week/month select) it unmounts; without focus
- * restoration the page focus falls to <body>, stranding keyboard/SR users.
- * These tests assert that closing the dropdown returns focus to whatever held
- * it when the dropdown opened (the trigger button), via a self-contained
- * snapshot-on-mount / restore-on-unmount effect (no focus trap added).
+ * The journal calendar's dismiss paths (WCAG 2.4.3, #1101), driven through its
+ * opener `JournalControls`, which owns the `Popover`: Escape and a date select
+ * return focus to the trigger, and an outside click closes it without
+ * swallowing the click. On a phone (#5925) the same picker is a bottom sheet.
  */
 
 import { invoke } from '@tauri-apps/api/core'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { useState } from 'react'
+import { format } from 'date-fns'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 
 import { stubInvoke } from '@/__tests__/helpers/invoke'
-import { JournalCalendarDropdown } from '@/components/journal/JournalCalendarDropdown'
+import { JournalControls } from '@/components/journal/JournalControls'
+import { __resetCalendarPageDatesForTests } from '@/hooks/useCalendarPageDates'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { logger } from '@/lib/logger'
+import { useJournalStore } from '@/stores/journal'
 import { useSpaceStore } from '@/stores/space'
 
-// Mock the heavy react-day-picker Calendar with a minimal interactive stub that
-// exposes a day button (to exercise the date-select dismiss path) while keeping
-// the dropdown's own dialog/backdrop markup intact.
+// A minimal Calendar with one day button, for the date-select dismiss path.
 vi.mock('@/components/ui/calendar', () => ({
   Calendar: ({ onSelect }: { onSelect?: (day: Date) => void }) => (
     <div data-testid="mock-calendar">
@@ -39,40 +35,26 @@ vi.mock('@/hooks/useIsMobile', () => ({ useIsMobile: vi.fn(() => false) }))
 
 const mockedInvoke = vi.mocked(invoke)
 
-/** Render a real trigger button alongside the (initially closed) dropdown so we
- * can verify focus returns to the trigger after close, exactly as in app use. */
-function Harness({ onClose }: { onClose?: () => void } = {}) {
-  const [open, setOpen] = useState(false)
-  const close = () => {
-    setOpen(false)
-    onClose?.()
-  }
-  return (
-    <div className="relative">
-      <button
-        type="button"
-        aria-label="Open calendar picker"
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        onClick={() => setOpen((o) => !o)}
-      >
-        cal
-      </button>
-      {open && (
-        <JournalCalendarDropdown
-          currentDate={new Date(2025, 5, 15)}
-          onSelectDate={close}
-          onSelectWeek={close}
-          onClose={close}
-        />
-      )}
-    </div>
-  )
+const trigger = () => screen.getByRole('button', { name: /open calendar picker/i })
+
+async function openCalendar(user: ReturnType<typeof userEvent.setup>): Promise<HTMLElement> {
+  await user.click(trigger())
+  // The dropdown is lazy (#5441): it mounts once its chunk resolves.
+  return screen.findByRole('dialog', { name: /date picker/i })
 }
+
+const shownDate = () => format(useJournalStore.getState().currentDate, 'yyyy-MM-dd')
 
 beforeEach(() => {
   vi.clearAllMocks()
   vi.mocked(useIsMobile).mockReturnValue(false)
+  __resetCalendarPageDatesForTests()
+  useJournalStore.setState({
+    mode: 'daily',
+    currentDate: new Date(2025, 5, 15),
+    scrollToDate: null,
+    scrollToPanel: null,
+  })
   // #5415 — the agenda-count IPC carries the active space.
   useSpaceStore.setState({ currentSpaceId: 'SPACE_1' })
   // The two reads the dropdown fires for the displayed month: per-date agenda
@@ -83,65 +65,54 @@ beforeEach(() => {
   })
 })
 
-describe('JournalCalendarDropdown focus restoration (#1101)', () => {
+describe('JournalCalendarDropdown dismissal (#1101)', () => {
   it('returns focus to the trigger when closed via Escape', async () => {
     const user = userEvent.setup()
-    render(<Harness />)
-
-    const trigger = screen.getByRole('button', { name: /open calendar picker/i })
-    await user.click(trigger)
-    expect(screen.getByRole('dialog', { name: /date picker/i })).toBeInTheDocument()
+    render(<JournalControls />)
+    await openCalendar(user)
 
     await user.keyboard('{Escape}')
 
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     })
-    expect(trigger).toHaveFocus()
+    expect(trigger()).toHaveFocus()
   })
 
   it('returns focus to the trigger when closed via a date select', async () => {
     const user = userEvent.setup()
-    render(<Harness />)
-
-    const trigger = screen.getByRole('button', { name: /open calendar picker/i })
-    await user.click(trigger)
-    expect(screen.getByRole('dialog', { name: /date picker/i })).toBeInTheDocument()
+    render(<JournalControls />)
+    await openCalendar(user)
 
     await user.click(screen.getByRole('button', { name: 'pick-day' }))
 
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     })
-    expect(trigger).toHaveFocus()
+    expect(shownDate()).toBe('2025-06-20')
+    expect(trigger()).toHaveFocus()
   })
 
-  it('returns focus to the trigger when closed via the backdrop', async () => {
+  it('closes on a click outside and lets that click through', async () => {
     const user = userEvent.setup()
-    render(<Harness />)
+    render(<JournalControls />)
+    await openCalendar(user)
 
-    const trigger = screen.getByRole('button', { name: /open calendar picker/i })
-    await user.click(trigger)
-    const backdrop = document.querySelector('[role="presentation"]') as HTMLElement
-    expect(backdrop).not.toBeNull()
-
-    await user.click(backdrop)
+    await user.click(screen.getByRole('button', { name: /previous day/i }))
 
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     })
-    expect(trigger).toHaveFocus()
+    expect(shownDate()).toBe('2025-06-14')
   })
 
   it('has no a11y violations while open', async () => {
     const user = userEvent.setup()
-    const { container } = render(<Harness />)
+    render(<JournalControls />)
+    const dialog = await openCalendar(user)
+    await waitFor(() => expect(dialog).toHaveAttribute('aria-busy', 'false'))
 
-    await user.click(screen.getByRole('button', { name: /open calendar picker/i }))
-    expect(screen.getByRole('dialog', { name: /date picker/i })).toBeInTheDocument()
-
-    const results = await axe(container)
-    expect(results).toHaveNoViolations()
+    expect(await axe(dialog)).toHaveNoViolations()
   })
 })
 
@@ -149,18 +120,14 @@ describe('JournalCalendarDropdown IPC error path (#1270)', () => {
   it('logs a warning and keeps rendering when the agenda-count fetch rejects', async () => {
     const user = userEvent.setup()
     const warnSpy = vi.spyOn(logger, 'warn').mockImplementation(() => {})
-    // The `countAgendaBatchBySource` IPC (routed through `invoke`) rejects on
-    // mount — the dropdown must swallow it (catch branch), not crash.
     stubInvoke(mockedInvoke, {
       count_agenda_batch_by_source: () => Promise.reject(new Error('agenda fetch failed')),
+      list_journal_pages_in_range: () => [],
     })
 
-    render(<Harness />)
-    await user.click(screen.getByRole('button', { name: /open calendar picker/i }))
-
+    render(<JournalControls />)
     // The dropdown still opens — the rejection is caught, not propagated.
-    expect(screen.getByRole('dialog', { name: /date picker/i })).toBeInTheDocument()
-    // The catch branch logged the failure with the block's diagnostic tuple.
+    await openCalendar(user)
     await waitFor(() => {
       expect(warnSpy).toHaveBeenCalledWith(
         'JournalCalendarDropdown',
@@ -183,11 +150,9 @@ describe('JournalCalendarDropdown on a phone (#5925)', () => {
 
   it('opens as a bottom sheet titled Date picker', async () => {
     const user = userEvent.setup()
-    render(<Harness />)
+    render(<JournalControls />)
 
-    await user.click(screen.getByRole('button', { name: /open calendar picker/i }))
-
-    const sheet = screen.getByRole('dialog', { name: 'Date picker' })
+    const sheet = await openCalendar(user)
     expect(sheet).toHaveAttribute('data-slot', 'sheet-content')
     expect(sheet).toContainElement(screen.getByTestId('mock-calendar'))
     expect(sheet).toContainElement(screen.getByTestId('calendar-legend'))
@@ -195,54 +160,35 @@ describe('JournalCalendarDropdown on a phone (#5925)', () => {
 
   it('selects a date and closes, returning focus to the trigger', async () => {
     const user = userEvent.setup()
-    const onClose = vi.fn()
-    render(<Harness onClose={onClose} />)
+    render(<JournalControls />)
+    await openCalendar(user)
 
-    const trigger = screen.getByRole('button', { name: /open calendar picker/i })
-    await user.click(trigger)
     await user.click(screen.getByRole('button', { name: 'pick-day' }))
 
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     })
-    expect(onClose).toHaveBeenCalled()
-    expect(trigger).toHaveFocus()
+    expect(shownDate()).toBe('2025-06-20')
+    expect(trigger()).toHaveFocus()
   })
 
   it("closes from the sheet's close button", async () => {
     const user = userEvent.setup()
-    const onClose = vi.fn()
-    render(<Harness onClose={onClose} />)
+    render(<JournalControls />)
+    await openCalendar(user)
 
-    await user.click(screen.getByRole('button', { name: /open calendar picker/i }))
     await user.click(screen.getByRole('button', { name: 'Close' }))
 
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     })
-    expect(onClose).toHaveBeenCalled()
-  })
-
-  it('closes once per Escape', async () => {
-    const user = userEvent.setup()
-    const onClose = vi.fn()
-    render(<Harness onClose={onClose} />)
-
-    await user.click(screen.getByRole('button', { name: /open calendar picker/i }))
-    await user.keyboard('{Escape}')
-
-    await waitFor(() => {
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    })
-    expect(onClose).toHaveBeenCalledTimes(1)
   })
 
   it('has no a11y violations while open', async () => {
     const user = userEvent.setup()
-    render(<Harness />)
+    render(<JournalControls />)
 
-    await user.click(screen.getByRole('button', { name: /open calendar picker/i }))
-    const sheet = screen.getByRole('dialog', { name: 'Date picker' })
+    const sheet = await openCalendar(user)
     await waitFor(() => expect(sheet).toHaveAttribute('aria-busy', 'false'))
 
     expect(await axe(sheet)).toHaveNoViolations()

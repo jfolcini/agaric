@@ -36,10 +36,10 @@ function defsQuery(spaceId: string | null) {
   })
 }
 
-/** The active space's definitions as a list, for a surface that also edits them. */
-export function useSpacePropertyDefList() {
+/** The active space's definitions as a list. `enabled: false` defers the read. */
+export function useSpacePropertyDefList(enabled = true) {
   const spaceId = useSpaceStore((s) => s.currentSpaceId)
-  return useQuery(defsQuery(spaceId), queryClient)
+  return useQuery({ ...defsQuery(spaceId), enabled }, queryClient)
 }
 
 export function useSpacePropertyDefs(): ReadonlyMap<string, PropertyDefinition> | undefined {

@@ -228,7 +228,7 @@ Supported query types:
 
 - **Tag query** — list every block carrying tag X (with boolean expression).
 - **Property query** — list every block where `key matches value`.
-- **Backlink query** — list every block linking to a given page.
+- **Backlink query** — list every block linking to a given page, picked in the builder by searching the active space's pages by title.
 
 The result is paginated, sortable, and respects the active space.
 

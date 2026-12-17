@@ -210,7 +210,7 @@ export function PropertyEditor({
       </select>
       {needsValue &&
         (valueKind === 'Ref' ? (
-          <PropertyRefValueInput value={propValue} onChange={onValueChange} />
+          <PageRefInput value={propValue} onChange={onValueChange} />
         ) : (
           <Input
             type={valueKind === 'Num' ? 'number' : valueKind === 'Date' ? 'date' : 'text'}
@@ -544,7 +544,7 @@ const NO_PAGES: readonly PageHeading[] = []
  * space's page index (`src/lib/page-index.ts`), filtered client-side with the
  * Unicode-aware fold.
  * Extracted (#4553 Phase 1) so `LinkTargetEditor` (the LinksTo/LinkedFrom
- * facets) and `PropertyRefValueInput` (the `Ref`-valued property picker)
+ * facets) and `PageRefInput` (the `Ref`-valued property and backlink-target picker)
  * share ONE "search pages by title, resolve missing titles" implementation
  * rather than growing a second, drifting copy.
  */
@@ -584,7 +584,7 @@ function usePagePicker(search: string): {
 
 /**
  * Renders the scrollable page-picker list body (spinner / empty state / rows)
- * shared by `LinkTargetEditor` and `PropertyRefValueInput` (#4553 Phase 1).
+ * shared by `LinkTargetEditor` and `PageRefInput` (#4553 Phase 1).
  */
 function PagePickerResults({
   filtered,
@@ -681,7 +681,8 @@ export function LinkTargetEditor({
 /**
  * #4553 Phase 1 — the value control `PropertyEditor` renders for a `Ref`-kind
  * property (a `HasProperty` predicate whose `PropertyValue` is `Ref`,
- * compared against `block_properties.value_ref`). Reuses `usePagePicker` +
+ * compared against `block_properties.value_ref`), and the query builder's
+ * backlink target. Reuses `usePagePicker` +
  * `PagePickerResults` — the SAME search-by-title / emit-the-id picker
  * `LinkTargetEditor` ships for `LinksTo`/`LinkedFrom` — rather than asking
  * the user to type a raw block ULID into a bare text box. Embedded inline
@@ -689,7 +690,7 @@ export function LinkTargetEditor({
  * which already owns the key input's focus and the Back/Apply footer one
  * level up.
  */
-function PropertyRefValueInput({
+export function PageRefInput({
   value,
   onChange,
 }: {
@@ -703,7 +704,7 @@ function PropertyRefValueInput({
   const { filtered, loading, labelFor } = usePagePicker(search)
 
   return (
-    <div className="flex flex-col gap-1" data-testid="property-ref-value-input">
+    <div className="flex flex-col gap-1" data-testid="page-ref-input">
       <Input
         className="h-8 text-sm"
         value={search}
@@ -718,7 +719,7 @@ function PropertyRefValueInput({
         onSelect={onChange}
       />
       {value && (
-        <p className="px-1 text-xs text-muted-foreground" data-testid="property-ref-selected">
+        <p className="px-1 text-xs text-muted-foreground" data-testid="page-ref-selected">
           {t('pageBrowser.filter.propertyRefSelected', { title: selectedTitle })}
         </p>
       )}

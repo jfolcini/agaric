@@ -90,6 +90,8 @@ export const block: Record<string, string> = {
   'repeat.everyMonths_other': 'tous les {{count}} mois',
   'repeat.everyYears_one': 'à {{count}} an d’intervalle',
   'repeat.everyYears_other': 'tous les {{count}} ans',
+  'repeat.needsDate':
+    'Pas d’occurrence suivante : la répétition a besoin d’une date d’échéance ou planifiée.',
   'callout.info': 'Information',
   'callout.warning': 'Avertissement',
   'callout.tip': 'Astuce',

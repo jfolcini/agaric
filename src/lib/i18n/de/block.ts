@@ -88,6 +88,8 @@ export const block: Record<string, string> = {
   'repeat.everyMonths_other': 'alle {{count}} Monate',
   'repeat.everyYears_one': 'jedes {{count}}. Jahr',
   'repeat.everyYears_other': 'alle {{count}} Jahre',
+  'repeat.needsDate':
+    'Keine nächste Wiederholung: Die Wiederholung braucht ein Fälligkeits- oder Planungsdatum.',
   'callout.info': 'Info',
   'callout.warning': 'Warnung',
   'callout.tip': 'Tipp',

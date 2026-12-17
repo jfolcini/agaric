@@ -181,10 +181,7 @@ export const properties: Record<string, string> = {
   'queryBuilder.propertyOperator': 'Opérateur',
   'queryBuilder.propertyValue': 'Valeur',
   'queryBuilder.propertyValuePlaceholder': 'p. ex. 1, 2025-04-01',
-  'queryBuilder.backlinkTarget': 'ID de la page cible',
-  'queryBuilder.backlinkTargetPlaceholder': 'Saisissez l’ULID de la page',
-  'queryBuilder.backlinkTargetHelper':
-    'Saisissez l’ID de la page dont vous voulez afficher les rétroliens',
+  'queryBuilder.backlinkTarget': 'Page cible',
   'queryBuilder.showAsTable': 'Afficher les résultats sous forme de tableau',
   'queryBuilder.preview': 'Aperçu',
   'queryBuilder.readable.tag': 'Pages étiquetées avec {{expr}}',
