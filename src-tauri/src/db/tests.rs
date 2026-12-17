@@ -1363,12 +1363,12 @@ async fn init_pool_recover_blocks_from_op_log_73() {
         .fetch_one(&pool)
         .await
         .unwrap();
-    assert!(
-        count >= 2,
-        "blocks should be recovered: expected at least 2 rows, got {count}"
+    assert_eq!(
+        count, 2,
+        "blocks should be recovered: PAGE1 and the op_log-only RECOV1"
     );
 
-    // Verify the directly-inserted page and child survived.
+    // Verify the directly-inserted page survived.
     let page_exists: i64 = sqlx::query_scalar!(
         "SELECT COUNT(*) FROM blocks WHERE id = 'PAGE1' AND block_type = 'page'"
     )
