@@ -279,8 +279,8 @@ export function QueryBuilderModal({
         }
       }
     } else if (queryType === 'backlinks') {
-      if (!backlinkTarget.trim()) return ''
-      expr = `type:backlinks target:${backlinkTarget.trim()}`
+      if (!backlinkTarget) return ''
+      expr = `type:backlinks target:${backlinkTarget}`
     }
     if (showAsTable) expr += ' table:true'
     return expr
@@ -324,7 +324,7 @@ export function QueryBuilderModal({
       return t('queryBuilder.readable.propertyKeyValue', { key: k, op: opLabel, value: v })
     }
     if (queryType === 'backlinks') {
-      if (!backlinkTarget.trim()) return ''
+      if (!backlinkTarget) return ''
       return t('queryBuilder.readable.backlinks', { target: backlinkTitle })
     }
     return ''
