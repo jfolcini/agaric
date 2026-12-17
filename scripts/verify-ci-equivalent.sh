@@ -560,10 +560,6 @@ prek_skip_list() {
   # frontend OR backend changed.
   [ "$has_ts" = "0" ] && [ "$has_rs" = "0" ] \
     && skip_items+=(snapshot-redaction)
-  # architecture-citations reads BOTH docs and code, so it is a 3-way compound
-  # and not a docs-only hook: CI's placement, and CI is the gate.
-  [ "$has_docs" = "0" ] && [ "$has_ts" = "0" ] && [ "$has_rs" = "0" ] \
-    && skip_items+=(architecture-citations)
   # oxlint/oxfmt also cover `scripts/*.mjs`, which is tooling (`ci`): they
   # run when frontend OR ci changed, so a tooling-only push is still linted.
   [ "$has_ts" = "0" ] && [ "$has_ci" = "0" ] && skip_items+=(check-json oxlint oxfmt)

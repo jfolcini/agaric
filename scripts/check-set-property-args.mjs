@@ -346,24 +346,7 @@ function analyzeTree({ root, srcDir }) {
 
 // ─── main ───────────────────────────────────────────────────────────
 
-// Only run as a CLI when this file IS the entry point. Imported (by an
-// ad-hoc comparison script, say), it is a library and must not scan the
-// tree or exit the process.
-// Guarded — see the same note in scripts/lib/js-scanner.mjs: this runs at
-// module evaluation, so an unresolvable `process.argv[1]` would throw before
-// any export exists and break every importer.
-const isMainModule = (() => {
-  try {
-    return (
-      !!process.argv[1] &&
-      fs.realpathSync(import.meta.filename) === fs.realpathSync(process.argv[1])
-    )
-  } catch {
-    return false
-  }
-})()
-
-if (isMainModule) {
+if (import.meta.main) {
   if (process.argv.includes('--self-test')) {
     runSelfTest()
   } else {

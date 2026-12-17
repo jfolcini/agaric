@@ -55,7 +55,7 @@ async function loadWorkView(page: Page): Promise<void> {
   // An anchored popover on a desktop, a bottom sheet on a phone.
   const pop = page.locator('[data-slot="popover-content"], [data-slot="sheet-content"]').last()
   await pop.getByRole('button', { name: /^Tag/ }).click()
-  await pop.getByRole('button', { name: 'work', exact: true }).click()
+  await pop.getByRole('option', { name: 'work', exact: true }).click()
   await page.getByRole('button', { name: 'Add sort', exact: true }).click()
   await page.getByRole('button', { name: 'Save the current query as a named view' }).click()
   const dialog = page.getByRole('dialog')

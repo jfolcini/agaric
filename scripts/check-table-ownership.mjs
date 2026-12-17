@@ -506,8 +506,6 @@ function annotationSelfTest(fail) {
   return 3
 }
 
-const isMainModule =
-  !!process.argv[1] && realpathSync(import.meta.filename) === realpathSync(process.argv[1])
-if (isMainModule) {
+if (import.meta.main) {
   process.exitCode = main(process.argv.slice(2))
 }

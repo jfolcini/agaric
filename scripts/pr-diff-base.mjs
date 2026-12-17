@@ -52,7 +52,6 @@
 //       line to stderr — 1 when the base cannot be resolved, 2 on bad usage.
 
 import { execFileSync } from 'node:child_process'
-import { realpathSync } from 'node:fs'
 import process from 'node:process'
 
 import { errorMessage } from './lib/error-message.mjs'
@@ -189,13 +188,7 @@ function main(argv) {
   console.log(resolveDiffBase({ baseRef, cwd, head }))
 }
 
-// Entry-point check (#3373): realpath BOTH sides — `import.meta.filename` is
-// the RESOLVED path while `process.argv[1]` is the path AS INVOKED — so a
-// naive comparison is false through a symlink and the script exits 0 having
-// run nothing.
-const isMainModule =
-  !!process.argv[1] && realpathSync(import.meta.filename) === realpathSync(process.argv[1])
-if (isMainModule) {
+if (import.meta.main) {
   try {
     main(process.argv.slice(2))
   } catch (err) {

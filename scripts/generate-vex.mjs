@@ -18,7 +18,7 @@
 // Source of truth: deny.toml and .nsprc (never written here). Run by
 // .github/actions/syft-sbom right after the SBOM it describes.
 
-import { readFileSync, realpathSync, writeFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
 import { errorMessage } from './lib/error-message.mjs'
@@ -203,9 +203,7 @@ async function main(argv) {
   return 0
 }
 
-const isMainModule =
-  !!process.argv[1] && realpathSync(import.meta.filename) === realpathSync(process.argv[1])
-if (isMainModule) {
+if (import.meta.main) {
   main(process.argv.slice(2)).then(
     (code) => process.exit(code),
     (e) => {

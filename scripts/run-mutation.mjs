@@ -1,5 +1,4 @@
 import { spawnSync } from 'node:child_process'
-import { realpathSync } from 'node:fs'
 import process from 'node:process'
 
 import { MODULE_NAMES, MODULES } from '../stryker.modules.mjs'
@@ -83,10 +82,6 @@ function main(argv) {
   process.exit(failed.length > 0 ? 1 : 0)
 }
 
-// Entry-point check (#3373): realpath BOTH sides, so a symlinked invocation
-// still runs and a test can import `groupModules` without running Stryker.
-const isMainModule =
-  !!process.argv[1] && realpathSync(import.meta.filename) === realpathSync(process.argv[1])
-if (isMainModule) {
+if (import.meta.main) {
   main(process.argv.slice(2))
 }

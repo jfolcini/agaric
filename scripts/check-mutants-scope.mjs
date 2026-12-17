@@ -75,7 +75,7 @@
 // Exit: 0 = scope is live and the plumbing lines up, 1 = at least one
 //       problem, 2 = bad usage / self-test / --shard-count failure.
 
-import { existsSync, globSync, readFileSync, realpathSync } from 'node:fs'
+import { existsSync, globSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import process from 'node:process'
 
@@ -1376,12 +1376,7 @@ function runSelfTest() {
   console.log('self-test: all assertions passed')
 }
 
-// Entry-point check (#3373): realpath BOTH sides — `import.meta.filename` is the
-// RESOLVED path while `process.argv[1]` is the path AS INVOKED, so a naive
-// comparison is false through a symlink and the script exits 0 having run nothing.
-const isMainModule =
-  !!process.argv[1] && realpathSync(import.meta.filename) === realpathSync(process.argv[1])
-if (isMainModule) {
+if (import.meta.main) {
   const argv = process.argv.slice(2)
   // `--root <dir>` resolves against a different root so the gating vitest test
   // can assert the NON-ZERO exits end-to-end. A guard whose failure path is

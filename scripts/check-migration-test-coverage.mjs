@@ -94,7 +94,7 @@
 // wiring error (no migrations found, or a `.sql` file this guard cannot
 // number — the guard could not answer, not an answer of "clean").
 
-import { existsSync, readFileSync, readdirSync, realpathSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
 const REPO_ROOT = resolve(import.meta.dirname, '..')
@@ -418,9 +418,7 @@ function main() {
   return exitCode
 }
 
-const isMainModule =
-  !!process.argv[1] && realpathSync(import.meta.filename) === realpathSync(process.argv[1])
-if (isMainModule) {
+if (import.meta.main) {
   if (process.argv.includes('--update-baseline')) process.exit(updateBaseline())
   else process.exit(main())
 }

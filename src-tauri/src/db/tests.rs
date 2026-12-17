@@ -8474,3 +8474,61 @@ async fn link_metadata_0137_issue_status_columns_keep_existing_rows() {
         "a negative fetch time is refused"
     );
 }
+
+/// #7457 — 0139 drops `attachments.deleted_at`, which nothing wrote: every
+/// existing row survives column for column and the column is gone.
+#[tokio::test]
+async fn attachments_0139_drop_deleted_at_keeps_rows_7457() {
+    type AttRow = (
+        String,
+        String,
+        String,
+        String,
+        i64,
+        String,
+        i64,
+        Option<String>,
+    );
+    const ROWS: &str = "SELECT id, block_id, mime_type, filename, size_bytes, fs_path, \
+                        created_at, content_hash FROM attachments ORDER BY id";
+    let (pool, _dir) = unmigrated_pool().await;
+    apply_migrations_through(&pool, 0, 138).await;
+    sqlx::query("INSERT INTO blocks (id, block_type, content) VALUES ('BLK_7457', 'content', 'x')")
+        .execute(&pool)
+        .await
+        .expect("seed a block");
+    sqlx::query(
+        "INSERT INTO attachments \
+             (id, block_id, mime_type, filename, size_bytes, fs_path, created_at, content_hash) \
+         VALUES ('ATT_A', 'BLK_7457', 'image/png', 'a.png', 10, 'attachments/a.png', 1000, 'h1'), \
+                ('ATT_B', 'BLK_7457', 'text/plain', 'b.txt', 20, 'attachments/b.txt', 2000, NULL)",
+    )
+    .execute(&pool)
+    .await
+    .expect("seed pre-0139 attachments");
+    let before: Vec<AttRow> = sqlx::query_as(ROWS).fetch_all(&pool).await.unwrap();
+
+    apply_migrations_through(&pool, 138, 139).await;
+
+    let after: Vec<AttRow> = sqlx::query_as(ROWS).fetch_all(&pool).await.unwrap();
+    assert_eq!(after, before, "0139 keeps every row, column for column");
+    let columns: Vec<String> =
+        sqlx::query_scalar("SELECT name FROM pragma_table_info('attachments') ORDER BY cid")
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+    assert_eq!(
+        columns,
+        [
+            "id",
+            "block_id",
+            "mime_type",
+            "filename",
+            "size_bytes",
+            "fs_path",
+            "created_at",
+            "content_hash"
+        ],
+        "deleted_at is gone"
+    );
+}

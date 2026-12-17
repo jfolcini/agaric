@@ -74,7 +74,7 @@
 // Exit codes: 0 = every constant agrees and is load-bearing; 1 = a real
 // disagreement (or the wiring guard above).
 
-import { readFileSync, realpathSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { errorMessage } from './lib/error-message.mjs'
@@ -284,9 +284,7 @@ export function main() {
 // entry point
 // ---------------------------------------------------------------------------
 
-const isMainModule =
-  !!process.argv[1] && realpathSync(import.meta.filename) === realpathSync(process.argv[1])
-if (isMainModule) {
+if (import.meta.main) {
   try {
     main()
   } catch (err) {

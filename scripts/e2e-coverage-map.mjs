@@ -19,7 +19,7 @@
 //
 // A file's value lists positions in `specs`, ranges joined (`0-3 7 12-15`): most files run in
 // nearly every spec, and one line per file keeps a regeneration's diff to the files that moved.
-import { existsSync, globSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
+import { existsSync, globSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { text } from 'node:stream/consumers'
 
@@ -140,8 +140,6 @@ function printUnknown(root) {
   console.log(unknownSpecs(map, onDisk).join(' '))
 }
 
-const isMainModule =
-  !!process.argv[1] && realpathSync(import.meta.filename) === realpathSync(process.argv[1])
 function lacks(olderPath) {
   const read = (file) => JSON.parse(readFileSync(file, 'utf8'))
   const unknown = unknownSpecs(read(olderPath), read(path.join(ROOT, MAP)))
@@ -156,7 +154,7 @@ function lacks(olderPath) {
   process.exitCode = 1
 }
 
-if (isMainModule) {
+if (import.meta.main) {
   const [command, arg] = process.argv.slice(2)
   if (command === 'build' && arg !== undefined) build(arg)
   else if (command === 'pick' && arg !== undefined) await pickStdin(arg)

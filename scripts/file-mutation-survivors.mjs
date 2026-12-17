@@ -210,7 +210,6 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
-  realpathSync,
   statSync,
   writeFileSync,
 } from 'node:fs'
@@ -296,12 +295,11 @@ export const MAX_TITLE_CHARS = 256
 //             two numbers can differ for that reason alone, and an earlier
 //             version of this comment claimed to enumerate the divergences
 //             while naming only the first. That reuse is a LAZY `import()`
-//             inside `countRustAreaFiles`, never a top-level one: the #3373
-//             `main-module-detection` assertions copy THIS FILE ALONE to a
-//             detached path and run `--self-test` there, and a static
-//             `./check-mutants-scope.mjs` specifier makes that copy die at
-//             module load with ERR_MODULE_NOT_FOUND before any assertion
-//             runs. Keep it lazy.
+//             inside `countRustAreaFiles`, never a top-level one, so a copy
+//             of THIS FILE ALONE at a detached path still loads and runs
+//             `--self-test`; a static `./check-mutants-scope.mjs` specifier
+//             makes that copy die at module load with ERR_MODULE_NOT_FOUND.
+//             Keep it lazy.
 //
 // This used to be a pinned constant: 43 = 21 + 22, exactly right the day it
 // was written (2026-08-09). It went silently wrong when
@@ -2218,10 +2216,8 @@ function printDryRun({
 //   #3257 — the rendered body must never exceed MAX_BODY_CHARS, and the
 //           machine-readable marker block must never be cut mid-way (a
 //           truncated block silently shrinks the tracked set).
-// USED to run as the `mutation-survivors-filer-selftest` prek hook; #4556
-// Phase 1 unwired it. These assertions still execute, but only transitively,
-// via `main-module-detection-selftest` — see the note on that hook's stanza
-// in prek.toml before re-keying either.
+// Runs as the `mutation-survivors-filer-selftest` prek hook — see the note
+// on that hook's stanza in prek.toml before re-keying it.
 // #3364 fixtures, split out of `runSelfTest` to keep its cyclomatic
 // complexity under the repo lint budget.
 // #3350 fixtures — survivor AGE, which is what makes "long-standing" and
@@ -2798,8 +2794,8 @@ function selfTestLaneInputGuards({ ok, fail, survivor }) {
         '--known-body-file',
         feTracked,
       ])
-      // Only meaningful when the expected count could be derived. The #3373
-      // guard runs this self-test from a DETACHED copy, where
+      // Only meaningful when the expected count could be derived. From a
+      // DETACHED copy of this file,
       // `../stryker.modules.mjs` is not importable and
       // `EXPECTED_FRONTEND_REPORTS` is `undefined` — the gate then disables
       // itself by design (documented on the constant), so asserting it holds
@@ -3470,7 +3466,7 @@ function selfTestChildGh({ check }) {
  */
 function selfTestSuppressedChildLinks({ check, drive, parentWith }) {
   const NAME = 'a close suppressed by a short frontend run keeps its area -> #number record (#3364)'
-  // Same reason as the dry-run half: under the #3373 detached-copy guard
+  // Same reason as the dry-run half: in a detached copy
   // `EXPECTED_FRONTEND_REPORTS` is undefined, the completeness gate disables
   // itself by design, and no close is ever suppressed to assert about.
   if (EXPECTED_FRONTEND_REPORTS === undefined) {
@@ -4171,8 +4167,8 @@ function selfTestAcceptedGaps({ ok, fail }) {
  * found so far collapses a half to zero rather than perturbing it.
  */
 async function selfTestDefaultMaxChildren({ ok, fail }) {
-  // #3373 copies this file ALONE to a detached path and runs `--self-test`
-  // there, asserting exit 0. There is no repo to measure against in that
+  // A copy of this file ALONE at a detached path still runs `--self-test`
+  // (see `countRustAreaFiles`). There is no repo to measure against in that
   // run, so the derivation legitimately took the fallback; asserting the
   // derived number would redden a healthy guard. Skip explicitly (and
   // visibly) rather than failing or silently passing.
@@ -4184,7 +4180,7 @@ async function selfTestDefaultMaxChildren({ ok, fail }) {
   // checkout that lost its config still runs the assertion and reddens.
   if (!existsSync(resolve(import.meta.dirname, 'check-mutants-scope.mjs'))) {
     ok(
-      `DEFAULT_MAX_CHILDREN derivation not checked — running detached from a checkout at ${REPO_ROOT} (#3373); cap took FALLBACK_MAX_CHILDREN=${FALLBACK_MAX_CHILDREN}`,
+      `DEFAULT_MAX_CHILDREN derivation not checked — running detached from a checkout at ${REPO_ROOT}; cap took FALLBACK_MAX_CHILDREN=${FALLBACK_MAX_CHILDREN}`,
     )
     return
   }
@@ -4254,8 +4250,8 @@ async function runSelfTest() {
   }
 
   // Every fixture run reads an EMPTY accepted file unless it passes its own, so
-  // none depends on the repo's `mutation-accepted.tsv` (and the detached copy
-  // of #3373 has no repo at all).
+  // none depends on the repo's `mutation-accepted.tsv` (and a detached copy
+  // has no repo at all).
   defaultAcceptedPath = join(mkdtempSync(join(tmpdir(), 'accepted-default-')), 'empty.tsv')
   writeFileSync(defaultAcceptedPath, '')
 
@@ -4412,12 +4408,7 @@ async function runSelfTest() {
   console.log('self-test: all assertions passed')
 }
 
-// Entry-point check (#3373): realpath BOTH sides — `import.meta.filename` is the
-// RESOLVED path while `process.argv[1]` is the path AS INVOKED, so a naive
-// comparison is false through a symlink and the script exits 0 having run nothing.
-const isMainModule =
-  !!process.argv[1] && realpathSync(import.meta.filename) === realpathSync(process.argv[1])
-if (isMainModule) {
+if (import.meta.main) {
   if (process.argv.slice(2).includes('--self-test')) {
     await runSelfTest()
   } else {

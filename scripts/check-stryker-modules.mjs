@@ -31,15 +31,7 @@
 // Exit: 0 = every path resolves, 1 = at least one dangling path,
 //       2 = bad usage / self-test failure.
 
-import {
-  existsSync,
-  mkdtempSync,
-  mkdirSync,
-  readFileSync,
-  realpathSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs'
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import process from 'node:process'
@@ -421,15 +413,7 @@ function runSelfTest() {
   console.log('self-test: all assertions passed')
 }
 
-// Only run the CLI when invoked directly. Tests import this module for
-// `analyzeModulePaths`, and a bare top-level dispatch would `process.exit()`
-// out of the importer.
-// Entry-point check (#3373): realpath BOTH sides — `import.meta.filename` is the
-// RESOLVED path while `process.argv[1]` is the path AS INVOKED, so a naive
-// comparison is false through a symlink and the script exits 0 having run nothing.
-const isMainModule =
-  !!process.argv[1] && realpathSync(import.meta.filename) === realpathSync(process.argv[1])
-if (isMainModule) {
+if (import.meta.main) {
   const argv = process.argv.slice(2)
   if (argv.includes('--self-test')) {
     runSelfTest()

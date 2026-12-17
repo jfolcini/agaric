@@ -688,8 +688,6 @@ export const pages: Record<string, string> = {
   'pageBrowser.filter.linkPickPage': 'Seite auswählen…',
   'pageBrowser.filter.linkSearchPages': 'Seiten durchsuchen',
   'pageBrowser.filter.linkNoPages': 'Keine passenden Seiten',
-  'pageBrowser.filter.tagSearchPlaceholder': 'Tags durchsuchen',
-  'pageBrowser.filter.tagNoTags': 'Keine passenden Tags',
   'pageBrowser.filter.hasParentMatchingLabel': 'Bedingung für übergeordneten Block',
   'pageBrowser.filter.hasParentMatchingHint':
     'Erstelle den Filter, den der übergeordnete Block erfüllen muss.',

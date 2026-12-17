@@ -43,7 +43,7 @@
 // Exit: 0 = lane alive, 1 = lane dead (loud `::error::` annotations),
 //       2 = bad usage.
 
-import { existsSync, readFileSync, realpathSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import process from 'node:process'
 
@@ -158,13 +158,6 @@ function main(argv) {
   )
 }
 
-// Only run the CLI when invoked directly, so a test can import
-// `analyzeReports` without the module `process.exit()`ing out of it.
-// Entry-point check (#3373): realpath BOTH sides — `import.meta.filename` is the
-// RESOLVED path while `process.argv[1]` is the path AS INVOKED, so a naive
-// comparison is false through a symlink and the script exits 0 having run nothing.
-const isMainModule =
-  !!process.argv[1] && realpathSync(import.meta.filename) === realpathSync(process.argv[1])
-if (isMainModule) {
+if (import.meta.main) {
   main(process.argv.slice(2))
 }

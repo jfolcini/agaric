@@ -1226,7 +1226,7 @@ async fn load_addressed_blocks(
                   (EXISTS (SELECT 1 FROM block_properties p JOIN blocks s ON s.id = p.block_id
                            WHERE p.value_ref = b.id AND s.deleted_at IS NULL)
                    OR EXISTS (SELECT 1 FROM attachments a
-                              WHERE a.block_id = b.id AND a.deleted_at IS NULL))
+                              WHERE a.block_id = b.id))
                       AS "held!: bool"
            FROM blocks b
            WHERE b.id IN (SELECT value FROM json_each(?1))
@@ -1236,7 +1236,7 @@ async fn load_addressed_blocks(
                   OR EXISTS (SELECT 1 FROM block_properties p JOIN blocks s ON s.id = p.block_id
                              WHERE p.value_ref = b.id AND s.deleted_at IS NULL)
                   OR EXISTS (SELECT 1 FROM attachments a
-                             WHERE a.block_id = b.id AND a.deleted_at IS NULL))"#,
+                             WHERE a.block_id = b.id))"#,
         ids_json,
     )
     .fetch_all(&mut *conn)
@@ -1943,7 +1943,7 @@ async fn resolve_heading_refs(
                   (EXISTS (SELECT 1 FROM block_properties p JOIN blocks s ON s.id = p.block_id
                            WHERE p.value_ref = b.id AND s.deleted_at IS NULL)
                    OR EXISTS (SELECT 1 FROM attachments a
-                              WHERE a.block_id = b.id AND a.deleted_at IS NULL))
+                              WHERE a.block_id = b.id))
                       AS "held!: bool"
            FROM blocks b
            WHERE b.id IN (SELECT value FROM json_each(?1))

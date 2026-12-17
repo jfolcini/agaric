@@ -36,7 +36,7 @@ async function openFacet(page: Page, group: Locator, facet: RegExp): Promise<Loc
 
 async function addTagLeaf(page: Page, group: Locator, tag: string): Promise<void> {
   const pop = await openFacet(page, group, /^Tag/)
-  await pop.getByRole('button', { name: tag, exact: true }).click()
+  await pop.getByRole('option', { name: tag, exact: true }).click()
   await expect(group.getByRole('group', { name: `tag: ${tag}`, exact: true })).toBeVisible()
 }
 

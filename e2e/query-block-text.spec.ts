@@ -152,7 +152,7 @@ test.describe('Query blocks in the search syntax @editor @search', () => {
     await activePopover(page).getByRole('button', { name: 'Apply', exact: true }).click()
     await root.getByRole('button', { name: 'Add filter', exact: true }).click()
     await activePopover(page).getByRole('button', { name: /^Tag/ }).click()
-    await activePopover(page).getByRole('button', { name: 'work', exact: true }).click()
+    await activePopover(page).getByRole('option', { name: 'work', exact: true }).click()
     await expect(dialog.getByTestId('expression-preview')).toHaveText(
       'state:TODO #[000000000000000000000TAG01]',
     )

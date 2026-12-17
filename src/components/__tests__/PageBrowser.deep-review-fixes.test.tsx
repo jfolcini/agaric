@@ -415,7 +415,7 @@ describe('PageBrowser', () => {
       useResolveStore.getState().set('01TAGURGENT', 'urgent', false)
       mockedInvoke.mockImplementation((cmd: string, args?: unknown) => {
         if (cmd === 'resolve_page_by_alias') return Promise.resolve(null)
-        if (cmd === 'list_all_tags_in_space')
+        if (cmd === 'list_tags_by_prefix')
           return Promise.resolve([
             { tag_id: '01TAGURGENT', name: 'urgent', usage_count: 1, updated_at: null },
           ])
@@ -436,7 +436,7 @@ describe('PageBrowser', () => {
       // Add a Tag chip carrying the seeded tag id.
       await user.click(screen.getByRole('button', { name: 'Add filter' }))
       await user.click(await screen.findByText(t('pageBrowser.filter.facetTag')))
-      await user.click(await screen.findByRole('button', { name: 'urgent' }))
+      await user.click(await screen.findByRole('option', { name: 'urgent' }))
 
       // The chip label uses the resolved name ("tag: urgent"), not the id.
       await waitFor(() => {
@@ -502,7 +502,7 @@ describe('PageBrowser', () => {
       const user = userEvent.setup()
       mockedInvoke.mockImplementation((cmd: string, args?: unknown) => {
         if (cmd === 'resolve_page_by_alias') return Promise.resolve(null)
-        if (cmd === 'list_all_tags_in_space')
+        if (cmd === 'list_tags_by_prefix')
           return Promise.resolve([
             { tag_id: '01UNKNOWNTAG', name: 'mystery', usage_count: 1, updated_at: null },
           ])
@@ -522,7 +522,7 @@ describe('PageBrowser', () => {
 
       await user.click(screen.getByRole('button', { name: 'Add filter' }))
       await user.click(await screen.findByText(t('pageBrowser.filter.facetTag')))
-      await user.click(await screen.findByRole('button', { name: 'mystery' }))
+      await user.click(await screen.findByRole('option', { name: 'mystery' }))
 
       // Unresolved → raw id, not the resolve store's `[[…]]` placeholder.
       await waitFor(() => {
@@ -780,7 +780,7 @@ describe('PageBrowser', () => {
       useResolveStore.getState().set('01TAGURGENT', 'urgent', false)
       mockedInvoke.mockImplementation((cmd: string, args?: unknown) => {
         if (cmd === 'resolve_page_by_alias') return Promise.resolve(null)
-        if (cmd === 'list_all_tags_in_space')
+        if (cmd === 'list_tags_by_prefix')
           return Promise.resolve([
             { tag_id: '01TAGURGENT', name: 'urgent', usage_count: 1, updated_at: null },
           ])
@@ -800,7 +800,7 @@ describe('PageBrowser', () => {
 
       await user.click(screen.getByRole('button', { name: 'Add filter' }))
       await user.click(await screen.findByText(t('pageBrowser.filter.facetTag')))
-      await user.click(await screen.findByRole('button', { name: 'urgent' }))
+      await user.click(await screen.findByRole('option', { name: 'urgent' }))
       await screen.findByText(t('pageBrowser.filter.summaryTag', { tag: 'urgent' }))
 
       await waitFor(

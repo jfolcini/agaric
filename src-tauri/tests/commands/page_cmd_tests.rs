@@ -17022,8 +17022,7 @@ use agaric_engine::import::VaultFile;
 /// page imported into the test space, ordered by id. Module-local helper.
 async fn attachment_rows(pool: &SqlitePool) -> Vec<(String, String, String, Option<String>)> {
     sqlx::query_as::<_, (String, String, String, Option<String>)>(
-        "SELECT id, block_id, fs_path, content_hash FROM attachments \
-         WHERE deleted_at IS NULL ORDER BY id ASC",
+        "SELECT id, block_id, fs_path, content_hash FROM attachments ORDER BY id ASC",
     )
     .fetch_all(pool)
     .await
@@ -17669,7 +17668,7 @@ async fn import_attaches_a_linked_file_as_a_file_link_6032() {
 
     let rows: Vec<(String, String, String)> = sqlx::query_as(
         "SELECT a.id, a.mime_type, b.content FROM attachments a \
-         JOIN blocks b ON b.id = a.block_id WHERE a.deleted_at IS NULL ORDER BY b.position",
+         JOIN blocks b ON b.id = a.block_id ORDER BY b.position",
     )
     .fetch_all(&pool)
     .await
@@ -17745,7 +17744,7 @@ async fn import_obsidian_embed_keeps_its_width() {
 
     let ids: Vec<String> = sqlx::query_scalar(
         "SELECT a.id FROM attachments a JOIN blocks b ON b.id = a.block_id \
-         WHERE a.deleted_at IS NULL ORDER BY b.position",
+         ORDER BY b.position",
     )
     .fetch_all(&pool)
     .await
@@ -17796,7 +17795,7 @@ async fn import_reads_an_escaped_pipe_embed_in_a_table_cell() {
     settle(&mat).await;
 
     let files: Vec<(String, String)> =
-        sqlx::query_as("SELECT id, filename FROM attachments WHERE deleted_at IS NULL ORDER BY id")
+        sqlx::query_as("SELECT id, filename FROM attachments ORDER BY id")
             .fetch_all(&pool)
             .await
             .unwrap();
@@ -17856,12 +17855,11 @@ async fn import_keeps_an_escaped_pipe_image_alt_in_a_table_cell() {
     assert_eq!(result.warnings, Vec::<String>::new());
     settle(&mat).await;
 
-    let files: Vec<(String, String)> = sqlx::query_as(
-        "SELECT id, filename FROM attachments WHERE deleted_at IS NULL ORDER BY filename",
-    )
-    .fetch_all(&pool)
-    .await
-    .unwrap();
+    let files: Vec<(String, String)> =
+        sqlx::query_as("SELECT id, filename FROM attachments ORDER BY filename")
+            .fetch_all(&pool)
+            .await
+            .unwrap();
     let [(doc, doc_name), (pic, pic_name)] = files.as_slice() else {
         panic!("two attachments, got {files:?}");
     };
@@ -19696,7 +19694,7 @@ async fn a_folder_import_links_embeds_and_anchors_across_its_notes() {
     let step = &b_top[2].0;
     let a_blocks = dup_children(&pool, &BlockId::from_trusted(&page_a)).await;
     let mine = &a_blocks[6].0;
-    let att: String = sqlx::query_scalar("SELECT id FROM attachments WHERE deleted_at IS NULL")
+    let att: String = sqlx::query_scalar("SELECT id FROM attachments")
         .fetch_one(&pool)
         .await
         .unwrap();

@@ -449,7 +449,7 @@ fn bench_attachment_scan(c: &mut Criterion) {
     // Shape probe: every row is live and every file is present, so the scan
     // stats all of them and finds none missing.
     let live: i64 = rt.block_on(async {
-        sqlx::query_scalar("SELECT COUNT(*) FROM attachments WHERE deleted_at IS NULL")
+        sqlx::query_scalar("SELECT COUNT(*) FROM attachments")
             .fetch_one(&pool)
             .await
             .unwrap()

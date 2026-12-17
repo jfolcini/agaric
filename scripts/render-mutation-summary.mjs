@@ -51,7 +51,7 @@
 //
 // Exit: 0 always (see above), except 2 for bad usage.
 
-import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import process from 'node:process'
 
@@ -311,12 +311,6 @@ function main(argv) {
   console.log(renderMutationSummary({ reportsDir, title }))
 }
 
-// Entry-point check (#3373): realpath BOTH sides — `import.meta.filename` is a
-// RESOLVED path while `process.argv[1]` is the path AS INVOKED, so a naive
-// comparison is false through a symlink and the script exits 0 having run
-// nothing.
-const isMainModule =
-  !!process.argv[1] && realpathSync(import.meta.filename) === realpathSync(process.argv[1])
-if (isMainModule) {
+if (import.meta.main) {
   main(process.argv.slice(2))
 }

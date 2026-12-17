@@ -404,7 +404,7 @@ The non-obvious ones — duplicates of rules stated above are intentionally omit
   Use `buildInitParams()` in `property-save-utils.ts`.
   It returns `null` for every definition `opensDraftRow()` names (text / select / url / ref, and any definition that holds several values), which have no valid empty initializer, so the caller opens a draft row instead of sending `valueText: ''`, a null ref or a scalar where a list belongs, which the backend refuses.
 - **A filter picker searches by name and emits what its surface's filter takes.**
-  Some filters take a name, others an id (the Pages and backlinks tag filters take the tag's id, via `TagPickerEditor`); the user never types or sees a ULID.
+  Some filters take a name, others an id (the Pages and backlinks tag filters take the tag's id, via `TagSearchList`); the user never types or sees a ULID.
 - **SVG interactive elements need explicit keyboard support.**
   `tabindex="0"`, `role="button"`, `keydown` handlers for Enter / Space.
   For touch, add an invisible larger hit area.

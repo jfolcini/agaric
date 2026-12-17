@@ -15,7 +15,6 @@
 // Exit:  0 = every production package allowed; 1 = a violation, a stale
 //        exception, or a query that returned nothing.
 import { spawnSync } from 'node:child_process'
-import { realpathSync } from 'node:fs'
 
 export const ALLOWED = new Set([
   'MIT',
@@ -153,6 +152,4 @@ function main() {
   return 0
 }
 
-const isMainModule =
-  !!process.argv[1] && realpathSync(import.meta.filename) === realpathSync(process.argv[1])
-if (isMainModule) process.exit(main())
+if (import.meta.main) process.exit(main())

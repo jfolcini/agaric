@@ -15,7 +15,7 @@
 // tests' durations in a JSON-reporter run
 // (`npx playwright test --reporter=json > report.json`), kept in
 // e2e/spec-durations.json. A file the times do not know counts as their median.
-import { globSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
+import { globSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 
 const ROOT = path.join(import.meta.dirname, '..')
@@ -159,9 +159,6 @@ function main([arg, ...rest]) {
   console.log(mine.join(' '))
 }
 
-// Entry-point check (#3373): realpath both sides, so a test can import the helpers.
-const isMainModule =
-  !!process.argv[1] && realpathSync(import.meta.filename) === realpathSync(process.argv[1])
-if (isMainModule) {
+if (import.meta.main) {
   main(process.argv.slice(2))
 }

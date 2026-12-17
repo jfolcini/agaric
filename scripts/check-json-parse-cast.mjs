@@ -279,25 +279,7 @@ export function analyze({ root, srcDir }) {
 
 // ─── entry point ────────────────────────────────────────────────────────
 
-// Only run as a CLI when this file IS the entry point. Imported (from a
-// vitest test, say), it is a library and must not scan the tree or exit the
-// process — `analyzeSource`/`analyze` are exported for exactly that use.
-// Guarded — see the same note in scripts/lib/js-scanner.mjs and
-// check-set-property-args.mjs: this runs at module evaluation, so an
-// unresolvable `process.argv[1]` would throw before any export exists and
-// break every importer.
-const isMainModule = (() => {
-  try {
-    return (
-      !!process.argv[1] &&
-      fs.realpathSync(import.meta.filename) === fs.realpathSync(process.argv[1])
-    )
-  } catch {
-    return false
-  }
-})()
-
-if (isMainModule) {
+if (import.meta.main) {
   runGuard()
 }
 

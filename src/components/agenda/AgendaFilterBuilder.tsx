@@ -3,8 +3,8 @@
  *
  * Controlled component: parent owns `filters` state.
  * Renders active filters as removable chips and provides a `t('agendaFilter.addFilter')`
- * popover flow: pick a dimension, then pick values via checkboxes or text
- * input.  Chips are editable via click (opens an inline popover).
+ * popover flow: pick a dimension, then pick values via checkboxes or a
+ * search.  Chips are editable via click (opens an inline popover).
  */
 
 import { Filter, X } from 'lucide-react'
@@ -13,9 +13,9 @@ import { useCallback, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { FilterBar } from '@/components/filters/FilterBar'
+import { TagSearchList } from '@/components/filters/forms/TagSearchList'
 import { ChoiceValuePicker } from '@/components/properties/ChoiceValuePicker'
 import { PropertyValuePicker } from '@/components/properties/PropertyValuePicker'
-import { TagValuePicker } from '@/components/properties/TagValuePicker'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { InfoPopover } from '@/components/ui/info-popover'
@@ -133,7 +133,7 @@ export interface AgendaFilterBuilderProps {
 }
 
 // ---------------------------------------------------------------------------
-// ValuePicker -- checkboxes for fixed choices, text input for tag
+// ValuePicker -- checkboxes for fixed choices, tag search for tag
 // ---------------------------------------------------------------------------
 
 interface ValuePickerProps {
@@ -157,7 +157,12 @@ function ValuePicker({ dimension, selected, onChange }: ValuePickerProps): React
     )
   }
 
-  return <TagValuePicker selected={selected} onChange={onChange} />
+  return (
+    <TagSearchList
+      onSelect={(tag) => onChange([tag.name])}
+      isSelected={(tag) => selected.includes(tag.name)}
+    />
+  )
 }
 
 // ---------------------------------------------------------------------------

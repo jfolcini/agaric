@@ -138,7 +138,7 @@ All modal-style dialogs use `useDialogOrSheet`, which swaps to a bottom Sheet on
 | **DateChipEditor**                        | A task row's date chips (Agenda, Due panel)                            |
 | **PageHeaderMenu**                        | Kebab in PageHeader                                                    |
 | **FormattingToolbar overflow**            | `MoreHorizontal` when toolbar narrows                                  |
-| **TagValuePicker** / **InlinePicker**     | Tag- and value-picker popovers inside filter and property surfaces     |
+| **TagSearchList** / **InlinePicker**      | Tag- and value-picker popovers inside filter and property surfaces     |
 
 ## Mobile / a11y posture
 

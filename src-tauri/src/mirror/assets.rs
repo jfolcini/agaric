@@ -228,7 +228,7 @@ pub(super) async fn attachments(
     let ids = serde_json::to_string(&ids)?;
     let rows = sqlx::query!(
         r#"SELECT id AS "id!: String", filename, fs_path FROM attachments
-            WHERE id IN (SELECT value FROM json_each(?1)) AND deleted_at IS NULL"#,
+            WHERE id IN (SELECT value FROM json_each(?1))"#,
         ids,
     )
     .fetch_all(pool)

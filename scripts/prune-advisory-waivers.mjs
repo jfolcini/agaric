@@ -14,7 +14,7 @@
 // Only ever deletes: an id that is malformed or not waived fails the run.
 
 import { spawnSync } from 'node:child_process'
-import { readFileSync, realpathSync, writeFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
 const ROOT = resolve(import.meta.dirname, '..')
@@ -108,6 +108,4 @@ function main(argv) {
   throw new Error('usage: prune-advisory-waivers.mjs list <branch> | apply <file>')
 }
 
-const isMainModule =
-  !!process.argv[1] && realpathSync(import.meta.filename) === realpathSync(process.argv[1])
-if (isMainModule) main(process.argv.slice(2))
+if (import.meta.main) main(process.argv.slice(2))

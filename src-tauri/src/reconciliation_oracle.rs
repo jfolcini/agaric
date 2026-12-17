@@ -281,8 +281,6 @@ pub struct BaseAttachment {
     created_at: i64,
     fs_path: String,
     content_hash: Option<String>,
-    /// `None` = live. `attachments.deleted_at` is still TEXT (out of #109 scope).
-    deleted_at: Option<String>,
 }
 
 async fn dump_blocks(pool: &SqlitePool) -> Result<Vec<BaseBlock>, AppError> {
@@ -331,7 +329,7 @@ async fn dump_block_links(pool: &SqlitePool) -> Result<Vec<(String, String)>, Ap
 async fn dump_attachments(pool: &SqlitePool) -> Result<Vec<BaseAttachment>, AppError> {
     let rows = sqlx::query!(
         "SELECT id, block_id, filename, mime_type, size_bytes, created_at, fs_path, \
-         content_hash, deleted_at FROM attachments"
+         content_hash FROM attachments"
     )
     .fetch_all(pool)
     .await?;
@@ -346,7 +344,6 @@ async fn dump_attachments(pool: &SqlitePool) -> Result<Vec<BaseAttachment>, AppE
             created_at: r.created_at,
             fs_path: r.fs_path,
             content_hash: r.content_hash,
-            deleted_at: r.deleted_at,
         })
         .collect())
 }
@@ -697,11 +694,6 @@ pub struct BlobExpectation {
     /// The ids of the referencing rows, so a divergence report names the rows
     /// whose bytes are at stake rather than just a hash.
     pub referrer_ids: BTreeSet<String>,
-    /// Which of [`Self::referrer_ids`] are tombstones (`deleted_at` set). A
-    /// hash held up ONLY by tombstones is the interesting case — see
-    /// [`rebuild_attachment_blobs_from_base`] — so a report says so instead of
-    /// leaving the reader to wonder why a "deleted" attachment still matters.
-    pub soft_deleted_referrer_ids: BTreeSet<String>,
 }
 
 /// Recompute the blob store from `attachments` alone.
@@ -719,28 +711,6 @@ pub struct BlobExpectation {
 /// `SELECT fs_path FROM attachments` — it never consults `content_hash`. A
 /// blob whose `on_disk_path` no referrer uses is therefore a blob whose bytes
 /// the GC will unlink while rows still resolve that hash to them.
-///
-/// # Soft-deleted rows ARE references (#3654 part 3)
-///
-/// The two production writers of `attachment_blobs` used to disagree here.
-/// `cleanup_orphaned_attachments` loads `SELECT fs_path FROM attachments` with
-/// NO predicate, so a tombstone keeps both the file and the blob row alive;
-/// `backfill_attachment_blobs` scoped its candidate set with
-/// `WHERE deleted_at IS NULL` while its comment claimed to match "the refcount
-/// semantics used by the GC", which was the opposite of what the GC does.
-/// Benign only because `attachments.deleted_at` still has no production writer
-/// — which is exactly why it had to be settled before one appears rather than
-/// discovered afterwards.
-///
-/// It is settled in the GC's direction, and the backfill was moved to match:
-/// **a tombstone is still a reference.** A tombstone is restorable
-/// (`history.rs`' `add_attachment` reversal re-inserts the row with its
-/// original `fs_path`), and nothing re-fetches its bytes — `sync_files`'
-/// missing-file scan is live-rows-only. So dropping a tombstone's bytes turns
-/// a restore into a permanently broken reference, while keeping them costs
-/// disk until the row is hard-deleted. That is the same asymmetry #3371 and
-/// #3660 already settled for the mapping itself: a reference that outlives its
-/// bytes is unrecoverable, a redundant copy self-heals.
 pub async fn rebuild_attachment_blobs_from_base(
     pool: &SqlitePool,
 ) -> Result<BTreeMap<String, BlobExpectation>, AppError> {
@@ -759,14 +729,10 @@ pub async fn rebuild_attachment_blobs_from_base(
                 refcount: 0,
                 referenced_paths: BTreeSet::new(),
                 referrer_ids: BTreeSet::new(),
-                soft_deleted_referrer_ids: BTreeSet::new(),
             });
         entry.refcount += 1;
         entry.referenced_paths.insert(a.fs_path.clone());
         entry.referrer_ids.insert(a.id.clone());
-        if a.deleted_at.is_some() {
-            entry.soft_deleted_referrer_ids.insert(a.id.clone());
-        }
     }
     Ok(out)
 }
@@ -3926,8 +3892,7 @@ fn diff_attachment_blobs(
             None => out.push(Divergence {
                 artefact: "attachment_blobs.refcount",
                 key: hash.clone(),
-                expected: "no blob row (refcount 0 — no attachments row, live or \
-                           soft-deleted, carries this hash)"
+                expected: "no blob row (refcount 0 — no attachments row carries this hash)"
                     .to_owned(),
                 actual: format!("blob row present, on_disk_path={on_disk_path}"),
                 owner: ATTACHMENT_BLOBS_PRUNE_OWNER,
@@ -3937,12 +3902,10 @@ fn diff_attachment_blobs(
                     artefact: "attachment_blobs.on_disk_path",
                     key: hash.clone(),
                     expected: format!(
-                        "one of the {} referrers' fs_paths {:?} (rows {:?}, of which \
-                         soft-deleted: {:?})",
+                        "one of the {} referrers' fs_paths {:?} (rows {:?})",
                         expectation.refcount,
                         expectation.referenced_paths,
-                        expectation.referrer_ids,
-                        expectation.soft_deleted_referrer_ids
+                        expectation.referrer_ids
                     ),
                     actual: format!("{on_disk_path} (referenced by no attachments row)"),
                     owner: ATTACHMENT_BLOBS_PATH_OWNER,
@@ -3959,12 +3922,8 @@ fn diff_attachment_blobs(
             artefact: "attachment_blobs.refcount",
             key: hash.clone(),
             expected: format!(
-                "blob row present (refcount {}, referenced_paths {:?}, referrers {:?}, \
-                 of which soft-deleted: {:?})",
-                expectation.refcount,
-                expectation.referenced_paths,
-                expectation.referrer_ids,
-                expectation.soft_deleted_referrer_ids
+                "blob row present (refcount {}, referenced_paths {:?}, referrers {:?})",
+                expectation.refcount, expectation.referenced_paths, expectation.referrer_ids
             ),
             actual: "no blob row".to_owned(),
             owner: ATTACHMENT_BLOBS_INSERT_OWNER,

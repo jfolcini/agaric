@@ -92,7 +92,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import { inflateRawSync } from 'node:zlib'
@@ -549,11 +549,7 @@ export function main(argv) {
   return EXIT_OK
 }
 
-// Entry-point detection in the one sanctioned form (#3373): both sides
-// realpath'd, so a symlinked scripts/ directory cannot turn this into a no-op.
-const isMainModule =
-  !!process.argv[1] && realpathSync(import.meta.filename) === realpathSync(process.argv[1])
-if (isMainModule) {
+if (import.meta.main) {
   try {
     process.exit(main(process.argv.slice(2)))
   } catch (err) {

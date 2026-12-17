@@ -97,9 +97,8 @@ export function BlockPropertyEditor({
 
   // #976 (item 10) — keyboard navigation for the select-options listbox. The
   // listbox previously carried `aria-activedescendant`/`aria-selected` ARIA but
-  // ZERO key handlers, so AT users had to Tab through every option (the comment
-  // promised it mirrored `TagValuePicker` but omitted its Arrow/Home/End/Enter
-  // logic). `activeIndex` is the keyboard-navigated row; it seeds to the
+  // ZERO key handlers, so AT users had to Tab through every option.
+  // `activeIndex` is the keyboard-navigated row; it seeds to the
   // selected option (or 0) when the listbox opens and drives
   // `aria-activedescendant`. The option `<button>`s also get
   // `focus-ring-visible` (#976 item 11) so the row is visible while navigating.
@@ -118,8 +117,7 @@ export function BlockPropertyEditor({
     setActiveIndex(Math.max(selectedIdx, 0))
   }, [editingProp, selectOptions])
 
-  // Keep the keyboard-active option scrolled into view as the user navigates,
-  // mirroring `TagValuePicker.tsx`.
+  // Keep the keyboard-active option scrolled into view as the user navigates.
   useEffect(() => {
     if (activeIndex >= 0 && selectListRef.current) {
       const option = selectListRef.current.children[activeIndex] as HTMLElement | undefined
@@ -380,7 +378,6 @@ export function BlockPropertyEditor({
       {selectOptions ? (
         // Listbox semantics so screen-reader / keyboard users
         // see a navigable list rather than a stack of generic buttons.
-        // Mirrors the in-repo pattern in `TagValuePicker.tsx:172–199`.
         (() => {
           const selectedIdx = selectOptions.indexOf(editingProp.value)
           const optionId = (i: number) => `${selectListboxId}-option-${i}`
@@ -405,7 +402,7 @@ export function BlockPropertyEditor({
               tabIndex={0}
               // #976 (item 10) — Arrow/Home/End/Enter listbox navigation. Held on
               // the listbox container (it owns `tabIndex={0}` + focus) rather than
-              // per-option, mirroring `TagValuePicker.tsx`. Escape is handled at
+              // per-option. Escape is handled at
               // the document level (see the value-popup effect above).
               onKeyDown={handleSelectListboxKeyDown}
             >

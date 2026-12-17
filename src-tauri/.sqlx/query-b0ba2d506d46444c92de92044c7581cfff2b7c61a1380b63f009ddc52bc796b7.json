@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT a.id AS \"id!\", a.filename AS \"filename!\",\n                  a.mime_type AS \"mime!\", a.content_hash\n           FROM attachments a JOIN blocks b ON b.id = a.block_id\n           WHERE (b.id = ?1 OR b.page_id = ?1) AND a.deleted_at IS NULL\n             AND b.deleted_at IS NULL",
+  "query": "SELECT id as \"id!\", fs_path as \"fs_path!\", size_bytes as \"size_bytes!\", content_hash\n           FROM attachments ORDER BY id",
   "describe": {
     "columns": [
       {
@@ -15,24 +15,24 @@
         }
       },
       {
-        "name": "filename!",
+        "name": "fs_path!",
         "ordinal": 1,
         "type_info": "Text",
         "origin": {
           "Table": {
             "table": "attachments",
-            "name": "filename"
+            "name": "fs_path"
           }
         }
       },
       {
-        "name": "mime!",
+        "name": "size_bytes!",
         "ordinal": 2,
-        "type_info": "Text",
+        "type_info": "Integer",
         "origin": {
           "Table": {
             "table": "attachments",
-            "name": "mime_type"
+            "name": "size_bytes"
           }
         }
       },
@@ -49,7 +49,7 @@
       }
     ],
     "parameters": {
-      "Right": 1
+      "Right": 0
     },
     "nullable": [
       false,
@@ -58,5 +58,5 @@
       true
     ]
   },
-  "hash": "f67c0efe26e8b2c8d815584ac5f7e14b0bda0877a4043255d0f5d98b5cb3208a"
+  "hash": "b0ba2d506d46444c92de92044c7581cfff2b7c61a1380b63f009ddc52bc796b7"
 }
