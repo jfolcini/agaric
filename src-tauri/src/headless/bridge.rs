@@ -166,8 +166,15 @@ impl Bridge {
             app.discard();
         }
         self.listening.clear();
-        std::fs::remove_dir_all(&self.open)
-            .map_err(|e| format!("remove {}: {e}", self.open.display()))?;
+        // A connection the closed app began to open can still open
+        // `notes.db` after its pools close (sqlx opens on a thread of its
+        // own), recreating the file in a directory being removed. Moved
+        // aside first, the path it opens is gone.
+        let discarded = self.root.join(format!("discarded-{}", self.copies));
+        std::fs::rename(&self.open, &discarded)
+            .map_err(|e| format!("move {} aside: {e}", self.open.display()))?;
+        std::fs::remove_dir_all(&discarded)
+            .map_err(|e| format!("remove {}: {e}", discarded.display()))?;
         self.open_copy()
     }
 
