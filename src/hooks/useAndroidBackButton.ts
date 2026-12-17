@@ -19,8 +19,9 @@
  * Per press we walk the priority chain (`runBackChain`):
  *
  *   1. overlay open → close topmost overlay (`overlayBackHandler`)
- *   2. zoomed BlockTree → zoom out one level (registered by
- *      `useBlockZoom` at `BACK_PRIORITY_ZOOM` while zoomed); a Settings
+ *   2. zoomed journal-day BlockTree → zoom out one level (registered by
+ *      `useBlockZoom` at `BACK_PRIORITY_ZOOM` while zoomed; a page's zoom
+ *      is a history step, walked in step 3); a Settings
  *      section on a phone → the section list (`SettingsView`, same band)
  *   3. in-app history → the header's Back history; with none left (a fresh
  *      launch), page-stack `goBack()` / leave the editor for the view its

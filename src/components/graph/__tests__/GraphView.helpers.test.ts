@@ -8,7 +8,10 @@
 import { invoke } from '@tauri-apps/api/core'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { makePageHeading } from '@/__tests__/fixtures'
+import { mockInvokeCommands } from '@/__tests__/helpers/invoke'
 import { fetchGraphData } from '@/components/graph/GraphView.helpers'
+import type { PageLink, PageLinksResponse } from '@/lib/bindings'
 import { applyGraphFilters } from '@/lib/graph-filters'
 
 const mockedInvoke = vi.mocked(invoke)
@@ -18,9 +21,9 @@ const mockedInvoke = vi.mocked(invoke)
  * (uncapped by default — `total` = edge count, `truncated` = false).
  */
 function linksOf(
-  edges: Array<{ source_id: string; target_id: string; ref_count: number }>,
+  edges: PageLink[],
   overrides?: { total?: number; truncated?: boolean },
-) {
+): PageLinksResponse {
   return {
     edges,
     total: overrides?.total ?? edges.length,
@@ -38,12 +41,13 @@ beforeEach(() => {
 
 describe('fetchGraphData', () => {
   it('calls list_all_pages_in_space with tagIds=null when no tag filter', async () => {
-    mockedInvoke.mockImplementation((cmd: string) => {
-      if (cmd === 'list_all_pages_in_space') return Promise.resolve([])
-      if (cmd === 'list_page_links') return Promise.resolve(linksOf([]))
-      if (cmd === 'list_template_page_ids_in_space') return Promise.resolve([])
-      return Promise.resolve(null)
-    })
+    mockedInvoke.mockImplementation(
+      mockInvokeCommands({
+        list_all_pages_in_space: () => [],
+        list_page_links: () => linksOf([]),
+        list_template_page_ids_in_space: () => [],
+      }),
+    )
 
     const result = await fetchGraphData([], SPACE_ID)
 
@@ -59,12 +63,13 @@ describe('fetchGraphData', () => {
   })
 
   it('threads a single tag id through tagIds', async () => {
-    mockedInvoke.mockImplementation((cmd: string) => {
-      if (cmd === 'list_all_pages_in_space') return Promise.resolve([])
-      if (cmd === 'list_page_links') return Promise.resolve(linksOf([]))
-      if (cmd === 'list_template_page_ids_in_space') return Promise.resolve([])
-      return Promise.resolve(null)
-    })
+    mockedInvoke.mockImplementation(
+      mockInvokeCommands({
+        list_all_pages_in_space: () => [],
+        list_page_links: () => linksOf([]),
+        list_template_page_ids_in_space: () => [],
+      }),
+    )
 
     await fetchGraphData(['tag-a'], SPACE_ID)
 
@@ -75,12 +80,13 @@ describe('fetchGraphData', () => {
   })
 
   it('threads multiple tag ids through tagIds', async () => {
-    mockedInvoke.mockImplementation((cmd: string) => {
-      if (cmd === 'list_all_pages_in_space') return Promise.resolve([])
-      if (cmd === 'list_page_links') return Promise.resolve(linksOf([]))
-      if (cmd === 'list_template_page_ids_in_space') return Promise.resolve([])
-      return Promise.resolve(null)
-    })
+    mockedInvoke.mockImplementation(
+      mockInvokeCommands({
+        list_all_pages_in_space: () => [],
+        list_page_links: () => linksOf([]),
+        list_template_page_ids_in_space: () => [],
+      }),
+    )
 
     await fetchGraphData(['tag-a', 'tag-b'], SPACE_ID)
 
@@ -91,12 +97,13 @@ describe('fetchGraphData', () => {
   })
 
   it('passes tagIds to listPageLinks when a tag filter is active (Tier 4.5)', async () => {
-    mockedInvoke.mockImplementation((cmd: string) => {
-      if (cmd === 'list_all_pages_in_space') return Promise.resolve([])
-      if (cmd === 'list_page_links') return Promise.resolve(linksOf([]))
-      if (cmd === 'list_template_page_ids_in_space') return Promise.resolve([])
-      return Promise.resolve(null)
-    })
+    mockedInvoke.mockImplementation(
+      mockInvokeCommands({
+        list_all_pages_in_space: () => [],
+        list_page_links: () => linksOf([]),
+        list_template_page_ids_in_space: () => [],
+      }),
+    )
 
     await fetchGraphData(['tag-a', 'tag-b'], SPACE_ID)
 
@@ -107,12 +114,13 @@ describe('fetchGraphData', () => {
   })
 
   it('passes tagIds=null to listPageLinks when no tag filter is active (Tier 4.5)', async () => {
-    mockedInvoke.mockImplementation((cmd: string) => {
-      if (cmd === 'list_all_pages_in_space') return Promise.resolve([])
-      if (cmd === 'list_page_links') return Promise.resolve(linksOf([]))
-      if (cmd === 'list_template_page_ids_in_space') return Promise.resolve([])
-      return Promise.resolve(null)
-    })
+    mockedInvoke.mockImplementation(
+      mockInvokeCommands({
+        list_all_pages_in_space: () => [],
+        list_page_links: () => linksOf([]),
+        list_template_page_ids_in_space: () => [],
+      }),
+    )
 
     await fetchGraphData([], SPACE_ID)
 
@@ -123,16 +131,16 @@ describe('fetchGraphData', () => {
   })
 
   it('populates is_template for pages flagged as templates', async () => {
-    mockedInvoke.mockImplementation((cmd: string) => {
-      if (cmd === 'list_all_pages_in_space')
-        return Promise.resolve([
-          { id: 'page-1', content: 'Page One' },
-          { id: 'page-2', content: 'Template Page' },
-        ])
-      if (cmd === 'list_page_links') return Promise.resolve(linksOf([]))
-      if (cmd === 'list_template_page_ids_in_space') return Promise.resolve(['page-2'])
-      return Promise.resolve(null)
-    })
+    mockedInvoke.mockImplementation(
+      mockInvokeCommands({
+        list_all_pages_in_space: () => [
+          makePageHeading({ id: 'page-1', content: 'Page One' }),
+          makePageHeading({ id: 'page-2', content: 'Template Page' }),
+        ],
+        list_page_links: () => linksOf([]),
+        list_template_page_ids_in_space: () => ['page-2'],
+      }),
+    )
 
     const result = await fetchGraphData([], SPACE_ID)
 
@@ -143,17 +151,17 @@ describe('fetchGraphData', () => {
   })
 
   it('populates is_journal for pages titled exactly YYYY-MM-DD (#5370)', async () => {
-    mockedInvoke.mockImplementation((cmd: string) => {
-      if (cmd === 'list_all_pages_in_space')
-        return Promise.resolve([
-          { id: 'journal', content: '2026-10-08' },
-          { id: 'dated-note', content: '2026-10-08 notes' },
-          { id: 'untitled', content: null },
-        ])
-      if (cmd === 'list_page_links') return Promise.resolve(linksOf([]))
-      if (cmd === 'list_template_page_ids_in_space') return Promise.resolve([])
-      return Promise.resolve(null)
-    })
+    mockedInvoke.mockImplementation(
+      mockInvokeCommands({
+        list_all_pages_in_space: () => [
+          makePageHeading({ id: 'journal', content: '2026-10-08' }),
+          makePageHeading({ id: 'dated-note', content: '2026-10-08 notes' }),
+          makePageHeading({ id: 'untitled', content: null }),
+        ],
+        list_page_links: () => linksOf([]),
+        list_template_page_ids_in_space: () => [],
+      }),
+    )
 
     const result = await fetchGraphData([], SPACE_ID)
 
@@ -165,25 +173,23 @@ describe('fetchGraphData', () => {
   })
 
   it('computes backlink_count by counting incoming edges between known nodes', async () => {
-    mockedInvoke.mockImplementation((cmd: string) => {
-      if (cmd === 'list_all_pages_in_space')
-        return Promise.resolve([
-          { id: 'page-1', content: 'Page One' },
-          { id: 'page-2', content: 'Page Two' },
-          { id: 'page-3', content: 'Page Three' },
-        ])
-      if (cmd === 'list_page_links')
-        return Promise.resolve(
+    mockedInvoke.mockImplementation(
+      mockInvokeCommands({
+        list_all_pages_in_space: () => [
+          makePageHeading({ id: 'page-1', content: 'Page One' }),
+          makePageHeading({ id: 'page-2', content: 'Page Two' }),
+          makePageHeading({ id: 'page-3', content: 'Page Three' }),
+        ],
+        list_page_links: () =>
           linksOf([
             { source_id: 'page-1', target_id: 'page-2', ref_count: 1 },
             { source_id: 'page-3', target_id: 'page-2', ref_count: 2 },
             { source_id: 'page-1', target_id: 'page-3', ref_count: 1 },
             { source_id: 'page-1', target_id: 'unknown', ref_count: 1 },
           ]),
-        )
-      if (cmd === 'list_template_page_ids_in_space') return Promise.resolve([])
-      return Promise.resolve(null)
-    })
+        list_template_page_ids_in_space: () => [],
+      }),
+    )
 
     const result = await fetchGraphData([], SPACE_ID)
     const byId = new Map(result.nodes.map((n) => [n.id, n]))
@@ -193,48 +199,46 @@ describe('fetchGraphData', () => {
   })
 
   it('drops edges referencing unknown nodes', async () => {
-    mockedInvoke.mockImplementation((cmd: string) => {
-      if (cmd === 'list_all_pages_in_space')
-        return Promise.resolve([{ id: 'page-1', content: 'Page One' }])
-      if (cmd === 'list_page_links')
-        return Promise.resolve(
+    mockedInvoke.mockImplementation(
+      mockInvokeCommands({
+        list_all_pages_in_space: () => [makePageHeading({ id: 'page-1', content: 'Page One' })],
+        list_page_links: () =>
           linksOf([
             { source_id: 'page-1', target_id: 'missing', ref_count: 1 },
             { source_id: 'missing', target_id: 'page-1', ref_count: 1 },
           ]),
-        )
-      if (cmd === 'list_template_page_ids_in_space') return Promise.resolve([])
-      return Promise.resolve(null)
-    })
+        list_template_page_ids_in_space: () => [],
+      }),
+    )
 
     const result = await fetchGraphData([], SPACE_ID)
     expect(result.edges).toHaveLength(0)
   })
 
   it('falls back to "Untitled" for missing or empty content', async () => {
-    mockedInvoke.mockImplementation((cmd: string) => {
-      if (cmd === 'list_all_pages_in_space')
-        return Promise.resolve([
-          { id: 'page-1', content: '' },
-          { id: 'page-2', content: null },
-        ])
-      if (cmd === 'list_page_links') return Promise.resolve(linksOf([]))
-      if (cmd === 'list_template_page_ids_in_space') return Promise.resolve([])
-      return Promise.resolve(null)
-    })
+    mockedInvoke.mockImplementation(
+      mockInvokeCommands({
+        list_all_pages_in_space: () => [
+          makePageHeading({ id: 'page-1', content: '' }),
+          makePageHeading({ id: 'page-2', content: null }),
+        ],
+        list_page_links: () => linksOf([]),
+        list_template_page_ids_in_space: () => [],
+      }),
+    )
 
     const result = await fetchGraphData([], SPACE_ID)
     expect(result.nodes.map((n) => n.label)).toEqual(['Untitled', 'Untitled'])
   })
 
   it('rejects when any concurrent fetch fails', async () => {
-    mockedInvoke.mockImplementation((cmd: string) => {
-      if (cmd === 'list_all_pages_in_space')
-        return Promise.resolve([{ id: 'page-1', content: 'Page One' }])
-      if (cmd === 'list_page_links') return Promise.reject(new Error('boom'))
-      if (cmd === 'list_template_page_ids_in_space') return Promise.resolve([])
-      return Promise.resolve(null)
-    })
+    mockedInvoke.mockImplementation(
+      mockInvokeCommands({
+        list_all_pages_in_space: () => [makePageHeading({ id: 'page-1', content: 'Page One' })],
+        list_page_links: () => Promise.reject(new Error('boom')),
+        list_template_page_ids_in_space: () => [],
+      }),
+    )
 
     await expect(fetchGraphData([], SPACE_ID)).rejects.toThrow('boom')
   })
@@ -243,8 +247,6 @@ describe('fetchGraphData', () => {
     // b1 — `fetchGraphData` is required-active. With `spaceId == null` it must
     // return an empty graph WITHOUT dispatching any IPC (a Global scope would
     // be rejected by the backend for these required-active commands).
-    mockedInvoke.mockImplementation(() => Promise.resolve([]))
-
     const result = await fetchGraphData([], null)
 
     expect(result).toEqual({ nodes: [], edges: [], edgesTotal: 0, edgesTruncated: false })
@@ -252,22 +254,20 @@ describe('fetchGraphData', () => {
   })
 
   it('threads the #2298 count-then-cap envelope through to edgesTotal / edgesTruncated', async () => {
-    mockedInvoke.mockImplementation((cmd: string) => {
-      if (cmd === 'list_all_pages_in_space')
-        return Promise.resolve([
-          { id: 'page-1', content: 'Page One' },
-          { id: 'page-2', content: 'Page Two' },
-        ])
-      if (cmd === 'list_page_links')
-        return Promise.resolve(
+    mockedInvoke.mockImplementation(
+      mockInvokeCommands({
+        list_all_pages_in_space: () => [
+          makePageHeading({ id: 'page-1', content: 'Page One' }),
+          makePageHeading({ id: 'page-2', content: 'Page Two' }),
+        ],
+        list_page_links: () =>
           linksOf([{ source_id: 'page-1', target_id: 'page-2', ref_count: 1 }], {
             total: 5000,
             truncated: true,
           }),
-        )
-      if (cmd === 'list_template_page_ids_in_space') return Promise.resolve([])
-      return Promise.resolve(null)
-    })
+        list_template_page_ids_in_space: () => [],
+      }),
+    )
 
     const result = await fetchGraphData([], SPACE_ID)
 
@@ -277,19 +277,17 @@ describe('fetchGraphData', () => {
   })
 
   it('reports edgesTotal with truncated=false on an uncapped fetch', async () => {
-    mockedInvoke.mockImplementation((cmd: string) => {
-      if (cmd === 'list_all_pages_in_space')
-        return Promise.resolve([
-          { id: 'page-1', content: 'Page One' },
-          { id: 'page-2', content: 'Page Two' },
-        ])
-      if (cmd === 'list_page_links')
-        return Promise.resolve(
+    mockedInvoke.mockImplementation(
+      mockInvokeCommands({
+        list_all_pages_in_space: () => [
+          makePageHeading({ id: 'page-1', content: 'Page One' }),
+          makePageHeading({ id: 'page-2', content: 'Page Two' }),
+        ],
+        list_page_links: () =>
           linksOf([{ source_id: 'page-1', target_id: 'page-2', ref_count: 1 }]),
-        )
-      if (cmd === 'list_template_page_ids_in_space') return Promise.resolve([])
-      return Promise.resolve(null)
-    })
+        list_template_page_ids_in_space: () => [],
+      }),
+    )
 
     const result = await fetchGraphData([], SPACE_ID)
 
@@ -305,15 +303,14 @@ describe('fetchGraphData', () => {
   // instead of computed, so the "Has backlinks" filter dimension is
   // disabled (pass-through) rather than lying.
   it('leaves backlink_count undefined on every node when the edge fetch is truncated', async () => {
-    mockedInvoke.mockImplementation((cmd: string) => {
-      if (cmd === 'list_all_pages_in_space')
-        return Promise.resolve([
-          { id: 'page-1', content: 'Page One' },
-          { id: 'page-2', content: 'Page Two' },
-          { id: 'page-3', content: 'Page Three' },
-        ])
-      if (cmd === 'list_page_links')
-        return Promise.resolve(
+    mockedInvoke.mockImplementation(
+      mockInvokeCommands({
+        list_all_pages_in_space: () => [
+          makePageHeading({ id: 'page-1', content: 'Page One' }),
+          makePageHeading({ id: 'page-2', content: 'Page Two' }),
+          makePageHeading({ id: 'page-3', content: 'Page Three' }),
+        ],
+        list_page_links: () =>
           linksOf(
             [
               { source_id: 'page-1', target_id: 'page-2', ref_count: 5 },
@@ -321,10 +318,9 @@ describe('fetchGraphData', () => {
             ],
             { total: 20001, truncated: true },
           ),
-        )
-      if (cmd === 'list_template_page_ids_in_space') return Promise.resolve([])
-      return Promise.resolve(null)
-    })
+        list_template_page_ids_in_space: () => [],
+      }),
+    )
 
     const result = await fetchGraphData([], SPACE_ID)
 
@@ -338,19 +334,17 @@ describe('fetchGraphData', () => {
   })
 
   it('computes backlink_count as before when the edge fetch is not truncated', async () => {
-    mockedInvoke.mockImplementation((cmd: string) => {
-      if (cmd === 'list_all_pages_in_space')
-        return Promise.resolve([
-          { id: 'page-1', content: 'Page One' },
-          { id: 'page-2', content: 'Page Two' },
-        ])
-      if (cmd === 'list_page_links')
-        return Promise.resolve(
+    mockedInvoke.mockImplementation(
+      mockInvokeCommands({
+        list_all_pages_in_space: () => [
+          makePageHeading({ id: 'page-1', content: 'Page One' }),
+          makePageHeading({ id: 'page-2', content: 'Page Two' }),
+        ],
+        list_page_links: () =>
           linksOf([{ source_id: 'page-1', target_id: 'page-2', ref_count: 1 }]),
-        )
-      if (cmd === 'list_template_page_ids_in_space') return Promise.resolve([])
-      return Promise.resolve(null)
-    })
+        list_template_page_ids_in_space: () => [],
+      }),
+    )
 
     const result = await fetchGraphData([], SPACE_ID)
     const byId = new Map(result.nodes.map((n) => [n.id, n]))
@@ -360,14 +354,15 @@ describe('fetchGraphData', () => {
   })
 
   it('an undefined backlink_count disables the "Has backlinks" filter dimension (pass-through)', async () => {
-    mockedInvoke.mockImplementation((cmd: string) => {
-      if (cmd === 'list_all_pages_in_space')
-        return Promise.resolve([{ id: 'page-1', content: 'Orphan-looking Page' }])
-      if (cmd === 'list_page_links')
-        return Promise.resolve(linksOf([], { total: 20001, truncated: true }))
-      if (cmd === 'list_template_page_ids_in_space') return Promise.resolve([])
-      return Promise.resolve(null)
-    })
+    mockedInvoke.mockImplementation(
+      mockInvokeCommands({
+        list_all_pages_in_space: () => [
+          makePageHeading({ id: 'page-1', content: 'Orphan-looking Page' }),
+        ],
+        list_page_links: () => linksOf([], { total: 20001, truncated: true }),
+        list_template_page_ids_in_space: () => [],
+      }),
+    )
 
     const result = await fetchGraphData([], SPACE_ID)
     expect(result.nodes[0]?.backlink_count).toBeUndefined()

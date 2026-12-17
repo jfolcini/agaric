@@ -105,6 +105,19 @@ function Chips({
   )
 }
 
+/** Past `useBlockRefPeek`'s hover dwell and close grace, which the fake clock skips. */
+const PAST_PEEK_TIMERS_MS = 400
+
+function skipPeekTimers(): Promise<void> {
+  return act(async () => {
+    vi.advanceTimersByTime(PAST_PEEK_TIMERS_MS)
+  })
+}
+
+function setupUser(): ReturnType<typeof userEvent.setup> {
+  return userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+}
+
 function chipFor(id: string): HTMLElement {
   const chip = document.querySelector(`[data-type="block-ref"][data-id="${id}"]`)
   if (!(chip instanceof HTMLElement)) throw new Error(`no chip for ${id}`)
@@ -117,6 +130,7 @@ async function hoverOpen(
   id: string,
 ): Promise<HTMLElement> {
   await user.hover(chipFor(id))
+  await skipPeekTimers()
   const peek = await screen.findByTestId('ref-peek')
   await waitFor(() => {
     expect(within(peek).queryByText(/Loading preview/)).not.toBeInTheDocument()
@@ -133,6 +147,8 @@ describe('BlockRefPeek', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     queryClient.clear()
+    // Advancing with real time too: `waitFor` and TanStack's notify run on timers.
+    vi.useFakeTimers({ shouldAdvanceTime: true })
     useSpaceStore.setState({
       currentSpaceId: SPACE,
       availableSpaces: [{ id: SPACE, name: 'Personal', accent_color: null }],
@@ -151,7 +167,7 @@ describe('BlockRefPeek', () => {
   })
 
   it('opens on hover intent and shows what the chip cannot: full content and a breadcrumb', async () => {
-    const user = userEvent.setup()
+    const user = setupUser()
     render(<Chips ids={[TARGET]} />)
 
     // The chip is capped at TITLE_MAX_LEN; the content is not.
@@ -164,9 +180,8 @@ describe('BlockRefPeek', () => {
     expect(within(peek).getByText('3 references')).toBeInTheDocument()
   })
 
-  // `fireEvent`, not `userEvent`: the assertion is about the DWELL, so the
-  // clock has to be fake, and `userEvent`'s own scheduling deadlocks against
-  // it here. The pointer sequence is the same two events either way.
+  // The assertion is about the DWELL, so the clock moves only when told: no
+  // `shouldAdvanceTime`, and `fireEvent`, which schedules nothing of its own.
   it('does not open for a dwell shorter than the hover-intent threshold', async () => {
     vi.useFakeTimers()
     render(<Chips ids={[TARGET]} />)
@@ -188,7 +203,7 @@ describe('BlockRefPeek', () => {
   })
 
   it('opens from the keyboard and returns focus to the chip on Escape', async () => {
-    const user = userEvent.setup()
+    const user = setupUser()
     render(<Chips ids={[TARGET]} />)
 
     const chip = chipFor(TARGET)
@@ -213,7 +228,7 @@ describe('BlockRefPeek', () => {
   // only the broadcast can still close the peek — the shape of the defect,
   // which a suite of bare chips could never see.
   it('dismisses when the app shell intercepts Escape and broadcasts instead', async () => {
-    const user = userEvent.setup()
+    const user = setupUser()
     function appShellCloseOverlays(e: KeyboardEvent): void {
       if (e.key !== 'Escape') return
       e.preventDefault()
@@ -250,7 +265,7 @@ describe('BlockRefPeek', () => {
   // navigate somewhere else entirely, so such a chip is not peekable.
   it('does not attach to a chip that has no navigation of its own', async () => {
     const rowClick = vi.fn()
-    const user = userEvent.setup()
+    const user = setupUser()
     function InertRow(): ReactElement {
       const [el, setEl] = useState<HTMLDivElement | null>(null)
       return (
@@ -271,9 +286,7 @@ describe('BlockRefPeek', () => {
     const chip = screen.getByTestId('block-ref-chip')
     expect(chip).not.toHaveAttribute('data-id')
     await user.hover(chip)
-    await act(async () => {
-      await new Promise((r) => setTimeout(r, 500))
-    })
+    await skipPeekTimers()
     expect(screen.queryByTestId('ref-peek')).not.toBeInTheDocument()
   })
 
@@ -282,7 +295,7 @@ describe('BlockRefPeek', () => {
   // pointer found it — and Escape then belongs to whoever holds focus, not
   // to the peek.
   it('never takes focus when opened by the pointer', async () => {
-    const user = userEvent.setup()
+    const user = setupUser()
     render(
       <>
         <input data-testid="caret" />
@@ -308,7 +321,7 @@ describe('BlockRefPeek', () => {
   it('re-places itself once the payload lands', async () => {
     const { computePosition } = await import('@floating-ui/dom')
     vi.mocked(computePosition).mockClear()
-    const user = userEvent.setup()
+    const user = setupUser()
     render(<Chips ids={[TARGET]} />)
 
     const peek = await hoverOpen(user, TARGET)
@@ -327,7 +340,7 @@ describe('BlockRefPeek', () => {
   // click would land on a detached node.
   it('Open does not move focus off the editor', async () => {
     const onNavigate = vi.fn()
-    const user = userEvent.setup()
+    const user = setupUser()
     render(
       <>
         <input data-testid="editor-stand-in" />
@@ -348,7 +361,7 @@ describe('BlockRefPeek', () => {
 
   it('routes Open through the chip and closes', async () => {
     const onNavigate = vi.fn()
-    const user = userEvent.setup()
+    const user = setupUser()
     render(<Chips ids={[TARGET]} onNavigate={onNavigate} />)
 
     const peek = await hoverOpen(user, TARGET)
@@ -362,7 +375,7 @@ describe('BlockRefPeek', () => {
 
   it('shows a tombstone for a deleted target', async () => {
     stubBackend({ deleted: true })
-    const user = userEvent.setup()
+    const user = setupUser()
     render(<Chips ids={[TARGET]} />)
 
     const peek = await hoverOpen(user, TARGET)
@@ -370,11 +383,12 @@ describe('BlockRefPeek', () => {
   })
 
   it('a re-hover after a structure change reads the target again', async () => {
-    const user = userEvent.setup()
+    const user = setupUser()
     render(<Chips ids={[TARGET]} />)
     const first = await hoverOpen(user, TARGET)
     expect(within(first).getByText('3 references')).toBeInTheDocument()
     await user.unhover(chipFor(TARGET))
+    await skipPeekTimers()
     await waitFor(() => {
       expect(screen.queryByTestId('ref-peek')).not.toBeInTheDocument()
     })
@@ -388,7 +402,7 @@ describe('BlockRefPeek', () => {
 
   it('shows the space-switch line for a target outside the active space', async () => {
     stubBackend({ resolved: false })
-    const user = userEvent.setup()
+    const user = setupUser()
     render(<Chips ids={[TARGET]} />)
 
     const peek = await hoverOpen(user, TARGET)
@@ -400,7 +414,7 @@ describe('BlockRefPeek', () => {
     vi.mocked(invoke).mockImplementation(
       mockInvokeCommands({ batch_resolve: () => Promise.reject(new Error('IPC down')) }),
     )
-    const user = userEvent.setup()
+    const user = setupUser()
     render(<Chips ids={[TARGET]} />)
 
     const peek = await hoverOpen(user, TARGET)
@@ -427,7 +441,7 @@ describe('BlockRefPeek', () => {
       { length: 50 },
       (_, i) => `01ARZ3NDEKTSV4RRFFQ69G5F${String(i).padStart(2, '0')}`,
     )
-    const user = userEvent.setup()
+    const user = setupUser()
     render(<Chips ids={ids} />)
 
     expect(document.querySelectorAll('[data-testid="ref-peek"]')).toHaveLength(0)
@@ -436,6 +450,8 @@ describe('BlockRefPeek', () => {
     expect(document.querySelectorAll('[data-testid="ref-peek"]')).toHaveLength(1)
 
     await user.unhover(chipFor(ids[0] as string))
+
+    await skipPeekTimers()
     await hoverOpen(user, ids[1] as string)
     expect(document.querySelectorAll('[data-testid="ref-peek"]')).toHaveLength(1)
   })
@@ -449,7 +465,7 @@ describe('BlockRefPeek', () => {
     })
 
     it('has no violations with the chip focused', async () => {
-      const user = userEvent.setup()
+      const user = setupUser()
       const { container } = render(<Chips ids={[TARGET]} />)
       await user.tab()
       await waitFor(async () => {
@@ -458,7 +474,7 @@ describe('BlockRefPeek', () => {
     })
 
     it('has no violations with the peek open', async () => {
-      const user = userEvent.setup()
+      const user = setupUser()
       const { container } = render(<Chips ids={[TARGET, OTHER]} />)
       await hoverOpen(user, TARGET)
       await waitFor(async () => {
@@ -551,6 +567,7 @@ describe('BlockRefPeek', () => {
     async function ctrlHover(user: ReturnType<typeof userEvent.setup>): Promise<HTMLElement> {
       await user.keyboard('{Control>}')
       await user.hover(screen.getByTestId('block-link-chip'))
+      await skipPeekTimers()
       return screen.findByTestId('ref-peek')
     }
 
@@ -559,7 +576,7 @@ describe('BlockRefPeek', () => {
     })
 
     it('opens on Ctrl+hover with the page title and its first blocks', async () => {
-      const user = userEvent.setup()
+      const user = setupUser()
       render(<PageLink />)
 
       const peek = await ctrlHover(user)
@@ -582,7 +599,7 @@ describe('BlockRefPeek', () => {
         .mockResolvedValueOnce({ x: 50, y: 120 } as never)
         .mockReturnValue(new Promise(() => {}))
       try {
-        const user = userEvent.setup()
+        const user = setupUser()
         render(<PageLink />)
 
         const peek = await ctrlHover(user)
@@ -596,7 +613,7 @@ describe('BlockRefPeek', () => {
     })
 
     it('parks the chip title while open and puts it back on close', async () => {
-      const user = userEvent.setup()
+      const user = setupUser()
       // A labelled chip is shortened, so it carries its full title (#6895).
       render(<PageLink link={`[[${PAGE}|Notes]]`} />)
 
@@ -607,6 +624,7 @@ describe('BlockRefPeek', () => {
 
       await user.keyboard('{/Control}')
       await user.unhover(chip)
+      await skipPeekTimers()
       await waitFor(() => {
         expect(screen.queryByTestId('ref-peek')).not.toBeInTheDocument()
       })
@@ -614,19 +632,17 @@ describe('BlockRefPeek', () => {
     })
 
     it('does not open on a plain hover', async () => {
-      const user = userEvent.setup()
+      const user = setupUser()
       render(<PageLink />)
 
       await user.hover(screen.getByTestId('block-link-chip'))
-      await act(async () => {
-        await new Promise((r) => setTimeout(r, 500))
-      })
+      await skipPeekTimers()
       expect(screen.queryByTestId('ref-peek')).not.toBeInTheDocument()
     })
 
     it('shows a loading line while the blocks are on their way', async () => {
       stubPage(() => new Promise(() => {}))
-      const user = userEvent.setup()
+      const user = setupUser()
       render(<PageLink />)
 
       const peek = await ctrlHover(user)
@@ -635,7 +651,7 @@ describe('BlockRefPeek', () => {
 
     it('says the page is empty when it has no text yet', async () => {
       stubPage(() => children('', '   '))
-      const user = userEvent.setup()
+      const user = setupUser()
       render(<PageLink />)
 
       const peek = await ctrlHover(user)
@@ -644,7 +660,7 @@ describe('BlockRefPeek', () => {
 
     it('does not call a page empty when only its first blocks are blank', async () => {
       stubPage(() => ({ ...children('', '', '', '', ''), has_more: true }))
-      const user = userEvent.setup()
+      const user = setupUser()
       render(<PageLink />)
 
       const peek = await ctrlHover(user)
@@ -656,7 +672,7 @@ describe('BlockRefPeek', () => {
 
     it('says so when the page is not in this space', async () => {
       vi.mocked(invoke).mockImplementation(mockInvokeCommands({ batch_resolve: () => [] }))
-      const user = userEvent.setup()
+      const user = setupUser()
       render(<PageLink />)
 
       const peek = await ctrlHover(user)
@@ -671,7 +687,7 @@ describe('BlockRefPeek', () => {
     it('logs and says so quietly when the blocks fail to load', async () => {
       const warnSpy = vi.spyOn(logger, 'warn').mockImplementation(() => {})
       stubPage(() => Promise.reject(new Error('IPC down')))
-      const user = userEvent.setup()
+      const user = setupUser()
       render(<PageLink />)
 
       const peek = await ctrlHover(user)
@@ -687,7 +703,7 @@ describe('BlockRefPeek', () => {
     })
 
     it('has no violations with the preview open', async () => {
-      const user = userEvent.setup()
+      const user = setupUser()
       const { container } = render(<PageLink />)
 
       const peek = await ctrlHover(user)

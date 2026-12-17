@@ -1751,8 +1751,12 @@ describe('useEditorBlur', () => {
       })
       await flushMicrotasks()
 
-      // Data-loss invariant: a failed write NEVER strips its line.
-      expect(mockEdit).toHaveBeenCalledExactlyOnceWith('B1', 'context:: home')
+      // Data-loss invariant: a failed write writes its line back over the
+      // text written on the leave (#7457).
+      expect(mockEdit.mock.calls).toEqual([
+        ['B1', ''],
+        ['B1', 'context:: home'],
+      ])
       expect(vi.mocked(toast.error)).toHaveBeenCalledExactlyOnceWith('Kept as text: context:: home')
       // The commit flow still resolves true — the literal text IS durable.
       const [outcome] = mockDiscardDraft.mock.calls[0] as [Promise<boolean> | undefined, unknown]
@@ -1903,9 +1907,12 @@ describe('useEditorBlur', () => {
       await flushMicrotasks()
 
       expect(vi.mocked(toast.error)).toHaveBeenCalledWith('Failed to set task state')
-      // The marker survives: the raw content is persisted so the box stays
-      // re-parseable, NOT the (never-computed) cleaned 'task'.
-      expect(mockEdit).toHaveBeenCalledExactlyOnceWith('B1', '- [ ] task')
+      // The marker survives: the raw content is written back over the text
+      // written on the leave (#7457), so the box stays re-parseable.
+      expect(mockEdit.mock.calls).toEqual([
+        ['B1', 'task'],
+        ['B1', '- [ ] task'],
+      ])
       expect(pageStore?.getState().blocks[0]?.todo_state).toBeNull()
     })
   })

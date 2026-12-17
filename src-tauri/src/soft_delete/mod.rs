@@ -187,7 +187,6 @@ mod tests {
         )
         .await;
         let t1 = soft_delete_block(&pool, CHILD).await.unwrap().unwrap();
-        tokio::time::sleep(std::time::Duration::from_millis(5)).await;
         let (t2, count) = cascade_soft_delete(&pool, &mat, TEST_DEVICE, PARENT)
             .await
             .unwrap();
