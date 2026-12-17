@@ -98,13 +98,13 @@ pub(super) async fn recover_single_draft(
     // `op_log.created_at` and `block_drafts.updated_at` are both
     // INTEGER epoch-ms from `now_ms()`, which `db/pool.rs` documents as
     // NON-monotonic: it steps BACKWARD on an NTP correction or a manual clock
-    // change. The old check counted ops with `created_at > draft.updated_at`
-    // (plus a same-ms content tie-breaker). A backward step > 1 ms between the
-    // last `save_draft` and the superseding flush op made the flush op's
-    // `created_at < draft.updated_at` → 0 matching ops → recovery re-applied
-    // the OLDER draft as a fresh `edit_block`, clobbering the newer edit.
+    // change. Counting ops with `created_at > draft.updated_at` would break on
+    // a backward step > 1 ms between the last `save_draft` and the superseding
+    // flush op: the flush op's `created_at < draft.updated_at` → 0 matching
+    // ops → recovery re-applies the OLDER draft as a fresh `edit_block`,
+    // clobbering the newer edit.
     //
-    // The fix: each draft now carries `(draft_anchor_device, draft_anchor_seq)`
+    // So each draft carries `(draft_anchor_device, draft_anchor_seq)`
     // — the local device's op-log high-water `MAX(seq)` captured at save time
     // (migration 0092, written by `draft::save_draft`). `seq` is a per-device
     // strictly-increasing counter (`op_log` PRIMARY KEY `(device_id, seq)`,
@@ -322,7 +322,7 @@ pub async fn find_prev_edit(
                 // No local head among the edit heads — pick one
                 // deterministically.
                 //
-                // M6: this is a DAG-frontier tie-break, NOT a
+                // This is a DAG-frontier tie-break, NOT a
                 // causal ordering. The heads are a concurrent frontier
                 // across devices, so per-device `seq`s are not comparable
                 // (device A's seq 5 and device B's seq 5 are causally
