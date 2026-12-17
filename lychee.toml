@@ -82,4 +82,6 @@ exclude = [
     # conduct in CODE_OF_CONDUCT.md). Site is up from browsers; excluded as a
     # non-load-bearing upstream reference rather than churned.
     "^https?://(www\\.)?contributor-covenant\\.org(/|$)",
+    # opencollective.com answers GHA runners 404 for pages browsers and `curl` load (PR #7452's docs-lint).
+    "^https?://opencollective\\.com/",
 ]
