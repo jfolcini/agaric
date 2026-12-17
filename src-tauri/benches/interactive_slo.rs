@@ -514,8 +514,7 @@ async fn seed_export_page(pool: &SqlitePool, page_id: &str, n: usize) -> Vec<Str
 ///
 /// ## Why this seeder exists separately from `seed_blocks_bulk`
 ///
-/// The canonical space filter is `(?N IS NULL OR b.space_id = ?N)` (see
-/// `space_filter_canonical.rs`): space membership is the `blocks.space_id`
+/// The space filter is `(?N IS NULL OR b.space_id = ?N)`: space membership is the `blocks.space_id`
 /// column, not a `block_properties` row (`space` is a reserved key the
 /// migration-0088 CHECK forbids there). A block only passes the filter if
 /// its own `space_id` is set, so this seeder assigns it on every page and

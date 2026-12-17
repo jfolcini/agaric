@@ -1,6 +1,8 @@
 //! Expression resolution: `TagExpr` -> set of `block_id`s.
 
+#[cfg(test)]
 use futures_util::future::try_join_all;
+#[cfg(test)]
 use rustc_hash::FxHashSet;
 use sqlx::SqlitePool;
 
@@ -428,14 +430,11 @@ fn compose_set_op(
 
 /// Resolve a `TagExpr` into the set of matching `block_id`s.
 ///
-/// #1622 — `eval_tag_query` now compiles shallow boolean trees
-/// (`depth <= TagExpr::MAX_PUSHDOWN_DEPTH`) to a single pushed-down
-/// candidate subquery via [`compile_candidate_subquery`], so the full set
-/// is never materialised in Rust for those. This resolver remains the
-/// canonical SEMANTICS, the FALLBACK for trees too deep to express safely
-/// as nested SQL (SQLite's `SQLITE_MAX_EXPR_DEPTH`), and the
-/// differential-test ORACLE the pushed-down path is proven identical to.
-pub fn resolve_expr<'a>(
+/// Test-only: `eval_tag_query` compiles every boolean tree to a single
+/// pushed-down candidate subquery via [`compile_candidate_subquery`]. This
+/// resolver is the differential-test ORACLE that path is proven identical to.
+#[cfg(test)]
+pub(crate) fn resolve_expr<'a>(
     pool: &'a SqlitePool,
     expr: &'a TagExpr,
     include_inherited: bool,

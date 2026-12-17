@@ -39,7 +39,6 @@ pub mod deeplink;
 // (`ImportProgressSink` + its `UiChannel` impl) which cannot live in
 // the framework-free engine crate.
 pub mod import;
-pub mod lifecycle;
 pub mod main_thread;
 pub mod maintenance;
 // #4502: the materializer lives in `agaric-engine`; the app-coupled half of
@@ -2284,7 +2283,6 @@ fn register_managed_state<R: tauri::Runtime>(
 ) -> Arc<AtomicBool> {
     use agaric_sync::device::DeviceId;
     use db::{ReadPool, WriteCtx, WritePool};
-    use lifecycle::AppLifecycle;
     use tauri::Manager;
 
     // #1056 — assemble the bundled write-path context BEFORE the originals
@@ -2318,10 +2316,8 @@ fn register_managed_state<R: tauri::Runtime>(
     let cancel_flag = Arc::new(AtomicBool::new(false));
     app.manage(SyncCancelFlag(cancel_flag.clone()));
 
-    // / #704: register the lifecycle hooks in managed state so
-    // future commands (e.g. a "sync now" action) can share the same
-    // wake notifier, and install a window-event listener that flips
-    // `is_foreground` on genuine background transitions.
+    // #704: install a window-event listener that flips `is_foreground` on
+    // genuine background transitions.
     //
     // #704: `WindowEvent::Focused(false)` fires both on mere focus-loss
     // (the app is still on-screen — another window is on top) and as a
@@ -2333,7 +2329,6 @@ fn register_managed_state<R: tauri::Runtime>(
     // the pure `agaric_sync::foreground::derive_app_state` decide the regime. The
     // mobile-only `Suspended` / `Resumed` events are unambiguous OS
     // background/foreground transitions and are mapped directly.
-    app.manage(AppLifecycle(lifecycle.clone()));
     match app.get_webview_window("main") {
         Some(window) => {
             let lifecycle_for_listener = lifecycle.clone();
