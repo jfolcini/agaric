@@ -164,8 +164,7 @@ enum OpKind {
     /// `PurgeBlock` always targets a soft-deleted block (mirrors the
     /// production "purge from trash" lifecycle). Exercises the engine's
     /// `apply_purge_block` — the tree-node + property/tag removal — through
-    /// the single-author, two-device, and N-way convergence properties
-    /// (#2681: PurgeBlock previously appeared in NO randomized generator).
+    /// the single-author, two-device, and N-way convergence properties.
     Purge {
         index: usize,
     },
@@ -444,7 +443,7 @@ proptest! {
         }
     }
 
-    /// #400: random NEW-SCHEME (0-based slot) create/move streams must keep the
+    /// Random NEW-SCHEME (0-based slot) create/move streams must keep the
     /// engine's projected dense `position` a contiguous `1..=N` permutation per
     /// parent. The mixed-op stream above only emits legacy position-based ops
     /// (`index`/`new_index = None`), so this is the only property coverage of
@@ -647,14 +646,13 @@ mod two_device {
     /// [`resolve_op`]).  Returns the set of block_ids that ended up
     /// created (so the comparator can read them back).
     ///
-    /// #2236: this helper previously DISCARDED every apply `Result`
-    /// (`let _ = apply_to_engine(...)`), which made the two-device /
+    /// Discarding every apply `Result` would make the two-device /
     /// N-way convergence properties pass VACUOUSLY — a regression that
-    /// dropped every op symmetrically still produced two identical
-    /// (empty) engines and "converged". We now (a) capture the `Result`
-    /// and fail the case if a *well-formed* op (one `resolve_op`
+    /// dropped every op symmetrically still produces two identical
+    /// (empty) engines that "converge". So this (a) captures the `Result`
+    /// and fails the case if a *well-formed* op (one `resolve_op`
     /// accepted) fails to apply — mirroring the single-author mixed-op
-    /// proptest's `apply_to_engine(...)?` — and (b) read the created
+    /// proptest's `apply_to_engine(...)?` — and (b) reads the created
     /// block back to prove the apply actually mutated the engine (a
     /// no-op apply would leave it absent). Returns a `TestCaseError` so
     /// proptest bodies propagate the failure via `?`.
@@ -878,7 +876,7 @@ mod two_device {
                 if let Err(msg) = compare_block_reads(&engine_a, &engine_b, id) {
                     prop_assert!(false, "two-device create-only divergence: {msg}");
                 }
-                // #2236 anti-vacuity: convergence must be on REAL merged
+                // Anti-vacuity: convergence must be on REAL merged
                 // state, not two empty engines. Every id that was created
                 // on either peer must actually EXIST on both after sync
                 // (concurrent same-id create → one LWW survivor seen by
@@ -927,7 +925,7 @@ mod two_device {
                 .expect("B seed create");
             sync_engines(&mut engine_a, &mut engine_b);
 
-            // #2236: capture each apply `Result` (was `let _ = ...`) —
+            // Capture each apply `Result` —
             // every whole-content splice against the existing seed block
             // is well-formed and MUST apply cleanly; a failure is an
             // engine regression, not a legitimate rejection.
@@ -942,7 +940,7 @@ mod two_device {
                     .map_err(|e| TestCaseError::fail(format!("B edit apply failed: {e}")))?;
             }
 
-            // #2236 anti-vacuity: BEFORE the merge, each engine is a single
+            // Anti-vacuity: BEFORE the merge, each engine is a single
             // author, so sequential whole-content edits are last-writer-
             // wins locally — A's content is EXACTLY its final edit. This is
             // a deterministic, non-vacuous "the edits actually mutated the
@@ -1301,7 +1299,7 @@ mod n_way {
     /// small round cap is hit.
     ///
     /// Why more than one round is needed: `export_snapshot` is not a pure
-    /// read — it `stamp`s the engine's `format_version` marker (#1584) the
+    /// read — it `stamp`s the engine's `format_version` marker the
     /// first time it runs on a doc, minting one op under the exporting
     /// peer. When several peers each stamp concurrently and then exchange,
     /// the *state* converges immediately but a single export-then-import
@@ -1342,7 +1340,7 @@ mod n_way {
             // Distinct, deterministic peer ids: "DEV-PROP-NWAY-00", etc.
             let mut engine = LoroEngine::with_peer_id(&format!("DEV-PROP-NWAY-{i:02}"))
                 .expect("with_peer_id N-way");
-            // #2236: propagate apply failures (apply_stream now asserts
+            // Propagate apply failures (apply_stream now asserts
             // every well-formed op applies + reads back) instead of
             // silently building a broken peer that "converges" vacuously.
             let created = apply_stream(&mut engine, stream)?;
@@ -1856,7 +1854,7 @@ mod criss_cross_move {
 }
 
 // ===========================================================================
-// Attachment metadata on three peers (#5608).
+// Attachment metadata on three peers.
 //
 // Random add / rename / delete steps on three peers, interleaved with
 // one-way snapshot hand-offs in a random order, then run to a fixpoint. Every

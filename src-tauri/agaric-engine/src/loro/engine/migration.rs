@@ -1,16 +1,16 @@
-//! One-time legacy (pre-#400) sibling-order migration for [`LoroEngine`].
+//! One-time legacy (position-scheme) sibling-order migration for [`LoroEngine`].
 //!
-//! Reorders a pre-#400 doc's children onto Loro's native fractional index
-//! (reproducing the old `ORDER BY position ASC, id ASC`) exactly once at
+//! Reorders a position-scheme doc's children onto Loro's native fractional index
+//! (reproducing the position scheme's `ORDER BY position ASC, id ASC`) exactly once at
 //! import time, then stamps the scheme marker. Isolated here so this
-//! eventually-deletable code stays out of the hot apply/read path (#1262).
+//! eventually-deletable code stays out of the hot apply/read path.
 
 use super::*;
 
 impl LoroEngine {
     /// Non-fatal wrapper used by the import paths: a migration failure is logged
     /// but never propagated, so a single bad doc cannot abort import and leave
-    /// the space without an engine (#400, review).
+    /// the space without an engine.
     pub(super) fn migrate_legacy_sibling_order_best_effort(&mut self) {
         if let Err(e) = self.migrate_legacy_sibling_order_if_needed() {
             tracing::error!(
@@ -22,7 +22,7 @@ impl LoroEngine {
         }
     }
     /// Migrate the doc's sibling order onto the fractional index if it is a
-    /// genuine pre-#400 doc; otherwise just stamp the marker (the migration
+    /// genuine position-scheme doc; otherwise just stamp the marker (the migration
     /// leaves a doc with no legacy `position` meta as it is). Returns `Err` only
     /// on a Loro failure; callers on the import path use the best-effort wrapper.
     pub(super) fn migrate_legacy_sibling_order_if_needed(&mut self) -> Result<(), AppError> {
@@ -31,16 +31,16 @@ impl LoroEngine {
         }
         self.migrate_legacy_sibling_order()
     }
-    /// One-time migration of a pre-#400 doc: reorder each parent's children to
+    /// One-time migration of a position-scheme doc: reorder each parent's children to
     /// the legacy `ORDER BY position ASC, id ASC` and stamp the scheme marker.
     ///
-    /// Needed because the old engine sorted siblings by the `position` meta and
+    /// Needed because the position scheme sorted siblings by the `position` meta and
     /// never used `create_at`/`mov_to`, so the tree's fractional index reflects
     /// creation/reparent order, not what the user saw. We re-place each child at
     /// its position-sorted slot via `mov_to`, which assigns fractional indices
     /// in that order. Idempotent at the call site via the version marker.
     ///
-    /// **Per-parent aware (#1585).** The decision is scoped to each parent, not
+    /// **Per-parent aware.** The decision is scoped to each parent, not
     /// the whole doc: a parent whose children carry *no* legacy `position` meta
     /// is a new-scheme subtree and is left untouched (its fractional order is
     /// already authoritative). Only a parent with ≥1 legacy position-bearing
@@ -88,7 +88,7 @@ impl LoroEngine {
             if legacy.is_empty() {
                 continue; // New-scheme parent: fractional order is authoritative.
             }
-            // Sort the legacy nodes by the pre-#400 `ORDER BY position, id`.
+            // Sort the legacy nodes by the position-scheme `ORDER BY position, id`.
             legacy.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
             // Build the final slot→node order: each legacy slot takes the next
             // position-sorted legacy node; every other slot keeps its current

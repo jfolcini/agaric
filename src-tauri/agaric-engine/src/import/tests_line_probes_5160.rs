@@ -7,7 +7,7 @@ use super::{
 
 /// The renderer escapes exactly the continuation lines the grammar would
 /// read as a block start or a property, looking past backslashes so the
-/// escape is injective (#2716).
+/// escape is injective.
 #[test]
 fn continuation_line_escapes_cover_every_block_start() {
     for line in [

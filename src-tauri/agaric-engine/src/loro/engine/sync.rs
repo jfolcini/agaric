@@ -1,7 +1,7 @@
 //! Sync-update generation and inbound-blob inspection for [`LoroEngine`].
 //!
 //! `version_vector` / `export_update_since` produce the delta stream;
-//! `own_peer_fork_in_blob` (#792) and `unreachable_update_in_blob` (#1054)
+//! `own_peer_fork_in_blob` and `unreachable_update_in_blob`
 //! pre-screen an inbound blob before importing it.
 
 use super::*;
@@ -29,9 +29,9 @@ impl LoroEngine {
     /// Loro 1.12 `VersionVector::encode` blob).  Internally:
     ///
     /// 1. `VersionVector::decode(since_vv)`
-    ///    (`loro-internal-1.12.0/src/version.rs:847-850`).
+    ///    (loro-internal's `VersionVector::decode`).
     /// 2. `self.doc.export(ExportMode::updates(&vv))`
-    ///    (`loro-1.12.0/src/lib.rs:1297-1300`).
+    ///    (loro's `LoroDoc::export`).
     ///
     /// Returns `AppError::Validation` if `since_vv` is not a
     /// well-formed encoded version vector — the receiver should
@@ -58,7 +58,7 @@ impl LoroEngine {
     }
     /// Run `write` and return, with its output, the Loro update it added to
     /// the op log: the `loro_doc_delta` row for an engine write made outside a
-    /// rollback-armed transaction (#6521). `None` when it added nothing. A
+    /// rollback-armed transaction. `None` when it added nothing. A
     /// `write` that fails partway still yields what it added before it failed.
     pub fn capturing_delta<T>(
         &mut self,
@@ -77,7 +77,7 @@ impl LoroEngine {
         Ok((out, Some(delta)))
     }
     /// Detect a `(peer, counter)` fork of OUR OWN peer id in an inbound
-    /// blob, BEFORE importing it (#792).
+    /// blob, BEFORE importing it.
     ///
     /// ## What a fork is
     ///
@@ -85,8 +85,8 @@ impl LoroEngine {
     /// engine's own `PeerID` at counters *beyond* what this doc holds,
     /// while this doc has already minted at least one op under that
     /// `PeerID`. That combination means two divergent op histories share
-    /// our peer id — the signature of a pre-#792 snapshot RESET that
-    /// reused the deterministic peer id (the peer still holds our
+    /// our peer id — the signature of a snapshot RESET that reused the
+    /// deterministic peer id without an epoch bump (the peer still holds our
     /// pre-reset ops; we re-minted unrelated ops at the same low
     /// counters). Importing such a blob makes loro skip the overlapping
     /// counter range (its vv already "covers" them) and then apply the
@@ -111,14 +111,14 @@ impl LoroEngine {
     /// The inverse fork shape — we re-minted MORE post-reset ops than
     /// the peer holds pre-reset ones — is indistinguishable from a
     /// benign echo at the version-vector level and is NOT detected
-    /// here; see #792 for why vv metadata is the practical limit.
+    /// here: vv metadata is the practical limit.
     ///
     /// ## This single-blob form is deliberately blind on an empty doc
     ///
     /// With `local own-counter == 0` it accepts unconditionally, which is
     /// right for ONE blob but leaves a batch of them uncompared: two
     /// slots could carry divergent lineages of our peer id and both be
-    /// waved through. [`Self::gate_replay_blobs`] closes that (#3190) by
+    /// waved through. [`Self::gate_replay_blobs`] closes that by
     /// comparing the blobs' own-peer counter ranges against each other
     /// instead of against the doc. It is a batch-only rule — this
     /// function keeps live-gate parity and is not the place for it.
@@ -152,14 +152,14 @@ impl LoroEngine {
         own_peer_fork_in_meta(own, local_counter, &meta)
     }
 
-    /// #3213 — the #792 fork verdict AND the blob's declared end frontier from
+    /// The own-peer fork verdict AND the blob's declared end frontier from
     /// ONE metadata decode.
     ///
     /// The live (`apply_remote`) and per-row boot-replay (`replay_inbox_row`)
     /// paths need both facts about the same blob: the fork verdict decides
     /// whether to import it at all, and the declared end frontier is the
     /// condition under which its durable inbox slot may be deleted afterwards
-    /// (#3194/#535 — see [`Self::oplog_shortfall`]). Neither path runs
+    /// (see [`Self::oplog_shortfall`]). Neither path runs
     /// [`Self::gate_replay_blobs`], so neither has a gate-declared frontier to
     /// thread through; the frontier has to come from the blob itself.
     ///
@@ -175,8 +175,8 @@ impl LoroEngine {
     ///
     /// Decode failure is tolerated exactly as in the other guards: no fork
     /// (never block an import the real import would accept) and an EMPTY
-    /// declared frontier, which imposes no delete condition — the pre-#3213
-    /// behaviour, so an undecodable blob is no worse off than before.
+    /// declared frontier, which imposes no delete condition, so an
+    /// undecodable blob is no worse off than an unscreened one.
     pub fn screen_inbound_blob(&self, bytes: &[u8]) -> InboundBlobScreen {
         let own = self.doc.peer_id();
         let local_counter = self.doc.oplog_vv().get(&own).copied().unwrap_or(0);
@@ -198,7 +198,7 @@ impl LoroEngine {
         }
     }
 
-    /// #1054 — detect an *update*-shaped blob whose causal base is NOT
+    /// Detect an *update*-shaped blob whose causal base is NOT
     /// reachable from this doc's current `oplog_vv()`, BEFORE importing it.
     ///
     /// ## Why this mirrors the live gate
@@ -230,7 +230,7 @@ impl LoroEngine {
     /// * **Cross-peer dependencies** (`ImportBlobMetadata::start_frontiers`).
     ///   This single-blob guard reads `partial_start_vv` ONLY, exactly like the
     ///   live `apply_remote` gate it mirrors, so a blob with unmet cross-peer
-    ///   deps returns `None` here (#3189). The batch gate
+    ///   deps returns `None` here. The batch gate
     ///   [`Self::gate_replay_blobs`] — the production boot-replay path — closes
     ///   that hole; see `replay_base_miss`. This function is retained as the
     ///   single-row/diagnostic form and deliberately keeps live-gate parity.
@@ -285,7 +285,7 @@ impl LoroEngine {
         None
     }
 
-    /// #3164 — run the #792 fork guard and the #1054 reachability guard over a
+    /// Run the own-peer fork guard and the reachability guard over a
     /// WHOLE batch of boot-replay blobs, in the order they will be imported.
     ///
     /// ## Why a batch needs its own gate
@@ -293,10 +293,10 @@ impl LoroEngine {
     /// [`Self::unreachable_update_in_blob`] compares a blob's causal base
     /// against the doc's CURRENT `oplog_vv()`. The per-row replay loop imports
     /// blob *i-1* before gating blob *i*, so a queue of updates from one peer
-    /// (the realistic #535 leftover shape: one linear dep chain) passes. A
+    /// (the realistic inbox-leftover shape: one linear dep chain) passes. A
     /// batch gates every blob BEFORE importing any of them, so the same chain
     /// would report blobs 2..N unreachable and DROP their slots — silent data
-    /// loss, and a direct regression of the #1574 / #3165 multi-chunk case.
+    /// loss in the multi-chunk case.
     ///
     /// This gates the batch against a *cumulative* base: the local
     /// `oplog_vv()`, advanced by the `partial_end_vv` of every blob that was
@@ -304,25 +304,24 @@ impl LoroEngine {
     /// least that blob's end frontier, and a REJECTED blob is not imported, so
     /// it must not advance the base either.
     ///
-    /// ## #3188 — the base is grown to a FIXPOINT, not in one forward pass
+    /// ## The base is grown to a FIXPOINT, not in one forward pass
     ///
-    /// The original #3164 implementation was a single forward pass in slot
-    /// order, which made a blob's verdict depend on where its dependency sat in
-    /// the batch: a blob whose causal dependency arrives LATER in the same
-    /// batch was reported unreachable and its slot dropped, even though
-    /// `import_batch` would have resolved it (loro buffers changes with unmet
-    /// deps in `pending_changes` and settles them when the deps land, in the
-    /// same single re-attach). The per-row loop dropped those blobs too, for
-    /// the same reason, so this is data BOTH paths discarded.
+    /// A single forward pass in slot order would make a blob's verdict depend
+    /// on where its dependency sat in the batch: a blob whose causal dependency
+    /// arrives LATER in the same batch would be reported unreachable and its
+    /// slot dropped, even though `import_batch` would resolve it (loro buffers
+    /// changes with unmet deps in `pending_changes` and settles them when the
+    /// deps land, in the same single re-attach). The per-row loop drops those
+    /// blobs too, for the same reason.
     ///
     /// Instead, repeat passes over the still-undecided blobs, advancing the
     /// cumulative base with every newly accepted blob's `partial_end_vv`, until
     /// a whole pass accepts nothing new. Whatever is still undecided is then
     /// marked [`ReplayBlobGate::Unreachable`] with its last-computed reason.
     ///
-    /// The fixpoint can only ever accept a SUPERSET of what the single pass
-    /// accepted (the base only grows, and growing it never turns an accept into
-    /// a reject), which is the safe direction to move on the #535 crash-recovery
+    /// The fixpoint can only ever accept a SUPERSET of what a single pass
+    /// would (the base only grows, and growing it never turns an accept into
+    /// a reject), which is the safe direction to move on the crash-recovery
     /// path: fewer slots dropped, none accepted whose deps the batch never
     /// supplies. A blob whose base appears nowhere in the batch is still
     /// refused — the base stops growing and the blob is still short. Cost is
@@ -331,33 +330,31 @@ impl LoroEngine {
     /// exactly ONCE (the decode, which rebuilds the blob's change store, is the
     /// expensive part and is hoisted out of the loop).
     ///
-    /// ## #3189 — cross-peer dependencies are checked too
+    /// ## Cross-peer dependencies are checked too
     ///
     /// Reachability is decided by `replay_base_miss`, which checks BOTH
     /// halves of an update blob's causal base: `partial_start_vv` (its own-peer
     /// counter range) and `ImportBlobMetadata::start_frontiers` (its cross-peer
-    /// dependencies). Before #3189 only the first half was read, so a blob with
-    /// unmet cross-peer deps passed this gate, landed in loro's
-    /// `pending_changes`, never advanced the oplog, was never projected — and
-    /// had its inbox slot deleted anyway: a #535 violation in the silent
-    /// direction. Such a blob is now `Unreachable`, which the caller routes into
-    /// snapshot catch-up.
+    /// dependencies). Reading only the first half would let a blob with unmet
+    /// cross-peer deps pass this gate, land in loro's `pending_changes`, never
+    /// advance the oplog, never be projected — and have its inbox slot deleted
+    /// anyway: a silent data loss. Such a blob is `Unreachable`, which the
+    /// caller routes into snapshot catch-up.
     ///
-    /// Note the two halves move in OPPOSITE directions, and the #3188 superset
+    /// Note the two halves move in OPPOSITE directions, and the fixpoint superset
     /// property above is scoped to the fixpoint alone (same predicate, more
     /// passes) — it is NOT a claim that this gate accepts everything the
-    /// per-row [`Self::unreachable_update_in_blob`] accepts. #3189 makes this
+    /// per-row [`Self::unreachable_update_in_blob`] accepts. The cross-peer half makes this
     /// gate strictly STRICTER than the per-row guard on unmet cross-peer deps,
-    /// which is the other #535-safe direction: a blob the per-row guard waved
+    /// which is the other data-loss-safe direction: a blob the per-row guard waved
     /// through would have had its slot deleted with its blocks never projected.
     /// The narrowing is well targeted — `decode_updates_blob_meta` only records
     /// a dep in `start_frontiers` when the dep's peer either starts LATER in
     /// this blob (in which case `partial_start_vv` already demands strictly
     /// more, so half 2 adds nothing) or is absent from the blob entirely.
-    /// Only that second, genuinely cross-peer case is newly rejected, and it
-    /// is exactly the #3189 hole.
+    /// Only that second, genuinely cross-peer case is rejected by half 2.
     ///
-    /// ## #792 / #3190 — the own-peer fork guard, batch form
+    /// ## The own-peer fork guard, batch form
     ///
     /// Which rule applies depends on the PRE-batch own-peer counter:
     ///
@@ -370,18 +367,18 @@ impl LoroEngine {
     ///   cumulative reachability base, so it is decided in the first sweep and
     ///   the fixpoint cannot change it.
     ///
-    /// * **`local_counter == 0`** (#3190) — the doc has never minted an op
+    /// * **`local_counter == 0`** — the doc has never minted an op
     ///   under its peer id, so it contributes no lineage and the per-blob rule
-    ///   short-circuits to "accept". Before #3190 that made the whole batch
-    ///   fork-blind: `gate_replay_blobs` never mutates the doc, so EVERY blob
-    ///   saw `local_counter == 0`, whereas the old per-row loop imported blob
-    ///   *i* before gating blob *i+1* and could catch a divergence in one of
-    ///   the two slot orders. The lineages are now compared against **what the
+    ///   short-circuits to "accept". Applied per blob that would make the whole
+    ///   batch fork-blind: `gate_replay_blobs` never mutates the doc, so EVERY
+    ///   blob sees `local_counter == 0`, whereas the per-row loop imports blob
+    ///   *i* before gating blob *i+1* and can catch a divergence in one of
+    ///   the two slot orders. The lineages are compared against **what the
     ///   batch has already accepted** instead: each blob's own-peer counter
     ///   range `[partial_start_vv[own], partial_end_vv[own])` is checked
     ///   against the ranges of the own-peer-carrying blobs accepted before it,
     ///   and an OVERLAP is a fork. Unlike the `local_counter > 0` rule this one
-    ///   is decided at the ACCEPT SITE inside the #3188 fixpoint, not in the
+    ///   is decided at the ACCEPT SITE inside the fixpoint, not in the
     ///   first sweep — see "why the accept site" below.
     ///
     /// Why overlap, and only overlap:
@@ -391,11 +388,11 @@ impl LoroEngine {
     ///   `own@100..150` in the next — is a legitimate CONTINUATION and stays
     ///   accepted. That is the false positive the per-row loop has (it compares
     ///   `partial_end_vv[own]` against the counter blob *i* just raised, so it
-    ///   drops `own@100..150`) and the reason #3190 forbids simply making the
-    ///   batch gate match per-row.
+    ///   drops `own@100..150`) and the reason the batch gate must not simply
+    ///   match per-row.
     /// * Two blobs whose ranges overlap credit the same `(own, counter)` ids
     ///   twice. If they carry the same ops the second copy is redundant; if
-    ///   they carry different ops this is exactly the #792 fork — loro skips
+    ///   they carry different ops this is exactly the own-peer fork — loro skips
     ///   the overlapping counters (its vv already "covers" them) and applies
     ///   anything beyond, or anything depending on them, against the WRONG
     ///   causal prefix. Both sub-cases of overlap are harmful in the second
@@ -415,7 +412,7 @@ impl LoroEngine {
     ///   our `(peer,counter)` space no matter what order the slots arrive in.
     ///   Two divergent lineages can never both be imported.
     /// * **Which blob is dropped is decided in reachability order**, because
-    ///   the check runs where a blob is ACCEPTED (inside the #3188 fixpoint),
+    ///   the check runs where a blob is ACCEPTED (inside the fixpoint),
     ///   not in the first sweep. On a doc with zero own ops a lineage carrier
     ///   is only reachable once the batch supplies the counters below its
     ///   `partial_start_vv[own]`, so carriers are necessarily accepted from
@@ -424,12 +421,12 @@ impl LoroEngine {
     ///   pins that on the smallest batch that can break it (three blobs in a
     ///   partial-overlap chain, all six permutations).
     ///
-    /// Deciding this in the first sweep instead — before reachability — was a
-    /// real defect, not just a weaker guarantee: a blob that the gate goes on
-    /// to drop as [`ReplayBlobGate::Unreachable`] is never imported, yet it had
-    /// already claimed its counter range and forked the legitimate blobs on
-    /// both sides of it. In the straddling three-blob shape that cost the batch
-    /// ALL THREE slots in one order while another order kept two. A blob that
+    /// Deciding this in the first sweep instead — before reachability — would
+    /// be a real defect, not just a weaker guarantee: a blob that the gate goes
+    /// on to drop as [`ReplayBlobGate::Unreachable`] is never imported, yet it
+    /// would already have claimed its counter range and forked the legitimate
+    /// blobs on both sides of it. In the straddling three-blob shape that costs
+    /// the batch ALL THREE slots in one order while another order keeps two. A blob that
     /// is not imported must not consume our `(peer,counter)` space.
     /// * Residual cost, stated plainly: two slots echoing the SAME pre-reset
     ///   history at overlapping counter ranges (e.g. one peer holding
@@ -447,7 +444,7 @@ impl LoroEngine {
     /// treats a `Some(reason)` from the underlying guard: drop the slot and let
     /// the next live sync session route into snapshot catch-up.
     ///
-    /// ## #3194 — [`ReplayBlobGate::Accept`] carries the blob's end frontier
+    /// ## [`ReplayBlobGate::Accept`] carries the blob's end frontier
     ///
     /// The base advances by `partial_end_vv`, which ASSUMES each blob's
     /// per-peer counter range is contiguous. A merged or hand-crafted blob with
@@ -471,19 +468,19 @@ impl LoroEngine {
             .map(|(peer, counter)| (*peer, *counter))
             .collect();
 
-        // #792 / #3190 own-peer state, read ONCE: the gate never mutates the
+        // own-peer state, read ONCE: the gate never mutates the
         // doc, so this cannot drift while the sweep below runs.
         let own = self.doc.peer_id();
         let local_own = self.doc.oplog_vv().get(&own).copied().unwrap_or(0);
 
         let (mut out, mut pending) = decode_and_screen_own_peer(blobs, own, local_own);
 
-        // #3190: own-peer counter ranges `[start, end)` of the lineage-carrying
+        // Own-peer counter ranges `[start, end)` of the lineage-carrying
         // blobs accepted so far, with the slot index that contributed each.
         // Only populated (and only consulted) when `local_own == 0`.
         let mut own_lineage: Vec<(usize, Counter, Counter)> = Vec::new();
 
-        // #3188 fixpoint: keep re-testing the undecided blobs against the
+        // fixpoint: keep re-testing the undecided blobs against the
         // growing base until a whole pass accepts nothing new. Each pass but
         // the last strictly shrinks `pending`, so this terminates in at most
         // `pending.len() + 1` passes.
@@ -510,9 +507,9 @@ impl LoroEngine {
                 }
                 // Accepted ⇒ its ops will be in the oplog once the batch import
                 // settles, so advance the cumulative base by its end frontier.
-                // #3194: hand that same frontier back to the caller — it is the
+                // Hand that same frontier back to the caller — it is the
                 // condition the post-import oplog must meet before the blob's
-                // durable inbox slot may be deleted. #3213: built by the shared
+                // durable inbox slot may be deleted. Built by the shared
                 // `declared_end_vv` (zero-counter entries dropped — nothing to
                 // demand), so the batch gate and the live/per-row
                 // `screen_inbound_blob` cannot disagree about what a blob
@@ -540,7 +537,7 @@ impl LoroEngine {
         finalize_gate_decisions(out)
     }
 
-    /// #3194 — does this doc's op-log demonstrably cover `end_vv`?
+    /// Does this doc's op-log demonstrably cover `end_vv`?
     ///
     /// `end_vv` is the `(peer, counter)` frontier a blob claimed at gate time
     /// (see [`ReplayBlobGate::Accept`]). Both sides are `VersionVector`
@@ -558,8 +555,7 @@ impl LoroEngine {
     ///   the op-log, so `oplog_vv()` does not advance over them.
     ///
     /// Either way the blob's content is not in the projection, so a caller must
-    /// keep its durable record: never delete one until its content committed
-    /// (#535).
+    /// keep its durable record: never delete one until its content committed.
     pub fn oplog_shortfall(&self, end_vv: &[(PeerID, Counter)]) -> Option<String> {
         let local = self.doc.oplog_vv();
         for (peer_id, needed) in end_vv {
@@ -578,7 +574,7 @@ impl LoroEngine {
     }
 }
 
-/// #1054 / #3189 — is `meta`'s causal base missing from the cumulative `base`?
+/// Is `meta`'s causal base missing from the cumulative `base`?
 ///
 /// Returns `Some(reason)` iff the blob is update-shaped and some part of its
 /// causal base is not covered. Snapshot-shaped blobs (`meta.mode.is_snapshot()`,
@@ -608,12 +604,12 @@ impl LoroEngine {
 ///   `(peer, c)` means "this blob's first change for `peer` starts at counter
 ///   `c`", so the base must already hold `>= c`. A `0`-counter entry carries no
 ///   ops and is trivially reachable.
-/// * `start_frontiers` (#3189) — the blob's CROSS-peer dependencies: the op ids
+/// * `start_frontiers` — the blob's CROSS-peer dependencies: the op ids
 ///   its changes depend on that the blob does NOT itself carry. loro builds this
 ///   in `decode_updates_blob_meta` by pushing
 ///   every change dep whose peer either starts later in this blob than the dep,
 ///   or does not appear in the blob at all. `partial_start_vv` never sees the
-///   second (genuinely cross-peer) case, which is exactly the #3189 hole.
+///   second (genuinely cross-peer) case, which is exactly the cross-peer hole.
 ///
 /// ## Counter semantics — CONFIRMED against the pinned loro source, not assumed
 ///
@@ -633,7 +629,7 @@ impl LoroEngine {
 ///
 /// So a dep `ID { peer, counter }` is covered iff `base[peer] >= counter + 1`.
 /// Requiring `>= counter` instead would let a blob through whose last needed op
-/// we do not hold (silent #535 gap); requiring `>= counter + 2` would drop good
+/// we do not hold (silent data-loss gap); requiring `>= counter + 2` would drop good
 /// data.
 fn replay_base_miss(
     base: &std::collections::HashMap<PeerID, Counter>,
@@ -668,7 +664,7 @@ fn replay_base_miss(
         }
     }
 
-    // Half 2 (#3189) — cross-peer deps. Frontier counters are INCLUSIVE last-op
+    // Half 2 — cross-peer deps. Frontier counters are INCLUSIVE last-op
     // ids, so the required vv end is `counter + 1` (see the doc comment).
     for dep in meta.start_frontiers.iter() {
         if dep.counter < 0 {
@@ -678,7 +674,7 @@ fn replay_base_miss(
             // Note this SKIPS (treats as covered), which is the opposite of
             // loro's `VersionVector::includes_id`, where
             // a negative counter is never included. Skipping is chosen
-            // deliberately: on the #535 crash-recovery path a bogus
+            // deliberately: on the crash-recovery path a bogus
             // `counter + 1` requirement derived from an impossible input would
             // drop a real slot, and dropping data on unreachable input is the
             // worse failure.
@@ -708,7 +704,7 @@ fn replay_base_miss(
     None
 }
 
-/// #792 — the fork rule, applied to ALREADY-DECODED blob metadata.
+/// The fork rule, applied to ALREADY-DECODED blob metadata.
 ///
 /// Split out so [`LoroEngine::own_peer_fork_in_blob`] and
 /// [`LoroEngine::screen_inbound_blob`] cannot drift: there is exactly one
@@ -745,7 +741,7 @@ fn own_peer_fork_in_meta(
 ///
 /// Returns the positional decision slots (the caller zips these against its
 /// inbox rows) and, for each blob still undecided, its decoded metadata — so
-/// the #3188 fixpoint never re-decodes. `decode_import_blob_meta` rebuilds the
+/// the fixpoint never re-decodes. `decode_import_blob_meta` rebuilds the
 /// blob's whole change store and is by far the expensive part of the gate.
 fn decode_and_screen_own_peer(
     blobs: &[&[u8]],
@@ -763,7 +759,7 @@ fn decode_and_screen_own_peer(
         // accept, and let the real import surface the error. The base cannot be
         // advanced for such a blob (no metadata), which is conservative — a
         // later blob may then be reported unreachable and dropped rather than
-        // silently mis-imported. #3194: an ungated accept claims NO end
+        // silently mis-imported. An ungated accept claims NO end
         // frontier, so it imposes no delete condition on the caller either.
         let meta = match LoroDoc::decode_import_blob_meta(bytes, true) {
             Ok(meta) => meta,
@@ -778,11 +774,11 @@ fn decode_and_screen_own_peer(
             }
         };
 
-        // #792, the `local_own > 0` form: our own ops are the lineage of
-        // record, so this does not consult the cumulative reachability base and
-        // is decided here, never revisited. Shared with `screen_inbound_blob`
-        // through the one statement of the rule, which is the drift this gate
-        // used to carry its own copy of. The `local_own == 0` (#3190) form is
+        // The own-peer fork rule, `local_own > 0` form: our own ops are the
+        // lineage of record, so this does not consult the cumulative
+        // reachability base and is decided here, never revisited. Shared with
+        // `screen_inbound_blob` through the one statement of the rule, so the
+        // two cannot drift. The `local_own == 0` form is
         // NOT decided here — it compares blobs against each other, so it runs
         // at the point a blob is actually accepted (`claim_own_lineage`).
         if let Some(reason) = own_peer_fork_in_meta(own, local_own, &meta) {
@@ -796,7 +792,7 @@ fn decode_and_screen_own_peer(
     (out, pending)
 }
 
-/// #3190 — claim this blob's own-peer counter range, or say why it clashes.
+/// Claim this blob's own-peer counter range, or say why it clashes.
 ///
 /// On a doc with no own ops (`local_own == 0`) the batch's own accepted history
 /// is the ONLY lineage of our peer id the batch can contradict, so the
@@ -882,7 +878,7 @@ fn finalize_gate_decisions(out: Vec<Option<ReplayBlobGate>>) -> Vec<ReplayBlobGa
         .collect()
 }
 
-/// #3194 / #3213 — the end frontier a decoded blob DECLARES, in the
+/// The end frontier a decoded blob DECLARES, in the
 /// `(peer, EXCLUSIVE-end-counter)` form [`LoroEngine::oplog_shortfall`] compares
 /// against.
 ///
@@ -902,8 +898,8 @@ fn declared_end_vv(meta: &ImportBlobMetadata) -> Vec<(PeerID, Counter)> {
         .collect()
 }
 
-/// #3213 — what [`LoroEngine::screen_inbound_blob`] recovers from one blob-meta
-/// decode: the #792 fork verdict plus the blob's declared end frontier.
+/// What [`LoroEngine::screen_inbound_blob`] recovers from one blob-meta
+/// decode: the own-peer fork verdict plus the blob's declared end frontier.
 #[derive(Debug, Clone, Default)]
 pub struct InboundBlobScreen {
     /// `Some(reason)` iff the blob forks our own `(peer, counter)` history and
@@ -916,16 +912,16 @@ pub struct InboundBlobScreen {
     pub declared_end_vv: Vec<(PeerID, Counter)>,
 }
 
-/// #3164 — per-blob verdict from [`LoroEngine::gate_replay_blobs`].
+/// Per-blob verdict from [`LoroEngine::gate_replay_blobs`].
 ///
 /// The two rejection arms carry the same *action* (drop the slot) but are kept
 /// distinct so the caller can log the same two messages the per-row path logs,
-/// keeping existing log greps and the #792 / #1054 audit trail intact.
+/// keeping existing log greps and the own-peer / reachability audit trail intact.
 #[derive(Debug, Clone)]
 pub enum ReplayBlobGate {
     /// Safe to include in the batch import.
     Accept {
-        /// #3194 — the `(peer, exclusive-end-counter)` frontier this blob
+        /// The `(peer, exclusive-end-counter)` frontier this blob
         /// claims (`ImportBlobMetadata::partial_end_vv`, zero entries dropped).
         ///
         /// The gate advanced its cumulative base by exactly this, which assumes
@@ -933,18 +929,18 @@ pub enum ReplayBlobGate {
         /// delete a durable record on the strength of an accept must re-check
         /// it against the POST-import `oplog_vv()` — a blob with an internal
         /// gap, or one whose changes loro parked in `pending_changes`, does not
-        /// reach it, and its record must survive (#535).
+        /// reach it, and its record must survive.
         end_vv: Vec<(PeerID, Counter)>,
     },
-    /// #792 / #3190 — the blob forks our own `(peer, counter)` history.
+    /// The blob forks our own `(peer, counter)` history.
     Fork(String),
-    /// #1054 — the blob is update-shaped and its causal base is unreachable.
+    /// The blob is update-shaped and its causal base is unreachable.
     Unreachable(String),
 }
 
 #[cfg(test)]
 mod screen_inbound_blob_tests {
-    //! #3443: contract pins for the one-decode inbound screen (#3213) that
+    //! Contract pins for the one-decode inbound screen that
     //! `sync_protocol::loro_sync::apply_remote` reads its fork verdict and its
     //! slot-delete condition off.
     use super::{Counter, LoroEngine, VersionVector};
@@ -977,7 +973,7 @@ mod screen_inbound_blob_tests {
         assert_eq!(screen.fork, None);
         assert_eq!(screen.declared_end_vv, declared);
 
-        // Boot replay re-screens a slot whose ops the doc already holds (#535),
+        // Boot replay re-screens a slot whose ops the doc already holds,
         // so the same bytes must still declare the same frontier.
         b.import(&update).unwrap();
         let again = b.screen_inbound_blob(&update);
@@ -985,7 +981,7 @@ mod screen_inbound_blob_tests {
         assert_eq!(again.declared_end_vv, declared);
     }
 
-    /// Reddens if the screen stops applying the #792 fork rule to a blob that
+    /// Reddens if the screen stops applying the own-peer fork rule to a blob that
     /// carries our own peer id beyond the counter this doc holds, or misreports
     /// either counter in the reason the caller logs.
     #[test]

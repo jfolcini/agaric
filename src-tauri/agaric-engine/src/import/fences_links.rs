@@ -42,7 +42,7 @@ pub fn fence_opener(line: &str) -> Option<FenceRun> {
 }
 
 /// [`fence_opener`] for a Document buffer, which reads one list marker and no
-/// task keyword (#5691).
+/// task keyword.
 pub fn document_fence_opener(line: &str) -> Option<FenceRun> {
     line_fence(line, ParseMode::Document)
 }
@@ -55,7 +55,7 @@ fn line_fence(line: &str, mode: ParseMode) -> Option<FenceRun> {
     }
 }
 
-/// One attachment reference detected in a block's content (#1925).
+/// One attachment reference detected in a block's content.
 ///
 /// Produced by [`detect_attachment_refs`]. The importer uses `original_ref` (the
 /// path the token names, e.g. `assets/img.png` or `![[diagram.png]]`'s inner
@@ -205,7 +205,7 @@ pub fn markdown_link_tokens(content: &str) -> impl Iterator<Item = MarkdownLinkT
 }
 
 /// `true` when `reference` is one this import must NOT try to ingest as a vault
-/// attachment (#1925): an absolute URL (`http://`, `https://`, `data:`), a
+/// attachment: an absolute URL (`http://`, `https://`, `data:`), a
 /// protocol-relative `//host` URL, or an already-canonical `attachment:<id>`
 /// ref. Such refs are left verbatim in the content.
 fn is_skippable_attachment_ref(reference: &str) -> bool {
@@ -238,7 +238,7 @@ fn links_a_file(destination: &str) -> bool {
     !destination.starts_with('#') && !URL_SCHEME_RE.is_match(destination) && !names_note
 }
 
-/// Detect attachment references in one block's `content` (#1925).
+/// Detect attachment references in one block's `content`.
 ///
 /// Handles four inbound shapes, mirroring the tag/wiki-link detection style in
 /// `commands::pages::markdown`:
@@ -256,18 +256,17 @@ fn links_a_file(destination: &str) -> bool {
 ///   * a link to a `#fragment`, to a URL with a scheme (`mailto:`) or to a
 ///     note (`links_a_file`),
 ///   * any ref inside an inline-code span (`` `...` ``); the CALLER skips whole
-///     `is_code` fenced blocks before calling this (mirroring the #1924
+///     `is_code` fenced blocks before calling this (mirroring the
 ///     inline-tag pre-pass), so this function need not re-check `is_code`.
 ///
 /// Returns every Obsidian embed first (in source order), then every markdown
-/// image and link (in source order) — **not** overall source order (#3675).
+/// image and link (in source order) — **not** overall source order.
 /// The embed scan runs to completion over the whole document before the image
 /// scan starts and nothing sorts afterwards, so an image that appears *before*
 /// an embed still comes back second.
 ///
-/// That grouping is a scan artefact rather than a contract, and this docstring
-/// used to promise plain source order instead. The promise was the wrong half:
-/// nothing depends on the ordering. The sole production caller
+/// That grouping is a scan artefact rather than a contract: nothing depends
+/// on the ordering. The sole production caller
 /// (`commands::pages::markdown::insert_blocks`) forwards the refs to an
 /// order-independent read-count tally (`ingest_read_counts`, which folds them
 /// into a `HashMap`) and to a rewrite that replaces each ref's OWN
@@ -279,7 +278,7 @@ fn links_a_file(destination: &str) -> bool {
 /// contract (merge the two scans, or sort by match start).
 ///
 /// The inline-code skip reuses the same single-backtick pairing the importer's
-/// #1924 helpers use.
+/// inline-tag helpers use.
 pub fn detect_attachment_refs(content: &str, code_spans: &[(usize, usize)]) -> Vec<AttachmentRef> {
     let in_code = |pos: usize| code_spans.iter().any(|&(s, e)| pos >= s && pos < e);
     let mut refs: Vec<AttachmentRef> = Vec::new();
@@ -337,7 +336,7 @@ pub fn detect_attachment_refs(content: &str, code_spans: &[(usize, usize)]) -> V
 
 /// Whether the token at byte `pos` of `content` is escaped: an odd run of
 /// backslashes before it makes it text, an even run is literal backslashes
-/// before a token (#5160 N3).
+/// before a token.
 pub fn is_escaped(content: &str, pos: usize) -> bool {
     content.as_bytes()[..pos]
         .iter()

@@ -1,7 +1,7 @@
 //! Snapshot import/export I/O for [`LoroEngine`].
 //!
 //! `export_snapshot` / `import` / `import_with_changed_blocks`, the cheap
-//! `doc_handle` clone, and the legacy-v1 (flat-map) rejection (#332).
+//! `doc_handle` clone, and the legacy-v1 (flat-map) rejection.
 
 use super::*;
 
@@ -43,7 +43,7 @@ impl LoroEngine {
     /// Loro's `LoroDoc::clone` is a *handle* clone — the cloned doc shares
     /// the same underlying document (see the loro 1.12 `impl Clone for
     /// LoroDoc` doc-comment), so this is O(1) and does NOT deep-copy the
-    /// document state. Issue #153 (+ #2205): the periodic-snapshot
+    /// document state. The periodic-snapshot
     /// scheduler uses this to collect a cheap handle under the per-space
     /// engine mutex, drop the lock, then run the (comparatively slow)
     /// snapshot [`export`](loro::LoroDoc::export) outside the lock — so
@@ -53,10 +53,8 @@ impl LoroEngine {
         self.doc.clone()
     }
     /// Export the doc as a self-contained snapshot byte string.
-    /// Phase 1 wires this into the `loro_batch` op-log payload (item
-    /// 4 on the SPIKE-REPORT.md readiness checklist).
     ///
-    /// #1584: stamps the current [`ENGINE_FORMAT_VERSION`] into
+    /// Stamps the current [`ENGINE_FORMAT_VERSION`] into
     /// `ENGINE_META_ROOT` before serializing so a later [`Self::import`] can
     /// positively assert the doc's shape instead of trusting arbitrary bytes.
     pub fn export_snapshot(&self) -> Result<Vec<u8>, AppError> {
@@ -79,7 +77,7 @@ impl LoroEngine {
             .map_err(|e| AppError::validation(format!("loro: export snapshot: {e}")))
     }
     /// Stamp the current [`ENGINE_FORMAT_VERSION`] into [`ENGINE_META_ROOT`]
-    /// under [`FIELD_FORMAT_VERSION`] (#1584).
+    /// under [`FIELD_FORMAT_VERSION`].
     ///
     /// Idempotent: only writes when the recorded version differs, so it adds at
     /// most one op per doc (mirrors [`Self::mark_sibling_order_current`]). The
@@ -99,7 +97,7 @@ impl LoroEngine {
     /// Read the raw stamped [`FIELD_FORMAT_VERSION`] from an [`ENGINE_META_ROOT`]
     /// map. Tri-state:
     ///
-    /// * field absent → `None` (legacy-unstamped, pre-#1584).
+    /// * field absent → `None` (an unstamped export).
     /// * field present and a valid `I64` → `Some(n)` (the stamped version).
     /// * field present but **not** an `I64` → `Some(i64::MIN)`, a negative
     ///   sentinel. (`i64::MIN` is `< 0`, so the caller's gate
@@ -120,10 +118,10 @@ impl LoroEngine {
         Self::read_format_version(&self.doc.get_map(ENGINE_META_ROOT))
     }
     /// Reject an import whose stamped engine format version is newer than this
-    /// build supports, or present but not a valid integer (#1584).
+    /// build supports, or present but not a valid integer.
     ///
-    /// Backward-compat reasoning for the **absent** case: every export produced
-    /// before #1584 carries NO `format_version` stamp, yet those are perfectly
+    /// Backward-compat reasoning for the **absent** case: an export from a
+    /// build that predates the stamp carries NO `format_version`, yet those are perfectly
     /// valid v2 docs, and peers running an older build still produce unstamped
     /// snapshots we must round-trip with. So a *missing* stamp must NOT reject —
     /// it is treated as "legacy-unstamped, accept". The genuinely-old v1 case is
@@ -166,8 +164,7 @@ impl LoroEngine {
     /// other Loro export mode) into this doc.
     ///
     /// After importing, rejects any legacy v1 (flat-map) snapshot
-    /// (#332 — the v1→v2 migration was retired once all snapshots were on
-    /// v2) and rebuilds the `block_id → TreeID` index — the imported bytes
+    /// and rebuilds the `block_id → TreeID` index — the imported bytes
     /// may have created tree nodes the incremental index never saw.
     pub fn import(&mut self, bytes: &[u8]) -> Result<(), AppError> {
         if self.import_deferring_index(bytes)? {
@@ -178,10 +175,10 @@ impl LoroEngine {
     /// The first half of [`Self::import`]: the doc import and its format gates.
     /// Returns whether the import appended ops, in which case the index is
     /// stale until [`Self::rebuild_index_after_import`] runs. Boot rehydrate
-    /// runs the halves as separate passes so each is its own boot milestone
-    /// (#5707); nothing may read the engine between them.
+    /// runs the halves as separate passes so each is its own boot milestone;
+    /// nothing may read the engine between them.
     pub fn import_deferring_index(&mut self, bytes: &[u8]) -> Result<bool, AppError> {
-        // #2036: capture pre-import oplog frontiers for the no-op short-circuit
+        // Capture pre-import oplog frontiers for the no-op short-circuit
         // below.
         let before_frontiers = self.doc.oplog_frontiers();
         self.doc
@@ -189,18 +186,18 @@ impl LoroEngine {
             .map(|_status| ())
             .map_err(|e| AppError::validation(format!("loro: import: {e}")))?;
         self.reject_legacy_v1_snapshot()?;
-        // #1584: positively gate the stamped engine format version before any
+        // Positively gate the stamped engine format version before any
         // index work — a newer-than-supported (or corrupt) stamp is rejected up
         // front instead of trusting the bytes and failing later on projection.
         self.reject_unknown_format_version()?;
-        // #2036: no-op short-circuit — if the import appended zero ops (the doc
+        // No-op short-circuit — if the import appended zero ops (the doc
         // already had everything in `bytes`), the materialised state is
         // unchanged and `self.index` is still current, so the O(N_live)
         // `rebuild_index` + one-time sibling-order migration scan are pure
         // waste. Frontiers compare equal iff nothing was appended to the oplog.
         Ok(self.doc.oplog_frontiers() != before_frontiers)
     }
-    /// [`Self::import_deferring_index`] for a boot from saved rows (#6521):
+    /// [`Self::import_deferring_index`] for a boot from saved rows:
     /// the space's `snapshot`, if it has one, then its `loro_doc_delta` rows.
     pub fn import_saved_rows(
         &mut self,
@@ -234,15 +231,15 @@ impl LoroEngine {
     /// so this walk also pays the decode of every live node's meta.
     pub fn rebuild_index_after_import(&mut self) {
         self.rebuild_index();
-        // A pre-#400 snapshot carries sibling order only in the `position`
+        // A position-scheme snapshot carries sibling order only in the `position`
         // meta; migrate it onto the fractional index exactly once (the version
         // marker gates it).
         //
         // Best-effort: a migration failure must NOT fail import. Propagating it
-        // would stop boot (`rehydrate_registry`, #6525) over a doc that
+        // would stop boot (`rehydrate_registry`) over a doc that
         // imported fine. Log loudly and install the doc UNMIGRATED (tree
         // fractional / creation order); the next successful create/move
-        // reprojects the affected sibling group (#400, review).
+        // reprojects the affected sibling group.
         self.migrate_legacy_sibling_order_best_effort();
     }
     /// Import `bytes` into the doc and return the block_ids whose
@@ -254,7 +251,7 @@ impl LoroEngine {
     /// [`crate::loro::projection::project_block_full_to_sql`] so the
     /// SQL `blocks` row mirrors the engine's post-import state.
     ///
-    /// #2036/#2264: for recognised incremental delta shapes the set is
+    /// For recognised incremental delta shapes the set is
     /// resolved from a scoped root-level diff subscription active for the
     /// import's duration and is bounded by the delta, NOT the vault; a
     /// snapshot import or an unrecognised diff shape falls back to the
@@ -270,9 +267,9 @@ impl LoroEngine {
     ///   touching the SQL `deleted_at`, so the block stays soft-deleted.
     /// * If the import added zero new ops (peer was up-to-date), the
     ///   walk is skipped entirely and an empty `(changed, purged)` pair
-    ///   is returned (#2036 no-op short-circuit, keyed off the oplog
+    ///   is returned (no-op short-circuit, keyed off the oplog
     ///   frontiers being unchanged across `doc.import`) — a redelivered
-    ///   update no longer costs a full reproject.
+    ///   update costs no reproject.
     pub fn import_with_changed_blocks(
         &mut self,
         bytes: &[u8],
@@ -288,7 +285,7 @@ impl LoroEngine {
     /// Like [`Self::import_with_changed_blocks`] but ALSO returns the set of
     /// block_ids hard-purged (`PurgeBlock`) by THIS import.
     ///
-    /// ## Why a separate purged delta (#2128)
+    /// ## Why a separate purged delta
     ///
     /// `import_with_changed_blocks` enumerates only the LIVE tree, so a remote
     /// `PurgeBlock` — which `tree.delete`s the seed and prunes the whole
@@ -317,8 +314,8 @@ impl LoroEngine {
         AppError,
     > {
         // Thin compatibility wrapper — discard the tag-inheritance scope and
-        // the #3162 rank-only hint (dropping the hint just means these callers
-        // fully reproject every changed block, exactly as they always have).
+        // the rank-only hint (dropping the hint just means these callers
+        // fully reproject every changed block).
         // The shared body lives in `import_with_changed_purged_tagscope`.
         self.import_with_changed_purged_tagscope(bytes)
             .map(|delta| (delta.changed, delta.purged))
@@ -326,7 +323,7 @@ impl LoroEngine {
 
     /// Sync-pull import driver returning the changed (live) blocks to reproject,
     /// the hard-purged blocks, AND the [`TagScope`] telling the caller how to
-    /// refresh the derived `block_tag_inherited` cache (#2036 stage 2/3).
+    /// refresh the derived `block_tag_inherited` cache.
     ///
     /// ## Incremental fast path vs brute-force fallback
     ///
@@ -347,7 +344,7 @@ impl LoroEngine {
     ///   `parent` / `old_parent` and the corresponding `index` / `old_index`;
     ///   see `DiffCapture::affected_parents`). Those siblings are reported
     ///   separately in [`ImportDelta::rank_only`] so the caller can refresh
-    ///   just their core columns (#3162).
+    ///   just their core columns.
     ///
     /// Soft-delete / restore need NO special handling: they are meta-map
     /// changes (the seed only), and Pass C of the caller re-derives the SQL
@@ -357,9 +354,9 @@ impl LoroEngine {
     /// If ANY diff is shaped in a way the resolver does not recognise (an
     /// unknown root/container, an `is_unknown` diff, or — defensively — the
     /// one-time legacy sibling-order migration appending ops after import),
-    /// the method FALLS BACK to the historical brute-force enumeration of the
+    /// the method FALLS BACK to the brute-force enumeration of the
     /// whole live tree and a [`TagScope::Global`] rebuild. Correctness is thus
-    /// never worse than the pre-#2036 behaviour; only the recognised (and
+    /// never worse than a full reprojection; only the recognised (and
     /// overwhelmingly common) shapes take the O(changed) fast path.
     pub fn import_with_changed_purged_tagscope(
         &mut self,
@@ -368,7 +365,7 @@ impl LoroEngine {
         self.import_payload_with_changed_purged_tagscope(ImportPayload::Single(bytes))
     }
 
-    /// #3164 — batched sibling of [`Self::import_with_changed_purged_tagscope`]:
+    /// Batched sibling of [`Self::import_with_changed_purged_tagscope`]:
     /// import MANY blobs and return the ONE [`ImportDelta`] describing their
     /// combined effect.
     ///
@@ -415,7 +412,7 @@ impl LoroEngine {
         &mut self,
         payload: ImportPayload<'_>,
     ) -> Result<ImportDelta, AppError> {
-        // #2036: capture pre-import oplog frontiers for the no-op short-circuit.
+        // Capture pre-import oplog frontiers for the no-op short-circuit.
         let before_frontiers = self.doc.oplog_frontiers();
 
         let (cap, status) = self.import_payload_capturing_diff(payload);
@@ -434,10 +431,10 @@ impl LoroEngine {
         // through this body, and the handshake turns away a peer on another
         // engine format before anything is imported (`on_head_exchange`).
         self.reject_legacy_v1_snapshot()?;
-        // #1584: same forward-version gate as `import` on the sync-pull path.
+        // Same forward-version gate as `import` on the sync-pull path.
         self.reject_unknown_format_version()?;
 
-        // #2036: no-op short-circuit — zero ops appended ⇒ state unchanged ⇒
+        // No-op short-circuit — zero ops appended ⇒ state unchanged ⇒
         // nothing to reproject, purge, or re-inherit.
         if self.doc.oplog_frontiers() == before_frontiers {
             return Ok(ImportDelta {
@@ -453,7 +450,7 @@ impl LoroEngine {
         }
         let after_import_frontiers = self.doc.oplog_frontiers();
 
-        // One-time legacy sibling-order migration (#400). It operates on the doc
+        // One-time legacy sibling-order migration. It operates on the doc
         // tree (not `self.index`), so it is order-independent w.r.t. the rebuild
         // below. If it appended reorder ops, those sibling shifts are NOT in the
         // captured import diff — force the brute-force fallback so they are not
@@ -461,7 +458,7 @@ impl LoroEngine {
         self.migrate_legacy_sibling_order_best_effort();
         let migrated = self.doc.oplog_frontiers() != after_import_frontiers;
 
-        // #2036 follow-up: `rebuild_index` (an O(N_live) tree meta-walk) and the
+        // `rebuild_index` (an O(N_live) tree meta-walk) and the
         // two index-key clones for the purged delta are needed ONLY when the
         // import changed the tree STRUCTURE (a node created / moved / deleted), or
         // when we are falling back. A content / property / tag edit touches no
@@ -483,14 +480,14 @@ impl LoroEngine {
             });
         }
 
-        // Structural / fallback path. #6561: the kept blocks are moved by ops
+        // Structural / fallback path. The kept blocks are moved by ops
         // this import's diff does not hold, so a rescue takes the brute-force
         // path below, as `migrated` does.
         let (purged, kept) = self.reindex_purged_and_kept()?;
 
         if cap.fallback || migrated || !kept.is_empty() {
             // Brute-force: reproject the whole live tree + globally rebuild the
-            // inherited-tag cache. Identical to the pre-#2036 behaviour. No
+            // inherited-tag cache. No
             // rank-only hint here — the fallback exists precisely because we
             // could not resolve WHAT changed, so every block gets the full
             // projection. The definitions root is a map of plain values, so
@@ -525,8 +522,8 @@ impl LoroEngine {
     }
 
     /// Rebuilds the index after a structural import. Returns the blocks the
-    /// import purged (#2128: ids live before it and gone after the rebuild) and
-    /// the Trash pages of the local blocks kept from that purge (#6561).
+    /// import purged (ids live before it and gone after the rebuild) and
+    /// the Trash pages of the local blocks kept from that purge.
     fn reindex_purged_and_kept(
         &mut self,
     ) -> Result<(Vec<agaric_core::ulid::BlockId>, Vec<super::KeptLocalText>), AppError> {
@@ -551,7 +548,7 @@ impl LoroEngine {
     /// it appended before it failed.
     ///
     /// The subscription is dropped before the capture is taken, so the returned
-    /// `DiffCapture` is final: ops appended afterwards (the #400 sibling-order
+    /// `DiffCapture` is final: ops appended afterwards (the sibling-order
     /// migration) cannot add to it, which is why that migration has to force the
     /// brute-force fallback itself.
     fn import_payload_capturing_diff(&mut self, payload: ImportPayload<'_>) -> CapturedImport {
@@ -573,7 +570,7 @@ impl LoroEngine {
 
         let import_result = match payload {
             ImportPayload::Single(bytes) => self.doc.import(bytes),
-            // #3164: one detached append per blob, ONE re-attach ⇒ ONE diff
+            // One detached append per blob, ONE re-attach ⇒ ONE diff
             // event for the whole batch (see the fn docs for the citation).
             ImportPayload::Batch(blobs) => self.doc.import_batch(blobs),
         };
@@ -592,7 +589,7 @@ impl LoroEngine {
                 return (cap, Err(AppError::validation(format!("{context}: {e}"))));
             }
         };
-        // #3194: loro reports changes it could not apply (missing deps) in
+        // Loro reports changes it could not apply (missing deps) in
         // `ImportStatus::pending` and returns `Ok` regardless. This wrapper used
         // to discard the status, so a caller could not tell a fully-committed
         // import from one whose payload is still buffered outside the op-log.
@@ -619,7 +616,7 @@ impl LoroEngine {
     }
 
     /// Full live-tree enumeration in parent-before-child pre-order, exposed
-    /// for the #535 recovery-replay projection fallback (#2264 review): when
+    /// for the recovery-replay projection fallback: when
     /// a write-ahead inbox slot's bytes are re-imported into a doc that
     /// ALREADY holds every op (`loro_doc_state` was persisted ahead of the
     /// crashed SQL projection), the import diff is empty and says nothing
@@ -630,8 +627,8 @@ impl LoroEngine {
     }
 
     /// Brute-force enumeration of every live block_id in parent-before-child
-    /// pre-order (the historical sync-pull projection driver; also the #2036
-    /// fast-path fallback). The FK-ordered caller relies on a parent's row
+    /// pre-order (the incremental resolver's fallback). The FK-ordered caller
+    /// relies on a parent's row
     /// being projected before any child's.
     fn enumerate_live_preorder(&self) -> Vec<agaric_core::ulid::BlockId> {
         let tree = self.tree();
@@ -661,7 +658,7 @@ impl LoroEngine {
     /// Returns `(changed, rank_only)`. `rank_only` is a strict SUBSET of
     /// `changed` listing the blocks that are in the set ONLY because a sibling
     /// rank shift moved their dense `position` — nothing else about them
-    /// changed in this import (#3162). See [`ImportDelta`] for the contract.
+    /// changed in this import. See [`ImportDelta`] for the contract.
     fn resolve_changed_blocks(
         &self,
         cap: &DiffCapture,
@@ -697,7 +694,7 @@ impl LoroEngine {
                 set.insert(bid);
             }
         }
-        // Sibling rank shifts (#3162): ONLY the children from the lowest index
+        // Sibling rank shifts: ONLY the children from the lowest index
         // this import touched in that parent onwards can have a different dense
         // rank — see `DiffCapture::affected_parents` for the proof. An append
         // (the common inbound shape) starts at the end and touches none.
@@ -773,7 +770,7 @@ impl LoroEngine {
     }
 
     /// The strict ancestors of `block_ids` that are NOT themselves in
-    /// `block_ids`, deduplicated and ordered root-first (#4083).
+    /// `block_ids`, deduplicated and ordered root-first.
     ///
     /// The inbound projection writes `blocks.parent_id`, a self-FK to
     /// `blocks(id)`. `resolve_changed_blocks` hands the caller only the
@@ -827,14 +824,14 @@ impl LoroEngine {
                     .and_then(|meta| read_string(&meta, FIELD_BLOCK_ID).map_err(|e| e.to_string()))
                 {
                     Ok(id) => id,
-                    // #4111: a corrupt/unreadable node truncates this chain —
+                    // A corrupt/unreadable node truncates this chain —
                     // and because `visited` is SHARED across input chains, every
                     // LATER chain that reaches this boundary stops at the last
                     // id this one managed to record, so the ancestors above it
                     // are never named for ANY input. The observable result is a
-                    // return to the pre-#4083 787 with nothing explaining why
-                    // the walk stopped short, which is exactly the diagnosis
-                    // #4083 exists to make possible. Say so.
+                    // bare 787 with nothing explaining why the walk stopped
+                    // short, which is exactly the diagnosis this report exists
+                    // to make possible. Say so.
                     Err(err) => {
                         tracing::warn!(
                             from_block = *block_id,
@@ -907,16 +904,14 @@ impl LoroEngine {
         }
         false
     }
-    /// Reject a legacy v1 (flat-map) snapshot loudly (#332).
+    /// Reject a legacy v1 (flat-map) snapshot loudly.
     ///
-    /// Phase 3 (#331) moved the block hierarchy from a flat
-    /// [`LEGACY_BLOCKS_ROOT`] `LoroMap` (format 1) to the [`BLOCKS_TREE_ROOT`]
-    /// [`LoroTree`] (format 2), migrating old snapshots forward on every
-    /// import. #332 retired that migration once every persisted snapshot had
-    /// been re-saved as v2. A v2 doc never carries a non-empty legacy `blocks`
-    /// map, so a non-empty one means a stray v1 snapshot — fail loudly with a
-    /// clear error rather than silently producing an empty tree (downgrade to a
-    /// pre-#332 build to migrate the data forward first).
+    /// Format 1 held the block hierarchy in a flat [`LEGACY_BLOCKS_ROOT`]
+    /// `LoroMap`; format 2 holds it in the [`BLOCKS_TREE_ROOT`] [`LoroTree`],
+    /// and no build migrates format 1 any more. A v2 doc never carries a
+    /// non-empty legacy `blocks` map, so a non-empty one means a stray v1
+    /// snapshot — fail loudly with a clear error rather than silently
+    /// producing an empty tree.
     pub(super) fn reject_legacy_v1_snapshot(&self) -> Result<(), AppError> {
         let legacy: LoroMap = self.doc.get_map(LEGACY_BLOCKS_ROOT);
         if !legacy.is_empty() {
@@ -932,7 +927,7 @@ impl LoroEngine {
     }
 }
 
-/// #3164 — what to feed the shared import driver: one blob, or a batch that
+/// What to feed the shared import driver: one blob, or a batch that
 /// must be imported as a single diff-producing unit.
 ///
 /// Exists so the single- and batch-import entry points share one body (and
@@ -952,8 +947,8 @@ pub enum ImportPayload<'a> {
 /// projected SQL state this import may have altered, ordered
 /// parent-before-child for the caller's `parent_id` self-FK.
 ///
-/// `rank_only` is a strict SUBSET of `changed` carrying an optimisation HINT
-/// (#3162): for those blocks the ONLY projected column that can differ is the
+/// `rank_only` is a strict SUBSET of `changed` carrying an optimisation HINT:
+/// for those blocks the ONLY projected column that can differ is the
 /// dense sibling `position` — they are in the set solely because a create /
 /// move / delete elsewhere in their sibling group shifted their rank, and the
 /// import carried no property, tag, content, structural or soft-delete change
@@ -964,7 +959,7 @@ pub enum ImportPayload<'a> {
 /// The hint is safe by construction: it can only ever REMOVE work for blocks
 /// already in `changed`, never remove a block from `changed`. A consumer that
 /// ignores `rank_only` entirely and fully reprojects everything in `changed`
-/// is exactly as correct as pre-#3162 — which is what
+/// is exactly as correct — which is what
 /// [`LoroEngine::import_with_changed_and_purged_blocks`] does.
 #[derive(Debug)]
 pub struct ImportDelta {
@@ -977,21 +972,20 @@ pub struct ImportDelta {
     /// How to refresh the derived inherited-tag cache.
     pub tag_scope: TagScope,
     /// Keys whose definition this import created, changed or deleted in the
-    /// `property_definitions` root (#5841), sorted.
+    /// `property_definitions` root, sorted.
     pub def_keys: Vec<String>,
-    /// #3194 — changes loro could NOT apply and parked in `pending_changes`
+    /// Changes loro could NOT apply and parked in `pending_changes`
     /// because their dependencies are missing, as `(peer, start, end)` counter
     /// ranges (`ImportStatus::pending`).
     ///
     /// Empty on the overwhelmingly common fully-applied import. A non-empty
     /// value means `import` / `import_batch` returned `Ok` while part of the
     /// payload is buffered and NOT in the op-log — so it was not diffed, not
-    /// resolved into `changed`, and not projected. Previously discarded by this
-    /// wrapper (`.map(|_status| ())`), which let a caller read `Ok` as "the
-    /// whole payload committed" and delete the durable record that was its only
-    /// copy — the #535 invariant, inverted. Surfaced so callers can refuse.
+    /// resolved into `changed`, and not projected. Surfaced so a caller does
+    /// not read `Ok` as "the whole payload committed" and delete the durable
+    /// record that was its only copy.
     pub pending: Vec<(PeerID, Counter, Counter)>,
-    /// #6561: the Trash pages this import created for blocks its purge would
+    /// The Trash pages this import created for blocks its purge would
     /// have taken (`keep.rs`). Their blocks are in `changed`, not in `purged`.
     pub kept: Vec<super::KeptLocalText>,
     /// The import failed after part of it landed, and the rest of the delta
@@ -1000,7 +994,7 @@ pub struct ImportDelta {
 }
 
 /// How the caller must refresh the derived `block_tag_inherited` cache after an
-/// import (#2036 stage 3).
+/// import.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum TagScope {
     /// Recompute inherited-tag rows only for these subtree roots' subtrees
@@ -1012,7 +1006,7 @@ pub enum TagScope {
 }
 
 /// Owned, post-import-resolvable summary of a Loro import diff, accumulated by
-/// [`classify_import_diff`] inside the `subscribe_root` callback (#2036).
+/// [`classify_import_diff`] inside the `subscribe_root` callback.
 #[derive(Default)]
 struct DiffCapture {
     /// Any diff whose shape the resolver does not recognise sets this, forcing
@@ -1025,13 +1019,13 @@ struct DiffCapture {
     block_id_keys: std::collections::HashSet<String>,
     /// Subset of `block_id_keys` whose `block_tags` changed (drives tag scope).
     tag_changed: std::collections::HashSet<String>,
-    /// Keys the `property_definitions` root's diff touched (#5841).
+    /// Keys the `property_definitions` root's diff touched.
     def_keys: std::collections::HashSet<String>,
     /// Structurally created/moved nodes (drive tag-inheritance subtree roots).
     struct_roots: std::collections::HashSet<TreeID>,
     /// Parents whose child sibling-group ranks shifted (create/move/delete),
     /// each mapped to the LOWEST child index this import touched in that
-    /// parent (#3162).
+    /// parent.
     ///
     /// Loro emits the tree diff as an ORDERED sequence of items, each carrying
     /// the index it acts at *in the state at the moment that item is applied*
@@ -1046,17 +1040,16 @@ struct DiffCapture {
     /// import — those siblings' dense ranks provably did not move. Only
     /// `children[m..]` need reprojecting.
     ///
-    /// Pre-#3162 this was a bare `Vec<TreeParentId>` and the resolver expanded
-    /// it to EVERY child, so an inbound create/move at `TreeParentId::Root`
-    /// reprojected the entire root sibling group — O(root children) per import,
-    /// O(n^2) over a replay walk. An append (the common inbound shape) now
-    /// touches no siblings at all.
+    /// Expanding a parent to EVERY child would make an inbound create/move at
+    /// `TreeParentId::Root` reproject the entire root sibling group —
+    /// O(root children) per import, O(n^2) over a replay walk. An append (the
+    /// common inbound shape) touches no siblings at all.
     affected_parents: std::collections::HashMap<TreeParentId, usize>,
     /// Whether the import carried any `blocks_tree` structural (`Diff::Tree`)
     /// change — i.e. a node was created, moved, or deleted. When false, the
     /// `block_id → TreeID` index is unchanged (content/property/tag edits touch
     /// no tree nodes), so the O(N_live) `rebuild_index` + purged-delta clones can
-    /// be skipped entirely (#2036 follow-up).
+    /// be skipped entirely.
     has_tree_diff: bool,
 }
 
@@ -1085,7 +1078,7 @@ fn classify_import_diff(cd: &loro::event::ContainerDiff, cap: &mut DiffCapture) 
                 for item in &td.diff {
                     cap.struct_roots.insert(item.target);
                     match &item.action {
-                        // #3162: record the index each item acts at, not just
+                        // Record the index each item acts at, not just
                         // the parent — see `DiffCapture::affected_parents`.
                         loro::TreeExternalDiff::Create { parent, index, .. } => {
                             note_sibling_shift(cap, *parent, *index);
@@ -1150,7 +1143,7 @@ fn sorted(keys: std::collections::HashSet<String>) -> Vec<String> {
 }
 
 /// Record that `parent`'s sibling group was disturbed at `index`, keeping the
-/// LOWEST index seen for that parent (#3162). See
+/// LOWEST index seen for that parent. See
 /// [`DiffCapture::affected_parents`] for why the minimum is the correct — and
 /// safe — summary of a whole ordered diff sequence.
 fn note_sibling_shift(cap: &mut DiffCapture, parent: TreeParentId, index: usize) {
@@ -1264,13 +1257,13 @@ mod format_version_tests {
         }
     }
 
-    /// (c) Backward-compat: a doc with NO stamp (simulating a pre-#1584 export)
+    /// (c) Backward-compat: a doc with NO stamp (simulating an unstamped export)
     /// still imports successfully — a missing stamp must never reject a valid v2
     /// snapshot produced by an older build / peer.
     #[test]
     fn import_accepts_unstamped_legacy_snapshot() {
         // Build a real v2 doc, then delete the stamp before exporting so the
-        // bytes look exactly like a pre-#1584 export.
+        // bytes look exactly like an unstamped export.
         let mut a = LoroEngine::with_peer_id("DEV-A").unwrap();
         a.apply_create_block("x", "content", "X", None, 0).unwrap();
         // export_snapshot stamps; clear it afterwards on the same doc and
@@ -1328,7 +1321,7 @@ mod format_version_tests {
 
 #[cfg(test)]
 mod noop_short_circuit_tests {
-    //! #2036: a no-op import (one that appends zero ops to the oplog — a
+    //! A no-op import (one that appends zero ops to the oplog — a
     //! duplicate/redelivered snapshot or update) must short-circuit to an empty
     //! changed/purged set without reprojecting the whole space.
     use super::*;
@@ -1420,7 +1413,7 @@ mod noop_short_circuit_tests {
 
 #[cfg(test)]
 mod incremental_detection_tests {
-    //! #2036 stage 2/3: the import diff resolver must return the PRECISE set of
+    //! The import diff resolver must return the PRECISE set of
     //! changed (live) blocks, the purged set, and a correctly-scoped
     //! [`TagScope`] for each block-mutation type.
     use super::*;
@@ -1455,8 +1448,8 @@ mod incremental_detection_tests {
         let d = push_delta(a, b);
         (ids(&d.changed), ids(&d.purged), scope(&d.tag_scope))
     }
-    /// Like [`push`] but hands back the whole [`ImportDelta`] so the #3162
-    /// tests can assert on `rank_only` too.
+    /// Like [`push`] but hands back the whole [`ImportDelta`] so the
+    /// rank-only tests can assert on `rank_only` too.
     fn push_delta(a: &LoroEngine, b: &mut LoroEngine) -> ImportDelta {
         let upd = a.export_update_since(&b.version_vector()).unwrap();
         b.import_with_changed_purged_tagscope(&upd).unwrap()
@@ -1476,7 +1469,7 @@ mod incremental_detection_tests {
         );
     }
 
-    /// #5841: a definition change is classified, not a fallback: it names its
+    /// A definition change is classified, not a fallback: it names its
     /// key and reprojects no block.
     #[test]
     fn definition_change_names_its_key_and_changes_no_block() {
@@ -1527,8 +1520,7 @@ mod incremental_detection_tests {
     fn create_child_appended_reprojects_only_the_new_block() {
         let (mut a, mut b) = seed();
         // AA's children are [BB]; CC is APPENDED at index 1, so BB (index 0)
-        // keeps its dense rank. Pre-#3162 the resolver expanded to every child
-        // of the affected parent and reprojected BB too.
+        // keeps its dense rank, so BB must not be reprojected.
         a.apply_create_block("CC", "content", "c", Some("AA"), 1)
             .unwrap();
         let d = push_delta(&a, &mut b);
@@ -1549,7 +1541,7 @@ mod incremental_detection_tests {
         );
     }
 
-    /// #3162: inserting into the MIDDLE of a sibling group reprojects the new
+    /// Inserting into the MIDDLE of a sibling group reprojects the new
     /// block plus exactly the siblings at or after the insertion slot — never
     /// the ones before it, whose dense rank provably did not move.
     #[test]
@@ -1580,9 +1572,8 @@ mod incremental_detection_tests {
         );
     }
 
-    /// #3162 (the O(n^2) case from the issue): a create at `TreeParentId::Root`
-    /// used to reproject EVERY root-level block in the space. An append must
-    /// now touch exactly one.
+    /// The O(n^2) case: a create at `TreeParentId::Root` must not reproject
+    /// EVERY root-level block in the space. An append must touch exactly one.
     #[test]
     fn root_append_does_not_reproject_the_root_sibling_group_3162() {
         let mut a = LoroEngine::with_peer_id("DEV-A").unwrap();
@@ -1605,7 +1596,7 @@ mod incremental_detection_tests {
         assert!(d.rank_only.is_empty());
     }
 
-    /// #3162 — moves affect TWO sibling groups, each from its own slot: the OLD
+    /// Moves affect TWO sibling groups, each from its own slot: the OLD
     /// parent from the vacated index, the NEW parent from the insertion index.
     /// Siblings before either slot must be left alone.
     #[test]
@@ -1642,7 +1633,7 @@ mod incremental_detection_tests {
         );
     }
 
-    /// #3162 — a delete shifts only the siblings AFTER the vacated slot.
+    /// A delete shifts only the siblings AFTER the vacated slot.
     #[test]
     fn delete_narrows_old_sibling_group_3162() {
         let mut a = LoroEngine::with_peer_id("DEV-A").unwrap();
@@ -1669,7 +1660,7 @@ mod incremental_detection_tests {
         assert_eq!(ids(&d.rank_only), vec!["C2", "C3"]);
     }
 
-    /// #3162 — the rank-only hint must never swallow a block that ALSO changed
+    /// The rank-only hint must never swallow a block that ALSO changed
     /// for another reason in the same import: the consumer skips the property /
     /// tag / soft-delete passes for rank-only members, so a mis-classification
     /// there is silent CRDT-vs-SQL divergence.
@@ -1718,11 +1709,10 @@ mod incremental_detection_tests {
             "CC sits after the insertion slot, so its dense rank shifts 1 -> 2, \
              got {changed:?}",
         );
-        // #3162: AA is BEFORE the insertion slot in the new-parent group, so
+        // AA is BEFORE the insertion slot in the new-parent group, so
         // its rank stays 0 — reprojecting it was pure waste. AA is also the
         // OLD parent, whose remaining sibling group is now empty, so nothing
-        // shifts there either. Pre-#3162 every child of both affected parents
-        // was reprojected regardless.
+        // shifts there either.
         assert!(
             !changed.contains(&"AA".to_string()),
             "AA's rank did not move; it must not be reprojected (#3162), got {changed:?}",
@@ -1779,7 +1769,7 @@ mod incremental_detection_tests {
         assert_eq!(d.tag_scope, TagScope::Subtrees(vec![]));
     }
 
-    /// #2036 follow-up: a non-structural edit takes the `rebuild_index`-skipping
+    /// a non-structural edit takes the `rebuild_index`-skipping
     /// fast path, yet `self.index` stays correct across it — proven by sandwiching
     /// the skipped-rebuild content edit between two STRUCTURAL ops on the same
     /// block. If the edit had left the index stale, resolving / moving `CC`
@@ -1812,7 +1802,7 @@ mod incremental_detection_tests {
     }
 
     // -----------------------------------------------------------------------
-    // #3162 adversarial review — the `rank_only` contract checked against
+    // The `rank_only` contract checked against
     // ENGINE STATE, not against the resolver's own bookkeeping.
     //
     // The consumer (`import_and_project`) skips the property / tag /
@@ -1857,7 +1847,7 @@ mod incremental_detection_tests {
         out
     }
 
-    /// Assert the two load-bearing invariants of the #3162 narrowing:
+    /// Assert the two load-bearing invariants of the rank-only narrowing:
     ///
     /// 1. every live block whose projected state changed AT ALL is in
     ///    `changed` (the narrowing must not drop a genuinely-changed block);
@@ -2328,7 +2318,7 @@ mod incremental_detection_tests {
         assert_eq!(d.tag_scope, TagScope::Subtrees(vec![]));
     }
 
-    /// A non-structural delta landing on a pre-#400 doc triggers the one-time
+    /// A non-structural delta landing on a position-scheme doc triggers the one-time
     /// sibling-order migration, whose reorders are NOT in the captured diff.
     /// The resolver must then fall back to the whole live tree — the fast path
     /// would project only the edited block and leave the migrated ranks stale.
@@ -2385,7 +2375,7 @@ mod incremental_detection_tests {
             if message.starts_with("loro: import_with_changed_blocks"))
     }
 
-    /// #7075: a batch that fails after one blob landed still resolves that
+    /// A batch that fails after one blob landed still resolves that
     /// blob's purge, and carries the error in `failed`.
     #[test]
     fn failed_batch_resolves_the_blob_that_landed_7075() {
@@ -2433,7 +2423,7 @@ mod incremental_detection_tests {
 
 #[cfg(test)]
 mod parent_id_ancestor_tests {
-    //! #4083: `ancestors_outside` names the untouched ancestors of a changed
+    //! `ancestors_outside` names the untouched ancestors of a changed
     //! set so the inbound SQL projection can fill the `blocks.parent_id` self-FK
     //! holes an incremental diff leaves behind.
     use super::*;
@@ -2515,10 +2505,10 @@ mod parent_id_ancestor_tests {
         );
     }
 
-    /// #4111 — a parent whose `block_id` cannot be read truncates the walk, and
+    /// A parent whose `block_id` cannot be read truncates the walk, and
     /// that truncation is now REPORTED instead of vanishing.
     ///
-    /// Corrupt-document condition, but it degrades exactly what #4083 shipped:
+    /// Corrupt-document condition, but it degrades exactly what the report provides:
     /// the ancestors above the bad node are never named, so the inbound
     /// projection is back to a dangling `parent_id` and a bare `(code: 787)`
     /// with nothing in the log saying the walk stopped short.
@@ -2590,7 +2580,7 @@ mod parent_id_ancestor_tests {
 
 #[cfg(test)]
 mod live_blocks_preorder_tests {
-    //! #3443: contract pins for the recovery-replay full enumeration
+    //! Contract pins for the recovery-replay full enumeration
     //! (`db/recovery/engine.rs`), whose only coverage lived in the app crate.
     use super::LoroEngine;
 

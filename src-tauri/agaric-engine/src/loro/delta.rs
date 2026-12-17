@@ -1,4 +1,4 @@
-//! `loro_doc_delta` (#6521): what each write added to a space's engine, saved
+//! `loro_doc_delta`: what each write added to a space's engine, saved
 //! with the write.
 //!
 //! A snapshot pass writes a space's whole engine to `loro_doc_state` some time
@@ -98,7 +98,7 @@ async fn save_and_commit(
     pending: &DetachedRevert,
 ) -> Result<(), AppError> {
     save_deltas(&mut tx, registry, pending).await?;
-    // #6521: see `LoroEngineRegistry::take_rewound_past_an_import`.
+    // See `LoroEngineRegistry::take_rewound_past_an_import`.
     let rows_outlive_an_engine = registry.take_rewound_past_an_import();
     let committed = async {
         if rows_outlive_an_engine {
@@ -130,7 +130,7 @@ async fn save_and_commit(
 ///
 /// A kill between the commit and these writes loses them, so only a write
 /// something later repairs belongs here; an op's cascade is written in the
-/// op's transaction (#6521).
+/// op's transaction.
 pub async fn write_engines<T>(
     pool: &SqlitePool,
     registry: &LoroEngineRegistry,

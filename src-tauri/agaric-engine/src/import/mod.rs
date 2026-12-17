@@ -1,4 +1,4 @@
-//! The markdown block grammar (#5160): one CommonMark-shaped reading of text
+//! The markdown block grammar: one CommonMark-shaped reading of text
 //! into blocks with depth, shared by file import, Edit as Markdown and paste.
 
 use agaric_core::base64_bytes::Base64Bytes;
@@ -41,7 +41,7 @@ mod tests;
 #[cfg(test)]
 mod tests_l9;
 
-/// Line soup for the grammar properties (#5160): outline lines as people type
+/// Line soup for the grammar properties: outline lines as people type
 /// and paste them. Bullets of every marker, checkboxes, headings, quotes,
 /// `key:: value` lines, trailing `^words` (some shaped like block ids), three-
 /// and four-backtick and `~~~` fences and prose, indented with spaces, tabs and
@@ -54,7 +54,7 @@ pub mod line_soup;
 #[cfg(test)]
 mod parse_proptest;
 
-/// #3675 — the ordering [`detect_attachment_refs`] actually returns.
+/// The ordering [`detect_attachment_refs`] actually returns.
 ///
 /// Its docstring promised plain source order, which the two-pass scan does not
 /// deliver: the Obsidian-embed sweep runs to completion before the
@@ -70,12 +70,12 @@ mod parse_proptest;
 #[cfg(test)]
 mod tests_attachment_ref_order_3675;
 
-/// #6052 — `conformance/attachment-refs.vectors.json`, which
+/// `conformance/attachment-refs.vectors.json`, which
 /// `import-attachments.test.ts` reads for the TypeScript pre-scan.
 #[cfg(test)]
 mod tests_attachment_ref_vectors_6052;
 
-/// #4552 slice 4 — the importer half of the `listStyle` markdown round trip.
+/// The importer half of the `listStyle` markdown round trip.
 ///
 /// The exporter writes a block's list-ness as a marker BETWEEN the outline
 /// bullet and the text (`- - foo`, `- 1. foo`), and backslash-escapes a plain
@@ -86,8 +86,8 @@ mod tests_attachment_ref_vectors_6052;
 #[cfg(test)]
 mod tests_list_style_4552;
 
-/// #5140 — the buffer's reading of the grammar, in the Document dialect
-/// (#5691). The app crate's render→read proptests are the oracle for the whole
+/// The buffer's reading of the grammar, in the Document dialect.
+/// The app crate's render→read proptests are the oracle for the whole
 /// buffer; these pin each rule on its own.
 #[cfg(test)]
 mod tests_source_outline_5140;
@@ -95,26 +95,26 @@ mod tests_source_outline_5140;
 #[cfg(test)]
 mod tests_pasted_text_5140;
 
-/// The block grammar (#5160 Phase 2a): one CommonMark-shaped reading for the
+/// The block grammar: one CommonMark-shaped reading for the
 /// three text parsers. Each test is a probe input from the structure review,
 /// named after it.
 #[cfg(test)]
 mod tests_block_grammar_5160;
 
-/// Logseq/Org task syntax, read by the outline reading alone (`LogseqOrg`,
-/// #5160 D7, #6277 decision 1): the keyword
+/// Logseq/Org task syntax, read by the outline reading alone (`LogseqOrg`):
+/// the keyword
 /// map, the `[#A]` priority cookie, `SCHEDULED:` / `DEADLINE:` planning lines
 /// and their repeater.
 #[cfg(test)]
 mod tests_task_syntax_5160;
 
-/// The line probes the grammar and the renderer share (#5160): the escape set
+/// The line probes the grammar and the renderer share: the escape set
 /// for continuation and code lines, the fence runs, and the title heading an
 /// import drops.
 #[cfg(test)]
 mod tests_line_probes_5160;
 
-/// #6033 S6 — Logseq's image size map read into the alt's `|W` / `|WxH`.
+/// Logseq's image size map read into the alt's `|W` / `|WxH`.
 #[cfg(test)]
 mod tests_logseq_image_sizes;
 
@@ -124,7 +124,7 @@ mod tests_logseq_image_sizes;
 #[cfg(test)]
 mod tests_obsidian_embeds;
 
-/// #6033 S4 — [`normalize_foreign_inline`]: Logseq's highlight and LaTeX's math
+/// [`normalize_foreign_inline`]: Logseq's highlight and LaTeX's math
 /// in Agaric's form, and everything Agaric writes itself left as it is.
 #[cfg(test)]
 mod tests_foreign_inline_6033;
@@ -134,8 +134,8 @@ mod tests_foreign_inline_6033;
 #[cfg(test)]
 mod tests_org_blocks;
 
-/// The Document dialect's reading of the markers its writer never writes
-/// (#5691 D2, D3): `*` is a bullet as `-` is, `N)` a numbered block as `N.` is,
+/// The Document dialect's reading of the markers its writer never writes:
+/// `*` is a bullet as `-` is, `N)` a numbered block as `N.` is,
 /// `+` a block with no list style, and a checkbox after any of them a task,
 /// which has no list style.
 #[cfg(test)]
@@ -144,7 +144,7 @@ mod tests_document_dialect_5691;
 #[cfg(test)]
 mod tests_property_list_6741;
 
-/// #6751 — an Obsidian `%%…%%` comment that is a whole block reads as a
+/// An Obsidian `%%…%%` comment that is a whole block reads as a
 /// `comment` callout; one inside text stays text.
 #[cfg(test)]
 mod tests_comment_callout;

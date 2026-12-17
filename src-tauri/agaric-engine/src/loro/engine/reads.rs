@@ -24,7 +24,7 @@ impl LoroEngine {
         let content = read_text(&block_map, FIELD_CONTENT)
             .map_err(|e| ctx_err(&e, &format!("block {block_id}: content")))?;
         let parent_id = self.parent_block_id_of(node)?;
-        // Sibling order is the tree's fractional index (#400); `position` is the
+        // Sibling order is the tree's fractional index; `position` is the
         // dense 1-based rank among the parent's children, not the legacy meta.
         let position = self.child_rank_position(node);
 
@@ -36,7 +36,7 @@ impl LoroEngine {
             position,
         }))
     }
-    /// Membership-only companion to [`Self::read_block`] (#4472).
+    /// Membership-only companion to [`Self::read_block`].
     ///
     /// `true` iff `block_id` resolves to a node in this engine's index. This
     /// is EXACTLY the predicate `read_block(block_id)` distinguishes with its
@@ -63,17 +63,17 @@ impl LoroEngine {
         self.node_for(block_id).is_some()
     }
     /// Whether this doc's own peer minted `block_id`'s node, i.e. this device
-    /// created the block (#6278): a node's `TreeID` carries the peer that made
+    /// created the block: a node's `TreeID` carries the peer that made
     /// it, and every engine on the write path is built with this device's peer
     /// (`LoroEngine::with_peer_id_epoch`). `false` for a block the doc lacks,
-    /// and for one minted under this device's retired pre-reset peer id (#792),
+    /// and for one minted under this device's retired pre-reset peer id,
     /// which no device holds now: like a device that is gone, nobody created it.
     pub fn created_here(&self, block_id: &str) -> bool {
         self.node_for(block_id)
             .is_some_and(|node| node.peer == self.doc.peer_id())
     }
     /// Lean, content-only companion to [`Self::read_block`] for the edit
-    /// hot path (#2200).
+    /// hot path.
     ///
     /// Returns exactly the same string as `read_block(block_id)?.content`,
     /// with the same `Ok(None)`-for-absent contract, but does ONLY the work
@@ -100,7 +100,7 @@ impl LoroEngine {
         Ok(Some(content))
     }
     /// Bulk variant of [`Self::read_block`] for projecting MANY blocks at once
-    /// (sync-pull reprojection, #1621). Returns one entry per input id, in the
+    /// (sync-pull reprojection). Returns one entry per input id, in the
     /// SAME order, with the SAME `Ok(None)`-for-absent semantics as
     /// [`Self::read_block`].
     ///
@@ -176,7 +176,7 @@ impl LoroEngine {
     /// Typed variant of the per-block property read: returns each
     /// value as a native [`PropertyValue`] so the SQL projection can route
     /// `Num`/`Bool` without consulting `property_definitions`. Used by the
-    /// inbound re-projection path and the unified state-projection (Phase 4).
+    /// inbound re-projection path and the unified state-projection.
     /// Returns an empty `Vec` when the block has never had any properties.
     pub fn read_all_properties_typed(
         &self,
@@ -232,7 +232,7 @@ impl LoroEngine {
     ///
     /// Exposed via the `test-util` feature (not just `#[cfg(test)]`) so the
     /// app crate's engine/materializer parity tests reach it across the crate
-    /// boundary (#2621, wave E1).
+    /// boundary.
     #[cfg(any(test, feature = "test-util"))]
     pub fn read_property_typed(
         &self,
@@ -276,7 +276,7 @@ impl LoroEngine {
         self.parent_block_id_of(node)
     }
     /// Read the current position: the dense 1-based rank among the parent's
-    /// children in fractional-index order (#400), not the legacy meta key.
+    /// children in fractional-index order, not the legacy meta key.
     pub fn read_position(&self, block_id: &str) -> Result<i64, AppError> {
         let node = self.node_for(block_id).ok_or_else(|| {
             AppError::validation(format!("loro: read position: block {block_id} not found"))
@@ -289,16 +289,16 @@ impl LoroEngine {
     /// this mirrors uses `LEFT JOIN block_tags`, so "no row" and "no
     /// tag" flatten to the same shape at the read boundary.
     ///
-    /// The result is **deduplicated** (#622): this is the authoritative
+    /// The result is **deduplicated**: this is the authoritative
     /// input to `reproject_block_tags_from_engine`, and duplicates can
-    /// still exist in storage — legacy LoroList slots persisted by
-    /// pre-fix code may carry duplicate elements from old concurrent
+    /// still exist in storage — legacy LoroList slots may carry
+    /// duplicate elements from concurrent
     /// adds, and a map slot can hold the same tag_id under both a
     /// stale-name key (pre-rename) and its current-name key. Order:
     /// first-occurrence for legacy lists (insertion order), normalized-
     /// name key order for map slots (loro map state is a BTreeMap).
     ///
-    /// Phase-2 day-8.5: companion to `apply_add_tag` / `apply_remove_tag`,
+    /// Companion to `apply_add_tag` / `apply_remove_tag`,
     /// used by the sync-pull projection, engine unit tests and
     /// parity-check paths.
     pub fn read_tags(&self, block_id: &str) -> Result<Vec<String>, AppError> {
@@ -361,7 +361,7 @@ impl LoroEngine {
         Ok(out)
     }
     /// Every `(block, tag)` edge the doc's tag maps hold for a block the doc
-    /// holds, each block's tags as [`Self::read_tags`] reads them (#6236). A map
+    /// holds, each block's tags as [`Self::read_tags`] reads them. A map
     /// kept for a block the doc no longer holds is skipped: a tag added
     /// concurrently with the block's move to another space survives the move's
     /// prune here, and only the doc that holds a block has its tags, as the
@@ -404,7 +404,7 @@ impl LoroEngine {
     /// only the boolean): inbound-sync re-projection
     /// (`reproject_block_deleted_at_from_engine`) reads the actual
     /// timestamp so the SQL descendant cascade + restore cohort key off
-    /// The same value the originating peer wrote (Phase 2).
+    /// The same value the originating peer wrote.
     ///
     /// Returns `Ok(None)` for an absent block (rather than erroring like
     /// the `get_block_map`-based readers) so a purged/missing id maps to
@@ -420,7 +420,7 @@ impl LoroEngine {
         read_deleted_at_meta(&meta, block_id)
     }
     /// Collect the live (non-soft-deleted) child `block_id`s of `parent_id` in
-    /// sibling order — the tree's **fractional-index order** (#400), which is
+    /// sibling order — the tree's **fractional-index order**, which is
     /// the authoritative sibling order projected into the SQL `position` column.
     ///
     /// This call exists for parity tests and debug paths only; production
@@ -469,7 +469,7 @@ impl LoroEngine {
     /// (non-hard-purged AND not soft-deleted) — i.e. exactly the blocks an
     /// `export_snapshot()` / `export_update_since()` would carry as present.
     ///
-    /// #1257: the sync-export freshness gate cross-checks this set against
+    /// The sync-export freshness gate cross-checks this set against
     /// SQL's `deleted_at` column. A block the engine still treats as live but
     /// which SQL has soft-deleted is the eager-apply divergence hazard — the
     /// engine tombstones rather than removes on delete, so a delete that
@@ -497,7 +497,7 @@ impl LoroEngine {
 mod read_blocks_bulk_tests {
     use super::LoroEngine;
 
-    /// #1621: the bulk reprojection (`read_blocks_bulk`) must yield the EXACT
+    /// The bulk reprojection (`read_blocks_bulk`) must yield the EXACT
     /// same `BlockSnapshot` (including the dense `position` rank) as the
     /// per-block `read_block` path, on a FLAT space — one parent, many ordered
     /// siblings (K≈N), the O(N²) pattern this change replaces with an O(1)
@@ -544,7 +544,7 @@ mod read_blocks_bulk_tests {
         }
     }
 
-    /// #1621: nested / multi-parent case — several parents each with their own
+    /// Nested / multi-parent case — several parents each with their own
     /// children, plus root-level blocks. Every block's bulk snapshot must match
     /// the per-block path, proving the per-parent index keys ranks correctly
     /// (no cross-parent bleed) and that root blocks rank among the root forest.
@@ -619,7 +619,7 @@ mod read_blocks_bulk_tests {
         assert!(bulk[2].is_none());
     }
 
-    /// #2200: the lean `read_block_content` must return exactly the same string
+    /// The lean `read_block_content` must return exactly the same string
     /// as `read_block(...).content` for an existing block — across several
     /// blocks in different tree positions (root, nested child, grandchild),
     /// including empty and multibyte-unicode content — so the edit hot path
@@ -647,7 +647,7 @@ mod read_blocks_bulk_tests {
         }
     }
 
-    /// #2200: for a missing block, `read_block_content` must behave like
+    /// For a missing block, `read_block_content` must behave like
     /// `read_block` — both yield `Ok(None)` (the edit path turns that into the
     /// "block not found" Validation error), so absence handling is unchanged.
     #[test]
@@ -666,8 +666,8 @@ mod read_blocks_bulk_tests {
         );
     }
 
-    /// #2200: an edit still applies correctly via `apply_edit_via_diff_splice`
-    /// now that it reads content through the lean `read_block_content`. After
+    /// An edit still applies correctly via `apply_edit_via_diff_splice`
+    /// when it reads content through the lean `read_block_content`. After
     /// the edit, `read_block(...).content` reflects the new text and the full
     /// snapshot (parent / position) is untouched.
     #[test]
@@ -698,7 +698,7 @@ mod read_blocks_bulk_tests {
 
 #[cfg(test)]
 mod membership_and_rank_contract_tests {
-    //! #3443: contract pins for the read-back getters whose only coverage
+    //! Contract pins for the read-back getters whose only coverage
     //! lived in the app crate — membership and dense rank.
     use super::{AppError, LoroEngine};
 

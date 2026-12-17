@@ -22,7 +22,7 @@ fn import_and_paste(md: &str) -> [(&'static str, Vec<ParsedBlock>); 2] {
 
 /// The parser that reads the outline grammar over `md`, named: a Logseq
 /// or Org import's. A paste and a Markdown file import read the Document
-/// dialect (#6190, #6277 decision 1), where a heading owns nothing and the
+/// dialect, where a heading owns nothing and the
 /// lines after a closing fence or a fence under a list item's text do not
 /// continue the item; the tests that differ check it beside them.
 fn import_only(md: &str) -> [(&'static str, Vec<ParsedBlock>); 1] {
@@ -51,7 +51,7 @@ fn list_style(block: &ParsedBlock) -> Option<&str> {
 /// ordered list style.
 #[test]
 fn b1_star_plus_and_ordered_markers_start_blocks() {
-    // A paste reads the Document dialect, where `*` marks a bullet (#6190).
+    // A paste reads the Document dialect, where `*` marks a bullet.
     for (md, style, pasted) in [
         ("* a\n* b\n", None, Some("bullet")),
         ("+ a\n+ b\n", None, None),
@@ -92,13 +92,13 @@ fn b4_dash_tab_is_a_bullet_in_all_modes() {
 }
 
 /// A tab after `::` separates a `key:: value` line as a space does, in
-/// every mode (#5160 follow-up, item 18).
+/// every mode.
 #[test]
 fn a_tab_after_the_double_colon_is_a_property_separator() {
     let key = ("key".to_string(), "value".to_string());
     for (parser, blocks) in import_and_paste("- a\n  key::\tvalue\n") {
         assert_eq!(shape(&blocks), [(0, "a")], "{parser}");
-        // A paste reads `- a` as a bulleted block first (#6190).
+        // A paste reads `- a` as a bulleted block first.
         assert_eq!(blocks[0].properties.last(), Some(&key), "{parser}");
     }
 }
@@ -128,7 +128,7 @@ fn b1_indent4_nests_by_content_column() {
 
 /// S2 + D16: a README is one block per heading and paragraph. Read as an
 /// outline each heading owns what follows it; pasted or imported as a
-/// Markdown file no heading owns anything (decision 1, #6277).
+/// Markdown file no heading owns anything.
 #[test]
 fn b2_readme_shape_reads_as_a_document() {
     let md = "# Title\n\n## A\n\nPara a.\n\n## B\n\nPara b.\n\n- item\n";
@@ -152,8 +152,7 @@ fn b2_readme_shape_reads_as_a_document() {
 }
 
 /// S2 + D16: read as an outline, a heading between two lists owns the
-/// second one; pasted or imported as a Markdown file it owns nothing
-/// (decision 1, #6277).
+/// second one; pasted or imported as a Markdown file it owns nothing.
 #[test]
 fn b2_heading_between_lists() {
     let md = "- one\n- two\n\n## Section\n\n- three\n- four\n";
@@ -271,7 +270,7 @@ fn a_list_item_interrupts_a_paragraph_only_when_non_empty_and_from_one() {
         ("Intro\n\n2. b", &[(0, "Intro"), (0, "b")]),
         // Inside a list item the same rule holds: a line at the item's
         // content column continues its paragraph unless the item starts
-        // at 1 (#5160 follow-up, item 12).
+        // at 1.
         (
             "- Numbers to remember:\n  42. That is all.",
             &[(0, "Numbers to remember:\n42. That is all.")],
@@ -306,10 +305,10 @@ fn a_list_item_interrupts_a_paragraph_only_when_non_empty_and_from_one() {
     );
 }
 
-/// #5160 follow-up, items 9 and 10: an import keeps a fence's lines
+/// An import keeps a fence's lines
 /// verbatim, blank lines and tabs included, as a paste does, and reads the
 /// tab after a marker as its space, so `-\t-` is the `- -` marker pair,
-/// which a paste reads as one marker (#6190).
+/// which a paste reads as one marker.
 #[test]
 fn an_import_keeps_a_fence_verbatim_and_a_tab_after_a_marker_is_its_space() {
     for md in [
@@ -318,7 +317,7 @@ fn an_import_keeps_a_fence_verbatim_and_a_tab_after_a_marker_is_its_space() {
     ] {
         for (parser, blocks) in import_and_paste(md) {
             // In a paste a fence is a paragraph's: the line after its
-            // closing fence, with no blank line, continues it (#6190).
+            // closing fence, with no blank line, continues it.
             let after_fence = parser == "paste" && !md.starts_with('-');
             let want: &[(usize, &str)] = if after_fence {
                 &[(0, "```\none\n\n\ttwo\n```\nnext")]
@@ -333,7 +332,7 @@ fn an_import_keeps_a_fence_verbatim_and_a_tab_after_a_marker_is_its_space() {
         assert_eq!(shape(&blocks), [(0, ""), (0, "x")], "{parser}");
         assert_eq!(list_style(&blocks[0]), Some("bullet"), "{parser}");
     }
-    // A paste reads one marker (#6190): `-\t-` is a bullet whose text is `-`.
+    // A paste reads one marker: `-\t-` is a bullet whose text is `-`.
     let pasted = parse_pasted_text("-\t-\n-\tx\n");
     assert_eq!(shape(&pasted), [(0, "-"), (0, "x")]);
     assert_eq!(list_style(&pasted[0]), Some("bullet"));
@@ -405,7 +404,7 @@ fn b3_tilde_fence_is_code() {
             "{parser}"
         );
         assert!(blocks[0].is_code, "{parser}");
-        // A paste reads `- ~~~` as a bulleted block (#6190), with no `key`.
+        // A paste reads `- ~~~` as a bulleted block, with no `key`.
         let keys: Vec<&str> = blocks[0]
             .properties
             .iter()
@@ -448,7 +447,7 @@ fn an_indented_top_level_fence_holds_a_column_zero_line() {
         );
         assert!(blocks[0].is_code, "{parser}");
     }
-    // In a paste a fence is a paragraph's, which `after` continues (#6190).
+    // In a paste a fence is a paragraph's, which `after` continues.
     let pasted = parse_pasted_text(md);
     assert_eq!(shape(&pasted), [(0, "```\n#hushed\n```\nafter")]);
     assert!(pasted[0].is_code);
@@ -463,7 +462,7 @@ fn b5_fence_deeper_than_its_bullet_is_its_content() {
         assert_eq!(shape(&blocks), [(0, "a\n  ```\n  code\n  ```")], "{parser}");
         assert!(blocks[0].is_code, "{parser}");
     }
-    // In a paste a fence under a list item's text is a block of its own (#6190).
+    // In a paste a fence under a list item's text is a block of its own.
     let pasted = parse_pasted_text(md);
     assert_eq!(shape(&pasted), [(0, "a"), (1, "```\ncode\n```")]);
     assert!(pasted[1].is_code);
@@ -493,8 +492,7 @@ fn b3_unterminated_fence_ends_with_its_list_item() {
 
 /// D5: in a buffer an unterminated fence stops at the next bullet carrying
 /// a block's anchor, with a warning naming the fence; a bullet without one
-/// is code. The fence under a list item's text is a block of its own
-/// (#5691 D1 as amended).
+/// is code. The fence under a list item's text is a block of its own.
 #[test]
 fn b3_unterminated_fence_in_a_buffer_stops_at_the_next_anchored_bullet() {
     const A: &str = "01J0000000000000000000000A";
@@ -523,7 +521,7 @@ fn by_line(md: &str, id_lines: &[usize]) -> super::ParseOutput {
     super::parse_document_text(md, &id_lines.iter().copied().collect())
 }
 
-/// #5160 A — with the ids beside the text, no `^ID` in it is an anchor: a
+/// With the ids beside the text, no `^ID` in it is an anchor: a
 /// trailing one is text, and an anchor line in a fence is code.
 #[test]
 fn a_buffer_read_by_line_ids_reads_no_anchor() {
@@ -613,7 +611,7 @@ fn a_paste_or_import_runs_an_unterminated_fence_to_the_end_of_its_item() {
     assert_eq!(by_line(md, &[1]).blocks.len(), 1, "no id on line 3: code");
 }
 
-/// #6032 N5 — an import keeps a block's interior blank lines, so a Logseq
+/// An import keeps a block's interior blank lines, so a Logseq
 /// bullet's paragraphs and an Org section's (which `org-import.ts` writes
 /// at its bullet's content column) stay paragraphs. Its leading blank
 /// lines are not interior.
@@ -663,7 +661,7 @@ fn an_import_drops_a_blocks_trailing_blank_lines() {
     );
 }
 
-/// #6277 E4 — a paste drops a front matter block at byte 0, as a page
+/// A paste drops a front matter block at byte 0, as a page
 /// copy opens with one, with one warning, and its blocks keep their line
 /// numbers. A `---` anywhere else, or one no `---` line closes, is text.
 #[test]

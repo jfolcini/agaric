@@ -1,12 +1,12 @@
-//! Persisted Loro peer-id epoch (#792).
+//! Persisted Loro peer-id epoch.
 //!
 //! ## Why this exists
 //!
 //! [`crate::loro::engine::peer_id_from_device_id`] maps the device id
 //! to a deterministic Loro `PeerID` — deliberately stable across boots
 //! so a device's op history stays credited to one peer. The snapshot
-//! RESET (#607; deleted with the blob in #4699) broke the assumption
-//! behind that stability: it wiped `loro_doc_state`, so
+//! RESET (now gone from the app) broke the assumption behind that
+//! stability: it wiped `loro_doc_state`, so
 //! the engines reload EMPTY and restart op counters at 0 under the
 //! SAME peer id, forking the `(peer, counter)` space against this
 //! device's pre-reset ops still held by peers. Outbound, peers then
@@ -15,7 +15,7 @@
 //! forked doc corrupts loro-internal's causal state (debug-assert
 //! panic → SIGABRT in dev builds; silent corruption in release).
 //!
-//! The fix is a **peer-id epoch** persisted in `app_settings` (a table
+//! Hence a **peer-id epoch** persisted in `app_settings` (a table
 //! the RESET does NOT wipe). It only salts
 //! [`crate::loro::engine::peer_id_for_epoch`], so what matters is that a
 //! new one differs from every epoch this device has used; nothing orders
@@ -26,8 +26,8 @@
 //!   byte-for-byte, so upgrading never re-keys a healthy device.
 //! * The RESET bumped the epoch inside its own transaction, atomically
 //!   with the wipe, so post-reset engines derived a fresh `PeerID`. It is
-//!   gone (#4699), but a vault that went through one carries epoch ≥ 1.
-//! * A restore from a daily snapshot (#6744) writes a random non-zero
+//!   gone, but a vault that went through one carries epoch ≥ 1.
+//! * A restore from a daily snapshot writes a random non-zero
 //!   epoch into the restored database before any engine loads: the
 //!   snapshot's engines are behind what paired devices hold of this
 //!   device, and under a new `PeerID` the old one is one more peer, whose
@@ -47,7 +47,7 @@ use agaric_core::error::AppError;
 pub const PEER_EPOCH_KEY: &str = "loro.peer_id_epoch";
 
 /// Bounded retry budget for a transient `app_settings` read failure
-/// (audit #2023). A single `fetch_optional` may blip on e.g. a
+/// A single `fetch_optional` may blip on e.g. a
 /// momentarily busy SQLite file (`SQLITE_BUSY`) under a concurrent
 /// writer; a couple of short-backoff retries absorb that without
 /// risking the (peer, counter) fork that coercing the failure to epoch
@@ -59,23 +59,22 @@ const READ_BACKOFF: Duration = Duration::from_millis(25);
 
 /// Read the persisted peer-id epoch.
 ///
-/// ## Row-absent vs read-FAILED (audit #2023)
+/// ## Row-absent vs read-FAILED
 ///
 /// These two outcomes look identical to a naive caller but mean
-/// opposite things for #792, so we MUST tell them apart:
+/// opposite things for the peer id, so we MUST tell them apart:
 ///
 /// * `Ok(None)` — the row genuinely does not exist. This is the normal
 ///   "never reset" state for every legacy / fresh vault, and its
 ///   correct epoch is `0` (the byte-for-byte legacy
 ///   `peer_id_from_device_id` mapping). We return `Ok(0)`.
 /// * `Err(_)` — the SELECT itself failed (a transient `SQLITE_BUSY`, a
-///   locked/contended file, an I/O error). The value is UNKNOWN. The
-///   pre-#2023 code coerced this to `0` with a warn, which is the bug:
-///   on a vault that went through a snapshot RESET the true epoch is
+///   locked/contended file, an I/O error). The value is UNKNOWN. Coercing
+///   it to `0` would be a bug: on a vault that went through a snapshot RESET the true epoch is
 ///   `>= 1`, so coercing to `0` re-derives this device's RETIRED
 ///   pre-reset PeerID and every lazily-created engine mints ops under
-///   it — re-forking the exact `(peer, counter)` space #792's epoch
-///   mechanism exists to prevent. We therefore do NOT coerce a read
+///   it — re-forking the exact `(peer, counter)` space the epoch
+///   exists to protect. We therefore do NOT coerce a read
 ///   failure to `0`.
 ///
 /// To stay robust against a single transient blip (we must not brick
@@ -87,7 +86,7 @@ const READ_BACKOFF: Duration = Duration::from_millis(25);
 /// An unparseable stored value is left as a fail-soft `Ok(0)` + warn:
 /// it is a deterministic (non-transient) condition a retry cannot fix,
 /// and it preserves the long-standing upgrade-compat contract. It is
-/// out of scope for the transient-read-error audit (#2023).
+/// out of scope for the transient-read-error audit.
 pub async fn load_peer_epoch(pool: &SqlitePool) -> Result<u64, AppError> {
     load_peer_epoch_with(READ_ATTEMPTS, READ_BACKOFF, || {
         sqlx::query_scalar("SELECT value FROM app_settings WHERE key = ?")
@@ -98,7 +97,7 @@ pub async fn load_peer_epoch(pool: &SqlitePool) -> Result<u64, AppError> {
 }
 
 /// Core of [`load_peer_epoch`], factored out so the retry / fail-closed
-/// classification is unit-testable without a live DB (audit #2023): the
+/// classification is unit-testable without a live DB: the
 /// fetcher is an injectable `async` closure, so a test can simulate a
 /// row-absent read (`Ok(None)`), a stored value (`Ok(Some)`), and a
 /// hard read failure (`Err`).
@@ -149,7 +148,7 @@ where
         }
     }
     // Every attempt failed: the epoch is unknown. Fail CLOSED rather
-    // than coerce to 0 and risk re-forking a post-reset vault (#2023).
+    // than coerce to 0 and risk re-forking a post-reset vault.
     let err = last_err.expect("loop ran at least once with no Ok return");
     tracing::error!(
         attempts,
@@ -172,7 +171,7 @@ mod tests {
 
     /// A vault that never went through a RESET has no epoch row —
     /// `load_peer_epoch` must report the legacy epoch 0. Existing-vault
-    /// upgrade-compatibility pin for #792.
+    /// upgrade-compatibility pin.
     #[tokio::test]
     async fn load_peer_epoch_defaults_to_zero_when_row_absent_792() {
         let (pool, _dir) = test_pool().await;
@@ -192,7 +191,7 @@ mod tests {
         assert_eq!(load_peer_epoch(&pool).await.expect("load"), 0);
     }
 
-    // ---- audit #2023: row-absent vs read-FAILED -------------------------
+    // ---- row-absent vs read-FAILED -------------------------------------
     //
     // These pin the core fix: a read FAILURE must never be coerced to
     // epoch 0 (which would re-fork the (peer, counter) space on a
@@ -225,7 +224,7 @@ mod tests {
 
     /// A persistent read FAILURE must NOT silently yield 0 — it must
     /// retry the full budget and then propagate an error so the caller
-    /// fails closed instead of forking (the heart of audit #2023).
+    /// fails closed instead of forking.
     #[tokio::test]
     async fn load_with_persistent_read_failure_retries_then_errors_2023() {
         let calls = AtomicU32::new(0);

@@ -4,17 +4,16 @@
 
 use super::*;
 
-// #2621 (THE INVERSION): the apply kernel moved DOWN into `agaric-engine`
-// (`crate::apply::kernel`). These re-exports keep the app-side
-// coordinator / queue / command sites (`apply_op` below, `task_handlers`,
-// `domain::block_ops`, the batch import path) calling the kernel through the
-// unchanged `crate::materializer::handlers::…` paths.
+// The apply kernel lives in `crate::apply::kernel`. These re-exports let the
+// app-side coordinator / queue / command sites (`apply_op` below,
+// `task_handlers`, `domain::block_ops`, the batch import path) call it through
+// `crate::materializer::handlers::…`.
 pub use crate::apply::kernel::{
     ApplyEffects, ApplyMode, ChunkAccumulator, UnsweptBlock, advance_apply_cursor,
     apply_op_projected, apply_op_projected_with_mode, apply_op_tx_with_mode, collect_delete_cohort,
     collect_restore_cohort,
 };
-// #5418: the batch arm applies with an explicit mode, so the `Normal`-mode
+// The batch arm applies with an explicit mode, so the `Normal`-mode
 // wrapper now has only test callers in this module tree.
 #[cfg(test)]
 pub use crate::apply::kernel::apply_op_tx;
@@ -53,18 +52,18 @@ pub async fn apply_op(
     record: &Arc<OpRecord>,
     state: &crate::loro::shared::LoroState,
 ) -> Result<(), AppError> {
-    // #2896: live / remote single-op apply reprojects inline. Only the
+    // Live / remote single-op apply reprojects inline. Only the
     // boot-replay path reaches `apply_op_with_mode` with
     // `ApplyMode::ReplaySuppressed`.
     apply_op_with_mode(pool, record, ApplyMode::Normal, state).await
 }
 
-/// #2896 — [`apply_op`] with an EXPLICIT [`ApplyMode`]. The per-op boot-replay
+/// [`apply_op`] with an EXPLICIT [`ApplyMode`]. The per-op boot-replay
 /// foreground task (`MaterializeTask::ReplayApplyOp`, what a failed
-/// `ReplayApplyOps` chunk falls back to, #5418) routes through here so
+/// `ReplayApplyOps` chunk falls back to) routes through here so
 /// each replayed op defers its inline reprojection into the replay-owned
 /// [`ReplayDirtyParents`] sink, or, retried from the retry queue, applies in
-/// [`ApplyMode::ReplayRouted`] (#5647); the [`apply_op`] wrapper passes
+/// [`ApplyMode::ReplayRouted`]; the [`apply_op`] wrapper passes
 /// [`ApplyMode::Normal`]. The mode is stated per dispatch, so a concurrent
 /// non-replay applier can never inherit replay suppression.
 #[tracing::instrument(skip(pool, record, state, mode), fields(seq = record.seq), err)]
@@ -86,33 +85,33 @@ pub(super) async fn apply_op_with_mode(
     // a `warn!` if slow) instead of mid-tx `busy_timeout` stalls
     // under SQLite's default DEFERRED isolation.
     let mut tx = agaric_store::db::begin_immediate_logged(pool, "materializer_apply_op").await?;
-    // #2604 — arm the engine-rollback scope for this single-op apply. The
+    // Arm the engine-rollback scope for this single-op apply. The
     // `apply_op_projected` call below mutates the canonical per-space engine IN
     // PLACE (outside the SQL tx's atomicity); each mutation handler's
     // `for_space_recording` captures the touched space's pre-op checkpoint into
     // the armed log. If the projection or the commit fails, the engine is
     // rewound to that checkpoint so it never stays ahead of the rolled-back SQL
-    // (the REMOTE-path divergence #2603 pins, which — unlike the LOCAL path —
-    // does not self-heal via boot replay).
+    // (a REMOTE-path divergence, which — unlike the LOCAL path — does not
+    // self-heal via boot replay).
     let revert = crate::loro::revert::RevertScope::arm(state);
-    // #2325/#2250: the single-op REMOTE path and the LOCAL command path now
+    // The single-op REMOTE path and the LOCAL command path
     // share ONE projection function, [`apply_op_projected`]. The only
     // variation is the `advance_cursor` flag: `true` here (the REMOTE /
     // single-op path advances the global apply cursor in the same tx), `false`
     // on the LOCAL command sites (they rely on boot-replay idempotency and must
-    // NOT move the cursor — #1257). The single-device `debug_assert!` guard and
-    // the `advance_apply_cursor` call moved INTO that function's
+    // NOT move the cursor). The single-device `debug_assert!` guard and
+    // the `advance_apply_cursor` call live in that function's
     // `advance_cursor` branch.
     let apply_result = apply_op_projected_with_mode(&mut tx, record, state, true, mode).await;
     // Lift the recorded checkpoints out of the shared log WHILE the
     // `BEGIN IMMEDIATE` write lock is still held (the `commit()`/rollback below
     // releases it). This keeps the log armed only under that lock, so no
-    // concurrent writer can ever record into another tx's log (#2604).
+    // concurrent writer can ever record into another tx's log.
     let pending = revert.detach();
     // BOTH failure modes rewind the engine: a `?` out of `apply_op_projected`
     // (engine already mutated, SQL projection failed → tx rolls back on drop)
     // and a failing save or commit. On success the op stays, and its delta is
-    // committed with it (#6521).
+    // committed with it.
     let effects = match apply_result {
         Ok(effects) => {
             crate::loro::delta::commit_with_deltas(tx, &state.registry, pending).await?;
@@ -126,19 +125,17 @@ pub(super) async fn apply_op_with_mode(
     };
 
     // The op was engine-applied INSIDE the tx above (`apply_op_tx` →
-    // `apply_*_via_loro`, #400-routed on `index`/`new_index`), and so was the
-    // cohort its SQL cascade reached ([`dispatch_cohorts`], #6521). There is
-    // deliberately NO per-op post-commit engine re-dispatch: the old
-    // `dispatch_for_record` call re-applied every op through the legacy
-    // position path, converging engine sibling order toward ULID order on
-    // every boot replay (#603).
+    // `apply_*_via_loro`, routed on `index`/`new_index`), and so was the
+    // cohort its SQL cascade reached ([`dispatch_cohorts`]). There is
+    // deliberately NO per-op post-commit engine re-dispatch: re-applying every
+    // op through the legacy position path would converge engine sibling order
+    // toward ULID order on every boot replay.
     //
-    // #4285: what is left for after the commit is derived SQL. This repairs
-    // the LINK edges of the restored cohort — the half #4209 reached for the
-    // seed and only the seed.
+    // What is left for after the commit is derived SQL. This repairs
+    // the LINK edges of the restored cohort, not just the seed.
     reindex_restored_cohort_links(pool, &effects.restored_cohort, &effects.restored_ancestors)
         .await;
-    // #4733: and the `fts_blocks` rows of both cohorts, for the same reason —
+    // And the `fts_blocks` rows of both cohorts, for the same reason —
     // the `RemoveFtsBlock` / `UpdateFtsBlock` the dispatch table enqueues
     // reach the seed alone.
     remove_deleted_cohort_fts(pool, &effects.deleted_cohort).await;
@@ -149,7 +146,7 @@ pub(super) async fn apply_op_with_mode(
         .map(String::as_str)
         .collect();
     reindex_restored_cohort_fts(pool, &restored).await;
-    // #4733: the `MoveBlock` tail is the THIRD cascade, and the only one whose
+    // The `MoveBlock` tail is the THIRD cascade, and the only one whose
     // op type enqueues no FTS task at all. One pass in either direction — see
     // `ApplyEffects::move_fts_cohort`.
     reindex_restored_cohort_fts(pool, &effects.move_fts_cohort).await;
@@ -196,7 +193,7 @@ pub async fn dispatch_restore_descendants(
     cohort: &[String],
     state: &crate::loro::shared::LoroState,
 ) {
-    // #2226: thin wrapper over the shared restore fan-out; the downward cohort
+    // Thin wrapper over the shared restore fan-out; the downward cohort
     // and upward ancestor variants differ only in the op-id infix + log wording
     // carried by `FanoutKind`.
     fan_out_restore(
@@ -210,11 +207,11 @@ pub async fn dispatch_restore_descendants(
     .await;
 }
 
-/// #2017: symmetric UPWARD companion to [`dispatch_restore_descendants`].
+/// Symmetric UPWARD companion to [`dispatch_restore_descendants`].
 ///
 /// A `RestoreBlock` SQL apply un-deletes not only the seed + descendant
 /// cohort but ALSO the contiguous soft-deleted ANCESTOR chain above the
-/// block (the #1884 live-orphan fix). The op's own engine apply
+/// block. The op's own engine apply
 /// (`apply_restore_block_via_loro`) touches only the SEED, so without this
 /// fan-out the ancestors are alive in SQL but still tombstoned in the
 /// per-space CRDT. `reproject_block_deleted_at` then reads the engine
@@ -230,7 +227,7 @@ pub async fn dispatch_restore_descendants(
 /// `deleted_at_ref` is irrelevant to the engine's `apply_restore_block`
 /// (per-block-id; clears the deleted marker regardless of the SQL
 /// timestamp), so we reuse the root's. Errors are absorbed inside
-/// `engine_apply`. The #2031 fanout-dropped metric is bumped on the same
+/// `engine_apply`. The fanout-dropped metric is bumped on the same
 /// unresolved-space / parse-failure paths as the descendant helper.
 pub async fn dispatch_restore_ancestors(
     conn: &mut sqlx::SqliteConnection,
@@ -238,7 +235,7 @@ pub async fn dispatch_restore_ancestors(
     ancestors: &[String],
     state: &crate::loro::shared::LoroState,
 ) {
-    // #2226: thin wrapper over the shared restore fan-out (see
+    // Thin wrapper over the shared restore fan-out (see
     // [`dispatch_restore_descendants`]); only the op-id infix (`#ancestor/`)
     // and log wording differ, both carried by `FanoutKind::Ancestors`.
     fan_out_restore(
@@ -253,10 +250,10 @@ pub async fn dispatch_restore_ancestors(
 }
 
 /// The engine half of the cascade an applied op ran in SQL: a restore's
-/// cohort and its ancestor chain (#2017), a delete's cohort, and the cohort a
-/// `MoveBlock`'s tail un-swept (#4390).
+/// cohort and its ancestor chain, a delete's cohort, and the cohort a
+/// `MoveBlock`'s tail un-swept.
 ///
-/// The kernel runs it in the op's transaction (#6521), after the SQL
+/// The kernel runs it in the op's transaction, after the SQL
 /// projection: the writes record into the rollback log that transaction
 /// armed, so its `loro_doc_delta` row holds the cascade with the op and a
 /// rollback rewinds both. Written after the commit, a kill between the two
@@ -285,7 +282,7 @@ pub(crate) async fn dispatch_cohorts(
 
 /// Both restore fan-outs for one applied op, descendants then ancestors, into
 /// the space boot replay pinned for them (`ApplyEffects::restore_space_id`,
-/// #5647), or else the one the seed resolves to.
+/// or else the one the seed resolves to.
 async fn dispatch_restore_effects(
     conn: &mut sqlx::SqliteConnection,
     root_record: &OpRecord,
@@ -313,20 +310,20 @@ async fn dispatch_restore_effects(
     .await;
 }
 
-/// #4285 — re-derive the LINK edges of every block a restore un-deleted, not
+/// Re-derive the LINK edges of every block a restore un-deleted, not
 /// just the seed.
 ///
-/// # What #4209 fixed, and where it stopped
+/// # Why the seed's reindex is not enough
 ///
-/// #4209 gave `RestoreBlock`'s `invalidations_for_op` arm a per-block
+/// `RestoreBlock`'s `invalidations_for_op` arm enqueues a per-block
 /// `ReindexBlockLinks`, because a restore is the third way a block becomes
-/// LINKABLE and the one #4118 did not observe. But that function is a pure
+/// LINKABLE. But that function is a pure
 /// function of an `OpRecord` — no pool, no [`ApplyEffects`] — so it sees only
 /// `record.block_id`, while a `RestoreBlock` un-deletes a whole COHORT: the
-/// descendant subtree plus the #1884 contiguous ancestor chain. Every non-seed
-/// member became linkable with nothing enqueued for it.
+/// descendant subtree plus the contiguous ancestor chain. Every non-seed
+/// member becomes linkable with nothing enqueued for it.
 ///
-/// # Both directions, for the reason #4209 established
+/// # Both directions
 ///
 /// * INBOUND — a referrer that named the descendant while it was tombstoned
 ///   was declined by `reindex_block_links_conn`'s `deleted_at IS NULL` guard
@@ -336,7 +333,7 @@ async fn dispatch_restore_effects(
 /// * OUTBOUND — a reindex that ran while the block was soft-deleted read its
 ///   content as `WHERE … deleted_at IS NULL`, saw a content-less block, and
 ///   diffed its whole edge set away while correctly recording NO unresolved
-///   row (only a live source owes a target, #4229). Nothing on the target side
+///   row (only a live source owes a target). Nothing on the target side
 ///   can ever repair that; only a reindex of the block itself.
 ///
 /// `run_reindex_block_links_batch` runs every member's own reindex and then
@@ -364,7 +361,7 @@ async fn dispatch_restore_effects(
 ///
 /// A target made linkable by a PEER's non-restore op reaches the push half
 /// through `enqueue_inbound_sync_rebuilds`, which enqueues one
-/// `ReindexBlockLinks` per changed block (#4293). Restores are covered twice
+/// `ReindexBlockLinks` per changed block. Restores are covered twice
 /// on the remote path: that task, and `apply_op` calling this.
 ///
 /// Infallible / log-only, mirroring the engine fan-outs' call shape: the SQL
@@ -410,7 +407,7 @@ pub async fn reindex_restored_cohort_links(
     }
 }
 
-/// #4733 — drop the `fts_blocks` rows of every block a delete tombstoned.
+/// Drop the `fts_blocks` rows of every block a delete tombstoned.
 ///
 /// The `DeleteBlock` arm of `invalidations_for_op` enqueues `RemoveFtsBlock`
 /// for the seed and cannot name anything else (it never sees the cohort), so
@@ -424,9 +421,9 @@ pub async fn reindex_restored_cohort_links(
 ///
 /// Same call sites, call shape and infallible / log-only contract as
 /// [`reindex_restored_cohort_links`]: the delete has committed, and a leftover
-/// row is the pre-#4733 state, which the next rebuild reconciles.
+/// row is what the next rebuild reconciles.
 ///
-/// #6243: the blocks that mention a page or tag in the cohort are re-stripped
+/// The blocks that mention a page or tag in the cohort are re-stripped
 /// too, so a deleted target's name leaves their index text.
 pub async fn remove_deleted_cohort_fts<S: AsRef<str>>(pool: &SqlitePool, cohort: &[S]) {
     if let Err(e) = agaric_store::fts::remove_fts_for_blocks(pool, cohort).await {
@@ -447,7 +444,7 @@ pub async fn remove_deleted_cohort_fts<S: AsRef<str>>(pool: &SqlitePool, cohort:
     }
 }
 
-/// #6243 — the blocks that mention a page or tag in `cohort`; empty, and
+/// The blocks that mention a page or tag in `cohort`; empty, and
 /// logged, if the lookup fails (the callers are log-only).
 async fn cohort_referrers<S: AsRef<str>>(pool: &SqlitePool, cohort: &[S]) -> Vec<String> {
     agaric_store::fts::page_and_tag_referrers(pool, cohort)
@@ -463,8 +460,8 @@ async fn cohort_referrers<S: AsRef<str>>(pool: &SqlitePool, cohort: &[S]) -> Vec
         })
 }
 
-/// #4733 — re-index the `fts_blocks` rows of every id whose membership a
-/// cascade changed: a restore's descendant cohort and #1884 ancestor chain, or
+/// Re-index the `fts_blocks` rows of every id whose membership a
+/// cascade changed: a restore's descendant cohort and ancestor chain, or
 /// a `MoveBlock` tail's swept / un-swept subtree. The task the dispatch table
 /// enqueues reaches the seed alone, and for `MoveBlock` there is no task at
 /// all.
@@ -475,7 +472,7 @@ async fn cohort_referrers<S: AsRef<str>>(pool: &SqlitePool, cohort: &[S]) -> Vec
 /// re-derives membership per id, so a live id gains a fresh row and a
 /// tombstoned one loses the row it had, which is what lets the sweep and the
 /// un-sweep share a call. The blocks that mention a page or tag in the
-/// cohort join the pass (#6243), so a restored target's name comes back to
+/// cohort join the pass, so a restored target's name comes back to
 /// them. One pass, so the tag/page reference maps are loaded once rather than
 /// per member. Infallible / log-only, like its link counterpart.
 pub async fn reindex_restored_cohort_fts<S: AsRef<str>>(pool: &SqlitePool, cohort: &[S]) {
@@ -497,7 +494,7 @@ pub async fn reindex_restored_cohort_fts<S: AsRef<str>>(pool: &SqlitePool, cohor
     }
 }
 
-/// Re-strip the blocks that `((ref))` a purged subtree (#6843): a ref to a
+/// Re-strip the blocks that `((ref))` a purged subtree: a ref to a
 /// purged block strips to `""`. Their own mentions did not change, so unlike
 /// [`reindex_restored_cohort_fts`] no referrer lookup runs. Log-only.
 pub async fn reindex_purge_referrers_fts(pool: &SqlitePool, referrers: &[String]) {
@@ -514,7 +511,7 @@ pub async fn reindex_purge_referrers_fts(pool: &SqlitePool, referrers: &[String]
 /// Which restore fan-out is being driven onto the per-space engine.
 ///
 /// [`dispatch_restore_descendants`] (downward cohort) and
-/// [`dispatch_restore_ancestors`] (upward chain, #2017 / #1884) were
+/// [`dispatch_restore_ancestors`] (upward chain) were
 /// byte-for-byte identical apart from the op-id infix and the log/metric
 /// wording; this enum selects those so both share one body
 /// ([`fan_out_restore`]).
@@ -528,7 +525,7 @@ pub async fn reindex_purge_referrers_fts(pool: &SqlitePool, referrers: &[String]
 enum FanoutKind {
     /// Downward descendant-cohort restore — op-id infix `#cohort/`.
     Descendants,
-    /// Upward ancestor-chain restore (#1884 live-orphan fix / #2017 engine
+    /// Upward ancestor-chain restore (SQL restore and its engine
     /// fan-out) — op-id infix `#ancestor/`.
     Ancestors,
 }
@@ -561,12 +558,12 @@ impl FanoutKind {
     }
 }
 
-/// #2226: shared body for the two symmetric restore fan-outs. Drives
+/// Shared body for the two symmetric restore fan-outs. Drives
 /// `RestoreBlock` onto the per-space engine for every id in `ids`, reusing the
 /// root op's metadata; `kind` selects the op-id infix + log wording. The
 /// space is `space_id` when the caller pinned one, else the root's.
 ///
-/// The #2031 fanout-dropped metric is bumped (with the same warn/trace lines
+/// The fanout-dropped metric is bumped (with the same warn/trace lines
 /// as before) on exactly the three skip paths: unparseable root payload,
 /// unresolved root space, or a `resolve_block_space` error. Errors inside
 /// `engine_apply` are absorbed there, so this helper has nothing to propagate.
@@ -591,7 +588,7 @@ async fn fan_out_restore(
     let root_payload: RestoreBlockPayload = match serde_json::from_str(&root_record.payload) {
         Ok(p) => p,
         Err(e) => {
-            // #2031: SQL holds the restore but we cannot fan out to the engine
+            // SQL holds the restore but we cannot fan out to the engine
             // — it stays divergent. Meter the skip so it is observable.
             super::descendant_fanout_dropped::record();
             tracing::warn!(
@@ -642,7 +639,7 @@ async fn fan_out_restore(
 /// and is alive again once the restore's UPDATE has run, so
 /// `resolve_block_space` succeeds), which keeps the fan-out O(N) on the engine
 /// call and not on SQL queries. `None` when there is none to write; the skip
-/// is metered (#2031).
+/// is metered.
 async fn restore_fan_out_space(
     conn: &mut sqlx::SqliteConnection,
     root_payload: &agaric_store::op::RestoreBlockPayload,
@@ -657,7 +654,7 @@ async fn restore_fan_out_space(
     match resolved {
         Ok(Some(s)) => Some(s),
         Ok(None) => {
-            // #2031: SQL holds the restore but the root block has no resolvable
+            // SQL holds the restore but the root block has no resolvable
             // space, so the engine cohort cannot be mirrored and stays divergent.
             // Meter the skip.
             super::descendant_fanout_dropped::record();
@@ -669,7 +666,7 @@ async fn restore_fan_out_space(
             None
         }
         Err(e) => {
-            // #2031: resolve_block_space failed; the engine cohort is left
+            // Resolve_block_space failed; the engine cohort is left
             // divergent. Meter the skip.
             super::descendant_fanout_dropped::record();
             tracing::warn!(
@@ -683,7 +680,7 @@ async fn restore_fan_out_space(
 }
 
 /// Which of `block_ids` are KNOWN-ABSENT from `space_id`'s engine — the shared
-/// membership probe behind the #4468 and #4472 fan-out guards.
+/// membership probe behind the fan-out guards.
 ///
 /// # What "absent" means here, exactly
 ///
@@ -748,10 +745,7 @@ async fn restore_fan_out_space(
 ///
 /// Accepted, and written down here rather than papered over. Nothing
 /// REGRESSES: the mirror onto Y never happened either way, because a fan-out
-/// only ever dispatches into the seed's space. Pre-#4472 that member was
-/// dispatched to X, failed inside `get_block_map`, and bumped `divergence` —
-/// loud, but by accident and against the wrong engine, since X was never the
-/// engine that could have taken the mirror. Splitting the counter on "does
+/// only ever dispatches into the seed's space. Splitting the counter on "does
 /// this member's own resolved space equal the fan-out's" would cost a
 /// `resolve_block_space` round-trip PER MEMBER on a path that today issues no
 /// query, to separate a residue that
@@ -762,13 +756,12 @@ async fn restore_fan_out_space(
 /// The skip must not be silent either — "absent from the engine" is also the
 /// shape of genuine drift (a `CreateBlock` whose engine mirror failed and was
 /// swallowed), and a `trace!`-only skip leaves that population uncountable at
-/// every production level (#4468's skip was `trace!`-only; #4472 makes both
-/// countable).
+/// every production level, so both are countable.
 ///
 /// # On failure to acquire
 ///
 /// An `Err` from `for_space` yields an EMPTY set, so every member dispatches
-/// exactly as it did before this guard existed and `engine_apply`'s own
+/// as if this guard did not exist and `engine_apply`'s own
 /// registry-failure arm reports the divergence with the detail. No error is
 /// swallowed and no mirror the engine could have taken is ever skipped.
 fn known_absent_from_engine<'a>(
@@ -792,7 +785,7 @@ fn known_absent_from_engine<'a>(
 }
 
 /// Meter one fan-out member that [`known_absent_from_engine`] found absent and
-/// the caller is therefore skipping (#4468/#4472).
+/// the caller is therefore skipping.
 ///
 /// Both fan-out guards call THIS, so the suppressed population is counted the
 /// same way from both — and it is recorded at the point of the actual skip, not
@@ -841,7 +834,7 @@ fn record_absent_from_engine_skip(root_record: &OpRecord, op: &'static str, bloc
 /// Per-call cost is bounded by the per-space engine lock + the engine's
 /// per-block-id mutation (single-digit microseconds).
 ///
-/// ## Cohort members absent from this engine (#4472)
+/// ## Cohort members absent from this engine
 ///
 /// `deleted_cohort` is the set of rows the SQL cascade tombstoned, which is
 /// not the same set as the blocks this space's engine knows. A member that was
@@ -850,7 +843,7 @@ fn record_absent_from_engine_skip(root_record: &OpRecord, op: &'static str, bloc
 /// node — an error `engine_apply` turns into a `merge::divergence::record` bump
 /// plus a `warn!`.
 ///
-/// That is the same asymmetry #4468 fixed one helper down, and on this path the
+/// That is the same asymmetry as one helper down, and on this path the
 /// two halves of the system openly contradict each other: for a delete whose
 /// SEED is absent, `apply_delete_block_via_loro` has ALREADY probed the same
 /// membership, recorded
@@ -902,7 +895,7 @@ pub fn dispatch_delete_descendants(
         // there's no canonical engine to mirror onto. The SQL-side
         // delete already stands as the durable outcome.
         //
-        // #2031: SQL holds the delete but the descendant cohort cannot
+        // SQL holds the delete but the descendant cohort cannot
         // be mirrored onto an engine, leaving it divergent. Meter the skip
         // so it is observable.
         super::descendant_fanout_dropped::record();
@@ -913,7 +906,7 @@ pub fn dispatch_delete_descendants(
         return;
     };
 
-    // #4472: probe engine membership for the whole cohort under ONE guard,
+    // Probe engine membership for the whole cohort under ONE guard,
     // released before any `engine_apply` takes its own. Only a KNOWN-absent
     // member is collected, and every skip below is metered as an
     // `EngineMissingTarget` SQL-only fallback — the same reason, off the same
@@ -956,8 +949,7 @@ pub fn dispatch_delete_descendants(
     }
 }
 
-/// #4390 — the THIRD `deleted_at` fan-out, and the one that closes #4204's
-/// open half.
+/// The THIRD `deleted_at` fan-out: the un-swept cohort of a move.
 ///
 /// # What it mirrors
 ///
@@ -972,32 +964,30 @@ pub fn dispatch_delete_descendants(
 ///
 /// Without this fan-out the subject's per-space register keeps the OLD
 /// cohort's timestamp, which a delete's `dispatch_delete_descendants` put
-/// there for the whole cascade (seed *and* descendants — the reason
-/// `reproject_block_deleted_at_from_engine`'s old "the engine stores
-/// `deleted_at` on the delete seed only" claim was false for the op path).
+/// there for the whole cascade (seed *and* descendants).
 /// The next snapshot import then reads that register and re-trashes the
 /// subtree, so two peers disagree about whether the subtree is in the tree at
-/// all (#4204) or about which cohort it is in (#4188) purely on whether they
+/// all or about which cohort it is in purely on whether they
 /// learned the move by op replay or by import.
 ///
 /// # Why it replays the SETTLED value rather than a blanket restore
 ///
 /// [`UnsweptBlock`] carries the `deleted_at` the whole tail left on each row,
-/// read back after it. `None` ⇒ `RestoreBlock` on the engine (#4204's shape, the
-/// resurrection the maintainer ruling of 2026-08-26 adopts); `Some(ts)` ⇒
-/// `DeleteBlock` at that exact marker (#4188's shape, where the sweep
+/// read back after it. `None` ⇒ `RestoreBlock` on the engine (the move-out
+/// shape, the resurrection the maintainer's ruling adopts); `Some(ts)` ⇒
+/// `DeleteBlock` at that exact marker (the both-deleted shape, where the sweep
 /// re-stamped the rows this same tail had just cleared). A helper that
-/// restored everything it un-swept would fix #4204 by breaking #4188.
+/// restored everything it un-swept would fix one shape by breaking the other.
 ///
 /// # Space resolution
 ///
 /// The space rides in from `ApplyEffects` rather than being resolved here,
-/// captured with `resolve_soft_deleted_block_space` — the #2868 purge
+/// captured with `resolve_soft_deleted_block_space` — the purge
 /// helper, which reads the denormalized `blocks.space_id` and therefore
 /// answers for a row that is soft-deleted. `resolve_block_space` would return
-/// `None` for exactly the #4188 half.
+/// `None` for exactly the both-deleted half.
 ///
-/// # Blocks absent from this engine (#4468)
+/// # Blocks absent from this engine
 ///
 /// A block projected SQL-only during a no-space window never entered the
 /// engine, and the two payload arms below disagree about that state:
@@ -1008,10 +998,10 @@ pub fn dispatch_delete_descendants(
 /// legitimate state rather than for drift. So membership is probed first and a
 /// known-absent block is skipped, the same guard the engine arm's inline sweep
 /// mirror uses for the same case (`crate::apply::loro_apply`, the
-/// #4112 sweep block: `if engine.read_block(id)?.is_some()`) — expressed here
+/// move sweep block: `if engine.read_block(id)?.is_some()`) — expressed here
 /// through [`known_absent_from_engine`], whose O(1) `contains_block` probe is
 /// exactly equivalent to that `read_block` test and which meters each skip as
-/// an `EngineMissingTarget` SQL-only fallback (#4472).
+/// an `EngineMissingTarget` SQL-only fallback.
 ///
 /// # Not covered: recovery's third interpreter
 ///
@@ -1043,7 +1033,7 @@ pub(crate) fn dispatch_unswept_cohort(
         // (that resolver reads the column ALONE, with no `COALESCE` fallback
         // to the owning page) — or the row is gone. The SQL re-derivation
         // still stands as the durable outcome. Metered on the same counter as
-        // the delete/restore fan-outs' unresolved-space skip (#2031) so the
+        // the delete/restore fan-outs' unresolved-space skip so the
         // divergence is observable rather than silent.
         super::descendant_fanout_dropped::record();
         tracing::trace!(
@@ -1053,7 +1043,7 @@ pub(crate) fn dispatch_unswept_cohort(
         return;
     };
 
-    // #4468: probe engine membership up front, under ONE guard that is
+    // Probe engine membership up front, under ONE guard that is
     // released before `engine_apply` takes its own. Only a KNOWN-absent block
     // is collected — a present-but-malformed node dispatches exactly as it did
     // before, so the guard can never swallow a mirror the engine could have
@@ -1069,8 +1059,7 @@ pub(crate) fn dispatch_unswept_cohort(
     // TOCTOU: a concurrent import can create a member between the probe and
     // its dispatch, and the mirror is then skipped for a block the engine now
     // knows. The probe drops the guard before `engine_apply` takes its own, so
-    // this adds no new class — see [`known_absent_from_engine`], and #4473's
-    // analysis.
+    // this adds no new class — see [`known_absent_from_engine`].
     let absent = known_absent_from_engine(
         state,
         space_id,
@@ -1089,7 +1078,7 @@ pub(crate) fn dispatch_unswept_cohort(
             continue;
         }
         let payload = match block.deleted_at {
-            // #4204: the new position implies no cohort — the block is live in
+            // The new position implies no cohort — the block is live in
             // SQL, so the engine must agree or the next import undoes it.
             None => OpPayload::RestoreBlock(RestoreBlockPayload {
                 block_id: BlockId::from_trusted(&block.block_id),
@@ -1098,7 +1087,7 @@ pub(crate) fn dispatch_unswept_cohort(
                 // `fan_out_restore` documents for its own synthesised value.
                 deleted_at_ref: root_record.created_at,
             }),
-            // #4188: the sweep re-stamped it at the new ancestor's cohort.
+            // The sweep re-stamped it at the new ancestor's cohort.
             // Mirror THAT timestamp, not the op's `created_at` — the engine
             // marker is the cohort identity a later import reads back.
             Some(_) => OpPayload::DeleteBlock(DeleteBlockPayload {

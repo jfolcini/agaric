@@ -33,7 +33,7 @@ fn text_opening_with_a_bullet_is_an_outline() {
     );
 }
 
-/// #6190, #5691 D2 and D4: a paste reads the Document dialect, which Agaric
+/// A paste reads the Document dialect, which Agaric
 /// copies, so `- x` and `* x` are bulleted blocks, `1. x` a numbered one,
 /// and `+ x` a plain one, under a list block too; a task has no style.
 #[test]
@@ -56,8 +56,8 @@ fn a_pasted_list_item_keeps_its_list_kind() {
     );
 }
 
-/// Text that opens with no bullet reads as a Document buffer does (#5160
-/// S3, #6190): paragraphs, headings that own nothing, bullets of any
+/// Text that opens with no bullet reads as a Document buffer does:
+/// paragraphs, headings that own nothing, bullets of any
 /// marker with their style, checkbox and property lines.
 #[test]
 fn other_text_reads_by_the_same_grammar() {

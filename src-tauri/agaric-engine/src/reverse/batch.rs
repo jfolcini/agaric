@@ -1,7 +1,7 @@
 // The batch builder uses `i as i64` / `i as usize` to round-trip its
 // per-op input-position index between Rust `usize` (Vec index) and
 // SQLite `INTEGER`. Batch sizes are bounded by the caller
-// (`MAX_REVERT_OPS` in `commands::history`, C5/#344) so the casts
+// (`MAX_REVERT_OPS` in `commands::history`) so the casts
 // cannot wrap, truncate, or lose sign in practice — annotate at module
 // scope instead of every site.
 #![allow(
@@ -35,13 +35,12 @@
 //! `compute_reverse_batch_matches_per_op_loop` in `super::tests` is
 //! the regression oracle that locks this contract.
 //!
-//! #3280: that contract was false on the `edit_block` arm for a long time,
-//! and the oracle could not see it because every seeded payload used
-//! `prev_edit: None` — the one shape where the pointer-first and
+//! A fixture seeded only with `prev_edit: None` cannot test the
+//! `edit_block` arm: it is the one shape where the pointer-first and
 //! timestamp-scan kernels trivially agree, and a shape production never
-//! produces. The DECISION now lives in exactly one place,
+//! produces. The DECISION lives in exactly one place,
 //! [`block_ops::resolve_prior_text`], which both kernels call for an edit
-//! that records no `prior_text` (#6046); only the plumbing that feeds it
+//! that records no `prior_text`; only the plumbing that feeds it
 //! (per-op queries vs. prefetched UNION-ALL batches) differs. When adding a
 //! new context-bearing op-type here, prefer sharing
 //! the decision function with `block_ops`/`property_ops`/`attachment_ops`
@@ -52,15 +51,14 @@
 //! [`agaric_store::op_log::latest_block_edit_before`] because batching N
 //! lookups into one statement is this module's entire reason to exist; that
 //! primitive is the source of truth for the per-variant provenance policy
-//! (#2549/#3281/#3644) and the canonical `(created_at, seq, device_id)`
-//! order (#382). Note the asymmetry it encodes and do NOT "tidy" it here:
+//! and the canonical `(created_at, seq, device_id)`
+//! order. Note the asymmetry it encodes and do NOT "tidy" it here:
 //! the blind `fetch_prior_text_batch` walk carries `is_replicated = 0`,
 //! while the anchored `fetch_prev_edit_rows_batch` pointer lookup carries
 //! no provenance predicate at all.
 //!
 //! What actually holds the `edit_block` copies to the primitive — stated
-//! precisely, because a vague "the oracle covers it" claim is the sin #3280
-//! was filed about:
+//! precisely, because a vague "the oracle covers it" claim hides gaps:
 //!   * ABSENCE of an `is_replicated` predicate on
 //!     `fetch_prev_edit_rows_batch` — the parity oracle (B3_PEER's edit
 //!     points at a replicated audit row) and
@@ -71,13 +69,11 @@
 //!   * `ORDER BY created_at DESC, seq DESC` on `fetch_prior_text_batch` —
 //!     the parity oracle (B3_BLK1 has two local candidates) and
 //!     `compute_reverse_batch_chunks_large_edit_batch`.
-//!   * the `, device_id DESC` tie-break (#382) —
+//!   * the `, device_id DESC` tie-break —
 //!     `reverse_*_tie_breaks_on_device_id_3646` in `super::tests`, one per
 //!     copy. Each seeds two op_log rows from different devices colliding on
 //!     an identical `(created_at, seq)` and asserts BOTH kernels return the
-//!     higher-`device_id` row, under BOTH write orders. Until #3646 seeded
-//!     that collision no fixture anywhere produced one, so dropping
-//!     `, device_id DESC` was invisible to the entire suite. Deleting it now
+//!     higher-`device_id` row, under BOTH write orders. Deleting it
 //!     reddens `fetch_prior_text_batch`, `fetch_prior_position_batch` and
 //!     `fetch_prior_attachment_batch` (verified by mutation).
 //!     `fetch_prior_property_batch` is the exception and NOT a gap: its
@@ -102,14 +98,14 @@ use agaric_store::op::{
 };
 use agaric_store::op_log::OpRecord;
 
-// C5 (#344): per-op bind-parameter widths. Each batch helper builds a
+// C5: per-op bind-parameter widths. Each batch helper builds a
 // UNION-ALL with one subquery per op; to keep every executed statement
 // under SQLite's `SQLITE_MAX_VARIABLE_NUMBER` we process `idxs` in
 // chunks of `MAX_SQL_PARAMS / BINDS_PER_OP`. The widths below count the
-// `push_bind` calls in each helper's per-op subquery. #382 added a
-// `device_id` bind (and a second `seq` bind) to every prior-context
-// predicate so the "strictly before" bound tie-breaks on the canonical
-// `(created_at, seq, device_id)` total order — each width grew by 2:
+// `push_bind` calls in each helper's per-op subquery. Every prior-context
+// predicate carries a `device_id` bind (and a second `seq` bind) so the
+// "strictly before" bound tie-breaks on the canonical
+// `(created_at, seq, device_id)` total order:
 //   * text / position: idx, block_id, created_at, created_at, seq, seq, device_id      → 7
 //   * property:        idx, block_id, key, created_at, created_at, seq, seq, device_id → 8
 //   * attachment:      idx, attachment_id, created_at, created_at, seq, seq, device_id → 7
@@ -147,7 +143,7 @@ const OP_RECORD_BINDS_PER_OP: usize = 3;
 const STATIC_NON_REVERSIBLE_OP_TYPES: [&str; 2] = ["purge_block", "delete_attachment"];
 
 /// Whether `op_type` is in `STATIC_NON_REVERSIBLE_OP_TYPES` — the
-/// op-types a point-in-time restore skips on sight (#2020).
+/// op-types a point-in-time restore skips on sight.
 #[must_use]
 pub fn is_statically_non_reversible(op_type: &str) -> bool {
     STATIC_NON_REVERSIBLE_OP_TYPES.contains(&op_type)
@@ -166,15 +162,15 @@ pub fn is_statically_non_reversible(op_type: &str) -> bool {
 /// RUNTIME (not statically by op-type) by:
 ///   * the `purge_block` arm (no inverse exists at all),
 ///   * `delete_attachment` whose paired `add_attachment` is gone, and
-///   * `move_block` that records no prior placement (an op written before
-///     #6046) and whose only local one is missing, or is a `create_block`
-///     with neither `index` nor `position` (an append recorded before #5155).
+///   * `move_block` that records no prior placement (an older op) and
+///     whose only local one is missing, or is a `create_block`
+///     with neither `index` nor `position` (an older append).
 ///
 /// Centralizing the predicate here is what lets a restore skip the
 /// dynamically-discovered non-reversible ops (a `move_block` with no
-/// placement to restore, a `delete_attachment` with a missing add) that the old
-/// static op-type list could never have caught — the bug behind #2020,
-/// where the first such op aborted the entire restore.
+/// placement to restore, a `delete_attachment` with a missing add) that a
+/// static op-type list could never catch, so the first such op does not abort
+/// the entire restore.
 #[must_use]
 pub fn is_skippable_non_reversible(err: &AppError) -> bool {
     matches!(err, AppError::NonReversible { .. })
@@ -193,8 +189,8 @@ pub fn is_skippable_non_reversible(err: &AppError) -> bool {
 ///   * `Ok(payload)` — the op's reverse payload.
 ///   * `Err(AppError::NonReversible { .. })` — the op has no inverse
 ///     (purge_block, an attachment restore whose `add_attachment` is
-///     gone, a `move_block` with no prior placement to restore, or — #3280
-///     — an `edit_block` whose prior text cannot be reconstructed from its
+///     gone, a `move_block` with no prior placement to restore, or
+///     an `edit_block` whose prior text cannot be reconstructed from its
 ///     record, its causal `prev_edit` pointer or the local timestamp scan).
 ///     Callers decide whether to SKIP (point-in-time restore) or abort
 ///     (interactive undo); see [`is_skippable_non_reversible`].
@@ -203,10 +199,10 @@ pub fn is_skippable_non_reversible(err: &AppError) -> bool {
 /// abort the whole computation regardless of caller policy:
 ///   * `AppError::Validation` on unknown `op_type` strings.
 ///   * `AppError::NotFound` when an op's prior context is missing
-///     (set_property, delete_property arms). #3280 moved the `edit_block`
-///     arm OFF this list, and #6046 the `move_block` arm: a peer-originated
-///     block has no local prior row at all, so a fatal error there aborted
-///     entire restores that had explicitly asked to skip non-reversible ops.
+///     (set_property, delete_property arms). The `edit_block` and
+///     `move_block` arms are NOT on this list: a peer-originated block has
+///     no local prior row at all, so a fatal error there would abort entire
+///     restores that had explicitly asked to skip non-reversible ops.
 ///   * `serde_json::Error` (via `From`) for malformed payloads, and any
 ///     SQL error from the prior-context prefetch.
 ///
@@ -260,8 +256,8 @@ async fn fetch_prior_context(
     // types whose reverse is a pure payload transform (CreateBlock,
     // DeleteBlock, AddTag, RemoveTag, RestoreBlock, PurgeBlock) do not
     // appear in any bucket — they are handled by the synchronous
-    // fallback in `assemble_reverses`. #4259 moved `AddAttachment` OFF that list:
-    // its reverse now describes the LIVE `attachments` row, so it needs
+    // fallback in `assemble_reverses`. `AddAttachment` is not one of them:
+    // its reverse describes the LIVE `attachments` row, so it needs
     // a DB read like the context-bearing types do.
     let mut edit_idxs: Vec<usize> = Vec::new();
     let mut move_idxs: Vec<usize> = Vec::new();
@@ -291,12 +287,12 @@ async fn fetch_prior_context(
     // and `attachment_ops::reverse_delete_attachment` byte-for-byte
     // so the batched output round-trips against the per-op oracle.
 
-    // #3280: resolve every `edit_block`'s CAUSAL pointer
+    // Resolve every `edit_block`'s CAUSAL pointer
     // (`payload.prev_edit`) in one additional PK-keyed fetch, so the batch
-    // kernel can honour the same #1526 precedence as the single-op kernel
+    // kernel can honour the same prior-text precedence as the single-op kernel
     // instead of implementing only the timestamp fallback. `edit_prior`
     // stays: it IS that fallback, used whenever the pointer does not
-    // resolve — and #3650 made the pointer fetch run FIRST so the fallback
+    // resolve — and the pointer fetch runs FIRST so the fallback
     // scan can be narrowed to the ops that actually need it.
     let edit_prev: Vec<Option<(String, String)>> =
         fetch_prev_edit_rows_batch(conn, ops, &edit_idxs).await?;
@@ -310,7 +306,7 @@ async fn fetch_prior_context(
         fetch_prior_property_batch(conn, ops, &del_prop_idxs).await?;
     let att_prior: Vec<Option<String>> =
         fetch_prior_attachment_batch(conn, ops, &del_att_idxs).await?;
-    // #4259: the LIVE `attachments` row behind each `add_attachment`, so the
+    // The LIVE `attachments` row behind each `add_attachment`, so the
     // batch twin mints the same synthetic `delete_attachment` the single-op
     // kernel does. Both go through `attachment_ops::build_reverse_add_attachment`,
     // so there is one implementation to keep correct rather than two.
@@ -422,14 +418,14 @@ fn assemble_reverses(
 
 /// Batched `op_log::resolve_prev_edit_target`: one UNION-ALL keyed on the
 /// op_log PRIMARY KEY `(device_id, seq)`, resolving the `prev_edit` pointer
-/// of every `edit_block` in the batch. #3280.
+/// of every `edit_block` in the batch.
 ///
 /// Output is aligned with `idxs`. An entry is `None` when the op carried no
 /// pointer at all or when the pointed-at row is gone (op-log compaction) —
 /// the two cases `block_ops::resolve_prior_text` treats alike by falling
 /// back to the timestamp scan. Mirrors the single-op
 /// `resolve_prev_edit_target`, INCLUDING its deliberate absence of an
-/// `is_replicated` predicate (#3644 — see that function for why the pointer
+/// `is_replicated` predicate (see that function for why the pointer
 /// path and the blind scan differ).
 ///
 /// Cheaper than the sibling `fetch_prior_*` fetches: a PK lookup returns at
@@ -458,7 +454,7 @@ async fn fetch_prev_edit_rows_batch(
         return Ok(out);
     }
 
-    // C5 (#344): same (idx, device_id, seq) bind width as
+    // C5: same (idx, device_id, seq) bind width as
     // `get_op_records_batch`, so the same chunk size applies.
     let chunk_size = MAX_SQL_PARAMS / OP_RECORD_BINDS_PER_OP;
     for chunk in wanted.chunks(chunk_size) {
@@ -484,7 +480,7 @@ async fn fetch_prev_edit_rows_batch(
 }
 
 /// [`fetch_prior_text_batch`], restricted to the ops whose causal
-/// `prev_edit` pointer did NOT resolve. #3650.
+/// `prev_edit` pointer did NOT resolve.
 ///
 /// # Perf short-circuit ONLY
 ///
@@ -505,7 +501,7 @@ async fn fetch_prev_edit_rows_batch(
 /// `find_prev_edit_in_tx` stamps a pointer on every local edit, so the
 /// common case is that every pointer resolves, `fallback_at` is empty and
 /// the query is skipped entirely. The residue is the shapes
-/// `resolve_prior_text` documents: no pointer at all (pre-#1526 ops) or a
+/// `resolve_prior_text` documents: no pointer at all (older ops) or a
 /// pointer whose target is gone to op-log compaction.
 ///
 /// Output is aligned with `idxs`, exactly as [`fetch_prior_text_batch`]'s
@@ -547,7 +543,7 @@ async fn fetch_prior_text_batch(
     if idxs.is_empty() {
         return Ok(Vec::new());
     }
-    // Predicate per op (mirrors block_ops::find_prior_text). #382: the
+    // Predicate per op (mirrors block_ops::find_prior_text). The
     // tie-break is the canonical `(created_at, seq, device_id)` total
     // order, so the bound carries `device_id` too:
     //   block_id = ?bid
@@ -564,7 +560,7 @@ async fn fetch_prior_text_batch(
     // surrounding `SELECT ? AS idx, op_type, payload FROM (…)` so the
     // ordering binds locally. Same shape applies to every per-type
     // batch fetch below.
-    // C5 (#344): chunk so each UNION-ALL statement binds at most
+    // C5: chunk so each UNION-ALL statement binds at most
     // `chunk_size * TEXT_BINDS_PER_OP ≤ MAX_SQL_PARAMS`. The bound `idx`
     // is the GLOBAL output position (`base + j`) so results map straight
     // back into `out` regardless of chunk boundaries.
@@ -586,8 +582,8 @@ async fn fetch_prior_text_batch(
                 " AS idx, op_type, payload FROM (SELECT op_type, payload FROM op_log WHERE block_id = ",
             );
             qb.push_bind(bid_upper);
-            // #2549: `AND is_replicated = 0` — walk back only into
-            // locally-applied ops; a #2495 audit-only replicated row was never
+            // `AND is_replicated = 0` — walk back only into
+            // locally-applied ops; an audit-only replicated row was never
             // applied to local state (mirrors `block_ops::find_prior_text`).
             qb.push(" AND op_type IN ('edit_block','create_block') AND is_replicated = 0 AND (created_at < ");
             qb.push_bind(ops[op_idx].created_at);
@@ -620,7 +616,7 @@ async fn fetch_prior_position_batch(
     if idxs.is_empty() {
         return Ok(Vec::new());
     }
-    // C5 (#344): chunked identically to `fetch_prior_text_batch`.
+    // C5: chunked identically to `fetch_prior_text_batch`.
     let chunk_size = MAX_SQL_PARAMS / POSITION_BINDS_PER_OP;
     let mut out: Vec<Option<(String, String)>> = vec![None; idxs.len()];
     for (chunk_no, chunk) in idxs.chunks(chunk_size).enumerate() {
@@ -639,8 +635,8 @@ async fn fetch_prior_position_batch(
                 " AS idx, op_type, payload FROM (SELECT op_type, payload FROM op_log WHERE block_id = ",
             );
             qb.push_bind(bid_upper);
-            // #2549: `AND is_replicated = 0` — mirrors
-            // `block_ops::find_prior_position`; never-applied audit rows (#2495)
+            // `AND is_replicated = 0` — mirrors
+            // `block_ops::find_prior_position`; never-applied audit rows
             // must not seed a restored slot.
             qb.push(" AND op_type IN ('move_block','create_block') AND is_replicated = 0 AND (created_at < ");
             qb.push_bind(ops[op_idx].created_at);
@@ -667,7 +663,7 @@ async fn fetch_prior_position_batch(
 /// most-recent op touching (block, key) across BOTH the
 /// `set_property` and `delete_property` op-types.
 ///
-/// #181: the prior value of a property is whatever the most-recent op
+/// The prior value of a property is whatever the most-recent op
 /// touching (block, key) left it as — which may be a `delete_property`,
 /// not just a `set_property`. Filtering on `set_property` alone ignores
 /// an intervening delete. So this considers `op_type IN ('set_property',
@@ -693,10 +689,8 @@ async fn fetch_prior_property_batch(
     if idxs.is_empty() {
         return Ok(Vec::new());
     }
-    // C5 (#344): chunked so each UNION-ALL statement binds at most
-    // `chunk_size * PROPERTY_BINDS_PER_OP ≤ MAX_SQL_PARAMS`. Only the
-    // chunk loop is #344; the per-op predicate and the #181 set/delete
-    // result interpretation below are the #343 logic, unchanged.
+    // Chunked so each UNION-ALL statement binds at most
+    // `chunk_size * PROPERTY_BINDS_PER_OP ≤ MAX_SQL_PARAMS`.
     let chunk_size = MAX_SQL_PARAMS / PROPERTY_BINDS_PER_OP;
     let mut out: Vec<Option<String>> = vec![None; idxs.len()];
     for (chunk_no, chunk) in idxs.chunks(chunk_size).enumerate() {
@@ -722,9 +716,9 @@ async fn fetch_prior_property_batch(
             qb.push_bind(bid_upper);
             qb.push(" AND json_extract(payload, '$.key') = ");
             qb.push_bind(payload.key);
-            // #2549: `AND is_replicated = 0` — mirrors `property_ops::find_prior_property`,
-            // its #5262 `space` carve-out included; a never-applied audit row
-            // (#2495) must not resurrect any other property value.
+            // `AND is_replicated = 0` — mirrors `property_ops::find_prior_property`,
+            // its `space` carve-out included; a never-applied audit row
+            // must not resurrect any other property value.
             qb.push(" AND op_type IN ('set_property', 'delete_property') AND (is_replicated = 0 OR json_extract(payload, '$.key') = 'space') AND (created_at < ");
             qb.push_bind(record.created_at);
             qb.push(" OR (created_at = ");
@@ -739,7 +733,7 @@ async fn fetch_prior_property_batch(
         }
         let rows: Vec<(i64, String, String)> = qb.build_query_as().fetch_all(&mut *conn).await?;
         for (i, op_type, payload) in rows {
-            // #181: only a `set_property` carries a prior value; a
+            // Only a `set_property` carries a prior value; a
             // `delete_property` means the property was absent → None.
             if op_type == "set_property" {
                 out[i as usize] = Some(payload);
@@ -761,7 +755,7 @@ async fn fetch_prior_attachment_batch(
     if idxs.is_empty() {
         return Ok(Vec::new());
     }
-    // C5 (#344): chunked identically to the other prior-fetch helpers.
+    // C5: chunked identically to the other prior-fetch helpers.
     let chunk_size = MAX_SQL_PARAMS / ATTACHMENT_BINDS_PER_OP;
     let mut out: Vec<Option<String>> = vec![None; idxs.len()];
     for (chunk_no, chunk) in idxs.chunks(chunk_size).enumerate() {
@@ -778,7 +772,7 @@ async fn fetch_prior_attachment_batch(
                 qb.push(" UNION ALL SELECT ");
             }
             qb.push_bind((base + j) as i64);
-            // #5608: either provenance — mirrors
+            // Either provenance — mirrors
             // `attachment_ops::reverse_delete_attachment`.
             qb.push(" AS idx, payload FROM (SELECT payload FROM op_log WHERE op_type = 'add_attachment' AND attachment_id = ");
             qb.push_bind(att_id);
@@ -802,7 +796,7 @@ async fn fetch_prior_attachment_batch(
     Ok(out)
 }
 
-/// Batched live-row read for `reverse_add_attachment` (#4259): the current
+/// Batched live-row read for `reverse_add_attachment`: the current
 /// `attachments.fs_path` / `.filename` of every `add_attachment` in the batch.
 ///
 /// Unlike its siblings this is NOT a UNION-ALL of `LIMIT 1` prior-context
@@ -811,13 +805,10 @@ async fn fetch_prior_attachment_batch(
 /// Mapping by `id` rather than by a bound input index is also what makes a
 /// batch containing the SAME `attachment_id` twice (an add, undone and redone,
 /// reverted again in one sweep) resolve every occurrence to the same row
-/// instead of only the first. #4346 seeded the fixture that holds that: the
+/// instead of only the first. The fixture that holds that is the
 /// duplicate-id pair inside `tests/reverse_tests.rs::compute_reverse_batch_matches_per_op_loop`.
-/// Until it existed, every `add_attachment` in every fixture carried a
-/// DISTINCT id, so a regression from this by-id remap back to index-based
-/// mapping reddened nothing in the suite.
 ///
-/// # Two things this does twice, deliberately (#4346)
+/// # Two things this does twice, deliberately
 ///
 /// Each op's payload is deserialized here to extract its `attachment_id`, and
 /// again in [`attachment_ops::build_reverse_add_attachment`] during assembly;
@@ -849,7 +840,7 @@ async fn fetch_live_attachment_state_batch(
         att_ids.push(payload.attachment_id.as_str().to_string());
     }
 
-    // C5 (#344): chunked like every other batch helper. A PRIMARY-KEY
+    // C5: chunked like every other batch helper. A PRIMARY-KEY
     // `IN (...)` binds one parameter per op, so a chunk is `MAX_SQL_PARAMS` ops.
     let chunk_size = MAX_SQL_PARAMS;
     let mut by_id: std::collections::HashMap<String, (String, String)> =
@@ -889,12 +880,10 @@ async fn fetch_live_attachment_state_batch(
 // paths; the parity test in `super::tests` is the regression oracle.
 // ---------------------------------------------------------------------------
 
-/// #3280: goes through the SAME [`block_ops::resolve_prior_text`] decision as
+/// Goes through the SAME [`block_ops::resolve_prior_text`] decision as
 /// the single-op kernel. `prev_row` is this op's resolved `prev_edit` target
 /// (prefetched by [`fetch_prev_edit_rows_batch`]); `prior` is the
-/// timestamp-ordered fallback. Previously this arm implemented the fallback
-/// only — it never read `payload.prev_edit`, though it still wrote one onto
-/// the reverse it produced.
+/// timestamp-ordered fallback.
 fn build_reverse_edit_block(
     record: &OpRecord,
     prev_row: Option<&(String, String)>,
@@ -914,14 +903,14 @@ fn build_reverse_edit_block(
         .map(|(device, seq)| (device.as_str(), *seq));
     let prior_text =
         block_ops::resolve_prior_text(prev_row.zip(prev_ptr), prior)?.ok_or_else(|| {
-            // #3280: NOT `NotFound`. Neither source could reconstruct a prior
+            // NOT `NotFound`. Neither source could reconstruct a prior
             // text — the normal case for the first local edit of a
             // peer-originated block, whose only op_log row is a replicated audit
             // row. `is_skippable_non_reversible` matches only `NonReversible`, so
-            // a `NotFound` here took `compute_reverse_batch`'s fatal arm and
-            // aborted the ENTIRE restore with no partial progress, even under
-            // `skip_non_reversible = true` — exactly the #2020 failure mode that
-            // predicate was written to prevent.
+            // a `NotFound` here would take `compute_reverse_batch`'s fatal arm and
+            // abort the ENTIRE restore with no partial progress, even under
+            // `skip_non_reversible = true` — exactly the failure that
+            // predicate exists to prevent.
             AppError::NonReversible {
                 op_type: record.op_type.clone(),
             }
@@ -941,20 +930,20 @@ fn build_reverse_move_block(
     if let Some(recorded) = payload.prior {
         return Ok(block_ops::reverse_move_to(payload.block_id, recorded));
     }
-    // An op written before #6046 records nothing.
+    // An older op records nothing.
     let (prior_op_type, prior_payload) = prior.ok_or_else(|| AppError::NonReversible {
         op_type: record.op_type.clone(),
     })?;
-    // #400: restore the prior sibling slot. New-scheme prior ops carry a 0-based
-    // index; pre-#400 ops carry a 1-based position. `(parent, index, position)`.
+    // Restore the prior sibling slot. New-scheme prior ops carry a 0-based
+    // index; position-scheme ops carry a 1-based position. `(parent, index, position)`.
     let (old_parent, old_index, old_pos): (Option<BlockId>, Option<i64>, Option<i64>) =
         if prior_op_type == "move_block" {
             let p: MoveBlockPayload = serde_json::from_str(prior_payload)?;
             (p.new_parent_id, p.new_index, Some(p.new_position))
         } else {
             let p: CreateBlockPayload = serde_json::from_str(prior_payload)?;
-            // A create with neither `index` nor `position` (an append recorded
-            // before #5155, or pre-#400 data without a position) left no slot
+            // A create with neither `index` nor `position` (an older append,
+            // or position-scheme data without a position) left no slot
             // to restore → no valid reverse-move; mirror
             // `block_ops::find_prior_position` and surface `NonReversible`.
             match (p.index, p.position) {
@@ -990,7 +979,7 @@ fn build_reverse_set_property(
     let payload: SetPropertyPayload = serde_json::from_str(&record.payload)?;
     let prior = match &payload.prior {
         Some(prior) => prior.clone().into_held(),
-        // An op written before #6014 records nothing.
+        // An older op records nothing.
         None => prior_payload
             .map(serde_json::from_str::<SetPropertyPayload>)
             .transpose()?
@@ -1020,7 +1009,7 @@ fn build_reverse_delete_property(
     let payload: DeletePropertyPayload = serde_json::from_str(&record.payload)?;
     let prior = match payload.prior {
         Some(prior) => prior,
-        // An op written before #5918 records no value.
+        // An older op records no value.
         None => {
             let p_json = prior_payload.ok_or_else(|| {
                 AppError::NotFound(format!(
@@ -1041,8 +1030,8 @@ fn build_reverse_delete_property(
 /// Batch twin of [`attachment_ops::reverse_delete_attachment`]. Keep the two
 /// byte-identical — `compute_reverse_batch_matches_per_op_loop` in
 /// `super::tests` is the oracle: its fixture seeds each `delete_attachment`
-/// with BOTH a different `fs_path` (#3706 review) and a different `filename`
-/// (#4262) from the matching `add_attachment`, so a twin that fails to adopt
+/// with BOTH a different `fs_path` and a different `filename`
+/// from the matching `add_attachment`, so a twin that fails to adopt
 /// the delete-time value of either field — or adopts the wrong one — makes
 /// `batched` disagree with `legacy` there. Absolute pins on the batched
 /// `fs_path` and `filename` in that same test additionally catch a regression
@@ -1052,7 +1041,7 @@ fn build_reverse_delete_property(
 /// `record` is the `delete_attachment` being reversed; its payload carries the
 /// `fs_path` and `filename` the row held at delete time, which
 /// [`attachment_ops::adopt_delete_time_state`] prefers over the original
-/// `add_attachment`'s (#3706 review / #4262 — see that function for why).
+/// `add_attachment`'s (see that function for why).
 /// Note it takes the whole delete payload rather than one field at a time:
 /// that is what makes "both twins adopt the same set of fields" a property of
 /// the type rather than of two call sites remembering to stay in step.
@@ -1096,7 +1085,7 @@ pub async fn get_op_records_batch(
         i64,
         Option<String>,
     );
-    // C5 (#344): chunk so each statement binds at most
+    // C5: chunk so each statement binds at most
     // `chunk_size * OP_RECORD_BINDS_PER_OP ≤ MAX_SQL_PARAMS`. The bound
     // `idx` is the GLOBAL `refs` position (`base + j`) so rows map back
     // into `out` regardless of chunk boundaries.
@@ -1144,9 +1133,9 @@ pub async fn get_op_records_batch(
     Ok(result)
 }
 
-/// #2549: refuse to revert a REPLICATED audit op.
+/// Refuse to revert a REPLICATED audit op.
 ///
-/// Replicated rows (`is_replicated = 1`; #2481/#2495) are ingested for
+/// Replicated rows (`is_replicated = 1`) are ingested for
 /// provenance only and are NEVER applied to local state. Applying the inverse
 /// of such an op would corrupt local state by "undoing" a forward effect that
 /// never happened on this device — the same never-applied-row hazard the

@@ -1,4 +1,4 @@
-//! Tree slot/position mechanics for [`LoroEngine`] (Phase 3).
+//! Tree slot/position mechanics for [`LoroEngine`].
 //!
 //! The block hierarchy is a `LoroTree` at `BLOCKS_TREE_ROOT`; these methods
 //! centralise node lookup + meta access (the `block_id -> TreeID` index and
@@ -34,7 +34,7 @@ pub mod sibling_read_spy {
 
 impl LoroEngine {
     /// Read the doc's recorded sibling-order scheme version (0 if the marker
-    /// is absent — a pre-#400 snapshot). See [`FIELD_SIBLING_ORDER_V`].
+    /// is absent — a position-scheme snapshot). See [`FIELD_SIBLING_ORDER_V`].
     pub(super) fn sibling_order_version(&self) -> i64 {
         let meta: LoroMap = self.doc.get_map(ENGINE_META_ROOT);
         match meta.get(FIELD_SIBLING_ORDER_V) {
@@ -64,7 +64,7 @@ impl LoroEngine {
     /// Translate a **live-sibling** slot (the index among non-soft-deleted
     /// children that the frontend computes from the visible tree) into a
     /// **tree** slot for `create_at`/`mov_to`, which index over *all* children
-    /// including soft-deleted ones (#400). Without this, a soft-deleted sibling
+    /// including soft-deleted ones. Without this, a soft-deleted sibling
     /// ordered before the drop point would shift the placement by one. `exclude`
     /// skips the moved block itself (already a child of `parent` on a move).
     ///
@@ -120,9 +120,9 @@ impl LoroEngine {
         }
     }
     /// The slot a block with legacy `position` should occupy among `parent`'s
-    /// current children, reproducing the old `ORDER BY position ASC, id ASC`
+    /// current children, reproducing the position scheme's `ORDER BY position ASC, id ASC`
     /// sort. Used only by the legacy (sparse-position) apply path so historical
-    /// op-log replay rebuilds the exact pre-#400 order. `exclude` skips the
+    /// op-log replay rebuilds the exact position-scheme order. `exclude` skips the
     /// block itself on a move (it is already a child of `parent`).
     pub(super) fn legacy_slot(
         &self,
@@ -136,7 +136,7 @@ impl LoroEngine {
     /// [`Self::legacy_slot`], ranking a sibling by `sql_rank` when that knows
     /// it, else by its `position` meta, else last. The meta is a snapshot from
     /// when a legacy op or a seed stamped the node, and a later move leaves it
-    /// stale; a rank read from SQL is the one the user sees (#5670).
+    /// stale; a rank read from SQL is the one the user sees.
     pub(super) fn ranked_slot(
         &self,
         parent: TreeParentId,
@@ -196,7 +196,7 @@ impl LoroEngine {
     }
     /// Block ids of `parent`'s children in fractional-index order, **including
     /// soft-deleted** ones (they keep their SQL row + position). Drives the
-    /// projection's dense-rank reprojection (#400). `None` parent ⇒ tree root.
+    /// projection's dense-rank reprojection. `None` parent ⇒ tree root.
     pub fn children_ordered_block_ids(
         &self,
         parent_id: Option<&str>,
@@ -238,7 +238,7 @@ impl LoroEngine {
     pub fn root_count(&self) -> usize {
         self.tree().children_num(TreeParentId::Root).unwrap_or(0)
     }
-    /// Test-only: forge a genuine pre-#400 doc in place. Stamps each named
+    /// Test-only: forge a genuine position-scheme doc in place. Stamps each named
     /// node's legacy [`FIELD_POSITION`] meta to the given value and removes the scheme
     /// marker (so [`Self::sibling_order_version`] reads 0). Lets a test create a
     /// doc whose tree (fractional) order disagrees with position order — the
@@ -322,7 +322,7 @@ impl LoroEngine {
         }
     }
     /// Write a node's identity scalars (`block_id` back-reference + block_type).
-    /// Sibling order is the tree's fractional index (#400), so `position` is no
+    /// Sibling order is the tree's fractional index, so `position` is no
     /// longer written here — the legacy apply path stamps it separately via
     /// [`Self::write_legacy_position`] solely as a replay-conversion aid.
     pub(super) fn write_node_identity(
@@ -373,10 +373,10 @@ impl LoroEngine {
         }
         out
     }
-    /// #5239: move every nested page under `root_block_id` to the tree root,
+    /// Move every nested page under `root_block_id` to the tree root,
     /// each taking its own subtree with it, and return their block ids. The
     /// walk stops at the first page on each path, so a page nested under a
-    /// nested page stays where it is. A page keeps its own space (#4480), so
+    /// nested page stays where it is. A page keeps its own space, so
     /// this is what keeps it in this doc when its parent is purged out of it
     /// for a space move; a `None` root is a no-op.
     pub fn detach_nested_pages(&mut self, root_block_id: &str) -> Result<Vec<String>, AppError> {
@@ -497,7 +497,7 @@ impl LoroEngine {
 
 #[cfg(test)]
 mod children_contract_tests {
-    //! #3443: contract pin for the child listing whose only coverage lived
+    //! Contract pin for the child listing whose only coverage lived
     //! in the app crate.
     use super::LoroEngine;
 
@@ -522,7 +522,7 @@ mod children_contract_tests {
 
 #[cfg(test)]
 mod detach_nested_pages_tests {
-    //! #5239: the page-boundary walk behind the space move's old-doc prune.
+    //! The page-boundary walk behind the space move's old-doc prune.
     use super::LoroEngine;
 
     /// P holds a content child, a nested page K (with its own content child

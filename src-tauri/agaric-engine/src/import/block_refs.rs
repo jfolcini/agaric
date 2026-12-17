@@ -10,7 +10,7 @@ pub(super) static LOGSEQ_ID_RE: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(&format!("(?i)^{LOGSEQ_UUID}$")).expect("invalid block-id regex"));
 
 /// A Logseq block reference: `((` a uuid `))`. One to a block of the imported
-/// file resolves to it (#5160 D14); any other is stripped, and any other
+/// file resolves to it; any other is stripped, and any other
 /// `((…))` is the user's text.
 pub(super) static LOGSEQ_BLOCK_REF_RE: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(&format!(r"(?i)\(\({LOGSEQ_UUID}\)\)")).expect("invalid block-ref regex")
@@ -24,7 +24,7 @@ pub(super) fn logseq_ref_uuid(found: &regex::Match<'_>) -> String {
 /// Strip each `((uuid))` block reference outside an inline code span but one
 /// to `kept`, with the one space its removal leaves doubled, and trim the
 /// line; other spacing is the user's. Returns the text and how many references
-/// were removed (#1933), which the import surfaces as an aggregate warning:
+/// were removed, which the import surfaces as an aggregate warning:
 /// the reference target is dropped, so the strip must not be silent.
 pub(super) fn strip_block_refs_counted(
     text: &str,
@@ -64,7 +64,7 @@ pub(super) fn strip_block_refs_counted(
 }
 
 /// `content` with each Logseq `((uuid))` that `target` names a block for
-/// replaced by that block's `((ULID))` reference (#5160 D14), or `None` when
+/// replaced by that block's `((ULID))` reference, or `None` when
 /// none is. A reference in an inline code span is text, each line's spans
 /// found as the import found them.
 pub fn resolve_logseq_refs(
@@ -125,7 +125,7 @@ pub fn link_logseq_refs(content: &str, target: impl Fn(&str) -> Option<String>) 
     (lines.join("\n"), stripped)
 }
 
-/// #2510 — matches a trailing Obsidian block-anchor marker: a `^` followed by
+/// Matches a trailing Obsidian block-anchor marker: a `^` followed by
 /// one-or-more `[A-Za-z0-9-]` characters (the issue's own grammar,
 /// `^[A-Za-z0-9-]+`), separated from the preceding text by at least one space
 /// (or standing alone, for a block whose content IS just the marker), anchored
@@ -138,7 +138,7 @@ pub(super) static OBSIDIAN_BLOCK_ANCHOR_RE: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?:^|\s)\^([A-Za-z0-9-]+)\s*$").expect("invalid block-anchor regex")
 });
 
-/// #2510 — split a trailing Obsidian block-anchor marker (`^block-id`) off an
+/// Split a trailing Obsidian block-anchor marker (`^block-id`) off an
 /// already fully-assembled block content string. Returns `(content, None)`
 /// unchanged when no marker is present at the absolute end of `content`, or
 /// `(content_with_marker_and_its_leading_whitespace_removed, Some(id))`
@@ -146,11 +146,9 @@ pub(super) static OBSIDIAN_BLOCK_ANCHOR_RE: LazyLock<Regex> = LazyLock::new(|| {
 ///
 /// Pure / independently testable, mirroring `split_wikilink_anchor` in
 /// `commands::pages::markdown`. Deliberately minimal, exactly like that
-/// sibling helper: no dialect flag gates the strip (design decision deferred
-/// per the #2510 issue notes — a dedicated "Import Obsidian vault" affordance
-/// is a separate, larger follow-up), so a bare `some text ^tag`-style line in
+/// sibling helper: no dialect flag gates the strip, so a bare `some text ^tag`-style line in
 /// Logseq / plain-Markdown content (rare, but legal outside Obsidian) is
-/// ALSO stripped here — the same accepted tradeoff #1282 documents for a page
+/// ALSO stripped here — the same accepted tradeoff as for a page
 /// title that legitimately contains `#` (e.g. `[[C# Notes]]`).
 pub(super) fn strip_block_anchor_marker(content: &str) -> (String, Option<String>) {
     match strip_written_anchor_marker(content) {

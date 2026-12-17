@@ -3,12 +3,9 @@
 
 use super::*;
 
-// `handle_foreground_task` previously took an unused
-// `_metrics: &QueueMetrics` parameter. Counters live on the consumer
-// loop (see `consumer::process_single_foreground_task`) which inspects
-// the handler's `Result` and bumps the appropriate counter; the handler
-// itself never needed access. Reintroduce the parameter only when a
-// future code path needs metric mutation from inside the handler.
+// `handle_foreground_task` takes no metrics: counters live on the consumer
+// loop (see `consumer::process_single_foreground_task`), which inspects the
+// handler's `Result` and bumps the appropriate counter.
 pub async fn handle_foreground_task(
     pool: &SqlitePool,
     task: &MaterializeTask,
@@ -28,10 +25,10 @@ pub async fn handle_foreground_task(
             }
             Ok(())
         }
-        // #2896 — a boot-replay op: apply in `ApplyMode::ReplaySuppressed` so
+        // A boot-replay op: apply in `ApplyMode::ReplaySuppressed` so
         // its inline reprojection defers into the replay-owned sink (`dirty`),
         // or, retried from the retry queue with no sink, in
-        // `ApplyMode::ReplayRouted` (#5647). Identical to `ApplyOp` apart from
+        // `ApplyMode::ReplayRouted`. Identical to `ApplyOp` apart from
         // the explicit mode.
         MaterializeTask::ReplayApplyOp(record, dirty) => {
             let mode = dirty
@@ -52,7 +49,7 @@ pub async fn handle_foreground_task(
         MaterializeTask::BatchApplyOps(records) => {
             apply_batch(pool, records, ApplyMode::Normal, state).await
         }
-        // #5418 — a boot-replay chunk: the batch arm in
+        // A boot-replay chunk: the batch arm in
         // `ApplyMode::ReplaySuppressed`, so the whole chunk applies and advances
         // the cursor in ONE transaction. A failed chunk is re-applied op by op
         // by the consumer (`process_single_foreground_task`), which keeps the
@@ -96,7 +93,7 @@ async fn apply_batch(
     mode: ApplyMode,
     state: &crate::loro::shared::LoroState,
 ) -> Result<(), AppError> {
-    // #382 — SINGLE-DEVICE-BATCH ASSUMPTION.
+    // SINGLE-DEVICE-BATCH ASSUMPTION.
     //
     // `op_log.seq` is a PER-DEVICE counter (the PK is
     // `(device_id, seq)`); it is NOT a global key. This arm
@@ -113,7 +110,7 @@ async fn apply_batch(
     // checked. If a future caller mixes devices in one batch, this cursor
     // advancement must be PARTITIONED per `device_id` (track and
     // advance a separate watermark for each device's seq), not
-    // collapsed into one `max_seq`. Until then (#412) a mixed-device
+    // collapsed into one `max_seq`. Until then a mixed-device
     // batch is rejected in ALL builds rather than silently advancing
     // the cursor past another device's unmaterialised ops.
     if let Some(first) = records.first()
@@ -146,7 +143,7 @@ async fn apply_records_in_one_tx(
     // `busy_timeout` stalls under SQLite's default DEFERRED
     // isolation.
     let mut tx = agaric_store::db::begin_immediate_logged(pool, "materializer_apply_batch").await?;
-    // #2604 — the batch twin of `apply_op_with_mode`'s engine-rollback scope:
+    // The batch twin of `apply_op_with_mode`'s engine-rollback scope:
     // every op mutates its per-space engine IN PLACE inside this tx, so a
     // failed apply or commit rewinds the engines to their pre-batch
     // checkpoint instead of leaving them ahead of the rolled-back SQL. Armed
@@ -185,14 +182,14 @@ async fn apply_records_in_tx(
     // effects struct is the default for an op with no cascade, so
     // the post-commit walk just no-ops on those slots.
     let mut per_record_effects: Vec<ApplyEffects> = Vec::with_capacity(records.len());
-    // #2200: an all-create batch re-ranks each sibling group it touches and
+    // An all-create batch re-ranks each sibling group it touches and
     // recounts each page it touches once, at the flush below, instead of once
     // per block (`ChunkAccumulator`). A batch holding any other op passes
     // `None` and every op runs both inline: until the flush a deferred group's
     // `blocks.position` holds creation-time ranks, which only a batch of
     // creates is known never to read.
     //
-    // #5418: boot replay (`ApplyMode::ReplaySuppressed`) has its own deferral
+    // Boot replay (`ApplyMode::ReplaySuppressed`) has its own deferral
     // — every create/move records its sibling group into the replay sink and
     // the driver reprojects each group once from the engine's FINAL state —
     // so a replay chunk passes `None` and keeps the per-op replay's exact
@@ -225,13 +222,13 @@ async fn apply_records_in_tx(
         per_record_effects.push(effects);
         max_seq = Some(max_seq.map_or(record.seq, |prev| prev.max(record.seq)));
     }
-    // #2200: the flush runs INSIDE this tx, so the deferred writes commit
+    // The flush runs INSIDE this tx, so the deferred writes commit
     // with the block mutations and a failure here rolls the whole batch back,
     // as an in-loop failure does.
     if let Some(chunk) = chunk {
         chunk.flush(tx, &state.registry).await?;
     }
-    // #5371: one statement moves every page the batch touched up "Last
+    // One statement moves every page the batch touched up "Last
     // edited".
     let touched: Vec<(&str, i64)> = records
         .iter()
@@ -242,7 +239,7 @@ async fn apply_records_in_tx(
     // inside the same tx so `apply + cursor` are atomic. Empty
     // batches skip the update entirely (no seq to record).
     //
-    // #382: `seq` here is the max of a PER-DEVICE counter and the
+    // `seq` here is the max of a PER-DEVICE counter and the
     // cursor is a single global scalar — correct only under the
     // single-device-batch assumption documented (and
     // enforced) in `apply_batch`. A multi-device
@@ -255,10 +252,10 @@ async fn apply_records_in_tx(
 
 /// The link and FTS repair an applied batch's cascades owe once it has
 /// committed. Their engine half ran in the batch's transaction, each with its
-/// op (`dispatch_cohorts`, #6521).
+/// op (`dispatch_cohorts`).
 async fn dispatch_committed_cohorts(pool: &SqlitePool, per_record_effects: &[ApplyEffects]) {
     for effects in per_record_effects {
-        // #4285: repair the LINK edges of everything this record's
+        // Repair the LINK edges of everything this record's
         // restore un-deleted — the whole cohort, not just the seed.
         // Mirrors `apply_op`'s single-op call; a batch of remote ops
         // is exactly where a restore arrives without ever passing
@@ -271,12 +268,12 @@ async fn dispatch_committed_cohorts(pool: &SqlitePool, per_record_effects: &[App
         .await;
     }
 
-    // #4733: the FTS half of the same cohorts, ONCE over the batch.
+    // The FTS half of the same cohorts, ONCE over the batch.
     // `reindex_fts_for_ids` loads the tag and page reference maps per
     // CALL — a full scan of both — so a batch carrying N restore ops
     // would pay N of them inside the loop above. The removal is one batched
     // DELETE, plus one reindex of the mentions when the batch deletes a page
-    // or tag (#6243), for the same reason.
+    // or tag, for the same reason.
     let batch_deleted: Vec<&str> = per_record_effects
         .iter()
         .flat_map(|e| e.deleted_cohort.iter())
@@ -288,12 +285,12 @@ async fn dispatch_committed_cohorts(pool: &SqlitePool, per_record_effects: &[App
             e.restored_cohort
                 .iter()
                 .chain(e.restored_ancestors.iter())
-                // #4733: the `MoveBlock` tail's cohort rides the same
+                // The `MoveBlock` tail's cohort rides the same
                 // pass — `reindex_fts_for_ids` re-derives membership
                 // per id, so a swept id loses its row and an un-swept
                 // one gains a fresh one, from one list.
                 .chain(e.move_fts_cohort.iter())
-                // #6843: and a purge's referrers, re-stripped the same way.
+                // And a purge's referrers, re-stripped the same way.
                 .chain(e.purge_fts_referrers.iter())
         })
         .map(String::as_str)
@@ -327,14 +324,14 @@ where
 }
 
 /// The body of the [`MaterializeTask::ReindexBlockLinks`] arm, extracted so
-/// the [`MaterializeTask::SetBlockPageId`] arm can re-run it (#3842) when it
+/// the [`MaterializeTask::SetBlockPageId`] arm can re-run it when it
 /// changes the block's `page_id` — i.e. when the `page_link_cache` roll-up key
 /// `COALESCE(page_id, parent_id, id)` moves out from under rows an earlier
 /// reindex already wrote.
 ///
 /// Re-running the WHOLE arm (not just the roll-up) is deliberate: it is
-/// literally the "re-enqueue a per-block `ReindexBlockLinks`" of #3842's
-/// option 2, and `pages_cache.inbound_link_count` is keyed on the source
+/// literally a re-enqueued per-block `ReindexBlockLinks`, and
+/// `pages_cache.inbound_link_count` is keyed on the source
 /// block's `page_id` too (`recompute_pages_cache_counts_of` filters
 /// `src.page_id IS NOT NULL AND src.page_id != p.page_id`), so the count
 /// refresh is stale for exactly the same reason the roll-up is. The
@@ -420,7 +417,7 @@ pub(super) async fn run_reindex_block_links_batch<S: AsRef<str>>(
 /// `page_link_cache` roll-up, and the `pages_cache.inbound_link_count`
 /// refresh. Reads NOTHING about who references this block.
 ///
-/// Split out of [`run_reindex_block_links`] by #4118 so the referrer repair
+/// Split out of [`run_reindex_block_links`] so the referrer repair
 /// that function performs can re-run this for each referrer WITHOUT recursing:
 /// a reindex cannot change whether its own block is linkable (that is a
 /// function of the block's existence, liveness and space, none of which a
@@ -461,7 +458,7 @@ async fn diff_one_block_links(
     .await
 }
 
-/// #4118 — the PUSH half: re-link the referrers that were waiting for
+/// The PUSH half: re-link the referrers that were waiting for
 /// `target_id` to become linkable.
 ///
 /// # The defect
@@ -477,18 +474,17 @@ async fn diff_one_block_links(
 /// # Which events reach this pass
 ///
 /// Every one that enqueues a per-block `ReindexBlockLinks` for the target:
-/// `CreateBlock` and `EditBlock` (#3296), `SetBlockPageId` (#3842 — it re-runs
-/// the whole arm when it stamps the space), and `RestoreBlock` (#4209 — the
-/// third transition, which the original fix did not observe; its arm emitted
-/// only `lifecycle_rebuild_tasks` + `UpdateFtsBlock`, and the sole link member
-/// of that set, the vault-wide `RebuildPageLinkCache`, folds `block_links`
-/// rather than re-deriving it). Adding a fourth means enqueueing the task, not
+/// `CreateBlock` and `EditBlock`, `SetBlockPageId` (it re-runs
+/// the whole arm when it stamps the space), and `RestoreBlock` (its
+/// lifecycle set's only link member, the vault-wide `RebuildPageLinkCache`,
+/// folds `block_links` rather than re-deriving it, so it needs the per-block
+/// task too). Adding a fourth means enqueueing the task, not
 /// touching this function.
 ///
 /// All four are arms of `invalidations_for_op`, reached from
 /// `CommandTx::commit_and_dispatch`; an inbound-sync import reaches this same
 /// handler through `enqueue_inbound_sync_rebuilds`, which enqueues one
-/// `ReindexBlockLinks` per changed block (#4293). The Loro projection writes
+/// `ReindexBlockLinks` per changed block. The Loro projection writes
 /// no `block_links` at all, so on that path this task is where a remote op's
 /// own edges and its push half both come from.
 ///
@@ -529,21 +525,21 @@ async fn diff_one_block_links(
 /// nothing would re-run this pass if the process died between the target
 /// becoming linkable and the referrers being reindexed. So each referrer gets
 /// a durable `RetryKind::ReindexBlockLinks` obligation seeded BEFORE the
-/// inline repair and cleared after it succeeds — the #2831 / #3842 shape,
-/// verbatim. A referrer whose repair fails keeps its obligation and its
+/// inline repair and cleared after it succeeds, as the `SetBlockPageId` arm
+/// does. A referrer whose repair fails keeps its obligation and its
 /// unresolved row, so the sweeper retries it and the next touch of the target
 /// finds it again.
 ///
-/// It departs from #3842 in ONE respect, and deliberately: the clear is
-/// conditional on this pass having actually inserted the row. #3842's inline
+/// It departs from that arm in ONE respect, and deliberately: the clear is
+/// conditional on this pass having actually inserted the row. That arm's inline
 /// attempt is the whole `ReindexBlockLinks` task, so discharging a
 /// pre-existing row of the same key is honest there. Here the inline attempt
 /// is only [`reindex_one_block_links`] — half the task — so a pre-existing row
 /// (a real failure, or an import-time SHED row for a task that never ran)
 /// must survive. See the loop body.
 ///
-/// Errors from an individual referrer are logged and swallowed for #3842's
-/// reason: returning `Err` would fail the TARGET's task and seed a retry for
+/// Errors from an individual referrer are logged and swallowed: returning
+/// `Err` would fail the TARGET's task and seed a retry for
 /// a block whose own reindex succeeded, which is churn. The referrer's own
 /// obligation is the recovery path.
 async fn resolve_referrers_of(
@@ -576,7 +572,7 @@ async fn resolve_referrers_of(
     }
     tx.commit().await?;
 
-    // Gauge accounting only AFTER a successful commit — mirrors #2831/#3842.
+    // Gauge accounting only AFTER a successful commit — as in the other repair arms.
     if let Some(m) = metrics {
         for _ in 0..is_ours.iter().filter(|seeded| **seeded).count() {
             m.note_retry_row_inserted();
@@ -598,7 +594,7 @@ async fn resolve_referrers_of(
                 // `seed_obligation_tx` is `ON CONFLICT DO NOTHING`, so a
                 // referrer that ALREADY owed a `ReindexBlockLinks` — a real
                 // earlier failure, or (overwhelmingly the common case during
-                // an import, per #3843's 74–90% shed measurement) a row
+                // an import, when most create-time tasks are shed) a row
                 // recorded when its own create-time task was SHED at enqueue
                 // and never executed — would have that pre-existing row
                 // deleted here too.
@@ -612,7 +608,7 @@ async fn resolve_referrers_of(
                 // target. The inline repair below runs only the first half (it
                 // must: running the second would recurse). Discharging the
                 // row on the strength of half the work reintroduces exactly
-                // #4118's permanent loss one hop away.
+                // a permanent link loss one hop away.
                 //
                 // So a row we did not author is LEFT for the sweeper, which
                 // re-enqueues the full task and lets `clear_on_success` retire
@@ -657,10 +653,10 @@ async fn resolve_referrers_of(
 
 /// Metrics-unaware entry point (unit tests, and any caller without a live
 /// [`QueueMetrics`]). Retry-queue `pending_retry_rows` gauge accounting is
-/// skipped for the #2831 obligation seed — safe because that gauge is only
+/// skipped for the obligation seed — safe because that gauge is only
 /// ever consulted to SKIP work, and no sweeper runs in these callers.
 ///
-/// #2831: the production background consumer routes through
+/// The production background consumer routes through
 /// [`handle_background_task_metered`], so in a non-test lib build this
 /// unmetered wrapper is exercised only by the materializer test suite.
 #[cfg(any(test, feature = "test-util"))]
@@ -673,7 +669,7 @@ pub async fn handle_background_task(
     handle_background_task_inner(pool, task, read_pool, app_data_dir, None).await
 }
 
-/// #2831: metrics-aware entry point used by the background consumer so the
+/// Metrics-aware entry point used by the background consumer so the
 /// durable `RefreshTagUsageCount` obligation seeded by the
 /// `ReindexBlockTagRefs` arm keeps the `pending_retry_rows` gauge accurate.
 pub async fn handle_background_task_metered(
@@ -714,7 +710,7 @@ async fn handle_background_task_inner(
         | MaterializeTask::RebuildFtsIndex
         | MaterializeTask::FtsOptimize => run_fts_task(pool, read_pool, task).await,
         MaterializeTask::RefreshTagUsageCount { tag_id } => {
-            // #676: scoped single-tag usage_count refresh. Single-pool only —
+            // Scoped single-tag usage_count refresh. Single-pool only —
             // it reads `blocks`/`block_tags`/`block_tag_refs` and writes the
             // one `tags_cache` row on the same write tx, so the split-pool
             // reader-snapshot dance buys nothing here (the read is one indexed
@@ -726,7 +722,7 @@ async fn handle_background_task_inner(
             cache::update_projected_agenda_block(pool, block_id).await
         }
         MaterializeTask::ReindexBlockLinks { block_id } => {
-            // #2397 LOAD-BEARING: this task is the SOLE writer of the
+            // LOAD-BEARING: this task is the SOLE writer of the
             // `page_link_cache` rollup (`reindex_page_link_cache_for_block`
             // below). The in-tx `apply_op_projected` covers `block_links` +
             // `inbound_link_count` but NOT this page-level rollup, so the
@@ -852,7 +848,7 @@ async fn run_page_cache_rebuild(
                 cache::rebuild_page_ids,
             )
             .await?;
-            // #533: space_id is derived from the freshly rebuilt page_id,
+            // Space_id is derived from the freshly rebuilt page_id,
             // so it reconciles on the same task right after.
             dispatch_split_or_single(
                 pool,
@@ -917,12 +913,10 @@ async fn run_fts_task(
             // feed them into the `_with_maps` variants (which keep the strip
             // path sync — no DB round-trip inside the regex replace).
             //
-            // Audit #418 — this previously called `load_ref_maps`, which scans
-            // every page + tag block in the vault into memory on every single
-            // edited block (O(pages + tags) per edit). `load_ref_maps_for_block`
-            // extracts only the refs present in this block's content and fetches
-            // just those rows, so a debounced-typing stream no longer re-reads
-            // the whole page/tag set per edited block.
+            // `load_ref_maps_for_block` extracts only the refs present in this
+            // block's content and fetches just those rows, so a debounced-typing
+            // stream does not re-read the whole page/tag set (O(pages + tags))
+            // per edited block.
             let read_pool_for_maps = read_pool.unwrap_or(pool);
             let (tag_names, page_titles, block_titles) =
                 fts::load_ref_maps_for_block(read_pool_for_maps, block_id).await?;
@@ -978,18 +972,18 @@ async fn run_reindex_block_tag_refs(
     block_id: &str,
     metrics: Option<&crate::materializer::metrics::QueueMetrics>,
 ) -> Result<(), AppError> {
-    // #2659 + #2831: reindex this block's inline `#[ULID]` tag-refs AND
+    // Reindex this block's inline `#[ULID]` tag-refs AND
     // make the dependent `tags_cache.usage_count` refresh DURABLE and
     // idempotent.
     //
-    // #2659 rewrote `block_tag_refs` and refreshed each changed tag's
+    // The reindex rewrote `block_tag_refs` and refreshed each changed tag's
     // usage_count inline, but coupled that refresh to the reindex
     // *diff*: on a retry (WAL contention on a `refresh_tag_usage_count`,
     // or a crash mid-loop) the `block_tag_refs` table already holds the
     // new state, so the retry's diff is EMPTY, `changed_tags` is empty,
     // the refresh loop runs zero times, and `usage_count` stays stale
     // until an unrelated AddTag/RemoveTag or a full RebuildTagsCache
-    // heals it (#2831 — the "a refresh is owed" signal was transient).
+    // heals it (the "a refresh is owed" signal is transient).
     //
     // Fix: seed a durable, tag_id-keyed `RetryKind::RefreshTagUsageCount`
     // obligation INSIDE the same write transaction that commits the
@@ -997,7 +991,7 @@ async fn run_reindex_block_tag_refs(
     // anywhere after that commit leaves a durable row the periodic
     // sweeper drives to completion, independent of any future (empty)
     // reindex diff. After the diff + obligations commit, each changed
-    // tag's usage_count is refreshed inline (the #2659 happy path) and
+    // tag's usage_count is refreshed inline (the happy path) and
     // its obligation cleared on success; a failed refresh is swallowed
     // and left to the sweeper — re-running the whole reindex would only
     // produce an empty diff, so returning `Err` here would not help the
@@ -1030,7 +1024,7 @@ async fn run_reindex_block_tag_refs(
         }
     }
 
-    // #2659 happy path: refresh each changed tag inline and clear its
+    // Happy path: refresh each changed tag inline and clear its
     // now-redundant obligation. A failure leaves the durable row for
     // the sweeper (which re-enqueues `RefreshTagUsageCount { tag_id }`
     // and, on durable success, clears it via `clear_on_success`).
@@ -1092,7 +1086,7 @@ async fn run_set_block_page_id(
     block_id: &str,
     metrics: Option<&crate::materializer::metrics::QueueMetrics>,
 ) -> Result<(), AppError> {
-    // #3842 — the ordering/idempotency rule, and its DURABILITY.
+    // The ordering/idempotency rule, and its DURABILITY.
     //
     // `page_link_cache` is keyed on `COALESCE(page_id, parent_id,
     // id)`. When the in-tx create hook could not resolve the owning
@@ -1113,21 +1107,21 @@ async fn run_set_block_page_id(
     // sufficient on its own: a parent delivered in a LATER op batch
     // changes the key long after the create's fan-out drained.
     //
-    // This is the #2831 defect class (see the `ReindexBlockTagRefs`
-    // arm above), so it takes the #2831 SHAPE. The `page_id` write
+    // Same defect class as the `ReindexBlockTagRefs` arm above, so it
+    // takes the same seed-in-tx SHAPE. The `page_id` write
     // commits on its own; the reindex runs after it. If the reindex
     // errors (`begin_immediate_logged` can surface `SQLITE_BUSY`
     // under a sync burst) or the process is killed in between, a
     // re-run's null-safe guard matches ZERO rows — "the column
-    // changed" is a TRANSIENT signal, exactly like #2659's reindex
-    // diff was — and the repair would be skipped forever. So: seed a
+    // changed" is a TRANSIENT signal, exactly like the tag-ref reindex
+    // diff — and the repair would be skipped forever. So: seed a
     // durable, idempotent `ReindexBlockLinks` obligation INSIDE the
     // same transaction that commits the `page_id` write. After that
     // commit the repair is owed no matter what happens next, and the
     // periodic sweeper drives it to completion.
     let mut tx = agaric_store::db::begin_immediate_logged(pool, "set_block_page_id_3842").await?;
     let write = cache::set_block_page_id_from_parent_in_tx(&mut tx, block_id).await?;
-    // #3842 P1 → P2 GUARD (executable, not prose).
+    // P1 → P2 GUARD (executable, not prose).
     //
     // The per-block reindex's stale-key sweep covers `{parent_id, own
     // id}`. That is sufficient ONLY while the key this block vacates is
@@ -1135,59 +1129,46 @@ async fn run_set_block_page_id(
     // PARENT's `page_id` onto a block whose own `page_id` was derived
     // moments earlier by `resolve_owning_page`. A `page_id` move
     // between two REAL pages (P1 → P2) would strand rows under P1,
-    // which the sweep never visits — reintroducing #3842 silently.
+    // which the sweep never visits — a silent strand.
     // Nothing in the type system pins that, so it is pinned here: loud,
     // and degraded to a durable full `RebuildPageLinkCache` obligation
     // rather than a silent strand. Cross-page MOVES do not reach this
     // arm (they fan out `FULL_CACHE_REBUILD_TASKS`, which already
     // contains `RebuildPageLinkCache`).
     //
-    // #3894 — the guard tests BOTH ends, not just `previous`. Two
+    // The guard tests BOTH ends, not just `previous`. Two
     // different transitions vacate a real page key:
     //
     //   * `Some(P1) → Some(P2)` — a page-to-page MOVE.
-    //   * `Some(P) → NULL` — a DEMOTION, which #3894 found reachable:
-    //     `resolve_owning_page` stamps `page_id` by walking the
-    //     `parent_id` chain, whereas the write copies only
-    //     `parent.page_id`, so a retried `SetBlockPageId` whose
-    //     parent's own stamp is still pending — or whose parent was
-    //     purged — inherited NULL off a block that already had a real
-    //     page.
+    //   * `Some(P) → NULL` — a DEMOTION: `resolve_owning_page` stamps
+    //     `page_id` by walking the `parent_id` chain, whereas the write
+    //     copies only `parent.page_id`, so a retried `SetBlockPageId`
+    //     whose parent's own stamp is still pending — or whose parent
+    //     was purged — would inherit NULL off a block that already had a
+    //     real page.
     //
-    // #3908 CLOSED the demotion at the source instead of repairing it
-    // downstream. `set_block_page_id_from_parent_in_tx` now REFUSES to
-    // overwrite a non-NULL `page_id` with NULL: a NULL inherited value
-    // means "the parent cannot tell me the owning page yet", not "this
-    // block has no owning page", and only `rebuild_page_ids`'s
-    // vault-wide re-derivation has the authority to decide the latter.
-    // Seeding a `RebuildPageIds` obligation here would have repaired
-    // the roll-up key eventually while leaving the block DETACHED from
-    // its page in the meantime — wrong for
-    // `pages_cache.inbound_link_count`, for the
-    // `COALESCE(b.space_id, p.space_id)` space resolution, and for
-    // every other `page_id` consumer, none of which the seeded
-    // `RebuildPageLinkCache` touches.
+    // The demotion is closed at the source:
+    // `set_block_page_id_from_parent_in_tx` REFUSES to overwrite a
+    // non-NULL `page_id` with NULL. A NULL inherited value means "the
+    // parent cannot tell me the owning page yet", not "this block has no
+    // owning page", and only `rebuild_page_ids`'s vault-wide
+    // re-derivation has the authority to decide the latter. Repairing
+    // downstream instead would leave the block DETACHED from its page in
+    // the meantime — wrong for `pages_cache.inbound_link_count`, for the
+    // `COALESCE(b.space_id, p.space_id)` space resolution, and for every
+    // other `page_id` consumer.
     //
-    // Consequence for the guard below: a refused demotion reports
-    // `changed: false`, so inside `if vacated_page` the `P1 → P2` shape
-    // is not a narrower case — it is the ONLY surviving way to vacate a
-    // real page key on this path. An earlier draft carried a
-    // `moved_between_pages` log field for it; that field was provably
-    // the constant `true` at its only use site, so it distinguished
-    // nothing and every reader filtering on it would have matched every
-    // vacate event. `previous_page_id` and `current_page_id` already
-    // carry the shape, so the field is gone rather than pinned.
+    // So a refused demotion reports `changed: false`, and inside
+    // `if vacated_page` the `P1 → P2` shape is the ONLY way to vacate a
+    // real page key on this path; `previous_page_id` and
+    // `current_page_id` carry the shape in the log.
     //
-    // # #3909 — why this is a LOG and not a `debug_assert!`
+    // # Why this is a LOG and not a `debug_assert!`
     //
-    // #3894 asserted `!moved_between_pages`, justified by the claim
-    // that `dispatch.rs`'s create arm is the SOLE production enqueue
-    // site, so `Some(P1) → Some(P2)` could only come from a future
-    // second one. There has always been a second one: the retry
-    // sweeper, via `RetryKind::SetBlockPageId.to_task()`
-    // (`retry_queue.rs`). The premise is "the create arm PLUS the retry
-    // sweeper's rehydration", and that changes the conclusion, because
-    // the sweeper re-runs the task against state that has moved on:
+    // `dispatch.rs`'s create arm is not the sole enqueue site: the retry
+    // sweeper rehydrates `RetryKind::SetBlockPageId.to_task()`
+    // (`retry_queue.rs`) and re-runs the task against state that has
+    // moved on:
     //
     //   1. a `SetBlockPageId` fails and seeds a retry row;
     //   2. the backoff is ≥ 1 minute;
@@ -1195,21 +1176,16 @@ async fn run_set_block_page_id(
     //   4. the retry fires and copies the parent's NEW `page_id` over
     //      the child's OLD one → `Some(P1) → Some(P2)`.
     //
-    // #3919 closed the one such window we could actually demonstrate
-    // (a move's in-tx `rederive_page_and_space_ids` skipped SOFT-
-    // DELETED descendants, so a tombstoned child kept the pre-move page
-    // while its parent moved on). But "we closed the window we found"
-    // is not "no window exists": the shape is a DATA disagreement
-    // between a parent and its child, not a programming error, and an
-    // assert is the wrong instrument for one. Its cost is a panicking
+    // The shape is a DATA disagreement between a parent and its child,
+    // not a programming error, and an assert is the wrong instrument for
+    // one. Its cost would be a panicking
     // background worker with a write transaction open — in exactly the
     // dev and test builds where a transient disagreement is most likely
     // to be manufactured — while the release build already degrades
     // correctly through the seeded full `RebuildPageLinkCache` below.
-    // So: log it at ERROR with the same payload (that was the assert's
-    // only job — make a developer notice) and let the durable
-    // obligation do the repair. The enqueue-site set the #3908 guard
-    // depends on is pinned executably instead, by
+    // So: log it at ERROR (to make a developer notice) and let the
+    // durable obligation do the repair. The enqueue-site set this
+    // reasoning depends on is pinned executably instead, by
     // `set_block_page_id_is_enqueued_only_by_the_create_arm_3920` in
     // `dispatch.rs` — a test that fails the moment a move- or
     // delete-path enqueue is added, which is the change that would
@@ -1253,14 +1229,14 @@ async fn run_set_block_page_id(
     tx.commit().await?;
 
     // Gauge accounting only AFTER a successful commit (a bump before
-    // commit would over-count on rollback) — mirrors #2831.
+    // commit would over-count on rollback) — as in the other repair arms.
     if let Some(m) = metrics {
         for _ in 0..usize::from(seeded_repair) + usize::from(seeded_full_rebuild) {
             m.note_retry_row_inserted();
         }
     }
 
-    // #533: space_id rides the same task — a fresh block inherits
+    // Space_id rides the same task — a fresh block inherits
     // its parent's space. Must run after page_id is set.
     cache::set_block_space_id_from_parent(pool, block_id).await?;
     repair_page_links_after_page_id_write(pool, read_pool, block_id, write.changed, metrics).await
@@ -1278,8 +1254,8 @@ async fn repair_page_links_after_page_id_write(
 ) -> Result<(), AppError> {
     if changed {
         // Happy path: run the repair inline and clear its obligation.
-        // A failure is SWALLOWED and left to the sweeper, for #2831's
-        // reason: returning `Err` here would seed a `SetBlockPageId`
+        // A failure is SWALLOWED and left to the sweeper:
+        // returning `Err` here would seed a `SetBlockPageId`
         // retry row whose re-run is a guaranteed no-op (the `page_id`
         // write already committed, so the guard matches zero rows) —
         // pure churn. The durable `ReindexBlockLinks` obligation is
@@ -1315,11 +1291,11 @@ async fn repair_page_links_after_page_id_write(
             }
         }
     } else if let Err(e) = resolve_referrers_of(pool, read_pool, block_id, metrics).await {
-        // #4118 — the `changed: false` arm, and why it is defence in
+        // The `changed: false` arm, and why it is defence in
         // depth rather than a demonstrated hole.
         //
         // `write.changed` gates the block's OWN reindex, but the
-        // linkability transition #4118 is about on this task is the
+        // linkability transition on this task is the
         // SPACE stamp, and `set_block_space_id_from_parent` above runs
         // UNCONDITIONALLY. So the arm's guard and the arm's linkability
         // effect are not the same condition, and the referrer repair
@@ -1327,7 +1303,7 @@ async fn repair_page_links_after_page_id_write(
         //
         // No production trace is claimed for the gap, and the honest
         // reason is that the cross-space filter's owning-page fallback
-        // (`COALESCE(tgt.space_id, tp.space_id)`, #3894) keeps closing
+        // (`COALESCE(tgt.space_id, tp.space_id)`) keeps closing
         // it: a target that already carries the `page_id` this arm
         // would have written resolves its space THROUGH that page, so
         // it was never dropped and there is no unresolved row to
@@ -1369,7 +1345,7 @@ async fn repair_page_links_after_page_id_write(
 fn reject_apply_op_in_background_queue(record: &OpRecord) -> Result<(), AppError> {
     // (bg mirror): mirror the foreground catch-all — an
     // `ApplyOp` / `ReplayApplyOp` in the background queue is a dispatch
-    // bug (#2896: both are foreground-only). Promote
+    // bug (both are foreground-only). Promote
     // to error level and return `Err(Validation)` so the bg
     // consumer's outcome inspection bumps `bg_errors`.
     //
@@ -1457,7 +1433,7 @@ mod tests {
     ///
     /// - `A1`..`A3`, `CC` and `BB` on page `PP`; `BB` sits under `CC` and was
     ///   rolled up under it before its `page_id` was stamped, which left the
-    ///   `(CC → T1)` row stranded under a key no member rolls up to (#3842);
+    ///   `(CC → T1)` row stranded under a key no member rolls up to;
     /// - `N1` on `NP`, a page nested under `A3`;
     /// - `K1` under `KK`, a subtree with no page, keyed on `KK`;
     /// - `RR` on page `QQ`, not a member, waiting on `A3` to become linkable;

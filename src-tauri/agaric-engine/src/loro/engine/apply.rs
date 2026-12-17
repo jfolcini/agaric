@@ -9,13 +9,12 @@ use super::*;
 
 impl LoroEngine {
     /// The one routing from a `CreateBlock` payload to the tree, shared by
-    /// the via-loro apply and `merge::engine_apply` so they cannot drift
-    /// (#4783).
+    /// the via-loro apply and `merge::engine_apply` so they cannot drift.
     ///
-    /// #400: new ops carry a 0-based `index`; pre-#400 ops carry the legacy
+    /// New ops carry a 0-based `index`; position-scheme ops carry the legacy
     /// sparse `position` (mapped to a slot); neither ⇒ append.
     ///
-    /// #4688: the append goes through the index path, past every current
+    /// The append goes through the index path, past every current
     /// sibling. Routing it through the legacy sort as `i64::MAX` tied it
     /// against every earlier bare append (they all carry `i64::MAX`) and fell
     /// through to the block-id tiebreak — random inside one millisecond, so a
@@ -78,7 +77,7 @@ impl LoroEngine {
             Some(position),
         )
     }
-    /// New-scheme create (#400): insert `block_id` at the 0-based sibling
+    /// New-scheme create: insert `block_id` at the 0-based sibling
     /// `index` among `parent_id`'s children via Loro's fractional index. No
     /// `position` meta is written — sibling order is the fractional index and
     /// the SQL `position` column is the projected dense rank.
@@ -91,7 +90,7 @@ impl LoroEngine {
         index: usize,
     ) -> Result<(), AppError> {
         // `index` is a live-sibling slot from the frontend; translate to a tree
-        // slot so soft-deleted siblings don't shift the placement (#400).
+        // slot so soft-deleted siblings don't shift the placement.
         let parent = self.tree_parent_readonly(parent_id);
         let tree_slot = self.live_tree_slot(parent, index, self.node_for(block_id));
         self.create_block_impl(block_id, block_type, content, parent_id, tree_slot, None)
@@ -100,7 +99,7 @@ impl LoroEngine {
     /// Siblings rank by their position in `sql_positions`, ahead of the legacy
     /// sort key [`Self::apply_create_block`] reads alone: a later move leaves
     /// that key stale, and a sibling created under the fractional index has
-    /// none (#5670).
+    /// none.
     pub fn apply_seed_block(
         &mut self,
         block_id: &str,
@@ -144,7 +143,7 @@ impl LoroEngine {
             Some(position),
         )
     }
-    /// Fixture seam (#6527): the node [`Self::apply_create_block`] leaves, at a
+    /// Fixture seam: the node [`Self::apply_create_block`] leaves, at a
     /// tree `slot` the caller already knows. That create finds its slot by
     /// reading every sibling, so seeding the tens of thousands of root pages
     /// of a page-heavy vault through it is quadratic.
@@ -186,7 +185,7 @@ impl LoroEngine {
     ) -> Result<(), AppError> {
         // Re-apply path: node exists — update meta + content, reparent to slot.
         if let Some(node) = self.node_for(block_id) {
-            // Mirror the move path (#1527): when the requested parent is not
+            // Mirror the move path: when the requested parent is not
             // yet in the engine (a re-applied `CreateBlock` arriving while its
             // parent is transiently absent), DON'T resolve it to root — that
             // would yank an already-correctly-parented subtree to the root.
@@ -251,8 +250,7 @@ impl LoroEngine {
 
         // `content` is a LoroText container, not a scalar — that's
         // the headline win of the migration (character-level merge).
-        // `LoroText::insert` takes Unicode-scalar offsets per
-        // SPIKE-REPORT.md §4.3 / notebook Q10.
+        // `LoroText::insert` takes Unicode-scalar offsets.
         let content_text: LoroText = meta
             .insert_container(FIELD_CONTENT, LoroText::new())
             .map_err(|e| {
@@ -292,7 +290,7 @@ impl LoroEngine {
         block_id: &str,
         new_content: &str,
     ) -> Result<(), AppError> {
-        // Content-only read (#2200): the diff-splice only needs the block's
+        // Content-only read: the diff-splice only needs the block's
         // current `content` string, so use the lean `read_block_content`
         // reader that skips the full-`read_block` extras (parent `get_meta`
         // + O(K) sibling-rank scan) on this keystroke hot path. The returned
@@ -348,7 +346,7 @@ impl LoroEngine {
     /// scalars, insert `replacement`".
     ///
     /// Offset semantics: Unicode scalar (USV) indices, matching
-    /// `LoroText::splice` (per SPIKE-REPORT.md §4.3 / notebook Q10).
+    /// `LoroText::splice`.
     pub fn apply_edit_content(
         &mut self,
         block_id: &str,
@@ -386,12 +384,12 @@ impl LoroEngine {
     /// Soft-delete a block — mirrors the production `DeleteBlock` op.
     /// Stores the real `deleted_at` timestamp (epoch-ms as a decimal
     /// string — what production writes via the originating op's
-    /// `created_at.to_string()`; #668) on the seed's block map, so the
+    /// `created_at.to_string()`) on the seed's block map, so the
     /// value is **lossless across sync**: a peer that imports this doc
     /// reads the same timestamp back via [`Self::read_deleted_at`] and
-    /// re-derives the SQL descendant cascade + restore cohort from it
-    /// (Phase 2 — was a fixed marker that collapsed every
-    /// delete onto one timestamp, breaking cross-peer cohort identity).
+    /// re-derives the SQL descendant cascade + restore cohort from it (a
+    /// fixed marker would collapse every delete onto one timestamp, breaking
+    /// cross-peer cohort identity).
     /// Concurrent delete/restore converge on the `deleted_at` slot via
     /// Loro's per-key LWW.
     ///
@@ -433,7 +431,7 @@ impl LoroEngine {
     /// data-destructive vs the prior tree state (unlike a create, which had
     /// no prior home). `None` is an explicit move to top-level (root).
     ///
-    /// **Legacy op-replay path** (pre-#400 ops carrying a 1-based `position`).
+    /// **Legacy op-replay path** (position-scheme ops carrying a 1-based `position`).
     /// It writes the `i64` `FIELD_POSITION` meta and derives a fractional slot
     /// via `Self::legacy_slot` so a replayed historical op reproduces the old
     /// `ORDER BY position ASC, id ASC`. New ops carry a 0-based slot and go
@@ -462,7 +460,7 @@ impl LoroEngine {
         };
         self.move_block_impl(block_id, node, target, slot)
     }
-    /// New-scheme move (#400): re-place `block_id` at the 0-based sibling
+    /// New-scheme move: re-place `block_id` at the 0-based sibling
     /// `index` under `new_parent_id` via Loro's fractional index. The `index`
     /// is an insertion slot among the *other* children (the moved node is
     /// excluded), matching `LoroTree::mov_to` semantics. No `position` meta.
@@ -478,7 +476,7 @@ impl LoroEngine {
         let target = self.resolve_move_target(block_id, new_parent_id);
         // `index` is a live-sibling slot from the frontend; translate to a tree
         // slot (excluding the moved node) so soft-deleted siblings don't shift
-        // the placement (#400).
+        // the placement.
         let tree_slot = match target {
             Some(parent) => self.live_tree_slot(parent, index, Some(node)),
             None => index,
@@ -522,7 +520,7 @@ impl LoroEngine {
     /// cycles are blocked by the command-layer guard, so a rejection almost
     /// always means two peers concurrently reparented across each other and the
     /// merge produced a transient cycle that one side must drop. The skip is
-    /// counted in [`super::cycle_rejected_metrics`] (#1541) so a *spike* in
+    /// counted in [`super::cycle_rejected_metrics`] so a *spike* in
     /// cross-peer rejections is observable rather than buried in log noise.
     pub(super) fn move_block_impl(
         &mut self,
@@ -549,7 +547,7 @@ impl LoroEngine {
         match self.tree().mov_to(node, target, slot) {
             Ok(()) => {}
             Err(e) if is_cyclic_move(&e) => {
-                // Observability only (#1541): keep the skip (correct CRDT
+                // Observability only: keep the skip (correct CRDT
                 // behaviour — the node stays under its old parent), but count
                 // it so a cross-peer spike is distinguishable from log noise.
                 super::cycle_rejected_metrics::record(block_id);
@@ -688,7 +686,7 @@ impl LoroEngine {
     }
     /// Mirrors `AddTag` — associates `tag_id` with `block_id` in the
     /// `block_tags` map.  See the `BLOCK_TAGS_ROOT` docstring for the
-    /// name-keyed-map shape (#622 fix / #709 Phase 1) and the legacy
+    /// name-keyed-map shape and the legacy
     /// LoroList compatibility story.
     ///
     /// Idempotent: re-adding a tag already on the block is a no-op —
@@ -696,20 +694,20 @@ impl LoroEngine {
     /// the key already holds the same value; for legacy list slots the
     /// local contains-check bails. Matches the SQL `INSERT OR IGNORE
     /// INTO block_tags ...` semantics in `commands/tags.rs::
-    /// add_tag_inner`. Unlike the pre-#622 list push, the map insert is
+    /// add_tag_inner`. Unlike a list push, the map insert is
     /// also **convergent**: two peers concurrently adding the same tag
     /// write the same key and merge to one entry via per-key LWW.
     pub fn apply_add_tag(&mut self, block_id: &str, tag_id: &str) -> Result<(), AppError> {
         let tags_root: LoroMap = self.doc.get_map(BLOCK_TAGS_ROOT);
         match tags_slot(&tags_root, block_id, "add_tag")? {
             Some(TagsSlot::Map(tag_map)) => {
-                // #845: rename-aware re-key. A tag renamed after it was
+                // Rename-aware re-key. A tag renamed after it was
                 // added sits under its STALE name key; the tag being
                 // added may resolve to that same (now-freed) name. A
                 // plain `insert` at that key would CLOBBER the stale
                 // entry — destroying the renamed tag's association, which
                 // the next `reproject_block_tags_from_engine` then
-                // deletes from SQL (the #845 data loss). Migrate every
+                // deletes from SQL (a data loss). Migrate every
                 // stale-keyed entry on this block to its current name key
                 // first, so the colliding key is free for the new tag.
                 self.rekey_stale_tag_entries(block_id, &tag_map)?;
@@ -721,12 +719,12 @@ impl LoroEngine {
                 })?;
             }
             Some(TagsSlot::List(block_tags)) => {
-                // Legacy pre-#622 doc — keep the list shape in place
-                // (no structural migration before #709 Phase 2; see the
+                // Legacy list-shaped doc — keep the list shape in place
+                // (no structural migration; see the
                 // BLOCK_TAGS_ROOT docstring). Local dedupe check + push:
                 // a concurrent duplicate is still representable here,
                 // but `read_tags` flattens it and `apply_remove_tag`
-                // sweeps every occurrence, so it can no longer
+                // sweeps every occurrence, so it cannot
                 // resurrect a removed tag.
                 if list_contains_string(&block_tags, tag_id) {
                     return Ok(());
@@ -775,7 +773,7 @@ impl LoroEngine {
         }
         tag_id.to_string()
     }
-    /// #845: migrate any entry in a block's name-keyed tag map that sits
+    /// Migrate any entry in a block's name-keyed tag map that sits
     /// under a STALE key to the tag's CURRENT name key.
     ///
     /// The slot value is the `tag_id`; its key is the tag block's
@@ -794,7 +792,7 @@ impl LoroEngine {
     /// the same tag_id are moved; an entry already under its current key
     /// is untouched (no spurious op). Skips re-keying onto a key held by
     /// a DIFFERENT tag_id (that target is itself stale or a genuine
-    /// same-name coalesce — #709 LWW handles it on insert), and onto the
+    /// same-name coalesce — LWW handles it on insert), and onto the
     /// degraded raw-id key (unresolvable tag block — nothing to migrate).
     pub(super) fn rekey_stale_tag_entries(
         &self,
@@ -851,13 +849,13 @@ impl LoroEngine {
     /// `DELETE FROM block_tags ...` (which is itself idempotent — a
     /// DELETE matching zero rows is not an error).
     ///
-    /// #622: removal sweeps **every** stored occurrence of `tag_id`,
+    /// Removal sweeps **every** stored occurrence of `tag_id`,
     /// not the first match — for map-shaped slots that means every
     /// entry whose *value* is `tag_id` (a rename can leave the same
     /// tag_id under a stale-name key next to its current-name key; a
     /// key-only delete would leave the stale entry to resurrect the
     /// tag on reprojection), and for legacy list slots every duplicate
-    /// element a pre-fix concurrent add left behind. Matching by value
+    /// element a concurrent add left behind. Matching by value
     /// also means no name resolution is needed here at all.
     pub fn apply_remove_tag(&mut self, block_id: &str, tag_id: &str) -> Result<(), AppError> {
         let tags_root: LoroMap = self.doc.get_map(BLOCK_TAGS_ROOT);
@@ -904,11 +902,10 @@ impl LoroEngine {
         self.doc.commit();
         Ok(())
     }
-    /// Test-only: write the pre-#622 per-block tag structure — a raw
+    /// Test-only: write the legacy list-shaped per-block tag structure — a raw
     /// `LoroList` (possibly already containing duplicate elements) at
     /// the block's `block_tags` slot — so persistence-compat tests can
-    /// simulate docs written by pre-fix code. Production code paths
-    /// never create this shape any more.
+    /// simulate older docs. Production code paths never create this shape.
     #[cfg(test)]
     pub(crate) fn seed_legacy_tag_list(
         &mut self,
@@ -1052,7 +1049,7 @@ impl LoroEngine {
 
 #[cfg(test)]
 mod convergence_tests {
-    //! #2600 — the block-granularity edit convergence window.
+    //! The block-granularity edit convergence window.
     //!
     //! A block's `content` is a Loro `LoroText`. Production `EditBlock` ops
     //! carry the FULL new block text (`to_text`); each device lowers that into a

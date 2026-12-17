@@ -3,11 +3,10 @@
 
 use super::*;
 
-// #2621 (THE INVERSION): the three per-op `apply_*_attachment_tx` writers
-// (pure `attachments`-table SQL) moved DOWN into
-// `crate::apply::attachments`; `apply_op_tx` (also moved) calls them
-// there. The orphaned-attachment GC below is a background reconciliation task
-// (called from `task_handlers` / maintenance / the app) and stays app-side.
+// The three per-op `apply_*_attachment_tx` writers (pure `attachments`-table
+// SQL) live in `crate::apply::attachments`, where `apply_op_tx` calls them.
+// The orphaned-attachment GC below is a background reconciliation task
+// (called from `task_handlers` / maintenance / the app).
 
 /// Maximum number of attachment files inspected per batch before
 /// yielding the runtime. Bounding the chunk size prevents a vault with
@@ -21,7 +20,7 @@ pub(super) const CLEANUP_BATCH_SIZE: usize = 1000;
 /// pathologically large vaults.
 pub(super) const CLEANUP_BATCH_SLEEP_MS: u64 = 10;
 
-/// #3519 — filename prefix for a GC *quarantine* file.
+/// Filename prefix for a GC *quarantine* file.
 ///
 /// An orphan's bytes are `rename`d aside under this name while the GC asks,
 /// one last time, whether anything has come to reference the original path.
@@ -37,7 +36,7 @@ pub(super) const CLEANUP_BATCH_SLEEP_MS: u64 = 10;
 ///   separate boot-time sweep of its own.
 const GC_QUARANTINE_PREFIX: &str = ".agaric-gc-";
 
-/// #3325 — the filename shape both attachment-bytes writers leave on disk
+/// The filename shape both attachment-bytes writers leave on disk
 /// while a write is still in flight: `<final name>.tmp-<32 lower-case hex>`.
 ///
 /// `agaric_sync::sync_files::write_attachment_streaming` (the sync receive
@@ -74,30 +73,29 @@ const TRANSFER_TEMP_HEX_LEN: usize = 32;
 /// that is the margin for a slow or coarse-granularity filesystem clock, and
 /// costs only that a crash-stranded temp is reclaimed by a later pass rather
 /// than the very next one. The sync crate owns the timeout and this module no
-/// longer reads it (#4502); `reap_window_is_twenty_receive_timeouts` pins the
+/// longer reads it; `reap_window_is_twenty_receive_timeouts` pins the
 /// two together.
 pub const TRANSFER_TEMP_REAP_AFTER: std::time::Duration = std::time::Duration::from_secs(180 * 20);
 
-/// #4250 — how long a deleted attachment's bytes survive the sweep, in
+/// How long a deleted attachment's bytes survive the sweep, in
 /// milliseconds (the unit `op_log.created_at` is stored in).
 ///
-/// Since #1993/#3259 a `delete_attachment` removes only the row; this GC is
-/// the sole reclaimer of the bytes. It runs at boot, so the ordinary shape of
-/// "delete, restart, undo" was: bytes reclaimed on the way back in, and
-/// #3706's byte-existence guard refusing the undo the user reopened the app to
-/// perform. The refusal is honest, but the file is gone.
+/// A `delete_attachment` removes only the row; this GC is the sole reclaimer
+/// of the bytes. It runs at boot, so without a window the ordinary shape of
+/// "delete, restart, undo" would be: bytes reclaimed on the way back in, and
+/// the byte-existence guard refusing the undo the user reopened the app to
+/// perform.
 ///
-/// Seven days is a product decision, not a derivation — the maintainer's, on
-/// #4250. The horizon undo is *actually* bounded by is the op log, which
+/// Seven days is a product decision, not a derivation — the maintainer's
+/// (#4250). The horizon undo is *actually* bounded by is the op log, which
 /// compaction keeps for `agaric_sync::snapshot::DEFAULT_RETENTION_DAYS`
 /// (90); honouring that would hold every deleted attachment's bytes for a
-/// quarter, which is the unbounded-disk objection that made #3706 decline this
-/// fix in the first place. Seven days covers "I deleted the wrong file and
+/// quarter, an unbounded-disk cost. Seven days covers "I deleted the wrong file and
 /// noticed" without turning the vault into an append-only blob store, and it
 /// is the same floor `commands::compaction::MIN_RETENTION_DAYS` puts under a
 /// user-chosen op-log window.
 ///
-/// Past the window the undo still refuses through #3706's guard, which is what
+/// Past the window the undo still refuses through the byte-existence guard, which is what
 /// keeps the two halves honest: nothing here restores a row over bytes that
 /// are gone, it only stops the bytes from going for a while.
 pub const DELETED_ATTACHMENT_RETENTION_MS: i64 = 7 * 24 * 60 * 60 * 1000;
@@ -140,7 +138,7 @@ async fn undoable_deleted_paths(
 /// Does this file name have the in-flight-transfer temp shape?
 ///
 /// Deliberately exact rather than a loose `contains(".tmp")`: the GC's own
-/// [`GC_QUARANTINE_PREFIX`] files also end in `.tmp`, and #3519 depends on a
+/// [`GC_QUARANTINE_PREFIX`] files also end in `.tmp`, and the quarantine depends on a
 /// stranded quarantine file being walked and reclaimed as an orphan by the
 /// next pass. Requiring the marker to be followed by exactly
 /// [`TRANSFER_TEMP_HEX_LEN`] lower-case hex digits — the `{:032x}` the writers
@@ -187,8 +185,8 @@ fn gc_quarantine_path(full_path: &Path) -> PathBuf {
     ))
 }
 
-/// #3519 test-only rendezvous, fired at the exact instant that used to be
-/// unrecoverable: the authoritative write-pool re-check has just classified a
+/// Test-only rendezvous, fired at the exact instant the quarantine exists
+/// for: the authoritative write-pool re-check has just classified a
 /// file as an orphan, and not a single byte has moved yet.
 ///
 /// A test installs a sender here, commits a racing `attachments` row when the
@@ -238,7 +236,7 @@ async fn gc_race_rendezvous(relative_str: &str) {
 /// capture and unlinking shipped, or by any future code path that drops `fs_path` from a payload)
 /// and are unlinked.
 ///
-/// Concurrency / TOCTOU (#2032): this GC runs as a background JoinSet
+/// Concurrency / TOCTOU: this GC runs as a background JoinSet
 /// task (`run_background`) concurrently with the foreground apply path
 /// (`run_foreground`), which commits `AddAttachment` rows. A row+file
 /// committed AFTER the bulk reference load but BEFORE its file is
@@ -254,7 +252,7 @@ async fn gc_race_rendezvous(relative_str: &str) {
 ///      cannot lag the writer the way a read-replica snapshot can). The
 ///      file is unlinked only if it is STILL unreferenced per that
 ///      write-pool read.
-///   3. #3519: that re-check and the removal of the bytes are nonetheless
+///   3. That re-check and the removal of the bytes are nonetheless
 ///      two operations with nothing serialising a writer against the gap
 ///      between them, so the removal is not allowed to be destructive —
 ///      see the quarantine section below.
@@ -274,7 +272,7 @@ async fn gc_race_rendezvous(relative_str: &str) {
 /// Returns `Ok(())` always — failures are logged, never propagated,
 /// because a partial GC pass is strictly better than no GC pass.
 ///
-/// # Pool usage (#385, #2032)
+/// # Pool usage
 ///
 /// The set of referenced `fs_path`s is loaded **once** via a single
 /// `SELECT fs_path FROM attachments` on `read_pool` (the dedicated
@@ -289,12 +287,12 @@ async fn gc_race_rendezvous(relative_str: &str) {
 /// the (possibly slightly stale) set is RE-CHECKED with a single
 /// `SELECT 1 FROM attachments WHERE fs_path = ?` on the **write** pool
 /// before unlinking — this is the authoritative decision and closes the
-/// #2032 race where a concurrently-added attachment is missing from the
+/// race where a concurrently-added attachment is missing from the
 /// bulk snapshot. The blob-prune `DELETE`s run on the same write pool
 /// against the same `attachments` table, so the orphan decision and the
 /// blob prune share one consistent view.
 ///
-/// # Prune-before-unlink ordering (#3371)
+/// # Prune-before-unlink ordering
 ///
 /// An `attachment_blobs` row maps a `content_hash` to an `on_disk_path`,
 /// and `add_attachment` dedups fresh bytes onto that path. Every blob-row
@@ -310,15 +308,15 @@ async fn gc_race_rendezvous(relative_str: &str) {
 /// unlink is skipped — bytes are never removed while a mapping to them
 /// may still resolve.
 ///
-/// # Quarantine-before-destroy (#3519)
+/// # Quarantine-before-destroy
 ///
 /// The write-pool re-check above answers "is this path referenced?" at an
 /// instant, and the unlink acts on that answer at a later instant. Between
 /// them a writer carrying an *explicit* `fs_path` — a replicated peer
 /// `AddAttachment`, or the undo of a local `DeleteAttachment`, both of which
 /// re-insert a row straight from an op payload — can commit a reference to the
-/// path we are about to empty. (The ordinary local `add_attachment` can no
-/// longer get in: #3371 destroys the `attachment_blobs` mapping *before* the
+/// path we are about to empty. (The ordinary local `add_attachment` cannot
+/// get in: the GC destroys the `attachment_blobs` mapping *before* the
 /// re-check, so no dedup can mint a fresh reference to the path afterwards.)
 ///
 /// It is worth being precise about what can and cannot be fixed here, because
@@ -357,7 +355,7 @@ async fn gc_race_rendezvous(relative_str: &str) {
 /// file — and, on the failure path, orphan bytes surviving one extra pass.
 /// Nothing is serialised, and the writer is never held across I/O.
 ///
-/// # In-flight transfer temps (#3325)
+/// # In-flight transfer temps
 ///
 /// Everything above reasons about a file that either is or is not referenced
 /// by a row. A `*.tmp-<hex>` being written right now is neither: it is a file
@@ -365,7 +363,7 @@ async fn gc_race_rendezvous(relative_str: &str) {
 /// `attachments` row points at the final path, and the temp only becomes that
 /// path via `rename` once the last byte has landed. So no query this pass can
 /// run vouches for it, the bulk snapshot misses it, the write-pool re-check
-/// misses it, and even the #3519 post-quarantine confirmation misses it. The
+/// misses it, and even the post-quarantine confirmation misses it. The
 /// pass would take the bytes out from under an active writer — on Unix the
 /// writer keeps filling the now-unreachable inode, so the whole transfer is
 /// silently discarded and its publishing `rename` fails.
@@ -374,9 +372,9 @@ async fn gc_race_rendezvous(relative_str: &str) {
 /// [`TRANSFER_TEMP_REAP_AFTER`] so a temp stranded by a process kill is still
 /// reclaimed. See [`is_transfer_temp`] for why the match is exact rather than
 /// a loose `.tmp` test — the quarantine files above end in `.tmp` too, and
-/// #3519 depends on those *being* collected.
+/// the quarantine depends on those *being* collected.
 ///
-/// # Undo retention (#4250)
+/// # Undo retention
 ///
 /// Everything above decides whether a file is referenced. A file can also be
 /// unreferenced *and* needed — see [`DELETED_ATTACHMENT_RETENTION_MS`] for why.
@@ -388,7 +386,7 @@ async fn gc_race_rendezvous(relative_str: &str) {
 ///
 /// The bulk `attachment_blobs` prune above is deliberately NOT taught about
 /// the window. Undo needs the BYTES, not the mapping — the reverse re-inserts
-/// the `attachments` row from the op payload — and #3371's asymmetry says a
+/// the `attachments` row from the op payload — and the mapping asymmetry says a
 /// mapping pruned while its file survives costs one redundant re-copy on the
 /// next ingest of those bytes, which is the self-healing direction.
 ///
@@ -416,7 +414,7 @@ pub async fn cleanup_orphaned_attachments(
         return Ok(());
     }
 
-    // #2032: load the referenced-path set BEFORE collecting the on-disk
+    // Load the referenced-path set BEFORE collecting the on-disk
     // file list, so the reference snapshot is at least as fresh as the
     // file list (never staler). If the order were reversed, a file
     // committed between the walk and the load would be in `files` but
@@ -424,7 +422,7 @@ pub async fn cleanup_orphaned_attachments(
     // window. (The per-file write-pool re-check below is the actual
     // correctness guarantee; this ordering merely narrows the window.)
     //
-    // #385: load the full set of referenced `fs_path`s ONCE on the read
+    // Load the full set of referenced `fs_path`s ONCE on the read
     // pool, rather than issuing one write-pool `SELECT 1 WHERE fs_path = ?`
     // per walked file. The read pool (when configured) keeps this off the
     // single SQLite writer; falling back to the write pool preserves the
@@ -433,7 +431,7 @@ pub async fn cleanup_orphaned_attachments(
     // `fs_path` is stored as a relative, forward-slash path by attachment
     // ingest, which is the exact normalized shape we compute per walked
     // file below, so an in-memory `HashSet` membership test is
-    // byte-equivalent to the old `WHERE fs_path = ?` comparison.
+    // byte-equivalent to a `WHERE fs_path = ?` comparison.
     let lookup_pool = read_pool.unwrap_or(pool);
     let Some(referenced_paths) = load_referenced_paths(lookup_pool).await else {
         return Ok(());
@@ -441,7 +439,7 @@ pub async fn cleanup_orphaned_attachments(
 
     let (files, exempted_temps) = walk_attachment_files(&attachments_root).await;
 
-    // #1993 Phase 1 — refcount-aware blob reconciliation. The file walk below
+    // Refcount-aware blob reconciliation. The file walk below
     // already implements the refcount-on-demand contract for BYTES: a blob
     // file is unlinked only when NO `attachments` row references its
     // `fs_path` (membership test against `referenced_paths`). A shared blob
@@ -453,7 +451,7 @@ pub async fn cleanup_orphaned_attachments(
     // is a single statement). Best-effort: a failure is logged, not
     // propagated, matching the "partial GC beats no GC" contract.
     //
-    // #3371 — this sweep runs BEFORE any unlink, not after. A blob row maps a
+    // This sweep runs BEFORE any unlink, not after. A blob row maps a
     // `content_hash` to an `on_disk_path`, and `add_attachment` dedups new
     // bytes onto that path (`SELECT on_disk_path FROM attachment_blobs WHERE
     // content_hash = ?`). Unlinking first and pruning afterwards leaves a
@@ -468,17 +466,15 @@ pub async fn cleanup_orphaned_attachments(
     // unreferenced) after this sweep; this bulk pass additionally covers rows
     // whose `on_disk_path` is not on disk at all and therefore never walked.
     //
-    // #3325 — it also runs BEFORE the "nothing to walk" early return, not
+    // It also runs BEFORE the "nothing to walk" early return, not
     // after. Rows whose path is not on disk at all are exactly the rows an
     // empty walk leaves behind, so the case where this sweep is the ONLY thing
-    // that can help is the case the early return used to skip. The #3325 temp
-    // exemption gave that hole a second entrance (a directory holding only
-    // in-flight temps now walks to zero candidates), which is what made it
-    // worth closing rather than noting.
+    // that can help is the case the early return would skip, including a
+    // directory holding only in-flight temps (it walks to zero candidates).
     let pruned_blobs = prune_unreferenced_blob_rows(pool).await;
 
     // Safety check: even if the directory exists, there may be nothing to
-    // consider — every attachment already deleted, or (since #3325) every file
+    // consider — every attachment already deleted, or every file
     // present being written right now. Either way there is no candidate to
     // walk, so return; the blob sweep above has already run, which is the part
     // that still had work to do.
@@ -492,7 +488,7 @@ pub async fn cleanup_orphaned_attachments(
         return Ok(());
     }
 
-    // #4250: loaded AFTER the early return above so a vault with nothing to
+    // Loaded AFTER the early return above so a vault with nothing to
     // walk does not pay for it. Like the referenced-path load, a failure
     // aborts the pass: being unable to establish what must be kept is not a
     // licence to destroy it.
@@ -529,7 +525,7 @@ pub async fn cleanup_orphaned_attachments(
 
 /// Collects every regular file under `attachments_root` as an unlink
 /// candidate, returning them with the count of in-flight transfer temps the
-/// walk exempted (#3325).
+/// walk exempted.
 async fn walk_attachment_files(attachments_root: &Path) -> (Vec<PathBuf>, u64) {
     // Walk the attachments subtree iteratively (DFS via a Vec stack)
     // to avoid stack-recursion overhead on deeply nested layouts. We
@@ -537,7 +533,7 @@ async fn walk_attachment_files(attachments_root: &Path) -> (Vec<PathBuf>, u64) {
     // `CLEANUP_BATCH_SIZE` so a vault with thousands of attachments
     // does not block the materializer for seconds.
     let mut files: Vec<PathBuf> = Vec::new();
-    // #3325: in-flight transfer temps skipped by the walk. Counted, not just
+    // In-flight transfer temps skipped by the walk. Counted, not just
     // logged, because "no files to consider" and "the only files here are
     // being written right now" are different states and the pass must not
     // report the second as the first.
@@ -573,7 +569,7 @@ async fn walk_attachment_files(attachments_root: &Path) -> (Vec<PathBuf>, u64) {
                     if file_type.is_dir() {
                         dir_stack.push(path);
                     } else if file_type.is_file() {
-                        // #3325: an in-flight `*.tmp-<hex>` is a write in
+                        // An in-flight `*.tmp-<hex>` is a write in
                         // progress, not an orphan. It can never be referenced
                         // — the row naming it is committed only after the
                         // publishing rename — so every check this pass makes
@@ -669,9 +665,9 @@ struct CleanupCounters {
     scanned: u64,
     unlinked: u64,
     errors: u64,
-    /// #4250: candidates left alone because an undo can still name them.
+    /// Candidates left alone because an undo can still name them.
     retained: u64,
-    /// #3519: candidates whose bytes were quarantined and then handed back
+    /// Candidates whose bytes were quarantined and then handed back
     /// because a reference appeared after the orphan decision. A non-zero
     /// value is the scheme earning its keep, not a fault.
     restored: u64,
@@ -763,7 +759,7 @@ async fn process_walked_attachment(
     };
     let relative_str = relative_str_raw.replace('\\', "/");
 
-    // #385: in-memory membership test against the pre-loaded set
+    // In-memory membership test against the pre-loaded set
     // is the fast path. A hit means the file is referenced — keep
     // it without touching the DB.
     if referenced_paths.contains(&relative_str) {
@@ -771,7 +767,7 @@ async fn process_walked_attachment(
         return;
     }
 
-    // #4250: unreferenced, but still undoable. Ahead of the
+    // Unreferenced, but still undoable. Ahead of the
     // blob-mapping prune and the write-pool re-check by design.
     if undoable_deleted.contains(&relative_str) {
         counters.retained += 1;
@@ -789,7 +785,7 @@ async fn process_walked_attachment(
         return;
     }
 
-    // #3519 — the re-check above and the destruction of the bytes are
+    // The re-check above and the destruction of the bytes are
     // still two operations, and nothing serialises a writer against
     // the gap between them. So do not make the second operation
     // destructive: QUARANTINE, confirm, and only then destroy.
@@ -816,7 +812,7 @@ async fn prune_blob_row_for_path(
     full_path: &Path,
     counters: &mut CleanupCounters,
 ) -> bool {
-    // #3371: this file is an unlink CANDIDATE. Before we can remove
+    // This file is an unlink CANDIDATE. Before we can remove
     // its bytes we must first remove any `attachment_blobs` mapping
     // that would let a concurrent `add_attachment` dedup onto them.
     // The `NOT IN` guard makes the decision atomic against the single
@@ -872,7 +868,7 @@ async fn write_pool_confirms_orphan(
     full_path: &Path,
     counters: &mut CleanupCounters,
 ) -> bool {
-    // #2032: a MISS in the bulk snapshot is not authoritative —
+    // A MISS in the bulk snapshot is not authoritative —
     // the snapshot may have been loaded (a) before a concurrent
     // foreground `AddAttachment` committed, or (b) from a
     // read-replica that lags the writer. Re-check membership with
@@ -988,7 +984,7 @@ async fn confirm_orphan_after_quarantine(
 }
 
 /// Hands quarantined bytes back to their original name after a reference
-/// appeared during the orphan decision (#3519).
+/// appeared during the orphan decision.
 async fn restore_quarantined_bytes(
     quarantine: &Path,
     full_path: &Path,

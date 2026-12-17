@@ -8,7 +8,7 @@ use super::*;
 /// outline: one block per list item, heading,
 /// paragraph and fence, nested by the content column, headings owning what
 /// follows them. Logseq's continuation lines and `key:: value` property lines
-/// (#682) attach to the block indentation says owns them; a property with no
+/// attach to the block indentation says owns them; a property with no
 /// owner is dropped with a warning. Leading YAML frontmatter, and Logseq's
 /// `key:: value` lines before the first block, become page properties.
 /// Logseq's bookkeeping is read (`read_logseq_bookkeeping`) and its
@@ -25,7 +25,7 @@ pub fn parse_vault_markdown(content: &str) -> ParseOutput {
     parse_import(content, ParseMode::Import, true)
 }
 
-/// A Markdown file as an import reads it (#6277 decision 1): its blocks as a
+/// A Markdown file as an import reads it: its blocks as a
 /// paste reads text ([`parse_pasted_text`]), so a heading owns nothing, `- x`
 /// is a bulleted block and a bare `TODO` is text, but with the front matter
 /// and the `key:: value` lines before the first block the page's properties,
@@ -36,7 +36,7 @@ pub fn parse_markdown_file(content: &str) -> ParseOutput {
 }
 
 /// `text` less a leading byte order mark, which some editors and clients
-/// write: left in, it is text, and front matter after it is not read (#6277).
+/// write: left in, it is text, and front matter after it is not read.
 fn without_bom(text: &str) -> &str {
     text.strip_prefix('\u{feff}').unwrap_or(text)
 }
@@ -54,21 +54,21 @@ fn parse_import(content: &str, mode: ParseMode, keep_refs: bool) -> ParseOutput 
     // first also lets `body.lines()` and the indent calculation see clean
     // Lines without stray `\r` characters.
     // Tabs stay: `indent_columns` reads one to its tab stop, and a fence keeps
-    // its lines verbatim (#5160 follow-up, item 9).
+    // its lines verbatim.
     let normalized = without_bom(content)
         .replace("\r\n", "\n")
         .replace('\r', "\n");
 
-    // Capture + parse a leading YAML frontmatter block (#1432). The exporter
+    // Capture + parse a leading YAML frontmatter block. The exporter
     // (`export_page_markdown_inner`) emits page properties as scalar
-    // `key: value` lines between a `---` fence pair, but the importer
-    // historically *discarded* the whole block — an export↔import asymmetry.
-    // We now strip the block AND parse it into `(key, value)` pairs that the
-    // apply path stamps back onto the page block.
+    // `key: value` lines between a `---` fence pair, so the importer strips
+    // the block AND parses it into `(key, value)` pairs that the apply path
+    // stamps back onto the page block (discarding it would be an
+    // export↔import asymmetry).
     //
     // The fence may appear in two positions:
     //   1. At the very top of the file (the conventional Markdown / Logseq
-    //      frontmatter position, and Agaric's own export's since #6277 A1), or
+    //      frontmatter position, and Agaric's own export's), or
     //   2. Immediately after a leading `# Heading` line — the shape Agaric's
     //      older exports wrote (`# Title\n\n---\n…\n---\n\n`), which keep
     //      importing.
@@ -109,7 +109,7 @@ fn parse_import(content: &str, mode: ParseMode, keep_refs: bool) -> ParseOutput 
     }
 }
 
-/// Logseq's page properties (#5160 P3): the `key:: value` lines before the
+/// Logseq's page properties: the `key:: value` lines before the
 /// first block, blank lines between them included, each handed to `read` with
 /// its line's index. Returns the text after them. A bullet is the first block,
 /// even one reading `- :: value`, whose `-` is a valid key.
@@ -192,7 +192,7 @@ fn logseq_list_items(value: &str) -> Vec<String> {
     items
 }
 
-/// Read Logseq's bookkeeping lines on import (#5160 D14), each consumed: an
+/// Read Logseq's bookkeeping lines on import, each consumed: an
 /// `id:: <uuid>` is its block's anchor, so a `((uuid))` in the file resolves
 /// to the block, unless the block ends in an `^id` of its own; `heading::
 /// true` makes the block a heading one level below its outline level, as
@@ -258,7 +258,7 @@ fn logseq_ids(blocks: &[ParsedBlock], ends_in_code: &[bool]) -> std::collections
         .collect()
 }
 
-/// Parse a page's buffer, in the Document dialect (#5691), back into the
+/// Parse a page's buffer, in the Document dialect, back into the
 /// blocks it was rendered from. Where [`parse_logseq_markdown`] normalises a
 /// file from another tool, this keeps what the renderer wrote: `((ULID))`
 /// refs, spacing and the indentation of continuation lines. A blank line
@@ -280,7 +280,7 @@ pub fn parse_document_outline(content: &str) -> ParseOutput {
 }
 
 /// [`parse_document_outline`] for a buffer whose block ids travel beside the
-/// text (#5160 A): `id_lines` are the lines, counted from 1, that carry one.
+/// text: `id_lines` are the lines, counted from 1, that carry one.
 /// No `^ID` is read as an anchor, and a fence never crosses a line that
 /// carries an id: one left open ends before it, with a warning.
 pub fn parse_document_text(
@@ -321,14 +321,14 @@ fn source_outline(
     output
 }
 
-/// The page properties a source buffer opens with (#5160 S8), read into
+/// The page properties a source buffer opens with, read into
 /// `output` as an import reads them: YAML front matter at its very top, then
 /// Logseq `key:: value` lines, whose values read as a block's do
 /// ([`read_source_property_value`]). Each key is known by its line, counted
 /// from 1, and the first line no page property is read from is named in
 /// `output.frontmatter_refusal`: a page has no block to keep it in as text.
 /// Returns the buffer with their lines left blank, so a block after them
-/// names its line in the buffer (#5160 X3).
+/// names its line in the buffer.
 fn read_page_properties(normalized: &str, output: &mut ParseOutput) -> String {
     let mut refusal = None;
     // The front matter's lines, and the text after them.
@@ -376,21 +376,21 @@ fn read_page_properties(normalized: &str, output: &mut ParseOutput) -> String {
     format!("{}{rest}", "\n".repeat(read_lines))
 }
 
-/// Clipboard text as blocks (#5140): read as a Document buffer is (#6190), so
+/// Clipboard text as blocks: read as a Document buffer is, so
 /// text copied out of Agaric, which writes that dialect, pastes back as it
 /// was, but flattened past the import depth limit as an import is, with no
 /// page properties, and with a trailing ` ^word` that is not a block id kept
 /// as text. `- x` and `* x` are bulleted blocks, `1. x` a numbered one, `+ x`
-/// a plain one and `- [ ] x` a task (#5691 D2, D4). One grammar for every
-/// paste (#5160 S3): a README or an LLM answer gives the blocks its headings,
+/// a plain one and `- [ ] x` a task. One grammar for every
+/// paste: a README or an LLM answer gives the blocks its headings,
 /// paragraphs, list items and fences are.
 pub fn parse_pasted_text(text: &str) -> Vec<ParsedBlock> {
     read_pasted_text(text).blocks
 }
 
 /// [`parse_pasted_text`] with the warnings of what it read lossily, such as a
-/// Tasks signifier it kept as text (#6277 D2). A front matter block at byte 0,
-/// which a page copy opens with, is no block, with one warning (#6277 E4); its
+/// Tasks signifier it kept as text. A front matter block at byte 0,
+/// which a page copy opens with, is no block, with one warning; its
 /// lines stay blank, so a block after it names its own line.
 pub fn read_pasted_text(text: &str) -> ParseOutput {
     // The front matter fence and its line count are measured on the normalized text,
@@ -427,9 +427,9 @@ pub fn verbatim_block(content: String, depth: usize) -> ParsedBlock {
 
 /// `content` less a leading byte order mark and its `# {title}` line, the
 /// first line or the first after a leading front matter: Agaric's own export
-/// writes the page title as one, after the front matter (#6277 A1) or, in an
+/// writes the page title as one, after the front matter or, in an
 /// older export, before it, and an import derives the title from the file
-/// name, so the line would come back as a block repeating it (#5160 S6). Any
+/// name, so the line would come back as a block repeating it. Any
 /// other line is kept.
 pub fn strip_title_heading<'a>(content: &'a str, title: &str) -> std::borrow::Cow<'a, str> {
     let content = without_bom(content);
@@ -491,7 +491,7 @@ fn parse_outline(
 }
 
 /// [`parse_block_lines`], which on import strips each `((uuid))` reference
-/// but one naming a block of the text by its Logseq `id::` line (#5160 D14),
+/// but one naming a block of the text by its Logseq `id::` line,
 /// or every one when `keep_refs`. The line may come after the reference, so a
 /// text holding both is read twice.
 fn read_blocks(

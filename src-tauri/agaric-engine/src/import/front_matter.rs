@@ -4,10 +4,10 @@ use super::*;
 use agaric_core::text_utils::strip_yaml_quotes;
 
 /// Excise a leading YAML frontmatter block from already-EOL-normalized
-/// markdown and parse it into page-property pairs (#1432).
+/// markdown and parse it into page-property pairs.
 ///
 /// Returns the markdown with the fenced block removed; `frontmatter`,
-/// `list_items` (#2829 — real item boundaries for sequence-valued keys) and
+/// `list_items` (real item boundaries for sequence-valued keys) and
 /// `warnings` are appended in place. Two fence positions are accepted (see
 /// the call site): the very top of the file, or immediately after a single
 /// leading `# Heading` line (Agaric's older export shape). In the latter case
@@ -55,7 +55,7 @@ pub(super) fn strip_frontmatter<'a>(
         // immaterial — the line-based parser skips blanks.
         let trimmed_rest = rest.trim_start_matches('\n');
         if trimmed_rest.starts_with("---") {
-            // #1917 — parse the candidate fence into SCRATCH buffers first.
+            // Parse the candidate fence into SCRATCH buffers first.
             // A legitimate Logseq/Obsidian note can begin with an ATX heading
             // (`# Something`) of genuine content, then later carry a `---…---`
             // pair that is a thematic break / section divider, not page
@@ -106,7 +106,7 @@ pub fn front_matter_fence(slice: &str) -> Option<(&str, usize)> {
 }
 
 /// Parse a YAML inline flow sequence (`[a, b, "c, d"]`) into its individual
-/// items, IN ORDER (#1917, item boundaries preserved for #2829). Items are
+/// items, IN ORDER, item boundaries preserved. Items are
 /// split on top-level commas (commas inside a quoted item do NOT split), each
 /// item is trimmed and unquoted via [`flow_item`], and empty items are
 /// dropped.
@@ -183,8 +183,8 @@ fn flow_item(raw: &str) -> String {
 }
 
 /// One inline front-matter scalar, unquoted. A double-quoted value also loses
-/// the `\\`, `\r` and `\n` escapes the exporter's `yaml_scalar_emit` writes
-/// (#6325); any other backslash stays as written.
+/// the `\\`, `\r` and `\n` escapes the exporter's `yaml_scalar_emit` writes;
+/// any other backslash stays as written.
 fn front_matter_scalar(raw: &str) -> String {
     let Some(inner) = raw.strip_prefix('"').and_then(|s| s.strip_suffix('"')) else {
         return strip_yaml_quotes(raw).to_string();
@@ -207,7 +207,7 @@ fn front_matter_scalar(raw: &str) -> String {
     out
 }
 
-/// One open YAML block scalar (#1590). When a key line ends with a `|` / `>`
+/// One open YAML block scalar. When a key line ends with a `|` / `>`
 /// indicator, the subsequent MORE-INDENTED lines are continuation content
 /// belonging to that key — valid YAML, NOT invalid top-level lines. They are
 /// captured here, joined into a single scalar value, and committed on the
@@ -261,7 +261,7 @@ fn commit_block(
     }
 }
 
-/// One open YAML block-style sequence (#1917): a `key:` line with no inline
+/// One open YAML block-style sequence: a `key:` line with no inline
 /// value, followed by `- item` lines. Items are collected here and committed
 /// as a single comma-joined scalar — the same canonical representation the
 /// inline flow-sequence (`[a, b]`) path produces — so block-style and flow
@@ -290,9 +290,9 @@ pub(super) struct FrontmatterScan<'a> {
     /// The line each key was read from.
     pub(super) key_lines: std::collections::HashMap<String, usize>,
     /// The first line no page property is read from, and why: an import
-    /// skips it, and a source buffer's save refuses it (#5160 S8).
+    /// skips it, and a source buffer's save refuses it.
     pub(super) unread: Option<(usize, String)>,
-    /// A file's front matter, which reads the [`FILE_KEYS`] (#6277 G3).
+    /// A file's front matter, which reads the [`FILE_KEYS`].
     file: bool,
 }
 
@@ -327,7 +327,7 @@ impl<'a> FrontmatterScan<'a> {
     /// joining its items into a comma-separated scalar. A sequence with no
     /// items (`key:` with nothing following) commits as an empty scalar,
     /// matching the prior `key:` (empty value) behaviour. The unjoined items
-    /// are ALSO recorded into `list_items` (#2829) so a consumer needing exact
+    /// are ALSO recorded into `list_items` so a consumer needing exact
     /// item boundaries (an item may itself contain a literal comma) doesn't
     /// have to re-split the lossy joined scalar.
     fn commit_seq(&mut self, seq: PendingSeq) {
@@ -424,7 +424,7 @@ impl<'a> FrontmatterScan<'a> {
             self.key_lines.insert(key.to_string(), self.line);
         }
         let value_trimmed = value_raw.trim();
-        // Block-scalar indicator (#1590): `key: |`, `key: >`, with optional
+        // Block-scalar indicator: `key: |`, `key: >`, with optional
         // chomping (`-`/`+`) and/or a one-digit indentation indicator, e.g.
         // `|-`, `>+`, `|2`, `>2-`. The subsequent more-indented lines are the
         // value and must not be mis-counted as invalid. Open a block instead
@@ -439,10 +439,10 @@ impl<'a> FrontmatterScan<'a> {
             });
             return;
         }
-        // Inline flow-sequence syntax (`[a, b]`) — #1917. The exporter writes
+        // Inline flow-sequence syntax (`[a, b]`). The exporter writes
         // `aliases: [..]` / `tags: [..]` as YAML flow sequences, so dropping
-        // them (the pre-fix behaviour) silently lost every exported alias/tag
-        // on re-import. Committed exactly like a block-style sequence: the
+        // them would silently lose every exported alias/tag on re-import.
+        // Committed exactly like a block-style sequence: the
         // items join into a single canonical scalar (`a, b`) — the SAME shape
         // a re-export of the resulting text property would emit — so the value
         // round-trips through the existing single-value property storage
@@ -468,7 +468,7 @@ impl<'a> FrontmatterScan<'a> {
 
         let value = front_matter_scalar(value_trimmed);
         // An empty inline value (`key:`) may be the header of a block-style
-        // sequence whose `- item` elements follow on subsequent lines (#1917).
+        // sequence whose `- item` elements follow on subsequent lines.
         // Open a pending sequence keyed on this line; `absorb_sequence_item`
         // appends to it, and the next non-sequence line (or end of input)
         // commits it. A `key:` with no following `- item` lines commits as an
@@ -514,7 +514,7 @@ impl<'a> FrontmatterScan<'a> {
     }
 }
 
-/// Parse a leading YAML frontmatter block into page-property pairs (#1432).
+/// Parse a leading YAML frontmatter block into page-property pairs.
 ///
 /// This is a deliberately HAND-ROLLED parser over a fixed YAML *subset* — not
 /// a general YAML implementation — chosen to avoid pulling in a YAML crate for
@@ -563,7 +563,7 @@ pub(super) fn scan_frontmatter<'a>(
             continue;
         }
         // A bare `- item` line is a YAML block-sequence element belonging to a
-        // preceding `key:` with no inline value (#1917).
+        // preceding `key:` with no inline value.
         if line.starts_with("- ") || line == "-" {
             scan.absorb_sequence_item(line);
             continue;
@@ -579,7 +579,7 @@ pub(super) fn scan_frontmatter<'a>(
     scan
 }
 
-/// Parsed YAML block-scalar header (#1590): the `|` / `>` indicator after a
+/// Parsed YAML block-scalar header: the `|` / `>` indicator after a
 /// `key:`, with optional chomping and indentation indicators.
 pub(super) struct BlockScalarSpec {
     /// `true` for a folded block (`>`); `false` for a literal block (`|`).

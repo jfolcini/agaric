@@ -3,8 +3,8 @@
 
 use super::*;
 
-/// The `block_properties` key under which a block's list style is stored
-/// (#4552). Mirrors `LIST_STYLE_KEY` in `src/lib/list-style.ts`.
+/// The `block_properties` key under which a block's list style is stored.
+/// Mirrors `LIST_STYLE_KEY` in `src/lib/list-style.ts`.
 ///
 /// Deliberately NOT a member of `FRONTMATTER_RESERVED_KEYS`: the exporter
 /// suppresses the `listStyle:: …` property LINE (because the emitted `- ` /
@@ -21,7 +21,7 @@ pub const LIST_STYLE_BULLET: &str = "bullet";
 /// The `listStyle` value an `N. ` marker implies.
 pub const LIST_STYLE_ORDERED: &str = "ordered";
 
-/// #4552 slice 4 — split a leading markdown list marker off a block's text,
+/// Split a leading markdown list marker off a block's text,
 /// returning the [`LIST_STYLE_BULLET`] / [`LIST_STYLE_ORDERED`] value it
 /// implies and the remaining text.
 ///
@@ -53,7 +53,7 @@ pub(super) fn split_list_marker(text: &str) -> Option<(&'static str, &str)> {
     None
 }
 
-/// #4552 slice 4 — `true` when a writer must backslash-escape `text` (a
+/// `true` when a writer must backslash-escape `text` (a
 /// block's FIRST line) so it does not read back as a list marker.
 ///
 /// A `listStyle: none` block whose content literally begins with `- ` or
@@ -71,7 +71,7 @@ pub fn needs_list_marker_escape(text: &str) -> bool {
     split_list_marker(text.trim_start_matches('\\')).is_some()
 }
 
-/// #4552 slice 4 — classify a block line's text (already stripped of the
+/// Classify a block line's text (already stripped of the
 /// outline `- ` bullet) into its [`LIST_STYLE_KEY`] value and its bare text.
 ///
 /// Reverses [`needs_list_marker_escape`]'s escape first: a leading `\` whose
@@ -79,7 +79,7 @@ pub fn needs_list_marker_escape(text: &str) -> bool {
 /// removed, yielding a style-less block whose text keeps its literal marker.
 /// Only then is a real marker consumed. An ordinary line beginning with `\`
 /// (a LaTeX command, say) is left verbatim, exactly as the continuation-line
-/// un-escape (#2716) does.
+/// un-escape does.
 pub fn split_block_list_marker(text: &str) -> (Option<&'static str>, &str) {
     if let Some(rest) = text.strip_prefix('\\')
         && needs_list_marker_escape(rest)
@@ -92,7 +92,7 @@ pub fn split_block_list_marker(text: &str) -> (Option<&'static str>, &str) {
     }
 }
 
-/// The `todo_state` each checkbox stands for (#5140, #5160 D6), on every
+/// The `todo_state` each checkbox stands for, on every
 /// surface. The alphabet is the frontend's (`TASK_MARKER_TO_STATE` in
 /// `src/lib/task-states.ts`); the first character listed for a state is the
 /// one the renderer writes.
@@ -150,7 +150,7 @@ pub(super) fn split_block_task_marker(text: &str) -> (Option<&'static str>, &str
 }
 
 /// The Logseq and Org task keywords an import reads at the start of a bullet's
-/// text (#5160 D7), and the `todo_state` each stands for. Typing, paste and
+/// text, and the `todo_state` each stands for. Typing, paste and
 /// Edit as Markdown keep them as words.
 const TASK_KEYWORDS: [(&str, &str); 12] = [
     ("TODO", "TODO"),
@@ -199,7 +199,7 @@ fn split_org_priority(text: &str) -> Option<(&'static str, &str)> {
 /// `true` when `text`, a block's first line after its markers, reads as a
 /// task keyword or a priority cookie under the outline reading, which
 /// removes the backslash Agaric's old Logseq-style export wrote before one
-/// (decision 3, #6277: no writer writes it now). It looks past a leading run
+/// (no writer writes it now). It looks past a leading run
 /// of backslashes, as [`needs_task_marker_escape`] does, so the escape is
 /// injective. The Document reading reads no keyword.
 pub(super) fn needs_task_syntax_escape(text: &str) -> bool {
@@ -318,7 +318,7 @@ fn is_org_time(token: &str) -> bool {
         .all(|time| chrono::NaiveTime::parse_from_str(time, "%H:%M").is_ok())
 }
 
-/// The signifiers of the Obsidian Tasks plugin (#6277 D2). Each starts a
+/// The signifiers of the Obsidian Tasks plugin. Each starts a
 /// field of a task line; [`task_field`] reads some of them, and the rest
 /// (`🛫`, `➕`, `❌`, `🆔`, `⛔`, `🏁`) stay text.
 const TASK_SIGNIFIERS: [char; 15] = [
@@ -333,7 +333,7 @@ pub(super) struct TaskFields {
     pub(super) unread: usize,
 }
 
-/// The Tasks fields at the end of a task's first line (#6277 D2), before an
+/// The Tasks fields at the end of a task's first line, before an
 /// optional ` ^anchor`: each signifier and the text up to the next one is a
 /// field. One [`task_field`] reads leaves the text, with the one space before
 /// the first; any other stays, counted. A signifier after a `\` is text, the
@@ -413,7 +413,7 @@ fn unescape_task_signifiers(text: &str) -> String {
     unescaped
 }
 
-/// The Tasks signifier a task's `key` and `value` are written as (#6277 D3),
+/// The Tasks signifier a task's `key` and `value` are written as,
 /// in [`TASK_SIGNIFIER_KEYS`]' order, or `None` when it would not read back
 /// as that value (`task_field`), which keeps its `key::` line.
 pub fn task_signifier(key: &str, value: &str, done: bool) -> Option<String> {
@@ -444,7 +444,7 @@ pub const TASK_SIGNIFIER_KEYS: [&str; 5] = [
     "completed_at",
 ];
 
-/// `line`, a task's first line, with `signifiers` at its end (#6277 D3). Its
+/// `line`, a task's first line, with `signifiers` at its end. Its
 /// own signifiers are escaped when it would not read back as written with
 /// them, its fields as `signifiers`, and no signifier left unread.
 pub fn write_task_fields(line: &str, signifiers: &[String], done: bool) -> String {
@@ -465,7 +465,7 @@ pub fn write_task_fields(line: &str, signifiers: &[String], done: bool) -> Strin
     joined(&escape_task_signifiers(line))
 }
 
-/// The field a Tasks `signifier` and its `value` give (#6277 D2, #6033 Q10):
+/// The field a Tasks `signifier` and its `value` give:
 /// `📅` the due date, `⏳` the scheduled date, `✅` a done task's
 /// `completed_at` (only a done task holds one), a priority signifier its
 /// level and `🔁 every …` its `repeat` rule. `None` for any other.
@@ -554,7 +554,7 @@ pub(super) static TRAILING_ANCHOR_RE: LazyLock<Regex> = LazyLock::new(|| {
 
 /// `true` when a buffer must backslash-escape `line`, a code line, so it
 /// does not read back as a line that ends its block's fence: the anchor line,
-/// or a bullet carrying a block's anchor (#5160 D5). It looks past leading
+/// or a bullet carrying a block's anchor. It looks past leading
 /// whitespace and backslashes, as [`needs_list_marker_escape`] does, so the
 /// escape is injective.
 pub fn needs_anchor_line_escape(line: &str) -> bool {

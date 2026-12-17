@@ -20,14 +20,13 @@
 //! actively touch one or two during a session, so we don't pre-spin
 //! engines for unused spaces.
 //!
-//! ## Concurrency (#2205)
+//! ## Concurrency
 //!
 //! Locking is sharded per space so CRDT work on DIFFERENT spaces runs
-//! concurrently — peer B's sync of space Y no longer waits behind peer
-//! A's export of space X (the pre-#2205 single
-//! `Mutex<HashMap<SpaceId, LoroEngine>>` serialized every engine
-//! operation process-wide, and #2188 made the long CPU-bound
-//! export/import passes hold that one lock inside `block_in_place`):
+//! concurrently — peer B's sync of space Y does not wait behind peer
+//! A's export of space X (a single `Mutex<HashMap<SpaceId, LoroEngine>>`
+//! would serialize every engine operation process-wide, including the long
+//! CPU-bound export/import passes inside `block_in_place`):
 //!
 //! * an **outer map mutex** — `Mutex<HashMap<SpaceId,
 //!   Arc<Mutex<LoroEngine>>>>` — guards only the map structure
@@ -36,7 +35,7 @@
 //!   acquired or held, and NEVER across CRDT work;
 //! * one **inner engine mutex per space** — held for the duration of a
 //!   single engine operation, including the CPU-bound export/import
-//!   passes running under `block_in_place` (#2188). Same-space
+//!   passes running under `block_in_place`. Same-space
 //!   operations therefore serialize exactly as before.
 //!
 //! ### Lock discipline
@@ -59,7 +58,7 @@
 //! map. The in-flight operation completes against the detached engine,
 //! whose state drops with the last `Arc` clone. The outcome is
 //! identical to the op having completed immediately BEFORE the
-//! clear/replace under the old whole-map mutex — its engine state is
+//! clear/replace under a whole-map mutex — its engine state is
 //! discarded either way — and a detached engine can never be
 //! re-inserted: [`for_space`](LoroEngineRegistry::for_space) only ever
 //! lazy-creates FRESH engines via a get-or-insert performed atomically
@@ -86,15 +85,15 @@ use agaric_store::space::SpaceId;
 
 /// A per-space engine slot: the map stores `Arc<Mutex<LoroEngine>>` so
 /// the (long) engine critical section is taken WITHOUT the map lock —
-/// see the module-level Concurrency section (#2205).
+/// see the module-level Concurrency section.
 ///
-/// `pub(crate)` so the #2604 rollback [`RevertLog`](crate::loro::revert::RevertLog)
+/// `pub(crate)` so the rollback [`RevertLog`](crate::loro::revert::RevertLog)
 /// can hold the same `Arc` a mutation was applied through and rewind it if the
 /// caller's SQL tx aborts — reverting the exact engine, even if the registry
 /// entry is later replaced/removed ("detached engines").
 pub(crate) type SharedEngine = Arc<Mutex<LoroEngine>>;
 
-/// #2201 — the spaces with a mutation not yet persisted, each under the stamp
+/// The spaces with a mutation not yet persisted, each under the stamp
 /// of its most recent mark.
 ///
 /// The saver captures a space's stamp when it collects the export, then
@@ -108,7 +107,7 @@ pub(crate) type SharedEngine = Arc<Mutex<LoroEngine>>;
 /// lock (module lock discipline).
 ///
 /// Shared, so that a transaction's rollback can mark the engines it rewinds
-/// without the registry (#6521).
+/// without the registry.
 #[derive(Default)]
 pub(crate) struct DirtySpaces {
     stamps: Mutex<HashMap<SpaceId, u64>>,
@@ -161,7 +160,7 @@ const CHECKPOINT_SETTLE: std::time::Duration = std::time::Duration::from_millis(
 /// device's UUID-v4 `device_id` so the engine's Loro `peer_id` is
 /// stable across the process lifetime.
 ///
-/// #2201 — PER-SPACE dirty tracking: a snapshot pass re-encodes ONLY the
+/// PER-SPACE dirty tracking: a snapshot pass re-encodes ONLY the
 /// spaces mutated since their last successful persist, instead of every
 /// registered space.
 ///
@@ -172,7 +171,7 @@ const CHECKPOINT_SETTLE: std::time::Duration = std::time::Duration::from_millis(
 /// engine before the write holds an older stamp and leaves the space dirty.
 /// [`with_engine`](Self::with_engine) marks only when its closure moved the
 /// op log, so the sync paths, which read every space and mostly import
-/// nothing new, leave clean spaces clean (#6525). A space stays dirty
+/// nothing new, leave clean spaces clean. A space stays dirty
 /// until [`save_all_engines`] SUCCESSFULLY persists it, at which point its
 /// flag is cleared — but only if it was not re-marked in the meantime
 /// (see [`clear_dirty_if_unchanged`](Self::clear_dirty_if_unchanged)), so a
@@ -181,25 +180,25 @@ const CHECKPOINT_SETTLE: std::time::Duration = std::time::Duration::from_millis(
 ///
 /// [`save_all_engines`]: crate::loro::snapshot::save_all_engines
 pub struct LoroEngineRegistry {
-    /// Outer map lock (#2205). Guards ONLY the `SpaceId -> Arc` map;
+    /// Outer map lock. Guards ONLY the `SpaceId -> Arc` map;
     /// engine work happens under the per-space inner mutex with this
     /// lock released. See the module-level lock discipline.
     inner: Mutex<HashMap<SpaceId, SharedEngine>>,
     dirty: Arc<DirtySpaces>,
-    /// #607 review: monotone counter bumped by `clear` and by
+    /// monotone counter bumped by `clear` and by
     /// [`evict_space`](Self::evict_space).
     ///
     /// `save_all_engines` collects O(1) doc handles, drops the registry
     /// lock, then persists the exports in one transaction. A
     /// drop of an engine whose `loro_doc_state` row was deleted with it that
     /// lands inside that collect→write span would otherwise let the saver
-    /// re-persist the dropped engine's state into the deleted row (the #779
+    /// re-persist the dropped engine's state into the deleted row (a
     /// resurrection, via the periodic tick or the `RunEvent::Exit` save). The
     /// saver captures this generation before collecting handles and re-checks
     /// it before it commits — a mismatch means the handles predate the drop
     /// and must not be persisted.
     generation: AtomicU64,
-    /// #792 — the Loro peer-id epoch every lazily-created engine derives
+    /// The Loro peer-id epoch every lazily-created engine derives
     /// its `PeerID` from (see [`crate::loro::engine::peer_id_for_epoch`]).
     ///
     /// `0` (the constructor default and the lifetime value for any vault
@@ -210,7 +209,7 @@ pub struct LoroEngineRegistry {
     /// instead of forking the `(peer, counter)` space against this device's
     /// pre-reset ops still held by peers.
     peer_epoch: AtomicU64,
-    /// #5712: the inbound sync sessions (live pulls and snapshot catch-ups)
+    /// The inbound sync sessions (live pulls and snapshot catch-ups)
     /// between their first import and the sweep that ends them. A session
     /// holds the ids its imports took out of a doc until then, so a sweep
     /// that ends one session leaves the ids alone while another is still in
@@ -274,7 +273,7 @@ impl LoroEngineRegistry {
         self.seeded.lock().clone()
     }
 
-    /// #5712: an inbound sync session starts importing docs, and so may hold
+    /// An inbound sync session starts importing docs, and so may hold
     /// ids it deferred until its sweep. The claim leaves the in-flight set when
     /// dropped, or in [`InboundSync::leave`], which also says whether it was the
     /// last one in flight.
@@ -285,17 +284,17 @@ impl LoroEngineRegistry {
         }
     }
 
-    /// #5712: how many inbound sync sessions hold a claim.
+    /// How many inbound sync sessions hold a claim.
     pub fn inbound_syncs_in_flight(&self) -> usize {
         self.inbound_syncs.load(Ordering::SeqCst)
     }
 
-    /// #792 — current peer-id epoch. See the field docs.
+    /// Current peer-id epoch. See the field docs.
     pub fn peer_epoch(&self) -> u64 {
         self.peer_epoch.load(Ordering::Acquire)
     }
 
-    /// #792 — install the peer-id epoch subsequent engine constructions
+    /// Install the peer-id epoch subsequent engine constructions
     /// derive their `PeerID` from. Called at boot with the `app_settings`
     /// value, before any engine exists. Engines already held by the
     /// registry are NOT re-keyed.
@@ -303,7 +302,7 @@ impl LoroEngineRegistry {
         self.peer_epoch.store(epoch, Ordering::Release);
     }
 
-    /// #607 review: current clear-generation. See the field docs —
+    /// current clear-generation. See the field docs —
     /// `save_all_engines` uses this to detect a `clear` or an
     /// [`evict_space`](Self::evict_space) racing its collect→write span.
     pub fn generation(&self) -> u64 {
@@ -319,7 +318,7 @@ impl LoroEngineRegistry {
 
     /// Whether a rollback has rewound an engine past ops a sync import added
     /// to it, and clear the answer; `put_back` restores it when the caller's
-    /// transaction did not commit (#6521).
+    /// transaction did not commit.
     ///
     /// An import writes the engine outside the write lock and saves its delta
     /// later. When a transaction that touched the engine first rolls back,
@@ -348,8 +347,8 @@ impl LoroEngineRegistry {
     }
 
     /// Whether no engine was rewound since `rewinds` was read, once every
-    /// transaction that wrote an engine has either committed or rewound it
-    /// (#6521). `false` when one has not within [`CHECKPOINT_SETTLE`].
+    /// transaction that wrote an engine has either committed or rewound it.
+    /// `false` when one has not within [`CHECKPOINT_SETTLE`].
     ///
     /// The caller holds the SQL write lock, so no transaction is between its
     /// first engine write and the end of its commit or rollback. One can still
@@ -367,19 +366,18 @@ impl LoroEngineRegistry {
         self.rewinds() == rewinds
     }
 
-    /// #2201 — number of spaces currently dirty (mutated since their last
+    /// Number of spaces currently dirty (mutated since their last
     /// successful persist).
     pub fn dirty_count(&self) -> usize {
         self.dirty.stamps.lock().len()
     }
 
-    /// #4100 test instrument — how many engine locks this registry has handed
+    /// Test instrument: how many engine locks this registry has handed
     /// out since it was created, through [`Self::for_space`],
     /// [`Self::for_space_recording`] and [`Self::with_engine`] (all of them
     /// take the engine from [`Self::engine_for`], which counts). So the delta
     /// across an operation is exactly that operation's acquisition count —
-    /// which is the property #540 states and #4100 is about, and which is
-    /// otherwise unobservable from outside the registry.
+    /// which is otherwise unobservable from outside the registry.
     ///
     /// Test-only: production code must not branch on an acquisition count.
     #[cfg(any(test, feature = "test-util"))]
@@ -387,13 +385,13 @@ impl LoroEngineRegistry {
         self.acquisitions.load(Ordering::Relaxed)
     }
 
-    /// #2201 — mark `space_id` dirty ([`DirtySpaces::mark`]). Called with no
+    /// Mark `space_id` dirty ([`DirtySpaces::mark`]). Called with no
     /// map or engine lock held.
     pub(crate) fn mark_dirty(&self, space_id: &SpaceId) {
         self.dirty.mark(space_id);
     }
 
-    /// #2201 — clear `space_id`'s dirty flag, but ONLY if it still carries
+    /// Clear `space_id`'s dirty flag, but ONLY if it still carries
     /// exactly `stamp` (the value the saver captured when it collected the
     /// export it just persisted). A `for_space` that re-marked the space
     /// after the capture overwrote the stamp with a strictly greater value,
@@ -414,11 +412,11 @@ impl LoroEngineRegistry {
     /// returning an owned RAII guard ([`EngineGuard`]) the caller can
     /// mutate the engine through.
     ///
-    /// #2205 — the outer map mutex is held only for the get-or-insert
+    /// The outer map mutex is held only for the get-or-insert
     /// (performed atomically, so racing callers can never install two
     /// engines for one space) and is dropped BEFORE this method blocks
     /// on the per-space engine mutex. Engine work on other spaces —
-    /// including CPU-bound export/import under `block_in_place` (#2188)
+    /// including CPU-bound export/import under `block_in_place`
     /// — is therefore never blocked by this call; only same-space
     /// operations serialize, on the engine's own lock.
     ///
@@ -435,7 +433,7 @@ impl LoroEngineRegistry {
     /// rejects the `device_id` — see that function's docs for the
     /// (extremely unlikely) Loro-internal failure mode.
     pub fn for_space(&self, space_id: &SpaceId, device_id: &str) -> Result<EngineGuard, AppError> {
-        // Block on the PER-SPACE lock only (#2205). `lock_arc` returns an
+        // Block on the PER-SPACE lock only. `lock_arc` returns an
         // owned guard that keeps the engine alive even if the map entry is
         // concurrently removed (`clear`) or replaced (`install_engine`) —
         // see "Detached engines" in the module docs.
@@ -444,7 +442,7 @@ impl LoroEngineRegistry {
     }
 
     /// Like [`for_space`](Self::for_space), but ALSO records a rollback
-    /// checkpoint into `revert` before returning the guard (#2604).
+    /// checkpoint into `revert` before returning the guard.
     ///
     /// This is the mutation-path variant the materializer's `apply_*_via_loro`
     /// handlers use so a speculative in-place engine apply can be rewound if the
@@ -499,7 +497,7 @@ impl LoroEngineRegistry {
     }
 
     /// Run `f` on `space_id`'s engine under its lock, and mark the space dirty
-    /// only if `f` moved its op log (#6525). An unknown space gets a fresh
+    /// only if `f` moved its op log. An unknown space gets a fresh
     /// empty engine, as [`Self::for_space`] gives it.
     ///
     /// A sync session reads every space and imports into most of them without
@@ -528,7 +526,7 @@ impl LoroEngineRegistry {
 
     /// Lookup-or-lazily-create the per-space engine `Arc`, returned with the
     /// outer map lock already released, so the caller takes only the
-    /// per-space engine lock (#2205).
+    /// per-space engine lock.
     fn engine_for(&self, space_id: &SpaceId, device_id: &str) -> Result<SharedEngine, AppError> {
         #[cfg(any(test, feature = "test-util"))]
         self.acquisitions.fetch_add(1, Ordering::Relaxed);
@@ -537,7 +535,7 @@ impl LoroEngineRegistry {
             if let Some(existing) = map.get(space_id) {
                 Arc::clone(existing)
             } else {
-                // #792: salt the deterministic peer id with the registry's
+                // Salt the deterministic peer id with the registry's
                 // current epoch so an engine lazily created after a snapshot
                 // RESET never reuses the pre-reset PeerID (epoch 0 == the
                 // legacy mapping, unchanged for never-reset vaults).
@@ -567,7 +565,7 @@ impl LoroEngineRegistry {
     /// — directly counterproductive for a path whose purpose is to *cut*
     /// snapshot churn. This accessor never lazily creates an engine: an
     /// unregistered space returns `None`, and the sender falls back to a
-    /// full snapshot for it. #2205: the read takes the per-space engine
+    /// full snapshot for it. The read takes the per-space engine
     /// lock (with the map lock already released), so it waits only on
     /// in-flight work for THIS space, never on other spaces'.
     pub fn loro_vv(&self, space_id: &SpaceId) -> Option<Vec<u8>> {
@@ -578,7 +576,7 @@ impl LoroEngineRegistry {
     /// `key`'s holders in `space_id`'s engine
     /// ([`LoroEngine::read_property_holders`]), none for a space with no
     /// engine, read as [`Self::loro_vv`] reads: without creating an engine or
-    /// marking the space dirty (#6236). The caller must hold no engine guard.
+    /// marking the space dirty. The caller must hold no engine guard.
     pub fn property_holders(
         &self,
         space_id: &SpaceId,
@@ -640,8 +638,8 @@ impl LoroEngineRegistry {
 
     /// The registered spaces whose engine holds `block_id`, tombstoned or
     /// not, in arbitrary order. Boot replay asks this when SQL no longer
-    /// names the block's space (#5647); an import's Pass D asks it before
-    /// sweeping a purged id (#5712). The caller must hold no engine guard.
+    /// names the block's space; an import's Pass D asks it before
+    /// sweeping a purged id. The caller must hold no engine guard.
     pub fn spaces_containing(&self, block_id: &str) -> Vec<SpaceId> {
         self.probe_engines(|engine| engine.contains_block(block_id).then_some(()))
             .into_iter()
@@ -650,7 +648,7 @@ impl LoroEngineRegistry {
     }
 
     /// The registered space and block whose engine holds an entry for
-    /// `attachment_id` (#5608), for an attachment op whose row is gone. The
+    /// `attachment_id`, for an attachment op whose row is gone. The
     /// caller must hold no engine guard.
     pub fn find_attachment_block(&self, attachment_id: &str) -> Option<(SpaceId, String)> {
         self.probe_engines(|engine| engine.attachment_block(attachment_id))
@@ -674,7 +672,7 @@ impl LoroEngineRegistry {
 
     /// Every registered engine's tag edges ([`LoroEngine::read_tag_edges`]):
     /// every engine, since a holder's doc is not the doc that brought its tag.
-    /// Creates no engine and marks no space dirty (#6236). The caller must hold
+    /// Creates no engine and marks no space dirty. The caller must hold
     /// no engine guard.
     pub fn tag_edges(&self) -> Result<Vec<(String, String)>, AppError> {
         self.probe_engines(|engine| Some(engine.read_tag_edges()))
@@ -728,29 +726,28 @@ impl LoroEngineRegistry {
     /// `for_space`-becomes-async ripple and the `block_in_place` /
     /// `block_on` hack.
     ///
-    /// #2205 — an in-flight engine operation holding the REPLACED
+    /// An in-flight engine operation holding the REPLACED
     /// entry's guard completes against the detached engine (whose state
     /// then drops), exactly as if it had finished before this call under
-    /// the old whole-map mutex. See "Detached engines" in the module docs.
+    /// a whole-map mutex. See "Detached engines" in the module docs.
     pub fn install_engine(&self, space_id: SpaceId, engine: LoroEngine) {
         self.inner
             .lock()
             .insert(space_id, Arc::new(Mutex::new(engine)));
     }
 
-    /// Drop every registered engine (#607). Test-only: the snapshot RESET it
-    /// served was deleted in #4699, and tests use it to start from empty
-    /// engines or to bump the generation. Subsequent
+    /// Drop every registered engine. Test-only: tests use it to start from
+    /// empty engines or to bump the generation. Subsequent
     /// [`for_space`](Self::for_space) calls lazy-create fresh empty engines,
     /// exactly like a first boot.
     ///
-    /// #2205 — this needs only the outer MAP lock, so it never waits on
+    /// This needs only the outer MAP lock, so it never waits on
     /// (nor deadlocks with) an in-flight engine operation. An
     /// `engine_apply` racing this call either
     /// * already holds its engine guard — the engine is detached from
     ///   the map, the op completes against it, and the engine state
     ///   drops with the guard (same outcome as the op having landed
-    ///   just BEFORE the clear under the old whole-map mutex: the
+    ///   just BEFORE the clear under a whole-map mutex: the
     ///   pre-reset state is discarded either way), or
     /// * arrives at `for_space` after the clear — it lazy-creates a
     ///   fresh post-reset engine.
@@ -769,7 +766,7 @@ impl LoroEngineRegistry {
         // collected handles before this clear observes the new value on
         // its next check (see the `generation` field docs).
         self.generation.fetch_add(1, Ordering::AcqRel);
-        // #2201 — drop the per-space dirty flags: every engine is gone, so
+        // Drop the per-space dirty flags: every engine is gone, so
         // there is nothing to persist for them; a subsequent `for_space`
         // lazy-creates a FRESH engine that re-marks itself under a strictly
         // greater stamp (`mark_seq` is never reset). Release the map guard
@@ -783,7 +780,7 @@ impl LoroEngineRegistry {
         self.dirty.stamps.lock().clear();
     }
 
-    /// Evict a SINGLE space's engine and dirty flag (#2910).
+    /// Evict a SINGLE space's engine and dirty flag.
     ///
     /// Called by the `PurgeBlock` apply path when the purged block is itself a
     /// registered space. That space and its whole subtree are being physically
@@ -793,7 +790,7 @@ impl LoroEngineRegistry {
     /// so the live in-memory engine must be dropped too — otherwise the
     /// periodic / exit-time [`save_all_engines`] would re-persist the dead
     /// space's CRDT state straight back into the just-deleted row (a per-space
-    /// instance of the #779 resurrection), and every subsequent boot's
+    /// instance of the resurrection), and every subsequent boot's
     /// [`rehydrate_registry`](crate::loro::snapshot::rehydrate_registry) would
     /// rebuild it from that resurrected row forever.
     ///
@@ -812,7 +809,7 @@ impl LoroEngineRegistry {
     ///   lock discipline), then clears the space's dirty flag so a
     ///   pre-collected stale handle is not re-persisted on a later tick either.
     ///
-    /// #2205 — needs only the outer MAP lock; it never acquires an engine lock,
+    /// Needs only the outer MAP lock; it never acquires an engine lock,
     /// so it can neither deadlock with nor block on an in-flight engine
     /// operation on this (or any other) space.
     ///
@@ -839,7 +836,7 @@ impl LoroEngineRegistry {
     /// the caller can decide whether to log + continue (the periodic
     /// scheduler) or abort (a debug "snapshot now" command).
     ///
-    /// ## Issue #153 / #2205 — exports run with NO registry lock held
+    /// ## exports run with NO registry lock held
     ///
     /// 1. collect the `(SpaceId, Arc<Mutex<LoroEngine>>)` pairs under
     ///    the map lock (O(spaces) pointer clones) and drop it — the
@@ -859,17 +856,14 @@ impl LoroEngineRegistry {
     /// after its engine-lock release but before its export is simply
     /// included — a strictly fresher point-in-time export. There is
     /// **no cross-space atomic cut**: space A's snapshot and space B's
-    /// may reflect different instants. This is the SAME contract the
-    /// pre-#2205 code had (since #153 the exports already ran after the
-    /// registry lock was dropped, so cross-space skew already existed);
-    /// the sole production caller,
+    /// may reflect different instants. The sole production caller,
     /// [`crate::loro::snapshot::save_all_engines`], tolerates it by
     /// construction — its `applied_through_seq` watermark is a
     /// conservative per-space lower bound read BEFORE the collect, and
     /// its generation re-check before its commit handles a racing
     /// `clear`.
     pub fn snapshot_all_engines(&self) -> Vec<(SpaceId, Result<Vec<u8>, AppError>)> {
-        // Phase 1: clone the Arc handles under the map lock, then release it
+        // clone the Arc handles under the map lock, then release it
         // (no engine lock is taken while the map lock is held — see the
         // module-level lock discipline).
         let engines: Vec<(SpaceId, SharedEngine)> = {
@@ -879,7 +873,7 @@ impl LoroEngineRegistry {
                 .collect()
         };
 
-        // Phase 2: per space, lock the engine ONLY for the O(1) doc-handle
+        // per space, lock the engine ONLY for the O(1) doc-handle
         // clone, then export with no locks held.
         engines
             .into_iter()
@@ -893,7 +887,7 @@ impl LoroEngineRegistry {
             .collect()
     }
 
-    /// #2201 — like [`snapshot_all_engines`](Self::snapshot_all_engines) but
+    /// Like [`snapshot_all_engines`](Self::snapshot_all_engines) but
     /// exports ONLY the spaces currently marked dirty (mutated since their
     /// last successful persist). Each tuple is `(space_id, mark_stamp,
     /// Result<bytes>)`; the caller persists each and then calls
@@ -919,7 +913,7 @@ impl LoroEngineRegistry {
     /// dirty. The cross-space consistency contract is identical to
     /// `snapshot_all_engines`.
     pub fn snapshot_dirty_engines(&self) -> Vec<(SpaceId, u64, Result<Vec<u8>, AppError>)> {
-        // Phase 1: atomic cut of the dirty set (space -> captured stamp).
+        // atomic cut of the dirty set (space -> captured stamp).
         let dirty: Vec<(SpaceId, u64)> = {
             let d = self.dirty.stamps.lock();
             d.iter().map(|(s, stamp)| (s.clone(), *stamp)).collect()
@@ -928,7 +922,7 @@ impl LoroEngineRegistry {
             return Vec::new();
         }
 
-        // Phase 2: resolve engine handles under the map lock (distinct lock,
+        // resolve engine handles under the map lock (distinct lock,
         // taken after the dirty lock was released — never nested). Dirty
         // spaces absent from the map are skipped (not persisted, flag left).
         let handles: Vec<(SpaceId, u64, SharedEngine)> = {
@@ -942,7 +936,7 @@ impl LoroEngineRegistry {
                 .collect()
         };
 
-        // Phase 3: per space, lock the engine ONLY for the O(1) doc-handle
+        // per space, lock the engine ONLY for the O(1) doc-handle
         // clone, then export with no locks held.
         handles
             .into_iter()
@@ -963,8 +957,8 @@ impl Default for LoroEngineRegistry {
     }
 }
 
-/// An inbound sync session's claim on [`LoroEngineRegistry::begin_inbound_sync`]
-/// (#5712). Leaves the in-flight set exactly once: in [`Self::leave`], or on
+/// An inbound sync session's claim on [`LoroEngineRegistry::begin_inbound_sync`].
+/// Leaves the in-flight set exactly once: in [`Self::leave`], or on
 /// drop for a session that fails or is cancelled first.
 #[derive(Debug)]
 pub struct InboundSync {
@@ -994,7 +988,7 @@ impl Drop for InboundSync {
 
 /// Owned RAII guard returned by [`LoroEngineRegistry::for_space`].
 ///
-/// Holds the **per-space engine mutex** (#2205 — NOT the registry map
+/// Holds the **per-space engine mutex** (NOT the registry map
 /// mutex, which was already released) until dropped; `engine_mut`
 /// yields the engine. Holding one lock across the whole
 /// lookup-and-mutate span avoids the "lookup, drop lock, re-acquire"
@@ -1015,7 +1009,7 @@ pub struct EngineGuard {
 
 /// Marks a space dirty when its [`EngineGuard`] is dropped, after the guard's
 /// write: a snapshot pass that exported the engine before the write captured
-/// an older stamp, so it cannot clear this one (#6521).
+/// an older stamp, so it cannot clear this one.
 struct MarkDirtyOnDrop {
     dirty: Arc<DirtySpaces>,
     space_id: SpaceId,
@@ -1036,7 +1030,7 @@ impl EngineGuard {
 
 // Compile-time tripwire: `EngineGuard` must stay `!Send`. Callers rely on
 // it to keep engine critical sections synchronous — the guard can never be
-// held across an `.await` (#2188 reactor stalls), which is what lets the
+// held across an `.await` (reactor stalls), which is what lets the
 // CPU-bound export/import passes hold it inside `block_in_place` safely.
 // `ArcMutexGuard` silently becomes `Send` if parking_lot's `send_guard`
 // feature is ever enabled anywhere in the workspace (cargo feature
@@ -1070,7 +1064,7 @@ mod tests {
         assert_eq!(r.len(), 0);
     }
 
-    /// Issue #157 sub-item I / #2201 — `dirty_count` now counts DISTINCT
+    /// `dirty_count` counts DISTINCT
     /// dirty spaces (not raw `for_space` calls): marking the same space
     /// twice keeps the count at 1, a second space bumps it to 2, and a
     /// conditional clear with the captured stamp drops it.
@@ -1140,7 +1134,7 @@ mod tests {
         assert_eq!(r.len(), 1);
     }
 
-    /// #5647 — the engines holding a block, a tombstoned one included, and
+    /// The engines holding a block, a tombstoned one included, and
     /// none for a block no engine holds.
     #[test]
     fn spaces_containing_names_the_engines_holding_the_block_5647() {
@@ -1170,7 +1164,7 @@ mod tests {
         );
     }
 
-    /// #6236 — a registered engine's holders of the key, and none for a space
+    /// A registered engine's holders of the key, and none for a space
     /// with no engine, which the read does not create.
     #[test]
     fn property_holders_reads_a_registered_engine_and_creates_none_6236() {
@@ -1201,7 +1195,7 @@ mod tests {
         assert_eq!(r.len(), 1, "the read creates no engine");
     }
 
-    /// #6236 — every registered engine's tag edges, and none from a registry
+    /// Every registered engine's tag edges, and none from a registry
     /// with no engine, which the read does not create.
     #[test]
     fn tag_edges_reads_every_registered_engine_and_creates_none_6236() {
@@ -1239,7 +1233,7 @@ mod tests {
         assert_eq!(r.len(), 2, "the read creates no engine");
     }
 
-    /// #6278 — the engine that minted a block's node created it, and one that
+    /// The engine that minted a block's node created it, and one that
     /// only imported it did not; a space with no engine has no creator here,
     /// and the read creates none.
     #[test]
@@ -1273,7 +1267,7 @@ mod tests {
         assert_eq!(r.len(), 1, "the read creates no engine");
     }
 
-    /// #5712 — of the inbound syncs in flight, only the last to leave is told
+    /// Of the inbound syncs in flight, only the last to leave is told
     /// so; a claim dropped without leaving frees its place too.
     #[test]
     fn only_the_last_inbound_sync_to_leave_is_told_so_5712() {
@@ -1381,7 +1375,7 @@ mod tests {
         assert!(g.engine_mut().read_block("BLOCK2").unwrap().is_some());
     }
 
-    /// #607 — `clear` drops every engine; a subsequent `for_space`
+    /// `clear` drops every engine; a subsequent `for_space`
     /// lazy-creates a FRESH empty engine (no pre-clear content leaks).
     #[test]
     fn clear_drops_all_engines_and_for_space_recreates_fresh_607() {
@@ -1411,7 +1405,7 @@ mod tests {
         );
     }
 
-    /// #792 — engines lazily created by `for_space` derive their PeerID
+    /// Engines lazily created by `for_space` derive their PeerID
     /// from the registry's peer-id epoch: epoch 0 (the default) is the
     /// legacy mapping; a bumped epoch yields a fresh peer id so a
     /// post-snapshot-RESET engine never forks the (peer, counter) space.
@@ -1475,7 +1469,7 @@ mod tests {
         }
     }
 
-    /// Issue #153 — the snapshot exported with the registry lock released
+    /// the snapshot exported with the registry lock released
     /// must round-trip to the engine's exact state. Imports each exported
     /// snapshot into a fresh engine and asserts the block created before
     /// the snapshot is present, proving the post-lock export sees real
@@ -1504,7 +1498,7 @@ mod tests {
         );
     }
 
-    /// Issue #153 — no registry lock may be held while the per-space
+    /// no registry lock may be held while the per-space
     /// snapshot export runs. `snapshot_all_engines` collects Arc handles
     /// under the map lock, locks each engine only for the O(1) doc-handle
     /// clone, then exports lock-free. This drives a real export pass on a
@@ -1583,14 +1577,14 @@ mod tests {
     }
 
     // -----------------------------------------------------------------
-    // #2205 — per-space lock sharding
+    // Per-space lock sharding
     // -----------------------------------------------------------------
 
-    /// #2205 — engine work on one space must NOT block engine access to
+    /// Engine work on one space must NOT block engine access to
     /// a DIFFERENT space. Deterministic pin: the main thread acquires
     /// and HOLDS space A's engine guard; a worker thread then completes
     /// a full `for_space` + create + read on space B while A's guard is
-    /// still held. Under the pre-#2205 whole-map mutex the worker's
+    /// still held. Under a whole-map mutex the worker's
     /// `for_space` would block until A's guard dropped and the
     /// `recv_timeout` below would fail.
     #[test]
@@ -1650,7 +1644,7 @@ mod tests {
         assert_eq!(r.len(), 2);
     }
 
-    /// #2205 — sustained concurrent import/export traffic on two
+    /// Sustained concurrent import/export traffic on two
     /// DIFFERENT spaces (real `LoroEngine` ops on a multi-thread tokio
     /// runtime, mirroring the production sync daemon shape): both tasks
     /// make progress, every exported snapshot round-trips, and neither
@@ -1668,7 +1662,7 @@ mod tests {
                     let id = format!("{prefix}{i:03}");
                     // Apply + export under ONE per-space guard (the
                     // production export path holds the engine lock across
-                    // the encode, #2188).
+                    // the encode).
                     let bytes = {
                         let mut g = r.for_space(&space, "device-1").expect("for_space");
                         let engine = g.engine_mut();
@@ -1730,7 +1724,7 @@ mod tests {
         }
     }
 
-    /// #2205 — sharding must NOT weaken same-space exclusion: two
+    /// Sharding must NOT weaken same-space exclusion: two
     /// threads hammer ONE space, each performing a multi-step
     /// apply + read-back sequence under a single guard. Any
     /// interleaving inside the critical section would break the
@@ -1789,7 +1783,7 @@ mod tests {
         assert_eq!(r.len(), 1, "still exactly one engine for the space");
     }
 
-    /// #2205 — `snapshot_all_engines` racing concurrent writers on two
+    /// `snapshot_all_engines` racing concurrent writers on two
     /// spaces: every pass completes (no deadlock), returns BOTH spaces
     /// (the space set is an atomic cut of the map), and every exported
     /// snapshot is internally consistent — it imports cleanly into a
@@ -1863,9 +1857,9 @@ mod tests {
         }
     }
 
-    /// #2205 — `clear` during an in-flight `for_space` operation:
+    /// `clear` during an in-flight `for_space` operation:
     /// `clear` must not block on the held ENGINE guard (it needs only
-    /// the MAP lock — under the pre-#2205 whole-map mutex this exact
+    /// the MAP lock — under a whole-map mutex this exact
     /// schedule deadlocked), the in-flight op completes against the
     /// detached engine without panicking, the map is empty immediately
     /// after the clear, and the detached engine never reappears.
@@ -1950,10 +1944,10 @@ mod tests {
     }
 
     // -----------------------------------------------------------------
-    // #2201 — per-space snapshot dirty tracking
+    // Per-space snapshot dirty tracking
     // -----------------------------------------------------------------
 
-    /// #2201 — `snapshot_dirty_engines` returns ONLY the spaces marked
+    /// `snapshot_dirty_engines` returns ONLY the spaces marked
     /// dirty since their last conditional clear, never the clean ones.
     #[test]
     fn snapshot_dirty_engines_returns_only_dirty_spaces_2201() {
@@ -1997,7 +1991,7 @@ mod tests {
         );
     }
 
-    /// #6521 — a snapshot pass that exports an engine while a `for_space`
+    /// A snapshot pass that exports an engine while a `for_space`
     /// caller has not yet written cannot clear that write's dirty flag: the
     /// guard marks when it is dropped, so the pass holds an older stamp.
     #[test]
@@ -2028,7 +2022,7 @@ mod tests {
         );
     }
 
-    /// #6525 — `with_engine` marks the space dirty only when its closure moved
+    /// `with_engine` marks the space dirty only when its closure moved
     /// the op log. A read, the second export of a stamped doc and an import of
     /// what the doc holds leave it clean; the format stamp a first export
     /// writes, an import of new ops and a closure that imports and then fails
@@ -2112,7 +2106,7 @@ mod tests {
         );
     }
 
-    /// #2201 — a mutation that RACES an in-flight persist is never dropped:
+    /// A mutation that RACES an in-flight persist is never dropped:
     /// the saver captured stamp S1, a concurrent `for_space` re-marks the
     /// space (stamp S2 > S1), so the saver's stamp-matched clear against S1
     /// is a no-op and the space stays dirty for the next tick. Only a clear
@@ -2156,7 +2150,7 @@ mod tests {
         assert_eq!(r.dirty_count(), 0, "current-stamp clear drops the space");
     }
 
-    /// #2201 — `clear()` (snapshot RESET / eviction) racing an in-flight
+    /// `clear()` (snapshot RESET / eviction) racing an in-flight
     /// persist must NOT let the persist's stamp-matched clear drop the dirty
     /// flag of the space's NEW post-clear state. Because `mark_seq` is never
     /// reset, the post-clear re-mark carries a strictly greater stamp than

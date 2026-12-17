@@ -84,7 +84,7 @@ fn mixed_line_endings_match_lf_only() {
 }
 
 /// A leading BOM is no text: the front matter after it is read, by an
-/// import and by a Document buffer, and a paste does not keep it (#6277).
+/// import and by a Document buffer, and a paste does not keep it.
 #[test]
 fn a_leading_bom_is_dropped_by_every_reader() {
     let contents = |blocks: &[ParsedBlock]| -> Vec<String> {

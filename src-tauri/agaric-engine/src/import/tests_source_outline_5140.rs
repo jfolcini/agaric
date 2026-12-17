@@ -45,7 +45,7 @@ fn an_empty_first_line_keeps_its_newline() {
     assert_eq!(out.blocks[0].content, "\nb");
 }
 
-/// #5160 X3 — each block names the buffer line it starts on, counted from
+/// Each block names the buffer line it starts on, counted from
 /// the buffer's first line: blank lines count, a continuation or property
 /// line starts nothing, and a bare paragraph or heading is a block too. An
 /// import has no buffer to name.
@@ -71,12 +71,11 @@ fn a_block_names_the_line_it_starts_on() {
     );
 }
 
-/// #5160 X5 — a value a `key:: value` line cannot carry as it is (a line
+/// A value a `key:: value` line cannot carry as it is (a line
 /// break, surrounding whitespace, or text that reads as a quoted value) is
 /// written as a JSON string; any other value, backslashes and all, as it
 /// is. Either way it reads back as itself, from the buffer and from a
-/// paste. An import reads the quotes too, as the export writes them
-/// (#6277 A2).
+/// paste. An import reads the quotes too, as the export writes them.
 #[test]
 fn a_property_value_reads_back_as_it_was_written() {
     for (value, written) in [
@@ -93,7 +92,7 @@ fn a_property_value_reads_back_as_it_was_written() {
     ] {
         assert_eq!(write_source_property_value(value), written, "{value:?}");
         let md = format!("- a\n  key:: {written}\n");
-        // `- a` is a bulleted block (#5691 D2, #6190).
+        // `- a` is a bulleted block.
         let bullet = ("listStyle".to_string(), "bullet".to_string());
         let expected = [bullet, ("key".to_string(), value.to_string())];
         for (parser, blocks) in [
@@ -110,7 +109,7 @@ fn a_property_value_reads_back_as_it_was_written() {
     );
 }
 
-/// #5160 X3 — ULIDs are uppercase (invariant 8), so a lowercase `^id` is
+/// ULIDs are uppercase (invariant 8), so a lowercase `^id` is
 /// the block it spells; a word that is no block id goes back into the text.
 #[test]
 fn a_lowercase_anchor_is_read_uppercase() {
@@ -143,7 +142,7 @@ fn a_checkbox_is_read_as_todo_state() {
 }
 
 /// The checkbox follows the list marker, and makes the block a task, which
-/// has no list style (#5691 D3); a marker after it is text.
+/// has no list style; a marker after it is text.
 #[test]
 fn a_checkbox_follows_the_list_marker() {
     let block = &parse_document_outline("1. [x] a").blocks[0];
@@ -226,7 +225,7 @@ fn an_escaped_anchor_line_is_code() {
 /// A property line the save would not store — a reserved key in any
 /// spelling (D13), or one with no block at or above its indentation — is
 /// what the user typed: content. An import still drops both, with a
-/// warning. One above the first bullet is the page's (#5160 S8).
+/// warning. One above the first bullet is the page's.
 #[test]
 fn a_reserved_or_orphan_property_line_is_text() {
     let out = parse_document_outline("alias:: foo\n+ a\n  Repeat-Seq:: 2\n  key:: v\n");
@@ -258,7 +257,7 @@ fn a_reserved_or_orphan_property_line_is_text() {
     assert_eq!(import.warnings.len(), 2, "{:?}", import.warnings);
 }
 
-/// The recurrence rule is a property line on every surface (#5160 P4):
+/// The recurrence rule is a property line on every surface:
 /// `repeat`, `repeat-until` and `repeat-count` are read by an import, a
 /// buffer and a paste alike.
 #[test]
@@ -269,7 +268,7 @@ fn the_recurrence_lines_are_properties() {
         ("repeat-until".to_string(), "2026-12-31".to_string()),
         ("repeat-count".to_string(), "3".to_string()),
     ];
-    // The buffer and a paste read `- a` as a bulleted block (#6190).
+    // The buffer and a paste read `- a` as a bulleted block.
     let bullet = ("listStyle".to_string(), "bullet".to_string());
     let pasted: Vec<_> = std::iter::once(bullet).chain(rule.clone()).collect();
     for (parser, blocks, expected) in [
@@ -299,7 +298,7 @@ fn a_tab_after_the_separator_is_a_property_line() {
     }
 }
 
-/// #5160 S8 — a buffer opens with its page's properties: YAML front
+/// A buffer opens with its page's properties: YAML front
 /// matter at its very top, then Logseq `key:: value` lines, each read as
 /// an import reads it and known by its line, counted from 1; a quoted
 /// `key::` value reads as a block's does (X5). The blocks start after
@@ -404,7 +403,7 @@ fn front_matter_a_page_cannot_read_is_refused_by_its_line() {
 }
 
 /// A line with no value, `key::` or `key:: `, clears the property in the
-/// page's own buffer (#5160 P7) and is text everywhere else, as the block
+/// page's own buffer and is text everywhere else, as the block
 /// editor reads it. A reserved key's is text in the buffer too.
 #[test]
 fn a_line_with_no_value_clears_in_the_buffer_only() {
@@ -418,7 +417,7 @@ fn a_line_with_no_value_clears_in_the_buffer_only() {
             ("note".to_string(), String::new()),
         ]
     );
-    // A paste reads `- a` as a bulleted block (#6190), and no line as a clear.
+    // A paste reads `- a` as a bulleted block, and no line as a clear.
     let bullet = vec![("listStyle".to_string(), "bullet".to_string())];
     for (parser, blocks, content, properties) in [
         (
@@ -475,7 +474,7 @@ fn a_property_key_folds_case_and_dashes() {
     }
 }
 
-/// Checkboxes everywhere (#5160 D6): an import reads the same alphabet as
+/// Checkboxes everywhere: an import reads the same alphabet as
 /// the buffer, `[X]` included, and an escaped one is text.
 #[test]
 fn an_import_reads_the_checkbox() {

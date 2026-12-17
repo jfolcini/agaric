@@ -10,7 +10,7 @@ pub struct QueueMetrics {
     pub fts_edits_since_optimize: AtomicU64,
     pub fts_last_optimize_ms: AtomicU64,
     pub cached_block_count: AtomicU64,
-    /// #385: rate-limited cache of `SELECT COUNT(*) FROM op_log`, surfaced
+    /// Rate-limited cache of `SELECT COUNT(*) FROM op_log`, surfaced
     /// as `StatusInfo::total_ops_in_log`.
     ///
     /// `status_with_sync` is polled every ~5s while the Status view is
@@ -29,7 +29,7 @@ pub struct QueueMetrics {
     /// status treats it as a forced recompute. A real COUNT can never be
     /// `u64::MAX` in practice (op_log row counts fit comfortably in i64).
     pub cached_op_log_count: AtomicU64,
-    /// #385: epoch-ms timestamp of the last successful refresh of
+    /// Epoch-ms timestamp of the last successful refresh of
     /// [`Self::cached_op_log_count`]. `0` means "never refreshed".
     pub cached_op_log_count_at_ms: AtomicU64,
     /// High-water mark of the foreground queue depth observed since the
@@ -46,17 +46,15 @@ pub struct QueueMetrics {
     /// Foreground tasks that exhausted their in-memory retry budget
     /// without succeeding — including the ones that failed by panicking.
     ///
-    /// #3382: there is deliberately NO `fg_panics` companion. `[profile.release]`
+    /// There is deliberately NO `fg_panics` companion. `[profile.release]`
     /// sets `panic = "abort"`, so a handler panic tears the process down before
     /// any counter can be written; a dedicated panic counter could only ever
     /// read zero in a shipped build, and an operator auditing panic rates would
     /// read that zero as health. The unwind arm still exists for debug/test
     /// builds (`panic = "unwind"`), and a panic there is counted here, as the
-    /// failure it is. #3295 settled the follow-on question: the spawn-per-
-    /// attempt machinery stays — it carries the #665 cancellation contract
-    /// and does isolate panics wherever the build unwinds — but nothing in
-    /// the release surface advertises a panic signal, and the vestigial
-    /// `RetryOutcome::panicked` flag went with the counters. See
+    /// failure it is. The spawn-per-attempt machinery carries the
+    /// cancellation contract and isolates panics wherever the build unwinds,
+    /// but nothing in the release surface advertises a panic signal. See
     /// `consumer.rs` and the `panic` key's rationale in the workspace-root
     /// `Cargo.toml`.
     pub fg_errors: AtomicU64,
@@ -142,7 +140,7 @@ pub struct QueueMetrics {
     /// task may not be in `materializer_retry_queue`, so the boot-time
     /// sweeper cannot recover it.
     pub retry_queue_persist_errors: AtomicU64,
-    /// Issue #157 sub-item D — count of retry-queue rows that the
+    /// Count of retry-queue rows that the
     /// sweeper gave up on because they hit one of the give-up triggers:
     /// `attempts >= MAX_ATTEMPTS` (a permanently failing task) or
     /// `created_at < now - GIVE_UP_AGE_DAYS` (a stale row that's been
@@ -158,7 +156,7 @@ pub struct QueueMetrics {
     /// detect stalled consumers. 0 means the materializer has not yet
     /// processed any batch.
     pub last_materialize_ms: AtomicU64,
-    /// #2187: approximate count of rows currently sitting in
+    /// Approximate count of rows currently sitting in
     /// `materializer_retry_queue`. Used purely as a fast-path gate so the
     /// per-success `clear_on_success` DELETE can be SKIPPED when there is
     /// provably nothing to clear (the common case — most tasks never fail).
@@ -177,41 +175,41 @@ pub struct QueueMetrics {
     /// such a row waits for the tick that recounts the gauge and then sweeps
     /// it. Cost is that one redundant idempotent re-run. Never a lost task.
     pub pending_retry_rows: AtomicU64,
-    /// #2509: count of persistent-enqueue events (calls to
+    /// Count of persistent-enqueue events (calls to
     /// [`super::retry_queue::record_failure`] that landed a row) whose task
     /// was the `ApplyOp` **correctness** class — a failed primary-state
     /// application, keyed by `(device_id, seq)`. Bumped on every reach of
     /// the persistent queue for this class (fresh INSERT *and* every
     /// escalating UPSERT), so it measures churn, not distinct ops.
     ///
-    /// This is the counter that answers issue #2509's measure-item 1 for
-    /// the class the investigation found is *not* disposable: if this rises
+    /// This is the counter that measures the persistent queue's value for
+    /// the class that is *not* disposable: if this rises
     /// with boots (as `recovery/replay.rs` re-enqueues un-cursor-advanced
     /// local ops) while [`Self::retry_persist_cache`] stays ~0, the durable
     /// tier is earning its keep for correctness, not staleness.
     pub retry_persist_apply_op: AtomicU64,
-    /// #2509: count of persistent-enqueue events whose task was a
+    /// Count of persistent-enqueue events whose task was a
     /// **cache-rebuild** class (per-block `UpdateFtsBlock` /
     /// `ReindexBlockLinks` / `ReindexBlockTagRefs` / `RefreshTagUsageCount`,
     /// or any global `Rebuild*`/`RebuildPageIds`/`SetBlockPageId`). These
-    /// are the idempotent, boot-reconcilable caches the issue proposes
-    /// could move to a "mark dirty, rebuild on next boot/idle tick" shape.
+    /// are the idempotent, boot-reconcilable caches that could move to a
+    /// "mark dirty, rebuild on next boot/idle tick" shape.
     /// A near-zero value in the field is the evidence that would sanction
     /// retiring the persistent tier for this class; a nonzero value bounds
     /// what a simpler shape would have to keep covering.
     pub retry_persist_cache: AtomicU64,
-    /// #2509: subset of [`Self::retry_persist_cache`] attributable to
+    /// Subset of [`Self::retry_persist_cache`] attributable to
     /// **global** cache rebuilds (persisted under the `'__GLOBAL__'`
     /// sentinel). Separated because global rebuilds are the most expensive
     /// to re-run; a per-block reindex backlog (large `retry_persist_cache`,
     /// small `retry_persist_cache_global`) is a different signal from a
     /// global-cache freshness gap (the two move together).
     pub retry_persist_cache_global: AtomicU64,
-    /// #2509: count of persistent-enqueue events that reached the **1h
+    /// Count of persistent-enqueue events that reached the **1h
     /// backoff cap** (`attempts >= 4` on the failure ladder, see
     /// `super::retry_queue::backoff_delay_for`). A shed row's 5 min cap
-    /// (#4208) is not counted: it is not the rung the question below asks
-    /// about. This is the counter for issue #2509's measure-item 2 — "is
+    /// is not counted: it is not the rung the question below asks
+    /// about. This counter answers "is
     /// the 1h-max-backoff path ever the thing that saves a user, vs. the
     /// next boot doing it anyway?" If this stays ~0 in the field, nothing
     /// ever escalates past the first couple of short retries, and the deep
@@ -219,10 +217,10 @@ pub struct QueueMetrics {
     pub retry_persist_capped: AtomicU64,
 }
 
-/// #2509: classification of a persistent retry-queue enqueue, so the
+/// Classification of a persistent retry-queue enqueue, so the
 /// telemetry can distinguish the two structurally different payload
 /// classes the queue carries (see `docs/architecture/data-and-events.md`
-/// § "Durable retry: correctness vs. staleness (#2509)").
+/// § "Durable retry: correctness vs. staleness").
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RetryPersistClass {
     /// A failed primary-state application (`ApplyOp`) — the correctness
@@ -237,12 +235,12 @@ pub enum RetryPersistClass {
 }
 
 impl QueueMetrics {
-    /// #2509: record one persistent-enqueue event on the class + backoff-tier
+    /// Record one persistent-enqueue event on the class + backoff-tier
     /// counters. Called from [`super::retry_queue::record_failure`] after the
     /// row is durably written with the UPSERT's post-increment `attempts`.
     /// `retry_persist_capped` counts only the failure ladder's `attempts >= 4`
     /// rung (the 1 h cap), so measure-item 2 keeps asking about that rung;
-    /// a shed row never ran (#4208).
+    /// a shed row never ran.
     pub(crate) fn note_persistent_enqueue(
         &self,
         class: RetryPersistClass,
@@ -269,14 +267,14 @@ impl QueueMetrics {
 }
 
 impl QueueMetrics {
-    /// #2187: seed the pending-retry gauge from an authoritative `COUNT(*)`
+    /// Seed the pending-retry gauge from an authoritative `COUNT(*)`
     /// (e.g. at sweeper boot). Negative counts are clamped to 0.
     pub fn seed_pending_retry_rows(&self, count: i64) {
         let value = u64::try_from(count).unwrap_or(0);
         self.pending_retry_rows.store(value, Ordering::Relaxed);
     }
 
-    /// #2187: record that a fresh retry-queue row was INSERTed (not an
+    /// Record that a fresh retry-queue row was INSERTed (not an
     /// UPSERT bump of an existing row).
     pub fn note_retry_row_inserted(&self) {
         self.note_retry_rows_inserted(1);
@@ -288,7 +286,7 @@ impl QueueMetrics {
             .fetch_add(inserted, Ordering::Relaxed);
     }
 
-    /// #2187: record that `deleted` retry-queue rows were removed. Floors at
+    /// Record that `deleted` retry-queue rows were removed. Floors at
     /// 0 (a stale-low gauge must never wrap around under u64), and is a
     /// no-op when `deleted == 0`.
     pub fn note_retry_rows_deleted(&self, deleted: u64) {
@@ -310,7 +308,7 @@ impl QueueMetrics {
         }
     }
 
-    /// #2187: true when the gauge believes at least one retry-queue row may
+    /// True when the gauge believes at least one retry-queue row may
     /// exist. Only consulted to SKIP work — see field docs for the bias.
     pub fn has_pending_retry_rows(&self) -> bool {
         self.pending_retry_rows.load(Ordering::Relaxed) > 0
@@ -334,7 +332,7 @@ impl Default for QueueMetrics {
             fts_edits_since_optimize: AtomicU64::new(0),
             fts_last_optimize_ms: AtomicU64::new(now_ms),
             cached_block_count: AtomicU64::new(0),
-            // #385: u64::MAX sentinel = "never computed"; 0 timestamp =
+            // U64::MAX sentinel = "never computed"; 0 timestamp =
             // "never refreshed". The first status poll forces a recompute.
             cached_op_log_count: AtomicU64::new(u64::MAX),
             cached_op_log_count_at_ms: AtomicU64::new(0),
@@ -363,7 +361,7 @@ impl Default for QueueMetrics {
 /// What the sync layer contributes to [`StatusInfo`]. The app's `get_status`
 /// command builds it from `agaric_sync` and passes it to
 /// `Materializer::status_with_sync`, so the materializer never reads the sync
-/// crate (#4502). `Default` is the no-sync case: tests, and no scheduler.
+/// crate. `Default` is the no-sync case: tests, and no scheduler.
 #[derive(Debug, Clone, Default)]
 pub struct SyncStatus {
     pub peer_failure_counts: Vec<(String, u32)>,

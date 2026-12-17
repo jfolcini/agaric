@@ -141,7 +141,7 @@ fn embed_target_name<'h>(caps: &regex::Captures<'h>) -> &'h str {
 }
 
 /// `content` with the foreign forms of highlight and math written in Agaric's
-/// own (#6033 S4): Logseq's `^^x^^` as `==x==`, `\(x\)` as `$x$`, a ```` ```math ````
+/// own: Logseq's `^^x^^` as `==x==`, `\(x\)` as `$x$`, a ```` ```math ````
 /// fence as a `$$` block, and `\[x\]` as a `$$` block when it is the whole
 /// content, else as `$x$`. A pair of `^^` reads as a `==` pair would: an
 /// opener before a non-space, a closer after one, each closing the nearest
@@ -545,12 +545,12 @@ fn org_block_kind(line: &str) -> Option<(&str, Option<String>)> {
         .then(|| (kind, Some(format!("> [!{upper}]"))))
 }
 
-/// The callout type an Obsidian `%%…%%` comment reads as (#6751).
+/// The callout type an Obsidian `%%…%%` comment reads as.
 pub const COMMENT_CALLOUT: &str = "comment";
 
 /// `content`, a block's text, as a `> [!comment]` callout of its text when the
 /// whole block is one Obsidian comment, `%%` … `%%` on one line or across
-/// lines (#6751). A block holding anything else, a second `%%` included, or
+/// lines. A block holding anything else, a second `%%` included, or
 /// only the markers, is not one.
 pub fn comment_as_callout(content: &str) -> Option<String> {
     let inner = content.trim().strip_prefix("%%")?.strip_suffix("%%")?;

@@ -8,7 +8,7 @@ use super::*;
 /// emitted.  This is a deliberately conservative, import-specific limit
 /// that leaves room for the page-root offset the apply path adds.
 ///
-/// #1918 — this MUST be `MAX_BLOCK_DEPTH - 1`, NOT `MAX_BLOCK_DEPTH`. The
+/// This MUST be `MAX_BLOCK_DEPTH - 1`, NOT `MAX_BLOCK_DEPTH`. The
 /// apply path nests every imported block UNDER the created page block: an
 /// import-depth-`D` block lands at absolute tree depth `D + 1` (the page is
 /// the depth-0 root). `create_block_in_tx` enforces `parent_depth + 1 <=
@@ -16,7 +16,7 @@ use super::*;
 /// shared `agaric_store::block_descendants::MAX_BLOCK_DEPTH`), so a block clamped to import-depth
 /// `MAX_BLOCK_DEPTH` would land at absolute depth `MAX_BLOCK_DEPTH + 1` and
 /// be REJECTED — defeating the clamp's whole purpose (making deep imports
-/// safe) and previously `?`-aborting the entire chunk. Clamping one level
+/// safe) and `?`-aborting the entire chunk. Clamping one level
 /// shallower keeps the clamped block (plus the page-root offset) at-or-below
 /// the create-path bound. The value still sits far under the recursive-CTE
 /// depth bound of `depth < 100` enforced throughout the materialiser
@@ -41,7 +41,7 @@ pub(super) struct BulletBody<'a> {
     /// task keyword.
     todo_state: Option<&'static str>,
     /// Whether a checkbox was written: only such a task line carries Tasks
-    /// fields (#6277 D2).
+    /// fields.
     checkbox: bool,
     /// The `priority` letter of an Org `[#A]` cookie, on import.
     priority: Option<&'static str>,
@@ -54,7 +54,7 @@ pub(super) struct BulletBody<'a> {
 /// checkbox, a task keyword where no checkbox was written (`- TODO x`), and a
 /// priority cookie after either (`- TODO [#A] x`). A Document buffer reads the
 /// style off the one marker, `-` and `*` a bullet and `+` none, and a checkbox
-/// after any marker is a task, which has no style (#5691 D2, D3).
+/// after any marker is a task, which has no style.
 pub(super) fn bullet_body<'a>(marker: &str, text: &'a str, mode: ParseMode) -> BulletBody<'a> {
     let ordered = marker.ends_with(['.', ')']);
     if mode == ParseMode::Document {
@@ -98,10 +98,10 @@ pub(super) fn bullet_body<'a>(marker: &str, text: &'a str, mode: ParseMode) -> B
 pub(super) struct LossyCounts {
     /// Blocks nested deeper than [`MAX_IMPORT_DEPTH`] and flattened to it.
     pub(super) clamped: usize,
-    /// #682 — property lines that could not be attached to any owning
+    /// Property lines that could not be attached to any owning
     /// ancestor block and were dropped.
     orphan_property: usize,
-    /// #1568 — body-property lines whose key is reserved/exporter-managed
+    /// Body-property lines whose key is reserved/exporter-managed
     /// (`FRONTMATTER_RESERVED_KEYS`, e.g. `space`). Such keys are
     /// column-backed / lifecycle-managed and would make `set_property_in_tx`
     /// return a Validation error, aborting the whole import chunk. We filter
@@ -109,24 +109,24 @@ pub(super) struct LossyCounts {
     /// — so a hand-crafted/untrusted body bullet like `space:: X` is skipped
     /// instead of failing an otherwise-valid import.
     reserved_property: usize,
-    /// #1933 — `((uuid))` block references removed from content. Block-ref
+    /// `((uuid))` block references removed from content. Block-ref
     /// stripping is a lossy transform (the reference target vanishes) held to
     /// a lower observability bar than the other lossy transforms here;
     /// counting it surfaces an aggregate warning so an import that drops
     /// block-refs is diagnosable from the returned warnings / logs.
     pub(super) stripped_refs: usize,
-    /// #5160 D7 — `SCHEDULED:` / `DEADLINE:` lines an import could not read in
+    /// `SCHEDULED:` / `DEADLINE:` lines an import could not read in
     /// full and kept as text.
     unreadable_planning: usize,
-    /// #6277 D2 — Tasks signifiers on a task line that were read as no field
+    /// Tasks signifiers on a task line that were read as no field
     /// and kept as text.
     unreadable_task_fields: usize,
-    /// #6032 N6 — Org warning periods and delays (`-3d`) dropped from planning
+    /// Org warning periods and delays (`-3d`) dropped from planning
     /// lines read for their dates.
     warning_periods: usize,
-    /// #5160 D14 — Logseq `:LOGBOOK:` drawers an import dropped.
+    /// Logseq `:LOGBOOK:` drawers an import dropped.
     logbooks: usize,
-    /// #5160 D5 — a source buffer's fences left open and closed before the
+    /// A source buffer's fences left open and closed before the
     /// next line carrying another block's id, each named.
     unclosed_fences: Vec<String>,
 }
@@ -292,7 +292,7 @@ struct Fence {
 /// code (which decides whether a trailing `^id` on it is an anchor,
 /// [`extract_block_anchors`]), the open blocks innermost last, the open fence,
 /// and what separates the current line from the last non-blank one. A block
-/// keeps its interior blank lines (#6032 N5): whether a blank line is interior
+/// keeps its interior blank lines: whether a blank line is interior
 /// is known only at the next non-blank line, so `blank_run` holds them until a
 /// continuation line takes them or another line drops them.
 struct Scan<'a> {
@@ -323,8 +323,8 @@ struct Scan<'a> {
 /// Scan already-normalized, frontmatter-free markdown into blocks, collecting
 /// the lossy-transform counters [`parse_logseq_markdown`] turns into warnings.
 ///
-/// One CommonMark-shaped block grammar for import, Edit as Markdown and paste
-/// (#5160): a list marker starts a block, unless [`Scan::starts_item`] leaves
+/// One CommonMark-shaped block grammar for import, Edit as Markdown and paste:
+/// a list marker starts a block, unless [`Scan::starts_item`] leaves
 /// it in a paragraph, nested by the content column of the open blocks (a tab
 /// is two columns); a heading is a block of its own and, outside a list, owns
 /// what follows it; a line indented to a bullet's content column continues
@@ -488,8 +488,8 @@ impl<'a> Scan<'a> {
         true
     }
 
-    /// Drop a Logseq `:LOGBOOK:` drawer continuing the innermost open block
-    /// (#5160 D14), Logseq's clock history, through its `:END:` line; the next
+    /// Drop a Logseq `:LOGBOOK:` drawer continuing the innermost open block,
+    /// Logseq's clock history, through its `:END:` line; the next
     /// block ends one left open. Counted for one warning.
     fn take_logbook_line(&mut self, trimmed: &str) -> bool {
         let line = trimmed.trim_end();
@@ -562,8 +562,8 @@ impl<'a> Scan<'a> {
     }
 
     /// A bullet: a block under the innermost open block whose text starts at
-    /// or left of its marker. The marker(s) become its `listStyle`
-    /// (#4552), a checkbox or, on import, a task keyword its `todo_state`, an
+    /// or left of its marker. The marker(s) become its `listStyle`,
+    /// a checkbox or, on import, a task keyword its `todo_state`, an
     /// Org `[#A]` its `priority` ([`bullet_body`]), the Tasks fields a
     /// checkbox task's line ends with its dates, priority and rule
     /// ([`split_task_fields`]), and a fence its text opens is its own.
@@ -608,7 +608,7 @@ impl<'a> Scan<'a> {
     /// A heading line is always a block of its own. Outside a list it owns what
     /// follows it until the next heading of its level or higher; inside a list
     /// item it owns nothing, so Agaric's own `- ` output reads back unchanged
-    /// (D16), and in a Document buffer it owns nothing either (#5691 D7).
+    /// (D16), and in a Document buffer it owns nothing either.
     fn heading(&mut self, trimmed: &str, indent: usize, level: usize) {
         self.pop_to(indent, Some(level));
         let kind = if self.mode == ParseMode::Document
@@ -706,7 +706,7 @@ impl<'a> Scan<'a> {
     /// last line with no blank line between (lazily) and is not a fence or a
     /// thematic break. In a Document buffer a fence or a break is not
     /// continued at a bullet's content column either: it starts a block of
-    /// its own wherever it stands, as a heading does (#5691 D1 as amended). A
+    /// its own wherever it stands, as a heading does. A
     /// heading, a fence and a break are never continued.
     fn continues(&self, trimmed: &str, indent: usize) -> bool {
         let Some(top) = self.open.last() else {
@@ -756,7 +756,7 @@ impl<'a> Scan<'a> {
     /// reserved key, or no block at or left of its indentation — is what the
     /// user typed: content. An import reads it as a property and drops it with a
     /// warning. A line with no value (`key::`, `key:: `) clears the property
-    /// in the page's own buffer (#5160 P7); anywhere else it is text, as the
+    /// in the page's own buffer; anywhere else it is text, as the
     /// block editor reads it.
     fn property_line<'l>(&self, trimmed: &'l str, indent: usize) -> Option<(&'l str, &'l str)> {
         let (key, value) = split_property_line(trimmed)?;
@@ -774,7 +774,7 @@ impl<'a> Scan<'a> {
         is_reserved_line_key(key) && !(self.file && file_reads(key, false))
     }
 
-    /// The block a `key:: value` line at `indent` belongs to (#682): the
+    /// The block a `key:: value` line at `indent` belongs to: the
     /// innermost open block starting at or left of it. Logseq writes a
     /// property line indented under (or level with) its owning bullet.
     fn owner_at(&self, indent: usize) -> Option<usize> {
@@ -789,11 +789,11 @@ impl<'a> Scan<'a> {
     /// owns it. Reserved keys and properties with no owning block are dropped
     /// and counted ([`Scan::property_line`] hands an import such a line, never
     /// a source buffer). The value may be quoted, as every writer quotes one
-    /// its line cannot carry ([`read_source_property_value`], #6277 A2).
+    /// its line cannot carry ([`read_source_property_value`]).
     fn attach_property(&mut self, key: &str, value: &str, indent: usize) {
         let key = key.trim().to_string();
         let value = read_source_property_value(value);
-        // #1568: a reserved body property is dropped, never written, and the
+        // A reserved body property is dropped, never written, and the
         // surrounding good content imports, as the frontmatter path does.
         if self.reserved(&key) {
             tracing::debug!(
@@ -826,13 +826,13 @@ fn clean_text(
     }
 }
 
-/// Fold a continuation line into the block it belongs to (#682), appended
+/// Fold a continuation line into the block it belongs to, appended
 /// (newline-joined) to the owning block's content, as Logseq stores a
 /// multi-line bullet body. Returns how many `((uuid))` references were
 /// stripped from it. A code line is kept as written, less the indentation up
 /// to `width`, its block's content column. The blank lines before it, which
-/// the scan held in `blank_run`, are interior to the block once it has text
-/// (#6032 N5): kept the same way before code, and empty before prose.
+/// the scan held in `blank_run`, are interior to the block once it has text:
+/// kept the same way before code, and empty before prose.
 fn append_continuation_line(
     last: &mut ParsedBlock,
     blank_run: &[&str],
@@ -849,7 +849,7 @@ fn append_continuation_line(
             kept_refs,
         )
     };
-    // #1924 — a continuation line inside a fence makes the owning block code
+    // A continuation line inside a fence makes the owning block code
     // (e.g. the fenced body lines that follow a `- ```rust` bullet, and the
     // closing ```` ``` ```` delimiter line). Once a block is flagged code it
     // stays code.
@@ -873,7 +873,7 @@ fn append_continuation_line(
     removed
 }
 
-/// A source buffer's continuation line (#5140): only the indentation up to its
+/// A source buffer's continuation line: only the indentation up to its
 /// block's content column, `width`, is removed, so code keeps its indentation
 /// and prose its spacing. The blank lines before it are interior to the block
 /// and are kept the same way.
@@ -919,7 +919,7 @@ fn dedent(line: &str, width: usize) -> &str {
 
 /// The column a tab at `columns` reaches: the next multiple of four, as
 /// CommonMark's tab stops put it, so a tab-indented outline nests as other
-/// tools read it (decision 2, #6277).
+/// tools read it.
 fn past_tab(columns: usize) -> usize {
     columns - columns % 4 + 4
 }
@@ -940,7 +940,7 @@ fn indent_columns(line: &str) -> usize {
 /// `true` when `line`, written as a block's continuation line, would read as
 /// something else: a bullet, a heading or a `key:: value` property. The
 /// renderer backslash-escapes such a line and `unescape_continuation` reverses
-/// it (#2716). Leading whitespace and backslashes are looked past, so the
+/// it. Leading whitespace and backslashes are looked past, so the
 /// escape is injective: `\- x` is escaped again rather than losing its
 /// backslash on the way back.
 pub(super) fn continuation_line_is_ambiguous(line: &str) -> bool {
@@ -960,7 +960,7 @@ pub(super) fn needs_planning_line_escape(line: &str) -> bool {
 /// `true` when a Document buffer must backslash-escape `line`, a line inside
 /// a block, so it does not read as a blank line, which would end the block or
 /// be dropped: it holds nothing but whitespace and backslashes. A line holding
-/// only `\` is an interior blank line (#5691 D4). Injective as
+/// only `\` is an interior blank line. Injective as
 /// `continuation_line_is_ambiguous` is.
 pub fn needs_blank_line_escape(line: &str) -> bool {
     line.trim_start_matches(|c: char| c.is_whitespace() || c == '\\')
@@ -971,8 +971,8 @@ pub fn needs_blank_line_escape(line: &str) -> bool {
 /// block and outside a fence, so it reads back as that line of the block: it
 /// would read as blank ([`needs_blank_line_escape`]), as a list item or a
 /// property (`continuation_line_is_ambiguous`), or as a heading, a fence or
-/// a thematic break, each of which starts a block of its own (#5691 D1 as
-/// amended). Injective as `continuation_line_is_ambiguous` is.
+/// a thematic break, each of which starts a block of its own. Injective as
+/// `continuation_line_is_ambiguous` is.
 pub fn needs_document_line_escape(line: &str) -> bool {
     let body = line.trim_start_matches(|c: char| c.is_whitespace() || c == '\\');
     needs_blank_line_escape(line)
@@ -982,8 +982,8 @@ pub fn needs_document_line_escape(line: &str) -> bool {
 }
 
 /// Whether `body` opens a line a Document buffer reads as a block of one line,
-/// which no later line continues: a heading or a thematic break (#5691 D1 as
-/// amended). A break is told here by its opening run, three or more `-`, `*`
+/// which no later line continues: a heading or a thematic break. A break is
+/// told here by its opening run, three or more `-`, `*`
 /// or `_` then whitespace or the end, wider than [`is_thematic_break`], so
 /// that the ` ^ID` a buffer writes after a block's last line does not change
 /// which lines are escaped.
@@ -1001,7 +1001,7 @@ fn opens_one_line_block(body: &str) -> bool {
 /// `true` when a Document buffer must backslash-escape `text`, the first line
 /// of a block written with no marker, so it reads back as that text with the
 /// lines that follow it, if `followed`: it is empty, which a line holding only
-/// `\` stands for (#5691 D4), opens with whitespace, which would nest it,
+/// `\` stands for, opens with whitespace, which would nest it,
 /// reads as a list item or a `key:: value` line, or opens a block of one line
 /// (`opens_one_line_block`) that lines follow. It looks past a leading run
 /// of backslashes, as [`needs_list_marker_escape`] does, so the escape is
@@ -1046,12 +1046,12 @@ fn unescape_continuation(text: &str, mode: ParseMode) -> &str {
     }
 }
 
-/// #2510 — strip a trailing Obsidian block-anchor marker (`^block-id`) off
+/// Strip a trailing Obsidian block-anchor marker (`^block-id`) off
 /// each block's now-FULLY-assembled content, recording it in
 /// [`ParsedBlock::block_anchor`]. Runs as a POST-pass over the scanned blocks
 /// (not inline during the line-by-line scan) because the marker sits at the
 /// end of the WHOLE block, and a block's content is only fully assembled once
-/// every continuation line (#682) has been appended to it. A block whose last
+/// every continuation line has been appended to it. A block whose last
 /// content line was code is skipped: a `^something` on a fence line or inside
 /// a fence is code, not an Obsidian anchor. That is why the exporter puts a
 /// code block's anchor on its own line after the closing fence.
@@ -1080,7 +1080,7 @@ pub(super) fn extract_block_anchors(
 /// whitespace around it, so a tab or line break before it comes back as a
 /// space, and whitespace after it is lost. A block id stays the anchor, read
 /// uppercase as ids are stored (invariant 8), so a lowercase `^id` names the
-/// block it spells (#5160 X3).
+/// block it spells.
 pub fn restore_text_anchor(block: &mut ParsedBlock) {
     let Some(word) = block.block_anchor.take() else {
         return;

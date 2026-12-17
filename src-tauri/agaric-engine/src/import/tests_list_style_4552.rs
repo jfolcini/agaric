@@ -13,8 +13,8 @@ fn style_of(block: &super::ParsedBlock) -> Option<&str> {
 }
 
 /// A bullet / ordered marker is consumed into the property and never left
-/// in the content. Non-tautological: pre-fix `content` was `"- Buy milk"`
-/// and `properties` was empty.
+/// in the content. Non-tautological: an unconsumed marker leaves `content`
+/// `"- Buy milk"` and `properties` empty.
 #[test]
 fn marker_becomes_a_property_and_leaves_content_bare() {
     let out = parse_logseq_markdown("- - Buy milk\n- 1. Step one\n- Plain prose\n");
@@ -68,7 +68,7 @@ fn exporter_escape_is_reversed_into_plain_text() {
 
 /// A leading backslash that does NOT guard a marker is ordinary content
 /// (a LaTeX command, say) and keeps its backslash — the same discipline
-/// the #2716 continuation-line un-escape follows.
+/// the continuation-line un-escape follows.
 #[test]
 fn a_non_guarding_backslash_is_preserved() {
     let out = parse_logseq_markdown("- \\alpha + \\beta\n");
@@ -155,7 +155,7 @@ fn an_explicit_property_line_still_imports_and_wins() {
 }
 
 /// Marker consumption must not fire inside a fenced code block: a `- x`
-/// line in a code sample is literal code (#2725) and never reaches the
+/// line in a code sample is literal code and never reaches the
 /// bullet branch at all.
 #[test]
 fn a_bullet_inside_a_code_fence_is_not_a_marker() {

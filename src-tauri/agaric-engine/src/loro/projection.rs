@@ -67,7 +67,7 @@ pub async fn project_create_block_to_sql(
     snapshot: &BlockSnapshot,
 ) -> Result<(), AppError> {
     let parent_id = snapshot.parent_id.as_deref();
-    // #1324: a page block's `page_id` is `id`. The command path
+    // A page block's `page_id` is `id`. The command path
     // (`block_ops.rs`) stamps it inline, and the deferred `SetBlockPageId`
     // materialize task is deliberately skipped for pages (see
     // `materializer/dispatch.rs`) — so if the projection path leaves it NULL,
@@ -93,17 +93,16 @@ pub async fn project_create_block_to_sql(
     Ok(())
 }
 
-/// #2200 test-only counters for [`reproject_dense_positions`] and
+/// Test-only counters for [`reproject_dense_positions`] and
 /// [`reproject_dense_tail`]: how many times a reprojection ran, and
 /// how many sibling ids it sent. Lets the import-scaling tests assert the
 /// deferred flush reprojects each touched parent ONCE per chunk instead of
-/// once per imported block, and the #6527 tests that an append sends one id.
+/// once per imported block, and the append tests that an append sends one id.
 ///
 /// Exposed via the `test-util` feature (not just `#[cfg(test)]`) because the
 /// app crate's `materializer_app_tests` are a downstream crate whose test
 /// build sees `agaric-engine` as a normal (non-`cfg(test)`) dependency, so a
-/// `#[cfg(test)]` gate would hide it (#2621, wave E1). The import-scaling
-/// tests themselves live in this crate since #4502.
+/// `#[cfg(test)]` gate would hide it.
 #[cfg(any(test, feature = "test-util"))]
 pub mod reproject_call_spy {
     use std::sync::atomic::{AtomicUsize, Ordering};
@@ -132,7 +131,7 @@ pub mod reproject_call_spy {
 }
 
 /// Reproject a parent's children to **dense 1-based `position`** in the engine's
-/// fractional-index order (#400). `ordered_block_ids` is the authoritative
+/// fractional-index order. `ordered_block_ids` is the authoritative
 /// sibling order from `LoroEngine::children_ordered_block_ids` (including
 /// soft-deleted blocks, which keep their slot). This is a projection-only write
 /// — it mutates no Loro state and appends no op — so the op-log / sync surface
@@ -144,7 +143,7 @@ pub mod reproject_call_spy {
 ///
 /// ## Cost
 ///
-/// #419: a **single** batched `UPDATE` for the whole sibling group (one
+/// A **single** batched `UPDATE` for the whole sibling group (one
 /// writer-lock round-trip), driven by a `json_each` value list of
 /// `(id, rank)` pairs, with a `position IS NOT rank` guard so only rows whose
 /// dense rank actually changed are written. The previous implementation issued
@@ -174,7 +173,7 @@ pub async fn reproject_dense_positions(
 }
 
 /// [`reproject_dense_positions`] for a group whose only change is blocks
-/// inserted at index `first_new` or later (#6527): the siblings before it keep
+/// inserted at index `first_new` or later: the siblings before it keep
 /// their ranks, so only the tail is sent. A page appended to a space sends one
 /// pair where every page and tag of the space went before. `window` is the
 /// group's order from index `offset` on, starting no later than the sibling
@@ -242,8 +241,7 @@ async fn write_dense_ranks(
     first_index: usize,
 ) -> Result<u64, AppError> {
     // Build the `[{"id","rank"}, …]` value list once. rank is 1-based,
-    // matching the pre-#400 convention; `saturating_add` mirrors the old
-    // per-row overflow guard.
+    // like the SQL `position` column; `saturating_add` guards the overflow.
     let pairs: Vec<serde_json::Value> = block_ids
         .iter()
         .enumerate()
@@ -286,7 +284,7 @@ async fn write_dense_ranks(
 /// merge produces different content from either peer's `to_text` (the
 /// CRDT convergence win).
 ///
-/// #2909: the UPDATE intentionally does NOT filter `deleted_at IS NULL`.
+/// The UPDATE intentionally does NOT filter `deleted_at IS NULL`.
 /// The engine ([`apply_edit_block_via_loro`](crate::apply::loro_apply::apply_edit_block_via_loro)) applies the diff-splice
 /// whenever the block exists in its tree — deleted or not — so the
 /// engine's LoroText (the sync-exported source of truth) is authoritative
@@ -317,7 +315,7 @@ async fn project_reserved_property_to_column(
     payload: &SetPropertyPayload,
 ) -> Result<(), AppError> {
     let block_id = payload.block_id.as_str();
-    // #1893: route the reserved-key→`blocks`-column mapping through the
+    // Route the reserved-key→`blocks`-column mapping through the
     // single drift-tested helper (`reserved_key_blocks_column`,
     // db/recovery/op_log_replay.rs) instead of a hand-rolled `match`, so a missing key
     // is a centralized concern rather than a per-site runtime
@@ -354,7 +352,7 @@ async fn project_reserved_property_to_column(
     Ok(())
 }
 
-/// The text `block_properties.value_list` holds for `list` (#6741). Under a
+/// The text `block_properties.value_list` holds for `list`. Under a
 /// `ref` key it keeps only the items whose target has a `blocks` row, as the
 /// foreign key keeps a single `value_ref`; `None` when no item is left, which
 /// is no row.
@@ -438,16 +436,15 @@ async fn project_property_row(
         .await?;
         return Ok(());
     }
-    // FK safety (#2908): `value_ref` is a FK to `blocks(id)` (migration
+    // FK safety: `value_ref` is a FK to `blocks(id)` (migration
     // 0062, ON DELETE CASCADE) under `foreign_keys = ON`. A payload can
     // legitimately carry a `value_ref` whose target block has been purged
     // (a since-deleted cross reference, or an op replayed via undo/redo
     // against a now-gone target). An unguarded INSERT would raise FK 787
     // and abort the whole command/undo transaction — every retry failing
     // identically, wedging the undo entry. Guard the row exactly like the
-    // sync-path twin `reproject_block_properties_from_engine` (projection.rs,
-    // #377) and boot recovery (db/recovery/op_log_replay.rs, #2043, which documents that
-    // this projection LACKS the guard): insert only when `value_ref` is
+    // sync-path twin `reproject_block_properties_from_engine` and boot
+    // recovery (`db/recovery/op_log_replay.rs`): insert only when `value_ref` is
     // NULL (no FK to satisfy — the value lives in another column) or its
     // target block exists. A dangling `value_ref` is dropped (row-absent),
     // the only valid representation — NULL-ing it would leave an all-NULL
@@ -495,17 +492,16 @@ pub async fn project_set_property_to_sql(
     if is_reserved_property_key(&payload.key) {
         project_reserved_property_to_column(conn, payload).await?;
     } else if payload.key == SPACE_PROPERTY_KEY {
-        // #533 Phase 2: `space` is column-backed ONLY — project the logged
+        // `space` is column-backed ONLY — project the logged
         // `SetProperty(space)` op to the denormalized `blocks.space_id` for
         // the whole owning-page group; no block_properties row. Keeps old
         // op-log entries replaying correctly. Parity with `set_property_in_tx`.
         //
-        // #708: `blocks.space_id` now REFERENCES `spaces(id)` (migration
+        // `blocks.space_id` now REFERENCES `spaces(id)` (migration
         // 0089). A remote / replayed op whose target is not a registered
-        // space (purged, never synced, or historically mis-stamped — the
-        // #612 class) would trip FK 787 and wedge the sync apply / undo
-        // replay; skip it instead, mirroring the recovery path's #605
-        // degrade contract. Legitimate targets are registered before they
+        // space (purged, never synced, or mis-stamped) would trip FK 787 and
+        // wedge the sync apply / undo replay; skip it instead, mirroring the
+        // recovery path's degrade contract. Legitimate targets are registered before they
         // are referenced (the `is_space` property INSERT fires the 0089
         // registration trigger, and create-space emits it before any
         // membership op).
@@ -667,7 +663,7 @@ async fn delete_purge_ids_derived_rows(conn: &mut SqliteConnection) -> Result<()
     .execute(&mut *conn)
     .await?;
     // block_tag_refs / page_link_cache: both columns FK into blocks(id) ON
-    // DELETE CASCADE, but delete explicitly anyway (issue #1583) so this list
+    // DELETE CASCADE, but delete explicitly anyway so this list
     // stays the canonical record of every derived table PURGE touches.
     sqlx::query(
         "DELETE FROM block_tag_refs \
@@ -686,8 +682,7 @@ async fn delete_purge_ids_derived_rows(conn: &mut SqliteConnection) -> Result<()
     Ok(())
 }
 
-/// Project a remote-purge delta into SQL by hard-deleting an EXPLICIT id set
-/// (#2128).
+/// Project a remote-purge delta into SQL by hard-deleting an EXPLICIT id set.
 ///
 /// Unlike [`project_purge_block_to_sql`] (which clears only the three engine
 /// tables for one id) and unlike the local SQL cascade
@@ -711,7 +706,7 @@ async fn delete_purge_ids_derived_rows(conn: &mut SqliteConnection) -> Result<()
 ///
 /// Returns the live blocks left behind whose `((ref))` or `[[link]]` named a
 /// purged id, their edges now unresolved, as `purge_block_sql_cascade` does,
-/// for the caller to re-strip once the purge commits (#6843).
+/// for the caller to re-strip once the purge commits.
 pub async fn project_purge_blocks_to_sql(
     conn: &mut SqliteConnection,
     block_ids: &[&str],
@@ -719,7 +714,7 @@ pub async fn project_purge_blocks_to_sql(
     if block_ids.is_empty() {
         return Ok(Vec::new());
     }
-    // #4083: the inbound-sync caller now sets this for its WHOLE projection tx
+    // The inbound-sync caller now sets this for its WHOLE projection tx
     // (SQLite resets it at COMMIT/ROLLBACK, and setting it twice is idempotent).
     // It stays here because this is a self-contained public helper: its
     // documented contract is that the DELETE set below is safe in any FK order
@@ -767,10 +762,6 @@ pub async fn project_purge_blocks_to_sql(
     Ok(fts_referrers)
 }
 
-// ---------------------------------------------------------------------------
-// Day-11 stubs — wired in day-12+
-// ---------------------------------------------------------------------------
-
 /// Project a `DeleteBlock` engine state into SQL. The engine's
 /// `apply_delete_block` writes a fixed-marker `deleted_at` value (the
 /// CRDT only needs to know "deleted vs not"); the SQL side stamps the
@@ -791,11 +782,9 @@ pub async fn project_purge_blocks_to_sql(
 /// descendant CTE (invariant #9 — `d.depth < 100` per batch) and
 /// re-anchors at the cap boundary via
 /// [`agaric_store::block_descendants::collect_subtree_ids_unbounded`], so a
-/// merged sync tree deeper than the cap no longer silently truncates
-/// its cascade (before the walk was unbounded the sub-cap descendants stayed live under a
-/// tombstoned ancestor). Crossing the cap warns loudly in the
-/// collector (supersedes the #1582 detection-only warn + the #2268
-/// row-count gate — there is no truncation left to detect).
+/// merged sync tree deeper than the cap does not truncate its cascade
+/// (which would leave the sub-cap descendants live under a tombstoned
+/// ancestor). Crossing the cap warns loudly in the collector.
 ///
 /// **Idempotence.** The `WHERE deleted_at IS NULL` filter on the
 /// UPDATE (and on the walk's recursive arm) makes a re-apply a no-op
@@ -866,7 +855,7 @@ pub async fn project_move_block_to_sql(
 /// block in the seed's *cohort-contiguous* descendant CTE that was
 /// soft-deleted at the same `deleted_at_ref` timestamp.
 ///
-/// **Cohort identity is structural, not value-only (#1055).** The walk
+/// **Cohort identity is structural, not value-only.** The walk
 /// uses [`descendants_cte_cohort`](agaric_store::descendants_cte_cohort), whose recursive arm only descends
 /// into a child that shares the cohort timestamp. This keeps the restore
 /// set a *connected* chain of same-cohort blocks rooted at the seed, so a
@@ -917,7 +906,7 @@ async fn restore_cohort_to_sql(
     // by `dispatch_restore_descendants`. The page rows below do.
     let cleared = clear_cohort_deleted_at_downward(&mut *conn, block_id, deleted_at_ref).await?;
 
-    // #1884: also restore UPWARD, mirroring `restore_block_inner`. The cohort
+    // Also restore UPWARD, mirroring `restore_block_inner`. The cohort
     // CTE above only clears `deleted_at` downward, but the block's PARENT may
     // itself be soft-deleted (delete child → later delete parent: the parent's
     // cascade SKIPS the already-deleted child, so the child becomes a trash
@@ -927,7 +916,7 @@ async fn restore_cohort_to_sql(
     // ancestor (or root) so the command and op-replay/sql_only paths converge on
     // identical settled state.
     //
-    // #2017: RETURN the restored ancestor chain so the via-loro caller can fan
+    // RETURN the restored ancestor chain so the via-loro caller can fan
     // it out to the per-space Loro engine. The SQL UPDATE clears `deleted_at`
     // upward but the engine's `apply_restore_block` is per-block-id, so without
     // an engine fan-out the ancestors stay tombstoned in the CRDT and a later
@@ -939,14 +928,11 @@ async fn restore_cohort_to_sql(
         agaric_store::block_descendants::restore_deleted_ancestor_chain(&mut *conn, block_id)
             .await?
             .chain;
-    // #5371: the rebuild swept a trashed page's `pages_cache` row, and the
+    // The rebuild swept a trashed page's `pages_cache` row, and the
     // Pages list reads its rows from there.
     let restored: Vec<&String> = cleared.iter().chain(&restored_ancestors).collect();
     agaric_store::cache::insert_missing_pages_cache_rows(&mut *conn, &restored).await?;
 
-    // The pre-fix #1582 detection-only saturation probe is gone — the
-    // batched walk above no longer truncates at the depth-100 cap (crossing
-    // it warns loudly inside `collect_subtree_ids_unbounded` instead).
     Ok((cleared, restored_ancestors))
 }
 
@@ -958,10 +944,10 @@ async fn restore_cohort_to_sql(
 /// shape:
 ///
 /// * [`project_restore_block_to_sql`] — a genuine `RestoreBlock`, which wants
-///   BOTH halves (#1884: restoring a child out of a tombstoned parent must
+///   BOTH halves (restoring a child out of a tombstoned parent must
 ///   un-delete the parent chain too, or the child becomes a live invisible
 ///   orphan).
-/// * #4204's un-sweep in the `MoveBlock` tail
+/// * the un-sweep in the `MoveBlock` tail
 ///   ([`crate::apply::sql_only::unsweep_inherited_cohort_after_move`]), which
 ///   must NOT touch the ancestors. There the block has already been REPARENTED
 ///   away from the tombstoned chain, so "up" now points at the block's NEW
@@ -970,7 +956,7 @@ async fn restore_cohort_to_sql(
 ///   invisible orphan either: the caller re-derives its tombstone from the new
 ///   position immediately afterwards.
 ///
-/// # The returned ids (#4390)
+/// # The returned ids
 ///
 /// Exactly the rows the UPDATE cleared — `RETURNING id`, so it is the
 /// statement's own answer rather than a second SELECT that could disagree with
@@ -991,7 +977,7 @@ pub(crate) async fn clear_cohort_deleted_at_downward(
     // The cohort walk is depth-UNBOUNDED (batched capped CTE,
     // re-anchored at the depth-100 boundary) so a merged sync tree deeper
     // than the cap restores its WHOLE contiguous cohort instead of leaving
-    // the sub-cap tail tombstoned. Cohort identity stays structural (#1055):
+    // the sub-cap tail tombstoned. Cohort identity stays structural:
     // each batch's recursive arm only descends through `deleted_at = ?`
     // children, and continuation batches re-anchor only at rows that
     // matched the cohort filter.
@@ -1005,7 +991,7 @@ pub(crate) async fn clear_cohort_deleted_at_downward(
     // dynamic-sql: json_each id-list UPDATE over the walked cohort; single
     // bound JSON parameter, immune to the SQLite variable limit.
     //
-    // #4390: `RETURNING id` names exactly the rows this UPDATE touched. The
+    // `RETURNING id` names exactly the rows this UPDATE touched. The
     // walked cohort is a superset in principle (the walker admits the SEED
     // unconditionally, whatever its own `deleted_at`), so reading the
     // statement's own answer is what keeps the engine mirror from restoring a
@@ -1038,7 +1024,7 @@ pub async fn project_delete_property_to_sql(
     key: &str,
 ) -> Result<(), AppError> {
     if is_reserved_property_key(key) {
-        // #1893: route the reserved-key→`blocks`-column mapping through the
+        // Route the reserved-key→`blocks`-column mapping through the
         // single drift-tested helper (`reserved_key_blocks_column`,
         // db/recovery/op_log_replay.rs) instead of a hand-rolled `match`. The four
         // `RESERVED_PROPERTY_KEYS` reaching this branch always resolve to a
@@ -1061,7 +1047,7 @@ pub async fn project_delete_property_to_sql(
             )));
         }
     } else if key == SPACE_PROPERTY_KEY {
-        // #533 Phase 2: `space` is column-backed only — project the logged
+        // `space` is column-backed only — project the logged
         // `DeleteProperty(space)` op to clear `blocks.space_id` for the whole
         // owning-page group; no block_properties row. Parity with the set path.
         sqlx::query!(
@@ -1126,7 +1112,7 @@ pub async fn project_remove_tag_to_sql(
     Ok(())
 }
 
-/// Project an `AddPageAlias` into `page_aliases` (#5387).
+/// Project an `AddPageAlias` into `page_aliases`.
 ///
 /// `page_aliases.alias` is unique across pages, so an alias another page
 /// already holds stays with it. The write path refuses such an alias before it
@@ -1176,7 +1162,7 @@ pub async fn project_add_page_alias_to_sql(
     Ok(())
 }
 
-/// Project a `RemovePageAlias` into `page_aliases` (#5387): drop the page's
+/// Project a `RemovePageAlias` into `page_aliases`: drop the page's
 /// row for any spelling of `alias`. A row another page holds is not touched.
 pub async fn project_remove_page_alias_to_sql(
     conn: &mut SqliteConnection,
@@ -1195,12 +1181,12 @@ pub async fn project_remove_page_alias_to_sql(
 }
 
 /// Re-project a block's attachments from the engine after an import or in
-/// disaster recovery (#5608). A live entry inserts its row, or renames the row
+/// disaster recovery. A live entry inserts its row, or renames the row
 /// it has; a tombstone deletes the row. A row the engine holds no entry for is
 /// left alone: the boot backfill has not reached it yet.
 ///
 /// The entry's name and path come from a peer, so they get the sanitising
-/// (#3029) and coercion (#3370) the op apply path runs. `fs_path` and
+/// and coercion the op apply path runs. `fs_path` and
 /// `content_hash` belong to this device once its row exists, since dedup
 /// repoints `fs_path`, so an existing row keeps them.
 pub async fn reproject_attachments_from_engine(
@@ -1251,7 +1237,7 @@ pub async fn reproject_attachments_from_engine(
 }
 
 /// Re-project a page's aliases from the engine after an import or in disaster
-/// recovery (#5387): the page's rows become `aliases`. Rows already equal to
+/// recovery: the page's rows become `aliases`. Rows already equal to
 /// `aliases` are left alone.
 ///
 /// An alias two pages claim goes to the lower page id, whichever of the two is
@@ -1290,8 +1276,8 @@ pub async fn reproject_page_aliases_from_engine(
 }
 
 /// Give each alias the engines claim and no `page_aliases` row holds to its
-/// lowest claimant with a `blocks` row, spelled as that page's map holds it
-/// (#6229), so removing or purging a contested alias's holder hands the alias
+/// lowest claimant with a `blocks` row, spelled as that page's map holds it,
+/// so removing or purging a contested alias's holder hands the alias
 /// to the next claimant. A soft-deleted page still has a `blocks` row, so it
 /// keeps its claim until it is purged.
 ///
@@ -1352,7 +1338,7 @@ pub async fn project_unheld_page_alias_claims(
 ///   `todo_state`, `priority`, `due_date`, `scheduled_date`, `page_id`)
 ///   to their defaults. The changed set [`import_with_changed_blocks`]
 ///   returns can span *every* block in the space (snapshot import /
-///   brute-force fallback — #2036 bounds it to the delta only for
+///   brute-force fallback — it is bounded to the delta only for
 ///   recognised incremental shapes), so a single inbound sync could wipe
 ///   the whole space's derived/soft-delete state. The
 ///   conflict-update touches only the core columns and leaves the
@@ -1367,12 +1353,10 @@ pub async fn project_unheld_page_alias_claims(
 ///   Pass — out of scope for this core-shape upsert.
 ///
 ///   [`import_with_changed_blocks`]: crate::loro::engine::LoroEngine::import_with_changed_blocks
-/// * `None` → engine has no record of `block_id`.  The plan
-///   (`docs/session-log/sessions-0601-0700.md` Session 699 Phase 3 §3 day 4) defers the
-///   purge-from-SQL semantics: an absent engine record could mean
-///   (a) the block was hard-purged on the remote (legitimate
-///   delete-from-SQL), or (b) a transient engine miss the caller
-///   shouldn't act on.  Day-4 logs a warn + skips.  The next
+/// * `None` → engine has no record of `block_id`. An absent engine
+///   record could mean (a) the block was hard-purged on the remote
+///   (legitimate delete-from-SQL), or (b) a transient engine miss the
+///   caller shouldn't act on, so this logs a warn + skips.  The next
 ///   sync-pull that carries an explicit purge op re-triggers this
 ///   path with proper semantics via the per-op projection helpers.
 pub async fn project_block_full_to_sql(
@@ -1383,7 +1367,7 @@ pub async fn project_block_full_to_sql(
 ) -> Result<(), AppError> {
     if let Some(snap) = snapshot {
         let parent_id = snap.parent_id.as_deref();
-        // #533: space membership is the `blocks.space_id` column (never a
+        // Space membership is the `blocks.space_id` column (never a
         // `block_properties` row). Every block carried in space S's
         // per-space Loro doc belongs to S, so stamp `space_id` from the
         // doc's space on both insert and conflict-update — this is how a
@@ -1393,16 +1377,16 @@ pub async fn project_block_full_to_sql(
         // blocks land NULL and vanish from space-filtered reads).
         //
         // Stamp conditionally via a subquery so it can never violate the
-        // `space_id REFERENCES spaces(id)` FK (#708, migration 0089): if
+        // `space_id REFERENCES spaces(id)` FK (migration 0089): if
         // the space isn't registered yet, resolve to NULL rather than abort
-        // the inbound tx. #4775: the space's own block travels in this doc
+        // the inbound tx. The space's own block travels in this doc
         // and is what registers the space (its `is_space` row fires the 0089
         // trigger), so the sync path projects it first; it is excluded from
         // the stamp itself (`id <> block`) because a space is not a page OF
         // itself and every space-scoped listing relies on its `space_id`
         // staying NULL.
         let space_id_str = space_id.as_str();
-        // #1324: a page block's `page_id` is `id` (the command path stamps
+        // A page block's `page_id` is `id` (the command path stamps
         // it inline; the deferred `SetBlockPageId` materialize task is
         // skipped for pages — see `materializer/dispatch.rs`). This
         // engine-reproject path is the canonical sync-pull import, so
@@ -1413,7 +1397,7 @@ pub async fn project_block_full_to_sql(
         // branch must NOT clobber a non-page block's already-resolved
         // `page_id`, so it only overwrites for pages (`page_id = id`).
         let page_id = (snap.block_type == "page").then_some(snap.block_id.as_str());
-        // #4083: `parent_id` is bound RAW — deliberately. It is a self-FK to
+        // `parent_id` is bound RAW — deliberately. It is a self-FK to
         // `blocks(id)`, and the `(SELECT id FROM spaces WHERE id = ?)` guard
         // used for `space_id` one line down must NOT be copied onto it: a
         // dangling parent would then resolve to NULL, silently reparenting the
@@ -1482,7 +1466,7 @@ pub async fn project_block_full_to_sql(
 }
 
 /// [`reproject_property_row_from_engine`]'s `value_type` lookup: the
-/// built-in definition's (#5841), else the block's space's definition in
+/// built-in definition's, else the block's space's definition in
 /// `value_types`, defaulting to `text` for a key the space does not declare:
 /// an undeclared custom key is the ordinary case, not a missing definition.
 fn declared_value_type_or_text<'a>(
@@ -1496,7 +1480,7 @@ fn declared_value_type_or_text<'a>(
 }
 
 /// The column an engine value lands in: a native typed value in its own,
-/// whatever the key's declared type (#5841), and a string where that type
+/// whatever the key's declared type, and a string where that type
 /// puts it.
 fn engine_value_fields(
     key: &str,
@@ -1508,7 +1492,7 @@ fn engine_value_fields(
     use agaric_store::op::PropertyValueFields;
     match value {
         // Native typed values route straight to their column, whatever the
-        // key's declared type (#5841).
+        // key's declared type.
         PropertyValue::Num(n) => PropertyValueFields {
             value_num: Some(*n),
             ..Default::default()
@@ -1526,7 +1510,7 @@ fn engine_value_fields(
         // Str-encoded number/bool): it lands where the key's declared type
         // puts it, as that type reads it (`coerce`), defaulting to "text" for
         // an undeclared key. One the type does not take is kept in
-        // `value_text`, out of the column the type's readers read (#6206).
+        // `value_text`, out of the column the type's readers read.
         PropertyValue::Str(s) => {
             let value_type = declared_value_type_or_text(value_types, key);
             coerce(value, value_type).map_or_else(
@@ -1542,7 +1526,7 @@ fn engine_value_fields(
 
 /// [`reproject_block_properties_from_engine`]'s per-key row: route the engine
 /// value to its typed `block_properties` column and INSERT it, a string its
-/// key's type does not take to `value_text` (#6206) and a list to `value_list`
+/// key's type does not take to `value_text` and a list to `value_list`
 /// ([`list_column_text`]); row-absent for a cleared or dangling value.
 async fn reproject_property_row_from_engine(
     conn: &mut SqliteConnection,
@@ -1585,7 +1569,7 @@ async fn reproject_property_row_from_engine(
         return Ok(());
     }
 
-    // FK safety (#377): `value_ref` is a FK to `blocks(id)` (migration
+    // FK safety: `value_ref` is a FK to `blocks(id)` (migration
     // 0062, ON DELETE CASCADE) under `foreign_keys = ON`. The engine can
     // legitimately hand back a ref whose target has no `blocks` row in
     // THIS space — a cross-space reference. An unguarded INSERT would
@@ -1599,7 +1583,7 @@ async fn reproject_property_row_from_engine(
     // NULL-ing `value_ref` would leave an all-NULL row that violates the
     // `exactly_one_value` CHECK, and authoritative-replace already removed
     // any prior row via the up-front DELETE. `project_dropped_refs` projects a
-    // dropped ref again once its target has a row (#6236).
+    // dropped ref again once its target has a row.
     sqlx::query!(
         "INSERT INTO block_properties \
              (block_id, key, value_text, value_num, value_date, value_ref, value_bool, value_list) \
@@ -1685,7 +1669,7 @@ async fn reproject_reserved_columns_from_engine(
 /// remote is absent from `props`, so the stale SQL row is swept by the
 /// up-front DELETE and never re-inserted.
 ///
-/// ## Typed-column routing (Phase 4)
+/// ## Typed-column routing
 ///
 /// The engine stores each value as a native [`PropertyValue`](crate::loro::engine::PropertyValue)
 /// (`Num`/`Bool`/`Str`/`Null`), so numbers and booleans route **directly**
@@ -1698,7 +1682,7 @@ async fn reproject_reserved_columns_from_engine(
 /// number/boolean. A `Str` its key's type does not take (`coerce`: a number
 /// that fails to parse, a date that is not `YYYY-MM-DD`, a boolean other than
 /// `true` / `false`, a ref that is not a ULID) is kept in `value_text`, where
-/// the type's readers, reading its own column, do not see it (#6206). An
+/// the type's readers, reading its own column, do not see it. An
 /// explicit `Null` (cleared) routes to no column — and since
 /// `block_properties` has an `exactly_one_value` CHECK (migration 0062)
 /// that forbids an all-NULL row, it is represented as row-absent (no INSERT;
@@ -1756,7 +1740,7 @@ pub async fn reproject_block_properties_from_engine(
         if is_column_backed_property_key(key) {
             // Reserved keys map to dedicated `blocks` columns, never
             // `block_properties` (handled by `reproject_reserved_columns_from_engine`).
-            // #533: `space` is likewise column-backed (`blocks.space_id`,
+            // `space` is likewise column-backed (`blocks.space_id`,
             // stamped from the per-space doc in `project_block_full_to_sql`)
             // — it must NEVER be written back as a `block_properties` row
             // here, or inbound sync would resurrect the rows migration 0087
@@ -1773,7 +1757,7 @@ pub async fn reproject_block_properties_from_engine(
 /// definition of `value_type` (`None`: the key is undeclared), as
 /// `reproject_property_row_from_engine` routes it; one it does not take lands
 /// in `value_text`. A definition change moves the key's values when this
-/// changes (#5841), or as [`retype_moves_str_values`] says.
+/// changes, or as [`retype_moves_str_values`] says.
 pub fn str_column_for(value_type: Option<&str>) -> &'static str {
     match value_type {
         Some("number") => "value_num",
@@ -1787,13 +1771,13 @@ pub fn str_column_for(value_type: Option<&str>) -> &'static str {
 /// Whether a definition change from `from` to `to` (`None`: undeclared) moves
 /// the key's `Str` values, so that they are re-typed from the engine: to
 /// another column ([`str_column_for`]), or between `datetime` and `date`,
-/// which share `value_date` and take different strings (#6758).
+/// which share `value_date` and take different strings.
 pub fn retype_moves_str_values(from: Option<&str>, to: Option<&str>) -> bool {
     let datetime = |value_type| value_type == Some("datetime");
     str_column_for(from) != str_column_for(to) || datetime(from) != datetime(to)
 }
 
-/// Project `space_id`'s definition of `key` (#5841): upsert `def`, or delete
+/// Project `space_id`'s definition of `key`: upsert `def`, or delete
 /// the row on `None`. An existing row keeps its `created_at`.
 pub async fn project_property_def_to_sql(
     conn: &mut SqliteConnection,
@@ -1833,7 +1817,7 @@ pub async fn project_property_def_to_sql(
 }
 
 /// Re-type `space_id`'s values under `key` after its definition moved them to
-/// another column (#5841): each of `holders`, the engine's values under the
+/// another column: each of `holders`, the engine's values under the
 /// key, whose block row is in the space gets its row rewritten under
 /// `value_type` (`None`: the key is no longer declared). Returns the blocks it
 /// rewrote. A holder with no row in the space is left to its own projection.
@@ -1880,10 +1864,10 @@ pub async fn reproject_key_values(
     Ok(rewritten)
 }
 
-/// Re-project the refs the FK guard dropped (#6236): each value an engine holds
+/// Re-project the refs the FK guard dropped: each value an engine holds
 /// under a key its space declares `ref`, whose holder has no row for the key
 /// while the target has a `blocks` row; and each list there with an item its
-/// row lacks while the item's target has one (#6741). The guard drops a ref
+/// row lacks while the item's target has one. The guard drops a ref
 /// whose target has no row yet, as when the target's space is imported after
 /// the holder's, and nothing else revisits the holder. `holders_of(space_id, key)` reads that
 /// space's engine and holds no guard past its return. Returns the blocks it
@@ -1988,7 +1972,7 @@ async fn project_dropped_list_refs(
 }
 
 /// Project the tag edges the FK guard in [`reproject_block_tags_from_engine`]
-/// dropped (#6236): each `(block, tag)` of `edges` with no `block_tags` row
+/// dropped: each `(block, tag)` of `edges` with no `block_tags` row
 /// whose block and tag both have a `blocks` row. The guard drops an edge whose
 /// tag has no row yet, as when the tag's space is imported after the holder's,
 /// and nothing else revisits the holder. It only adds. Returns the blocks it
@@ -2031,7 +2015,7 @@ pub async fn project_dropped_tags(
         .collect())
 }
 
-/// Project a `RenamePropertyKey` (#5841): every row of `space_id` under
+/// Project a `RenamePropertyKey`: every row of `space_id` under
 /// `old_key` whose block holds no `new_key` row moves to `new_key`, and the
 /// space's definition moves when it declares no `new_key`, keeping its
 /// `created_at`. The engine's rule, so the two agree.
@@ -2068,7 +2052,7 @@ pub async fn project_rename_property_key_to_sql(
     Ok(())
 }
 
-/// Project a `RenamePropertyOption` (#5841): every row of `space_id` under
+/// Project a `RenamePropertyOption`: every row of `space_id` under
 /// `key` holding `old`, alone or as items of a list, gets `new` there. A
 /// select's string value always lands in `value_text`, so this is the engine's
 /// rule.
@@ -2111,7 +2095,7 @@ pub async fn project_rename_property_option_to_sql(
     Ok(())
 }
 
-/// Project a `RewriteProperties`'s value writes (#5841): each write's row is
+/// Project a `RewriteProperties`'s value writes: each write's row is
 /// replaced by its value, typed by `value_types` (the space's definitions
 /// after the op's own), or removed. A write to a block with no row in the
 /// space is skipped, as the engine skips one it no longer holds.
@@ -2194,7 +2178,7 @@ pub async fn project_property_value_writes(
 /// `tag_ids`, so the stale SQL edge is swept by the up-front DELETE and
 /// never re-inserted.
 ///
-/// ## #2266 — skip-unchanged guard + single batched INSERT
+/// ## Skip-unchanged guard + single batched INSERT
 ///
 /// Two shapes bound the cost per changed block:
 ///
@@ -2206,7 +2190,7 @@ pub async fn project_property_value_writes(
 ///   so a dangling engine tag id — see FK safety below — keeps the sets
 ///   unequal and re-runs the replace, which then picks up a target that has
 ///   since arrived. A holder no later import touches gets that edge from
-///   [`project_dropped_tags`], #6236.)
+///   [`project_dropped_tags`].)
 /// * **One `json_each` INSERT.** The re-insert is a single
 ///   `INSERT … SELECT FROM json_each(?)` statement over the whole tag
 ///   list (mirroring [`reproject_dense_positions`]) instead of one
@@ -2227,7 +2211,7 @@ pub async fn project_property_value_writes(
 /// the tag block existing: a dangling/foreign edge is silently dropped,
 /// matching the engine's intent (the tag block is gone) without breaking
 /// the sync. A foreign edge stays dropped only until the tag's space lands:
-/// [`project_dropped_tags`] then gives it its row (#6236).
+/// [`project_dropped_tags`] then gives it its row.
 pub async fn reproject_block_tags_from_engine(
     conn: &mut SqliteConnection,
     block_id: &agaric_core::ulid::BlockId,
@@ -2235,11 +2219,11 @@ pub async fn reproject_block_tags_from_engine(
 ) -> Result<(), AppError> {
     let block_id_str = block_id.as_str();
 
-    // #2266 skip-unchanged guard: compare the current SQL edge set against
+    // Skip-unchanged guard: compare the current SQL edge set against
     // the engine set (both as sets — `block_tags` rows are PK-unique, and
     // the HashSet dedups any repeated engine id) and return before touching
     // the write path when they already agree.
-    // dynamic-sql: pre-read of the current edge set for the #2266 set-equality skip;
+    // dynamic-sql: pre-read of the current edge set for the set-equality skip;
     // runtime form because block_tags is compared as a set before any write.
     let existing: Vec<String> =
         sqlx::query_scalar("SELECT tag_id FROM block_tags WHERE block_id = ?")
@@ -2261,7 +2245,7 @@ pub async fn reproject_block_tags_from_engine(
         return Ok(());
     }
 
-    // #2266: one `json_each`-driven statement for the whole tag list
+    // One `json_each`-driven statement for the whole tag list
     // (mirrors `reproject_dense_positions`) instead of a round-trip per
     // tag. FK-safe + idempotent per row: the `EXISTS` guard drops a
     // dangling/cross-space tag id (see the "FK safety" doc above — plain
@@ -2269,7 +2253,7 @@ pub async fn reproject_block_tags_from_engine(
     // `OR IGNORE` keeps duplicate engine ids a no-op like the local
     // `add_tag_inner` path.
     let payload = serde_json::Value::from(tag_ids).to_string();
-    // dynamic-sql: batched json_each re-insert (#2266), mirrors reproject_dense_positions;
+    // dynamic-sql: batched json_each re-insert, mirrors reproject_dense_positions;
     // runtime form because the tag list arrives as a JSON payload parameter.
     sqlx::query(
         "INSERT OR IGNORE INTO block_tags (block_id, tag_id) \
@@ -2289,7 +2273,7 @@ pub struct DeletedAtReprojection {
     /// The `(block_id, deleted_at)` pairs newly stamped into SQL (cascade or
     /// sweep), so the caller can fan the tombstones out to the per-space
     /// engine: a block whose engine meta stays "live" while SQL says
-    /// "deleted" trips the #1257 outbound freshness gate.
+    /// "deleted" trips the outbound freshness gate.
     pub stamped: Vec<(String, i64)>,
     /// The cohort a restore cleared, the block included. A member may carry
     /// its own delete mark in the engine: a device that restores a block
@@ -2300,7 +2284,7 @@ pub struct DeletedAtReprojection {
 }
 
 /// Re-project a block's soft-delete state from the engine into SQL
-/// After a sync-pull import (Phase 2).
+/// after a sync-pull import.
 ///
 /// [`project_block_full_to_sql`] deliberately preserves `deleted_at`
 /// (re-deriving it per-block would resurrect soft-deleted descendants),
@@ -2310,7 +2294,7 @@ pub struct DeletedAtReprojection {
 /// (`engine_deleted_at`, from
 /// [`crate::loro::engine::LoroEngine::read_deleted_at`]).
 ///
-/// # What the register does and does not mean (#4204/#4390)
+/// # What the register does and does not mean
 ///
 /// The IMPORT path writes `deleted_at` on the **delete seed** only — the
 /// descendant cascade is an SQL/app derivation per the engine boundary — which
@@ -2320,7 +2304,7 @@ pub struct DeletedAtReprojection {
 /// **The register is NOT seed-only in general, though.** The OP path fans
 /// `ApplyEffects::deleted_cohort` — seed *plus* every cascaded descendant —
 /// onto the per-space engine post-commit
-/// (`materializer::handlers::apply::dispatch_delete_descendants`), and #4112's
+/// (`materializer::handlers::apply::dispatch_delete_descendants`), and the
 /// move sweep mirrors its own cohort inline. So a cascade member's register is
 /// routinely set on the op path and absent on the import path, and a device
 /// that reads `Some(ts)` here cannot conclude "this block is a delete seed".
@@ -2331,17 +2315,17 @@ pub struct DeletedAtReprojection {
 /// The consequence that matters: **any arm that clears a cascade member's
 /// `deleted_at` in SQL must mirror the clear onto the register too**, or the
 /// next import re-trashes the rows through the `Some(ts)` branch below. There
-/// is exactly one such arm, #4204's un-sweep
+/// is exactly one such arm, the un-sweep
 /// (`crate::apply::sql_only::unsweep_inherited_cohort_after_move`), and
-/// since #4390 it does mirror — not from where it sits (off boot replay, a
+/// it does mirror — not from where it sits (off boot replay, a
 /// move whose subject is tombstoned is routed to the engine-LESS
 /// `apply_move_block_sql_only` by `resolve_block_space`'s
 /// `deleted_at IS NULL` filter) but by threading the
 /// cleared ids out to the post-commit
 /// `materializer::handlers::apply::dispatch_unswept_cohort`, which resolves
-/// the space with `resolve_soft_deleted_block_space` in the shape of #2868's
-/// purge fix. The semantics it propagates — a CRDT-visible resurrection
-/// reaching the DELETING peer — are the maintainer ruling of 2026-08-26
+/// the space with `resolve_soft_deleted_block_space`, as the purge path does.
+/// The semantics it propagates — a CRDT-visible resurrection reaching the
+/// DELETING peer — are the maintainer's ruling
 /// (<https://github.com/jfolcini/agaric/issues/4204#issuecomment-5420988056>).
 /// The canonical statement of the mechanism lives on that un-sweep;
 /// `unsweep_reaches_the_engine_register_4204_4390` is the measurement, and it
@@ -2395,12 +2379,12 @@ pub async fn reproject_block_deleted_at_from_engine(
         // Cascade soft-delete the seed + active descendants at the
         // engine's timestamp. Re-uses the local delete projection so
         // the inbound-sync and local paths share one cascade shape.
-        // #109 Phase 2: the engine seed carries `deleted_at` as a
+        // The engine seed carries `deleted_at` as a
         // serialized String slot; parse to i64 epoch-ms for the
         // INTEGER `blocks.deleted_at` column.
         //
-        // #668 defensive fallback: production writes epoch-ms decimal
-        // strings, but a pre-#109 doc could still hold an RFC-3339
+        // Defensive fallback: production writes epoch-ms decimal
+        // strings, but an older doc could still hold an RFC-3339
         // `deleted_at` slot. A strict i64-only parse hard-errors on
         // such a slot, wedging inbound-sync reprojection on every
         // retry. Self-heal instead: on i64 failure, try RFC-3339 and
@@ -2574,11 +2558,11 @@ mod tests {
 
     #[tokio::test]
     async fn project_create_page_block_stamps_page_id_self() {
-        // #1324: a page block projected through the materializer path must
-        // carry `page_id = id`. Before the fix this INSERT left `page_id` NULL
+        // A page block projected through the materializer path must
+        // carry `page_id = id`. An INSERT that leaves `page_id` NULL passes
         // (the CHECK accepts NULL — `NULL = id` is unknown, not false), and the
         // deferred `SetBlockPageId` task is skipped for pages, so the page
-        // stayed NULL-owned and invisible to `page_id`-scoped reads.
+        // would stay NULL-owned and invisible to `page_id`-scoped reads.
         let (pool, _dir) = fresh_pool().await;
         let snap = snapshot(BLOCK_A, "page", "My Page", None, 1);
 
@@ -2677,12 +2661,12 @@ mod tests {
         assert_eq!(row.0, "edited content");
     }
 
-    /// #2909: an EditBlock projection against a SOFT-DELETED block must
+    /// An EditBlock projection against a SOFT-DELETED block must
     /// UPDATE `blocks.content` (the engine applies the diff-splice whenever
     /// the block exists in its tree, so the engine snapshot is authoritative
     /// for content) and must NOT resurrect the block (the UPDATE never touches
-    /// `deleted_at`). Before the fix the `AND deleted_at IS NULL` filter made
-    /// the UPDATE a silent no-op, leaving SQL content permanently divergent
+    /// `deleted_at`). An `AND deleted_at IS NULL` filter would make
+    /// the UPDATE a silent no-op, leave SQL content permanently divergent
     /// from the CRDT. The non-deleted control is `project_edit_block_updates_content`.
     #[tokio::test]
     async fn project_edit_block_updates_soft_deleted_content_without_resurrecting() {
@@ -2704,7 +2688,7 @@ mod tests {
             .expect("project");
         drop(conn);
 
-        // Content now tracks the engine snapshot (no longer skipped)...
+        // Content tracks the engine snapshot...
         let row: (String, Option<i64>) =
             sqlx::query_as("SELECT content, deleted_at FROM blocks WHERE id = ?")
                 .bind(BLOCK_A)
@@ -2811,7 +2795,7 @@ mod tests {
         assert_eq!(prop_row.2, None);
     }
 
-    /// #1893: a date-typed reserved key (`due_date`) must route through the
+    /// A date-typed reserved key (`due_date`) must route through the
     /// `reserved_key_blocks_column` helper to its dedicated `blocks` column,
     /// picking the `value_date` payload field (not `value_text`). The sibling
     /// `..._writes_typed_value_and_hot_path_column` test only exercises a
@@ -2871,7 +2855,7 @@ mod tests {
         );
     }
 
-    /// #1253: a non-reserved `SetProperty` whose five typed value fields are
+    /// A non-reserved `SetProperty` whose five typed value fields are
     /// all `None` (a cleared property) must NOT INSERT an all-NULL
     /// `block_properties` row — that violates the `exactly_one_value` CHECK
     /// (migration 0062) and aborts the apply/replay transaction. The correct
@@ -2913,7 +2897,7 @@ mod tests {
             value_list: None,
         };
         let mut conn = pool.acquire().await.expect("acquire");
-        // Before the fix this aborts with the `exactly_one_value` CHECK; the
+        // Unguarded, this aborts with the `exactly_one_value` CHECK; the
         // guard must make it a clean no-op (row-absent).
         project_set_property_to_sql(&mut conn, &cleared_payload)
             .await
@@ -2933,7 +2917,7 @@ mod tests {
         );
     }
 
-    /// #2908: a non-reserved `SetProperty` whose `value_ref` points at a
+    /// A non-reserved `SetProperty` whose `value_ref` points at a
     /// block with no `blocks` row (a since-purged target, or an op replayed
     /// via undo against a now-gone block) must NOT raise FK 787 (`value_ref`
     /// REFERENCES `blocks(id)`, migration 0062, under `foreign_keys = ON`) and
@@ -2965,7 +2949,7 @@ mod tests {
             value_list: None,
         };
         let mut conn = pool.acquire().await.expect("acquire");
-        // Before the fix this aborts with FOREIGN KEY constraint failed (787);
+        // Unguarded, this aborts with FOREIGN KEY constraint failed (787);
         // the guard must make it a clean no-op (row-absent).
         project_set_property_to_sql(&mut conn, &dangling_payload)
             .await
@@ -2985,7 +2969,7 @@ mod tests {
         );
     }
 
-    /// #2908 happy path: when the `value_ref` target block DOES exist, the FK
+    /// Happy path: when the `value_ref` target block DOES exist, the FK
     /// guard's `EXISTS` clause is satisfied and the row is stored with the ref.
     #[tokio::test]
     async fn project_set_property_existing_value_ref_is_stored() {
@@ -3111,7 +3095,7 @@ mod tests {
         assert_eq!(post, (0, 0, 0), "purge must cascade to all three tables");
     }
 
-    /// #2128 — `project_purge_blocks_to_sql` deletes an EXPLICIT seed +
+    /// `project_purge_blocks_to_sql` deletes an EXPLICIT seed +
     /// descendant id set from EVERY derived table (the canonical purge table
     /// set), while leaving an unrelated block untouched.
     #[tokio::test]
@@ -3216,7 +3200,7 @@ mod tests {
         );
     }
 
-    /// #2128 — empty id set is a no-op (early return), and a re-run over an
+    /// Empty id set is a no-op (early return), and a re-run over an
     /// already-purged set deletes nothing (idempotent).
     #[tokio::test]
     async fn project_purge_blocks_empty_is_noop_and_idempotent() {
@@ -3350,7 +3334,7 @@ mod tests {
         }
     }
 
-    /// #1582: a >100-deep chain run through the op-replay / sql_only
+    /// A >100-deep chain run through the op-replay / sql_only
     /// projection delete path saturates the depth-100 cascade cap. The
     /// projection now probes `cascade_depth_saturated` and emits a
     /// `tracing::warn!` breadcrumb; assert the saturation predicate it
@@ -3381,7 +3365,7 @@ mod tests {
         );
     }
 
-    /// #1582: a shallow tree must NOT trip the projection delete-path
+    /// A shallow tree must NOT trip the projection delete-path
     /// saturation probe, so the warn does not fire on legitimate trees.
     #[tokio::test]
     async fn project_delete_block_no_saturation_on_shallow_tree() {
@@ -3405,7 +3389,7 @@ mod tests {
         );
     }
 
-    /// #1582: a >100-deep cohort run through the op-replay / sql_only
+    /// A >100-deep cohort run through the op-replay / sql_only
     /// projection RESTORE path saturates the depth-100 cascade cap. As with
     /// the delete path, assert `cascade_depth_saturated` (the warn's gate)
     /// reports `true`.
@@ -3436,7 +3420,7 @@ mod tests {
         );
     }
 
-    /// #1582: a shallow cohort must NOT trip the projection restore-path
+    /// A shallow cohort must NOT trip the projection restore-path
     /// saturation probe.
     #[tokio::test]
     async fn project_restore_block_no_saturation_on_shallow_tree() {
@@ -3466,7 +3450,7 @@ mod tests {
     /// CTE cap, and the delete cascade must still stamp EVERY active
     /// descendant — the capped walk is looped in batches, never truncated.
     /// A 130-deep chain soft-deleted at the root must end with all 130 rows
-    /// in the cohort (pre-fix: only the top 101 were stamped).
+    /// in the cohort (a depth-capped walk stamps only the top 101).
     #[tokio::test]
     async fn delete_cascade_projects_full_cohort_below_depth_cap() {
         let (pool, _dir) = fresh_pool().await;
@@ -3499,8 +3483,8 @@ mod tests {
     }
 
     /// Restore arm: a 130-deep same-cohort chain restored at the root
-    /// must clear `deleted_at` on EVERY row (pre-fix: rows below the
-    /// depth-100 CTE cap stayed tombstoned — a truncated restore).
+    /// must clear `deleted_at` on EVERY row (a depth-capped walk leaves rows below the
+    /// depth-100 CTE cap tombstoned).
     #[tokio::test]
     async fn restore_cascade_projects_full_cohort_below_depth_cap() {
         let (pool, _dir) = fresh_pool().await;
@@ -3823,7 +3807,7 @@ mod tests {
 
     #[tokio::test]
     async fn project_restore_block_same_ms_sibling_cohort_not_restored() {
-        // #1055: two INDEPENDENT sibling subtrees soft-deleted at the
+        // Two INDEPENDENT sibling subtrees soft-deleted at the
         // SAME millisecond (a `now_ms` collision). Restoring one seed
         // must restore ONLY that seed's subtree; the sibling cohort
         // sharing the identical `deleted_at` must stay deleted. Cohort
@@ -3886,7 +3870,7 @@ mod tests {
 
     #[tokio::test]
     async fn project_restore_block_skips_boundary_deleted_descendant() {
-        // #1055: structural cohort identity. A nested descendant N shares
+        // Structural cohort identity. A nested descendant N shares
         // the restored seed's `deleted_at` (collision) but sits BELOW a
         // boundary block P that belongs to a DIFFERENT cohort. The
         // cohort-contiguous walk must stop at P, so N is NOT resurrected
@@ -4348,7 +4332,7 @@ mod tests {
 
     #[tokio::test]
     async fn project_block_full_page_block_stamps_page_id_self() {
-        // #1324: the sync-pull reproject path is the canonical import for a
+        // The sync-pull reproject path is the canonical import for a
         // synced page block. It must stamp `page_id = id` (the deferred
         // `SetBlockPageId` task is skipped for pages), else the page lands
         // NULL-owned and drops out of every `page_id`-scoped read.
@@ -4468,7 +4452,7 @@ mod tests {
         }
     }
 
-    /// #5841 — a built-in key has no `property_definitions` row (0128), so
+    /// A built-in key has no `property_definitions` row (0128), so
     /// its type comes from the constant: a synced `completed_at` stamp lands
     /// in `value_date`, where `DonePanel` reads it, not in `value_text`.
     #[tokio::test]
@@ -4510,7 +4494,7 @@ mod tests {
         seed_block_and_property_defs(&pool).await;
 
         let bid = BlockId::from_trusted(BLOCK_A);
-        // Native typed values (Phase 4): Num/Bool route directly to
+        // Native typed values: Num/Bool route directly to
         // value_num/value_bool with no string round-trip or value_type lookup.
         let props = vec![
             ("note".to_string(), pv("hello")),
@@ -4570,12 +4554,12 @@ mod tests {
         assert_eq!(due, (Some("2026-01-01".into()), None));
     }
 
-    /// #533 regression: the inbound-sync projection routes space membership
+    /// The inbound-sync projection routes space membership
     /// to the `blocks.space_id` COLUMN and never writes a
-    /// `block_properties(key='space')` row. Before this fix,
-    /// `project_block_full_to_sql` left `space_id` NULL (synced blocks
-    /// vanished from space-filtered reads) and
-    /// `reproject_block_properties_from_engine` resurrected the property row
+    /// `block_properties(key='space')` row. Otherwise
+    /// `project_block_full_to_sql` leaves `space_id` NULL (synced blocks
+    /// vanish from space-filtered reads) and
+    /// `reproject_block_properties_from_engine` resurrects the property row
     /// that migration 0087 removed.
     #[tokio::test]
     async fn sync_projection_routes_space_to_column_not_property_533() {
@@ -4590,7 +4574,7 @@ mod tests {
         .execute(&pool)
         .await
         .unwrap();
-        // #708: register in the `spaces` table — the full-block projection
+        // Register in the `spaces` table — the full-block projection
         // resolves `space_id` against the registry since migration 0089.
         sqlx::query("INSERT OR IGNORE INTO spaces (id) VALUES (?)")
             .bind(SPACE)
@@ -4692,7 +4676,7 @@ mod tests {
 
     #[tokio::test]
     async fn reproject_keeps_an_unparseable_number_as_text_6206() {
-        // #6206: a `number`-typed property whose Str payload fails to parse as
+        // A `number`-typed property whose Str payload fails to parse as
         // f64 is kept in value_text, out of value_num, the column the number
         // readers read.
         let (pool, _dir) = fresh_pool().await;
@@ -4751,8 +4735,8 @@ mod tests {
         .expect("fetch")
     }
 
-    /// #5841 S3 — a string under a boolean is a boolean only when it is
-    /// `true` or `false`; any other is kept as text, not read as false (#6206).
+    /// a string under a boolean is a boolean only when it is
+    /// `true` or `false`; any other is kept as text, not read as false.
     #[tokio::test]
     async fn a_string_under_a_boolean_is_one_only_as_true_or_false_6206() {
         assert_eq!(
@@ -4767,7 +4751,7 @@ mod tests {
         );
     }
 
-    /// #6758 — a definition change re-types a key's strings when they move to
+    /// A definition change re-types a key's strings when they move to
     /// another column, and between `date` and `datetime`, which share one.
     #[test]
     fn a_retype_between_date_and_datetime_moves_the_strings_6758() {
@@ -4787,8 +4771,8 @@ mod tests {
         assert_eq!(str_column_for(Some("datetime")), "value_date");
     }
 
-    /// #5841 S3 — a string under a date is in `value_date` only when it is a
-    /// date; any other is kept as text (#6206).
+    /// a string under a date is in `value_date` only when it is a
+    /// date; any other is kept as text.
     #[tokio::test]
     async fn a_string_under_a_date_is_one_only_as_a_date_6206() {
         assert_eq!(
@@ -4801,8 +4785,8 @@ mod tests {
         );
     }
 
-    /// #5841 S3 — a string under a number is in `value_num` only as a finite
-    /// number; any other is kept as text (#6206).
+    /// a string under a number is in `value_num` only as a finite
+    /// number; any other is kept as text.
     #[tokio::test]
     async fn a_string_under_a_number_is_one_only_as_a_finite_number_6206() {
         assert_eq!(
@@ -4816,7 +4800,7 @@ mod tests {
     }
 
     /// A string under a ref is in `value_ref` only as a block id; any other is
-    /// kept as text, with no `value_ref` to satisfy the foreign key (#6206).
+    /// kept as text, with no `value_ref` to satisfy the foreign key.
     #[tokio::test]
     async fn a_string_under_a_ref_is_one_only_as_a_block_id_6206() {
         assert_eq!(
@@ -4825,7 +4809,7 @@ mod tests {
         );
     }
 
-    /// #5841 S3 (Q6) — a native number under a text key keeps its column.
+    /// a native number under a text key keeps its column.
     #[tokio::test]
     async fn a_native_number_under_text_keeps_value_num_5841() {
         assert_eq!(
@@ -4907,7 +4891,7 @@ mod tests {
 
     #[tokio::test]
     async fn reproject_skips_dangling_ref_without_fk_abort_377() {
-        // Regression (#377): a ref-typed property whose target has no `blocks`
+        // Regression: a ref-typed property whose target has no `blocks`
         // row in this space — a cross-space reference — must NOT raise an FK
         // violation that aborts the inbound-sync transaction (which would
         // wedge sync, failing identically on every retry). The dangling ref
@@ -4989,7 +4973,7 @@ mod tests {
         .unwrap();
     }
 
-    /// #6236 — of a declared ref key's holders, only one with no row whose
+    /// Of a declared ref key's holders, only one with no row whose
     /// target has a `blocks` row gets its row: a dangling ref stays dropped,
     /// and a row already held stays as it is.
     #[tokio::test]
@@ -5065,7 +5049,7 @@ mod tests {
         .expect("link rows")
     }
 
-    /// #6741 — a list under a ref key lands with only the items whose target
+    /// A list under a ref key lands with only the items whose target
     /// has a `blocks` row, in the order written, and with no row when none
     /// has; under any other key it lands whole.
     #[tokio::test]
@@ -5127,7 +5111,7 @@ mod tests {
         );
     }
 
-    /// #6741 — the ref pass projects a list again once an item its row lacks
+    /// The ref pass projects a list again once an item its row lacks
     /// has a `blocks` row. A list whose row holds every item that has one is
     /// left alone, as is one with none.
     #[tokio::test]
@@ -5168,7 +5152,7 @@ mod tests {
         );
     }
 
-    /// #6741 — the sync purge takes the purged ids out of the lists of refs
+    /// The sync purge takes the purged ids out of the lists of refs
     /// holding them, and the row of a list left empty, as it deletes a
     /// `value_ref` row. No foreign key does this: the holders are not purged.
     #[tokio::test]
@@ -5194,7 +5178,7 @@ mod tests {
         );
     }
 
-    /// #6236 — a holder read that fails fails the pass.
+    /// A holder read that fails fails the pass.
     #[tokio::test]
     async fn a_holder_read_that_fails_fails_the_ref_pass_6236() {
         let (pool, _dir) = fresh_pool().await;
@@ -5212,7 +5196,7 @@ mod tests {
         );
     }
 
-    /// #6236 — of the engines' tag edges, only one with no row whose block
+    /// Of the engines' tag edges, only one with no row whose block
     /// and tag both have a `blocks` row gets its row: an edge to a tag with
     /// no row and one from a block with no row stay dropped, and a row
     /// already held stays as it is and is not reported. A block given two
@@ -5285,11 +5269,11 @@ mod tests {
 
     #[tokio::test]
     async fn reproject_native_num_ignores_diverged_value_type_and_avoids_fk_abort() {
-        // Phase 4: a native `Num` routes straight to value_num,
+        // A native `Num` routes straight to value_num,
         // ignoring `property_definitions.value_type`. This is the safety
-        // win over the old string+value_type path: if a key is declared
+        // win over routing through value_type: if a key is declared
         // `ref` here (e.g. a cross-peer definition divergence) but the
-        // engine value is a native number, the old code would render "42",
+        // engine value is a native number, a value_type route would render "42",
         // route it to value_ref, and hit the `value_ref REFERENCES blocks(id)`
         // FK → abort the whole inbound-sync tx. The typed path writes
         // value_num and never touches the FK.
@@ -5327,7 +5311,7 @@ mod tests {
         // must be skipped (row-absent), NOT inserted as an all-NULL row —
         // otherwise the INSERT fails the CHECK and aborts the whole
         // inbound-sync tx. A `number` value whose string doesn't parse is
-        // kept in value_text (#6206).
+        // kept in value_text.
         let (pool, _dir) = fresh_pool().await;
         seed_block_and_property_defs(&pool).await;
         // Pre-seed a stale `note` row so we also confirm the up-front DELETE
@@ -5590,7 +5574,7 @@ mod tests {
         );
     }
 
-    /// #2266: re-projecting an UNCHANGED edge set must skip the
+    /// Re-projecting an UNCHANGED edge set must skip the
     /// DELETE + re-insert entirely. Observable via `block_tags` rowids
     /// (implicit-rowid STRICT table): a delete + re-insert mints fresh
     /// rowids, the skip path preserves them. Set semantics — a reordered
@@ -5645,8 +5629,8 @@ mod tests {
         );
     }
 
-    /// #2266: a duplicated engine tag id collapses to one row (the batched
-    /// `INSERT OR IGNORE` mirrors the old per-row loop), and the
+    /// A duplicated engine tag id collapses to one row (the batched
+    /// `INSERT OR IGNORE` keeps one row per pair), and the
     /// skip-unchanged comparison dedups too — a later re-projection of the
     /// same duplicated list takes the skip path rather than looping forever
     /// on a phantom size mismatch.
@@ -5742,7 +5726,7 @@ mod tests {
 
     #[tokio::test]
     async fn reproject_deleted_at_rfc3339_legacy_slot_self_heals_to_ms() {
-        // #668: a pre-#109 doc could carry an RFC-3339 `deleted_at` slot.
+        // An older doc could carry an RFC-3339 `deleted_at` slot.
         // The strict i64 parse fails on it; the defensive fallback parses
         // RFC-3339 and converts to epoch-ms instead of hard-erroring (which
         // would wedge inbound-sync reprojection on every retry). The block
@@ -5777,7 +5761,7 @@ mod tests {
     #[tokio::test]
     async fn reproject_deleted_at_epoch_ms_path_still_works() {
         // The normal (production) epoch-ms decimal-string path must keep
-        // working unchanged after the #668 RFC-3339 fallback was added.
+        // working unchanged beside the RFC-3339 fallback.
         let (pool, _dir) = fresh_pool().await;
         insert_block(&pool, BLOCK_A, None).await;
 
@@ -5888,7 +5872,7 @@ mod tests {
     #[tokio::test]
     async fn reproject_deleted_at_non_integer_ts_returns_error() {
         // If the engine `deleted_at` value is genuine garbage — neither an
-        // epoch-ms integer nor a #668 RFC-3339 fallback — the function must
+        // epoch-ms integer nor an RFC-3339 fallback — the function must
         // return an `AppError::Validation` rather than panic.
         let (pool, _dir) = fresh_pool().await;
         insert_block(&pool, BLOCK_A, None).await;
@@ -5905,7 +5889,7 @@ mod tests {
         );
     }
 
-    /// #419 — `reproject_dense_positions` assigns dense 1-based ranks for the
+    /// `reproject_dense_positions` assigns dense 1-based ranks for the
     /// whole ordered sibling group in a single batched UPDATE, including a
     /// soft-deleted tombstone that keeps its slot, correctly ranks a row whose
     /// `position` was NULL (the `IS NOT` path), and is idempotent.
@@ -6066,7 +6050,7 @@ mod tests {
         );
     }
 
-    /// #4083 — under the inbound tx's `defer_foreign_keys = ON`, a block may be
+    /// Under the inbound tx's `defer_foreign_keys = ON`, a block may be
     /// projected BEFORE its parent and still commit.
     ///
     /// This is the property that makes intra-transaction ordering irrelevant to
@@ -6136,7 +6120,7 @@ mod tests {
         );
     }
 
-    /// #4083 — deferring FK enforcement must NOT weaken it.
+    /// Deferring FK enforcement must NOT weaken it.
     ///
     /// A parent that is missing at COMMIT (not merely written later in the tx)
     /// still aborts the whole transaction. In particular the projection must
@@ -6332,7 +6316,7 @@ mod tests {
         );
     }
 
-    /// #6229: each alias no row holds goes to its lowest claimant with a
+    /// Each alias no row holds goes to its lowest claimant with a
     /// `blocks` row, spelled as that page's map holds it. `plans` and `notes`
     /// are each claimed by both pages from opposite spaces, so engines read in
     /// either order would give one of them to the higher page. A held alias

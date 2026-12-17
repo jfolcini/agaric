@@ -1,4 +1,4 @@
-//! #6521 — what each way of making engine state durable costs, measured on
+//! What each way of making engine state durable costs, measured on
 //! one space of `n` blocks whose every block was edited `m` times.
 //!
 //! Three designs are compared:
@@ -24,7 +24,7 @@
 //! [`capturing_delta`](super::engine::LoroEngine::capturing_delta) and its
 //! row inserted, as `import_and_project` does). A last case times the cascade
 //! of a delete over every block of the space as its op's transaction holds
-//! it (#6521): the cohort's tombstones through
+//! it: the cohort's tombstones through
 //! `dispatch_delete_descendants`, then the transaction's delta and commit.
 //! Every timing prints as `durability_cost: <case> @ <n>x<m> = median
 //! [min–max]`. Nothing is budgeted; the assertions are on what a rebuilt
@@ -307,7 +307,7 @@ fn boot_with_a_tail(snapshot: &[u8], ids: &[String], scale: &str) -> Vec<u8> {
     session
 }
 
-/// Stage C's compaction threshold (#6521): the boot from saved rows by the
+/// Stage C's compaction threshold: the boot from saved rows by the
 /// size of the delta tail a space has piled up since its snapshot, and what
 /// folding that tail into a new snapshot costs. Each tail is that many typed
 /// words, one row each, spread over the space.

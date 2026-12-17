@@ -22,40 +22,25 @@
 //!   that rehydrates the registry without any synchronous-async glue
 //!   in `LoroEngineRegistry::for_space` (see decision note below).
 //! - [`save_all_engines`] — walk the registry, persist every dirty space in
-//!   one transaction: all of them or none (#6521).
+//!   one transaction: all of them or none.
 //! - [`save_engines_and_advance_cursor`] — the pass the periodic, background,
 //!   exit, session-end, mobile-suspend and compaction triggers run: [`save_all_engines`],
 //!   then the apply cursor moves to what it persisted, so boot dispatches index
-//!   work, and a replay boot applies, only the ops after it (#5418).
+//!   work, and a replay boot applies, only the ops after it.
 //! - [`rehydrate_registry`] — boot: each engine from its snapshot and its
-//!   `loro_doc_delta` rows (#6521), or from the snapshot alone for a replay
+//!   `loro_doc_delta` rows, or from the snapshot alone for a replay
 //!   boot.
 //!
 //! ## Boot rehydration design
 //!
-//! The plan offered three options for getting a snapshot into the
-//! registry on first touch:
-//!
-//! - (a) Make `for_space` async + thread `&SqlitePool` through.
-//!   Invasive — every caller of `merge::engine_apply` would need to
-//!   become async.
-//! - (b) `tokio::task::block_in_place` + `Handle::block_on` inside the
-//!   sync `for_space`.  Hacky and risks deadlocks on single-threaded
-//!   runtimes / nested tokio contexts.
-//! - (c) Eager-load every persisted snapshot during app boot, into the
-//!   registry, before any op-apply runs.  Pure-async path, no
-//!   sync-from-async glue, and the boot cost is bounded by the number
-//!   of spaces × snapshot-size.
-//!
-//! **Decision: option (c).**  Boot already has an async context
-//! (`tauri::async_runtime::spawn` is invoked from the setup closure
-//! around `lib.rs` line ~965), the snapshot table is small (one row
-//! per space), and `LoroEngineRegistry` already exposes
-//! [`LoroEngineRegistry::install_engine`] (added day-6) for the caller
-//! to seed pre-built engines.  `for_space` stays sync and merely pulls
-//! from the now-populated registry; on a space whose snapshot has not
-//! been persisted yet the lazy-instantiate path still creates a fresh
-//! engine, exactly as before.
+//! Boot eager-loads every persisted snapshot into the registry, through
+//! [`LoroEngineRegistry::install_engine`], before any op-apply runs. That
+//! keeps `for_space` sync: making it async would make every caller of
+//! `merge::engine_apply` async, and `block_in_place` + `Handle::block_on`
+//! inside it risks deadlocks on single-threaded runtimes. Boot already
+//! runs in an async context and the snapshot table is small (one row per
+//! space). On a space whose snapshot has not been persisted yet,
+//! `for_space` lazy-creates a fresh engine.
 //!
 //! ## Failure semantics
 //!
@@ -83,7 +68,7 @@ fn now_ms() -> i64 {
 }
 
 /// The highest locally-authored `op_log.seq`, read before a pass collects any
-/// engine (#5418).
+/// engine.
 ///
 /// An op's engine writes, its cascade over its cohort included, commit with
 /// the op, so an export taken after this read holds every op at or below it.
@@ -96,7 +81,7 @@ fn now_ms() -> i64 {
 ///
 /// Replicated rows never reach an engine through the op log. A read error
 /// fails the pass: a row stamped below what it holds is an op a replay boot
-/// applies a second time (#6521).
+/// applies a second time.
 async fn op_log_head(pool: &SqlitePool) -> Result<i64, sqlx::Error> {
     let head = sqlx::query_scalar!(
         r#"SELECT MAX(seq) as "max_seq: i64" FROM op_log WHERE is_replicated = 0"#
@@ -107,8 +92,8 @@ async fn op_log_head(pool: &SqlitePool) -> Result<i64, sqlx::Error> {
 }
 
 /// Write one `loro_doc_state` row, replacing any existing one for `space_id`,
-/// and delete the space's `loro_doc_delta` rows up to `covered_delta_id`
-/// (#6521): the snapshot holds them, and a row left behind would never be
+/// and delete the space's `loro_doc_delta` rows up to `covered_delta_id`:
+/// the snapshot holds them, and a row left behind would never be
 /// deleted by a later pass that finds the space clean. `conn` is the pass's
 /// transaction, which makes the two one write.
 ///
@@ -180,20 +165,20 @@ pub async fn load_all_space_snapshots(
 ///
 /// With the [`boots_from_saved_rows`](crate::loro::delta::boots_from_saved_rows)
 /// marker set, an engine is its snapshot with its `loro_doc_delta` rows
-/// imported (#6521), and boot recovery replays no op. Without it, or when a
+/// imported, and boot recovery replays no op. Without it, or when a
 /// space's rows leave changes pending, the rows are deleted
 /// ([`start_replay_boot`](crate::loro::delta::start_replay_boot)), the engines
 /// are built from the snapshots alone, and boot recovery replays the op log
 /// past them.
 ///
-/// A snapshot or a row that will not import is an error and installs nothing
-/// (#6525): a skipped space would get an empty engine on first access, and the
+/// A snapshot or a row that will not import is an error and installs nothing:
+/// a skipped space would get an empty engine on first access, and the
 /// next save would replace the unreadable blob with it under the same PeerID.
 /// Boot turns the error into its fatal dialog.
 ///
 /// Every space is imported before any index is rebuilt, and one log line
 /// marks the boundary, so `scripts/measure-boot.mjs` times the two passes
-/// apart (#5707).
+/// apart.
 ///
 /// Returns the number of engines rehydrated.
 pub async fn rehydrate_registry(
@@ -307,7 +292,7 @@ async fn import_spaces(
         deltas,
     } in saved
     {
-        // #792: derive the engine's PeerID from the registry's current
+        // Derive the engine's PeerID from the registry's current
         // peer-id epoch (installed at boot from `app_settings`) so rehydrated
         // engines and lazily-created ones agree on the device's peer id.
         let mut engine = LoroEngine::with_peer_id_epoch(device_id, registry.peer_epoch())?;
@@ -370,10 +355,10 @@ pub struct SavePass {
 /// Walk the registry and persist every dirty engine's current snapshot, all
 /// of them or none (`write_pass`). A pass that fails is logged and leaves
 /// its spaces dirty for the next one. Passes run one at a time, whoever starts
-/// them (#6521).
+/// them.
 pub async fn save_all_engines(pool: &SqlitePool, registry: &LoroEngineRegistry) -> SavePass {
     let _pass = ONE_PASS_AT_A_TIME.lock().await;
-    // Issue #153 / #2205 / #2201 — `snapshot_dirty_engines` collects the
+    // `snapshot_dirty_engines` collects the
     // per-space engine `Arc`s of ONLY the dirty spaces under the registry's
     // locks, then per space takes that engine's own lock for the O(1)
     // `LoroDoc` *handle* clone, and runs each (comparatively slow) snapshot
@@ -389,13 +374,13 @@ pub async fn save_all_engines(pool: &SqlitePool, registry: &LoroEngineRegistry) 
     // writes that land later). Rows are stamped with it.
     let pass = async {
         let applied_through_seq = op_log_head(pool).await?;
-        // #6521: likewise read before any engine is collected, so each export
+        // Likewise read before any engine is collected, so each export
         // holds the deltas at or below it.
         let covered = Covered {
             applied_through_seq,
             delta_id: crate::loro::delta::delta_head(pool).await?,
         };
-        // #607 review: capture the clear-generation BEFORE collecting doc
+        // Capture the clear-generation BEFORE collecting doc
         // handles; `write_pass` checks it before it commits.
         let collected = Collected::read(registry);
         let pairs = registry.snapshot_dirty_engines();
@@ -404,7 +389,7 @@ pub async fn save_all_engines(pool: &SqlitePool, registry: &LoroEngineRegistry) 
     };
     match pass.await {
         Ok((written, applied_through_seq)) => {
-            // #2201 — a space re-marked since its export was collected carries
+            // A space re-marked since its export was collected carries
             // a greater stamp, stays dirty and is persisted again next pass.
             for (space_id, mark_stamp) in &written {
                 registry.clear_dirty_if_unchanged(space_id, *mark_stamp);
@@ -429,7 +414,7 @@ pub async fn save_all_engines(pool: &SqlitePool, registry: &LoroEngineRegistry) 
 
 /// What a pass read before it collected any engine, and so what each of its
 /// exports holds: the local ops up to `applied_through_seq`, and the
-/// `loro_doc_delta` rows up to `delta_id` (#6521).
+/// `loro_doc_delta` rows up to `delta_id`.
 #[derive(Clone, Copy)]
 struct Covered {
     applied_through_seq: i64,
@@ -454,7 +439,7 @@ impl Collected {
 }
 
 /// Write one pass's rows and move every other row's stamp up to the pass's,
-/// in one transaction (#6521). Returns the spaces written, each with the dirty
+/// in one transaction. Returns the spaces written, each with the dirty
 /// stamp its export was collected under.
 ///
 /// A replay boot applies the local ops above the lowest stamp to every engine
@@ -463,15 +448,15 @@ impl Collected {
 /// hold an op above another row's stamp: a pass that cannot write one space
 /// writes none, and a kill between two of its rows leaves none.
 ///
-/// ## The rows the pass did not write (#3309)
+/// ## The rows the pass did not write
 ///
-/// Since #2201 only DIRTY spaces are re-encoded. A space that was edited once
+/// Only DIRTY spaces are re-encoded. A space that was edited once
 /// and then went quiescent would keep its first stamp forever, and
 /// `recovery::replay::heal_orphaned_apply_cursor` rewinds the apply cursor to
 /// the lowest one. A space outside `pairs` was clean at the collect, so its
 /// row equals its engine (a boot that built an engine from its row and delta
 /// rows marks it dirty), and every row has an engine behind it: boot installs
-/// one for each row or stops (#6525), and a pass writes rows only for engines.
+/// one for each row or stops, and a pass writes rows only for engines.
 /// That engine holds the local ops up to the pass's head, bar the writes
 /// [`op_log_head`] lists, so its stamp moves with the others.
 ///
@@ -486,7 +471,7 @@ impl Collected {
 ///
 /// `updated_at` is left alone: it records when the BLOB was written.
 ///
-/// ## The generation check (#607, #4020, #2910)
+/// ## The generation check
 ///
 /// `generation` is the clear-generation the pass captured before its collect.
 /// A `LoroEngineRegistry::clear` (test-only) or an
@@ -496,7 +481,7 @@ impl Collected {
 /// checked once, last, so that it also covers a pass with no dirty space,
 /// which writes no row and still moves the stamps.
 ///
-/// ## The rewind check (#6521)
+/// ## The rewind check
 ///
 /// An export is taken with no lock held, so it can hold the write of a
 /// transaction that is still open. If that transaction rolls back, the row
@@ -543,7 +528,7 @@ async fn write_pass(
     Ok(written)
 }
 
-/// One snapshot pass that moves the apply cursor (#5418): [`save_all_engines`],
+/// One snapshot pass that moves the apply cursor: [`save_all_engines`],
 /// then the cursor moves up to the op-log head the pass persisted, so a
 /// replay boot applies only the ops committed after it.
 ///
@@ -553,10 +538,10 @@ async fn write_pass(
 ///
 /// The rows are committed before the drain, so a kill during it, or a queue
 /// that cannot drain, leaves the cursor behind them. A replay boot reads the
-/// rows' stamp and applies only the ops above it (`recovery::replay`, #6521).
+/// rows' stamp and applies only the ops above it (`recovery::replay`).
 ///
 /// Returns `save_all_engines`' [`SavePass`]: compaction reads its
-/// `persisted_through` before it deletes any op (#6518).
+/// `persisted_through` before it deletes any op.
 pub async fn save_engines_and_advance_cursor(
     pool: &SqlitePool,
     materializer: &crate::materializer::Materializer,
@@ -571,7 +556,7 @@ pub async fn save_engines_and_advance_cursor(
 /// Move the apply cursor up to `head` once the background queue has drained.
 ///
 /// Boot owes an op past the cursor its per-block index fan-out (FTS, links,
-/// tag refs; #3298), which lives in the queue's memory until it runs, so the
+/// tag refs), which lives in the queue's memory until it runs, so the
 /// queue is drained before the cursor stops covering it. With the
 /// [`boots_from_saved_rows`](crate::loro::delta::boots_from_saved_rows) marker
 /// set that is all the cursor means; a replay boot first rewinds it to the
@@ -602,7 +587,7 @@ async fn advance_cursor_once_drained(
 }
 
 /// A space's `loro_doc_delta` rows, in bytes, past which [`compact_when_due`]
-/// folds them into a snapshot (#6521).
+/// folds them into a snapshot.
 ///
 /// Boot imports every row (`rehydrate_registry`), and a pass exports each
 /// dirty space whole: the threshold trades the one against the other.
@@ -621,7 +606,7 @@ async fn largest_delta_tail(pool: &SqlitePool) -> Result<i64, sqlx::Error> {
     .await
 }
 
-/// What the periodic tick, an OS suspend and the app's exit run (#6521). Every
+/// What the periodic tick, an OS suspend and the app's exit run. Every
 /// engine write saves its delta in its own transaction, so no pass is needed
 /// for durability: a space whose rows reach [`DELTA_COMPACTION_BYTES`] gets
 /// one, which folds every dirty space's rows into its snapshot
@@ -672,7 +657,7 @@ pub const COMPACTION_CHECK_INTERVAL_SECS: u64 = 300;
 /// [`save_all_engines`], so a transient SQL/Loro failure never crashes the app.
 /// `spawn` injects the async executor: the app passes
 /// `|fut| { tauri::async_runtime::spawn(fut); }` (so `agaric-engine` stays
-/// tauri-free), tests pass `|fut| { tokio::spawn(fut); }` (#2621, wave E1).
+/// tauri-free), tests pass `|fut| { tokio::spawn(fut); }`.
 pub fn spawn_periodic_compaction(
     pool: SqlitePool,
     shutdown: std::sync::Arc<std::sync::atomic::AtomicBool>,
@@ -891,7 +876,7 @@ mod tests {
         assert_eq!(snap.content, "in B");
     }
 
-    /// #5707: `scripts/measure-boot.mjs` takes the first line with this prefix
+    /// `scripts/measure-boot.mjs` takes the first line with this prefix
     /// as the end of the import pass, so it is logged once, after every space.
     #[test]
     fn rehydrate_registry_logs_the_import_milestone_once_after_every_space_5707() {
@@ -962,7 +947,7 @@ mod tests {
         assert_eq!(snap.content, "in A");
     }
 
-    /// #2201 — the periodic tick re-encodes ONLY changed spaces. After both
+    /// The periodic tick re-encodes ONLY changed spaces. After both
     /// spaces are persisted once, mutating A alone must re-encode A and leave
     /// B's `loro_doc_state` row byte-for-byte untouched (proven via its
     /// `updated_at`), and the pass reports exactly one space persisted.
@@ -1052,7 +1037,7 @@ mod tests {
     }
 
     /// Put one locally-authored row at `seq` in the op log, so a pass reads
-    /// it as the op-log head (#5418).
+    /// it as the op-log head.
     async fn seed_op_log_head(pool: &SqlitePool, seq: i64) {
         sqlx::query(
             "INSERT INTO op_log (device_id, seq, parent_seqs, hash, op_type, payload, created_at) \
@@ -1089,16 +1074,16 @@ mod tests {
             .expect("watermark")
     }
 
-    /// #3309 — a space that was persisted once and then went QUIESCENT must
+    /// A space that was persisted once and then went QUIESCENT must
     /// not pin `MIN(applied_through_seq)` forever.
     ///
-    /// Since #2201 only dirty spaces are re-encoded, so B's row (written by
-    /// a long-past session at watermark 1) used to keep that watermark for
-    /// the lifetime of the vault. `heal_orphaned_apply_cursor` rewinds the
-    /// global apply cursor to `MIN(applied_through_seq)`, so every boot
-    /// re-drove the whole op-log tail through the foreground materializer.
+    /// Only dirty spaces are re-encoded, so B's row (written by a long-past
+    /// session at watermark 1) would keep that watermark for the lifetime of
+    /// the vault. `heal_orphaned_apply_cursor` rewinds the global apply
+    /// cursor to `MIN(applied_through_seq)`, so every boot would re-drive the
+    /// whole op-log tail through the foreground materializer.
     /// The pass must therefore advance the watermark of the spaces it did
-    /// NOT re-encode — while still not re-encoding them (#2201).
+    /// NOT re-encode — while still not re-encoding them.
     #[tokio::test]
     async fn save_all_engines_advances_watermark_of_quiescent_space_3309() {
         let (pool, _dir) = fresh_pool().await;
@@ -1148,7 +1133,7 @@ mod tests {
              pins MIN(applied_through_seq) and every boot rewinds to it (#3309)"
         );
 
-        // ...but #2201 still holds: B's BLOB is not re-encoded and its
+        // ...but B's BLOB is still not re-encoded and its
         // blob-write timestamp is untouched.
         let b_blob_after: Vec<u8> =
             sqlx::query_scalar("SELECT snapshot FROM loro_doc_state WHERE space_id = ?")
@@ -1172,7 +1157,7 @@ mod tests {
         );
     }
 
-    /// #4020 — a snapshot RESET racing the pass must stop it from moving the
+    /// A snapshot RESET racing the pass must stop it from moving the
     /// clean rows' stamps, and that must hold when the dirty set is EMPTY: the
     /// quiescent vault, where moving them is all the pass does.
     ///
@@ -1218,7 +1203,7 @@ mod tests {
         );
     }
 
-    /// #6521 — a pass that cannot write one space writes none. Boot replays
+    /// A pass that cannot write one space writes none. Boot replays
     /// the ops above the lowest stamp onto every engine, so a row left holding
     /// ops above another row's stamp gets them a second time, as new writes
     /// over whatever a peer wrote since.
@@ -1301,7 +1286,7 @@ mod tests {
         }
     }
 
-    /// #6521 — and so does a pass with an export that failed, whichever row
+    /// And so does a pass with an export that failed, whichever row
     /// comes first.
     #[tokio::test]
     async fn a_pass_with_a_failed_export_writes_none_6521() {
@@ -1339,7 +1324,7 @@ mod tests {
         );
     }
 
-    /// #6521 — a pass that cannot read the op-log head writes nothing: a row
+    /// A pass that cannot read the op-log head writes nothing: a row
     /// stamped below what it holds is an op boot applies a second time.
     #[tokio::test]
     async fn a_pass_that_cannot_read_the_head_writes_nothing_6521() {
@@ -1374,7 +1359,7 @@ mod tests {
         assert_eq!(registry.dirty_count(), 1, "and the space stays dirty");
     }
 
-    /// #2201 — a per-space persist FAILURE leaves that space dirty so the
+    /// A per-space persist FAILURE leaves that space dirty so the
     /// next tick retries it (never silently clears a flag whose state was not
     /// persisted). The INSERT is forced to fail by dropping the target table;
     /// the in-memory export still succeeds, only the write fails.
@@ -1429,7 +1414,7 @@ mod tests {
             .expect("create");
     }
 
-    /// #5418 — a pass that wrote every dirty engine moves the apply cursor to
+    /// A pass that wrote every dirty engine moves the apply cursor to
     /// the op-log head it read, and stamps the row with it.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn snapshot_pass_advances_the_apply_cursor_to_the_op_log_head_5418() {
@@ -1456,7 +1441,7 @@ mod tests {
         );
     }
 
-    /// #5418 — an op with no engine write (an attachment, a SQL-only fallback)
+    /// An op with no engine write (an attachment, a SQL-only fallback)
     /// leaves every engine clean. The pass still moves the cursor past it, so
     /// boot does not replay a tail of them.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -1478,7 +1463,7 @@ mod tests {
         );
     }
 
-    /// #5418 — the cursor moves only once every dirty engine is written. A
+    /// The cursor moves only once every dirty engine is written. A
     /// space whose FIRST write fails has no row, so the boot heal's
     /// `MIN(applied_through_seq)` cannot see it; only the unmoved cursor still
     /// replays its ops. This is the crash before the snapshot commits.
@@ -1517,8 +1502,8 @@ mod tests {
         );
     }
 
-    /// #5418 — the cursor moves only once the background queue has drained:
-    /// boot replay re-dispatches each replayed op's index fan-out (#3298), so a
+    /// The cursor moves only once the background queue has drained:
+    /// boot replay re-dispatches each replayed op's index fan-out, so a
     /// cursor past an op whose fan-out is still in memory would lose it to a
     /// crash. A queue that cannot drain (here: shut down) leaves the cursor,
     /// though the rows are written.
@@ -1547,7 +1532,7 @@ mod tests {
         );
     }
 
-    /// #2201 — convergence/liveness smoke test: a writer hammers space A while
+    /// Convergence/liveness smoke test: a writer hammers space A while
     /// save passes run on a multi-thread runtime, exercising the no-deadlock
     /// guarantee (the registry never holds two of its locks at once) and
     /// confirming the system converges — after the writer joins, one final
@@ -1673,7 +1658,7 @@ mod tests {
             .expect("count deltas")
     }
 
-    /// #6521 — a space's delta rows stay until they reach the threshold; then
+    /// A space's delta rows stay until they reach the threshold; then
     /// one pass folds them into its snapshot and deletes them, and the engine
     /// a boot builds from the rows is the live one either way.
     #[tokio::test]
@@ -1722,7 +1707,7 @@ mod tests {
         materializer.shutdown();
     }
 
-    /// #6521 — a write that commits while a compaction runs, after it read
+    /// A write that commits while a compaction runs, after it read
     /// the delta head and collected the engines, keeps its row: the snapshot
     /// may lack it, so only the rows at or below the head are folded.
     #[tokio::test]
@@ -1757,7 +1742,7 @@ mod tests {
         materializer.shutdown();
     }
 
-    /// #6521 — a tick with nothing to compact still moves the apply cursor to
+    /// A tick with nothing to compact still moves the apply cursor to
     /// the op-log head once the queue has drained, so the next boot does not
     /// fan out again the index work that ran.
     #[tokio::test]
@@ -1821,7 +1806,7 @@ mod tests {
     }
 
     // -----------------------------------------------------------------
-    // #2910 — purging a registered space tears down its `loro_doc_state`
+    // Purging a registered space tears down its `loro_doc_state`
     // snapshot row AND evicts its in-memory per-space engine, so the dead
     // space's LoroDoc is never rehydrated at boot nor re-persisted.
     // -----------------------------------------------------------------
@@ -1871,7 +1856,7 @@ mod tests {
 
     /// Register a live engine for `space` (marks it dirty) and persist a
     /// `loro_doc_state` snapshot row for it. The registry engine and the
-    /// persisted row are the two things #2910 must tear down.
+    /// persisted row are the two things a space purge must tear down.
     async fn register_engine_and_snapshot(
         pool: &SqlitePool,
         state: &crate::loro::shared::LoroState,
@@ -1961,7 +1946,7 @@ mod tests {
         );
     }
 
-    /// #5841 — purging a space removes its property definitions and only
+    /// Purging a space removes its property definitions and only
     /// its: they are keyed by `space_id` with no FK, so nothing else would.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn purge_registered_space_deletes_its_property_definitions_5841() {
@@ -2076,7 +2061,7 @@ mod tests {
             .expect("save a delta");
     }
 
-    /// #6521 — a snapshot row takes its space's deltas up to the id the pass
+    /// A snapshot row takes its space's deltas up to the id the pass
     /// read with it. A later row of that space stays: its write may have
     /// landed after the export. Another space's rows stay: its snapshot is
     /// not this one.
@@ -2102,7 +2087,7 @@ mod tests {
         );
     }
 
-    /// #6521 — a pass leaves no delta for a space it saved, so the table holds
+    /// A pass leaves no delta for a space it saved, so the table holds
     /// only what was written since the last pass.
     #[tokio::test]
     async fn a_pass_deletes_the_deltas_of_the_spaces_it_saves_6521() {
@@ -2145,7 +2130,7 @@ mod tests {
         );
     }
 
-    /// #6521 — the purge of a space deletes the deltas saved for it, and the
+    /// The purge of a space deletes the deltas saved for it, and the
     /// transaction that purges it saves none for the engine it evicts, or the
     /// dead space would have saved state again.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -2196,7 +2181,7 @@ mod tests {
         );
     }
 
-    /// #6521 — without the marker, boot builds its engines from the snapshots
+    /// Without the marker, boot builds its engines from the snapshots
     /// alone, so the deltas an earlier process saved go before any of them is
     /// written.
     #[tokio::test]
@@ -2290,7 +2275,7 @@ mod tests {
         );
     }
 
-    /// #6521 — a rehydrate that migrates a pre-#400 snapshot's sibling order
+    /// A rehydrate that migrates a position-scheme snapshot's sibling order
     /// writes the engine, and saves what it wrote.
     #[tokio::test]
     async fn a_rehydrate_that_migrates_sibling_order_saves_the_migration_6521() {
@@ -2372,7 +2357,7 @@ mod tests {
             .expect("engine")
     }
 
-    /// #6521 — with the marker set, boot builds each engine from its snapshot
+    /// With the marker set, boot builds each engine from its snapshot
     /// and the deltas saved since, a space with no snapshot from its deltas
     /// alone. It deletes none of them, and leaves each such space dirty.
     #[tokio::test]
@@ -2416,7 +2401,7 @@ mod tests {
         );
     }
 
-    /// #6521 — a pass moves the stamp of every row it does not write. An
+    /// A pass moves the stamp of every row it does not write. An
     /// engine built from its row and deltas is written by the next pass, so
     /// no stamp moves over ops only a delta holds.
     #[tokio::test]
@@ -2444,7 +2429,7 @@ mod tests {
         assert_eq!(delta_spaces(&pool).await, Vec::<String>::new());
     }
 
-    /// #6521 — a row that will not import stops boot, as a snapshot that will
+    /// A row that will not import stops boot, as a snapshot that will
     /// not import does: nothing is installed and nothing is deleted.
     #[tokio::test]
     async fn a_delta_that_will_not_import_stops_boot_6521() {
@@ -2474,7 +2459,7 @@ mod tests {
         );
     }
 
-    /// #6521 — rows that depend on an engine write no row holds cannot build
+    /// Rows that depend on an engine write no row holds cannot build
     /// the engine: it would lack that write and every later one of its peer.
     /// Boot discards every row and the marker, and builds from the snapshots
     /// for the op-log replay.
@@ -2519,7 +2504,7 @@ mod tests {
         );
     }
 
-    /// #6521 — a row can depend on a later one: a sync import writes the
+    /// A row can depend on a later one: a sync import writes the
     /// engine before its projection saves its delta, and a local write made
     /// on top of it commits in between. That is not a gap.
     #[tokio::test]
@@ -2559,7 +2544,7 @@ mod tests {
         assert_eq!(delta_spaces(&pool).await, [SPACE_A, SPACE_A]);
     }
 
-    /// #6521 — rows that leave changes pending send boot to the snapshots,
+    /// Rows that leave changes pending send boot to the snapshots,
     /// which are imported before any row is deleted: one that will not import
     /// stops boot with every row still there.
     #[tokio::test]
@@ -2602,7 +2587,7 @@ mod tests {
         );
     }
 
-    /// #6521 — a sync import writes the engine outside the write lock. When a
+    /// A sync import writes the engine outside the write lock. When a
     /// transaction that touched the engine first rolls back, the rewind drops
     /// the import's ops too, while the import's row is saved all the same. The
     /// next commit clears the marker, so boot does not build from rows the
@@ -2665,7 +2650,7 @@ mod tests {
         saved.read_block(block).expect("read").is_some()
     }
 
-    /// #6521 — a pass can export an engine while a transaction's write sits in
+    /// A pass can export an engine while a transaction's write sits in
     /// it uncommitted. If that transaction then rolls back, the pass writes
     /// nothing: its row would hold a block that SQL, the op log and the engine
     /// do not, under op ids the next committed write reuses. The rewind marks
@@ -2721,7 +2706,7 @@ mod tests {
         assert_eq!(state.registry.dirty_count(), 0, "and the space is clean");
     }
 
-    /// #6521 — a transaction whose commit failed has released the write lock
+    /// A transaction whose commit failed has released the write lock
     /// and not yet rewound its engine. A pass that takes the lock in that gap
     /// cannot tell the write from a committed one, so it writes nothing until
     /// the transaction has settled.
@@ -2764,7 +2749,7 @@ mod tests {
         );
     }
 
-    /// #6521 — a pass started while another is in flight waits for it.
+    /// A pass started while another is in flight waits for it.
     /// Some callers run [`save_all_engines`] themselves; a pass that had
     /// already exported a space could otherwise write its row after theirs,
     /// leaving a row older than its engine in a space that reads clean.
